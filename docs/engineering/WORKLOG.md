@@ -89,3 +89,20 @@ latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence
 - **CI fix:** the previous push's Windows job crashed in `files.robustness` with no output: `Song` is 197,536 bytes and
   the file test keeps several on the stack, over Windows' 1 MB default. The three new test programs now get the same
   16 MB stack as `prv_engine_test`, and print unbuffered so a crash shows how far it got.
+
+**CI** (run 46323636830, commit 9d78f0b): macOS universal and Windows x64 both green - `files.robustness`,
+`app.processor`, `engine.all` pass on both.
+
+## Next (in order)
+
+1. **G2, rest:** PR-AUD-009 (plug-in instrument MIDI buffer bound), PR-AUD-023 (async plug-in load lifetime),
+   PR-AUD-027 (Helix table loading/freeing off the audio thread), PR-SW-006 (radio worker lifetime), PR-AUD-017
+   (recorder: trace, then fix), PR-AUD-001 (lock-wait histogram under GUI stress, then bound every holder).
+   Sanitizer runs (ASan/UBSan on the engine and file tests; TSan on a stress mode) for PR-SW-005, PR-AUD-034.
+2. **Upstream (Choppage, Crafty Synth), then sync:** PR-AUD-033 (Choppage MIDI overflow), PR-DSP-043 (stutter timing),
+   PR-DSP-034 (echo read), PR-DSP-042 (slice bounds); PR-SW-007 (Crafty DFT scratch: FM-1 first), PR-DSP-039.
+3. **G3 timing/latency:** PR-AUD-012 (PhatCrusher reports 15; lab.gate then holds it - remove it from
+   `KNOWN_LATENCY_GAPS`), PR-AUD-013/025 (return and offline alignment), PR-AUD-019/022/028/DSP-027 (one musical
+   timeline for hosted plug-ins and Helix), PR-AUD-026 (Crafty event timing), PR-AUD-032 (synth latency reporting),
+   PR-AUD-020 (bus layouts), PR-AUD-024 (bounce tails).
+4. **G4:** static-patch alias measurements for the non-classifiable rows; CRAFTY's 48 kHz imaging (DSP-026) first.
