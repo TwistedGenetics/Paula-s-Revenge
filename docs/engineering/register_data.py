@@ -47,12 +47,12 @@ I("PR-AUD-009", "External MIDI buffer growth", "M", "Source/PluginHost.cpp:88 Pl
   "CONFIRMED", "juce::MidiBuffer::addEvent grows its storage when 8192 bytes are exceeded within one block (dense CC automation + chords) - an audio-thread allocation.",
   "Check remaining space before addEvent; past the bound keep note-offs/all-notes-off (priority) and count drops in diagnostics.", "G2")
 I("PR-AUD-010", "Shared MIDI infrastructure", "H", "BuiltinSynths.cpp (Sub/Granular...), ReeseSynth.cpp, Tg101Synth.cpp, DrumSynth.cpp, RomSynth.cpp, PadSynth, RaveSynth, MorphSynth, CraftySynth.cpp:197-201, HelixSynth.cpp:222",
-  "CONFIRMED", "Every built-in synth repeats `events.reserve(256)` + `if (events.size() < 1024) push_back` + std::stable_sort. Root cause of AUD-004/006 and the same pattern in ~10 synths. Overflow silently drops events, including note-offs (stuck notes).",
+  "CONFIRMED", "MEASURED (lab rt/events): 1 heap allocation per block in steady state in 10 synths (RAVE 1.5/block); with 1500 note-ons/offs in a block 9 synths are still sounding 4 s later (64: none). Every built-in synth repeats `events.reserve(256)` + `if (events.size() < 1024) push_back` + std::stable_sort. Root cause of AUD-004/006 and the same pattern in ~10 synths. Overflow silently drops events, including note-offs (stuck notes).",
   "One header `EventQueue<T, Cap>`: fixed array, allocation-free stable insertion, release-priority overflow (a note-off/all-off replaces the newest note-on when full), drop counter. Migrate every synth; test each synth at capacity, equal offsets and block edges.", "G2")
 I("PR-AUD-011", "Studio FIR shift-register cost", "M", "Source/engine/FxKit.h (Oversampler2x)",
   "CONFIRMED-MEASURE", "Convolution over a history buffer per sample; cost unmeasured.", "Profile in the lab's release benchmark before touching (PERF gate).", "G5")
 I("PR-AUD-012", "PhatCrusher latency reporting", "H", "Source/engine/StudioFx2.cpp:~950-985 PhatCrusherFx",
-  "CONFIRMED", "Wet path goes through Oversampler2x (kLatency samples); the dry is delayed internally by kLatency to match, but the effect does not override latency(), so the mixer's delay compensation treats it as 0 and the whole track is kLatency samples late vs other tracks.",
+  "CONFIRMED", "MEASURED (lab latency): dry-path impulse at +15 samples, latency() reports 0. Wet path goes through Oversampler2x (kLatency samples); the dry is delayed internally by kLatency to match, but the effect does not override latency(), so the mixer's delay compensation treats it as 0 and the whole track is kLatency samples late vs other tracks.",
   "Override latency() with the measured round trip; lab impulse test proves report == measurement. Same audit for every Oversampler2x user (TapeEcho handles it internally - DSP-047).", "G3")
 I("PR-AUD-013", "Return-bus compensation", "H", "Source/engine/Mixer.cpp:213-221 (latency computed) and 319-333 (returns summed)",
   "CONFIRMED", "Return-insert latency is computed into uiTotalLat but the returns are added to the master without delaying the dry tracks (or each other). Built-in return FX with latency (PhatCrusher, plug-ins) arrive late vs the dry.",
@@ -220,9 +220,13 @@ for p in perf: I(*p)
 
 # ------------------------------------------------------------------ NEW (found while validating; not in the audit)
 I("NEW-001","Synth update() allocates on the audio thread","H","Source/engine/Player.cpp:2066 updateSynths -> s->update(in) (every built-in synth)",
-  "CONFIRMED","Player::updateSynths runs per chunk on the audio thread and calls update(in): `in.pluginState == lastState` compares a vector every chunk, and on a change `lastState = in.pluginState` (vector copy: allocation) and readBuiltinState(in) (returns a new std::vector). Every GUI knob move on a built-in synth allocates on the audio thread.",
+  "CONFIRMED","MEASURED (lab rt): 6-9 heap allocations each time a setting changes, every synth. Player::updateSynths runs per chunk on the audio thread and calls update(in): `in.pluginState == lastState` compares a vector every chunk, and on a change `lastState = in.pluginState` (vector copy: allocation) and readBuiltinState(in) (returns a new std::vector). Every GUI knob move on a built-in synth allocates on the audio thread.",
   "Publish parameter changes through the existing setParameter path or a preallocated per-synth value array with a change serial; no vector copies on the audio thread. Test: GUI knob change during playback -> zero audio-thread allocations.","G2")
 I("NEW-002","Second always-true assertion","H","Tests/EngineTest.cpp:7559","CONFIRMED","`CHECK (m.isFlat() == false || true)` - same defect class as QA-004, not listed in the audit.","Fixed with QA-004.","G1")
+
+I("NEW-003","One NaN/Inf sample permanently poisons most effects","H","Source/engine/StudioFx.cpp, StudioFx2.cpp, Effects.cpp (recursive state: filters, delay lines, reverbs)",
+  "CONFIRMED","Measured (DSP lab `numeric`): after one NaN input sample, 19 of 25 built-in effects output NaN for the rest of the run (never recover); 14 of 25 after one +Inf. Sources of such a sample: a hosted plug-in, an unstable modulation, a bad file. Combined with PR-AUD-015 (no containment), one bad sample can silence a track or the master until the song is reloaded.",
+  "Contain at the insert boundary: the mixer checks each slot's output block, replaces non-finite samples with 0 and resets that effect (its state is gone anyway); the same at plug-in boundaries and the final output. Test: lab `numeric` -> every effect recovers within one block.","G2")
 
 # ------------------------------------------------------------------ FIXES (status + evidence; commit hashes in WORKLOG.md)
 FIXES = {

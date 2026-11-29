@@ -1,0 +1,15 @@
+ok   flattop amplitude at 1000.0 Hz (dB): -6.0206 (want -6.0206 +/- 0.01)
+ok   flattop amplitude at 1000.5 Hz (dB): -6.03038 (want -6.0206 +/- 0.01)
+ok   flattop amplitude at 997.3 Hz (dB): -6.01836 (want -6.0206 +/- 0.01)
+ok   noise power sum / mean square: 0.980038 (want 1 +/- 0.02)
+ok   sine power sum / mean square: 1 (want 1 +/- 0.001)
+ok   Hann ENBW (bins): 1.5 (want 1.5 +/- 0.001)
+ok   flat-top ENBW (bins): 3.77025 (want 3.77 +/- 0.02)
+ok   DC amplitude: 0.25 (want 0.25 +/- 0.0001)
+ok   Nyquist amplitude: 0.25 (want 0.25 +/- 0.0001)
+ok   -120 dB tone beside a 0 dB tone (dB): -120.51 (want -120 +/- 1)
+     naive saw non-harmonic share 48k -16.1 dB, 384k -34.6 dB; band-limited 48k -166.2 dB
+ok   naive saw shows aliasing at 48 kHz (dB above -40): 1 (want 1 +/- 0)
+ok   band-limited saw shows none (below -120 dB): 1 (want 1 +/- 0)
+ok   naive saw: 48 -> 384 kHz improvement (dB, theory ~18): 18.4784 (want 18 +/- 3)
+calibration failures: 0

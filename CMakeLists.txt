@@ -403,6 +403,17 @@ if(PRV_BUILD_TESTS)
         target_link_options(prv_engine_test PRIVATE /STACK:16777216)
     endif()
 
+    # the DSP laboratory's render harness (docs/engineering/DSP_LAB.md)
+    add_executable(prv_dsp_lab Tests/DspLab.cpp)
+    target_link_libraries(prv_dsp_lab PRIVATE prv_engine)
+    add_test(NAME lab.smoke COMMAND prv_dsp_lab oversample ${CMAKE_CURRENT_BINARY_DIR}/lab-smoke)
+    set_tests_properties(lab.smoke PROPERTIES LABELS "lab" TIMEOUT 300)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_FOUND)
+        add_test(NAME lab.calibrate COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/dsplab/dsplab.py calibrate)
+        set_tests_properties(lab.calibrate PROPERTIES LABELS "lab" TIMEOUT 300)
+    endif()
+
     # (PR-QA-006) CTest: the whole engine suite, plus the quick groups on their own (ctest -L quick);
     # the DSP lab's checks (docs/engineering/DSP_LAB.md) under the "lab" label
     enable_testing()

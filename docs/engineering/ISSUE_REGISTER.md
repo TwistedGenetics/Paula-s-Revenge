@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **2**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **3**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 9 |
-| CONFIRMED | 54 |
+| CONFIRMED | 55 |
 | CONFIRMED-MEASURE | 49 |
 | NEEDS-RUNTIME | 3 |
 | NOT-REPRODUCED | 3 |
@@ -16,7 +16,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **2**.
 | Status | Count |
 |---|---|
 | FIXED | 4 |
-| OPEN | 119 |
+| OPEN | 120 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -147,6 +147,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-PERF-018](#pr-perf-018) | Tremolo invariant denominator | L | CONFIRMED | G5 | OPEN |
 | [NEW-001](#new-001) | Synth update() allocates on the audio thread | H | CONFIRMED | G2 | OPEN |
 | [NEW-002](#new-002) | Second always-true assertion | H | CONFIRMED | G1 | FIXED |
+| [NEW-003](#new-003) | One NaN/Inf sample permanently poisons most effects | H | CONFIRMED | G2 | OPEN |
 
 ## PR-AUD-001
 
@@ -225,7 +226,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 **Shared MIDI infrastructure** · priority H · CONFIRMED · gate G2 · **OPEN**
 
 - **Location (verified):** `BuiltinSynths.cpp (Sub/Granular...), ReeseSynth.cpp, Tg101Synth.cpp, DrumSynth.cpp, RomSynth.cpp, PadSynth, RaveSynth, MorphSynth, CraftySynth.cpp:197-201, HelixSynth.cpp:222`
-- **Evidence:** Every built-in synth repeats `events.reserve(256)` + `if (events.size() < 1024) push_back` + std::stable_sort. Root cause of AUD-004/006 and the same pattern in ~10 synths. Overflow silently drops events, including note-offs (stuck notes).
+- **Evidence:** MEASURED (lab rt/events): 1 heap allocation per block in steady state in 10 synths (RAVE 1.5/block); with 1500 note-ons/offs in a block 9 synths are still sounding 4 s later (64: none). Every built-in synth repeats `events.reserve(256)` + `if (events.size() < 1024) push_back` + std::stable_sort. Root cause of AUD-004/006 and the same pattern in ~10 synths. Overflow silently drops events, including note-offs (stuck notes).
 - **Plan:** One header `EventQueue<T, Cap>`: fixed array, allocation-free stable insertion, release-priority overflow (a note-off/all-off replaces the newest note-on when full), drop counter. Migrate every synth; test each synth at capacity, equal offsets and block edges.
 
 ## PR-AUD-011
@@ -241,7 +242,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 **PhatCrusher latency reporting** · priority H · CONFIRMED · gate G3 · **OPEN**
 
 - **Location (verified):** `Source/engine/StudioFx2.cpp:~950-985 PhatCrusherFx`
-- **Evidence:** Wet path goes through Oversampler2x (kLatency samples); the dry is delayed internally by kLatency to match, but the effect does not override latency(), so the mixer's delay compensation treats it as 0 and the whole track is kLatency samples late vs other tracks.
+- **Evidence:** MEASURED (lab latency): dry-path impulse at +15 samples, latency() reports 0. Wet path goes through Oversampler2x (kLatency samples); the dry is delayed internally by kLatency to match, but the effect does not override latency(), so the mixer's delay compensation treats it as 0 and the whole track is kLatency samples late vs other tracks.
 - **Plan:** Override latency() with the measured round trip; lab impulse test proves report == measurement. Same audit for every Oversampler2x user (TapeEcho handles it internally - DSP-047).
 
 ## PR-AUD-013
@@ -1124,7 +1125,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 **Synth update() allocates on the audio thread** · priority H · CONFIRMED · gate G2 · **OPEN**
 
 - **Location (verified):** `Source/engine/Player.cpp:2066 updateSynths -> s->update(in) (every built-in synth)`
-- **Evidence:** Player::updateSynths runs per chunk on the audio thread and calls update(in): `in.pluginState == lastState` compares a vector every chunk, and on a change `lastState = in.pluginState` (vector copy: allocation) and readBuiltinState(in) (returns a new std::vector). Every GUI knob move on a built-in synth allocates on the audio thread.
+- **Evidence:** MEASURED (lab rt): 6-9 heap allocations each time a setting changes, every synth. Player::updateSynths runs per chunk on the audio thread and calls update(in): `in.pluginState == lastState` compares a vector every chunk, and on a change `lastState = in.pluginState` (vector copy: allocation) and readBuiltinState(in) (returns a new std::vector). Every GUI knob move on a built-in synth allocates on the audio thread.
 - **Plan:** Publish parameter changes through the existing setParameter path or a preallocated per-synth value array with a change serial; no vector copies on the audio thread. Test: GUI knob change during playback -> zero audio-thread allocations.
 
 ## NEW-002
@@ -1135,3 +1136,11 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 - **Evidence:** `CHECK (m.isFlat() == false || true)` - same defect class as QA-004, not listed in the audit.
 - **Plan:** Fixed with QA-004.
 - **Fix:** CHECK (m.isFlat() == false) (probed value: false); mutation to `== true` fails (evidence/qa004_mutation.txt).
+
+## NEW-003
+
+**One NaN/Inf sample permanently poisons most effects** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx.cpp, StudioFx2.cpp, Effects.cpp (recursive state: filters, delay lines, reverbs)`
+- **Evidence:** Measured (DSP lab `numeric`): after one NaN input sample, 19 of 25 built-in effects output NaN for the rest of the run (never recover); 14 of 25 after one +Inf. Sources of such a sample: a hosted plug-in, an unstable modulation, a bad file. Combined with PR-AUD-015 (no containment), one bad sample can silence a track or the master until the song is reloaded.
+- **Plan:** Contain at the insert boundary: the mixer checks each slot's output block, replaces non-finite samples with 0 and resets that effect (its state is gone anyway); the same at plug-in boundaries and the final output. Test: lab `numeric` -> every effect recovers within one block.
