@@ -3074,6 +3074,24 @@ static void testRangeCentsSync()
     std::printf ("a loop past END: cut %.6f, without END %.2f\n", cut, full);
     CHECK (cut < 1e-6 && full > 10.0);
     CHECK (s.instruments[0].rangeStart() == 5000 && s.instruments[0].rangeEnd() == 20000 && s.instruments[0].hasRange());
+    // (v1.01) SNAP TO HITS: Sxx parts start on the hit nearest their cut, not exactly on it
+    {
+        Instrument h; h.volume = 64;
+        h.data.assign (16000, 0);
+        std::mt19937 r2 (9);
+        for (int k = 0; k < 16; ++k)
+            for (int i = 0; i < 400; ++i) h.data[(size_t) (k * 1000 + 150 + i)] = (int16_t) ((int) (r2() % 30000) - 15000);   // hits 150 late
+        h.sxxSnap = false;
+        CHECK (h.sxxPoint (5) == 5000);
+        h.sxxSnap = true;
+        const int p5 = h.sxxPoint (5);
+        std::printf ("SNAP TO HITS: part 5 at %d (the hit at 5150)\n", p5);
+        CHECK (p5 > 5000 && p5 <= 5150 && 5150 - p5 <= 96);
+        CHECK (h.sxxPoint (0) == 0 && h.sxxPoint (16) == 16000);
+        // silence near a cut: it stays on the cut
+        Instrument q; q.data.assign (16000, 0); q.sxxSnap = true;
+        CHECK (q.sxxPoint (7) == 7000);
+    }
     // a note played on the keys (the sample editor, MIDI) starts at START too
     {
         Song k; k.numTracks = 8; k.instruments[0] = make();

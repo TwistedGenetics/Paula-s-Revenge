@@ -917,8 +917,8 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
         {
             // (SXX PARTS: 16, 32, 48 or 64 equal parts of START..END)
             const int parts = in.sxxPartCount(), sl = p % parts;
-            v.regionStart = lo + std::floor (sl * (hi - lo) / (double) parts);
-            v.regionEnd = lo + std::floor ((sl + 1) * (hi - lo) / (double) parts);
+            v.regionStart = in.sxxPoint (sl);
+            v.regionEnd = std::max (v.regionStart + 1.0, (double) in.sxxPoint (sl + 1));
         }
         v.pos = v.regionStart;
     }
@@ -1077,7 +1077,7 @@ void Player::applyTableRow (Voice& v, int ch)
                     // a slice (or Sxx part) of its own, from here on
                     int a = 0, b = 0;
                     if (in.numSlices() > 0) { if (! in.sliceRange (param % in.numSlices(), a, b)) return; }
-                    else { const int parts = in.sxxPartCount(), sl = param % parts; a = (int) (lo + std::floor (sl * (hi - lo) / parts)); b = (int) (lo + std::floor ((sl + 1) * (hi - lo) / parts)); }
+                    else { const int parts = in.sxxPartCount(), sl = param % parts; a = in.sxxPoint (sl); b = std::max (a + 1, in.sxxPoint (sl + 1)); }
                     v.regionStart = a; v.regionEnd = in.sliceThru ? -1 : b;
                     tableRetrigger (v, a);
                 }

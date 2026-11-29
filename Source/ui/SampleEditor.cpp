@@ -829,9 +829,18 @@ void SampleEditor::paint (juce::Graphics& g)
             int step = 1;
             while (step < 16 && partW * step < tagW) step *= 2;
             float lastRight = -1e9f;
+            // (where each part starts - snapped to its hit - worked out once per change, not every paint)
+            const juce::String key = juce::String::toHexString ((juce::pointer_sized_int) in.data.data()) + ":" + juce::String ((int) in.data.size())
+                                     + ":" + juce::String (lo) + ":" + juce::String (hi) + ":" + juce::String (parts) + (in.sxxSnap ? "s" : "e");
+            if (key != sxxCacheKey)
+            {
+                sxxCacheKey = key;
+                sxxCache.clear();
+                for (int k = 0; k < parts; ++k) sxxCache.push_back (in.sxxPoint (k));
+            }
             for (int k = 0; k < parts; ++k)
             {
-                const float x = sampleToX (lo + std::floor (k * (hi - lo) / parts));
+                const float x = sampleToX (k < (int) sxxCache.size() ? sxxCache[(size_t) k] : lo + std::floor (k * (hi - lo) / parts));
                 if (x < waveArea.getX() - 1.0f || x > waveArea.getRight()) continue;
                 g.setColour (sk.track[3].withAlpha (k % 16 == 0 ? 0.95f : k % 4 == 0 ? 0.7f : 0.4f));
                 if (k > 0) g.fillRect (x - 0.5f, waveArea.getY(), std::max (1.0f, px * (k % 16 == 0 ? 0.75f : 0.5f)), waveArea.getHeight());
@@ -1874,11 +1883,24 @@ void SampleEditor::showSxxMenu()
     for (int i = 0; i < 4; ++i)
         items.add (juce::String (counts[i]) + " PARTS (" + what[i] + ", S00-S" + juce::String::toHexString (counts[i] - 1).toUpperCase().paddedLeft ('0', 2) + ")"
                    + (counts[i] == now ? "  - NOW" : ""));
+    const bool snap = inst().sxxSnap;
+    items.add (snap ? "SNAP TO HITS: ON (EACH PART STARTS ON THE NEAREST HIT) - TURN OFF" : "SNAP TO HITS: OFF (EXACT EQUAL PARTS) - TURN ON");
     juce::Component::SafePointer<SampleEditor> safe (this);
-    menuHook() ("SXX WITH NO SLICES: HOW MANY PARTS?", items, [safe] (int a)
+    menuHook() ("SXX WITH NO SLICES: HOW MANY PARTS?", items, [safe, snap] (int a)
     {
-        if (safe != nullptr && a >= 0 && a < 4) safe->setSxxParts (counts[a]);
+        if (safe == nullptr) return;
+        if (a >= 0 && a < 4) safe->setSxxParts (counts[a]);
+        else if (a == 4) safe->setSxxSnap (! snap);
     });
+}
+
+void SampleEditor::setSxxSnap (bool on)
+{
+    editInPlace (on ? "SXX SNAP ON" : "SXX SNAP OFF", false, [on] (Instrument& in) { in.sxxSnap = on; });
+    sxxCacheKey.clear();
+    repaint();
+    if (onStatus) onStatus (on ? "SXX PARTS SNAP TO HITS: EACH STARTS ON THE NEAREST DRUM HIT"
+                               : juce::String ("SXX PARTS: EXACT EQUAL CUTS OF START..END"));
 }
 
 void SampleEditor::setPlayThru (bool on)

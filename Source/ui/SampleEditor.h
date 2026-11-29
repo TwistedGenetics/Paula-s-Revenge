@@ -96,6 +96,8 @@ public:
     void showSxxMenu();
     // (v0.98) PLAY THRU on / off: slices and Sxx parts play on to END (one undo step)
     void setPlayThru (bool on);
+    void setSxxSnap (bool on);   // (v1.01) Sxx parts start on the nearest hit
+    juce::String sxxCacheKey; std::vector<int> sxxCache;   // (the snapped part points, for drawing)
     int  sxxTagAt (juce::Point<float>) const;   // the Sxx tag under the mouse (-1: none)
 
 private:

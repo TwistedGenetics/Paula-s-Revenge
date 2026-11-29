@@ -567,7 +567,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
     // v35: each instrument's SXX PARTS
     for (const auto& in : song.instruments) raw.writeByte ((char) in.sxxPartCount());
     // v36: each instrument's PLAY THRU
-    for (const auto& in : song.instruments) raw.writeByte ((char) (in.sliceThru ? 1 : 0));
+    for (const auto& in : song.instruments) raw.writeByte ((char) ((in.sliceThru ? 1 : 0) | (in.sxxSnap ? 2 : 0)));   // (+ v1.01 SNAP TO HITS)
     // v37: each instrument's TABLE (a flag, then - when it has one - ON, SPEED and its 16 rows)
     for (const auto& in : song.instruments)
     {
@@ -1302,7 +1302,9 @@ bool readSong (const void* data, size_t size, Song& out, juce::String& error)
         for (auto& ins : s.instruments)
         {
             if (in.isExhausted()) break;
-            ins.sliceThru = (in.readByte() & 1) != 0;
+            const int b = in.readByte();
+            ins.sliceThru = (b & 1) != 0;
+            ins.sxxSnap = (b & 2) != 0;   // (songs from before v1.01: off, so they play as they did)
         }
     if (version >= 37 && ! in.isExhausted())
         for (auto& ins : s.instruments)

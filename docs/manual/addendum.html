@@ -95,6 +95,13 @@ kbd, code { font: 600 0.88em var(--mono); background: var(--soft); border: 1px s
   <!-- ENTRIES (newest first). Each: <section class="entry"><h2>…</h2><p class="when">build / date</p>
        <h3>…</h3><p class="where">Manual: section</p> … </section> -->
   <section class="entry">
+    <h2>Sxx parts snap to the hits</h2>
+    <p class="when">v1.01.0 &middot; 29 November 2026</p>
+    <p class="where">Manual: The sample editor &rarr; SXX PARTS</p>
+    <p>With no slices, <b>S00&ndash;S3F</b> used to be exact equal cuts of START to END, so on a break that isn't perfectly on the grid they cut into the hits. Now each part starts on the <b>drum hit nearest its cut</b> (within a quarter of a part), and the tags on the waveform move to show it. S00 stays at START, and where there's no hit near a cut the part stays on the cut.</p>
+    <p>It's <b>SNAP TO HITS</b> in the SXX PARTS menu (click an S tag, or the waveform's right-click menu): on for new samples. Songs from before keep it off, so they play exactly as they did; turn it on there if you want it.</p>
+  </section>
+  <section class="entry">
     <h2>Sample editor: START / END and LOOP handles named; PLAY and Space start at START</h2>
     <p class="when">v1.01.0 &middot; 29 November 2026</p>
     <p class="where">Manual: The sample editor &rarr; START and END, Loop handles</p>

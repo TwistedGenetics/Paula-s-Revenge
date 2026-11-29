@@ -306,6 +306,48 @@ struct Instrument
     bool sliceThru = false;
     InstrumentTable table;   // (v0.99) its TABLE
     int  sxxPartCount() const { return sxxParts == 32 || sxxParts == 48 || sxxParts == 64 ? sxxParts : 16; }
+    // (v1.01) SNAP TO HITS: each Sxx part starts on the drum hit nearest its equal-cut point (within a quarter of a part),
+    // not exactly on the cut - a break that isn't on the grid plays its hits whole. Part 0 stays at START.
+    bool sxxSnap = true;
+    // where Sxx part k (0..parts) starts: k = 0 START, k = parts END
+    int sxxPoint (int k) const
+    {
+        const int parts = sxxPartCount();
+        const double lo = rangeStart(), hi = rangeEnd();
+        if (k <= 0) return (int) lo;
+        if (k >= parts) return (int) hi;
+        const double part = (hi - lo) / parts;
+        const int grid = (int) (lo + std::floor (k * part));
+        if (! sxxSnap || data.empty()) return grid;
+        // a short-block loudness, and the biggest rise in it near the cut: that's the hit
+        const int blk = 64;
+        const int from = std::max ((int) lo + blk, grid - (int) (part * 0.25)), to = std::min ((int) hi - blk, grid + (int) (part * 0.25));
+        if (to - from < blk * 2) return grid;
+        auto level = [&] (int at)
+        {
+            float s = 0.0f;
+            for (int i = at; i < at + blk; ++i)
+            {
+                float v = std::abs ((float) data[(size_t) i]);
+                if (! dataR.empty()) v = std::max (v, std::abs ((float) dataR[(size_t) i]));
+                s += v;
+            }
+            return s;
+        };
+        float prev = level (from - blk), best = 0.0f, peak = prev;
+        int bestAt = -1;
+        for (int at = from; at + blk <= to; at += blk / 2)
+        {
+            const float e = level (at);
+            peak = std::max (peak, e);
+            const float rise = e - prev;
+            if (rise > best) { best = rise; bestAt = at; }
+            prev = e;
+        }
+        // only a real hit (a clear jump); and start just before it, so its attack isn't cut
+        if (bestAt < 0 || best < peak * 0.35f) return grid;
+        return std::max ((int) lo, bestAt - blk / 2);
+    }
     bool layered() const { return layerFrom >= 0 && layerTrack >= 0 && layerFrom != layerTrack; }
     int  bendRange = 2;                     // semitones, to match the synth's pitch bend range
     AutoTarget knobs[kInstrumentKnobs];     // its own knobs (L, Q, H, W); target is this instrument
