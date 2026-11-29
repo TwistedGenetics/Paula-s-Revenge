@@ -3074,6 +3074,24 @@ static void testRangeCentsSync()
     std::printf ("a loop past END: cut %.6f, without END %.2f\n", cut, full);
     CHECK (cut < 1e-6 && full > 10.0);
     CHECK (s.instruments[0].rangeStart() == 5000 && s.instruments[0].rangeEnd() == 20000 && s.instruments[0].hasRange());
+    // a note played on the keys (the sample editor, MIDI) starts at START too
+    {
+        Song k; k.numTracks = 8; k.instruments[0] = make();
+        auto jamEnergy = [&] ()
+        {
+            Player p; p.setSampleRate (48000); p.setSong (&k);
+            p.jamNoteOn (37, 0, 127);
+            std::vector<float> L (24000), R (24000);
+            p.render (L.data(), R.data(), 24000);
+            double e = 0; for (float v : L) e += v * v;
+            return e;
+        };
+        const double jamWhole = jamEnergy();
+        k.instruments[0].playStart = 5000; k.instruments[0].playEnd = 15000;
+        const double jamInside = jamEnergy();
+        std::printf ("keys: whole %.2f, START / END %.6f\n", jamWhole, jamInside);
+        CHECK (jamWhole > 10.0 && jamInside < 1e-6);
+    }
 
     // FINE in cents, BEAT SYNC
     Song t; t.numTracks = 8; t.tempo = 125; t.speed = 6;

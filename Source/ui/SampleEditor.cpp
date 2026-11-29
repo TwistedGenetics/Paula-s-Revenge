@@ -477,9 +477,14 @@ void SampleEditor::play (bool selectionOnly)
     if (selectionOnly && hasSel()) { start = selA; end = selB; }
     else if (! selectionOnly)
     {
+        // from START (or the cursor, when it's between START and END) to END, as a note plays it
         start = hasSel() ? selA : cursor;
         if (start >= length()) start = 0;
-        if (in.isLooped() && loop) { /* play from start, loop the sample's own loop */ }
+        if (! hasSel())
+        {
+            if (start <= in.rangeStart() || start >= in.rangeEnd()) start = in.rangeStart();
+            end = in.rangeEnd() >= length() ? -1 : in.rangeEnd();
+        }
     }
     if (! selectionOnly && loop && in.isLooped())
     {
