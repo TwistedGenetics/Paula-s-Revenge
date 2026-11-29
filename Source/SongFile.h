@@ -10,6 +10,8 @@ namespace prv
 // Native song file (.prv): our own compact binary format, gzip-compressed
 juce::MemoryBlock writeSong (const Song& song);
 bool readSong (const void* data, size_t size, Song& out, juce::String& error);
+// (PR-SW-001) the same with a limit on how far the file may unpack (readSong: 5 GiB; tests use small limits)
+bool readSongLimited (const void* data, size_t size, Song& out, juce::String& error, uint64_t maxUnpacked);
 
 // ---- instrument files (.prvi, v0.74): one instrument with everything that goes with it - its sample or synth
 // (a VST / AU's state too), EQ, its three inserts, its MACRO knobs, phrases, slices, chords - written as a song

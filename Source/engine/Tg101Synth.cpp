@@ -124,9 +124,6 @@ Tg101Synth::Tg101Synth()
     const auto& ps = tg101Params();
     for (int i = 0; i < tg101::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
     base = p;
-    events.reserve (256);
-    held.reserve (32);
-    latched.reserve (32);
 }
 
 void Tg101Synth::prepare (double sampleRate, int)
@@ -141,9 +138,8 @@ void Tg101Synth::setValues (const std::vector<float>& v) { for (size_t i = 0; i 
 void Tg101Synth::update (const Instrument& in)
 {
     bendRange = std::clamp (in.bendRange, 1, 48);
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;
 }
 
@@ -153,10 +149,10 @@ void Tg101Synth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void Tg101Synth::noteOn (int note, int v, int offset) { if (events.size() < 1024) events.push_back ({ offset, v > 0 ? 0 : 1, note, v }); }
-void Tg101Synth::noteOff (int note, int offset)       { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void Tg101Synth::allNotesOff (int offset)             { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void Tg101Synth::pitchBend (int v, int offset)        { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void Tg101Synth::noteOn (int note, int v, int offset) { events.push_back ({ offset, v > 0 ? 0 : 1, note, v }); }
+void Tg101Synth::noteOff (int note, int offset)       { events.push_back ({ offset, 1, note, 0 }); }
+void Tg101Synth::allNotesOff (int offset)             { events.push_back ({ offset, 2, 0, 0 }); }
+void Tg101Synth::pitchBend (int v, int offset)        { events.push_back ({ offset, 3, v, 0 }); }
 
 float Tg101Synth::noise()
 {
@@ -199,13 +195,13 @@ void Tg101Synth::handle (const Event& e)
         case 0:
         {
             const bool wasEmpty = held.empty();
-            held.erase (std::remove (held.begin(), held.end(), e.note), held.end());
+            held.remove (e.note);
             held.push_back (e.note);
             vel = std::clamp (e.vel, 1, 127) / 127.0f;
             if (hold)
             {
                 if (wasEmpty) latched.clear();   // (a fresh chord replaces the one held)
-                if (std::find (latched.begin(), latched.end(), e.note) == latched.end()) latched.push_back (e.note);
+                if (! latched.contains (e.note)) latched.push_back (e.note);
             }
             if (arp)
             {
@@ -216,7 +212,7 @@ void Tg101Synth::handle (const Event& e)
         }
         case 1:
         {
-            held.erase (std::remove (held.begin(), held.end(), e.note), held.end());
+            held.remove (e.note);
             if (arp) break;
             if (e.note != playing) break;
             if (! held.empty()) play (held.back(), true);   // (back to the key still down: legato)
@@ -252,7 +248,7 @@ void Tg101Synth::render (float* left, float* right, int n)
 void Tg101Synth::renderHi (float* dst, int n)
 {
     using namespace tg101;
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     // (the settings, once a block)
     static const float rangeSemis[4] = { -12, 0, 12, 24 };

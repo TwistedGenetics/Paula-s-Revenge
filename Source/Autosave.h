@@ -9,6 +9,7 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 #include "SongFile.h"
+#include "AutosaveFile.h"
 
 namespace prv
 {
@@ -63,21 +64,15 @@ public:
         busy = true;
         worker = std::thread ([this, copy, from]
         {
-            const auto data = writeSong (*copy);
-            const auto tmp = folder().getChildFile ("autosave.tmp");
-            if (tmp.replaceWithData (data.getData(), data.getSize()))
-            {
-                if (songFile().existsAsFile()) songFile().copyFileTo (olderFile());
-                tmp.moveFileTo (songFile());
-                infoFile().replaceWithText (from);
-                ++saves;
-            }
+            if (writeAutosave (*copy, from, folder())) ++saves; else ++failed;
             busy = false;
         });
         return true;
     }
     void waitForIt() { if (worker.joinable()) worker.join(); }
     int savesMade() const { return saves.load(); }
+    int savesFailed() const { return failed.load(); }   // (PR-SW-004) failed writes (diagnostics)
+
 
 private:
     PaulaProcessor& proc;
@@ -85,6 +80,6 @@ private:
     double lastSave = 0;
     std::thread worker;
     std::atomic<bool> busy { false };
-    std::atomic<int> saves { 0 };
+    std::atomic<int> saves { 0 }, failed { 0 };
 };
 } // namespace prv

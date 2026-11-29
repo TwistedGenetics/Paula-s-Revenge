@@ -1,4 +1,5 @@
 // Paula's Revenge - the mixer
+#include "Numeric.h"
 #include "Mixer.h"
 #include <algorithm>
 #include <cmath>
@@ -149,6 +150,9 @@ void MixerEngine::setAutomation (int slot, int param, float v)
 
 void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R, int n, double bpm)
 {
+    // (NEW-003 / PR-AUD-015) nothing non-finite goes into an effect; an effect that makes it is reset (its state is lost
+    // anyway) and its output silenced for that block
+    if (containNonFinite (L, R, n) > 0) nonFiniteEvents.fetch_add (1, std::memory_order_relaxed);
     for (int k = 0; k < kInserts; ++k)
     {
         const FxSlot& s = slots[k];
@@ -187,6 +191,11 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
                 fx[first + k]->process (L, R, n, p, bpm);
             }
             else fx[first + k]->process (L, R, n, s.p, bpm);
+            if (containNonFinite (L, R, n) > 0)
+            {
+                fx[first + k]->reset();
+                nonFiniteEvents.fetch_add (1, std::memory_order_relaxed);
+            }
         }
     }
 }

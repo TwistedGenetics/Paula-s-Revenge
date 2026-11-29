@@ -37,3 +37,36 @@ AUD-010, AUD-012, AUD-032, DSP-001, DSP-026, DSP-047, NEW-001; new finding NEW-0
   Findings summarised in DSP_LAB.md.
 - CTest: `lab.smoke`, `lab.calibrate` (label `lab`).
 - **Compatibility:** new test target and tools only; no product code changed.
+
+## 3. G2, part 1: event queues, NaN/Inf containment, allocation-free update(), song files, autosave
+
+**IDs fixed:** PR-AUD-004, -005, -006, -007, -010, -015, -029, -030, -031; NEW-001, NEW-003; PR-SW-001, -002, -003, -004.
+
+| change | where | evidence |
+|---|---|---|
+| Fixed-capacity event queue: stable insertion sort, release priority when full | `Source/engine/EventQueue.h`; 12 synths | lab rt: steady allocations 1500 → 0 (RAVE 2248 → 0); lab events: 9 synths stuck after 1500 events → 0 |
+| Fixed key stack | `NoteStack` in EventQueue.h; Acid, Sub, Reese, Tg101 | engine `audit` unit checks |
+| Drums: time-ordered queue, panic at its offset | DrumSynth.h/.cpp | engine `audit`: panic window silent, hits around it sound; backwards-queued hits identical |
+| Compile-time tables (no first-use statics on the audio thread) | ChordTable.h (ROM/RAVE/MORPH), Grain scales, OsFilter taps | lab first-block allocations MORPH/ROM 62 → 0, RAVE 90 → 0 |
+| update() without allocation | `BuiltinStateCache` (BuiltinSynths.h) in all 12 synths | lab rt: allocations on a settings change 6-9 → 0 |
+| NaN/Inf containment | `Numeric.h`; MixerEngine::runInserts; PluginSynthImpl::render; processBlock (audio + CV) | engine `audit`: all 25 effects, NaN then Inf: output finite, still sounding |
+| Song files | SongFile.cpp: bounded unpacking + magic first; lengths bounded by remaining bytes; finite CV/ROM floats | `prv_file_test` (new): **7 failures against the snapshot's SongFile.cpp, 0 now** ([before](evidence/file_test_before.txt), [after](evidence/file_test_after.txt)) |
+| Autosave | `AutosaveFile.h` writeAutosave, used by Autosave.h | `prv_file_test` autosave cases |
+
+**Compatibility.** All 150 spectra renders (10 synths x 3 notes x 5 rates, L+R) are **byte-identical** to the
+baseline, and every block-size comparison still matches: the queue preserves the old order exactly. Song files:
+nothing written changes; damaged files load where they loaded before, with bounded memory; a cut-short sample now ends
+where the file ends instead of being zero-padded to its claimed length.
+
+**CPU.** A/B against the snapshot (same harness built on both): no measurable change; 10 interleaved runs, median
+ratios 0.92-1.06 ([evidence/ab_timing_g2.txt](evidence/ab_timing_g2.txt)). A first 4-run table suggested PAD/MORPH/ROM
+were 14-26% slower; that did not survive 10 interleaved runs on this shared VM (+/-15% noise).
+
+**A mistake caught by the tests.** My first PR-SW-002 fix evaluated "bytes remaining" and "read the length" as two
+arguments of one call, so the order was unspecified (GCC evaluated the remaining-bytes first): it read 2 samples past a
+cut-short file. The file test caught it; the length is now read first, on its own line.
+
+**New gates.** ctest `engine.audit` (label quick), `files.robustness` (labels quick, engine), `lab.gate` (labels lab,
+quick: fails if any synth or effect allocates in steady state or on a settings change, if any synth leaves notes
+sounding after dense MIDI, if block sizes change the output, or if a new effect's dry path disagrees with its reported
+latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence/ctest_g2.txt)). The app target builds.

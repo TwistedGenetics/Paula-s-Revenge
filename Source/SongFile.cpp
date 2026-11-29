@@ -96,6 +96,10 @@ namespace
         }
     }
 
+    // (PR-SW-003) a float from a file: finite and in range, or the default (std::clamp passes NaN through)
+    inline float finiteIn (float f, float lo, float hi, float def) { return std::isfinite (f) ? juce::jlimit (lo, hi, f) : def; }
+    // (PR-SW-001) the most a song can unpack to: 63 instruments x 16 M stereo 16-bit samples is ~4 GiB, plus the rest
+    constexpr uint64_t kMaxUnpacked = (uint64_t) 5 << 30;
     float readFloat (juce::InputStream& in, float lo, float hi, float def)
     {
         const float f = in.readFloatBigEndian();
@@ -699,12 +703,28 @@ static void readStrip (juce::MemoryInputStream& in, ChannelStrip& c, int version
     for (int k = 0; k < kSends; ++k) { c.send[k] = readFloat (in, 0.0f, 1.0f, 0.0f); c.sendPre[k] = in.readByte() != 0; }
 }
 
-bool readSong (const void* data, size_t size, Song& out, juce::String& error)
+bool readSong (const void* data, size_t size, Song& out, juce::String& error) { return readSongLimited (data, size, out, error, kMaxUnpacked); }
+
+bool readSongLimited (const void* data, size_t size, Song& out, juce::String& error, uint64_t maxUnpacked)
 {
     juce::MemoryInputStream packed (data, size, false);
     juce::GZIPDecompressorInputStream gz (packed);
     juce::MemoryBlock rawBlock;
-    gz.readIntoMemoryBlock (rawBlock);
+    // (PR-SW-001) unpacked in pieces, the header checked first, and never past kMaxUnpacked: a small damaged or hostile
+    // file can't make it allocate without limit (the old readIntoMemoryBlock unpacked everything first)
+    {
+        char head[4] {};
+        if (gz.read (head, 4) != 4 || (uint32_t) juce::ByteOrder::bigEndianInt (head) != kMagic) { error = "Not a Paula's Revenge song file."; return false; }
+        rawBlock.append (head, 4);
+        juce::HeapBlock<char> piece (1 << 16);
+        for (;;)
+        {
+            const int got = gz.read (piece.get(), 1 << 16);
+            if (got <= 0) break;
+            if ((uint64_t) rawBlock.getSize() + (uint64_t) got > maxUnpacked) { error = "This song file is damaged (it unpacks to more than any song can be)."; return false; }
+            rawBlock.append (piece.get(), (size_t) got);
+        }
+    }
     juce::MemoryInputStream in (rawBlock, false);
 
     if (rawBlock.getSize() < 16 || (uint32_t) in.readIntBigEndian() != kMagic) { error = "Not a Paula's Revenge song file."; return false; }
@@ -751,13 +771,17 @@ bool readSong (const void* data, size_t size, Song& out, juce::String& error)
         ins.transpose = juce::jlimit (-48, 48, (int) (int8_t) in.readByte());
         ins.loopStart = in.readIntBigEndian();
         ins.loopLength = in.readIntBigEndian();
-        const int len = juce::jlimit (0, 1 << 24, in.readIntBigEndian());
+        // (PR-SW-002) a length is only believed as far as the file still has the bytes for it: a damaged length can't
+        // allocate more than the file holds (a cut-short file still loads, as before, with what's there)
+        const int claimed = juce::jlimit (0, 1 << 24, in.readIntBigEndian());   // (read first: then what's left after it)
+        const int len = (int) std::min<juce::int64> (claimed, in.getNumBytesRemaining() / 2);
         ins.data.resize ((size_t) len);
         for (auto& v : ins.data) v = in.readShortBigEndian();
         if (version >= 2 && in.readByte() != 0)
         {
-            ins.dataR.resize ((size_t) len);
+            ins.dataR.resize ((size_t) std::min<juce::int64> (len, in.getNumBytesRemaining() / 2));
             for (auto& v : ins.dataR) v = in.readShortBigEndian();
+            ins.dataR.resize (ins.data.size());   // (the two sides always the same length, as before: a cut-short right side is padded)
         }
         if (! ins.isLooped()) { ins.loopStart = 0; ins.loopLength = 0; }
     }
@@ -969,11 +993,15 @@ bool readSong (const void* data, size_t size, Song& out, juce::String& error)
                 const int i = (int) (uint8_t) in.readByte();
                 int o[5];
                 for (auto& x : o) x = (int) (int8_t) in.readByte();
-                const float fs = in.readFloat(), gv = in.readFloat();
+                const float fs = finiteIn (in.readFloat(), 1.0f, 20.0f, 10.0f), gv = finiteIn (in.readFloat(), 0.5f, 12.0f, 5.0f);   // (PR-SW-003)
                 auto mapName = readStr (in);
                 const int pts = (int) (uint16_t) in.readShortBigEndian();
                 std::vector<float> mn, mv;
-                for (int k = 0; k < pts && ! in.isExhausted(); ++k) { mn.push_back (in.readFloat()); mv.push_back (in.readFloat()); }
+                for (int k = 0; k < pts && ! in.isExhausted(); ++k)
+                {
+                    const float a = in.readFloat(), b = in.readFloat();
+                    if (std::isfinite (a) && std::isfinite (b)) { mn.push_back (std::clamp (a, -24.0f, 151.0f)); mv.push_back (std::clamp (b, -12.0f, 12.0f)); }   // (PR-SW-003)
+                }
                 if (i >= kMaxInstruments) continue;
                 auto& ins = s.instruments[(size_t) i];
                 ins.cvOut = true; ins.plugin = true; ins.pluginKey = "CV:";
@@ -983,7 +1011,7 @@ bool readSong (const void* data, size_t size, Song& out, juce::String& error)
                 ins.cvFullScale = std::clamp (fs, 1.0f, 20.0f); ins.cvGateVolts = std::clamp (gv, 0.5f, 12.0f);
                 ins.cvMapName = mapName; ins.cvMapNotes = mn; ins.cvMapVolts = mv;
             }
-            s.cvFullScale = std::clamp (in.readFloat(), 1.0f, 20.0f);
+            s.cvFullScale = finiteIn (in.readFloat(), 1.0f, 20.0f, 10.0f);   // (PR-SW-003: clamp passes NaN through)
             for (auto& c : s.cvSources)
             {
                 if (in.isExhausted()) break;
@@ -993,8 +1021,12 @@ bool readSong (const void* data, size_t size, Song& out, juce::String& error)
                 c.shape = std::clamp ((int) (uint8_t) in.readByte(), 0, 4);
                 c.track = std::clamp ((int) (uint8_t) in.readByte(), 0, kMaxTracks - 1);
                 c.knob = std::clamp ((int) (uint8_t) in.readByte(), 0, 1);
-                c.volts = in.readFloat(); c.low = in.readFloat(); c.beats = in.readFloat();
-                c.attack = in.readFloat(); c.decay = in.readFloat(); c.sustain = in.readFloat(); c.release = in.readFloat();
+                // (PR-SW-003) every value finite and in its range (+/-12 V covers every interface)
+                const CvSource d;
+                c.volts = finiteIn (in.readFloat(), -12.0f, 12.0f, d.volts); c.low = finiteIn (in.readFloat(), -12.0f, 12.0f, d.low);
+                c.beats = finiteIn (in.readFloat(), 0.25f, 64.0f, d.beats);
+                c.attack = finiteIn (in.readFloat(), 0.0f, 60.0f, d.attack); c.decay = finiteIn (in.readFloat(), 0.0f, 60.0f, d.decay);
+                c.sustain = finiteIn (in.readFloat(), 0.0f, 1.0f, d.sustain); c.release = finiteIn (in.readFloat(), 0.0f, 60.0f, d.release);
             }
         }
         if (version >= 20 && ! in.isExhausted())
@@ -1223,13 +1255,13 @@ bool readSong (const void* data, size_t size, Song& out, juce::String& error)
                     z.name = readStr (in);
                     z.tone = juce::jlimit (0, kRomTones - 1, (int) (uint8_t) in.readByte());
                     z.root = juce::jlimit (0, 127, (int) (uint8_t) in.readByte());
-                    z.rootCents = in.readFloatBigEndian();
+                    z.rootCents = finiteIn (in.readFloatBigEndian(), -1200.0f, 1200.0f, 0.0f);   // (PR-SW-003)
                     z.lo = (int) (uint8_t) in.readByte(); z.hi = (int) (uint8_t) in.readByte();
                     z.rate = in.readDoubleBigEndian();
                     z.loopStart = in.readIntBigEndian(); z.loopEnd = in.readIntBigEndian();
                     const int len = in.readIntBigEndian();
                     if (len < 0 || len > (1 << 26)) { error = "This song's ROM samples are damaged."; return false; }
-                    z.data.resize ((size_t) len);
+                    z.data.resize ((size_t) std::min<juce::int64> (len, in.getNumBytesRemaining() / 2));   // (PR-SW-002)
                     for (auto& x : z.data) x = in.readShortBigEndian();
                     if (! (z.rate > 100 && z.rate < 1.0e6)) z.rate = 44100;
                     b->zones.push_back (std::move (z));

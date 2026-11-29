@@ -6,6 +6,9 @@
 // Plays through the synth rack like SUB (pluginKey "SYN:ROM"); its samples are the instrument's `rom` bank.
 #pragma once
 
+#include "EventQueue.h"
+#include "BuiltinSynths.h"
+
 #include "PluginSynth.h"
 #include "RomBank.h"
 #include "MorphFilter.h"
@@ -52,13 +55,13 @@ public:
 
 private:
     struct Event { int offset; int type; int note; int vel; };
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<float, rom::Count> p {};
     std::array<float, rom::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
   private:
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     std::shared_ptr<const RomBank> bank;
     double sr = 48000.0;
     struct Tone { const RomZone* zone = nullptr; double pos = 0; bool done = true; };

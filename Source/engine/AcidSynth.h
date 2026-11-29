@@ -12,6 +12,9 @@
 // Plays through the synth rack like SUB (pluginKey "SYN:ACID").
 #pragma once
 
+#include "EventQueue.h"
+#include "BuiltinSynths.h"
+
 #include "PluginSynth.h"
 #include "Oversample.h"
 #include <array>
@@ -65,20 +68,20 @@ public:
 private:
     struct Event { int offset; int type; int note; int vel; int line = -1; };
     int lineVol = -1;   // (v0.86) the next notes' line: a Cxx (1), none (0), played live (-1)
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<float, acid::Count> p {};
     std::array<float, acid::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
   private:
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0 * kOs, outSr = 48000.0;   // (sr: the voice's own rate, 4x the song's)
     static constexpr int kChunk = 128;
     std::array<float, kChunk * kOs> hi {};
     Decimator dec;
     void renderHi (float* out, int n);
     // the one voice
-    std::vector<int> held;            // keys down, oldest first
+    NoteStack held;            // keys down, oldest first
     bool gate = false;
     int  key = -1;
     float pitch = 48, target = 48;    // semitones (MIDI)

@@ -1,4 +1,5 @@
 // Paula's Revenge - ROM (see RomSynth.h)
+#include "ChordTable.h"
 #include "RomSynth.h"
 #include "BuiltinSynths.h"
 #include <algorithm>
@@ -9,12 +10,7 @@ namespace prv
 namespace
 {
     constexpr double kTwoPi = 6.283185307179586;
-    const std::vector<int>& chordOf (int c)
-    {
-        static const std::vector<int> chords[] = { { 0 }, { 0, 3, 7 }, { 0, 4, 7 }, { 0, 3, 7, 10 }, { 0, 4, 7, 11 },
-                                                   { 0, 7, 12 }, { 0, 5, 7 }, { 0, 12 } };
-        return chords[std::clamp (c, 0, 7)];
-    }
+    inline const ChordShape& chordOf (int c) { return chordShape (c); }   // (ChordTable.h)
 }
 
 const std::vector<SynthParam>& romParams()
@@ -93,9 +89,8 @@ void RomSynth::update (const Instrument& in)
 {
     bendRange = std::clamp (in.bendRange, 1, 48);
     setBank (in.rom);
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;   // (what an envelope goes back to when it lets go)
 }
 
@@ -105,10 +100,10 @@ void RomSynth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void RomSynth::noteOn (int note, int vel, int offset) { if (events.size() < 1024) events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
-void RomSynth::noteOff (int note, int offset)         { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void RomSynth::allNotesOff (int offset)               { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void RomSynth::pitchBend (int v, int offset)          { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void RomSynth::noteOn (int note, int vel, int offset) { events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
+void RomSynth::noteOff (int note, int offset)         { events.push_back ({ offset, 1, note, 0 }); }
+void RomSynth::allNotesOff (int offset)               { events.push_back ({ offset, 2, 0, 0 }); }
+void RomSynth::pitchBend (int v, int offset)          { events.push_back ({ offset, 3, v, 0 }); }
 
 float RomSynth::morphOf (int i) const { return i >= 0 && i < kVoices ? voices[i].morphNow : 0.0f; }
 
@@ -260,7 +255,7 @@ void RomSynth::renderVoice (Voice& v, float& outL, float& outR)
 
 void RomSynth::render (float* left, float* right, int n)
 {
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     const float chorus = p[rom::Chorus] * 0.01f, echo = p[rom::Echo] * 0.01f;
     const float level = p[rom::Level] * 0.01f;

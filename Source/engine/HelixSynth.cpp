@@ -1,4 +1,5 @@
 // Paula's Revenge - HELIX built in (see HelixSynth.h)
+#include "EventQueue.h"
 #include "HelixSynth.h"
 #include "BuiltinSynths.h"
 #include "Song.h"
@@ -211,19 +212,19 @@ struct HelixSynth::Impl
 {
     helix::Engine engine;
     std::unique_ptr<helix::TableLibrary> library;
-    std::vector<helix::MidiMsg> events;
+    EventQueue<helix::MidiMsg> events;   // (EventQueue.h)
     std::vector<float> values, base, applied;
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     int presetNow = -1;
     int tableNow[2] { -1, -1 };
     // (v1.01) your own wavetables: "path:<wav>" or "dir:<folder of single cycles>" in place of OSC A / B's built-in one
     std::string userId[2], userNow[2];
     helix::Transport transport;
-    Impl() { library = std::make_unique<helix::TableLibrary> (engine); events.reserve (512); transport.valid = true; transport.playing = true; }
+    Impl() { library = std::make_unique<helix::TableLibrary> (engine); transport.valid = true; transport.playing = true; }
 
     void push (int offset, uint8_t a, uint8_t b, uint8_t c)
     {
-        if (events.size() < 1024) events.push_back (helix::MidiMsg::make (std::max (0, offset), a, b, c));
+        events.push_back (helix::MidiMsg::make (std::max (0, offset), a, b, c));
     }
     void apply()
     {
@@ -320,18 +321,17 @@ void HelixSynth::setValues (const std::vector<float>& v)
 
 void HelixSynth::update (const Instrument& in)
 {
-    if (in.pluginState == d->lastState) return;
-    d->lastState = in.pluginState;
+    if (! d->stateCache.changed (in)) return;   // (NEW-001)
     d->userId[0] = builtinText (in, kHelixTableA);
     d->userId[1] = builtinText (in, kHelixTableB);
-    setValues (readBuiltinState (in));
+    setValues (d->stateCache.values());
 }
 
 void HelixSynth::updateSong (const Song& s) { d->transport.bpm = (double) s.tempo * 6.0 / std::max (1, s.speed); }
 
 void HelixSynth::render (float* left, float* right, int n)
 {
-    std::stable_sort (d->events.begin(), d->events.end(), [] (const helix::MidiMsg& a, const helix::MidiMsg& b) { return a.offset < b.offset; });
+    d->events.sortByOffset();
     // (events past this block wait for the next)
     size_t k = 0;
     while (k < d->events.size() && d->events[k].offset < n) ++k;

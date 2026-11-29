@@ -15,8 +15,8 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **3**.
 
 | Status | Count |
 |---|---|
-| FIXED | 4 |
-| OPEN | 120 |
+| FIXED | 19 |
+| OPEN | 105 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -27,18 +27,18 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-001](#pr-aud-001) | Blocking audio callback spinlock | H | CONFIRMED | G2 | OPEN |
 | [PR-AUD-002](#pr-aud-002) | Callback heap allocation | H | CONFIRMED | G2 | OPEN |
 | [PR-AUD-003](#pr-aud-003) | Acid post-decimation protection | H | CONFIRMED-MEASURE | G4 | OPEN |
-| [PR-AUD-004](#pr-aud-004) | Acid MIDI capacity mismatch | H | CONFIRMED | G2 | OPEN |
-| [PR-AUD-005](#pr-aud-005) | Acid held-note storage | M | CONFIRMED | G2 | OPEN |
-| [PR-AUD-006](#pr-aud-006) | Acid stable sort | H | CONFIRMED | G2 | OPEN |
-| [PR-AUD-007](#pr-aud-007) | Lazy FIR initialization | M | PARTIAL | G2 | OPEN |
+| [PR-AUD-004](#pr-aud-004) | Acid MIDI capacity mismatch | H | CONFIRMED | G2 | FIXED |
+| [PR-AUD-005](#pr-aud-005) | Acid held-note storage | M | CONFIRMED | G2 | FIXED |
+| [PR-AUD-006](#pr-aud-006) | Acid stable sort | H | CONFIRMED | G2 | FIXED |
+| [PR-AUD-007](#pr-aud-007) | Lazy FIR initialization | M | PARTIAL | G2 | FIXED |
 | [PR-AUD-008](#pr-aud-008) | Latency clamping | M | CONFIRMED | G3 | OPEN |
 | [PR-AUD-009](#pr-aud-009) | External MIDI buffer growth | M | CONFIRMED | G2 | OPEN |
-| [PR-AUD-010](#pr-aud-010) | Shared MIDI infrastructure | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-010](#pr-aud-010) | Shared MIDI infrastructure | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-011](#pr-aud-011) | Studio FIR shift-register cost | M | CONFIRMED-MEASURE | G5 | OPEN |
 | [PR-AUD-012](#pr-aud-012) | PhatCrusher latency reporting | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-013](#pr-aud-013) | Return-bus compensation | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-014](#pr-aud-014) | Future-block MIDI events | H | NOT-REPRODUCED | G3 | OPEN |
-| [PR-AUD-015](#pr-aud-015) | Final numerical containment | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-015](#pr-aud-015) | Final numerical containment | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-016](#pr-aud-016) | Serialization under lock | H | CONFIRMED | G2 | OPEN |
 | [PR-AUD-017](#pr-aud-017) | Recorder lifecycle allocation | H | NEEDS-RUNTIME | G2 | OPEN |
 | [PR-AUD-018](#pr-aud-018) | Project replacement lock | H | CONFIRMED | G2 | OPEN |
@@ -52,9 +52,9 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-026](#pr-aud-026) | Crafty buffered event latency | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-027](#pr-aud-027) | Helix wavetable lifecycle | H | CONFIRMED | G2 | OPEN |
 | [PR-AUD-028](#pr-aud-028) | Helix playing flag | M | CONFIRMED | G3 | OPEN |
-| [PR-AUD-029](#pr-aud-029) | Granular static scale vectors | M | CONFIRMED | G2 | OPEN |
-| [PR-AUD-030](#pr-aud-030) | Drum event ordering | H | NOT-REPRODUCED | G2 | OPEN |
-| [PR-AUD-031](#pr-aud-031) | Drum panic timing | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-029](#pr-aud-029) | Granular static scale vectors | M | CONFIRMED | G2 | FIXED |
+| [PR-AUD-030](#pr-aud-030) | Drum event ordering | H | NOT-REPRODUCED | G2 | FIXED |
+| [PR-AUD-031](#pr-aud-031) | Drum panic timing | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-032](#pr-aud-032) | Drum decimator latency | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-033](#pr-aud-033) | Choppage MIDI overflow | H | CONFIRMED | G2 | OPEN |
 | [PR-AUD-034](#pr-aud-034) | Choppage concurrent session access | H | NEEDS-RUNTIME | G2 | OPEN |
@@ -113,10 +113,10 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-DSP-053](#pr-dsp-053) | Rotary model validation | L | CONFIRMED-MEASURE | G6 | OPEN |
 | [PR-DSP-054](#pr-dsp-054) | AutoFilter modulation | M | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-055](#pr-dsp-055) | Dimension mono compatibility | M | CONFIRMED-MEASURE | G4 | OPEN |
-| [PR-SW-001](#pr-sw-001) | Unbounded project decompression | H | CONFIRMED | G2 | OPEN |
-| [PR-SW-002](#pr-sw-002) | Sample payload validation | H | CONFIRMED | G2 | OPEN |
-| [PR-SW-003](#pr-sw-003) | Floating-point deserialization | H | CONFIRMED | G2 | OPEN |
-| [PR-SW-004](#pr-sw-004) | Autosave success reporting | H | CONFIRMED | G2 | OPEN |
+| [PR-SW-001](#pr-sw-001) | Unbounded project decompression | H | CONFIRMED | G2 | FIXED |
+| [PR-SW-002](#pr-sw-002) | Sample payload validation | H | CONFIRMED | G2 | FIXED |
+| [PR-SW-003](#pr-sw-003) | Floating-point deserialization | H | CONFIRMED | G2 | FIXED |
+| [PR-SW-004](#pr-sw-004) | Autosave success reporting | H | CONFIRMED | G2 | FIXED |
 | [PR-SW-005](#pr-sw-005) | Unlocked project snapshot | H | NEEDS-RUNTIME | G2 | OPEN |
 | [PR-SW-006](#pr-sw-006) | Radio worker lifetime | H | CONFIRMED | G2 | OPEN |
 | [PR-SW-007](#pr-sw-007) | Crafty shared scratch | H | CONFIRMED | G2 | OPEN |
@@ -145,9 +145,9 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-PERF-016](#pr-perf-016) | Multicore feasibility | L | CONFIRMED-MEASURE | G5 | OPEN |
 | [PR-PERF-017](#pr-perf-017) | Helix/Crafty parameter scans | M | CONFIRMED | G5 | OPEN |
 | [PR-PERF-018](#pr-perf-018) | Tremolo invariant denominator | L | CONFIRMED | G5 | OPEN |
-| [NEW-001](#new-001) | Synth update() allocates on the audio thread | H | CONFIRMED | G2 | OPEN |
+| [NEW-001](#new-001) | Synth update() allocates on the audio thread | H | CONFIRMED | G2 | FIXED |
 | [NEW-002](#new-002) | Second always-true assertion | H | CONFIRMED | G1 | FIXED |
-| [NEW-003](#new-003) | One NaN/Inf sample permanently poisons most effects | H | CONFIRMED | G2 | OPEN |
+| [NEW-003](#new-003) | One NaN/Inf sample permanently poisons most effects | H | CONFIRMED | G2 | FIXED |
 
 ## PR-AUD-001
 
@@ -175,35 +175,39 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-004
 
-**Acid MIDI capacity mismatch** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Acid MIDI capacity mismatch** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/AcidSynth.cpp:94,138-141`
 - **Evidence:** events.reserve(256) but pushes allowed up to 1024 -> vector can reallocate on the audio thread above 256 queued events.
 - **Plan:** Shared fixed-capacity event queue (see AUD-010).
+- **Fix:** Fixed with PR-AUD-010 (fixed capacity: no reserve/cap mismatch).
 
 ## PR-AUD-005
 
-**Acid held-note storage** · priority M · CONFIRMED · gate G2 · **OPEN**
+**Acid held-note storage** · priority M · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/AcidSynth.cpp:95,193-205`
 - **Evidence:** held.reserve(32); notes are unique (erase-then-push) so at most 128 entries, but anything past 32 reallocates on the audio thread.
 - **Plan:** Fixed array of 128 note slots (allocation-free, same order semantics). Test: hold 40 notes, release in random order, zero allocations, same output as before.
+- **Fix:** NoteStack (EventQueue.h): fixed 128-entry key stack replaces the std::vector held lists in Acid, Sub, Reese, Tg101 (and Tg101's latched chord). Unit checks in the engine `audit` group; output bit-identical (spectra).
 
 ## PR-AUD-006
 
-**Acid stable sort** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Acid stable sort** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/AcidSynth.cpp:219 renderHi`
 - **Evidence:** std::stable_sort may call operator new (temporary buffer) - libstdc++/libc++ both do for n>~15. Called every chunk on the audio thread.
 - **Plan:** Allocation-free stable insertion sort in the shared queue (events arrive almost sorted: O(n)).
+- **Fix:** Fixed with PR-AUD-010 (allocation-free stable insertion sort; lab: 0 allocations).
 
 ## PR-AUD-007
 
-**Lazy FIR initialization** · priority M · PARTIAL · gate G2 · **OPEN**
+**Lazy FIR initialization** · priority M · PARTIAL · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/Oversample.h:21-43 OsFilter::taps()`
 - **Evidence:** Function-local static: first call computes 96 Kaiser taps (Bessel series) on whichever thread calls first - usually the audio thread on the first note - and takes the static-init guard. std::array: no heap allocation (that part of the observation does not hold).
 - **Plan:** Compute at static-initialisation time (namespace-scope constant initialised at load) so the audio thread never runs it. Test: taps identical bit-for-bit.
+- **Fix:** OsFilter taps are a namespace-scope constant computed when the program loads (kOsFilterTaps), not on first use on the audio thread. Lab: taps and every oversample measurement unchanged; spectra bit-identical.
 
 ## PR-AUD-008
 
@@ -223,11 +227,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-010
 
-**Shared MIDI infrastructure** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Shared MIDI infrastructure** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `BuiltinSynths.cpp (Sub/Granular...), ReeseSynth.cpp, Tg101Synth.cpp, DrumSynth.cpp, RomSynth.cpp, PadSynth, RaveSynth, MorphSynth, CraftySynth.cpp:197-201, HelixSynth.cpp:222`
 - **Evidence:** MEASURED (lab rt/events): 1 heap allocation per block in steady state in 10 synths (RAVE 1.5/block); with 1500 note-ons/offs in a block 9 synths are still sounding 4 s later (64: none). Every built-in synth repeats `events.reserve(256)` + `if (events.size() < 1024) push_back` + std::stable_sort. Root cause of AUD-004/006 and the same pattern in ~10 synths. Overflow silently drops events, including note-offs (stuck notes).
 - **Plan:** One header `EventQueue<T, Cap>`: fixed array, allocation-free stable insertion, release-priority overflow (a note-off/all-off replaces the newest note-on when full), drop counter. Migrate every synth; test each synth at capacity, equal offsets and block edges.
+- **Fix:** Source/engine/EventQueue.h: EventQueue<T, 1024> (fixed array, stable insertion sort, release-priority overflow, drop counter) replaces std::vector + reserve + std::stable_sort in all 12 built-in synths (Sub, Grain, Acid, Reese, Rave, Tg101, Pad, Morph, Rom, Crafty, Helix, Drum). Lab before/after: steady-state allocations 1500 -> 0 per 1500 blocks in every synth (RAVE 2248 -> 0); 1500 note-ons/offs in a block: 9 synths stuck -> 0, allocations -> 0. Output bit-identical: all 150 spectra renders (10 synths x 3 notes x 5 rates) and all block-size comparisons match the baseline byte for byte. Tests: engine `audit` group (queue unit checks, 11 synths x 1500 events, no stuck notes) + ctest lab.gate.
 
 ## PR-AUD-011
 
@@ -263,11 +268,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-015
 
-**Final numerical containment** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Final numerical containment** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/PluginProcessor.cpp:570-660 (after preview, monitor, radio)`
 - **Evidence:** No finite check on the final output. The Player's output stage soft-clips, but monitor input, preview, radio and hosted plug-ins are summed afterwards; one NaN from a plug-in reaches the device (and poisons recursive filters downstream).
 - **Plan:** Final containment: replace non-finite samples with 0, count them in diagnostics, reset the offending slot if it persists; also contain at the PluginEffect/PluginSynth boundary. CV buffers checked separately (voltages must stay in range). Test: injected NaN/Inf -> finite output, recovery.
+- **Fix:** Containment at the boundaries: each insert chain and effect (NEW-003), hosted plug-in instrument output (PluginSynthImpl::render), and the final output in processBlock after preview/monitor/radio (counted in nonFiniteOut), CV buffers too. Engine test as NEW-003.
 
 ## PR-AUD-016
 
@@ -375,27 +381,30 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-029
 
-**Granular static scale vectors** · priority M · CONFIRMED · gate G2 · **OPEN**
+**Granular static scale vectors** · priority M · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/BuiltinSynths.cpp:1069`
 - **Evidence:** `static const std::vector<int> scales[6]` is built (heap) the first time a grain spawns with a scale - on the audio thread.
 - **Plan:** constexpr arrays. Test: output unchanged.
+- **Fix:** Grain scales are a static constexpr table. Also the CHORD tables of ROM, RAVE, MORPH (function-local static std::vector arrays, built on first use) -> ChordTable.h constexpr, and RAVE's per-note std::vector copy -> std::array (RAVE allocated ~1.5 times per block). Lab first-block allocations: MORPH/ROM 62 -> 0, RAVE 90 -> 0.
 
 ## PR-AUD-030
 
-**Drum event ordering** · priority H · NOT-REPRODUCED · gate G2 · **OPEN**
+**Drum event ordering** · priority H · NOT-REPRODUCED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/DrumSynth.cpp:120-126`
 - **Evidence:** The queue assumes ascending offsets. Player queues in ascending chunkPos order, so current callers never produce out-of-order events.
 - **Plan:** Shared EventQueue (stable ordered insert) makes it hold by construction.
+- **Fix:** Hardened by construction: DrumSynth::render now sorts its queue (stable). Test: hits queued backwards render identically to hits queued in order.
 
 ## PR-AUD-031
 
-**Drum panic timing** · priority H · CONFIRMED · gate G3 · **OPEN**
+**Drum panic timing** · priority H · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/DrumSynth.cpp:93-96 allNotesOff`
 - **Evidence:** allNotesOff ignores its offset (fades every voice from the block start) and leaves already-queued triggers, which then fire after the panic.
 - **Plan:** Queue the panic as an event at its offset; triggers queued before it are dropped, after it kept. Test mid-block panic.
+- **Fix:** allNotesOff(offset) is queued at its offset (Event.panic) and handled in order with the hits around it. Test: hit at 0, panic at 2400, hit at 3600 -> sound before, silence between, sound after.
 
 ## PR-AUD-032
 
@@ -863,35 +872,39 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-SW-001
 
-**Unbounded project decompression** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Unbounded project decompression** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/SongFile.cpp:703-707 readSong`
 - **Evidence:** GZIPDecompressorInputStream::readIntoMemoryBlock with no limit: a small crafted file inflates to any size (memory exhaustion) before the header is checked.
 - **Plan:** Read the decompressed stream in pieces up to a cap (e.g. 2 GiB, far above any real song) and check the magic in the first bytes before reading the rest. Fuzz test.
+- **Fix:** readSong unpacks in 64 KB pieces after checking the 4-byte magic, refusing past 5 GiB (readSongLimited for tests). Before/after (Tests/FileTest.cpp, run against the snapshot's SongFile.cpp too): 8 MB-padded song under a 1 MB limit: loaded -> refused; not-a-song + 64 MB zeros: 64.8 ms (all unpacked) -> 0.01 ms. Residual: a hostile file can still make it allocate up to the 5 GiB cap.
 
 ## PR-SW-002
 
-**Sample payload validation** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Sample payload validation** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/SongFile.cpp:748-754 (instrument data), 1230-1234 (ROM zones)`
 - **Evidence:** resize(len) (up to 16 M / 64 M samples) happens before checking enough bytes remain; a truncated file allocates up to 128 MB per zone x up to 100000 zones and then reads zeros.
 - **Plan:** Check len*2 <= remaining bytes before resize; error on truncation. Test truncated/huge-length files.
+- **Fix:** Sample lengths are believed only as far as the bytes remaining (instrument data, the right side, ROM zones); a cut-short file still loads with what's there (as before), the right side padded to the left's length. Before/after: a 20 KB file claiming 16 M samples allocated 16,777,216 samples -> 10,009 max; a cut-short sample gave 1000 (700 zeros) -> 300. My first version read the remaining-bytes count before the length (argument evaluation order) and read 2 samples too many; the test caught it.
 
 ## PR-SW-003
 
-**Floating-point deserialization** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Floating-point deserialization** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/SongFile.cpp:983-995 (CV sources, CV maps) and other readFloat sites`
 - **Evidence:** CV source volts/low/beats/ADSR and CV map points are read with no finite/range check (most other floats use readFloat(in, lo, hi, def)).
 - **Plan:** Use the bounded readers; finite + calibrated CV range. Test NaN/Inf/huge values.
+- **Fix:** finiteIn() for CV sources (volts, low, beats, ADSR), CV maps (non-finite points dropped), CV full scale and gate volts (std::clamp passes NaN through), ROM root cents. Before/after: NaN volts / Inf beats -> loaded as NaN/Inf -> defaults.
 
 ## PR-SW-004
 
-**Autosave success reporting** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Autosave success reporting** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/Autosave.h:202-207`
 - **Evidence:** copyFileTo and moveFileTo results unchecked; ++saves counts a failed move as a success, and a failed move after copying leaves 'previous' == current while the new data sits in .tmp.
 - **Plan:** Check every step; keep the last good autosave; report failure. Test with a read-only folder.
+- **Fix:** AutosaveFile.h writeAutosave(): every step checked (folder, write + size check, copy to the spare, move into place, info file); the last good autosave survives any failure; failures counted (savesFailed). Tests: good saves rotate correctly; folder-is-a-file fails; a blocked replacement fails with the last good autosave intact and no .tmp left.
 
 ## PR-SW-005
 
@@ -1122,11 +1135,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## NEW-001
 
-**Synth update() allocates on the audio thread** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Synth update() allocates on the audio thread** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/Player.cpp:2066 updateSynths -> s->update(in) (every built-in synth)`
 - **Evidence:** MEASURED (lab rt): 6-9 heap allocations each time a setting changes, every synth. Player::updateSynths runs per chunk on the audio thread and calls update(in): `in.pluginState == lastState` compares a vector every chunk, and on a change `lastState = in.pluginState` (vector copy: allocation) and readBuiltinState(in) (returns a new std::vector). Every GUI knob move on a built-in synth allocates on the audio thread.
 - **Plan:** Publish parameter changes through the existing setParameter path or a preallocated per-synth value array with a change serial; no vector copies on the audio thread. Test: GUI knob change during playback -> zero audio-thread allocations.
+- **Fix:** BuiltinStateCache (BuiltinSynths.h): the settings copy and values are kept in storage made up front (8 KB / 256 values); update() no longer allocates. All 12 synths. Lab: allocations on a settings change 6-9 -> 0 in every synth.
 
 ## NEW-002
 
@@ -1139,8 +1153,9 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## NEW-003
 
-**One NaN/Inf sample permanently poisons most effects** · priority H · CONFIRMED · gate G2 · **OPEN**
+**One NaN/Inf sample permanently poisons most effects** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/StudioFx.cpp, StudioFx2.cpp, Effects.cpp (recursive state: filters, delay lines, reverbs)`
 - **Evidence:** Measured (DSP lab `numeric`): after one NaN input sample, 19 of 25 built-in effects output NaN for the rest of the run (never recover); 14 of 25 after one +Inf. Sources of such a sample: a hosted plug-in, an unstable modulation, a bad file. Combined with PR-AUD-015 (no containment), one bad sample can silence a track or the master until the song is reloaded.
 - **Plan:** Contain at the insert boundary: the mixer checks each slot's output block, replaces non-finite samples with 0 and resets that effect (its state is gone anyway); the same at plug-in boundaries and the final output. Test: lab `numeric` -> every effect recovers within one block.
+- **Fix:** Numeric.h containNonFinite (bit test: safe under any FP flags). MixerEngine::runInserts contains the input of every insert chain and the output of every effect; an effect that produces NaN/Inf is reset and counted (nonFiniteEvents). Test (engine `audit`): every built-in effect on a track insert, one NaN then one Inf in the input: output always finite and still sounding 300 blocks later (before: lab baseline, 19/25 effects NaN for good).

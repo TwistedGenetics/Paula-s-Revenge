@@ -7,6 +7,9 @@
 // ECHO and a REVERB. 12 notes at once. Plays through the synth rack like SUB (pluginKey "SYN:PAD").
 #pragma once
 
+#include "EventQueue.h"
+#include "BuiltinSynths.h"
+
 #include "PluginSynth.h"
 #include <array>
 #include <vector>
@@ -65,13 +68,13 @@ public:
 
 private:
     struct Event { int offset; int type; int note; int vel; };
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<float, pad::Count> p {};
     std::array<float, pad::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
   private:
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;
     static constexpr int kUni = 7, kVoices = 12;
     struct Svf { float ic1 = 0, ic2 = 0; };

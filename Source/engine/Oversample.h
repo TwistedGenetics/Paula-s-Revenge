@@ -18,9 +18,11 @@ constexpr int kOs = 4;
 struct OsFilter
 {
     static constexpr int kTaps = 96;
-    static const std::array<float, kTaps>& taps()
+    // (PR-AUD-007) computed once when the program loads (a namespace-scope constant, below), not on the audio thread
+    // the first time a note plays
+    static const std::array<float, kTaps>& taps();
+    static std::array<float, kTaps> design()
     {
-        static const std::array<float, kTaps> h = []
         {
             std::array<float, kTaps> t {};
             const double fc = 0.5 / kOs;   // (the output rate's half, at the high rate)
@@ -38,10 +40,11 @@ struct OsFilter
             }
             for (auto& x : t) x = (float) (x / sum);
             return t;
-        }();
-        return h;
+        }
     }
 };
+inline const std::array<float, OsFilter::kTaps> kOsFilterTaps = OsFilter::design();
+inline const std::array<float, OsFilter::kTaps>& OsFilter::taps() { return kOsFilterTaps; }
 
 class Decimator
 {

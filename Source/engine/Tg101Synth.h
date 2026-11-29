@@ -13,6 +13,9 @@
 // Not a copy of any circuit or code: our own model, tuned by ear. Plays through the synth rack ("SYN:TG101").
 #pragma once
 
+#include "EventQueue.h"
+#include "BuiltinSynths.h"
+
 #include "PluginSynth.h"
 #include "Oversample.h"
 #include <array>
@@ -75,9 +78,9 @@ public:
 
 private:
     struct Event { int offset; int type; int note; int vel; };
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<float, tg101::Count> p {}, base {};
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0 * kOs, outSr = 48000.0, songBpm = 125.0;
     static constexpr int kChunk = 128;
     std::array<float, kChunk * kOs> hi {};
@@ -87,8 +90,8 @@ private:
     void play (int note, bool legato);   // a note starts (or the arpeggio's step)
     void stop();                         // the gate closes
     // keys and the arpeggio
-    std::vector<int> held;               // keys down, oldest first
-    std::vector<int> latched;            // HOLD: the chord the arpeggio keeps playing
+    NoteStack held;               // keys down, oldest first
+    NoteStack latched;            // HOLD: the chord the arpeggio keeps playing
     int  playing = -1;                   // the note sounding
     bool gateOn = false;
     float vel = 1;

@@ -214,6 +214,28 @@ std::vector<float> readBuiltinState (const Instrument& in)
     return v;
 }
 
+bool BuiltinStateCache::changed (const Instrument& in)
+{
+    if (in.pluginState == last) return false;
+    last.assign (in.pluginState.begin(), in.pluginState.end());   // (within the room made up front)
+    const auto& ps = builtinParams (in.pluginKey);
+    vals.resize (ps.size());
+    for (size_t i = 0; i < ps.size(); ++i) vals[i] = ps[i].def;
+    const auto& st = in.pluginState;
+    if (st.size() >= 8 && std::memcmp (st.data(), "SYN1", 4) == 0)
+    {
+        uint32_t n = 0;
+        std::memcpy (&n, st.data() + 4, 4);
+        for (size_t i = 0; i < vals.size() && i < n && 8 + (i + 1) * 4 <= st.size(); ++i)
+        {
+            float f;
+            std::memcpy (&f, st.data() + 8 + i * 4, 4);
+            if (std::isfinite (f)) vals[i] = f;
+        }
+    }
+    return true;
+}
+
 namespace
 {
     // (v1.01) after the values, a built-in may keep a few words of its own ("TXT1", then key / value pairs, each a
@@ -370,8 +392,6 @@ SubSynth::SubSynth()
 {
     const auto d = builtinDefaults (kSubKey);
     for (int i = 0; i < sub::Count; ++i) p[(size_t) i] = d[(size_t) i];
-    events.reserve (256);
-    held.reserve (32);
 }
 
 void SubSynth::prepare (double sampleRate, int) { sr = sampleRate > 0 ? sampleRate : 48000.0; }
@@ -381,9 +401,8 @@ void SubSynth::setValues (const std::vector<float>& v) { for (size_t i = 0; i < 
 void SubSynth::update (const Instrument& in)
 {
     bendRange = std::clamp (in.bendRange, 1, 48);
-    if (in.pluginState == lastState) return;   // (a knob's change holds until the page changes something)
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;   // (a knob's change holds until the page changes something)
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;   // (what an envelope goes back to when it lets go)
 }
 
@@ -393,10 +412,10 @@ void SubSynth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void SubSynth::noteOn (int note, int vel, int offset)  { if (events.size() < 1024) events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
-void SubSynth::noteOff (int note, int offset)          { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void SubSynth::allNotesOff (int offset)                { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void SubSynth::pitchBend (int v, int offset)           { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void SubSynth::noteOn (int note, int vel, int offset)  { events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
+void SubSynth::noteOff (int note, int offset)          { events.push_back ({ offset, 1, note, 0 }); }
+void SubSynth::allNotesOff (int offset)                { events.push_back ({ offset, 2, 0, 0 }); }
+void SubSynth::pitchBend (int v, int offset)           { events.push_back ({ offset, 3, v, 0 }); }
 
 float SubSynth::shapeWave (double ph) const
 {
@@ -489,7 +508,7 @@ void SubSynth::handle (const Event& e)
     Voice& v = voices[0];
     if (e.type == 1)
     {
-        held.erase (std::remove (held.begin(), held.end(), e.note), held.end());
+        held.remove (e.note);
         if (e.note != v.note || ! v.gate) return;
         if (! held.empty())
         {
@@ -501,7 +520,7 @@ void SubSynth::handle (const Event& e)
         return;
     }
     const bool overlapping = ! held.empty() || pendingRelease >= 0;
-    held.erase (std::remove (held.begin(), held.end(), e.note), held.end());
+    held.remove (e.note);
     held.push_back (e.note);
     pendingRelease = -1;
     const bool sounding = v.stage != 0;
@@ -593,7 +612,7 @@ float SubSynth::renderVoice (Voice& v)
 
 void SubSynth::render (float* left, float* right, int n)
 {
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     const float drive = p[sub::Drive] * 0.01f;
     const float g = 1.0f + drive * 24.0f;
@@ -903,7 +922,6 @@ GrainSynth::GrainSynth()
     table (0);   // (made here, on the message thread - never while playing)
     hann();
     window (0);
-    events.reserve (256);
 }
 
 void GrainSynth::prepare (double sampleRate, int)
@@ -927,9 +945,8 @@ void GrainSynth::setTestSource (std::vector<float> mono, double rate) { testSrc 
 void GrainSynth::update (const Instrument& in)
 {
     bendRange = std::clamp (in.bendRange, 1, 48);
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;   // (what an envelope goes back to when it lets go)
 }
 
@@ -939,10 +956,10 @@ void GrainSynth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void GrainSynth::noteOn (int note, int vel, int offset)  { if (events.size() < 1024) events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
-void GrainSynth::noteOff (int note, int offset)          { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void GrainSynth::allNotesOff (int offset)                { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void GrainSynth::pitchBend (int v, int offset)           { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void GrainSynth::noteOn (int note, int vel, int offset)  { events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
+void GrainSynth::noteOff (int note, int offset)          { events.push_back ({ offset, 1, note, 0 }); }
+void GrainSynth::allNotesOff (int offset)                { events.push_back ({ offset, 2, 0, 0 }); }
+void GrainSynth::pitchBend (int v, int offset)           { events.push_back ({ offset, 3, v, 0 }); }
 
 void GrainSynth::liveInput (const float* l, const float* r, int n)
 {
@@ -1067,12 +1084,15 @@ void GrainSynth::spawn (Note& n, const Src& s, const float mod[8])
     const int scale = (int) std::lround (p[grain::Scale]);
     if (scale > 0 && p[grain::PitchSpread] > 0.0f)
     {
-        static const std::vector<int> scales[6] = { {}, { 0 }, { 0, 7 }, { 0, 2, 4, 5, 7, 9, 11 }, { 0, 2, 3, 5, 7, 8, 10 }, { 0, 2, 4, 7, 9 } };
+        // (PR-AUD-029: compile-time tables; this used to be a static array of std::vectors, built on the audio thread
+        // the first time a grain spawned with a scale)
+        struct Scale { int n; int st[7]; };
+        static constexpr Scale scales[6] = { { 0, {} }, { 1, { 0 } }, { 2, { 0, 7 } }, { 7, { 0, 2, 4, 5, 7, 9, 11 } }, { 7, { 0, 2, 3, 5, 7, 8, 10 } }, { 5, { 0, 2, 4, 7, 9 } } };
         const auto& sc = scales[(size_t) std::clamp (scale, 0, 5)];
         const float r = std::round (spreadSt);
         const int oct = (int) std::floor (r / 12.0f);
-        int best = sc[0], within = (int) r - oct * 12;
-        for (int st : sc) if (std::abs (st - within) < std::abs (best - within)) best = st;
+        int best = sc.st[0], within = (int) r - oct * 12;
+        for (int k = 0; k < sc.n; ++k) if (std::abs (sc.st[k] - within) < std::abs (best - within)) best = sc.st[k];
         spreadSt = (float) (oct * 12 + best);
     }
     float semis = (float) (n.note - 60) + p[grain::Pitch] + 12.0f * mod[4] + bend + spreadSt + p[grain::Detune] * 0.01f * rnd();
@@ -1114,7 +1134,7 @@ void GrainSynth::spawn (Note& n, const Src& s, const float mod[8])
 
 void GrainSynth::render (float* left, float* right, int n)
 {
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     const Src s = source();
     const size_t wrap = s.f != nullptr && s.f == ring.data() ? ring.size() : s.len;

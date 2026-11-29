@@ -5,6 +5,9 @@
 // CHORUS and ECHO. POLY: 16 voices. Plays through the synth rack like SUB (pluginKey "SYN:MORPH").
 #pragma once
 
+#include "EventQueue.h"
+#include "BuiltinSynths.h"
+
 #include "PluginSynth.h"
 #include "MorphFilter.h"
 #include <algorithm>
@@ -56,13 +59,13 @@ public:
 
 private:
     struct Event { int offset; int type; int note; int vel; };
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<float, msyn::Count> p {};
     std::array<float, msyn::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
   private:
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;
     struct Voice
     {

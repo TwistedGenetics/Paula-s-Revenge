@@ -1,4 +1,5 @@
 // Paula's Revenge - audio processor
+#include "engine/Numeric.h"
 #include "engine/BuiltinSynths.h"
 #include "PluginProcessor.h"
 #include "engine/StretchSync.h"
@@ -639,6 +640,11 @@ void PaulaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             else recorder.process (radL.get(), radR.get(), n, player.isPlaying());
         }
     }
+
+    // (PR-AUD-015) the last line of defence: nothing non-finite reaches the device (the preview, the monitor, the radio
+    // and the mixer all summed by now); the voltages too
+    if (prv::containNonFinite (scratchL.get(), scratchR.get(), n) > 0) nonFiniteOut.fetch_add (1, std::memory_order_relaxed);
+    if (cvUsed) for (int k = 2; k < prv::kCvOutputs; ++k) prv::containNonFinite (cvBuf[k].get(), n);
 
     if (buffer.getNumChannels() >= 2)
     {

@@ -122,6 +122,9 @@ private:
     int inputLat[kMixTracks] {};
     int extraDelay = 0;
     std::atomic<int> uiTrackLat[kMixTracks] {}, uiTotalLat { 0 };
+public:
+    std::atomic<uint32_t> nonFiniteEvents { 0 };   // (NEW-003) blocks where NaN / Inf was caught and an effect reset (diagnostics, tests)
+private:
     bool slotReady (const FxSlot&, int slot) const;
     void runInserts (const FxSlot* slots, int firstSlot, float* L, float* R, int n, double bpm);
 };

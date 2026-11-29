@@ -1,4 +1,5 @@
 // Paula's Revenge - RAVE (see RaveSynth.h)
+#include "ChordTable.h"
 #include "RaveSynth.h"
 #include "BuiltinSynths.h"
 #include <algorithm>
@@ -17,13 +18,7 @@ namespace
     }
     inline float saw (double t, double dt) { return (float) (2.0 * t - 1.0) - blep (t, dt); }
     inline void step (double& ph, double dt) { ph += dt; ph -= std::floor (ph); }
-    // CHORD: the notes one key plays (semitones from it)
-    const std::vector<int>& chordOf (int c)
-    {
-        static const std::vector<int> chords[] = { { 0 }, { 0, 3, 7 }, { 0, 4, 7 }, { 0, 3, 7, 10 }, { 0, 4, 7, 11 },
-                                                   { 0, 7, 12 }, { 0, 5, 7 }, { 0, 12 } };
-        return chords[std::clamp (c, 0, 7)];
-    }
+    inline const ChordShape& chordOf (int c) { return chordShape (c); }   // (ChordTable.h)
 }
 
 const std::vector<SynthParam>& raveParams()
@@ -157,9 +152,8 @@ void RaveSynth::setValues (const std::vector<float>& v) { for (size_t i = 0; i <
 void RaveSynth::update (const Instrument& in)
 {
     bendRange = std::clamp (in.bendRange, 1, 48);
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;   // (what an envelope goes back to when it lets go)
 }
 
@@ -169,10 +163,10 @@ void RaveSynth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void RaveSynth::noteOn (int note, int vel, int offset) { if (events.size() < 1024) events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
-void RaveSynth::noteOff (int note, int offset)         { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void RaveSynth::allNotesOff (int offset)               { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void RaveSynth::pitchBend (int v, int offset)          { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void RaveSynth::noteOn (int note, int vel, int offset) { events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
+void RaveSynth::noteOff (int note, int offset)         { events.push_back ({ offset, 1, note, 0 }); }
+void RaveSynth::allNotesOff (int offset)               { events.push_back ({ offset, 2, 0, 0 }); }
+void RaveSynth::pitchBend (int v, int offset)          { events.push_back ({ offset, 3, v, 0 }); }
 
 int RaveSynth::voicesPlaying() const
 {
@@ -239,11 +233,11 @@ void RaveSynth::handle (const Event& e)
         oldest->fading = true; ++freeCount;
     }
     // INVERSION: the lowest notes up an octave; SPREAD: across the stereo; STRUM: one after another
-    std::vector<int> notes (chord.begin(), chord.end());
+    std::array<int, 4> notes = chord.st;   // (a copy on the stack: it used to be a std::vector, allocated each note)
+    const int n = chord.size();
     const int inv = std::clamp ((int) std::lround (p[rave::Inversion]), 0, 3);
-    for (int k = 0; k < inv && k < (int) notes.size() - 1; ++k) notes[(size_t) k] += 12;
-    std::sort (notes.begin(), notes.end());
-    const int n = (int) notes.size();
+    for (int k = 0; k < inv && k < n - 1; ++k) notes[(size_t) k] += 12;
+    std::sort (notes.begin(), notes.begin() + n);
     for (int k = 0; k < n; ++k)
     {
         startVoice (e.note, (float) (e.note + notes[(size_t) k]), e.vel);
@@ -488,7 +482,7 @@ float RaveSynth::renderVoice (Voice& v, float& outL, float& outR)
 
 void RaveSynth::render (float* left, float* right, int n)
 {
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     const float chorus = p[rave::Chorus] * 0.01f, echo = p[rave::Echo] * 0.01f;
     const float level = p[rave::Level] * 0.01f * 0.5f;

@@ -126,6 +126,7 @@ public:
     void setFollowClock (bool on);
     void setFullVelocity (bool on);             // (and the prefs)
     std::atomic<int>   inputChannels { 0 };     // input channels the audio device gives (0 = none)
+    std::atomic<uint32_t> nonFiniteOut { 0 };   // (PR-AUD-015) blocks where NaN / Inf was caught on the way out
     std::atomic<bool>  audioRunning { false };  // processBlock has run recently (a device is open)
     double audioRate() const { return currentRate; }   // the rate the audio runs at (prepareToPlay)
     float outputGain = 1.0f;                                    // (audio thread)   // CHORDS: every new song starts with a copy

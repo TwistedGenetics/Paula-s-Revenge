@@ -239,7 +239,6 @@ PadSynth::PadSynth()
 {
     const auto& ps = padSynthParams();
     for (int i = 0; i < pad::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
-    events.reserve (256);
 }
 
 void PadSynth::prepare (double sampleRate, int)
@@ -295,9 +294,8 @@ void PadSynth::update (const Instrument& in)
 {
     me = &in;
     bendRange = std::clamp (in.bendRange, 1, 48);
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;   // (what an envelope goes back to when it lets go)
 }
 
@@ -307,10 +305,10 @@ void PadSynth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void PadSynth::noteOn (int note, int vel, int offset) { if (events.size() < 1024) events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
-void PadSynth::noteOff (int note, int offset)         { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void PadSynth::allNotesOff (int offset)               { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void PadSynth::pitchBend (int v, int offset)          { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void PadSynth::noteOn (int note, int vel, int offset) { events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
+void PadSynth::noteOff (int note, int offset)         { events.push_back ({ offset, 1, note, 0 }); }
+void PadSynth::allNotesOff (int offset)               { events.push_back ({ offset, 2, 0, 0 }); }
+void PadSynth::pitchBend (int v, int offset)          { events.push_back ({ offset, 3, v, 0 }); }
 
 int PadSynth::voicesPlaying() const
 {
@@ -602,7 +600,7 @@ void PadSynth::renderVoice (Voice& v, const float* lfo, float& outL, float& outR
 void PadSynth::render (float* left, float* right, int n)
 {
     using namespace pad;
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     const float chorus = p[Chorus] * 0.01f, echo = p[Echo] * 0.01f, reverb = p[Reverb] * 0.01f;
     const int chLen = (int) chBuf[0].size(), ecLen = (int) echoBuf[0].size();

@@ -10,6 +10,9 @@
 // Plays through the synth rack like SUB (pluginKey "SYN:REESE"). Plain C++, unit tested.
 #pragma once
 
+#include "EventQueue.h"
+#include "BuiltinSynths.h"
+
 #include "PluginSynth.h"
 #include "Oversample.h"
 #include <algorithm>
@@ -69,13 +72,13 @@ public:
 
 private:
     struct Event { int offset; int type; int note; int vel; };
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<float, reese::Count> p {};
     std::array<float, reese::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
   private:
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;
     static constexpr int kOsc = 7;
     struct Voice
@@ -97,7 +100,7 @@ private:
     };
     static constexpr int kVoices = 6;
     Voice voices[kVoices];
-    std::vector<int> held;
+    NoteStack held;
     int pendingRelease = -1;
     float bend = 0; int bendRange = 2;
     int orderCount = 0;

@@ -1,0 +1,35 @@
+== round trip
+ok   readSong (packed.getData(), packed.getSize(), back, err)
+ok   back.instruments[0].data.size() == 1000 && back.instruments[0].data[999] == (int16_t) (999 * 31 - 15000)
+== PR-SW-001: unpacking is bounded and the header is checked first
+FAIL /home/claude/paula-s-revenge/Tests/FileTest.cpp:66  ! readSongLimited (bomb.getData(), bomb.getSize(), s, err, (uint64_t) 1 << 20)
+FAIL /home/claude/paula-s-revenge/Tests/FileTest.cpp:67  err.contains ("damaged")
+ok   ! readSong (packedJunk.getData(), packedJunk.getSize(), s, err)
+     (not-a-song refused in 64.76 ms)
+FAIL /home/claude/paula-s-revenge/Tests/FileTest.cpp:76  ms < 50.0
+ok   err.contains ("Not a Paula")
+== PR-SW-002: a damaged sample length can't allocate past the file
+ok   at > 0
+     (read: loaded, sample length 16777216, file 20019 bytes unpacked)
+FAIL /home/claude/paula-s-revenge/Tests/FileTest.cpp:94  s.instruments[0].data.size() <= raw.getSize() / 2
+ok   readSong (packedCut.getData(), packedCut.getSize(), s, err)
+     (cut short at 3123 + 4 + 600 of 20019: 1000 samples read, last 0)
+FAIL /home/claude/paula-s-revenge/Tests/FileTest.cpp:106  s.instruments[0].data.size() == 300
+== PR-SW-003: non-finite CV values from a file
+ok   at > 0
+ok   at3 > 0
+ok   readSong (damaged.getData(), damaged.getSize(), s, err)
+     (volts nan, beats inf)
+FAIL /home/claude/paula-s-revenge/Tests/FileTest.cpp:133  std::isfinite (s.cvSources[0].volts) && s.cvSources[0].volts == CvSource {}.volts
+FAIL /home/claude/paula-s-revenge/Tests/FileTest.cpp:134  std::isfinite (s.cvSources[0].beats) && s.cvSources[0].beats >= 0.25f && s.cvSources[0].beats <= 64.0f
+== PR-SW-004: autosave reports failures and keeps the last good one
+ok   writeAutosave (a, "first.prv", dir)
+ok   writeAutosave (b, "second.prv", dir)
+ok   readName (dir.getChildFile ("autosave.prv")) == "SECOND" && readName (dir.getChildFile ("autosave-previous.prv")) == "FIRST"
+ok   ! writeAutosave (a, "", notDir)
+ok   writeAutosave (a, "", dir2)
+ok   ! writeAutosave (b, "", dir2)
+ok   readName (dir2.getChildFile ("autosave.prv")) == "FIRST"
+ok   ! dir2.getChildFile ("autosave.tmp").exists()
+
+7 FAILED

@@ -6,6 +6,7 @@ Reads what Tests/DspLab.cpp (prv_dsp_lab) wrote and measures it with NumPy/SciPy
   python3 tools/dsplab/dsplab.py calibrate                 the analysis checks itself on signals with known answers
   python3 tools/dsplab/dsplab.py analyze <lab-dir> <out>   results.json + REPORT.md from a lab run
   python3 tools/dsplab/dsplab.py compare <before> <after>  what changed between two analyses (results.json)
+  python3 tools/dsplab/dsplab.py gate <prv_dsp_lab> <dir>  the regression gate: fixed items stay fixed (ctest lab.gate)
 
 Conventions: amplitudes are peak amplitudes of sinusoids (dBFS: 0 dB = a full-scale sine's peak 1.0); spectra are
 one-sided, window-corrected for coherent gain (amplitude) or for equivalent noise bandwidth (power). Exit status 1 if
@@ -284,11 +285,43 @@ def compare(a, b):
                 diffs = {f: (ka[k][f], r[f]) for f in r if not isinstance(r[f], str) and ka[k].get(f) != r[f] and not f.endswith("_us") and f != "render_ms"}
                 if diffs: print(key, k, diffs)
 
+# ---------------------------------------------------------------- the regression gate (ctest lab.gate)
+# What has been fixed stays fixed: runs the harness's fast modes and checks them. Each check names the register item.
+GATE_MODES = ("rt", "events", "blocks", "latency")
+def gate(lab_bin, d):
+    import subprocess
+    for m in GATE_MODES:
+        r = subprocess.run([lab_bin, m, d], capture_output=True, text=True)
+        if r.returncode != 0: print(r.stdout, r.stderr); print(f"FAIL harness mode {m} exit {r.returncode}"); return 1
+    fails = []
+    for r in load_json(d, "rt.json"):
+        if r["alloc_steady"] != 0: fails.append(f"PR-AUD-010: {r['kind']} {r['name']} allocates in steady state ({r['alloc_steady']})")
+        if r["alloc_param_edit"] != 0: fails.append(f"NEW-001: {r['kind']} {r['name']} allocates on a settings change ({r['alloc_param_edit']})")
+    ev = load_json(d, "events.json")
+    ctrl = {r["synth"]: r["peak_after_4s"] for r in ev if r["events_each_way"] == 64}
+    for r in ev:
+        if r["allocations_in_dense_block"] != 0: fails.append(f"PR-AUD-010: {r['synth']} allocates in a dense block ({r['allocations_in_dense_block']})")
+        if r["peak_after_4s"] > max(1e-4, 10 * ctrl.get(r["synth"], 0.0)): fails.append(f"PR-AUD-010: {r['synth']} stuck notes after {r['events_each_way']} events")
+    for r in load_json(d, "blocks.json"):
+        if r["max_abs_diff_vs_512"] != 0: fails.append(f"block consistency: {r['synth']} block {r['block']} differs by {r['max_abs_diff_vs_512']}")
+    known = set(KNOWN_LATENCY_GAPS)
+    for r in load_json(d, "latency.json"):
+        if r["has_mix"] and r["dry_peak_offset"] != r["reported_latency"] and r["effect"] not in known:
+            fails.append(f"latency: {r['effect']} dry path at {r['dry_peak_offset']}, reports {r['reported_latency']}")
+    for f in fails: print("FAIL", f)
+    print(f"lab gate: {len(fails)} failures ({', '.join(GATE_MODES)})")
+    return 1 if fails else 0
+
+# effects whose latency report is still open in the register (remove an entry when its fix lands: the gate then holds it)
+KNOWN_LATENCY_GAPS = ["PHAT_CRUSHER"]   # PR-AUD-012
+
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":
         f, _ = calibrate(); print("calibration failures:", f); sys.exit(1 if f else 0)
     if len(sys.argv) >= 4 and sys.argv[1] == "analyze":
         r = analyze(sys.argv[2], sys.argv[3]); sys.exit(1 if r["calibration"]["failures"] else 0)
+    if len(sys.argv) >= 4 and sys.argv[1] == "gate":
+        sys.exit(gate(sys.argv[2], sys.argv[3]))
     if len(sys.argv) >= 4 and sys.argv[1] == "compare":
         compare(sys.argv[2], sys.argv[3]); sys.exit(0)
     print(__doc__); sys.exit(2)

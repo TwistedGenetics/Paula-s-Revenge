@@ -2,6 +2,7 @@
 #include "PluginHost.h"
 #include "Diagnostics.h"
 #include "Prefs.h"
+#include "engine/Numeric.h"
 #include "ChoppageProcessor.h"
 
 namespace prv
@@ -116,6 +117,7 @@ void PluginSynthImpl::render (float* left, float* right, int n)
     const int outs = plugin->getTotalNumOutputChannels();
     std::copy_n (view.getReadPointer (0), n, left);
     std::copy_n (view.getReadPointer (outs >= 2 ? 1 : 0), n, right);
+    containNonFinite (left, right, n);   // (PR-AUD-015: a plug-in's NaN stops here)
 }
 
 std::vector<uint8_t> PluginSynthImpl::state()

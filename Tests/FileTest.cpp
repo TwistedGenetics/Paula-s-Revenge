@@ -1,0 +1,164 @@
+// Paula's Revenge - song file and autosave robustness tests (engineering audit PR-SW-001..004)
+//
+// Builds real song files with writeSong, damages them in the ways the audit describes, and checks what readSong and
+// writeAutosave do. Exit status 1 on any failure.
+#include <JuceHeader.h>
+#include "../Source/SongFile.h"
+#include "../Source/AutosaveFile.h"
+#include <chrono>
+#include <cstdio>
+
+using namespace prv;
+
+static int failures = 0;
+#define CHECK(cond) do { if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } else std::printf ("ok   %s\n", #cond); } while (0)
+
+static juce::MemoryBlock unpack (const juce::MemoryBlock& packed)
+{
+    juce::MemoryInputStream in (packed, false);
+    juce::GZIPDecompressorInputStream gz (in);
+    juce::MemoryBlock raw; gz.readIntoMemoryBlock (raw);
+    return raw;
+}
+static juce::MemoryBlock pack (const void* data, size_t size)
+{
+    juce::MemoryOutputStream mo;
+    { juce::GZIPCompressorOutputStream gz (mo, 9); gz.write (data, size); }
+    return mo.getMemoryBlock();
+}
+// the first place `needle` occurs in `hay` (or -1)
+static long find (const juce::MemoryBlock& hay, const void* needle, size_t n)
+{
+    const auto* h = static_cast<const uint8_t*> (hay.getData());
+    for (size_t i = 0; i + n <= hay.getSize(); ++i) if (std::memcmp (h + i, needle, n) == 0) return (long) i;
+    return -1;
+}
+static void be32 (uint8_t* p, uint32_t v) { p[0] = (uint8_t) (v >> 24); p[1] = (uint8_t) (v >> 16); p[2] = (uint8_t) (v >> 8); p[3] = (uint8_t) v; }
+
+static Song testSong()
+{
+    Song s;
+    s.name = "FILE TEST";
+    auto& in = s.instruments[0];
+    in.name = "SAMPLE";
+    in.data.resize (1000);
+    for (int i = 0; i < 1000; ++i) in.data[(size_t) i] = (int16_t) (i * 31 - 15000);
+    return s;
+}
+
+int main()
+{
+    std::printf ("== round trip\n");
+    {
+        const auto packed = writeSong (testSong());
+        Song back; juce::String err;
+        CHECK (readSong (packed.getData(), packed.getSize(), back, err));
+        CHECK (back.instruments[0].data.size() == 1000 && back.instruments[0].data[999] == (int16_t) (999 * 31 - 15000));
+    }
+
+    std::printf ("== PR-SW-001: unpacking is bounded and the header is checked first\n");
+    {
+        // a real song with 8 MB of padding appended: under a 1 MB limit it is refused without unpacking it all
+        auto raw = unpack (writeSong (testSong()));
+        raw.append (juce::MemoryBlock ((size_t) 8 << 20, true).getData(), (size_t) 8 << 20);
+        const auto bomb = pack (raw.getData(), raw.getSize());
+        Song s; juce::String err;
+        CHECK (! readSongLimited (bomb.getData(), bomb.getSize(), s, err, (uint64_t) 1 << 20));
+        CHECK (err.contains ("damaged"));
+        // not a song (wrong magic) followed by 64 MB of zeros: refused after 4 bytes, so quickly
+        juce::MemoryBlock junk ((size_t) 64 << 20, true);
+        std::memcpy (junk.getData(), "JUNK", 4);
+        const auto packedJunk = pack (junk.getData(), junk.getSize());
+        const auto t0 = std::chrono::steady_clock::now();
+        CHECK (! readSong (packedJunk.getData(), packedJunk.getSize(), s, err));
+        const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+        std::printf ("     (not-a-song refused in %.2f ms)\n", ms);
+        CHECK (ms < 50.0);
+        CHECK (err.contains ("Not a Paula"));
+    }
+
+    std::printf ("== PR-SW-002: a damaged sample length can't allocate past the file\n");
+    {
+        auto raw = unpack (writeSong (testSong()));
+        // the sample's length (1000) followed by its first sample, big-endian
+        uint8_t pat[6]; be32 (pat, 1000); const int16_t first = (int16_t) -15000; pat[4] = (uint8_t) ((uint16_t) first >> 8); pat[5] = (uint8_t) first;
+        const long at = find (raw, pat, 6);
+        CHECK (at > 0);
+        if (at > 0)
+        {
+            be32 (static_cast<uint8_t*> (raw.getData()) + at, 1u << 24);   // claims 16 M samples (32 MB)
+            const auto damaged = pack (raw.getData(), raw.getSize());
+            Song s; juce::String err;
+            const bool ok = readSong (damaged.getData(), damaged.getSize(), s, err);
+            std::printf ("     (read: %s, sample length %zu, file %zu bytes unpacked)\n", ok ? "loaded" : err.toRawUTF8(), s.instruments[0].data.size(), raw.getSize());
+            CHECK (s.instruments[0].data.size() <= raw.getSize() / 2);   // (it used to allocate all 16 M)
+        }
+        // cut short in the middle of the sample: still loads, with what's there
+        auto cut = unpack (writeSong (testSong()));
+        const long at2 = find (cut, pat, 6);
+        if (at2 > 0)
+        {
+            cut.setSize ((size_t) at2 + 4 + 600);   // 300 of the 1000 samples
+            const auto packedCut = pack (cut.getData(), cut.getSize());
+            Song s; juce::String err;
+            CHECK (readSong (packedCut.getData(), packedCut.getSize(), s, err));
+            std::printf ("     (cut short at %ld + 4 + 600 of %zu: %zu samples read, last %d)\n", at2, unpack (writeSong (testSong())).getSize(), s.instruments[0].data.size(), s.instruments[0].data.empty() ? 0 : (int) s.instruments[0].data.back());
+            CHECK (s.instruments[0].data.size() == 300);
+        }
+    }
+
+    std::printf ("== PR-SW-003: non-finite CV values from a file\n");
+    {
+        Song song = testSong();
+        song.cvSources[0].kind = CvKind::Lfo;
+        song.cvSources[0].volts = 7.25f;
+        song.cvSources[0].beats = 3.5f;
+        auto raw = unpack (writeSong (song));
+        // (these floats are written little-endian: OutputStream::writeFloat)
+        uint8_t pat[4]; float v = 7.25f; std::memcpy (pat, &v, 4);
+        const long at = find (raw, pat, 4);
+        CHECK (at > 0);
+        if (at > 0)
+        {
+            const float nan = std::numeric_limits<float>::quiet_NaN();
+            std::memcpy (static_cast<uint8_t*> (raw.getData()) + at, &nan, 4);
+            const float inf = std::numeric_limits<float>::infinity(), b = 3.5f; uint8_t pb[4]; std::memcpy (pb, &b, 4);
+            const long at3 = find (raw, pb, 4);
+            CHECK (at3 > 0);
+            if (at3 > 0) std::memcpy (static_cast<uint8_t*> (raw.getData()) + at3, &inf, 4);
+            const auto damaged = pack (raw.getData(), raw.getSize());
+            Song s; juce::String err;
+            CHECK (readSong (damaged.getData(), damaged.getSize(), s, err));
+            std::printf ("     (volts %g, beats %g)\n", s.cvSources[0].volts, s.cvSources[0].beats);
+            CHECK (std::isfinite (s.cvSources[0].volts) && s.cvSources[0].volts == CvSource {}.volts);
+            CHECK (std::isfinite (s.cvSources[0].beats) && s.cvSources[0].beats >= 0.25f && s.cvSources[0].beats <= 64.0f);
+        }
+    }
+
+    std::printf ("== PR-SW-004: autosave reports failures and keeps the last good one\n");
+    {
+        auto dir = juce::File::createTempFile ("prv-autosave");
+        dir.createDirectory();
+        Song a = testSong(); a.name = "FIRST";
+        CHECK (writeAutosave (a, "first.prv", dir));
+        Song b = testSong(); b.name = "SECOND";
+        CHECK (writeAutosave (b, "second.prv", dir));
+        auto readName = [] (const juce::File& f) { juce::MemoryBlock mb; f.loadFileAsData (mb); Song s; juce::String e; return readSong (mb.getData(), mb.getSize(), s, e) ? juce::String (s.name) : juce::String ("(unreadable)"); };
+        CHECK (readName (dir.getChildFile ("autosave.prv")) == "SECOND" && readName (dir.getChildFile ("autosave-previous.prv")) == "FIRST");
+        // the folder is a file: fails, says so
+        auto notDir = juce::File::createTempFile ("prv-notdir"); notDir.replaceWithText ("x");
+        CHECK (! writeAutosave (a, "", notDir));
+        // the current autosave can't be replaced (a folder sits where it goes): fails, and the last good one survives
+        auto dir2 = juce::File::createTempFile ("prv-autosave2"); dir2.createDirectory();
+        CHECK (writeAutosave (a, "", dir2));
+        dir2.getChildFile ("autosave-previous.prv").createDirectory();
+        dir2.getChildFile ("autosave-previous.prv").getChildFile ("keep").replaceWithText ("x");
+        CHECK (! writeAutosave (b, "", dir2));
+        CHECK (readName (dir2.getChildFile ("autosave.prv")) == "FIRST");
+        CHECK (! dir2.getChildFile ("autosave.tmp").exists());
+        dir.deleteRecursively(); dir2.deleteRecursively(); notDir.deleteFile();
+    }
+
+    std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);
+    return failures == 0 ? 0 : 1;
+}

@@ -4,6 +4,8 @@
 // pluginState (saved with the song as a plug-in's are). Plain C++, unit tested.
 #pragma once
 
+#include "EventQueue.h"
+
 #include "PluginSynth.h"
 #include "Oversample.h"
 #include <array>
@@ -36,6 +38,18 @@ const std::vector<SynthParam>& builtinParams (const std::string& key);   // (emp
 std::vector<float> builtinDefaults (const std::string& key);
 // the values in an instrument's state (its defaults where missing) / written back into it
 std::vector<float> readBuiltinState (const Instrument&);
+// (NEW-001) what a built-in synth's update() uses: notices a change in the instrument's settings and reads its values
+// without allocating (the old copy of the settings and the values vector were made new on every change, on the audio
+// thread). Room for 8 KB of settings and 256 values is made up front; only a bigger state would allocate.
+struct BuiltinStateCache
+{
+    BuiltinStateCache() { last.reserve (8192); vals.reserve (256); }
+    bool changed (const Instrument& in);              // true when the settings differ from last time (values() then holds them)
+    const std::vector<float>& values() const { return vals; }
+private:
+    std::vector<uint8_t> last;
+    std::vector<float> vals;
+};
 void writeBuiltinState (Instrument&, const std::vector<float>& values);   // (keeps its words, below)
 // (v1.01) a few words a built-in keeps beside its values (HELIX: its own wavetables' ids); "" = none / remove it
 std::string builtinText (const Instrument&, const std::string& key);
@@ -93,13 +107,13 @@ public:
 
 private:
     struct Event { int offset; int type; int note; int vel; };   // type 0 on, 1 off, 2 all off, 3 bend
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<float, sub::Count> p {};
     std::array<float, sub::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
   private:
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;
     struct Voice
     {
@@ -122,7 +136,7 @@ private:
     };
     static constexpr int kVoices = 8;
     Voice voices[kVoices];
-    std::vector<int> held;         // (mono: the notes held, newest last)
+    NoteStack held;         // (mono: the notes held, newest last)
     int pendingRelease = -1;       // (mono: the last note let go, a moment before it releases - a note at once is legato)
     float bend = 0;                // semitones
     int bendRange = 2;
@@ -192,7 +206,7 @@ private:
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
   private:
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;
     const Song* song = nullptr;
     // where the grains read: a table, a song's sample (16 bit) or the live recording (a ring, oldest first)
@@ -209,7 +223,7 @@ private:
     static constexpr int kGrains = 128;
     Grain grains[kGrains];
     struct Event { int offset; int type; int note; int vel; };
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     float bend = 0;
     int bendRange = 12;
     double lfo1 = 0, lfo2 = 0;

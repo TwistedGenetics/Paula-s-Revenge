@@ -126,7 +126,6 @@ DrumSynth::DrumSynth (bool nine) : is909 (nine)
 {
     for (const auto& q : drumParams (is909)) p.push_back (q.def);
     base = p;
-    events.reserve (256);
 }
 
 void DrumSynth::prepare (double sampleRate, int)
@@ -141,9 +140,8 @@ void DrumSynth::setValues (const std::vector<float>& x) { for (size_t i = 0; i <
 
 void DrumSynth::update (const Instrument& in)
 {
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;
 }
 
@@ -155,12 +153,13 @@ void DrumSynth::setParameter (int i, float v01)
 
 void DrumSynth::noteOn (int note, int vel, int offset)
 {
-    if (vel > 0 && events.size() < 1024) events.push_back ({ offset, note, vel });
+    if (vel > 0) events.push_back ({ offset, note, vel });
 }
 
-void DrumSynth::allNotesOff (int)
+void DrumSynth::allNotesOff (int offset)
 {
-    for (auto& w : v) if (w.active) w.fadeStep = (float) (1.0 / (0.004 * fs));
+    // (PR-AUD-031) at its offset, in order with the hits queued around it (it used to act at once, from the block's start)
+    events.push_back ({ offset, 0, 0, true });
 }
 
 void DrumSynth::trigger (int slot, int vel)
@@ -354,6 +353,7 @@ void DrumSynth::renderHi (int n)
         while (ev < (int) events.size() && events[(size_t) ev].offset <= i)
         {
             const auto& e = events[(size_t) ev++];
+            if (e.panic) { for (auto& w : v) if (w.active) w.fadeStep = (float) (1.0 / (0.004 * fs)); continue; }
             int slot = ((e.note % 12) + 12) % 12;
             if (drumKind (is909, slot) == drums::None) slot = 0;   // (the 909's B: its kick again)
             trigger (slot, e.vel);
@@ -376,6 +376,7 @@ void DrumSynth::renderHi (int n)
 
 void DrumSynth::render (float* left, float* right, int n)
 {
+    events.sortByOffset();   // (PR-AUD-030: in time order, equal offsets as queued)
     for (auto& e : events) e.offset *= kOs;
     int done = 0;
     while (done < n)

@@ -1,4 +1,5 @@
 // Paula's Revenge - MORPH (see MorphSynth.h)
+#include "ChordTable.h"
 #include "MorphSynth.h"
 #include "BuiltinSynths.h"
 #include <algorithm>
@@ -17,12 +18,7 @@ namespace
     }
     inline float saw (double t, double dt) { return (float) (2.0 * t - 1.0) - blep (t, dt); }
     inline void step (double& ph, double dt) { ph += dt; ph -= std::floor (ph); }
-    const std::vector<int>& chordOf (int c)
-    {
-        static const std::vector<int> chords[] = { { 0 }, { 0, 3, 7 }, { 0, 4, 7 }, { 0, 3, 7, 10 }, { 0, 4, 7, 11 },
-                                                   { 0, 7, 12 }, { 0, 5, 7 }, { 0, 12 } };
-        return chords[std::clamp (c, 0, 7)];
-    }
+    inline const ChordShape& chordOf (int c) { return chordShape (c); }   // (ChordTable.h)
     // (the MODEL choice: the models' names, | between)
     const char* modelChoices()
     {
@@ -167,9 +163,8 @@ void MorphSynth::setValues (const std::vector<float>& v) { for (size_t i = 0; i 
 void MorphSynth::update (const Instrument& in)
 {
     bendRange = std::clamp (in.bendRange, 1, 48);
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;   // (what an envelope goes back to when it lets go)
 }
 
@@ -179,10 +174,10 @@ void MorphSynth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void MorphSynth::noteOn (int note, int vel, int offset) { if (events.size() < 1024) events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
-void MorphSynth::noteOff (int note, int offset)         { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void MorphSynth::allNotesOff (int offset)               { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void MorphSynth::pitchBend (int v, int offset)          { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void MorphSynth::noteOn (int note, int vel, int offset) { events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
+void MorphSynth::noteOff (int note, int offset)         { events.push_back ({ offset, 1, note, 0 }); }
+void MorphSynth::allNotesOff (int offset)               { events.push_back ({ offset, 2, 0, 0 }); }
+void MorphSynth::pitchBend (int v, int offset)          { events.push_back ({ offset, 3, v, 0 }); }
 
 int MorphSynth::voicesPlaying() const
 {
@@ -327,7 +322,7 @@ void MorphSynth::renderVoice (Voice& v, float lfo, float& outL, float& outR)
 
 void MorphSynth::render (float* left, float* right, int n)
 {
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     const float chorus = p[msyn::Chorus] * 0.01f, echo = p[msyn::Echo] * 0.01f;
     const float level = p[msyn::Level] * 0.01f * 0.6f;

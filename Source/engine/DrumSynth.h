@@ -14,6 +14,9 @@
 // Plays through the synth rack like the others (pluginKey "SYN:808" / "SYN:909").
 #pragma once
 
+#include "EventQueue.h"
+#include "BuiltinSynths.h"
+
 #include "PluginSynth.h"
 #include "Oversample.h"
 #include <array>
@@ -65,7 +68,7 @@ public:
     bool sounding (int slot) const { return slot >= 0 && slot < drums::kSlots && v[(size_t) slot].active; }
 
 private:
-    struct Event { int offset; int note; int vel; };
+    struct Event { int offset; int note; int vel; bool panic = false; };   // (panic: all notes off at this offset)
     struct Svf
     {
         float ic1 = 0, ic2 = 0, g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0;
@@ -89,8 +92,8 @@ private:
     };
     bool is909;
     std::vector<float> p, base;
-    std::vector<uint8_t> lastState;
-    std::vector<Event> events;
+    BuiltinStateCache stateCache;   // (NEW-001)
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<Voice, drums::kSlots> v;
     double fs = 48000.0 * kOs, outSr = 48000.0;
     static constexpr int kChunk = 128;

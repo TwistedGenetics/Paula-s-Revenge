@@ -91,8 +91,6 @@ AcidSynth::AcidSynth()
 {
     const auto& ps = acidSynthParams();
     for (int i = 0; i < acid::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
-    events.reserve (256);
-    held.reserve (32);
 }
 
 void AcidSynth::prepare (double sampleRate, int)
@@ -128,9 +126,8 @@ void AcidSynth::setValues (const std::vector<float>& v) { for (size_t i = 0; i <
 void AcidSynth::update (const Instrument& in)
 {
     bendRange = std::clamp (in.bendRange, 1, 48);
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;   // (what an envelope goes back to when it lets go)
 }
 
@@ -140,10 +137,10 @@ void AcidSynth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void AcidSynth::noteOn (int note, int vel, int offset) { if (events.size() < 1024) events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel, lineVol }); }
-void AcidSynth::noteOff (int note, int offset)         { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void AcidSynth::allNotesOff (int offset)               { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void AcidSynth::pitchBend (int v, int offset)          { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void AcidSynth::noteOn (int note, int vel, int offset) { events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel, lineVol }); }
+void AcidSynth::noteOff (int note, int offset)         { events.push_back ({ offset, 1, note, 0 }); }
+void AcidSynth::allNotesOff (int offset)               { events.push_back ({ offset, 2, 0, 0 }); }
+void AcidSynth::pitchBend (int v, int offset)          { events.push_back ({ offset, 3, v, 0 }); }
 
 void AcidSynth::releaseGate()
 {
@@ -194,14 +191,14 @@ void AcidSynth::handle (const Event& e)
         {
             const bool overlap = gate && ! held.empty();
             const bool tiedNow = tied && ! gate && lastOffAt == sampleNow;   // (the last note ran right into this one)
-            held.erase (std::remove (held.begin(), held.end(), e.note), held.end());
+            held.remove (e.note);
             held.push_back (e.note);
             startNote (e.note, e.vel, overlap || tiedNow, e.line);
             break;
         }
         case 1:
         {
-            held.erase (std::remove (held.begin(), held.end(), e.note), held.end());
+            held.remove (e.note);
             if (e.note != key) break;
             if (! held.empty() && gate) { key = held.back(); target = (float) key; }   // (back to the key still down, sliding)
             else releaseGate();
@@ -216,7 +213,7 @@ void AcidSynth::handle (const Event& e)
 void AcidSynth::renderHi (float* dst, int n)
 {
     using namespace acid;
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     const float glide = 1.0f - (float) std::exp (-3.0 / std::max (1.0, p[SlideTime] * 0.001 * sr));
     const float accAmt = p[Accent] * 0.01f;

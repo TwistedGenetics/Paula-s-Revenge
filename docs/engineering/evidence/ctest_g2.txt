@@ -1,0 +1,31 @@
+Internal ctest changing into directory: /home/claude/snap/build/prv
+Test project /home/claude/snap/build/prv
+      Start  1: lab.smoke
+ 1/10 Test  #1: lab.smoke ........................   Passed    0.01 sec
+      Start  2: lab.calibrate
+ 2/10 Test  #2: lab.calibrate ....................   Passed    1.45 sec
+      Start  3: lab.gate
+ 3/10 Test  #3: lab.gate .........................   Passed   11.03 sec
+      Start  4: files.robustness
+ 4/10 Test  #4: files.robustness .................   Passed    0.29 sec
+      Start  5: engine.all
+ 5/10 Test  #5: engine.all .......................   Passed  310.27 sec
+      Start  6: engine.helix
+ 6/10 Test  #6: engine.helix .....................   Passed   62.06 sec
+      Start  7: engine.tg101
+ 7/10 Test  #7: engine.tg101 .....................   Passed    0.66 sec
+      Start  8: engine.ring
+ 8/10 Test  #8: engine.ring ......................   Passed  138.43 sec
+      Start  9: engine.studio
+ 9/10 Test  #9: engine.studio ....................   Passed   28.67 sec
+      Start 10: engine.audit
+10/10 Test #10: engine.audit .....................   Passed    1.19 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Label Time Summary:
+engine    = 310.57 sec*proc (2 tests)
+lab       =  12.48 sec*proc (3 tests)
+quick     = 242.34 sec*proc (7 tests)
+
+Total Test time (real) = 554.07 sec

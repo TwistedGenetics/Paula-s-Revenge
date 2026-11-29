@@ -1,6 +1,8 @@
 // Engine tests: render, pitch check, MOD round-trip, loader fuzzing.
 // Build: c++ -std=c++20 -O1 -g -fsanitize=address,undefined -I Source Tests/EngineTest.cpp Source/engine/*.cpp
 #include <filesystem>
+#include "engine/Numeric.h"
+#include "engine/EventQueue.h"
 #include <fstream>
 #include <chrono>
 #include "engine/Player.h"
@@ -7917,6 +7919,101 @@ static void testConditions()
     CHECK (p.blockPassOf (0) >= 8 && p.blockPassOf (0) <= 9);
 }
 
+// ---- (engineering audit) G2 regressions: event queues, numerical containment
+static void testAuditEventQueues()
+{
+    std::printf ("\n== audit: event queues (PR-AUD-004/005/006/010/030/031)\n");
+    // the queue itself: stable order for equal offsets, release priority when full, no loss below capacity
+    {
+        struct Ev { int offset; int type; int note; int vel; };
+        EventQueue<Ev, 8> q;
+        q.push_back ({ 5, 0, 1, 0 }); q.push_back ({ 2, 0, 2, 0 }); q.push_back ({ 5, 1, 3, 0 }); q.push_back ({ 2, 3, 4, 0 });
+        q.sortByOffset();
+        CHECK (q.size() == 4 && q[0].note == 2 && q[1].note == 4 && q[2].note == 1 && q[3].note == 3);   // (2,2 then 5,5 in queued order)
+        for (int i = 0; i < 4; ++i) q.push_back ({ 9, 0, 10 + i, 0 });
+        CHECK (q.size() == 8 && q.dropped() == 0);
+        CHECK (! q.push_back ({ 9, 0, 99, 0 }) && q.dropped() == 1);              // a note-on into a full queue: dropped
+        CHECK (q.push_back ({ 9, 1, 13, 0 }) && q.size() == 8 && q.dropped() == 2); // a note-off: kept, the newest note-on goes
+        CHECK (q[7].type == 1 && q[7].note == 13 && q[6].note == 12);
+        q.erase (q.begin(), q.begin() + 3);
+        CHECK (q.size() == 5 && q[0].note == 3);
+        NoteStack h; for (int k = 0; k < 140; ++k) { h.remove (k % 128); h.push_back (k % 128); }
+        CHECK (h.size() == 128 && h.back() == 11);
+        h.remove (11); CHECK (h.size() == 127 && h.back() == 10);
+    }
+    // every built-in synth: 1500 note-ons and their note-offs in one block leave nothing sounding (they used to: the
+    // note-offs past 1024 were dropped)
+    for (const char* key : { kSubKey, kAcidKey, kReeseKey, kRaveKey, kTg101Key, kPadKey, kMorphKey, kRomKey, kCraftyKey, kHelixKey, kGrainKey })
+    {
+        Instrument in; makeBuiltin (in, key);
+        auto s = createBuiltinSynth (in, 48000); s->update (in);
+        if (auto* h = dynamic_cast<HelixSynth*> (s.get())) h->waitTables();
+        std::vector<float> L (512), R (512);
+        for (int i = 0; i < 1500; ++i) s->noteOn (24 + i % 72, 100, 10);
+        for (int i = 0; i < 1500; ++i) s->noteOff (24 + i % 72, 20);
+        s->render (L.data(), R.data(), 512);
+        double tail = 0;
+        for (int b = 0; b < 375; ++b) { s->render (L.data(), R.data(), 512); if (b >= 355) for (int i = 0; i < 512; ++i) tail = std::max (tail, (double) std::abs (L[(size_t) i])); }
+        if (tail > 1.0e-4) std::printf ("  %s still sounding: %g\n", key, tail);
+        CHECK (tail <= 1.0e-4);
+    }
+    // the drums: a panic at an offset silences what started before it, not what starts after (PR-AUD-031)
+    {
+        Instrument in; makeBuiltin (in, kDrum808Key);
+        auto s = createBuiltinSynth (in, 48000); s->update (in);
+        std::vector<float> L (4800), R (4800);
+        s->noteOn (36, 127, 0); s->allNotesOff (2400); s->noteOn (36, 127, 3600);
+        s->render (L.data(), R.data(), 4800);
+        double before = 0, gap = 0, after = 0;
+        for (int i = 0; i < 2400; ++i) before = std::max (before, (double) std::abs (L[(size_t) i]));
+        for (int i = 2700; i < 3600; ++i) gap = std::max (gap, (double) std::abs (L[(size_t) i]));
+        for (int i = 3600; i < 4800; ++i) after = std::max (after, (double) std::abs (L[(size_t) i]));
+        CHECK (before > 0.05 && gap < 0.01 && after > 0.05);
+        // out-of-order queueing plays in time order (PR-AUD-030): the same hits queued backwards sound the same
+        auto a = createBuiltinSynth (in, 48000), b = createBuiltinSynth (in, 48000);
+        a->update (in); b->update (in);
+        std::vector<float> aL (2048), aR (2048), bL (2048), bR (2048);
+        a->noteOn (36, 127, 100); a->noteOn (38, 127, 900);
+        b->noteOn (38, 127, 900); b->noteOn (36, 127, 100);
+        a->render (aL.data(), aR.data(), 2048); b->render (bL.data(), bR.data(), 2048);
+        CHECK (aL == bL);
+    }
+}
+
+static void testAuditNonFinite()
+{
+    std::printf ("\n== audit: NaN / Inf containment (PR-AUD-015, NEW-003)\n");
+    // every built-in effect on a track insert: one NaN, then one Inf, in the track's input. The mixer's output stays
+    // finite, and the effect works again afterwards (it used to output NaN for good)
+    for (int t = 1; t < (int) FxType::Count; ++t)
+    {
+        const auto type = (FxType) t;
+        if (! isBuiltinFx (type)) continue;
+        MixerEngine mx; mx.prepare (48000);
+        MixerSettings m; initFxSlot (m.ch[0].inserts[0], type);
+        mx.syncEffectsNow (m);
+        const int n = 256;
+        bool allFinite = true; double lateEnergy = 0;
+        uint32_t seed = 99;
+        for (int blk = 0; blk < 400; ++blk)
+        {
+            std::vector<float> l (n), r (n);
+            for (int i = 0; i < n; ++i) { seed = seed * 1664525u + 1013904223u; l[(size_t) i] = r[(size_t) i] = ((int) (seed >> 9) - (1 << 22)) / (float) (1 << 23) * 0.25f; }
+            if (blk == 20) l[7] = std::numeric_limits<float>::quiet_NaN();
+            if (blk == 60) r[9] = std::numeric_limits<float>::infinity();
+            float* tl[1] = { l.data() }; float* tr[1] = { r.data() };
+            std::vector<float> oL (n), oR (n);
+            mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), n, 125);
+            for (int i = 0; i < n; ++i) { allFinite &= std::isfinite (oL[(size_t) i]) && std::isfinite (oR[(size_t) i]); if (blk >= 300) lateEnergy += (double) oL[(size_t) i] * oL[(size_t) i]; }
+        }
+        if (! allFinite || lateEnergy <= 0) std::printf ("  %s: finite %d, late energy %g\n", fxName (type).c_str(), (int) allFinite, lateEnergy);
+        CHECK (allFinite);
+        CHECK (lateEnergy > 0);   // (still making sound - not muted for good)
+        CHECK (mx.nonFiniteEvents.load() >= 2);
+    }
+    CHECK (isFiniteBits (1.0f) && ! isFiniteBits (std::numeric_limits<float>::quiet_NaN()) && ! isFiniteBits (-std::numeric_limits<float>::infinity()) && isFiniteBits (1.0e-40f));
+}
+
 // (PR-QA-005) the analysis modes' raw float output: the folder must exist and every byte must be written, or the run fails
 static int exportFailures = 0;
 static const char* exportDir()
@@ -8064,8 +8161,11 @@ int main()
         }
         return exportFailures ? 1 : 0;
     }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    testAuditEventQueues();
+    testAuditNonFinite();
     testDoubleHalve();
     testScopes();
     testBreakTools();

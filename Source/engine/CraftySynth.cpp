@@ -1,4 +1,5 @@
 // Paula's Revenge - CRAFTY built in (see CraftySynth.h)
+#include "EventQueue.h"
 #include "CraftySynth.h"
 #include "BuiltinSynths.h"
 #include "Song.h"
@@ -122,7 +123,7 @@ struct CraftySynth::Impl
     std::unique_ptr<cr_inst_t> inst { new cr_inst_t {} };
     std::vector<float> values, base;
     std::vector<int> sent;
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     int presetNow = -1;
     double outRate = 48000.0, step = 44100.0 / 48000.0, pos = 0;   // (44.1 kHz in, the song's rate out)
     float hist[4][2] {};                                            // the last 4 frames in (cubic interpolation)
@@ -130,7 +131,7 @@ struct CraftySynth::Impl
     int chunkLen = 0, chunkAt = 0;
     double bpm = 125.0;
     struct Ev { int offset; int kind; int a, b; };
-    std::vector<Ev> events;
+    EventQueue<Ev> events;   // (EventQueue.h)
 
     void apply()
     {
@@ -183,7 +184,6 @@ CraftySynth::CraftySynth() : d (std::make_unique<Impl>())
     for (const auto& q : craftyParams()) d->values.push_back (q.def);
     d->base = d->values;
     d->apply();
-    d->events.reserve (256);
 }
 
 CraftySynth::~CraftySynth() = default;
@@ -194,11 +194,11 @@ void CraftySynth::prepare (double sampleRate, int)
     d->step = (double) CR_INST_RATE / d->outRate;
 }
 
-void CraftySynth::noteOn (int note, int vel, int offset)   { if (d->events.size() < 1024) d->events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
-void CraftySynth::noteOff (int note, int offset)           { if (d->events.size() < 1024) d->events.push_back ({ offset, 1, note, 0 }); }
-void CraftySynth::allNotesOff (int offset)                 { if (d->events.size() < 1024) d->events.push_back ({ offset, 2, 0, 0 }); }
-void CraftySynth::pitchBend (int v, int offset)            { if (d->events.size() < 1024) d->events.push_back ({ offset, 3, std::clamp (v, 0, 16383), 0 }); }
-void CraftySynth::controller (int cc, int value, int offset) { if (d->events.size() < 1024) d->events.push_back ({ offset, 4, std::clamp (cc, 0, 127), std::clamp (value, 0, 127) }); }
+void CraftySynth::noteOn (int note, int vel, int offset)   { d->events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
+void CraftySynth::noteOff (int note, int offset)           { d->events.push_back ({ offset, 1, note, 0 }); }
+void CraftySynth::allNotesOff (int offset)                 { d->events.push_back ({ offset, 2, 0, 0 }); }
+void CraftySynth::pitchBend (int v, int offset)            { d->events.push_back ({ offset, 3, std::clamp (v, 0, 16383), 0 }); }
+void CraftySynth::controller (int cc, int value, int offset) { d->events.push_back ({ offset, 4, std::clamp (cc, 0, 127), std::clamp (value, 0, 127) }); }
 
 void CraftySynth::setParameter (int i, float v01)
 {
@@ -222,16 +222,15 @@ void CraftySynth::setValues (const std::vector<float>& v)
 
 void CraftySynth::update (const Instrument& in)
 {
-    if (in.pluginState == d->lastState) return;
-    d->lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! d->stateCache.changed (in)) return;
+    setValues (d->stateCache.values());   // (NEW-001: no allocation)
 }
 
 void CraftySynth::updateSong (const Song& s) { d->bpm = (double) s.tempo * 6.0 / std::max (1, s.speed); }
 
 void CraftySynth::render (float* left, float* right, int n)
 {
-    std::stable_sort (d->events.begin(), d->events.end(), [] (const Impl::Ev& a, const Impl::Ev& b) { return a.offset < b.offset; });
+    d->events.sortByOffset();
     size_t ev = 0;
     for (int i = 0; i < n; ++i)
     {

@@ -138,7 +138,6 @@ ReeseSynth::ReeseSynth()
 {
     const auto& ps = reeseParams();
     for (int i = 0; i < reese::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
-    events.reserve (256);
     // the oscillators start spread through their cycle (as analogue ones would be): a fat sound from the first note
     uint32_t s = 4242;
     for (auto& v : voices) for (auto& x : v.ph) { s = s * 1664525u + 1013904223u; x = (s >> 8) / 16777216.0; }
@@ -165,9 +164,8 @@ void ReeseSynth::setValues (const std::vector<float>& v) { for (size_t i = 0; i 
 void ReeseSynth::update (const Instrument& in)
 {
     bendRange = std::clamp (in.bendRange, 1, 48);
-    if (in.pluginState == lastState) return;
-    lastState = in.pluginState;
-    setValues (readBuiltinState (in));
+    if (! stateCache.changed (in)) return;
+    setValues (stateCache.values());   // (NEW-001: no allocation)
     base = p;   // (what an envelope goes back to when it lets go)
 }
 
@@ -177,10 +175,10 @@ void ReeseSynth::setParameter (int i, float v01)
     if (i >= 0 && i < (int) ps.size()) p[(size_t) i] = ps[(size_t) i].toValue (v01);
 }
 
-void ReeseSynth::noteOn (int note, int vel, int offset) { if (events.size() < 1024) events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
-void ReeseSynth::noteOff (int note, int offset)         { if (events.size() < 1024) events.push_back ({ offset, 1, note, 0 }); }
-void ReeseSynth::allNotesOff (int offset)               { if (events.size() < 1024) events.push_back ({ offset, 2, 0, 0 }); }
-void ReeseSynth::pitchBend (int v, int offset)          { if (events.size() < 1024) events.push_back ({ offset, 3, v, 0 }); }
+void ReeseSynth::noteOn (int note, int vel, int offset) { events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
+void ReeseSynth::noteOff (int note, int offset)         { events.push_back ({ offset, 1, note, 0 }); }
+void ReeseSynth::allNotesOff (int offset)               { events.push_back ({ offset, 2, 0, 0 }); }
+void ReeseSynth::pitchBend (int v, int offset)          { events.push_back ({ offset, 3, v, 0 }); }
 
 void ReeseSynth::startVoice (Voice& v, int note, int vel, bool retrigger, bool glide)
 {
@@ -229,14 +227,14 @@ void ReeseSynth::handle (const Event& e)
     Voice& v = voices[0];
     if (e.type == 1)
     {
-        held.erase (std::remove (held.begin(), held.end(), e.note), held.end());
+        held.remove (e.note);
         if (e.note != v.note || ! v.gate) return;
         if (! held.empty()) { startVoice (v, held.back(), (int) (v.vel * 127.0f), false, mode != reese::Retrigger); return; }
         pendingRelease = std::max (1, (int) (sr * 0.003));
         return;
     }
     const bool overlapping = ! held.empty() || pendingRelease >= 0;
-    held.erase (std::remove (held.begin(), held.end(), e.note), held.end());
+    held.remove (e.note);
     held.push_back (e.note);
     pendingRelease = -1;
     const bool sounding = v.stage != 0;
@@ -394,7 +392,7 @@ void ReeseSynth::renderVoice (Voice& v, float& outL, float& outR, float moveNow,
 void ReeseSynth::render (float* left, float* right, int n)
 {
     using namespace reese;
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.offset < b.offset; });
+    events.sortByOffset();
     size_t ev = 0;
     const float drive = p[Drive] * 0.01f;
     const float dg = 1.0f + drive * 12.0f;

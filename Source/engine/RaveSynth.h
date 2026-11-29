@@ -18,6 +18,9 @@
 // Plays through the synth rack like SUB (pluginKey "SYN:RAVE"). Plain C++, unit tested.
 #pragma once
 
+#include "EventQueue.h"
+#include "BuiltinSynths.h"
+
 #include "PluginSynth.h"
 #include <array>
 #include <string>
@@ -64,13 +67,13 @@ public:
 
 private:
     struct Event { int offset; int type; int note; int vel; };
-    std::vector<Event> events;
+    EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<float, rave::Count> p {};
     std::array<float, rave::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
   private:
-    std::vector<uint8_t> lastState;
+    BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;
     static constexpr int kOsc = 5;
     // one of the nine sounds' oscillators (a note has two: its TYPE, and the LAYER under it)
