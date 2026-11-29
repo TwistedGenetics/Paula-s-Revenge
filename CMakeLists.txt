@@ -402,4 +402,14 @@ if(PRV_BUILD_TESTS)
         # the tests keep Players (~470 KB each) on the stack; Windows gives 1 MB by default
         target_link_options(prv_engine_test PRIVATE /STACK:16777216)
     endif()
+
+    # (PR-QA-006) CTest: the whole engine suite, plus the quick groups on their own (ctest -L quick);
+    # the DSP lab's checks (docs/engineering/DSP_LAB.md) under the "lab" label
+    enable_testing()
+    add_test(NAME engine.all COMMAND prv_engine_test)
+    set_tests_properties(engine.all PROPERTIES LABELS "engine" TIMEOUT 3600)
+    foreach(group helix tg101 ring studio)
+        add_test(NAME engine.${group} COMMAND prv_engine_test)
+        set_tests_properties(engine.${group} PROPERTIES ENVIRONMENT "PRV_ONLY=${group}" LABELS "quick" TIMEOUT 900)
+    endforeach()
 endif()

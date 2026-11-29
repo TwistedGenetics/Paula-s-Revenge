@@ -4317,7 +4317,7 @@ static void testStudioFx()
         FxSlot sl; sl.bypass = true;
         applyFxPreset (sl, fxFactoryPresets (FxType::Space)[2]);
         CHECK (sl.type == FxType::Space && sl.bypass && sl.p[1] == 0.80f);
-        CHECK (fxParamText (FxType::Vast, 10, sl.p) == "NEBULA" || true);
+        CHECK (fxParamText (FxType::Vast, 10, sl.p) == "NEBULA");   // (PR-QA-004: was "|| true")
         float vp[kFxParams] {}; vp[10] = 1.0f; vp[2] = 1; vp[1] = 0.75f;
         CHECK (fxParamText (FxType::Vast, 10, vp) == "DRIFT" && fxParamText (FxType::Vast, 1, vp) == "1/4");
         float tp[kFxParams] {}; tp[3] = 1.0f;
@@ -7556,7 +7556,7 @@ static void testInstMacros()
     std::printf ("\n== instrument macros\n");
     MixerSettings m;
     initFxSlot (m.inst[2][0], FxType::Filter);
-    CHECK (m.isFlat() == false || true);
+    CHECK (m.isFlat() == false);   // (NEW-002: was "|| true")
     auto& im = m.instMacro[2][1];
     im.value = 0.5f;
     im.route[0] = { instrumentSlot (2, 0), 1, -0.6f, 0.5f, "CUTOFF" };
@@ -7917,6 +7917,25 @@ static void testConditions()
     CHECK (p.blockPassOf (0) >= 8 && p.blockPassOf (0) <= 9);
 }
 
+// (PR-QA-005) the analysis modes' raw float output: the folder must exist and every byte must be written, or the run fails
+static int exportFailures = 0;
+static const char* exportDir()
+{
+    const char* d = std::getenv ("PRV_DIR");
+    std::error_code ec;
+    if (d == nullptr || ! std::filesystem::is_directory (d, ec)) { std::printf ("FAIL PRV_DIR is not a folder: %s\n", d ? d : "(unset)"); ++exportFailures; return nullptr; }
+    return d;
+}
+static bool writeF32 (const std::string& path, const float* data, size_t n)
+{
+    FILE* fp = std::fopen (path.c_str(), "wb");
+    if (fp == nullptr) { std::printf ("FAIL can't open %s\n", path.c_str()); ++exportFailures; return false; }
+    const size_t w = std::fwrite (data, sizeof (float), n, fp);
+    const bool closed = std::fclose (fp) == 0;
+    if (w != n || ! closed) { std::printf ("FAIL wrote %zu of %zu floats to %s\n", w, n, path.c_str()); ++exportFailures; return false; }
+    return true;
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "helix") { testHelix(); testCrafty(); std::printf (failures == 0 ? "\nALL PASSED\n" : "\nFAILED\n"); return failures == 0 ? 0 : 1; }
@@ -7924,7 +7943,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "renderwav")
     {
         // (analysis) RENDER WAV, as the app does it, with the default options (A500, 8-BIT, 8CH GRIT): SUB, ACID, REESE
-        const char* dir = std::getenv ("PRV_DIR");
+        const char* dir = exportDir(); if (dir == nullptr) return 1;
         const char* keys[] = { kSubKey, kAcidKey, kReeseKey };
         const char* names[] = { "SUB", "ACID", "REESE" };
         for (int k = 0; k < 3; ++k)
@@ -7951,15 +7970,15 @@ int main()
             p.playSong();
             for (int b = 0; b < 48000 * 4 / 4096; ++b) { p.render (L.data(), R.data(), 4096); out.insert (out.end(), L.begin(), L.end()); }
             const std::string f = std::string (dir) + "/" + names[k] + "_render.f32";
-            if (FILE* fp = std::fopen (f.c_str(), "wb")) { std::fwrite (out.data(), 4, out.size(), fp); std::fclose (fp); }
+            writeF32 (f, out.data(), out.size());
             std::printf ("%s rendered\n", names[k]);
         }
-        return 0;
+        return exportFailures ? 1 : 0;
     }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "chain")
     {
         // (analysis) a held note on SUB, ACID and REESE at their defaults: straight from the synth, and through the player
-        const char* dir = std::getenv ("PRV_DIR");
+        const char* dir = exportDir(); if (dir == nullptr) return 1;
         const char* keys[] = { kSubKey, kAcidKey, kReeseKey };
         const char* names[] = { "SUB", "ACID", "REESE" };
         const int sr = std::getenv ("PRV_SR") ? std::atoi (std::getenv ("PRV_SR")) : 48000;
@@ -7974,7 +7993,7 @@ int main()
                     s->noteOn (note, 100, 0);
                     for (int a0 = 0; a0 < len; a0 += 480) s->render (L.data() + a0, R.data() + a0, 480);
                     const std::string f = std::string (dir) + "/" + names[k] + "_" + std::to_string (note) + "_synth.f32";
-                    if (FILE* fp = std::fopen (f.c_str(), "wb")) { std::fwrite (L.data(), 4, L.size(), fp); std::fclose (fp); }
+                    writeF32 (f, L.data(), L.size());
                 }
                 {
                     Song s = makeSong();
@@ -7988,15 +8007,15 @@ int main()
                     p.playBlock (0);
                     for (int a0 = 0; a0 < len; a0 += 480) p.render (L.data() + a0, R.data() + a0, 480);
                     const std::string f = std::string (dir) + "/" + names[k] + "_" + std::to_string (note) + "_player.f32";
-                    if (FILE* fp = std::fopen (f.c_str(), "wb")) { std::fwrite (L.data(), 4, L.size(), fp); std::fclose (fp); }
+                    writeF32 (f, L.data(), L.size());
                 }
             }
-        return 0;
+        return exportFailures ? 1 : 0;
     }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "alias")
     {
         // (analysis) every SUB, REESE and ACID preset, notes held: raw floats for a spectrum
-        const char* dir = std::getenv ("PRV_DIR");
+        const char* dir = exportDir(); if (dir == nullptr) return 1;
         auto dumpOne = [&] (const char* key, const std::vector<float>& v, const std::string& name, int note)
         {
             // at 48 kHz and at 192 kHz (no aliasing to speak of): what the 48 kHz one has more of up high is aliasing
@@ -8010,7 +8029,7 @@ int main()
                 std::vector<float> L ((size_t) len), R ((size_t) len);
                 s->render (L.data(), R.data(), len);
                 const std::string f = std::string (dir) + "/" + name + "_" + std::to_string (note) + "_" + std::to_string (sr) + ".f32";
-                if (FILE* fp = std::fopen (f.c_str(), "wb")) { std::fwrite (L.data(), 4, L.size(), fp); std::fclose (fp); }
+                writeF32 (f, L.data(), L.size());
             }
         };
         if (std::getenv ("PRV_STEADY"))
@@ -8035,7 +8054,7 @@ int main()
                     dumpOne (kReeseKey, r, std::string ("REESE_drive") + std::to_string (dt), note);
                 }
             }
-            return 0;
+            return exportFailures ? 1 : 0;
         }
         for (int note : { 36, 48, 60 })
         {
@@ -8043,7 +8062,7 @@ int main()
             for (int i = 0; i < kReesePresets; ++i) dumpOne (kReeseKey, reesePreset (i), std::string ("REESE_") + reesePresetName (i), note);
             for (int i = 0; i < kAcidPresets; ++i)  dumpOne (kAcidKey,  acidPreset (i),  std::string ("ACID_") + acidPresetName (i), note);
         }
-        return 0;
+        return exportFailures ? 1 : 0;
     }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }

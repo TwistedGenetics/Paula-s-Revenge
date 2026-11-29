@@ -1,0 +1,1137 @@
+# Engineering issue register
+
+Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
+
+Audit items: **121** (all 121 IDs kept). New items found while checking: **2**.
+
+| Disposition | Count |
+|---|---|
+| BY-DESIGN | 9 |
+| CONFIRMED | 54 |
+| CONFIRMED-MEASURE | 49 |
+| NEEDS-RUNTIME | 3 |
+| NOT-REPRODUCED | 3 |
+| PARTIAL | 5 |
+
+| Status | Count |
+|---|---|
+| FIXED | 4 |
+| OPEN | 119 |
+
+Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
+
+## Summary
+
+| ID | Title | Pri | Disposition | Gate | Status |
+|---|---|---|---|---|---|
+| [PR-AUD-001](#pr-aud-001) | Blocking audio callback spinlock | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-002](#pr-aud-002) | Callback heap allocation | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-003](#pr-aud-003) | Acid post-decimation protection | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-AUD-004](#pr-aud-004) | Acid MIDI capacity mismatch | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-005](#pr-aud-005) | Acid held-note storage | M | CONFIRMED | G2 | OPEN |
+| [PR-AUD-006](#pr-aud-006) | Acid stable sort | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-007](#pr-aud-007) | Lazy FIR initialization | M | PARTIAL | G2 | OPEN |
+| [PR-AUD-008](#pr-aud-008) | Latency clamping | M | CONFIRMED | G3 | OPEN |
+| [PR-AUD-009](#pr-aud-009) | External MIDI buffer growth | M | CONFIRMED | G2 | OPEN |
+| [PR-AUD-010](#pr-aud-010) | Shared MIDI infrastructure | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-011](#pr-aud-011) | Studio FIR shift-register cost | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-AUD-012](#pr-aud-012) | PhatCrusher latency reporting | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-013](#pr-aud-013) | Return-bus compensation | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-014](#pr-aud-014) | Future-block MIDI events | H | NOT-REPRODUCED | G3 | OPEN |
+| [PR-AUD-015](#pr-aud-015) | Final numerical containment | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-016](#pr-aud-016) | Serialization under lock | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-017](#pr-aud-017) | Recorder lifecycle allocation | H | NEEDS-RUNTIME | G2 | OPEN |
+| [PR-AUD-018](#pr-aud-018) | Project replacement lock | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-019](#pr-aud-019) | PPQ tempo error | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-020](#pr-aud-020) | Plugin bus negotiation | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-021](#pr-aud-021) | Oversized plugin instrument block | H | NOT-REPRODUCED | G3 | OPEN |
+| [PR-AUD-022](#pr-aud-022) | Hosted transport block offset | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-023](#pr-aud-023) | Async plugin load lifetime | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-024](#pr-aud-024) | Bounce tail truncation | M | CONFIRMED | G3 | OPEN |
+| [PR-AUD-025](#pr-aud-025) | Offline latency alignment | H | PARTIAL | G3 | OPEN |
+| [PR-AUD-026](#pr-aud-026) | Crafty buffered event latency | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-027](#pr-aud-027) | Helix wavetable lifecycle | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-028](#pr-aud-028) | Helix playing flag | M | CONFIRMED | G3 | OPEN |
+| [PR-AUD-029](#pr-aud-029) | Granular static scale vectors | M | CONFIRMED | G2 | OPEN |
+| [PR-AUD-030](#pr-aud-030) | Drum event ordering | H | NOT-REPRODUCED | G2 | OPEN |
+| [PR-AUD-031](#pr-aud-031) | Drum panic timing | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-032](#pr-aud-032) | Drum decimator latency | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-033](#pr-aud-033) | Choppage MIDI overflow | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-034](#pr-aud-034) | Choppage concurrent session access | H | NEEDS-RUNTIME | G2 | OPEN |
+| [PR-DSP-001](#pr-dsp-001) | Oversampling filter quality | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-002](#pr-dsp-002) | Helix oscillator quality | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-003](#pr-dsp-003) | Reese pre-oversampling drive | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-004](#pr-dsp-004) | Reese fixed DC blocker | M | CONFIRMED | G4 | OPEN |
+| [PR-DSP-005](#pr-dsp-005) | Fixed smoothing coefficients | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-006](#pr-dsp-006) | Internal overload protection | M | BY-DESIGN | G4 | OPEN |
+| [PR-DSP-007](#pr-dsp-007) | ROM sample interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-008](#pr-dsp-008) | Shared oversampling | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-DSP-009](#pr-dsp-009) | DriveFx aliasing | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-010](#pr-dsp-010) | EQ coefficient transitions | H | CONFIRMED | G4 | OPEN |
+| [PR-DSP-011](#pr-dsp-011) | Compressor automation | M | CONFIRMED | G4 | OPEN |
+| [PR-DSP-012](#pr-dsp-012) | MegaFilter nonlinear feedback | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-013](#pr-dsp-013) | MegaFilter nonlinear aliasing | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-014](#pr-dsp-014) | MorphFilter state transitions | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-015](#pr-dsp-015) | MorphFilter output protection | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-016](#pr-dsp-016) | Vast feedback stability | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-017](#pr-dsp-017) | Rooms damping | M | CONFIRMED | G4 | OPEN |
+| [PR-DSP-018](#pr-dsp-018) | Dub feedback above unity | H | BY-DESIGN | G4 | OPEN |
+| [PR-DSP-019](#pr-dsp-019) | Hilbert coefficients and reset | M | PARTIAL | G4 | OPEN |
+| [PR-DSP-020](#pr-dsp-020) | Frequency shifter foldback | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-021](#pr-dsp-021) | Block-dependent meter decay | M | CONFIRMED | G4 | OPEN |
+| [PR-DSP-022](#pr-dsp-022) | True-peak and loudness metering | L | CONFIRMED | G6 | OPEN |
+| [PR-DSP-023](#pr-dsp-023) | Master limiter transparency | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-024](#pr-dsp-024) | Rave base-rate saturation | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-025](#pr-dsp-025) | MorphSynth drive | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-026](#pr-dsp-026) | Crafty fixed-rate SRC | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-027](#pr-dsp-027) | Helix transport PPQ | M | CONFIRMED | G3 | OPEN |
+| [PR-DSP-028](#pr-dsp-028) | Sub waveform morph | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-029](#pr-dsp-029) | Granular linear interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-030](#pr-dsp-030) | TG101 post-decimation protection | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-031](#pr-dsp-031) | Drum post-decimation clipping | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-032](#pr-dsp-032) | Choppage slice interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-033](#pr-dsp-033) | Choppage distortion | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-034](#pr-dsp-034) | Choppage echo transitions | M | CONFIRMED | G4 | OPEN |
+| [PR-DSP-035](#pr-dsp-035) | Crafty approximate math | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-036](#pr-dsp-036) | Crafty wavetable resolution | H | BY-DESIGN | G4 | OPEN |
+| [PR-DSP-037](#pr-dsp-037) | Crafty mip transitions | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-038](#pr-dsp-038) | Crafty modulation aliasing | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-039](#pr-dsp-039) | Crafty reconstruction clipping | H | CONFIRMED | G4 | OPEN |
+| [PR-DSP-040](#pr-dsp-040) | Crafty ladder feedback | M | BY-DESIGN | G4 | OPEN |
+| [PR-DSP-041](#pr-dsp-041) | Crafty quantized FX memory | M | BY-DESIGN | G6 | OPEN |
+| [PR-DSP-042](#pr-dsp-042) | Choppage slice isolation | H | PARTIAL | G4 | OPEN |
+| [PR-DSP-043](#pr-dsp-043) | Choppage stutter timing | M | CONFIRMED | G4 | OPEN |
+| [PR-DSP-044](#pr-dsp-044) | Akaizer integer processing | L | BY-DESIGN | G6 | OPEN |
+| [PR-DSP-045](#pr-dsp-045) | Ensemble saturation | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-046](#pr-dsp-046) | Space shimmer | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-047](#pr-dsp-047) | Tape Echo latency correction | M | CONFIRMED-MEASURE | G3 | OPEN |
+| [PR-DSP-048](#pr-dsp-048) | BBD model accuracy | L | BY-DESIGN | G6 | OPEN |
+| [PR-DSP-049](#pr-dsp-049) | GrainFx pitch-shift artifacts | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-050](#pr-dsp-050) | MultiTap mono input | L | BY-DESIGN | G6 | OPEN |
+| [PR-DSP-051](#pr-dsp-051) | Through-zero Flanger | M | CONFIRMED-MEASURE | G3 | OPEN |
+| [PR-DSP-052](#pr-dsp-052) | Phaser nonlinear feedback | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-053](#pr-dsp-053) | Rotary model validation | L | CONFIRMED-MEASURE | G6 | OPEN |
+| [PR-DSP-054](#pr-dsp-054) | AutoFilter modulation | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-055](#pr-dsp-055) | Dimension mono compatibility | M | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-SW-001](#pr-sw-001) | Unbounded project decompression | H | CONFIRMED | G2 | OPEN |
+| [PR-SW-002](#pr-sw-002) | Sample payload validation | H | CONFIRMED | G2 | OPEN |
+| [PR-SW-003](#pr-sw-003) | Floating-point deserialization | H | CONFIRMED | G2 | OPEN |
+| [PR-SW-004](#pr-sw-004) | Autosave success reporting | H | CONFIRMED | G2 | OPEN |
+| [PR-SW-005](#pr-sw-005) | Unlocked project snapshot | H | NEEDS-RUNTIME | G2 | OPEN |
+| [PR-SW-006](#pr-sw-006) | Radio worker lifetime | H | CONFIRMED | G2 | OPEN |
+| [PR-SW-007](#pr-sw-007) | Crafty shared scratch | H | CONFIRMED | G2 | OPEN |
+| [PR-QA-001](#pr-qa-001) | Aliasing reference convergence | H | CONFIRMED | G1 | OPEN |
+| [PR-QA-002](#pr-qa-002) | Performance diagnostics | H | CONFIRMED | G1 | OPEN |
+| [PR-QA-003](#pr-qa-003) | Aliasing coverage | H | CONFIRMED | G4 | OPEN |
+| [PR-QA-004](#pr-qa-004) | Always-passing assertion | H | CONFIRMED | G1 | FIXED |
+| [PR-QA-005](#pr-qa-005) | Measurement export errors | H | CONFIRMED | G1 | FIXED |
+| [PR-QA-006](#pr-qa-006) | CTest integration | M | PARTIAL | G1 | FIXED |
+| [PR-QA-007](#pr-qa-007) | Transient detection benchmark | M | CONFIRMED | G4 | OPEN |
+| [PR-PERF-001](#pr-perf-001) | Reese envelope caching | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-002](#pr-perf-002) | Reese pitch calculations | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-003](#pr-perf-003) | Inaudible sub oscillator | M | CONFIRMED | G5 | OPEN |
+| [PR-PERF-004](#pr-perf-004) | Inactive oversampling | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-005](#pr-perf-005) | ROM invariant calculations | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-006](#pr-perf-006) | Pad glide coefficient | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-007](#pr-perf-007) | Delay buffer memory | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-008](#pr-perf-008) | Zero-delay fast path | M | CONFIRMED | G5 | OPEN |
+| [PR-PERF-009](#pr-perf-009) | Full instrument scans | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-010](#pr-perf-010) | Muted instrument rendering | M | BY-DESIGN | G5 | OPEN |
+| [PR-PERF-011](#pr-perf-011) | Spring invariant feedback | M | CONFIRMED | G5 | OPEN |
+| [PR-PERF-012](#pr-perf-012) | Dry/wet trigonometry | L | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-013](#pr-perf-013) | PhatCrusher workload | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-014](#pr-perf-014) | Modulation table clearing | L | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-015](#pr-perf-015) | Shared SIMD | M | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-016](#pr-perf-016) | Multicore feasibility | L | CONFIRMED-MEASURE | G5 | OPEN |
+| [PR-PERF-017](#pr-perf-017) | Helix/Crafty parameter scans | M | CONFIRMED | G5 | OPEN |
+| [PR-PERF-018](#pr-perf-018) | Tremolo invariant denominator | L | CONFIRMED | G5 | OPEN |
+| [NEW-001](#new-001) | Synth update() allocates on the audio thread | H | CONFIRMED | G2 | OPEN |
+| [NEW-002](#new-002) | Second always-true assertion | H | CONFIRMED | G1 | FIXED |
+
+## PR-AUD-001
+
+**Blocking audio callback spinlock** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp:479 processBlock (juce::SpinLock held for the whole render)`
+- **Evidence:** processBlock takes `lock` (SpinLock) before rendering and holds it to the end of the block; every GUI edit (withLock) and replaceSong/getStateInformation take the same lock, so a long message-thread hold spins the audio thread. Diagnostics already times the wait (lockAsked/lockGot) but only reports waits above its threshold (see QA-002).
+- **Plan:** Step 1 (G2): measure - lock-wait histogram in the lab's stress mode. Step 2: move the long holders off the lock (AUD-016 serialization, AUD-018 replacement, AUD-017 recorder). Step 3: try-lock in processBlock with a defined fallback (render silence-safe continuation of the last state is NOT acceptable for a tracker; instead keep the lock but bound every holder to O(edit)). A full immutable-snapshot architecture is the long-term option (PERF-016 prerequisite), not attempted in one change.
+
+## PR-AUD-002
+
+**Callback heap allocation** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp:437-447 processBlock`
+- **Evidence:** prepareToPlay sizes scratch to max(samplesPerBlock, 512); processBlock re-allocates 7 HeapBlocks + vintage + cvBuf when a host delivers a larger block (allowed by some hosts/devices).
+- **Plan:** Never allocate in processBlock: process an oversized host block in sub-blocks of scratchSize (MIDI split by sample position). Regression test: block larger than prepared, allocation counter must stay 0.
+
+## PR-AUD-003
+
+**Acid post-decimation protection** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/AcidSynth.cpp:119-121 render`
+- **Evidence:** After the 4x decimator, |o|>1.5 goes through a tanh knee at the base rate. Only active above 1.5 (~+3.5 dBFS internal), so normal levels are untouched; when active it can alias.
+- **Plan:** Lab: overload sine/two-tone at 48 kHz vs converged reference; count samples above 1.5 on factory presets. Shared fix with DSP-030/031/006/015/024/025 (one 'internal headroom guard', moved inside the oversampled domain or ADAA) only if the lab shows activation on real presets.
+
+## PR-AUD-004
+
+**Acid MIDI capacity mismatch** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/AcidSynth.cpp:94,138-141`
+- **Evidence:** events.reserve(256) but pushes allowed up to 1024 -> vector can reallocate on the audio thread above 256 queued events.
+- **Plan:** Shared fixed-capacity event queue (see AUD-010).
+
+## PR-AUD-005
+
+**Acid held-note storage** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/AcidSynth.cpp:95,193-205`
+- **Evidence:** held.reserve(32); notes are unique (erase-then-push) so at most 128 entries, but anything past 32 reallocates on the audio thread.
+- **Plan:** Fixed array of 128 note slots (allocation-free, same order semantics). Test: hold 40 notes, release in random order, zero allocations, same output as before.
+
+## PR-AUD-006
+
+**Acid stable sort** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/AcidSynth.cpp:219 renderHi`
+- **Evidence:** std::stable_sort may call operator new (temporary buffer) - libstdc++/libc++ both do for n>~15. Called every chunk on the audio thread.
+- **Plan:** Allocation-free stable insertion sort in the shared queue (events arrive almost sorted: O(n)).
+
+## PR-AUD-007
+
+**Lazy FIR initialization** · priority M · PARTIAL · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Oversample.h:21-43 OsFilter::taps()`
+- **Evidence:** Function-local static: first call computes 96 Kaiser taps (Bessel series) on whichever thread calls first - usually the audio thread on the first note - and takes the static-init guard. std::array: no heap allocation (that part of the observation does not hold).
+- **Plan:** Compute at static-initialisation time (namespace-scope constant initialised at load) so the audio thread never runs it. Test: taps identical bit-for-bit.
+
+## PR-AUD-008
+
+**Latency clamping** · priority M · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/Mixer.cpp:30-33 slotLatency (kMaxSlotDelay = 16383)`
+- **Evidence:** A plug-in reporting > 16383 samples (0.34 s at 48 kHz; e.g. linear-phase/lookahead at 192 kHz) is silently clamped: the track is then misaligned with no warning.
+- **Plan:** Report the clamp in the UI/diagnostics (latency-exceeded flag per slot); test with a mock effect at, below and above the limit.
+
+## PR-AUD-009
+
+**External MIDI buffer growth** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginHost.cpp:88 PluginSynthImpl (midi.ensureSize(8192)); addEvent`
+- **Evidence:** juce::MidiBuffer::addEvent grows its storage when 8192 bytes are exceeded within one block (dense CC automation + chords) - an audio-thread allocation.
+- **Plan:** Check remaining space before addEvent; past the bound keep note-offs/all-notes-off (priority) and count drops in diagnostics.
+
+## PR-AUD-010
+
+**Shared MIDI infrastructure** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `BuiltinSynths.cpp (Sub/Granular...), ReeseSynth.cpp, Tg101Synth.cpp, DrumSynth.cpp, RomSynth.cpp, PadSynth, RaveSynth, MorphSynth, CraftySynth.cpp:197-201, HelixSynth.cpp:222`
+- **Evidence:** Every built-in synth repeats `events.reserve(256)` + `if (events.size() < 1024) push_back` + std::stable_sort. Root cause of AUD-004/006 and the same pattern in ~10 synths. Overflow silently drops events, including note-offs (stuck notes).
+- **Plan:** One header `EventQueue<T, Cap>`: fixed array, allocation-free stable insertion, release-priority overflow (a note-off/all-off replaces the newest note-on when full), drop counter. Migrate every synth; test each synth at capacity, equal offsets and block edges.
+
+## PR-AUD-011
+
+**Studio FIR shift-register cost** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/FxKit.h (Oversampler2x)`
+- **Evidence:** Convolution over a history buffer per sample; cost unmeasured.
+- **Plan:** Profile in the lab's release benchmark before touching (PERF gate).
+
+## PR-AUD-012
+
+**PhatCrusher latency reporting** · priority H · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:~950-985 PhatCrusherFx`
+- **Evidence:** Wet path goes through Oversampler2x (kLatency samples); the dry is delayed internally by kLatency to match, but the effect does not override latency(), so the mixer's delay compensation treats it as 0 and the whole track is kLatency samples late vs other tracks.
+- **Plan:** Override latency() with the measured round trip; lab impulse test proves report == measurement. Same audit for every Oversampler2x user (TapeEcho handles it internally - DSP-047).
+
+## PR-AUD-013
+
+**Return-bus compensation** · priority H · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/Mixer.cpp:213-221 (latency computed) and 319-333 (returns summed)`
+- **Evidence:** Return-insert latency is computed into uiTotalLat but the returns are added to the master without delaying the dry tracks (or each other). Built-in return FX with latency (PhatCrusher, plug-ins) arrive late vs the dry.
+- **Plan:** Delay each return to the slowest return, and the dry sum to match (or delay sends pre-return by the difference). Distinguish musical delay (delay FX time) from processing latency. Lab: mock latent return, null test.
+
+## PR-AUD-014
+
+**Future-block MIDI events** · priority H · NOT-REPRODUCED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/RomSynth.cpp:302-303 (and ReeseSynth)`
+- **Evidence:** RomSynth handles leftover events after the block and clears them, so an event with offset >= n would fire early. Player only queues events with offset = chunkPos in [0, n) (Player.cpp:2163, synths rendered after the sample loop), so no current caller produces offset >= n. Helix explicitly supports future offsets; Rom/Reese do not - an inconsistent contract.
+- **Plan:** Write the contract down (PluginSynth.h: offsets are in [0, n)); the shared EventQueue keeps future events for the next block anyway, so all synths behave the same. Test: offsets n-1, n, n+1.
+
+## PR-AUD-015
+
+**Final numerical containment** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp:570-660 (after preview, monitor, radio)`
+- **Evidence:** No finite check on the final output. The Player's output stage soft-clips, but monitor input, preview, radio and hosted plug-ins are summed afterwards; one NaN from a plug-in reaches the device (and poisons recursive filters downstream).
+- **Plan:** Final containment: replace non-finite samples with 0, count them in diagnostics, reset the offending slot if it persists; also contain at the PluginEffect/PluginSynth boundary. CV buffers checked separately (voltages must stay in range). Test: injected NaN/Inf -> finite output, recovery.
+
+## PR-AUD-016
+
+**Serialization under lock** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp:663-668 getStateInformation`
+- **Evidence:** writeSong(song) - gzip of the whole song including samples - runs while holding the audio SpinLock: the audio thread spins for the whole compression.
+- **Plan:** Copy the song under the lock (or rely on the message-thread-only-writer invariant, as Autosave does), serialize outside. Measure the hold time before/after on a large song.
+
+## PR-AUD-017
+
+**Recorder lifecycle allocation** · priority H · NEEDS-RUNTIME · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Recorder.cpp / .h`
+- **Evidence:** Recorder buffer arming/transfer under the shared lock - not yet traced line by line in this pass.
+- **Plan:** Trace callers; allocation instrumentation in the lab while arming a long recording during playback.
+
+## PR-AUD-018
+
+**Project replacement lock** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp:245-275 replaceSong`
+- **Evidence:** Under the SpinLock: player.stop, jamAllOff, std::swap(song,...), history.clear() (frees the undo stack - deallocation while the audio thread waits), mixer reset/automation clear, apply(). Old effects/synths are moved out and freed after the lock (good), but history.clear frees inside it.
+- **Plan:** Move history.clear() and any freeing out of the critical section (swap into a local, destroy after). Measure hold time loading a large project during playback.
+
+## PR-AUD-019
+
+**PPQ tempo error** · priority H · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/PluginHost.h:24 HostPlayHead::getPosition`
+- **Evidence:** ppq = samples / rate * current bpm / 60: after a tempo change the whole history is rescaled, so hosted plug-ins see the beat position jump (synced LFOs/delays glitch).
+- **Plan:** Integrate PPQ: accumulate ppq += n/rate*bpm/60 per block on the audio thread (as Helix already does), reset on seek/start from the tracker's song position. Test: 120->180 BPM, the reported PPQ is continuous.
+
+## PR-AUD-020
+
+**Plugin bus negotiation** · priority H · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/PluginHost.cpp:13-19 PluginEffect ctor, 70-74 PluginSynthImpl`
+- **Evidence:** enableAllBuses() turns on sidechain/aux buses, then only channels 0-1 are fed/read; the sidechain input gets silence. A compressor that switches to its external key when that bus is enabled then never compresses; multi-output synths spend CPU on discarded outputs.
+- **Plan:** Enable only the main buses (stereo, mono fallback), leave aux/sidechain disabled unless routed; test mono/stereo/sidechain layouts with mock processors.
+
+## PR-AUD-021
+
+**Oversized plugin instrument block** · priority H · NOT-REPRODUCED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/PluginHost.cpp:110-119 PluginSynthImpl::render`
+- **Evidence:** render truncates n to the buffer (maxBlock) leaving the rest of the output untouched. Player::render always splits into kMaxBlock (512) chunks and plug-ins are prepared with that size, so n <= capacity for every current caller.
+- **Plan:** Harden: loop in sub-blocks (MIDI split by offset) instead of truncating; test an oversized call equals the split render.
+
+## PR-AUD-022
+
+**Hosted transport block offset** · priority H · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp:485-491`
+- **Evidence:** samples is incremented by n BEFORE rendering, so plug-ins see the END of the block as its start (one block ahead), and it resets to 0 on every start rather than following the song position (pattern jumps, loops, starting mid-song).
+- **Plan:** Set the playhead at the block start from the tracker's own position (song time), advance after the block; covered together with AUD-019.
+
+## PR-AUD-023
+
+**Async plugin load lifetime** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginHost.cpp:460-467`
+- **Evidence:** createPluginInstanceAsync completion captures raw `this`; if the PluginHost is destroyed (app quit, editor rebuilt) before an AUv3 finishes loading, the callback writes into freed memory. A stale completion for a superseded request is only filtered at consumption.
+- **Plan:** Shared alive-token (weak_ptr / shared_ptr<atomic<bool>>) + generation id per slot; drop completions that are stale or after destruction.
+
+## PR-AUD-024
+
+**Bounce tail truncation** · priority M · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/Bounce.cpp:166-174`
+- **Evidence:** 5-minute cap, 10 s tail cap, and the tail stops after 250 ms below -80 dBFS - a dotted-quarter echo at slow tempos has >250 ms gaps and gets cut. The cap is hit silently.
+- **Plan:** Tail ends after max(250 ms, longest delay time in use + 100 ms) of silence; report when the 5-minute/10 s caps cut the render. Test: sparse echo with 600 ms gaps survives.
+
+## PR-AUD-025
+
+**Offline latency alignment** · priority H · PARTIAL · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/Bounce.cpp:183-188`
+- **Evidence:** The lead trim uses track latency only (returns/master inserts not included - follows from AUD-013); hosted plug-ins are not told they are rendering offline (setNonRealtime).
+- **Plan:** After AUD-013, trim by the full graph latency; call setNonRealtime(true) on hosted plug-ins during bounces. Test: live vs offline null.
+
+## PR-AUD-026
+
+**Crafty buffered event latency** · priority H · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/CraftySynth.cpp:164-173 pull, 225-246 render`
+- **Evidence:** The core renders 128-frame chunks ahead (CR_INST_FRAMES); an event handled at output sample i only affects the next chunk pulled, so notes land up to 128 frames (2.9 ms) late with jitter, plus the 4-point interpolator's delay.
+- **Plan:** Render the core in sub-chunks split at event positions (map output offset -> 44.1 kHz frame), or report a fixed latency and delay consistently. Test: note offsets swept across a chunk; onset error <= 1 sample.
+
+## PR-AUD-027
+
+**Helix wavetable lifecycle** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/HelixSynth.cpp:263-275 apply()`
+- **Evidence:** apply() is reached from setParameter (automation, Player.cpp:282 on the audio thread) and update() (Player::updateSynths, audio thread): it calls engine.collectGarbage() (frees retired tables) and library->requestLoad (mutex + vector + std::string) on the audio thread.
+- **Plan:** Audio thread only marks the wanted table; a message-thread timer issues requestLoad and collectGarbage. Test: automate the table index during playback with allocation/lock instrumentation.
+
+## PR-AUD-028
+
+**Helix playing flag** · priority M · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/HelixSynth.cpp:222`
+- **Evidence:** transport.playing = true forever; stop/start are never passed, so synced modulation free-runs.
+- **Plan:** Pass the tracker's transport (with AUD-019/DSP-027).
+
+## PR-AUD-029
+
+**Granular static scale vectors** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/BuiltinSynths.cpp:1069`
+- **Evidence:** `static const std::vector<int> scales[6]` is built (heap) the first time a grain spawns with a scale - on the audio thread.
+- **Plan:** constexpr arrays. Test: output unchanged.
+
+## PR-AUD-030
+
+**Drum event ordering** · priority H · NOT-REPRODUCED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/DrumSynth.cpp:120-126`
+- **Evidence:** The queue assumes ascending offsets. Player queues in ascending chunkPos order, so current callers never produce out-of-order events.
+- **Plan:** Shared EventQueue (stable ordered insert) makes it hold by construction.
+
+## PR-AUD-031
+
+**Drum panic timing** · priority H · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/DrumSynth.cpp:93-96 allNotesOff`
+- **Evidence:** allNotesOff ignores its offset (fades every voice from the block start) and leaves already-queued triggers, which then fire after the panic.
+- **Plan:** Queue the panic as an event at its offset; triggers queued before it are dropped, after it kept. Test mid-block panic.
+
+## PR-AUD-032
+
+**Drum decimator latency** · priority H · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/DrumSynth (and Acid, Tg101, Reese, Rave, Morph oversampled paths)`
+- **Evidence:** No built-in synth or effect overrides latency() (only plug-ins do). The 4x decimator delays these synths by ~11.9 output samples (47.5 high-rate samples of a 96-tap FIR) and Oversampler stages by ~24 - drums vs samples on another track are offset by ~0.25-0.5 ms.
+- **Plan:** Lab measures each synth's onset delay; report it through latency() so the existing instrument alignment (alignInstruments) lines them up. Compatibility: shifts timing by < 0.5 ms; documented.
+
+## PR-AUD-033
+
+**Choppage MIDI overflow** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/desktop/ChoppageProcessor.cpp:124-133`
+- **Evidence:** When midiScratch is full, the loop breaks: every later message in the block is lost, note-offs and pad releases included (stuck pads).
+- **Plan:** Upstream (Choppage repo): release-priority overflow, then sync.
+
+## PR-AUD-034
+
+**Choppage concurrent session access** · priority H · NEEDS-RUNTIME · gate G2 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/desktop/ChoppageProcessor.cpp:119 and src/Session.cpp`
+- **Evidence:** processBlock reads sess.slot(selected).content while the editor/worker can replace a slot's content; whether the ownership is safe needs TSan.
+- **Plan:** Upstream: TSan run of load/edit/play; immutable snapshot publication if a race is shown.
+
+## PR-DSP-001
+
+**Oversampling filter quality** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/Oversample.h`
+- **Evidence:** 4x, 96-tap Kaiser (beta 8), cutoff exactly at output Nyquist: the transition band straddles Nyquist, so 20-24 kHz content folds partially.
+- **Plan:** Lab: measure passband ripple, stopband, alias energy; compare a guard-band design (cutoff ~0.45 fs_out). Changing it changes every oversampled synth slightly: only if the lab shows audible folding.
+
+## PR-DSP-002
+
+**Helix oscillator quality** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/helix-core/src/Wavetable.cpp, Oscillator.cpp`
+- **Evidence:** Mipmapped tables with warp-aware selection; interpolation error unmeasured.
+- **Plan:** Lab spectra over pitch sweeps, FM/PM, warp, unison.
+
+## PR-DSP-003
+
+**Reese pre-oversampling drive** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/ReeseSynth.cpp:367`
+- **Evidence:** Per-voice tanh at the base rate before the oversampled stage.
+- **Plan:** Lab: driven Reese spectra; ADAA (first-order tanh) is cheap if needed.
+
+## PR-DSP-004
+
+**Reese fixed DC blocker** · priority M · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/ReeseSynth.cpp:479`
+- **Evidence:** 0.9995 per sample: corner 3.8 Hz at 48 kHz, 1.8 Hz at 22.05 kHz... 15.3 Hz at 192 kHz (rate-dependent).
+- **Plan:** Derive from 3.82 Hz physical corner (exact at 48 kHz: bit-identical there). Test response at all rates.
+
+## PR-DSP-005
+
+**Fixed smoothing coefficients** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/ReeseSynth.cpp`
+- **Evidence:** Wobble/squash smoothing per-sample constants (rate dependent).
+- **Plan:** Convert to time constants anchored at 48 kHz (identical at 48 kHz).
+
+## PR-DSP-006
+
+**Internal overload protection** · priority M · BY-DESIGN · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/ReeseSynth.cpp:563 (same lim in Rave 546, Morph 390, Acid, Tg101, MorphFilter 104)`
+- **Evidence:** A soft knee from 1.5 to 2.0 - internal headroom protection, not a unity limiter; the master limiter follows.
+- **Plan:** Document; measured with AUD-003.
+
+## PR-DSP-007
+
+**ROM sample interpolation** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/RomSynth.cpp:180-188`
+- **Evidence:** Linear interpolation, no pitch-dependent band-limiting.
+- **Plan:** Lab alias energy vs pitch ratio; optional HQ mode, legacy default.
+
+## PR-DSP-008
+
+**Shared oversampling** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Oversample.h (4x) / FxKit.h (2x)`
+- **Evidence:** Two separate FIR implementations.
+- **Plan:** Consolidate only if equal or better in the lab.
+
+## PR-DSP-009
+
+**DriveFx aliasing** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/Effects.cpp:74-82`
+- **Evidence:** Base-rate tanh next to intentional bit/rate reduction.
+- **Plan:** Lab; an optional clean mode only; vintage default kept.
+
+## PR-DSP-010
+
+**EQ coefficient transitions** · priority H · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/Effects.cpp:381-388 ChannelEqProcessor::process`
+- **Evidence:** Coefficients are replaced at the block boundary while state is kept (TDF-II): automated gain/freq/Q steps can click; state reset when a band turns on.
+- **Plan:** Per-sample coefficient interpolation over a block, or SVF topology. Lab: automated sweep transient test.
+
+## PR-DSP-011
+
+**Compressor automation** · priority M · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/Effects.cpp:107-125 CompressorFx`
+- **Evidence:** Parameters read per block, hard knee, peak detector; also pow()/log10() per sample (cost).
+- **Plan:** Smooth threshold/makeup; soft knee option; dB-domain detector to drop per-sample pow.
+
+## PR-DSP-012
+
+**MegaFilter nonlinear feedback** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/mega/Filter.cpp:257-280`
+- **Evidence:** Feedback estimated linearly before shaping (one-sample-delay style).
+- **Plan:** Lab vs a bounded Newton solve; keep baseline model.
+
+## PR-DSP-013
+
+**MegaFilter nonlinear aliasing** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/MegaFilter.cpp, mega/Filter.cpp`
+- **Evidence:** Several base-rate waveshapers.
+- **Plan:** Lab.
+
+## PR-DSP-014
+
+**MorphFilter state transitions** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/MorphFilter.cpp:56-104`
+- **Evidence:** Section states carried over model changes.
+- **Plan:** Lab: rapid model change transient; crossfade if measurable.
+
+## PR-DSP-015
+
+**MorphFilter output protection** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/MorphFilter.cpp:104`
+- **Evidence:** Same 1.5->2 knee as DSP-006.
+- **Plan:** With AUD-003.
+
+## PR-DSP-016
+
+**Vast feedback stability** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx.cpp:48-113, 174-182`
+- **Evidence:** Freeze sets damping 0 and feedback 1 on a modulated interpolated network.
+- **Plan:** Lab: 10-minute freeze soak, bounded energy.
+
+## PR-DSP-017
+
+**Rooms damping** · priority M · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:112`
+- **Evidence:** One-pole damping coefficient per sample: the physical cutoff moves with the sample rate.
+- **Plan:** Rate-aware coefficient anchored at 48 kHz; bandwise RT60 at 44.1-192 kHz.
+
+## PR-DSP-018
+
+**Dub feedback above unity** · priority H · BY-DESIGN · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:253`
+- **Evidence:** 1.1 x feedback by design (self-oscillation); bounded by the soft limiter in the loop.
+- **Plan:** Lab: prove bounded output and recovery after input stops.
+
+## PR-DSP-019
+
+**Hilbert coefficients and reset** · priority M · PARTIAL · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/FxKit.h:127-155`
+- **Evidence:** reset() clears all section state (`for (auto& c : st) c = {}`) - the 'not reset' part does not hold; fixed coefficients' quadrature error unmeasured.
+- **Plan:** Lab: quadrature error and sideband rejection vs frequency.
+
+## PR-DSP-020
+
+**Frequency shifter foldback** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:728-770`
+- **Evidence:** An upward shift can pass Nyquist and fold.
+- **Plan:** Lab sweep; band-limit before shifting if confirmed.
+
+## PR-DSP-021
+
+**Block-dependent meter decay** · priority M · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/LowEnd.cpp:74`
+- **Evidence:** peak *= 0.9 per block after 3 s: decay speed depends on block size and rate.
+- **Plan:** Time-based decay (dB/s). Display-only: no audio change.
+
+## PR-DSP-022
+
+**True-peak and loudness metering** · priority L · CONFIRMED · gate G6 · **OPEN**
+
+- **Location (verified):** `Source/engine/LowEnd.cpp`
+- **Evidence:** Sample peak only.
+- **Plan:** Optional BS.1770 meter (enhancement).
+
+## PR-DSP-023
+
+**Master limiter transparency** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp:2019-2025 outputStage`
+- **Evidence:** Instant gain to 0.9/peak with hold + release, then softClip; no lookahead, so transients are clipped by the gain step.
+- **Plan:** Lab: THD on transients/low frequencies; an optional modern lookahead mode, vintage default.
+
+## PR-DSP-024
+
+**Rave base-rate saturation** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/RaveSynth.cpp:389, 510`
+- **Evidence:** tanh stages after BLEP oscillators at the base rate.
+- **Plan:** Lab.
+
+## PR-DSP-025
+
+**MorphSynth drive** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/MorphSynth.cpp:290`
+- **Evidence:** tanh before the formant filter at the base rate.
+- **Plan:** Lab; formant accuracy test.
+
+## PR-DSP-026
+
+**Crafty fixed-rate SRC** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/CraftySynth.cpp:229-243`
+- **Evidence:** 44.1 kHz core, 4-point Hermite to the host rate (no band-limiting): images between 22.05 kHz and the output Nyquist.
+- **Plan:** Lab imaging measurement; polyphase SRC if significant.
+
+## PR-DSP-027
+
+**Helix transport PPQ** · priority M · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/HelixSynth.cpp:341`
+- **Evidence:** Own accumulated PPQ, never reset by tracker seeks.
+- **Plan:** With AUD-019/022/028.
+
+## PR-DSP-028
+
+**Sub waveform morph** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/BuiltinSynths.cpp:401-411`
+- **Evidence:** asin(sin) triangle and tanh(4 sin) square: not band-limited (harmonics fall fast; at sub frequencies probably far below audibility).
+- **Plan:** Lab 20-100 Hz purity + full range.
+
+## PR-DSP-029
+
+**Granular linear interpolation** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/BuiltinSynths.cpp:1207-1208`
+- **Evidence:** Linear grain reads.
+- **Plan:** Lab.
+
+## PR-DSP-030
+
+**TG101 post-decimation protection** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/Tg101Synth.cpp:244`
+- **Evidence:** Same as AUD-003.
+- **Plan:** With AUD-003.
+
+## PR-DSP-031
+
+**Drum post-decimation clipping** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/DrumSynth.cpp:154`
+- **Evidence:** Hard clamp at +/-2 after decimation.
+- **Plan:** Lab activation count on factory kits.
+
+## PR-DSP-032
+
+**Choppage slice interpolation** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/src/SliceVoice.cpp:44-58`
+- **Evidence:** Linear read.
+- **Plan:** Upstream; lab.
+
+## PR-DSP-033
+
+**Choppage distortion** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/src/SoundChain.cpp:92-105`
+- **Evidence:** Base-rate tanh up to +30 dB.
+- **Plan:** Upstream; lab.
+
+## PR-DSP-034
+
+**Choppage echo transitions** · priority M · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/src/SoundChain.cpp:127-128`
+- **Evidence:** Integer delay read; a tempo change jumps the read point (click).
+- **Plan:** Upstream: smoothed fractional read.
+
+## PR-DSP-035
+
+**Crafty approximate math** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/crafty/dsp/cr_math.h`
+- **Evidence:** Embedded approximations (exp2/sin/tan/tanh).
+- **Plan:** Lab error tables; FM-1 keeps them (embedded identity).
+
+## PR-DSP-036
+
+**Crafty wavetable resolution** · priority H · BY-DESIGN · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/crafty/dsp/cr_synth.c:464`
+- **Evidence:** 256-point int16 frames, linear - the FM-1 firmware's format (flash budget).
+- **Plan:** Lab; a desktop-only HQ option at most, upstream first.
+
+## PR-DSP-037
+
+**Crafty mip transitions** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/crafty/dsp/cr_synth.c:302-311`
+- **Evidence:** Discrete mip choice.
+- **Plan:** Lab glide through boundaries.
+
+## PR-DSP-038
+
+**Crafty modulation aliasing** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/crafty/dsp/cr_synth.c:536-585`
+- **Evidence:** Mip chosen from the nominal increment despite FM/PM/sync.
+- **Plan:** Lab.
+
+## PR-DSP-039
+
+**Crafty reconstruction clipping** · priority H · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/crafty/dsp/cr_wt.c:55-56`
+- **Evidence:** Band-limited rebuild clamps to +/-32767 (Gibbs overshoot of a square/saw clips).
+- **Plan:** Upstream: per-bank normalisation measured on imports.
+
+## PR-DSP-040
+
+**Crafty ladder feedback** · priority M · BY-DESIGN · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/crafty/dsp/cr_filter.c:147-175`
+- **Evidence:** Previous-sample feedback with a compensation table (embedded model).
+- **Plan:** Lab vs implicit reference; keep embedded mode.
+
+## PR-DSP-041
+
+**Crafty quantized FX memory** · priority M · BY-DESIGN · gate G6 · **OPEN**
+
+- **Location (verified):** `third_party/crafty/dsp/cr_fx.c:199`
+- **Evidence:** int16 delay/chorus/reverb memory (FM-1 RAM).
+- **Plan:** Optional float desktop mode upstream.
+
+## PR-DSP-042
+
+**Choppage slice isolation** · priority H · PARTIAL · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/src/SliceVoice.cpp:52-57`
+- **Evidence:** Reads are bounded by the whole buffer; the end fade limits leakage to the interpolation's one-sample read past region end (and any stretch overshoot).
+- **Plan:** Upstream: clamp reads to the region.
+
+## PR-DSP-043
+
+**Choppage stutter timing** · priority M · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/src/SliceVoice.cpp:70-74`
+- **Evidence:** head = 0.0 discards the fractional overshoot: repeats drift short by up to one source sample each.
+- **Plan:** Upstream: head -= windowLen.
+
+## PR-DSP-044
+
+**Akaizer integer processing** · priority L · BY-DESIGN · gate G6 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/src/Akaizer.cpp`
+- **Evidence:** 16-bit cyclic stretch is the Akaizer's sound.
+- **Plan:** Keep.
+
+## PR-DSP-045
+
+**Ensemble saturation** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx.cpp:423-424`
+- **Evidence:** tanh(1.1x) base rate + intentional hiss.
+- **Plan:** Lab.
+
+## PR-DSP-046
+
+**Space shimmer** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx.cpp:200-242`
+- **Evidence:** Delay-modulation pitch shift.
+- **Plan:** Lab.
+
+## PR-DSP-047
+
+**Tape Echo latency correction** · priority M · CONFIRMED-MEASURE · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx.cpp:324`
+- **Evidence:** Subtracts Oversampler2x::kLatency from the head time.
+- **Plan:** Lab: impulse proves head time == set time.
+
+## PR-DSP-048
+
+**BBD model accuracy** · priority L · BY-DESIGN · gate G6 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:303-365`
+- **Evidence:** Approximation; no defect claimed.
+- **Plan:** Research only.
+
+## PR-DSP-049
+
+**GrainFx pitch-shift artifacts** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:367-451`
+- **Evidence:** Windowed delay reads.
+- **Plan:** Lab.
+
+## PR-DSP-050
+
+**MultiTap mono input** · priority L · BY-DESIGN · gate G6 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:508`
+- **Evidence:** Mono sum feeds the line (anti-phase input cancels).
+- **Plan:** Document.
+
+## PR-DSP-051
+
+**Through-zero Flanger** · priority M · CONFIRMED-MEASURE · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:524-573`
+- **Evidence:** Delayed dry reference; not reported as latency.
+- **Plan:** Lab impulse; report latency if the dry is delayed.
+
+## PR-DSP-052
+
+**Phaser nonlinear feedback** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:576-614`
+- **Evidence:** Soft-limited feedback.
+- **Plan:** Lab stability.
+
+## PR-DSP-053
+
+**Rotary model validation** · priority L · CONFIRMED-MEASURE · gate G6 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:617-676`
+- **Evidence:** No defect claimed.
+- **Plan:** Lab response.
+
+## PR-DSP-054
+
+**AutoFilter modulation** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:773-809`
+- **Evidence:** Cutoff modulation smoothing unmeasured.
+- **Plan:** Lab.
+
+## PR-DSP-055
+
+**Dimension mono compatibility** · priority M · CONFIRMED-MEASURE · gate G4 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:812-850`
+- **Evidence:** Opposite modulated delays.
+- **Plan:** Lab mono sum < 100 Hz.
+
+## PR-SW-001
+
+**Unbounded project decompression** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/SongFile.cpp:703-707 readSong`
+- **Evidence:** GZIPDecompressorInputStream::readIntoMemoryBlock with no limit: a small crafted file inflates to any size (memory exhaustion) before the header is checked.
+- **Plan:** Read the decompressed stream in pieces up to a cap (e.g. 2 GiB, far above any real song) and check the magic in the first bytes before reading the rest. Fuzz test.
+
+## PR-SW-002
+
+**Sample payload validation** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/SongFile.cpp:748-754 (instrument data), 1230-1234 (ROM zones)`
+- **Evidence:** resize(len) (up to 16 M / 64 M samples) happens before checking enough bytes remain; a truncated file allocates up to 128 MB per zone x up to 100000 zones and then reads zeros.
+- **Plan:** Check len*2 <= remaining bytes before resize; error on truncation. Test truncated/huge-length files.
+
+## PR-SW-003
+
+**Floating-point deserialization** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/SongFile.cpp:983-995 (CV sources, CV maps) and other readFloat sites`
+- **Evidence:** CV source volts/low/beats/ADSR and CV map points are read with no finite/range check (most other floats use readFloat(in, lo, hi, def)).
+- **Plan:** Use the bounded readers; finite + calibrated CV range. Test NaN/Inf/huge values.
+
+## PR-SW-004
+
+**Autosave success reporting** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/Autosave.h:202-207`
+- **Evidence:** copyFileTo and moveFileTo results unchecked; ++saves counts a failed move as a success, and a failed move after copying leaves 'previous' == current while the new data sits in .tmp.
+- **Plan:** Check every step; keep the last good autosave; report failure. Test with a read-only folder.
+
+## PR-SW-005
+
+**Unlocked project snapshot** · priority H · NEEDS-RUNTIME · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/Autosave.h:192-194`
+- **Evidence:** The copy relies on 'only the message thread writes the song'. No audio-thread writes to *song found in Player.cpp; background workers (stretch, stems, plug-in async) need checking under TSan.
+- **Plan:** TSan build of the lab stress mode; document the invariant in PluginProcessor.h.
+
+## PR-SW-006
+
+**Radio worker lifetime** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/RadioHost.cpp:171-175 ~RadioDirectory, 236-243 run`
+- **Evidence:** Workers capture `this`; the destructor waits at most 2 s, then frees the object while a stalled HTTP fetch still runs and later touches `cs`, `servers`, `lastGood`.
+- **Plan:** Workers hold a shared_ptr to the state they use (not `this`); destructor cancels; nothing touches freed memory. ASan test with a stalled fetch.
+
+## PR-SW-007
+
+**Crafty shared scratch** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `third_party/crafty/dsp/cr_wt.c:13`
+- **Evidence:** `static float re[129], im[129], acc[...]` inside cr_wt_build: two instances building banks on different threads race.
+- **Plan:** Upstream (FM-1 first): caller-owned scratch; on the FM-1 it stays static (single thread).
+
+## PR-QA-001
+
+**Aliasing reference convergence** · priority H · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `Tests/EngineTest.cpp:7996-8046 (PRV_ONLY=alias)`
+- **Evidence:** Renders at 48 and 192 kHz and treats 192 kHz as the alias-free reference without showing convergence.
+- **Plan:** Lab: 48/96/192/384 kHz progression, independent filtering, convergence reported.
+
+## PR-QA-002
+
+**Performance diagnostics** · priority H · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `Source/Diagnostics.cpp`
+- **Evidence:** Block time and lock wait are recorded, but no percentiles; lock waits below the report threshold disappear; no allocation counts.
+- **Plan:** Lab benchmark mode: per-block times, p50/p95/p99/p99.9, deadline misses, allocations (operator new hook in the test binary).
+
+## PR-QA-003
+
+**Aliasing coverage** · priority H · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `Tests/EngineTest.cpp:7996-8046`
+- **Evidence:** Three synths, few notes, left channel, one big block.
+- **Plan:** Lab matrix: all synths, rates, pitches, both channels, realistic blocks.
+
+## PR-QA-004
+
+**Always-passing assertion** · priority H · CONFIRMED · gate G1 · **FIXED**
+
+- **Location (verified):** `Tests/EngineTest.cpp:4320 and 7559`
+- **Evidence:** `CHECK (... || true)` at 4320 (and a second one at 7559 the audit didn't list) can never fail.
+- **Plan:** Remove the tautologies after checking the real values; scan for others.
+- **Fix:** Tautology removed: CHECK (fxParamText (Vast, 10, p) == "NEBULA"). Real value probed first (NEBULA). Mutation proof: expecting ABYSS makes the check FAIL (evidence/qa004_mutation.txt). Full scan of EngineTest.cpp for `|| true`, CHECK(true), self-comparisons: none left.
+
+## PR-QA-005
+
+**Measurement export errors** · priority H · CONFIRMED · gate G1 · **FIXED**
+
+- **Location (verified):** `Tests/EngineTest.cpp:7954, 7977, 7991, 8013`
+- **Evidence:** PRV_DIR used unchecked (null -> crash in string concat? / wrong path), fopen/fwrite failures ignored, exit status 0.
+- **Plan:** Shared writeRaw() that checks the directory, the write length, and fails the run.
+- **Fix:** exportDir() checks PRV_DIR is a folder; writeF32() checks fopen, the fwrite count and fclose; any failure prints FAIL and the analysis mode exits 1. Evidence: unset -> 1, missing folder -> 1, unwritable (/proc) -> 1, good folder -> 0 with 12 files (evidence/qa005_qa006.txt).
+
+## PR-QA-006
+
+**CTest integration** · priority M · PARTIAL · gate G1 · **FIXED**
+
+- **Location (verified):** `CMakeLists.txt:395-406`
+- **Evidence:** No enable_testing()/add_test. CI does run the binary directly and a failing exit code does fail the job (bash steps), so failures propagate - but there's no test discovery or per-group results.
+- **Plan:** enable_testing + add_test per group (PRV_ONLY modes); CI calls ctest --output-on-failure with JUnit output.
+- **Fix:** enable_testing(); ctest tests engine.all (label engine) and engine.helix/tg101/ring/studio (label quick). CI runs `ctest -L engine --output-on-failure --output-junit` and uploads the XML. Build steps already use pipefail. Evidence: a mutated check makes `ctest -R engine.studio` report Failed; restored -> Passed.
+
+## PR-QA-007
+
+**Transient detection benchmark** · priority M · CONFIRMED · gate G4 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/src/TransientDetector.cpp`
+- **Evidence:** No precision/recall measurement.
+- **Plan:** Lab: annotated synthetic breaks (licence-free), precision/recall/timing error.
+
+## PR-PERF-001
+
+**Reese envelope caching** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/ReeseSynth.cpp:250-344`
+- **Evidence:** exp() for invariant coefficients per call.
+- **Plan:** Profile first (G5).
+
+## PR-PERF-002
+
+**Reese pitch calculations** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/ReeseSynth.cpp:319`
+- **Evidence:** std::pow per voice per sample for the sub pitch.
+- **Plan:** Profile first.
+
+## PR-PERF-003
+
+**Inaudible sub oscillator** · priority M · CONFIRMED · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/ReeseSynth.cpp:317-330`
+- **Evidence:** The sub is computed then multiplied by SubLevel even at 0.
+- **Plan:** Phase-only path at 0 (phase keeps running).
+
+## PR-PERF-004
+
+**Inactive oversampling** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/ReeseSynth.cpp`
+- **Evidence:** 4x path runs with drive 0 (keeps latency constant).
+- **Plan:** Profile; keep constant latency.
+
+## PR-PERF-005
+
+**ROM invariant calculations** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/RomSynth.cpp:165-275`
+- **Evidence:** e.g. chordOf(...).size() and sqrt per voice per sample (line 258).
+- **Plan:** Profile first.
+
+## PR-PERF-006
+
+**Pad glide coefficient** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/PadSynth.cpp:395-590`
+- **Evidence:** exp per sample.
+- **Plan:** Profile first.
+
+## PR-PERF-007
+
+**Delay buffer memory** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/Mixer.cpp:22-26, Player.cpp:73-74`
+- **Evidence:** Preallocated delay lines per slot/track/instrument (kMaxSlotDelay 16383, kMaxTrackDelay 65535, stereo float).
+- **Plan:** Measure RSS per engine (bounces create extra engines).
+
+## PR-PERF-008
+
+**Zero-delay fast path** · priority M · CONFIRMED · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp:2367-2370`
+- **Evidence:** `sampleDelay[t] > 0 || maxDelay() > 0`: maxDelay is always > 0 (preallocated), so the delay line runs even at delay 0.
+- **Plan:** Skip when delay is 0 and the line holds no pending history (track the last non-zero delay).
+
+## PR-PERF-009
+
+**Full instrument scans** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp:2087-2150`
+- **Evidence:** Per-chunk scans of all instrument slots.
+- **Plan:** Profile first.
+
+## PR-PERF-010
+
+**Muted instrument rendering** · priority M · BY-DESIGN · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp:2360-2448`
+- **Evidence:** Muted instruments keep running so tails/clocks stay right.
+- **Plan:** Keep; dormant detection only if profiled.
+
+## PR-PERF-011
+
+**Spring invariant feedback** · priority M · CONFIRMED · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:197`
+- **Evidence:** std::pow inside the per-sample loop with block-invariant inputs.
+- **Plan:** Hoist; bit-identical test.
+
+## PR-PERF-012
+
+**Dry/wet trigonometry** · priority L · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `StudioFx.cpp, StudioFx2.cpp`
+- **Evidence:** sin/cos equal-power gains per call.
+- **Plan:** Profile first.
+
+## PR-PERF-013
+
+**PhatCrusher workload** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:896-990`
+- **Evidence:** FIR + nonlinear per sample.
+- **Plan:** Profile first.
+
+## PR-PERF-014
+
+**Modulation table clearing** · priority L · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/Modulation.cpp:327`
+- **Evidence:** memset of full slot tables per chunk.
+- **Plan:** Profile first.
+
+## PR-PERF-015
+
+**Shared SIMD** · priority M · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `third_party/helix-core/src/Engine.cpp, Oscillator.cpp:203`
+- **Evidence:** Helix has a SIMD path only for warp-off/os 1.
+- **Plan:** Research.
+
+## PR-PERF-016
+
+**Multicore feasibility** · priority L · CONFIRMED-MEASURE · gate G5 · **OPEN**
+
+- **Location (verified):** `Player.cpp, Mixer.cpp`
+- **Evidence:** Single-threaded graph.
+- **Plan:** After AUD-001; research.
+
+## PR-PERF-017
+
+**Helix/Crafty parameter scans** · priority M · CONFIRMED · gate G5 · **OPEN**
+
+- **Location (verified):** `HelixSynth.cpp:251-268, CraftySynth.cpp:145-150`
+- **Evidence:** setParameter(i) calls apply(), which scans every parameter (skipping unchanged).
+- **Plan:** Apply only index i on setParameter.
+
+## PR-PERF-018
+
+**Tremolo invariant denominator** · priority L · CONFIRMED · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/StudioFx2.cpp:693`
+- **Evidence:** tanh(sk) recomputed per sample.
+- **Plan:** Hoist.
+
+## NEW-001
+
+**Synth update() allocates on the audio thread** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp:2066 updateSynths -> s->update(in) (every built-in synth)`
+- **Evidence:** Player::updateSynths runs per chunk on the audio thread and calls update(in): `in.pluginState == lastState` compares a vector every chunk, and on a change `lastState = in.pluginState` (vector copy: allocation) and readBuiltinState(in) (returns a new std::vector). Every GUI knob move on a built-in synth allocates on the audio thread.
+- **Plan:** Publish parameter changes through the existing setParameter path or a preallocated per-synth value array with a change serial; no vector copies on the audio thread. Test: GUI knob change during playback -> zero audio-thread allocations.
+
+## NEW-002
+
+**Second always-true assertion** · priority H · CONFIRMED · gate G1 · **FIXED**
+
+- **Location (verified):** `Tests/EngineTest.cpp:7559`
+- **Evidence:** `CHECK (m.isFlat() == false || true)` - same defect class as QA-004, not listed in the audit.
+- **Plan:** Fixed with QA-004.
+- **Fix:** CHECK (m.isFlat() == false) (probed value: false); mutation to `== true` fails (evidence/qa004_mutation.txt).

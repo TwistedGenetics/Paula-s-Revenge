@@ -1,0 +1,21 @@
+## QA-005 export checks
+-- PRV_DIR unset:
+FAIL PRV_DIR is not a folder: (unset)
+exit=0
+exit(unset)=1
+exit(missing dir)=1
+FAIL can't open /proc/SUB_36_synth.f32
+FAIL can't open /proc/SUB_36_player.f32
+exit(unwritable /proc)=1
+exit(good dir)=0 files=12
+## QA-006 ctest (studio group)
+quick    =  28.55 sec*proc (1 test)
+
+Total Test time (real) =  28.55 sec
+Failed to change working directory to "/home/claude/paula-s-revenge/prv" : No such file or directory
+Failed to change working directory to "/home/claude/paula-s-revenge/prv" : No such file or directory
+1/1 Test #5: engine.studio ....................***Failed   30.37 sec
+0% tests passed, 1 tests failed out of 1
+	  5 - engine.studio (Failed)
+1/1 Test #5: engine.studio ....................   Passed   29.83 sec
+100% tests passed, 0 tests failed out of 1

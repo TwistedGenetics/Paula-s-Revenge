@@ -48,8 +48,17 @@ jobs:
             test -f "stem-models/$f" || curl -sSfL -o "stem-models/$f" "https://github.com/TwistedGenetics/Paula-s-Revenge/releases/download/stem-models-1/$f"
           done
 
+      # (PR-QA-006) through CTest: a failing check fails the job; results as JUnit XML for the record
       - name: Engine tests
-        run: PRV_STEM_MODELS="$PWD/stem-models" ./build/prv_engine_test
+        run: PRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-tests-macos
+          path: build/engine-tests.xml
+          if-no-files-found: ignore
 
       # Signed with a Developer ID and notarised when the repo has the secrets (see docs/SIGNING.md);
       # otherwise ad-hoc, as before (INSTALL.txt then tells you how to clear the quarantine)
@@ -188,7 +197,15 @@ jobs:
           done
 
       - name: Engine tests
-        run: PRV_STEM_MODELS="$(cygpath -m "$PWD")/stem-models" ./build/prv_engine_test.exe
+        run: PRV_STEM_MODELS="$(cygpath -m "$PWD")/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-tests-windows
+          path: build/engine-tests.xml
+          if-no-files-found: ignore
 
       # Signed with your code-signing certificate when the repo has the secrets (see docs/SIGNING.md)
       - name: Sign
