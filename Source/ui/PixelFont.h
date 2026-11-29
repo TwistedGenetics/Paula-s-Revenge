@@ -27,7 +27,7 @@ public:
     // anything placed by position in a monospaced face, labels (centred / left in an area) in a sans.
     // Every layout stays as it is: a character never takes more room than its pixel cell.
     static inline bool smooth = false;
-    enum Sans { Inter = 0, SpaceGrotesk, BarlowCondensed, Nunito };
+    enum Sans { Inter = 0, SpaceGrotesk, BarlowCondensed, Nunito, Montserrat };   // (Montserrat: v1.01, the MUTATOR skin)
     static inline int sans = Inter;   // the labels' typeface
 
     // Adds the text's pixels to a rectangle list (fast for big blocks of text)

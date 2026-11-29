@@ -464,18 +464,37 @@ void PatternEditor::paint (juce::Graphics& g)
         const int t = first + s;
         auto r = headerRect (s);
         const bool muted = proc.player.mute[t].load();
-        g.setColour (muted ? Theme::pressed : Theme::panel);
-        g.fillRect (r);
-        if (! muted && flash[t] > 0.02f)
-        {
-            g.setColour (sk.track[t].withAlpha (0.45f * flash[t]));   // a new note: the header lights up in the track's colour
-            g.fillRect (r);
-        }
-        Theme::bevel (g, r, ! muted, line);
         auto top = r.withHeight (r.getHeight() * 0.5f);
-        g.setColour (muted ? Theme::faint : sk.track[t]);
-        g.fillRect (top.removeFromBottom (px * 1.5f).reduced (px, 0));
-        juce::String label = muted ? "MUTED" : "TRACK " + juce::String (t + 1);
+        if (sk.custom())
+        {
+            // MUTATOR / POLAR: a key face, a lit foot in the track's colour, a chip by the name
+            const auto key = r.reduced (px * 0.5f, px * 0.5f);
+            Theme::customKey (g, key, false, muted, false, sk.track[t]);
+            if (! muted && flash[t] > 0.02f)
+            {
+                g.setColour (sk.track[t].withAlpha (0.35f * flash[t]));
+                g.fillRoundedRectangle (key, px);
+            }
+            auto foot = top.removeFromBottom (px * 1.2f).reduced (px * 2, 0);
+            const auto tc = muted ? Theme::faint : sk.track[t];
+            if (! muted) Theme::softGlow (g, foot, px * 0.5f, tc, px * 1.2f, 0.9f);
+            g.setColour (tc);
+            g.fillRoundedRectangle (foot, px * 0.5f);
+        }
+        else
+        {
+            g.setColour (muted ? Theme::pressed : Theme::panel);
+            g.fillRect (r);
+            if (! muted && flash[t] > 0.02f)
+            {
+                g.setColour (sk.track[t].withAlpha (0.45f * flash[t]));   // a new note: the header lights up in the track's colour
+                g.fillRect (r);
+            }
+            Theme::bevel (g, r, ! muted, line);
+            g.setColour (muted ? Theme::faint : sk.track[t]);
+            g.fillRect (top.removeFromBottom (px * 1.5f).reduced (px, 0));
+        }
+        juce::String label = muted ? "MUTED" : (sk.ledTitles ? "Track " : "TRACK ") + juce::String (t + 1);
         if (PixelFont::textWidth (label, px) > top.getWidth() - px * 2) label = muted ? "M" + juce::String (t + 1) : "T" + juce::String (t + 1);
         PixelFont::drawCentred (g, label, top, px, Theme::ink);
 

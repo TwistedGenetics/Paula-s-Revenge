@@ -487,6 +487,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     instruments.addMouseListener (&titleClicks, false);
     // PICTURES: icons beside the labels (when there's room for both at full size)
     using Icon = prv::ui::PixButton::Icon;
+    for (auto* b : { &viewBtn, &panelsBtn, &skinBtn, &specBtn, &fx2Btn, &recAutoBtn, &grooveBtn, &radioBtn, &autoBtn, &liveBtn })
+        b->getProperties().set ("prvViewBar", true);   // (POLAR draws these as angled tabs)
     helpBtn.icon = Icon::Help; newBtn.icon = Icon::Page; loadBtn.icon = Icon::Folder; saveBtn.icon = Icon::Disk; saveAsBtn.icon = Icon::Disk;
     undoBtn.icon = Icon::Undo; redoBtn.icon = Icon::Redo; mixerBtn.icon = Icon::Mixer; specBtn.icon = Icon::Spectrum;
     radioBtn.icon = Icon::Radio; autoBtn.icon = Icon::Curve;
@@ -932,6 +934,39 @@ void PaulaEditor::paint (juce::Graphics& g)
 
     // title bar: horizontal rules with the name knocked out (drawn in black on white; on a wash, straight on it)
     auto title = r.removeFromTop (px * 14);
+    if (Theme::skin.custom())
+    {
+        paintCustomTitle (g, title);
+    }
+    else paintTitle (g, title);
+    if (Theme::skin.edgeGlow && pattern.isVisible() && pattern.getX() >= 3)
+    {
+        // POLAR: a lit cyan edge down the pattern's left, broken by small notches
+        auto pr = pattern.getBounds().toFloat();
+        auto edge = juce::Rectangle<float> (pr.getX() - std::min (3.0f, px), pr.getY(), std::min (3.0f, px), pr.getHeight());
+        Theme::softGlow (g, edge, 1.0f, Theme::skin.accentSel, px * 1.5f, 0.8f);
+        g.setColour (Theme::skin.accentSel);
+        g.fillRect (edge);
+        g.setColour (juce::Colour (0xff12161d));
+        for (float y = edge.getY() + px * 12; y < edge.getBottom() - px * 6; y += px * 24)
+            g.fillRect (edge.getX(), y, edge.getWidth(), px * 2);
+    }
+    if (Theme::outlined())
+    {
+        // (v1.01) the bars at the top and bottom set apart from the page between them
+        const float y1 = (float) playSongBtn.getBottom() + px * 0.8f, y2 = (float) a500Btn.getY() - px * 0.8f;
+        const float line = std::max (1.0f, Theme::snap (px * 0.5f));
+        g.setColour (Theme::ink.withAlpha (0.55f));
+        for (float y : { y1, y2 }) g.fillRect (0.0f, y - line, (float) getWidth(), line * 2);
+    }
+}
+
+// the classic title bar: horizontal rules with the name knocked out (drawn in black on white; on a wash, straight on it)
+void PaulaEditor::paintTitle (juce::Graphics& g, juce::Rectangle<float> title)
+{
+    using prv::ui::Theme;
+    using prv::ui::PixelFont;
+    const float px = Theme::px;
     if (! Theme::skin.wash)
     {
         g.setColour (Theme::panel);
@@ -958,13 +993,118 @@ void PaulaEditor::paint (juce::Graphics& g)
         g.fillRect (sn);
         PixelFont::drawCentred (g, songName, sn, px, Theme::ink);
     }
-    if (Theme::outlined())
+}
+
+// the MUTATOR / POLAR title bar: a helix mark, the name in its two-colour gradient with a soft glow, the song in a key box
+void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> title)
+{
+    using prv::ui::Theme;
+    using prv::ui::PixelFont;
+    const auto& K = Theme::skin;
+    const float px = Theme::px;
+    const float hair = 1.0f / Theme::deviceScale;
+    const bool mut = K.ledTitles;
+    if (mut)
     {
-        // (v1.01) the bars at the top and bottom set apart from the page between them
-        const float y1 = (float) playSongBtn.getBottom() + px * 0.8f, y2 = (float) a500Btn.getY() - px * 0.8f;
-        const float line = std::max (1.0f, Theme::snap (px * 0.5f));
-        g.setColour (Theme::ink.withAlpha (0.55f));
-        for (float y : { y1, y2 }) g.fillRect (0.0f, y - line, (float) getWidth(), line * 2);
+        g.setColour (juce::Colour (0xff151515));
+        g.fillRect (title);
+        g.setColour (juce::Colour (0xff3a3a3a));
+        g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
+    }
+    else
+    {
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff222833), 0, title.getY(), juce::Colour (0xff161a22), 0, title.getBottom(), false));
+        g.fillRect (title);
+        g.setColour (juce::Colour (0xff0b0e13));
+        g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
+        g.setColour (juce::Colour (0xff2fc8ff).withAlpha (0.25f));
+        g.fillRect (title.getX(), title.getBottom() - hair * 2, title.getWidth(), hair);
+    }
+    const auto colA = mut ? juce::Colour (0xff7ee08a) : juce::Colour (0xff7fe2ff);
+    const auto colB = mut ? juce::Colour (0xff3fd0d8) : juce::Colour (0xff1d9be0);
+    const float right = (float) helpBtn.getX() - px * 3;
+
+    // the helix: two strands crossing, joined by rungs
+    auto logo = title.withTrimmedLeft (px * 3).withWidth (px * 9).reduced (0, px * 2.5f);
+    if (logo.getRight() < right)
+    {
+        const float sw = std::max (1.5f, px * 0.6f);
+        for (int strand = 0; strand < 2; ++strand)
+        {
+            juce::Path p;
+            for (int i = 0; i <= 24; ++i)
+            {
+                const float t = (float) i / 24.0f;
+                const float x = logo.getCentreX() + std::sin (t * juce::MathConstants<float>::twoPi + strand * juce::MathConstants<float>::pi) * logo.getWidth() * 0.38f;
+                const float y = logo.getY() + t * logo.getHeight();
+                if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+            }
+            g.setColour ((strand == 0 ? colA : colB).withAlpha (0.25f));
+            g.strokePath (p, juce::PathStrokeType (sw * 3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (strand == 0 ? colA : colB);
+            g.strokePath (p, juce::PathStrokeType (sw, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour (K.text.withAlpha (0.55f));
+        for (int i = 1; i < 6; ++i)
+        {
+            const float t = (float) i / 6.0f;
+            const float w = std::abs (std::sin (t * juce::MathConstants<float>::twoPi)) * logo.getWidth() * 0.38f;
+            if (w > px) g.fillRect (logo.getCentreX() - w, logo.getY() + t * logo.getHeight() - hair, w * 2, hair * 2);
+        }
+    }
+
+    // the name: TWISTED GENETICS small above (MUTATOR), PAULA'S REVENGE in the gradient with a glow
+    float x = logo.getRight() + px * 3;
+    auto nameFont = PixelFont::face (mut ? PixelFont::Montserrat : PixelFont::BarlowCondensed, title.getHeight() * (mut ? 0.46f : 0.72f));
+    if (! mut) nameFont = nameFont.withExtraKerningFactor (0.04f);
+    const juce::String name = "PAULA'S REVENGE";
+    const float nameW = juce::GlyphArrangement::getStringWidth (nameFont, name);
+    float nameRight = x;
+    if (x + nameW < right)
+    {
+        auto nameArea = juce::Rectangle<float> (x, title.getY(), nameW + px, title.getHeight());
+        if (mut)
+        {
+            auto small = PixelFont::face (PixelFont::Montserrat, title.getHeight() * 0.22f).withExtraKerningFactor (0.18f);
+            g.setFont (small);
+            g.setColour (juce::Colour (0xff9fb0c0));
+            g.drawText ("TWISTED GENETICS", nameArea.withHeight (title.getHeight() * 0.42f).withTrimmedTop (title.getHeight() * 0.1f), juce::Justification::bottomLeft, false);
+            nameArea = nameArea.withTrimmedTop (title.getHeight() * 0.40f).withTrimmedBottom (title.getHeight() * 0.06f);
+        }
+        g.setFont (nameFont);
+        for (int k = 3; k >= 1; --k)   // the glow: the name again, wider and fainter
+            for (auto d : { juce::Point<float> (-1, 0), { 1, 0 }, { 0, -1 }, { 0, 1 } })
+            {
+                g.setColour ((k & 1 ? colA : colB).withAlpha (0.07f));
+                g.drawText (name, nameArea.translated (d.x * k * px * 0.5f, d.y * k * px * 0.5f), juce::Justification::centredLeft, false);
+            }
+        juce::ColourGradient grad (colA, nameArea.getX(), 0, colB, nameArea.getX() + nameW, 0, false);
+        if (! mut) grad.addColour (0.5, juce::Colour (0xff2fc8ff));
+        g.setGradientFill (grad);
+        g.drawText (name, nameArea, juce::Justification::centredLeft, false);
+        nameRight = x + nameW;
+    }
+
+    // the song: its name in a key box, an amber dot while it has unsaved changes
+    const juce::String song = proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name);
+    auto songFont = PixelFont::face (mut ? PixelFont::Montserrat : PixelFont::BarlowCondensed, title.getHeight() * 0.46f);
+    const float dot = px * 2.0f;
+    const float sw = juce::GlyphArrangement::getStringWidth (songFont, song) + px * 6 + dot * 2;
+    const float room = right - nameRight - px * 6;
+    if (room > sw)
+    {
+        auto box = juce::Rectangle<float> (nameRight + px * 6 + (room - sw) * 0.5f, title.getY(), sw, title.getHeight()).reduced (0, px * 2.5f);
+        Theme::customWell (g, box, px * 1.2f);
+        g.setFont (songFont);
+        g.setColour (K.text);
+        g.drawText (song, box.withTrimmedLeft (px * 3).withTrimmedRight (px * 3 + dot * 2), juce::Justification::centred, false);
+        if (proc.history.isDirty())
+        {
+            auto d = juce::Rectangle<float> (dot, dot).withCentre ({ box.getRight() - px * 2.5f - dot * 0.5f, box.getCentreY() });
+            Theme::softGlow (g, d, dot * 0.5f, K.amber, px * 1.5f, 1.0f);
+            g.setColour (K.amber);
+            g.fillEllipse (d);
+        }
     }
 }
 

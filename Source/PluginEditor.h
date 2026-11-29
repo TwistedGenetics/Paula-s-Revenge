@@ -41,6 +41,8 @@ public:
     ~PaulaEditor() override;
 
     void paint (juce::Graphics&) override;
+    void paintTitle (juce::Graphics&, juce::Rectangle<float> title);
+    void paintCustomTitle (juce::Graphics&, juce::Rectangle<float> title);   // MUTATOR / POLAR
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;   // (every page lets go of notes whose keys are up)

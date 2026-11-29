@@ -56,7 +56,28 @@ void PixList::paint (juce::Graphics& g)
             g.setColour (Theme::skin.hot.withAlpha (0.30f));
             g.fillRect (rr);
         }
-        if (row == selected)
+        if (row == selected && Theme::skin.custom())
+        {
+            // MUTATOR: colour A fading to colour B, a lit bar at its left; POLAR: a raised key face, a glowing cyan bar
+            const auto& K = Theme::skin;
+            if (K.ledTitles)
+            {
+                g.setGradientFill (juce::ColourGradient (K.accentSel.withAlpha (0.22f), rr.getX(), 0, K.accentB.withAlpha (0.10f), rr.getRight(), 0, false));
+                g.fillRect (rr);
+            }
+            else
+            {
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a4250), 0, rr.getY(), juce::Colour (0xff262c37), 0, rr.getBottom(), false));
+                g.fillRect (rr);
+                g.setColour (juce::Colours::white.withAlpha (0.10f));
+                g.fillRect (rr.getX(), rr.getY(), rr.getWidth(), 1.0f / Theme::deviceScale);
+            }
+            const float bw = std::max (2.0f, px);
+            if (! K.ledTitles) Theme::softGlow (g, rr.withWidth (bw), 0.0f, K.accentSel, px * 1.2f, 0.6f);
+            g.setColour (K.accentSel);
+            g.fillRect (rr.withWidth (bw));
+        }
+        else if (row == selected)
         {
             g.setColour (Theme::skin.band);
             g.fillRect (rr);

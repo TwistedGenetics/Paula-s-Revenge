@@ -32,7 +32,8 @@ inline juce::StringArray names (bool spectrum)
     return a;
 }
 
-inline int vuChoice()       { return juce::jlimit (0, count() - 1, prv::prefs().getIntValue ("vuColour", 0)); }
+// (MUTATOR / POLAR: the meters follow the track colours until one is picked)
+inline int vuChoice()       { return juce::jlimit (0, count() - 1, prv::prefs().getIntValue ("vuColour", Theme::skin.custom() ? count() - 1 : 0)); }
 inline int spectrumChoice() { return juce::jlimit (0, count() - 1, prv::prefs().getIntValue ("spectrumColour", count() - 1)); }
 inline void setVuChoice (int i)       { prv::prefs().setValue ("vuColour", juce::jlimit (0, count() - 1, i)); prv::prefs().saveIfNeeded(); }
 inline void setSpectrumChoice (int i) { prv::prefs().setValue ("spectrumColour", juce::jlimit (0, count() - 1, i)); prv::prefs().saveIfNeeded(); }
@@ -50,6 +51,12 @@ inline juce::Colour vu (int track) { return colourOf (vuChoice(), track); }
 // a spectrum band's colour (RAINBOW: the track colours left to right, as before)
 inline juce::Colour spectrum (int band, int bands)
 {
+    if (Theme::skin.custom() && ! prv::prefs().containsKey ("spectrumColour"))   // MUTATOR / POLAR: their own gradient until one is picked
+    {
+        const bool mut = Theme::skin.ledTitles;
+        const auto a = juce::Colour (mut ? 0xff7ee08a : 0xff1a6fc4), b = juce::Colour (mut ? 0xff3fd0d8 : 0xff36d0ff);
+        return a.interpolatedWith (b, (float) band / (float) std::max (1, bands - 1));
+    }
     if (spectrumChoice() == count() - 1)
         return Theme::skin.dark ? Theme::skin.track[(band * 8) / std::max (1, bands)] : Theme::skin.specBar;
     return colourOf (spectrumChoice(), 0);

@@ -31,9 +31,12 @@ struct Theme
     // NEON (navy, rounded, glowing cyan), HARDWARE (matte black, LED buttons, amber pattern), PRISM (slate, colour, note bars),
     // BLUEWAVE (a wavetable synth's charcoal and blue), PAPER (light and clean), VIOLET (dark purple, glowing lilac),
     // EMBER (warm charcoal and orange), FOREST (deep green and lime), PRISM II (PRISM without the bars: coloured notes and effects),
-    // AURORA (near black washed purple to navy, smoky rounded panes, pill buttons, pastel mint / yellow / coral)
+    // AURORA (near black washed purple to navy, smoky rounded panes, pill buttons, pastel mint / yellow / coral),
+    // BOOMBOX, DARK II, GLASS II, DARK III, MUTATOR (v1.01: MUTATOR X's matte black, navy screens, colour A green to
+    // colour B cyan, Montserrat) and POLAR (v1.01: gunmetal plates, embossed keys, sunken wells, a cyan glow, Barlow caps)
     enum class SkinId { Workbench = 0, Dark, Kickstart, HighContrast, Glass, Modern, Studio, Neon, Hardware, Prism,
-                        BlueWave, Paper, Violet, Ember, Forest, Prism2, Aurora, Boombox, DarkII, GlassII, DarkIII, Count };
+                        BlueWave, Paper, Violet, Ember, Forest, Prism2, Aurora, Boombox, DarkII, GlassII, DarkIII,
+                        Mutator, Polar, Count };   // (append only: the number is saved)
     static constexpr int kSkins = (int) SkinId::Count;
     static juce::String skinName (SkinId);
     static bool skinIsDark (int id) { return id != (int) SkinId::Workbench && id != (int) SkinId::Modern && id != (int) SkinId::Paper; }
@@ -60,6 +63,14 @@ struct Theme
         juce::Colour bg, text, dim, stripe, band, cursor, cursorEdge, rule, hot, specBar;
         juce::Colour accentSel, accentMod, accentRec;
         juce::Colour track[16];   // (9-16 the same as 1-8)
+        // (v1.01) MUTATOR and POLAR: their own materials (every other skin leaves these off)
+        int knobStyle = 0;         // 0 today's, 1 MUTATOR's lit encoder, 2 POLAR's dome
+        bool ledTitles = false;    // MUTATOR: plates titled with a lit LED, a lit line along the top
+        bool emboss = false;       // POLAR: plates and keys lit from above with hard edges, sunken wells
+        bool angledRail = false;   // POLAR: the bottom view bar's keys are angled tabs
+        bool edgeGlow = false;     // POLAR: a glowing cyan line down the pattern's left edge
+        juce::Colour amber, slot, bezel, accentB, disabledInk, well, wellTop;
+        bool custom() const { return knobStyle != 0; }   // (MUTATOR or POLAR)
     };
     static Skin skin;
     static void setSkin (bool dark);         // WORKBENCH or DARK
@@ -84,6 +95,12 @@ struct Theme
     // (v1.01) OUTLINED sections: on the skins with a dark window (DARK II, HARDWARE, NEON, VIOLET, EMBER...) every
     // section gets a clear rim, a touch lighter inside, so they stand apart; the bars at the top and bottom get a rule
     static bool outlined();
+    // (v1.01) MUTATOR / POLAR: a soft glow round a rounded rectangle (rings fading out: cheap, no blur), a plate,
+    // a sunken screen / well, and a key face
+    static void softGlow (juce::Graphics&, juce::Rectangle<float> r, float radius, juce::Colour, float size, float alpha);
+    static void customPlate (juce::Graphics&, juce::Rectangle<float> r, const juce::String& title);
+    static void customWell (juce::Graphics&, juce::Rectangle<float> r, float radius);
+    static void customKey (juce::Graphics&, juce::Rectangle<float> r, bool on, bool down, bool over, juce::Colour accent, bool angled = false);
     static void outlineBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, const Palette&);
 
     // (v1.01) VINTAGE PANELS: a built-in synth's page drawn as a piece of 80s / 90s gear - its own colours (whatever the

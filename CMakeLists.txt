@@ -375,7 +375,7 @@ juce_add_binary_data(PaulasRevengeFonts
     HEADER_NAME PrvFonts.h
     NAMESPACE PrvFonts
     SOURCES Resources/fonts/JetBrainsMono-Bold.ttf Resources/fonts/Inter-SemiBold.ttf Resources/fonts/SpaceGrotesk-Bold.ttf
-            Resources/fonts/BarlowCondensed-SemiBold.ttf Resources/fonts/Nunito-ExtraBold.ttf)
+            Resources/fonts/BarlowCondensed-SemiBold.ttf Resources/fonts/Nunito-ExtraBold.ttf Resources/fonts/Montserrat-Bold.ttf)
 
 target_link_libraries(PaulasRevenge
     PRIVATE

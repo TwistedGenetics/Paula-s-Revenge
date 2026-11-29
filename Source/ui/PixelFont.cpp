@@ -171,8 +171,10 @@ namespace
         static Face space (PrvFonts::SpaceGroteskBold_ttf, PrvFonts::SpaceGroteskBold_ttfSize);
         static Face barlow (PrvFonts::BarlowCondensedSemiBold_ttf, PrvFonts::BarlowCondensedSemiBold_ttfSize);
         static Face nunito (PrvFonts::NunitoExtraBold_ttf, PrvFonts::NunitoExtraBold_ttfSize);
+        static Face montserrat (PrvFonts::MontserratBold_ttf, PrvFonts::MontserratBold_ttfSize);
         switch (PixelFont::sans)
         {
+            case PixelFont::Montserrat:      return montserrat;
             case PixelFont::SpaceGrotesk:    return space;
             case PixelFont::BarlowCondensed: return barlow;
             case PixelFont::Nunito:          return nunito;

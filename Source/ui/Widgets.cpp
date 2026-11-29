@@ -37,6 +37,8 @@ juce::String Theme::skinName (SkinId id)
         case SkinId::DarkII:       return "DARK II";
         case SkinId::GlassII:      return "GLASS II";
         case SkinId::DarkIII:      return "DARK III";
+        case SkinId::Mutator:      return "MUTATOR";
+        case SkinId::Polar:        return "POLAR";
         default:                   return {};
     }
 }
@@ -52,9 +54,11 @@ void Theme::setSkinId (SkinId id)
     k.style = id == SkinId::Glass ? Style::Glass : (id == SkinId::Modern || smoothSkin) ? Style::Flat : Style::Bevel;
     k.smoothType = smoothSkin;
     k.sans = (id == SkinId::Neon || id == SkinId::Ember || id == SkinId::Boombox) ? PixelFont::SpaceGrotesk
-           : (id == SkinId::Hardware || id == SkinId::Forest) ? PixelFont::BarlowCondensed
+           : id == SkinId::Mutator ? PixelFont::Montserrat
+           : (id == SkinId::Hardware || id == SkinId::Forest || id == SkinId::Polar) ? PixelFont::BarlowCondensed
            : (id == SkinId::Prism || id == SkinId::Prism2 || id == SkinId::Violet) ? PixelFont::Nunito : PixelFont::Inter;
     k.round = id == SkinId::Aurora ? 6.0f   // (pills: corners as round as the button is tall)
+            : id == SkinId::Mutator ? 2.0f : id == SkinId::Polar ? 0.8f
             : id == SkinId::GlassII ? 1.8f : (id == SkinId::DarkII || id == SkinId::DarkIII) ? 1.2f
             : (id == SkinId::Neon || id == SkinId::Violet || id == SkinId::Boombox) ? 2.0f : (id == SkinId::Prism || id == SkinId::Prism2) ? 1.6f
             : (id == SkinId::BlueWave || id == SkinId::Paper) ? 1.2f : (id == SkinId::Hardware || id == SkinId::Forest) ? 0.8f : 0.6f;
@@ -65,7 +69,11 @@ void Theme::setSkinId (SkinId id)
     k.leds = id == SkinId::Hardware;
     k.noteBars = id == SkinId::Prism;
     k.colourNotes = id == SkinId::Prism2 || id == SkinId::Boombox;
-    k.wash = id == SkinId::Aurora || id == SkinId::Boombox || id == SkinId::DarkII || id == SkinId::GlassII;
+    k.wash = id == SkinId::Aurora || id == SkinId::Boombox || id == SkinId::DarkII || id == SkinId::GlassII || id == SkinId::Polar;
+    k.colourNotes = k.colourNotes || id == SkinId::Mutator || id == SkinId::Polar;
+    k.knobStyle = id == SkinId::Mutator ? 1 : id == SkinId::Polar ? 2 : 0;
+    k.ledTitles = id == SkinId::Mutator;
+    k.emboss = k.angledRail = k.edgeGlow = id == SkinId::Polar;
     //                  paper         panel         light         shadow        ink           pressed       faint         hover         edge          pressedInk
     const Palette workbench { C (0xffffffff), C (0xffe6e6e6), C (0xffffffff), C (0xff7a7a7a), C (0xff000000), C (0xffa9bcd9), C (0xff7c7c7c), C (0xffffffff), C (0xff000000), C (0xff000000) };
     // dark blue-black like the dark skin's pattern, cream text: high contrast, nothing white
@@ -107,8 +115,31 @@ void Theme::setSkinId (SkinId id)
     const Palette darkIII   { C (0xffffffff), C (0xffe6e6e6), C (0xfffafafa), C (0xff9a9a9a), C (0xff000000), C (0xffa9bcd9), C (0xff6c6c6c), C (0xfff4f4f4), C (0xffb4b4b4), C (0xff000000) };
     // GLASS II: GLASS made modern - deep blue glass, smooth type, glossy rounded keys that glow when on
     const Palette glassII   { C (0xff060d1a), C (0xff0f1d33), C (0xff1c3352), C (0xff02060c), C (0xffeaf4ff), C (0xff1f8fe0), C (0xff8aa6c8), C (0xff24426a), C (0xff3d6aa0), C (0xff03131f) };
+    // MUTATOR: MUTATOR X's own colours - matte black plates and keys, navy screens, colour A green, colour B cyan
+    const Palette mutator   { C (0xff0d0d0d), C (0xff151515), C (0xff1c1c1c), C (0xff000000), C (0xfff2f4f3), C (0xff1f3f28), C (0xff9fb0c0), C (0xff242424), C (0xff3a3a3a), C (0xffffffff) };
+    // POLAR: gunmetal slate plates, embossed keys, a lit-blue key that's on (white on it)
+    const Palette polar     { C (0xff12161d), C (0xff252b36), C (0xff2d3440), C (0xff0b0e13), C (0xffdce4ee), C (0xff1a64b8), C (0xff9aa6b7), C (0xff343b48), C (0xff0b0e13), C (0xffffffff) };
     switch (id)
     {
+        case SkinId::Mutator:
+            chromePal = mutator; pagePal = mutator;
+            k.bg = C (0xff081120); k.text = C (0xfff2f4f3); k.dim = C (0xff5d6b7c); k.stripe = C (0xff0c182b);
+            k.band = C (0xff1b3231); k.cursor = C (0xff2f6b45); k.cursorEdge = C (0xff7ee08a); k.rule = C (0xff16243a);
+            k.hot = C (0xffff6f61); k.specBar = C (0xff7ee08a);
+            k.accentSel = C (0xff7ee08a); k.accentMod = C (0xff3fd0d8); k.accentRec = C (0xffff6f61);
+            k.amber = C (0xffffb23f); k.slot = C (0xff1d2c40); k.bezel = C (0xff0b0b0b); k.accentB = C (0xff3fd0d8);
+            k.disabledInk = C (0xff5a6470); k.well = C (0xff081120); k.wellTop = C (0xff0e1a2c);
+            break;
+        case SkinId::Polar:
+            chromePal = polar; pagePal = polar;
+            k.bg = C (0xff171b23); k.text = C (0xffdce4ee); k.dim = C (0xff5c6879); k.stripe = C (0xff1a1f28);
+            k.band = C (0xff1a3342); k.cursor = C (0xff1a64b8); k.cursorEdge = C (0xff2fc8ff); k.rule = C (0xff262d39);
+            k.hot = C (0xffff5c7a); k.specBar = C (0xff2fc8ff);
+            k.accentSel = C (0xff2fc8ff); k.accentMod = C (0xffb08dff); k.accentRec = C (0xffff5c7a);
+            k.washA = C (0xff1a2029); k.washB = C (0xff1a2029);
+            k.amber = C (0xffffbf4a); k.slot = C (0xff0e1117); k.bezel = C (0xff0b0e13); k.accentB = C (0xff9fe9ff);
+            k.disabledInk = C (0xff5b6574); k.well = C (0xff171b23); k.wellTop = C (0xff191d25);
+            break;
         case SkinId::DarkII:
             chromePal = darkII; pagePal = darkII;
             k.bg = C (0xff0d121b); k.text = C (0xfff4ecd6); k.dim = C (0xff566074); k.stripe = C (0xff121824);
@@ -277,6 +308,18 @@ void Theme::setSkinId (SkinId id)
         {
             // the equaliser's bars: orange, pink, magenta, purple, lavender...
             const juce::uint32 v[8] = { 0xffff8a4c, 0xffff4f93, 0xffd65ae0, 0xffa07bff, 0xffc9c4ea, 0xffff6f6f, 0xff8fa0ff, 0xffffc06a };
+            for (int i = 0; i < 8; ++i) k.track[i] = C (v[i]);
+        }
+        if (id == SkinId::Mutator)
+        {
+            // MUTATOR's theme colours (four lifted to read on the navy screen)
+            const juce::uint32 v[8] = { 0xff7ee08a, 0xff3fd0d8, 0xffff8a3d, 0xffff5faa, 0xffffcd3c, 0xffad7bff, 0xffff4fe0, 0xff5b8cff };
+            for (int i = 0; i < 8; ++i) k.track[i] = C (v[i]);
+        }
+        if (id == SkinId::Polar)
+        {
+            // cool and glowing: cyan, azure, teal, violet, ice, mint, pink, amber
+            const juce::uint32 v[8] = { 0xff2fd0ff, 0xff6a9bff, 0xff35e3bd, 0xffb08dff, 0xff9fe9ff, 0xff46e08f, 0xffff6fb8, 0xffffc04a };
             for (int i = 0; i < 8; ++i) k.track[i] = C (v[i]);
         }
         if (id == SkinId::Prism || id == SkinId::Prism2)
@@ -451,6 +494,20 @@ void Theme::bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, flo
     t = std::max (1.0f / deviceScale, snap (t));
     r = juce::Rectangle<float> (snap (r.getX()), snap (r.getY()), snap (r.getWidth()), snap (r.getHeight()));
     const float hair = 1.0f / deviceScale;
+    if (skin.custom() && ! raised)
+    {
+        // MUTATOR / POLAR: a sunken thing is a screen / a well (its face drawn by whoever filled it: just the edges)
+        if (skin.ledTitles) { g.setColour (juce::Colour (0xff2b2b2b)); g.drawRoundedRectangle (r, std::min (px * 1.2f, r.getHeight() * 0.5f), hair); }
+        else
+        {
+            g.setColour (juce::Colour (0xff0a0c10)); g.drawRoundedRectangle (r, std::min (px * 0.8f, r.getHeight() * 0.5f), hair);
+            g.setColour (juce::Colours::white.withAlpha (0.06f)); g.fillRect (r.getX() + px, r.getBottom() + hair, r.getWidth() - px * 2, hair);
+        }
+        const float sh = std::min (r.getHeight() * 0.35f, px * 1.6f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.4f), 0, r.getY() + hair, juce::Colours::transparentBlack, 0, r.getY() + sh, false));
+        g.fillRect (r.getX() + hair, r.getY() + hair, r.getWidth() - hair * 2, sh);
+        return;
+    }
     if (skin.smoothType)
     {
         // smooth skins: raised things are just their face; sunken ones get a dark hairline (rounded if the skin is)
@@ -547,8 +604,212 @@ void Theme::paintBackground (juce::Graphics& g, juce::Rectangle<int> area)
     else g.drawImageTransformed (img, juce::AffineTransform::scale (1.0f / sc).translated ((float) area.getX(), (float) area.getY()));
 }
 
+// ---------------------------------------------------------------- (v1.01) MUTATOR and POLAR's materials
+void Theme::softGlow (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour c, float size, float alpha)
+{
+    const int rings = 6;
+    for (int k = rings; k >= 1; --k)
+    {
+        const float t = (float) k / (float) rings;
+        g.setColour (c.withAlpha (alpha * (1.0f - t) * 0.35f));
+        g.fillRoundedRectangle (r.expanded (size * t), radius + size * t);
+    }
+}
+
+void Theme::customWell (juce::Graphics& g, juce::Rectangle<float> r, float rad)
+{
+    const float hair = 1.0f / deviceScale;
+    const auto& K = skin;
+    if (K.ledTitles)
+    {
+        // MUTATOR: a navy screen, a touch lighter at the top, in a dark bezel with a shadow inside its top
+        g.setGradientFill (juce::ColourGradient (K.wellTop, 0, r.getY(), K.well, 0, r.getBottom(), false));
+        g.fillRoundedRectangle (r, rad);
+        g.setColour (juce::Colour (0xff2b2b2b));
+        g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
+    }
+    else
+    {
+        // POLAR: a sunken well - a hard dark edge, a shadow under its top lip, light caught along its foot
+        g.setColour (K.wellTop);
+        g.fillRoundedRectangle (r, rad);
+        g.setColour (juce::Colour (0xff0a0c10));
+        g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.fillRect (r.getX() + rad, r.getBottom() + hair, r.getWidth() - rad * 2, hair);
+    }
+    const float sh = std::min (r.getHeight() * 0.4f, px * 2.0f);
+    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.45f), 0, r.getY(), juce::Colours::transparentBlack, 0, r.getY() + sh, false));
+    g.fillRoundedRectangle (r.withHeight (sh + rad).reduced (hair, hair), rad);
+}
+
+void Theme::customPlate (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title)
+{
+    const auto& K = skin;
+    const float hair = 1.0f / deviceScale;
+    if (K.ledTitles)
+    {
+        // MUTATOR: glass-black, lighter at the top, a dark rim, a lit line along the top from colour A to colour B,
+        // the title after a lit LED
+        const float rad = std::min (px * 2.3f, r.getHeight() * 0.5f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillRoundedRectangle (r.translated (0, px * 0.7f), rad);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b1b1b), 0, r.getY(), juce::Colour (0xff111111), 0, r.getBottom(), false));
+        g.fillRoundedRectangle (r, rad);
+        g.setColour (juce::Colour (0xff262626));
+        g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.fillRect (r.getX() + rad, r.getY() + hair * 2, r.getWidth() - rad * 2, hair);
+        juce::ColourGradient lit (K.accentSel.withAlpha (0.0f), r.getX() + rad, 0, K.accentB.withAlpha (0.0f), r.getRight() - rad, 0, false);
+        lit.addColour (0.12, K.accentSel.withAlpha (0.8f));
+        lit.addColour (0.88, K.accentB.withAlpha (0.8f));
+        g.setGradientFill (lit);
+        g.fillRect (r.getX() + rad, r.getY(), r.getWidth() - rad * 2, hair);
+        if (title.isNotEmpty())
+        {
+            const float h = PixelFont::textHeight (px) + px * 2;
+            auto bar = r.withHeight (h).reduced (px * 2.5f, 0);
+            const float d = px * 3.6f;
+            const juce::Rectangle<float> led (bar.getX(), bar.getCentreY() - d * 0.5f + px * 0.3f, d, d);
+            for (int k = 4; k >= 1; --k)
+            {
+                g.setColour (K.accentSel.withAlpha (0.10f * (float) (5 - k)));
+                g.fillEllipse (led.expanded (px * 0.45f * (float) k));
+            }
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white, led.getCentreX() - d * 0.15f, led.getCentreY() - d * 0.2f,
+                                                     K.accentSel.darker (0.5f), led.getRight(), led.getBottom(), true));
+            g.fillEllipse (led);
+            PixelFont::drawLeft (g, title.toUpperCase(), bar.withTrimmedLeft (d + px * 2.5f), px, K.text);
+        }
+        return;
+    }
+    // POLAR: lit from above, a hard dark edge, a highlight inside the top, a dark line inside the foot, a shadow under
+    const float rad = std::min (px * 1.3f, r.getHeight() * 0.5f);
+    g.setColour (juce::Colours::black.withAlpha (0.5f));
+    g.fillRoundedRectangle (r.translated (0, px * 0.8f).expanded (hair), rad);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2c323e), 0, r.getY(), juce::Colour (0xff20252f), 0, r.getBottom(), false));
+    g.fillRoundedRectangle (r, rad);
+    g.setColour (juce::Colour (0xff0b0e13));
+    g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
+    g.setColour (juce::Colours::white.withAlpha (0.07f));
+    g.fillRect (r.getX() + rad, r.getY() + hair, r.getWidth() - rad * 2, hair);
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.fillRect (r.getX() + rad, r.getBottom() - hair * 2, r.getWidth() - rad * 2, hair);
+    if (title.isNotEmpty())
+    {
+        // the title centred, a hairline either side fading out
+        const float h = PixelFont::textHeight (px) + px * 2;
+        auto bar = r.withHeight (h).reduced (px * 2, 0);
+        const auto t = title.toUpperCase();
+        const float tw = PixelFont::labelWidth (t, px) + px * 4;
+        const float y = Theme::snap (bar.getCentreY());
+        const float w = std::min (px * 30.0f, (bar.getWidth() - tw) * 0.5f - px * 2);
+        if (w > px * 3)
+        {
+            g.setGradientFill (juce::ColourGradient (K.text.withAlpha (0.0f), bar.getCentreX() - tw * 0.5f - w, 0, K.text.withAlpha (0.35f), bar.getCentreX() - tw * 0.5f, 0, false));
+            g.fillRect (bar.getCentreX() - tw * 0.5f - w, y, w, hair);
+            g.setGradientFill (juce::ColourGradient (K.text.withAlpha (0.35f), bar.getCentreX() + tw * 0.5f, 0, K.text.withAlpha (0.0f), bar.getCentreX() + tw * 0.5f + w, 0, false));
+            g.fillRect (bar.getCentreX() + tw * 0.5f, y, w, hair);
+        }
+        PixelFont::drawCentred (g, t, bar, px, K.text);
+    }
+}
+
+void Theme::customKey (juce::Graphics& g, juce::Rectangle<float> r, bool on, bool down, bool over, juce::Colour accent, bool angled)
+{
+    const auto& K = skin;
+    const float hair = 1.0f / deviceScale;
+    const bool rec = accent == K.accentRec, mod = accent == K.accentMod;
+    if (K.ledTitles)
+    {
+        // MUTATOR: black keys lit from above with a sheen and a grey rim; on = a dark green face (blue-green for
+        // modulation, dark red for recording) with a lit rim and a soft glow
+        const float rad = std::min (px * 2.0f, r.getHeight() * 0.5f);
+        if (on)
+        {
+            const auto rim = rec ? K.accentRec : mod ? K.accentMod : K.accentSel;
+            softGlow (g, r, rad, rim, px * 1.6f, 0.55f);
+            const juce::Colour top = rec ? juce::Colour (0xff4a1d1a) : mod ? juce::Colour (0xff17393d) : juce::Colour (0xff24482d);
+            const juce::Colour bot = rec ? juce::Colour (0xff2a1210) : mod ? juce::Colour (0xff102a2e) : juce::Colour (0xff11261a);
+            g.setGradientFill (juce::ColourGradient (down ? bot : top, 0, r.getY(), bot, 0, r.getBottom(), false));
+            g.fillRoundedRectangle (r, rad);
+            g.setColour (rim);
+            g.drawRoundedRectangle (r.reduced (0.75f), rad, std::max (1.5f, px * 0.5f));
+            return;
+        }
+        juce::ColourGradient cg (juce::Colour (down ? 0xff181818 : over ? 0xff313131 : 0xff2a2a2a), 0, r.getY(), juce::Colour (0xff161616), 0, r.getBottom(), false);
+        cg.addColour (0.45, juce::Colour (down ? 0xff161616 : over ? 0xff222222 : 0xff1c1c1c));
+        g.setGradientFill (cg);
+        g.fillRoundedRectangle (r, rad);
+        g.setColour (juce::Colours::white.withAlpha (down ? 0.02f : 0.06f));
+        g.fillRoundedRectangle (r.withHeight (r.getHeight() * 0.45f).reduced (hair), rad);
+        g.setColour (juce::Colour (0xff3a3a3a));
+        g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
+        return;
+    }
+    // POLAR: embossed slate keys; on = the lit-blue face with a cyan glow (red for recording)
+    const float rad = std::min (px * 1.0f, r.getHeight() * 0.5f);
+    const float slant = angled ? std::min (px * 3.3f, r.getWidth() * 0.2f) : 0.0f;
+    juce::Path face;
+    if (angled)
+    {
+        face.startNewSubPath (r.getX() + slant, r.getY());
+        face.lineTo (r.getRight(), r.getY());
+        face.lineTo (r.getRight() - slant, r.getBottom());
+        face.lineTo (r.getX(), r.getBottom());
+        face.closeSubPath();
+        face = face.createPathWithRoundedCorners (rad);
+    }
+    else face.addRoundedRectangle (r, rad);
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.fillPath (face, juce::AffineTransform::translation (0, px * 0.6f));
+    if (on)
+    {
+        const auto glowC = rec ? K.accentRec : K.accentSel;
+        if (! angled) softGlow (g, r, rad, glowC, px * 3.5f, 0.65f);
+        else
+            for (int k = 5; k >= 1; --k)
+            {
+                g.setColour (glowC.withAlpha (0.07f * (float) (6 - k)));
+                g.fillPath (face, juce::AffineTransform::scale (1.0f + 0.012f * k, 1.0f + 0.10f * k, r.getCentreX(), r.getCentreY()));
+            }
+        juce::ColourGradient cg (rec ? juce::Colour (0xffe2506d) : juce::Colour (0xff2f8fe0), 0, r.getY(),
+                                 rec ? juce::Colour (0xffa8304a) : juce::Colour (0xff14508f), 0, r.getBottom(), false);
+        if (! rec) cg.addColour (0.5, juce::Colour (0xff1a64b8));
+        g.setGradientFill (cg);
+        g.fillPath (face);
+        if (angled)
+        {
+            // a short glowing ice line along its foot
+            const float w = r.getWidth() * 0.6f;
+            const float lh = std::max (hair, px * 0.35f);   // (right on the foot: clear of the label)
+            g.setColour (K.accentB.withAlpha (0.35f));
+            g.fillRect (r.getCentreX() - w * 0.5f, r.getBottom() - lh * 2.5f, w, lh * 2.5f);
+            g.setColour (K.accentB);
+            g.fillRect (r.getCentreX() - w * 0.5f, r.getBottom() - lh, w, lh);
+        }
+    }
+    else
+    {
+        juce::ColourGradient cg (juce::Colour (down ? 0xff262c37 : over ? 0xff434b5a : 0xff3a4250), 0, r.getY(), juce::Colour (0xff262c37), 0, r.getBottom(), false);
+        cg.addColour (0.5, juce::Colour (down ? 0xff242a34 : over ? 0xff353d4a : 0xff2d3440));
+        g.setGradientFill (cg);
+        g.fillPath (face);
+    }
+    g.setColour (juce::Colour (0xff0d1015));
+    g.strokePath (face, juce::PathStrokeType (hair));
+    if (! angled)
+    {
+        g.setColour (juce::Colours::white.withAlpha (on ? 0.22f : 0.10f));
+        g.fillRect (r.getX() + rad, r.getY() + hair, r.getWidth() - rad * 2, hair);
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.fillRect (r.getX() + rad, r.getBottom() - hair * 2, r.getWidth() - rad * 2, hair);
+    }
+}
+
 void Theme::panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, const Palette& P)
 {
+    if (skin.custom() && (P.panel == chromePal.panel || P.panel == pagePal.panel)) { customPlate (g, r, title); return; }   // (MUTATOR / POLAR)
     if (outlined() && (P.panel == chromePal.panel || P.panel == pagePal.panel)) { outlineBox (g, r, title, P); return; }   // (not on a synth's own panel)
     if (skin.smoothType && skin.round > 1.0f)
     {
@@ -610,6 +871,7 @@ bool Theme::outlined()
 
 void Theme::outlineBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, const Palette& P)
 {
+    if (skin.custom() && (P.panel == chromePal.panel || P.panel == pagePal.panel)) { customPlate (g, r, title); return; }
     const float line = std::max (1.0f / deviceScale, snap (px * 0.5f));
     const float rad = skin.smoothType ? std::min ({ skin.round * px * 1.5f, px * 4.5f, r.getHeight() * 0.5f }) : 0.0f;
     const float t = std::max (line * 2, 2.0f / deviceScale);
@@ -688,7 +950,14 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
     const auto& K = Theme::skin;
     const bool lit = getToggleState() && ! accent.isTransparent();
     const bool ledOn = studio && K.leds && on;
-    if (studio)
+    const bool customKey = K.custom() && Theme::panelSkinFor (*this) == nullptr;
+    if (customKey)
+    {
+        // MUTATOR / POLAR keys (the bottom view bar's keys angled on POLAR)
+        Theme::customKey (g, r, lit || (on && ! getToggleState()), down, over, lit ? accent : K.accentSel,
+                          K.angledRail && getProperties().contains ("prvViewBar"));
+    }
+    else if (studio)
     {
         const float rad = std::max (1.0f, Theme::px * K.round);
         if (K.leds)
@@ -774,7 +1043,8 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
     float usePx = px;
     // (the text's own width: the last character's spacing column doesn't count)
     while (usePx > 1.0f && PixelFont::textWidth (label, usePx) - usePx > r.getWidth() - 4) usePx -= 0.5f;
-    const auto inkNow = isEnabled() ? (on && ! ledOn ? P.pressedInk : P.ink) : P.faint;
+    const auto inkNow = ! isEnabled() ? (customKey ? K.disabledInk : P.faint)
+                      : customKey ? (on ? P.pressedInk : P.ink) : (on && ! ledOn ? P.pressedInk : P.ink);
     const float shift = on && ! studio ? pressShift() : 0.0f;
     const float textW = PixelFont::textWidth (label, usePx) - usePx;
     const float iconW = usePx * 9;   // (7 dots and a gap of 2)
@@ -857,6 +1127,14 @@ void NumberBox::paint (juce::Graphics& g)
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     const auto& P = Theme::palFor (*this);
+    if (Theme::skin.custom() && Theme::panelSkinFor (*this) == nullptr)
+    {
+        // MUTATOR / POLAR: the label in the muted colour, the number in a screen / well
+        PixelFont::drawLeft (g, compact ? label.trim() : label, r.withWidth (labelWidth (px)), px, P.faint);
+        Theme::customWell (g, valueArea, std::min (px * (Theme::skin.ledTitles ? 1.6f : 0.8f), valueArea.getHeight() * 0.5f));
+        PixelFont::drawCentred (g, format (value), valueArea, px, juce::Colours::white);
+        return;
+    }
     PixelFont::drawLeft (g, compact ? label.trim() : label, r.withWidth (labelWidth (px)), px, P.ink);
     g.setColour (P.paper);
     g.fillRect (valueArea);
@@ -1000,6 +1278,101 @@ void PixSlider::paint (juce::Graphics& g)
         auto r = getLocalBounds().toFloat();
         const auto& P = Theme::palFor (*this);
         const auto* ps = Theme::panelSkinFor (*this);
+        if (ps == nullptr && Theme::skin.custom())
+        {
+            // MUTATOR's lit encoder (a clear cap glowing colour A with the value, grip ridges, the value arc, no pointer)
+            // or POLAR's dome (a dark dome in a sunken ring, a thin cyan arc, a glowing dot on the rim)
+            const auto& K = Theme::skin;
+            const float d = std::min (r.getWidth() - px, px * dialPx);
+            const juce::Rectangle<float> dial (r.getCentreX() - d * 0.5f, r.getY() + px * 0.5f, d, d);
+            const auto c = dial.getCentre();
+            const float a0 = juce::MathConstants<float>::pi * 1.25f, a1 = juce::MathConstants<float>::pi * 2.75f;   // (from 7 o'clock, clockwise; 0 = 12)
+            const float av = a0 + (a1 - a0) * value;
+            const float R = d * 0.5f - px * 0.5f;
+            auto arc = [&] (float from, float to, float rad, float w, juce::Colour col)
+            {
+                juce::Path p;
+                p.addCentredArc (c.x, c.y, rad, rad, 0.0f, from, to, true);
+                g.setColour (col);
+                g.strokePath (p, juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            };
+            if (K.ledTitles)
+            {
+                const float w = std::max (2.0f, R * 0.13f);
+                arc (a0, a1, R - w * 0.5f, w, K.slot);
+                const float from = a0;
+                if (std::abs (av - from) > 0.01f)
+                {
+                    arc (std::min (from, av), std::max (from, av), R - w * 0.5f, w * 2.2f, K.accentSel.withAlpha (0.18f));
+                    arc (std::min (from, av), std::max (from, av), R - w * 0.5f, w, K.accentSel);
+                    arc (std::min (from, av), std::max (from, av), R - w * 0.5f, std::max (1.0f, w * 0.35f), juce::Colours::white.withAlpha (0.7f));
+                }
+                const float cr = R * 0.70f;
+                g.setColour (juce::Colours::black.withAlpha (0.6f));
+                g.fillEllipse (c.x - cr, c.y - cr + px * 0.6f, cr * 2, cr * 2);
+                g.setColour (juce::Colour (0xff101010));
+                g.fillEllipse (c.x - cr, c.y - cr, cr * 2, cr * 2);
+                const float glow = 0.30f + 0.65f * value;
+                g.setGradientFill (juce::ColourGradient (K.accentSel.withAlpha (0.95f * glow), c.x, c.y, K.accentSel.withAlpha (0.0f), c.x + cr, c.y, true));
+                g.fillEllipse (c.x - cr, c.y - cr, cr * 2, cr * 2);
+                g.setColour (juce::Colours::white.withAlpha (0.10f));
+                for (int k = 0; k < 48; ++k)
+                {
+                    const float a = (float) k * juce::MathConstants<float>::twoPi / 48.0f;
+                    g.drawLine (c.x + std::sin (a) * cr * 0.83f, c.y - std::cos (a) * cr * 0.83f, c.x + std::sin (a) * cr * 0.98f, c.y - std::cos (a) * cr * 0.98f, 1.0f);
+                }
+                const float sr = cr * 0.28f;
+                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.9f * glow), c.x, c.y, K.accentSel.withAlpha (0.15f), c.x + sr, c.y, true));
+                g.fillEllipse (c.x - sr, c.y - sr, sr * 2, sr * 2);
+                g.setColour (juce::Colours::white.withAlpha (0.10f));
+                g.fillEllipse (c.x - cr * 0.7f, c.y - cr * 0.92f, cr * 1.4f, cr * 0.7f);
+                if (modLo >= 0.0f)
+                {
+                    const float m0 = a0 + (a1 - a0) * modLo, m1 = a0 + (a1 - a0) * modHi, mn = a0 + (a1 - a0) * modNow;
+                    arc (m0, std::max (m0 + 0.01f, m1), R + px * 0.6f, std::max (1.5f, px * 0.5f), K.accentMod);
+                    g.setColour (K.accentMod);
+                    g.fillEllipse (c.x + std::sin (mn) * (R + px * 0.6f) - px, c.y - std::cos (mn) * (R + px * 0.6f) - px, px * 2, px * 2);
+                }
+            }
+            else
+            {
+                // the sunken ring, three tick dots, the cyan arc in the ring, the dome, the dot on its rim
+                g.setColour (juce::Colour (0xff0e1117));
+                g.fillEllipse (c.x - R, c.y - R, R * 2, R * 2);
+                const float w = std::max (1.5f, R * 0.07f);
+                const float from = a0;
+                if (std::abs (av - from) > 0.01f)
+                {
+                    arc (std::min (from, av), std::max (from, av), R - w * 1.5f, w * 3.0f, K.accentSel.withAlpha (0.2f));
+                    arc (std::min (from, av), std::max (from, av), R - w * 1.5f, w, K.accentSel);
+                }
+                g.setColour (K.dim);
+                for (float a : { a0, (a0 + a1) * 0.5f, a1 })
+                    g.fillEllipse (c.x + std::sin (a) * (R + px * 1.2f) - px * 0.45f, c.y - std::cos (a) * (R + px * 1.2f) - px * 0.45f, px * 0.9f, px * 0.9f);
+                const float dr = R * 0.74f;
+                juce::ColourGradient dg (juce::Colour (0xff4a5262), c.x - dr * 0.3f, c.y - dr * 0.4f, juce::Colour (0xff15181e), c.x + dr, c.y + dr, true);
+                dg.addColour (0.5, juce::Colour (0xff2a3039));
+                g.setGradientFill (dg);
+                g.fillEllipse (c.x - dr, c.y - dr, dr * 2, dr * 2);
+                g.setColour (juce::Colour (0xff0b0e13));
+                g.drawEllipse (c.x - dr, c.y - dr, dr * 2, dr * 2, std::max (1.0f, px * 0.5f));
+                const float dx = c.x + std::sin (av) * dr * 0.78f, dy = c.y - std::cos (av) * dr * 0.78f;
+                g.setColour (K.accentSel.withAlpha (0.35f));
+                g.fillEllipse (dx - px * 1.3f, dy - px * 1.3f, px * 2.6f, px * 2.6f);
+                g.setColour (juce::Colour (0xffe6faff));
+                g.fillEllipse (dx - px * 0.6f, dy - px * 0.6f, px * 1.2f, px * 1.2f);
+                if (modLo >= 0.0f)
+                {
+                    const float m0 = a0 + (a1 - a0) * modLo, m1 = a0 + (a1 - a0) * modHi;
+                    arc (m0, std::max (m0 + 0.01f, m1), R + px * 0.5f, std::max (1.0f, px * 0.4f), K.accentMod);
+                }
+            }
+            auto below = r.withTrimmedTop (d + px * 1.5f);
+            if (showValue) PixelFont::drawCentred (g, format (value), below.removeFromTop (px * 9), px, P.faint);
+            for (const auto& line : knobLines (label, r.getWidth(), px))
+                PixelFont::drawCentred (g, line, below.removeFromTop (px * 9.5f), px, P.ink);
+            return;
+        }
         PixelFont::PanelType type;
         const float d = std::min (r.getWidth() - px, px * dialPx);
         const juce::Rectangle<float> dial (r.getCentreX() - d * 0.5f, r.getY() + px * 0.5f, d, d);
@@ -1066,6 +1439,62 @@ void PixSlider::paint (juce::Graphics& g)
     }
     auto r = getLocalBounds().toFloat();
     const auto& P = Theme::palFor (*this);
+    if (Theme::skin.custom() && Theme::panelSkinFor (*this) == nullptr)
+    {
+        // MUTATOR: a navy slot, the fill colour A to B with a glow, a white round thumb.
+        // POLAR: a thin dark slot, the fill blue to cyan with a glow, a metal thumb with a glowing line set in it
+        const auto& K = Theme::skin;
+        PixelFont::drawLeft (g, label, r, px, P.faint);
+        auto t = trough();
+        const bool mut = K.ledTitles;
+        const float sh = mut ? std::max (3.0f, px * 2.6f) : std::max (2.0f, px * 1.3f);
+        const juce::Rectangle<float> slot (t.getX() + px, t.getCentreY() - sh * 0.5f, t.getWidth() - px * 2, sh);
+        g.setColour (mut ? K.slot : juce::Colour (0xff07090c));
+        g.fillRoundedRectangle (slot, sh * 0.5f);
+        const float xv = slot.getX() + slot.getWidth() * value;
+        const auto c0 = mut ? K.accentSel : juce::Colour (0xff1a7fd6), c1 = mut ? K.accentB : juce::Colour (0xff36d0ff);
+        if (value > 0.0f)
+        {
+            auto fill = slot.withRight (xv);
+            Theme::softGlow (g, fill, sh * 0.5f, c1, px * 1.2f, 0.45f);
+            g.setGradientFill (juce::ColourGradient (c0, slot.getX(), 0, c1, std::max (slot.getX() + 1.0f, xv), 0, false));
+            g.fillRoundedRectangle (fill, sh * 0.5f);
+        }
+        if (modLo >= 0.0f)
+        {
+            g.setColour (K.accentMod.withAlpha (0.8f));
+            g.fillRect (juce::Rectangle<float> (slot.getX() + slot.getWidth() * modLo, slot.getBottom() + px * 0.6f, std::max (px, slot.getWidth() * (modHi - modLo)), px * 0.8f));
+            g.fillEllipse (slot.getX() + slot.getWidth() * modNow - px, slot.getBottom() + px * 0.2f, px * 2, px * 2);
+        }
+        if (mut)
+        {
+            const float d = std::min (px * 5.3f, (float) getHeight() - 2.0f);
+            const juce::Rectangle<float> thumb (xv - d * 0.5f, slot.getCentreY() - d * 0.5f, d, d);
+            g.setColour (juce::Colours::black.withAlpha (0.5f));
+            g.fillEllipse (thumb.translated (0, px * 0.5f));
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white, thumb.getCentreX(), thumb.getY(), juce::Colour (0xffd8dde2), thumb.getCentreX(), thumb.getBottom(), false));
+            g.fillEllipse (thumb);
+        }
+        else
+        {
+            const float tw = std::max (4.0f, px * 4.0f), th = std::min (px * 8.6f, (float) getHeight() - 2.0f);
+            const juce::Rectangle<float> thumb (xv - tw * 0.5f, slot.getCentreY() - th * 0.5f, tw, th);
+            g.setColour (juce::Colours::black.withAlpha (0.55f));
+            g.fillRoundedRectangle (thumb.translated (0, px * 0.5f), px * 0.6f);
+            juce::ColourGradient mg (juce::Colour (0xffc9ced6), thumb.getX(), 0, juce::Colour (0xff7d8591), thumb.getRight(), 0, false);
+            mg.addColour (0.45, juce::Colour (0xffeef1f5));
+            g.setGradientFill (mg);
+            g.fillRoundedRectangle (thumb, px * 0.6f);
+            g.setColour (juce::Colour (0xff0b0e13));
+            g.drawRoundedRectangle (thumb, px * 0.6f, 1.0f / Theme::deviceScale);
+            const juce::Rectangle<float> line (thumb.getCentreX() - std::max (1.0f, px * 0.35f), thumb.getY() + th * 0.2f, std::max (2.0f, px * 0.7f), th * 0.6f);
+            Theme::softGlow (g, line, 1.0f, K.accentSel, px * 1.2f, 0.6f);
+            g.setColour (K.accentSel);
+            g.fillRect (line);
+        }
+        PixelFont::drawLeft (g, format (value), r.withLeft (t.getRight() + px * 2), px, P.ink);
+        return;
+    }
     PixelFont::drawLeft (g, label, r, px, P.ink);
     auto t = trough();
     g.setColour (P.paper);
@@ -1234,7 +1663,7 @@ void LeverSwitch::paint (juce::Graphics& g)
     g.fillRoundedRectangle (bat, px * 1.5f);
     g.setColour (juce::Colours::black.withAlpha (0.6f));
     g.drawRoundedRectangle (bat, px * 1.5f, std::max (1.0f, px * 0.3f));
-    const auto on = ps != nullptr ? ps->knobArc : P.pressed;
+    const auto on = ps != nullptr ? ps->knobArc : Theme::skin.custom() ? Theme::skin.accentSel : P.pressed;
     for (int k = 0; k < options.size(); ++k)
         PixelFont::drawLeft (g, options[k], { slot.getRight() + px * 2, slot.getY() + lh * (float) k, (float) getWidth(), lh }, px, k == selected ? on : P.ink);
     PixelFont::drawCentred (g, name, { 0.0f, slot.getBottom() + px, (float) getWidth(), px * 9.5f }, px, P.ink);
