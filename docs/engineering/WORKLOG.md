@@ -70,3 +70,22 @@ cut-short file. The file test caught it; the length is now read first, on its ow
 quick: fails if any synth or effect allocates in steady state or on a settings change, if any synth leaves notes
 sounding after dense MIDI, if block sizes change the output, or if a new effect's dry path disagrees with its reported
 latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence/ctest_g2.txt)). The app target builds.
+
+## 4. G2, part 2: the processor's real-time contract
+
+**IDs fixed:** PR-AUD-002, PR-AUD-016, PR-AUD-018.
+
+- **PR-AUD-002**: `PaulaProcessor::processBlock` splits a host block longer than prepared into prepared-size pieces
+  (`processChunk`), MIDI moved into a buffer sized in `prepareToPlay`.
+- **PR-AUD-016**: `getStateInformation` packs the song without the audio lock on the message thread; elsewhere it copies
+  under the lock and packs outside.
+- **PR-AUD-018**: `history.clear()` runs after the locked part of `replaceSong`.
+- **Test:** `Tests/ProcessorTest.cpp` → `prv_processor_test` (ctest `app.processor`): the real processor, headless.
+  Run against the snapshot's PluginProcessor.cpp/.h (swapped in, then restored):
+  [before](evidence/processor_test_before.txt) - the heap grew 196,608 bytes during an oversized block; the state save
+  waited 1525 ms for a held lock. [After](evidence/processor_test_after.txt): 0 bytes, 34 ms, output identical to small
+  blocks sample for sample. (An operator-new hook alone missed the snapshot's allocation - juce::HeapBlock uses malloc -
+  so on glibc the test also checks `mallinfo2`.)
+- **CI fix:** the previous push's Windows job crashed in `files.robustness` with no output: `Song` is 197,536 bytes and
+  the file test keeps several on the stack, over Windows' 1 MB default. The three new test programs now get the same
+  16 MB stack as `prv_engine_test`, and print unbuffered so a crash shows how far it got.

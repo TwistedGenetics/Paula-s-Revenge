@@ -1,3 +1,4 @@
+(sizeof (Song) = 197536 bytes)
 == round trip
 ok   readSong (packed.getData(), packed.getSize(), back, err)
 ok   back.instruments[0].data.size() == 1000 && back.instruments[0].data[999] == (int16_t) (999 * 31 - 15000)
@@ -5,7 +6,7 @@ ok   back.instruments[0].data.size() == 1000 && back.instruments[0].data[999] ==
 ok   ! readSongLimited (bomb.getData(), bomb.getSize(), s, err, (uint64_t) 1 << 20)
 ok   err.contains ("damaged")
 ok   ! readSong (packedJunk.getData(), packedJunk.getSize(), s, err)
-     (not-a-song refused in 0.02 ms)
+     (not-a-song refused in 0.04 ms)
 ok   ms < 50.0
 ok   err.contains ("Not a Paula")
 == PR-SW-002: a damaged sample length can't allocate past the file

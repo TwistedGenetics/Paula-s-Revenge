@@ -48,7 +48,8 @@ static Song testSong()
 
 int main()
 {
-    std::printf ("== round trip\n");
+    std::setvbuf (stdout, nullptr, _IONBF, 0);   // (a crash still shows how far it got)
+    std::printf ("(sizeof (Song) = %zu bytes)\n== round trip\n", sizeof (Song));
     {
         const auto packed = writeSong (testSong());
         Song back; juce::String err;

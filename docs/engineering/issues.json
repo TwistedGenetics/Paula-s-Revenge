@@ -22,8 +22,8 @@
    "evidence": "prepareToPlay sizes scratch to max(samplesPerBlock, 512); processBlock re-allocates 7 HeapBlocks + vintage + cvBuf when a host delivers a larger block (allowed by some hosts/devices).",
    "plan": "Never allocate in processBlock: process an oversized host block in sub-blocks of scratchSize (MIDI split by sample position). Regression test: block larger than prepared, allocation counter must stay 0.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "processBlock renders a host block longer than prepared in prepared-size pieces (an AudioBuffer referring to the host's channels, MIDI moved into a MidiBuffer sized in prepareToPlay); the old grow-the-scratch path only runs before prepareToPlay. Tests/ProcessorTest.cpp (the real PaulaProcessor, headless): a 2048-sample block after preparing for 256 - snapshot: heap grew 196,608 bytes during the block; now 0 bytes, 0 operator-new calls, output identical sample for sample to 256-sample blocks."
   },
   {
    "id": "PR-AUD-003",
@@ -190,8 +190,8 @@
    "evidence": "writeSong(song) - gzip of the whole song including samples - runs while holding the audio SpinLock: the audio thread spins for the whole compression.",
    "plan": "Copy the song under the lock (or rely on the message-thread-only-writer invariant, as Autosave does), serialize outside. Measure the hold time before/after on a large song.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "getStateInformation on the message thread (the only writer of the song) packs without the audio lock; from any other thread it copies under the lock and packs outside it. ProcessorTest: state saved while another thread holds the audio lock for 1500 ms - snapshot 1525 ms (waited), now 34 ms."
   },
   {
    "id": "PR-AUD-017",
@@ -214,8 +214,8 @@
    "evidence": "Under the SpinLock: player.stop, jamAllOff, std::swap(song,...), history.clear() (frees the undo stack - deallocation while the audio thread waits), mixer reset/automation clear, apply(). Old effects/synths are moved out and freed after the lock (good), but history.clear frees inside it.",
    "plan": "Move history.clear() and any freeing out of the critical section (swap into a local, destroy after). Measure hold time loading a large project during playback.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "history.clear() (freeing the undo stack) moved after the locked section of replaceSong; the audio thread never touches History (no reference from Player, Mixer or processBlock). No automated timing test: the change moves one call out of the critical section."
   },
   {
    "id": "PR-AUD-019",

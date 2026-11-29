@@ -15,8 +15,8 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **3**.
 
 | Status | Count |
 |---|---|
-| FIXED | 19 |
-| OPEN | 105 |
+| FIXED | 22 |
+| OPEN | 102 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -25,7 +25,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | ID | Title | Pri | Disposition | Gate | Status |
 |---|---|---|---|---|---|
 | [PR-AUD-001](#pr-aud-001) | Blocking audio callback spinlock | H | CONFIRMED | G2 | OPEN |
-| [PR-AUD-002](#pr-aud-002) | Callback heap allocation | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-002](#pr-aud-002) | Callback heap allocation | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-003](#pr-aud-003) | Acid post-decimation protection | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-AUD-004](#pr-aud-004) | Acid MIDI capacity mismatch | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-005](#pr-aud-005) | Acid held-note storage | M | CONFIRMED | G2 | FIXED |
@@ -39,9 +39,9 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-013](#pr-aud-013) | Return-bus compensation | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-014](#pr-aud-014) | Future-block MIDI events | H | NOT-REPRODUCED | G3 | OPEN |
 | [PR-AUD-015](#pr-aud-015) | Final numerical containment | H | CONFIRMED | G2 | FIXED |
-| [PR-AUD-016](#pr-aud-016) | Serialization under lock | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-016](#pr-aud-016) | Serialization under lock | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-017](#pr-aud-017) | Recorder lifecycle allocation | H | NEEDS-RUNTIME | G2 | OPEN |
-| [PR-AUD-018](#pr-aud-018) | Project replacement lock | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-018](#pr-aud-018) | Project replacement lock | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-019](#pr-aud-019) | PPQ tempo error | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-020](#pr-aud-020) | Plugin bus negotiation | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-021](#pr-aud-021) | Oversized plugin instrument block | H | NOT-REPRODUCED | G3 | OPEN |
@@ -159,11 +159,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-002
 
-**Callback heap allocation** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Callback heap allocation** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/PluginProcessor.cpp:437-447 processBlock`
 - **Evidence:** prepareToPlay sizes scratch to max(samplesPerBlock, 512); processBlock re-allocates 7 HeapBlocks + vintage + cvBuf when a host delivers a larger block (allowed by some hosts/devices).
 - **Plan:** Never allocate in processBlock: process an oversized host block in sub-blocks of scratchSize (MIDI split by sample position). Regression test: block larger than prepared, allocation counter must stay 0.
+- **Fix:** processBlock renders a host block longer than prepared in prepared-size pieces (an AudioBuffer referring to the host's channels, MIDI moved into a MidiBuffer sized in prepareToPlay); the old grow-the-scratch path only runs before prepareToPlay. Tests/ProcessorTest.cpp (the real PaulaProcessor, headless): a 2048-sample block after preparing for 256 - snapshot: heap grew 196,608 bytes during the block; now 0 bytes, 0 operator-new calls, output identical sample for sample to 256-sample blocks.
 
 ## PR-AUD-003
 
@@ -277,11 +278,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-016
 
-**Serialization under lock** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Serialization under lock** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/PluginProcessor.cpp:663-668 getStateInformation`
 - **Evidence:** writeSong(song) - gzip of the whole song including samples - runs while holding the audio SpinLock: the audio thread spins for the whole compression.
 - **Plan:** Copy the song under the lock (or rely on the message-thread-only-writer invariant, as Autosave does), serialize outside. Measure the hold time before/after on a large song.
+- **Fix:** getStateInformation on the message thread (the only writer of the song) packs without the audio lock; from any other thread it copies under the lock and packs outside it. ProcessorTest: state saved while another thread holds the audio lock for 1500 ms - snapshot 1525 ms (waited), now 34 ms.
 
 ## PR-AUD-017
 
@@ -293,11 +295,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-018
 
-**Project replacement lock** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Project replacement lock** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/PluginProcessor.cpp:245-275 replaceSong`
 - **Evidence:** Under the SpinLock: player.stop, jamAllOff, std::swap(song,...), history.clear() (frees the undo stack - deallocation while the audio thread waits), mixer reset/automation clear, apply(). Old effects/synths are moved out and freed after the lock (good), but history.clear frees inside it.
 - **Plan:** Move history.clear() and any freeing out of the critical section (swap into a local, destroy after). Measure hold time loading a large project during playback.
+- **Fix:** history.clear() (freeing the undo stack) moved after the locked section of replaceSong; the audio thread never touches History (no reference from Player, Mixer or processBlock). No automated timing test: the change moves one call out of the critical section.
 
 ## PR-AUD-019
 

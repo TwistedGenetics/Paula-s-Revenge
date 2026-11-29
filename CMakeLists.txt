@@ -425,6 +425,21 @@ if(PRV_BUILD_TESTS)
     add_test(NAME files.robustness COMMAND prv_file_test)
     set_tests_properties(files.robustness PROPERTIES LABELS "quick;engine" TIMEOUT 300)
 
+    # (PR-AUD-002 / -016) the audio processor itself, headless: oversized blocks, saving without the audio lock
+    add_executable(prv_processor_test Tests/ProcessorTest.cpp)
+    target_include_directories(prv_processor_test PRIVATE Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(prv_processor_test PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
+    target_link_libraries(prv_processor_test PRIVATE PaulasRevenge prv_engine)
+    add_test(NAME app.processor COMMAND prv_processor_test)
+    set_tests_properties(app.processor PROPERTIES LABELS "engine;quick" TIMEOUT 300)
+
+    if (MSVC)
+        # (as prv_engine_test: Songs and Players on the stack; Windows gives 1 MB by default - the file test crashed there)
+        foreach(t prv_file_test prv_processor_test prv_dsp_lab)
+            target_link_options(${t} PRIVATE /STACK:16777216)
+        endforeach()
+    endif()
+
     # (PR-QA-006) CTest: the whole engine suite, plus the quick groups on their own (ctest -L quick);
     # the DSP lab's checks (docs/engineering/DSP_LAB.md) under the "lab" label
     enable_testing()

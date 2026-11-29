@@ -25,6 +25,7 @@ public:
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processChunk (juce::AudioBuffer<float>&, juce::MidiBuffer&);   // (one prepared-size piece of a block)
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -237,6 +238,10 @@ private:
     juce::HeapBlock<float> inL, inR;   // the input (SAMPLE)
     juce::HeapBlock<float> vMonL, vMonR, vDecL, vDecR;   // SAMPLE through a vintage sampler: heard / recorded
     int scratchSize = 0;
+    juce::MidiBuffer pieceMidi;   // (PR-AUD-002)
+public:
+    std::atomic<uint32_t> oversizedBlocks { 0 };   // (PR-AUD-002) host blocks longer than prepared (diagnostics)
+private:
     juce::AbstractFifo midiFifo { 256 };
     InputNote midiNotes[256] {};
     std::unique_ptr<PreviewAudio> preview;

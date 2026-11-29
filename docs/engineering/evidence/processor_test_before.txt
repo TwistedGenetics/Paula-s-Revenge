@@ -1,0 +1,13 @@
+== PR-AUD-002: a host block 8x longer than prepared
+ok   made == 0
+     heap in use grew by 196608 bytes during the oversized block
+FAIL /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:57  grew <= 0
+     max |256-sample blocks - one 2048 block| = 0
+ok   maxd < 1.0e-6
+ok   e > 1.0
+== PR-AUD-016: saving the state doesn't wait for the audio lock (message thread)
+     state saved in 1525 ms while the lock was held for 1500 ms (13547 bytes)
+FAIL /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:93  ms < 1400.0
+ok   mb.getSize() > 1000
+
+2 FAILED

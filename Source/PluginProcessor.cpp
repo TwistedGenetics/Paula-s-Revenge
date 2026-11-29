@@ -167,6 +167,7 @@ void PaulaProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     player.setSampleRate (sampleRate);
     lowEnd.prepare (sampleRate);
     scratchSize = std::max (samplesPerBlock, 512);
+    pieceMidi.ensureSize (8192);   // (PR-AUD-002: the pieces' MIDI, made here, not on the audio thread)
     scratchL.allocate ((size_t) scratchSize, true);
     inL.allocate ((size_t) scratchSize, true);
     inR.allocate ((size_t) scratchSize, true);
@@ -259,20 +260,24 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
     // make the new song's effects (and load its plug-ins) before taking the lock
     auto changes = player.mixer().plan (newSong.mixer, true);
     auto synthChanges = player.synths().plan (newSong, currentRate, true);
-    const juce::SpinLock::ScopedLockType sl (lock);
-    player.stop();
-    player.jamAllOff();
-    std::swap (song, newSong);   // the old song is freed by the caller's temporary, outside the audio path
-    player.setSong (&song);
-    player.setLineLoop (-1, 0, 0);
-    editorState.loopOn = false;
-    editorState.loopBlock = -1;
+    {
+        const juce::SpinLock::ScopedLockType sl (lock);
+        player.stop();
+        player.jamAllOff();
+        std::swap (song, newSong);   // the old song is freed by the caller's temporary, outside the audio path
+        player.setSong (&song);
+        player.setLineLoop (-1, 0, 0);
+        editorState.loopOn = false;
+        editorState.loopBlock = -1;
+        player.mixer().reset();
+        player.mixer().clearAutomation();
+        player.resetSwitches();
+        player.mixer().apply (changes, oldEffects);
+        player.synths().apply (synthChanges, oldSynths);
+    }
+    // (PR-AUD-018) the undo history is the message thread's alone (the audio never reads it): freeing it - possibly a
+    // lot of memory - no longer happens while the audio waits for the lock
     history.clear();
-    player.mixer().reset();
-    player.mixer().clearAutomation();
-    player.resetSwitches();
-    player.mixer().apply (changes, oldEffects);
-    player.synths().apply (synthChanges, oldSynths);
 }
 
 juce::String PaulaProcessor::chordReport (const prv::Song& s) const
@@ -420,6 +425,25 @@ int PaulaProcessor::readScope (float* dest, int maxSamples)
 
 void PaulaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
+    // (PR-AUD-002) a host block longer than prepareToPlay said: rendered in prepared-size pieces, each with its own MIDI
+    // (offsets moved to the piece), instead of growing the scratch buffers on the audio thread
+    const int total = buffer.getNumSamples();
+    if (total <= scratchSize || scratchSize <= 0) { processChunk (buffer, midi); return; }
+    for (int start = 0; start < total; start += scratchSize)
+    {
+        const int len = std::min (scratchSize, total - start);
+        juce::AudioBuffer<float> piece (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), start, len);   // (refers; no copy)
+        pieceMidi.clear();
+        for (const auto meta : midi)
+            if (meta.samplePosition >= start && meta.samplePosition < start + len)
+                pieceMidi.addEvent (meta.data, meta.numBytes, meta.samplePosition - start);
+        processChunk (piece, pieceMidi);
+    }
+    oversizedBlocks.fetch_add (1, std::memory_order_relaxed);
+}
+
+void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     // DIAGNOSTICS: how long this block takes against how long it lasts (and the wait for the lock)
@@ -435,7 +459,7 @@ void PaulaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         }
     } timing { .n = n, .rate = currentRate };
 
-    if (n > scratchSize)
+    if (n > scratchSize)   // (only before prepareToPlay has run: processBlock splits anything longer)
     {
         scratchSize = n;
         scratchL.allocate ((size_t) n, true);
@@ -676,10 +700,22 @@ void PaulaProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::ValueTree st ("PaulasRevenge");
     juce::MemoryBlock songData;
-    if (juce::MessageManager::existsAndIsCurrentThread()) capturePluginStates();
+    if (juce::MessageManager::existsAndIsCurrentThread())
     {
-        const juce::SpinLock::ScopedLockType sl (lock);
+        capturePluginStates();
+        // (PR-AUD-016) on the message thread - the only thread that changes the song (see Autosave) - the song is packed
+        // without the audio lock: the audio thread only reads it, so it never waits for the compression
         songData = prv::writeSong (song);
+    }
+    else
+    {
+        // another thread (a host asking): a copy under the lock (a memory copy, not the compression), packed outside it
+        std::unique_ptr<prv::Song> copy;
+        {
+            const juce::SpinLock::ScopedLockType sl (lock);
+            copy = std::make_unique<prv::Song> (song);
+        }
+        songData = prv::writeSong (*copy);
     }
     st.setProperty ("song", songData, nullptr);
     const auto& o = player.options;
