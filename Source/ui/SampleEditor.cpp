@@ -654,7 +654,8 @@ juce::Rectangle<float> SampleEditor::loopHandle (int which) const
     // with no loop the handles wait at the start and end of the sample
     const bool looped = in.isLooped();
     const int pos = which == 1 ? (looped ? in.loopStart : 0) : (looped ? in.loopStart + in.loopLength : length());
-    const float w = px * 10, h = px * 11;
+    // (v1.01) named in words, so a loop handle isn't taken for START / END
+    const float w = PixelFont::textWidth (which == 1 ? "LOOP" : "LOOP END", px) + px * 4, h = px * 11;
     const float x = sampleToX (pos);
     return juce::Rectangle<float> (which == 1 ? x : x - w, waveArea.getY(), w, h);
 }
@@ -664,7 +665,7 @@ juce::Rectangle<float> SampleEditor::playHandle (int which) const
     const auto& in = inst();
     const float px = Theme::px;
     const int pos = which == 1 ? in.rangeStart() : in.rangeEnd();
-    const float w = px * 10, h = px * 11;
+    const float w = PixelFont::textWidth (which == 1 ? "START" : "END", px) + px * 4, h = px * 11;
     const float x = sampleToX (pos);
     return juce::Rectangle<float> (which == 1 ? x : x - w, waveArea.getCentreY() - h * 0.5f, w, h);
 }
@@ -859,7 +860,7 @@ void SampleEditor::paint (juce::Graphics& g)
                 if (in.hasRange()) g.fillRect (x - 1.0f, waveArea.getY(), 2.0f, waveArea.getHeight());
                 auto hnd = playHandle (which);
                 g.fillRect (hnd);
-                PixelFont::drawCentred (g, which == 1 ? "[" : "]", hnd, px, sk.bg);
+                PixelFont::drawCentred (g, which == 1 ? "START" : "END", hnd, px, sk.bg);
             }
         }
         // loop markers with grab handles at the top
@@ -872,9 +873,9 @@ void SampleEditor::paint (juce::Graphics& g)
                 g.setColour (Theme::panel);
                 g.fillRect (hnd);
                 Theme::bevel (g, hnd, true, std::max (1.0f, px * 0.5f));
-                PixelFont::drawCentred (g, which == 1 ? "S" : "E", hnd, px, Theme::ink);
+                PixelFont::drawCentred (g, which == 1 ? "LOOP" : "LOOP END", hnd, px, Theme::ink);
             }
-            const juce::String lt = "DRAG S OR E TO LOOP";
+            const juce::String lt = "DRAG LOOP OR LOOP END IN TO LOOP";
             if (waveArea.getWidth() > PixelFont::textWidth (lt, px) + px * 30)
                 PixelFont::draw (g, lt, loopHandle (1).getRight() + px * 3, waveArea.getY() + px * 2.0f, px, sk.text);
         }
@@ -888,11 +889,14 @@ void SampleEditor::paint (juce::Graphics& g)
                 g.fillRect (x - 1.0f, waveArea.getY(), 2.0f, waveArea.getHeight());
                 auto hnd = loopHandle (which);
                 g.fillRect (hnd);
-                PixelFont::drawCentred (g, which == 1 ? "S" : "E", hnd, px, sk.bg);
+                PixelFont::drawCentred (g, which == 1 ? "LOOP" : "LOOP END", hnd, px, sk.bg);
             }
-            const juce::String lt = in.pingPong ? "PING-PONG LOOP" : "LOOP";
-            if (sampleToX (in.loopStart + in.loopLength) - sampleToX (in.loopStart) > PixelFont::textWidth (lt, px) + px * 24)
-                PixelFont::draw (g, lt, sampleToX (in.loopStart) + px * 12, waveArea.getY() + px * 2.0f, px, sk.hot);
+            if (in.pingPong)
+            {
+                const juce::String lt = "PING-PONG";
+                if (sampleToX (in.loopStart + in.loopLength) - sampleToX (in.loopStart) > PixelFont::textWidth (lt, px) + loopHandle (1).getWidth() + loopHandle (2).getWidth() + px * 8)
+                    PixelFont::draw (g, lt, loopHandle (1).getRight() + px * 3, waveArea.getY() + px * 2.0f, px, sk.hot);
+            }
         }
         // cursor + playhead
         g.setColour (sk.text);
