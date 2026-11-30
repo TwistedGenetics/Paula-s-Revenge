@@ -1,0 +1,70 @@
+G4 - static-patch alias measurements, and band-limited oscillators for MORPH, PAD, ACID, TG101 (NEW-007)
+
+Lab: PRV_LAB_STATIC=1 build/prv_dsp_lab spectra DIR, then dsplab.py analyze. The static patch is each synth's default with
+everything that moves or beats turned off by parameter name (detune, drift, noise, LFOs and depths, chorus / echo /
+reverb, unison 1, envelope sweeps, PAD's first layer alone; sustain full, attacks short), and a 4th note (108).
+Alias estimate = in-band non-harmonic power in excess of the 384 kHz render, dBc (as in REPORT.md).
+Before = the engine at the previous commit (2-point polyBLEP oscillators), after = this change; same lab, same patch.
+
+| synth | note | f0 Hz | 44.1k before | 44.1k after | 48k before | 48k after | 96k before | 96k after | classifiable (after) |
+|---|---|---|---|---|---|---|---|---|---|
+| ACID | 36 | 65.4 | < -120 | < -120 | -82.6 | < -120 | < -120 | < -120 | no |
+| ACID | 60 | 261.6 | -78.8 | < -120 | -80.5 | < -120 | -85.6 | < -120 | yes |
+| ACID | 84 | 1046.5 | -46.3 | < -120 | -49.0 | < -120 | -54.4 | < -120 | no |
+| ACID | 108 | 4186.0 | -3.1 | < -120 | -2.5 | -53.9 | < -120 | -50.0 | no |
+| CRAFTY | 36 | 65.4 | -77.0 | -77.0 | < -120 | < -120 | < -120 | < -120 | yes |
+| CRAFTY | 60 | 261.6 | -77.0 | -77.0 | -96.3 | -96.3 | -97.4 | -97.4 | yes |
+| CRAFTY | 84 | 1046.5 | -82.5 | -82.5 | -105.7 | -105.7 | -114.3 | -114.3 | yes |
+| CRAFTY | 108 | 4186.0 | -72.6 | -72.6 | < -120 | < -120 | -111.0 | -111.0 | no |
+| HELIX | 36 | 32.7 | -95.5 | -95.5 | -105.0 | -105.0 | -98.1 | -98.1 | no |
+| HELIX | 60 | 130.8 | -80.1 | -80.1 | -80.1 | -80.1 | -85.9 | -85.9 | no |
+| HELIX | 84 | 523.3 | -74.0 | -74.0 | -76.5 | -76.5 | -82.5 | -82.5 | no |
+| HELIX | 108 | 2093.0 | -70.7 | -70.7 | -67.9 | -67.9 | -68.4 | -68.4 | no |
+| MORPH | 36 | 65.4 | -85.7 | < -120 | -106.9 | < -120 | -103.5 | < -120 | yes |
+| MORPH | 60 | 261.6 | -65.9 | < -120 | -67.5 | < -120 | -85.6 | < -120 | yes |
+| MORPH | 84 | 1046.5 | -46.3 | -114.0 | -47.1 | -114.1 | -65.7 | < -120 | yes |
+| MORPH | 108 | 4186.0 | -34.8 | -42.5 | -39.0 | -46.3 | -58.8 | -68.3 | no |
+| PAD | 36 | 65.4 | -103.7 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| PAD | 60 | 261.6 | -81.7 | < -120 | -84.0 | < -120 | -104.3 | < -120 | yes |
+| PAD | 84 | 1046.5 | -62.8 | < -120 | -65.1 | < -120 | -83.8 | < -120 | yes |
+| PAD | 108 | 4186.0 | -42.1 | -111.4 | -44.8 | -111.3 | -64.8 | < -120 | no |
+| RAVE | 36 | 32.7 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| RAVE | 60 | 32.7 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| RAVE | 84 | 130.8 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| RAVE | 108 | 1046.5 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| REESE | 36 | 32.7 | -44.3 | -44.3 | -44.3 | -44.3 | -44.4 | -44.4 | yes |
+| REESE | 60 | 65.4 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| REESE | 84 | 261.6 | -108.2 | -108.2 | -110.5 | -110.5 | < -120 | < -120 | yes |
+| REESE | 108 | 1046.5 | -100.2 | -100.2 | -102.1 | -102.1 | -119.5 | -119.5 | yes |
+| ROM | 36 | 523.3 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| ROM | 60 | 2093.0 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| ROM | 84 | 8372.0 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| ROM | 108 | 33488.1 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| SUB | 36 | 65.4 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | no |
+| SUB | 60 | 261.6 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | no |
+| SUB | 84 | 1046.5 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| SUB | 108 | 4186.0 | < -120 | < -120 | < -120 | < -120 | < -120 | < -120 | yes |
+| TG101 | 36 | 65.4 | < -120 | < -120 | -77.1 | < -120 | < -120 | < -120 | no |
+| TG101 | 60 | 261.6 | -70.1 | < -120 | -70.8 | < -120 | -76.9 | < -120 | no |
+| TG101 | 84 | 1046.5 | -61.1 | < -120 | -61.9 | < -120 | -68.1 | < -120 | yes |
+| TG101 | 108 | 4186.0 | -52.1 | -100.4 | -52.8 | < -120 | -58.9 | < -120 | yes |
+
+Reading:
+- MORPH, PAD (base rate) and ACID, TG101 (at 4x) used a 2-point polyBLEP; on a high C its leftover images folded
+  back 47-65 dB down (MORPH 84: -47 dBc, PAD 84: -65, ACID 84: -49, TG101 84: -62, TG101 108: -53). Now each jump is
+  the minimum-phase band-limited step Paula's own output uses (Blep.h BlepRing, phases interpolated): <= -100 dBc.
+- ACID 108: the default filter (cutoff 380 Hz, no tracking) leaves the note almost silent (peak 6e-5): the rows are noise.
+- MORPH 108 (-46 dBc) is not the oscillator (a sine there does the same): the formant filter's soft limiter at 1.5
+  works at the base rate on a boosted high note - PR-DSP-015, next.
+- HELIX -68..-80 dBc: its own wavetable engine (PR-DSP-002, upstream). REESE 36 -44 dBc at every rate: converged, so
+  not folding (the sub and the stack). CRAFTY (DSP-026), RAVE, ROM, SUB: clean.
+
+Engine test testAuditBandLimited (the same high C, filters open, Goertzel at where harmonics 20-60 fold):
+  PAD    f0 1046.6 Hz: loudest folded harmonic -127.4 dBc
+  ACID   f0 1046.6 Hz: loudest folded harmonic -137.0 dBc
+  TG101  f0 1046.6 Hz: loudest folded harmonic -104.7 dBc
+  (a 2-point polyBLEP saw, the same note: -40.0 dBc)
+
+
+CPU (lab rt, 3 runs each, us per 128 samples): ACID 49-52 -> 49-53, TG101 61-65 -> 62-75, MORPH 232-261 -> 191-223,
+PAD 221-277 -> 255-285 (within run-to-run noise; PAD perhaps +10%). No allocation (rt alloc_steady 0).

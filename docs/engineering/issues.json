@@ -1524,6 +1524,18 @@
    "gate": "G2",
    "status": "FIXED",
    "fix": "Rewritten as index, table, read (three statements). Harness over all GRANULAR presets: 0 silent with -O1 -fsanitize=undefined, -O1 -fsanitize=address,undefined and -O2 (4 silent and a segfault before, with the sanitizers). The ASan/UBSan engine run then passes the GRANULAR test. Evidence: evidence/sanitizers.txt."
+  },
+  {
+   "id": "NEW-007",
+   "title": "Base-rate and 4x polyBLEP oscillators fold back",
+   "priority": "H",
+   "location": "Source/engine/MorphSynth.cpp, PadSynth.cpp (base rate); AcidSynth.cpp, Tg101Synth.cpp (4x)",
+   "disposition": "CONFIRMED",
+   "evidence": "Found by the G4 static-patch spectra: their saws and pulses used a 2-point polyBLEP, whose leftover images fold back; alias estimate at 48 kHz on note 84: MORPH -47 dBc, PAD -65, ACID -49 (even at 4x), TG101 -62 (-53 at note 108). A 2-point polyBLEP saw on the same high C: -40 dBc.",
+   "plan": "Use the minimum-phase band-limited step Paula's own output uses (Blep.h): a BlepRing per oscillator, phases interpolated.",
+   "gate": "G4",
+   "status": "FIXED",
+   "fix": "Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Evidence: evidence/g4_oscillators_before_after.txt."
   }
  ]
 }

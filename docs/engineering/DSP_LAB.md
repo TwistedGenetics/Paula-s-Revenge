@@ -20,6 +20,12 @@ python3 tools/dsplab/dsplab.py compare old/results.json new/results.json
 ctest --test-dir build -L lab                       # calibration + a smoke run of the harness
 ```
 
+**Static patches (G4):** `PRV_LAB_STATIC=1 build/prv_dsp_lab spectra DIR` renders each synth's default with everything that
+moves or beats turned off, chosen by parameter name (`staticValues` in `Tests/DspLab.cpp`: detune, drift, noise, LFOs and
+their depths, chorus / echo / reverb, envelope sweeps, unison 1, PAD's first layer only; sustain full, attacks shortest)
+and adds a fourth note, 108. The default patches' detune and modulation make many rows unclassifiable; with them off, the
+non-harmonic excess over the 384 kHz render is what the synth folds back. Results: [evidence/g4_oscillators_before_after.txt](evidence/g4_oscillators_before_after.txt).
+
 `spectra` writes ~90 MB of raw audio (10 tonal synths x 3 notes x 5 rates); it is not committed. Everything else is small and
 the baseline is in [evidence/lab_baseline/](evidence/lab_baseline/).
 

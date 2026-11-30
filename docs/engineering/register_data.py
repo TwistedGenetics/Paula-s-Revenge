@@ -240,6 +240,10 @@ I("NEW-006","GRANULAR silent in sanitizer builds (GCC 13 miscompile)","L","Sourc
   "CONFIRMED","Found by the ASan/UBSan engine run: GRANULAR presets with WINDOW other than SMOOTH were silent, with no sanitizer report. GCC 13.3 with -fsanitize=shift or integer-divide-by-zero compiled (g.win == 0 ? win : window (g.win))[index] so the non-SMOOTH branch read the index from a stack slot only the SMOOTH branch had filled (gdb: 259232 where the grain length was 1920; a segfault in a small harness). Plain -O1/-O2 builds, and so every release, compute it correctly.",
   "Compute the index, then pick the table, then read: correct in every build; keeps sanitizer runs meaningful.","G2")
 
+I("NEW-007","Base-rate and 4x polyBLEP oscillators fold back","H","Source/engine/MorphSynth.cpp, PadSynth.cpp (base rate); AcidSynth.cpp, Tg101Synth.cpp (4x)",
+  "CONFIRMED","Found by the G4 static-patch spectra: their saws and pulses used a 2-point polyBLEP, whose leftover images fold back; alias estimate at 48 kHz on note 84: MORPH -47 dBc, PAD -65, ACID -49 (even at 4x), TG101 -62 (-53 at note 108). A 2-point polyBLEP saw on the same high C: -40 dBc.",
+  "Use the minimum-phase band-limited step Paula's own output uses (Blep.h): a BlepRing per oscillator, phases interpolated.","G4")
+
 # ------------------------------------------------------------------ FIXES (status + evidence; commit hashes in WORKLOG.md)
 FIXES = {
  "PR-QA-004": "Tautology removed: CHECK (fxParamText (Vast, 10, p) == \"NEBULA\"). Real value probed first (NEBULA). Mutation proof: expecting ABYSS makes the check FAIL (evidence/qa004_mutation.txt). Full scan of EngineTest.cpp for `|| true`, CHECK(true), self-comparisons: none left.",
@@ -298,6 +302,7 @@ FIXES = {
  "PR-DSP-034": "Fixed upstream in Choppage 0.17.5 (16ec3b0): the echo delay glides to the new tempo's (two 30 ms stages) and is read between samples. test_core echoGlideTests: largest second difference at a time change 0.133 before (206x steady: a click), 0.0015 after (2.3x: the glide's pitch bend). Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.",
  "PR-DSP-042": "Fixed upstream in Choppage 0.17.5: SliceVoice::read stops at the region's edges (the interpolation's next sample is the region's last). test_core sliceIsolationTests: a 0.1 slice beside a 10.0 one, plain and stretched - loudest sample 11.2 before (leak), 0.101 after. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.",
  "PR-DSP-039": 'Fixed upstream in Crafty Synth 0.25 (ab4ef0b), FM-1 first: cr_wt_build_s measures its loudest level; a bank that overshot the int16 limit is rebuilt once with one gain (32600 / peak) for every wave and level. An imported square: 240 samples flat at the limit before, peak 32600 and none at it after; the 9 factory banks fit and are bit-identical (hash 82e233f11c5135c1 both). Crafty host tests ok; editor engine rebuilt. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.',
+ "NEW-007": "Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Evidence: evidence/g4_oscillators_before_after.txt.",
 }
 for r in R:
     if r["id"] in FIXES: r["status"] = "FIXED"; r["fix"] = FIXES[r["id"]]

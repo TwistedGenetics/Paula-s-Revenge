@@ -95,11 +95,11 @@ latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence
 
 ## Next (in order)
 
-(Updated after section 10.)
+(Updated after section 11.)
 
 1. **Still open from G2:** PR-AUD-001 (field numbers from the lock report, then bound any holder it names).
-2. **G4:** static-patch alias measurements for the rows the default patches can't classify, then the measured
-   CONFIRMED-MEASURE items in order of what they show.
+2. **G4:** MORPH's formant limiter (DSP-015); the effects' nonlinear stages (DSP-009, DSP-013, DSP-020, DSP-045,
+   DSP-052) measured the same way; HELIX's oscillator (DSP-002, upstream).
 
 ## 5. G2, part 3: plug-in MIDI and loading, Helix wavetables, the radio worker
 
@@ -220,4 +220,20 @@ PR-AUD-026 carried into Crafty Synth's own plugins.
   slice's samples (DSP-042). **Crafty Synth 0.25:** an imported wavetable with hard edges is no longer clipped when
   band-limited; factory banks bit-identical (DSP-039)
   ([evidence/upstream_dsp_034_042_039.txt](evidence/upstream_dsp_034_042_039.txt)).
+
+## 11. G4: static-patch alias measurements; band-limited oscillators (MORPH, PAD, ACID, TG101)
+
+**IDs fixed:** NEW-007 (found here). Measured: PR-DSP-002 (HELIX -68..-80 dBc), PR-DSP-015 (MORPH's formant limiter,
+-46 dBc on a sustained C8), PR-DSP-003 / -024 / -028 (REESE, RAVE, SUB: clean on their defaults).
+
+- **The lab's static patches** (`PRV_LAB_STATIC=1`): defaults with everything that moves or beats off, and a fourth
+  note, so a row shows folding rather than character. Most rows the default patches couldn't classify now can.
+- **What they showed:** the 2-point polyBLEP saws and pulses fold back 47-65 dB down on high notes - in MORPH and PAD
+  at the song's rate, and still in ACID and TG101 at 4x. They now use the same minimum-phase band-limited step as
+  Paula's own output (`BlepRing`): at 48 kHz, note 84, MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120,
+  TG101 -62 -> < -120; same CPU, no allocation
+  ([evidence/g4_oscillators_before_after.txt](evidence/g4_oscillators_before_after.txt)). A new engine test holds
+  them below -90 dBc.
+- **Next in G4:** MORPH's formant limiter (DSP-015: only on very high, boosted notes), then the effects (DSP-009
+  DRIVE, DSP-013 MEGA FILTER, DSP-020 frequency shifter) with the same method.
 

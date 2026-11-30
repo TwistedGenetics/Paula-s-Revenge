@@ -8273,6 +8273,85 @@ static void testAuditCraftyTiming()
     CHECK (peak > 0.01 && diff == 0.0);
 }
 
+// (G4) the saws and pulses of MORPH, PAD, ACID and TG101 are band-limited steps (BlepRing), not a 2-point polyBLEP:
+// a held C at 1046.5 Hz, everything that moves turned off; the loudest of its folded harmonics (k = 20..60, wherever
+// they land below 20 kHz, Goertzel) against the fundamental
+static void testAuditBandLimited()
+{
+    std::printf ("\n== audit: band-limited oscillators - folded harmonics on a high C at 48 kHz (G4)\n");
+    const double sr = 48000.0, f0 = 440.0 * std::pow (2.0, (84 - 69) / 12.0);
+    auto level = [] (const std::vector<float>& x, double f, double rate)
+    {
+        // Goertzel at f over a Blackman window (amplitude)
+        const size_t n = x.size(); const double w = 2.0 * 3.14159265358979 * f / rate, c = 2.0 * std::cos (w);
+        double s1 = 0, s2 = 0, wsum = 0;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const double a = 2.0 * 3.14159265358979 * (double) i / (double) (n - 1);
+            const double win = 0.42 - 0.5 * std::cos (a) + 0.08 * std::cos (2 * a);
+            wsum += win;
+            const double s0 = x[i] * win + c * s1 - s2; s2 = s1; s1 = s0;
+        }
+        return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) * 2.0 / wsum;
+    };
+    auto worstFold = [&] (const std::vector<float>& x, double f, double rate)
+    {
+        const double fund = level (x, f, rate);
+        double worst = 0;
+        for (int k = 20; k <= 60; ++k)
+        {
+            double a = std::fmod (k * f, rate); if (a > rate * 0.5) a = rate - a;   // (where harmonic k folds to)
+            if (a < 30 || a > 20000) continue;
+            const double h = a / f; if (std::abs (h - std::round (h)) * f < 40) continue;   // (on a harmonic: can't tell)
+            worst = std::max (worst, level (x, a, rate));
+        }
+        return 20.0 * std::log10 (worst / fund + 1e-12);
+    };
+    struct K { const char* key; const char* name; };
+    for (const K k : { K { kMorphKey, "MORPH" }, K { kPadKey, "PAD" }, K { kAcidKey, "ACID" }, K { kTg101Key, "TG101" } })
+    {
+        Instrument in; makeBuiltin (in, k.key);
+        auto v = builtinDefaults (k.key);
+        const auto& ps = builtinParams (k.key);
+        int layers = 0;
+        for (size_t i = 0; i < ps.size(); ++i)
+        {
+            const std::string n = ps[i].name;
+            for (auto z : { "DETUNE", "DRIFT", "NOISE", "CHORUS", "VIBRATO", "LFO", "ECHO", "REVERB", "DEPTH", "AMOUNT", "ENV MOD",
+                            "ENV", "ENV>CUT", "SWEEP", "SPREAD", "FINE", "ACCENT", "VEL>MORPH", "VEL>CUT", "RESONANCE", "RES", "EMPHASIS" })
+                if (n == z) v[i] = std::clamp (0.0f, ps[i].min, ps[i].max);
+            if (n == "LAYER" && layers++ > 0) v[i] = ps[i].min;
+            if (n == "VOICES" || n == "UNISON") v[i] = std::clamp (1.0f, ps[i].min, ps[i].max);
+            if (n == "SUSTAIN") v[i] = ps[i].max;
+            if (n == "ATTACK") v[i] = ps[i].min;
+            if (n == "CUTOFF" || n == "FREQ") v[i] = ps[i].max;   // (the filter wide open: the oscillator is what's measured)
+        }
+        writeBuiltinState (in, v);
+        auto syn = createBuiltinSynth (in, sr); syn->prepare (sr, 256); syn->update (in);
+        const int skip = (int) (sr * 0.3), len = 1 << 15;
+        std::vector<float> L ((size_t) (skip + len)), R (L.size());
+        syn->noteOn (84, 110, 0);
+        for (int a = 0; a < skip + len; a += 256) { const int n = std::min (256, skip + len - a); syn->render (L.data() + a, R.data() + a, n); }
+        std::vector<float> x (L.begin() + skip, L.end());
+        // the synth's own tuning may differ a little (octave, tune): find its fundamental near f0
+        double best = 0, fb = f0;
+        for (double f = f0 * 0.985; f <= f0 * 1.015; f += 0.25) { const double l = level (x, f, sr); if (l > best) { best = l; fb = f; } }
+        const double dbc = worstFold (x, fb, sr);
+        std::printf ("  %-6s f0 %.1f Hz: loudest folded harmonic %.1f dBc\n", k.name, fb, dbc);
+        CHECK (dbc < -90.0);
+    }
+    {   // the same measure on the old 2-point polyBLEP saw, for scale
+        std::vector<float> x (1 << 15); double ph = 0.3; const double dt = f0 / sr;
+        for (auto& y : x)
+        {
+            ph += dt; ph -= std::floor (ph);
+            double b = 0; if (ph < dt) { const double t = ph / dt; b = t + t - t * t - 1.0; } else if (ph > 1.0 - dt) { const double t = (ph - 1.0) / dt; b = t * t + t + t + 1.0; }
+            y = (float) (2.0 * ph - 1.0 - b);
+        }
+        std::printf ("  (a 2-point polyBLEP saw, the same note: %.1f dBc)\n", worstFold (x, f0, sr));
+    }
+}
+
 // (PR-QA-005) the analysis modes' raw float output: the folder must exist and every byte must be written, or the run fails
 static int exportFailures = 0;
 static const char* exportDir()
@@ -8420,7 +8499,7 @@ int main()
         }
         return exportFailures ? 1 : 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testAuditCraftyTiming(); testAuditBandLimited(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();
@@ -8431,6 +8510,7 @@ int main()
     testAuditTimeline();
     testAuditSynthLatency();
     testAuditCraftyTiming();
+    testAuditBandLimited();
     testDoubleHalve();
     testScopes();
     testBreakTools();

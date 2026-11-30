@@ -17,6 +17,7 @@
 
 #include "PluginSynth.h"
 #include "Oversample.h"
+#include "Blep.h"
 #include <array>
 #include <vector>
 
@@ -90,6 +91,8 @@ private:
     bool accented = false;
     int accentCount = 0;
     double ph = 0, subPh = 0;
+    BlepTable blepTab;                 // (G4) the band-limited step at the voice's 4x rate
+    BlepRing ring;                     // (G4) the oscillator's band-limited jumps
     float meg = 0, megDecay = 0;      // the filter's envelope
     float accEnv = 0, sweep = 0;      // the accent's envelope, and the sweep it charges
     float ampEnv = 0; int ampStage = 0;   // 1 attack, 2 decay / hold, 3 release

@@ -140,9 +140,35 @@ const SynthKind kSynths[] = {
     { kDrum808Key, "DRUM808" }, { kDrum909Key, "DRUM909" }, { kGrainKey, "GRAIN" },
 };
 
+// (G4) a static patch: the default with everything that moves or beats on its own turned off (detune, drift, noise,
+// LFOs and their depths, chorus / echo / reverb, unison, envelope sweeps; sustain full, attacks short), so the
+// non-harmonic energy a held note leaves is what the synth's own sampling folds back, not its character. Picked by
+// parameter name, so it follows each synth's list. PRV_LAB_STATIC=1 makes spectra use it
+static bool staticPatch() { return std::getenv ("PRV_LAB_STATIC") != nullptr; }
+static std::vector<float> staticValues (const char* key)
+{
+    auto v = builtinDefaults (key);
+    const auto& ps = builtinParams (key);
+    static const char* zero[] = { "DETUNE", "DRIFT", "NOISE", "MOVE", "PWM", "WOBBLE", "CHORUS", "VIBRATO", "LFO", "ECHO",
+                                  "REVERB", "DEPTH", "ENV MOD", "ENV AMT", "ENV", "ENV>CUT", "SWEEP", "BEAT", "SPREAD",
+                                  "FINE", "ACCENT", "FILTER FM", "VEL>CUT", "BEND", "DROP", "DROP ON", "CLICK" };
+    int layers = 0;
+    for (size_t i = 0; i < ps.size() && i < v.size(); ++i)
+    {
+        const std::string n = ps[i].name;
+        if (n == "LAYER" && layers++ > 0) v[i] = ps[i].min;   // (PAD: the first layer alone - layers are tuned apart)
+        for (auto z : zero) if (n == z) v[i] = std::clamp (0.0f, ps[i].min, ps[i].max);
+        if (n == "VOICES" || n == "UNISON") v[i] = std::clamp (1.0f, ps[i].min, ps[i].max);
+        if (n == "SUSTAIN") v[i] = ps[i].max;
+        if (n == "ATTACK" || n == "ENV ATK") v[i] = ps[i].min;
+    }
+    return v;
+}
+
 std::unique_ptr<PluginSynth> makeSynth (const char* key, double sr, int maxBlock, Instrument& in)
 {
     makeBuiltin (in, key);
+    if (staticPatch()) writeBuiltinState (in, staticValues (key));
     auto s = createBuiltinSynth (in, sr);
     if (! s) return nullptr;
     s->prepare (sr, maxBlock);
@@ -184,14 +210,16 @@ void spectra()
 {
     // held notes, both channels, after the attack (0.25 s skipped), 0.5 s analysed; block 256 at every rate
     const double rates[] = { 44100, 48000, 96000, 192000, 384000 };
-    const int notes[] = { 36, 60, 84 };   // (low, middle, high: where folding shows first)
+    const int notes[] = { 36, 60, 84, 108 };   // (low, middle, high: where folding shows first; 108 for static patches)
+    const int nNotes = staticPatch() ? 4 : 3;
     for (const auto& k : kSynths)
     {
         const bool drum = std::strncmp (k.key, "SYN:80", 6) == 0 || std::strncmp (k.key, "SYN:90", 6) == 0;
         if (drum || std::strcmp (k.key, kGrainKey) == 0) continue;   // (one-shots and sample-based: their own tests)
         for (double sr : rates)
-            for (int note : notes)
+            for (int ni = 0; ni < nNotes; ++ni)
             {
+                const int note = notes[ni];
                 Instrument in;
                 auto s = makeSynth (k.key, sr, 256, in);
                 if (! s) continue;

@@ -91,6 +91,7 @@ AcidSynth::AcidSynth()
 {
     const auto& ps = acidSynthParams();
     for (int i = 0; i < acid::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
+    blepTab.build (sr);   // (until prepare says the rate)
 }
 
 void AcidSynth::prepare (double sampleRate, int)
@@ -98,6 +99,7 @@ void AcidSynth::prepare (double sampleRate, int)
     // (v0.88) the voice runs at 4x the song's rate: a screaming filter or the drive can't fold harmonics back as a whistle
     outSr = sampleRate > 0 ? sampleRate : 48000.0;
     sr = outSr * kOs;
+    if (blepTab.rate() != sr) blepTab.build (sr);   // (G4: a few ms, on a new rate only)
     dec.reset();
 }
 
@@ -246,18 +248,17 @@ void AcidSynth::renderHi (float* dst, int n)
             const double hz = 440.0 * std::pow (2.0, (pitch + p[Tune] + p[Fine] * 0.01 + bend - 69.0) / 12.0);
             const double dt = std::min (0.45, hz / sr);
             ph += dt; ph -= std::floor (ph);
+            // (G4) the saw, the square and the sub band-limited through the ring (they were a 2-point polyBLEP and a
+            // plain square: at 4x their leftover images still folded back about 50 dB down on high notes)
             float x;
-            if (square)
-            {
-                double ph2 = ph + pw; ph2 -= std::floor (ph2);
-                x = 0.5f * (sawAt (ph, dt) - sawAt (ph2, dt));
-            }
-            else x = sawAt (ph, dt);
+            if (square) x = blepSawAt (ph, 0.0, dt, 0.5f, ring, blepTab) + blepSawAt (ph, pw, dt, -0.5f, ring, blepTab);
+            else x = blepSawAt (ph, 0.0, dt, 1.0f, ring, blepTab);
             if (subAmt > 0.0f)
             {
                 subPh += dt * 0.5; subPh -= std::floor (subPh);
-                x += subAmt * 0.7f * (subPh < 0.5 ? 1.0f : -1.0f);
+                x += blepSawAt (subPh, 0.5, dt * 0.5, subAmt * 0.7f, ring, blepTab) + blepSawAt (subPh, 0.0, dt * 0.5, -subAmt * 0.7f, ring, blepTab);
             }
+            x += ring.take();
             // the envelopes: the MEG, the accent and its sweep
             meg *= megDecay;
             accEnv *= accFall;
@@ -305,7 +306,7 @@ void AcidSynth::renderHi (float* dst, int n)
             else if (muffler == 2) out = std::clamp (out * 1.6f, -0.75f, 0.75f) + 0.12f * std::tanh (out * 4.0f);
             else if (drive > 1.0f) out = std::tanh (out);
         }
-        else lastOut = 0.0f;
+        else { lastOut = 0.0f; ring.clear(); }   // (G4: silent - no half-finished step left for the next note)
         // (no DC)
         const float d = out - dcX + 0.9995f * dcY; dcX = out; dcY = d;
         dst[i] = d * level;

@@ -11,6 +11,7 @@
 #include <vector>
 #include <cstddef>
 #include <cmath>
+#include <algorithm>
 
 namespace prv
 {
@@ -149,4 +150,40 @@ private:
         for (int k = 0; k < n; ++k) acc[k] += d * rs[k];
     }
 };
+
+// (G4) one oscillator's band-limited jumps: a saw's or pulse's naive jump plus what the band-limited step still lacks
+// at the coming output samples (the same minimum-phase step as Paula's, so no added delay). In place of a 2-point
+// polyBLEP, whose leftover images fold back about 45-50 dB down on high notes; this leaves them below -90 dB
+struct BlepRing
+{
+    static constexpr int kRing = BlepTable::kTaps;   // (a power of two)
+    float acc[kRing] {};
+    int pos = 0;
+    bool busy = false;   // (something added since the last clear: clear() is free otherwise)
+    // a jump of d that happened `before` output samples (0..1) ahead of the next instant take() gives
+    void add (const BlepTable& tab, float d, double before)
+    {
+        const double f = (before < 0.0 ? 0.0 : (before > 1.0 ? 1.0 : before)) * BlepTable::kPhase;
+        const int q = std::min ((int) f, BlepTable::kPhase - 1);
+        const float b = (float) (f - q), a = 1.0f - b;   // (between two phases: a rounded phase is timing jitter, i.e. noise)
+        const float* r0 = tab.residual (q);
+        const float* r1 = tab.residual (q + 1);
+        const int n = tab.length();
+        for (int k = 0; k < n; ++k) acc[(pos + k) & (kRing - 1)] += d * (a * r0[k] + b * r1[k]);
+        busy = true;
+    }
+    // the correction for this output sample (call once a sample, after any add() for it)
+    float take() { const float v = acc[pos]; acc[pos] = 0.0f; pos = (pos + 1) & (kRing - 1); return v; }
+    void clear() { if (! busy) return; for (auto& x : acc) x = 0.0f; pos = 0; busy = false; }
+};
+
+// (G4) a saw read `off` ahead of a phase that has just moved on by dt: its naive value x gain, and - if it wrapped
+// during this step - its jump (-2 x gain) band-limited into the ring. A pulse is two of these, the second negated
+inline float blepSawAt (double ph, double off, double dt, float gain, BlepRing& ring, const BlepTable& tab)
+{
+    double t = ph + off;
+    t -= std::floor (t);
+    if (t < dt) ring.add (tab, -2.0f * gain, t / dt);
+    return (float) (2.0 * t - 1.0) * gain;
+}
 } // namespace prv

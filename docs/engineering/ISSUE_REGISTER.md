@@ -2,19 +2,19 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **6**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **7**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 59 |
+| CONFIRMED | 60 |
 | CONFIRMED-MEASURE | 49 |
 | NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 51 |
+| FIXED | 52 |
 | OPEN | 76 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
@@ -150,6 +150,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [NEW-004](#new-004) | Helix's retired-table queue had two consumers | H | CONFIRMED | G2 | FIXED |
 | [NEW-005](#new-005) | CRAFTY builds wavetable banks on the audio thread | L | BY-DESIGN | G5 | OPEN |
 | [NEW-006](#new-006) | GRANULAR silent in sanitizer builds (GCC 13 miscompile) | L | CONFIRMED | G2 | FIXED |
+| [NEW-007](#new-007) | Base-rate and 4x polyBLEP oscillators fold back | H | CONFIRMED | G4 | FIXED |
 
 ## PR-AUD-001
 
@@ -1217,3 +1218,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 - **Evidence:** Found by the ASan/UBSan engine run: GRANULAR presets with WINDOW other than SMOOTH were silent, with no sanitizer report. GCC 13.3 with -fsanitize=shift or integer-divide-by-zero compiled (g.win == 0 ? win : window (g.win))[index] so the non-SMOOTH branch read the index from a stack slot only the SMOOTH branch had filled (gdb: 259232 where the grain length was 1920; a segfault in a small harness). Plain -O1/-O2 builds, and so every release, compute it correctly.
 - **Plan:** Compute the index, then pick the table, then read: correct in every build; keeps sanitizer runs meaningful.
 - **Fix:** Rewritten as index, table, read (three statements). Harness over all GRANULAR presets: 0 silent with -O1 -fsanitize=undefined, -O1 -fsanitize=address,undefined and -O2 (4 silent and a segfault before, with the sanitizers). The ASan/UBSan engine run then passes the GRANULAR test. Evidence: evidence/sanitizers.txt.
+
+## NEW-007
+
+**Base-rate and 4x polyBLEP oscillators fold back** · priority H · CONFIRMED · gate G4 · **FIXED**
+
+- **Location (verified):** `Source/engine/MorphSynth.cpp, PadSynth.cpp (base rate); AcidSynth.cpp, Tg101Synth.cpp (4x)`
+- **Evidence:** Found by the G4 static-patch spectra: their saws and pulses used a 2-point polyBLEP, whose leftover images fold back; alias estimate at 48 kHz on note 84: MORPH -47 dBc, PAD -65, ACID -49 (even at 4x), TG101 -62 (-53 at note 108). A 2-point polyBLEP saw on the same high C: -40 dBc.
+- **Plan:** Use the minimum-phase band-limited step Paula's own output uses (Blep.h): a BlepRing per oscillator, phases interpolated.
+- **Fix:** Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Evidence: evidence/g4_oscillators_before_after.txt.

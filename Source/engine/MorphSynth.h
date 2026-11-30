@@ -10,6 +10,7 @@
 
 #include "PluginSynth.h"
 #include "MorphFilter.h"
+#include "Blep.h"
 #include <algorithm>
 #include <array>
 #include <vector>
@@ -75,6 +76,7 @@ private:
         int   stage = 0, mstage = 0;
         float env = 0, menv = 0, vel = 1;
         std::array<double, 5> ph1 {}, ph2 {};
+        BlepRing ring1, ring2;          // (G4) the oscillators' band-limited jumps
         MorphFilter filter;
         float morphNow = 0;
         int   upd = 0, order = 0;
@@ -96,7 +98,8 @@ private:
     std::vector<float> echoBuf[2]; int echoPos = 0; float echoLp[2] {};
     void handle (const Event&);
     void startVoice (int key, float pitch, int vel);
-    float osc (int wave, std::array<double, 5>& ph, double hz, float pw);
+    float osc (int wave, std::array<double, 5>& ph, BlepRing& ring, double hz, float pw);
+    BlepTable blepTab;                 // (G4) the band-limited step at this rate
     void renderVoice (Voice&, float lfo, float& l, float& r);
 };
 } // namespace prv
