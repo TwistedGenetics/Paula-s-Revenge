@@ -1219,7 +1219,11 @@ void GrainSynth::render (float* left, float* right, int n)
             {
                 if (! g.on) continue;
                 const auto& nt = notes[g.note];
-                const float w = (g.win == 0 ? win : window (g.win))[(size_t) ((int64_t) g.age * 1024 / g.len)];
+                // (the index first, then the table: GCC 13 with -fsanitize=shift / integer-divide-by-zero miscompiled the
+                // one-expression form - the index read from a stack slot only the SMOOTH path had filled; sanitizer runs)
+                const size_t wi = (size_t) ((int64_t) g.age * 1024 / g.len);
+                const float* wt = g.win == 0 ? win : window (g.win);
+                const float w = wt[wi];
                 double rp = g.readPos;
                 if (rp < 0 || rp >= (double) wrap) { rp = std::fmod (rp, (double) wrap); if (rp < 0) rp += (double) wrap; }
                 const size_t i0 = (size_t) rp;

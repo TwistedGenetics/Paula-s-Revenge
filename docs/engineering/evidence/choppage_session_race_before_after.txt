@@ -1,0 +1,18 @@
+PR-AUD-034 - Choppage: the audio thread read a break's content the window replaces (fixed upstream, Choppage 0.17.4)
+
+Choppage core test concurrencyTests (tests/test_core.cpp), built with CHOP_TSAN=ON:
+
+BEFORE (the desktop plugin's old read: sess.slot (sess.selectedSlot()).content->bpm on the audio thread):
+  WARNING: ThreadSanitizer: data race (pid=6056)
+      #2 bc::Session::setBreakBpm(int, double) /home/claude/Choppage/choppage-core/src/Session.cpp:1126
+    Previous read of size 8 at 0x7fff076d7db8 by thread T86:
+      #2 operator() /home/claude/Choppage/tests/test_core.cpp:991
+
+AFTER (Session::selectedBpm(): Engine::publishedBpm, set in publishContent):
+  == audit: the audio and message threads at once (run under TSan)
+    40 edits, 577 audio blocks, last tempo read 189
+    [PASS] both threads ran
+    [PASS] the audio thread reads a tempo the message thread set
+    [PASS] selectedBpm follows setBreakBpm
+    [PASS] an empty break's tempo reads 0
+  ThreadSanitizer warnings: 0; core 174/174 (normal build: ctest 2/2)

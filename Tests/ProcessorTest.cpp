@@ -6,6 +6,8 @@
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginHost.h"
 #include "../Source/RadioHost.h"
+#include "../Source/SongFile.h"
+#include <cstdlib>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -132,6 +134,20 @@ struct MockMultiOut : MockBase
     }
 };
 
+// (PR-AUD-021) a ramp that runs on from block to block, with a spike where each note-on lands
+struct MockRamp : MockBase
+{
+    MockRamp() : MockBase (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true)) {}
+    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    long t = 0;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        for (int i = 0; i < b.getNumSamples(); ++i) { const float v = (float) ((t + i) % 1000) * 0.001f; b.setSample (0, i, v); b.setSample (1, i, -v); }
+        for (const auto meta : m) if (meta.getMessage().isNoteOn()) b.setSample (0, meta.samplePosition, 5.0f);
+        t += b.getNumSamples();
+    }
+};
+
 static int failures = 0;
 #define CHECK(cond) do { if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } else std::printf ("ok   %s\n", #cond); } while (0)
 
@@ -205,6 +221,69 @@ int main()
         CHECK (mb.getSize() > 1000);
     }
 
+    std::printf ("== PR-SW-005: the song copied without the lock while it plays and is edited (a race test: run under TSan)\n");
+    {
+        // the audio thread plays the song; the message thread edits it under the lock (as the editor does) and, between
+        // edits, copies it without the lock and packs the copy on a worker (as the autosave and Save do). The claim
+        // under test: nothing but the message thread ever writes the song. TSan reports any write the copy races with
+        const char* env = std::getenv ("PRV_STRESS_MS");
+        const int ms = env != nullptr ? std::max (100, std::atoi (env)) : 600;
+        proc->withLock ([&]
+        {
+            proc->song.instruments[0].clear();   // (the 30 s sample from above: copies are quicker without it)
+            auto& in = proc->song.instruments[1]; in.clear(); in.name = "STRESS"; in.volume = 64; in.data.assign (4800, 0);
+            for (int i = 0; i < 4800; ++i) in.data[(size_t) i] = (int16_t) (8000 * std::sin (i * 0.05));
+            for (int line = 0; line < 64; line += 2) proc->song.blocks[0].at (line, line % 4) = { 37 + line % 12, 2, 0, 0 };
+            proc->player.playSong (0, 0);
+        });
+        std::atomic<bool> stop { false };
+        std::atomic<long> blocks { 0 };
+        // (the control: PRV_STRESS_RACE=1 makes the audio thread write the song itself, unlocked - TSan must report it)
+        const bool plantRace = std::getenv ("PRV_STRESS_RACE") != nullptr;
+        std::thread audio ([&]
+        {
+            juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi;
+            while (! stop.load())
+            {
+                if (plantRace) proc->song.instruments[1].volume = (int) (blocks.load() % 64);
+                buf.clear();
+                midi.clear(); midi.addEvent (juce::MidiMessage::noteOn (1, 48 + (int) (blocks.load() % 24), (juce::uint8) 100), 3);
+                proc->processBlock (buf, midi);
+                ++blocks;
+            }
+        });
+        std::vector<std::thread> packers;
+        long copies = 0, edits = 0; size_t bytes = 0;
+        std::atomic<size_t> packed { 0 };
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (ms);
+        while (edits < 2000 && (edits < 40 || std::chrono::steady_clock::now() < end))   // (40 at least: slow under sanitizers)
+        {
+            proc->withLock ([&]
+            {
+                auto& b = proc->song.blocks[0];
+                const int line = (int) (edits % 64);
+                b.at (line, (int) (edits % 4)) = { (int) (37 + edits % 24), 2, 0, 0 };
+                auto& in = proc->song.instruments[1];
+                in.volume = (int) (32 + edits % 32);
+                if (edits % 16 == 0) in.data.resize (in.data.size() == 4800 ? 9600 : 4800, 1000);
+            });
+            proc->history.block (0, "STRESS", true);
+            ++edits;
+            auto copy = std::make_shared<prv::Song> (proc->song);   // (no lock: the autosave's and Save's copy)
+            ++copies;
+            if (packers.size() < 4)
+                packers.emplace_back ([copy, &packed] { packed += prv::writeSong (*copy).getSize(); });
+            else { for (auto& t : packers) t.join(); packers.clear(); }
+            if (edits % 25 == 0) { juce::MemoryBlock mb; proc->getStateInformation (mb); bytes += mb.getSize(); }
+        }
+        stop = true; audio.join();
+        for (auto& t : packers) t.join();
+        proc->withLock ([&] { proc->player.stop(); });
+        std::printf ("     %ld edits, %ld copies (%zu bytes packed), %ld audio blocks, %zu bytes of state, in %d ms\n",
+                     edits, copies, packed.load(), blocks.load(), bytes, ms);
+        CHECK (edits > 10 && blocks.load() > 10 && packed.load() > 0);
+    }
+
     std::printf ("== PR-AUD-009: a hosted plug-in instrument's MIDI: no allocation, no stuck notes\n");
     {
         prv::PluginHost host;
@@ -270,6 +349,26 @@ int main()
             CHECK (m->channelsRendered == 2);   // (it used to be 8: three outputs nobody hears)
             CHECK (std::abs (L[10] - 0.25f) < 1e-6f && std::abs (R[10] + 0.25f) < 1e-6f);
         }
+    }
+
+    std::printf ("== PR-AUD-021: a hosted instrument asked for more than it was prepared for\n");
+    {
+        prv::PluginHost host;
+        auto render = [&] (bool oneCall)
+        {
+            prv::PluginSynthImpl syn (host, std::make_unique<MockRamp>(), nullptr); syn.prepare (48000, 512);
+            std::vector<float> L (2048, -9.0f), R (2048, -9.0f);
+            syn.noteOn (60, 100, 100); syn.noteOn (62, 100, 700); syn.noteOn (64, 100, 1900);
+            if (oneCall) syn.render (L.data(), R.data(), 2048);
+            else for (int a = 0; a < 2048; a += 512) syn.render (L.data() + a, R.data() + a, 512);
+            return L;
+        };
+        const auto one = render (true), split = render (false);
+        double d = 0; int spikes = 0, untouched = 0;
+        for (size_t i = 0; i < one.size(); ++i) { d = std::max (d, (double) std::abs (one[i] - split[i])); spikes += one[i] > 4.0f; untouched += one[i] == -9.0f; }
+        std::printf ("     one 2048 call vs four 512s: largest difference %g; notes %d of 3; samples left untouched %d\n", d, spikes, untouched);
+        CHECK (d == 0.0 && spikes == 3 && untouched == 0);   // (it used to render 512 and leave 1536 as they were)
+        CHECK (one[100] > 4.0f && one[700] > 4.0f && one[1900] > 4.0f);
     }
 
     std::printf ("== PR-SW-006: a radio directory fetch that outlives the directory\n");

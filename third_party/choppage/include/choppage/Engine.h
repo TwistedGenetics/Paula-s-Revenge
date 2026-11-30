@@ -127,6 +127,9 @@ namespace bc
         std::atomic<int>  currentSlice { -1 };
         std::array<std::atomic<int>, kSlots> slotStep {};    // per break: the step playing, -1 when silent
         std::array<std::atomic<int>, kSlots> slotSlice {};   // per break: the slice playing, -1 when silent
+        // (0.17.4) each break's tempo as last published (0: empty): what a host's audio thread may read for the break's
+        // BPM. Before, the desktop plugin read Session::slot().content there, a shared_ptr the message thread replaces
+        std::array<std::atomic<double>, kSlots> publishedBpm {};
         std::atomic<bool> uiPlay { false };       // the ▶ button (internal clock when the host is stopped)
         std::array<std::atomic<bool>, kFxPads> uiPad {};   // UI / automation pad holds
         std::array<std::atomic<bool>, kFxPads> padLit {};  // pad audible (for the lamps)

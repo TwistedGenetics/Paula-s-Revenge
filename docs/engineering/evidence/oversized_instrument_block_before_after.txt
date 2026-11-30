@@ -1,0 +1,9 @@
+PR-AUD-021 - a hosted instrument asked for more than it was prepared for (Tests/ProcessorTest.cpp, MockRamp)
+Prepared for 512; one render of 2048 with note-ons at 100, 700 and 1900, against four renders of 512.
+
+BEFORE (n truncated to the buffer):
+     one 2048 call vs four 512s: largest difference 14; notes 1 of 3; samples left untouched 1536
+AFTER (rendered in 512-sample pieces, MIDI moved on piece by piece):
+     one 2048 call vs four 512s: largest difference 0; notes 3 of 3; samples left untouched 0
+
+No caller renders more than 512 today (Player::render splits into kMaxBlock); this keeps the contract if one does.

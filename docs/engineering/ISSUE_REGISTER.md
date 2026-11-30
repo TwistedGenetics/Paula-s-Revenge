@@ -2,21 +2,21 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **5**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **6**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 56 |
+| CONFIRMED | 58 |
 | CONFIRMED-MEASURE | 49 |
-| NEEDS-RUNTIME | 3 |
-| NOT-REPRODUCED | 3 |
+| NEEDS-RUNTIME | 1 |
+| NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 42 |
-| OPEN | 84 |
+| FIXED | 46 |
+| OPEN | 81 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -44,7 +44,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-018](#pr-aud-018) | Project replacement lock | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-019](#pr-aud-019) | PPQ tempo error | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-020](#pr-aud-020) | Plugin bus negotiation | H | CONFIRMED | G3 | FIXED |
-| [PR-AUD-021](#pr-aud-021) | Oversized plugin instrument block | H | NOT-REPRODUCED | G3 | OPEN |
+| [PR-AUD-021](#pr-aud-021) | Oversized plugin instrument block | H | NOT-REPRODUCED | G3 | FIXED |
 | [PR-AUD-022](#pr-aud-022) | Hosted transport block offset | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-023](#pr-aud-023) | Async plugin load lifetime | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-024](#pr-aud-024) | Bounce tail truncation | M | CONFIRMED | G3 | FIXED |
@@ -57,7 +57,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-031](#pr-aud-031) | Drum panic timing | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-032](#pr-aud-032) | Drum decimator latency | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-033](#pr-aud-033) | Choppage MIDI overflow | H | CONFIRMED | G2 | FIXED |
-| [PR-AUD-034](#pr-aud-034) | Choppage concurrent session access | H | NEEDS-RUNTIME | G2 | OPEN |
+| [PR-AUD-034](#pr-aud-034) | Choppage concurrent session access | H | CONFIRMED | G2 | FIXED |
 | [PR-DSP-001](#pr-dsp-001) | Oversampling filter quality | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-002](#pr-dsp-002) | Helix oscillator quality | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-003](#pr-dsp-003) | Reese pre-oversampling drive | H | CONFIRMED-MEASURE | G4 | OPEN |
@@ -117,7 +117,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-SW-002](#pr-sw-002) | Sample payload validation | H | CONFIRMED | G2 | FIXED |
 | [PR-SW-003](#pr-sw-003) | Floating-point deserialization | H | CONFIRMED | G2 | FIXED |
 | [PR-SW-004](#pr-sw-004) | Autosave success reporting | H | CONFIRMED | G2 | FIXED |
-| [PR-SW-005](#pr-sw-005) | Unlocked project snapshot | H | NEEDS-RUNTIME | G2 | OPEN |
+| [PR-SW-005](#pr-sw-005) | Unlocked project snapshot | H | NOT-REPRODUCED | G2 | FIXED |
 | [PR-SW-006](#pr-sw-006) | Radio worker lifetime | H | CONFIRMED | G2 | FIXED |
 | [PR-SW-007](#pr-sw-007) | Crafty shared scratch | H | CONFIRMED | G2 | FIXED |
 | [PR-QA-001](#pr-qa-001) | Aliasing reference convergence | H | CONFIRMED | G1 | OPEN |
@@ -150,6 +150,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [NEW-003](#new-003) | One NaN/Inf sample permanently poisons most effects | H | CONFIRMED | G2 | FIXED |
 | [NEW-004](#new-004) | Helix's retired-table queue had two consumers | H | CONFIRMED | G2 | FIXED |
 | [NEW-005](#new-005) | CRAFTY builds wavetable banks on the audio thread | L | BY-DESIGN | G5 | OPEN |
+| [NEW-006](#new-006) | GRANULAR silent in sanitizer builds (GCC 13 miscompile) | L | CONFIRMED | G2 | FIXED |
 
 ## PR-AUD-001
 
@@ -327,11 +328,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-021
 
-**Oversized plugin instrument block** · priority H · NOT-REPRODUCED · gate G3 · **OPEN**
+**Oversized plugin instrument block** · priority H · NOT-REPRODUCED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/PluginHost.cpp:110-119 PluginSynthImpl::render`
 - **Evidence:** render truncates n to the buffer (maxBlock) leaving the rest of the output untouched. Player::render always splits into kMaxBlock (512) chunks and plug-ins are prepared with that size, so n <= capacity for every current caller.
 - **Plan:** Harden: loop in sub-blocks (MIDI split by offset) instead of truncating; test an oversized call equals the split render.
+- **Fix:** PluginSynthImpl::render renders a call longer than prepared in prepared-size pieces (renderPiece), each with its MIDI, later events moving on. ProcessorTest with a ramp mock (prepared 512, one 2048 render, notes at 100 / 700 / 1900) - before: largest difference 14 against four 512s, 1 note of 3, 1536 samples left untouched; after: identical, 3 of 3, 0 untouched. No caller does this today. Evidence: evidence/oversized_instrument_block_before_after.txt.
 
 ## PR-AUD-022
 
@@ -443,11 +445,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-034
 
-**Choppage concurrent session access** · priority H · NEEDS-RUNTIME · gate G2 · **OPEN**
+**Choppage concurrent session access** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `third_party/choppage/desktop/ChoppageProcessor.cpp:119 and src/Session.cpp`
-- **Evidence:** processBlock reads sess.slot(selected).content while the editor/worker can replace a slot's content; whether the ownership is safe needs TSan.
+- **Evidence:** (Was NEEDS-RUNTIME; ThreadSanitizer confirmed it.) processBlock reads sess.slot(selected).content while the editor/worker can replace a slot's content; whether the ownership is safe needs TSan.
 - **Plan:** Upstream: TSan run of load/edit/play; immutable snapshot publication if a race is shown.
+- **Fix:** Confirmed by TSan and fixed upstream in Choppage 0.17.4 (27de5ff): the desktop processBlock read Session::slot(selected).content (a shared_ptr the message thread reassigns in setBreakBpm, slice and badge edits, loads) for the break's BPM - TSan: data race between setBreakBpm and that read. The engine now publishes each break's tempo (Engine::publishedBpm, set in publishContent) and Session::selectedBpm() reads it from any thread; the MPC never read it. New core test runs both threads together; CHOP_TSAN=ON builds it under ThreadSanitizer: clean (the old read: 1 race). Core 174/174. Synced into Paula (Paula's patched ChoppageProcessor.cpp merged by hand). Evidence: evidence/choppage_session_race_before_after.txt.
 
 ## PR-DSP-001
 
@@ -929,11 +932,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-SW-005
 
-**Unlocked project snapshot** · priority H · NEEDS-RUNTIME · gate G2 · **OPEN**
+**Unlocked project snapshot** · priority H · NOT-REPRODUCED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/Autosave.h:192-194`
 - **Evidence:** The copy relies on 'only the message thread writes the song'. No audio-thread writes to *song found in Player.cpp; background workers (stretch, stems, plug-in async) need checking under TSan.
 - **Plan:** TSan build of the lab stress mode; document the invariant in PluginProcessor.h.
+- **Fix:** Verified, no defect: the song's one writer is the message thread (under the lock); the player holds a const Song*, processBlock only reads it, and workers get copies or post back to the message thread. The invariant is written down at PaulaProcessor::song, and ProcessorTest's PR-SW-005 section holds it: the audio thread plays while the message thread edits under the lock and copies without it, packing copies on worker threads. Under ThreadSanitizer (PRV_STRESS_MS=3000: 190 edits and copies, 1720 audio blocks): 0 warnings for the whole processor test. Control: PRV_STRESS_RACE=1 plants an unlocked write on the audio thread and TSan reports it. ASan/UBSan: processor and file tests clean. Evidence: evidence/sanitizers.txt.
 
 ## PR-SW-006
 
@@ -1200,3 +1204,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 - **Location (verified):** `Source/engine/CraftySynth.cpp (cr_inst without defer_tables)`
 - **Evidence:** A bank change (knob, automation, matrix) rebuilds the bank inside render (a DFT; 'a few milliseconds' on the FM-1). Measured on the desktop (lab rt, every parameter automated): the slowest automated CRAFTY block is 66-133 us against a 2667 us deadline - far inside the budget, so not a real-time problem at desktop speeds. Crafty's own deferral (defer_tables) is single-threaded by design (it rebuilds in place), so moving it to another thread would need double-buffered banks upstream.
 - **Plan:** None now; revisit only if field data shows CRAFTY blocks near the deadline.
+
+## NEW-006
+
+**GRANULAR silent in sanitizer builds (GCC 13 miscompile)** · priority L · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/engine/BuiltinSynths.cpp GrainSynth::render (the grain window read)`
+- **Evidence:** Found by the ASan/UBSan engine run: GRANULAR presets with WINDOW other than SMOOTH were silent, with no sanitizer report. GCC 13.3 with -fsanitize=shift or integer-divide-by-zero compiled (g.win == 0 ? win : window (g.win))[index] so the non-SMOOTH branch read the index from a stack slot only the SMOOTH branch had filled (gdb: 259232 where the grain length was 1920; a segfault in a small harness). Plain -O1/-O2 builds, and so every release, compute it correctly.
+- **Plan:** Compute the index, then pick the table, then read: correct in every build; keeps sanitizer runs meaningful.
+- **Fix:** Rewritten as index, table, read (three statements). Harness over all GRANULAR presets: 0 silent with -O1 -fsanitize=undefined, -O1 -fsanitize=address,undefined and -O2 (4 silent and a segfault before, with the sanitizers). The ASan/UBSan engine run then passes the GRANULAR test. Evidence: evidence/sanitizers.txt.

@@ -40,6 +40,7 @@ namespace bc
     void Engine::publishContent (int slot, ContentPtr c)
     {
         if (slot < 0 || slot >= kSlots) return;
+        publishedBpm[(size_t) slot].store (c != nullptr ? c->bpm : 0.0);
         lock.lock();
         pendingContent[(size_t) slot] = std::move (c);
         pendingVersion.fetch_add (1);

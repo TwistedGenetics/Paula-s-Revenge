@@ -134,9 +134,18 @@ void PluginSynthImpl::setParameter (int index, float v)
     if (index >= 0 && index < ps.size()) ps[index]->setValue (v);
 }
 
+// (PR-AUD-021) a call longer than prepared is rendered in prepared-size pieces, each with its MIDI (later events move
+// on to the next piece), instead of only its first piece (the rest of the output was left as it was). No caller does
+// this today (the player renders in 512s); it keeps the contract if one does
 void PluginSynthImpl::render (float* left, float* right, int n)
 {
-    n = std::min (n, buffer.getNumSamples());
+    const int cap = buffer.getNumSamples();
+    if (cap <= 0) return;
+    for (int at = 0; at < n; at += cap) renderPiece (left + at, right + at, std::min (cap, n - at));
+}
+
+void PluginSynthImpl::renderPiece (float* left, float* right, int n)
+{
     buffer.clear();
     juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), n);
     midi.clear();

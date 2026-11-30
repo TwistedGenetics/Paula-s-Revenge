@@ -48,6 +48,11 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     // --- shared state. Lock `lock` for any change to song or player. ------
+    // (PR-SW-005) The song's one writer is the message thread, always under `lock`; the audio thread only reads it (the
+    // player holds it as const Song*), and workers (saving, the autosave, stems, plug-in loads) get copies or post their
+    // results back to the message thread. So the message thread may copy the song without the lock (Save and the
+    // autosave do, so the music never waits for a big song). Tests/ProcessorTest.cpp's PR-SW-005 section holds this
+    // under ThreadSanitizer: clean, and with PRV_STRESS_RACE=1 (an unlocked write planted on the audio thread) it reports
     juce::SpinLock lock;
     prv::Song song;
     // (before the plug-ins: it listens to them, so it must outlive them)

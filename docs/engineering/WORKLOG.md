@@ -95,16 +95,12 @@ latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence
 
 ## Next (in order)
 
-(Updated after section 8. Done since this list was first written: G2's plug-in MIDI, loading, Helix tables, radio
-worker; the upstream Choppage / Crafty Synth fixes; all of G3 below except AUD-021's hardening.)
+(Updated after section 9.)
 
 1. **Still open from G2:** PR-AUD-001 (field numbers from the lock report, then bound any holder it names),
-   PR-AUD-017 (recorder: trace, then fix). Sanitizer runs (ASan/UBSan on the engine and file tests; TSan on a stress
-   mode) for PR-SW-005, PR-AUD-034.
+   PR-AUD-017 (recorder: trace, then fix).
 2. **Upstream, still open:** PR-DSP-034 (Choppage echo read), PR-DSP-042 (slice bounds), PR-DSP-039 (Crafty).
-3. **G3 rest:** PR-AUD-021 (sub-block a hosted instrument's oversized render instead of truncating: no caller does
-   it today).
-4. **G4:** static-patch alias measurements for the non-classifiable rows; CRAFTY's 48 kHz imaging (DSP-026) first.
+3. **G4:** static-patch alias measurements for the non-classifiable rows; CRAFTY's 48 kHz imaging (DSP-026) first.
 
 ## 5. G2, part 3: plug-in MIDI and loading, Helix wavetables, the radio worker
 
@@ -183,3 +179,29 @@ PR-AUD-026, PR-AUD-020.
 **Compatibility:** no song or preset data changes. Timing moves only where it was wrong: songs with a late return,
 PHAT CRUSHER, or these synths now line up (by at most 23 samples, 0.48 ms, for the synths); CRAFTY notes are up to
 2.9 ms earlier (on time); bounces of echo tails are longer.
+
+## 9. Crafty Synth 0.23 and Choppage 0.17.4; sanitizer and race runs; the last of G3
+
+**IDs fixed:** PR-AUD-034 (Choppage), PR-AUD-021, NEW-006; PR-SW-005 verified (no defect) and held by a test.
+PR-AUD-026 carried into Crafty Synth's own plugins.
+
+- **Crafty Synth 0.23** (TwistedGenetics/Crafty-Synth `8e6baa1`, CI green, released): the AU / VST3 renders up to
+  the next MIDI event on the engine's 4-frame step, as Paula's CRAFTY now does (onsets wandered by 119 samples
+  across a block, now 5; sound bit-identical). The MPC already split its blocks at events, but each partial step
+  ran the envelopes and LFOs a whole step: it now renders whole steps and carries the rest (a split chord differed
+  by up to 275/32767, now bit-identical). Synced (pin only: the change is in the ports).
+- **Choppage 0.17.4** (TwistedGenetics/Choppage `27de5ff`): ThreadSanitizer confirmed AUD-034 - the desktop
+  plugin's audio thread read a break's content while the window replaced it. The engine now publishes each break's
+  tempo; a new core test runs both threads together (`CHOP_TSAN=ON`): clean, where the old read gives one race
+  ([evidence/choppage_session_race_before_after.txt](evidence/choppage_session_race_before_after.txt)). Synced;
+  Paula's patched `ChoppageProcessor.cpp` merged by hand.
+- **Sanitizers on Paula** ([evidence/sanitizers.txt](evidence/sanitizers.txt)): ASan + UBSan on the file, processor
+  and engine tests - no reports. TSan on the processor test with a new stress section (the song played, edited
+  under the lock and copied without it, copies packed on workers): no warnings; a planted unlocked write
+  (`PRV_STRESS_RACE=1`) is reported, so the clean run means something. The one-writer rule is now written down at
+  `PaulaProcessor::song`.
+- **NEW-006:** the sanitizer build found GRANULAR's non-SMOOTH windows silent - GCC 13's shift / divide
+  instrumentation miscompiled one line (no UB in it; release builds were right). Rewritten so every build agrees.
+- **AUD-021:** a hosted instrument asked for more than it was prepared for now renders it all, in pieces
+  ([evidence/oversized_instrument_block_before_after.txt](evidence/oversized_instrument_block_before_after.txt)).
+

@@ -3,8 +3,8 @@
   "choppage": {
     "name": "CHOPPAGE",
     "repo": "TwistedGenetics/Choppage",
-    "commit": "0442d41d97fbde36048fd960db540688cb4f47e3",
-    "version": "0.17.3",
+    "commit": "27de5ffdff6cb7b38bfa41007e5d52039150dd17",
+    "version": "0.17.4",
     "version_from": [
       "CMakeLists.txt",
       "project\\(Choppage VERSION ([0-9.]+)"

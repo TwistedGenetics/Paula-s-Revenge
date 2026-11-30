@@ -88,6 +88,7 @@ public:
     std::vector<uint8_t> state();
 
 private:
+    void renderPiece (float* left, float* right, int n);   // (PR-AUD-021) one prepared-size piece
     PluginHost& host;
     std::unique_ptr<juce::AudioPluginInstance> plugin;
     HostPlayHead* playHead = nullptr;

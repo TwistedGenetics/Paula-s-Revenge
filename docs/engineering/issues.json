@@ -250,8 +250,8 @@
    "evidence": "render truncates n to the buffer (maxBlock) leaving the rest of the output untouched. Player::render always splits into kMaxBlock (512) chunks and plug-ins are prepared with that size, so n <= capacity for every current caller.",
    "plan": "Harden: loop in sub-blocks (MIDI split by offset) instead of truncating; test an oversized call equals the split render.",
    "gate": "G3",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "PluginSynthImpl::render renders a call longer than prepared in prepared-size pieces (renderPiece), each with its MIDI, later events moving on. ProcessorTest with a ramp mock (prepared 512, one 2048 render, notes at 100 / 700 / 1900) - before: largest difference 14 against four 512s, 1 note of 3, 1536 samples left untouched; after: identical, 3 of 3, 0 untouched. No caller does this today. Evidence: evidence/oversized_instrument_block_before_after.txt."
   },
   {
    "id": "PR-AUD-022",
@@ -402,12 +402,12 @@
    "title": "Choppage concurrent session access",
    "priority": "H",
    "location": "third_party/choppage/desktop/ChoppageProcessor.cpp:119 and src/Session.cpp",
-   "disposition": "NEEDS-RUNTIME",
-   "evidence": "processBlock reads sess.slot(selected).content while the editor/worker can replace a slot's content; whether the ownership is safe needs TSan.",
+   "disposition": "CONFIRMED",
+   "evidence": "(Was NEEDS-RUNTIME; ThreadSanitizer confirmed it.) processBlock reads sess.slot(selected).content while the editor/worker can replace a slot's content; whether the ownership is safe needs TSan.",
    "plan": "Upstream: TSan run of load/edit/play; immutable snapshot publication if a race is shown.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Confirmed by TSan and fixed upstream in Choppage 0.17.4 (27de5ff): the desktop processBlock read Session::slot(selected).content (a shared_ptr the message thread reassigns in setBreakBpm, slice and badge edits, loads) for the break's BPM - TSan: data race between setBreakBpm and that read. The engine now publishes each break's tempo (Engine::publishedBpm, set in publishContent) and Session::selectedBpm() reads it from any thread; the MPC never read it. New core test runs both threads together; CHOP_TSAN=ON builds it under ThreadSanitizer: clean (the old read: 1 race). Core 174/174. Synced into Paula (Paula's patched ChoppageProcessor.cpp merged by hand). Evidence: evidence/choppage_session_race_before_after.txt."
   },
   {
    "id": "PR-DSP-001",
@@ -1122,12 +1122,12 @@
    "title": "Unlocked project snapshot",
    "priority": "H",
    "location": "Source/Autosave.h:192-194",
-   "disposition": "NEEDS-RUNTIME",
+   "disposition": "NOT-REPRODUCED",
    "evidence": "The copy relies on 'only the message thread writes the song'. No audio-thread writes to *song found in Player.cpp; background workers (stretch, stems, plug-in async) need checking under TSan.",
    "plan": "TSan build of the lab stress mode; document the invariant in PluginProcessor.h.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Verified, no defect: the song's one writer is the message thread (under the lock); the player holds a const Song*, processBlock only reads it, and workers get copies or post back to the message thread. The invariant is written down at PaulaProcessor::song, and ProcessorTest's PR-SW-005 section holds it: the audio thread plays while the message thread edits under the lock and copies without it, packing copies on worker threads. Under ThreadSanitizer (PRV_STRESS_MS=3000: 190 edits and copies, 1720 audio blocks): 0 warnings for the whole processor test. Control: PRV_STRESS_RACE=1 plants an unlocked write on the audio thread and TSan reports it. ASan/UBSan: processor and file tests clean. Evidence: evidence/sanitizers.txt."
   },
   {
    "id": "PR-SW-006",
@@ -1512,6 +1512,18 @@
    "gate": "G5",
    "status": "OPEN",
    "fix": ""
+  },
+  {
+   "id": "NEW-006",
+   "title": "GRANULAR silent in sanitizer builds (GCC 13 miscompile)",
+   "priority": "L",
+   "location": "Source/engine/BuiltinSynths.cpp GrainSynth::render (the grain window read)",
+   "disposition": "CONFIRMED",
+   "evidence": "Found by the ASan/UBSan engine run: GRANULAR presets with WINDOW other than SMOOTH were silent, with no sanitizer report. GCC 13.3 with -fsanitize=shift or integer-divide-by-zero compiled (g.win == 0 ? win : window (g.win))[index] so the non-SMOOTH branch read the index from a stack slot only the SMOOTH branch had filled (gdb: 259232 where the grain length was 1920; a segfault in a small harness). Plain -O1/-O2 builds, and so every release, compute it correctly.",
+   "plan": "Compute the index, then pick the table, then read: correct in every build; keeps sanitizer runs meaningful.",
+   "gate": "G2",
+   "status": "FIXED",
+   "fix": "Rewritten as index, table, read (three statements). Harness over all GRANULAR presets: 0 silent with -O1 -fsanitize=undefined, -O1 -fsanitize=address,undefined and -O2 (4 silent and a segfault before, with the sanitizers). The ASan/UBSan engine run then passes the GRANULAR test. Evidence: evidence/sanitizers.txt."
   }
  ]
 }

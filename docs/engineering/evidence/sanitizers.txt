@@ -1,0 +1,34 @@
+Sanitizer runs (G2 runtime items) - GCC 13.3, Linux x86-64
+
+ASan + UBSan (-O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined):
+  prv_file_test ........ ALL PASSED, 0 reports
+  prv_processor_test ... ALL PASSED, 0 reports (stress section included)
+  prv_engine_test ...... 0 sanitizer reports; one test failed only in this build: GRANULAR's presets with a
+                         WINDOW other than SMOOTH were silent (NEW-006 below). After the fix: see the rerun at the end.
+
+TSan (-fsanitize=thread), prv_processor_test with PRV_STRESS_MS=3000:
+     190 edits, 190 copies (2358006 bytes packed), 1720 audio blocks, 111429 bytes of state, in 3000 ms
+  ThreadSanitizer warnings: 0 (the whole processor test: oversized blocks, state save during a held lock,
+  plug-in MIDI, async load lifetime, bus layouts, the radio worker, the lock histogram, the play head)
+
+  Control, PRV_STRESS_RACE=1 (an unlocked write to the song planted on the audio thread):
+  WARNING: ThreadSanitizer: data race (pid=10659)
+    Write of size 4 at 0x7f87fb3724cc by main thread:
+      #0 operator() /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:267
+      #1 withLock<main()::<lambda()> > /home/claude/paula-s-revenge/Tests/../Source/PluginProcessor.h:68
+      #2 main /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:261
+  
+    Previous write of size 4 at 0x7f87fb3724cc by thread T4:
+      #0 operator() /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:248
+  -> the race is reported, so the clean run means something.
+
+NEW-006: GCC 13's -fsanitize=shift / integer-divide-by-zero instrumentation miscompiled one line of GrainSynth::render:
+  (g.win == 0 ? win : window (g.win))[(size_t) ((int64_t) g.age * 1024 / g.len)]
+  On the non-SMOOTH branch the index was read from a stack slot only the SMOOTH branch filled (gdb: len slot 259232
+  for a grain of 1920): a segfault in a small harness, silence in the full test. No UB report; the plain -O1/-O2
+  builds (and every release build) compute it right. Rewritten as index first, then table: correct in every build
+  (harness: 0 silent presets with -O1 ubsan, -O1 asan+ubsan, -O2).
+
+Rerun after the NEW-006 fix - prv_engine_test under ASan + UBSan: 0 reports, ALL PASSED, exit 0
+  == GRANULAR (v0.84: DEEPER)
+  presets and extremes out of range: 0

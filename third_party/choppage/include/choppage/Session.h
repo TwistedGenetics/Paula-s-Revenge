@@ -82,6 +82,8 @@ namespace bc
 
         const Slot& slot (int i) const { return slots[(size_t) clampv (i, 0, kSlots - 1)]; }
         int  selectedSlot() const noexcept { return eng.selectedSlot.load(); }
+        /** (0.17.4) the selected break's tempo, 0 when it's empty: safe on any thread (slot() is the message thread's) */
+        double selectedBpm() const noexcept { return eng.publishedBpm[(size_t) clampv (selectedSlot(), 0, kSlots - 1)].load(); }
         void selectSlot (int);
         int  selectedSlice() const noexcept { return selSlice; }
         void selectSlice (int, bool audition = true);

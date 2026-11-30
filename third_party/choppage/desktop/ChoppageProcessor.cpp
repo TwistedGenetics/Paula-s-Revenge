@@ -117,8 +117,9 @@ void ChoppageProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         if (down != padParamDown[(size_t) p]) { padParamDown[(size_t) p] = down; sess.setPadHeld (p, down); }
     }
 
-    const auto& sel = sess.slot (sess.selectedSlot()).content;
-    const double bpm = host.hasInfo ? host.bpm : (sel != nullptr ? sel->bpm : 120.0);
+    // (0.17.4) the selected break's tempo as published: the slot's content is the message thread's (it replaces it)
+    const double selBpm = sess.selectedBpm();
+    const double bpm = host.hasInfo ? host.bpm : (selBpm > 0.0 ? selBpm : 120.0);
     s.sound.echoSamples = echoBeats ((int) values[P_ECHO_TIME]->load()) * currentSampleRate * 60.0 / std::max (20.0, bpm);
 
     // (the block's MIDI into a fixed list: when it's full, releases still get in - nothing is left hanging)
