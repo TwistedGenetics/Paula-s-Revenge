@@ -233,7 +233,7 @@ int main()
             proc->song.instruments[0].clear();   // (the 30 s sample from above: copies are quicker without it)
             auto& in = proc->song.instruments[1]; in.clear(); in.name = "STRESS"; in.volume = 64; in.data.assign (4800, 0);
             for (int i = 0; i < 4800; ++i) in.data[(size_t) i] = (int16_t) (8000 * std::sin (i * 0.05));
-            for (int line = 0; line < 64; line += 2) proc->song.blocks[0].at (line, line % 4) = { 37 + line % 12, 2, 0, 0 };
+            for (int line = 0; line < 64; line += 2) proc->song.blocks[0].at (line, line % 4) = { (uint8_t) (37 + line % 12), 2, 0, 0 };
             proc->player.playSong (0, 0);
         });
         std::atomic<bool> stop { false };
@@ -262,7 +262,7 @@ int main()
             {
                 auto& b = proc->song.blocks[0];
                 const int line = (int) (edits % 64);
-                b.at (line, (int) (edits % 4)) = { (int) (37 + edits % 24), 2, 0, 0 };
+                b.at (line, (int) (edits % 4)) = { (uint8_t) (37 + edits % 24), 2, 0, 0 };
                 auto& in = proc->song.instruments[1];
                 in.volume = (int) (32 + edits % 32);
                 if (edits % 16 == 0) in.data.resize (in.data.size() == 4800 ? 9600 : 4800, 1000);
