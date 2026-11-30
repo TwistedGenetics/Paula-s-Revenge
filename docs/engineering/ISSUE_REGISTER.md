@@ -1299,7 +1299,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Tests/ (no song files from earlier versions); Source/SongFile.cpp reads versions 1-37 (38 version branches)`
 - **Evidence:** The tests build songs with the current writer and read them back, so a change that broke reading an existing file would pass as long as writer and reader changed together. The MMD0 import has a hand-built file; .prv versions have none.
 - **Plan:** Freeze a v37 file now (Tests/data/golden_v37.prv, every later version must read it as the song that wrote it) and add one per release from here. Files from earlier releases (v1-v36) need those releases' writers: proposed as a separate task (build the tagged releases' SongFile.cpp in a small tool).
-- **Fix:** Tests/data/golden_v37.prv frozen (written by PRV_WRITE_GOLDEN=1 prv_file_test); FileTest COMPAT-001 reads it, writes it again and compares with the song built in code, byte for byte (unpacked), plus field checks. Earlier versions: outstanding (see plan).
+- **Fix:** Tests/data/golden_v37.prv frozen (written by PRV_WRITE_GOLDEN=1 prv_file_test); FileTest COMPAT-001 reads it, writes it again and compares with the frozen bytes (unpacked), plus field checks. (Comparing with the song built in code instead failed on macOS only, CI run 46529363326: the song built on macOS differs from the Linux-written one; the test now prints where, for follow-up.) Earlier versions: outstanding (see plan).
 
 ## NEW-015
 

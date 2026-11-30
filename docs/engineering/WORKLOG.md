@@ -307,7 +307,7 @@ out-of-contract input behaves differently.
 | NEW-009 | RT-SWEEP (C allocator count) | one malloc + one free per SysEx message (111 / 111 in 10 s) | 0 / 0 | SysEx passed from the buffer's bytes |
 | NEW-010 | RT-003 | note-off at 2048 / 5000 in a 2048 block: still sounding (152 / 146; held 178) | 29.6 / 29.7, as at 2047 | events clamped into the block before splitting |
 | NEW-017 | CRASH-001 under UBSan | damaged loop kept (start 2028773612, length 686575852, looped) | cleared (0, 0, not looped) | `isLooped` adds in 64 bits |
-| NEW-014 | review | no file from any earlier writer in the tests | v37 frozen | `Tests/data/golden_v37.prv`; v1-v36 outstanding |
+| NEW-014 | review | no file from any earlier writer in the tests | v37 frozen (read, written again, byte-identical) | `Tests/data/golden_v37.prv`; v1-v36 outstanding |
 | NEW-015 | review | only the audited fields tested | the fuzz above, in CI (400 rounds) | test only |
 
 **Found, not changed**

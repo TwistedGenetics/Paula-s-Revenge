@@ -1887,7 +1887,7 @@
    "plan": "Freeze a v37 file now (Tests/data/golden_v37.prv, every later version must read it as the song that wrote it) and add one per release from here. Files from earlier releases (v1-v36) need those releases' writers: proposed as a separate task (build the tagged releases' SongFile.cpp in a small tool).",
    "gate": "G2",
    "status": "IN-PROGRESS",
-   "fix": "Tests/data/golden_v37.prv frozen (written by PRV_WRITE_GOLDEN=1 prv_file_test); FileTest COMPAT-001 reads it, writes it again and compares with the song built in code, byte for byte (unpacked), plus field checks. Earlier versions: outstanding (see plan).",
+   "fix": "Tests/data/golden_v37.prv frozen (written by PRV_WRITE_GOLDEN=1 prv_file_test); FileTest COMPAT-001 reads it, writes it again and compares with the frozen bytes (unpacked), plus field checks. (Comparing with the song built in code instead failed on macOS only, CI run 46529363326: the song built on macOS differs from the Linux-written one; the test now prints where, for follow-up.) Earlier versions: outstanding (see plan).",
    "class": "OUTSTANDING",
    "class_note": "5: v37 frozen now; files written by earlier releases still to be made and frozen."
   },
