@@ -225,6 +225,20 @@ else()
     target_sources(prv_engine PRIVATE Source/engine/stems/OnnxNone.cpp)
 endif()
 
+# (engineering/dsp-held) the held DSP modifications, each on or off by itself (docs/engineering/DSP_HELD.md);
+# all off builds the reference commit's DSP
+option(PRV_DSP_BLEP_OSC "NEW-007: band-limited-step oscillators in MORPH, PAD, ACID, TG101" ON)
+option(PRV_DSP_CRAFTY_SRC "DSP-026: CRAFTY through Crafty's band-limited rate converter" ON)
+option(PRV_DSP_DRIVE_OS4 "DSP-009: DRIVE's tanh at 4x" ON)
+foreach(flag PRV_DSP_BLEP_OSC PRV_DSP_CRAFTY_SRC PRV_DSP_DRIVE_OS4)
+    if(${flag})
+        target_compile_definitions(prv_engine PUBLIC ${flag}=1)
+    else()
+        target_compile_definitions(prv_engine PUBLIC ${flag}=0)
+    endif()
+endforeach()
+message(STATUS "Held DSP: BLEP_OSC=${PRV_DSP_BLEP_OSC} CRAFTY_SRC=${PRV_DSP_CRAFTY_SRC} DRIVE_OS4=${PRV_DSP_DRIVE_OS4}")
+
 # the internet radio's AAC: the computer's own decoder (none on Linux, where only the tests run)
 if(APPLE)
     target_sources(prv_engine PRIVATE Source/engine/aac/AacMac.cpp)

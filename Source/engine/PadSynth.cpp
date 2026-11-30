@@ -1,5 +1,6 @@
 // Paula's Revenge - PAD (see PadSynth.h)
 #include "PadSynth.h"
+#include "DspHeld.h"
 #include "BuiltinSynths.h"
 #include <algorithm>
 #include <cmath>
@@ -239,13 +240,17 @@ PadSynth::PadSynth()
 {
     const auto& ps = padSynthParams();
     for (int i = 0; i < pad::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
+#if PRV_DSP_BLEP_OSC
     blepTab.build (sr);   // (until prepare says the rate)
+#endif
 }
 
 void PadSynth::prepare (double sampleRate, int)
 {
     sr = sampleRate > 0 ? sampleRate : 48000.0;
+#if PRV_DSP_BLEP_OSC
     if (blepTab.rate() != sr) blepTab.build (sr);   // (G4: a few ms, on a new rate only)
+#endif
     for (auto& b : chBuf) b.assign ((size_t) (sr * 0.05) + 4, 0.0f);
     for (auto& b : echoBuf) b.assign ((size_t) (sr * 1.6) + 4, 0.0f);
     static const int lens[kRev] = { 1031, 1327, 1523, 1801, 2063, 2339, 2593, 2879 };
@@ -357,7 +362,11 @@ void PadSynth::startVoice (int key, int vel)
         L.on = p[(size_t) pad::p (l, On)] > 0.5f && key >= (int) p[(size_t) pad::p (l, KeyLow)] && key <= (int) p[(size_t) pad::p (l, KeyHigh)] && zone;
         L.stage = 1; L.env = 0;
         L.delayLeft = (int) (p[(size_t) pad::p (l, Delay)] * 0.001 * sr);
+#if PRV_DSP_BLEP_OSC
         for (int u = 0; u < kUni; ++u) { L.ring[(size_t) u].clear(); L.ph[(size_t) u] = 0.5 * (rnd() + 1.0f); L.ph2[(size_t) u] = 0.5 * (rnd() + 1.0f); L.drift[(size_t) u] = rnd(); L.driftTo[(size_t) u] = rnd(); }
+#else
+        for (int u = 0; u < kUni; ++u) { L.ph[(size_t) u] = 0.5 * (rnd() + 1.0f); L.ph2[(size_t) u] = 0.5 * (rnd() + 1.0f); L.drift[(size_t) u] = rnd(); L.driftTo[(size_t) u] = rnd(); }
+#endif
         if (std::lround (p[(size_t) pad::p (l, Wave)]) == Sample)
         {
             // (SAMPLE: every copy from START, so the attack is the sample's own)
@@ -501,6 +510,7 @@ void PadSynth::renderVoice (Voice& v, const float* lfo, float& outL, float& outR
             auto& ph = L.ph[(size_t) u];
             ph = wrap (ph + dt);
             float x = 0;
+#if PRV_DSP_BLEP_OSC
             // (G4) saws and pulses band-limited through this copy's ring (they used a 2-point polyBLEP)
             auto& rg = L.ring[(size_t) u];
             switch (wave)
@@ -515,6 +525,20 @@ void PadSynth::renderVoice (Voice& v, const float* lfo, float& outL, float& outR
                     x = blepSawAt (ph, 0.0, dt, 0.7f, rg, blepTab) + blepSawAt (ph, pw, dt, -0.7f, rg, blepTab);
                     break;
                 }
+#else
+            switch (wave)
+            {
+                case Saw: case Vox: x = sawAt (ph, dt); break;
+                case Square: x = 0.7f * (sawAt (ph, dt) - sawAt (wrap (ph + 0.5), dt)); break;
+                case Pwm:
+                {
+                    auto& lph = L.ph2[(size_t) u];
+                    lph = wrap (lph + (0.17 + 0.05 * u) / sr);
+                    const double pw = 0.5 + 0.38 * fsin (lph);
+                    x = 0.7f * (sawAt (ph, dt) - sawAt (wrap (ph + pw), dt));
+                    break;
+                }
+#endif
                 case Tri: x = (float) (1.0 - 4.0 * std::abs (ph - 0.5)); break;
                 case Sine: x = fsin (ph); break;
                 case Organ:
@@ -536,7 +560,9 @@ void PadSynth::renderVoice (Voice& v, const float* lfo, float& outL, float& outR
                 case Noise: case Air: x = rnd() * 0.6f; break;
                 default: break;
             }
+#if PRV_DSP_BLEP_OSC
             x += rg.take();
+#endif
             if (wave == Vox || wave == Air) { mono += x; continue; }
             const float pan = L.panOf[(size_t) u];
             lL += x * (1.0f - pan) * 0.5f;

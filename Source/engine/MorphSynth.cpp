@@ -1,6 +1,7 @@
 // Paula's Revenge - MORPH (see MorphSynth.h)
 #include "ChordTable.h"
 #include "MorphSynth.h"
+#include "DspHeld.h"
 #include "BuiltinSynths.h"
 #include <algorithm>
 #include <cmath>
@@ -148,13 +149,17 @@ MorphSynth::MorphSynth()
 {
     const auto& ps = morphSynthParams();
     for (int i = 0; i < msyn::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
+#if PRV_DSP_BLEP_OSC
     blepTab.build (sr);   // (until prepare says the rate)
+#endif
 }
 
 void MorphSynth::prepare (double sampleRate, int)
 {
     sr = sampleRate > 0 ? sampleRate : 48000.0;
+#if PRV_DSP_BLEP_OSC
     if (blepTab.rate() != sr) blepTab.build (sr);   // (a few ms, on a new rate only)
+#endif
     for (auto& b : chBuf) b.assign ((size_t) (sr * 0.04) + 4, 0.0f);
     for (auto& b : echoBuf) b.assign ((size_t) (sr * 1.6) + 4, 0.0f);
     chPos = echoPos = 0;
@@ -235,6 +240,7 @@ void MorphSynth::handle (const Event& e)
 // polyBLEP: images about 47 dB down on a high C, folding back). A wrap's place inside the sample is phase / dt
 float MorphSynth::osc (int wave, std::array<double, 5>& ph, BlepRing& ring, double hz, float pw)
 {
+#if PRV_DSP_BLEP_OSC
     const double dt = std::min (0.45, hz / sr);
     // one saw: its phase on by d; a wrap adds its jump (-2 x gain) to the ring; the naive value at the instant
     auto saw = [&] (double& t, double d, float gain) -> float
@@ -281,6 +287,43 @@ float MorphSynth::osc (int wave, std::array<double, 5>& ph, BlepRing& ring, doub
     }
     return x + ring.take();
 }
+#else
+    const double dt = std::min (0.45, hz / sr);
+    (void) ring;
+    switch (wave)
+    {
+        case msyn::Saw: step (ph[0], dt); return saw (ph[0], dt);
+        case msyn::Pulse: case msyn::Square:
+        {
+            step (ph[0], dt);
+            double t2 = ph[0] + (wave == msyn::Square ? 0.5 : (double) pw); t2 -= std::floor (t2);
+            return 0.5f * (saw (ph[0], dt) - saw (t2, dt));
+        }
+        case msyn::Tri: { step (ph[0], dt); double q = ph[0] + 0.25; q -= std::floor (q); return (float) (q < 0.5 ? 4.0 * q - 1.0 : 3.0 - 4.0 * q); }
+        case msyn::Sine: step (ph[0], dt); return (float) std::sin (kTwoPi * ph[0]);
+        case msyn::Noise: seed = seed * 1664525u + 1013904223u; return ((int) (seed >> 9) - 4194304) / 4194304.0f * 0.7f;
+        case msyn::SuperSaw:
+        {
+            static const float off[5] = { -1.0f, -0.45f, 0.0f, 0.5f, 1.0f };
+            float x = 0;
+            for (int o = 0; o < 5; ++o)
+            {
+                const double d = std::min (0.45, hz * std::pow (2.0, off[o] * p[msyn::Detune] / 1200.0) / sr);
+                step (ph[(size_t) o], d); x += saw (ph[(size_t) o], d);
+            }
+            return x * 0.38f;
+        }
+        default:   // ORGAN
+        {
+            step (ph[0], dt);
+            float x = 0;
+            static const float h[4] = { 1, 2, 3, 4 }, a[4] = { 1.0f, 0.6f, 0.35f, 0.25f };
+            for (int k = 0; k < 4; ++k) if (hz * h[k] < sr * 0.45) x += a[k] * (float) std::sin (kTwoPi * ph[0] * h[k]);
+            return x * 0.45f;
+        }
+    }
+}
+#endif
 
 void MorphSynth::renderVoice (Voice& v, float lfo, float& outL, float& outR)
 {

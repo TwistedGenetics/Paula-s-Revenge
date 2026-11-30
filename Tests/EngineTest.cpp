@@ -14,6 +14,7 @@
 #include "engine/RomBank.h"
 #include "engine/MorphFilter.h"
 #include "engine/MorphSynth.h"
+#include "engine/DspHeld.h"
 #include "engine/AcidSynth.h"
 #include "engine/Tg101Synth.h"
 #include "engine/HelixSynth.h"
@@ -8284,6 +8285,10 @@ static void testAuditCraftyTiming()
 static void testAuditBandLimited()
 {
     std::printf ("\n== audit: band-limited oscillators - folded harmonics on a high C at 48 kHz (G4)\n");
+#if ! PRV_DSP_BLEP_OSC
+    std::printf ("  (held change NEW-007 built off: PRV_DSP_BLEP_OSC=0 - nothing to check)\n");
+    return;
+#endif
     const double sr = 48000.0, f0 = 440.0 * std::pow (2.0, (84 - 69) / 12.0);
     auto level = [] (const std::vector<float>& x, double f, double rate)
     {
@@ -8373,6 +8378,10 @@ static void testAuditBandLimited()
 static void testAuditDriveFolding()
 {
     std::printf ("\n== audit: DRIVE folds less - its tanh at 4x (PR-DSP-009)\n");
+#if ! PRV_DSP_DRIVE_OS4
+    std::printf ("  (held change DSP-009 built off: PRV_DSP_DRIVE_OS4=0 - nothing to check)\n");
+    return;
+#endif
     const double sr = 48000.0, f0 = 440.0 * std::pow (2.0, (100 - 69) / 12.0);
     auto level = [] (const std::vector<float>& x, double f, double rate)
     {

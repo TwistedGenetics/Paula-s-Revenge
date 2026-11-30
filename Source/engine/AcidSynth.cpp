@@ -1,5 +1,6 @@
 // Paula's Revenge - ACID (see AcidSynth.h). Our own model of a 303-style bass line: not a copy of any circuit or code
 #include "AcidSynth.h"
+#include "DspHeld.h"
 #include "BuiltinSynths.h"
 #include <algorithm>
 #include <cmath>
@@ -91,7 +92,9 @@ AcidSynth::AcidSynth()
 {
     const auto& ps = acidSynthParams();
     for (int i = 0; i < acid::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
+#if PRV_DSP_BLEP_OSC
     blepTab.build (sr);   // (until prepare says the rate)
+#endif
 }
 
 void AcidSynth::prepare (double sampleRate, int)
@@ -99,7 +102,9 @@ void AcidSynth::prepare (double sampleRate, int)
     // (v0.88) the voice runs at 4x the song's rate: a screaming filter or the drive can't fold harmonics back as a whistle
     outSr = sampleRate > 0 ? sampleRate : 48000.0;
     sr = outSr * kOs;
+#if PRV_DSP_BLEP_OSC
     if (blepTab.rate() != sr) blepTab.build (sr);   // (G4: a few ms, on a new rate only)
+#endif
     dec.reset();
 }
 
@@ -248,6 +253,7 @@ void AcidSynth::renderHi (float* dst, int n)
             const double hz = 440.0 * std::pow (2.0, (pitch + p[Tune] + p[Fine] * 0.01 + bend - 69.0) / 12.0);
             const double dt = std::min (0.45, hz / sr);
             ph += dt; ph -= std::floor (ph);
+#if PRV_DSP_BLEP_OSC
             // (G4) the saw, the square and the sub band-limited through the ring (they were a 2-point polyBLEP and a
             // plain square: at 4x their leftover images still folded back about 50 dB down on high notes)
             float x;
@@ -259,6 +265,20 @@ void AcidSynth::renderHi (float* dst, int n)
                 x += blepSawAt (subPh, 0.5, dt * 0.5, subAmt * 0.7f, ring, blepTab) + blepSawAt (subPh, 0.0, dt * 0.5, -subAmt * 0.7f, ring, blepTab);
             }
             x += ring.take();
+#else
+            float x;
+            if (square)
+            {
+                double ph2 = ph + pw; ph2 -= std::floor (ph2);
+                x = 0.5f * (sawAt (ph, dt) - sawAt (ph2, dt));
+            }
+            else x = sawAt (ph, dt);
+            if (subAmt > 0.0f)
+            {
+                subPh += dt * 0.5; subPh -= std::floor (subPh);
+                x += subAmt * 0.7f * (subPh < 0.5 ? 1.0f : -1.0f);
+            }
+#endif
             // the envelopes: the MEG, the accent and its sweep
             meg *= megDecay;
             accEnv *= accFall;
@@ -306,7 +326,11 @@ void AcidSynth::renderHi (float* dst, int n)
             else if (muffler == 2) out = std::clamp (out * 1.6f, -0.75f, 0.75f) + 0.12f * std::tanh (out * 4.0f);
             else if (drive > 1.0f) out = std::tanh (out);
         }
+#if PRV_DSP_BLEP_OSC
         else { lastOut = 0.0f; ring.clear(); }   // (G4: silent - no half-finished step left for the next note)
+#else
+        else lastOut = 0.0f;
+#endif
         // (no DC)
         const float d = out - dcX + 0.9995f * dcY; dcX = out; dcY = d;
         dst[i] = d * level;

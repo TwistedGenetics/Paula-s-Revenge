@@ -1,6 +1,7 @@
 // Paula's Revenge - mixer effects and EQ
 #include "Effects.h"
 #include "StudioFx.h"
+#include "DspHeld.h"
 #include "FxKit.h"
 #include "Oversample.h"
 #include <algorithm>
@@ -60,6 +61,7 @@ namespace
     };
 
     // ---------------------------------------------------------------- DRIVE / CRUSH
+#if PRV_DSP_DRIVE_OS4
     class DriveFx : public Effect
     {
     public:
@@ -119,6 +121,47 @@ namespace
         float dry[2][kDry] {};
         int dryAt = 0;
     };
+#else
+    class DriveFx : public Effect
+    {
+    public:
+        void prepare (double s) override { sr = s; reset(); }
+        void reset() override { hold[0] = hold[1] = 0; count = 0; lp[0] = lp[1] = 0; }
+        void process (float* L, float* R, int n, const float* p, double) override
+        {
+            const float gain = 1.0f + 39.0f * p[0] * p[0];
+            const int bits = 2 + (int) std::lround (14.0 * p[1]);
+            const float steps = (float) (1 << (bits - 1));
+            const int every = 1 + (int) std::lround (31.0 * p[2]);
+            const bool toneOn = p[3] < 0.999f;
+            const double a = 1.0 - std::exp (-kTwoPi * 1000.0 * std::pow (20.0, (double) p[3]) / sr);
+            const float comp = 1.0f / std::tanh (std::max (1.0f, gain * 0.5f));   // keep the level roughly even
+            for (int i = 0; i < n; ++i)
+            {
+                if (count == 0)
+                {
+                    float x[2] = { L[i], R[i] };
+                    for (int c = 0; c < 2; ++c)
+                    {
+                        float y = std::tanh (x[c] * gain) * std::min (1.0f, comp);
+                        if (bits < 16) y = std::round (y * steps) / steps;
+                        hold[c] = y;
+                    }
+                }
+                count = (count + 1) % every;
+                float o[2] = { hold[0], hold[1] };
+                if (toneOn) for (int c = 0; c < 2; ++c) { lp[c] += a * (o[c] - lp[c]); o[c] = (float) lp[c]; }
+                L[i] = mixDryWet (L[i], o[0], p[4]);
+                R[i] = mixDryWet (R[i], o[1], p[4]);
+            }
+        }
+    private:
+        double sr = 48000;
+        float hold[2] {};
+        int count = 0;
+        double lp[2] {};
+    };
+#endif
 
     // ---------------------------------------------------------------- COMPRESSOR
     class CompressorFx : public Effect
