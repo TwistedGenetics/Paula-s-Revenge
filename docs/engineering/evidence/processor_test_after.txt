@@ -7,8 +7,26 @@ ok   proc->oversizedBlocks.load() == before + 1
 ok   maxd < 1.0e-6
 ok   e > 1.0
 == PR-AUD-016: saving the state doesn't wait for the audio lock (message thread)
-     state saved in 34 ms while the lock was held for 1500 ms (13547 bytes)
+     state saved in 36 ms while the lock was held for 1500 ms (13547 bytes)
 ok   ms < 1400.0
 ok   mb.getSize() > 1000
+== PR-AUD-009: a hosted plug-in instrument's MIDI: no allocation, no stuck notes
+     heap grew 0 bytes
+ok   grew <= 0
+ok   made == 0
+     1024 events delivered, 1976 dropped, 0 notes left on
+ok   stuck == 0
+ok   syn.droppedMidi() > 0
+     a note queued at 600 arrived at block 1, sample 88
+ok   m2->firstOnAt == 1 * 100000 + 88
+== PR-SW-006: a radio directory fetch that outlives the directory
+     the fetch made 1 requests, 1 finished after the directory had gone
+ok   slow->calls.load() >= 1 && slow->finished.load() == slow->calls.load()
+ok   slow->calls.load() <= 2
+== PR-AUD-001 / PR-QA-002: the audio lock is measured - every wait, and who held it long
+     20 blocks counted in the wait histogram (short waits included)
+ok   waitsAfter - waitsBefore == 20
+     recorded: ProcessorTest.cpp:209 held 3.12 ms
+ok   found
 
 ALL PASSED

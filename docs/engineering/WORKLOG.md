@@ -106,3 +106,30 @@ latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence
    timeline for hosted plug-ins and Helix), PR-AUD-026 (Crafty event timing), PR-AUD-032 (synth latency reporting),
    PR-AUD-020 (bus layouts), PR-AUD-024 (bounce tails).
 4. **G4:** static-patch alias measurements for the non-classifiable rows; CRAFTY's 48 kHz imaging (DSP-026) first.
+
+## 5. G2, part 3: plug-in MIDI and loading, Helix wavetables, the radio worker
+
+**IDs fixed:** PR-AUD-009, PR-AUD-023, PR-AUD-027, PR-SW-006; new finding NEW-004 (fixed).
+
+| item | change | evidence |
+|---|---|---|
+| PR-AUD-009 | hosted instrument MIDI through a fixed EventQueue, copied into a pre-sized MidiBuffer at render; future events kept | ProcessorTest + stand-in plug-in: [before](evidence/processor_test_aud009_before.txt) heap +15,408 bytes, a note at 600 delivered at 600 in a 512 block; [after](evidence/processor_test_after.txt) 0 bytes, no stuck notes, delivered next block at 88 |
+| PR-AUD-023 | async plug-in completions: shared alive flag + per-slot generation; scan completion guarded | review (needs a real AUv3 to exercise) |
+| PR-AUD-027 / NEW-004 | Helix table requests via atomics + try-locked mailbox + one shared dispatcher thread; no freeing on the audio thread; one consumer for the retired queue | lab rt (now counts frees and automates every parameter): HELIX audio-thread frees while automated 18 → 0 ([before](evidence/rt_automation_before.txt), [after](evidence/rt_automation_after.txt)); own-table tests pass |
+| PR-SW-006 | radio fetches own their state and the network (shared), stop once the directory has gone | ProcessorTest: directory and network destroyed mid-fetch; the stuck fetch finishes safely |
+
+The lab gate now also fails if any synth allocates or frees memory while automated.
+
+## 6. G2, part 4: the audio lock (PR-AUD-001, in progress; PR-QA-002 for the lock)
+
+- **Measured, not guessed:** `Diagnostics` now keeps a histogram of every audio-thread wait for the song lock (short
+  ones included; before only waits over 1 ms were counted), and `PaulaProcessor::withLock` records each hold over
+  0.5 ms with the caller's file and line (`std::source_location`). Both appear in the diagnostics report.
+  ProcessorTest: 20 blocks → 20 entries; a 3 ms hold is reported at its exact line.
+- **Long holders moved out**, found by scanning every `withLock` body (~300) for copies, loops, frees and computation:
+  sample export (copied every instrument under the lock), chord conversion (copied all blocks), AUTO SLICE (ran the
+  transient detector under the lock), STRETCH (copied the sample), and the places that freed the old sample under the
+  lock (sample browser into GRANULAR / PAD, BOUNCE, RESAMPLE). Copies and computation now happen before the lock (the
+  message thread is the only writer of the song, so reading it needs no lock), frees after it, swaps inside.
+- **Still open:** real-world numbers from the new report (field data), then any holder it names. PR-AUD-001 stays open
+  until then.

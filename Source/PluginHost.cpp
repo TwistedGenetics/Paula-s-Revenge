@@ -3,6 +3,7 @@
 #include "Diagnostics.h"
 #include "Prefs.h"
 #include "engine/Numeric.h"
+#include "engine/EventQueue.h"
 #include "ChoppageProcessor.h"
 
 namespace prv
@@ -77,7 +78,7 @@ PluginSynthImpl::PluginSynthImpl (PluginHost& h, std::unique_ptr<juce::AudioPlug
         if (bus->getCurrentLayout() != juce::AudioChannelSet::stereo())
             bus->setCurrentLayout (juce::AudioChannelSet::stereo());
     plugin->setPlayHead (playHead);
-    midi.ensureSize (8192);
+    midi.ensureSize ((size_t) RawQueue::kCapacity * 16);   // (a full queue fits: 4 + 2 + 3 bytes an event)
 }
 
 PluginSynthImpl::~PluginSynthImpl()
@@ -95,11 +96,18 @@ void PluginSynthImpl::prepare (double sampleRate, int maxBlock)
     buffer.setSize (ch, blockSize, false, true, false);
 }
 
-void PluginSynthImpl::noteOn (int note, int vel, int o)    { midi.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) vel), o); }
-void PluginSynthImpl::noteOff (int note, int o)            { midi.addEvent (juce::MidiMessage::noteOff (1, note), o); }
-void PluginSynthImpl::allNotesOff (int o)                  { midi.addEvent (juce::MidiMessage::allNotesOff (1), o); midi.addEvent (juce::MidiMessage::pitchWheel (1, 8192), o); }
-void PluginSynthImpl::pitchBend (int v, int o)             { midi.addEvent (juce::MidiMessage::pitchWheel (1, v), o); }
-void PluginSynthImpl::controller (int cc, int v, int o)    { midi.addEvent (juce::MidiMessage::controllerEvent (1, cc, v), o); }
+// (PR-AUD-009) events go into a fixed queue (EventQueue.h: no allocation, releases kept when full - an older note-on
+// gives way) and are copied into the MidiBuffer, made big enough for a full queue in the constructor, at render
+void PluginSynthImpl::add (int offset, uint8_t a, uint8_t b, uint8_t c, int len)
+{
+    RawMidi m; m.offset = std::max (0, offset); m.data[0] = a; m.data[1] = b; m.data[2] = c; m.len = (uint8_t) len;
+    queue.push_back (m);
+}
+void PluginSynthImpl::noteOn (int note, int vel, int o)    { add (o, 0x90, (uint8_t) (note & 0x7F), (uint8_t) (vel & 0x7F), 3); }
+void PluginSynthImpl::noteOff (int note, int o)            { add (o, 0x80, (uint8_t) (note & 0x7F), 0, 3); }
+void PluginSynthImpl::allNotesOff (int o)                  { add (o, 0xB0, 123, 0, 3); add (o, 0xE0, 0, 64, 3); }   // (+ the bend back to centre)
+void PluginSynthImpl::pitchBend (int v, int o)             { add (o, 0xE0, (uint8_t) (v & 0x7F), (uint8_t) ((v >> 7) & 0x7F), 3); }
+void PluginSynthImpl::controller (int cc, int v, int o)    { add (o, 0xB0, (uint8_t) (cc & 0x7F), (uint8_t) (v & 0x7F), 3); }
 
 void PluginSynthImpl::setParameter (int index, float v)
 {
@@ -112,8 +120,13 @@ void PluginSynthImpl::render (float* left, float* right, int n)
     n = std::min (n, buffer.getNumSamples());
     buffer.clear();
     juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), n);
-    plugin->processBlock (view, midi);
     midi.clear();
+    queue.sortByOffset();
+    size_t used = 0;
+    while (used < queue.size() && queue[used].offset < n) { const auto& e = queue[used++]; midi.addEvent (e.data, e.len, e.offset); }
+    queue.erase (queue.begin(), queue.begin() + used);
+    for (auto& e : queue) e.offset -= n;   // (later ones: the next block's)
+    plugin->processBlock (view, midi);
     const int outs = plugin->getTotalNumOutputChannels();
     std::copy_n (view.getReadPointer (0), n, left);
     std::copy_n (view.getReadPointer (outs >= 2 ? 1 : 0), n, right);
@@ -244,8 +257,9 @@ public:
             }
         }
         host.scanning = false;
-        juce::MessageManager::callAsync ([h = &host]
+        juce::MessageManager::callAsync ([h = &host, a = host.alive]
         {
+            if (! a->load()) return;   // (PR-AUD-023: the host went while this waited)
             h->saveList();
             const int bad = h->failedFiles().size();
             { const juce::ScopedLock sl (h->statusLock);
@@ -267,6 +281,7 @@ PluginHost::PluginHost()
 
 PluginHost::~PluginHost()
 {
+    alive->store (false);   // (PR-AUD-023: background completions still queued now do nothing)
     if (scanThread != nullptr) scanThread->stopThread (4000);
     closeAllEditors();
 }
@@ -450,7 +465,12 @@ std::unique_ptr<Effect> PluginHost::create (int slotIndex, const FxSlot& slot, d
     if (! findDescription (key, desc)) { fail (key, "NOT INSTALLED ON THIS COMPUTER"); return nullptr; }
     juce::String err;
     auto inst = formats.createPluginInstance (desc, sampleRate, maxBlock, err);
-    if (inst != nullptr) { errors.erase (key); return wrap (std::move (inst), slot, sampleRate); }
+    if (inst != nullptr)
+    {
+        errors.erase (key);
+        if (slotIndex >= 0) { ++asyncGeneration[slotIndex]; asyncPending.erase (slotIndex); }   // (an older background load for this slot is now stale)
+        return wrap (std::move (inst), slot, sampleRate);
+    }
 
     // some plug-ins (e.g. AUv3) only load in the background: start that, report when ready
     if (slotIndex >= 0 && juce::MessageManager::getInstance()->isThisTheMessageThread())
@@ -459,9 +479,14 @@ std::unique_ptr<Effect> PluginHost::create (int slotIndex, const FxSlot& slot, d
         {
             asyncPending[slotIndex] = key;
             errors[key] = "LOADING...";
+            const uint32_t gen = ++asyncGeneration[slotIndex];
             formats.createPluginInstanceAsync (desc, sampleRate, maxBlock,
-                [this, slotIndex, key] (std::unique_ptr<juce::AudioPluginInstance> p, const juce::String& e)
+                [this, a = alive, gen, slotIndex, key] (std::unique_ptr<juce::AudioPluginInstance> p, const juce::String& e)
                 {
+                    // (PR-AUD-023) the host is gone (`this` would be freed memory), or a newer request replaced this one:
+                    // the plug-in is just let go
+                    if (! a->load()) return;
+                    if (asyncGeneration[slotIndex] != gen) { ++staleAsyncLoads; return; }
                     asyncPending.erase (slotIndex);
                     if (p == nullptr) { errors[key] = e.isNotEmpty() ? e.toUpperCase() : juce::String ("COULDN'T LOAD"); return; }
                     errors.erase (key);

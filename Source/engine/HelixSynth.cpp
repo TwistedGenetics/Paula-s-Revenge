@@ -13,6 +13,11 @@
 #include <cmath>
 #include <deque>
 #include <mutex>
+#include <chrono>
+#include <limits>
+#include <atomic>
+#include <condition_variable>
+#include <thread>
 
 namespace prv
 {
@@ -208,6 +213,11 @@ const char* helixPresetName (int i)
 }
 std::vector<float> helixPreset (int i) { return valuesOf (i, table()); }
 
+// (PR-AUD-027) Wavetable loads are asked for off the audio thread. The audio thread (setParameter from automation,
+// update() from Player::updateSynths) only writes what it wants into atomics and a try-locked mailbox; one shared
+// dispatcher thread passes the requests to the table library (whose queue takes a mutex and makes strings). Retired
+// tables are no longer freed here at all: the library's worker frees them as it installs the next table (Engine::setTable)
+// - which also ends the audio thread and that worker both popping the engine's single-consumer retired queue (NEW-004).
 struct HelixSynth::Impl
 {
     helix::Engine engine;
@@ -217,14 +227,60 @@ struct HelixSynth::Impl
     BuiltinStateCache stateCache;   // (NEW-001)
     int presetNow = -1;
     int tableNow[2] { -1, -1 };
-    // (v1.01) your own wavetables: "path:<wav>" or "dir:<folder of single cycles>" in place of OSC A / B's built-in one
-    std::string userId[2], userNow[2];
     helix::Transport transport;
-    Impl() { library = std::make_unique<helix::TableLibrary> (engine); transport.valid = true; transport.playing = true; }
 
+    // ---- the mailbox (audio thread writes, the dispatcher reads)
+    std::atomic<int> wantIndex[2] { -1, -1 };     // the built-in table each oscillator should have
+    std::mutex boxLock;                           // (the audio thread only ever try_locks it)
+    std::vector<uint8_t> box;                     // the instrument's settings, for its own-table ids
+    std::atomic<uint32_t> boxSerial { 0 };
+    bool boxPending = false;                      // (audio thread: the settings couldn't be posted yet)
+    // ---- the dispatcher's own
+    uint32_t boxSeen = 0;
+    std::vector<uint8_t> boxCopy;
+    std::string userWant[2], userAsked[2];
+    int indexAsked[2] { std::numeric_limits<int>::min(), std::numeric_limits<int>::min() };
+
+    Impl();
+    ~Impl();
     void push (int offset, uint8_t a, uint8_t b, uint8_t c)
     {
         events.push_back (helix::MidiMsg::make (std::max (0, offset), a, b, c));
+    }
+    // (audio thread) the settings, for the dispatcher to read the own-table ids from; never waits
+    void post (const std::vector<uint8_t>& state)
+    {
+        std::unique_lock<std::mutex> l (boxLock, std::try_to_lock);
+        if (! l.owns_lock()) { boxPending = true; return; }
+        box.assign (state.begin(), state.end());   // (within the room made in the constructor)
+        boxSerial.fetch_add (1, std::memory_order_release);
+        boxPending = false;
+    }
+    // (dispatcher thread) pass on what the audio thread asked for
+    void service()
+    {
+        const uint32_t serial = boxSerial.load (std::memory_order_acquire);
+        if (serial != boxSeen)
+        {
+            { std::lock_guard<std::mutex> l (boxLock); boxCopy = box; }
+            boxSeen = serial;
+            for (int s = 0; s < 2; ++s) userWant[s] = builtinTextFrom (boxCopy, s == 0 ? kHelixTableA : kHelixTableB);
+        }
+        for (int s = 0; s < 2; ++s)
+        {
+            if (! userWant[s].empty())
+            {
+                if (userWant[s] != userAsked[s]) { library->requestLoadId (s, userWant[s]); userAsked[s] = userWant[s]; indexAsked[s] = std::numeric_limits<int>::min(); }
+                continue;
+            }
+            const int w = wantIndex[s].load (std::memory_order_acquire);
+            if (w >= 0 && (w != indexAsked[s] || ! userAsked[s].empty()))   // (a table of your own let go: the built-in one goes back in)
+            {
+                library->requestLoad (s, w);
+                indexAsked[s] = w;
+                userAsked[s].clear();
+            }
+        }
     }
     void apply()
     {
@@ -233,22 +289,14 @@ struct HelixSynth::Impl
         const int preset = (int) std::lround (values[0]);
         if (preset != presetNow)
         {
-            // another preset under it: everything it has (matrix, effects, tables), then the page's controls over it
+            // another preset under it: everything it has (matrix, effects; its parameters are atomics), then the page's
+            // controls over it. Its tables come from the page's table settings below (the library isn't touched here)
             const auto& fp = helix::factoryPresets();
-            if (! fp.empty()) helix::applyPreset (fp[(size_t) std::clamp (preset, 0, (int) fp.size() - 1)], engine, library.get());
+            if (! fp.empty()) helix::applyPreset (fp[(size_t) std::clamp (preset, 0, (int) fp.size() - 1)], engine, nullptr);
             presetNow = preset;
-            applied.assign (t.params.size(), std::numeric_limits<float>::quiet_NaN());
-            for (int s = 0; s < 2; ++s) { tableNow[s] = -1; userNow[s].clear(); }
+            std::fill (applied.begin(), applied.end(), std::numeric_limits<float>::quiet_NaN());
+            for (int s = 0; s < 2; ++s) tableNow[s] = -1;
         }
-        // a table of your own let go: the built-in one goes back in
-        for (int s = 0; s < 2; ++s)
-            if (userId[s].empty() && ! userNow[s].empty())
-            {
-                userNow[s].clear();
-                tableNow[s] = -1;
-                for (size_t i = 1; i < t.params.size(); ++i)
-                    if (t.helixIndex[i] == (s == 0 ? helix::P_A_TABLE : helix::P_B_TABLE)) applied[i] = std::numeric_limits<float>::quiet_NaN();
-            }
         for (size_t i = 1; i < t.params.size(); ++i)
         {
             if (applied[i] == values[i]) continue;
@@ -261,27 +309,60 @@ struct HelixSynth::Impl
                 {
                     tableNow[s] = idx;
                     engine.params().set (hi, (float) idx);
-                    engine.collectGarbage();   // (the table it had before goes, now and then)
-                    if (userId[s].empty()) library->requestLoad (s, idx);
+                    wantIndex[s].store (idx, std::memory_order_release);   // (the dispatcher asks the library)
                 }
                 continue;
             }
             engine.params().set (hi, toHelix (t.params[i], hi, values[i]));
         }
-        for (int s = 0; s < 2; ++s)
-            if (! userId[s].empty() && userId[s] != userNow[s])
-            {
-                userNow[s] = userId[s];
-                engine.collectGarbage();
-                library->requestLoadId (s, userId[s]);
-            }
     }
 };
+
+namespace
+{
+    // one thread for every HELIX: every 5 ms it passes each one's table requests on
+    struct HelixDispatcher
+    {
+        std::mutex m;
+        std::condition_variable cv;
+        std::vector<HelixSynth::Impl*> list;
+        std::thread t;
+        HelixDispatcher() : t ([this] { run(); }) { t.detach(); }   // (lives as long as the program; never freed)
+        void run()
+        {
+            std::unique_lock<std::mutex> l (m);
+            for (;;)
+            {
+                cv.wait_for (l, std::chrono::milliseconds (5));
+                for (auto* i : list) i->service();
+            }
+        }
+        static HelixDispatcher& get() { static auto* d = new HelixDispatcher(); return *d; }
+    };
+}
+
+HelixSynth::Impl::Impl()
+{
+    library = std::make_unique<helix::TableLibrary> (engine);
+    transport.valid = true; transport.playing = true;
+    box.reserve (8192); boxCopy.reserve (8192);
+    auto& d = HelixDispatcher::get();
+    std::lock_guard<std::mutex> l (d.m);
+    d.list.push_back (this);
+}
+
+HelixSynth::Impl::~Impl()
+{
+    auto& d = HelixDispatcher::get();
+    std::lock_guard<std::mutex> l (d.m);   // (waits for a pass in progress: it never touches this one again)
+    d.list.erase (std::remove (d.list.begin(), d.list.end(), this), d.list.end());
+}
 
 HelixSynth::HelixSynth() : d (std::make_unique<Impl>())
 {
     for (const auto& q : helixParams()) d->values.push_back (q.def);
     d->base = d->values;
+    d->applied.assign (d->values.size(), std::numeric_limits<float>::quiet_NaN());
     d->apply();
 }
 
@@ -321,9 +402,9 @@ void HelixSynth::setValues (const std::vector<float>& v)
 
 void HelixSynth::update (const Instrument& in)
 {
+    if (d->boxPending) d->post (in.pluginState);   // (a try that missed last time)
     if (! d->stateCache.changed (in)) return;   // (NEW-001)
-    d->userId[0] = builtinText (in, kHelixTableA);
-    d->userId[1] = builtinText (in, kHelixTableB);
+    d->post (in.pluginState);   // (PR-AUD-027: the own-table ids are read by the dispatcher, not here)
     setValues (d->stateCache.values());
 }
 
@@ -342,7 +423,12 @@ void HelixSynth::render (float* left, float* right, int n)
 }
 
 int HelixSynth::activeVoices() const { return d->engine.activeVoices(); }
-void HelixSynth::waitTables() { d->library->waitIdle(); }
+void HelixSynth::waitTables()
+{
+    // (tests, and the page before drawing a table) the requests passed on now, then the library finished with them
+    { auto& disp = HelixDispatcher::get(); std::lock_guard<std::mutex> l (disp.m); d->service(); }
+    d->library->waitIdle();
+}
 } // namespace prv
 
 namespace prv

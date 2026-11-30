@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **3**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **4**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 9 |
-| CONFIRMED | 55 |
+| CONFIRMED | 56 |
 | CONFIRMED-MEASURE | 49 |
 | NEEDS-RUNTIME | 3 |
 | NOT-REPRODUCED | 3 |
@@ -15,8 +15,8 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **3**.
 
 | Status | Count |
 |---|---|
-| FIXED | 22 |
-| OPEN | 102 |
+| FIXED | 28 |
+| OPEN | 97 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -32,7 +32,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-006](#pr-aud-006) | Acid stable sort | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-007](#pr-aud-007) | Lazy FIR initialization | M | PARTIAL | G2 | FIXED |
 | [PR-AUD-008](#pr-aud-008) | Latency clamping | M | CONFIRMED | G3 | OPEN |
-| [PR-AUD-009](#pr-aud-009) | External MIDI buffer growth | M | CONFIRMED | G2 | OPEN |
+| [PR-AUD-009](#pr-aud-009) | External MIDI buffer growth | M | CONFIRMED | G2 | FIXED |
 | [PR-AUD-010](#pr-aud-010) | Shared MIDI infrastructure | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-011](#pr-aud-011) | Studio FIR shift-register cost | M | CONFIRMED-MEASURE | G5 | OPEN |
 | [PR-AUD-012](#pr-aud-012) | PhatCrusher latency reporting | H | CONFIRMED | G3 | OPEN |
@@ -46,11 +46,11 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-020](#pr-aud-020) | Plugin bus negotiation | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-021](#pr-aud-021) | Oversized plugin instrument block | H | NOT-REPRODUCED | G3 | OPEN |
 | [PR-AUD-022](#pr-aud-022) | Hosted transport block offset | H | CONFIRMED | G3 | OPEN |
-| [PR-AUD-023](#pr-aud-023) | Async plugin load lifetime | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-023](#pr-aud-023) | Async plugin load lifetime | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-024](#pr-aud-024) | Bounce tail truncation | M | CONFIRMED | G3 | OPEN |
 | [PR-AUD-025](#pr-aud-025) | Offline latency alignment | H | PARTIAL | G3 | OPEN |
 | [PR-AUD-026](#pr-aud-026) | Crafty buffered event latency | H | CONFIRMED | G3 | OPEN |
-| [PR-AUD-027](#pr-aud-027) | Helix wavetable lifecycle | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-027](#pr-aud-027) | Helix wavetable lifecycle | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-028](#pr-aud-028) | Helix playing flag | M | CONFIRMED | G3 | OPEN |
 | [PR-AUD-029](#pr-aud-029) | Granular static scale vectors | M | CONFIRMED | G2 | FIXED |
 | [PR-AUD-030](#pr-aud-030) | Drum event ordering | H | NOT-REPRODUCED | G2 | FIXED |
@@ -118,10 +118,10 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-SW-003](#pr-sw-003) | Floating-point deserialization | H | CONFIRMED | G2 | FIXED |
 | [PR-SW-004](#pr-sw-004) | Autosave success reporting | H | CONFIRMED | G2 | FIXED |
 | [PR-SW-005](#pr-sw-005) | Unlocked project snapshot | H | NEEDS-RUNTIME | G2 | OPEN |
-| [PR-SW-006](#pr-sw-006) | Radio worker lifetime | H | CONFIRMED | G2 | OPEN |
+| [PR-SW-006](#pr-sw-006) | Radio worker lifetime | H | CONFIRMED | G2 | FIXED |
 | [PR-SW-007](#pr-sw-007) | Crafty shared scratch | H | CONFIRMED | G2 | OPEN |
 | [PR-QA-001](#pr-qa-001) | Aliasing reference convergence | H | CONFIRMED | G1 | OPEN |
-| [PR-QA-002](#pr-qa-002) | Performance diagnostics | H | CONFIRMED | G1 | OPEN |
+| [PR-QA-002](#pr-qa-002) | Performance diagnostics | H | CONFIRMED | G1 | FIXED |
 | [PR-QA-003](#pr-qa-003) | Aliasing coverage | H | CONFIRMED | G4 | OPEN |
 | [PR-QA-004](#pr-qa-004) | Always-passing assertion | H | CONFIRMED | G1 | FIXED |
 | [PR-QA-005](#pr-qa-005) | Measurement export errors | H | CONFIRMED | G1 | FIXED |
@@ -148,6 +148,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [NEW-001](#new-001) | Synth update() allocates on the audio thread | H | CONFIRMED | G2 | FIXED |
 | [NEW-002](#new-002) | Second always-true assertion | H | CONFIRMED | G1 | FIXED |
 | [NEW-003](#new-003) | One NaN/Inf sample permanently poisons most effects | H | CONFIRMED | G2 | FIXED |
+| [NEW-004](#new-004) | Helix's retired-table queue had two consumers | H | CONFIRMED | G2 | FIXED |
 
 ## PR-AUD-001
 
@@ -155,7 +156,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 - **Location (verified):** `Source/PluginProcessor.cpp:479 processBlock (juce::SpinLock held for the whole render)`
 - **Evidence:** processBlock takes `lock` (SpinLock) before rendering and holds it to the end of the block; every GUI edit (withLock) and replaceSong/getStateInformation take the same lock, so a long message-thread hold spins the audio thread. Diagnostics already times the wait (lockAsked/lockGot) but only reports waits above its threshold (see QA-002).
-- **Plan:** Step 1 (G2): measure - lock-wait histogram in the lab's stress mode. Step 2: move the long holders off the lock (AUD-016 serialization, AUD-018 replacement, AUD-017 recorder). Step 3: try-lock in processBlock with a defined fallback (render silence-safe continuation of the last state is NOT acceptable for a tracker; instead keep the lock but bound every holder to O(edit)). A full immutable-snapshot architecture is the long-term option (PERF-016 prerequisite), not attempted in one change.
+- **Plan:** PROGRESS (batch 6): measurement in place (PR-QA-002); the long holders found by a scan of all ~300 withLock bodies were moved out: copying every instrument for sample export, copying blocks for chord conversion, running transient detection for AUTO SLICE, copying the sample for STRETCH, and freeing the old sample (SAMPLE BROWSER into GRANULAR / PAD, BOUNCE, RESAMPLE) - all now outside the lock (copies/compute before, frees after, swaps inside). Remaining: field data from the new hold report. Step 1 (G2): measure - lock-wait histogram in the lab's stress mode. Step 2: move the long holders off the lock (AUD-016 serialization, AUD-018 replacement, AUD-017 recorder). Step 3: try-lock in processBlock with a defined fallback (render silence-safe continuation of the last state is NOT acceptable for a tracker; instead keep the lock but bound every holder to O(edit)). A full immutable-snapshot architecture is the long-term option (PERF-016 prerequisite), not attempted in one change.
 
 ## PR-AUD-002
 
@@ -220,11 +221,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-009
 
-**External MIDI buffer growth** · priority M · CONFIRMED · gate G2 · **OPEN**
+**External MIDI buffer growth** · priority M · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/PluginHost.cpp:88 PluginSynthImpl (midi.ensureSize(8192)); addEvent`
 - **Evidence:** juce::MidiBuffer::addEvent grows its storage when 8192 bytes are exceeded within one block (dense CC automation + chords) - an audio-thread allocation.
 - **Plan:** Check remaining space before addEvent; past the bound keep note-offs/all-notes-off (priority) and count drops in diagnostics.
+- **Fix:** A hosted plug-in instrument's events go into a fixed EventQueue<RawMidi, 1024> (release priority, as the built-in synths) and are copied into a MidiBuffer sized for a full queue in the constructor; events past the block wait for the next one. ProcessorTest with a stand-in plug-in, 1500 note-ons + 1500 note-offs in one block: snapshot - heap grew 15,408 bytes in the block and a note queued at 600 reached the plug-in at position 600 of a 512 block; now - 0 bytes, 1024 events delivered, 0 notes left on, the note arrives in the next block at 88. Trade-off: past 1024 events in one block, note-ons are dropped (counted) rather than allocating.
 
 ## PR-AUD-010
 
@@ -336,11 +338,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-023
 
-**Async plugin load lifetime** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Async plugin load lifetime** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/PluginHost.cpp:460-467`
 - **Evidence:** createPluginInstanceAsync completion captures raw `this`; if the PluginHost is destroyed (app quit, editor rebuilt) before an AUv3 finishes loading, the callback writes into freed memory. A stale completion for a superseded request is only filtered at consumption.
 - **Plan:** Shared alive-token (weak_ptr / shared_ptr<atomic<bool>>) + generation id per slot; drop completions that are stale or after destruction.
+- **Fix:** Background plug-in loads: completions capture a shared `alive` flag (false once the PluginHost is destroyed) and a per-slot generation (bumped by each new request and by a synchronous load), so a late or superseded completion does nothing; the scan thread's completion is guarded the same way. Review-only: exercising createPluginInstanceAsync needs a real AUv3; counted in staleAsyncLoads.
 
 ## PR-AUD-024
 
@@ -368,11 +371,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-027
 
-**Helix wavetable lifecycle** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Helix wavetable lifecycle** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/HelixSynth.cpp:263-275 apply()`
 - **Evidence:** apply() is reached from setParameter (automation, Player.cpp:282 on the audio thread) and update() (Player::updateSynths, audio thread): it calls engine.collectGarbage() (frees retired tables) and library->requestLoad (mutex + vector + std::string) on the audio thread.
 - **Plan:** Audio thread only marks the wanted table; a message-thread timer issues requestLoad and collectGarbage. Test: automate the table index during playback with allocation/lock instrumentation.
+- **Fix:** The audio thread no longer asks the table library for anything: table settings go into atomics, the instrument's settings into a try-locked mailbox; one shared dispatcher thread passes the requests on every 5 ms; retired tables are freed by the library worker (Engine::setTable). waitTables() flushes the dispatcher first. Lab (new: frees counted too, automation of every parameter, 3 passes): snapshot HELIX freed memory 18 times on the audio thread while automated; now 0 allocations, 0 frees. Own-table tests (engine `helix` group) pass. Also NEW-004.
 
 ## PR-AUD-028
 
@@ -919,11 +923,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-SW-006
 
-**Radio worker lifetime** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Radio worker lifetime** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/RadioHost.cpp:171-175 ~RadioDirectory, 236-243 run`
 - **Evidence:** Workers capture `this`; the destructor waits at most 2 s, then frees the object while a stalled HTTP fetch still runs and later touches `cs`, `servers`, `lastGood`.
 - **Plan:** Workers hold a shared_ptr to the state they use (not `this`); destructor cancels; nothing touches freed memory. ASan test with a stalled fetch.
+- **Fix:** The radio directory's background fetches hold a shared State (servers, lock, last server, alive, running) and a shared_ptr to the network (RadioNetSwitch::inner is shared) instead of `this`; a fetch stops trying servers once the directory has gone. ProcessorTest: a network that hangs 3 s; the directory and the network switch are destroyed while the fetch is stuck; the fetch completes later touching only what it owns (1 request, then it stops). (A sanitizer build would show the snapshot's use-after-free; not run yet.)
 
 ## PR-SW-007
 
@@ -943,11 +948,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-QA-002
 
-**Performance diagnostics** · priority H · CONFIRMED · gate G1 · **OPEN**
+**Performance diagnostics** · priority H · CONFIRMED · gate G1 · **FIXED**
 
 - **Location (verified):** `Source/Diagnostics.cpp`
 - **Evidence:** Block time and lock wait are recorded, but no percentiles; lock waits below the report threshold disappear; no allocation counts.
 - **Plan:** Lab benchmark mode: per-block times, p50/p95/p99/p99.9, deadline misses, allocations (operator new hook in the test binary).
+- **Fix:** Partly (the lock): Diagnostics counts every audio-thread wait for the song lock in a histogram (<0.01, 0.05, 0.1, 0.25, 0.5, 1, 5 ms, longer) - previously only waits over 1 ms - and records every withLock hold over 0.5 ms with its caller's file:line (std::source_location), both in the diagnostics report. ProcessorTest: 20 blocks -> 20 histogram entries; a 3 ms hold is recorded at its exact line. Block-time percentiles and allocation counts are in the DSP lab (rt); per-processor CPU in the app is still open.
 
 ## PR-QA-003
 
@@ -1162,3 +1168,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 - **Evidence:** Measured (DSP lab `numeric`): after one NaN input sample, 19 of 25 built-in effects output NaN for the rest of the run (never recover); 14 of 25 after one +Inf. Sources of such a sample: a hosted plug-in, an unstable modulation, a bad file. Combined with PR-AUD-015 (no containment), one bad sample can silence a track or the master until the song is reloaded.
 - **Plan:** Contain at the insert boundary: the mixer checks each slot's output block, replaces non-finite samples with 0 and resets that effect (its state is gone anyway); the same at plug-in boundaries and the final output. Test: lab `numeric` -> every effect recovers within one block.
 - **Fix:** Numeric.h containNonFinite (bit test: safe under any FP flags). MixerEngine::runInserts contains the input of every insert chain and the output of every effect; an effect that produces NaN/Inf is reset and counted (nonFiniteEvents). Test (engine `audit`): every built-in effect on a track insert, one NaN then one Inf in the input: output always finite and still sounding 300 blocks later (before: lab baseline, 19/25 effects NaN for good).
+
+## NEW-004
+
+**Helix's retired-table queue had two consumers** · priority H · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/engine/HelixSynth.cpp apply() and third_party/helix-core/src/Engine.cpp setTable()`
+- **Evidence:** Engine::retired_ is a single-consumer queue, but collectGarbage() (its consumer) was called both by HelixSynth::apply() on the audio thread and by Engine::setTable() on the table library's worker thread - two threads popping it concurrently.
+- **Plan:** Only the library worker collects (via setTable); HelixSynth no longer calls collectGarbage.
+- **Fix:** Fixed with PR-AUD-027: collectGarbage is no longer called from HelixSynth.

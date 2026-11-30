@@ -297,6 +297,8 @@ def gate(lab_bin, d):
     for r in load_json(d, "rt.json"):
         if r["alloc_steady"] != 0: fails.append(f"PR-AUD-010: {r['kind']} {r['name']} allocates in steady state ({r['alloc_steady']})")
         if r["alloc_param_edit"] != 0: fails.append(f"NEW-001: {r['kind']} {r['name']} allocates on a settings change ({r['alloc_param_edit']})")
+        if r.get("free_automation", 0) != 0: fails.append(f"PR-AUD-027: {r['kind']} {r['name']} frees memory when automated ({r['free_automation']})")
+        if r.get("alloc_automation", 0) != 0: fails.append(f"PR-AUD-027: {r['kind']} {r['name']} allocates when automated ({r['alloc_automation']})")
     ev = load_json(d, "events.json")
     ctrl = {r["synth"]: r["peak_after_4s"] for r in ev if r["events_each_way"] == 64}
     for r in ev:

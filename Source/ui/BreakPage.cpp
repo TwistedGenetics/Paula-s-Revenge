@@ -141,10 +141,13 @@ void BreakPage::sliceAuto()
     if (! in.hasData()) { status ("NO SAMPLE IN INSTRUMENT " + hex2 (ins + 1)); return; }
     proc.history.instrument (ins, "BREAK: AUTO SLICE");
     int n = 0;
+    // (PR-AUD-001) the detection runs here (it reads the song, which only this thread changes); only the result is swapped
+    // in under the lock - it used to run with the audio waiting
+    auto found = detectSlices (in.data, in.dataR, in.rate > 0 ? in.rate : kAmigaC3Rate, sens / 100.0f, 64);
     proc.withLock ([&]
     {
         auto& w = proc.song.instruments[(size_t) ins];
-        w.slices = detectSlices (w.data, w.dataR, w.rate > 0 ? w.rate : kAmigaC3Rate, sens / 100.0f, 64);
+        std::swap (w.slices, found);
         w.sliceKeys = true;
         n = w.numSlices();
     });

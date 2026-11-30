@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include "engine/Effects.h"
 #include "engine/PluginSynth.h"
+#include "engine/EventQueue.h"
 
 namespace prv { constexpr const char* kChoppageKey = "BUILTIN:CHOPPAGE"; }   // (v1.01) CHOPPAGE: hosted like a plug-in, built in
 
@@ -79,6 +80,14 @@ private:
     HostPlayHead* playHead = nullptr;
     juce::AudioBuffer<float> buffer;
     juce::MidiBuffer midi;
+    // (PR-AUD-009) the events queued for the next render: fixed capacity, release priority (EventQueue.h)
+    struct RawMidi { int offset = 0; uint8_t data[3] {}; uint8_t len = 3; };
+    using RawQueue = EventQueue<RawMidi, 1024>;
+    RawQueue queue;
+    void add (int offset, uint8_t a, uint8_t b, uint8_t c, int len);
+public:
+    uint32_t droppedMidi() const { return queue.dropped(); }   // (diagnostics, tests)
+private:
     int blockSize = 512;
 };
 
@@ -156,6 +165,13 @@ private:
     std::map<std::string, juce::String> errors;
     std::map<int, std::unique_ptr<juce::AudioPluginInstance>> asyncReady;   // slot -> loaded in the background
     std::map<int, std::string> asyncPending;                                 // slot -> key being loaded
+    // (PR-AUD-023) a background load finishes on the message thread, maybe after this host has gone or the slot has
+    // asked for something else: completions check `alive` (false once the host is destroyed) and their generation
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
+    std::map<int, uint32_t> asyncGeneration;                                 // slot -> the newest request's number
+public:
+    uint32_t staleAsyncLoads = 0;   // (diagnostics, tests) completions dropped as stale or late
+private:
     struct Window;
     std::map<juce::AudioPluginInstance*, std::unique_ptr<Window>> windows;
     std::unique_ptr<Effect> wrap (std::unique_ptr<juce::AudioPluginInstance>, const FxSlot&, double sampleRate);

@@ -8,7 +8,7 @@
    "location": "Source/PluginProcessor.cpp:479 processBlock (juce::SpinLock held for the whole render)",
    "disposition": "CONFIRMED",
    "evidence": "processBlock takes `lock` (SpinLock) before rendering and holds it to the end of the block; every GUI edit (withLock) and replaceSong/getStateInformation take the same lock, so a long message-thread hold spins the audio thread. Diagnostics already times the wait (lockAsked/lockGot) but only reports waits above its threshold (see QA-002).",
-   "plan": "Step 1 (G2): measure - lock-wait histogram in the lab's stress mode. Step 2: move the long holders off the lock (AUD-016 serialization, AUD-018 replacement, AUD-017 recorder). Step 3: try-lock in processBlock with a defined fallback (render silence-safe continuation of the last state is NOT acceptable for a tracker; instead keep the lock but bound every holder to O(edit)). A full immutable-snapshot architecture is the long-term option (PERF-016 prerequisite), not attempted in one change.",
+   "plan": "PROGRESS (batch 6): measurement in place (PR-QA-002); the long holders found by a scan of all ~300 withLock bodies were moved out: copying every instrument for sample export, copying blocks for chord conversion, running transient detection for AUTO SLICE, copying the sample for STRETCH, and freeing the old sample (SAMPLE BROWSER into GRANULAR / PAD, BOUNCE, RESAMPLE) - all now outside the lock (copies/compute before, frees after, swaps inside). Remaining: field data from the new hold report. Step 1 (G2): measure - lock-wait histogram in the lab's stress mode. Step 2: move the long holders off the lock (AUD-016 serialization, AUD-018 replacement, AUD-017 recorder). Step 3: try-lock in processBlock with a defined fallback (render silence-safe continuation of the last state is NOT acceptable for a tracker; instead keep the lock but bound every holder to O(edit)). A full immutable-snapshot architecture is the long-term option (PERF-016 prerequisite), not attempted in one change.",
    "gate": "G2",
    "status": "OPEN",
    "fix": ""
@@ -106,8 +106,8 @@
    "evidence": "juce::MidiBuffer::addEvent grows its storage when 8192 bytes are exceeded within one block (dense CC automation + chords) - an audio-thread allocation.",
    "plan": "Check remaining space before addEvent; past the bound keep note-offs/all-notes-off (priority) and count drops in diagnostics.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "A hosted plug-in instrument's events go into a fixed EventQueue<RawMidi, 1024> (release priority, as the built-in synths) and are copied into a MidiBuffer sized for a full queue in the constructor; events past the block wait for the next one. ProcessorTest with a stand-in plug-in, 1500 note-ons + 1500 note-offs in one block: snapshot - heap grew 15,408 bytes in the block and a note queued at 600 reached the plug-in at position 600 of a 512 block; now - 0 bytes, 1024 events delivered, 0 notes left on, the note arrives in the next block at 88. Trade-off: past 1024 events in one block, note-ons are dropped (counted) rather than allocating."
   },
   {
    "id": "PR-AUD-010",
@@ -274,8 +274,8 @@
    "evidence": "createPluginInstanceAsync completion captures raw `this`; if the PluginHost is destroyed (app quit, editor rebuilt) before an AUv3 finishes loading, the callback writes into freed memory. A stale completion for a superseded request is only filtered at consumption.",
    "plan": "Shared alive-token (weak_ptr / shared_ptr<atomic<bool>>) + generation id per slot; drop completions that are stale or after destruction.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Background plug-in loads: completions capture a shared `alive` flag (false once the PluginHost is destroyed) and a per-slot generation (bumped by each new request and by a synchronous load), so a late or superseded completion does nothing; the scan thread's completion is guarded the same way. Review-only: exercising createPluginInstanceAsync needs a real AUv3; counted in staleAsyncLoads."
   },
   {
    "id": "PR-AUD-024",
@@ -322,8 +322,8 @@
    "evidence": "apply() is reached from setParameter (automation, Player.cpp:282 on the audio thread) and update() (Player::updateSynths, audio thread): it calls engine.collectGarbage() (frees retired tables) and library->requestLoad (mutex + vector + std::string) on the audio thread.",
    "plan": "Audio thread only marks the wanted table; a message-thread timer issues requestLoad and collectGarbage. Test: automate the table index during playback with allocation/lock instrumentation.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "The audio thread no longer asks the table library for anything: table settings go into atomics, the instrument's settings into a try-locked mailbox; one shared dispatcher thread passes the requests on every 5 ms; retired tables are freed by the library worker (Engine::setTable). waitTables() flushes the dispatcher first. Lab (new: frees counted too, automation of every parameter, 3 passes): snapshot HELIX freed memory 18 times on the audio thread while automated; now 0 allocations, 0 frees. Own-table tests (engine `helix` group) pass. Also NEW-004."
   },
   {
    "id": "PR-AUD-028",
@@ -1138,8 +1138,8 @@
    "evidence": "Workers capture `this`; the destructor waits at most 2 s, then frees the object while a stalled HTTP fetch still runs and later touches `cs`, `servers`, `lastGood`.",
    "plan": "Workers hold a shared_ptr to the state they use (not `this`); destructor cancels; nothing touches freed memory. ASan test with a stalled fetch.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "The radio directory's background fetches hold a shared State (servers, lock, last server, alive, running) and a shared_ptr to the network (RadioNetSwitch::inner is shared) instead of `this`; a fetch stops trying servers once the directory has gone. ProcessorTest: a network that hangs 3 s; the directory and the network switch are destroyed while the fetch is stuck; the fetch completes later touching only what it owns (1 request, then it stops). (A sanitizer build would show the snapshot's use-after-free; not run yet.)"
   },
   {
    "id": "PR-SW-007",
@@ -1174,8 +1174,8 @@
    "evidence": "Block time and lock wait are recorded, but no percentiles; lock waits below the report threshold disappear; no allocation counts.",
    "plan": "Lab benchmark mode: per-block times, p50/p95/p99/p99.9, deadline misses, allocations (operator new hook in the test binary).",
    "gate": "G1",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Partly (the lock): Diagnostics counts every audio-thread wait for the song lock in a histogram (<0.01, 0.05, 0.1, 0.25, 0.5, 1, 5 ms, longer) - previously only waits over 1 ms - and records every withLock hold over 0.5 ms with its caller's file:line (std::source_location), both in the diagnostics report. ProcessorTest: 20 blocks -> 20 histogram entries; a 3 ms hold is recorded at its exact line. Block-time percentiles and allocation counts are in the DSP lab (rt); per-processor CPU in the app is still open."
   },
   {
    "id": "PR-QA-003",
@@ -1488,6 +1488,18 @@
    "gate": "G2",
    "status": "FIXED",
    "fix": "Numeric.h containNonFinite (bit test: safe under any FP flags). MixerEngine::runInserts contains the input of every insert chain and the output of every effect; an effect that produces NaN/Inf is reset and counted (nonFiniteEvents). Test (engine `audit`): every built-in effect on a track insert, one NaN then one Inf in the input: output always finite and still sounding 300 blocks later (before: lab baseline, 19/25 effects NaN for good)."
+  },
+  {
+   "id": "NEW-004",
+   "title": "Helix's retired-table queue had two consumers",
+   "priority": "H",
+   "location": "Source/engine/HelixSynth.cpp apply() and third_party/helix-core/src/Engine.cpp setTable()",
+   "disposition": "CONFIRMED",
+   "evidence": "Engine::retired_ is a single-consumer queue, but collectGarbage() (its consumer) was called both by HelixSynth::apply() on the audio thread and by Engine::setTable() on the table library's worker thread - two threads popping it concurrently.",
+   "plan": "Only the library worker collects (via setTable); HelixSynth no longer calls collectGarbage.",
+   "gate": "G2",
+   "status": "FIXED",
+   "fix": "Fixed with PR-AUD-027: collectGarbage is no longer called from HelixSynth."
   }
  ]
 }

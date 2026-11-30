@@ -301,9 +301,11 @@ void writeBuiltinState (Instrument& in, const std::vector<float>& v)
     in.pluginState = std::move (s);
 }
 
-std::string builtinText (const Instrument& in, const std::string& key)
+std::string builtinText (const Instrument& in, const std::string& key) { return builtinTextFrom (in.pluginState, key); }
+
+std::string builtinTextFrom (const std::vector<uint8_t>& state, const std::string& key)
 {
-    const auto t = readTexts (in.pluginState);
+    const auto t = readTexts (state);
     const auto it = t.find (key);
     return it == t.end() ? std::string() : it->second;
 }

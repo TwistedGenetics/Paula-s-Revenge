@@ -170,11 +170,11 @@ RadioDirectory::RadioDirectory (RadioNet& n) : net (n) {}
 
 RadioDirectory::~RadioDirectory()
 {
-    alive->store (false);
-    for (int i = 0; i < 200 && running.load() > 0; ++i) juce::Thread::sleep (10);   // (let a fetch see it)
+    st->alive.store (false);
+    for (int i = 0; i < 200 && st->running.load() > 0; ++i) juce::Thread::sleep (10);   // (let a fetch see it; one that doesn't finish keeps its own state)
 }
 
-juce::String RadioDirectory::server() const { const juce::ScopedLock l (cs); return lastGood; }
+juce::String RadioDirectory::server() const { const juce::ScopedLock l (st->cs); return st->lastGood; }
 
 juce::String RadioDirectory::pathFor (Kind k, const juce::String& what)
 {
@@ -189,35 +189,38 @@ juce::String RadioDirectory::pathFor (Kind k, const juce::String& what)
     return {};
 }
 
-juce::String RadioDirectory::query (const juce::String& path, juce::String& error)
+juce::String RadioDirectory::query (const juce::String& path, juce::String& error) { return query (*st, net, path, error); }
+
+juce::String RadioDirectory::query (State& state, RadioNet& n, const juce::String& path, juce::String& error)
 {
     // the servers: the one that answered last, then the list Radio Browser gives, then a few known ones
     juce::StringArray order;
     {
-        const juce::ScopedLock l (cs);
-        if (lastGood.isNotEmpty()) order.add (lastGood);
-        if (servers.isEmpty())
+        const juce::ScopedLock l (state.cs);
+        if (state.lastGood.isNotEmpty()) order.add (state.lastGood);
+        if (state.servers.isEmpty())
         {
             juce::String e;
-            const auto list = juce::JSON::parse (net.get ("https://all.api.radio-browser.info/json/servers", e));
-            if (list.isArray()) for (const auto& s : *list.getArray()) servers.addIfNotAlreadyThere (s["name"].toString().trim());
-            servers.removeEmptyStrings();
+            const auto list = juce::JSON::parse (n.get ("https://all.api.radio-browser.info/json/servers", e));
+            if (list.isArray()) for (const auto& s : *list.getArray()) state.servers.addIfNotAlreadyThere (s["name"].toString().trim());
+            state.servers.removeEmptyStrings();
             juce::Random r;
-            for (int i = servers.size() - 1; i > 0; --i) servers.getReference (i).swapWith (servers.getReference (r.nextInt (i + 1)));
+            for (int i = state.servers.size() - 1; i > 0; --i) state.servers.getReference (i).swapWith (state.servers.getReference (r.nextInt (i + 1)));
             for (auto f : { "de1.api.radio-browser.info", "nl1.api.radio-browser.info", "at1.api.radio-browser.info",
                             "de2.api.radio-browser.info", "all.api.radio-browser.info" })
-                servers.addIfNotAlreadyThere (f);
+                state.servers.addIfNotAlreadyThere (f);
         }
-        for (auto& s : servers) order.addIfNotAlreadyThere (s);
+        for (auto& s : state.servers) order.addIfNotAlreadyThere (s);
     }
     for (auto& s : order)
     {
+        if (! state.alive.load()) { error = "STOPPED"; return {}; }   // (the directory went: stop trying)
         juce::String e;
-        const auto text = net.get ("https://" + s + path, e);
+        const auto text = n.get ("https://" + s + path, e);
         if (text.trimStart().startsWith ("[") || text.trimStart().startsWith ("{"))
         {
-            const juce::ScopedLock l (cs);
-            lastGood = s;
+            const juce::ScopedLock l (state.cs);
+            state.lastGood = s;
             return text;
         }
         error = e.isNotEmpty() ? e : juce::String ("NO ANSWER");
@@ -226,47 +229,54 @@ juce::String RadioDirectory::query (const juce::String& path, juce::String& erro
     return {};
 }
 
-void RadioDirectory::run (std::function<void()> job)
+std::shared_ptr<RadioNet> RadioDirectory::netForJobs()
 {
-    ++running;
-    juce::Thread::launch ([this, job = std::move (job), a = alive]
+    if (auto* sw = dynamic_cast<RadioNetSwitch*> (&net)) return sw->inner;   // (shared: lives as long as the job)
+    return std::shared_ptr<RadioNet> (std::shared_ptr<RadioNet> {}, &net);   // (another net: not owned - tests)
+}
+
+void RadioDirectory::run (std::function<void (const std::shared_ptr<State>&, RadioNet&)> job)
+{
+    auto state = st;
+    auto n = netForJobs();
+    ++state->running;
+    juce::Thread::launch ([state, n, job = std::move (job)]
     {
-        if (a->load()) job();
-        --running;
+        if (state->alive.load()) job (state, *n);
+        --state->running;
     });
 }
 
 void RadioDirectory::fetch (Kind k, const juce::String& what, Done done)
 {
-    auto a = alive;
-    run ([this, k, what, done = std::move (done), a]
+    run ([k, what, done = std::move (done)] (const std::shared_ptr<State>& sp, RadioNet& n)
     {
+        auto& state = *sp;
         juce::String err;
         std::vector<RadioStation> list;
-        const auto text = query (pathFor (k, what), err);
+        const auto text = query (state, n, pathFor (k, what), err);
         if (text.isNotEmpty()) list = parseStations (text);
-        if (k == Kind::Search && text.isNotEmpty() && a->load())
+        if (k == Kind::Search && text.isNotEmpty() && state.alive.load())
         {
             // a search looks in the genres too
             juce::String e2;
-            const auto byTag = parseStations (query (pathFor (Kind::Genre, what), e2));
+            const auto byTag = parseStations (query (state, n, pathFor (Kind::Genre, what), e2));
             for (auto& s : byTag) if (std::find_if (list.begin(), list.end(), [&] (const RadioStation& x) { return x.uuid == s.uuid; }) == list.end()) list.push_back (s);
             std::stable_sort (list.begin(), list.end(), [] (const RadioStation& x, const RadioStation& y) { return x.clicks > y.clicks; });
         }
-        juce::MessageManager::callAsync ([a, done, list = std::move (list), err, text]
+        juce::MessageManager::callAsync ([sp, done, list = std::move (list), err, text]
         {
-            if (a->load() && done) done (list, text.isEmpty() ? err : juce::String());
+            if (sp->alive.load() && done) done (list, text.isEmpty() ? err : juce::String());
         });
     });
 }
 
 void RadioDirectory::fetchCountries (std::function<void (juce::StringArray, juce::StringArray, juce::String)> done)
 {
-    auto a = alive;
-    run ([this, done = std::move (done), a]
+    run ([done = std::move (done)] (const std::shared_ptr<State>& sp, RadioNet& n)
     {
         juce::String err;
-        const auto text = query ("/json/countries?hidebroken=true&order=stationcount&reverse=true", err);
+        const auto text = query (*sp, n, "/json/countries?hidebroken=true&order=stationcount&reverse=true", err);
         juce::StringArray names, codes;
         const auto v = juce::JSON::parse (text);
         if (v.isArray())
@@ -281,9 +291,9 @@ void RadioDirectory::fetchCountries (std::function<void (juce::StringArray, juce
                 names.add (name.isNotEmpty() ? name : code);
                 codes.add (code);
             }
-        juce::MessageManager::callAsync ([a, done, names, codes, err, ok = v.isArray()]
+        juce::MessageManager::callAsync ([sp, done, names, codes, err, ok = v.isArray()]
         {
-            if (a->load() && done) done (names, codes, ok ? juce::String() : err);
+            if (sp->alive.load() && done) done (names, codes, ok ? juce::String() : err);
         });
     });
 }
@@ -292,7 +302,7 @@ void RadioDirectory::countClick (const RadioStation& s)
 {
     if (s.uuid.isEmpty()) return;
     const auto path = "/json/url/" + juce::URL::addEscapeChars (s.uuid, true);
-    run ([this, path] { juce::String e; query (path, e); });
+    run ([path] (const std::shared_ptr<State>& sp, RadioNet& n) { juce::String e; query (*sp, n, path, e); });
 }
 
 juce::File RadioDirectory::cacheFile() { return prefs().getFile().getSiblingFile ("RadioCache.json"); }

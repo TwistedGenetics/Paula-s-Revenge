@@ -318,7 +318,7 @@ void ChordsPage::convertLegacy()
 {
     if (! proc.song.chordsLegacy) return;
     Song copy;
-    proc.withLock ([&] { copy.blocks = proc.song.blocks; copy.sequence = proc.song.sequence; });
+    copy.blocks = proc.song.blocks; copy.sequence = proc.song.sequence;   // (PR-AUD-001: a read on the message thread needs no audio lock)
     copy.instruments = proc.song.instruments;
     copy.chords = proc.song.chords;
     copy.chordsLegacy = true;

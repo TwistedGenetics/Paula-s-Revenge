@@ -53,6 +53,7 @@ private:
 void writeBuiltinState (Instrument&, const std::vector<float>& values);   // (keeps its words, below)
 // (v1.01) a few words a built-in keeps beside its values (HELIX: its own wavetables' ids); "" = none / remove it
 std::string builtinText (const Instrument&, const std::string& key);
+std::string builtinTextFrom (const std::vector<uint8_t>& state, const std::string& key);   // (the same, from a copy of the settings)
 void setBuiltinText (Instrument&, const std::string& key, const std::string& value);
 // make an instrument a built-in synth (its sample, plug-in and MIDI / CV settings go; its name becomes the synth's)
 void makeBuiltin (Instrument&, const std::string& key);

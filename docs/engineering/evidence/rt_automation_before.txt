@@ -1,0 +1,13 @@
+rt SUB steady allocs 1500, edit allocs 7, automation allocs 0 frees 0, p99 48.2 us
+rt ACID steady allocs 1500, edit allocs 6, automation allocs 0 frees 0, p99 61.2 us
+rt REESE steady allocs 1500, edit allocs 7, automation allocs 0 frees 0, p99 101.0 us
+rt RAVE steady allocs 2248, edit allocs 7, automation allocs 0 frees 0, p99 353.6 us
+rt TG101 steady allocs 1500, edit allocs 7, automation allocs 0 frees 0, p99 55.5 us
+rt PAD steady allocs 1500, edit allocs 9, automation allocs 0 frees 0, p99 414.7 us
+rt MORPH steady allocs 1500, edit allocs 7, automation allocs 0 frees 0, p99 410.0 us
+rt ROM steady allocs 1500, edit allocs 7, automation allocs 0 frees 0, p99 27.7 us
+rt CRAFTY steady allocs 1500, edit allocs 8, automation allocs 0 frees 0, p99 31.2 us
+rt HELIX steady allocs 1500, edit allocs 8, automation allocs 0 frees 18, p99 33.0 us
+rt DRUM808 steady allocs 0, edit allocs 7, automation allocs 0 frees 0, p99 244.5 us
+rt DRUM909 steady allocs 0, edit allocs 7, automation allocs 0 frees 0, p99 273.8 us
+rt GRAIN steady allocs 1500, edit allocs 7, automation allocs 0 frees 0, p99 69.2 us

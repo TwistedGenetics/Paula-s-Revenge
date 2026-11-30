@@ -11,6 +11,8 @@
 
 #include <JuceHeader.h>
 #include <atomic>
+#include <mutex>
+#include <vector>
 
 namespace prv
 {
@@ -38,6 +40,16 @@ public:
     juce::File saveReport();                                  // on the desktop; returns the file
 
     // the counts so far (this session)
+    // (PR-AUD-001 / PR-QA-002) every wait the audio thread had for the song's lock, by length (not only the long ones),
+    // and what held it: each withLock longer than kHoldReportMs is recorded with where it was called from
+    static constexpr int kWaitBuckets = 8;                    // < 0.01, 0.05, 0.1, 0.25, 0.5, 1, 5 ms, and longer
+    static constexpr double kWaitEdges[kWaitBuckets - 1] { 0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 5.0 };
+    int64_t waitCount (int bucket) const { return bucket >= 0 && bucket < kWaitBuckets ? waitHist[bucket].load() : 0; }
+    static constexpr double kHoldReportMs = 0.5;
+    void lockHeld (const char* file, int line, double ms);    // (any thread but the audio thread)
+    struct Holder { const char* file = nullptr; int line = 0; int64_t count = 0; double maxMs = 0, totalMs = 0; };
+    std::vector<Holder> holders() const;                     // the long holders, longest first
+
     struct Counts { int64_t blocks = 0, overruns = 0, close = 0, lockWaits = 0, stalls = 0, xruns = 0; double maxLoad = 0, avgLoad = 0, maxLockMs = 0; };
     Counts counts() const;
     void resetCounts();
@@ -50,6 +62,10 @@ private:
     juce::AbstractFifo fifo { kEvents };
     std::atomic<int64_t> blocks { 0 }, overruns { 0 }, close { 0 }, lockWaits { 0 }, lost { 0 };
     std::atomic<float> maxLoad { 0 }, avgLoad { 0 }, maxLock { 0 };
+    std::atomic<int64_t> waitHist[kWaitBuckets] {};
+    static constexpr int kHolders = 64;
+    Holder holderTable[kHolders];
+    mutable std::mutex holderLock;
     int64_t stalls = 0, xrunsSeen = -1, xrunsTotal = 0;
     double lastTick = 0, lastSummary = 0, doingSince = 0;
     juce::String doing;

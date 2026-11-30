@@ -37,6 +37,11 @@ void Diagnostics::audioBlock (double tookMs, double budgetMs, double lockWaitMs)
     if (load > maxLoad.load (std::memory_order_relaxed)) maxLoad = load;
     if (load > 1.0f) ++overruns;
     else if (load > 0.8f) ++close;
+    {
+        int b = 0;
+        while (b < kWaitBuckets - 1 && lockWaitMs >= kWaitEdges[b]) ++b;
+        waitHist[b].fetch_add (1, std::memory_order_relaxed);
+    }
     if (lockWaitMs > 1.0) { ++lockWaits; if (lockWaitMs > maxLock.load (std::memory_order_relaxed)) maxLock = (float) lockWaitMs; }
     if (load > 0.8f || lockWaitMs > 1.0)
     {
@@ -46,6 +51,24 @@ void Diagnostics::audioBlock (double tookMs, double budgetMs, double lockWaitMs)
         events[n1 > 0 ? s1 : s2] = { juce::Time::getMillisecondCounterHiRes(), tookMs, budgetMs, lockWaitMs };
         fifo.finishedWrite (1);
     }
+}
+
+void Diagnostics::lockHeld (const char* file, int line, double ms)
+{
+    const std::lock_guard<std::mutex> l (holderLock);
+    Holder* slot = nullptr;
+    for (auto& h : holderTable) if (h.file == file && h.line == line) { slot = &h; break; }
+    if (slot == nullptr) for (auto& h : holderTable) if (h.file == nullptr) { slot = &h; slot->file = file; slot->line = line; break; }
+    if (slot == nullptr) return;   // (table full: the 64 places already listed are the ones to look at)
+    ++slot->count; slot->totalMs += ms; slot->maxMs = std::max (slot->maxMs, ms);
+}
+
+std::vector<Diagnostics::Holder> Diagnostics::holders() const
+{
+    std::vector<Holder> out;
+    { const std::lock_guard<std::mutex> l (holderLock); for (const auto& h : holderTable) if (h.file) out.push_back (h); }
+    std::sort (out.begin(), out.end(), [] (const Holder& a, const Holder& b) { return a.maxMs > b.maxMs; });
+    return out;
 }
 
 Diagnostics::Counts Diagnostics::counts() const
@@ -164,6 +187,8 @@ juce::String Diagnostics::report()
       << "  Blocks too slow:         " << c.overruns << "   (each one is a dropout)\n"
       << "  Blocks nearly too slow:  " << c.close << "   (over 80%)\n"
       << "  Waits for the song:      " << c.lockWaits << " (longest " << juce::String (c.maxLockMs, 2) << " ms)\n"
+      << "  Waits by length (ms):    " << [this] { juce::String t; for (int b = 0; b < kWaitBuckets; ++b) t << (b == 0 ? "<" : (b == kWaitBuckets - 1 ? ">=" : "<")) << (b < kWaitBuckets - 1 ? juce::String (kWaitEdges[b]) : juce::String (kWaitEdges[kWaitBuckets - 2])) << ": " << waitHist[b].load() << "  "; return t; }() << "\n"
+      << "  Long holds of the song (where, times, longest ms):\n" << [this] { juce::String t; for (const auto& h : holders()) t << "    " << juce::File (h.file).getFileName() << ":" << h.line << "  " << h.count << "x  " << juce::String (h.maxMs, 2) << "\n"; return t.isEmpty() ? juce::String ("    none\n") : t; }()
       << "  Dropouts from the driver:" << c.xruns << (xruns && xruns() < 0 ? "   (this driver doesn't report them)" : "") << "\n"
       << "  Window stalls:           " << c.stalls << "\n\n"
       << "THE LOG (newest last)\n";

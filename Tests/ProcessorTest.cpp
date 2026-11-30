@@ -4,6 +4,8 @@
 // Exit status 1 on any failure.
 #include <JuceHeader.h>
 #include "../Source/PluginProcessor.h"
+#include "../Source/PluginHost.h"
+#include "../Source/RadioHost.h"
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -21,6 +23,42 @@ void operator delete (void* p) noexcept { std::free (p); }
 void operator delete[] (void* p) noexcept { std::free (p); }
 void operator delete (void* p, std::size_t) noexcept { std::free (p); }
 void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
+
+
+// a stand-in plug-in instrument: counts what MIDI arrives, and when
+struct MockSynth : juce::AudioPluginInstance
+{
+    MockSynth() : juce::AudioPluginInstance (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true)) {}
+    int on[128] {}, off[128] {}, events = 0, lastBlockEvents = 0, firstOnAt = -1, blocks = 0;
+    void fillInPluginDescription (juce::PluginDescription& d) const override { d.name = "MOCK"; d.isInstrument = true; }
+    const juce::String getName() const override { return "MOCK"; }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        lastBlockEvents = 0;
+        for (const auto meta : m)
+        {
+            const auto msg = meta.getMessage(); ++events; ++lastBlockEvents;
+            if (msg.isNoteOn()) { ++on[msg.getNoteNumber()]; if (firstOnAt < 0) firstOnAt = blocks * 100000 + meta.samplePosition; }
+            else if (msg.isNoteOff()) ++off[msg.getNoteNumber()];
+            else if (msg.isAllNotesOff()) for (int k = 0; k < 128; ++k) off[k] = on[k];
+        }
+        b.clear(); ++blocks;
+    }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
 
 static int failures = 0;
 #define CHECK(cond) do { if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } else std::printf ("ok   %s\n", #cond); } while (0)
@@ -93,6 +131,86 @@ int main()
         std::printf ("     state saved in %.0f ms while the lock was held for 1500 ms (%zu bytes)\n", ms, mb.getSize());
         CHECK (ms < 1400.0);   // (it used to wait for the lock: at least 1500 ms)
         CHECK (mb.getSize() > 1000);
+    }
+
+    std::printf ("== PR-AUD-009: a hosted plug-in instrument's MIDI: no allocation, no stuck notes\n");
+    {
+        prv::PluginHost host;
+        auto mockOwned = std::make_unique<MockSynth>();
+        auto* mock = mockOwned.get();
+        prv::PluginSynthImpl syn (host, std::move (mockOwned), nullptr);
+        syn.prepare (48000, 512);
+        std::vector<float> L (512), R (512);
+        syn.render (L.data(), R.data(), 512);   // (warm)
+        // 1500 note-ons and their note-offs in one block: more than the queue holds
+#if defined(__GLIBC__)
+        const auto heapBefore = mallinfo2().uordblks;
+#endif
+        tracking = true; const long before = allocations.load();
+        for (int i = 0; i < 1500; ++i) syn.noteOn (24 + i % 72, 100, 10);
+        for (int i = 0; i < 1500; ++i) syn.noteOff (24 + i % 72, 20);
+        syn.render (L.data(), R.data(), 512);
+        const long made = allocations.load() - before; tracking = false;
+#if defined(__GLIBC__)
+        const long grew = (long) mallinfo2().uordblks - (long) heapBefore;
+        std::printf ("     heap grew %ld bytes\n", grew);
+        CHECK (grew <= 0);
+#endif
+        CHECK (made == 0);
+        int stuck = 0; for (int k = 0; k < 128; ++k) if (mock->on[k] > mock->off[k]) ++stuck;
+        std::printf ("     %d events delivered, %u dropped, %d notes left on\n", mock->lastBlockEvents, syn.droppedMidi(), stuck);
+        CHECK (stuck == 0);
+        CHECK (syn.droppedMidi() > 0);
+        // an event past this block arrives in the next one, at the right place (PR-AUD-014's contract)
+        MockSynth* m2 = nullptr;
+        { auto o = std::make_unique<MockSynth>(); m2 = o.get(); prv::PluginSynthImpl s2 (host, std::move (o), nullptr); s2.prepare (48000, 512);
+          s2.noteOn (60, 100, 600); s2.render (L.data(), R.data(), 512); s2.render (L.data(), R.data(), 512);
+          std::printf ("     a note queued at 600 arrived at block %d, sample %d\n", m2->firstOnAt / 100000, m2->firstOnAt % 100000);
+          CHECK (m2->firstOnAt == 1 * 100000 + 88); }
+    }
+
+    std::printf ("== PR-SW-006: a radio directory fetch that outlives the directory\n");
+    {
+        // a network that hangs for 3 s on every request (a stalled connection)
+        struct SlowNet : prv::RadioNet
+        {
+            std::atomic<int> calls { 0 }, finished { 0 };
+            juce::String get (const juce::String&, juce::String& e) override { ++calls; juce::Thread::sleep (3000); ++finished; e = "TIMED OUT"; return {}; }
+            std::unique_ptr<Stream> open (const juce::String&, juce::String& e) override { e = "NO"; return nullptr; }
+        };
+        auto slow = std::make_shared<SlowNet>();
+        {
+            auto sw = std::make_unique<prv::RadioNetSwitch>();
+            sw->inner = slow;
+            {
+                prv::RadioDirectory dir (*sw);
+                dir.fetch (prv::RadioDirectory::Kind::Genre, "jungle", [] (std::vector<prv::RadioStation>, juce::String) {});
+                juce::Thread::sleep (200);
+            }   // (the directory goes after its 2 s wait; the fetch is still stuck in the network)
+        }       // (and the net switch goes too)
+        // the fetch finishes later, with nothing it touches freed (it holds the directory's state and the network)
+        for (int i = 0; i < 100 && slow->finished.load() < 2; ++i) juce::Thread::sleep (100);
+        juce::Thread::sleep (300);
+        std::printf ("     the fetch made %d requests, %d finished after the directory had gone\n", slow->calls.load(), slow->finished.load());
+        CHECK (slow->calls.load() >= 1 && slow->finished.load() == slow->calls.load());
+        CHECK (slow->calls.load() <= 2);   // (it stops trying more servers once the directory has gone)
+    }
+
+    std::printf ("== PR-AUD-001 / PR-QA-002: the audio lock is measured - every wait, and who held it long\n");
+    {
+        auto& dg = prv::Diagnostics::get();
+        int64_t waitsBefore = 0; for (int b = 0; b < prv::Diagnostics::kWaitBuckets; ++b) waitsBefore += dg.waitCount (b);
+        juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi;
+        for (int i = 0; i < 20; ++i) proc->processBlock (buf, midi);
+        int64_t waitsAfter = 0; for (int b = 0; b < prv::Diagnostics::kWaitBuckets; ++b) waitsAfter += dg.waitCount (b);
+        std::printf ("     %lld blocks counted in the wait histogram (short waits included)\n", (long long) (waitsAfter - waitsBefore));
+        CHECK (waitsAfter - waitsBefore == 20);
+        const int line = __LINE__ + 1;
+        proc->withLock ([] { std::this_thread::sleep_for (std::chrono::milliseconds (3)); });   // (a holder that takes too long)
+        bool found = false;
+        for (const auto& h : dg.holders())
+            if (juce::String (h.file).endsWith ("ProcessorTest.cpp") && h.line == line) { found = h.maxMs >= 3.0; std::printf ("     recorded: %s:%d held %.2f ms\n", juce::File (h.file).getFileName().toRawUTF8(), h.line, h.maxMs); }
+        CHECK (found);
     }
     proc->releaseResources();
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);

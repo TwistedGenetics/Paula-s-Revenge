@@ -231,7 +231,12 @@ juce::StringArray PaulaProcessor::refreshStretches()
             said.add ("INSTRUMENT " + hex + " WAS EDITED: ITS STRETCH IS KEPT AS THE SAMPLE (STRETCH OFF)");
             continue;
         }
-        if (in.stretchSrc.empty()) withLock ([&] { prv::stretch::begin (in); });
+        if (in.stretchSrc.empty())
+        {
+            // (PR-AUD-001) the copy of the sample is made here; only the swap happens under the lock
+            auto src = prv::stretch::sourceOf (in);
+            withLock ([&] { std::swap (in.stretchSrc, src); });
+        }
         if (! prv::stretch::needsRender (in, bpm, spd)) continue;
         // (the render reads the source, which only this thread changes)
         auto r = prv::stretch::make (in, bpm, spd);

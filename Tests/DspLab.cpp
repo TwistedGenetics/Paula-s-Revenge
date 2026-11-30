@@ -47,7 +47,7 @@
 // ------------------------------------------------------------------ allocation counting (this binary only)
 // Every operator new on a thread that has `tracking` on is counted. The lab turns it on around the code under test.
 static thread_local bool tracking = false;
-static std::atomic<long> allocations { 0 };
+static std::atomic<long> allocations { 0 }, frees { 0 };   // (frees: freeing on the audio thread is as bad - PR-AUD-027)
 void* operator new (std::size_t n)
 {
     if (tracking) allocations.fetch_add (1, std::memory_order_relaxed);
@@ -57,12 +57,17 @@ void* operator new (std::size_t n)
 void* operator new[] (std::size_t n) { return operator new (n); }
 void* operator new (std::size_t n, const std::nothrow_t&) noexcept { if (tracking) allocations.fetch_add (1); return std::malloc (n ? n : 1); }
 void* operator new[] (std::size_t n, const std::nothrow_t&) noexcept { if (tracking) allocations.fetch_add (1); return std::malloc (n ? n : 1); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
+void operator delete (void* p) noexcept { if (tracking && p) frees.fetch_add (1, std::memory_order_relaxed); std::free (p); }
+void operator delete[] (void* p) noexcept { if (tracking && p) frees.fetch_add (1, std::memory_order_relaxed); std::free (p); }
+void operator delete (void* p, std::size_t) noexcept { if (tracking && p) frees.fetch_add (1, std::memory_order_relaxed); std::free (p); }
+void operator delete[] (void* p, std::size_t) noexcept { if (tracking && p) frees.fetch_add (1, std::memory_order_relaxed); std::free (p); }
 
-struct Track { long before; Track() : before (allocations.load()) { tracking = true; } long stop() { tracking = false; return allocations.load() - before; } };
+struct Track
+{
+    long before, freesBefore, freed = 0;
+    Track() : before (allocations.load()), freesBefore (frees.load()) { tracking = true; }
+    long stop() { tracking = false; freed = frees.load() - freesBefore; return allocations.load() - before; }
+};
 
 using namespace prv;
 
@@ -273,10 +278,11 @@ void rt()
     const double sr = 48000; const int B = 128, warm = 50, blocks = 1500;
     const double deadlineUs = 1.0e6 * B / sr;
     std::string rows = "[";
+    long automationAllocs = 0, automationFrees = 0;
     auto report = [&] (const std::string& kind, const std::string& name, long allocWarm, long alloc, std::vector<double>& us, long allocEdit)
     {
         rows += (rows.size() > 1 ? ",\n " : "") + Json().str ("kind", kind).str ("name", name).num ("alloc_first_blocks", allocWarm)
-                    .num ("alloc_steady", alloc).num ("alloc_param_edit", allocEdit).num ("blocks", (double) us.size())
+                    .num ("alloc_steady", alloc).num ("alloc_param_edit", allocEdit).num ("alloc_automation", kind == "synth" ? automationAllocs : 0).num ("free_automation", kind == "synth" ? automationFrees : 0).num ("blocks", (double) us.size())
                     .num ("mean_us", [&] { double s = 0; for (double v : us) s += v; return us.empty() ? 0 : s / us.size(); }())
                     .num ("p50_us", pct (us, 0.5)).num ("p95_us", pct (us, 0.95)).num ("p99_us", pct (us, 0.99)).num ("p999_us", pct (us, 0.999))
                     .num ("max_us", us.empty() ? 0 : *std::max_element (us.begin(), us.end())).num ("deadline_us", deadlineUs).done();
@@ -315,8 +321,24 @@ void rt()
             writeBuiltinState (in, vals);
             Track te; s->update (in); s->render (L.data(), R.data(), B); ae = te.stop();
         }
+        // automation: every parameter moved once, a block each (as Player's automation does on the audio thread)
+        long aa = 0;
+        {
+            const int np = (int) readBuiltinState (in).size();
+            Track ta;
+            for (int rep = 0; rep < 3; ++rep)   // (three passes: a table changed in one is retired - and was freed - in the next)
+                for (int i = 1; i < np; ++i)
+                {
+                    s->setParameterAt (i, ((i + rep) % 7) / 7.0f, 0);
+                    for (int b = 0; b < 4; ++b) s->render (L.data(), R.data(), B);
+                    if (auto* h = dynamic_cast<HelixSynth*> (s.get()); h && i % 8 == 0) { tracking = false; h->waitTables(); tracking = true; }   // (let loads land: their tables get swapped in on the audio thread)
+                }
+            aa = ta.stop();
+            automationFrees = ta.freed;
+        }
+        automationAllocs = aa;
         report ("synth", k.name, aw, as, us, ae);
-        std::printf ("rt %s steady allocs %ld, edit allocs %ld, p99 %.1f us\n", k.name, as, ae, pct (us, 0.99));
+        std::printf ("rt %s steady allocs %ld, edit allocs %ld, automation allocs %ld frees %ld, p99 %.1f us\n", k.name, as, ae, aa, automationFrees, pct (us, 0.99));
     }
     for (auto t : builtinEffects())
     {

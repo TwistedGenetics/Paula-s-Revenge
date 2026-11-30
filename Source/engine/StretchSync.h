@@ -18,6 +18,7 @@ uint64_t fingerprint (const Instrument&);             // (of every sample)
 bool edited (const Instrument&);                      // the data isn't the stretch we made (it was edited)
 
 void begin (Instrument&);                             // keep the source (data, slices, START / END, loop)
+Instrument::StretchSource sourceOf (const Instrument&);    // (PR-AUD-001) the same, as a copy made outside the audio lock
 void restore (Instrument&);                           // the source back, untouched
 void bake (Instrument&);                              // keep what plays now as the sample; STRETCH off
 Instrument original (const Instrument&);              // a copy as it was before stretching (for saving)

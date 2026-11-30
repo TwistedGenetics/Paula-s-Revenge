@@ -2,6 +2,8 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <source_location>
+#include "Diagnostics.h"
 #include <deque>
 #include "engine/Song.h"
 #include "engine/Player.h"
@@ -55,10 +57,19 @@ public:
     prv::Player player;
     prv::LowEndCheck lowEnd;      // the mixer's LOW-END CHECK: hears the master output (report() from any thread)
 
-    template <typename Fn> void withLock (Fn&& fn)
+    // the song changes under the audio lock: keep what's inside short (swap things in; build, copy and free outside).
+    // (PR-AUD-001) every hold longer than Diagnostics::kHoldReportMs is recorded with the caller's file and line
+    template <typename Fn> void withLock (Fn&& fn, std::source_location where = std::source_location::current())
     {
-        const juce::SpinLock::ScopedLockType sl (lock);
-        fn();
+        juce::int64 t0, t1;
+        {
+            const juce::SpinLock::ScopedLockType sl (lock);
+            t0 = juce::Time::getHighResolutionTicks();   // (from when it has the lock: the hold, not the wait for it)
+            fn();
+            t1 = juce::Time::getHighResolutionTicks();
+        }
+        const double ms = (double) (t1 - t0) * 1000.0 / (double) juce::Time::getHighResolutionTicksPerSecond();
+        if (ms > prv::Diagnostics::kHoldReportMs) prv::Diagnostics::get().lockHeld (where.file_name(), (int) where.line(), ms);
     }
 
     // one undo/redo history shared by every page (kept while the window is closed)

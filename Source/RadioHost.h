@@ -40,7 +40,7 @@ std::unique_ptr<RadioNet> makeWebRadioNet();
 // the one the app uses: the web, or (tests) whatever is put in it before the radio is used
 struct RadioNetSwitch : RadioNet
 {
-    std::unique_ptr<RadioNet> inner = makeWebRadioNet();
+    std::shared_ptr<RadioNet> inner = makeWebRadioNet();   // (shared: a background fetch keeps the one it started with alive - PR-SW-006)
     juce::String get (const juce::String& url, juce::String& error) override { return inner->get (url, error); }
     std::unique_ptr<Stream> open (const juce::String& url, juce::String& error) override { return inner->open (url, error); }
 };
@@ -57,7 +57,7 @@ public:
     void fetchCountries (std::function<void (juce::StringArray names, juce::StringArray codes, juce::String error)>);
     void countClick (const RadioStation&);   // (the directory's popularity count: a play)
     juce::String server() const;              // the one that answered last
-    bool busy() const { return running.load() > 0; }
+    bool busy() const { return st->running.load() > 0; }
 
     // (the parts the tests use directly)
     static std::vector<RadioStation> parseStations (const juce::String& json);   // MP3 that worked, no HLS, no repeats
@@ -69,14 +69,23 @@ public:
     static void cacheStore (const juce::String& key, const std::vector<RadioStation>&);
     static std::vector<RadioStation> cacheLoad (const juce::String& key);
 
+    // (PR-SW-006) what a background fetch uses lives here, shared with the fetch, so a fetch that outlasts the directory
+    // (a stalled connection when the app quits) never touches freed memory
+    struct State
+    {
+        juce::StringArray servers;
+        juce::CriticalSection cs;
+        juce::String lastGood;
+        std::atomic<bool> alive { true };
+        std::atomic<int> running { 0 };
+    };
+    static juce::String query (State&, RadioNet&, const juce::String& path, juce::String& error);
+
 private:
     RadioNet& net;
-    juce::StringArray servers;
-    mutable juce::CriticalSection cs;
-    juce::String lastGood;
-    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
-    std::atomic<int> running { 0 };
-    void run (std::function<void()> job);
+    std::shared_ptr<State> st = std::make_shared<State>();
+    std::shared_ptr<RadioNet> netForJobs();   // (the net a job holds on to)
+    void run (std::function<void (const std::shared_ptr<State>&, RadioNet&)> job);
 };
 
 // ---- the player

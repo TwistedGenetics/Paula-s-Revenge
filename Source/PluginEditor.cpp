@@ -2682,7 +2682,7 @@ bool PaulaEditor::bounceSelection (int fx)
     if (! stereo) made.dataR.clear();
 
     proc.history.instrument (slot, "BOUNCE " + name);
-    proc.withLock ([&] { proc.song.instruments[(size_t) slot] = std::move (made); });
+    proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) slot], made); });   // (PR-AUD-001: the old one is freed after the lock, with `made`)
     proc.editorState.instrument = slot;
     juce::String m = "BOUNCED TO INSTRUMENT " + juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2)
                    + " (" + juce::String (res.left.size() / rate, 2) + " S" + (fx == BounceAllFx ? ", ALL FX" : fx == BounceMixerFx ? ", MIXER FX" : fx == BounceInstrumentFx ? ", INSTRUMENT FX" : ", DRY") + ") - C-3 PLAYS IT AS RECORDED";
@@ -2994,7 +2994,7 @@ bool PaulaEditor::resampleChop()
     made.sliceKeys = true;
     made.syncLines = lines;
     proc.history.instrument (slot, "RESAMPLE " + name);
-    proc.withLock ([&] { proc.song.instruments[(size_t) slot] = std::move (made); });
+    proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) slot], made); });   // (PR-AUD-001: the old one is freed after the lock, with `made`)
     proc.editorState.instrument = slot;
     setStatus ("RESAMPLED TO INSTRUMENT " + juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2) + ": " + juce::String ((lines + per - 1) / per)
                + " SLICES (A " + (per == 4 ? "BEAT" : "LINE") + " EACH), IN TIME AT ANY TEMPO - C-3, C#3... PLAY THE SLICES");
@@ -3112,7 +3112,9 @@ bool PaulaEditor::exportSamplesTo (const juce::File& folder, int& written, juce:
     written = 0;
     if (! folder.isDirectory() && ! folder.createDirectory()) { error = "Couldn't create " + folder.getFullPathName(); return false; }
     std::vector<prv::Instrument> copies;
-    proc.withLock ([&] { copies.assign (proc.song.instruments.begin(), proc.song.instruments.end()); });
+    // (PR-AUD-001) a read on the message thread - the only one that changes the song - needs no audio lock; copying every
+    // sample used to happen while the audio waited
+    copies.assign (proc.song.instruments.begin(), proc.song.instruments.end());
     for (int i = 0; i < (int) copies.size(); ++i)
     {
         const auto& in = copies[(size_t) i];

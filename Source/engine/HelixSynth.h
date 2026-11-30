@@ -49,8 +49,8 @@ public:
     int  activeVoices() const;                       // (tests)
     void waitTables();                               // (tests: the tables loaded)
 
+    struct Impl;   // (public only so the table-request dispatcher in HelixSynth.cpp can name it)
 private:
-    struct Impl;
     std::unique_ptr<Impl> d;
 };
 } // namespace prv

@@ -257,7 +257,7 @@ bool SampleBrowser::loadSelected()
         {
             proc.player.jamAllOff();
             auto& g = proc.song.instruments[(size_t) idx];
-            g.data = std::move (in.data); g.dataR = std::move (in.dataR);
+            std::swap (g.data, in.data); std::swap (g.dataR, in.dataR);   // (PR-AUD-001: the old sample is freed with `in`, after the lock)
             g.rate = in.rate; g.natRate = in.natRate; g.playStart = 0; g.playEnd = 0;
             g.loopStart = 0; g.loopLength = 0; g.slices.clear(); g.name = in.name;
             auto v = readBuiltinState (g);
@@ -302,7 +302,7 @@ bool SampleBrowser::loadSelected()
             auto& g = proc.song.instruments[(size_t) idx];
             if (target == idx)
             {
-                g.data = std::move (in.data); g.dataR = std::move (in.dataR);
+                std::swap (g.data, in.data); std::swap (g.dataR, in.dataR);   // (PR-AUD-001: the old sample is freed with `in`, after the lock)
                 g.rate = in.rate; g.natRate = in.natRate; g.playStart = 0; g.playEnd = 0;
                 g.loopStart = in.loopStart; g.loopLength = in.loopLength; g.slices.clear(); g.name = in.name;
             }

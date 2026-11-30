@@ -1,0 +1,22 @@
+== PR-AUD-002: a host block 8x longer than prepared
+ok   made == 0
+     heap in use grew by 0 bytes during the oversized block
+ok   grew <= 0
+ok   proc->oversizedBlocks.load() == before + 1
+     max |256-sample blocks - one 2048 block| = 0
+ok   maxd < 1.0e-6
+ok   e > 1.0
+== PR-AUD-016: saving the state doesn't wait for the audio lock (message thread)
+     state saved in 27 ms while the lock was held for 1500 ms (13547 bytes)
+ok   ms < 1400.0
+ok   mb.getSize() > 1000
+== PR-AUD-009: a hosted plug-in instrument's MIDI: no allocation, no stuck notes
+     heap grew 15408 bytes
+FAIL /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:156  grew <= 0
+ok   made == 0
+     3000 events delivered, 0 dropped, 0 notes left on
+ok   stuck == 0
+     a note queued at 600 arrived at block 0, sample 600
+FAIL /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:168  m2->firstOnAt == 1 * 100000 + 88
+
+2 FAILED

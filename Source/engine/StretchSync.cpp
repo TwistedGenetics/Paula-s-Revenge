@@ -42,13 +42,15 @@ uint64_t fingerprint (const Instrument& in)
 
 bool edited (const Instrument& in) { return active (in) && fingerprint (in) != in.stretchSrc.mark; }
 
-void begin (Instrument& in)
+Instrument::StretchSource sourceOf (const Instrument& in)
 {
-    auto& s = in.stretchSrc;
-    s = {};
+    Instrument::StretchSource s;
     s.data = in.data; s.dataR = in.dataR; s.slices = in.slices;
     s.playStart = in.playStart; s.playEnd = in.playEnd; s.loopStart = in.loopStart; s.loopLength = in.loopLength;
+    return s;
 }
+
+void begin (Instrument& in) { in.stretchSrc = sourceOf (in); }
 
 void restore (Instrument& in)
 {
