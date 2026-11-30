@@ -9,6 +9,9 @@ recorded results.
 | [ISSUE_REGISTER.md](ISSUE_REGISTER.md) | All 121 audit IDs (plus new findings): verified location, disposition, evidence, plan, gate, status. Generated. |
 | [register_data.py](register_data.py) | The register's source of truth. `python3 docs/engineering/register_data.py` regenerates the .md and `issues.json`. |
 | [issues.json](issues.json) | The same register, machine-readable. |
+| [STATUS_REGISTER.md](STATUS_REGISTER.md) | Every item in one of six classes: corrected, outstanding, further investigation, needs DSP-Lab, character to preserve, not applicable. Generated. |
+| [HEADLESS_TESTING.md](HEADLESS_TESTING.md) | The headless programs and code interfaces: render commands, parameters, presets, MIDI events, rates, blocks, formats. |
+| [DSPLAB_M3_PROPOSAL.md](DSPLAB_M3_PROPOSAL.md) | Proposal (not implemented) for DSP-Lab M3: a file contract and a `prv_render` program. |
 | [BASELINE.md](BASELINE.md) | G0: snapshot, toolchain, the existing suite's baseline result. |
 | [DSP_LAB.md](DSP_LAB.md) | The independent DSP laboratory: design, signals, analysis method, calibration, how to run. |
 | [WORKLOG.md](WORKLOG.md) | Every change in order: issue IDs, commit, test command, before/after numbers. |

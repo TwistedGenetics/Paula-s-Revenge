@@ -11,7 +11,9 @@
    "plan": "PROGRESS (batch 6): measurement in place (PR-QA-002); the long holders found by a scan of all ~300 withLock bodies were moved out: copying every instrument for sample export, copying blocks for chord conversion, running transient detection for AUTO SLICE, copying the sample for STRETCH, and freeing the old sample (SAMPLE BROWSER into GRANULAR / PAD, BOUNCE, RESAMPLE) - all now outside the lock (copies/compute before, frees after, swaps inside). Remaining: field data from the new hold report. Step 1 (G2): measure - lock-wait histogram in the lab's stress mode. Step 2: move the long holders off the lock (AUD-016 serialization, AUD-018 replacement, AUD-017 recorder). Step 3: try-lock in processBlock with a defined fallback (render silence-safe continuation of the last state is NOT acceptable for a tracker; instead keep the lock but bound every holder to O(edit)). A full immutable-snapshot architecture is the long-term option (PERF-016 prerequisite), not attempted in one change.",
    "gate": "G2",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "1: the long lock holders are gone (QA-002 measures every hold); what is left is field data from the hold report and, if any holder still shows, moving it out. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks)."
   },
   {
    "id": "PR-AUD-002",
@@ -23,7 +25,9 @@
    "plan": "Never allocate in processBlock: process an oversized host block in sub-blocks of scratchSize (MIDI split by sample position). Regression test: block larger than prepared, allocation counter must stay 0.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "processBlock renders a host block longer than prepared in prepared-size pieces (an AudioBuffer referring to the host's channels, MIDI moved into a MidiBuffer sized in prepareToPlay); the old grow-the-scratch path only runs before prepareToPlay. Tests/ProcessorTest.cpp (the real PaulaProcessor, headless): a 2048-sample block after preparing for 256 - snapshot: heap grew 196,608 bytes during the block; now 0 bytes, 0 operator-new calls, output identical sample for sample to 256-sample blocks."
+   "fix": "processBlock renders a host block longer than prepared in prepared-size pieces (an AudioBuffer referring to the host's channels, MIDI moved into a MidiBuffer sized in prepareToPlay); the old grow-the-scratch path only runs before prepareToPlay. Tests/ProcessorTest.cpp (the real PaulaProcessor, headless): a 2048-sample block after preparing for 256 - snapshot: heap grew 196,608 bytes during the block; now 0 bytes, 0 operator-new calls, output identical sample for sample to 256-sample blocks.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-003",
@@ -35,7 +39,9 @@
    "plan": "Lab: overload sine/two-tone at 48 kHz vs converged reference; count samples above 1.5 on factory presets. Shared fix with DSP-030/031/006/015/024/025 (one 'internal headroom guard', moved inside the oversampled domain or ADAA) only if the lab shows activation on real presets.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-AUD-004",
@@ -47,7 +53,9 @@
    "plan": "Shared fixed-capacity event queue (see AUD-010).",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Fixed with PR-AUD-010 (fixed capacity: no reserve/cap mismatch)."
+   "fix": "Fixed with PR-AUD-010 (fixed capacity: no reserve/cap mismatch).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-005",
@@ -59,7 +67,9 @@
    "plan": "Fixed array of 128 note slots (allocation-free, same order semantics). Test: hold 40 notes, release in random order, zero allocations, same output as before.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "NoteStack (EventQueue.h): fixed 128-entry key stack replaces the std::vector held lists in Acid, Sub, Reese, Tg101 (and Tg101's latched chord). Unit checks in the engine `audit` group; output bit-identical (spectra)."
+   "fix": "NoteStack (EventQueue.h): fixed 128-entry key stack replaces the std::vector held lists in Acid, Sub, Reese, Tg101 (and Tg101's latched chord). Unit checks in the engine `audit` group; output bit-identical (spectra).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-006",
@@ -71,7 +81,9 @@
    "plan": "Allocation-free stable insertion sort in the shared queue (events arrive almost sorted: O(n)).",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Fixed with PR-AUD-010 (allocation-free stable insertion sort; lab: 0 allocations)."
+   "fix": "Fixed with PR-AUD-010 (allocation-free stable insertion sort; lab: 0 allocations).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-007",
@@ -83,7 +95,9 @@
    "plan": "Compute at static-initialisation time (namespace-scope constant initialised at load) so the audio thread never runs it. Test: taps identical bit-for-bit.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "OsFilter taps are a namespace-scope constant computed when the program loads (kOsFilterTaps), not on first use on the audio thread. Lab: taps and every oversample measurement unchanged; spectra bit-identical."
+   "fix": "OsFilter taps are a namespace-scope constant computed when the program loads (kOsFilterTaps), not on first use on the audio thread. Lab: taps and every oversample measurement unchanged; spectra bit-identical.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-008",
@@ -95,7 +109,9 @@
    "plan": "Report the clamp in the UI/diagnostics (latency-exceeded flag per slot); test with a mock effect at, below and above the limit.",
    "gate": "G3",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "2: report a clamped plug-in latency (> 16383 samples) in diagnostics / the mixer instead of misaligning silently; no audio change."
   },
   {
    "id": "PR-AUD-009",
@@ -107,7 +123,9 @@
    "plan": "Check remaining space before addEvent; past the bound keep note-offs/all-notes-off (priority) and count drops in diagnostics.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "A hosted plug-in instrument's events go into a fixed EventQueue<RawMidi, 1024> (release priority, as the built-in synths) and are copied into a MidiBuffer sized for a full queue in the constructor; events past the block wait for the next one. ProcessorTest with a stand-in plug-in, 1500 note-ons + 1500 note-offs in one block: snapshot - heap grew 15,408 bytes in the block and a note queued at 600 reached the plug-in at position 600 of a 512 block; now - 0 bytes, 1024 events delivered, 0 notes left on, the note arrives in the next block at 88. Trade-off: past 1024 events in one block, note-ons are dropped (counted) rather than allocating."
+   "fix": "A hosted plug-in instrument's events go into a fixed EventQueue<RawMidi, 1024> (release priority, as the built-in synths) and are copied into a MidiBuffer sized for a full queue in the constructor; events past the block wait for the next one. ProcessorTest with a stand-in plug-in, 1500 note-ons + 1500 note-offs in one block: snapshot - heap grew 15,408 bytes in the block and a note queued at 600 reached the plug-in at position 600 of a 512 block; now - 0 bytes, 1024 events delivered, 0 notes left on, the note arrives in the next block at 88. Trade-off: past 1024 events in one block, note-ons are dropped (counted) rather than allocating.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-010",
@@ -119,7 +137,9 @@
    "plan": "One header `EventQueue<T, Cap>`: fixed array, allocation-free stable insertion, release-priority overflow (a note-off/all-off replaces the newest note-on when full), drop counter. Migrate every synth; test each synth at capacity, equal offsets and block edges.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Source/engine/EventQueue.h: EventQueue<T, 1024> (fixed array, stable insertion sort, release-priority overflow, drop counter) replaces std::vector + reserve + std::stable_sort in all 12 built-in synths (Sub, Grain, Acid, Reese, Rave, Tg101, Pad, Morph, Rom, Crafty, Helix, Drum). Lab before/after: steady-state allocations 1500 -> 0 per 1500 blocks in every synth (RAVE 2248 -> 0); 1500 note-ons/offs in a block: 9 synths stuck -> 0, allocations -> 0. Output bit-identical: all 150 spectra renders (10 synths x 3 notes x 5 rates) and all block-size comparisons match the baseline byte for byte. Tests: engine `audit` group (queue unit checks, 11 synths x 1500 events, no stuck notes) + ctest lab.gate."
+   "fix": "Source/engine/EventQueue.h: EventQueue<T, 1024> (fixed array, stable insertion sort, release-priority overflow, drop counter) replaces std::vector + reserve + std::stable_sort in all 12 built-in synths (Sub, Grain, Acid, Reese, Rave, Tg101, Pad, Morph, Rom, Crafty, Helix, Drum). Lab before/after: steady-state allocations 1500 -> 0 per 1500 blocks in every synth (RAVE 2248 -> 0); 1500 note-ons/offs in a block: 9 synths stuck -> 0, allocations -> 0. Output bit-identical: all 150 spectra renders (10 synths x 3 notes x 5 rates) and all block-size comparisons match the baseline byte for byte. Tests: engine `audit` group (queue unit checks, 11 synths x 1500 events, no stuck notes) + ctest lab.gate.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-011",
@@ -131,7 +151,9 @@
    "plan": "Profile in the lab's release benchmark before touching (PERF gate).",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "A cost question (profiling at 44.1-192 kHz, block sizes), not a sound question."
   },
   {
    "id": "PR-AUD-012",
@@ -143,7 +165,9 @@
    "plan": "Override latency() with the measured round trip; lab impulse test proves report == measurement. Same audit for every Oversampler2x user (TapeEcho handles it internally - DSP-047).",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "PhatCrusherFx::latency() returns Oversampler2x::kLatency (15). Engine `audit` test: the same click on two tracks, PHAT CRUSHER (dry only) on one - before: two clicks 15 samples apart (latency() 0, mixer total 0); after: one click at full height (latency() 15, mixer total 15). Lab latency: dry path 15, reported 15; removed from the gate's known gaps, so the gate now holds it. Compatibility: in a song with PHAT CRUSHER on a track, the other tracks are now delayed 15 samples (0.3 ms) to line up - which is the fix."
+   "fix": "PhatCrusherFx::latency() returns Oversampler2x::kLatency (15). Engine `audit` test: the same click on two tracks, PHAT CRUSHER (dry only) on one - before: two clicks 15 samples apart (latency() 0, mixer total 0); after: one click at full height (latency() 15, mixer total 15). Lab latency: dry path 15, reported 15; removed from the gate's known gaps, so the gate now holds it. Compatibility: in a song with PHAT CRUSHER on a track, the other tracks are now delayed 15 samples (0.3 ms) to line up - which is the fix.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-013",
@@ -155,7 +179,9 @@
    "plan": "Delay each return to the slowest return, and the dry sum to match (or delay sends pre-return by the difference). Distinguish musical delay (delay FX time) from processing latency. Lab: mock latent return, null test.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "Mixer: every return is delayed (returnAlign) up to the slowest return, and the dry sum waits for that too (dryAlign), so sends and dry come out together; MixerEngine::totalLatency() includes the returns. Engine `audit` test testAuditReturnAlign: a track sent at 1.0 to a return with PHAT CRUSHER (dry only) - before: two clicks 15 samples apart (peak 0.4); after: one click, total latency 15. Evidence: evidence/return_align_before_after.txt."
+   "fix": "Mixer: every return is delayed (returnAlign) up to the slowest return, and the dry sum waits for that too (dryAlign), so sends and dry come out together; MixerEngine::totalLatency() includes the returns. Engine `audit` test testAuditReturnAlign: a track sent at 1.0 to a return with PHAT CRUSHER (dry only) - before: two clicks 15 samples apart (peak 0.4); after: one click, total latency 15. Evidence: evidence/return_align_before_after.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-014",
@@ -167,7 +193,9 @@
    "plan": "Write the contract down (PluginSynth.h: offsets are in [0, n)); the shared EventQueue keeps future events for the next block anyway, so all synths behave the same. Test: offsets n-1, n, n+1.",
    "gate": "G3",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "N/A",
+   "class_note": "No caller produces an offset outside [0, n): Player queues offsets = chunkPos in [0, n). Contract to be written in PluginSynth.h (documentation only)."
   },
   {
    "id": "PR-AUD-015",
@@ -179,7 +207,9 @@
    "plan": "Final containment: replace non-finite samples with 0, count them in diagnostics, reset the offending slot if it persists; also contain at the PluginEffect/PluginSynth boundary. CV buffers checked separately (voltages must stay in range). Test: injected NaN/Inf -> finite output, recovery.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Containment at the boundaries: each insert chain and effect (NEW-003), hosted plug-in instrument output (PluginSynthImpl::render), and the final output in processBlock after preview/monitor/radio (counted in nonFiniteOut), CV buffers too. Engine test as NEW-003."
+   "fix": "Containment at the boundaries: each insert chain and effect (NEW-003), hosted plug-in instrument output (PluginSynthImpl::render), and the final output in processBlock after preview/monitor/radio (counted in nonFiniteOut), CV buffers too. Engine test as NEW-003.",
+   "class": "CORRECTED",
+   "class_note": "**DSP**: final NaN/Inf containment (silent only for non-finite samples)"
   },
   {
    "id": "PR-AUD-016",
@@ -191,7 +221,9 @@
    "plan": "Copy the song under the lock (or rely on the message-thread-only-writer invariant, as Autosave does), serialize outside. Measure the hold time before/after on a large song.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "getStateInformation on the message thread (the only writer of the song) packs without the audio lock; from any other thread it copies under the lock and packs outside it. ProcessorTest: state saved while another thread holds the audio lock for 1500 ms - snapshot 1525 ms (waited), now 34 ms."
+   "fix": "getStateInformation on the message thread (the only writer of the song) packs without the audio lock; from any other thread it copies under the lock and packs outside it. ProcessorTest: state saved while another thread holds the audio lock for 1500 ms - snapshot 1525 ms (waited), now 34 ms.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-017",
@@ -203,7 +235,9 @@
    "plan": "Trace callers; allocation instrumentation in the lab while arming a long recording during playback.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Traced: the audio side (process / write) was already allocation- and lock-free, but SamplePage::record() called arm() under proc.withLock, and arm() allocated and zeroed the whole 5-minute room (115 MB at 48 kHz) there - 12-89 ms with the lock held, a dropout on every RECORD; stop() / takeAway() freed under it, and the kept take kept the room's capacity. Now TakeRecorder::makeBuffers() builds the room outside the lock, arm() / stop() / takeAway() only swap (O(1)) and hand the old buffers back to be freed after it, and the take is shrunk to its length. ProcessorTest: under the lock arm 0.001 ms, stop and take 0.000 ms (making the room outside: up to 52 ms); the kept take's capacity equals its length. Evidence: evidence/recorder_lock_before_after.txt."
+   "fix": "Traced: the audio side (process / write) was already allocation- and lock-free, but SamplePage::record() called arm() under proc.withLock, and arm() allocated and zeroed the whole 5-minute room (115 MB at 48 kHz) there - 12-89 ms with the lock held, a dropout on every RECORD; stop() / takeAway() freed under it, and the kept take kept the room's capacity. Now TakeRecorder::makeBuffers() builds the room outside the lock, arm() / stop() / takeAway() only swap (O(1)) and hand the old buffers back to be freed after it, and the take is shrunk to its length. ProcessorTest: under the lock arm 0.001 ms, stop and take 0.000 ms (making the room outside: up to 52 ms); the kept take's capacity equals its length. Evidence: evidence/recorder_lock_before_after.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-018",
@@ -215,7 +249,9 @@
    "plan": "Move history.clear() and any freeing out of the critical section (swap into a local, destroy after). Measure hold time loading a large project during playback.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "history.clear() (freeing the undo stack) moved after the locked section of replaceSong; the audio thread never touches History (no reference from Player, Mixer or processBlock). No automated timing test: the change moves one call out of the critical section."
+   "fix": "history.clear() (freeing the undo stack) moved after the locked section of replaceSong; the audio thread never touches History (no reference from Player, Mixer or processBlock). No automated timing test: the change moves one call out of the critical section.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-019",
@@ -227,7 +263,9 @@
    "plan": "Integrate PPQ: accumulate ppq += n/rate*bpm/60 per block on the audio thread (as Helix already does), reset on seek/start from the tracker's song position. Test: 120->180 BPM, the reported PPQ is continuous.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "One musical timeline: Player computes the song position (ppq from the sequence position, the beat tempo) at the start of every 512-sample chunk and hands it to a TransportListener (the plug-in host's play head) and to each rack synth (PluginSynth::transport). HostPlayHead reports that ppq, the bar start, seconds and samples from it - no more sample count scaled by today's tempo. ProcessorTest: chunkTransport(6.5 beats, 120, playing, 48 kHz) -> ppq 6.5, bar 4.0, 156000 samples; stop -> not playing. Engine test testAuditTimeline: started at line 8 the first chunk is at 2.000 beats (old: 0); across a tempo change F FA the worst step error is 0 (the old play head was off by up to 2 beats)."
+   "fix": "One musical timeline: Player computes the song position (ppq from the sequence position, the beat tempo) at the start of every 512-sample chunk and hands it to a TransportListener (the plug-in host's play head) and to each rack synth (PluginSynth::transport). HostPlayHead reports that ppq, the bar start, seconds and samples from it - no more sample count scaled by today's tempo. ProcessorTest: chunkTransport(6.5 beats, 120, playing, 48 kHz) -> ppq 6.5, bar 4.0, 156000 samples; stop -> not playing. Engine test testAuditTimeline: started at line 8 the first chunk is at 2.000 beats (old: 0); across a tempo change F FA the worst step error is 0 (the old play head was off by up to 2 beats).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-020",
@@ -239,7 +277,9 @@
    "plan": "Enable only the main buses (stereo, mono fallback), leave aux/sidechain disabled unless routed; test mono/stereo/sidechain layouts with mock processors.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "PluginEffect / PluginSynthImpl call mainBusesOnly(): disableNonMainBuses(), then the first layout the plug-in accepts of stereo/stereo, mono/stereo, mono/mono (an instrument's input left off); enableAllBuses() is gone. ProcessorTest with mock plug-ins - a compressor that keys off its sidechain when that bus is on: before sidechain on, output 0.000 (shut); after sidechain off, 0.250 (its internal key). A mono-only effect: 1 in, 1 out, both sides fed. A 4-output instrument: before 8 channels rendered, after 2. Evidence: evidence/bus_layout_before_after.txt."
+   "fix": "PluginEffect / PluginSynthImpl call mainBusesOnly(): disableNonMainBuses(), then the first layout the plug-in accepts of stereo/stereo, mono/stereo, mono/mono (an instrument's input left off); enableAllBuses() is gone. ProcessorTest with mock plug-ins - a compressor that keys off its sidechain when that bus is on: before sidechain on, output 0.000 (shut); after sidechain off, 0.250 (its internal key). A mono-only effect: 1 in, 1 out, both sides fed. A 4-output instrument: before 8 channels rendered, after 2. Evidence: evidence/bus_layout_before_after.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-021",
@@ -251,7 +291,9 @@
    "plan": "Harden: loop in sub-blocks (MIDI split by offset) instead of truncating; test an oversized call equals the split render.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "PluginSynthImpl::render renders a call longer than prepared in prepared-size pieces (renderPiece), each with its MIDI, later events moving on. ProcessorTest with a ramp mock (prepared 512, one 2048 render, notes at 100 / 700 / 1900) - before: largest difference 14 against four 512s, 1 note of 3, 1536 samples left untouched; after: identical, 3 of 3, 0 untouched. No caller does this today. Evidence: evidence/oversized_instrument_block_before_after.txt."
+   "fix": "PluginSynthImpl::render renders a call longer than prepared in prepared-size pieces (renderPiece), each with its MIDI, later events moving on. ProcessorTest with a ramp mock (prepared 512, one 2048 render, notes at 100 / 700 / 1900) - before: largest difference 14 against four 512s, 1 note of 3, 1536 samples left untouched; after: identical, 3 of 3, 0 untouched. No caller does this today. Evidence: evidence/oversized_instrument_block_before_after.txt.",
+   "class": "CORRECTED",
+   "class_note": "Not reproduced with current callers; hardened and tested."
   },
   {
    "id": "PR-AUD-022",
@@ -263,7 +305,9 @@
    "plan": "Set the playhead at the block start from the tracker's own position (song time), advance after the block; covered together with AUD-019.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "With AUD-019: the position is the start of the chunk being rendered (it was the end - samples added before rendering) and it follows the song (start mid-song, pattern jumps, loops) instead of resetting to 0. Test testAuditTimeline (first chunk at the start position; continuity across chunks)."
+   "fix": "With AUD-019: the position is the start of the chunk being rendered (it was the end - samples added before rendering) and it follows the song (start mid-song, pattern jumps, loops) instead of resetting to 0. Test testAuditTimeline (first chunk at the start position; continuity across chunks).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-023",
@@ -275,7 +319,9 @@
    "plan": "Shared alive-token (weak_ptr / shared_ptr<atomic<bool>>) + generation id per slot; drop completions that are stale or after destruction.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Background plug-in loads: completions capture a shared `alive` flag (false once the PluginHost is destroyed) and a per-slot generation (bumped by each new request and by a synchronous load), so a late or superseded completion does nothing; the scan thread's completion is guarded the same way. Review-only: exercising createPluginInstanceAsync needs a real AUv3; counted in staleAsyncLoads."
+   "fix": "Background plug-in loads: completions capture a shared `alive` flag (false once the PluginHost is destroyed) and a per-slot generation (bumped by each new request and by a synchronous load), so a late or superseded completion does nothing; the scan thread's completion is guarded the same way. Review-only: exercising createPluginInstanceAsync needs a real AUv3; counted in staleAsyncLoads.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-024",
@@ -287,7 +333,9 @@
    "plan": "Tail ends after max(250 ms, longest delay time in use + 100 ms) of silence; report when the 5-minute/10 s caps cut the render. Test: sparse echo with 600 ms gaps survives.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "Bounce tail: rendering stops after a full second below -90 dB (was a quarter second), capped at 20 s; BounceResult.rangeCut / tailCut say when a bounce was cut short. Test testAuditBounceAlign: a 700 ms unsynced DELAY echo - before the bounce ended at 0.71 s (echo lost), after 9.81 s with the echo and its repeats. Evidence: evidence/bounce_align_before_after.txt."
+   "fix": "Bounce tail: rendering stops after a full second below -90 dB (was a quarter second), capped at 20 s; BounceResult.rangeCut / tailCut say when a bounce was cut short. Test testAuditBounceAlign: a 700 ms unsynced DELAY echo - before the bounce ended at 0.71 s (echo lost), after 9.81 s with the echo and its repeats. Evidence: evidence/bounce_align_before_after.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-025",
@@ -299,7 +347,9 @@
    "plan": "After AUD-013, trim by the full graph latency; call setNonRealtime(true) on hosted plug-ins during bounces. Test: live vs offline null.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "Stems from a bounce with FX are each delayed (Player::stemAlign, allocated only for offline renders) so they line up with the master: tracks by returns + master latency, returns by master latency; the lead trim is the whole graph's latency (Player::latencySamples); hosted plug-ins are told setNonRealtime(true) in the offline factories. Test testAuditBounceAlign: a click through a late return and a late master - before: two clicks; after: one, first at sample 5 with the 30-sample delay trimmed. Evidence: evidence/bounce_align_before_after.txt."
+   "fix": "Stems from a bounce with FX are each delayed (Player::stemAlign, allocated only for offline renders) so they line up with the master: tracks by returns + master latency, returns by master latency; the lead trim is the whole graph's latency (Player::latencySamples); hosted plug-ins are told setNonRealtime(true) in the offline factories. Test testAuditBounceAlign: a click through a late return and a late master - before: two clicks; after: one, first at sample 5 with the 30-sample delay trimmed. Evidence: evidence/bounce_align_before_after.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-026",
@@ -311,7 +361,9 @@
    "plan": "Render the core in sub-chunks split at event positions (map output offset -> 44.1 kHz frame), or report a fixed latency and delay consistently. Test: note offsets swept across a chunk; onset error <= 1 sample.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "CraftySynth::pull renders the core only up to the next event (or the block's end), rounded down to its 4-frame control step (CR_CTRL), instead of always 128 frames ahead. Test testAuditCraftyTiming (offsets swept 0..511): onset after the offset was 2..121 samples before (spread 119), 1..6 after (spread 5 - the core's own 4-frame resolution, so the register's <= 1 sample target isn't reachable without running its envelopes fast). A 2 s chord rendered in blocks of 512 and 37 is bit-identical (sound unchanged). CPU (lab rt): mean 13.5-14.0 us before, 13.7-15.1 after - within noise. Evidence: evidence/crafty_timing_before_after.txt. Carried into Crafty Synth's own plugins in Crafty 0.23 (8e6baa1): the AU / VST3 the same way (spread 119 -> 5 samples, plugin_test); the MPC (already split at events) now renders whole control steps and keeps the rest, so its modulation no longer runs fast at each event (a split chord differed by up to 275/32767, now bit-identical; mpc_test). Synced (instruments.json pin)."
+   "fix": "CraftySynth::pull renders the core only up to the next event (or the block's end), rounded down to its 4-frame control step (CR_CTRL), instead of always 128 frames ahead. Test testAuditCraftyTiming (offsets swept 0..511): onset after the offset was 2..121 samples before (spread 119), 1..6 after (spread 5 - the core's own 4-frame resolution, so the register's <= 1 sample target isn't reachable without running its envelopes fast). A 2 s chord rendered in blocks of 512 and 37 is bit-identical (sound unchanged). CPU (lab rt): mean 13.5-14.0 us before, 13.7-15.1 after - within noise. Evidence: evidence/crafty_timing_before_after.txt. Carried into Crafty Synth's own plugins in Crafty 0.23 (8e6baa1): the AU / VST3 the same way (spread 119 -> 5 samples, plugin_test); the MPC (already split at events) now renders whole control steps and keeps the rest, so its modulation no longer runs fast at each event (a split chord differed by up to 275/32767, now bit-identical; mpc_test). Synced (instruments.json pin).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-027",
@@ -323,7 +375,9 @@
    "plan": "Audio thread only marks the wanted table; a message-thread timer issues requestLoad and collectGarbage. Test: automate the table index during playback with allocation/lock instrumentation.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "The audio thread no longer asks the table library for anything: table settings go into atomics, the instrument's settings into a try-locked mailbox; one shared dispatcher thread passes the requests on every 5 ms; retired tables are freed by the library worker (Engine::setTable). waitTables() flushes the dispatcher first. Lab (new: frees counted too, automation of every parameter, 3 passes): snapshot HELIX freed memory 18 times on the audio thread while automated; now 0 allocations, 0 frees. Own-table tests (engine `helix` group) pass. Also NEW-004."
+   "fix": "The audio thread no longer asks the table library for anything: table settings go into atomics, the instrument's settings into a try-locked mailbox; one shared dispatcher thread passes the requests on every 5 ms; retired tables are freed by the library worker (Engine::setTable). waitTables() flushes the dispatcher first. Lab (new: frees counted too, automation of every parameter, 3 passes): snapshot HELIX freed memory 18 times on the audio thread while automated; now 0 allocations, 0 frees. Own-table tests (engine `helix` group) pass. Also NEW-004.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-028",
@@ -335,7 +389,9 @@
    "plan": "Pass the tracker's transport (with AUD-019/DSP-027).",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "HelixSynth::transport sets the engine's playing flag from the song's transport (was true for ever). Test testAuditTimeline: after stop the synth is told playing = false."
+   "fix": "HelixSynth::transport sets the engine's playing flag from the song's transport (was true for ever). Test testAuditTimeline: after stop the synth is told playing = false.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-029",
@@ -347,7 +403,9 @@
    "plan": "constexpr arrays. Test: output unchanged.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Grain scales are a static constexpr table. Also the CHORD tables of ROM, RAVE, MORPH (function-local static std::vector arrays, built on first use) -> ChordTable.h constexpr, and RAVE's per-note std::vector copy -> std::array (RAVE allocated ~1.5 times per block). Lab first-block allocations: MORPH/ROM 62 -> 0, RAVE 90 -> 0."
+   "fix": "Grain scales are a static constexpr table. Also the CHORD tables of ROM, RAVE, MORPH (function-local static std::vector arrays, built on first use) -> ChordTable.h constexpr, and RAVE's per-note std::vector copy -> std::array (RAVE allocated ~1.5 times per block). Lab first-block allocations: MORPH/ROM 62 -> 0, RAVE 90 -> 0.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-030",
@@ -359,7 +417,9 @@
    "plan": "Shared EventQueue (stable ordered insert) makes it hold by construction.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Hardened by construction: DrumSynth::render now sorts its queue (stable). Test: hits queued backwards render identically to hits queued in order."
+   "fix": "Hardened by construction: DrumSynth::render now sorts its queue (stable). Test: hits queued backwards render identically to hits queued in order.",
+   "class": "CORRECTED",
+   "class_note": "Not reproduced with current callers; hardened and tested."
   },
   {
    "id": "PR-AUD-031",
@@ -371,7 +431,9 @@
    "plan": "Queue the panic as an event at its offset; triggers queued before it are dropped, after it kept. Test mid-block panic.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "allNotesOff(offset) is queued at its offset (Event.panic) and handled in order with the hits around it. Test: hit at 0, panic at 2400, hit at 3600 -> sound before, silence between, sound after."
+   "fix": "allNotesOff(offset) is queued at its offset (Event.panic) and handled in order with the hits around it. Test: hit at 0, panic at 2400, hit at 3600 -> sound before, silence between, sound after.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-032",
@@ -383,7 +445,9 @@
    "plan": "Lab measures each synth's onset delay; report it through latency() so the existing instrument alignment (alignInstruments) lines them up. Compatibility: shifts timing by < 0.5 ms; documented.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "Measured on the filters (testAuditSynthLatency): the Decimator delays a synth event by 11 output samples (events start on phase 0: (47.5 - 3) / 4 = 11.125), the Oversampler round trip by 23. ACID, TG101 and DRUM (all 4x through a Decimator) report latency() 11; SUB and REESE (the DRIVE always through an Oversampler) report 23 - constants kDecimatorLatency / kOversamplerLatency in Oversample.h, checked against the measurement. RAVE and MORPH do not oversample (checked), so nothing to report. End to end: a click sample with an ACID in the song came out at sample 5 before (the ACID 11 behind it), at 16 after (+11: lined up). Sound unchanged; only the other tracks' timing moves (<= 0.48 ms, only in songs using these synths). Evidence: evidence/synth_latency_before_after.txt."
+   "fix": "Measured on the filters (testAuditSynthLatency): the Decimator delays a synth event by 11 output samples (events start on phase 0: (47.5 - 3) / 4 = 11.125), the Oversampler round trip by 23. ACID, TG101 and DRUM (all 4x through a Decimator) report latency() 11; SUB and REESE (the DRIVE always through an Oversampler) report 23 - constants kDecimatorLatency / kOversamplerLatency in Oversample.h, checked against the measurement. RAVE and MORPH do not oversample (checked), so nothing to report. End to end: a click sample with an ACID in the song came out at sample 5 before (the ACID 11 behind it), at 16 after (+11: lined up). Sound unchanged; only the other tracks' timing moves (<= 0.48 ms, only in songs using these synths). Evidence: evidence/synth_latency_before_after.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-033",
@@ -395,7 +459,9 @@
    "plan": "Upstream (Choppage repo): release-priority overflow, then sync.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Fixed upstream in Choppage 0.17.3 (commit 0442d41), synced into third_party/choppage (0.17.3): addMidiKeepingReleases (Engine.h) - a full block's MIDI list still takes note-offs / all-notes-off in place of the newest note-on; desktop processor (and Paula's patched copy, merged by hand) and the MPC plugin. Choppage tests: core 170/170 (new unit checks), MPC app 213/213; the MPC plugin source compiles against the SDK."
+   "fix": "Fixed upstream in Choppage 0.17.3 (commit 0442d41), synced into third_party/choppage (0.17.3): addMidiKeepingReleases (Engine.h) - a full block's MIDI list still takes note-offs / all-notes-off in place of the newest note-on; desktop processor (and Paula's patched copy, merged by hand) and the MPC plugin. Choppage tests: core 170/170 (new unit checks), MPC app 213/213; the MPC plugin source compiles against the SDK.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-034",
@@ -407,7 +473,9 @@
    "plan": "Upstream: TSan run of load/edit/play; immutable snapshot publication if a race is shown.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Confirmed by TSan and fixed upstream in Choppage 0.17.4 (27de5ff): the desktop processBlock read Session::slot(selected).content (a shared_ptr the message thread reassigns in setBreakBpm, slice and badge edits, loads) for the break's BPM - TSan: data race between setBreakBpm and that read. The engine now publishes each break's tempo (Engine::publishedBpm, set in publishContent) and Session::selectedBpm() reads it from any thread; the MPC never read it. New core test runs both threads together; CHOP_TSAN=ON builds it under ThreadSanitizer: clean (the old read: 1 race). Core 174/174. Synced into Paula (Paula's patched ChoppageProcessor.cpp merged by hand). Evidence: evidence/choppage_session_race_before_after.txt."
+   "fix": "Confirmed by TSan and fixed upstream in Choppage 0.17.4 (27de5ff): the desktop processBlock read Session::slot(selected).content (a shared_ptr the message thread reassigns in setBreakBpm, slice and badge edits, loads) for the break's BPM - TSan: data race between setBreakBpm and that read. The engine now publishes each break's tempo (Engine::publishedBpm, set in publishContent) and Session::selectedBpm() reads it from any thread; the MPC never read it. New core test runs both threads together; CHOP_TSAN=ON builds it under ThreadSanitizer: clean (the old read: 1 race). Core 174/174. Synced into Paula (Paula's patched ChoppageProcessor.cpp merged by hand). Evidence: evidence/choppage_session_race_before_after.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-DSP-001",
@@ -419,7 +487,9 @@
    "plan": "Lab: measure passband ripple, stopband, alias energy; compare a guard-band design (cutoff ~0.45 fs_out). Changing it changes every oversampled synth slightly: only if the lab shows audible folding.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-002",
@@ -431,7 +501,9 @@
    "plan": "Lab spectra over pitch sweeps, FM/PM, warp, unison.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-003",
@@ -443,7 +515,9 @@
    "plan": "Lab: driven Reese spectra; ADAA (first-order tanh) is cheap if needed.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-004",
@@ -455,7 +529,9 @@
    "plan": "Derive from 3.82 Hz physical corner (exact at 48 kHz: bit-identical there). Test response at all rates.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "A rate-dependent DC blocker changes the low end at other rates: a sound change, measured first."
   },
   {
    "id": "PR-DSP-005",
@@ -467,7 +543,9 @@
    "plan": "Convert to time constants anchored at 48 kHz (identical at 48 kHz).",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-006",
@@ -479,7 +557,9 @@
    "plan": "Document; measured with AUD-003.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Intended character (see evidence)."
   },
   {
    "id": "PR-DSP-007",
@@ -491,7 +571,9 @@
    "plan": "Lab alias energy vs pitch ratio; optional HQ mode, legacy default.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-008",
@@ -503,7 +585,9 @@
    "plan": "Consolidate only if equal or better in the lab.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-009",
@@ -515,7 +599,9 @@
    "plan": "Lab; an optional clean mode only; vintage default kept.",
    "gate": "G4",
    "status": "HELD",
-   "fix": "HELD on branch engineering/dsp-held (DRIVE's tanh at 4x (PRV_DSP_DRIVE_OS4); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Measured with the new lab mode fxspectra (a sine through each effect at five rates): DRIVE at its default folded a 2.6 kHz sine's harmonics back at -60 dBc at 48 kHz (gone at 96 kHz). Its tanh now runs at 4x (the synths' Oversampler); CRUSH bits and rate reduction stay at the song's rate (their folding is the sound); the dry path waits the same 23 samples and latency() reports them. Engine test testAuditDriveFolding (Goertzel where harmonics fold below 20 kHz): DRIVE 0.3 / 0.5 / 1.0 -> -127.6 / -100.1 / -89.6 dBc (the tanh at 48 kHz: -60.1 / -32.4 / -21.9). 2x was tried first: only 14 dB better flat out. Cost: lab rt 4.2 -> ~60 us per 128 samples. Evidence: evidence/g4_effects_drive.txt (the whole effects table)."
+   "fix": "HELD on branch engineering/dsp-held (DRIVE's tanh at 4x (PRV_DSP_DRIVE_OS4); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Measured with the new lab mode fxspectra (a sine through each effect at five rates): DRIVE at its default folded a 2.6 kHz sine's harmonics back at -60 dBc at 48 kHz (gone at 96 kHz). Its tanh now runs at 4x (the synths' Oversampler); CRUSH bits and rate reduction stay at the song's rate (their folding is the sound); the dry path waits the same 23 samples and latency() reports them. Engine test testAuditDriveFolding (Goertzel where harmonics fold below 20 kHz): DRIVE 0.3 / 0.5 / 1.0 -> -127.6 / -100.1 / -89.6 dBc (the tanh at 48 kHz: -60.1 / -32.4 / -21.9). 2x was tried first: only 14 dB better flat out. Cost: lab rt 4.2 -> ~60 us per 128 samples. Evidence: evidence/g4_effects_drive.txt (the whole effects table).",
+   "class": "DSP-LAB",
+   "class_note": "HELD on engineering/dsp-held (reference commit 854caa0 here; experimental db7aa09 there)."
   },
   {
    "id": "PR-DSP-010",
@@ -527,7 +613,9 @@
    "plan": "Per-sample coefficient interpolation over a block, or SVF topology. Lab: automated sweep transient test.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Coefficient interpolation changes transients under automation: measure the click first."
   },
   {
    "id": "PR-DSP-011",
@@ -539,7 +627,9 @@
    "plan": "Smooth threshold/makeup; soft knee option; dB-domain detector to drop per-sample pow.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Smoothing / knee change the compressor's sound."
   },
   {
    "id": "PR-DSP-012",
@@ -551,7 +641,9 @@
    "plan": "Lab vs a bounded Newton solve; keep baseline model.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-013",
@@ -563,7 +655,9 @@
    "plan": "Lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-014",
@@ -575,7 +669,9 @@
    "plan": "Lab: rapid model change transient; crossfade if measurable.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-015",
@@ -587,7 +683,9 @@
    "plan": "With AUD-003.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-016",
@@ -599,7 +697,9 @@
    "plan": "Lab: 10-minute freeze soak, bounded energy.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-017",
@@ -611,7 +711,9 @@
    "plan": "Rate-aware coefficient anchored at 48 kHz; bandwise RT60 at 44.1-192 kHz.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Rate-aware damping changes ROOMS at 44.1 / 96 / 192 kHz."
   },
   {
    "id": "PR-DSP-018",
@@ -623,7 +725,9 @@
    "plan": "Lab: prove bounded output and recovery after input stops.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Intended character (see evidence)."
   },
   {
    "id": "PR-DSP-019",
@@ -635,7 +739,9 @@
    "plan": "Lab: quadrature error and sideband rejection vs frequency.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-020",
@@ -647,7 +753,9 @@
    "plan": "Lab sweep; band-limit before shifting if confirmed.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-021",
@@ -659,7 +767,9 @@
    "plan": "Time-based decay (dB/s). Display-only: no audio change.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "3: LOW-END CHECK meter decays per block, so its speed depends on block size; display only (no audio)."
   },
   {
    "id": "PR-DSP-022",
@@ -671,7 +781,9 @@
    "plan": "Optional BS.1770 meter (enhancement).",
    "gate": "G6",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "6: true-peak / loudness metering is a feature, not a fault: needs separate authorisation."
   },
   {
    "id": "PR-DSP-023",
@@ -683,7 +795,9 @@
    "plan": "Lab: THD on transients/low frequencies; an optional modern lookahead mode, vintage default.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-024",
@@ -695,7 +809,9 @@
    "plan": "Lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-025",
@@ -707,7 +823,9 @@
    "plan": "Lab; formant accuracy test.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-026",
@@ -719,7 +837,9 @@
    "plan": "Lab imaging measurement; polyphase SRC if significant.",
    "gate": "G4",
    "status": "HELD",
-   "fix": "HELD on branch engineering/dsp-held (CRAFTY through Crafty's cr_src rate converter (PRV_DSP_CRAFTY_SRC); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Measured, then fixed upstream in Crafty Synth 0.24 (af41982, 962f748): src/host/cr_src.c, a 64-tap Kaiser-windowed sinc with 256 interpolated phases (C99, no allocation, no libc), used by Paula's CRAFTY and Crafty's own AU / VST3 (the MPC runs at 44.1 kHz). Crafty src_test (a sine, the converter vs the old Hermite): at 48 kHz the worst other component -106.7..-113 dBc for tones 1-18 kHz (Hermite: -92 / -47 / -27 / -14 / -8 dBc), level flat to 18 kHz (Hermite -3.1 dB there). Paula's lab spectra, CRAFTY default patch at 48 kHz: note 60 -42.6 -> -96.3 dBc, note 84 -35.2 -> -105.7 dBc. CRAFTY reports the converter's delay (latency() 34 at 48 kHz). CPU (lab rt): mean 13.5-15 us -> 29-41 us per 128 samples (deadline 2667 us). Evidence: evidence/crafty_src_before_after.txt."
+   "fix": "HELD on branch engineering/dsp-held (CRAFTY through Crafty's cr_src rate converter (PRV_DSP_CRAFTY_SRC); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Measured, then fixed upstream in Crafty Synth 0.24 (af41982, 962f748): src/host/cr_src.c, a 64-tap Kaiser-windowed sinc with 256 interpolated phases (C99, no allocation, no libc), used by Paula's CRAFTY and Crafty's own AU / VST3 (the MPC runs at 44.1 kHz). Crafty src_test (a sine, the converter vs the old Hermite): at 48 kHz the worst other component -106.7..-113 dBc for tones 1-18 kHz (Hermite: -92 / -47 / -27 / -14 / -8 dBc), level flat to 18 kHz (Hermite -3.1 dB there). Paula's lab spectra, CRAFTY default patch at 48 kHz: note 60 -42.6 -> -96.3 dBc, note 84 -35.2 -> -105.7 dBc. CRAFTY reports the converter's delay (latency() 34 at 48 kHz). CPU (lab rt): mean 13.5-15 us -> 29-41 us per 128 samples (deadline 2667 us). Evidence: evidence/crafty_src_before_after.txt.",
+   "class": "DSP-LAB",
+   "class_note": "HELD on engineering/dsp-held (reference commit 854caa0 here; experimental db7aa09 there)."
   },
   {
    "id": "PR-DSP-027",
@@ -731,7 +851,9 @@
    "plan": "With AUD-019/022/028.",
    "gate": "G3",
    "status": "FIXED",
-   "fix": "Helix gets the song's ppq every chunk (HelixSynth::transport) instead of counting its own beats, so seeks, loops and tempo changes reach its synced modulation. Test testAuditTimeline."
+   "fix": "Helix gets the song's ppq every chunk (HelixSynth::transport) instead of counting its own beats, so seeks, loops and tempo changes reach its synced modulation. Test testAuditTimeline.",
+   "class": "CORRECTED",
+   "class_note": "**DSP**: Helix transport position"
   },
   {
    "id": "PR-DSP-028",
@@ -743,7 +865,9 @@
    "plan": "Lab 20-100 Hz purity + full range.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-029",
@@ -755,7 +879,9 @@
    "plan": "Lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-030",
@@ -767,7 +893,9 @@
    "plan": "With AUD-003.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-031",
@@ -779,7 +907,9 @@
    "plan": "Lab activation count on factory kits.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-032",
@@ -791,7 +921,9 @@
    "plan": "Upstream; lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-033",
@@ -803,7 +935,9 @@
    "plan": "Upstream; lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-034",
@@ -815,7 +949,9 @@
    "plan": "Upstream: smoothed fractional read.",
    "gate": "G4",
    "status": "FIXED",
-   "fix": "Fixed upstream in Choppage 0.17.5 (16ec3b0): the echo delay glides to the new tempo's (two 30 ms stages) and is read between samples. test_core echoGlideTests: largest second difference at a time change 0.133 before (206x steady: a click), 0.0015 after (2.3x: the glide's pitch bend). Synced. Evidence: evidence/upstream_dsp_034_042_039.txt."
+   "fix": "Fixed upstream in Choppage 0.17.5 (16ec3b0): the echo delay glides to the new tempo's (two 30 ms stages) and is read between samples. test_core echoGlideTests: largest second difference at a time change 0.133 before (206x steady: a click), 0.0015 after (2.3x: the glide's pitch bend). Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.",
+   "class": "CORRECTED",
+   "class_note": "**DSP**: Choppage 0.17.5 echo glide (released upstream; synced)"
   },
   {
    "id": "PR-DSP-035",
@@ -827,7 +963,9 @@
    "plan": "Lab error tables; FM-1 keeps them (embedded identity).",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-036",
@@ -839,7 +977,9 @@
    "plan": "Lab; a desktop-only HQ option at most, upstream first.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Intended character (see evidence)."
   },
   {
    "id": "PR-DSP-037",
@@ -851,7 +991,9 @@
    "plan": "Lab glide through boundaries.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-038",
@@ -863,7 +1005,9 @@
    "plan": "Lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-039",
@@ -875,7 +1019,9 @@
    "plan": "Upstream: per-bank normalisation measured on imports.",
    "gate": "G4",
    "status": "FIXED",
-   "fix": "Fixed upstream in Crafty Synth 0.25 (ab4ef0b), FM-1 first: cr_wt_build_s measures its loudest level; a bank that overshot the int16 limit is rebuilt once with one gain (32600 / peak) for every wave and level. An imported square: 240 samples flat at the limit before, peak 32600 and none at it after; the 9 factory banks fit and are bit-identical (hash 82e233f11c5135c1 both). Crafty host tests ok; editor engine rebuilt. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt."
+   "fix": "Fixed upstream in Crafty Synth 0.25 (ab4ef0b), FM-1 first: cr_wt_build_s measures its loudest level; a bank that overshot the int16 limit is rebuilt once with one gain (32600 / peak) for every wave and level. An imported square: 240 samples flat at the limit before, peak 32600 and none at it after; the 9 factory banks fit and are bit-identical (hash 82e233f11c5135c1 both). Crafty host tests ok; editor engine rebuilt. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.",
+   "class": "CORRECTED",
+   "class_note": "**DSP**: Crafty 0.25 bank level (released upstream; synced; factory banks bit-identical)"
   },
   {
    "id": "PR-DSP-040",
@@ -887,7 +1033,9 @@
    "plan": "Lab vs implicit reference; keep embedded mode.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Intended character (see evidence)."
   },
   {
    "id": "PR-DSP-041",
@@ -899,7 +1047,9 @@
    "plan": "Optional float desktop mode upstream.",
    "gate": "G6",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Intended character (see evidence)."
   },
   {
    "id": "PR-DSP-042",
@@ -911,7 +1061,9 @@
    "plan": "Upstream: clamp reads to the region.",
    "gate": "G4",
    "status": "FIXED",
-   "fix": "Fixed upstream in Choppage 0.17.5: SliceVoice::read stops at the region's edges (the interpolation's next sample is the region's last). test_core sliceIsolationTests: a 0.1 slice beside a 10.0 one, plain and stretched - loudest sample 11.2 before (leak), 0.101 after. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt."
+   "fix": "Fixed upstream in Choppage 0.17.5: SliceVoice::read stops at the region's edges (the interpolation's next sample is the region's last). test_core sliceIsolationTests: a 0.1 slice beside a 10.0 one, plain and stretched - loudest sample 11.2 before (leak), 0.101 after. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.",
+   "class": "CORRECTED",
+   "class_note": "**DSP**: Choppage 0.17.5 slice edges (released upstream; synced)"
   },
   {
    "id": "PR-DSP-043",
@@ -923,7 +1075,9 @@
    "plan": "Upstream: head -= windowLen.",
    "gate": "G4",
    "status": "FIXED",
-   "fix": "Fixed upstream in Choppage 0.17.3: SliceVoice carries the head's overshoot into the next repeat (head -= windowLen). Test: a 16-repeat stutter of a 1001-sample region at rate 0.7 lasted 1441 samples before, 1431 now (exact 1430; the last sample is the block that ends it)."
+   "fix": "Fixed upstream in Choppage 0.17.3: SliceVoice carries the head's overshoot into the next repeat (head -= windowLen). Test: a 16-repeat stutter of a 1001-sample region at rate 0.7 lasted 1441 samples before, 1431 now (exact 1430; the last sample is the block that ends it).",
+   "class": "CORRECTED",
+   "class_note": "**DSP**: Choppage stutter timing"
   },
   {
    "id": "PR-DSP-044",
@@ -935,7 +1089,9 @@
    "plan": "Keep.",
    "gate": "G6",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Intended character (see evidence)."
   },
   {
    "id": "PR-DSP-045",
@@ -947,7 +1103,9 @@
    "plan": "Lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-046",
@@ -959,7 +1117,9 @@
    "plan": "Lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-047",
@@ -971,7 +1131,9 @@
    "plan": "Lab: impulse proves head time == set time.",
    "gate": "G3",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-048",
@@ -983,7 +1145,9 @@
    "plan": "Research only.",
    "gate": "G6",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Intended character (see evidence)."
   },
   {
    "id": "PR-DSP-049",
@@ -995,7 +1159,9 @@
    "plan": "Lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-050",
@@ -1007,7 +1173,9 @@
    "plan": "Document.",
    "gate": "G6",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Intended character (see evidence)."
   },
   {
    "id": "PR-DSP-051",
@@ -1019,7 +1187,9 @@
    "plan": "Lab impulse; report latency if the dry is delayed.",
    "gate": "G3",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-052",
@@ -1031,7 +1201,9 @@
    "plan": "Lab stability.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-053",
@@ -1043,7 +1215,9 @@
    "plan": "Lab response.",
    "gate": "G6",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-054",
@@ -1055,7 +1229,9 @@
    "plan": "Lab.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-DSP-055",
@@ -1067,7 +1243,9 @@
    "plan": "Lab mono sum < 100 Hz.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
   },
   {
    "id": "PR-SW-001",
@@ -1079,7 +1257,9 @@
    "plan": "Read the decompressed stream in pieces up to a cap (e.g. 2 GiB, far above any real song) and check the magic in the first bytes before reading the rest. Fuzz test.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "readSong unpacks in 64 KB pieces after checking the 4-byte magic, refusing past 5 GiB (readSongLimited for tests). Before/after (Tests/FileTest.cpp, run against the snapshot's SongFile.cpp too): 8 MB-padded song under a 1 MB limit: loaded -> refused; not-a-song + 64 MB zeros: 64.8 ms (all unpacked) -> 0.01 ms. Residual: a hostile file can still make it allocate up to the 5 GiB cap."
+   "fix": "readSong unpacks in 64 KB pieces after checking the 4-byte magic, refusing past 5 GiB (readSongLimited for tests). Before/after (Tests/FileTest.cpp, run against the snapshot's SongFile.cpp too): 8 MB-padded song under a 1 MB limit: loaded -> refused; not-a-song + 64 MB zeros: 64.8 ms (all unpacked) -> 0.01 ms. Residual: a hostile file can still make it allocate up to the 5 GiB cap.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-SW-002",
@@ -1091,7 +1271,9 @@
    "plan": "Check len*2 <= remaining bytes before resize; error on truncation. Test truncated/huge-length files.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Sample lengths are believed only as far as the bytes remaining (instrument data, the right side, ROM zones); a cut-short file still loads with what's there (as before), the right side padded to the left's length. Before/after: a 20 KB file claiming 16 M samples allocated 16,777,216 samples -> 10,009 max; a cut-short sample gave 1000 (700 zeros) -> 300. My first version read the remaining-bytes count before the length (argument evaluation order) and read 2 samples too many; the test caught it."
+   "fix": "Sample lengths are believed only as far as the bytes remaining (instrument data, the right side, ROM zones); a cut-short file still loads with what's there (as before), the right side padded to the left's length. Before/after: a 20 KB file claiming 16 M samples allocated 16,777,216 samples -> 10,009 max; a cut-short sample gave 1000 (700 zeros) -> 300. My first version read the remaining-bytes count before the length (argument evaluation order) and read 2 samples too many; the test caught it.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-SW-003",
@@ -1103,7 +1285,9 @@
    "plan": "Use the bounded readers; finite + calibrated CV range. Test NaN/Inf/huge values.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "finiteIn() for CV sources (volts, low, beats, ADSR), CV maps (non-finite points dropped), CV full scale and gate volts (std::clamp passes NaN through), ROM root cents. Before/after: NaN volts / Inf beats -> loaded as NaN/Inf -> defaults."
+   "fix": "finiteIn() for CV sources (volts, low, beats, ADSR), CV maps (non-finite points dropped), CV full scale and gate volts (std::clamp passes NaN through), ROM root cents. Before/after: NaN volts / Inf beats -> loaded as NaN/Inf -> defaults.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-SW-004",
@@ -1115,7 +1299,9 @@
    "plan": "Check every step; keep the last good autosave; report failure. Test with a read-only folder.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "AutosaveFile.h writeAutosave(): every step checked (folder, write + size check, copy to the spare, move into place, info file); the last good autosave survives any failure; failures counted (savesFailed). Tests: good saves rotate correctly; folder-is-a-file fails; a blocked replacement fails with the last good autosave intact and no .tmp left."
+   "fix": "AutosaveFile.h writeAutosave(): every step checked (folder, write + size check, copy to the spare, move into place, info file); the last good autosave survives any failure; failures counted (savesFailed). Tests: good saves rotate correctly; folder-is-a-file fails; a blocked replacement fails with the last good autosave intact and no .tmp left.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-SW-005",
@@ -1127,7 +1313,9 @@
    "plan": "TSan build of the lab stress mode; document the invariant in PluginProcessor.h.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Verified, no defect: the song's one writer is the message thread (under the lock); the player holds a const Song*, processBlock only reads it, and workers get copies or post back to the message thread. The invariant is written down at PaulaProcessor::song, and ProcessorTest's PR-SW-005 section holds it: the audio thread plays while the message thread edits under the lock and copies without it, packing copies on worker threads. Under ThreadSanitizer (PRV_STRESS_MS=3000: 190 edits and copies, 1720 audio blocks): 0 warnings for the whole processor test. Control: PRV_STRESS_RACE=1 plants an unlocked write on the audio thread and TSan reports it. ASan/UBSan: processor and file tests clean. Evidence: evidence/sanitizers.txt."
+   "fix": "Verified, no defect: the song's one writer is the message thread (under the lock); the player holds a const Song*, processBlock only reads it, and workers get copies or post back to the message thread. The invariant is written down at PaulaProcessor::song, and ProcessorTest's PR-SW-005 section holds it: the audio thread plays while the message thread edits under the lock and copies without it, packing copies on worker threads. Under ThreadSanitizer (PRV_STRESS_MS=3000: 190 edits and copies, 1720 audio blocks): 0 warnings for the whole processor test. Control: PRV_STRESS_RACE=1 plants an unlocked write on the audio thread and TSan reports it. ASan/UBSan: processor and file tests clean. Evidence: evidence/sanitizers.txt.",
+   "class": "CORRECTED",
+   "class_note": "Not reproduced with current callers; hardened and tested."
   },
   {
    "id": "PR-SW-006",
@@ -1139,7 +1327,9 @@
    "plan": "Workers hold a shared_ptr to the state they use (not `this`); destructor cancels; nothing touches freed memory. ASan test with a stalled fetch.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "The radio directory's background fetches hold a shared State (servers, lock, last server, alive, running) and a shared_ptr to the network (RadioNetSwitch::inner is shared) instead of `this`; a fetch stops trying servers once the directory has gone. ProcessorTest: a network that hangs 3 s; the directory and the network switch are destroyed while the fetch is stuck; the fetch completes later touching only what it owns (1 request, then it stops). (A sanitizer build would show the snapshot's use-after-free; not run yet.)"
+   "fix": "The radio directory's background fetches hold a shared State (servers, lock, last server, alive, running) and a shared_ptr to the network (RadioNetSwitch::inner is shared) instead of `this`; a fetch stops trying servers once the directory has gone. ProcessorTest: a network that hangs 3 s; the directory and the network switch are destroyed while the fetch is stuck; the fetch completes later touching only what it owns (1 request, then it stops). (A sanitizer build would show the snapshot's use-after-free; not run yet.)",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-SW-007",
@@ -1151,7 +1341,9 @@
    "plan": "Upstream (FM-1 first): caller-owned scratch; on the FM-1 it stays static (single thread).",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Fixed upstream in Crafty Synth 0.22 (commit e3303c7), synced into third_party/crafty: cr_wt_build_s takes a caller-owned cr_wt_scratch_t; every cr_inst has its own; the FM-1 keeps cr_wt_build (one shared space, one thread), unchanged. Crafty host tests all ok (inst_test under ASan/UBSan); new check: all nine factory banks built both ways are bit-identical."
+   "fix": "Fixed upstream in Crafty Synth 0.22 (commit e3303c7), synced into third_party/crafty: cr_wt_build_s takes a caller-owned cr_wt_scratch_t; every cr_inst has its own; the FM-1 keeps cr_wt_build (one shared space, one thread), unchanged. Crafty host tests all ok (inst_test under ASan/UBSan); new check: all nine factory banks built both ways are bit-identical.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-QA-001",
@@ -1163,7 +1355,9 @@
    "plan": "Lab: 48/96/192/384 kHz progression, independent filtering, convergence reported.",
    "gate": "G1",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Alias-measurement method: belongs to DSP-Lab's reference analysis (M3)."
   },
   {
    "id": "PR-QA-002",
@@ -1175,7 +1369,9 @@
    "plan": "Lab benchmark mode: per-block times, p50/p95/p99/p99.9, deadline misses, allocations (operator new hook in the test binary).",
    "gate": "G1",
    "status": "FIXED",
-   "fix": "Partly (the lock): Diagnostics counts every audio-thread wait for the song lock in a histogram (<0.01, 0.05, 0.1, 0.25, 0.5, 1, 5 ms, longer) - previously only waits over 1 ms - and records every withLock hold over 0.5 ms with its caller's file:line (std::source_location), both in the diagnostics report. ProcessorTest: 20 blocks -> 20 histogram entries; a 3 ms hold is recorded at its exact line. Block-time percentiles and allocation counts are in the DSP lab (rt); per-processor CPU in the app is still open."
+   "fix": "Partly (the lock): Diagnostics counts every audio-thread wait for the song lock in a histogram (<0.01, 0.05, 0.1, 0.25, 0.5, 1, 5 ms, longer) - previously only waits over 1 ms - and records every withLock hold over 0.5 ms with its caller's file:line (std::source_location), both in the diagnostics report. ProcessorTest: 20 blocks -> 20 histogram entries; a 3 ms hold is recorded at its exact line. Block-time percentiles and allocation counts are in the DSP lab (rt); per-processor CPU in the app is still open.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-QA-003",
@@ -1187,7 +1383,9 @@
    "plan": "Lab matrix: all synths, rates, pitches, both channels, realistic blocks.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Alias coverage matrix: DSP-Lab's job (M3)."
   },
   {
    "id": "PR-QA-004",
@@ -1199,7 +1397,9 @@
    "plan": "Remove the tautologies after checking the real values; scan for others.",
    "gate": "G1",
    "status": "FIXED",
-   "fix": "Tautology removed: CHECK (fxParamText (Vast, 10, p) == \"NEBULA\"). Real value probed first (NEBULA). Mutation proof: expecting ABYSS makes the check FAIL (evidence/qa004_mutation.txt). Full scan of EngineTest.cpp for `|| true`, CHECK(true), self-comparisons: none left."
+   "fix": "Tautology removed: CHECK (fxParamText (Vast, 10, p) == \"NEBULA\"). Real value probed first (NEBULA). Mutation proof: expecting ABYSS makes the check FAIL (evidence/qa004_mutation.txt). Full scan of EngineTest.cpp for `|| true`, CHECK(true), self-comparisons: none left.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-QA-005",
@@ -1211,7 +1411,9 @@
    "plan": "Shared writeRaw() that checks the directory, the write length, and fails the run.",
    "gate": "G1",
    "status": "FIXED",
-   "fix": "exportDir() checks PRV_DIR is a folder; writeF32() checks fopen, the fwrite count and fclose; any failure prints FAIL and the analysis mode exits 1. Evidence: unset -> 1, missing folder -> 1, unwritable (/proc) -> 1, good folder -> 0 with 12 files (evidence/qa005_qa006.txt)."
+   "fix": "exportDir() checks PRV_DIR is a folder; writeF32() checks fopen, the fwrite count and fclose; any failure prints FAIL and the analysis mode exits 1. Evidence: unset -> 1, missing folder -> 1, unwritable (/proc) -> 1, good folder -> 0 with 12 files (evidence/qa005_qa006.txt).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-QA-006",
@@ -1223,7 +1425,9 @@
    "plan": "enable_testing + add_test per group (PRV_ONLY modes); CI calls ctest --output-on-failure with JUnit output.",
    "gate": "G1",
    "status": "FIXED",
-   "fix": "enable_testing(); ctest tests engine.all (label engine) and engine.helix/tg101/ring/studio (label quick). CI runs `ctest -L engine --output-on-failure --output-junit` and uploads the XML. Build steps already use pipefail. Evidence: a mutated check makes `ctest -R engine.studio` report Failed; restored -> Passed."
+   "fix": "enable_testing(); ctest tests engine.all (label engine) and engine.helix/tg101/ring/studio (label quick). CI runs `ctest -L engine --output-on-failure --output-junit` and uploads the XML. Build steps already use pipefail. Evidence: a mutated check makes `ctest -R engine.studio` report Failed; restored -> Passed.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-QA-007",
@@ -1235,7 +1439,9 @@
    "plan": "Lab: annotated synthetic breaks (licence-free), precision/recall/timing error.",
    "gate": "G4",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "DSP-LAB",
+   "class_note": "Transient detector precision/recall: DSP-Lab benchmark with licence-free annotated breaks."
   },
   {
    "id": "PR-PERF-001",
@@ -1247,7 +1453,9 @@
    "plan": "Profile first (G5).",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-002",
@@ -1259,7 +1467,9 @@
    "plan": "Profile first.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-003",
@@ -1271,7 +1481,9 @@
    "plan": "Phase-only path at 0 (phase keeps running).",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "7 (optimisation): must be shown bit-identical before it goes in; no reliability gain."
   },
   {
    "id": "PR-PERF-004",
@@ -1283,7 +1495,9 @@
    "plan": "Profile; keep constant latency.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-005",
@@ -1295,7 +1509,9 @@
    "plan": "Profile first.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-006",
@@ -1307,7 +1523,9 @@
    "plan": "Profile first.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-007",
@@ -1319,7 +1537,9 @@
    "plan": "Measure RSS per engine (bounces create extra engines).",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-008",
@@ -1331,7 +1551,9 @@
    "plan": "Skip when delay is 0 and the line holds no pending history (track the last non-zero delay).",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "7 (optimisation): as PERF-003."
   },
   {
    "id": "PR-PERF-009",
@@ -1343,7 +1565,9 @@
    "plan": "Profile first.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-010",
@@ -1355,7 +1579,9 @@
    "plan": "Keep; dormant detection only if profiled.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "PRESERVE",
+   "class_note": "Muted instruments keep rendering so unmuting is seamless (no restart, no click): a design choice."
   },
   {
    "id": "PR-PERF-011",
@@ -1367,7 +1593,9 @@
    "plan": "Hoist; bit-identical test.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "7 (optimisation): as PERF-003."
   },
   {
    "id": "PR-PERF-012",
@@ -1379,7 +1607,9 @@
    "plan": "Profile first.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-013",
@@ -1391,7 +1621,9 @@
    "plan": "Profile first.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-014",
@@ -1403,7 +1635,9 @@
    "plan": "Profile first.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-015",
@@ -1415,7 +1649,9 @@
    "plan": "Research.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-016",
@@ -1427,7 +1663,9 @@
    "plan": "After AUD-001; research.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Profiling first (CPU cost), then a bit-identical change if it is worth it."
   },
   {
    "id": "PR-PERF-017",
@@ -1439,7 +1677,9 @@
    "plan": "Apply only index i on setParameter.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "7 (optimisation): as PERF-003."
   },
   {
    "id": "PR-PERF-018",
@@ -1451,7 +1691,9 @@
    "plan": "Hoist.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "7 (optimisation): as PERF-003."
   },
   {
    "id": "NEW-001",
@@ -1463,7 +1705,9 @@
    "plan": "Publish parameter changes through the existing setParameter path or a preallocated per-synth value array with a change serial; no vector copies on the audio thread. Test: GUI knob change during playback -> zero audio-thread allocations.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "BuiltinStateCache (BuiltinSynths.h): the settings copy and values are kept in storage made up front (8 KB / 256 values); update() no longer allocates. All 12 synths. Lab: allocations on a settings change 6-9 -> 0 in every synth."
+   "fix": "BuiltinStateCache (BuiltinSynths.h): the settings copy and values are kept in storage made up front (8 KB / 256 values); update() no longer allocates. All 12 synths. Lab: allocations on a settings change 6-9 -> 0 in every synth.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "NEW-002",
@@ -1475,7 +1719,9 @@
    "plan": "Fixed with QA-004.",
    "gate": "G1",
    "status": "FIXED",
-   "fix": "CHECK (m.isFlat() == false) (probed value: false); mutation to `== true` fails (evidence/qa004_mutation.txt)."
+   "fix": "CHECK (m.isFlat() == false) (probed value: false); mutation to `== true` fails (evidence/qa004_mutation.txt).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "NEW-003",
@@ -1487,7 +1733,9 @@
    "plan": "Contain at the insert boundary: the mixer checks each slot's output block, replaces non-finite samples with 0 and resets that effect (its state is gone anyway); the same at plug-in boundaries and the final output. Test: lab `numeric` -> every effect recovers within one block.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Numeric.h containNonFinite (bit test: safe under any FP flags). MixerEngine::runInserts contains the input of every insert chain and the output of every effect; an effect that produces NaN/Inf is reset and counted (nonFiniteEvents). Test (engine `audit`): every built-in effect on a track insert, one NaN then one Inf in the input: output always finite and still sounding 300 blocks later (before: lab baseline, 19/25 effects NaN for good)."
+   "fix": "Numeric.h containNonFinite (bit test: safe under any FP flags). MixerEngine::runInserts contains the input of every insert chain and the output of every effect; an effect that produces NaN/Inf is reset and counted (nonFiniteEvents). Test (engine `audit`): every built-in effect on a track insert, one NaN then one Inf in the input: output always finite and still sounding 300 blocks later (before: lab baseline, 19/25 effects NaN for good).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "NEW-004",
@@ -1499,7 +1747,9 @@
    "plan": "Only the library worker collects (via setTable); HelixSynth no longer calls collectGarbage.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Fixed with PR-AUD-027: collectGarbage is no longer called from HelixSynth."
+   "fix": "Fixed with PR-AUD-027: collectGarbage is no longer called from HelixSynth.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "NEW-005",
@@ -1511,7 +1761,9 @@
    "plan": "None now; revisit only if field data shows CRAFTY blocks near the deadline.",
    "gate": "G5",
    "status": "OPEN",
-   "fix": ""
+   "fix": "",
+   "class": "N/A",
+   "class_note": "Measured: the slowest automated CRAFTY block 66-133 us against a 2667 us deadline at desktop speeds; Crafty's own design rebuilds in place."
   },
   {
    "id": "NEW-006",
@@ -1523,7 +1775,9 @@
    "plan": "Compute the index, then pick the table, then read: correct in every build; keeps sanitizer runs meaningful.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "Rewritten as index, table, read (three statements). Harness over all GRANULAR presets: 0 silent with -O1 -fsanitize=undefined, -O1 -fsanitize=address,undefined and -O2 (4 silent and a segfault before, with the sanitizers). The ASan/UBSan engine run then passes the GRANULAR test. Evidence: evidence/sanitizers.txt."
+   "fix": "Rewritten as index, table, read (three statements). Harness over all GRANULAR presets: 0 silent with -O1 -fsanitize=undefined, -O1 -fsanitize=address,undefined and -O2 (4 silent and a segfault before, with the sanitizers). The ASan/UBSan engine run then passes the GRANULAR test. Evidence: evidence/sanitizers.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "NEW-007",
@@ -1535,7 +1789,149 @@
    "plan": "Use the minimum-phase band-limited step Paula's own output uses (Blep.h): a BlepRing per oscillator, phases interpolated.",
    "gate": "G4",
    "status": "HELD",
-   "fix": "HELD on branch engineering/dsp-held (band-limited-step oscillators (PRV_DSP_BLEP_OSC); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Follow-up (found by the FM-1 port of this fix): the minimum-phase steps land about 3 samples late on average, so the saws sat off zero (mean 0.124 on a high C at 48 kHz, 0.496 two octaves up); BlepTable::meanArea() and a matching lower ramp in blepSawAt make the mean 0.00000 (testAuditBandLimited checks it); pulses and squares cancelled already. Evidence: evidence/g4_oscillators_before_after.txt."
+   "fix": "HELD on branch engineering/dsp-held (band-limited-step oscillators (PRV_DSP_BLEP_OSC); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Follow-up (found by the FM-1 port of this fix): the minimum-phase steps land about 3 samples late on average, so the saws sat off zero (mean 0.124 on a high C at 48 kHz, 0.496 two octaves up); BlepTable::meanArea() and a matching lower ramp in blepSawAt make the mean 0.00000 (testAuditBandLimited checks it); pulses and squares cancelled already. Evidence: evidence/g4_oscillators_before_after.txt.",
+   "class": "DSP-LAB",
+   "class_note": "HELD on engineering/dsp-held (reference commit 854caa0 here; experimental db7aa09 there)."
+  },
+  {
+   "id": "NEW-008",
+   "title": "Modulation tables built on the audio thread on first use",
+   "priority": "M",
+   "location": "Source/engine/Modulation.cpp modParams() (called by ModEngine::run through modNotesFrom)",
+   "disposition": "CONFIRMED",
+   "evidence": "modParams() keeps its per-source parameter lists as function statics, built on their first call. When a song with a modulator switched on (the SIDECHAIN DUCK is one) plays before anything on the message thread has asked for them, the first audio block builds them: 7 operator new calls in block 0 of the RT sweep (stack: operator new <- modParams <- modNotesFrom <- ModEngine::run <- MixerEngine::process <- Player::renderChunk <- PaulaProcessor::processBlock).",
+   "plan": "Build the tables in ModEngine::prepare (message thread). No change to what they hold or to the sound.",
+   "gate": "G2",
+   "status": "FIXED",
+   "fix": "ModEngine::prepare builds every source's table (message thread). ProcessorTest RT-SWEEP now counts from the first block: 0 allocations (7 in block 0 before; shown by reverting the change). Tables unchanged, so the sound is unchanged. Evidence: evidence/rt_sweep.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
+  },
+  {
+   "id": "NEW-009",
+   "title": "Long System Exclusive input allocates on the audio thread",
+   "priority": "M",
+   "location": "Source/PluginProcessor.cpp processChunk (meta.getMessage() for every MIDI event)",
+   "disposition": "CONFIRMED",
+   "evidence": "juce::MidiMessage keeps up to 8 bytes inline; a longer message (any SysEx: Akai sample dumps, gear dumps, the 40-byte test message) is copied to the heap when processChunk turns the buffer's event into a MidiMessage, and freed at the end of the iteration: one malloc and one free per message on the audio thread. The operator new hook cannot see it (JUCE's HeapBlock uses malloc); the sweep's C-allocator count does: 111 allocations and 111 frees in 10 s with ~110 SysEx messages.",
+   "plan": "Recognise SysEx from the buffer's own bytes (data[0] == 0xF0) and pass them straight to pushSysex (which already copies into the preallocated FIFO); build a MidiMessage only for the short messages, which fit inline.",
+   "gate": "G2",
+   "status": "FIXED",
+   "fix": "processChunk passes SysEx from the buffer's bytes to pushSysex; other messages fit a MidiMessage inline. RT-SWEEP (with a 40-byte SysEx in about one block in 24): C allocator on the audio thread 0 allocations, 0 frees (111 / 111 in 10 s before). Evidence: evidence/rt_sweep.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
+  },
+  {
+   "id": "NEW-010",
+   "title": "MIDI events outside an oversized block are dropped (a stuck note)",
+   "priority": "L",
+   "location": "Source/PluginProcessor.cpp processBlock (the PR-AUD-002 split)",
+   "disposition": "CONFIRMED",
+   "evidence": "processChunk clamps an event's position into the block, but the oversized-block split only copied events whose position was inside [0, total): an event at or past the end (outside the host contract, but sent by some hosts at loop points) was lost. Reproduced: a note-on at 0 and its note-off at 2048 in a 2048-sample block (prepared for 256) - the note kept sounding (energy 0.21-0.32 s later 152, the same as a note never released: 178; released in the block: 29.7).",
+   "plan": "Clamp the position into the block before choosing the piece, as processChunk does; in-range events are unaffected.",
+   "gate": "G3",
+   "status": "FIXED",
+   "fix": "The split clamps each event into [0, total) before picking its piece. ProcessorTest RT-003: note-off at 2047 / 2048 / 5000 -> energy afterwards 29.7 / 29.6 / 29.7 (before: 30.7 / 152 / 146; held note 178). Evidence: evidence/rt_sweep.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
+  },
+  {
+   "id": "NEW-011",
+   "title": "A failed autosave isn't retried until the song changes again",
+   "priority": "L",
+   "location": "Source/Autosave.h Autosave::tick",
+   "disposition": "CONFIRMED",
+   "evidence": "tick() records the change it is saving (lastId) before the background write; if writeAutosave fails (disk full, folder unwritable) the counter goes up (PR-SW-004) but the same changes are never tried again - the next attempt waits for the next edit. Found by reading; the failure itself is already reported in diagnostics.",
+   "plan": "Only mark the change as saved when the write succeeded (the worker hands back the id). Owner decision: retry at the next interval (proposed) or at once.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "4: retry a failed autosave (small change; owner to choose when it retries)."
+  },
+  {
+   "id": "NEW-012",
+   "title": "Crash recovery offers only the newest autosave",
+   "priority": "L",
+   "location": "Source/PluginEditor.cpp recoverAutosave; Source/AutosaveFile.h",
+   "disposition": "CONFIRMED",
+   "evidence": "writeAutosave keeps the previous autosave as autosave-previous.prv, but recovery only ever offers autosave.prv. If that file fails to load, recovery reports the error and the spare is never mentioned. (The write is atomic - temporary file, then rename - so a half-written autosave.prv has not been produced in any test; the spare protects against a song that crashes on load.)",
+   "plan": "Ambiguous (UI): when autosave.prv fails to load, offer the spare in the same dialog. Needs owner approval before implementation.",
+   "gate": "G6",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "UI decision for the owner (offer the spare autosave)."
+  },
+  {
+   "id": "NEW-013",
+   "title": "An older session's autosave can be offered after a crash",
+   "priority": "L",
+   "location": "Source/Autosave.h startSession",
+   "disposition": "CONFIRMED",
+   "evidence": "A crash is detected as 'running.flag present and an autosave present'. If a session crashes before its first autosave (the first one comes after 2 minutes and a change), the autosave offered is the last session's - the dialog does show its time and song name, so nothing is overwritten unless it is chosen.",
+   "plan": "Ambiguous (UI): note the session's start time in running.flag and say 'FROM AN EARLIER SESSION' when the autosave is older. Needs owner approval.",
+   "gate": "G6",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "UI decision for the owner (say when an offered autosave is from an earlier session)."
+  },
+  {
+   "id": "NEW-014",
+   "title": "No frozen song files guard backwards compatibility",
+   "priority": "M",
+   "location": "Tests/ (no song files from earlier versions); Source/SongFile.cpp reads versions 1-37 (38 version branches)",
+   "disposition": "CONFIRMED",
+   "evidence": "The tests build songs with the current writer and read them back, so a change that broke reading an existing file would pass as long as writer and reader changed together. The MMD0 import has a hand-built file; .prv versions have none.",
+   "plan": "Freeze a v37 file now (Tests/data/golden_v37.prv, every later version must read it as the song that wrote it) and add one per release from here. Files from earlier releases (v1-v36) need those releases' writers: proposed as a separate task (build the tagged releases' SongFile.cpp in a small tool).",
+   "gate": "G2",
+   "status": "IN-PROGRESS",
+   "fix": "Tests/data/golden_v37.prv frozen (written by PRV_WRITE_GOLDEN=1 prv_file_test); FileTest COMPAT-001 reads it, writes it again and compares with the song built in code, byte for byte (unpacked), plus field checks. Earlier versions: outstanding (see plan).",
+   "class": "OUTSTANDING",
+   "class_note": "5: v37 frozen now; files written by earlier releases still to be made and frozen."
+  },
+  {
+   "id": "NEW-015",
+   "title": "Damaged song files were only tested for the audited fields",
+   "priority": "M",
+   "location": "Tests/FileTest.cpp",
+   "disposition": "CONFIRMED",
+   "evidence": "PR-SW-001..003 test the specific fields the audit named. Nothing tried arbitrary damage, or played what a damaged file reads as.",
+   "plan": "Fuzz: random bit flips, wrong lengths/counts, truncation and inserted bytes on a v37 song; every file must read or be refused without a crash, quickly, and every file that reads must play finite audio. Also run under AddressSanitizer.",
+   "gate": "G2",
+   "status": "FIXED",
+   "fix": "FileTest CRASH-001 (400 rounds in CI; PRV_FUZZ_ROUNDS for more): every damaged file reads or is refused, quickly, and every file that reads plays 0.2 s through a Player with its built-in synths and effects, all finite. Release: 6000 rounds, 5612 read, 388 refused, slowest read 39 ms, 0 non-finite. Under AddressSanitizer + UBSan it found NEW-017; after that fix, 800 rounds clean. Evidence: evidence/file_fuzz.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
+  },
+  {
+   "id": "NEW-016",
+   "title": "MIDI notes below C-1 all play and release as the same note",
+   "priority": "L",
+   "location": "Source/PluginProcessor.cpp processChunk (note = jlimit (1, kNoteMax, midi - 23))",
+   "disposition": "CONFIRMED",
+   "evidence": "MIDI notes 0-24 are clamped to tracker note 1 (and those above the range to the top note), so two different low keys held together are one jam note: letting go of either releases both. Found by reading.",
+   "plan": "Ambiguous: playing them out of range is impossible in the tracker's note range, so the choice is ignore them, fold them by octaves, or keep the clamp. Needs owner decision; no change made.",
+   "gate": "G6",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Behaviour decision for the owner (MIDI notes below the tracker's range)."
+  },
+  {
+   "id": "NEW-017",
+   "title": "A damaged loop (start + length past 2^31) was accepted as a loop",
+   "priority": "M",
+   "location": "Source/engine/Song.h Instrument::isLooped (used by the reader, SongFile.cpp:786, and the player)",
+   "disposition": "CONFIRMED",
+   "evidence": "Found by CRASH-001 under UndefinedBehaviorSanitizer: loopStart + loopLength is computed in int; with loopStart 2028773612 and loopLength 686575852 (a damaged file) the sum overflows (undefined behaviour; in practice it wraps negative), so isLooped() said yes and the reader kept the loop instead of clearing it. Reproduced in the release build: read back as start 2028773612, length 686575852, looped 1. The player then plays a loop far outside the sample.",
+   "plan": "Compare in 64 bits. Only values outside any real sample change meaning; every valid loop is unchanged.",
+   "gate": "G2",
+   "status": "FIXED",
+   "fix": "isLooped() adds in int64_t. FileTest NEW-017 (the fuzz's values): read back as start 0, length 0, not looped (before: kept as a loop); the song as it was plays 1 s, finite. The UBSan report is gone from the fuzz run (evidence/file_fuzz.txt).",
+   "class": "CORRECTED",
+   "class_note": ""
   }
  ]
 }

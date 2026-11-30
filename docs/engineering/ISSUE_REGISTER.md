@@ -2,21 +2,22 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **7**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **17**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 60 |
+| CONFIRMED | 70 |
 | CONFIRMED-MEASURE | 49 |
 | NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 50 |
+| FIXED | 55 |
 | HELD | 3 |
-| OPEN | 75 |
+| IN-PROGRESS | 1 |
+| OPEN | 79 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -152,6 +153,16 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-005](#new-005) | CRAFTY builds wavetable banks on the audio thread | L | BY-DESIGN | G5 | OPEN |
 | [NEW-006](#new-006) | GRANULAR silent in sanitizer builds (GCC 13 miscompile) | L | CONFIRMED | G2 | FIXED |
 | [NEW-007](#new-007) | Base-rate and 4x polyBLEP oscillators fold back | H | CONFIRMED | G4 | HELD |
+| [NEW-008](#new-008) | Modulation tables built on the audio thread on first use | M | CONFIRMED | G2 | FIXED |
+| [NEW-009](#new-009) | Long System Exclusive input allocates on the audio thread | M | CONFIRMED | G2 | FIXED |
+| [NEW-010](#new-010) | MIDI events outside an oversized block are dropped (a stuck note) | L | CONFIRMED | G3 | FIXED |
+| [NEW-011](#new-011) | A failed autosave isn't retried until the song changes again | L | CONFIRMED | G2 | OPEN |
+| [NEW-012](#new-012) | Crash recovery offers only the newest autosave | L | CONFIRMED | G6 | OPEN |
+| [NEW-013](#new-013) | An older session's autosave can be offered after a crash | L | CONFIRMED | G6 | OPEN |
+| [NEW-014](#new-014) | No frozen song files guard backwards compatibility | M | CONFIRMED | G2 | IN-PROGRESS |
+| [NEW-015](#new-015) | Damaged song files were only tested for the audited fields | M | CONFIRMED | G2 | FIXED |
+| [NEW-016](#new-016) | MIDI notes below C-1 all play and release as the same note | L | CONFIRMED | G6 | OPEN |
+| [NEW-017](#new-017) | A damaged loop (start + length past 2^31) was accepted as a loop | M | CONFIRMED | G2 | FIXED |
 
 ## PR-AUD-001
 
@@ -1229,3 +1240,89 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found by the G4 static-patch spectra: their saws and pulses used a 2-point polyBLEP, whose leftover images fold back; alias estimate at 48 kHz on note 84: MORPH -47 dBc, PAD -65, ACID -49 (even at 4x), TG101 -62 (-53 at note 108). A 2-point polyBLEP saw on the same high C: -40 dBc.
 - **Plan:** Use the minimum-phase band-limited step Paula's own output uses (Blep.h): a BlepRing per oscillator, phases interpolated.
 - **Fix:** HELD on branch engineering/dsp-held (band-limited-step oscillators (PRV_DSP_BLEP_OSC); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Follow-up (found by the FM-1 port of this fix): the minimum-phase steps land about 3 samples late on average, so the saws sat off zero (mean 0.124 on a high C at 48 kHz, 0.496 two octaves up); BlepTable::meanArea() and a matching lower ramp in blepSawAt make the mean 0.00000 (testAuditBandLimited checks it); pulses and squares cancelled already. Evidence: evidence/g4_oscillators_before_after.txt.
+
+## NEW-008
+
+**Modulation tables built on the audio thread on first use** · priority M · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/engine/Modulation.cpp modParams() (called by ModEngine::run through modNotesFrom)`
+- **Evidence:** modParams() keeps its per-source parameter lists as function statics, built on their first call. When a song with a modulator switched on (the SIDECHAIN DUCK is one) plays before anything on the message thread has asked for them, the first audio block builds them: 7 operator new calls in block 0 of the RT sweep (stack: operator new <- modParams <- modNotesFrom <- ModEngine::run <- MixerEngine::process <- Player::renderChunk <- PaulaProcessor::processBlock).
+- **Plan:** Build the tables in ModEngine::prepare (message thread). No change to what they hold or to the sound.
+- **Fix:** ModEngine::prepare builds every source's table (message thread). ProcessorTest RT-SWEEP now counts from the first block: 0 allocations (7 in block 0 before; shown by reverting the change). Tables unchanged, so the sound is unchanged. Evidence: evidence/rt_sweep.txt.
+
+## NEW-009
+
+**Long System Exclusive input allocates on the audio thread** · priority M · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/PluginProcessor.cpp processChunk (meta.getMessage() for every MIDI event)`
+- **Evidence:** juce::MidiMessage keeps up to 8 bytes inline; a longer message (any SysEx: Akai sample dumps, gear dumps, the 40-byte test message) is copied to the heap when processChunk turns the buffer's event into a MidiMessage, and freed at the end of the iteration: one malloc and one free per message on the audio thread. The operator new hook cannot see it (JUCE's HeapBlock uses malloc); the sweep's C-allocator count does: 111 allocations and 111 frees in 10 s with ~110 SysEx messages.
+- **Plan:** Recognise SysEx from the buffer's own bytes (data[0] == 0xF0) and pass them straight to pushSysex (which already copies into the preallocated FIFO); build a MidiMessage only for the short messages, which fit inline.
+- **Fix:** processChunk passes SysEx from the buffer's bytes to pushSysex; other messages fit a MidiMessage inline. RT-SWEEP (with a 40-byte SysEx in about one block in 24): C allocator on the audio thread 0 allocations, 0 frees (111 / 111 in 10 s before). Evidence: evidence/rt_sweep.txt.
+
+## NEW-010
+
+**MIDI events outside an oversized block are dropped (a stuck note)** · priority L · CONFIRMED · gate G3 · **FIXED**
+
+- **Location (verified):** `Source/PluginProcessor.cpp processBlock (the PR-AUD-002 split)`
+- **Evidence:** processChunk clamps an event's position into the block, but the oversized-block split only copied events whose position was inside [0, total): an event at or past the end (outside the host contract, but sent by some hosts at loop points) was lost. Reproduced: a note-on at 0 and its note-off at 2048 in a 2048-sample block (prepared for 256) - the note kept sounding (energy 0.21-0.32 s later 152, the same as a note never released: 178; released in the block: 29.7).
+- **Plan:** Clamp the position into the block before choosing the piece, as processChunk does; in-range events are unaffected.
+- **Fix:** The split clamps each event into [0, total) before picking its piece. ProcessorTest RT-003: note-off at 2047 / 2048 / 5000 -> energy afterwards 29.7 / 29.6 / 29.7 (before: 30.7 / 152 / 146; held note 178). Evidence: evidence/rt_sweep.txt.
+
+## NEW-011
+
+**A failed autosave isn't retried until the song changes again** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/Autosave.h Autosave::tick`
+- **Evidence:** tick() records the change it is saving (lastId) before the background write; if writeAutosave fails (disk full, folder unwritable) the counter goes up (PR-SW-004) but the same changes are never tried again - the next attempt waits for the next edit. Found by reading; the failure itself is already reported in diagnostics.
+- **Plan:** Only mark the change as saved when the write succeeded (the worker hands back the id). Owner decision: retry at the next interval (proposed) or at once.
+
+## NEW-012
+
+**Crash recovery offers only the newest autosave** · priority L · CONFIRMED · gate G6 · **OPEN**
+
+- **Location (verified):** `Source/PluginEditor.cpp recoverAutosave; Source/AutosaveFile.h`
+- **Evidence:** writeAutosave keeps the previous autosave as autosave-previous.prv, but recovery only ever offers autosave.prv. If that file fails to load, recovery reports the error and the spare is never mentioned. (The write is atomic - temporary file, then rename - so a half-written autosave.prv has not been produced in any test; the spare protects against a song that crashes on load.)
+- **Plan:** Ambiguous (UI): when autosave.prv fails to load, offer the spare in the same dialog. Needs owner approval before implementation.
+
+## NEW-013
+
+**An older session's autosave can be offered after a crash** · priority L · CONFIRMED · gate G6 · **OPEN**
+
+- **Location (verified):** `Source/Autosave.h startSession`
+- **Evidence:** A crash is detected as 'running.flag present and an autosave present'. If a session crashes before its first autosave (the first one comes after 2 minutes and a change), the autosave offered is the last session's - the dialog does show its time and song name, so nothing is overwritten unless it is chosen.
+- **Plan:** Ambiguous (UI): note the session's start time in running.flag and say 'FROM AN EARLIER SESSION' when the autosave is older. Needs owner approval.
+
+## NEW-014
+
+**No frozen song files guard backwards compatibility** · priority M · CONFIRMED · gate G2 · **IN-PROGRESS**
+
+- **Location (verified):** `Tests/ (no song files from earlier versions); Source/SongFile.cpp reads versions 1-37 (38 version branches)`
+- **Evidence:** The tests build songs with the current writer and read them back, so a change that broke reading an existing file would pass as long as writer and reader changed together. The MMD0 import has a hand-built file; .prv versions have none.
+- **Plan:** Freeze a v37 file now (Tests/data/golden_v37.prv, every later version must read it as the song that wrote it) and add one per release from here. Files from earlier releases (v1-v36) need those releases' writers: proposed as a separate task (build the tagged releases' SongFile.cpp in a small tool).
+- **Fix:** Tests/data/golden_v37.prv frozen (written by PRV_WRITE_GOLDEN=1 prv_file_test); FileTest COMPAT-001 reads it, writes it again and compares with the song built in code, byte for byte (unpacked), plus field checks. Earlier versions: outstanding (see plan).
+
+## NEW-015
+
+**Damaged song files were only tested for the audited fields** · priority M · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Tests/FileTest.cpp`
+- **Evidence:** PR-SW-001..003 test the specific fields the audit named. Nothing tried arbitrary damage, or played what a damaged file reads as.
+- **Plan:** Fuzz: random bit flips, wrong lengths/counts, truncation and inserted bytes on a v37 song; every file must read or be refused without a crash, quickly, and every file that reads must play finite audio. Also run under AddressSanitizer.
+- **Fix:** FileTest CRASH-001 (400 rounds in CI; PRV_FUZZ_ROUNDS for more): every damaged file reads or is refused, quickly, and every file that reads plays 0.2 s through a Player with its built-in synths and effects, all finite. Release: 6000 rounds, 5612 read, 388 refused, slowest read 39 ms, 0 non-finite. Under AddressSanitizer + UBSan it found NEW-017; after that fix, 800 rounds clean. Evidence: evidence/file_fuzz.txt.
+
+## NEW-016
+
+**MIDI notes below C-1 all play and release as the same note** · priority L · CONFIRMED · gate G6 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp processChunk (note = jlimit (1, kNoteMax, midi - 23))`
+- **Evidence:** MIDI notes 0-24 are clamped to tracker note 1 (and those above the range to the top note), so two different low keys held together are one jam note: letting go of either releases both. Found by reading.
+- **Plan:** Ambiguous: playing them out of range is impossible in the tracker's note range, so the choice is ignore them, fold them by octaves, or keep the clamp. Needs owner decision; no change made.
+
+## NEW-017
+
+**A damaged loop (start + length past 2^31) was accepted as a loop** · priority M · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/engine/Song.h Instrument::isLooped (used by the reader, SongFile.cpp:786, and the player)`
+- **Evidence:** Found by CRASH-001 under UndefinedBehaviorSanitizer: loopStart + loopLength is computed in int; with loopStart 2028773612 and loopLength 686575852 (a damaged file) the sum overflows (undefined behaviour; in practice it wraps negative), so isLooped() said yes and the reader kept the loop instead of clearing it. Reproduced in the release build: read back as start 2028773612, length 686575852, looped 1. The player then plays a loop far outside the sample.
+- **Plan:** Compare in 64 bits. Only values outside any real sample change meaning; every valid loop is unchanged.
+- **Fix:** isLooped() adds in int64_t. FileTest NEW-017 (the fuzz's values): read back as start 0, length 0, not looped (before: kept as a loop); the song as it was plays 1 s, finite. The UBSan report is gone from the fuzz run (evidence/file_fuzz.txt).

@@ -244,6 +244,39 @@ I("NEW-007","Base-rate and 4x polyBLEP oscillators fold back","H","Source/engine
   "CONFIRMED","Found by the G4 static-patch spectra: their saws and pulses used a 2-point polyBLEP, whose leftover images fold back; alias estimate at 48 kHz on note 84: MORPH -47 dBc, PAD -65, ACID -49 (even at 4x), TG101 -62 (-53 at note 108). A 2-point polyBLEP saw on the same high C: -40 dBc.",
   "Use the minimum-phase band-limited step Paula's own output uses (Blep.h): a BlepRing per oscillator, phases interpolated.","G4")
 
+# ------------------------------------------------------------------ RELIABILITY REVIEW (2026-11-30, interim instructions)
+# Found by the new whole-processor real-time sweep (Tests/ProcessorTest.cpp RT-SWEEP), the file fuzz and the autosave review
+I("NEW-008","Modulation tables built on the audio thread on first use","M","Source/engine/Modulation.cpp modParams() (called by ModEngine::run through modNotesFrom)",
+  "CONFIRMED","modParams() keeps its per-source parameter lists as function statics, built on their first call. When a song with a modulator switched on (the SIDECHAIN DUCK is one) plays before anything on the message thread has asked for them, the first audio block builds them: 7 operator new calls in block 0 of the RT sweep (stack: operator new <- modParams <- modNotesFrom <- ModEngine::run <- MixerEngine::process <- Player::renderChunk <- PaulaProcessor::processBlock).",
+  "Build the tables in ModEngine::prepare (message thread). No change to what they hold or to the sound.","G2")
+I("NEW-009","Long System Exclusive input allocates on the audio thread","M","Source/PluginProcessor.cpp processChunk (meta.getMessage() for every MIDI event)",
+  "CONFIRMED","juce::MidiMessage keeps up to 8 bytes inline; a longer message (any SysEx: Akai sample dumps, gear dumps, the 40-byte test message) is copied to the heap when processChunk turns the buffer's event into a MidiMessage, and freed at the end of the iteration: one malloc and one free per message on the audio thread. The operator new hook cannot see it (JUCE's HeapBlock uses malloc); the sweep's C-allocator count does: 111 allocations and 111 frees in 10 s with ~110 SysEx messages.",
+  "Recognise SysEx from the buffer's own bytes (data[0] == 0xF0) and pass them straight to pushSysex (which already copies into the preallocated FIFO); build a MidiMessage only for the short messages, which fit inline.","G2")
+I("NEW-010","MIDI events outside an oversized block are dropped (a stuck note)","L","Source/PluginProcessor.cpp processBlock (the PR-AUD-002 split)",
+  "CONFIRMED","processChunk clamps an event's position into the block, but the oversized-block split only copied events whose position was inside [0, total): an event at or past the end (outside the host contract, but sent by some hosts at loop points) was lost. Reproduced: a note-on at 0 and its note-off at 2048 in a 2048-sample block (prepared for 256) - the note kept sounding (energy 0.21-0.32 s later 152, the same as a note never released: 178; released in the block: 29.7).",
+  "Clamp the position into the block before choosing the piece, as processChunk does; in-range events are unaffected.","G3")
+I("NEW-011","A failed autosave isn't retried until the song changes again","L","Source/Autosave.h Autosave::tick",
+  "CONFIRMED","tick() records the change it is saving (lastId) before the background write; if writeAutosave fails (disk full, folder unwritable) the counter goes up (PR-SW-004) but the same changes are never tried again - the next attempt waits for the next edit. Found by reading; the failure itself is already reported in diagnostics.",
+  "Only mark the change as saved when the write succeeded (the worker hands back the id). Owner decision: retry at the next interval (proposed) or at once.","G2")
+I("NEW-012","Crash recovery offers only the newest autosave","L","Source/PluginEditor.cpp recoverAutosave; Source/AutosaveFile.h",
+  "CONFIRMED","writeAutosave keeps the previous autosave as autosave-previous.prv, but recovery only ever offers autosave.prv. If that file fails to load, recovery reports the error and the spare is never mentioned. (The write is atomic - temporary file, then rename - so a half-written autosave.prv has not been produced in any test; the spare protects against a song that crashes on load.)",
+  "Ambiguous (UI): when autosave.prv fails to load, offer the spare in the same dialog. Needs owner approval before implementation.","G6")
+I("NEW-013","An older session's autosave can be offered after a crash","L","Source/Autosave.h startSession",
+  "CONFIRMED","A crash is detected as 'running.flag present and an autosave present'. If a session crashes before its first autosave (the first one comes after 2 minutes and a change), the autosave offered is the last session's - the dialog does show its time and song name, so nothing is overwritten unless it is chosen.",
+  "Ambiguous (UI): note the session's start time in running.flag and say 'FROM AN EARLIER SESSION' when the autosave is older. Needs owner approval.","G6")
+I("NEW-014","No frozen song files guard backwards compatibility","M","Tests/ (no song files from earlier versions); Source/SongFile.cpp reads versions 1-37 (38 version branches)",
+  "CONFIRMED","The tests build songs with the current writer and read them back, so a change that broke reading an existing file would pass as long as writer and reader changed together. The MMD0 import has a hand-built file; .prv versions have none.",
+  "Freeze a v37 file now (Tests/data/golden_v37.prv, every later version must read it as the song that wrote it) and add one per release from here. Files from earlier releases (v1-v36) need those releases' writers: proposed as a separate task (build the tagged releases' SongFile.cpp in a small tool).","G2")
+I("NEW-015","Damaged song files were only tested for the audited fields","M","Tests/FileTest.cpp",
+  "CONFIRMED","PR-SW-001..003 test the specific fields the audit named. Nothing tried arbitrary damage, or played what a damaged file reads as.",
+  "Fuzz: random bit flips, wrong lengths/counts, truncation and inserted bytes on a v37 song; every file must read or be refused without a crash, quickly, and every file that reads must play finite audio. Also run under AddressSanitizer.","G2")
+I("NEW-016","MIDI notes below C-1 all play and release as the same note","L","Source/PluginProcessor.cpp processChunk (note = jlimit (1, kNoteMax, midi - 23))",
+  "CONFIRMED","MIDI notes 0-24 are clamped to tracker note 1 (and those above the range to the top note), so two different low keys held together are one jam note: letting go of either releases both. Found by reading.",
+  "Ambiguous: playing them out of range is impossible in the tracker's note range, so the choice is ignore them, fold them by octaves, or keep the clamp. Needs owner decision; no change made.","G6")
+I("NEW-017","A damaged loop (start + length past 2^31) was accepted as a loop","M","Source/engine/Song.h Instrument::isLooped (used by the reader, SongFile.cpp:786, and the player)",
+  "CONFIRMED","Found by CRASH-001 under UndefinedBehaviorSanitizer: loopStart + loopLength is computed in int; with loopStart 2028773612 and loopLength 686575852 (a damaged file) the sum overflows (undefined behaviour; in practice it wraps negative), so isLooped() said yes and the reader kept the loop instead of clearing it. Reproduced in the release build: read back as start 2028773612, length 686575852, looped 1. The player then plays a loop far outside the sample.",
+  "Compare in 64 bits. Only values outside any real sample change meaning; every valid loop is unchanged.","G2")
+
 # ------------------------------------------------------------------ FIXES (status + evidence; commit hashes in WORKLOG.md)
 FIXES = {
  "PR-QA-004": "Tautology removed: CHECK (fxParamText (Vast, 10, p) == \"NEBULA\"). Real value probed first (NEBULA). Mutation proof: expecting ABYSS makes the check FAIL (evidence/qa004_mutation.txt). Full scan of EngineTest.cpp for `|| true`, CHECK(true), self-comparisons: none left.",
@@ -304,6 +337,12 @@ FIXES = {
  "PR-DSP-039": 'Fixed upstream in Crafty Synth 0.25 (ab4ef0b), FM-1 first: cr_wt_build_s measures its loudest level; a bank that overshot the int16 limit is rebuilt once with one gain (32600 / peak) for every wave and level. An imported square: 240 samples flat at the limit before, peak 32600 and none at it after; the 9 factory banks fit and are bit-identical (hash 82e233f11c5135c1 both). Crafty host tests ok; editor engine rebuilt. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.',
  "NEW-007": "Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Follow-up (found by the FM-1 port of this fix): the minimum-phase steps land about 3 samples late on average, so the saws sat off zero (mean 0.124 on a high C at 48 kHz, 0.496 two octaves up); BlepTable::meanArea() and a matching lower ramp in blepSawAt make the mean 0.00000 (testAuditBandLimited checks it); pulses and squares cancelled already. Evidence: evidence/g4_oscillators_before_after.txt.",
  "PR-DSP-009": "Measured with the new lab mode fxspectra (a sine through each effect at five rates): DRIVE at its default folded a 2.6 kHz sine's harmonics back at -60 dBc at 48 kHz (gone at 96 kHz). Its tanh now runs at 4x (the synths' Oversampler); CRUSH bits and rate reduction stay at the song's rate (their folding is the sound); the dry path waits the same 23 samples and latency() reports them. Engine test testAuditDriveFolding (Goertzel where harmonics fold below 20 kHz): DRIVE 0.3 / 0.5 / 1.0 -> -127.6 / -100.1 / -89.6 dBc (the tanh at 48 kHz: -60.1 / -32.4 / -21.9). 2x was tried first: only 14 dB better flat out. Cost: lab rt 4.2 -> ~60 us per 128 samples. Evidence: evidence/g4_effects_drive.txt (the whole effects table).",
+ "NEW-008": "ModEngine::prepare builds every source's table (message thread). ProcessorTest RT-SWEEP now counts from the first block: 0 allocations (7 in block 0 before; shown by reverting the change). Tables unchanged, so the sound is unchanged. Evidence: evidence/rt_sweep.txt.",
+ "NEW-009": "processChunk passes SysEx from the buffer's bytes to pushSysex; other messages fit a MidiMessage inline. RT-SWEEP (with a 40-byte SysEx in about one block in 24): C allocator on the audio thread 0 allocations, 0 frees (111 / 111 in 10 s before). Evidence: evidence/rt_sweep.txt.",
+ "NEW-010": "The split clamps each event into [0, total) before picking its piece. ProcessorTest RT-003: note-off at 2047 / 2048 / 5000 -> energy afterwards 29.7 / 29.6 / 29.7 (before: 30.7 / 152 / 146; held note 178). Evidence: evidence/rt_sweep.txt.",
+ "NEW-017": "isLooped() adds in int64_t. FileTest NEW-017 (the fuzz's values): read back as start 0, length 0, not looped (before: kept as a loop); the song as it was plays 1 s, finite. The UBSan report is gone from the fuzz run (evidence/file_fuzz.txt).",
+ "NEW-014": "Tests/data/golden_v37.prv frozen (written by PRV_WRITE_GOLDEN=1 prv_file_test); FileTest COMPAT-001 reads it, writes it again and compares with the song built in code, byte for byte (unpacked), plus field checks. Earlier versions: outstanding (see plan).",
+ "NEW-015": "FileTest CRASH-001 (400 rounds in CI; PRV_FUZZ_ROUNDS for more): every damaged file reads or is refused, quickly, and every file that reads plays 0.2 s through a Player with its built-in synths and effects, all finite. Release: 6000 rounds, 5612 read, 388 refused, slowest read 39 ms, 0 non-finite. Under AddressSanitizer + UBSan it found NEW-017; after that fix, 800 rounds clean. Evidence: evidence/file_fuzz.txt.",
 }
 for r in R:
     if r["id"] in FIXES: r["status"] = "FIXED"; r["fix"] = FIXES[r["id"]]
@@ -319,6 +358,95 @@ for r in R:
         r["status"] = "HELD"
         r["fix"] = ("HELD on branch engineering/dsp-held (" + HELD[r["id"]] + "; docs/engineering/DSP_HELD.md there). Not on this "
                     "branch: the reference implementation is restored here. Measured as held: " + r["fix"])
+
+for r in R:
+    if r["id"] == "NEW-014": r["status"] = "IN-PROGRESS"   # (v37 frozen; v1-v36 files still to make)
+
+# ------------------------------------------------------------------ STATUS CLASSES (2026-11-30 interim instructions)
+# Every item in one of the six classes the owner asked for. Rules first, then the items decided one by one (with why).
+CLASSES = [
+ ("CORRECTED",  "Confirmed and corrected", "Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner."),
+ ("OUTSTANDING","Confirmed but outstanding", "True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given."),
+ ("INVESTIGATE","Further investigation", "Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is."),
+ ("DSP-LAB",    "Needs independent DSP-Lab measurement", "Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No change on this branch until then; the three HELD changes wait on engineering/dsp-held."),
+ ("PRESERVE",   "Intentional DSP character to preserve", "Behaviour that is the instrument's sound or design: documented, not to be 'fixed'."),
+ ("N/A",        "Not applicable", "Cannot happen with the current code, or not a problem at the product's operating points; the evidence says why."),
+]
+DSP_SOUND_FIXED = {"PR-DSP-034": "Choppage 0.17.5 echo glide (released upstream; synced)",
+                   "PR-DSP-042": "Choppage 0.17.5 slice edges (released upstream; synced)",
+                   "PR-DSP-039": "Crafty 0.25 bank level (released upstream; synced; factory banks bit-identical)",
+                   "PR-DSP-043": "Choppage stutter timing", "PR-DSP-027": "Helix transport position",
+                   "PR-AUD-015": "final NaN/Inf containment (silent only for non-finite samples)"}
+CLASS_OVERRIDE = {
+ "PR-AUD-001": ("OUTSTANDING", "1: the long lock holders are gone (QA-002 measures every hold); what is left is field data from the hold report and, if any holder still shows, moving it out. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks)."),
+ "PR-AUD-008": ("OUTSTANDING", "2: report a clamped plug-in latency (> 16383 samples) in diagnostics / the mixer instead of misaligning silently; no audio change."),
+ "PR-DSP-021": ("OUTSTANDING", "3: LOW-END CHECK meter decays per block, so its speed depends on block size; display only (no audio)."),
+ "NEW-011":    ("OUTSTANDING", "4: retry a failed autosave (small change; owner to choose when it retries)."),
+ "NEW-014":    ("OUTSTANDING", "5: v37 frozen now; files written by earlier releases still to be made and frozen."),
+ "PR-DSP-022": ("OUTSTANDING", "6: true-peak / loudness metering is a feature, not a fault: needs separate authorisation."),
+ "PR-PERF-003":("OUTSTANDING", "7 (optimisation): must be shown bit-identical before it goes in; no reliability gain."),
+ "PR-PERF-008":("OUTSTANDING", "7 (optimisation): as PERF-003."),
+ "PR-PERF-011":("OUTSTANDING", "7 (optimisation): as PERF-003."),
+ "PR-PERF-017":("OUTSTANDING", "7 (optimisation): as PERF-003."),
+ "PR-PERF-018":("OUTSTANDING", "7 (optimisation): as PERF-003."),
+ "PR-AUD-011": ("INVESTIGATE", "A cost question (profiling at 44.1-192 kHz, block sizes), not a sound question."),
+ "NEW-012":    ("INVESTIGATE", "UI decision for the owner (offer the spare autosave)."),
+ "NEW-013":    ("INVESTIGATE", "UI decision for the owner (say when an offered autosave is from an earlier session)."),
+ "NEW-016":    ("INVESTIGATE", "Behaviour decision for the owner (MIDI notes below the tracker's range)."),
+ "PR-PERF-010":("PRESERVE", "Muted instruments keep rendering so unmuting is seamless (no restart, no click): a design choice."),
+ "NEW-005":    ("N/A", "Measured: the slowest automated CRAFTY block 66-133 us against a 2667 us deadline at desktop speeds; Crafty's own design rebuilds in place."),
+ "PR-AUD-014": ("N/A", "No caller produces an offset outside [0, n): Player queues offsets = chunkPos in [0, n). Contract to be written in PluginSynth.h (documentation only)."),
+ "PR-DSP-004": ("DSP-LAB", "A rate-dependent DC blocker changes the low end at other rates: a sound change, measured first."),
+ "PR-DSP-010": ("DSP-LAB", "Coefficient interpolation changes transients under automation: measure the click first."),
+ "PR-DSP-011": ("DSP-LAB", "Smoothing / knee change the compressor's sound."),
+ "PR-DSP-017": ("DSP-LAB", "Rate-aware damping changes ROOMS at 44.1 / 96 / 192 kHz."),
+ "PR-QA-001":  ("DSP-LAB", "Alias-measurement method: belongs to DSP-Lab's reference analysis (M3)."),
+ "PR-QA-003":  ("DSP-LAB", "Alias coverage matrix: DSP-Lab's job (M3)."),
+ "PR-QA-007":  ("DSP-LAB", "Transient detector precision/recall: DSP-Lab benchmark with licence-free annotated breaks."),
+}
+for r in R:
+    if r["id"] in CLASS_OVERRIDE: r["class"], r["class_note"] = CLASS_OVERRIDE[r["id"]]
+    elif r["status"] == "FIXED":
+        r["class"] = "CORRECTED"
+        r["class_note"] = ("**DSP**: " + DSP_SOUND_FIXED[r["id"]]) if r["id"] in DSP_SOUND_FIXED else \
+                          ("Not reproduced with current callers; hardened and tested." if r["disposition"] == "NOT-REPRODUCED" else "")
+    elif r["status"] == "HELD": r["class"], r["class_note"] = "DSP-LAB", "HELD on engineering/dsp-held (reference commit 854caa0 here; experimental db7aa09 there)."
+    elif r["disposition"] == "BY-DESIGN": r["class"], r["class_note"] = "PRESERVE", "Intended character (see evidence)."
+    elif r["disposition"] == "NOT-REPRODUCED": r["class"], r["class_note"] = "N/A", "No current caller can trigger it."
+    elif r["id"].startswith("PR-PERF") and r["disposition"] == "CONFIRMED-MEASURE": r["class"], r["class_note"] = "INVESTIGATE", "Profiling first (CPU cost), then a bit-identical change if it is worth it."
+    elif r["disposition"] in ("CONFIRMED-MEASURE", "PARTIAL"): r["class"], r["class_note"] = "DSP-LAB", "Pattern present; DSP-Lab measurement decides whether it is a defect (several may be vintage character)."
+    else: raise SystemExit("unclassified: " + r["id"])
+
+def status_register(here):
+    from collections import Counter
+    c = Counter(r["class"] for r in R)
+    audit = [r for r in R if r["id"].startswith("PR-")]
+    L = ["# Status register (interim, 2026-11-30)", "",
+         "Every engineering-audit item, and every item found while checking them, in one of six classes. Generated by "
+         "`docs/engineering/register_data.py` with `ISSUE_REGISTER.md` (full evidence per item) and `issues.json` (fields `class`, `class_note`).", "",
+         f"Original audit items: **{len(audit)}**. Found while checking: **{len(R) - len(audit)}** (NEW-001..NEW-017). Branch `engineering-audit`; "
+         "DSP reference commit `854caa0ba2a951500307438c4ecaa8b732f043e8`; held DSP changes on `engineering/dsp-held` at `db7aa09c817d0c395ace541bc9c549d280ff8184`.", "",
+         "| Class | Meaning | Items |", "|---|---|---|"]
+    for k, name, meaning in CLASSES: L.append(f"| **{name}** | {meaning} | {c.get(k, 0)} |")
+    L += ["", f"{len(DSP_SOUND_FIXED)} of the corrected items touch the audio (marked **DSP** below). Three are upstream fixes released in Choppage "
+          "0.17.5 and Crafty Synth 0.25 and synced here (PR-DSP-034, -042, -039): listed so the owner can confirm them with the held "
+          "changes. The others correct timing or replace non-finite samples only.", "",
+          "### Character preserved throughout", "",
+          "- **Amiga emulation**: Paula's A500 / A1200 / CLEAN models, zero-order hold, 8-bit output, the LED filter, the Amiga sample "
+          "rate convention: none of the corrections in this register is to them.",
+          "- **CRAFTY**: the FM-1's wavetable resolution, approximate maths, ladder feedback and quantised FX memory (PR-DSP-035/036/040/041); "
+          "its rate converter stays the original until DSP-Lab decides (PR-DSP-026, held).",
+          "- **CHOPPAGE**: its slice playback, distortion and interpolation (PR-DSP-032/033) wait for DSP-Lab; nothing changed here.",
+          "- **The vintage effects' character**: DUB feedback above unity, BBD model, Akaizer integer maths, MULTITAP mono input (class below).", ""]
+    for k, name, meaning in CLASSES:
+        rows = [r for r in R if r["class"] == k]
+        if k == "OUTSTANDING": rows.sort(key=lambda r: int(r["class_note"].split(":")[0].split(" ")[0]))
+        L += [f"## {name} ({len(rows)})", "", meaning, "", "| ID | Title | Pri | Was | Note |", "|---|---|---|---|---|"]
+        for r in rows:
+            L.append(f"| [{r['id']}](ISSUE_REGISTER.md#{r['id'].lower()}) | {r['title']} | {r['priority']} | {r['disposition']} | {r['class_note'].replace('|', '/')} |")
+        L.append("")
+    open(os.path.join(here, "STATUS_REGISTER.md"), "w").write("\n".join(L))
+    return c
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
@@ -341,4 +469,4 @@ if __name__ == "__main__":
         if r["fix"]: L.append(f"- **Fix:** {r['fix']}")
         L.append("")
     open(os.path.join(here, "ISSUE_REGISTER.md"), "w").write("\n".join(L))
-    print(len(R), "items;", dict(disp), dict(stat))
+    print(len(R), "items;", dict(disp), dict(stat), dict(status_register(here)))

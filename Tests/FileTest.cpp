@@ -5,7 +5,10 @@
 #include <JuceHeader.h>
 #include "../Source/SongFile.h"
 #include "../Source/AutosaveFile.h"
+#include "../Source/engine/BuiltinSynths.h"
+#include "../Source/engine/Player.h"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 
 using namespace prv;
@@ -45,6 +48,53 @@ static Song testSong()
     for (int i = 0; i < 1000; ++i) in.data[(size_t) i] = (int16_t) (i * 31 - 15000);
     return s;
 }
+
+
+// (COMPAT-001) a song using most of what a v37 file can hold: stereo and looped samples, built-in synths, 12 tracks,
+// effects with all 12 parameters, sends, automation, a modulator, names. Frozen as Tests/data/golden_v37.prv: every
+// later version must still read that file as this song.
+static Song goldenSong()
+{
+    Song s;
+    s.name = "GOLDEN V37";
+    s.tempo = 137; s.speed = 5; s.numTracks = 12;
+    auto& a = s.instruments[0];
+    a.name = "STEREO LOOP"; a.data.resize (3000); a.dataR.resize (3000);
+    for (int i = 0; i < 3000; ++i) { a.data[(size_t) i] = (int16_t) ((i * 37) % 30000 - 15000); a.dataR[(size_t) i] = (int16_t) ((i * 53) % 28000 - 14000); }
+    a.loopStart = 1000; a.loopLength = 1500; a.pingPong = true; a.volume = 50; a.finetune = -3; a.transpose = 5; a.cents = 12;
+    auto& b = s.instruments[1];
+    b.name = "ONE SHOT"; b.data.resize (777);
+    for (int i = 0; i < 777; ++i) b.data[(size_t) i] = (int16_t) (i * 40 - 15000);
+    b.playStart = 10; b.playEnd = 700;
+    makeBuiltin (s.instruments[2], "SYN:ACID");
+    makeBuiltin (s.instruments[3], "SYN:HELIX");
+    makeBuiltin (s.instruments[4], "SYN:808");
+    s.blocks.assign (3, Block {});
+    for (int k = 0; k < 3; ++k)
+    {
+        auto& bl = s.blocks[(size_t) k];
+        bl.lines = 32 + 16 * k; bl.name = "PART " + std::to_string (k + 1);
+        for (int t = 0; t < 12; ++t)
+            for (int l = t % 3; l < bl.lines; l += 5)
+                bl.at (l, t) = Cell { (uint8_t) (13 + (l + t * 7) % 60), (uint8_t) (1 + (t + l) % 5), (uint8_t) ((l + t) % 16), (uint8_t) (l * 11 + t), (uint8_t) (t % 4 == 0 ? 0xC : 0), (uint8_t) (t * 3) };
+        AutoLane lane; lane.target = trackSlot (1, 0); lane.param = 2; lane.shape = AutoShape::Curves; lane.name = "TRACK 2 AUTOMATION";
+        lane.points = { AutoPoint { 0.0f, 0.1f, 0.0f }, AutoPoint { 7.5f, 0.9f, 0.4f }, AutoPoint { 31.0f, 0.3f, -0.2f } };
+        bl.lanes.push_back (lane);
+    }
+    s.sequence = { 0, 1, 2, 1, 0 };
+    for (int t = 0; t < 12; ++t)
+    {
+        s.mixer.ch[t].send[0] = 0.05f * (float) t; s.mixer.ch[t].send[1] = 0.5f - 0.03f * (float) t; s.mixer.ch[t].sendPre[1] = t % 2 == 0;
+        auto& sl = s.mixer.slot (trackSlot (t, t % kInserts));
+        sl.type = (FxType) (1 + (t * 5) % ((int) FxType::Count - 1));
+        if (sl.type == FxType::Plugin) sl.type = FxType::Morph;
+        for (int q = 0; q < kFxParams; ++q) sl.p[q] = (float) ((q * 7 + t * 3) % 17) / 16.0f;
+        sl.bypass = t == 5;
+    }
+    s.mixer.setUpDuck (4, 0x0FEu, 0.6f, 150.0f);
+    return s;
+}
+static juce::File goldenFile() { return juce::File (__FILE__).getParentDirectory().getChildFile ("data/golden_v37.prv"); }
 
 int main()
 {
@@ -158,6 +208,94 @@ int main()
         CHECK (readName (dir2.getChildFile ("autosave.prv")) == "FIRST");
         CHECK (! dir2.getChildFile ("autosave.tmp").exists());
         dir.deleteRecursively(); dir2.deleteRecursively(); notDir.deleteFile();
+    }
+
+    std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
+    {
+        const auto made = writeSong (goldenSong());
+        CHECK (unpack (made) == unpack (writeSong (goldenSong())));   // (writing is deterministic)
+        if (std::getenv ("PRV_WRITE_GOLDEN") != nullptr) { goldenFile().replaceWithData (made.getData(), made.getSize()); std::printf ("     wrote %s\n", goldenFile().getFullPathName().toRawUTF8()); }
+        juce::MemoryBlock frozen;
+        const bool have = goldenFile().loadFileAsData (frozen);
+        CHECK (have && frozen.getSize() > 0);
+        Song back; juce::String err;
+        const bool ok = have && readSong (frozen.getData(), frozen.getSize(), back, err);
+        if (! ok) std::printf ("     read failed: %s\n", err.toRawUTF8());
+        CHECK (ok);
+        if (ok)
+        {
+            // as data: what the frozen file holds, written again by this version, against the song built here
+            const auto again = unpack (writeSong (back)), expect = unpack (made);
+            CHECK (again.getSize() == expect.getSize() && again == expect);
+            CHECK (back.name == "GOLDEN V37" && back.tempo == 137 && back.speed == 5 && back.numTracks == 12);
+            CHECK (back.instruments[0].dataR.size() == 3000 && back.instruments[0].pingPong && back.instruments[0].loopStart == 1000);
+            CHECK (back.instruments[2].pluginKey == "SYN:ACID" && back.instruments[3].pluginKey == "SYN:HELIX");
+            CHECK (back.sequence == std::vector<int> ({ 0, 1, 2, 1, 0 }) && back.blocks[2].lines == 64 && back.blocks[1].lanes.size() == 1);
+            CHECK (back.mixer.ch[3].send[0] == 0.15f && back.mixer.slot (trackSlot (5, 2)).bypass);
+        }
+    }
+
+    std::printf ("== NEW-017: a loop whose start + length passes 2^31 is not a loop (found by CRASH-001 under UBSan)\n");
+    {
+        Song s = testSong();   // (instrument 1: 1000 frames)
+        s.instruments[0].loopStart = 2028773612; s.instruments[0].loopLength = 686575852;   // (the fuzz's values: the sum wraps negative)
+        s.blocks[0].at (0, 0) = Cell { 25, 1, 0, 0 };
+        s.sequence = { 0 };
+        const auto packed = writeSong (s);
+        Song back; juce::String err;
+        CHECK (readSong (packed.getData(), packed.getSize(), back, err));
+        std::printf ("     read back: loop start %d, length %d, looped %d\n", back.instruments[0].loopStart, back.instruments[0].loopLength, (int) back.instruments[0].isLooped());
+        CHECK (! back.instruments[0].isLooped() && back.instruments[0].loopStart == 0 && back.instruments[0].loopLength == 0);
+        CHECK (! s.instruments[0].isLooped());   // (and the check itself, on the values as they were)
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.playSong();   // (played as it was, not as read: the player too)
+        float L[512], R[512]; long bad = 0;
+        for (int b = 0; b < 100; ++b) { p.render (L, R, 512); for (int i = 0; i < 512; ++i) if (! std::isfinite (L[i]) || ! std::isfinite (R[i])) ++bad; }
+        CHECK (bad == 0);
+    }
+
+    std::printf ("== CRASH-001: damaged song files (random bytes changed, cut short, bytes added) never crash the reader\n");
+    {
+        const auto raw = unpack (writeSong (goldenSong()));
+        uint32_t rng = 2026;
+        auto rnd = [&] (uint32_t n) { rng = rng * 1664525u + 1013904223u; return (rng >> 7) % n; };
+        const int rounds = std::getenv ("PRV_FUZZ_ROUNDS") ? std::atoi (std::getenv ("PRV_FUZZ_ROUNDS")) : 400;   // (CI; PRV_FUZZ_ROUNDS for longer runs)
+        int readOk = 0, refused = 0, played = 0; long nonFinite = 0; double slowest = 0;
+        for (int r = 0; r < rounds; ++r)
+        {
+            juce::MemoryBlock m (raw);
+            auto* d = static_cast<uint8_t*> (m.getData());
+            const int kind = (int) rnd (4);
+            if (kind == 0) for (int k = 1 + (int) rnd (8); k > 0; --k) d[rnd ((uint32_t) m.getSize())] ^= (uint8_t) (1u << rnd (8));
+            else if (kind == 1) for (int k = 1 + (int) rnd (4); k > 0; --k) { const auto at = rnd ((uint32_t) m.getSize() - 4); be32 (d + at, rng); }   // (a length or count gone wrong)
+            else if (kind == 2) m.setSize (rnd ((uint32_t) m.getSize()));
+            else { const auto at = rnd ((uint32_t) m.getSize()); uint8_t junk[16]; for (auto& j : junk) j = (uint8_t) rnd (256); m.insert (junk, 1 + rnd (16), at); }
+            const auto packed = pack (m.getData(), m.getSize());
+            Song out; juce::String err;
+            const auto t0 = std::chrono::steady_clock::now();
+            const bool ok = readSong (packed.getData(), packed.getSize(), out, err);
+            slowest = std::max (slowest, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count());
+            (ok ? readOk : refused)++;
+            if (ok)
+            {   // (a file that reads must also play: 0.2 s of it, from the top, finite)
+                // (its built-in synths and effects made from the damaged settings too, as the app does)
+                Player p; p.setSampleRate (48000);
+                p.synths().factory = [] (int, const Instrument& in, double r) { return createBuiltinSynth (in, r); };
+                p.synths().syncNow (out, 48000);
+                p.synths().prepare (48000, MixerEngine::kMaxBlock);
+                p.setSong (&out);
+                p.mixer().syncEffectsNow (out.mixer);
+                p.playSong();
+                float L[512], R[512];
+                for (int b = 0; b < 19; ++b) { p.render (L, R, 512); for (int i = 0; i < 512; ++i) if (! std::isfinite (L[i]) || ! std::isfinite (R[i])) ++nonFinite; }
+                ++played;
+            }
+        }
+        std::printf ("     %d damaged files: %d read (damage in sample data or values), %d refused with a message; slowest read %.3f s\n",
+                     rounds, readOk, refused, slowest);
+        std::printf ("     %d of them played for 0.2 s: %ld non-finite samples\n", played, nonFinite);
+        CHECK (readOk + refused == rounds && played == readOk);
+        CHECK (nonFinite == 0);
+        CHECK (slowest < 2.0);
     }
 
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);

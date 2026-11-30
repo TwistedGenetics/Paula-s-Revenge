@@ -447,9 +447,14 @@ void PaulaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         const int len = std::min (scratchSize, total - start);
         juce::AudioBuffer<float> piece (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), start, len);   // (refers; no copy)
         pieceMidi.clear();
+        // (RT-003) an event outside the block (out of the host's contract) goes in the first or last piece, as
+        // processChunk clamps it in a normal block - not dropped (a lost note-off is a stuck note)
         for (const auto meta : midi)
-            if (meta.samplePosition >= start && meta.samplePosition < start + len)
-                pieceMidi.addEvent (meta.data, meta.numBytes, meta.samplePosition - start);
+        {
+            const int at = juce::jlimit (0, total - 1, meta.samplePosition);
+            if (at >= start && at < start + len)
+                pieceMidi.addEvent (meta.data, meta.numBytes, at - start);
+        }
         processChunk (piece, pieceMidi);
     }
     oversizedBlocks.fetch_add (1, std::memory_order_relaxed);
@@ -549,9 +554,11 @@ void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiB
     };
     for (const auto meta : midi)
     {
-        const auto msg = meta.getMessage();
         renderTo (juce::jlimit (0, n, meta.samplePosition));
-        if (msg.isSysEx()) { pushSysex (msg.getRawData(), msg.getRawDataSize()); continue; }
+        // (RT-002) System Exclusive straight from the buffer's bytes: a juce::MidiMessage longer than 8 bytes allocates
+        // (and frees) on the heap, here on the audio thread
+        if (meta.numBytes > 0 && meta.data[0] == 0xF0) { pushSysex (meta.data, meta.numBytes); continue; }
+        const auto msg = meta.getMessage();   // (every other message fits inside it: no allocation)
         if (msg.isNoteOn() && midiToPreview.load() && preview != nullptr)
         {
             // sample browser: play the highlighted file at this note's pitch

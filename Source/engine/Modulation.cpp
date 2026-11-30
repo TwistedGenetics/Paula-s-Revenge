@@ -151,6 +151,9 @@ std::string modSummary (const Modulator& m)
 void ModEngine::prepare (double sampleRate)
 {
     sr = sampleRate;
+    // (RT-001) run() reads modParams() for every modulator that is on; its tables are function statics, built on their
+    // first call - which allocated on the audio thread when nothing had shown a modulator yet. Build them here.
+    for (int s = 0; s < (int) ModSource::Count; ++s) (void) modParams ((ModSource) s);
     pluginSets.reserve (kMods * kModRoutes + kMixInstruments * kInstMacros * kInstMacroRoutes);
     reset();
 }

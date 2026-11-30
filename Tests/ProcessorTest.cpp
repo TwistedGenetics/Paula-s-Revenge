@@ -7,11 +7,15 @@
 #include "../Source/PluginHost.h"
 #include "../Source/RadioHost.h"
 #include "../Source/SongFile.h"
+#include "../Source/engine/BuiltinSynths.h"
 #include <cstdlib>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <thread>
+#include <mutex>
+#include <limits>
+#include <cmath>
 #if defined(__GLIBC__)
  #include <malloc.h>   // (mallinfo2: catches malloc-based allocations too - juce::HeapBlock - which an operator new hook misses)
 #endif
@@ -19,12 +23,73 @@
 // allocations on threads that have `tracking` on
 static thread_local bool tracking = false;
 static std::atomic<long> allocations { 0 };
-void* operator new (std::size_t n) { if (tracking) allocations.fetch_add (1); if (void* p = std::malloc (n ? n : 1)) return p; throw std::bad_alloc(); }
+// PRV_TRACE_ALLOC=1: the first few tracked allocations' call stacks are kept (raw addresses; printed after the RT sweep -
+// run them through addr2line -f -C -e prv_processor_test)
+#if defined(__GLIBC__)
+ #include <execinfo.h>
+#endif
+static void* allocTrace[8][24]; static int allocTraceDepth[8]; static std::atomic<int> allocTraces { 0 };
+static bool traceAllocs = std::getenv ("PRV_TRACE_ALLOC") != nullptr;
+void* operator new (std::size_t n)
+{
+    if (tracking)
+    {
+        allocations.fetch_add (1);
+#if defined(__GLIBC__)
+        if (traceAllocs) if (const int k = allocTraces.fetch_add (1); k < 8) allocTraceDepth[k] = backtrace (allocTrace[k], 24);
+#endif
+    }
+    if (void* p = std::malloc (n ? n : 1)) return p;
+    throw std::bad_alloc();
+}
 void* operator new[] (std::size_t n) { return operator new (n); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
+static std::atomic<long> frees { 0 };
+void operator delete (void* p) noexcept { if (tracking && p != nullptr) frees.fetch_add (1); std::free (p); }
+void operator delete[] (void* p) noexcept { operator delete (p); }
+void operator delete (void* p, std::size_t) noexcept { operator delete (p); }
+void operator delete[] (void* p, std::size_t) noexcept { operator delete (p); }
+
+// (RT sweep) blocking locks taken on a tracked thread: pthread mutexes and read/write locks (std::mutex, juce::CriticalSection,
+// std::shared_mutex all end up here). The executable's definitions interpose libc's; the real ones come from RTLD_NEXT.
+// juce::SpinLock (the documented audio lock, PR-AUD-001) is an atomic and is not counted here.
+#if defined(__GLIBC__)
+ #include <dlfcn.h>
+ #include <pthread.h>
+static std::atomic<long> mutexLocks { 0 };
+using MutexFn = int (*) (pthread_mutex_t*);
+using RwFn = int (*) (pthread_rwlock_t*);
+// (resolved on first use: libraries lock mutexes before this file's static constructors run)
+extern "C" int pthread_mutex_lock (pthread_mutex_t* m)
+{
+    static const MutexFn real = (MutexFn) dlsym (RTLD_NEXT, "pthread_mutex_lock");
+    if (tracking) mutexLocks.fetch_add (1);
+    return real (m);
+}
+extern "C" int pthread_rwlock_rdlock (pthread_rwlock_t* l)
+{
+    static const RwFn real = (RwFn) dlsym (RTLD_NEXT, "pthread_rwlock_rdlock");
+    if (tracking) mutexLocks.fetch_add (1);
+    return real (l);
+}
+extern "C" int pthread_rwlock_wrlock (pthread_rwlock_t* l)
+{
+    static const RwFn real = (RwFn) dlsym (RTLD_NEXT, "pthread_rwlock_wrlock");
+    if (tracking) mutexLocks.fetch_add (1);
+    return real (l);
+}
+// and the C allocator itself on a tracked thread (juce::HeapBlock, strdup, C libraries): mallinfo2 is process-wide, so a
+// worker thread's allocation would show there too; these count the tracked thread's own
+static std::atomic<long> cAllocs { 0 }, cFrees { 0 };
+extern "C" void* __libc_malloc (size_t);
+extern "C" void* __libc_calloc (size_t, size_t);
+extern "C" void* __libc_realloc (void*, size_t);
+extern "C" void  __libc_free (void*);
+extern "C" void* malloc (size_t n)            { if (tracking) cAllocs.fetch_add (1); return __libc_malloc (n); }
+extern "C" void* calloc (size_t n, size_t m)  { if (tracking) cAllocs.fetch_add (1); return __libc_calloc (n, m); }
+extern "C" void* realloc (void* p, size_t n)  { if (tracking) cAllocs.fetch_add (1); return __libc_realloc (p, n); }
+extern "C" void  free (void* p)               { if (tracking && p != nullptr) cFrees.fetch_add (1); __libc_free (p); }
+ #define PRV_COUNT_LOCKS 1
+#endif
 
 
 // a stand-in plug-in instrument: counts what MIDI arrives, and when
@@ -456,6 +521,226 @@ int main()
         CHECK (pos->getIsPlaying() && *pos->getBpm() == 120.0 && *pos->getTimeInSamples() == 156000);
         ph.chunkTransport (6.5, 120.0, false, 48000.0);
         CHECK (! ph.getPosition()->getIsPlaying());
+    }
+    std::printf ("== RT-SWEEP: a full song through processBlock - every built-in synth, every built-in effect, live MIDI,\n"
+                 "   transport jumps, block sizes 1..2048, NaN / Inf input: no allocation, no free, no mutex, finite output\n");
+    {
+        const char* keys[] = { "SYN:SUB", "SYN:REESE", "SYN:RAVE", "SYN:ROM", "SYN:MORPH", "SYN:ACID", "SYN:TG101",
+                               "SYN:HELIX", "SYN:CRAFTY", "SYN:PAD", "SYN:808", "SYN:909", "SYN:GRAIN" };
+        constexpr int kSynths = (int) (sizeof (keys) / sizeof (keys[0]));
+        prv::Song s;
+        s.numTracks = 16;
+        for (int i = 0; i < kSynths; ++i) prv::makeBuiltin (s.instruments[(size_t) i], keys[i]);
+        {   // two sample instruments: a looped square and a one-shot noise burst (stereo)
+            auto& sq = s.instruments[(size_t) kSynths];
+            sq.name = "SQUARE"; sq.data.resize (64);
+            for (int i = 0; i < 64; ++i) sq.data[(size_t) i] = (int16_t) (i < 32 ? 20000 : -20000);
+            sq.loopStart = 0; sq.loopLength = 64;
+            auto& nz = s.instruments[(size_t) kSynths + 1];
+            nz.name = "NOISE"; nz.data.resize (4000); nz.dataR.resize (4000);
+            uint32_t r = 1;
+            for (int i = 0; i < 4000; ++i) { r = r * 1664525u + 1013904223u; nz.data[(size_t) i] = (int16_t) ((int) (r >> 17) - 16384); nz.dataR[(size_t) i] = (int16_t) -nz.data[(size_t) i]; }
+        }
+        const int kIns = kSynths + 2;
+        s.blocks.assign (2, prv::Block {});
+        for (int b = 0; b < 2; ++b)
+        {
+            auto& bl = s.blocks[(size_t) b];
+            bl.lines = b == 0 ? 64 : 48;
+            for (int t = 0; t < 16; ++t)
+                for (int l = (t % 4); l < bl.lines; l += 4 + (t % 3))
+                {
+                    const int ins = (t + l / 8) % kIns;
+                    bl.at (l, t) = prv::Cell { (uint8_t) (25 + (t * 5 + l) % 36), (uint8_t) (ins + 1), 0, 0 };
+                    if (l + 2 < bl.lines) bl.at (l + 2, t) = prv::Cell { prv::kNoteOff, 0, 0, 0 };
+                }
+            bl.at (8, 0).cmd = 0x0; bl.at (8, 0).param = 0x37;     // arpeggio
+            bl.at (16, 1).cmd = 0x4; bl.at (16, 1).param = 0x46;   // vibrato
+            bl.at (20, 2).cmd = 0x3; bl.at (20, 2).param = 0x08;   // tone porta
+            bl.at (40, 4).cmd = 0xA; bl.at (40, 4).param = 0x02;   // volume slide
+            bl.at (44, 5).cmd = 0xE; bl.at (44, 5).param = 0x93;   // retrigger
+            bl.at (30, 6).cmd = 0xF; bl.at (30, 6).param = b == 0 ? 0x8C : 0xA0;   // tempo changes
+        }
+        s.sequence = { 0, 1, 0, 1 };
+        // every built-in effect somewhere: the 16 tracks' inserts, then the master's
+        int fx = 1;
+        for (int t = 0; t < 16; ++t)
+        {
+            s.mixer.ch[t].send[0] = 0.3f; s.mixer.ch[t].send[1] = 0.2f;
+            for (int k = 0; k < prv::kInserts; ++k)
+            {
+                auto type = (prv::FxType) fx;
+                if (type == prv::FxType::Plugin) type = (prv::FxType) ++fx;
+                if (! prv::isBuiltinFx (type)) continue;
+                auto& sl = s.mixer.slot (prv::trackSlot (t, k));
+                sl.type = type;
+                for (int q = 0; q < prv::kFxParams; ++q) sl.p[q] = 0.15f + 0.07f * (float) ((q * 3 + fx) % 10);
+                if (++fx >= (int) prv::FxType::Count) fx = 1;
+            }
+        }
+        s.mixer.setUpDuck (0, 0xFFFEu, 0.5f, 120.0f);
+        proc->replaceSong (std::move (s));
+        proc->updateMixerEffects();
+        int loaded = 0; for (int i = 0; i < kSynths; ++i) loaded += proc->pluginLoadedInstrument (i) ? 1 : 0;
+        std::printf ("     %d of %d built-in synths running\n", loaded, kSynths);
+        CHECK (loaded == kSynths);
+        proc->withLock ([&] { proc->player.playSong(); });
+
+        uint32_t rng = 12345;
+        auto rnd = [&] (int n) { rng = rng * 1664525u + 1013904223u; return (int) ((rng >> 8) % (uint32_t) n); };
+        long allocs = 0, freed = 0, locks = 0, cAllocated = 0, cFreed = 0, heapGrowth = 0, nonFinite = 0, worstAllocBlock = -1;
+        double afterNaN = 0;
+        int nanBlocks = 0, blocks = 0;
+        const long totalSamples = (long) (std::getenv ("PRV_RT_SECONDS") ? std::atof (std::getenv ("PRV_RT_SECONDS")) : 30.0) * 48000;
+        juce::AudioBuffer<float> buf (2, 2048);
+        juce::MidiBuffer midi;
+        midi.ensureSize (4096);
+        long done = 0;
+        bool warm = false;
+#if defined(__GLIBC__)
+        if (traceAllocs) { void* t[2]; backtrace (t, 2); }   // (its first call loads libgcc: not on the audio thread)
+#endif
+        allocTraces = 0;
+        while (done < totalSamples)
+        {
+            const int pick = rnd (100);
+            const int n = pick < 2 ? 2048 : pick < 10 ? 1 + rnd (16) : pick < 20 ? 256 : 1 + rnd (256);
+            buf.setSize (2, n, false, false, true);
+            const bool poison = warm && rnd (100) < 3;
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < n; ++i)
+                    buf.setSample (c, i, poison && i == n / 2 ? (c == 0 ? std::numeric_limits<float>::quiet_NaN() : std::numeric_limits<float>::infinity())
+                                                                : 0.05f * std::sin ((float) (done + i) * 0.02f));
+            nanBlocks += poison ? 1 : 0;
+            midi.clear();
+            if (rnd (4) == 0)
+            {
+                const int note = 36 + rnd (48);
+                midi.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) (40 + rnd (80))), rnd (n));
+                midi.addEvent (juce::MidiMessage::noteOff (1, note), rnd (n));
+                if (rnd (3) == 0) midi.addEvent (juce::MidiMessage::controllerEvent (1, 1, rnd (128)), rnd (n));
+                if (rnd (5) == 0) midi.addEvent (juce::MidiMessage::pitchWheel (1, rnd (16384)), rnd (n));
+                if (rnd (6) == 0)
+                {   // (RT-002) a System Exclusive message longer than juce::MidiMessage keeps inline (8 bytes)
+                    uint8_t sx[40]; sx[0] = 0xF0; for (int i = 1; i < 39; ++i) sx[i] = (uint8_t) rnd (128); sx[39] = 0xF7;
+                    midi.addEvent (sx, 40, rnd (n));
+                }
+            }
+            // the message thread's side (not tracked): jam another instrument, jump around, stop and start
+            if (blocks % 40 == 39)
+            {
+                const int what = rnd (4);
+                proc->jamInstrument = rnd (kIns);
+                proc->withLock ([&] {
+                    if (what == 0) proc->player.playSong (rnd (4));
+                    else if (what == 1) proc->player.playBlock (rnd (2), rnd (32));
+                    else if (what == 2) { proc->player.stop(); }
+                    else proc->player.playSong (0, rnd (48));
+                });
+            }
+            if (blocks % 40 == 0 && ! proc->player.isPlaying()) proc->withLock ([&] { proc->player.playSong(); });
+#if defined(__GLIBC__)
+            const auto heapBefore = (long) mallinfo2().uordblks;
+#endif
+            const long a0 = allocations.load(), f0 = frees.load();
+#if defined(PRV_COUNT_LOCKS)
+            const long m0 = mutexLocks.load(), c0 = cAllocs.load(), cf0 = cFrees.load();
+#endif
+            tracking = true;
+            proc->processBlock (buf, midi);
+            tracking = false;
+            // (RT-001) from the very first block: the song was loaded and prepared on the message thread, nothing is
+            // left to build lazily on the audio thread
+            {
+                const long a = allocations.load() - a0;
+                allocs += a; freed += frees.load() - f0;
+                if (a > 0 && worstAllocBlock < 0) worstAllocBlock = blocks;
+#if defined(PRV_COUNT_LOCKS)
+                locks += mutexLocks.load() - m0;
+                cAllocated += cAllocs.load() - c0; cFreed += cFrees.load() - cf0;
+#endif
+#if defined(__GLIBC__)
+                heapGrowth += std::max (0L, (long) mallinfo2().uordblks - heapBefore);
+#endif
+            }
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < n; ++i)
+                {
+                    const float v = buf.getSample (c, i);
+                    if (! std::isfinite (v)) ++nonFinite;
+                    else if (nanBlocks > 0) afterNaN += (double) v * v;
+                }
+            done += n; ++blocks;
+            if (! warm && done >= 4 * 48000) warm = true;   // (NaN / Inf input from 4 s in: the song is going by then)
+        }
+#if defined(__GLIBC__)
+        for (int k = 0; k < std::min (8, allocTraces.load()); ++k)
+        {
+            std::printf ("     allocation %d:", k);
+            for (int d = 0; d < allocTraceDepth[k]; ++d)
+            {
+                Dl_info di {};   // (as file offsets, for addr2line)
+                const bool ours = dladdr (allocTrace[k][d], &di) != 0 && di.dli_fname != nullptr && juce::String (di.dli_fname).contains ("prv_processor_test");
+                if (ours) std::printf (" 0x%lx", (unsigned long) ((char*) allocTrace[k][d] - (char*) di.dli_fbase));
+            }
+            std::printf ("\n");
+        }
+#endif
+        std::printf ("     the C allocator on the audio thread: %ld allocations, %ld frees (operator new included)\n", cAllocated, cFreed);
+        std::printf ("     %d blocks, %d with NaN / Inf input; from the first block: %ld allocations (first in block %ld), %ld frees, "
+                     "%ld mutex locks, heap grew by %ld bytes; %ld non-finite output samples; energy after the first NaN %.3g\n",
+                     blocks, nanBlocks, allocs, worstAllocBlock, freed, locks, heapGrowth, nonFinite, afterNaN);
+        // controls: each counter really sees its kind of call on a tracked thread
+        {
+#if defined(PRV_COUNT_LOCKS)
+            std::mutex m; const long l0 = mutexLocks.load(), c0 = cAllocs.load();
+            tracking = true; { std::lock_guard<std::mutex> g (m); } void* volatile p = std::malloc (8); tracking = false; std::free (p);
+            std::printf ("     control: a planted mutex counted %ld, a planted malloc counted %ld\n", mutexLocks.load() - l0, cAllocs.load() - c0);
+            CHECK (mutexLocks.load() - l0 == 1 && cAllocs.load() - c0 == 1);
+#endif
+        }
+        CHECK (allocs == 0);
+        CHECK (freed == 0);
+#if defined(PRV_COUNT_LOCKS)
+        CHECK (locks == 0);
+        CHECK (cAllocated == 0 && cFreed == 0);
+#else
+        CHECK (heapGrowth == 0);   // (process-wide: only where the audio thread's own allocator calls can't be counted)
+#endif
+        CHECK (nonFinite == 0);
+        CHECK (nanBlocks > 0 && afterNaN > 1.0);   // (still making sound after the poisoned blocks)
+        proc->withLock ([&] { proc->player.stop(); });
+    }
+    std::printf ("== RT-003: a note-off placed past the end of an oversized block still ends the note\n");
+    {
+        // (the RT sweep's song is loaded: instrument 1 is SUB, which sounds for as long as the key is held and stops
+        // when it is let go; the mixer's sends still carry some reverb, so a released note is compared with a held one)
+        proc->withLock ([&] { proc->player.stop(); proc->player.jamAllOff(); });
+        proc->jamInstrument = 0;
+        auto tailEnergy = [&] (int offAt)   // (offAt < 0: no note-off at all - the stuck note)
+        {
+            juce::AudioBuffer<float> big (2, 2048); big.clear();
+            juce::MidiBuffer m;
+            m.addEvent (juce::MidiMessage::noteOn (1, 48, (juce::uint8) 100), 0);
+            if (offAt >= 0) m.addEvent (juce::MidiMessage::noteOff (1, 48), offAt);
+            proc->processBlock (big, m);
+            double e = 0;
+            juce::AudioBuffer<float> b (2, 256); juce::MidiBuffer none;
+            for (int k = 0; k < 60; ++k)
+            {
+                b.clear(); proc->processBlock (b, none);
+                if (k >= 40) for (int i = 0; i < 256; ++i) e += (double) b.getSample (0, i) * b.getSample (0, i);
+            }
+            proc->withLock ([&] { proc->player.jamAllOff(); });
+            for (int k = 0; k < 400; ++k) { b.clear(); proc->processBlock (b, none); }   // (2 s: the reverb dies away)
+            return e;
+        };
+        const double held = tailEnergy (-1), inside = tailEnergy (2047), past = tailEnergy (2048), farPast = tailEnergy (5000);
+        std::printf ("     energy 0.21-0.32 s after the block: held %.3g; note-off at 2047 %.3g, at 2048 %.3g, at 5000 %.3g\n",
+                     held, inside, past, farPast);
+        CHECK (held > 1.0);
+        CHECK (inside < 0.3 * held);   // (released: only SUB's release and the reverb are left)
+        CHECK (std::abs (past - inside) < 0.05 * inside && std::abs (farPast - inside) < 0.05 * inside);   // (as if in the block)
     }
     proc->releaseResources();
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);

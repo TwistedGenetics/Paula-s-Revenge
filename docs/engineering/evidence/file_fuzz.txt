@@ -1,0 +1,45 @@
+Song-file fuzz evidence (NEW-015, NEW-017, NEW-014) - engineering-audit, 2026-11-30
+
+== Release build, 6000 rounds (before the NEW-017 fix) ==
+     6000 damaged files: 5612 read (damage in sample data or values), 388 refused with a message; slowest read 0.039 s
+     5612 of them played for 0.2 s: 0 non-finite samples
+
+== AddressSanitizer + UndefinedBehaviorSanitizer (-O1 -g1, -fno-sanitize-recover=undefined), before the NEW-017 fix ==
+/home/claude/wt-audit/Source/engine/Song.h:403:83: runtime error: signed integer overflow: 2028773612 + 686575852 cannot be represented in type 'int'
+Release build with that file's values (FileTest NEW-017 before the fix): read back: loop start 2028773612, length 686575852, looped 1 -> FAIL
+
+== AddressSanitizer + UBSan, 800 rounds, after the fix ==
+== NEW-017: a loop whose start + length passes 2^31 is not a loop (found by CRASH-001 under UBSan)
+     read back: loop start 0, length 0, looped 0
+== CRASH-001: damaged song files (random bytes changed, cut short, bytes added) never crash the reader
+     800 damaged files: 750 read (damage in sample data or values), 50 refused with a message; slowest read 0.010 s
+     750 of them played for 0.2 s: 0 non-finite samples
+
+ALL PASSED
+rc=0
+
+== Release, 1500 rounds, after the fix (CI runs 400) ==
+== COMPAT-001: a frozen v37 song file still reads as the song that wrote it
+ok   unpack (made) == unpack (writeSong (goldenSong()))
+ok   have && frozen.getSize() > 0
+ok   ok
+ok   again.getSize() == expect.getSize() && again == expect
+ok   back.name == "GOLDEN V37" && back.tempo == 137 && back.speed == 5 && back.numTracks == 12
+ok   back.instruments[0].dataR.size() == 3000 && back.instruments[0].pingPong && back.instruments[0].loopStart == 1000
+ok   back.instruments[2].pluginKey == "SYN:ACID" && back.instruments[3].pluginKey == "SYN:HELIX"
+ok   back.sequence == std::vector<int> ({ 0, 1, 2, 1, 0 }) && back.blocks[2].lines == 64 && back.blocks[1].lanes.size() == 1
+ok   back.mixer.ch[3].send[0] == 0.15f && back.mixer.slot (trackSlot (5, 2)).bypass
+== NEW-017: a loop whose start + length passes 2^31 is not a loop (found by CRASH-001 under UBSan)
+ok   readSong (packed.getData(), packed.getSize(), back, err)
+     read back: loop start 0, length 0, looped 0
+ok   ! back.instruments[0].isLooped() && back.instruments[0].loopStart == 0 && back.instruments[0].loopLength == 0
+ok   ! s.instruments[0].isLooped()
+ok   bad == 0
+== CRASH-001: damaged song files (random bytes changed, cut short, bytes added) never crash the reader
+     1500 damaged files: 1407 read (damage in sample data or values), 93 refused with a message; slowest read 0.005 s
+     1407 of them played for 0.2 s: 0 non-finite samples
+ok   readOk + refused == rounds && played == readOk
+ok   nonFinite == 0
+ok   slowest < 2.0
+
+ALL PASSED

@@ -400,7 +400,7 @@ struct Instrument
     int  rangeEnd() const   { const int n = (int) data.size(); return playEnd > rangeStart() && playEnd < n ? playEnd : n; }
     bool hasRange() const   { return rangeStart() > 0 || rangeEnd() < (int) data.size(); }
     bool isStereo() const { return ! dataR.empty() && dataR.size() == data.size(); }
-    bool isLooped() const { return loopLength >= 4 && loopStart >= 0 && loopStart + loopLength <= (int) data.size(); }
+    bool isLooped() const { return loopLength >= 4 && loopStart >= 0 && (int64_t) loopStart + loopLength <= (int64_t) data.size(); }   // (NEW-017: no int overflow)
     void clear() { *this = Instrument{}; }
 };
 

@@ -1,0 +1,45 @@
+RT sweep and MIDI edge evidence (NEW-008, NEW-009, NEW-010) - engineering-audit, 2026-11-30
+Build: Linux x86_64, GCC 13.3, Release (held/ref build dir of this worktree). Command: PRV_RT_SECONDS=30 prv_processor_test
+
+== BEFORE (each fix reverted alone, same test) ==
+NEW-008 (Modulation.cpp reverted):   from the first block: 7 allocations (first in block 0)   -> FAIL allocs == 0
+  stack (PRV_TRACE_ALLOC=1, addr2line): operator new <- prv::modParams <- prv::modNotesFrom <- prv::ModEngine::run
+        <- prv::MixerEngine::process <- prv::Player::renderChunk <- prv::Player::render <- PaulaProcessor::processChunk <- processBlock
+NEW-009 (PluginProcessor.cpp reverted, 10 s run, 40-byte SysEx in ~1 block in 24):
+  the C allocator on the audio thread: 111 allocations, 111 frees (operator new: 0 - JUCE's HeapBlock uses malloc)   -> FAIL
+NEW-010 (PluginProcessor.cpp reverted): energy 0.21-0.32 s after the block: held 178; note-off at 2047 30.7, at 2048 152, at 5000 146 -> FAIL
+
+== AFTER (this commit) ==
+== RT-SWEEP: a full song through processBlock - every built-in synth, every built-in effect, live MIDI,
+   transport jumps, block sizes 1..2048, NaN / Inf input: no allocation, no free, no mutex, finite output
+     13 of 13 built-in synths running
+ok   loaded == kSynths
+     the C allocator on the audio thread: 0 allocations, 0 frees (operator new included)
+     8011 blocks, 224 with NaN / Inf input; from the first block: 0 allocations (first in block -1), 0 frees, 0 mutex locks, heap grew by 1472 bytes; 0 non-finite output samples; energy after the first NaN 2.05e+05
+     control: a planted mutex counted 1, a planted malloc counted 1
+ok   mutexLocks.load() - l0 == 1 && cAllocs.load() - c0 == 1
+ok   allocs == 0
+ok   freed == 0
+ok   locks == 0
+ok   cAllocated == 0 && cFreed == 0
+ok   nonFinite == 0
+ok   nanBlocks > 0 && afterNaN > 1.0
+== RT-003: a note-off placed past the end of an oversized block still ends the note
+     energy 0.21-0.32 s after the block: held 225; note-off at 2047 29.7, at 2048 29.6, at 5000 29.7
+ok   held > 1.0
+ok   inside < 0.3 * held
+ok   std::abs (past - inside) < 0.05 * inside && std::abs (farPast - inside) < 0.05 * inside
+
+ALL PASSED
+
+Note: 'heap grew by 1472 bytes' is mallinfo2, process-wide (another thread); the audio thread's own C allocator count is 0.
+
+== Renders unchanged by these fixes (bit-identical, cmp) ==
+prv_engine_test PRV_ONLY=renderwav (SUB, ACID, REESE; default and PRV_MIX=1): 6 of 6 files identical to the binary built at 854caa0
+prv_dsp_lab blocks: blocks.json identical
+
+== Leak check ==
+LD_PRELOAD=liblsan.so.0 (control: a planted 3 x 100-byte leak is reported) on prv_engine_test (all groups) and prv_file_test, built at the start of this work (854caa0 plus the new tests, before the fixes): no leaks reported, ALL PASSED
+
+== Suite ==
+ctest -L engine: files.robustness, app.processor, engine.all - 3/3 passed; ctest -L 'quick|lab': 10/10 passed
