@@ -96,8 +96,8 @@
   "crafty": {
     "name": "CRAFTY",
     "repo": "TwistedGenetics/Crafty-Synth",
-    "commit": "e3303c7780700c62ae5a513fa230d75840658a51",
-    "version": "0.22",
+    "commit": "8e6baa18b34a038c0496fe0c0aec48616222d255",
+    "version": "0.23",
     "version_from": [
       "VERSION",
       "([0-9.]+)"
