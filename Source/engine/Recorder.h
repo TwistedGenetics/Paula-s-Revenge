@@ -20,13 +20,27 @@ class TakeRecorder
 public:
     enum class State { Idle, Armed, Recording, Done };
 
-    // ---- the message thread (while the audio thread isn't inside process(): the app's lock)
-    // Allocates room for maxSeconds and waits for the trigger (Manual: records straight away).
-    void arm (double sampleRate, double maxSeconds, RecTrigger trigger, float thresholdLinear, double prerollSeconds = 0.02);
-    void stop();                       // Recording -> Done; Armed -> Idle (nothing recorded)
-    void reset();                      // back to Idle, the buffers freed
-    // the take (when Done): moved out, the recorder back to Idle
-    void takeAway (std::vector<float>& left, std::vector<float>& right);
+    // (PR-AUD-017) the room a take is recorded into. Made (allocated and zeroed: 115 MB for 5 minutes at 48 kHz, tens of
+    // milliseconds) on the message thread *outside* the app's lock, then swapped in under it; what comes back out
+    // (the old room, a take's leftovers) is freed after the lock too. Before, arm() did all of that under the lock, and
+    // the audio thread waited for it: a dropout every time RECORD was pressed
+    struct Buffers { std::vector<float> l, r, preL, preR; };
+    static Buffers makeBuffers (double sampleRate, double maxSeconds, double prerollSeconds = 0.02);
+
+    // ---- the message thread, under the app's lock (the audio thread isn't inside process()): all O(1), no allocation
+    // Swaps the room in and waits for the trigger (Manual: records straight away); returns what was there, to free
+    [[nodiscard]] Buffers arm (Buffers&& room, double sampleRate, RecTrigger trigger, float thresholdLinear);
+    [[nodiscard]] Buffers stop();      // Recording -> Done; Armed -> Idle (nothing recorded: the room comes back)
+    [[nodiscard]] Buffers release();   // back to Idle; the room comes back
+    // the take (when Done): moved out (left / right are exactly its length; their old contents come back to free), the
+    // recorder back to Idle. Call shrink() on them after the lock (the room was 5 minutes long)
+    [[nodiscard]] Buffers takeAway (std::vector<float>& left, std::vector<float>& right);
+    // (tests and tools, no lock involved: both steps at once)
+    void arm (double sampleRate, double maxSeconds, RecTrigger trigger, float thresholdLinear, double prerollSeconds = 0.02)
+    {
+        auto old = arm (makeBuffers (sampleRate, maxSeconds, prerollSeconds), sampleRate, trigger, thresholdLinear);
+    }
+    void reset() { auto old = release(); }
 
     State state() const               { return st.load (std::memory_order_acquire); }
     int64_t frames() const            { return written.load (std::memory_order_acquire); }

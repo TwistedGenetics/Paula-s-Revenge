@@ -1,0 +1,21 @@
+Upstream DSP fixes, synced into Paula (third_party/choppage 0.17.5, third_party/crafty 0.25)
+
+PR-DSP-034 - Choppage ECHO (SoundChain.cpp), Choppage 0.17.5 (16ec3b0), tests/test_core.cpp echoGlideTests:
+  a 220 Hz sine through ECHO (mix 0.6, feedback 0.5); the echo time changes 11025 -> 8001.5 samples mid-run.
+  Largest second difference (a click shows as a jump; a sine's is tiny):
+    before (whole-sample read, jumps):        0.000646 steady, 0.133 as the time changes  (206x)
+    after  (two-stage 30 ms glide, read between samples): 0.000646 steady, 0.0015         (2.3x: the glide's pitch bend)
+  At a steady whole-sample delay the output is as before (the glide settles exactly on the target).
+
+PR-DSP-042 - Choppage slice reads (SliceVoice.cpp), Choppage 0.17.5, sliceIsolationTests:
+  a 0.1-level slice [0, 2000) beside a 10.0 one; played plain (rate 1.37), stretched x1.6 and x0.6 (rate 0.83):
+    before (reads bounded by the whole buffer): loudest sample 11.228 - the next slice leaked in
+    after  (reads stop at the region's edges):  0.101
+  Choppage core 176/176, MPC app tests passing (ctest 2/2).
+
+PR-DSP-039 - Crafty wavetable rebuild clipping (cr_wt.c), Crafty Synth 0.25 (ab4ef0b), FM-1 first:
+  each band-limited level was clamped to +/-32767; the loudest level of each kind of bank (all 9 factory, test waves):
+    factory banks 0-8: 26000 - 31837, none at the limit (unchanged: the 9 banks hash 82e233f11c5135c1 before and after)
+    an imported square: before 240 samples flat at 32767 (clipped edges); after peak 32600, none at the limit
+    (the bank is rebuilt once with one gain, 32600 / its peak, for every wave and level, only when it overshot)
+  Crafty host tests 14/14 ok (synth_test's new check), editor engine rebuilt.

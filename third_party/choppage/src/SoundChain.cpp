@@ -29,6 +29,7 @@ namespace bc
         holdPhase = crushPhase = 1.0;
         held[0] = held[1] = crushHeld[0] = crushHeld[1] = 0.0f;
         toneState[0] = toneState[1] = echoLp[0] = echoLp[1] = 0.0f;
+        echoNow = -1.0;
         charLp.reset(); filt.reset(); verb.reset();
         for (int c = 0; c < 2; ++c)
         {
@@ -122,14 +123,28 @@ namespace bc
         }
 
         // ---- ECHO: tempo synced, filtered feedback, mono or stereo
+        // (0.17.5) the delay glides to a new tempo's (about 100 ms, a tape's pitch bend) and is read between samples:
+        // it used to jump to the new whole-sample delay, and the read jumping across the buffer clicked
+        {
+            const int len = (int) echo[0].size();
+            const double target = std::clamp (s.echoSamples, 1.0, (double) len - 2.0);
+            if (echoNow < 0.0 || s.echoMix <= 0.001f) echoNow = echoMid = target;   // (off: nothing heard, so it can jump)
+        }
         if (s.echoMix > 0.001f)
         {
             const int len = (int) echo[0].size();
-            const int delay = clampv ((int) s.echoSamples, 1, len - 1);
+            const double target = std::clamp (s.echoSamples, 1.0, (double) len - 2.0);
+            const double glide = 1.0 - std::exp (-1.0 / (0.03 * sr));
             for (int i = 0; i < n; ++i)
             {
-                const int r = (echoW - delay + len) % len;
-                const float wetv[2] = { echo[0][(size_t) r], echo[1][(size_t) r] };
+                echoMid += (target - echoMid) * glide;   // (two stages: the pitch bends in and out smoothly, no kink)
+                echoNow += (echoMid - echoNow) * glide;
+                double rp = (double) echoW - echoNow;
+                if (rp < 0.0) rp += (double) len;
+                const int r0 = (int) rp % len, r1 = (r0 + 1) % len;
+                const float fr = (float) (rp - std::floor (rp));
+                const float wetv[2] = { echo[0][(size_t) r0] + (echo[0][(size_t) r1] - echo[0][(size_t) r0]) * fr,
+                                        echo[1][(size_t) r0] + (echo[1][(size_t) r1] - echo[1][(size_t) r0]) * fr };
                 const float mono = 0.5f * (d[0][i] + d[1][i]);
                 for (int ch = 0; ch < 2; ++ch)
                 {

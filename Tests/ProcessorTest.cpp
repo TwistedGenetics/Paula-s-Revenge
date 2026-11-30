@@ -371,6 +371,38 @@ int main()
         CHECK (one[100] > 4.0f && one[700] > 4.0f && one[1900] > 4.0f);
     }
 
+    std::printf ("== PR-AUD-017: arming a 5-minute take holds the audio lock for a swap, not an allocation\n");
+    {
+        using C = std::chrono::steady_clock;
+        auto ms = [] (C::time_point a) { return std::chrono::duration<double, std::milli> (C::now() - a).count(); };
+        double worstArm = 0, worstStop = 0, worstTake = 0, worstMake = 0; size_t kept = 0, cap = 0;
+        std::vector<float> takeL, takeR, blk (256, 0.25f);
+        for (int round = 0; round < 3; ++round)
+        {
+            auto t = C::now();
+            auto room = prv::TakeRecorder::makeBuffers (48000, 300.0);   // (the message thread, no lock)
+            worstMake = std::max (worstMake, ms (t));
+            prv::TakeRecorder::Buffers old;
+            double held = 0;
+            proc->withLock ([&] { const auto a = C::now(); old = proc->recorder.arm (std::move (room), 48000, prv::RecTrigger::Manual, 0.1f); held = ms (a); });
+            worstArm = std::max (worstArm, held);
+            old = {};
+            for (int b = 0; b < 100; ++b) proc->recorder.process (blk.data(), blk.data(), 256, false);
+            proc->withLock ([&] { const auto a = C::now(); old = proc->recorder.stop(); held = ms (a); });
+            worstStop = std::max (worstStop, held);
+            proc->withLock ([&] { const auto a = C::now(); old = proc->recorder.takeAway (takeL, takeR); held = ms (a); });
+            worstTake = std::max (worstTake, held);
+            takeL.shrink_to_fit(); takeR.shrink_to_fit();
+            kept = takeL.size(); cap = takeL.capacity();
+        }
+        std::printf ("     making the room (outside the lock) up to %.1f ms; under the lock: arm %.3f ms, stop %.3f ms, take %.3f ms\n",
+                     worstMake, worstArm, worstStop, worstTake);
+        std::printf ("     the take: %zu frames kept, capacity %zu (it used to keep the whole 5-minute room)\n", kept, cap);
+        CHECK (worstArm < 1.0 && worstStop < 1.0 && worstTake < 1.0);   // (arm used to hold it 12-89 ms)
+        CHECK (kept == 25600 && cap == kept);
+        CHECK (proc->recorder.state() == prv::TakeRecorder::State::Idle);
+    }
+
     std::printf ("== PR-SW-006: a radio directory fetch that outlives the directory\n");
     {
         // a network that hangs for 3 s on every request (a stalled connection)

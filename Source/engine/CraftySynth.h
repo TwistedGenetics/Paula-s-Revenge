@@ -31,6 +31,7 @@ public:
     void controller (int cc, int value, int offset) override;
     void setParameter (int index, float value01) override;
     void render (float* left, float* right, int numSamples) override;
+    int  latency() const override;   // (PR-DSP-026) the 44.1 kHz -> song rate converter's delay
     void update (const Instrument&) override;
     void updateSong (const Song&) override;
     void restoreParameter (int index) override;

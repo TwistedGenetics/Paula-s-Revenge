@@ -1,0 +1,14 @@
+PR-AUD-017 - the recorder's lifecycle under the audio lock (Tests/ProcessorTest.cpp)
+
+Traced: SamplePage::record() called TakeRecorder::arm() inside proc.withLock - arm allocated and zeroed the whole
+5-minute room (2 x 14.4M floats = 115 MB at 48 kHz; twice that at 96 kHz) while holding the lock the audio thread
+takes every block. takeAway() / stop() freed under it, and the kept take kept the room's whole capacity.
+The audio thread side (process / write) was already allocation-free and lock-free.
+
+BEFORE (the old arm(), timed - it ran under the lock; 3 rounds, 48 kHz, 300 s):
+  arm 62.8 ms, 88.7 ms, 11.5 ms   (a 256-sample block at 48 kHz has 5.3 ms: every RECORD press dropped out)
+  the kept take: capacity 14,400,000 frames whatever its length
+
+AFTER (makeBuffers outside the lock, arm/stop/takeAway swap under it, old buffers freed after it):
+     making the room (outside the lock) up to 51.7 ms; under the lock: arm 0.001 ms, stop 0.000 ms, take 0.000 ms
+     the take: 25600 frames kept, capacity 25600 (it used to keep the whole 5-minute room)

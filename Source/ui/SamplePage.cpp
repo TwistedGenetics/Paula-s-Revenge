@@ -267,7 +267,10 @@ void SamplePage::record()
     takeL.clear(); takeR.clear(); takeHitLimit = false;
     applyVintage();   // (the device's rate may have changed)
     const double rate = proc.vintage.active() ? proc.vintage.outRate() : (proc.audioRate() > 0 ? proc.audioRate() : 44100.0);
-    proc.withLock ([&] { proc.recorder.arm (rate, kMaxSeconds, trigger, dbToGain (thresholdDb)); });
+    // (PR-AUD-017) the room is made here, outside the lock (115 MB zeroed for 5 minutes at 48 kHz); only the swap is inside
+    auto room = TakeRecorder::makeBuffers (rate, kMaxSeconds);
+    TakeRecorder::Buffers old;
+    proc.withLock ([&] { old = proc.recorder.arm (std::move (room), rate, trigger, dbToGain (thresholdDb)); });
     refreshButtons();
     if (proc.recSource.load() == PaulaProcessor::SourceInput && proc.inputChannels.load() == 0 && proc.audioRunning.load())
         status ("RECORDING - BUT NO AUDIO INPUT IS OPEN: CHOOSE ONE IN AUDIO/MIDI SETTINGS");
@@ -279,7 +282,8 @@ void SamplePage::record()
 void SamplePage::stop()
 {
     const bool wasArmed = proc.recorder.state() == TakeRecorder::State::Armed;
-    proc.withLock ([&] { proc.recorder.stop(); });
+    TakeRecorder::Buffers old;   // (freed after the lock)
+    proc.withLock ([&] { old = proc.recorder.stop(); });
     if (wasArmed) status ("CANCELLED - NOTHING RECORDED");
     tick();
     refreshButtons();
@@ -308,7 +312,9 @@ void SamplePage::tick()
         // the take: out of the recorder (a swap, under the lock), shown as a waveform
         takeRate = proc.recorder.sampleRate();
         takeHitLimit = proc.recorder.hitLimit();
-        proc.withLock ([&] { proc.recorder.takeAway (takeL, takeR); });
+        TakeRecorder::Buffers old;   // (the old take and the pre-roll: freed after the lock)
+        proc.withLock ([&] { old = proc.recorder.takeAway (takeL, takeR); });
+        takeL.shrink_to_fit(); takeR.shrink_to_fit();   // (the room was 5 minutes long; keep only the take)
         live.clear();
         refreshButtons();
         if (takeL.empty()) status ("NOTHING RECORDED");

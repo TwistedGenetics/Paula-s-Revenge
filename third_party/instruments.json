@@ -3,8 +3,8 @@
   "choppage": {
     "name": "CHOPPAGE",
     "repo": "TwistedGenetics/Choppage",
-    "commit": "27de5ffdff6cb7b38bfa41007e5d52039150dd17",
-    "version": "0.17.4",
+    "commit": "16ec3b0fbc9223e2972f2319c25228cfef25dc46",
+    "version": "0.17.5",
     "version_from": [
       "CMakeLists.txt",
       "project\\(Choppage VERSION ([0-9.]+)"
@@ -96,8 +96,8 @@
   "crafty": {
     "name": "CRAFTY",
     "repo": "TwistedGenetics/Crafty-Synth",
-    "commit": "8e6baa18b34a038c0496fe0c0aec48616222d255",
-    "version": "0.23",
+    "commit": "ab4ef0b0314f912e6f451c35808bb62d3cca92e5",
+    "version": "0.25",
     "version_from": [
       "VERSION",
       "([0-9.]+)"

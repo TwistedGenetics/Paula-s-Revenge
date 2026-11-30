@@ -7,16 +7,15 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **6**.
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 58 |
+| CONFIRMED | 59 |
 | CONFIRMED-MEASURE | 49 |
-| NEEDS-RUNTIME | 1 |
 | NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 46 |
-| OPEN | 81 |
+| FIXED | 51 |
+| OPEN | 76 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -40,7 +39,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-014](#pr-aud-014) | Future-block MIDI events | H | NOT-REPRODUCED | G3 | OPEN |
 | [PR-AUD-015](#pr-aud-015) | Final numerical containment | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-016](#pr-aud-016) | Serialization under lock | H | CONFIRMED | G2 | FIXED |
-| [PR-AUD-017](#pr-aud-017) | Recorder lifecycle allocation | H | NEEDS-RUNTIME | G2 | OPEN |
+| [PR-AUD-017](#pr-aud-017) | Recorder lifecycle allocation | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-018](#pr-aud-018) | Project replacement lock | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-019](#pr-aud-019) | PPQ tempo error | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-020](#pr-aud-020) | Plugin bus negotiation | H | CONFIRMED | G3 | FIXED |
@@ -83,7 +82,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-DSP-023](#pr-dsp-023) | Master limiter transparency | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-024](#pr-dsp-024) | Rave base-rate saturation | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-025](#pr-dsp-025) | MorphSynth drive | H | CONFIRMED-MEASURE | G4 | OPEN |
-| [PR-DSP-026](#pr-dsp-026) | Crafty fixed-rate SRC | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-026](#pr-dsp-026) | Crafty fixed-rate SRC | H | CONFIRMED-MEASURE | G4 | FIXED |
 | [PR-DSP-027](#pr-dsp-027) | Helix transport PPQ | M | CONFIRMED | G3 | FIXED |
 | [PR-DSP-028](#pr-dsp-028) | Sub waveform morph | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-029](#pr-dsp-029) | Granular linear interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
@@ -91,15 +90,15 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-DSP-031](#pr-dsp-031) | Drum post-decimation clipping | M | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-032](#pr-dsp-032) | Choppage slice interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-033](#pr-dsp-033) | Choppage distortion | H | CONFIRMED-MEASURE | G4 | OPEN |
-| [PR-DSP-034](#pr-dsp-034) | Choppage echo transitions | M | CONFIRMED | G4 | OPEN |
+| [PR-DSP-034](#pr-dsp-034) | Choppage echo transitions | M | CONFIRMED | G4 | FIXED |
 | [PR-DSP-035](#pr-dsp-035) | Crafty approximate math | M | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-036](#pr-dsp-036) | Crafty wavetable resolution | H | BY-DESIGN | G4 | OPEN |
 | [PR-DSP-037](#pr-dsp-037) | Crafty mip transitions | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-038](#pr-dsp-038) | Crafty modulation aliasing | H | CONFIRMED-MEASURE | G4 | OPEN |
-| [PR-DSP-039](#pr-dsp-039) | Crafty reconstruction clipping | H | CONFIRMED | G4 | OPEN |
+| [PR-DSP-039](#pr-dsp-039) | Crafty reconstruction clipping | H | CONFIRMED | G4 | FIXED |
 | [PR-DSP-040](#pr-dsp-040) | Crafty ladder feedback | M | BY-DESIGN | G4 | OPEN |
 | [PR-DSP-041](#pr-dsp-041) | Crafty quantized FX memory | M | BY-DESIGN | G6 | OPEN |
-| [PR-DSP-042](#pr-dsp-042) | Choppage slice isolation | H | PARTIAL | G4 | OPEN |
+| [PR-DSP-042](#pr-dsp-042) | Choppage slice isolation | H | PARTIAL | G4 | FIXED |
 | [PR-DSP-043](#pr-dsp-043) | Choppage stutter timing | M | CONFIRMED | G4 | FIXED |
 | [PR-DSP-044](#pr-dsp-044) | Akaizer integer processing | L | BY-DESIGN | G6 | OPEN |
 | [PR-DSP-045](#pr-dsp-045) | Ensemble saturation | M | CONFIRMED-MEASURE | G4 | OPEN |
@@ -293,11 +292,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-017
 
-**Recorder lifecycle allocation** · priority H · NEEDS-RUNTIME · gate G2 · **OPEN**
+**Recorder lifecycle allocation** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/engine/Recorder.cpp / .h`
-- **Evidence:** Recorder buffer arming/transfer under the shared lock - not yet traced line by line in this pass.
+- **Evidence:** (Was NEEDS-RUNTIME; traced: arm() allocated and zeroed the 5-minute room under the audio lock.) Recorder buffer arming/transfer under the shared lock - not yet traced line by line in this pass.
 - **Plan:** Trace callers; allocation instrumentation in the lab while arming a long recording during playback.
+- **Fix:** Traced: the audio side (process / write) was already allocation- and lock-free, but SamplePage::record() called arm() under proc.withLock, and arm() allocated and zeroed the whole 5-minute room (115 MB at 48 kHz) there - 12-89 ms with the lock held, a dropout on every RECORD; stop() / takeAway() freed under it, and the kept take kept the room's capacity. Now TakeRecorder::makeBuffers() builds the room outside the lock, arm() / stop() / takeAway() only swap (O(1)) and hand the old buffers back to be freed after it, and the take is shrunk to its length. ProcessorTest: under the lock arm 0.001 ms, stop and take 0.000 ms (making the room outside: up to 52 ms); the kept take's capacity equals its length. Evidence: evidence/recorder_lock_before_after.txt.
 
 ## PR-AUD-018
 
@@ -654,11 +654,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-026
 
-**Crafty fixed-rate SRC** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+**Crafty fixed-rate SRC** · priority H · CONFIRMED-MEASURE · gate G4 · **FIXED**
 
 - **Location (verified):** `Source/engine/CraftySynth.cpp:229-243`
 - **Evidence:** 44.1 kHz core, 4-point Hermite to the host rate (no band-limiting): images between 22.05 kHz and the output Nyquist.
 - **Plan:** Lab imaging measurement; polyphase SRC if significant.
+- **Fix:** Measured, then fixed upstream in Crafty Synth 0.24 (af41982, 962f748): src/host/cr_src.c, a 64-tap Kaiser-windowed sinc with 256 interpolated phases (C99, no allocation, no libc), used by Paula's CRAFTY and Crafty's own AU / VST3 (the MPC runs at 44.1 kHz). Crafty src_test (a sine, the converter vs the old Hermite): at 48 kHz the worst other component -106.7..-113 dBc for tones 1-18 kHz (Hermite: -92 / -47 / -27 / -14 / -8 dBc), level flat to 18 kHz (Hermite -3.1 dB there). Paula's lab spectra, CRAFTY default patch at 48 kHz: note 60 -42.6 -> -96.3 dBc, note 84 -35.2 -> -105.7 dBc. CRAFTY reports the converter's delay (latency() 34 at 48 kHz). CPU (lab rt): mean 13.5-15 us -> 29-41 us per 128 samples (deadline 2667 us). Evidence: evidence/crafty_src_before_after.txt.
 
 ## PR-DSP-027
 
@@ -719,11 +720,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-034
 
-**Choppage echo transitions** · priority M · CONFIRMED · gate G4 · **OPEN**
+**Choppage echo transitions** · priority M · CONFIRMED · gate G4 · **FIXED**
 
 - **Location (verified):** `third_party/choppage/src/SoundChain.cpp:127-128`
 - **Evidence:** Integer delay read; a tempo change jumps the read point (click).
 - **Plan:** Upstream: smoothed fractional read.
+- **Fix:** Fixed upstream in Choppage 0.17.5 (16ec3b0): the echo delay glides to the new tempo's (two 30 ms stages) and is read between samples. test_core echoGlideTests: largest second difference at a time change 0.133 before (206x steady: a click), 0.0015 after (2.3x: the glide's pitch bend). Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.
 
 ## PR-DSP-035
 
@@ -759,11 +761,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-039
 
-**Crafty reconstruction clipping** · priority H · CONFIRMED · gate G4 · **OPEN**
+**Crafty reconstruction clipping** · priority H · CONFIRMED · gate G4 · **FIXED**
 
 - **Location (verified):** `third_party/crafty/dsp/cr_wt.c:55-56`
 - **Evidence:** Band-limited rebuild clamps to +/-32767 (Gibbs overshoot of a square/saw clips).
 - **Plan:** Upstream: per-bank normalisation measured on imports.
+- **Fix:** Fixed upstream in Crafty Synth 0.25 (ab4ef0b), FM-1 first: cr_wt_build_s measures its loudest level; a bank that overshot the int16 limit is rebuilt once with one gain (32600 / peak) for every wave and level. An imported square: 240 samples flat at the limit before, peak 32600 and none at it after; the 9 factory banks fit and are bit-identical (hash 82e233f11c5135c1 both). Crafty host tests ok; editor engine rebuilt. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.
 
 ## PR-DSP-040
 
@@ -783,11 +786,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-042
 
-**Choppage slice isolation** · priority H · PARTIAL · gate G4 · **OPEN**
+**Choppage slice isolation** · priority H · PARTIAL · gate G4 · **FIXED**
 
 - **Location (verified):** `third_party/choppage/src/SliceVoice.cpp:52-57`
 - **Evidence:** Reads are bounded by the whole buffer; the end fade limits leakage to the interpolation's one-sample read past region end (and any stretch overshoot).
 - **Plan:** Upstream: clamp reads to the region.
+- **Fix:** Fixed upstream in Choppage 0.17.5: SliceVoice::read stops at the region's edges (the interpolation's next sample is the region's last). test_core sliceIsolationTests: a 0.1 slice beside a 10.0 one, plain and stretched - loudest sample 11.2 before (leak), 0.101 after. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt.
 
 ## PR-DSP-043
 

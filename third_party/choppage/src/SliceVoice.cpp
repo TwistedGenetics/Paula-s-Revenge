@@ -50,11 +50,14 @@ namespace bc
         double abs;
         if (s.reverse) abs = (double) s.region.end - 1.0 - pos;
         else           abs = (double) s.region.start + pos;
+        // (0.17.5) only the slice's own samples: a read past its end (the interpolation's next sample, a stretch's grain
+        // running on) used to take the next slice's sound; it stops at the edge now
+        const int lo = std::max (0, s.region.start), hi = std::min (n, s.region.end) - 1;
         const int i = (int) std::floor (abs);
-        if (i < 0 || i + 1 >= n) return 0.0f;
+        if (i < lo || i > hi) return 0.0f;
         const float f = (float) (abs - (double) i);
         const float* d = buf.data (c);
-        return d[i] + (d[i + 1] - d[i]) * f;
+        return d[i] + ((i + 1 <= hi ? d[i + 1] : d[i]) - d[i]) * f;
     }
 
     void SliceVoice::render (float* const* out, int numChannels, int startSample, int numSamples) noexcept

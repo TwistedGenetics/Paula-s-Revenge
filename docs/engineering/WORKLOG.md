@@ -95,12 +95,11 @@ latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence
 
 ## Next (in order)
 
-(Updated after section 9.)
+(Updated after section 10.)
 
-1. **Still open from G2:** PR-AUD-001 (field numbers from the lock report, then bound any holder it names),
-   PR-AUD-017 (recorder: trace, then fix).
-2. **Upstream, still open:** PR-DSP-034 (Choppage echo read), PR-DSP-042 (slice bounds), PR-DSP-039 (Crafty).
-3. **G4:** static-patch alias measurements for the non-classifiable rows; CRAFTY's 48 kHz imaging (DSP-026) first.
+1. **Still open from G2:** PR-AUD-001 (field numbers from the lock report, then bound any holder it names).
+2. **G4:** static-patch alias measurements for the rows the default patches can't classify, then the measured
+   CONFIRMED-MEASURE items in order of what they show.
 
 ## 5. G2, part 3: plug-in MIDI and loading, Helix wavetables, the radio worker
 
@@ -204,4 +203,21 @@ PR-AUD-026 carried into Crafty Synth's own plugins.
   instrumentation miscompiled one line (no UB in it; release builds were right). Rewritten so every build agrees.
 - **AUD-021:** a hosted instrument asked for more than it was prepared for now renders it all, in pieces
   ([evidence/oversized_instrument_block_before_after.txt](evidence/oversized_instrument_block_before_after.txt)).
+
+## 10. The recorder's lock; CRAFTY's converter (first of G4); Crafty Synth 0.24 / 0.25, Choppage 0.17.5
+
+**IDs fixed:** PR-AUD-017, PR-DSP-026, PR-DSP-034, PR-DSP-042, PR-DSP-039.
+
+- **Recorder** (AUD-017): pressing RECORD held the audio lock while 115 MB was allocated and zeroed (12-89 ms: a
+  dropout). The room is now made outside the lock and swapped in; stopping and taking the take only swap too, and
+  the take keeps only its own length ([evidence/recorder_lock_before_after.txt](evidence/recorder_lock_before_after.txt)).
+- **CRAFTY's 44.1 kHz to the song's rate** (DSP-026, Crafty Synth 0.24): the 4-point Hermite let bright partials'
+  images fold back (48 kHz: -14 dBc at 18.9 kHz for a 15 kHz partial). A 64-tap windowed-sinc converter, shared with
+  Crafty's own AU / VST3: other components below -106 dBc, flat to 18 kHz; the lab's alias estimate for CRAFTY at
+  48 kHz went from -43 / -35 dBc to -96 / -106 dBc. It costs about 20 us per 128 samples and 34 samples of delay at
+  48 kHz, which CRAFTY now reports ([evidence/crafty_src_before_after.txt](evidence/crafty_src_before_after.txt)).
+- **Choppage 0.17.5:** ECHO glides to a new tempo instead of clicking (DSP-034); a slice never reads the next
+  slice's samples (DSP-042). **Crafty Synth 0.25:** an imported wavetable with hard edges is no longer clipped when
+  band-limited; factory banks bit-identical (DSP-039)
+  ([evidence/upstream_dsp_034_042_039.txt](evidence/upstream_dsp_034_042_039.txt)).
 

@@ -7,51 +7,63 @@
 namespace prv
 {
 // ------------------------------------------------------------------ the recorder
-void TakeRecorder::arm (double sampleRate, double maxSecs, RecTrigger trigger, float thresholdLinear, double prerollSeconds)
+TakeRecorder::Buffers TakeRecorder::makeBuffers (double sampleRate, double maxSecs, double prerollSeconds)
+{
+    const double r = std::max (1.0, sampleRate);
+    const auto cap = (size_t) std::max<int64_t> (1, (int64_t) std::llround (maxSecs * r));
+    const auto pre = (size_t) std::max (1, (int) std::lround (prerollSeconds * r));
+    Buffers b;
+    b.l.assign (cap, 0.0f); b.r.assign (cap, 0.0f);
+    b.preL.assign (pre, 0.0f); b.preR.assign (pre, 0.0f);
+    return b;
+}
+
+TakeRecorder::Buffers TakeRecorder::arm (Buffers&& room, double sampleRate, RecTrigger trigger, float thresholdLinear)
 {
     st.store (State::Idle, std::memory_order_release);
+    Buffers old;
+    old.l.swap (bufL); old.r.swap (bufR); old.preL.swap (preL); old.preR.swap (preR);
+    bufL.swap (room.l); bufR.swap (room.r); preL.swap (room.preL); preR.swap (room.preR);
     rate = std::max (1.0, sampleRate);
-    capacity = std::max<int64_t> (1, (int64_t) std::llround (maxSecs * rate));
-    bufL.assign ((size_t) capacity, 0.0f);
-    bufR.assign ((size_t) capacity, 0.0f);
-    const int pre = std::max (1, (int) std::lround (prerollSeconds * rate));
-    preL.assign ((size_t) pre, 0.0f);
-    preR.assign ((size_t) pre, 0.0f);
+    capacity = (int64_t) std::min (bufL.size(), bufR.size());
+    if (preL.empty() || preR.size() != preL.size()) { old.preL.swap (preL); old.preR.swap (preR); }   // (no pre-roll room: keep the old)
     prePos = preFill = 0;
     trig = trigger;
     threshold = std::max (1.0e-5f, thresholdLinear);
     written.store (0, std::memory_order_release);
     full = false;
-    st.store (trigger == RecTrigger::Manual ? State::Recording : State::Armed, std::memory_order_release);
+    if (capacity > 0 && ! preL.empty())
+        st.store (trigger == RecTrigger::Manual ? State::Recording : State::Armed, std::memory_order_release);
+    return old;
 }
 
-void TakeRecorder::stop()
+TakeRecorder::Buffers TakeRecorder::stop()
 {
     auto s = st.load();
     if (s == State::Recording) st.store (State::Done, std::memory_order_release);
-    else if (s == State::Armed) reset();
+    else if (s == State::Armed) return release();
+    return {};
 }
 
-void TakeRecorder::reset()
+TakeRecorder::Buffers TakeRecorder::release()
 {
     st.store (State::Idle, std::memory_order_release);
     written.store (0);
     full = false;
-    std::vector<float>().swap (bufL);
-    std::vector<float>().swap (bufR);
-    std::vector<float>().swap (preL);
-    std::vector<float>().swap (preR);
+    Buffers old;
+    old.l.swap (bufL); old.r.swap (bufR); old.preL.swap (preL); old.preR.swap (preR);
     capacity = 0;
+    return old;
 }
 
-void TakeRecorder::takeAway (std::vector<float>& left, std::vector<float>& right)
+TakeRecorder::Buffers TakeRecorder::takeAway (std::vector<float>& left, std::vector<float>& right)
 {
     const auto n = (size_t) frames();
-    bufL.resize (n);
+    bufL.resize (n);   // (shorter: no allocation)
     bufR.resize (n);
     left.swap (bufL);
     right.swap (bufR);
-    reset();
+    return release();  // (the caller's old vectors and the pre-roll come back with it)
 }
 
 float TakeRecorder::takePeak (int channel)

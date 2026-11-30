@@ -3212,12 +3212,12 @@ static void testRecorder()
     auto a = block (0.25f, 512), b = block (-0.25f, 512);
     for (int i = 0; i < 10; ++i) r.process (a.data(), b.data(), 512, false);
     CHECK (r.frames() == 5120 && std::abs (r.takePeak (0) - 0.25f) < 1e-6f && r.takePeak (0) == 0.0f);
-    r.stop();
+    (void) r.stop();
     CHECK (r.state() == TakeRecorder::State::Done);
     r.process (a.data(), b.data(), 512, false);              // (after STOP: nothing more)
     CHECK (r.frames() == 5120);
     std::vector<float> L, R;
-    r.takeAway (L, R);
+    (void) r.takeAway (L, R);
     CHECK (L.size() == 5120 && R.size() == 5120 && R[100] == -0.25f && r.state() == TakeRecorder::State::Idle);
 
     // the limit: stops by itself, full
@@ -3236,11 +3236,11 @@ static void testRecorder()
     r.process (hit.data(), hit.data(), 512, false);
     std::printf ("threshold: %lld frames after the hit block (pre-roll %d + %d)\n", (long long) r.frames(), 960, 212);
     CHECK (r.state() == TakeRecorder::State::Recording && r.frames() == 960 + 212);
-    r.stop(); r.takeAway (L, R);
+    (void) r.stop(); (void) r.takeAway (L, R);
     CHECK (L.size() == 1172 && L[959] == 0.01f && L[960] == 0.9f);   // the attack right after the pre-roll
     // THRESHOLD armed, STOP before anything: nothing recorded
     r.arm (sr, 2.0, RecTrigger::Threshold, 0.5f);
-    r.stop();
+    (void) r.stop();
     CHECK (r.state() == TakeRecorder::State::Idle);
 
     // WITH PLAYBACK: from play to stop
@@ -8229,26 +8229,34 @@ static void testAuditSynthLatency()
 static void testAuditCraftyTiming()
 {
     std::printf ("\n== audit: CRAFTY's notes on time, wherever they fall in a block (PR-AUD-026)\n");
-    int lo = 1 << 30, hi = -1;
-    std::string row;
-    for (int o = 0; o < 512; o += 23)
+    // (PR-DSP-026) at 44.1 kHz the converter is a plain delay: the first sound shows where the note landed (the core's
+    // 4-frame step). At 48 kHz its filter rings a little before an onset, by an amount that depends on the waveform's
+    // first step, so the first sound is only good to about 10 samples there (the placement is the same code)
+    for (double rate : { 44100.0, 48000.0 })
     {
-        CraftySynth c; c.prepare (48000, 512);
-        std::vector<float> L (512), R (512), all;
-        for (int b = 0; b < 4; ++b)
+        int lo = 1 << 30, hi = -1;
+        std::string row;
+        for (int o = 0; o < 512; o += 23)
         {
-            if (b == 1) c.noteOn (60, 127, o);
-            c.render (L.data(), R.data(), 512);
-            all.insert (all.end(), L.begin(), L.end());
+            CraftySynth c; c.prepare (rate, 512);
+            std::vector<float> L (512), R (512), all;
+            for (int b = 0; b < 4; ++b)
+            {
+                if (b == 1) c.noteOn (60, 127, o);
+                c.render (L.data(), R.data(), 512);
+                all.insert (all.end(), L.begin(), L.end());
+            }
+            int on = -1;
+            for (int i = 0; i < (int) all.size() && on < 0; ++i) if (std::abs (all[(size_t) i]) > 1.0e-4f) on = i;
+            const int late = on - (512 + o);
+            lo = std::min (lo, late); hi = std::max (hi, late);
+            row += " " + std::to_string (late);
         }
-        int on = -1;
-        for (int i = 0; i < (int) all.size() && on < 0; ++i) if (std::abs (all[(size_t) i]) > 1.0e-4f) on = i;
-        const int late = on - (512 + o);
-        lo = std::min (lo, late); hi = std::max (hi, late);
-        row += " " + std::to_string (late);
+        CraftySynth probe; probe.prepare (rate, 512);
+        std::printf ("  %.1f kHz: onset after the note's offset (samples), offsets 0..511 step 23:%s\n  spread %d (lo %d, hi %d); latency() %d\n",
+                     rate / 1000, row.c_str(), hi - lo, lo, hi, probe.latency());
+        CHECK (lo >= 0 && hi - lo <= (rate == 44100.0 ? 4 : 12));   // (it used to be up to 139)
     }
-    std::printf ("  onset after the note's offset (samples), offsets 0..511 step 23:%s\n  spread %d (lo %d, hi %d)\n", row.c_str(), hi - lo, lo, hi);
-    CHECK (lo >= 0 && hi - lo <= 5);   // (the 4-frame control step: 4.35 samples at 48 kHz; it used to be up to 139)
     // the sound itself is the same however the core's chunks fall: a held chord rendered in blocks of 512 and of 37
     auto take = [] (int block)
     {

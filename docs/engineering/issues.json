@@ -198,12 +198,12 @@
    "title": "Recorder lifecycle allocation",
    "priority": "H",
    "location": "Source/engine/Recorder.cpp / .h",
-   "disposition": "NEEDS-RUNTIME",
-   "evidence": "Recorder buffer arming/transfer under the shared lock - not yet traced line by line in this pass.",
+   "disposition": "CONFIRMED",
+   "evidence": "(Was NEEDS-RUNTIME; traced: arm() allocated and zeroed the 5-minute room under the audio lock.) Recorder buffer arming/transfer under the shared lock - not yet traced line by line in this pass.",
    "plan": "Trace callers; allocation instrumentation in the lab while arming a long recording during playback.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Traced: the audio side (process / write) was already allocation- and lock-free, but SamplePage::record() called arm() under proc.withLock, and arm() allocated and zeroed the whole 5-minute room (115 MB at 48 kHz) there - 12-89 ms with the lock held, a dropout on every RECORD; stop() / takeAway() freed under it, and the kept take kept the room's capacity. Now TakeRecorder::makeBuffers() builds the room outside the lock, arm() / stop() / takeAway() only swap (O(1)) and hand the old buffers back to be freed after it, and the take is shrunk to its length. ProcessorTest: under the lock arm 0.001 ms, stop and take 0.000 ms (making the room outside: up to 52 ms); the kept take's capacity equals its length. Evidence: evidence/recorder_lock_before_after.txt."
   },
   {
    "id": "PR-AUD-018",
@@ -718,8 +718,8 @@
    "evidence": "44.1 kHz core, 4-point Hermite to the host rate (no band-limiting): images between 22.05 kHz and the output Nyquist.",
    "plan": "Lab imaging measurement; polyphase SRC if significant.",
    "gate": "G4",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Measured, then fixed upstream in Crafty Synth 0.24 (af41982, 962f748): src/host/cr_src.c, a 64-tap Kaiser-windowed sinc with 256 interpolated phases (C99, no allocation, no libc), used by Paula's CRAFTY and Crafty's own AU / VST3 (the MPC runs at 44.1 kHz). Crafty src_test (a sine, the converter vs the old Hermite): at 48 kHz the worst other component -106.7..-113 dBc for tones 1-18 kHz (Hermite: -92 / -47 / -27 / -14 / -8 dBc), level flat to 18 kHz (Hermite -3.1 dB there). Paula's lab spectra, CRAFTY default patch at 48 kHz: note 60 -42.6 -> -96.3 dBc, note 84 -35.2 -> -105.7 dBc. CRAFTY reports the converter's delay (latency() 34 at 48 kHz). CPU (lab rt): mean 13.5-15 us -> 29-41 us per 128 samples (deadline 2667 us). Evidence: evidence/crafty_src_before_after.txt."
   },
   {
    "id": "PR-DSP-027",
@@ -814,8 +814,8 @@
    "evidence": "Integer delay read; a tempo change jumps the read point (click).",
    "plan": "Upstream: smoothed fractional read.",
    "gate": "G4",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Fixed upstream in Choppage 0.17.5 (16ec3b0): the echo delay glides to the new tempo's (two 30 ms stages) and is read between samples. test_core echoGlideTests: largest second difference at a time change 0.133 before (206x steady: a click), 0.0015 after (2.3x: the glide's pitch bend). Synced. Evidence: evidence/upstream_dsp_034_042_039.txt."
   },
   {
    "id": "PR-DSP-035",
@@ -874,8 +874,8 @@
    "evidence": "Band-limited rebuild clamps to +/-32767 (Gibbs overshoot of a square/saw clips).",
    "plan": "Upstream: per-bank normalisation measured on imports.",
    "gate": "G4",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Fixed upstream in Crafty Synth 0.25 (ab4ef0b), FM-1 first: cr_wt_build_s measures its loudest level; a bank that overshot the int16 limit is rebuilt once with one gain (32600 / peak) for every wave and level. An imported square: 240 samples flat at the limit before, peak 32600 and none at it after; the 9 factory banks fit and are bit-identical (hash 82e233f11c5135c1 both). Crafty host tests ok; editor engine rebuilt. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt."
   },
   {
    "id": "PR-DSP-040",
@@ -910,8 +910,8 @@
    "evidence": "Reads are bounded by the whole buffer; the end fade limits leakage to the interpolation's one-sample read past region end (and any stretch overshoot).",
    "plan": "Upstream: clamp reads to the region.",
    "gate": "G4",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Fixed upstream in Choppage 0.17.5: SliceVoice::read stops at the region's edges (the interpolation's next sample is the region's last). test_core sliceIsolationTests: a 0.1 slice beside a 10.0 one, plain and stretched - loudest sample 11.2 before (leak), 0.101 after. Synced. Evidence: evidence/upstream_dsp_034_042_039.txt."
   },
   {
    "id": "PR-DSP-043",

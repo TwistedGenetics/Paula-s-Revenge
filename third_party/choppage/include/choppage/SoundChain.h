@@ -54,6 +54,7 @@ namespace bc
         double crushPhase = 1.0; float crushHeld[2] {};
         // echo
         std::vector<float> echo[2]; int echoW = 0; float echoLp[2] {};
+        double echoNow = -1.0, echoMid = 0.0;   // (0.17.5) the delay as it glides to the tempo's (samples; < 0: not yet set)
         // reverb
         Reverb verb;
         std::vector<float> pre[2], wet[2]; int preW = 0;

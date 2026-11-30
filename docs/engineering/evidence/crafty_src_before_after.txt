@@ -1,0 +1,40 @@
+PR-DSP-026 - CRAFTY: the 44.1 kHz core to the song's rate (fixed upstream, Crafty Synth 0.24: src/host/cr_src.c)
+
+1. The converter alone (Crafty tests/host/src_test.c): a sine through it and through the old 4-point Hermite;
+   the tone's level and the loudest other component (images / aliases), Blackman-Harris DFT:
+src  48.0 kHz, tone  1.0 kHz: level +0.00 dB, worst other -113.1 dBc at  4.90 kHz | Hermite -0.00 dB,  -92.0 dBc at  4.90 kHz
+src  48.0 kHz, tone  5.0 kHz: level +0.00 dB, worst other -109.2 dBc at  8.90 kHz | Hermite -0.03 dB,  -47.1 dBc at  8.90 kHz
+src  48.0 kHz, tone 10.0 kHz: level +0.00 dB, worst other -110.6 dBc at 13.90 kHz | Hermite -0.38 dB,  -26.7 dBc at 13.90 kHz
+src  48.0 kHz, tone 15.0 kHz: level -0.00 dB, worst other -107.6 dBc at 18.90 kHz | Hermite -1.65 dB,  -14.3 dBc at 18.90 kHz
+src  48.0 kHz, tone 18.0 kHz: level -0.00 dB, worst other -106.7 dBc at 21.90 kHz | Hermite -3.10 dB,   -8.2 dBc at 21.90 kHz
+src  48.0 kHz, tone 20.0 kHz: level -1.74 dB, worst other  -94.7 dBc at 23.90 kHz | Hermite -4.44 dB,   -3.8 dBc at 23.90 kHz
+src  96.0 kHz, tone  1.0 kHz: level +0.00 dB, worst other -112.6 dBc at 43.10 kHz | Hermite -0.00 dB,  -91.9 dBc at 43.10 kHz
+src  96.0 kHz, tone  5.0 kHz: level +0.00 dB, worst other -109.9 dBc at 39.11 kHz | Hermite -0.03 dB,  -47.8 dBc at 39.11 kHz
+src  96.0 kHz, tone 10.0 kHz: level +0.00 dB, worst other -110.5 dBc at 34.10 kHz | Hermite -0.38 dB,  -26.6 dBc at 34.10 kHz
+src  96.0 kHz, tone 15.0 kHz: level -0.00 dB, worst other -107.3 dBc at 29.10 kHz | Hermite -1.65 dB,  -13.9 dBc at 29.10 kHz
+src  96.0 kHz, tone 18.0 kHz: level -0.00 dB, worst other -106.3 dBc at 26.10 kHz | Hermite -3.10 dB,   -7.8 dBc at 26.10 kHz
+src  96.0 kHz, tone 20.0 kHz: level -1.74 dB, worst other  -95.4 dBc at 24.11 kHz | Hermite -4.44 dB,   -4.5 dBc at 24.11 kHz
+src  32.0 kHz, tone  1.0 kHz: level +0.00 dB, worst other -114.3 dBc at 11.10 kHz | Hermite -0.00 dB,  -92.3 dBc at 11.10 kHz
+src  32.0 kHz, tone  5.0 kHz: level +0.00 dB, worst other -112.0 dBc at  7.10 kHz | Hermite -0.03 dB,  -47.6 dBc at  7.10 kHz
+src  32.0 kHz, tone 10.0 kHz: level +0.00 dB, worst other -121.5 dBc at 15.60 kHz | Hermite -0.38 dB,  -27.0 dBc at  2.10 kHz
+
+2. In Paula (prv_dsp_lab spectra, CRAFTY's default patch, non-harmonic energy 20 Hz-20 kHz in excess of the 384 kHz
+   render, dBc; columns 44.1k / 48k / 96k / 192k):
+   before (lab_baseline/REPORT.md):
+   | CRAFTY | 36 | 65.4 | -60.5 | -60.6 | < -120 | < -120 | 0.00 | yes |
+   | CRAFTY | 60 | 261.6 | -55.2 | -42.6 | -68.7 | -89.4 | 0.00 | yes |
+   | CRAFTY | 84 | 1046.5 | -57.9 | -35.2 | -64.8 | -85.8 | 0.00 | yes |
+   after:
+   | CRAFTY | 36 | 65.4 | -77.0 | < -120 | < -120 | < -120 | 0.00 | yes |
+   | CRAFTY | 60 | 261.6 | -77.0 | -96.3 | -97.4 | -104.5 | 0.00 | yes |
+   | CRAFTY | 84 | 1046.5 | -82.5 | -105.7 | -114.3 | < -120 | 0.00 | yes |
+
+3. Delay: 31.5 core frames - latency() 34 at 48 kHz, 32 at 44.1 kHz (reported: the player lines the other tracks up).
+   Note placement (testAuditCraftyTiming): 44.1 kHz spread 3 samples (the converter a plain delay); 48 kHz spread 10 by
+   the first-sound measure, which the filter's pre-ring blurs (the placement code is the same).
+
+4. CPU (lab rt, CRAFTY, 128-sample blocks at 48 kHz, 3 runs): mean 13.5-15.1 us before; 29-41 us after (p99 60-74 us)
+   against a 2667 us deadline. Table build 1.5 ms, on a new rate only.
+
+5. The sound: images gone, and the top octave no longer rolls off (the Hermite was -1.65 dB at 15 kHz, -3.1 dB at
+   18 kHz; the converter is flat to 18 kHz) - closer to the FM-1, which plays the core at 44.1 kHz directly.
