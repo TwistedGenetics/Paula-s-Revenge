@@ -42,7 +42,27 @@ namespace bc
         bool isAllOff() const noexcept  { return status() == 0xB0 && (data[1] == 120 || data[1] == 123); }
         static MidiMsg noteOn (int note, int vel, int offset = 0) { MidiMsg m; m.offset = offset; m.data[0] = 0x90; m.data[1] = (uint8_t) note; m.data[2] = (uint8_t) vel; return m; }
         static MidiMsg noteOff (int note, int offset = 0) { MidiMsg m; m.offset = offset; m.data[0] = 0x80; m.data[1] = (uint8_t) note; return m; }
+        bool isRelease() const noexcept { return isNoteOff() || isAllOff(); }
     };
+
+    /** Adds a message to a block's fixed-size list (no allocation). When the list is full a release (note off, all
+        notes off) still goes in, in place of the newest message that isn't one - a lost note-on is a missed hit, a lost
+        note-off is a pad or note that never stops. Returns false (and counts it) when the message is dropped. */
+    inline bool addMidiKeepingReleases (MidiMsg* list, int& n, int capacity, const MidiMsg& m, uint32_t& dropped) noexcept
+    {
+        if (n < capacity) { list[n++] = m; return true; }
+        if (m.isRelease())
+            for (int i = n - 1; i >= 0; --i)
+                if (! list[i].isRelease())
+                {
+                    for (int k = i; k + 1 < n; ++k) list[k] = list[k + 1];
+                    list[n - 1] = m;
+                    ++dropped;
+                    return true;
+                }
+        ++dropped;
+        return false;
+    }
 
     /** Tiny spin lock: the message side spins, the audio side only ever try-locks. */
     class SpinLock

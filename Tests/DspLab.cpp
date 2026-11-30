@@ -278,11 +278,11 @@ void rt()
     const double sr = 48000; const int B = 128, warm = 50, blocks = 1500;
     const double deadlineUs = 1.0e6 * B / sr;
     std::string rows = "[";
-    long automationAllocs = 0, automationFrees = 0;
+    long automationAllocs = 0, automationFrees = 0; double automationMaxUs = 0;
     auto report = [&] (const std::string& kind, const std::string& name, long allocWarm, long alloc, std::vector<double>& us, long allocEdit)
     {
         rows += (rows.size() > 1 ? ",\n " : "") + Json().str ("kind", kind).str ("name", name).num ("alloc_first_blocks", allocWarm)
-                    .num ("alloc_steady", alloc).num ("alloc_param_edit", allocEdit).num ("alloc_automation", kind == "synth" ? automationAllocs : 0).num ("free_automation", kind == "synth" ? automationFrees : 0).num ("blocks", (double) us.size())
+                    .num ("alloc_steady", alloc).num ("alloc_param_edit", allocEdit).num ("alloc_automation", kind == "synth" ? automationAllocs : 0).num ("free_automation", kind == "synth" ? automationFrees : 0).num ("automation_max_block_us", kind == "synth" ? automationMaxUs : 0).num ("blocks", (double) us.size())
                     .num ("mean_us", [&] { double s = 0; for (double v : us) s += v; return us.empty() ? 0 : s / us.size(); }())
                     .num ("p50_us", pct (us, 0.5)).num ("p95_us", pct (us, 0.95)).num ("p99_us", pct (us, 0.99)).num ("p999_us", pct (us, 0.999))
                     .num ("max_us", us.empty() ? 0 : *std::max_element (us.begin(), us.end())).num ("deadline_us", deadlineUs).done();
@@ -322,7 +322,7 @@ void rt()
             Track te; s->update (in); s->render (L.data(), R.data(), B); ae = te.stop();
         }
         // automation: every parameter moved once, a block each (as Player's automation does on the audio thread)
-        long aa = 0;
+        long aa = 0; automationMaxUs = 0;
         {
             const int np = (int) readBuiltinState (in).size();
             Track ta;
@@ -330,7 +330,12 @@ void rt()
                 for (int i = 1; i < np; ++i)
                 {
                     s->setParameterAt (i, ((i + rep) % 7) / 7.0f, 0);
-                    for (int b = 0; b < 4; ++b) s->render (L.data(), R.data(), B);
+                    for (int b = 0; b < 4; ++b)
+                    {
+                        const auto t0 = std::chrono::steady_clock::now();
+                        s->render (L.data(), R.data(), B);
+                        automationMaxUs = std::max (automationMaxUs, std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count());
+                    }
                     if (auto* h = dynamic_cast<HelixSynth*> (s.get()); h && i % 8 == 0) { tracking = false; h->waitTables(); tracking = true; }   // (let loads land: their tables get swapped in on the audio thread)
                 }
             aa = ta.stop();
@@ -338,7 +343,7 @@ void rt()
         }
         automationAllocs = aa;
         report ("synth", k.name, aw, as, us, ae);
-        std::printf ("rt %s steady allocs %ld, edit allocs %ld, automation allocs %ld frees %ld, p99 %.1f us\n", k.name, as, ae, aa, automationFrees, pct (us, 0.99));
+        std::printf ("rt %s steady allocs %ld, edit allocs %ld, automation allocs %ld frees %ld (slowest automated block %.0f us), p99 %.1f us\n", k.name, as, ae, aa, automationFrees, automationMaxUs, pct (us, 0.99));
     }
     for (auto t : builtinEffects())
     {

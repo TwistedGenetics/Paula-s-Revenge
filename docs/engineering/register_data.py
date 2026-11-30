@@ -232,6 +232,10 @@ I("NEW-004","Helix's retired-table queue had two consumers","H","Source/engine/H
   "CONFIRMED","Engine::retired_ is a single-consumer queue, but collectGarbage() (its consumer) was called both by HelixSynth::apply() on the audio thread and by Engine::setTable() on the table library's worker thread - two threads popping it concurrently.",
   "Only the library worker collects (via setTable); HelixSynth no longer calls collectGarbage.","G2")
 
+I("NEW-005","CRAFTY builds wavetable banks on the audio thread","L","Source/engine/CraftySynth.cpp (cr_inst without defer_tables)",
+  "BY-DESIGN","A bank change (knob, automation, matrix) rebuilds the bank inside render (a DFT; 'a few milliseconds' on the FM-1). Measured on the desktop (lab rt, every parameter automated): the slowest automated CRAFTY block is 66-133 us against a 2667 us deadline - far inside the budget, so not a real-time problem at desktop speeds. Crafty's own deferral (defer_tables) is single-threaded by design (it rebuilds in place), so moving it to another thread would need double-buffered banks upstream.",
+  "None now; revisit only if field data shows CRAFTY blocks near the deadline.","G5")
+
 # ------------------------------------------------------------------ FIXES (status + evidence; commit hashes in WORKLOG.md)
 FIXES = {
  "PR-QA-004": "Tautology removed: CHECK (fxParamText (Vast, 10, p) == \"NEBULA\"). Real value probed first (NEBULA). Mutation proof: expecting ABYSS makes the check FAIL (evidence/qa004_mutation.txt). Full scan of EngineTest.cpp for `|| true`, CHECK(true), self-comparisons: none left.",
@@ -266,6 +270,11 @@ FIXES = {
  "PR-SW-006": "The radio directory's background fetches hold a shared State (servers, lock, last server, alive, running) and a shared_ptr to the network (RadioNetSwitch::inner is shared) instead of `this`; a fetch stops trying servers once the directory has gone. ProcessorTest: a network that hangs 3 s; the directory and the network switch are destroyed while the fetch is stuck; the fetch completes later touching only what it owns (1 request, then it stops). (A sanitizer build would show the snapshot's use-after-free; not run yet.)",
  # ---- batch 6 (G2 part 4): the audio lock
  "PR-QA-002": "Partly (the lock): Diagnostics counts every audio-thread wait for the song lock in a histogram (<0.01, 0.05, 0.1, 0.25, 0.5, 1, 5 ms, longer) - previously only waits over 1 ms - and records every withLock hold over 0.5 ms with its caller's file:line (std::source_location), both in the diagnostics report. ProcessorTest: 20 blocks -> 20 histogram entries; a 3 ms hold is recorded at its exact line. Block-time percentiles and allocation counts are in the DSP lab (rt); per-processor CPU in the app is still open.",
+ # ---- batch 7: upstream fixes synced, PHAT CRUSHER latency
+ "PR-AUD-033": "Fixed upstream in Choppage 0.17.3 (commit 0442d41), synced into third_party/choppage (0.17.3): addMidiKeepingReleases (Engine.h) - a full block's MIDI list still takes note-offs / all-notes-off in place of the newest note-on; desktop processor (and Paula's patched copy, merged by hand) and the MPC plugin. Choppage tests: core 170/170 (new unit checks), MPC app 213/213; the MPC plugin source compiles against the SDK.",
+ "PR-DSP-043": "Fixed upstream in Choppage 0.17.3: SliceVoice carries the head's overshoot into the next repeat (head -= windowLen). Test: a 16-repeat stutter of a 1001-sample region at rate 0.7 lasted 1441 samples before, 1431 now (exact 1430; the last sample is the block that ends it).",
+ "PR-SW-007": "Fixed upstream in Crafty Synth 0.22 (commit e3303c7), synced into third_party/crafty: cr_wt_build_s takes a caller-owned cr_wt_scratch_t; every cr_inst has its own; the FM-1 keeps cr_wt_build (one shared space, one thread), unchanged. Crafty host tests all ok (inst_test under ASan/UBSan); new check: all nine factory banks built both ways are bit-identical.",
+ "PR-AUD-012": "PhatCrusherFx::latency() returns Oversampler2x::kLatency (15). Engine `audit` test: the same click on two tracks, PHAT CRUSHER (dry only) on one - before: two clicks 15 samples apart (latency() 0, mixer total 0); after: one click at full height (latency() 15, mixer total 15). Lab latency: dry path 15, reported 15; removed from the gate's known gaps, so the gate now holds it. Compatibility: in a song with PHAT CRUSHER on a track, the other tracks are now delayed 15 samples (0.3 ms) to line up - which is the fix.",
 }
 for r in R:
     if r["id"] in FIXES: r["status"] = "FIXED"; r["fix"] = FIXES[r["id"]]

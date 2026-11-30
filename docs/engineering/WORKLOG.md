@@ -133,3 +133,21 @@ The lab gate now also fails if any synth allocates or frees memory while automat
   message thread is the only writer of the song, so reading it needs no lock), frees after it, swaps inside.
 - **Still open:** real-world numbers from the new report (field data), then any holder it names. PR-AUD-001 stays open
   until then.
+
+## 7. Upstream fixes (Choppage 0.17.3, Crafty Synth 0.22) synced; PHAT CRUSHER's latency (first of G3)
+
+**IDs fixed:** PR-AUD-033, PR-DSP-043 (Choppage), PR-SW-007 (Crafty Synth), PR-AUD-012; NEW-005 recorded (measured,
+not a problem at desktop speeds).
+
+- **Choppage 0.17.3** (TwistedGenetics/Choppage `0442d41`): a full block's MIDI keeps its releases (desktop and MPC);
+  stutter repeats keep exact time (1441 → 1431 samples for a case whose exact length is 1430). Core tests 170/170,
+  MPC app 213/213. Synced with `tools/check_instruments.py --update choppage`; Paula's patched
+  `ChoppageProcessor.cpp/.h` merged by hand (only the MIDI loop and the counter; Paula's embedding patches kept).
+- **Crafty Synth 0.22** (TwistedGenetics/Crafty-Synth `e3303c7`), following that repo's rules: FM-1 path unchanged
+  (`cr_wt_build`), hosts get `cr_wt_build_s` with their own scratch; host tests all ok; editor engine rebuilt;
+  CHANGELOG, PORTS.md, VERSION. Synced with `--update crafty`.
+- **PHAT CRUSHER** reports its 15 samples; the mixer now lines the other tracks up with it
+  ([evidence/phatcrusher_latency_before_after.txt](evidence/phatcrusher_latency_before_after.txt): two clicks 15
+  samples apart → one). The lab gate no longer lists it as a known gap.
+- **Lab:** the rt mode also records the slowest block while every parameter is automated (CRAFTY's bank rebuilds:
+  66-133 us worst, against 2667 us).

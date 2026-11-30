@@ -174,6 +174,9 @@ private:
     juce::AudioFormatManager formats;
     std::vector<std::atomic<float>*> values;
     std::vector<bc::MidiMsg> midiScratch;
+public:
+    uint32_t droppedMidi = 0;   // messages that didn't fit in a block (a full block keeps its releases)
+private:
     std::array<bool, bc::kFxPads> padParamDown {};
     juce::File browserFolder;
     std::array<juce::File, kPlaces> places;

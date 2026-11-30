@@ -3,6 +3,7 @@
 #include <filesystem>
 #include "engine/Numeric.h"
 #include "engine/EventQueue.h"
+#include "engine/FxKit.h"
 #include <fstream>
 #include <chrono>
 #include "engine/Player.h"
@@ -8014,6 +8015,33 @@ static void testAuditNonFinite()
     CHECK (isFiniteBits (1.0f) && ! isFiniteBits (std::numeric_limits<float>::quiet_NaN()) && ! isFiniteBits (-std::numeric_limits<float>::infinity()) && isFiniteBits (1.0e-40f));
 }
 
+// (G3) PHAT CRUSHER says how late it is, and the mixer lines the other tracks up with it (PR-AUD-012)
+static void testAuditLatency()
+{
+    std::printf ("\n== audit: effect latency is reported and compensated (PR-AUD-012)\n");
+    MixerEngine mx; mx.prepare (48000);
+    MixerSettings m; initFxSlot (m.ch[0].inserts[0], FxType::PhatCrusher);
+    const auto& ps = fxParams (FxType::PhatCrusher);
+    for (size_t i = 0; i < ps.size(); ++i) if (ps[i].name == "MIX") m.ch[0].inserts[0].p[i] = 0.0f;   // (the dry path alone: an exact copy, late)
+    mx.syncEffectsNow (m);
+    const int n = 256;
+    std::vector<float> out;
+    for (int b = 0; b < 6; ++b)
+    {
+        std::vector<float> l0 (n), r0 (n), l1 (n), r1 (n);
+        if (b == 1) { l0[100] = r0[100] = 0.5f; l1[100] = r1[100] = 0.5f; }   // the same click on both tracks
+        float* tl[2] = { l0.data(), l1.data() }; float* tr[2] = { r0.data(), r1.data() };
+        std::vector<float> oL (n), oR (n);
+        mx.process (m, tl, tr, 2, nullptr, nullptr, oL.data(), oR.data(), n, 125);
+        out.insert (out.end(), oL.begin(), oL.end());
+    }
+    int peaks = 0, at = -1; float top = 0;
+    for (int i = 0; i < (int) out.size(); ++i) { if (std::abs (out[(size_t) i]) > 0.2f) ++peaks; if (std::abs (out[(size_t) i]) > top) { top = std::abs (out[(size_t) i]); at = i; } }
+    std::printf ("  latency() %d, mixer total %d; the two clicks: %d sample(s) above 0.2, peak %.3f at %d\n", makeEffect (FxType::PhatCrusher)->latency(), mx.totalLatency(), peaks, top, at);
+    CHECK (makeEffect (FxType::PhatCrusher)->latency() == fxkit::Oversampler2x::kLatency);
+    CHECK (peaks == 1 && top > 0.8f);   // (one click, both tracks together - it used to be two clicks 15 samples apart)
+}
+
 // (PR-QA-005) the analysis modes' raw float output: the folder must exist and every byte must be written, or the run fails
 static int exportFailures = 0;
 static const char* exportDir()
@@ -8161,11 +8189,12 @@ int main()
         }
         return exportFailures ? 1 : 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();
     testAuditNonFinite();
+    testAuditLatency();
     testDoubleHalve();
     testScopes();
     testBreakTools();

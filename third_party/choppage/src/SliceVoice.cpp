@@ -70,7 +70,7 @@ namespace bc
             if (head >= windowLen)
             {
                 if (++repeat >= repeats) { active = false; content = nullptr; return; }
-                head = 0.0;
+                head -= windowLen;   // (the part of a step past the end carries into the next repeat: repeats keep exact time)
                 grains.reset();
             }
 

@@ -1,0 +1,10 @@
+  latency() 0, mixer total 0; the two clicks: 2 sample(s) above 0.2, peak 0.500 at 356
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:8041  makeEffect (FxType::PhatCrusher)->latency() == fxkit::Oversampler2x::kLatency
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:8042  peaks == 1 && top > 0.8f
+2 checks failed
+== audit: NaN / Inf containment (PR-AUD-015, NEW-003)
+
+== audit: effect latency is reported and compensated (PR-AUD-012)
+  latency() 15, mixer total 15; the two clicks: 1 sample(s) above 0.2, peak 1.000 at 371
+
+0 checks failed

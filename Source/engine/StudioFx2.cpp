@@ -902,6 +902,9 @@ public:
         for (auto& d : dry) d.setMax (64);
         reset();
     }
+    // (PR-AUD-012) everything it outputs - the wet through the 2x oversampler, the dry delayed to meet it - comes out
+    // kLatency samples late: said, so the mixer lines the other tracks up with it (it reported 0 before)
+    int latency() const override { return Oversampler2x::kLatency; }
     void reset() override
     {
         for (auto& o : os) o.reset();

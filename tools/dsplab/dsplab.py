@@ -315,7 +315,7 @@ def gate(lab_bin, d):
     return 1 if fails else 0
 
 # effects whose latency report is still open in the register (remove an entry when its fix lands: the gate then holds it)
-KNOWN_LATENCY_GAPS = ["PHAT_CRUSHER"]   # PR-AUD-012
+KNOWN_LATENCY_GAPS = []   # (PHAT_CRUSHER: fixed, PR-AUD-012 - the gate now holds it)
 
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "calibrate":

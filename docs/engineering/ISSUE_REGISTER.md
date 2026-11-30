@@ -2,11 +2,11 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **4**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **5**.
 
 | Disposition | Count |
 |---|---|
-| BY-DESIGN | 9 |
+| BY-DESIGN | 10 |
 | CONFIRMED | 56 |
 | CONFIRMED-MEASURE | 49 |
 | NEEDS-RUNTIME | 3 |
@@ -15,8 +15,8 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **4**.
 
 | Status | Count |
 |---|---|
-| FIXED | 28 |
-| OPEN | 97 |
+| FIXED | 32 |
+| OPEN | 94 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -35,7 +35,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-009](#pr-aud-009) | External MIDI buffer growth | M | CONFIRMED | G2 | FIXED |
 | [PR-AUD-010](#pr-aud-010) | Shared MIDI infrastructure | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-011](#pr-aud-011) | Studio FIR shift-register cost | M | CONFIRMED-MEASURE | G5 | OPEN |
-| [PR-AUD-012](#pr-aud-012) | PhatCrusher latency reporting | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-012](#pr-aud-012) | PhatCrusher latency reporting | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-013](#pr-aud-013) | Return-bus compensation | H | CONFIRMED | G3 | OPEN |
 | [PR-AUD-014](#pr-aud-014) | Future-block MIDI events | H | NOT-REPRODUCED | G3 | OPEN |
 | [PR-AUD-015](#pr-aud-015) | Final numerical containment | H | CONFIRMED | G2 | FIXED |
@@ -56,7 +56,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-030](#pr-aud-030) | Drum event ordering | H | NOT-REPRODUCED | G2 | FIXED |
 | [PR-AUD-031](#pr-aud-031) | Drum panic timing | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-032](#pr-aud-032) | Drum decimator latency | H | CONFIRMED | G3 | OPEN |
-| [PR-AUD-033](#pr-aud-033) | Choppage MIDI overflow | H | CONFIRMED | G2 | OPEN |
+| [PR-AUD-033](#pr-aud-033) | Choppage MIDI overflow | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-034](#pr-aud-034) | Choppage concurrent session access | H | NEEDS-RUNTIME | G2 | OPEN |
 | [PR-DSP-001](#pr-dsp-001) | Oversampling filter quality | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-002](#pr-dsp-002) | Helix oscillator quality | H | CONFIRMED-MEASURE | G4 | OPEN |
@@ -100,7 +100,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-DSP-040](#pr-dsp-040) | Crafty ladder feedback | M | BY-DESIGN | G4 | OPEN |
 | [PR-DSP-041](#pr-dsp-041) | Crafty quantized FX memory | M | BY-DESIGN | G6 | OPEN |
 | [PR-DSP-042](#pr-dsp-042) | Choppage slice isolation | H | PARTIAL | G4 | OPEN |
-| [PR-DSP-043](#pr-dsp-043) | Choppage stutter timing | M | CONFIRMED | G4 | OPEN |
+| [PR-DSP-043](#pr-dsp-043) | Choppage stutter timing | M | CONFIRMED | G4 | FIXED |
 | [PR-DSP-044](#pr-dsp-044) | Akaizer integer processing | L | BY-DESIGN | G6 | OPEN |
 | [PR-DSP-045](#pr-dsp-045) | Ensemble saturation | M | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-046](#pr-dsp-046) | Space shimmer | M | CONFIRMED-MEASURE | G4 | OPEN |
@@ -119,7 +119,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-SW-004](#pr-sw-004) | Autosave success reporting | H | CONFIRMED | G2 | FIXED |
 | [PR-SW-005](#pr-sw-005) | Unlocked project snapshot | H | NEEDS-RUNTIME | G2 | OPEN |
 | [PR-SW-006](#pr-sw-006) | Radio worker lifetime | H | CONFIRMED | G2 | FIXED |
-| [PR-SW-007](#pr-sw-007) | Crafty shared scratch | H | CONFIRMED | G2 | OPEN |
+| [PR-SW-007](#pr-sw-007) | Crafty shared scratch | H | CONFIRMED | G2 | FIXED |
 | [PR-QA-001](#pr-qa-001) | Aliasing reference convergence | H | CONFIRMED | G1 | OPEN |
 | [PR-QA-002](#pr-qa-002) | Performance diagnostics | H | CONFIRMED | G1 | FIXED |
 | [PR-QA-003](#pr-qa-003) | Aliasing coverage | H | CONFIRMED | G4 | OPEN |
@@ -149,6 +149,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [NEW-002](#new-002) | Second always-true assertion | H | CONFIRMED | G1 | FIXED |
 | [NEW-003](#new-003) | One NaN/Inf sample permanently poisons most effects | H | CONFIRMED | G2 | FIXED |
 | [NEW-004](#new-004) | Helix's retired-table queue had two consumers | H | CONFIRMED | G2 | FIXED |
+| [NEW-005](#new-005) | CRAFTY builds wavetable banks on the audio thread | L | BY-DESIGN | G5 | OPEN |
 
 ## PR-AUD-001
 
@@ -247,11 +248,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-012
 
-**PhatCrusher latency reporting** · priority H · CONFIRMED · gate G3 · **OPEN**
+**PhatCrusher latency reporting** · priority H · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/StudioFx2.cpp:~950-985 PhatCrusherFx`
 - **Evidence:** MEASURED (lab latency): dry-path impulse at +15 samples, latency() reports 0. Wet path goes through Oversampler2x (kLatency samples); the dry is delayed internally by kLatency to match, but the effect does not override latency(), so the mixer's delay compensation treats it as 0 and the whole track is kLatency samples late vs other tracks.
 - **Plan:** Override latency() with the measured round trip; lab impulse test proves report == measurement. Same audit for every Oversampler2x user (TapeEcho handles it internally - DSP-047).
+- **Fix:** PhatCrusherFx::latency() returns Oversampler2x::kLatency (15). Engine `audit` test: the same click on two tracks, PHAT CRUSHER (dry only) on one - before: two clicks 15 samples apart (latency() 0, mixer total 0); after: one click at full height (latency() 15, mixer total 15). Lab latency: dry path 15, reported 15; removed from the gate's known gaps, so the gate now holds it. Compatibility: in a song with PHAT CRUSHER on a track, the other tracks are now delayed 15 samples (0.3 ms) to line up - which is the fix.
 
 ## PR-AUD-013
 
@@ -423,11 +425,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-033
 
-**Choppage MIDI overflow** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Choppage MIDI overflow** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `third_party/choppage/desktop/ChoppageProcessor.cpp:124-133`
 - **Evidence:** When midiScratch is full, the loop breaks: every later message in the block is lost, note-offs and pad releases included (stuck pads).
 - **Plan:** Upstream (Choppage repo): release-priority overflow, then sync.
+- **Fix:** Fixed upstream in Choppage 0.17.3 (commit 0442d41), synced into third_party/choppage (0.17.3): addMidiKeepingReleases (Engine.h) - a full block's MIDI list still takes note-offs / all-notes-off in place of the newest note-on; desktop processor (and Paula's patched copy, merged by hand) and the MPC plugin. Choppage tests: core 170/170 (new unit checks), MPC app 213/213; the MPC plugin source compiles against the SDK.
 
 ## PR-AUD-034
 
@@ -775,11 +778,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-043
 
-**Choppage stutter timing** · priority M · CONFIRMED · gate G4 · **OPEN**
+**Choppage stutter timing** · priority M · CONFIRMED · gate G4 · **FIXED**
 
 - **Location (verified):** `third_party/choppage/src/SliceVoice.cpp:70-74`
 - **Evidence:** head = 0.0 discards the fractional overshoot: repeats drift short by up to one source sample each.
 - **Plan:** Upstream: head -= windowLen.
+- **Fix:** Fixed upstream in Choppage 0.17.3: SliceVoice carries the head's overshoot into the next repeat (head -= windowLen). Test: a 16-repeat stutter of a 1001-sample region at rate 0.7 lasted 1441 samples before, 1431 now (exact 1430; the last sample is the block that ends it).
 
 ## PR-DSP-044
 
@@ -932,11 +936,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-SW-007
 
-**Crafty shared scratch** · priority H · CONFIRMED · gate G2 · **OPEN**
+**Crafty shared scratch** · priority H · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `third_party/crafty/dsp/cr_wt.c:13`
 - **Evidence:** `static float re[129], im[129], acc[...]` inside cr_wt_build: two instances building banks on different threads race.
 - **Plan:** Upstream (FM-1 first): caller-owned scratch; on the FM-1 it stays static (single thread).
+- **Fix:** Fixed upstream in Crafty Synth 0.22 (commit e3303c7), synced into third_party/crafty: cr_wt_build_s takes a caller-owned cr_wt_scratch_t; every cr_inst has its own; the FM-1 keeps cr_wt_build (one shared space, one thread), unchanged. Crafty host tests all ok (inst_test under ASan/UBSan); new check: all nine factory banks built both ways are bit-identical.
 
 ## PR-QA-001
 
@@ -1177,3 +1182,11 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 - **Evidence:** Engine::retired_ is a single-consumer queue, but collectGarbage() (its consumer) was called both by HelixSynth::apply() on the audio thread and by Engine::setTable() on the table library's worker thread - two threads popping it concurrently.
 - **Plan:** Only the library worker collects (via setTable); HelixSynth no longer calls collectGarbage.
 - **Fix:** Fixed with PR-AUD-027: collectGarbage is no longer called from HelixSynth.
+
+## NEW-005
+
+**CRAFTY builds wavetable banks on the audio thread** · priority L · BY-DESIGN · gate G5 · **OPEN**
+
+- **Location (verified):** `Source/engine/CraftySynth.cpp (cr_inst without defer_tables)`
+- **Evidence:** A bank change (knob, automation, matrix) rebuilds the bank inside render (a DFT; 'a few milliseconds' on the FM-1). Measured on the desktop (lab rt, every parameter automated): the slowest automated CRAFTY block is 66-133 us against a 2667 us deadline - far inside the budget, so not a real-time problem at desktop speeds. Crafty's own deferral (defer_tables) is single-threaded by design (it rebuilds in place), so moving it to another thread would need double-buffered banks upstream.
+- **Plan:** None now; revisit only if field data shows CRAFTY blocks near the deadline.

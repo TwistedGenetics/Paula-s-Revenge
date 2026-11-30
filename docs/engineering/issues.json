@@ -142,8 +142,8 @@
    "evidence": "MEASURED (lab latency): dry-path impulse at +15 samples, latency() reports 0. Wet path goes through Oversampler2x (kLatency samples); the dry is delayed internally by kLatency to match, but the effect does not override latency(), so the mixer's delay compensation treats it as 0 and the whole track is kLatency samples late vs other tracks.",
    "plan": "Override latency() with the measured round trip; lab impulse test proves report == measurement. Same audit for every Oversampler2x user (TapeEcho handles it internally - DSP-047).",
    "gate": "G3",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "PhatCrusherFx::latency() returns Oversampler2x::kLatency (15). Engine `audit` test: the same click on two tracks, PHAT CRUSHER (dry only) on one - before: two clicks 15 samples apart (latency() 0, mixer total 0); after: one click at full height (latency() 15, mixer total 15). Lab latency: dry path 15, reported 15; removed from the gate's known gaps, so the gate now holds it. Compatibility: in a song with PHAT CRUSHER on a track, the other tracks are now delayed 15 samples (0.3 ms) to line up - which is the fix."
   },
   {
    "id": "PR-AUD-013",
@@ -394,8 +394,8 @@
    "evidence": "When midiScratch is full, the loop breaks: every later message in the block is lost, note-offs and pad releases included (stuck pads).",
    "plan": "Upstream (Choppage repo): release-priority overflow, then sync.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Fixed upstream in Choppage 0.17.3 (commit 0442d41), synced into third_party/choppage (0.17.3): addMidiKeepingReleases (Engine.h) - a full block's MIDI list still takes note-offs / all-notes-off in place of the newest note-on; desktop processor (and Paula's patched copy, merged by hand) and the MPC plugin. Choppage tests: core 170/170 (new unit checks), MPC app 213/213; the MPC plugin source compiles against the SDK."
   },
   {
    "id": "PR-AUD-034",
@@ -922,8 +922,8 @@
    "evidence": "head = 0.0 discards the fractional overshoot: repeats drift short by up to one source sample each.",
    "plan": "Upstream: head -= windowLen.",
    "gate": "G4",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Fixed upstream in Choppage 0.17.3: SliceVoice carries the head's overshoot into the next repeat (head -= windowLen). Test: a 16-repeat stutter of a 1001-sample region at rate 0.7 lasted 1441 samples before, 1431 now (exact 1430; the last sample is the block that ends it)."
   },
   {
    "id": "PR-DSP-044",
@@ -1150,8 +1150,8 @@
    "evidence": "`static float re[129], im[129], acc[...]` inside cr_wt_build: two instances building banks on different threads race.",
    "plan": "Upstream (FM-1 first): caller-owned scratch; on the FM-1 it stays static (single thread).",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Fixed upstream in Crafty Synth 0.22 (commit e3303c7), synced into third_party/crafty: cr_wt_build_s takes a caller-owned cr_wt_scratch_t; every cr_inst has its own; the FM-1 keeps cr_wt_build (one shared space, one thread), unchanged. Crafty host tests all ok (inst_test under ASan/UBSan); new check: all nine factory banks built both ways are bit-identical."
   },
   {
    "id": "PR-QA-001",
@@ -1500,6 +1500,18 @@
    "gate": "G2",
    "status": "FIXED",
    "fix": "Fixed with PR-AUD-027: collectGarbage is no longer called from HelixSynth."
+  },
+  {
+   "id": "NEW-005",
+   "title": "CRAFTY builds wavetable banks on the audio thread",
+   "priority": "L",
+   "location": "Source/engine/CraftySynth.cpp (cr_inst without defer_tables)",
+   "disposition": "BY-DESIGN",
+   "evidence": "A bank change (knob, automation, matrix) rebuilds the bank inside render (a DFT; 'a few milliseconds' on the FM-1). Measured on the desktop (lab rt, every parameter automated): the slowest automated CRAFTY block is 66-133 us against a 2667 us deadline - far inside the budget, so not a real-time problem at desktop speeds. Crafty's own deferral (defer_tables) is single-threaded by design (it rebuilds in place), so moving it to another thread would need double-buffered banks upstream.",
+   "plan": "None now; revisit only if field data shows CRAFTY blocks near the deadline.",
+   "gate": "G5",
+   "status": "OPEN",
+   "fix": ""
   }
  ]
 }

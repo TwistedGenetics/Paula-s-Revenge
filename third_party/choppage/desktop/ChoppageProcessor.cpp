@@ -121,16 +121,18 @@ void ChoppageProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     const double bpm = host.hasInfo ? host.bpm : (sel != nullptr ? sel->bpm : 120.0);
     s.sound.echoSamples = echoBeats ((int) values[P_ECHO_TIME]->load()) * currentSampleRate * 60.0 / std::max (20.0, bpm);
 
-    midiScratch.clear();
+    // (the block's MIDI into a fixed list: when it's full, releases still get in - nothing is left hanging)
+    midiScratch.resize (midiScratch.capacity());   // (within the room made in the constructor)
+    int numMidi = 0;
     for (const auto meta : midi)
     {
-        if (midiScratch.size() >= midiScratch.capacity()) break;
         const auto* d = meta.data;
         MidiMsg m;
         m.offset = meta.samplePosition;
         for (int k = 0; k < std::min (3, meta.numBytes); ++k) m.data[k] = d[k];
-        midiScratch.push_back (m);
+        addMidiKeepingReleases (midiScratch.data(), numMidi, (int) midiScratch.size(), m, droppedMidi);
     }
+    midiScratch.resize ((size_t) numMidi);
 
     float* l = buffer.getWritePointer (0);
     float* r = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : l;

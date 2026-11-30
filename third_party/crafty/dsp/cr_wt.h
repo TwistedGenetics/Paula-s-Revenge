@@ -12,8 +12,16 @@ typedef struct {
     int16_t w[5][CR_WT_LV][CR_WT_N];
 } cr_wtbank_t;                         /* 20 KB */
 
-/* base[5][256], peak CR_WT_PEAK (any int16 is fine: it is scaled) */
+/* the DFT's working space (2 KB) */
+typedef struct {
+    float re[129], im[129], acc[CR_WT_N];
+} cr_wt_scratch_t;
+
+/* base[5][256], peak CR_WT_PEAK (any int16 is fine: it is scaled). cr_wt_build uses one shared working space: fine
+ * on the FM-1 (one thread). A host that may build banks on two threads at once (the plugins, the MPC, Paula's
+ * Revenge with several instances) gives each builder its own with cr_wt_build_s. Both build the same bank. */
 void cr_wt_build(cr_wtbank_t *dst, const int16_t base[5][CR_WT_N]);
+void cr_wt_build_s(cr_wtbank_t *dst, const int16_t base[5][CR_WT_N], cr_wt_scratch_t *scratch);
 /* the factory bank b's base waves (b < 9) */
 const int16_t (*cr_wt_factory(uint32_t b))[CR_WT_N];
 float cr_wt_scale(void);               /* int16 -> -1..1 (1 / CR_WT_PEAK) */

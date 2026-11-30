@@ -1,0 +1,11 @@
+1/9 Test #1: lab.smoke ........................   Passed    0.00 sec
+2/9 Test #2: lab.calibrate ....................   Passed    1.34 sec
+3/9 Test #3: lab.gate .........................   Passed    9.32 sec
+4/9 Test #4: files.robustness .................   Passed    0.27 sec
+5/9 Test #5: app.processor ....................   Passed   14.10 sec
+6/9 Test #6: engine.helix .....................   Passed   59.15 sec
+7/9 Test #7: engine.tg101 .....................   Passed    0.66 sec
+8/9 Test #8: engine.studio ....................   Passed   29.24 sec
+9/9 Test #9: engine.audit .....................   Passed    1.29 sec
+100% tests passed, 0 tests failed out of 9
+engine.all: ALL PASSED (prv_engine_test, exit 0)

@@ -10,7 +10,13 @@ float cr_wt_scale(void) { return 1.f / (float)CR_WT_PEAK; }
 
 void cr_wt_build(cr_wtbank_t *dst, const int16_t base[5][CR_WT_N])
 {
-    static float re[129], im[129], acc[CR_WT_N];
+    static cr_wt_scratch_t shared;   /* (the FM-1: one thread) */
+    cr_wt_build_s(dst, base, &shared);
+}
+
+void cr_wt_build_s(cr_wtbank_t *dst, const int16_t base[5][CR_WT_N], cr_wt_scratch_t *scratch)
+{
+    float *re = scratch->re, *im = scratch->im, *acc = scratch->acc;
     uint32_t w, k, i, lv;
     for (w = 0; w < 5u; w++) {
         float peak = 0.f, g;

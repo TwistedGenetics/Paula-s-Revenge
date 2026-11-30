@@ -93,7 +93,7 @@ static void tables_ex(cr_inst_t *in, int defer)
                     in->tb_pending = 1;
                     continue;
                 }
-                cr_wt_build(&in->tab[k], in->file[k]);
+                cr_wt_build_s(&in->tab[k], in->file[k], &in->wt_scratch);
                 in->tb[k] = 0xFEu;
                 in->tb_gen[k] = in->file_gen[k];
             }
@@ -104,7 +104,7 @@ static void tables_ex(cr_inst_t *in, int defer)
                 in->tb_pending = 1;
                 continue;
             }
-            cr_wt_build(&in->tab[k], bank_base(in, want[k]));
+            cr_wt_build_s(&in->tab[k], bank_base(in, want[k]), &in->wt_scratch);
             in->tb[k] = (uint8_t)want[k];
         }
     }

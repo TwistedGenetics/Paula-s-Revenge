@@ -23,6 +23,7 @@ typedef struct cr_inst {
     cr_patch_t p;                       /* the working patch: what sounds */
     cr_globals_t g;                     /* bend range, velocity, breath (the FM-1's GLO pages) */
     cr_wtbank_t tab[2];                 /* Wave 1's and Wave 2's bank, ready to play */
+    cr_wt_scratch_t wt_scratch;         /* this instance's own space for building them (instances may build at once) */
     uint8_t tb[2];                      /* which banks those are (0xFF: none yet, 0xFE: a wavetable file) */
     uint8_t defer_tables;               /* 1: render() leaves a bank change for cr_inst_tables() (see below) */
     volatile uint8_t tb_pending;        /* a bank is waiting to be built (defer_tables only) */
