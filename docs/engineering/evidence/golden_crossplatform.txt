@@ -1,0 +1,30 @@
+COMPAT-001 Linux / macOS difference (CI run 46529363326) - investigation, 2026-11-30
+
+Observation: on macOS (Apple Silicon runner, clang) the song built in code by FileTest's goldenSong() did not write the same
+bytes as the golden file written on Linux x86_64 (GCC); Windows x64 (MSVC) matched. Reading the frozen file and writing it
+again was byte-identical on all three (CI run 46532262771).
+
+Hypothesis: clang contracts a * b + c into one fused multiply-add (FMA) by default (-ffp-contract=on); x86-64 builds here
+have no FMA without -mfma, MSVC x64 doesn't contract. goldenSong() set sends as 0.5f - 0.03f * t, which is a * b + c.
+
+1. The expression itself, plain vs fused (gcc, -ffp-contract=off, fmaf):
+   t=5 plain=0.350000024 fused=0.349999994
+   t=7 plain=0.290000021 fused=0.289999992
+   t=9 plain=0.230000019 fused=0.230000004
+   t=10 plain=0.200000018 fused=0.200000003
+   t=11 plain=0.170000017 fused=0.170000002   (5 of 12 differ in the last bit)
+2. FileTest.cpp alone rebuilt with -mfma -ffp-contract=fast (engine as released): the song built here differs from the
+   frozen one, same size (41080 / 41080 bytes) - the macOS symptom reproduced on Linux.
+3. Whole engine and test rebuilt with -mfma -ffp-contract=fast (build dir san/fma), old test values: differs (same as 2).
+4. Test values changed to exact binary fractions (sends t/16 and (16-t)/32 - products of these are exact, so fused and
+   unfused give the same bits); golden_v37.prv rewritten (one day old, never released): the whole-FMA build and the
+   normal build both write the frozen bytes exactly. So nothing in the engine's own song defaults (makeBuiltin for ACID,
+   HELIX, 808; the duck; the returns) changed under FMA contraction - the difference was the test's own arithmetic.
+
+Not covered by this: Apple's libm (its exp / pow / sin may differ from glibc's in the last bit). No default touched by the
+golden song showed a difference under FMA; the restored strict check (the song built on each platform must equal the
+frozen bytes) runs on macOS in CI and will show any libm-dependent default, with the first differing byte.
+
+Compatibility meaning: song files store each float's bits; reading never recomputes them, so a file written on any
+platform reads back the same on every other (the round-trip check, all three platforms). Platform arithmetic only
+affects values computed fresh on that platform (a new song's defaults, the audio itself), never a saved file.

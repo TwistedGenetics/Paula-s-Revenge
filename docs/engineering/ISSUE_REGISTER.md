@@ -1274,7 +1274,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 - **Location (verified):** `Source/Autosave.h Autosave::tick`
 - **Evidence:** tick() records the change it is saving (lastId) before the background write; if writeAutosave fails (disk full, folder unwritable) the counter goes up (PR-SW-004) but the same changes are never tried again - the next attempt waits for the next edit. Found by reading; the failure itself is already reported in diagnostics.
-- **Plan:** Only mark the change as saved when the write succeeded (the worker hands back the id). Owner decision: retry at the next interval (proposed) or at once.
+- **Plan:** PROPOSAL (2026-11-30, for review): the worker reports success or failure through an atomic (never the audio thread; the message thread's timer reads it). On failure lastId is not advanced, so the next tick tries again; retries back off 10 s, 30 s, 60 s, then every interval (120 s), with no limit on how long changes stay protected but at most one write in flight (busy flag) and no retry storm. After 2 consecutive failures the status line says AUTOSAVE FAILED: <reason> - and the reason (couldn't make the folder / write / move into place) comes back from writeAutosave as text; after the next success it says AUTOSAVE OK AGAIN once. The last good autosave and its spare are never touched by a failed attempt (already so: temporary file first). Test: a folder made read-only (and a planted failure hook for Windows) - failures counted, retried on the schedule, status text set, success after the folder is writable again; and the audio thread is never involved (the sweep's counters).
 
 ## NEW-012
 
@@ -1299,7 +1299,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Tests/ (no song files from earlier versions); Source/SongFile.cpp reads versions 1-37 (38 version branches)`
 - **Evidence:** The tests build songs with the current writer and read them back, so a change that broke reading an existing file would pass as long as writer and reader changed together. The MMD0 import has a hand-built file; .prv versions have none.
 - **Plan:** Freeze a v37 file now (Tests/data/golden_v37.prv, every later version must read it as the song that wrote it) and add one per release from here. Files from earlier releases (v1-v36) need those releases' writers: proposed as a separate task (build the tagged releases' SongFile.cpp in a small tool).
-- **Fix:** Tests/data/golden_v37.prv frozen (written by PRV_WRITE_GOLDEN=1 prv_file_test); FileTest COMPAT-001 reads it, writes it again and compares with the frozen bytes (unpacked), plus field checks. (Comparing with the song built in code instead failed on macOS only, CI run 46529363326: the song built on macOS differs from the Linux-written one; the test now prints where, for follow-up.) Earlier versions: outstanding (see plan).
+- **Fix:** Tests/data/golden_v37.prv frozen (PRV_WRITE_GOLDEN=1 prv_file_test). FileTest COMPAT-001 checks both: the frozen file read and written again is byte-identical (semantic and byte-level compatibility), and the same song built on each platform writes the frozen bytes. The first version of the second check failed on macOS only (CI 46529363326): traced to the test's own a * b + c values being fused (FMA) by clang on Apple Silicon - reproduced on Linux with -mfma -ffp-contract=fast, gone with exact binary-fraction values (evidence/golden_crossplatform.txt). Earlier versions: outstanding (see plan).
 
 ## NEW-015
 

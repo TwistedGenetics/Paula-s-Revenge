@@ -333,3 +333,21 @@ and `issues.json` gains `class` and `class_note`.
 touched).
 
 **Evidence:** [evidence/rt_sweep.txt](evidence/rt_sweep.txt), [evidence/file_fuzz.txt](evidence/file_fuzz.txt).
+
+## 15. COMPAT-001 on macOS: the cause found, the strict check restored
+
+The macOS-only failure of the first COMPAT-001 (CI 46529363326) was investigated instead of left to the revised
+round-trip check:
+- **Cause:** clang on Apple Silicon fuses `a * b + c` (FMA) by default, and the test's own send values (`0.5f - 0.03f * t`)
+  are that shape. Five of twelve values change in the last bit.
+- **Reproduced on Linux:** the test alone, and then the whole engine, were built with `-mfma -ffp-contract=fast`. The
+  built song differed from the frozen file at the same size.
+- **Fixed:** with exact binary-fraction values, both the fused and the normal build write the frozen bytes.
+- **The engine's own song defaults** were not affected by FMA. Apple's libm is not covered by this experiment; the
+  restored check runs on macOS in CI and prints the first differing byte if a libm-computed default differs.
+
+COMPAT-001 now checks both semantic and byte-level compatibility (frozen file read and re-written: identical) and
+same-song-same-bytes on every platform. `golden_v37.prv` was rewritten with the exact values; it was one day old and
+never released. Evidence: [evidence/golden_crossplatform.txt](evidence/golden_crossplatform.txt).
+
+The autosave retry proposal (NEW-011) is in the register, for review before implementation.

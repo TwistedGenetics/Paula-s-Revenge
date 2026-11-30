@@ -84,7 +84,8 @@ static Song goldenSong()
     s.sequence = { 0, 1, 2, 1, 0 };
     for (int t = 0; t < 12; ++t)
     {
-        s.mixer.ch[t].send[0] = 0.05f * (float) t; s.mixer.ch[t].send[1] = 0.5f - 0.03f * (float) t; s.mixer.ch[t].sendPre[1] = t % 2 == 0;
+        // (values exact in binary: a compiler that fuses a * b + c - clang on Apple Silicon does - gets the same bits)
+        s.mixer.ch[t].send[0] = (float) t / 16.0f; s.mixer.ch[t].send[1] = (float) (16 - t) / 32.0f; s.mixer.ch[t].sendPre[1] = t % 2 == 0;
         auto& sl = s.mixer.slot (trackSlot (t, t % kInserts));
         sl.type = (FxType) (1 + (t * 5) % ((int) FxType::Count - 1));
         if (sl.type == FxType::Plugin) sl.type = FxType::Morph;
@@ -225,8 +226,8 @@ int main()
         if (ok)
         {
             // as data: what the frozen file holds, written again by this version, byte for byte (nothing lost or changed
-            // by reading). (Not against the song built here: on macOS the song built in code did not match the Linux-written
-            // file - CI run 46529363326 - while reading the file back is what compatibility means; the note below shows it)
+            // by reading); and the same song built on this platform must write the same bytes (the original check, restored:
+            // its macOS failure was the test's own a * b + c values fused by clang on Apple Silicon - see WORKLOG section 15)
             const auto again = unpack (writeSong (back)), expect = unpack (frozen);
             if (! (again == expect))
             {
@@ -236,12 +237,18 @@ int main()
             }
             CHECK (again.getSize() == expect.getSize() && again == expect);
             const auto here = unpack (made);
-            if (! (here == expect)) std::printf ("     (note) the song built on this platform differs from the frozen one (%zu / %zu bytes): platform maths in defaults\n", here.getSize(), expect.getSize());
+            if (! (here == expect))
+            {
+                size_t at = 0; const auto* a = static_cast<const uint8_t*> (here.getData()); const auto* b = static_cast<const uint8_t*> (expect.getData());
+                while (at < std::min (here.getSize(), expect.getSize()) && a[at] == b[at]) ++at;
+                std::printf ("     the song built here differs from the frozen one: sizes %zu / %zu, first at byte %zu\n", here.getSize(), expect.getSize(), at);
+            }
+            CHECK (here == expect);
             CHECK (back.name == "GOLDEN V37" && back.tempo == 137 && back.speed == 5 && back.numTracks == 12);
             CHECK (back.instruments[0].dataR.size() == 3000 && back.instruments[0].pingPong && back.instruments[0].loopStart == 1000);
             CHECK (back.instruments[2].pluginKey == "SYN:ACID" && back.instruments[3].pluginKey == "SYN:HELIX");
             CHECK (back.sequence == std::vector<int> ({ 0, 1, 2, 1, 0 }) && back.blocks[2].lines == 64 && back.blocks[1].lanes.size() == 1);
-            CHECK (back.mixer.ch[3].send[0] == 0.15f && back.mixer.slot (trackSlot (5, 2)).bypass);
+            CHECK (back.mixer.ch[3].send[0] == 0.1875f && back.mixer.slot (trackSlot (5, 2)).bypass);
         }
     }
 
