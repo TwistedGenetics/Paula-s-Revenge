@@ -1,0 +1,75 @@
+G4 - the effects: a 0.5-amplitude sine through each built-in effect at its defaults (prv_dsp_lab fxspectra), analysed
+like the synths: the sine's own harmonics are the effect's distortion (kept); the alias estimate is the non-harmonic
+power in excess of the 384 kHz run, dBc. Modulated effects (chorus, flangers, rotary, reverbs with modulation) make
+sidebands that are their sound, so many of their rows don't converge - read 'classifiable' first.
+
+Before (this commit's parent):
+| effect | sine Hz | 44.1k | 48k | 96k | 192k | converged (dB) | classifiable |
+|---|---|---|---|---|---|---|---|
+| AUTO_FILTER | 1046.5 | -47.8 | -48.5 | -54.8 | -61.8 | 0.00 | yes |
+| AUTO_FILTER | 2637.0 | < -120 | < -120 | < -120 | < -120 | 0.79 | yes |
+| BBD_DELAY | 1046.5 | -65.5 | -66.1 | -71.6 | -77.2 | 0.00 | yes |
+| BBD_DELAY | 2637.0 | -69.0 | -69.9 | -76.7 | -83.2 | 0.01 | yes |
+| CHORUS | 1046.5 | -57.9 | -59.4 | -71.4 | -83.8 | 12.01 | no |
+| CHORUS | 2637.0 | -49.9 | -49.3 | -61.1 | -73.4 | 12.05 | no |
+| COMPRESSOR | 1046.5 | -84.2 | -77.5 | -94.6 | -113.0 | 13.24 | no |
+| COMPRESSOR | 2637.0 | -82.8 | -81.1 | -90.4 | -107.9 | 12.74 | no |
+| DELAY | 1046.5 | -60.5 | -61.2 | -67.5 | -74.9 | 0.00 | yes |
+| DELAY | 2637.0 | -58.7 | -59.5 | -65.7 | -72.8 | 0.00 | yes |
+| DIMENSION | 1046.5 | -94.8 | -106.9 | < -120 | < -120 | 10.59 | no |
+| DIMENSION | 2637.0 | -100.2 | -100.6 | -101.3 | -112.9 | 18.08 | no |
+| DRIVE | 1046.5 | < -120 | < -120 | < -120 | < -120 | 2.57 | yes |
+| DRIVE | 2637.0 | -59.9 | -59.9 | < -120 | < -120 | 2.94 | yes |
+| DUB_DELAY | 1046.5 | -68.8 | -69.6 | -73.8 | -78.1 | 0.02 | yes |
+| DUB_DELAY | 2637.0 | -77.9 | -77.9 | -83.4 | -86.6 | 0.01 | yes |
+| ENSEMBLE | 1046.5 | -81.4 | -81.9 | -86.2 | -93.3 | 0.07 | yes |
+| ENSEMBLE | 2637.0 | -67.5 | -69.7 | -84.3 | -91.8 | 0.46 | yes |
+| FILTER | 1046.5 | < -120 | < -120 | < -120 | < -120 | 2.33 | yes |
+| FILTER | 2637.0 | < -120 | < -120 | < -120 | < -120 | 3.03 | no |
+| FLANGER | 1046.5 | -93.0 | -93.0 | -110.3 | < -120 | 17.16 | no |
+| FLANGER | 2637.0 | -95.5 | -93.5 | -103.0 | < -120 | 0.74 | yes |
+| FREQ_SHIFTER | 1046.5 | < -120 | < -120 | < -120 | < -120 | 2.72 | yes |
+| FREQ_SHIFTER | 2637.0 | < -120 | < -120 | < -120 | < -120 | 2.55 | yes |
+| GRAIN_DELAY | 1046.5 | -52.7 | -53.2 | -57.3 | -62.3 | 0.01 | yes |
+| GRAIN_DELAY | 2637.0 | < -120 | < -120 | < -120 | < -120 | 0.00 | yes |
+| MORPH_FILTER | 1046.5 | < -120 | < -120 | < -120 | < -120 | 0.00 | yes |
+| MORPH_FILTER | 2637.0 | -83.6 | -81.0 | -96.5 | < -120 | 0.38 | yes |
+| MULTI_TAP | 1046.5 | -66.1 | -66.9 | -73.2 | -80.5 | 0.00 | yes |
+| MULTI_TAP | 2637.0 | -63.5 | -64.3 | -70.5 | -77.6 | 0.00 | yes |
+| PHASER | 1046.5 | < -120 | < -120 | < -120 | < -120 | 0.01 | yes |
+| PHASER | 2637.0 | < -120 | < -120 | < -120 | < -120 | 1.68 | no |
+| PHAT_CRUSHER | 1046.5 | -99.4 | -97.3 | -116.6 | < -120 | 0.88 | yes |
+| PHAT_CRUSHER | 2637.0 | -97.8 | -92.9 | -109.9 | < -120 | 3.58 | no |
+| REVERB | 1046.5 | < -120 | -41.9 | -45.5 | -53.8 | 0.17 | yes |
+| REVERB | 2637.0 | < -120 | < -120 | < -120 | -63.9 | 0.13 | no |
+| ROOMS | 1046.5 | < -120 | < -120 | < -120 | < -120 | 0.02 | yes |
+| ROOMS | 2637.0 | < -120 | < -120 | < -120 | < -120 | 0.17 | yes |
+| ROTARY | 1046.5 | -84.0 | -86.2 | -104.8 | < -120 | 0.00 | yes |
+| ROTARY | 2637.0 | -56.1 | -58.2 | -77.3 | -96.0 | 17.88 | no |
+| SPACE | 1046.5 | -46.1 | -46.0 | -47.3 | -51.1 | 0.02 | yes |
+| SPACE | 2637.0 | < -120 | < -120 | < -120 | < -120 | 0.02 | yes |
+| SPRING | 1046.5 | < -120 | < -120 | -48.9 | < -120 | 0.88 | no |
+| SPRING | 2637.0 | -53.1 | -59.4 | < -120 | -56.3 | 1.83 | no |
+| TAPE_ECHO | 1046.5 | < -120 | < -120 | < -120 | < -120 | 0.03 | yes |
+| TAPE_ECHO | 2637.0 | -59.5 | -62.1 | < -120 | < -120 | 0.03 | yes |
+| TREMOLO | 1046.5 | < -120 | < -120 | < -120 | < -120 | 1.80 | yes |
+| TREMOLO | 2637.0 | < -120 | < -120 | < -120 | < -120 | 2.96 | yes |
+| VAST | 1046.5 | < -120 | < -120 | < -120 | < -120 | 0.00 | yes |
+| VAST | 2637.0 | -64.5 | -65.7 | -79.4 | < -120 | 0.00 | yes |
+
+DRIVE after (4x tanh):
+| DRIVE | 1046.5 | < -120 | < -120 | < -120 | < -120 | 2.80 | yes |
+| DRIVE | 2637.0 | -113.7 | -87.8 | < -120 | < -120 | 3.11 | no |
+
+Reading (48 kHz): DRIVE folded clearly (-60 dBc at its default on a 2.6 kHz sine, gone at 96 kHz) - fixed here (PR-DSP-009).
+Others that fall with the rate like folding: TAPE ECHO 2.6k -62 (already 2x), VAST 2.6k -66 (DSP-016), ENSEMBLE 2.6k -70
+(DSP-045), ROTARY 2.6k -58 (DSP-053, not converged). Delays (DELAY, MULTI TAP, BBD, DUB) and AUTO FILTER fall ~6 dB an
+octave of rate, converged - more like a per-block step in a smoothed parameter than folding: to trace next.
+
+Engine test testAuditDriveFolding (2.6 kHz sine at 48 kHz, Goertzel where harmonics fold below 20 kHz):
+  DRIVE 0.30: loudest folded harmonic -127.6 dBc (the tanh at 48 kHz: -60.1 dBc); latency 23
+  DRIVE 0.50: loudest folded harmonic -100.1 dBc (the tanh at 48 kHz: -32.4 dBc); latency 23
+  DRIVE 1.00: loudest folded harmonic -89.6 dBc (the tanh at 48 kHz: -21.9 dBc); latency 23
+
+Cost: DRIVE in lab rt 4.2 -> about 60 us per 128 samples (two channels at 4x; deadline 2667 us). Latency 23 samples
+(0.5 ms at 48 kHz), reported, so the mixer lines the other tracks up; the dry path waits 23 too (lab latency: dry 23 = reported).

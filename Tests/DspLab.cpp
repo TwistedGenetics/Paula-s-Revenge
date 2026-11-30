@@ -505,11 +505,42 @@ void events()
         }
     writeText ("events.json", rows + "]");
 }
+
+// (G4) the effects' nonlinear stages: a sine through each effect at its defaults, at the same five rates as the synths,
+// written as spectra rows ("FX:<id>", the note naming the sine) so dsplab.py's analysis applies unchanged: the sine's
+// own harmonics are the effect's distortion (kept), anything else in excess of the 384 kHz run is folding back
+void fxspectra()
+{
+    const double rates[] = { 44100, 48000, 96000, 192000, 384000 };
+    const int notes[] = { 84, 100 };   // (1046.5 Hz and 2637 Hz: high enough that harmonics pass Nyquist)
+    for (auto t : builtinEffects())
+    {
+        char name[64]; std::snprintf (name, sizeof name, "FX:%s", fxId (t).c_str());
+        for (double sr : rates)
+            for (int note : notes)
+            {
+                auto fx = makeEffect (t); fx->prepare (sr); fx->reset();
+                float p[kFxParams]; defaults (t, p);
+                const double f0 = 440.0 * std::pow (2.0, (note - 69) / 12.0);
+                const int skip = (int) (sr * 0.25), len = (int) (sr * 0.5);
+                std::vector<float> L ((size_t) (skip + len)), R (L.size());
+                for (size_t i = 0; i < L.size(); ++i) L[i] = R[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * f0 * (double) i / sr);
+                for (int a = 0; a < skip + len; a += 256) fx->process (L.data() + a, R.data() + a, std::min (256, skip + len - a), p, 125.0);
+                std::vector<float> both ((size_t) len * 2);
+                std::copy (L.begin() + skip, L.end(), both.begin());
+                std::copy (R.begin() + skip, R.end(), both.begin() + len);
+                char nm[128]; std::snprintf (nm, sizeof nm, "spec_FX_%s_%d_%d.f32", fxId (t).c_str(), note, (int) sr);
+                writeFile (nm, both.data(), both.size() * 4);
+                appendLine ("spectra.jsonl", Json().str ("synth", name).num ("note", note).num ("rate", sr).num ("frames", len).str ("file", nm).str ("layout", "planar L then R, float32").done());
+            }
+        std::printf ("fxspectra %s\n", name);
+    }
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
-    if (argc < 3) { std::printf ("usage: prv_dsp_lab <spectra|oversample|latency|rt|numeric|blocks|events|all> <out-folder>\n"); return 2; }
+    if (argc < 3) { std::printf ("usage: prv_dsp_lab <spectra|fxspectra|oversample|latency|rt|numeric|blocks|events|all> <out-folder>\n"); return 2; }
     const std::string mode = argv[1];
     out = argv[2];
     std::error_code ec;
@@ -525,6 +556,7 @@ int main (int argc, char** argv)
     if (all || mode == "events")     { events(); known = true; }
     if (all || mode == "rt")         { rt(); known = true; }
     if (all || mode == "spectra")    { spectra(); known = true; }
+    if (mode == "fxspectra")         { fxspectra(); known = true; }   // (G4: not in "all" - ~150 MB)
     if (! known) { std::printf ("unknown mode %s\n", mode.c_str()); return 2; }
     return failures ? 1 : 0;
 }

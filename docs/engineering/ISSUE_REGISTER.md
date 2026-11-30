@@ -14,8 +14,8 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **7**.
 
 | Status | Count |
 |---|---|
-| FIXED | 52 |
-| OPEN | 76 |
+| FIXED | 53 |
+| OPEN | 75 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -65,7 +65,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-DSP-006](#pr-dsp-006) | Internal overload protection | M | BY-DESIGN | G4 | OPEN |
 | [PR-DSP-007](#pr-dsp-007) | ROM sample interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-008](#pr-dsp-008) | Shared oversampling | M | CONFIRMED-MEASURE | G5 | OPEN |
-| [PR-DSP-009](#pr-dsp-009) | DriveFx aliasing | H | CONFIRMED-MEASURE | G4 | OPEN |
+| [PR-DSP-009](#pr-dsp-009) | DriveFx aliasing | H | CONFIRMED-MEASURE | G4 | FIXED |
 | [PR-DSP-010](#pr-dsp-010) | EQ coefficient transitions | H | CONFIRMED | G4 | OPEN |
 | [PR-DSP-011](#pr-dsp-011) | Compressor automation | M | CONFIRMED | G4 | OPEN |
 | [PR-DSP-012](#pr-dsp-012) | MegaFilter nonlinear feedback | H | CONFIRMED-MEASURE | G4 | OPEN |
@@ -519,11 +519,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-009
 
-**DriveFx aliasing** · priority H · CONFIRMED-MEASURE · gate G4 · **OPEN**
+**DriveFx aliasing** · priority H · CONFIRMED-MEASURE · gate G4 · **FIXED**
 
 - **Location (verified):** `Source/engine/Effects.cpp:74-82`
 - **Evidence:** Base-rate tanh next to intentional bit/rate reduction.
 - **Plan:** Lab; an optional clean mode only; vintage default kept.
+- **Fix:** Measured with the new lab mode fxspectra (a sine through each effect at five rates): DRIVE at its default folded a 2.6 kHz sine's harmonics back at -60 dBc at 48 kHz (gone at 96 kHz). Its tanh now runs at 4x (the synths' Oversampler); CRUSH bits and rate reduction stay at the song's rate (their folding is the sound); the dry path waits the same 23 samples and latency() reports them. Engine test testAuditDriveFolding (Goertzel where harmonics fold below 20 kHz): DRIVE 0.3 / 0.5 / 1.0 -> -127.6 / -100.1 / -89.6 dBc (the tanh at 48 kHz: -60.1 / -32.4 / -21.9). 2x was tried first: only 14 dB better flat out. Cost: lab rt 4.2 -> ~60 us per 128 samples. Evidence: evidence/g4_effects_drive.txt (the whole effects table).
 
 ## PR-DSP-010
 

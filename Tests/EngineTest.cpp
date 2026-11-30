@@ -1350,12 +1350,17 @@ static void testOnOff()
         {
             std::vector<float> l = a, r = a, out (256), outR (256); float* tl[1] = { l.data() }; float* tr[1] = { r.data() };
             mx.process (m, tl, tr, 1, nullptr, nullptr, out.data(), outR.data(), 256, 120);
-            double d = 0; for (int i = 0; i < 256; ++i) d += std::abs (out[(size_t) i] - a[(size_t) i]);
+            // (G4: DRIVE runs at 4x and reports its 23 samples; switched off or bypassed the track keeps that delay,
+            // so the dry is compared as late as it comes out - the block before was the same signal)
+            const int lat = mx.totalLatency();
+            double d = 0;
+            for (int i = 0; i < 256; ++i) d += std::abs (out[(size_t) i] - a[(size_t) ((i - lat + 256) % 256)]);
             return d;   // how far from the dry signal
         };
         const int slot = trackSlot (0, 0);
         const double on = run();
         mx.setAutomation (slot, kAutoOnOff, 0.0f);
+        run();   // (G4: one block for the 23 samples still on their way through DRIVE's 4x filters to pass)
         const double off = run();
         m.ch[0].inserts[0].bypass = true;
         const double bypassed = run();
@@ -8352,6 +8357,56 @@ static void testAuditBandLimited()
     }
 }
 
+// (G4, PR-DSP-009) DRIVE's tanh at 4x: a 2.6 kHz sine at 48 kHz, DRIVE at the default, half and full; the loudest
+// component that isn't one of the sine's harmonics (Goertzel where harmonics 3..61 fold back below 20 kHz)
+static void testAuditDriveFolding()
+{
+    std::printf ("\n== audit: DRIVE folds less - its tanh at 4x (PR-DSP-009)\n");
+    const double sr = 48000.0, f0 = 440.0 * std::pow (2.0, (100 - 69) / 12.0);
+    auto level = [] (const std::vector<float>& x, double f, double rate)
+    {
+        const size_t n = x.size(); const double w = 2.0 * 3.14159265358979 * f / rate, c = 2.0 * std::cos (w);
+        double s1 = 0, s2 = 0, wsum = 0;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const double a = 2.0 * 3.14159265358979 * (double) i / (double) (n - 1);
+            const double win = 0.42 - 0.5 * std::cos (a) + 0.08 * std::cos (2 * a);
+            wsum += win; const double s0 = x[i] * win + c * s1 - s2; s2 = s1; s1 = s0;
+        }
+        return std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) * 2.0 / wsum;
+    };
+    auto worstFold = [&] (const std::vector<float>& x)
+    {
+        const double fund = level (x, f0, sr); double worst = 0;
+        for (int k = 3; k <= 61; ++k)
+        {
+            double a = std::fmod (k * f0, sr); if (a > sr * 0.5) a = sr - a;
+            if (k * f0 < sr * 0.5 || a < 30 || a > 20000) continue;   // (only folded ones)
+            const double h = a / f0; if (std::abs (h - std::round (h)) * f0 < 40) continue;
+            worst = std::max (worst, level (x, a, sr));
+        }
+        return 20.0 * std::log10 (worst / fund + 1e-12);
+    };
+    const int skip = 12000, len = 1 << 15;
+    for (float drive : { -1.0f, 0.5f, 1.0f })
+    {
+        FxSlot slot; initFxSlot (slot, FxType::Drive);
+        if (drive >= 0.0f) slot.p[0] = drive;
+        auto fx = makeEffect (FxType::Drive); fx->prepare (sr); fx->reset();
+        std::vector<float> L ((size_t) (skip + len)), R (L.size());
+        for (size_t i = 0; i < L.size(); ++i) L[i] = R[i] = 0.5f * (float) std::sin (2.0 * 3.14159265358979 * f0 * (double) i / sr);
+        // the same tanh at the song's rate, as it was, for scale
+        std::vector<float> plain (L.begin() + skip, L.end());
+        const float gain = 1.0f + 39.0f * slot.p[0] * slot.p[0], comp = std::min (1.0f, 1.0f / std::tanh (std::max (1.0f, gain * 0.5f)));
+        for (auto& v : plain) v = std::tanh (v * gain) * comp;
+        for (int a = 0; a < skip + len; a += 256) fx->process (L.data() + a, R.data() + a, std::min (256, skip + len - a), slot.p, 125.0);
+        std::vector<float> x (L.begin() + skip, L.end());
+        const double now = worstFold (x), was = worstFold (plain);
+        std::printf ("  DRIVE %.2f: loudest folded harmonic %.1f dBc (the tanh at 48 kHz: %.1f dBc); latency %d\n", slot.p[0], now, was, fx->latency());
+        CHECK (now < was - 20.0 && now < -60.0 && fx->latency() == kOversamplerLatency);
+    }
+}
+
 // (PR-QA-005) the analysis modes' raw float output: the folder must exist and every byte must be written, or the run fails
 static int exportFailures = 0;
 static const char* exportDir()
@@ -8499,7 +8554,7 @@ int main()
         }
         return exportFailures ? 1 : 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testAuditCraftyTiming(); testAuditBandLimited(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testAuditCraftyTiming(); testAuditBandLimited(); testAuditDriveFolding(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();
@@ -8511,6 +8566,7 @@ int main()
     testAuditSynthLatency();
     testAuditCraftyTiming();
     testAuditBandLimited();
+    testAuditDriveFolding();
     testDoubleHalve();
     testScopes();
     testBreakTools();

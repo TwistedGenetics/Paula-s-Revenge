@@ -514,8 +514,8 @@
    "evidence": "Base-rate tanh next to intentional bit/rate reduction.",
    "plan": "Lab; an optional clean mode only; vintage default kept.",
    "gate": "G4",
-   "status": "OPEN",
-   "fix": ""
+   "status": "FIXED",
+   "fix": "Measured with the new lab mode fxspectra (a sine through each effect at five rates): DRIVE at its default folded a 2.6 kHz sine's harmonics back at -60 dBc at 48 kHz (gone at 96 kHz). Its tanh now runs at 4x (the synths' Oversampler); CRUSH bits and rate reduction stay at the song's rate (their folding is the sound); the dry path waits the same 23 samples and latency() reports them. Engine test testAuditDriveFolding (Goertzel where harmonics fold below 20 kHz): DRIVE 0.3 / 0.5 / 1.0 -> -127.6 / -100.1 / -89.6 dBc (the tanh at 48 kHz: -60.1 / -32.4 / -21.9). 2x was tried first: only 14 dB better flat out. Cost: lab rt 4.2 -> ~60 us per 128 samples. Evidence: evidence/g4_effects_drive.txt (the whole effects table)."
   },
   {
    "id": "PR-DSP-010",

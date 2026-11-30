@@ -237,3 +237,17 @@ PR-AUD-026 carried into Crafty Synth's own plugins.
 - **Next in G4:** MORPH's formant limiter (DSP-015: only on very high, boosted notes), then the effects (DSP-009
   DRIVE, DSP-013 MEGA FILTER, DSP-020 frequency shifter) with the same method.
 
+## 12. G4: the effects measured; DRIVE's tanh at 4x
+
+**IDs fixed:** PR-DSP-009. Measured: every built-in effect (table in
+[evidence/g4_effects_drive.txt](evidence/g4_effects_drive.txt)).
+
+- **Lab:** `fxspectra` runs a sine through each effect at its defaults at the five rates; the analysis is the synths'.
+- **DRIVE** folded a driven high note's harmonics back (-60 dBc at its default on a 2.6 kHz sine at 48 kHz, -22 flat
+  out). Its tanh now runs at 4x: -128 / -100 / -90 dBc at drive 0.3 / 0.5 / 1.0. CRUSH (bits, rate) stays at the
+  song's rate on purpose. It now reports 23 samples of latency (lined up by the mixer, as PHAT CRUSHER's 15); it costs
+  about 60 us per 128 samples.
+- **Next:** TAPE ECHO, VAST, ENSEMBLE and ROTARY also fall with the rate like folding (-58 to -70 dBc at 2.6 kHz); the
+  delays' and AUTO FILTER's gentle 6 dB-per-octave trend is their linear-interpolated reads and echoes arriving in
+  the window, not folding.
+

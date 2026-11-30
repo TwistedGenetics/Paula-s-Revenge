@@ -26,6 +26,11 @@ their depths, chorus / echo / reverb, envelope sweeps, unison 1, PAD's first lay
 and adds a fourth note, 108. The default patches' detune and modulation make many rows unclassifiable; with them off, the
 non-harmonic excess over the 384 kHz render is what the synth folds back. Results: [evidence/g4_oscillators_before_after.txt](evidence/g4_oscillators_before_after.txt).
 
+**Effects (G4):** `build/prv_dsp_lab fxspectra DIR` (not part of `all`: ~150 MB) runs a 0.5-amplitude sine (1046.5 and
+2637 Hz) through every built-in effect at its defaults at the five rates and writes them as spectra rows named `FX:<id>`,
+so `dsplab.py analyze` reads them unchanged: the sine's harmonics are the effect's distortion; the excess non-harmonic
+power over the 384 kHz run is folding. Results: [evidence/g4_effects_drive.txt](evidence/g4_effects_drive.txt).
+
 `spectra` writes ~90 MB of raw audio (10 tonal synths x 3 notes x 5 rates); it is not committed. Everything else is small and
 the baseline is in [evidence/lab_baseline/](evidence/lab_baseline/).
 
