@@ -151,3 +151,6 @@ not a problem at desktop speeds).
   samples apart → one). The lab gate no longer lists it as a known gap.
 - **Lab:** the rt mode also records the slowest block while every parameter is automated (CRAFTY's bank rebuilds:
   66-133 us worst, against 2667 us).
+
+**CI** (run 46334876250, commit 47f38a7): macOS and Windows green. Choppage 0.17.3 and Crafty Synth 0.22 CI green in
+their own repos.
