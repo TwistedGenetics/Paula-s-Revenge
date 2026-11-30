@@ -308,6 +308,18 @@ FIXES = {
 for r in R:
     if r["id"] in FIXES: r["status"] = "FIXED"; r["fix"] = FIXES[r["id"]]
 
+# (2026-11-30, owner decision) three DSP algorithm changes made in G4 are held on branch engineering/dsp-held, off this
+# branch, until DSP-Lab M2 is independently accepted and M3 integration evaluates them. On this branch their code is
+# back to the reference implementation; the fix text above describes the held change, measured, as it stands there
+HELD = {"NEW-007": "band-limited-step oscillators (PRV_DSP_BLEP_OSC)",
+        "PR-DSP-026": "CRAFTY through Crafty's cr_src rate converter (PRV_DSP_CRAFTY_SRC)",
+        "PR-DSP-009": "DRIVE's tanh at 4x (PRV_DSP_DRIVE_OS4)"}
+for r in R:
+    if r["id"] in HELD:
+        r["status"] = "HELD"
+        r["fix"] = ("HELD on branch engineering/dsp-held (" + HELD[r["id"]] + "; docs/engineering/DSP_HELD.md there). Not on this "
+                    "branch: the reference implementation is restored here. Measured as held: " + r["fix"])
+
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "issues.json"), "w") as f: json.dump({"snapshot": SNAP, "issues": R}, f, indent=1)
@@ -319,7 +331,7 @@ if __name__ == "__main__":
          f"Audit items: **{len(audit)}** (all 121 IDs kept). New items found while checking: **{len(R) - len(audit)}**.", "",
          "| Disposition | Count |", "|---|---|"] + [f"| {k} | {v} |" for k, v in sorted(disp.items())] + ["",
          "| Status | Count |", "|---|---|"] + [f"| {k} | {v} |" for k, v in sorted(stat.items())] + ["",
-         "Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).", "",
+         "Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).", "",
          "## Summary", "", "| ID | Title | Pri | Disposition | Gate | Status |", "|---|---|---|---|---|---|"]
     for r in R: L.append(f"| [{r['id']}](#{r['id'].lower()}) | {r['title']} | {r['priority']} | {r['disposition']} | {r['gate']} | {r['status']} |")
     L.append("")

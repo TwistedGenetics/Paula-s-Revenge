@@ -6,7 +6,6 @@
 extern "C" {
 #include "cr_inst.h"
 #include "cr_text.h"
-#include "cr_src.h"
 }
 #include <algorithm>
 #include <cmath>
@@ -126,10 +125,8 @@ struct CraftySynth::Impl
     std::vector<int> sent;
     BuiltinStateCache stateCache;   // (NEW-001)
     int presetNow = -1;
-    double outRate = 0;                                             // (44.1 kHz in, the song's rate out)
-    // (PR-DSP-026) Crafty 0.24's band-limited converter (cr_src.c: a 64-tap windowed sinc) in place of a 4-point Hermite,
-    // which let the images of bright partials fold back in band (48 kHz: a 15 kHz partial left one at 18.9 kHz, -14 dBc)
-    std::unique_ptr<cr_src_t> src = std::make_unique<cr_src_t>();
+    double outRate = 48000.0, step = 44100.0 / 48000.0, pos = 0;   // (44.1 kHz in, the song's rate out)
+    float hist[4][2] {};                                            // the last 4 frames in (cubic interpolation)
     float chunk[CR_INST_FRAMES * 2] {};
     int chunkLen = 0, chunkAt = 0;
     // (PR-AUD-026) frames still to be pulled before the next event (or the end of this block): a chunk stops there
@@ -194,7 +191,6 @@ struct CraftySynth::Impl
 CraftySynth::CraftySynth() : d (std::make_unique<Impl>())
 {
     cr_inst_init (d->inst.get());
-    d->outRate = 48000.0; cr_src_init (d->src.get(), d->outRate);   // (until prepare says the rate)
     for (const auto& q : craftyParams()) d->values.push_back (q.def);
     d->base = d->values;
     d->apply();
@@ -204,12 +200,9 @@ CraftySynth::~CraftySynth() = default;
 
 void CraftySynth::prepare (double sampleRate, int)
 {
-    const double rate = sampleRate > 0 ? sampleRate : 48000.0;
-    if (rate != d->outRate) { d->outRate = rate; cr_src_init (d->src.get(), rate); }   // (its table: 1.5 ms, on a new rate only)
+    d->outRate = sampleRate > 0 ? sampleRate : 48000.0;
+    d->step = (double) CR_INST_RATE / d->outRate;
 }
-
-// (PR-DSP-026) the converter's delay, so the player lines the other tracks up with CRAFTY
-int CraftySynth::latency() const { return (int) std::lround (cr_src_latency (d->outRate)); }
 
 void CraftySynth::noteOn (int note, int vel, int offset)   { d->events.push_back ({ offset, vel > 0 ? 0 : 1, note, vel }); }
 void CraftySynth::noteOff (int note, int offset)           { d->events.push_back ({ offset, 1, note, 0 }); }
@@ -254,15 +247,23 @@ void CraftySynth::render (float* left, float* right, int n)
         while (ev < d->events.size() && d->events[ev].offset <= i) d->handle (d->events[ev++]);
         // (PR-AUD-026) the frames this sample and the ones up to the next event (or the block's end) will pull
         const int target = ev < d->events.size() ? std::min (n, d->events[ev].offset) : n;
-        d->untilEvent = (int) (d->src->pos + d->src->step * (double) (target - i));
-        // the 44.1 kHz frames into the converter, then this sample out of it
-        for (uint32_t k = cr_src_begin (d->src.get()); k > 0; --k)
+        d->untilEvent = (int) (d->pos + d->step * (double) (target - i));
+        // step through the 44.1 kHz frames; cubic (Hermite) between the middle two of the last four
+        d->pos += d->step;
+        while (d->pos >= 1.0)
         {
-            float l, r;
-            d->pull (l, r);
-            cr_src_push (d->src.get(), l, r);
+            d->pos -= 1.0;
+            for (int k = 0; k < 3; ++k) { d->hist[k][0] = d->hist[k + 1][0]; d->hist[k][1] = d->hist[k + 1][1]; }
+            d->pull (d->hist[3][0], d->hist[3][1]);
         }
-        cr_src_out (d->src.get(), left + i, right + i);
+        const float t = (float) d->pos;
+        for (int c = 0; c < 2; ++c)
+        {
+            const float y0 = d->hist[0][c], y1 = d->hist[1][c], y2 = d->hist[2][c], y3 = d->hist[3][c];
+            const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+            const float y = ((c3 * t + c2) * t + c1) * t + y1;
+            (c == 0 ? left : right)[i] = y;
+        }
     }
     d->events.erase (d->events.begin(), d->events.begin() + (long) ev);
     for (auto& e : d->events) e.offset = std::max (0, e.offset - n);

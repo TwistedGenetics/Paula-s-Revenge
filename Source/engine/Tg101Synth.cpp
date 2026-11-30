@@ -124,14 +124,12 @@ Tg101Synth::Tg101Synth()
     const auto& ps = tg101Params();
     for (int i = 0; i < tg101::Count; ++i) p[(size_t) i] = ps[(size_t) i].def;
     base = p;
-    blepTab.build (sr);   // (until prepare says the rate)
 }
 
 void Tg101Synth::prepare (double sampleRate, int)
 {
     outSr = sampleRate > 0 ? sampleRate : 48000.0;
     sr = outSr * kOs;   // (at 4x: the screaming filter and the drive can't fold back)
-    if (blepTab.rate() != sr) blepTab.build (sr);   // (G4: a few ms, on a new rate only)
     dec.reset();
 }
 
@@ -369,28 +367,23 @@ void Tg101Synth::renderHi (float* dst, int n)
             const double dt = std::min (0.45, hz / sr);
             ph += dt;
             if (ph >= 1.0) { ph -= std::floor (ph); flip = (flip + 1) & 3; }   // (the sub's flip-flops count the cycles)
-            // (G4) the saw, the pulse and the sub band-limited through the ring (a 2-point polyBLEP before: at 4x its
-            // leftover images still folded back about 50 dB down on high notes). A pulse of width w is half a saw minus
-            // half a saw (1 - w) ahead
-            float x = blepSawAt (ph, 0.0, dt, lvSaw, ring, blepTab);
+            const float saw = sawAt (ph, dt);
+            float x = lvSaw * saw;
             if (lvPulse > 0.0f)
             {
                 float w;
                 if (pwmSrc == PwmManual) w = 0.5f + 0.45f * pwAmt;
                 else if (pwmSrc == PwmEnv) w = 0.5f + 0.45f * pwAmt * env;
                 else w = 0.5f + 0.45f * pwAmt * (0.5f + 0.5f * lfoOut);
-                w = std::clamp (w, 0.5f, 0.95f);
-                x += blepSawAt (ph, 0.0, dt, 0.5f * lvPulse, ring, blepTab) + blepSawAt (ph, 1.0 - w, dt, -0.5f * lvPulse, ring, blepTab);
+                x += lvPulse * pulseAt (ph, dt, std::clamp (w, 0.5f, 0.95f));
             }
             if (lvSub > 0.0f)
             {
                 // the sub: from the VCO's own cycles - a square an octave down, two down, or a 25% pulse two down
                 const double div = subType == SubOct1 ? 2.0 : 4.0;
                 const double sp = ((subType == SubOct1 ? (flip & 1) : flip) + ph) / div, sdt = dt / div;
-                const double sw = subType == SubPulse2 ? 0.25 : 0.5;
-                x += blepSawAt (sp, 0.0, sdt, 0.5f * lvSub, ring, blepTab) + blepSawAt (sp, 1.0 - sw, sdt, -0.5f * lvSub, ring, blepTab);
+                x += lvSub * (subType == SubPulse2 ? pulseAt (sp, sdt, 0.25) : pulseAt (sp, sdt, 0.5));
             }
-            x += ring.take();
             if (lvNoise > 0.0f) x += lvNoise * noise() * 0.8f;
 
             // ---- the VCF: its cutoff every 4 samples
@@ -424,7 +417,6 @@ void Tg101Synth::renderHi (float* dst, int n)
             out = y4 * gain * (1.0f + k * 0.2f) * 1.6f;
             if (drive > 1.0f) out = std::tanh (out * drive) / std::sqrt (drive);
         }
-        else ring.clear();   // (G4: silent - no half-finished step left for the next note; free once cleared)
         dst[i] = out * level;
     }
     events.erase (events.begin(), events.begin() + (long) ev);

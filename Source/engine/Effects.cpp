@@ -1,8 +1,6 @@
 // Paula's Revenge - mixer effects and EQ
 #include "Effects.h"
 #include "StudioFx.h"
-#include "FxKit.h"
-#include "Oversample.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -64,18 +62,7 @@ namespace
     {
     public:
         void prepare (double s) override { sr = s; reset(); }
-        void reset() override
-        {
-            hold[0] = hold[1] = 0; count = 0; lp[0] = lp[1] = 0;
-            os[0].reset(); os[1].reset();
-            for (auto& d : dry) for (auto& v : d) v = 0.0f;
-            dryAt = 0;
-        }
-        // (G4, PR-DSP-009) the DRIVE itself (tanh) runs at 4x (the synths' Oversampler): at the song's rate a driven
-        // high note folded its harmonics back (2.6 kHz at 48 kHz: -60 dBc at the default, -22 dBc flat out; 2x was
-        // not enough flat out). CRUSH (bits) and its rate reduction stay at the song's rate - their folding is the
-        // sound. The 4x filters delay the wet sound kOversamplerLatency samples: the dry waits as long, latency() says so
-        int latency() const override { return kOversamplerLatency; }
+        void reset() override { hold[0] = hold[1] = 0; count = 0; lp[0] = lp[1] = 0; }
         void process (float* L, float* R, int n, const float* p, double) override
         {
             const float gain = 1.0f + 39.0f * p[0] * p[0];
@@ -84,40 +71,31 @@ namespace
             const int every = 1 + (int) std::lround (31.0 * p[2]);
             const bool toneOn = p[3] < 0.999f;
             const double a = 1.0 - std::exp (-kTwoPi * 1000.0 * std::pow (20.0, (double) p[3]) / sr);
-            const float comp = std::min (1.0f, 1.0f / std::tanh (std::max (1.0f, gain * 0.5f)));   // keep the level roughly even
+            const float comp = 1.0f / std::tanh (std::max (1.0f, gain * 0.5f));   // keep the level roughly even
             for (int i = 0; i < n; ++i)
             {
-                const float x[2] = { L[i], R[i] };
-                float driven[2];
-                for (int c = 0; c < 2; ++c) driven[c] = os[c].process (x[c], [gain, comp] (float v) { return std::tanh (v * gain) * comp; });
                 if (count == 0)
+                {
+                    float x[2] = { L[i], R[i] };
                     for (int c = 0; c < 2; ++c)
                     {
-                        float y = driven[c];
+                        float y = std::tanh (x[c] * gain) * std::min (1.0f, comp);
                         if (bits < 16) y = std::round (y * steps) / steps;
                         hold[c] = y;
                     }
+                }
                 count = (count + 1) % every;
                 float o[2] = { hold[0], hold[1] };
                 if (toneOn) for (int c = 0; c < 2; ++c) { lp[c] += a * (o[c] - lp[c]); o[c] = (float) lp[c]; }
-                // the dry, as late as the wet
-                const int rd = (dryAt + kDry - kOversamplerLatency) % kDry;
-                float d[2];
-                for (int c = 0; c < 2; ++c) { dry[c][dryAt] = x[c]; d[c] = dry[c][rd]; }
-                dryAt = (dryAt + 1) % kDry;
-                L[i] = mixDryWet (d[0], o[0], p[4]);
-                R[i] = mixDryWet (d[1], o[1], p[4]);
+                L[i] = mixDryWet (L[i], o[0], p[4]);
+                R[i] = mixDryWet (R[i], o[1], p[4]);
             }
         }
     private:
-        static constexpr int kDry = 32;   // (> the 2x filters' delay)
         double sr = 48000;
         float hold[2] {};
         int count = 0;
         double lp[2] {};
-        Oversampler os[2];
-        float dry[2][kDry] {};
-        int dryAt = 0;
     };
 
     // ---------------------------------------------------------------- COMPRESSOR

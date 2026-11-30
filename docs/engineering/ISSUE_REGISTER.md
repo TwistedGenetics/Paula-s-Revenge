@@ -14,10 +14,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **7**.
 
 | Status | Count |
 |---|---|
-| FIXED | 53 |
+| FIXED | 50 |
+| HELD | 3 |
 | OPEN | 75 |
 
-Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
+Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
 ## Summary
 
@@ -65,7 +66,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-DSP-006](#pr-dsp-006) | Internal overload protection | M | BY-DESIGN | G4 | OPEN |
 | [PR-DSP-007](#pr-dsp-007) | ROM sample interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-008](#pr-dsp-008) | Shared oversampling | M | CONFIRMED-MEASURE | G5 | OPEN |
-| [PR-DSP-009](#pr-dsp-009) | DriveFx aliasing | H | CONFIRMED-MEASURE | G4 | FIXED |
+| [PR-DSP-009](#pr-dsp-009) | DriveFx aliasing | H | CONFIRMED-MEASURE | G4 | HELD |
 | [PR-DSP-010](#pr-dsp-010) | EQ coefficient transitions | H | CONFIRMED | G4 | OPEN |
 | [PR-DSP-011](#pr-dsp-011) | Compressor automation | M | CONFIRMED | G4 | OPEN |
 | [PR-DSP-012](#pr-dsp-012) | MegaFilter nonlinear feedback | H | CONFIRMED-MEASURE | G4 | OPEN |
@@ -82,7 +83,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-DSP-023](#pr-dsp-023) | Master limiter transparency | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-024](#pr-dsp-024) | Rave base-rate saturation | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-025](#pr-dsp-025) | MorphSynth drive | H | CONFIRMED-MEASURE | G4 | OPEN |
-| [PR-DSP-026](#pr-dsp-026) | Crafty fixed-rate SRC | H | CONFIRMED-MEASURE | G4 | FIXED |
+| [PR-DSP-026](#pr-dsp-026) | Crafty fixed-rate SRC | H | CONFIRMED-MEASURE | G4 | HELD |
 | [PR-DSP-027](#pr-dsp-027) | Helix transport PPQ | M | CONFIRMED | G3 | FIXED |
 | [PR-DSP-028](#pr-dsp-028) | Sub waveform morph | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-029](#pr-dsp-029) | Granular linear interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
@@ -150,7 +151,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [NEW-004](#new-004) | Helix's retired-table queue had two consumers | H | CONFIRMED | G2 | FIXED |
 | [NEW-005](#new-005) | CRAFTY builds wavetable banks on the audio thread | L | BY-DESIGN | G5 | OPEN |
 | [NEW-006](#new-006) | GRANULAR silent in sanitizer builds (GCC 13 miscompile) | L | CONFIRMED | G2 | FIXED |
-| [NEW-007](#new-007) | Base-rate and 4x polyBLEP oscillators fold back | H | CONFIRMED | G4 | FIXED |
+| [NEW-007](#new-007) | Base-rate and 4x polyBLEP oscillators fold back | H | CONFIRMED | G4 | HELD |
 
 ## PR-AUD-001
 
@@ -519,12 +520,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-009
 
-**DriveFx aliasing** · priority H · CONFIRMED-MEASURE · gate G4 · **FIXED**
+**DriveFx aliasing** · priority H · CONFIRMED-MEASURE · gate G4 · **HELD**
 
 - **Location (verified):** `Source/engine/Effects.cpp:74-82`
 - **Evidence:** Base-rate tanh next to intentional bit/rate reduction.
 - **Plan:** Lab; an optional clean mode only; vintage default kept.
-- **Fix:** Measured with the new lab mode fxspectra (a sine through each effect at five rates): DRIVE at its default folded a 2.6 kHz sine's harmonics back at -60 dBc at 48 kHz (gone at 96 kHz). Its tanh now runs at 4x (the synths' Oversampler); CRUSH bits and rate reduction stay at the song's rate (their folding is the sound); the dry path waits the same 23 samples and latency() reports them. Engine test testAuditDriveFolding (Goertzel where harmonics fold below 20 kHz): DRIVE 0.3 / 0.5 / 1.0 -> -127.6 / -100.1 / -89.6 dBc (the tanh at 48 kHz: -60.1 / -32.4 / -21.9). 2x was tried first: only 14 dB better flat out. Cost: lab rt 4.2 -> ~60 us per 128 samples. Evidence: evidence/g4_effects_drive.txt (the whole effects table).
+- **Fix:** HELD on branch engineering/dsp-held (DRIVE's tanh at 4x (PRV_DSP_DRIVE_OS4); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Measured with the new lab mode fxspectra (a sine through each effect at five rates): DRIVE at its default folded a 2.6 kHz sine's harmonics back at -60 dBc at 48 kHz (gone at 96 kHz). Its tanh now runs at 4x (the synths' Oversampler); CRUSH bits and rate reduction stay at the song's rate (their folding is the sound); the dry path waits the same 23 samples and latency() reports them. Engine test testAuditDriveFolding (Goertzel where harmonics fold below 20 kHz): DRIVE 0.3 / 0.5 / 1.0 -> -127.6 / -100.1 / -89.6 dBc (the tanh at 48 kHz: -60.1 / -32.4 / -21.9). 2x was tried first: only 14 dB better flat out. Cost: lab rt 4.2 -> ~60 us per 128 samples. Evidence: evidence/g4_effects_drive.txt (the whole effects table).
 
 ## PR-DSP-010
 
@@ -656,12 +657,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-026
 
-**Crafty fixed-rate SRC** · priority H · CONFIRMED-MEASURE · gate G4 · **FIXED**
+**Crafty fixed-rate SRC** · priority H · CONFIRMED-MEASURE · gate G4 · **HELD**
 
 - **Location (verified):** `Source/engine/CraftySynth.cpp:229-243`
 - **Evidence:** 44.1 kHz core, 4-point Hermite to the host rate (no band-limiting): images between 22.05 kHz and the output Nyquist.
 - **Plan:** Lab imaging measurement; polyphase SRC if significant.
-- **Fix:** Measured, then fixed upstream in Crafty Synth 0.24 (af41982, 962f748): src/host/cr_src.c, a 64-tap Kaiser-windowed sinc with 256 interpolated phases (C99, no allocation, no libc), used by Paula's CRAFTY and Crafty's own AU / VST3 (the MPC runs at 44.1 kHz). Crafty src_test (a sine, the converter vs the old Hermite): at 48 kHz the worst other component -106.7..-113 dBc for tones 1-18 kHz (Hermite: -92 / -47 / -27 / -14 / -8 dBc), level flat to 18 kHz (Hermite -3.1 dB there). Paula's lab spectra, CRAFTY default patch at 48 kHz: note 60 -42.6 -> -96.3 dBc, note 84 -35.2 -> -105.7 dBc. CRAFTY reports the converter's delay (latency() 34 at 48 kHz). CPU (lab rt): mean 13.5-15 us -> 29-41 us per 128 samples (deadline 2667 us). Evidence: evidence/crafty_src_before_after.txt.
+- **Fix:** HELD on branch engineering/dsp-held (CRAFTY through Crafty's cr_src rate converter (PRV_DSP_CRAFTY_SRC); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Measured, then fixed upstream in Crafty Synth 0.24 (af41982, 962f748): src/host/cr_src.c, a 64-tap Kaiser-windowed sinc with 256 interpolated phases (C99, no allocation, no libc), used by Paula's CRAFTY and Crafty's own AU / VST3 (the MPC runs at 44.1 kHz). Crafty src_test (a sine, the converter vs the old Hermite): at 48 kHz the worst other component -106.7..-113 dBc for tones 1-18 kHz (Hermite: -92 / -47 / -27 / -14 / -8 dBc), level flat to 18 kHz (Hermite -3.1 dB there). Paula's lab spectra, CRAFTY default patch at 48 kHz: note 60 -42.6 -> -96.3 dBc, note 84 -35.2 -> -105.7 dBc. CRAFTY reports the converter's delay (latency() 34 at 48 kHz). CPU (lab rt): mean 13.5-15 us -> 29-41 us per 128 samples (deadline 2667 us). Evidence: evidence/crafty_src_before_after.txt.
 
 ## PR-DSP-027
 
@@ -1222,9 +1223,9 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## NEW-007
 
-**Base-rate and 4x polyBLEP oscillators fold back** · priority H · CONFIRMED · gate G4 · **FIXED**
+**Base-rate and 4x polyBLEP oscillators fold back** · priority H · CONFIRMED · gate G4 · **HELD**
 
 - **Location (verified):** `Source/engine/MorphSynth.cpp, PadSynth.cpp (base rate); AcidSynth.cpp, Tg101Synth.cpp (4x)`
 - **Evidence:** Found by the G4 static-patch spectra: their saws and pulses used a 2-point polyBLEP, whose leftover images fold back; alias estimate at 48 kHz on note 84: MORPH -47 dBc, PAD -65, ACID -49 (even at 4x), TG101 -62 (-53 at note 108). A 2-point polyBLEP saw on the same high C: -40 dBc.
 - **Plan:** Use the minimum-phase band-limited step Paula's own output uses (Blep.h): a BlepRing per oscillator, phases interpolated.
-- **Fix:** Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Follow-up (found by the FM-1 port of this fix): the minimum-phase steps land about 3 samples late on average, so the saws sat off zero (mean 0.124 on a high C at 48 kHz, 0.496 two octaves up); BlepTable::meanArea() and a matching lower ramp in blepSawAt make the mean 0.00000 (testAuditBandLimited checks it); pulses and squares cancelled already. Evidence: evidence/g4_oscillators_before_after.txt.
+- **Fix:** HELD on branch engineering/dsp-held (band-limited-step oscillators (PRV_DSP_BLEP_OSC); docs/engineering/DSP_HELD.md there). Not on this branch: the reference implementation is restored here. Measured as held: Blep.h: BlepRing (a 64-tap ring of what each jump's band-limited step still lacks, phases interpolated) and blepSawAt(); MORPH and PAD (a ring per oscillator / unison copy) and ACID and TG101 (one ring at their 4x rate; ACID's sub square and TG101's sub pulse too) build a BlepTable per rate. Lab static spectra at 48 kHz, note 84: MORPH -47 -> -114 dBc, PAD -65 -> < -120, ACID -49 -> < -120, TG101 -62 -> < -120 (108: -53 -> < -120). Engine test testAuditBandLimited (a high C, filters open, Goertzel where harmonics 20-60 fold): MORPH -113, PAD -127, ACID -137, TG101 -105 dBc, all held below -90 (the old polyBLEP: -40). CPU within run-to-run noise; no allocation. Follow-up (found by the FM-1 port of this fix): the minimum-phase steps land about 3 samples late on average, so the saws sat off zero (mean 0.124 on a high C at 48 kHz, 0.496 two octaves up); BlepTable::meanArea() and a matching lower ramp in blepSawAt make the mean 0.00000 (testAuditBandLimited checks it); pulses and squares cancelled already. Evidence: evidence/g4_oscillators_before_after.txt.

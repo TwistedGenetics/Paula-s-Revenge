@@ -95,11 +95,11 @@ latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence
 
 ## Next (in order)
 
-(Updated after section 11.)
+(Updated after section 13.) Major DSP algorithm work is paused until DSP-Lab M2 is accepted and M3 begins; the three
+G4 changes are held on `engineering/dsp-held` (section 13).
 
 1. **Still open from G2:** PR-AUD-001 (field numbers from the lock report, then bound any holder it names).
-2. **G4:** MORPH's formant limiter (DSP-015); the effects' nonlinear stages (DSP-009, DSP-013, DSP-020, DSP-045,
-   DSP-052) measured the same way; HELIX's oscillator (DSP-002, upstream).
+2. Authorised features and confirmed reliability fixes as they come.
 
 ## 5. G2, part 3: plug-in MIDI and loading, Helix wavetables, the radio worker
 
@@ -251,3 +251,27 @@ PR-AUD-026 carried into Crafty Synth's own plugins.
   delays' and AUTO FILTER's gentle 6 dB-per-octave trend is their linear-interpolated reads and echoes arriving in
   the window, not folding.
 
+## 13. Three DSP changes held (engineering/dsp-held); reference implementations restored here
+
+Owner decision, 2026-11-30: the three DSP algorithm changes of G4 are held on branch `engineering/dsp-held` until
+DSP-Lab M2 is independently accepted and M3 integration evaluates them. No further major DSP algorithm changes
+until then; this branch continues with authorised features and confirmed reliability fixes only.
+
+| Held change | Register | Option on the held branch | Reference restored here |
+|---|---|---|---|
+| Band-limited-step oscillators (MORPH, PAD, ACID, TG101) | NEW-007 (status HELD) | `PRV_DSP_BLEP_OSC` | 2-point polyBLEP (`Blep.h` / `Blep.cpp` and the four synths as at `a058327`) |
+| CRAFTY through Crafty's `cr_src` | PR-DSP-026 (HELD) | `PRV_DSP_CRAFTY_SRC` | 4-point Hermite, `latency()` 0 (`CraftySynth.cpp/.h` as at `7bfa0d8`; the vendored `cr_src.c` stays in `third_party/crafty` but is not built) |
+| DRIVE's tanh at 4x | PR-DSP-009 (HELD) | `PRV_DSP_DRIVE_OS4` | tanh at the song's rate, latency 0 (`Effects.cpp` `DriveFx` as at `e844420^`) |
+
+- **This commit is the reference** the held changes are to be compared against. Its parent `2b594c2` is the base of
+  `engineering/dsp-held` (CI run 46475646630: macOS and Windows engine tests passed, including the saw DC check).
+- Kept here: everything else in the audit (reliability, real-time safety, timing, latency), the lab's static-patch
+  and `fxspectra` modes, the evidence files (they record the measurements of the held changes), and the upstream
+  Crafty Synth 0.25 / Choppage 0.17.5 code synced earlier (released upstream; their status is the owner's to decide).
+- Tests taken back with the code: `testAuditBandLimited`, `testAuditDriveFolding`, the two-rate
+  `testAuditCraftyTiming` (back to its 48 kHz form, spread <= 5), `testOnOff`'s latency allowance.
+- On the held branch each change builds on or off by itself, and all three off renders the same as this commit
+  (checked file by file on the lab's spectra: 200 synth and 250 effect renders identical; each change alone alters only
+  its own synths or effect - [evidence/dsp_held_equivalence.txt](evidence/dsp_held_equivalence.txt)). Its documentation:
+  `docs/engineering/DSP_HELD.md` there (what each does, benefits, disadvantages, files, the DSP-Lab measurements each
+  needs). Engine tests here: ALL PASSED.

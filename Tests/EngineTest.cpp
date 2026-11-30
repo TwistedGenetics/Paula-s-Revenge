@@ -1350,17 +1350,12 @@ static void testOnOff()
         {
             std::vector<float> l = a, r = a, out (256), outR (256); float* tl[1] = { l.data() }; float* tr[1] = { r.data() };
             mx.process (m, tl, tr, 1, nullptr, nullptr, out.data(), outR.data(), 256, 120);
-            // (G4: DRIVE runs at 4x and reports its 23 samples; switched off or bypassed the track keeps that delay,
-            // so the dry is compared as late as it comes out - the block before was the same signal)
-            const int lat = mx.totalLatency();
-            double d = 0;
-            for (int i = 0; i < 256; ++i) d += std::abs (out[(size_t) i] - a[(size_t) ((i - lat + 256) % 256)]);
+            double d = 0; for (int i = 0; i < 256; ++i) d += std::abs (out[(size_t) i] - a[(size_t) i]);
             return d;   // how far from the dry signal
         };
         const int slot = trackSlot (0, 0);
         const double on = run();
         mx.setAutomation (slot, kAutoOnOff, 0.0f);
-        run();   // (G4: one block for the 23 samples still on their way through DRIVE's 4x filters to pass)
         const double off = run();
         m.ch[0].inserts[0].bypass = true;
         const double bypassed = run();
@@ -8234,34 +8229,26 @@ static void testAuditSynthLatency()
 static void testAuditCraftyTiming()
 {
     std::printf ("\n== audit: CRAFTY's notes on time, wherever they fall in a block (PR-AUD-026)\n");
-    // (PR-DSP-026) at 44.1 kHz the converter is a plain delay: the first sound shows where the note landed (the core's
-    // 4-frame step). At 48 kHz its filter rings a little before an onset, by an amount that depends on the waveform's
-    // first step, so the first sound is only good to about 10 samples there (the placement is the same code)
-    for (double rate : { 44100.0, 48000.0 })
+    int lo = 1 << 30, hi = -1;
+    std::string row;
+    for (int o = 0; o < 512; o += 23)
     {
-        int lo = 1 << 30, hi = -1;
-        std::string row;
-        for (int o = 0; o < 512; o += 23)
+        CraftySynth c; c.prepare (48000, 512);
+        std::vector<float> L (512), R (512), all;
+        for (int b = 0; b < 4; ++b)
         {
-            CraftySynth c; c.prepare (rate, 512);
-            std::vector<float> L (512), R (512), all;
-            for (int b = 0; b < 4; ++b)
-            {
-                if (b == 1) c.noteOn (60, 127, o);
-                c.render (L.data(), R.data(), 512);
-                all.insert (all.end(), L.begin(), L.end());
-            }
-            int on = -1;
-            for (int i = 0; i < (int) all.size() && on < 0; ++i) if (std::abs (all[(size_t) i]) > 1.0e-4f) on = i;
-            const int late = on - (512 + o);
-            lo = std::min (lo, late); hi = std::max (hi, late);
-            row += " " + std::to_string (late);
+            if (b == 1) c.noteOn (60, 127, o);
+            c.render (L.data(), R.data(), 512);
+            all.insert (all.end(), L.begin(), L.end());
         }
-        CraftySynth probe; probe.prepare (rate, 512);
-        std::printf ("  %.1f kHz: onset after the note's offset (samples), offsets 0..511 step 23:%s\n  spread %d (lo %d, hi %d); latency() %d\n",
-                     rate / 1000, row.c_str(), hi - lo, lo, hi, probe.latency());
-        CHECK (lo >= 0 && hi - lo <= (rate == 44100.0 ? 4 : 12));   // (it used to be up to 139)
+        int on = -1;
+        for (int i = 0; i < (int) all.size() && on < 0; ++i) if (std::abs (all[(size_t) i]) > 1.0e-4f) on = i;
+        const int late = on - (512 + o);
+        lo = std::min (lo, late); hi = std::max (hi, late);
+        row += " " + std::to_string (late);
     }
+    std::printf ("  onset after the note's offset (samples), offsets 0..511 step 23:%s\n  spread %d (lo %d, hi %d)\n", row.c_str(), hi - lo, lo, hi);
+    CHECK (lo >= 0 && hi - lo <= 5);   // (the 4-frame control step: 4.35 samples at 48 kHz; it used to be up to 139)
     // the sound itself is the same however the core's chunks fall: a held chord rendered in blocks of 512 and of 37
     auto take = [] (int block)
     {
@@ -8276,146 +8263,6 @@ static void testAuditCraftyTiming()
     double diff = 0, peak = 0; for (size_t i = 0; i < a.size(); ++i) { diff = std::max (diff, (double) std::abs (a[i] - b[i])); peak = std::max (peak, (double) std::abs (a[i])); }
     std::printf ("  a 2 s chord in blocks of 512 and of 37: largest difference %.3g (peak %.3f)\n", diff, peak);
     CHECK (peak > 0.01 && diff == 0.0);
-}
-
-// (G4) the saws and pulses of MORPH, PAD, ACID and TG101 are band-limited steps (BlepRing), not a 2-point polyBLEP:
-// a held C at 1046.5 Hz, everything that moves turned off; the loudest of its folded harmonics (k = 20..60, wherever
-// they land below 20 kHz, Goertzel) against the fundamental
-static void testAuditBandLimited()
-{
-    std::printf ("\n== audit: band-limited oscillators - folded harmonics on a high C at 48 kHz (G4)\n");
-    const double sr = 48000.0, f0 = 440.0 * std::pow (2.0, (84 - 69) / 12.0);
-    auto level = [] (const std::vector<float>& x, double f, double rate)
-    {
-        // Goertzel at f over a Blackman window (amplitude)
-        const size_t n = x.size(); const double w = 2.0 * 3.14159265358979 * f / rate, c = 2.0 * std::cos (w);
-        double s1 = 0, s2 = 0, wsum = 0;
-        for (size_t i = 0; i < n; ++i)
-        {
-            const double a = 2.0 * 3.14159265358979 * (double) i / (double) (n - 1);
-            const double win = 0.42 - 0.5 * std::cos (a) + 0.08 * std::cos (2 * a);
-            wsum += win;
-            const double s0 = x[i] * win + c * s1 - s2; s2 = s1; s1 = s0;
-        }
-        return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) * 2.0 / wsum;
-    };
-    auto worstFold = [&] (const std::vector<float>& x, double f, double rate)
-    {
-        const double fund = level (x, f, rate);
-        double worst = 0;
-        for (int k = 20; k <= 60; ++k)
-        {
-            double a = std::fmod (k * f, rate); if (a > rate * 0.5) a = rate - a;   // (where harmonic k folds to)
-            if (a < 30 || a > 20000) continue;
-            const double h = a / f; if (std::abs (h - std::round (h)) * f < 40) continue;   // (on a harmonic: can't tell)
-            worst = std::max (worst, level (x, a, rate));
-        }
-        return 20.0 * std::log10 (worst / fund + 1e-12);
-    };
-    struct K { const char* key; const char* name; };
-    for (const K k : { K { kMorphKey, "MORPH" }, K { kPadKey, "PAD" }, K { kAcidKey, "ACID" }, K { kTg101Key, "TG101" } })
-    {
-        Instrument in; makeBuiltin (in, k.key);
-        auto v = builtinDefaults (k.key);
-        const auto& ps = builtinParams (k.key);
-        int layers = 0;
-        for (size_t i = 0; i < ps.size(); ++i)
-        {
-            const std::string n = ps[i].name;
-            for (auto z : { "DETUNE", "DRIFT", "NOISE", "CHORUS", "VIBRATO", "LFO", "ECHO", "REVERB", "DEPTH", "AMOUNT", "ENV MOD",
-                            "ENV", "ENV>CUT", "SWEEP", "SPREAD", "FINE", "ACCENT", "VEL>MORPH", "VEL>CUT", "RESONANCE", "RES", "EMPHASIS" })
-                if (n == z) v[i] = std::clamp (0.0f, ps[i].min, ps[i].max);
-            if (n == "LAYER" && layers++ > 0) v[i] = ps[i].min;
-            if (n == "VOICES" || n == "UNISON") v[i] = std::clamp (1.0f, ps[i].min, ps[i].max);
-            if (n == "SUSTAIN") v[i] = ps[i].max;
-            if (n == "ATTACK") v[i] = ps[i].min;
-            if (n == "CUTOFF" || n == "FREQ") v[i] = ps[i].max;   // (the filter wide open: the oscillator is what's measured)
-        }
-        writeBuiltinState (in, v);
-        auto syn = createBuiltinSynth (in, sr); syn->prepare (sr, 256); syn->update (in);
-        const int skip = (int) (sr * 0.3), len = 1 << 15;
-        std::vector<float> L ((size_t) (skip + len)), R (L.size());
-        syn->noteOn (84, 110, 0);
-        for (int a = 0; a < skip + len; a += 256) { const int n = std::min (256, skip + len - a); syn->render (L.data() + a, R.data() + a, n); }
-        std::vector<float> x (L.begin() + skip, L.end());
-        // the synth's own tuning may differ a little (octave, tune): find its fundamental near f0
-        double best = 0, fb = f0;
-        for (double f = f0 * 0.985; f <= f0 * 1.015; f += 0.25) { const double l = level (x, f, sr); if (l > best) { best = l; fb = f; } }
-        const double dbc = worstFold (x, fb, sr);
-        std::printf ("  %-6s f0 %.1f Hz: loudest folded harmonic %.1f dBc\n", k.name, fb, dbc);
-        CHECK (dbc < -90.0);
-    }
-    {   // and no DC: a band-limited saw on a high C and two octaves up averages zero (the steps land late; the ramp is
-        // lowered to match - without it the mean was 0.124 and 0.496)
-        BlepTable tab; tab.build (sr);
-        for (double f : { f0, f0 * 4.0 })
-        {
-            BlepRing ring; double ph = 0.3, sum = 0; const double dt = f / sr; const int n = 480000;
-            for (int i = 0; i < n; ++i) { ph += dt; ph -= std::floor (ph); sum += blepSawAt (ph, 0.0, dt, 1.0f, ring, tab) + ring.take(); }
-            std::printf ("  a band-limited saw at %.0f Hz: mean %.5f\n", f, sum / n);
-            CHECK (std::abs (sum / n) < 1.0e-3);
-        }
-    }
-    {   // the same measure on the old 2-point polyBLEP saw, for scale
-        std::vector<float> x (1 << 15); double ph = 0.3; const double dt = f0 / sr;
-        for (auto& y : x)
-        {
-            ph += dt; ph -= std::floor (ph);
-            double b = 0; if (ph < dt) { const double t = ph / dt; b = t + t - t * t - 1.0; } else if (ph > 1.0 - dt) { const double t = (ph - 1.0) / dt; b = t * t + t + t + 1.0; }
-            y = (float) (2.0 * ph - 1.0 - b);
-        }
-        std::printf ("  (a 2-point polyBLEP saw, the same note: %.1f dBc)\n", worstFold (x, f0, sr));
-    }
-}
-
-// (G4, PR-DSP-009) DRIVE's tanh at 4x: a 2.6 kHz sine at 48 kHz, DRIVE at the default, half and full; the loudest
-// component that isn't one of the sine's harmonics (Goertzel where harmonics 3..61 fold back below 20 kHz)
-static void testAuditDriveFolding()
-{
-    std::printf ("\n== audit: DRIVE folds less - its tanh at 4x (PR-DSP-009)\n");
-    const double sr = 48000.0, f0 = 440.0 * std::pow (2.0, (100 - 69) / 12.0);
-    auto level = [] (const std::vector<float>& x, double f, double rate)
-    {
-        const size_t n = x.size(); const double w = 2.0 * 3.14159265358979 * f / rate, c = 2.0 * std::cos (w);
-        double s1 = 0, s2 = 0, wsum = 0;
-        for (size_t i = 0; i < n; ++i)
-        {
-            const double a = 2.0 * 3.14159265358979 * (double) i / (double) (n - 1);
-            const double win = 0.42 - 0.5 * std::cos (a) + 0.08 * std::cos (2 * a);
-            wsum += win; const double s0 = x[i] * win + c * s1 - s2; s2 = s1; s1 = s0;
-        }
-        return std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) * 2.0 / wsum;
-    };
-    auto worstFold = [&] (const std::vector<float>& x)
-    {
-        const double fund = level (x, f0, sr); double worst = 0;
-        for (int k = 3; k <= 61; ++k)
-        {
-            double a = std::fmod (k * f0, sr); if (a > sr * 0.5) a = sr - a;
-            if (k * f0 < sr * 0.5 || a < 30 || a > 20000) continue;   // (only folded ones)
-            const double h = a / f0; if (std::abs (h - std::round (h)) * f0 < 40) continue;
-            worst = std::max (worst, level (x, a, sr));
-        }
-        return 20.0 * std::log10 (worst / fund + 1e-12);
-    };
-    const int skip = 12000, len = 1 << 15;
-    for (float drive : { -1.0f, 0.5f, 1.0f })
-    {
-        FxSlot slot; initFxSlot (slot, FxType::Drive);
-        if (drive >= 0.0f) slot.p[0] = drive;
-        auto fx = makeEffect (FxType::Drive); fx->prepare (sr); fx->reset();
-        std::vector<float> L ((size_t) (skip + len)), R (L.size());
-        for (size_t i = 0; i < L.size(); ++i) L[i] = R[i] = 0.5f * (float) std::sin (2.0 * 3.14159265358979 * f0 * (double) i / sr);
-        // the same tanh at the song's rate, as it was, for scale
-        std::vector<float> plain (L.begin() + skip, L.end());
-        const float gain = 1.0f + 39.0f * slot.p[0] * slot.p[0], comp = std::min (1.0f, 1.0f / std::tanh (std::max (1.0f, gain * 0.5f)));
-        for (auto& v : plain) v = std::tanh (v * gain) * comp;
-        for (int a = 0; a < skip + len; a += 256) fx->process (L.data() + a, R.data() + a, std::min (256, skip + len - a), slot.p, 125.0);
-        std::vector<float> x (L.begin() + skip, L.end());
-        const double now = worstFold (x), was = worstFold (plain);
-        std::printf ("  DRIVE %.2f: loudest folded harmonic %.1f dBc (the tanh at 48 kHz: %.1f dBc); latency %d\n", slot.p[0], now, was, fx->latency());
-        CHECK (now < was - 20.0 && now < -60.0 && fx->latency() == kOversamplerLatency);
-    }
 }
 
 // (PR-QA-005) the analysis modes' raw float output: the folder must exist and every byte must be written, or the run fails
@@ -8565,7 +8412,7 @@ int main()
         }
         return exportFailures ? 1 : 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testAuditCraftyTiming(); testAuditBandLimited(); testAuditDriveFolding(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();
@@ -8576,8 +8423,6 @@ int main()
     testAuditTimeline();
     testAuditSynthLatency();
     testAuditCraftyTiming();
-    testAuditBandLimited();
-    testAuditDriveFolding();
     testDoubleHalve();
     testScopes();
     testBreakTools();

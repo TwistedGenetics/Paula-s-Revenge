@@ -1,0 +1,27 @@
+Held DSP changes (engineering/dsp-held) - equivalence with the reference, and independence of each change
+
+Builds (Release, Linux x86-64, GCC 13.3, same machine): the held branch with the three CMake options in each
+combination, and the reference (engineering-audit with the three changes taken back out). Each build rendered:
+  PRV_LAB_STATIC=1 prv_dsp_lab spectra  - 10 tonal synths x notes 36/60/84/108 x 44.1/48/96/192/384 kHz = 200 files
+  prv_dsp_lab fxspectra                 - 25 built-in effects x 2 sines x 5 rates                     = 250 files
+and the files were compared byte for byte with the reference build's (cmp).
+
+All three off (BLEP_OSC=OFF CRAFTY_SRC=OFF DRIVE_OS4=OFF):
+  synth spectra: 200 identical, 0 different
+  effect spectra: 250 identical, 0 different
+  -> the held branch built with all three off is bit-identical to the reference on everything measured
+
+One change on at a time - the files that differ from the reference, by subject (each subject = 20 synth files or 10
+effect files: every note and rate):
+  BLEP_OSC only:   ACID, MORPH, PAD, TG101 (synths); no effect differs
+  CRAFTY_SRC only: CRAFTY; no effect differs
+  DRIVE_OS4 only:  no synth differs; DRIVE (effects)
+  -> each change touches only its own subjects and can be measured alone
+
+Tests:
+  all on  (the branch default): PRV_ONLY=audit 0 checks failed (testAuditBandLimited: MORPH -113.3, PAD -127.5,
+          ACID -136.7, TG101 -104.5 dBc; band-limited saw mean -0.00000 at 1047 and 4186 Hz; testAuditDriveFolding
+          -127.6 / -100.1 / -89.6 dBc; CRAFTY latency() 34 at 48 kHz)
+  all off: full prv_engine_test ALL PASSED (the held-change checks print that they were built off)
+  each one alone: PRV_ONLY=audit 0 checks failed
+  reference (engineering-audit): full prv_engine_test ALL PASSED

@@ -11,7 +11,6 @@
 #include "BuiltinSynths.h"
 
 #include "PluginSynth.h"
-#include "Blep.h"
 #include <array>
 #include <vector>
 
@@ -77,7 +76,6 @@ private:
   private:
     BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;
-    BlepTable blepTab;                 // (G4) the band-limited step at this rate
     static constexpr int kUni = 7, kVoices = 12;
     struct Svf { float ic1 = 0, ic2 = 0; };
     struct Layer
@@ -86,7 +84,6 @@ private:
         float env = 0; int stage = 0;  // 1 attack, 2 decay, 3 sustain, 4 release, 0 done
         int delayLeft = 0;
         std::array<double, kUni> ph {}, ph2 {};
-        std::array<BlepRing, kUni> ring {};   // (G4) each unison copy's band-limited jumps
         std::array<double, kUni> pos {};   // (SAMPLE: where each unison copy is reading)
         std::array<bool, kUni> ended {};
         std::array<double, kUni> sstep {};   // (SAMPLE: how far each copy moves a sample)

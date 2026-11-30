@@ -42,7 +42,6 @@ add_library(crafty_core STATIC
     third_party/crafty/dsp/cr_synth.c
     third_party/crafty/dsp/cr_wt.c
     third_party/crafty/host/cr_inst.c
-    third_party/crafty/host/cr_src.c
     third_party/crafty/host/cr_proto.c
     third_party/crafty/host/cr_wav.c
     third_party/crafty/host/cr_tables.c)

@@ -18,7 +18,6 @@
 
 #include "PluginSynth.h"
 #include "Oversample.h"
-#include "Blep.h"
 #include <array>
 #include <vector>
 
@@ -103,8 +102,6 @@ private:
     // the voice
     float pitch = 60, target = 60;
     double ph = 0;                       // the VCO, 0..1
-    BlepTable blepTab;                   // (G4) the band-limited step at the voice's 4x rate
-    BlepRing ring;                       // (G4) the VCO's band-limited jumps (saw, pulse, sub)
     int   flip = 0;                      // the sub's flip-flops: counts the VCO's cycles (0..3)
     float env = 0; int envStage = 0;     // 1 attack, 2 decay, 3 sustain, 4 release
     int   envStartCount = 0;
