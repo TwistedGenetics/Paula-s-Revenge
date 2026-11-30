@@ -68,3 +68,8 @@ Engine test testAuditBandLimited (the same high C, filters open, Goertzel at whe
 
 CPU (lab rt, 3 runs each, us per 128 samples): ACID 49-52 -> 49-53, TG101 61-65 -> 62-75, MORPH 232-261 -> 191-223,
 PAD 221-277 -> 255-285 (within run-to-run noise; PAD perhaps +10%). No allocation (rt alloc_steady 0).
+
+Follow-up (DC): a saw made of minimum-phase steps on a naive ramp sits off zero, because the steps land about 3 samples
+late on average: mean 0.124 on a high C at 48 kHz, 0.496 two octaves up (found by the FM-1 firmware port of this fix).
+BlepTable::meanArea() (the residuals' area averaged over phases) lowers each saw's ramp by exactly that: mean -0.00000
+at both (testAuditBandLimited). Pulses and squares (two opposite saws) cancelled already; the folding figures are unchanged.

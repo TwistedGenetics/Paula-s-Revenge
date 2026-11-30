@@ -111,5 +111,14 @@ void BlepTable::build (double sampleRate)
     for (int q = 0; q <= kPhase; ++q)
         for (int k = 0; k < kTaps; ++k)
             res[(size_t) q * (size_t) kTaps + (size_t) k] = k < len ? at (k + (double) q / kPhase) - 1.0f : 0.0f;
+    // (G4) the residual's area, averaged over the phases (what blepSawAt's ramp is lowered by)
+    double areaSum = 0;
+    for (int q = 0; q < kPhase; ++q)
+    {
+        double s = 0;
+        for (int k = 0; k < kTaps; ++k) s += 0.5 * (res[(size_t) q * (size_t) kTaps + (size_t) k] + res[(size_t) (q + 1) * (size_t) kTaps + (size_t) k]);
+        areaSum += s;
+    }
+    area = areaSum / kPhase;
 }
 } // namespace prv

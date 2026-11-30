@@ -39,10 +39,14 @@ public:
     // step(k + q / kPhase) - 1 for k = 0 .. length() - 1: what an event q/kPhase of a sample
     // before an output instant still lacks at that instant and the ones after it
     const float* residual (int q) const { return res.data() + (size_t) q * (size_t) kTaps; }
+    // (G4) the area a jump's residual adds (in samples per unit jump), averaged over where in the sample it falls: the
+    // minimum-phase step arrives about this much later than an instant jump, so a saw made of these steps on a naive
+    // ramp would sit off zero by jump x area x frequency - blepSawAt lowers its ramp by exactly that
+    double meanArea() const { return area; }
 
 private:
     std::vector<float> step, res;
-    double builtRate = 0, fc = 0;
+    double builtRate = 0, fc = 0, area = 0;
     int len = kTaps;
 };
 
@@ -184,6 +188,8 @@ inline float blepSawAt (double ph, double off, double dt, float gain, BlepRing& 
     double t = ph + off;
     t -= std::floor (t);
     if (t < dt) ring.add (tab, -2.0f * gain, t / dt);
-    return (float) (2.0 * t - 1.0) * gain;
+    // (the steps arrive meanArea() samples late on average: without this the saw sat off zero - 12 % of its level on a
+    // high C at 48 kHz, half of it two octaves up; the FM-1 port of this code found it)
+    return (float) ((2.0 * t - 1.0 + 2.0 * tab.meanArea() * dt) * gain);
 }
 } // namespace prv

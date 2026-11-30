@@ -8345,6 +8345,17 @@ static void testAuditBandLimited()
         std::printf ("  %-6s f0 %.1f Hz: loudest folded harmonic %.1f dBc\n", k.name, fb, dbc);
         CHECK (dbc < -90.0);
     }
+    {   // and no DC: a band-limited saw on a high C and two octaves up averages zero (the steps land late; the ramp is
+        // lowered to match - without it the mean was 0.124 and 0.496)
+        BlepTable tab; tab.build (sr);
+        for (double f : { f0, f0 * 4.0 })
+        {
+            BlepRing ring; double ph = 0.3, sum = 0; const double dt = f / sr; const int n = 480000;
+            for (int i = 0; i < n; ++i) { ph += dt; ph -= std::floor (ph); sum += blepSawAt (ph, 0.0, dt, 1.0f, ring, tab) + ring.take(); }
+            std::printf ("  a band-limited saw at %.0f Hz: mean %.5f\n", f, sum / n);
+            CHECK (std::abs (sum / n) < 1.0e-3);
+        }
+    }
     {   // the same measure on the old 2-point polyBLEP saw, for scale
         std::vector<float> x (1 << 15); double ph = 0.3; const double dt = f0 / sr;
         for (auto& y : x)
