@@ -95,16 +95,15 @@ latency). `ctest --test-dir build`: 10/10 pass ([evidence/ctest_g2.txt](evidence
 
 ## Next (in order)
 
-1. **G2, rest:** PR-AUD-009 (plug-in instrument MIDI buffer bound), PR-AUD-023 (async plug-in load lifetime),
-   PR-AUD-027 (Helix table loading/freeing off the audio thread), PR-SW-006 (radio worker lifetime), PR-AUD-017
-   (recorder: trace, then fix), PR-AUD-001 (lock-wait histogram under GUI stress, then bound every holder).
-   Sanitizer runs (ASan/UBSan on the engine and file tests; TSan on a stress mode) for PR-SW-005, PR-AUD-034.
-2. **Upstream (Choppage, Crafty Synth), then sync:** PR-AUD-033 (Choppage MIDI overflow), PR-DSP-043 (stutter timing),
-   PR-DSP-034 (echo read), PR-DSP-042 (slice bounds); PR-SW-007 (Crafty DFT scratch: FM-1 first), PR-DSP-039.
-3. **G3 timing/latency:** PR-AUD-012 (PhatCrusher reports 15; lab.gate then holds it - remove it from
-   `KNOWN_LATENCY_GAPS`), PR-AUD-013/025 (return and offline alignment), PR-AUD-019/022/028/DSP-027 (one musical
-   timeline for hosted plug-ins and Helix), PR-AUD-026 (Crafty event timing), PR-AUD-032 (synth latency reporting),
-   PR-AUD-020 (bus layouts), PR-AUD-024 (bounce tails).
+(Updated after section 8. Done since this list was first written: G2's plug-in MIDI, loading, Helix tables, radio
+worker; the upstream Choppage / Crafty Synth fixes; all of G3 below except AUD-021's hardening.)
+
+1. **Still open from G2:** PR-AUD-001 (field numbers from the lock report, then bound any holder it names),
+   PR-AUD-017 (recorder: trace, then fix). Sanitizer runs (ASan/UBSan on the engine and file tests; TSan on a stress
+   mode) for PR-SW-005, PR-AUD-034.
+2. **Upstream, still open:** PR-DSP-034 (Choppage echo read), PR-DSP-042 (slice bounds), PR-DSP-039 (Crafty).
+3. **G3 rest:** PR-AUD-021 (sub-block a hosted instrument's oversized render instead of truncating: no caller does
+   it today).
 4. **G4:** static-patch alias measurements for the non-classifiable rows; CRAFTY's 48 kHz imaging (DSP-026) first.
 
 ## 5. G2, part 3: plug-in MIDI and loading, Helix wavetables, the radio worker
@@ -154,3 +153,33 @@ not a problem at desktop speeds).
 
 **CI** (run 46334876250, commit 47f38a7): macOS and Windows green. Choppage 0.17.3 and Crafty Synth 0.22 CI green in
 their own repos.
+
+## 8. G3: latency and timing - returns, bounces, one song position, synth latency, CRAFTY timing, plug-in buses
+
+**IDs fixed:** PR-AUD-013, PR-AUD-024, PR-AUD-025, PR-AUD-019, PR-AUD-022, PR-AUD-028, PR-DSP-027, PR-AUD-032,
+PR-AUD-026, PR-AUD-020.
+
+- **Returns line up with the dry mix** (AUD-013): each return waits for the slowest, the dry sum waits for them; a
+  send to a late return used to come out as a second click 15 samples on
+  ([evidence/return_align_before_after.txt](evidence/return_align_before_after.txt)).
+- **Bounces** (AUD-024/025): stems with FX are lined up with the master and the whole graph's delay comes off the
+  start; the tail waits for a quiet second (cap 20 s) and the result says if it was cut; hosted plug-ins are told
+  they're rendering offline. A 700 ms echo used to be lost (0.71 s bounce → 9.81 s)
+  ([evidence/bounce_align_before_after.txt](evidence/bounce_align_before_after.txt)).
+- **One song position** (AUD-019/022/028, DSP-027): the player works out the position (beats, tempo, playing) at
+  the start of each chunk and gives it to the hosted plug-ins' play head and to every rack synth. The old play head
+  was a sample count scaled by the tempo of the moment (2 beats out after one tempo change), one block ahead, and
+  reset to 0 on every start; Helix counted its own beats and was always "playing".
+- **Synths run at 4x report their delay** (AUD-032): measured on the filters - 11 samples (ACID, TG101, DRUM), 23
+  (SUB, REESE: the DRIVE's oversampler) - so the samples on other tracks wait for them
+  ([evidence/synth_latency_before_after.txt](evidence/synth_latency_before_after.txt)). RAVE and MORPH don't oversample.
+- **CRAFTY on time** (AUD-026): the core renders only up to the next event, on its 4-frame step; onsets used to wander
+  by 119 samples across a block, now 5, with bit-identical sound and the same CPU
+  ([evidence/crafty_timing_before_after.txt](evidence/crafty_timing_before_after.txt)).
+- **Plug-in buses** (AUD-020): main buses only, stereo or mono as the plug-in accepts; a keyed compressor no longer
+  shuts on a silent sidechain, a 4-output instrument renders 2 channels, not 8
+  ([evidence/bus_layout_before_after.txt](evidence/bus_layout_before_after.txt)).
+
+**Compatibility:** no song or preset data changes. Timing moves only where it was wrong: songs with a late return,
+PHAT CRUSHER, or these synths now line up (by at most 23 samples, 0.48 ms, for the synths); CRAFTY notes are up to
+2.9 ms earlier (on time); bounces of echo tails are longer.

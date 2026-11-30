@@ -53,6 +53,7 @@ public:
     void controller (int, int, int) override {}
     void setParameter (int index, float value01) override;
     void render (float* left, float* right, int numSamples) override;
+    int  latency() const override { return kDecimatorLatency; }     // (PR-AUD-032) run at 4x: the decimator's delay
     void update (const Instrument&) override;
     void lineVolume (int cxx) override { lineVol = cxx; }
     void setValues (const std::vector<float>& v);   // (tests)

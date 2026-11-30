@@ -229,6 +229,17 @@ public:
         virtual void add (int stem, const float* left, const float* right, int numSamples) = 0;
     };
     StemTap* stemTap = nullptr;
+    // (PR-AUD-019 / -022) told at the start of every render chunk where the song is - for hosted plug-ins' play head
+    struct TransportListener
+    {
+        virtual ~TransportListener() = default;
+        virtual void chunkTransport (double ppq, double bpm, bool playing, double sampleRate) = 0;
+    };
+    TransportListener* transportListener = nullptr;
+    // (PR-AUD-025) renders only: the stems delayed so every one lines up with the master (made the first time a render
+    // taps stems - never on the audio thread, which has no stem tap)
+    struct StemAlign { DelayLine line[kMaxTracks + kReturns]; std::vector<float> l, r; };
+    std::unique_ptr<StemAlign> stemAlign;
     bool stemsBeforeMixer = false;   // bounces: the tracks before their mixer strips (no master)
     bool skipInstrumentFx = false;   // bounces: the instruments' own inserts left out
     // bounces: the range has ended - plug-in notes and looped samples are let go (one-shots ring on)

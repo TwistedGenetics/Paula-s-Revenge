@@ -98,6 +98,10 @@ public:
     int  slotLatency (int slot) const;                          // the effect's latency (0 = none / empty)
     int  trackLatency (int t) const { return t >= 0 && t < kMixTracks ? uiTrackLat[t].load (std::memory_order_relaxed) : 0; }
     int  totalLatency() const { return uiTotalLat.load (std::memory_order_relaxed); }   // everything, return and master included
+    // (PR-AUD-025) where the stems come out relative to the master: a track waits for the slowest return and the
+    // master's effects, a return for the master's effects (renders delay the stems by these so all of them line up)
+    int  trackStemOffset() const { return uiReturnLat.load (std::memory_order_relaxed) + uiMasterLat.load (std::memory_order_relaxed); }
+    int  returnStemOffset() const { return uiMasterLat.load (std::memory_order_relaxed); }
     // the returns' output (after their faders) from the last process(), for stems
     const float* returnLeft (int r) const { return sendL[r].data(); }
     const float* returnRight (int r) const { return sendR[r].data(); }
@@ -119,9 +123,12 @@ private:
     std::vector<float> sendL[kReturns], sendR[kReturns];
     DelayLine slotDelay[kTotalSlots];      // a bypassed plug-in keeps its delay
     DelayLine trackAlign[kMixTracks];
+    // (PR-AUD-013) the returns' effects can be late too: the dry mix waits for the slowest return, and each faster
+    // return for the difference, so a send comes back lined up with its source
+    DelayLine dryAlign, returnAlign[kReturns];
     int inputLat[kMixTracks] {};
     int extraDelay = 0;
-    std::atomic<int> uiTrackLat[kMixTracks] {}, uiTotalLat { 0 };
+    std::atomic<int> uiTrackLat[kMixTracks] {}, uiTotalLat { 0 }, uiReturnLat { 0 }, uiMasterLat { 0 };
 public:
     std::atomic<uint32_t> nonFiniteEvents { 0 };   // (NEW-003) blocks where NaN / Inf was caught and an effect reset (diagnostics, tests)
 private:

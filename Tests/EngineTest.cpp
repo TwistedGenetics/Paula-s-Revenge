@@ -8042,6 +8042,229 @@ static void testAuditLatency()
     CHECK (peaks == 1 && top > 0.8f);   // (one click, both tracks together - it used to be two clicks 15 samples apart)
 }
 
+// (G3) a send comes back lined up with its source when the return's effect is late (PR-AUD-013)
+static void testAuditReturnAlign()
+{
+    std::printf ("\n== audit: returns lined up with the dry mix (PR-AUD-013)\n");
+    MixerEngine mx; mx.prepare (48000);
+    MixerSettings m;
+    initFxSlot (m.ret[0].inserts[0], FxType::PhatCrusher);   // 15 samples late
+    const auto& ps = fxParams (FxType::PhatCrusher);
+    for (size_t i = 0; i < ps.size(); ++i) if (ps[i].name == "MIX") m.ret[0].inserts[0].p[i] = 0.0f;   // (a late, exact copy)
+    m.ch[0].send[0] = 1.0f;
+    mx.syncEffectsNow (m);
+    const int n = 256;
+    std::vector<float> out;
+    for (int b = 0; b < 6; ++b)
+    {
+        std::vector<float> l (n), r (n);
+        if (b == 1) l[100] = r[100] = 0.4f;
+        float* tl[1] = { l.data() }; float* tr[1] = { r.data() };
+        std::vector<float> oL (n), oR (n);
+        mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), n, 125);
+        out.insert (out.end(), oL.begin(), oL.end());
+    }
+    int peaks = 0, at = -1; float top = 0;
+    for (int i = 0; i < (int) out.size(); ++i) { if (std::abs (out[(size_t) i]) > 0.1f) ++peaks; if (std::abs (out[(size_t) i]) > top) { top = std::abs (out[(size_t) i]); at = i; } }
+    std::printf ("  mixer total latency %d; dry + return: %d sample(s) above 0.1, peak %.3f at %d\n", mx.totalLatency(), peaks, top, at);
+    CHECK (peaks == 1 && top > 0.6f);   // (one click: the dry waited for the return - it used to be two, 15 samples apart)
+    CHECK (mx.totalLatency() == 15);
+}
+
+// (G3) a bounce with FX: the tracks, a late return and a late master all line up, with the whole delay cut off the
+// start (PR-AUD-025); the tail waits for a quiet second (PR-AUD-024)
+static void testAuditBounceAlign()
+{
+    std::printf ("\n== audit: bounce with FX lined up, tail kept (PR-AUD-024 / -025)\n");
+    Song song;
+    song.numTracks = 4;
+    auto& in = song.instruments[0];
+    in.clear(); in.name = "CLICK"; in.volume = 64;
+    in.data.assign (4000, 0); in.data[1] = 30000;   // (a single click, no loop)
+    song.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
+    const auto& ps = fxParams (FxType::PhatCrusher);
+    auto dryOnly = [&] (FxSlot& sl) { initFxSlot (sl, FxType::PhatCrusher); for (size_t i = 0; i < ps.size(); ++i) if (ps[i].name == "MIX") sl.p[i] = 0.0f; };
+    dryOnly (song.mixer.ret[0].inserts[0]);      // the return: 15 samples late
+    dryOnly (song.mixer.master.inserts[0]);      // the master: 15 more
+    song.mixer.ch[0].send[0] = 1.0f;
+    BounceResult res; std::string err;
+    const bool ok = bounceRange (song, PaulaOptions {}, 48000, { 0, 0, 3, 0, 0, true }, res, nullptr, err);
+    // the clicks: groups of samples above 40 % of the loudest, more than 4 samples apart
+    float top = 0; for (float v : res.left) top = std::max (top, std::abs (v));
+    int groups = 0, firstAt = -1, last = -100;
+    for (int i = 0; i < (int) res.left.size(); ++i)
+        if (std::abs (res.left[(size_t) i]) > 0.4f * top) { if (i - last > 4) { ++groups; if (firstAt < 0) firstAt = i; } last = i; }
+    std::printf ("  ok %d (%s): %zu samples, %d click(s), the first at %d, cut short: range %d tail %d\n",
+                 (int) ok, err.c_str(), res.left.size(), groups, firstAt, (int) res.rangeCut, (int) res.tailCut);
+    CHECK (ok && groups == 1);            // (the dry and the return together: they used to come out 15 samples apart)
+    CHECK (firstAt >= 0 && firstAt < 8);  // (and the whole 30-sample delay taken off the start)
+    CHECK (! res.rangeCut && ! res.tailCut);
+
+    // an echo 700 ms after the click (DELAY, unsynced) - longer than the quarter-second gap the tail used to allow
+    Song echo = song;
+    echo.mixer = MixerSettings {};
+    auto& d = echo.mixer.ch[0].inserts[0];
+    initFxSlot (d, FxType::Delay);
+    d.p[0] = (float) (std::log (700.0) / std::log (2000.0)); d.p[1] = 0.0f; d.p[2] = 0.6f; d.p[5] = 0.5f;   // (TIME 700 ms, SYNC off, FEEDBACK, MIX)
+    BounceResult er; std::string e2;
+    CHECK (bounceRange (echo, PaulaOptions {}, 48000, { 0, 0, 3, 0, 0, true }, er, nullptr, e2));
+    double late = 0; for (size_t i = (size_t) (48000 * 0.6); i < er.left.size(); ++i) late = std::max (late, (double) std::abs (er.left[i]));
+    std::printf ("  echo bounce: %.2f s long, loudest after 0.6 s %.3f\n", er.left.size() / 48000.0, late);
+    CHECK (er.left.size() > (size_t) (48000 * 1.5) && late > 0.05);   // (the echoes are in it - it used to stop before the first)
+}
+
+// (G3) one musical timeline: instruments and the hosted plug-ins' play head get the song's own beat position at the start
+// of each chunk - continuous through a tempo change, right when starting mid-song, and "stopped" when stopped
+// (PR-AUD-019 / -022 / -028, PR-DSP-027)
+static void testAuditTimeline()
+{
+    std::printf ("\n== audit: one musical timeline (PR-AUD-019 / -022 / -028, PR-DSP-027)\n");
+    struct Spy : FakeSynth
+    {
+        std::vector<std::tuple<double, double, bool>> seen;
+        Spy (std::vector<Ev>* l, long long* c) : FakeSynth (l, c) { level = 0; }
+        void transport (double q, double b, bool pl) override { seen.emplace_back (q, b, pl); }
+    };
+    struct Listener : Player::TransportListener
+    {
+        std::vector<double> q;
+        void chunkTransport (double beats, double, bool, double) override { q.push_back (beats); }
+    };
+    Song song;
+    song.numTracks = 4;
+    auto& in = song.instruments[0];
+    in.plugin = true; in.pluginKey = "spy"; in.pluginName = "SPY";
+    song.blocks[0].at (16, 1) = { 0, 0, 0xF, 0xFA };   // tempo 125 -> 250 at line 16
+    std::vector<Ev> log; long long clk = 0;
+    Spy* spy = nullptr;
+    auto heldPlayer = std::make_unique<Player>();
+    Player& p = *heldPlayer;
+    p.setSampleRate (48000);
+    p.synths().factory = [&] (int, const Instrument&, double) { auto s = std::make_unique<Spy> (&log, &clk); spy = s.get(); return s; };
+    p.synths().syncNow (song, 48000);
+    p.synths().prepare (48000, MixerEngine::kMaxBlock);
+    p.setSong (&song);
+    Listener host; p.transportListener = &host;
+    std::vector<float> L (512), R (512);
+    p.playSong (0, 8);   // (from line 8: two beats in)
+    for (int c = 0; c < 120; ++c) p.render (L.data(), R.data(), 512);
+    CHECK (spy != nullptr && ! spy->seen.empty());
+    if (spy == nullptr || spy->seen.empty()) return;
+    // continuity: each chunk's position = the last one + that chunk's length at its tempo
+    double worstGap = 0, oldWorst = 0; bool tempoChanged = false;
+    long long samples = 0;
+    for (size_t k = 1; k < spy->seen.size(); ++k)
+    {
+        const auto [q0, b0, p0] = spy->seen[k - 1];
+        const auto [q1, b1, p1] = spy->seen[k];
+        tempoChanged = tempoChanged || b1 != b0;
+        // (a tempo change mid-chunk: the chunk's own steps give a bound of one chunk at the faster tempo)
+        worstGap = std::max (worstGap, std::abs ((q1 - q0) - b0 * 512.0 / 60.0 / 48000.0));
+        samples += 512;
+        // what the old play head said: samples since start, scaled by the tempo now
+        const double oldQ = (double) samples / 48000.0 * b1 / 60.0;
+        oldWorst = std::max (oldWorst, std::abs ((oldQ - (q1 - std::get<0> (spy->seen[0])))));
+    }
+    std::printf ("  first chunk at %.3f beats (started at line 8 = 2 beats); tempo changed %d; worst step error %.4f beats;"
+                 " the old play head was off by up to %.2f beats\n", std::get<0> (spy->seen[0]), (int) tempoChanged, worstGap, oldWorst);
+    CHECK (std::abs (std::get<0> (spy->seen[0]) - 2.0) < 1e-9);       // (it used to start at 0 whatever the start)
+    CHECK (tempoChanged && worstGap < 512.0 * (250.0 - 125.0) / 60.0 / 48000.0 + 1e-9);   // (no jump at the tempo change)
+    CHECK (std::get<2> (spy->seen.back()));
+    CHECK (host.q.size() == spy->seen.size() && host.q.back() == std::get<0> (spy->seen.back()));
+    p.stop();
+    p.render (L.data(), R.data(), 512);
+    CHECK (! std::get<2> (spy->seen.back()));                           // (stopped: Helix used to be told "playing" for ever)
+}
+
+// (G3) the synths run at 4x report the delay that brings: measured on their own filters, and the samples on the other
+// tracks wait for it (PR-AUD-032)
+static void testAuditSynthLatency()
+{
+    std::printf ("\n== audit: the 4x synths report their delay, and the other tracks line up with them (PR-AUD-032)\n");
+    // the decimator alone, an impulse where a synth starts an event (offset * kOs); the whole oversampler, an impulse in
+    int decAt = 0, osAt = 0; float top = 0;
+    {
+        Decimator d; d.reset();
+        for (int m = 0; m < 200; ++m) { float hi[kOs] {}; if (m == 100) hi[0] = 1.0f; const float y = std::abs (d.push (hi)); if (y > top) { top = y; decAt = m - 100; } }
+        Oversampler o; o.reset(); top = 0;
+        for (int m = 0; m < 200; ++m) { const float y = std::abs (o.process (m == 100 ? 1.0f : 0.0f, [] (float v) { return v; })); if (y > top) { top = y; osAt = m - 100; } }
+    }
+    AcidSynth acid; Tg101Synth tg; DrumSynth drum (false); SubSynth sub; ReeseSynth reese;
+    std::printf ("  measured: decimator %d, oversampler %d; reported: ACID %d TG101 %d DRUM %d SUB %d REESE %d\n",
+                 decAt, osAt, acid.latency(), tg.latency(), drum.latency(), sub.latency(), reese.latency());
+    CHECK (decAt == kDecimatorLatency && osAt == kOversamplerLatency);
+    CHECK (acid.latency() == decAt && tg.latency() == decAt && drum.latency() == decAt);
+    CHECK (sub.latency() == osAt && reese.latency() == osAt);
+
+    // a click on track 0; an ACID in the song (on another track): the click comes out the ACID's delay later than it
+    // does with no ACID - before, the ACID's notes were 11 samples behind the samples
+    auto clickAt = [] (bool withAcid)
+    {
+        Song song; song.numTracks = 4;
+        auto& in = song.instruments[0];
+        in.clear(); in.name = "CLICK"; in.volume = 64; in.data.assign (4000, 0); in.data[1] = 30000;
+        song.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
+        if (withAcid) { auto& a = song.instruments[1]; a.plugin = true; a.pluginKey = kAcidKey; a.pluginName = "ACID"; }
+        auto held = std::make_unique<Player>(); Player& p = *held;
+        p.setSampleRate (48000);
+        p.synths().factory = [] (int, const Instrument& i, double) -> std::unique_ptr<PluginSynth> { if (i.pluginKey == kAcidKey) return std::make_unique<AcidSynth>(); return nullptr; };
+        p.synths().syncNow (song, 48000);
+        p.synths().prepare (48000, MixerEngine::kMaxBlock);
+        p.setSong (&song);
+        p.playSong (0, 0);
+        std::vector<float> L (512), R (512);
+        for (int c = 0; c < 8; ++c)
+        {
+            p.render (L.data(), R.data(), 512);
+            for (int i = 0; i < 512; ++i) if (std::abs (L[(size_t) i]) > 0.05f) return c * 512 + i;
+        }
+        return -1;
+    };
+    const int plain = clickAt (false), lined = clickAt (true);
+    std::printf ("  the click: at %d alone, at %d with an ACID in the song (%+d)\n", plain, lined, lined - plain);
+    CHECK (plain >= 0 && lined - plain == kDecimatorLatency);
+}
+
+// (G3) CRAFTY's notes land where they were played: the offset swept across the core's old 128-frame chunk (PR-AUD-026)
+static void testAuditCraftyTiming()
+{
+    std::printf ("\n== audit: CRAFTY's notes on time, wherever they fall in a block (PR-AUD-026)\n");
+    int lo = 1 << 30, hi = -1;
+    std::string row;
+    for (int o = 0; o < 512; o += 23)
+    {
+        CraftySynth c; c.prepare (48000, 512);
+        std::vector<float> L (512), R (512), all;
+        for (int b = 0; b < 4; ++b)
+        {
+            if (b == 1) c.noteOn (60, 127, o);
+            c.render (L.data(), R.data(), 512);
+            all.insert (all.end(), L.begin(), L.end());
+        }
+        int on = -1;
+        for (int i = 0; i < (int) all.size() && on < 0; ++i) if (std::abs (all[(size_t) i]) > 1.0e-4f) on = i;
+        const int late = on - (512 + o);
+        lo = std::min (lo, late); hi = std::max (hi, late);
+        row += " " + std::to_string (late);
+    }
+    std::printf ("  onset after the note's offset (samples), offsets 0..511 step 23:%s\n  spread %d (lo %d, hi %d)\n", row.c_str(), hi - lo, lo, hi);
+    CHECK (lo >= 0 && hi - lo <= 5);   // (the 4-frame control step: 4.35 samples at 48 kHz; it used to be up to 139)
+    // the sound itself is the same however the core's chunks fall: a held chord rendered in blocks of 512 and of 37
+    auto take = [] (int block)
+    {
+        CraftySynth c; c.prepare (48000, 512);
+        c.noteOn (48, 110, 0); c.noteOn (55, 90, 0); c.noteOn (63, 100, 0);
+        std::vector<float> out, L ((size_t) block), R ((size_t) block);
+        for (int done = 0; done < 96000; done += block) { c.render (L.data(), R.data(), block); out.insert (out.end(), L.begin(), L.end()); }
+        out.resize (96000);
+        return out;
+    };
+    const auto a = take (512), b = take (37);
+    double diff = 0, peak = 0; for (size_t i = 0; i < a.size(); ++i) { diff = std::max (diff, (double) std::abs (a[i] - b[i])); peak = std::max (peak, (double) std::abs (a[i])); }
+    std::printf ("  a 2 s chord in blocks of 512 and of 37: largest difference %.3g (peak %.3f)\n", diff, peak);
+    CHECK (peak > 0.01 && diff == 0.0);
+}
+
 // (PR-QA-005) the analysis modes' raw float output: the folder must exist and every byte must be written, or the run fails
 static int exportFailures = 0;
 static const char* exportDir()
@@ -8189,12 +8412,17 @@ int main()
         }
         return exportFailures ? 1 : 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();
     testAuditNonFinite();
     testAuditLatency();
+    testAuditReturnAlign();
+    testAuditBounceAlign();
+    testAuditTimeline();
+    testAuditSynthLatency();
+    testAuditCraftyTiming();
     testDoubleHalve();
     testScopes();
     testBreakTools();

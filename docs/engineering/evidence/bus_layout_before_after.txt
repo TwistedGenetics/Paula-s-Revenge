@@ -1,0 +1,27 @@
+PR-AUD-020 - hosted plug-ins get their main buses only (Tests/ProcessorTest.cpp, mock plug-ins)
+
+BEFORE (enableAllBuses):
+== PR-AUD-020: hosted plug-ins get their main buses only
+     keyed compressor: sidechain on 1, out 0.000 / 0.000 (in 0.5 / -0.5)
+FAIL /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:254  ! m->getBus (true, 1)->isEnabled()
+FAIL /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:255  std::abs (L[100] - 0.25f) < 1e-6f && std::abs (R[100] + 0.25f) < 1e-6f
+     mono effect: 1 in, 1 out; out 1.000 / 1.000
+ok   m->getTotalNumInputChannels() == 1 && m->getTotalNumOutputChannels() == 1
+ok   std::abs (L[0] - 1.0f) < 1e-6f && std::abs (R[0] - 1.0f) < 1e-6f && std::abs (L[100]) < 1e-6f
+     multi-output instrument: 8 channels rendered, out 0.250 / -0.250
+FAIL /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:270  m->channelsRendered == 2
+ok   std::abs (L[10] - 0.25f) < 1e-6f && std::abs (R[10] + 0.25f) < 1e-6f
+== PR-SW-006: a radio directory fetch that outlives the directory
+
+AFTER (mainBusesOnly):
+== PR-AUD-020: hosted plug-ins get their main buses only
+     keyed compressor: sidechain on 0, out 0.250 / -0.250 (in 0.5 / -0.5)
+ok   ! m->getBus (true, 1)->isEnabled()
+ok   std::abs (L[100] - 0.25f) < 1e-6f && std::abs (R[100] + 0.25f) < 1e-6f
+     mono effect: 1 in, 1 out; out 1.000 / 1.000
+ok   m->getTotalNumInputChannels() == 1 && m->getTotalNumOutputChannels() == 1
+ok   std::abs (L[0] - 1.0f) < 1e-6f && std::abs (R[0] - 1.0f) < 1e-6f && std::abs (L[100]) < 1e-6f
+     multi-output instrument: 2 channels rendered, out 0.250 / -0.250
+ok   m->channelsRendered == 2
+ok   std::abs (L[10] - 0.25f) < 1e-6f && std::abs (R[10] + 0.25f) < 1e-6f
+== PR-SW-006: a radio directory fetch that outlives the directory

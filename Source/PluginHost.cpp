@@ -8,16 +8,38 @@
 
 namespace prv
 {
+namespace
+{
+// (PR-AUD-020) only the main buses: stereo where the plug-in takes it, else mono. enableAllBuses() used to switch on
+// every sidechain and extra output too - a compressor then keyed off a sidechain we only ever fed silence, and a
+// multi-output instrument rendered outputs nobody reads. Asks for each layout in turn and keeps the first it accepts
+void mainBusesOnly (juce::AudioProcessor& p, bool effect)
+{
+    p.disableNonMainBuses();
+    const auto st = juce::AudioChannelSet::stereo(), mo = juce::AudioChannelSet::mono();
+    const bool hasIn = p.getBusCount (true) > 0, hasOut = p.getBusCount (false) > 0;
+    auto tryLayout = [&] (juce::AudioChannelSet in, juce::AudioChannelSet out)
+    {
+        auto l = p.getBusesLayout();
+        // (an instrument's input, if it has one, is left off: we have nothing to feed it)
+        if (hasIn) l.inputBuses.getReference (0) = effect ? in : juce::AudioChannelSet::disabled();
+        if (hasOut) l.outputBuses.getReference (0) = out;
+        return p.checkBusesLayoutSupported (l) && p.setBusesLayout (l);
+    };
+    if (tryLayout (st, st) || tryLayout (mo, st) || tryLayout (mo, mo)) return;
+    if (! effect && hasIn && (tryLayout (st, st) || tryLayout (st, mo))) return;
+    // (none of those: an instrument that insists on its input, or an odd layout - keep what it chose, main buses on)
+    for (bool input : { true, false })
+        if (auto* bus = p.getBus (input, 0)) if (! bus->isEnabled() && (effect || ! input)) bus->enable();
+}
+}
+
 // =========================================================================== PluginEffect
 PluginEffect::PluginEffect (PluginHost& h, std::unique_ptr<juce::AudioPluginInstance> p, HostPlayHead* ph)
     : host (h), plugin (std::move (p)), playHead (ph)
 {
-    // stereo in and out where the plug-in allows it
-    plugin->enableAllBuses();
-    for (bool input : { true, false })
-        if (auto* bus = plugin->getBus (input, 0))
-            if (bus->getCurrentLayout() != juce::AudioChannelSet::stereo())
-                bus->setCurrentLayout (juce::AudioChannelSet::stereo());
+    // stereo in and out where the plug-in allows it, main buses only (PR-AUD-020)
+    mainBusesOnly (*plugin, true);
     plugin->setPlayHead (playHead);
 }
 
@@ -73,10 +95,7 @@ void PluginEffect::setParameter (int index, float v)
 PluginSynthImpl::PluginSynthImpl (PluginHost& h, std::unique_ptr<juce::AudioPluginInstance> p, HostPlayHead* ph)
     : host (h), plugin (std::move (p)), playHead (ph)
 {
-    plugin->enableAllBuses();
-    if (auto* bus = plugin->getBus (false, 0))
-        if (bus->getCurrentLayout() != juce::AudioChannelSet::stereo())
-            bus->setCurrentLayout (juce::AudioChannelSet::stereo());
+    mainBusesOnly (*plugin, false);   // (PR-AUD-020) its main output, stereo where it allows; no extra outputs
     plugin->setPlayHead (playHead);
     midi.ensureSize ((size_t) RawQueue::kCapacity * 16);   // (a full queue fits: 4 + 2 + 3 bytes an event)
 }

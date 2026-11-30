@@ -19,6 +19,7 @@ struct BounceResult
     std::vector<int> instruments;     // the instruments played in the range (0-based) that are in the audio
     std::vector<int> leftOut;         // MIDI-out instruments in the range: hardware, so not in the audio
     double secondsPerLine = 0;        // how long a line lasted at the start (the tempo and speed there)
+    bool rangeCut = false, tailCut = false;   // (PR-AUD-024) the 5-minute range or the 20 s tail limit cut it short
 };
 
 // the instruments whose notes are in the range (a note without an instrument number counts

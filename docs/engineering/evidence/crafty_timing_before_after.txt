@@ -1,0 +1,25 @@
+PR-AUD-026 - CRAFTY's notes on time (Tests/EngineTest.cpp testAuditCraftyTiming)
+
+BEFORE (the core always 128 frames ahead):
+== audit: CRAFTY's notes on time, wherever they fall in a block (PR-AUD-026)
+  onset after the note's offset (samples), offsets 0..511 step 23: 48 25 2 117 94 71 48 25 2 119 96 73 50 27 4 120 97 74 51 28 5 121 98
+  spread 119 (lo 2, hi 121)
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:8251  lo >= 0 && hi - lo <= 5
+
+
+AFTER (a chunk stops at the next event / the block's end, on the core's 4-frame control step):
+== audit: CRAFTY's notes on time, wherever they fall in a block (PR-AUD-026)
+  onset after the note's offset (samples), offsets 0..511 step 23: 5 4 2 5 3 2 5 4 2 1 4 3 2 5 4 4 2 6 4 2 5 4 4
+  spread 5 (lo 1, hi 6)
+  a 2 s chord in blocks of 512 and of 37: largest difference 0 (peak 0.490)
+
+
+Sound unchanged: chunks are always whole control steps (CR_CTRL = 4), so a held chord rendered in blocks of 512 and
+of 37 is bit-identical (largest difference 0, above).
+
+CPU (prv_dsp_lab rt, CRAFTY, 128-sample blocks at 48 kHz, 3 runs each, same machine):
+  old: mean 13.6 / 13.5 / 14.0 us, p99 29.8 / 26.8 / 33.4 us
+  new: mean 13.7 / 13.8 / 15.1 us, p99 26.0 / 26.1 / 34.8 us   (the same within run-to-run noise; deadline 2667 us)
+
+Why not <= 1 sample: the core steps its envelopes and LFOs every 4 frames; a chunk that isn't a whole number of steps
+would run them fast and change the sound. 4 frames = 91 us is the core's own resolution (the FM-1's too).

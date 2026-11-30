@@ -1,0 +1,13 @@
+== audit: bounce with FX lined up, tail kept (PR-AUD-024 / -025)
+  ok 1 (): 284 samples, 2 click(s), the first at 5, cut short: range 0 tail 0
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:8099  ok && groups == 1
+
+2 checks failed
+== audit: bounce with FX lined up, tail kept (PR-AUD-024 / -025)
+  ok 1 (): 269 samples, 1 click(s), the first at 5, cut short: range 0 tail 0
+
+0 checks failed
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:8100  firstAt >= 0 && firstAt < 8
+  echo bounce: 0.71 s long, loudest after 0.6 s 0.253
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:8113  er.left.size() > (size_t) (48000 * 1.5) && late > 0.05
+(after)   echo bounce: 9.81 s long, loudest after 0.6 s 0.253

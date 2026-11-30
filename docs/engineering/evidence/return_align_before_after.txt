@@ -1,0 +1,9 @@
+== audit: returns lined up with the dry mix (PR-AUD-013)
+  mixer total latency 15; dry + return: 2 sample(s) above 0.1, peak 0.400 at 356
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:8070  peaks == 1 && top > 0.6f
+
+1 checks failed
+== audit: returns lined up with the dry mix (PR-AUD-013)
+  mixer total latency 15; dry + return: 1 sample(s) above 0.1, peak 0.800 at 371
+
+0 checks failed

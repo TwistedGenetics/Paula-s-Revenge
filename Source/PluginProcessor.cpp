@@ -67,7 +67,10 @@ std::function<std::unique_ptr<prv::PluginSynth> (int, const prv::Instrument&, do
     return [this] (int i, const prv::Instrument& in, double sr) -> std::unique_ptr<prv::PluginSynth>
     {
         if (in.isBuiltin()) return prv::createBuiltinSynth (in, sr);
-        return in.isMidiOut() || in.isCvOut() ? nullptr : pluginHost.createSynth (i, in, sr);
+        if (in.isMidiOut() || in.isCvOut()) return nullptr;
+        auto s = pluginHost.createSynth (i, in, sr);
+        if (auto* ps = dynamic_cast<prv::PluginSynthImpl*> (s.get())) ps->setOffline (true);   // (PR-AUD-025: these are for renders)
+        return s;
     };
 }
 
@@ -107,7 +110,12 @@ void PaulaProcessor::reloadInstrumentPlugin (int i)
 
 std::function<std::unique_ptr<prv::Effect> (int, const prv::FxSlot&, double)> PaulaProcessor::pluginFactory()
 {
-    return [this] (int, const prv::FxSlot& s, double sr) { return pluginHost.create (-1, s, sr); };
+    return [this] (int, const prv::FxSlot& s, double sr)
+    {
+        auto e = pluginHost.create (-1, s, sr);
+        if (auto* pe = dynamic_cast<prv::PluginEffect*> (e.get())) pe->setOffline (true);   // (PR-AUD-025: these are for renders)
+        return e;
+    };
 }
 
 prv::PluginEffect* PaulaProcessor::pluginAt (int slot) const
@@ -505,15 +513,8 @@ void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiB
     timing.lockGot = juce::Time::getHighResolutionTicks();
     player.synths().feedInput (inL.get(), inR.get(), n);   // (GRANULAR's live recording)
 
-    // tell hosted plug-ins where the song is
-    {
-        auto& ph = pluginHost.playHead;
-        const bool playing = player.isPlaying();
-        if (playing && ! ph.playing.load()) ph.samples = 0;
-        ph.playing = playing;
-        ph.sampleRate = currentRate;
-        if (playing) ph.samples = ph.samples.load() + n;
-    }
+    // (hosted plug-ins are told where the song is by the Player, chunk by chunk: HostPlayHead::chunkTransport)
+    player.transportListener = &pluginHost.playHead;
 
     // CV out (an ES-9): the voltages go to the interface's outputs 3-16, when the song uses any
     bool cvUsed = false;

@@ -5,26 +5,37 @@
 #include "engine/Effects.h"
 #include "engine/PluginSynth.h"
 #include "engine/EventQueue.h"
+#include "engine/Player.h"
 
 namespace prv { constexpr const char* kChoppageKey = "BUILTIN:CHOPPAGE"; }   // (v1.01) CHOPPAGE: hosted like a plug-in, built in
 
 namespace prv
 {
 // The song's tempo and transport, for plug-ins (synced delays etc.)
-class HostPlayHead : public juce::AudioPlayHead
+// (PR-AUD-019 / -022) what hosted plug-ins are told about the song: the tracker's own position in beats at the start of
+// the block they're processing (Player tells it each chunk), not a sample count scaled by today's tempo - so a tempo
+// change doesn't make the beat jump, and jumps, loops and starting mid-song are where the song really is
+class HostPlayHead : public juce::AudioPlayHead, public Player::TransportListener
 {
 public:
-    std::atomic<double> bpm { 125.0 }, sampleRate { 48000.0 };
+    std::atomic<double> bpm { 125.0 }, sampleRate { 48000.0 }, ppq { 0.0 };
     std::atomic<bool> playing { false };
-    std::atomic<juce::int64> samples { 0 };
+    void chunkTransport (double beats, double beatBpm, bool isPlaying, double rate) override
+    {
+        ppq.store (beats, std::memory_order_relaxed); bpm.store (beatBpm, std::memory_order_relaxed);
+        playing.store (isPlaying, std::memory_order_relaxed); sampleRate.store (rate, std::memory_order_relaxed);
+    }
     juce::Optional<PositionInfo> getPosition() const override
     {
         PositionInfo p;
-        p.setBpm (bpm.load());
+        const double b = std::max (1.0, bpm.load()), q = ppq.load();
+        const double seconds = q * 60.0 / b;   // (at the tempo now: plug-ins go by the beat position)
+        p.setBpm (b);
         p.setIsPlaying (playing.load());
-        p.setTimeInSamples (samples.load());
-        p.setTimeInSeconds ((double) samples.load() / std::max (1.0, sampleRate.load()));
-        p.setPpqPosition ((double) samples.load() / std::max (1.0, sampleRate.load()) * bpm.load() / 60.0);
+        p.setTimeInSeconds (seconds);
+        p.setTimeInSamples ((juce::int64) std::llround (seconds * std::max (1.0, sampleRate.load())));
+        p.setPpqPosition (q);
+        p.setPpqPositionOfLastBarStart (std::floor (q / 4.0) * 4.0);
         p.setTimeSignature (juce::AudioPlayHead::TimeSignature { 4, 4 });
         return p;
     }
@@ -44,6 +55,7 @@ public:
     void setParameter (int index, float value01) override;
     int  latency() const override { return plugin->getLatencySamples(); }
     juce::AudioPluginInstance& instance() { return *plugin; }
+    void setOffline (bool on) { plugin->setNonRealtime (on); }   // (PR-AUD-025) a render, not live
     std::vector<uint8_t> state();
 
 private:
@@ -60,6 +72,7 @@ private:
 class PluginSynthImpl : public PluginSynth
 {
 public:
+    void setOffline (bool on) { plugin->setNonRealtime (on); }   // (PR-AUD-025) a render, not live
     PluginSynthImpl (PluginHost&, std::unique_ptr<juce::AudioPluginInstance>, HostPlayHead*);
     ~PluginSynthImpl() override;
     void prepare (double sampleRate, int maxBlock) override;

@@ -129,6 +129,8 @@ struct CraftySynth::Impl
     float hist[4][2] {};                                            // the last 4 frames in (cubic interpolation)
     float chunk[CR_INST_FRAMES * 2] {};
     int chunkLen = 0, chunkAt = 0;
+    // (PR-AUD-026) frames still to be pulled before the next event (or the end of this block): a chunk stops there
+    int untilEvent = (int) CR_INST_FRAMES;
     double bpm = 125.0;
     struct Ev { int offset; int kind; int a, b; };
     EventQueue<Ev> events;   // (EventQueue.h)
@@ -165,16 +167,24 @@ struct CraftySynth::Impl
         }
     }
     // the next frame in, at 44.1 kHz
+    // (PR-AUD-026) the core used to render 128 frames ahead every time, so an event changed nothing until the next chunk:
+    // notes landed up to 128 frames (2.9 ms) late, a different amount each time. A chunk now stops at the next event (or
+    // the block's end: the next block's events aren't known yet), rounded down to the core's 4-frame control step
+    // (CR_CTRL: its envelopes and LFOs step every 4 frames, so a chunk is always a whole number of steps and the sound
+    // is the same) - an event lands within 4 frames (91 us) of its place
     void pull (float& l, float& r)
     {
         if (chunkAt >= chunkLen)
         {
+            int len = (int) CR_INST_FRAMES;
+            if (untilEvent < len) len = std::max ((int) CR_CTRL, untilEvent / (int) CR_CTRL * (int) CR_CTRL);
             cr_inst_transport (inst.get(), -1.0, (float) bpm, 1);
-            cr_inst_render (inst.get(), chunk, CR_INST_FRAMES);
-            chunkLen = (int) CR_INST_FRAMES; chunkAt = 0;
+            cr_inst_render (inst.get(), chunk, (uint32_t) len);
+            chunkLen = len; chunkAt = 0;
         }
         l = chunk[chunkAt * 2]; r = chunk[chunkAt * 2 + 1];
         ++chunkAt;
+        --untilEvent;
     }
 };
 
@@ -235,6 +245,9 @@ void CraftySynth::render (float* left, float* right, int n)
     for (int i = 0; i < n; ++i)
     {
         while (ev < d->events.size() && d->events[ev].offset <= i) d->handle (d->events[ev++]);
+        // (PR-AUD-026) the frames this sample and the ones up to the next event (or the block's end) will pull
+        const int target = ev < d->events.size() ? std::min (n, d->events[ev].offset) : n;
+        d->untilEvent = (int) (d->pos + d->step * (double) (target - i));
         // step through the 44.1 kHz frames; cubic (Hermite) between the middle two of the last four
         d->pos += d->step;
         while (d->pos >= 1.0)

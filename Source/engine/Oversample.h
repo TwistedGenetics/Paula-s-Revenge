@@ -4,7 +4,7 @@
 //
 // Decimator: takes kOs samples at the high rate, gives one at the output rate (a 96-tap Kaiser low-pass at the output
 // rate's half). Oversampler: one sample in, the stage run on 4 (the same filter as the interpolator), one sample out.
-// About half a millisecond of delay (23 samples), the same every time (nothing to line up: these stages sit in a synth's one signal path).
+// About half a millisecond of delay (23 samples), the same every time; (PR-AUD-032) each synth reports it as its latency().
 #pragma once
 
 #include <array>
@@ -45,6 +45,15 @@ struct OsFilter
 };
 inline const std::array<float, OsFilter::kTaps> kOsFilterTaps = OsFilter::design();
 inline const std::array<float, OsFilter::kTaps>& OsFilter::taps() { return kOsFilterTaps; }
+
+// (PR-AUD-032) the delay each adds, in output samples, measured (Tests/EngineTest.cpp testAuditSynthLatency): the 96-tap
+// filter is linear phase, (96 - 1) / 2 = 47.5 samples at the high rate. A synth run at 4x starts an event on the first
+// of its 4 high-rate samples (offset * kOs) and each output is pushed with the newest of the 4, so a Decimator alone is
+// (47.5 - 3) / 4 = 11.125 output samples late (11); an Oversampler (the interpolator, then the decimator) is 23 (its
+// impulse comes back exactly 23 samples on). What a synth reports as its latency(), so the player lines the other
+// tracks up with it
+constexpr int kDecimatorLatency   = (int) ((((OsFilter::kTaps - 1) * 0.5) - (kOs - 1)) / kOs + 0.5);   // 11
+constexpr int kOversamplerLatency = 23;
 
 class Decimator
 {

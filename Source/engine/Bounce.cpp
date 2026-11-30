@@ -167,22 +167,29 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
     p.playSong (0, 0);
     const auto maxRange = (size_t) (sampleRate * 60.0 * 5.0);   // (5 minutes is plenty)
     while (p.isPlaying() && p.uiSeqPos.load() == 0 && p.songWraps.load() == 0 && out.left.size() < maxRange) renderBlock();
+    out.rangeCut = out.left.size() >= maxRange;
     p.releaseForTail();
-    const float quiet = std::pow (10.0f, -80.0f / 20.0f);
+    // (PR-AUD-024) the tail: until everything has been quiet (below -90 dB) for a whole second, at most 20 s - as the
+    // song render does. It used to stop after a quarter of a second below -80 dB, cutting off echoes with longer gaps
+    const float quiet = std::pow (10.0f, -90.0f / 20.0f);
     size_t tailDone = 0, silent = 0;
-    while (silent < (size_t) (sampleRate * 0.25) && tailDone < (size_t) (sampleRate * 10.0) && p.isPlaying())
+    const size_t tailMax = (size_t) (sampleRate * 20.0);
+    while (silent < (size_t) sampleRate && tailDone < tailMax && p.isPlaying())
     {
         silent = renderBlock() < quiet ? silent + (size_t) block : 0;
         tailDone += (size_t) block;
     }
+    out.tailCut = tailDone >= tailMax && silent < (size_t) sampleRate;
     p.stemTap = nullptr;
     // cut the quiet end (keeping a few ms), and the plug-in instruments' delay at the start
     size_t end = out.left.size();
     while (end > 0 && std::abs (out.left[end - 1]) < quiet && std::abs (out.right[end - 1]) < quiet) --end;
     end = std::min (out.left.size(), end + (size_t) (sampleRate * 0.005));
     // dry: the plug-in instruments' delay on those tracks; with FX: the tracks are lined up with the slowest
+    // (PR-AUD-025) with FX the stems are lined up with the master (Player::stemAlign), so the whole mixer's delay -
+    // returns and master included - comes off the start; dry, the plug-in instruments' delay on those tracks
     int lead = 0;
-    if (r.withFx) for (int t = 0; t < std::clamp (s.numTracks, 1, kMaxTracks); ++t) lead = std::max (lead, p.mixer().trackLatency (t));
+    if (r.withFx) lead = p.latencySamples();
     else for (int t = r.track0; t <= r.track1; ++t) lead = std::max (lead, p.mixer().trackLatency (t));
     const size_t from = std::min ((size_t) lead, end);
     out.left.assign (out.left.begin() + (long) from, out.left.begin() + (long) end);

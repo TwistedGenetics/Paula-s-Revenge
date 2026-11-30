@@ -63,6 +63,7 @@ public:
     void controller (int, int, int) override {}
     void setParameter (int index, float value01) override;
     void render (float* left, float* right, int numSamples) override;
+    int  latency() const override { return kOversamplerLatency; }   // (PR-AUD-032) the DRIVE at 4x, always: its delay
     void update (const Instrument&) override;
     void updateSong (const Song& s) override { songBpm = (double) s.tempo * 6.0 / std::max (1, s.speed); }
     void setValues (const std::vector<float>& v);   // (tests)

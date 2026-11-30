@@ -25,6 +25,8 @@ MixerEngine::MixerEngine()
     for (int i = 0; i < kMixerSlots; ++i) slotDelay[i].setMax (kMaxSlotDelay);   // (instrument inserts: no delay kept)
     for (int i = kExtraTrackSlots; i < kTotalSlots; ++i) slotDelay[i].setMax (kMaxSlotDelay);   // (tracks 9-16)
     for (auto& d : trackAlign) d.setMax (kMaxTrackDelay);
+    dryAlign.setMax (kMaxTrackDelay);
+    for (auto& d : returnAlign) d.setMax (kMaxTrackDelay);
 }
 
 int MixerEngine::slotLatency (int slot) const
@@ -74,6 +76,8 @@ void MixerEngine::reset()
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& e : eq) e.reset();
     for (auto& f : fx) if (f) f->reset();
+    dryAlign.clear();
+    for (auto& d : returnAlign) d.clear();
 }
 
 std::vector<MixerEngine::Pending> MixerEngine::plan (const MixerSettings& m, bool reloadAll) const
@@ -218,15 +222,22 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         maxLat = std::max (maxLat, lat[t]);
         uiTrackLat[t].store (lat[t], std::memory_order_relaxed);
     }
+    int retLat[kReturns] {}, retMax = 0;
     {
         int after = 0;   // the slowest return, plus the master's inserts
         for (int r = 0; r < kReturns; ++r)
         {
             int rl = 0;
             for (int k = 0; k < kInserts; ++k) if (m.ret[r].inserts[k].type != FxType::None && slotReady (m.ret[r].inserts[k], returnSlot (r, k))) rl += slotLatency (returnSlot (r, k));
+            retLat[r] = rl;
             after = std::max (after, rl);
         }
-        for (int k = 0; k < kInserts; ++k) if (m.master.inserts[k].type != FxType::None && slotReady (m.master.inserts[k], masterSlot (k))) after += slotLatency (masterSlot (k));
+        retMax = after;
+        int ml = 0;
+        for (int k = 0; k < kInserts; ++k) if (m.master.inserts[k].type != FxType::None && slotReady (m.master.inserts[k], masterSlot (k))) ml += slotLatency (masterSlot (k));
+        after += ml;
+        uiReturnLat.store (retMax, std::memory_order_relaxed);
+        uiMasterLat.store (ml, std::memory_order_relaxed);
         uiTotalLat.store (std::min (maxLat + extraDelay, kMaxTrackDelay) + after, std::memory_order_relaxed);
     }
 
@@ -325,12 +336,16 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         peakInto (trackPeak[t], L, R, n);
     }
 
+    // (PR-AUD-013) the dry mix (and what comes in from outside the mixer) waits for the slowest return
+    if (exL != nullptr) for (int i = 0; i < n; ++i) { outL[i] += exL[i]; outR[i] += exR[i]; }
+    dryAlign.process (outL, outR, n, retMax);
     for (int r = 0; r < kReturns; ++r)
     {
         const auto& rs = m.ret[r];
         float* L = sendL[r].data();
         float* R = sendR[r].data();
         runInserts (rs.inserts, returnSlot (r, 0), L, R, n, bpm);
+        returnAlign[r].process (L, R, n, retMax - retLat[r]);   // (a faster return waits for the slowest)
         const float g = rs.mute ? 0.0f : dbToGain (rs.volumeDb);
         const float pan = (std::clamp (rs.pan, 0, 255) - 128) / 127.0f;   // balance
         const float gl = g * std::min (1.0f, 1.0f - pan), gr = g * std::min (1.0f, 1.0f + pan);
@@ -338,7 +353,6 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         peakInto (returnPeak[r], L, R, n);
     }
 
-    if (exL != nullptr) for (int i = 0; i < n; ++i) { outL[i] += exL[i]; outR[i] += exR[i]; }
     runInserts (m.master.inserts, masterSlot (0), outL, outR, n, bpm);
     const float g = dbToGain (m.master.volumeDb);
     for (int i = 0; i < n; ++i) { outL[i] *= g; outR[i] *= g; }

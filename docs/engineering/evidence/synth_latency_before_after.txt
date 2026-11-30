@@ -1,0 +1,17 @@
+PR-AUD-032 - the synths run at 4x report the delay their filters add (Tests/EngineTest.cpp testAuditSynthLatency)
+
+Measured on the filters themselves (impulse in, peak out, output samples):
+  Decimator, impulse where a synth starts an event (offset * kOs) ......... 11  (centroid 11.125)
+  Oversampler (interpolator + decimator, identity stage) .................. 23  (centroid 23.000)
+  (other phases of the decimator: 11 / 11 / 12 / 12; events always start on phase 0)
+
+latency() reported            before   after
+  ACID / TG101 / DRUM (909, 808)   0       11   (Decimator: the whole synth runs at 4x)
+  SUB / REESE                      0       23   (Oversampler: the DRIVE, always at 4x)
+
+End to end: a click sample on track 0, an ACID in the song on another track
+  before: the click at sample 5 with or without the ACID - the ACID's notes came out 11 samples (0.23 ms) behind it
+  after:  the click at 5 alone, at 16 with the ACID (+11): the samples wait for the ACID, so the two line up
+
+Vintage character: nothing in any synth's sound changes; only when the other tracks play relative to it (by at most
+23 samples, 0.48 ms, and only in songs that use these synths). A bounce takes the delay off the start (Bounce.cpp lead).

@@ -99,6 +99,7 @@ public:
     void controller (int, int, int) override {}
     void setParameter (int index, float value01) override;
     void render (float* left, float* right, int numSamples) override;
+    int  latency() const override { return kOversamplerLatency; }   // (PR-AUD-032) the DRIVE at 4x, always: its delay
     void update (const Instrument&) override;
     void setValues (const std::vector<float>& v);   // (tests)
     float pitchNow() const { return voices[0].pitch; }   // (tests) the first voice's pitch, in semitones (MIDI)

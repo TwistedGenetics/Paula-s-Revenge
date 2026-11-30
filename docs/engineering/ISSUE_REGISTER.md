@@ -15,8 +15,8 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **5**.
 
 | Status | Count |
 |---|---|
-| FIXED | 32 |
-| OPEN | 94 |
+| FIXED | 42 |
+| OPEN | 84 |
 
 Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -36,26 +36,26 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-AUD-010](#pr-aud-010) | Shared MIDI infrastructure | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-011](#pr-aud-011) | Studio FIR shift-register cost | M | CONFIRMED-MEASURE | G5 | OPEN |
 | [PR-AUD-012](#pr-aud-012) | PhatCrusher latency reporting | H | CONFIRMED | G3 | FIXED |
-| [PR-AUD-013](#pr-aud-013) | Return-bus compensation | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-013](#pr-aud-013) | Return-bus compensation | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-014](#pr-aud-014) | Future-block MIDI events | H | NOT-REPRODUCED | G3 | OPEN |
 | [PR-AUD-015](#pr-aud-015) | Final numerical containment | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-016](#pr-aud-016) | Serialization under lock | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-017](#pr-aud-017) | Recorder lifecycle allocation | H | NEEDS-RUNTIME | G2 | OPEN |
 | [PR-AUD-018](#pr-aud-018) | Project replacement lock | H | CONFIRMED | G2 | FIXED |
-| [PR-AUD-019](#pr-aud-019) | PPQ tempo error | H | CONFIRMED | G3 | OPEN |
-| [PR-AUD-020](#pr-aud-020) | Plugin bus negotiation | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-019](#pr-aud-019) | PPQ tempo error | H | CONFIRMED | G3 | FIXED |
+| [PR-AUD-020](#pr-aud-020) | Plugin bus negotiation | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-021](#pr-aud-021) | Oversized plugin instrument block | H | NOT-REPRODUCED | G3 | OPEN |
-| [PR-AUD-022](#pr-aud-022) | Hosted transport block offset | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-022](#pr-aud-022) | Hosted transport block offset | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-023](#pr-aud-023) | Async plugin load lifetime | H | CONFIRMED | G2 | FIXED |
-| [PR-AUD-024](#pr-aud-024) | Bounce tail truncation | M | CONFIRMED | G3 | OPEN |
-| [PR-AUD-025](#pr-aud-025) | Offline latency alignment | H | PARTIAL | G3 | OPEN |
-| [PR-AUD-026](#pr-aud-026) | Crafty buffered event latency | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-024](#pr-aud-024) | Bounce tail truncation | M | CONFIRMED | G3 | FIXED |
+| [PR-AUD-025](#pr-aud-025) | Offline latency alignment | H | PARTIAL | G3 | FIXED |
+| [PR-AUD-026](#pr-aud-026) | Crafty buffered event latency | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-027](#pr-aud-027) | Helix wavetable lifecycle | H | CONFIRMED | G2 | FIXED |
-| [PR-AUD-028](#pr-aud-028) | Helix playing flag | M | CONFIRMED | G3 | OPEN |
+| [PR-AUD-028](#pr-aud-028) | Helix playing flag | M | CONFIRMED | G3 | FIXED |
 | [PR-AUD-029](#pr-aud-029) | Granular static scale vectors | M | CONFIRMED | G2 | FIXED |
 | [PR-AUD-030](#pr-aud-030) | Drum event ordering | H | NOT-REPRODUCED | G2 | FIXED |
 | [PR-AUD-031](#pr-aud-031) | Drum panic timing | H | CONFIRMED | G3 | FIXED |
-| [PR-AUD-032](#pr-aud-032) | Drum decimator latency | H | CONFIRMED | G3 | OPEN |
+| [PR-AUD-032](#pr-aud-032) | Drum decimator latency | H | CONFIRMED | G3 | FIXED |
 | [PR-AUD-033](#pr-aud-033) | Choppage MIDI overflow | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-034](#pr-aud-034) | Choppage concurrent session access | H | NEEDS-RUNTIME | G2 | OPEN |
 | [PR-DSP-001](#pr-dsp-001) | Oversampling filter quality | H | CONFIRMED-MEASURE | G4 | OPEN |
@@ -84,7 +84,7 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 | [PR-DSP-024](#pr-dsp-024) | Rave base-rate saturation | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-025](#pr-dsp-025) | MorphSynth drive | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-026](#pr-dsp-026) | Crafty fixed-rate SRC | H | CONFIRMED-MEASURE | G4 | OPEN |
-| [PR-DSP-027](#pr-dsp-027) | Helix transport PPQ | M | CONFIRMED | G3 | OPEN |
+| [PR-DSP-027](#pr-dsp-027) | Helix transport PPQ | M | CONFIRMED | G3 | FIXED |
 | [PR-DSP-028](#pr-dsp-028) | Sub waveform morph | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-029](#pr-dsp-029) | Granular linear interpolation | H | CONFIRMED-MEASURE | G4 | OPEN |
 | [PR-DSP-030](#pr-dsp-030) | TG101 post-decimation protection | H | CONFIRMED-MEASURE | G4 | OPEN |
@@ -257,11 +257,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-013
 
-**Return-bus compensation** · priority H · CONFIRMED · gate G3 · **OPEN**
+**Return-bus compensation** · priority H · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/Mixer.cpp:213-221 (latency computed) and 319-333 (returns summed)`
 - **Evidence:** Return-insert latency is computed into uiTotalLat but the returns are added to the master without delaying the dry tracks (or each other). Built-in return FX with latency (PhatCrusher, plug-ins) arrive late vs the dry.
 - **Plan:** Delay each return to the slowest return, and the dry sum to match (or delay sends pre-return by the difference). Distinguish musical delay (delay FX time) from processing latency. Lab: mock latent return, null test.
+- **Fix:** Mixer: every return is delayed (returnAlign) up to the slowest return, and the dry sum waits for that too (dryAlign), so sends and dry come out together; MixerEngine::totalLatency() includes the returns. Engine `audit` test testAuditReturnAlign: a track sent at 1.0 to a return with PHAT CRUSHER (dry only) - before: two clicks 15 samples apart (peak 0.4); after: one click, total latency 15. Evidence: evidence/return_align_before_after.txt.
 
 ## PR-AUD-014
 
@@ -308,19 +309,21 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-019
 
-**PPQ tempo error** · priority H · CONFIRMED · gate G3 · **OPEN**
+**PPQ tempo error** · priority H · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/PluginHost.h:24 HostPlayHead::getPosition`
 - **Evidence:** ppq = samples / rate * current bpm / 60: after a tempo change the whole history is rescaled, so hosted plug-ins see the beat position jump (synced LFOs/delays glitch).
 - **Plan:** Integrate PPQ: accumulate ppq += n/rate*bpm/60 per block on the audio thread (as Helix already does), reset on seek/start from the tracker's song position. Test: 120->180 BPM, the reported PPQ is continuous.
+- **Fix:** One musical timeline: Player computes the song position (ppq from the sequence position, the beat tempo) at the start of every 512-sample chunk and hands it to a TransportListener (the plug-in host's play head) and to each rack synth (PluginSynth::transport). HostPlayHead reports that ppq, the bar start, seconds and samples from it - no more sample count scaled by today's tempo. ProcessorTest: chunkTransport(6.5 beats, 120, playing, 48 kHz) -> ppq 6.5, bar 4.0, 156000 samples; stop -> not playing. Engine test testAuditTimeline: started at line 8 the first chunk is at 2.000 beats (old: 0); across a tempo change F FA the worst step error is 0 (the old play head was off by up to 2 beats).
 
 ## PR-AUD-020
 
-**Plugin bus negotiation** · priority H · CONFIRMED · gate G3 · **OPEN**
+**Plugin bus negotiation** · priority H · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/PluginHost.cpp:13-19 PluginEffect ctor, 70-74 PluginSynthImpl`
 - **Evidence:** enableAllBuses() turns on sidechain/aux buses, then only channels 0-1 are fed/read; the sidechain input gets silence. A compressor that switches to its external key when that bus is enabled then never compresses; multi-output synths spend CPU on discarded outputs.
 - **Plan:** Enable only the main buses (stereo, mono fallback), leave aux/sidechain disabled unless routed; test mono/stereo/sidechain layouts with mock processors.
+- **Fix:** PluginEffect / PluginSynthImpl call mainBusesOnly(): disableNonMainBuses(), then the first layout the plug-in accepts of stereo/stereo, mono/stereo, mono/mono (an instrument's input left off); enableAllBuses() is gone. ProcessorTest with mock plug-ins - a compressor that keys off its sidechain when that bus is on: before sidechain on, output 0.000 (shut); after sidechain off, 0.250 (its internal key). A mono-only effect: 1 in, 1 out, both sides fed. A 4-output instrument: before 8 channels rendered, after 2. Evidence: evidence/bus_layout_before_after.txt.
 
 ## PR-AUD-021
 
@@ -332,11 +335,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-022
 
-**Hosted transport block offset** · priority H · CONFIRMED · gate G3 · **OPEN**
+**Hosted transport block offset** · priority H · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/PluginProcessor.cpp:485-491`
 - **Evidence:** samples is incremented by n BEFORE rendering, so plug-ins see the END of the block as its start (one block ahead), and it resets to 0 on every start rather than following the song position (pattern jumps, loops, starting mid-song).
 - **Plan:** Set the playhead at the block start from the tracker's own position (song time), advance after the block; covered together with AUD-019.
+- **Fix:** With AUD-019: the position is the start of the chunk being rendered (it was the end - samples added before rendering) and it follows the song (start mid-song, pattern jumps, loops) instead of resetting to 0. Test testAuditTimeline (first chunk at the start position; continuity across chunks).
 
 ## PR-AUD-023
 
@@ -349,27 +353,30 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-024
 
-**Bounce tail truncation** · priority M · CONFIRMED · gate G3 · **OPEN**
+**Bounce tail truncation** · priority M · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/Bounce.cpp:166-174`
 - **Evidence:** 5-minute cap, 10 s tail cap, and the tail stops after 250 ms below -80 dBFS - a dotted-quarter echo at slow tempos has >250 ms gaps and gets cut. The cap is hit silently.
 - **Plan:** Tail ends after max(250 ms, longest delay time in use + 100 ms) of silence; report when the 5-minute/10 s caps cut the render. Test: sparse echo with 600 ms gaps survives.
+- **Fix:** Bounce tail: rendering stops after a full second below -90 dB (was a quarter second), capped at 20 s; BounceResult.rangeCut / tailCut say when a bounce was cut short. Test testAuditBounceAlign: a 700 ms unsynced DELAY echo - before the bounce ended at 0.71 s (echo lost), after 9.81 s with the echo and its repeats. Evidence: evidence/bounce_align_before_after.txt.
 
 ## PR-AUD-025
 
-**Offline latency alignment** · priority H · PARTIAL · gate G3 · **OPEN**
+**Offline latency alignment** · priority H · PARTIAL · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/Bounce.cpp:183-188`
 - **Evidence:** The lead trim uses track latency only (returns/master inserts not included - follows from AUD-013); hosted plug-ins are not told they are rendering offline (setNonRealtime).
 - **Plan:** After AUD-013, trim by the full graph latency; call setNonRealtime(true) on hosted plug-ins during bounces. Test: live vs offline null.
+- **Fix:** Stems from a bounce with FX are each delayed (Player::stemAlign, allocated only for offline renders) so they line up with the master: tracks by returns + master latency, returns by master latency; the lead trim is the whole graph's latency (Player::latencySamples); hosted plug-ins are told setNonRealtime(true) in the offline factories. Test testAuditBounceAlign: a click through a late return and a late master - before: two clicks; after: one, first at sample 5 with the 30-sample delay trimmed. Evidence: evidence/bounce_align_before_after.txt.
 
 ## PR-AUD-026
 
-**Crafty buffered event latency** · priority H · CONFIRMED · gate G3 · **OPEN**
+**Crafty buffered event latency** · priority H · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/CraftySynth.cpp:164-173 pull, 225-246 render`
 - **Evidence:** The core renders 128-frame chunks ahead (CR_INST_FRAMES); an event handled at output sample i only affects the next chunk pulled, so notes land up to 128 frames (2.9 ms) late with jitter, plus the 4-point interpolator's delay.
 - **Plan:** Render the core in sub-chunks split at event positions (map output offset -> 44.1 kHz frame), or report a fixed latency and delay consistently. Test: note offsets swept across a chunk; onset error <= 1 sample.
+- **Fix:** CraftySynth::pull renders the core only up to the next event (or the block's end), rounded down to its 4-frame control step (CR_CTRL), instead of always 128 frames ahead. Test testAuditCraftyTiming (offsets swept 0..511): onset after the offset was 2..121 samples before (spread 119), 1..6 after (spread 5 - the core's own 4-frame resolution, so the register's <= 1 sample target isn't reachable without running its envelopes fast). A 2 s chord rendered in blocks of 512 and 37 is bit-identical (sound unchanged). CPU (lab rt): mean 13.5-14.0 us before, 13.7-15.1 after - within noise. Evidence: evidence/crafty_timing_before_after.txt.
 
 ## PR-AUD-027
 
@@ -382,11 +389,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-028
 
-**Helix playing flag** · priority M · CONFIRMED · gate G3 · **OPEN**
+**Helix playing flag** · priority M · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/HelixSynth.cpp:222`
 - **Evidence:** transport.playing = true forever; stop/start are never passed, so synced modulation free-runs.
 - **Plan:** Pass the tracker's transport (with AUD-019/DSP-027).
+- **Fix:** HelixSynth::transport sets the engine's playing flag from the song's transport (was true for ever). Test testAuditTimeline: after stop the synth is told playing = false.
 
 ## PR-AUD-029
 
@@ -417,11 +425,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-AUD-032
 
-**Drum decimator latency** · priority H · CONFIRMED · gate G3 · **OPEN**
+**Drum decimator latency** · priority H · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/DrumSynth (and Acid, Tg101, Reese, Rave, Morph oversampled paths)`
 - **Evidence:** No built-in synth or effect overrides latency() (only plug-ins do). The 4x decimator delays these synths by ~11.9 output samples (47.5 high-rate samples of a 96-tap FIR) and Oversampler stages by ~24 - drums vs samples on another track are offset by ~0.25-0.5 ms.
 - **Plan:** Lab measures each synth's onset delay; report it through latency() so the existing instrument alignment (alignInstruments) lines them up. Compatibility: shifts timing by < 0.5 ms; documented.
+- **Fix:** Measured on the filters (testAuditSynthLatency): the Decimator delays a synth event by 11 output samples (events start on phase 0: (47.5 - 3) / 4 = 11.125), the Oversampler round trip by 23. ACID, TG101 and DRUM (all 4x through a Decimator) report latency() 11; SUB and REESE (the DRIVE always through an Oversampler) report 23 - constants kDecimatorLatency / kOversamplerLatency in Oversample.h, checked against the measurement. RAVE and MORPH do not oversample (checked), so nothing to report. End to end: a click sample with an ACID in the song came out at sample 5 before (the ACID 11 behind it), at 16 after (+11: lined up). Sound unchanged; only the other tracks' timing moves (<= 0.48 ms, only in songs using these synths). Evidence: evidence/synth_latency_before_after.txt.
 
 ## PR-AUD-033
 
@@ -650,11 +659,12 @@ Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pa
 
 ## PR-DSP-027
 
-**Helix transport PPQ** · priority M · CONFIRMED · gate G3 · **OPEN**
+**Helix transport PPQ** · priority M · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/HelixSynth.cpp:341`
 - **Evidence:** Own accumulated PPQ, never reset by tracker seeks.
 - **Plan:** With AUD-019/022/028.
+- **Fix:** Helix gets the song's ppq every chunk (HelixSynth::transport) instead of counting its own beats, so seeks, loops and tempo changes reach its synced modulation. Test testAuditTimeline.
 
 ## PR-DSP-028
 

@@ -409,6 +409,12 @@ void HelixSynth::update (const Instrument& in)
 }
 
 void HelixSynth::updateSong (const Song& s) { d->transport.bpm = (double) s.tempo * 6.0 / std::max (1, s.speed); }
+void HelixSynth::transport (double ppq, double bpm, bool playing)
+{
+    // the song's position and state: synced LFOs and delays follow jumps, loops and stopping (it used to count its own
+    // beats from when it was made, always "playing")
+    d->transport.ppq = ppq; d->transport.bpm = bpm; d->transport.playing = playing;
+}
 
 void HelixSynth::render (float* left, float* right, int n)
 {
@@ -419,7 +425,7 @@ void HelixSynth::render (float* left, float* right, int n)
     d->engine.process (left, right, n, d->events.data(), (int) k, d->transport);
     d->events.erase (d->events.begin(), d->events.begin() + (long) k);
     for (auto& e : d->events) e.offset -= n;
-    d->transport.ppq += (double) n / std::max (1.0, d->engine.sampleRate()) * d->transport.bpm / 60.0;
+    d->transport.ppq += (double) n / std::max (1.0, d->engine.sampleRate()) * d->transport.bpm / 60.0;   // (until the next transport())
 }
 
 int HelixSynth::activeVoices() const { return d->engine.activeVoices(); }

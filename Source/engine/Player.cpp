@@ -2096,6 +2096,15 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     const uint32_t scopeBase = uiScopeWrite.load (std::memory_order_relaxed);
     if (rack.any()) updateSynths (numSamples);
     else mixerEngine.setExtraDelay (0);
+    // (PR-AUD-019 / -022 / -028, PR-DSP-027) one musical timeline: the song's own position in beats at the start of this
+    // chunk (it already follows jumps, loops and tempo changes - the MIDI clock and modulation use it) goes to the
+    // hosted plug-ins' play head and to every instrument, with the tempo and whether the song is playing
+    {
+        const double bb = (tempoOverride > 0 ? tempoOverride : (double) tempo) * 6.0 / std::max (1, speed);
+        const bool playingNow = mode != Mode::Stopped;
+        if (transportListener != nullptr) transportListener->chunkTransport (ppq, bb, playingNow, sampleRate);
+        if (rack.any()) for (int i = 0; i < kMaxInstruments; ++i) if (auto* s = rack.at (i)) s->transport (ppq, bb, playingNow);
+    }
     bool anyClock = false;
     for (bool o : clockOwner) anyClock = anyClock || o;
     if (clockStartPending && mode != Mode::Stopped)
@@ -2439,8 +2448,25 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
         if (stemTap != nullptr && ! stemsBeforeMixer)
         {
-            for (int t = 0; t < nt; ++t) stemTap->add (t, trkL[t], trkR[t], numSamples);
-            for (int r = 0; r < kReturns; ++r) stemTap->add (kMaxTracks + r, mixerEngine.returnLeft (r), mixerEngine.returnRight (r), numSamples);
+            if (stemAlign == nullptr)
+            {
+                stemAlign = std::make_unique<StemAlign>();
+                for (auto& d : stemAlign->line) d.setMax (MixerEngine::kMaxTrackDelay + MixerEngine::kMaxSlotDelay * kInserts);
+                stemAlign->l.assign ((size_t) MixerEngine::kMaxBlock, 0.0f); stemAlign->r.assign ((size_t) MixerEngine::kMaxBlock, 0.0f);
+            }
+            const int tOff = mixerEngine.trackStemOffset(), rOff = mixerEngine.returnStemOffset();
+            for (int t = 0; t < nt; ++t)
+            {
+                stemAlign->line[t].process (trkL[t], trkR[t], numSamples, tOff);   // (trkL isn't used after the mixer)
+                stemTap->add (t, trkL[t], trkR[t], numSamples);
+            }
+            for (int r = 0; r < kReturns; ++r)
+            {
+                std::copy_n (mixerEngine.returnLeft (r), numSamples, stemAlign->l.data());
+                std::copy_n (mixerEngine.returnRight (r), numSamples, stemAlign->r.data());
+                stemAlign->line[kMaxTracks + r].process (stemAlign->l.data(), stemAlign->r.data(), numSamples, rOff);
+                stemTap->add (kMaxTracks + r, stemAlign->l.data(), stemAlign->r.data(), numSamples);
+            }
         }
     }
     if (stemTap != nullptr && ! stemsBeforeMixer) stemTap->add (kStems - 1, left, right, numSamples);

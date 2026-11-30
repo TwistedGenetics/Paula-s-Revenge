@@ -44,6 +44,7 @@ public:
     void render (float* left, float* right, int numSamples) override;
     void update (const Instrument&) override;
     void updateSong (const Song&) override;
+    void transport (double ppq, double bpm, bool playing) override;   // (PR-AUD-028 / PR-DSP-027: the song's own)
     void restoreParameter (int index) override;
     void setValues (const std::vector<float>& v);   // (tests)
     int  activeVoices() const;                       // (tests)

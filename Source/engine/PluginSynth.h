@@ -34,6 +34,9 @@ public:
     virtual void liveInput (const float* /*left*/, const float* /*right*/, int /*numSamples*/) {}
     // MIDI clock (MIDI-out instruments): kind 0 = one clock (24 a beat), 1 = start at `ppq` beats, 2 = stop
     virtual void clock (int /*kind*/, double /*ppq*/, int /*offset*/) {}
+    // (PR-AUD-028 / PR-DSP-027) where the song is at the start of this render: its position in beats (it follows
+    // jumps, loops and tempo changes), the beat tempo, and whether it's playing
+    virtual void transport (double /*ppq*/, double /*bpm*/, bool /*playing*/) {}
     // CV OUT instruments: their voltages into the interface's outputs (after render, the same block)
     virtual void renderCv (struct CvBus&, int /*numSamples*/) {}
 };

@@ -60,6 +60,78 @@ struct MockSynth : juce::AudioPluginInstance
     void setStateInformation (const void*, int) override {}
 };
 
+// (PR-AUD-020) stand-in plug-ins with more than the main buses
+struct MockBase : juce::AudioPluginInstance
+{
+    using juce::AudioPluginInstance::AudioPluginInstance;
+    void fillInPluginDescription (juce::PluginDescription& d) const override { d.name = getName(); }
+    const juce::String getName() const override { return "MOCKBUS"; }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+// a compressor that keys off its sidechain whenever that bus is on (as many do): fed silence there, it shuts
+struct MockKeyedComp : MockBase
+{
+    MockKeyedComp() : MockBase (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo(), true)
+                                                 .withOutput ("Out", juce::AudioChannelSet::stereo(), true)
+                                                 .withInput ("Sidechain", juce::AudioChannelSet::stereo(), false)) {}
+    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    {
+        return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo() && l.getMainInputChannelSet() == juce::AudioChannelSet::stereo();
+    }
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
+    {
+        float key = 1.0f;
+        if (auto* sc = getBus (true, 1); sc != nullptr && sc->isEnabled())
+        {
+            key = 0.0f;
+            const auto sb = getBusBuffer (b, true, 1);
+            for (int c = 0; c < sb.getNumChannels(); ++c) key = std::max (key, sb.getMagnitude (c, 0, sb.getNumSamples()));
+        }
+        // (keyed: louder key, more gain; the internal key: half gain)
+        const float g = key > 0.0f ? 0.5f : 0.0f;
+        for (int c = 0; c < 2; ++c) b.applyGain (c, 0, b.getNumSamples(), g);
+    }
+};
+// mono only, in and out
+struct MockMono : MockBase
+{
+    MockMono() : MockBase (BusesProperties().withInput ("In", juce::AudioChannelSet::mono(), true).withOutput ("Out", juce::AudioChannelSet::mono(), true)) {}
+    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    {
+        return l.getMainOutputChannelSet() == juce::AudioChannelSet::mono() && l.getMainInputChannelSet() == juce::AudioChannelSet::mono();
+    }
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { b.applyGain (2.0f); }
+};
+// an instrument with three extra stereo outputs, on by default: counts the channels it was asked to render
+struct MockMultiOut : MockBase
+{
+    MockMultiOut() : MockBase (BusesProperties().withOutput ("Main", juce::AudioChannelSet::stereo(), true)
+                                                .withOutput ("Aux 1", juce::AudioChannelSet::stereo(), true)
+                                                .withOutput ("Aux 2", juce::AudioChannelSet::stereo(), true)
+                                                .withOutput ("Aux 3", juce::AudioChannelSet::stereo(), true)) {}
+    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    int channelsRendered = 0;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
+    {
+        channelsRendered = getTotalNumOutputChannels();
+        for (int c = 0; c < b.getNumChannels(); ++c) b.clear (c, 0, b.getNumSamples());
+        for (int i = 0; i < b.getNumSamples(); ++i) { b.setSample (0, i, 0.25f); b.setSample (1, i, -0.25f); }
+    }
+};
+
 static int failures = 0;
 #define CHECK(cond) do { if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } else std::printf ("ok   %s\n", #cond); } while (0)
 
@@ -169,6 +241,37 @@ int main()
           CHECK (m2->firstOnAt == 1 * 100000 + 88); }
     }
 
+    std::printf ("== PR-AUD-020: hosted plug-ins get their main buses only\n");
+    {
+        prv::PluginHost host;
+        std::vector<float> L (256), R (256);
+        auto fill = [&] { for (int i = 0; i < 256; ++i) { L[(size_t) i] = 0.5f; R[(size_t) i] = -0.5f; } };
+        {
+            auto o = std::make_unique<MockKeyedComp>(); auto* m = o.get();
+            prv::PluginEffect fx (host, std::move (o), nullptr); fx.prepare (48000);
+            fill(); fx.process (L.data(), R.data(), 256, nullptr, 125);
+            std::printf ("     keyed compressor: sidechain on %d, out %.3f / %.3f (in 0.5 / -0.5)\n", (int) m->getBus (true, 1)->isEnabled(), L[100], R[100]);
+            CHECK (! m->getBus (true, 1)->isEnabled());
+            CHECK (std::abs (L[100] - 0.25f) < 1e-6f && std::abs (R[100] + 0.25f) < 1e-6f);   // (it used to shut: 0)
+        }
+        {
+            auto o = std::make_unique<MockMono>(); auto* m = o.get();
+            prv::PluginEffect fx (host, std::move (o), nullptr); fx.prepare (48000);
+            fill(); L[0] = 1.0f; R[0] = 0.0f; fx.process (L.data(), R.data(), 256, nullptr, 125);
+            std::printf ("     mono effect: %d in, %d out; out %.3f / %.3f\n", m->getTotalNumInputChannels(), m->getTotalNumOutputChannels(), L[0], R[0]);
+            CHECK (m->getTotalNumInputChannels() == 1 && m->getTotalNumOutputChannels() == 1);
+            CHECK (std::abs (L[0] - 1.0f) < 1e-6f && std::abs (R[0] - 1.0f) < 1e-6f && std::abs (L[100]) < 1e-6f);   // (L+R)/2 * 2, both sides
+        }
+        {
+            auto o = std::make_unique<MockMultiOut>(); auto* m = o.get();
+            prv::PluginSynthImpl syn (host, std::move (o), nullptr); syn.prepare (48000, 512);
+            syn.render (L.data(), R.data(), 256);
+            std::printf ("     multi-output instrument: %d channels rendered, out %.3f / %.3f\n", m->channelsRendered, L[10], R[10]);
+            CHECK (m->channelsRendered == 2);   // (it used to be 8: three outputs nobody hears)
+            CHECK (std::abs (L[10] - 0.25f) < 1e-6f && std::abs (R[10] + 0.25f) < 1e-6f);
+        }
+    }
+
     std::printf ("== PR-SW-006: a radio directory fetch that outlives the directory\n");
     {
         // a network that hangs for 3 s on every request (a stalled connection)
@@ -211,6 +314,17 @@ int main()
         for (const auto& h : dg.holders())
             if (juce::String (h.file).endsWith ("ProcessorTest.cpp") && h.line == line) { found = h.maxMs >= 3.0; std::printf ("     recorded: %s:%d held %.2f ms\n", juce::File (h.file).getFileName().toRawUTF8(), h.line, h.maxMs); }
         CHECK (found);
+    }
+
+    std::printf ("== PR-AUD-019 / -022: the hosted plug-ins' play head reports the song's own position\n");
+    {
+        prv::HostPlayHead ph;
+        ph.chunkTransport (6.5, 120.0, true, 48000.0);
+        const auto pos = ph.getPosition();
+        CHECK (pos.hasValue() && *pos->getPpqPosition() == 6.5 && *pos->getPpqPositionOfLastBarStart() == 4.0);
+        CHECK (pos->getIsPlaying() && *pos->getBpm() == 120.0 && *pos->getTimeInSamples() == 156000);
+        ph.chunkTransport (6.5, 120.0, false, 48000.0);
+        CHECK (! ph.getPosition()->getIsPlaying());
     }
     proc->releaseResources();
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);
