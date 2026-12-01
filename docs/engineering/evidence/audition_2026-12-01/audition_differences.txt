@@ -1,0 +1,24 @@
+Owner audition package - measured differences (prv_instrument_test audition DIR TAG; MAIN = main e9348ec, BETA = engineering-audit)
+CRAFTY arp / sequencer presets 56..63, C minor chord (MIDI 48 51 55) held 4 s, released, 1 s tail; 48 kHz mono, 24-bit.
+
+A. Block-size independence: largest sample difference between host blocks of 64 and 1024 (full scale = 1.0)
+B. MAIN vs BETA at block 1024: largest sample difference; level (mean 5 ms RMS) of each; correlation of the 5 ms RMS
+   envelopes at lag 0 (1.0 = the same rhythm and shape) and the lag that maximises it (5 ms steps)
+C. Shift of the first 8 onsets MAIN -> BETA in samples (onset: |x| > 0.02 after 10 ms below; negative = BETA earlier).
+   Only meaningful where both renders give the same onset list (presets 57-59); for 56 and 60-63 the threshold
+   picks different events in soft or overlapping steps, so large values there are detection artefacts, not timing.
+
+preset | A: MAIN 64/1024 | A: BETA 64/1024 | B: max diff | B: level MAIN / BETA (dB) | B: env corr | B: best lag | C: onset shifts
+56 | 0 | 0 | 0.620 | -23.4 / -23.1 | 0.924 | 0 | [0, -1120]
+57 | 0 | 0 | 0.886 | -24.0 / -24.2 | 0.986 | 0 | [0, -91, -43, -135, -87, -38, -131, -82]
+58 | 0 | 0 | 0.723 | -21.1 / -21.2 | 0.990 | 0 | [0, -91, -48, -137, -82, -47, -131, -83]
+59 | 0 | 0 | 0.522 | -29.5 / -29.6 | 0.989 | 0 | [0, 0, -90, -44, -141, -90, -35, -130]
+60 | 0 | 0 | 0.729 | -27.5 / -27.5 | 0.945 | 0 | [0, 1, 1, -1020, -15382, -198739]
+61 | 0 | 0 | 0.634 | -21.5 / -21.7 | 0.984 | 0 | [0, -3865, -3953, -11529, -11578, -11614, -11519, -11554]
+62 | 0 | 0 | 0.486 | -26.7 / -29.0 | 0.883 | 0 | [0, 1, -12, -8759, -11127, -11979, -11833, -16091]
+63 | 0 | 0 | 0.467 | -29.3 / -29.2 | 0.981 | 0 | [0, 0, 28272, -4, -820, -8, -15, -11]
+
+Reading: both builds are block-size independent (A = 0). BETA's steps land 35-141 samples (0.7-2.9 ms) earlier than
+MAIN's where they can be compared (57-59): MAIN's notes wait for its 128-frame render grid (PR-AUD-026), BETA's are
+on time. Same rhythm everywhere (envelope correlation 0.88-0.99 at lag 0). Preset 62 is 2.3 dB quieter in BETA with
+the lowest correlation (0.88) - probably its gates now ending when due rather than on MAIN's later grid (not proven): listen to it first.

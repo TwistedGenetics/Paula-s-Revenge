@@ -85,7 +85,7 @@ def location_now(loc):
 # ---- private-beta release impact (Private Beta Release Programme, 1 Dec 2026, section 4). Separate from the technical
 # severity and classification, which are unchanged. Rules, then the items decided one by one (with why)
 BETA_ITEM = {
- "PR-AUD-001": ("P1 (provisional)", "Audio-thread wait on the song lock during editing. The long holders were moved out; whether what remains causes dropouts in real projects is being measured (REALTIME_SAFETY_REPORT). P1 until shown otherwise."),
+ "PR-AUD-001": ("P2 (proposed; was P1 provisional)", "Measured in a 60-minute real-time soak with ~20 edits/s and autosave (REALTIME_SAFETY_REPORT): longest audio-thread wait 1.57 ms, 4 waits over 1 ms in the hour, none coinciding with a block over budget in CPU time. Not a release blocker on this evidence; operating note: buffers of 128+ samples for long editing sessions. Reviewer to accept or reject."),
  "NEW-014":    ("P2", "Older song files (v1-v36) are read by code with no frozen fixtures; the owner's own older projects are the practical test (OWNER_TESTING_GUIDE)."),
  "PR-DSP-021": ("P2", "LOW-END CHECK meter speed depends on block size: display only."),
  "NEW-016":    ("P2", "MIDI notes below C-1: rare; owner decision on behaviour."),

@@ -1,0 +1,17 @@
+minute 1: 22507 blocks, 7 deadline misses (5 over on CPU time), p99 534 us, max 7425 us (CPU max 7412), max lock wait 0.00 ms, rss 91.1 MB, autosaves 1 (0 failed), 1197 edits
+minute 2: 22496 blocks, 1 deadline misses (0 over on CPU time), p99 556 us, max 3780 us (CPU max 1762), max lock wait 0.00 ms, rss 95.0 MB, autosaves 3 (0 failed), 2394 edits
+minute 3: 22496 blocks, 0 deadline misses (0 over on CPU time), p99 529 us, max 2480 us (CPU max 1486), max lock wait 0.00 ms, rss 95.4 MB, autosaves 5 (0 failed), 3591 edits
+minute 4: 22512 blocks, 2 deadline misses (0 over on CPU time), p99 527 us, max 3720 us (CPU max 1199), max lock wait 0.00 ms, rss 95.7 MB, autosaves 7 (0 failed), 4789 edits
+minute 5: 22504 blocks, 3 deadline misses (0 over on CPU time), p99 548 us, max 6151 us (CPU max 1463), max lock wait 0.00 ms, rss 96.1 MB, autosaves 9 (0 failed), 5987 edits
+minute 6: 22481 blocks, 0 deadline misses (0 over on CPU time), p99 502 us, max 2038 us (CPU max 844), max lock wait 0.00 ms, rss 97.6 MB, autosaves 11 (0 failed), 7183 edits
+minute 7: 22514 blocks, 2 deadline misses (0 over on CPU time), p99 507 us, max 3375 us (CPU max 710), max lock wait 0.00 ms, rss 97.9 MB, autosaves 13 (0 failed), 8381 edits
+minute 8: 22492 blocks, 2 deadline misses (0 over on CPU time), p99 503 us, max 3292 us (CPU max 2455), max lock wait 0.00 ms, rss 98.3 MB, autosaves 15 (0 failed), 9578 edits
+minute 9: 22493 blocks, 4 deadline misses (0 over on CPU time), p99 471 us, max 3758 us (CPU max 883), max lock wait 0.00 ms, rss 98.8 MB, autosaves 17 (0 failed), 10775 edits
+minute 10: 22497 blocks, 3 deadline misses (0 over on CPU time), p99 464 us, max 4853 us (CPU max 862), max lock wait 0.00 ms, rss 99.1 MB, autosaves 19 (0 failed), 11972 edits
+blocks over budget in CPU time: 5 (soak_slow_blocks.txt)
+MIDI: 8 events a block in; plug-in instrument queues dropped 0 events (PR-AUD-009 queues)
+(harness timing record: 3.4 MB, excluded from the growth figure)
+
+soak 10 min: 225003 blocks, 11972 edits, 19 autosaves (0 failed), non-finite 0, rss 64.5 MB at start, 91.1 after 1 min, max 99.1 (growth 4.6 MB)
+SOAK PASSED
+exit 0

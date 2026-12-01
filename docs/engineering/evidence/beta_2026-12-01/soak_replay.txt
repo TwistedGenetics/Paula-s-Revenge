@@ -1,0 +1,4 @@
+PRV_SOAK_REPLAY=3000 (single thread, no pacing): idle VM
+replay: 3000 edits, 57000 blocks, 0 over 2667 us in CPU time
+(same, with two `yes > /dev/null` processes loading both cores): replay: 3000 edits, 57000 blocks, 0 over 2667 us in CPU time
+(same, with a process touching 200 MB of memory continuously):     replay: 3000 edits, 57000 blocks, 0 over 2667 us in CPU time

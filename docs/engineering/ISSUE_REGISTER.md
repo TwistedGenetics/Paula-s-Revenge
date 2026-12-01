@@ -2,19 +2,19 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **19**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **21**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 72 |
+| CONFIRMED | 74 |
 | CONFIRMED-MEASURE | 49 |
 | NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 61 |
+| FIXED | 63 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
 | OPEN | 75 |
@@ -165,6 +165,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-017](#new-017) | A damaged loop (start + length past 2^31) was accepted as a loop | M | CONFIRMED | G2 | FIXED |
 | [NEW-018](#new-018) | CRAFTY's arpeggiator / sequencer depended on the host's block size (a regression of the PR-AUD-026 fix) | M | CONFIRMED | G3 | FIXED |
 | [NEW-019](#new-019) | Save / Save As could delete the song it was replacing when the final rename failed | H | CONFIRMED | G2 | FIXED |
+| [NEW-020](#new-020) | A song file cut short (an interrupted copy, a sync still under way) opened silently as if it were whole | H | CONFIRMED | G2 | FIXED |
+| [NEW-021](#new-021) | A sample longer than 2^24 frames (a 5-minute take or bounce at 88.2 kHz and above) reopened cut, and the rest of the song misread | H | CONFIRMED | G2 | FIXED |
 
 ## PR-AUD-001
 
@@ -1350,3 +1352,21 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found 1 Dec 2026 while preparing the private beta (project integrity review). The save wrote '.<name>.saving' and then juce::File::moveFileTo'd it over the song; moveFileTo deletes its target first (juce_File.cpp: newFile.deleteFile(), then moveInternal), so a move refused after that delete - a file locked by another program or a sync client on Windows, a removed or full disk - left no song, and the failure path then deleted the .saving file as well: both copies gone. Not reproduced on a real failure here (needs one); the sequence is shown by FileTest (the delete-then-refused-move) and by the JUCE source. The autosave already avoided this (NEW-011); the user's own save did not.
 - **Plan:** Save as the autosave does: write, flush and read back the temporary, then replace the song in one rename; on any failure leave the song untouched and keep a temporary that holds a good song.
 - **Fix:** prv::saveSongFile (AutosaveFile.h), used by Save / Save As (PaulaEditor::startSaving's thread): pack; write '.<name>.saving' with writeWhole (flushed, size checked); read it back as a song; replace the song with replaceAtomically (std::filesystem::rename: POSIX rename / MoveFileEx REPLACE_EXISTING - the song is the old file or the new one, never missing). Any failure: the song untouched; the temporary removed if bad, kept if it holds the good new song (the status line says where). The reason reaches the status line and the diagnostics log. Test: FileTest NEW-019 - two saves (no temporary left); each step made to fail (Pack, WriteTemp, VerifyTemp, Replace): the song still reads as the last good one, the temporary kept only after a failed replace and reads as the new song; a read-only folder (non-root only); the old sequence (delete, then a refused move) shown to leave no song. Limitation: not exercised against a real Windows file lock (needs Windows).
+
+## NEW-020
+
+**A song file cut short (an interrupted copy, a sync still under way) opened silently as if it were whole** · priority H · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/SongFile.cpp readSongLimited / loadSongFile; Source/PluginEditor.cpp PaulaEditor::loadSongFrom`
+- **Evidence:** Found 1 Dec 2026 by the private-beta integrity test (Tests/JourneyTest.cpp): the JUNGLE 170 fixture cut at 10 %, 50 % and 90 % of its length opened with no error and no note (evidence/beta_2026-12-01/new020_before.txt). Cause: JUCE's GZIPDecompressorInputStream can't tell a finished zlib stream from one that ran out of input, and the reader deliberately accepts missing trailing sections (older versions are shorter; PR-SW-002 kept 'a cut-short file still loads'). The editor then bound the song to the file, so SAVE replaced the whole file with the part that could be read: data loss on a partly synced or copied project (the shared-folder workflow names that case).
+- **Plan:** Detect the end: a zlib stream ends with the Adler-32 of its unpacked data, so a cut file's last four bytes don't match. Keep loading what can be read (as before), but flag it, say so, and open it as an unsaved song so SAVE asks for a name.
+- **Fix:** packedDataComplete (SongFile.cpp): the Adler-32 of the unpacked data (computed in the reader, zlib's NMAX reduction) against the zlib trailer; Song::incompleteFile set by readSongLimited (not saved). loadSongFile adds the note 'THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED) ...'; PaulaEditor::loadSongFrom opens such a song with no file (SAVE asks for a name) and logs it. FileTest NEW-020: the beta fixtures and the golden file, whole: never flagged; cut at every 1 % and 1-4 bytes short (412 files): 55 refused with a reason, 357 opened flagged, 0 silently (before: the journey test's 10 / 50 / 90 % cuts opened silently). Limitations: a file damaged inside but complete is the reader's existing checks' job (CRASH-001); the editor change (no file bound) is by code reading, not a GUI test.
+
+## NEW-021
+
+**A sample longer than 2^24 frames (a 5-minute take or bounce at 88.2 kHz and above) reopened cut, and the rest of the song misread** · priority H · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/SongFile.cpp readSongLimited (instrument sample length capped at 1 << 24)`
+- **Evidence:** Found 1 Dec 2026 by the private-beta stress test (two 10-minute samples saved and reopened: not sample-exact). SAMPLE records up to 300 s and BOUNCE up to 5 minutes at the device's rate: 26.5 M frames at 88.2 kHz, 28.8 M at 96 kHz. The writer wrote every frame; the reader capped a sample's length at 2^24 (16.8 M), so it read that many and then took the rest of the sample as the following fields - FileTest NEW-021 before the fix: 'read ok', 16 777 216 of 16 825 216 frames, the next instrument's name garbage (evidence/beta_2026-12-01/new021_before.txt). The save's read-back check (NEW-019) passed, because it only checked that the file read as a song.
+- **Plan:** Read lengths up to a bound above anything the app makes (the PR-SW-002 bytes-remaining bound still limits what is allocated). Save and autosave also check that what reads back has the shape that was written (block lengths, song list, every sample's length), so a future writer / reader disagreement fails the save and keeps the old file.
+- **Fix:** SongFile.cpp kMaxSampleFrames = 1 << 27 (134 M frames; the app makes at most ~61 M: 300 s + pre-roll at 192 kHz) replaces the 1 << 24 cap; the PR-SW-002 bytes-remaining bound is unchanged. AutosaveFile.h autosave_detail::sameShape (block count and lengths, song list length, each instrument's sample lengths, not incomplete) is now part of the read-back in saveSongFile and writeAutosave. FileTest NEW-021: 2^24 + 48 000 frames stereo at 96 kHz round-trips sample-exact with the next instrument and the tempo intact (before: cut at 2^24, next name garbage); sameShape catches a cut sample; saveSongFile + loadSongFile of it exact. JourneyTest stress: two 10-minute stereo 48 kHz samples (28.8 M frames each) save (186 MB) and reopen sample-exact. Limitation: long samples are not otherwise stress-tested for playback precision beyond 4 s of play.

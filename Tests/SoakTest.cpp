@@ -34,6 +34,64 @@ static long rssKb()
     return rss * (long) (sysconf (_SC_PAGESIZE) / 1024);
 }
 
+// PRV_SOAK_REPLAY=EDITS: one thread, no pacing - an edit, then 19 blocks (50 ms), measured in thread CPU time. A block over its
+// budget is reported with where the song was and the notes on that line (what started in it) - to find what costs the time.
+static int replay (PaulaProcessor& proc, int edits, double rate, int block)
+{
+    std::mt19937 rng (1234);
+    juce::AudioBuffer<float> buf (2, block); juce::MidiBuffer midi;
+    const double budget = 1e6 * block / rate;
+    int slow = 0; long n = 0;
+    auto cpuNow = [] { timespec t; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t); return (double) t.tv_sec * 1e6 + (double) t.tv_nsec / 1e3; };
+    for (int e = 0; e < edits; ++e)
+    {
+        const int kind = (int) (rng() % 10);
+        const int blk = (int) (rng() % proc.song.blocks.size()), line = (int) (rng() % 64), trk = (int) (rng() % 8);
+        std::string what;
+        if (kind < 5)
+        {
+            proc.history.block (blk, "EDIT", true);
+            int nn = 0, ins = 0;
+            proc.withLock ([&] { auto& c = proc.song.blocks[(size_t) blk].at (line, trk); c.note = (uint8_t) (rng() % 3 ? 25 + rng() % 36 : 0); c.instr = (uint8_t) (1 + rng() % 4); nn = c.note; ins = c.instr; });
+            what = "cell b" + std::to_string (blk) + " l" + std::to_string (line) + " t" + std::to_string (trk) + " note " + std::to_string (nn) + " ins " + std::to_string (ins);
+        }
+        else if (kind < 7)
+        {
+            proc.history.mixer ("MIXER", true);
+            proc.withLock ([&] { auto& sl = proc.song.mixer.ch[trk].inserts[0]; if (sl.type != prv::FxType::None) sl.p[rng() % 6] = (float) (rng() % 100) / 100.0f; proc.song.mixer.ch[trk].volumeDb = -(float) (rng() % 12); });
+            what = "mixer t" + std::to_string (trk);
+        }
+        else if (kind < 8)
+        {
+            proc.history.instrument (0, "VOLUME", true);
+            proc.withLock ([&] { proc.song.instruments[0].volume = 32 + (int) (rng() % 32); });
+            what = "instrument volume";
+        }
+        else if (kind < 9 && rng() % 20 == 0) { proc.withLock ([&] { proc.player.playSong ((int) (rng() % proc.song.sequence.size()), 0); }); what = "jump"; }
+        else if (rng() % 50 == 0) { proc.history.undo(); what = "undo"; }
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+        for (int k = 0; k < 19; ++k, ++n)
+        {
+            buf.clear();
+            const double c0 = cpuNow();
+            proc.processBlock (buf, midi);
+            const double c = cpuNow() - c0;
+            if (c > budget)
+            {
+                ++slow;
+                const int sb = proc.player.uiBlock.load(), ln = proc.player.uiLine.load();
+                std::string cells;
+                if (sb >= 0 && sb < (int) proc.song.blocks.size())
+                    for (int t = 0; t < 8; ++t) { const auto& cc = proc.song.blocks[(size_t) sb].at (std::min (ln, proc.song.blocks[(size_t) sb].lines - 1), t);
+                        if (cc.note) cells += " t" + std::to_string (t) + ":" + std::to_string (cc.note) + "/i" + std::to_string (cc.instr) + (cc.cmd ? "/c" + std::to_string (cc.cmd) + "." + std::to_string (cc.param) : ""); }
+                std::printf ("block %ld (edit %d, %d blocks after it: %s): %.0f us CPU; at block %d line %d:%s\n", n, e, k, what.c_str(), c, sb, ln, cells.c_str());
+            }
+        }
+    }
+    std::printf ("replay: %d edits, %ld blocks, %d over %.0f us in CPU time\n", edits, n, slow, budget);
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -54,6 +112,7 @@ int main (int argc, char** argv)
 
     // PRV_SOAK_MIDI=N: N MIDI note events into every block as well (a keyboard / controller hammering the jam input)
     const int midiLoad = std::getenv ("PRV_SOAK_MIDI") ? std::max (0, std::atoi (std::getenv ("PRV_SOAK_MIDI"))) : 0;
+    if (const char* r = std::getenv ("PRV_SOAK_REPLAY")) return replay (proc, std::atoi (r), rate, block);
     std::atomic<bool> stop { false }, nonFinite { false };
     // (what the person last did, for blocks that took longer than their budget in CPU time - engine cost, not pre-emption)
     std::atomic<int> lastEdit { -1 }; std::atomic<long> lastEditBlock { 0 };
@@ -117,6 +176,7 @@ int main (int argc, char** argv)
 
     // the person: edits at about 20 a second, the way the GUI makes them (withLock, then an undo step)
     std::mt19937 rng (1234);
+    const bool noEdit = std::getenv ("PRV_SOAK_NOEDIT") != nullptr;
     long edits = 0;
     std::ofstream csv (out.getChildFile ("soak_minutes.csv").getFullPathName().toStdString());
     csv << "minute,blocks,deadline_misses,close_calls,p50_us,p99_us,max_us,cpu_p99_us,cpu_max_us,over_budget_wall,over_budget_cpu,lock_waits_over_1ms,max_lock_wait_ms,cum_wait_lt_0.01ms,cum_wait_0.01_0.05,cum_wait_0.05_0.1,cum_wait_0.1_0.25,cum_wait_0.25_0.5,cum_wait_0.5_1,cum_wait_1_5,cum_wait_over_5,rss_mb,autosaves,autosave_fails,edits\n";
@@ -130,7 +190,8 @@ int main (int argc, char** argv)
         const auto until = start + std::chrono::minutes (m);
         while (Clock::now() < until)
         {
-            const int kind = (int) (rng() % 10);
+            // PRV_SOAK_NOEDIT=1: the same paced playback and autosave with no edits (a control: what the host alone does)
+            const int kind = noEdit ? 99 : (int) (rng() % 10);
             const int blk = (int) (rng() % proc.song.blocks.size()), line = (int) (rng() % 64), trk = (int) (rng() % 8);
             auto mark = [&] (int what) { lastEdit = what; lastEditBlock = blocks.load(); };
             if (kind < 5)
@@ -153,7 +214,7 @@ int main (int argc, char** argv)
             }
             else if (kind < 9 && rng() % 20 == 0)
                 mark (3), proc.withLock ([&] { proc.player.playSong ((int) (rng() % proc.song.sequence.size()), 0); });
-            else if (rng() % 50 == 0)
+            else if (! noEdit && rng() % 50 == 0)
                 mark (4), proc.history.undo();
             ++edits;
             juce::MessageManager::getInstance()->runDispatchLoopUntil (50);   // (~20 edits a second; the message loop runs)
