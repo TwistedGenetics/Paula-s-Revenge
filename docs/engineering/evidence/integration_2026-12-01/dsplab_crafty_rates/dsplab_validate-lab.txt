@@ -1,0 +1,69 @@
+PASS          LAB-FFT-001      FFT equals independent direct DFT (even and odd N)
+PASS          LAB-FFT-002      FFT of off-bin cosine equals closed-form Dirichlet kernel (all bins)
+PASS          LAB-FFT-003      Window sums, coherent gain and ENBW equal cosine-sum closed forms
+PASS          LAB-FFT-004      Windows equal SciPy's independent periodic window implementations
+PASS          LAB-FFT-005      Amplitude spectrum scaling: interior, DC and Nyquist bins
+PASS          LAB-FFT-006      PSD normalisation: Parseval (rectangular) and coherent sine power (Hann)
+PASS          LAB-LVL-001      RMS of coherent sine equals A/sqrt(2)
+PASS          LAB-LVL-002      RMS of non-coherent sine with DC equals Dirichlet closed form
+PASS          LAB-LVL-003      Sample peak: exact peak sample and sample-peak below continuous peak
+PASS          LAB-LVL-004      dBFS conventions, DC and digital silence (-inf represented explicitly)
+PASS          LAB-LVL-005      RMS of float32-quantised sine within float32 rounding bound
+PASS          LAB-FRQ-001      Frequency of off-bin tones across the audio band
+PASS          LAB-FRQ-002      Frequency across sample rates 44.1-192 kHz
+PASS          LAB-FRQ-003      Pitch: nearest 12-TET note and cents offset (A4 = 440 Hz)
+PASS          LAB-FRQ-004      Frequency in white noise (60 dB SNR) within 5x the estimator's theoretical std
+PASS          LAB-FRQ-005      Frequency of harmonic-rich and low-cycle tones
+PASS          LAB-THD-001      THD and THD+N of a known non-coherent harmonic mix
+PASS          LAB-THD-002      Pure sine: THD and THD+N at numerical floor
+PASS          LAB-THD-003      THD+N with deterministic inharmonic and out-of-band tones
+PASS          LAB-THD-004      THD+N of sine plus seeded white noise within statistical bound
+PASS          LAB-THD-005      THD of a hard-clipped coherent sine equals direct Fourier projection
+PASS          LAB-THD-006      Band edge: harmonic at band edge counted, aliased harmonic excluded
+PASS          LAB-LAT-001      Integer latency of delayed Kronecker impulses (two independent methods)
+PASS          LAB-LAT-002      Integer latency of delayed seeded white noise
+PASS          LAB-LAT-003      Fractional latency of band-limited pulses
+PASS          LAB-LAT-004      Latency of linear-phase FIR processors equals (L-1)/2
+PASS          LAB-LAT-005      Inverted-polarity response: latency and polarity reported
+PASS          LAB-IO-001       float32 WAV round trip is bit-exact
+PASS          LAB-IO-N01       Missing and malformed WAV files are ERRORs
+PASS          LAB-INT-N01      NaN in signal: every analyzer returns ERROR NON_FINITE
+PASS          LAB-INT-N02      +Inf / -Inf in signal: every analyzer returns ERROR NON_FINITE
+PASS          LAB-INT-N03      Empty signal, wrong shape and invalid sample rates are ERRORs
+PASS          LAB-INT-N04      Render contract: truncated length, wrong channels, wrong rate are ERRORs
+PASS          LAB-INT-N05      Invalid thresholds and missing measurements are ERROR, never PASS
+PASS          LAB-INT-N06      Integrity counts: NaN, Inf, float32 subnormals, over-full-scale samples
+PASS          LAB-LVL-N01      Gain errors: 0.05 dB detected (FAIL), 0.005 dB within draft tolerance (PASS)
+PASS          LAB-LVL-N02      Incorrect scaling (unnormalised int16) detected
+PASS          LAB-LVL-N03      DC offset defect quantified exactly
+PASS          LAB-FRQ-N01      Detuning: +0.5 cent detected (FAIL), +0.05 cent within draft tolerance (PASS)
+PASS          LAB-FRQ-N02      Wrong declared sample rate (48 kHz audio analysed as 44.1 kHz) detected
+PASS          LAB-FRQ-N03      No tone: silence, DC only and white noise return ERROR NO_FUNDAMENTAL
+PASS          LAB-THD-N01      Injected -60 dBc third harmonic quantified and fails -90 dBc draft target
+PASS          LAB-THD-N02      Slight clipping (0.99 FS) quantified and fails -90 dBc draft target
+PASS          LAB-THD-N03      THD without a valid fundamental is ERROR (noise only, out-of-band tone)
+PASS          LAB-LAT-N01      Off-by-one latency vs declared latency fails zero-discrepancy draft target
+PASS          LAB-LAT-N02      Response without the stimulus is ERROR NO_CORRELATION
+PASS          LAB-FRQ-006      Weak fundamental: H2 or H3 strongest - dominant frequency and fundamental reported separately
+PASS          LAB-FRQ-007      Harmonic-rich oscillators: sawtooth, square and triangle fundamentals
+PASS          LAB-FRQ-008      Missing fundamental inferred from H2..H6 and reported as missing
+PASS          LAB-FRQ-009      Interfering inharmonic tone: fundamental unaffected, interferer reported as unexplained
+PASS          LAB-FRQ-010      Explicit fundamental hint resolves an octave-ambiguous spectrum
+PASS          LAB-FRQ-N04      Octave-ambiguous spectrum is reported as ambiguous, never silently resolved
+PASS          LAB-FRQ-N05      Missing fundamental makes THD an ERROR; an inconsistent hint is an ERROR
+PASS          LAB-LAT-006      All-pass response: fitted delay and phase residual equal the closed-form values
+PASS          LAB-LAT-007      Broadband stimuli give a unique, reliable latency (noise, exponential sweep)
+PASS          LAB-LAT-N03      Dispersive responses (all-pass, Butterworth IIR) are ERROR LATENCY_MODEL_INVALID
+PASS          LAB-LAT-N04      Comb filtering and multiple delayed components are rejected
+PASS          LAB-LAT-N05      Periodic and sparse-spectrum stimuli are ERROR LATENCY_AMBIGUOUS
+PASS          LAB-FIT-001      Well-posed harmonic fits report rank, effective observations and condition number
+PASS          LAB-FIT-N01      Underdetermined and observation-starved harmonic models are ERRORs
+PASS          LAB-FIT-N02      Rank-deficient and ill-conditioned harmonic models are ERRORs
+PASS          LAB-THD-007      Low-frequency sawtooth with energy above harmonic 50: limited-order THD flagged, full-band estimate and THD+N match analytic values
+PASS          LAB-FFT-007      Band power edge rule: fractional weighting is unbiased for white noise; a tone on the edge counts half
+PASS          LAB-FFT-008      Band power at DC and Nyquist (even and odd N): full-band conservation, additivity, narrow endpoint bands, DC-only and Nyquist-only signals
+PASS          LAB-THD-008      Full-band THD estimate is labelled: exact without excluded orders, estimate when resolved and clean, not_valid when noise-dominated or unresolved
+
+Overall: PASS (PASS=65; total=65) exit=0
+JSON report: /tmp/dsplab_validate/validate-lab.json
+HTML report: /tmp/dsplab_validate/validate-lab.html

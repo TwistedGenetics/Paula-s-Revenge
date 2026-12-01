@@ -42,3 +42,15 @@ ctest --test-dir build -L quick --output-on-failure     # a few minutes
 ctest --test-dir build -L engine --output-on-failure    # the whole engine suite (~5 min)
 ctest --test-dir build -L lab --output-on-failure       # the DSP lab's checks
 ```
+
+## Engineering integration and DSP validation (1 December 2026)
+
+| Document | Contents |
+|---|---|
+| [ENGINEERING_STATUS.md](ENGINEERING_STATUS.md) | Baseline, branches (Phase G), progress by phase, interface status, next work |
+| [INSTRUMENT_INTEGRATION_REPORT.md](INSTRUMENT_INTEGRATION_REPORT.md) | CRAFTY 0.25, CHOPPAGE 0.17.5, HELIX 0.5.5: integration evidence and validation |
+| [DSP_VALIDATION_REPORT.md](DSP_VALIDATION_REPORT.md) | DSP-Lab use, measurements with full metadata, what is not yet measured |
+| [REGRESSION_TEST_REPORT.md](REGRESSION_TEST_REPORT.md) | Suites, sanitiser runs, A/B against the previous versions, Phase E |
+| [ENGINEERING_ISSUE_REGISTER.md](ENGINEERING_ISSUE_REGISTER.md) | All 138 findings in the instruction's classification / status scheme (generated) |
+| [RELEASE_ACCEPTANCE_REPORT.md](RELEASE_ACCEPTANCE_REPORT.md) | Gates 1-6: not accepted; what each gate still needs |
+| [source/](source/) | The Master Engineering Audit rev 1.0 as received |

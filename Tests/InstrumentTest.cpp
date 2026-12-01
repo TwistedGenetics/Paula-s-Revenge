@@ -565,6 +565,13 @@ static int renders (const juce::File& dir)
         std::ofstream (dir.getChildFile (juce::String::formatted ("crafty_%02d.f32", p)).getFullPathName().toStdString(), std::ios::binary)
             .write ((const char*) x.data(), (std::streamsize) (x.size() * sizeof (float)));
     }
+    // CRAFTY at the four host rates (for DSP-Lab's independent frequency / level analysis): preset 0, A4, 1.5 s, mono
+    for (double sr : { 44100.0, 48000.0, 88200.0, 96000.0 })
+    {
+        const auto x = craftyRender (0, sr, 512, { 69 }, 1.5, 0.0);
+        std::ofstream (dir.getChildFile (juce::String::formatted ("crafty_a4_%d.f32", (int) sr)).getFullPathName().toStdString(), std::ios::binary)
+            .write ((const char*) x.data(), (std::streamsize) (x.size() * sizeof (float)));
+    }
     // HELIX (Phase C: unchanged by work elsewhere): every factory preset, the same chord
     for (int p = 0; p < helixPresetCount(); ++p)
     {

@@ -1,0 +1,81 @@
+# Engineering status: Paula's Revenge (1 December 2026)
+
+This is the canonical status page for the instruction *Engineering Integration and DSP Validation* (1 Dec 2026).
+
+**Roles:**
+- Claude implements.
+- ChatGPT verifies independently.
+- The product owner approves.
+
+**Nothing here is engineering-approved.** Gates 5 and 6 are open.
+
+## 1. Baseline (established before any change)
+
+| Item | Value |
+|---|---|
+| `main` | `e9348ec2723df1138a1425829bb9d2944d6b3e27` ("Skins: MUTATOR and POLAR", 29 Nov 2026). This is the same commit the independent review read; nothing has been added to `main` since. |
+| Active engineering branch | `engineering-audit`. It was at `cea30e2` at the start (CI success). This work is on top of it. |
+| Instrument manifest on `main` | CRAFTY 0.21 (`0a2898f`), CHOPPAGE 0.17.2 (`2739249`), HELIX 0.5.5 (`00fa808`) |
+| Instrument manifest on `engineering-audit` | CRAFTY 0.25 (`ab4ef0b`), CHOPPAGE 0.17.5 (`16ec3b0`), HELIX 0.5.5 (`00fa808`): matches every upstream head |
+| GitHub issue #2 | Open: "Built-in instruments have updates". It lists the same 8 upstream commits against `main`. They are already on `engineering-audit`; the issue closes when that reaches `main`. |
+| Last CI | `engineering-audit` `cea30e2` success; `gui/mutator-polar` `16216de` success; `engineering/dsp-held` `db7aa09` success |
+
+**Rollback points.** Annotated tags `rollback/2026-12-01-main` (→ `e9348ec`) and `rollback/2026-12-01-engineering-audit` (→ `cea30e2`)
+exist locally. **Pushing tags was refused** by this environment's git proxy, so they are not on GitHub. Each branch's
+previous tip is recorded above, and nothing was force-pushed. The rollback for this work is
+`git reset --hard cea30e2` on `engineering-audit`.
+
+## 2. Branches (Phase G)
+
+| Branch | Ahead / behind `main` | Content | Merge check | Plan |
+|---|---|---|---|---|
+| `engineering-audit` | 22+ / 0 | The audit's corrections (58 items "Confirmed and corrected"), instrument syncs, the lab, autosave hardening, and this work | Clean with `gui/mutator-polar` (`git merge-tree`) | The candidate for `main` **after** Gate 5 review and owner approval. Not merged. |
+| `engineering/dsp-held` | 17 / 0 | Three DSP sound changes, each switchable (PRV_DSP_BLEP_OSC, PRV_DSP_CRAFTY_SRC, PRV_DSP_DRIVE_OS4), plus the audit history up to `a058327` | **Conflicts** with `engineering-audit` in 7 files: AcidSynth, CraftySynth, Effects, MorphSynth, PadSynth, Tg101Synth, EngineTest. Expected: `854caa0` restored the reference implementations there. | **Preserved, not merged.** Waits for DSP-Lab measurement and owner acceptance. When accepted, the three changes are re-applied onto `engineering-audit` one at a time, not merged as a branch. |
+| `gui/mutator-polar` | 3 / 0 | UI-0 audit, UI-1 design system, UI-2 modern main window under MUTATOR / POLAR (the 21 other skins pixel-identical) | Clean with `engineering-audit` and `engineering/dsp-held` | Waits at the **UI-2 acceptance checkpoint** (see §4). Not merged. |
+| `v1-skins` | 0 / 0 | The same commit as `main` | n/a | Nothing to integrate |
+
+Duplicate / superseded: `engineering/dsp-held` and `engineering-audit` share their first 16 commits. On
+`engineering-audit`, the held changes were replaced by the reference code (`854caa0`). Nothing is duplicated between the
+GUI branch and either engineering branch.
+
+## 3. Progress against the instruction
+
+| Phase | State | Evidence |
+|---|---|---|
+| Baseline | **Done** | §1 |
+| A: CRAFTY 0.25 | **Integrated** (earlier, `a058327`). **Validated** headless: 12 checks; ASan / TSan clean; A/B against 0.21 | [INSTRUMENT_INTEGRATION_REPORT.md](INSTRUMENT_INTEGRATION_REPORT.md) §3 |
+| B: CHOPPAGE 0.17.5 | **Integrated** (earlier); three-way merge **verified** byte-identical; **validated**: 9 checks; ASan / TSan clean; A/B against 0.17.2 | INSTRUMENT_INTEGRATION_REPORT §2, §4 |
+| C: HELIX | 0.5.5 confirmed; file-identical; in the suite. A/B against `main`: **in progress** | INSTRUMENT_INTEGRATION_REPORT §6 |
+| D: interface | Not touched by this work; status in §4 | |
+| E: recent features | **Partial**: existing tests pass; most listed cases not yet tested | [REGRESSION_TEST_REPORT.md](REGRESSION_TEST_REPORT.md) §3 |
+| F: DSP-Lab | Used (read-only, M1 v0.2.0): self-test 65 / 65; CRAFTY rate invariance measured. Product measurements await DSP-Lab M3 | [DSP_VALIDATION_REPORT.md](DSP_VALIDATION_REPORT.md) |
+| G: branches | **Done** (analysis); no merges | §2 |
+| H: 121-item register | Original audit **located and archived** (`source/`, SHA-256). All 138 findings (121 + 17) mapped to the instruction's scheme; nothing removed. 0 *Verified pass* (that needs the reviewer). | [ENGINEERING_ISSUE_REGISTER.md](ENGINEERING_ISSUE_REGISTER.md) |
+| I: reliability roadmap | Not started in this session. Next: the 10 *Confirmed defect / Open* items in register order, starting with PR-AUD-001 field data. | |
+
+## 4. The interface (Phase D)
+
+- **Approved interface:** this work made no GUI change. On `engineering-audit` and `main`, MUTATOR, POLAR, the other 21
+  skins, the panels, workflows and shortcuts are as on `main`.
+- **MUTATOR / POLAR redesign:** on `gui/mutator-polar`, stopped at the UI-2 checkpoint:
+  - UI-0 audit, UI-1 design system (accepted by the owner), UI-2 main window (submitted, awaiting acceptance);
+  - the 21 other skins are pixel-identical (126 screenshots).
+
+  It is not on `main`. Which UI the owner means by "the current, approved interface" (`main`'s, or UI-2's) is the owner's
+  call. Nothing was reopened.
+- **Built-in synthesisers under MUTATOR / POLAR (UI-4): not implemented.** The 13 synth pages still use their vintage
+  drawing under every skin. CHOPPAGE is excluded, as instructed.
+- **Crafty / Helix AU / VST3 interfaces in MUTATOR / POLAR: not implemented.** Decision D8 deferred this to UI-6, with
+  authorisation needed to change those repositories. They were not touched.
+
+## 5. Open risks and next work (in order)
+
+1. **Gate 5:** send this package to the independent reviewer: the reports in this folder, the evidence, and commits
+   `c1e0844` onwards.
+2. **Phase E:** write the missing tests (SNAP TO HITS cases, playback boundaries under ASan, plug-in undo with real
+   plug-ins).
+3. **Phase B items not driven:** tempo-change ECHO, transport, and Uxy / Sxx with the real ChoppageProcessor in the Player.
+4. **19 corrected findings with no linked test** (register: *Correction implemented*): link or write tests.
+5. **Phase I:** the 10 open confirmed defects; long-duration and offline-render consistency runs.
+6. **PR-DSP-026** (CRAFTY's converter), held: the Hermite path's measured images (−3.8 dBc at 20 kHz → 48 kHz) need an
+   owner / DSP-Lab decision.

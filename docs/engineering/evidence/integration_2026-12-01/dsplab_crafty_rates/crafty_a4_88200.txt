@@ -1,0 +1,7 @@
+PASS          MEAS-CONTRACT    Capture contract (length, channels, rate)
+PASS          MEAS-INT-ch0     Sample integrity, channel 0
+NOT_EVALUATED MEAS-LVL-ch0     Levels, channel 0
+PASS          MEAS-FRQ-ch0     Frequency and pitch, channel 0
+
+Overall: PASS (PASS=3, NOT_EVALUATED=1; total=4) exit=0
+JSON report: /tmp/dl/crafty_a4_88200.json

@@ -1,0 +1,949 @@
+{
+  "schema_version": "dsp-lab.report/2",
+  "report_type": "analyse",
+  "created_utc": "2026-12-01T11:20:05Z",
+  "started_utc": "2026-12-01T11:20:03Z",
+  "tool": {
+    "name": "dsp-lab",
+    "version": "0.2.0"
+  },
+  "environment": {
+    "lab_version": "0.2.0",
+    "lab_revision": {
+      "commit": "0195b443905586cc323fb379f30aa9e3769931aa",
+      "branch": "main",
+      "working_tree": "clean"
+    },
+    "python": {
+      "version": "3.13.18",
+      "implementation": "CPython",
+      "executable_bits": 64,
+      "reference_version": "3.13.17",
+      "is_reference_version": false
+    },
+    "platform": {
+      "system": "Linux",
+      "release": "6.18.44-fc-v1045",
+      "machine": "x86_64",
+      "platform_tag": "linux-x86_64"
+    },
+    "analyzer_methods": {
+      "distortion.harmonic-ls": 1,
+      "frequency.weighted-vp-sine-fit": 1,
+      "fundamental.harmonic-comb": 1,
+      "latency.xcorr-phase-slope": 1,
+      "levels": 1,
+      "spectrum": 1,
+      "integrity": 1
+    },
+    "packages": {
+      "numpy": "2.5.3",
+      "scipy": "1.18.1",
+      "pip": "26.2.2",
+      "setuptools": "84.2.1"
+    },
+    "float64_eps": 2.220446049250313e-16
+  },
+  "invocation": {
+    "argv": [
+      "analyse",
+      "/tmp/dl/crafty_a4_96000.wav",
+      "--fundamental",
+      "440",
+      "--expect-frequency",
+      "440",
+      "--tolerance-cents",
+      "0.1",
+      "--expect-rate",
+      "96000",
+      "--metrics",
+      "integrity,levels,frequency",
+      "--json",
+      "/tmp/dl/crafty_a4_96000.json"
+    ],
+    "reproduction_command": "python -m dsp_lab --config 1.0.0 analyse /tmp/dl/crafty_a4_96000.wav --fundamental 440 --expect-frequency 440 --tolerance-cents 0.1 --expect-rate 96000 --metrics integrity,levels,frequency --json /tmp/dl/crafty_a4_96000.json",
+    "working_directory_name": "dsplab-run"
+  },
+  "measurement_config": {
+    "schema": "dsp-lab.measurement-config/1",
+    "config_id": "dsp-lab-m1",
+    "version": "1.0.0",
+    "status": "approved by the product owner as the provisional M1 reference configuration (OWNER-004, 2026-11-30); values remain provisional engineering settings, not standards",
+    "sha256": "f4b840f30eb935d1580dc7d1bd90724cff2f31b4ef96ea1a24c4227b9d0d32b5",
+    "source": "builtin:measurement-config-1.0.0.json",
+    "overrides": [],
+    "settings": {
+      "analyzer_tolerances": {
+        "values": {
+          "frequency_cents": 0.0001,
+          "thd_floor_ratio": 1e-09,
+          "thd_relative": 1e-09,
+          "thdn_relative": 1e-08,
+          "harmonic_level_db": 1e-08,
+          "thd_db_abs": 1e-06,
+          "inharmonic_leakage_rel": 1e-05,
+          "direct_dft_abs": 1e-10,
+          "dirichlet_closed_form_abs": 1e-09,
+          "window_vs_scipy_abs": 1e-14,
+          "float64_sum_rel_tight": 1e-13,
+          "float64_sum_rel": 1e-12,
+          "phase_rounding_rel": 1e-10,
+          "exact_float_abs": 1e-15,
+          "bit_exact": 0.0,
+          "db_conversion_abs": 1e-12,
+          "level_error_db": 1e-09,
+          "float32_unit_roundoff": 5.960464477539063e-08,
+          "latency_integer_samples": 1e-09,
+          "latency_integer_ms": 1e-09,
+          "latency_fractional_samples": 1e-06,
+          "correlation_coefficient_abs": 1e-12,
+          "phase_residual_exact_rad": 1e-09,
+          "closed_form_metric_abs": 1e-09,
+          "broadband_secondary_ratio_max": 0.25,
+          "condition_number_abs": 0.001,
+          "band_edge_fraction_abs": 1e-12,
+          "peak_interpolation_bins": 0.25,
+          "statistical_k_sigma": 5.0,
+          "estimate_leakage_factor": 10.0,
+          "estimate_rel_floor": 1e-09,
+          "zero_power_abs": 1e-24,
+          "numerical_contamination_max": 1e-12,
+          "edge_rounding_ulps": 4.0
+        }
+      },
+      "measurement_validity": {
+        "latency": {
+          "max_secondary_ratio": 0.5,
+          "max_phase_residual_rad": 0.05,
+          "min_correlation": 0.5
+        },
+        "harmonic_fit": {
+          "max_condition_number": 1000000.0,
+          "min_effective_observation_factor": 2.0
+        },
+        "fundamental_inference": {
+          "tie_margin": 0.01,
+          "ambiguity_margin": 0.2,
+          "min_explained": 0.5,
+          "peak_threshold_db": -60.0,
+          "max_peaks": 40,
+          "max_divisor": 10,
+          "match_tol_bins": 0.25,
+          "hint_tolerance": 0.03,
+          "missing_level_db": -60.0,
+          "max_refine_orders": 20
+        },
+        "dominant_frequency": {
+          "min_power_fraction": 0.1
+        },
+        "thd_full_band_estimate": {
+          "max_noise_contamination": 0.1
+        }
+      },
+      "method_defaults": {
+        "harmonic_fit": {
+          "weighting": "hann"
+        },
+        "latency": {
+          "phase_fit_threshold_db": -20.0
+        },
+        "spectrum": {
+          "band_edge_mode": "fractional"
+        },
+        "distortion": {
+          "default_band_hz": [
+            20.0,
+            20000.0
+          ],
+          "max_harmonic": 50,
+          "excluded_order_half_width_bins": 3
+        }
+      },
+      "product_acceptance": {
+        "status": "acceptance-draft-0.1 (provisional)",
+        "profiles": {
+          "transparent": {
+            "status": "draft targets (acceptance-draft-0.1), not owner-approved",
+            "gain_db": 0.01,
+            "tuning_cents": 0.1,
+            "latency_discrepancy_samples": 0.0,
+            "clean_oscillator_dbc": -90.0,
+            "invalid_samples": 0,
+            "targets_not_evaluated_in_m1": [
+              "MIDI timing: exact intended sample",
+              "transparent bypass: bit exact where contractual",
+              "deterministic null: investigate below -120 dBFS RMS",
+              "high-quality SRC: <0.01 dB passband ripple, >=100 dB stopband rejection",
+              "real-time allocations / blocking: zero",
+              "deadline misses: zero under defined workload",
+              "soak: 24 hours without crash"
+            ]
+          },
+          "modern": {
+            "status": "not defined; requires owner approval"
+          },
+          "character": {
+            "status": "not defined; requires owner approval"
+          },
+          "vintage": {
+            "status": "not defined; requires owner approval"
+          },
+          "hardware": {
+            "status": "not defined; requires owner approval"
+          }
+        }
+      },
+      "regression_comparison": {
+        "status": "not defined in M1",
+        "values": {}
+      },
+      "platform_numerical": {
+        "require_identical_verdicts": true,
+        "max_spread_fraction_of_tolerance": 0.1
+      }
+    }
+  },
+  "profiles": {
+    "lab": "lab-selftest-m1-v1",
+    "draft_acceptance": "acceptance-draft-0.1 (proposed; owner approval required)",
+    "draft_acceptance_values": {
+      "gain_db": 0.01,
+      "tuning_cents": 0.1,
+      "latency_discrepancy_samples": 0.0,
+      "clean_oscillator_dbc": -90.0,
+      "invalid_samples": 0
+    }
+  },
+  "inputs": {
+    "file": {
+      "path": "/tmp/dl/crafty_a4_96000.wav",
+      "file_sha256": "078594946578eb0dcf87a194dd6b04f4a7fc929069f26676c5bddd8a2d84e76e",
+      "sample_rate": 96000,
+      "channels": 1,
+      "frames": 96000,
+      "source_dtype": "float32",
+      "reader_warnings": []
+    }
+  },
+  "summary": {
+    "total": 4,
+    "counts": {
+      "PASS": 3,
+      "FAIL": 0,
+      "SKIP": 0,
+      "ERROR": 0,
+      "NOT_EVALUATED": 1
+    },
+    "overall": "PASS",
+    "exit_code": 0
+  },
+  "results": [
+    {
+      "test_id": "MEAS-CONTRACT",
+      "title": "Capture contract (length, channels, rate)",
+      "area": "INT",
+      "kind": "measurement",
+      "dsp_ids": [],
+      "provenance": "measurement of input file",
+      "mandatory": true,
+      "channel": null,
+      "stimulus": {},
+      "stimulus_artifacts": {},
+      "notes": [],
+      "metrics": [],
+      "checks": [
+        {
+          "metric": "capture rate",
+          "unit": "",
+          "measured": {
+            "value": 96000.0,
+            "value_status": "finite"
+          },
+          "expected": {
+            "value": 96000.0,
+            "value_status": "finite"
+          },
+          "deviation": {
+            "value": null,
+            "value_status": "unavailable"
+          },
+          "tolerance": {
+            "kind": "exact",
+            "value": null,
+            "unit": "",
+            "justification": "Render contract: no silent truncation.",
+            "profile": "user-expectation (command line)",
+            "category": "measurement_validity",
+            "config_key": null
+          },
+          "reference": "contract",
+          "verdict": "PASS",
+          "reason": "equal"
+        }
+      ],
+      "measurements": {},
+      "error": null,
+      "verdict": "PASS",
+      "duration_s": 6.2e-05
+    },
+    {
+      "test_id": "MEAS-INT-ch0",
+      "title": "Sample integrity, channel 0",
+      "area": "INT",
+      "kind": "measurement",
+      "dsp_ids": [
+        "DSP-022"
+      ],
+      "provenance": "measurement of input file",
+      "mandatory": true,
+      "channel": 0,
+      "stimulus": {},
+      "stimulus_artifacts": {},
+      "notes": [],
+      "metrics": [
+        {
+          "metric": "samples",
+          "unit": "count",
+          "value": 96000,
+          "value_status": "finite",
+          "method": "integrity",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "nan_count",
+          "unit": "count",
+          "value": 0,
+          "value_status": "finite",
+          "method": "integrity",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "inf_count",
+          "unit": "count",
+          "value": 0,
+          "value_status": "finite",
+          "method": "integrity",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "subnormal_count",
+          "unit": "count",
+          "value": 0,
+          "value_status": "finite",
+          "method": "integrity",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "at_or_over_full_scale_count",
+          "unit": "count",
+          "value": 0,
+          "value_status": "finite",
+          "method": "integrity",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "over_full_scale_count",
+          "unit": "count",
+          "value": 0,
+          "value_status": "finite",
+          "method": "integrity",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "metric": "non-finite samples",
+          "unit": "count",
+          "measured": {
+            "value": 0,
+            "value_status": "finite"
+          },
+          "expected": {
+            "value": null,
+            "value_status": "unavailable"
+          },
+          "deviation": {
+            "value": 0.0,
+            "value_status": "finite"
+          },
+          "tolerance": {
+            "kind": "max",
+            "value": 0,
+            "unit": "count",
+            "justification": "ACCEPTANCE_CRITERIA.md: invalid samples zero in valid operating conditions.",
+            "profile": "acceptance-draft-0.1 (proposed; owner approval required)",
+            "category": "product_acceptance",
+            "config_key": "product_acceptance.profiles.transparent.invalid_samples"
+          },
+          "reference": "0",
+          "verdict": "PASS",
+          "reason": "0 <= 0 count"
+        }
+      ],
+      "measurements": {},
+      "error": null,
+      "verdict": "PASS",
+      "duration_s": 0.001379
+    },
+    {
+      "test_id": "MEAS-LVL-ch0",
+      "title": "Levels, channel 0",
+      "area": "LVL",
+      "kind": "measurement",
+      "dsp_ids": [
+        "DSP-010"
+      ],
+      "provenance": "measurement of input file",
+      "mandatory": true,
+      "channel": 0,
+      "stimulus": {},
+      "stimulus_artifacts": {},
+      "notes": [],
+      "metrics": [
+        {
+          "metric": "rms",
+          "unit": "FS",
+          "value": 0.23774769723912367,
+          "value_status": "finite",
+          "method": "levels",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": "1.0 FS",
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "rms_dbfs",
+          "unit": "dBFS",
+          "value": -12.477673616617276,
+          "value_status": "finite",
+          "method": "levels",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": "20*log10(rms/1.0); full-scale sine = -3.01",
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "sample_peak",
+          "unit": "FS",
+          "value": 0.4751253128051758,
+          "value_status": "finite",
+          "method": "levels",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": "1.0 FS",
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "sample_peak_dbfs",
+          "unit": "dBFS",
+          "value": -6.463836629301993,
+          "value_status": "finite",
+          "method": "levels",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": "20*log10(peak/1.0); not true peak",
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "dc_mean",
+          "unit": "FS",
+          "value": -1.32135253661545e-05,
+          "value_status": "finite",
+          "method": "levels",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "crest_factor_db",
+          "unit": "dB",
+          "value": 6.01383698731528,
+          "value_status": "finite",
+          "method": "levels",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        }
+      ],
+      "checks": [],
+      "measurements": {},
+      "error": null,
+      "verdict": "NOT_EVALUATED",
+      "duration_s": 0.000505
+    },
+    {
+      "test_id": "MEAS-FRQ-ch0",
+      "title": "Frequency and pitch, channel 0",
+      "area": "FRQ",
+      "kind": "measurement",
+      "dsp_ids": [
+        "DSP-012"
+      ],
+      "provenance": "measurement of input file",
+      "mandatory": true,
+      "channel": 0,
+      "stimulus": {},
+      "stimulus_artifacts": {},
+      "notes": [],
+      "metrics": [
+        {
+          "metric": "dominant_frequency_hz",
+          "unit": "Hz",
+          "value": 440.00020029732246,
+          "value_status": "finite",
+          "method": "frequency.weighted-vp-sine-fit",
+          "method_revision": 1,
+          "window": "LS weights: hann",
+          "bandwidth_hz": null,
+          "reference_level": "largest spectral component; not necessarily the fundamental",
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "dominant_amplitude",
+          "unit": "FS",
+          "value": 0.26677697544733653,
+          "value_status": "finite",
+          "method": "frequency.weighted-vp-sine-fit",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "dominant_fit_snr_db",
+          "unit": "dB",
+          "value": 2.303109026865242,
+          "value_status": "finite",
+          "method": "frequency.weighted-vp-sine-fit",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "dominant_power_fraction",
+          "unit": "",
+          "value": 0.6295555491141555,
+          "value_status": "finite",
+          "method": "frequency.weighted-vp-sine-fit",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "fundamental_status",
+          "unit": "",
+          "value": "resolved_by_hint",
+          "value_status": "categorical",
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "fundamental_reliable",
+          "unit": "",
+          "value": true,
+          "value_status": "categorical",
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "fundamental_presence",
+          "unit": "",
+          "value": "dominant",
+          "value_status": "categorical",
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "strongest_harmonic_order",
+          "unit": "",
+          "value": 1,
+          "value_status": "finite",
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "fundamental_alternatives",
+          "unit": "count",
+          "value": 0,
+          "value_status": "finite",
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "fundamental_hz",
+          "unit": "Hz",
+          "value": 440.00020023166877,
+          "value_status": "finite",
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "nearest_note",
+          "unit": "",
+          "value": "A4",
+          "value_status": "categorical",
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": "A4 = 440.0 Hz, 12-TET",
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        },
+        {
+          "metric": "cents_from_nearest_note",
+          "unit": "cents",
+          "value": 0.0007878359178520941,
+          "value_status": "finite",
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "window": null,
+          "bandwidth_hz": null,
+          "reference_level": null,
+          "uncertainty": {
+            "status": "not_estimated",
+            "note": "per-measurement uncertainty is M2 scope"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "metric": "pitch error (inferred fundamental)",
+          "unit": "cents",
+          "measured": {
+            "value": 0.0007878359178520941,
+            "value_status": "finite"
+          },
+          "expected": {
+            "value": 0.0,
+            "value_status": "finite"
+          },
+          "deviation": {
+            "value": 0.0007878359178520941,
+            "value_status": "finite"
+          },
+          "tolerance": {
+            "kind": "abs",
+            "value": 0.1,
+            "unit": "cents",
+            "justification": "user-supplied tolerance",
+            "profile": "user-expectation (command line)",
+            "category": "product_acceptance",
+            "config_key": null
+          },
+          "reference": "440.0 Hz",
+          "verdict": "PASS",
+          "reason": "|0.000787836| <= 0.1 cents"
+        }
+      ],
+      "measurements": {
+        "frequency": {
+          "frequency_hz": 440.00020029732246,
+          "amplitude": 0.26677697544733653,
+          "phase_rad": -0.10610883077732888,
+          "dc": -1.3061811890936814e-05,
+          "coarse_frequency_hz": 440.0002037361319,
+          "residual_rms": 0.14470312003146052,
+          "fit_snr_db": 2.303109026865242,
+          "power_fraction": 0.6295555491141555,
+          "search_iterations": 17,
+          "harmonics_in_model": 1,
+          "weighting": "hann",
+          "sample_rate": 96000.0,
+          "samples": 96000,
+          "fit_diagnostics": {
+            "observations": 96000,
+            "effective_observations": 64000.0,
+            "parameters": 3,
+            "rank": 3,
+            "condition_number": 1.0000000000033384,
+            "condition_limit": 1000000.0,
+            "min_effective_obs_factor": 2.0
+          },
+          "method": "frequency.weighted-vp-sine-fit",
+          "method_revision": 1,
+          "notes": []
+        },
+        "fundamental": {
+          "fundamental_hz": 440.00020023166877,
+          "status": "resolved_by_hint",
+          "reliable": true,
+          "presence": "dominant",
+          "fundamental_amplitude": 0.26677697544766926,
+          "strongest_harmonic_order": 1,
+          "strongest_harmonic_amplitude": 0.26677697544766926,
+          "fundamental_level_db_re_strongest": 0.0,
+          "strongest_peak_hz": 440.0002037361319,
+          "explained_power_fraction": 0.999952020798034,
+          "matched_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32
+          ],
+          "unexplained_peaks": [
+            {
+              "frequency_hz": 30019.993479523207,
+              "level_db_re_strongest": -48.264544314309255
+            },
+            {
+              "frequency_hz": 30459.993683659453,
+              "level_db_re_strongest": -48.908910287897314
+            },
+            {
+              "frequency_hz": 30899.993887997487,
+              "level_db_re_strongest": -49.48112603379844
+            },
+            {
+              "frequency_hz": 31339.994091969264,
+              "level_db_re_strongest": -50.07313869594826
+            },
+            {
+              "frequency_hz": 31779.9942957941,
+              "level_db_re_strongest": -50.69817710711781
+            },
+            {
+              "frequency_hz": 32219.994499299428,
+              "level_db_re_strongest": -51.35537895457388
+            },
+            {
+              "frequency_hz": 32659.99470242631,
+              "level_db_re_strongest": -52.049463636915895
+            },
+            {
+              "frequency_hz": 33099.99491413514,
+              "level_db_re_strongest": -52.78450116966408
+            }
+          ],
+          "alternatives": [],
+          "hint_hz": 440.0,
+          "peaks_considered": 40,
+          "refinement_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ],
+          "search_iterations": 20,
+          "fit_diagnostics": {
+            "observations": 96000,
+            "effective_observations": 64000.0,
+            "parameters": 39,
+            "rank": 39,
+            "condition_number": 1.0000000000055849,
+            "condition_limit": 1000000.0,
+            "min_effective_obs_factor": 2.0
+          },
+          "parameters": {
+            "peak_threshold_db": -60.0,
+            "max_peaks": 40,
+            "max_divisor": 10,
+            "match_tol_bins": 0.25,
+            "tie_margin": 0.01,
+            "ambiguity_margin": 0.2,
+            "min_explained": 0.5,
+            "hint_tolerance": 0.03,
+            "missing_level_db": -60.0,
+            "max_refine_orders": 20,
+            "f_min": 20.0,
+            "f_max": 48000.0,
+            "weighting": "hann"
+          },
+          "sample_rate": 96000.0,
+          "samples": 96000,
+          "method": "fundamental.harmonic-comb",
+          "method_revision": 1,
+          "notes": []
+        }
+      },
+      "error": null,
+      "verdict": "PASS",
+      "duration_s": 1.765398
+    }
+  ],
+  "limitations": [
+    "M1 validates the laboratory's own analyzers against analytic fixtures; it makes no product, listening, certification or real-time performance claims.",
+    "Sample peak only; true peak (DSP-023) and loudness (DSP-024) are not implemented.",
+    "Two frequency quantities are reported: the dominant frequency (largest sinusoid, weighted least-squares fit) and the inferred fundamental (harmonic-comb inference with status resolved / resolved_by_hint / ambiguous). The inference assumes harmonic partials; it is not a perceptual or polyphonic pitch model. Ambiguous results are ERROR for pitch checks and THD unless a fundamental hint is given.",
+    "THD is limited-order THD (orders 2..K, default cap 50). When the cap excludes in-band orders the result is flagged (thd_is_order_limited) and the excluded power is estimated spectrally; thd_full_band_estimate is an ESTIMATE labelled exact / estimate / not_valid (not_valid when harmonics are unresolved or estimated noise exceeds 0.1 of the excluded-order power); it cannot separate noise, non-harmonic tones or unresolved harmonics from the excluded orders. THD+N always includes every in-band order. Aliased harmonics are not identified (M2).",
+    "Band power uses fractional edge-bin weighting (unbiased for broadband noise); a tone within the window main lobe of a band edge (Hann about 2 bins, Blackman-Harris about 3, rectangular several bins) is counted partially.",
+    "Latency is a bulk-delay estimator, not an echo or impulse-response analyzer: it requires a unique correlation peak (secondary/main < 0.5) and a pure-delay phase fit (weighted RMS residual <= 0.05 rad); otherwise ERROR. Weak echoes (below about -30 dB), delayed leakage, secondary paths and ringing below those thresholds pass undetected; band-pass stimuli without low-frequency content are rejected as cycle-ambiguous. An independent impulse-response and residual-echo analyzer and group delay versus frequency are M2 scope.",
+    "Harmonic fits require N >= 2K+1, effective weighted observations >= 2(2K+1), full numerical rank and condition number <= 1e+06; violations are ERROR.",
+    "Validity thresholds and method defaults are provisional engineering settings from the versioned measurement configuration (dsp-lab-m1@1.0.0, sha256 f4b840f30eb9); they are not product acceptance criteria.",
+    "Uncertainty is not estimated per measurement in M1 (field reported as not_estimated); lab tolerances are a-priori numerical or statistical bounds documented per check.",
+    "Thresholds labelled acceptance-draft-0.1 are proposals from docs/ACCEPTANCE_CRITERIA.md and are not owner-approved.",
+    "Seeded noise uses NumPy's default_rng (PCG64); bit-identical streams are only guaranteed for the same NumPy version."
+  ]
+}

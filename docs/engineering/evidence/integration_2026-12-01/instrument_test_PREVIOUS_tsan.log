@@ -1,0 +1,1406 @@
+Paula's Revenge - built-in instrument integration tests (Tests/InstrumentTest.cpp)
+
+== CRAFTY built in (third_party/crafty)
+  PASS C1    8 simultaneous instances (8 presets) equal each played alone: largest difference 0
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f524 by thread T1:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f524 by thread T2:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'im.1' of size 516 at 0x55fa4b41f520 (prv_instrument_test+0xef2524)
+
+  Thread T1 (tid=1356, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T2 (tid=1357, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f744 by thread T2:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f744 by thread T1:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 're.2' of size 516 at 0x55fa4b41f740 (prv_instrument_test+0xef2744)
+
+  Thread T2 (tid=1357, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T1 (tid=1356, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f940 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f940 by thread T7:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:29 (prv_instrument_test+0xb38860) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 're.2' of size 516 at 0x55fa4b41f740 (prv_instrument_test+0xef2940)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T7 (tid=1362, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f720 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f720 by thread T7:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:30 (prv_instrument_test+0xb38872) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'im.1' of size 516 at 0x55fa4b41f520 (prv_instrument_test+0xef2720)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T7 (tid=1362, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f120 by thread T3:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 (prv_instrument_test+0xb3892b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f120 by thread T7:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2120)
+
+  Thread T3 (tid=1358, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T7 (tid=1362, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f124 by thread T5:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 (prv_instrument_test+0xb3892b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f124 by thread T3:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 (prv_instrument_test+0xb3892b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2124)
+
+  Thread T5 (tid=1360, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T3 (tid=1358, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f120 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f120 by thread T7:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2120)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T7 (tid=1362, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f80c by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f80c by thread T2:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 're.2' of size 516 at 0x55fa4b41f740 (prv_instrument_test+0xef280c)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T2 (tid=1357, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f5ec by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f5ec by thread T2:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'im.1' of size 516 at 0x55fa4b41f520 (prv_instrument_test+0xef25ec)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T2 (tid=1357, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f940 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f940 by thread T2:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:29 (prv_instrument_test+0xb38860) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 're.2' of size 516 at 0x55fa4b41f740 (prv_instrument_test+0xef2940)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T2 (tid=1357, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f720 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f720 by thread T2:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:30 (prv_instrument_test+0xb38872) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'im.1' of size 516 at 0x55fa4b41f520 (prv_instrument_test+0xef2720)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T2 (tid=1357, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f120 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 (prv_instrument_test+0xb3892b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f120 by thread T1:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2120)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T1 (tid=1356, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f940 by thread T3:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f940 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:29 (prv_instrument_test+0xb38860) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 're.2' of size 516 at 0x55fa4b41f740 (prv_instrument_test+0xef2940)
+
+  Thread T3 (tid=1358, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f720 by thread T3:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f720 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:30 (prv_instrument_test+0xb38872) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'im.1' of size 516 at 0x55fa4b41f520 (prv_instrument_test+0xef2720)
+
+  Thread T3 (tid=1358, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f178 by thread T3:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 (prv_instrument_test+0xb3892b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f178 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 (prv_instrument_test+0xb3892b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2178)
+
+  Thread T3 (tid=1358, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f124 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f124 by thread T4:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2124)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T4 (tid=1359, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f148 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f148 by thread T2:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 (prv_instrument_test+0xb3892b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2148)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T2 (tid=1357, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f374 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f374 by thread T2:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:42 (prv_instrument_test+0xb3892b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2374)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T2 (tid=1357, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f160 by thread T4:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f160 by thread T6:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 (prv_instrument_test+0xb38a4b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'acc.0' of size 1024 at 0x55fa4b41f120 (prv_instrument_test+0xef2160)
+
+  Thread T4 (tid=1359, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T6 (tid=1361, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:49 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f5a8 by thread T7:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f5a8 by thread T8:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'im.1' of size 516 at 0x55fa4b41f520 (prv_instrument_test+0xef25a8)
+
+  Thread T7 (tid=1362, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T8 (tid=1363, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f7cc by thread T7:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 4 at 0x55fa4b41f7cc by thread T8:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:92 (prv_instrument_test+0x12c771) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:181 (prv_instrument_test+0x12d072) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d1aa) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #10 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d1aa)
+    #11 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d1aa)
+    #12 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d1aa)
+    #13 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d1aa)
+    #14 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 're.2' of size 516 at 0x55fa4b41f740 (prv_instrument_test+0xef27cc)
+
+  Thread T7 (tid=1362, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T8 (tid=1363, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 in cr_wt_build
+==================
+  FAIL C2    96 instances created / played / destroyed on 8 threads at once, all bit-identical to their references (24 differ)
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f744 by main thread:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 craftyTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:198 (prv_instrument_test+0x1319c4) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Previous write of size 4 at 0x55fa4b41f744 by thread T9:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:195 (prv_instrument_test+0x12d204) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d204)
+    #9 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d204)
+    #10 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d204)
+    #11 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d204)
+    #12 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d204)
+    #13 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 're.2' of size 516 at 0x55fa4b41f740 (prv_instrument_test+0xef2744)
+
+  Thread T9 (tid=1388, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f524 by main thread:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 craftyTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:198 (prv_instrument_test+0x1319c4) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Previous write of size 4 at 0x55fa4b41f524 by thread T9:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:195 (prv_instrument_test+0x12d204) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d204)
+    #9 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d204)
+    #10 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d204)
+    #11 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d204)
+    #12 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d204)
+    #13 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'im.1' of size 516 at 0x55fa4b41f520 (prv_instrument_test+0xef2524)
+
+  Thread T9 (tid=1388, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f74c by main thread:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 craftyTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:198 (prv_instrument_test+0x1319c4) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Previous write of size 4 at 0x55fa4b41f74c by thread T9:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 (prv_instrument_test+0xb387db) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:196 (prv_instrument_test+0x12d3ec) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d3ec)
+    #9 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d3ec)
+    #10 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d3ec)
+    #11 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d3ec)
+    #12 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d3ec)
+    #13 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 're.2' of size 516 at 0x55fa4b41f740 (prv_instrument_test+0xef274c)
+
+  Thread T9 (tid=1388, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:26 in cr_wt_build
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 4 at 0x55fa4b41f52c by main thread:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 cr_inst_init /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:147 (prv_instrument_test+0xb3965f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::CraftySynth() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:193 (prv_instrument_test+0xa4c3b7) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 craftyRender /home/claude/wt-ab/Tests/InstrumentTest.cpp:91 (prv_instrument_test+0x12c732) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 craftyTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:198 (prv_instrument_test+0x1319c4) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Previous write of size 4 at 0x55fa4b41f52c by thread T9:
+    #0 cr_wt_build /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 (prv_instrument_test+0xb387fb) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 tables_ex /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:107 (prv_instrument_test+0xb38faf) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 tables /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:115 (prv_instrument_test+0xb3949b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 cr_inst_use /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:171 (prv_instrument_test+0xb3949b)
+    #4 cr_inst_load /home/claude/wt-ab/third_party/crafty/host/cr_inst.c:180 (prv_instrument_test+0xb3956b) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 prv::CraftySynth::Impl::apply() /home/claude/wt-ab/Source/engine/CraftySynth.cpp:145 (prv_instrument_test+0xa4c8bc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #6 prv::CraftySynth::setValues(std::vector<float, std::allocator<float> > const&) /home/claude/wt-ab/Source/engine/CraftySynth.cpp:230 (prv_instrument_test+0xa4bf99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:196 (prv_instrument_test+0x12d3ec) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 __invoke_impl<void, craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12d3ec)
+    #9 __invoke<craftyTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12d3ec)
+    #10 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12d3ec)
+    #11 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12d3ec)
+    #12 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12d3ec)
+    #13 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is global 'im.1' of size 516 at 0x55fa4b41f520 (prv_instrument_test+0xef252c)
+
+  Thread T9 (tid=1388, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:609 (prv_instrument_test+0x11e52d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/crafty/dsp/cr_wt.c:27 in cr_wt_build
+==================
+  FAIL C3    an instance plays unchanged while another rebuilds banks for every preset on another thread
+         A4, preset 0: 44.1k: 440.0002 Hz (+0.000 c, +0.00 dB) 48.0k: 440.0002 Hz (+0.000 c, -0.01 dB) 88.2k: 440.0002 Hz (+0.000 c, -0.01 dB) 96.0k: 440.0002 Hz (+0.000 c, -0.01 dB)
+  PASS C4    44.1 / 48 / 88.2 / 96 kHz: pitch within 0.000 cent, level within 0.01 dB of 44.1 kHz
+  PASS C5    48 -> 96 kHz on a sounding instance: finite, 440.0002 Hz against 440.0002 Hz fresh
+         largest difference from blocks of 512 by block size: 1:0 7:0 37:0 64:0 480:0 1024:0 4096:0 random:0
+  PASS C6    blocks of 1, 7, 37, 64, 480, 1024, 4096 and a random size each block: bit-identical to 512
+  PASS C7    44.1 kHz: onsets 3..6 samples after the event, spread 3 (limit 5: the 4-frame control step)
+  PASS C7    48.0 kHz: onsets 1..6 samples after the event, spread 5 (limit 6: the 4-frame control step)
+  PASS C7    88.2 kHz: onsets 3..12 samples after the event, spread 9 (limit 9: the 4-frame control step)
+  PASS C7    96.0 kHz: onsets 2..11 samples after the event, spread 9 (limit 10: the 4-frame control step)
+         loudest: preset 37 ORGAN at 0.732 (-2.71 dBFS); 0 of 64 presets reach 0 dBFS with a 4-note chord at velocity 127
+  PASS C8    all 64 presets, 4-note chords at velocity 127: no NaN or Inf (0 not finite)
+  PASS C9    65 controls automated through their range under a held note: finite, peak 0.847
+         C10: not run in a sanitizer build (the allocation hooks are off)
+         C11 construct + prepare: median 5831 us, max 6062 us | preset change: median 1790 us, max 4885 us | block of 512 at 48 kHz (4 notes): median 371.7 us, p99 614.6 us, max 1443.8 us (deadline 10667 us)
+  PASS C12   all 64 presets: saved and read back exactly
+
+== CHOPPAGE 0.17.2 (third_party/choppage, Paula's embedded build)
+  PASS P1    LATCH: plays (1.000), keeps playing after the release (1.000, by design), the key again stops it (0); HOLD: plays (1.000), the release stops it (0)
+  PASS P1b   slice notes 52..67 over the playing break: 16 of 16 sound
+  PASS P2    HOLD: 5 blocks of 1000 on/off pairs, 1000 ons (held: 1.001), then 1024 offs in one block: 0 in the last 0.5 s
+  FAIL P2b   a block of 2102 events ending in the break key's release (list holds 2048): 1 in the last 0.5 s
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Read of size 8 at 0x7f85e921c088 by thread T20:
+    #0 std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>::operator bool() const /usr/include/c++/13/bits/shared_ptr_base.h:1670 (prv_instrument_test+0x13b357) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 bool std::operator==<bc::SlotContent const>(std::shared_ptr<bc::SlotContent const> const&, decltype(nullptr)) /usr/include/c++/13/bits/shared_ptr.h:562 (prv_instrument_test+0x13b357)
+    #2 ChoppageProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.cpp:121 (prv_instrument_test+0x13b357)
+    #3 Chop::run(juce::MidiBuffer&, std::vector<float, std::allocator<float> >*, int) /home/claude/wt-ab/Tests/InstrumentTest.cpp:377 (prv_instrument_test+0x1376e4) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #4 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:474 (prv_instrument_test+0x12e9c2) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 __invoke_impl<void, choppageTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12e9c2)
+    #6 __invoke<choppageTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12e9c2)
+    #7 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12e9c2)
+    #8 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12e9c2)
+    #9 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12e9c2)
+    #10 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 8 at 0x7f85e921c088 by main thread (mutexes: write M0):
+    #0 std::enable_if<std::__and_<std::__not_<std::__is_tuple_like<bc::SlotContent const*> >, std::is_move_constructible<bc::SlotContent const*>, std::is_move_assignable<bc::SlotContent const*> >::value, void>::type std::swap<bc::SlotContent const*>(bc::SlotContent const*&, bc::SlotContent const*&) /usr/include/c++/13/bits/move.h:199 (prv_instrument_test+0xb81321) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>::swap(std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>&) /usr/include/c++/13/bits/shared_ptr_base.h:1686 (prv_instrument_test+0xb81321)
+    #2 std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>::operator=(std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>&&) /usr/include/c++/13/bits/shared_ptr_base.h:1620 (prv_instrument_test+0xb81321)
+    #3 std::shared_ptr<bc::SlotContent const>::operator=(std::shared_ptr<bc::SlotContent const>&&) /usr/include/c++/13/bits/shared_ptr.h:440 (prv_instrument_test+0xb81321)
+    #4 bc::Session::Slot::operator=(bc::Session::Slot&&) /home/claude/wt-ab/third_party/choppage/include/choppage/Session.h:33 (prv_instrument_test+0xb81321)
+    #5 bc::Session::clearSlot(int) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:536 (prv_instrument_test+0xb81321)
+    #6 ChoppageProcessor::clearSlot(int) /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.h:86 (prv_instrument_test+0x12f534) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:480 (prv_instrument_test+0x12f534)
+    #8 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Location is heap block of size 241424 at 0x7f85e91f7000 allocated by main thread:
+    #0 operator new(unsigned long) ../../../../src/libsanitizer/tsan/tsan_new_delete.cpp:64 (libtsan.so.2+0xa6fae) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::__detail::_MakeUniq<ChoppageProcessor>::__single_object std::make_unique<ChoppageProcessor>() /usr/include/c++/13/bits/unique_ptr.h:1070 (prv_instrument_test+0x13742f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 Chop::Chop(double, int) /home/claude/wt-ab/Tests/InstrumentTest.cpp:363 (prv_instrument_test+0x13742f)
+    #3 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:465 (prv_instrument_test+0x12f3f5) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #4 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Mutex M0 (0x7f85e9231c30) created at:
+    #0 pthread_mutex_lock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1341 (libtsan.so.2+0x59a13) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 __gthread_mutex_lock /usr/include/x86_64-linux-gnu/c++/13/bits/gthr-default.h:749 (prv_instrument_test+0xba6c99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 __gthread_recursive_mutex_lock /usr/include/x86_64-linux-gnu/c++/13/bits/gthr-default.h:811 (prv_instrument_test+0xba6c99)
+    #3 std::recursive_mutex::lock() /usr/include/c++/13/mutex:120 (prv_instrument_test+0xba6c99)
+    #4 std::lock_guard<std::recursive_mutex>::lock_guard(std::recursive_mutex&) /usr/include/c++/13/bits/std_mutex.h:249 (prv_instrument_test+0xb963b3) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 bc::Session::loadDemo(int) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:511 (prv_instrument_test+0xb963b3)
+    #6 bc::Session::Session() /home/claude/wt-ab/third_party/choppage/src/Session.cpp:200 (prv_instrument_test+0xb976c6) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 ChoppageProcessor::ChoppageProcessor() /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.cpp:41 (prv_instrument_test+0x13fb7c) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 std::__detail::_MakeUniq<ChoppageProcessor>::__single_object std::make_unique<ChoppageProcessor>() /usr/include/c++/13/bits/unique_ptr.h:1070 (prv_instrument_test+0x13743a) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 Chop::Chop(double, int) /home/claude/wt-ab/Tests/InstrumentTest.cpp:363 (prv_instrument_test+0x13743a)
+    #10 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:465 (prv_instrument_test+0x12f3f5) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #11 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T20 (tid=1472, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /usr/include/c++/13/bits/shared_ptr_base.h:1670 in std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>::operator bool() const
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Write of size 8 at 0x7f85e921ec00 by main thread (mutexes: write M0):
+    #0 std::enable_if<std::__and_<std::__not_<std::__is_tuple_like<bc::SlotContent const*> >, std::is_move_constructible<bc::SlotContent const*>, std::is_move_assignable<bc::SlotContent const*> >::value, void>::type std::swap<bc::SlotContent const*>(bc::SlotContent const*&, bc::SlotContent const*&) /usr/include/c++/13/bits/move.h:199 (prv_instrument_test+0xb92dcc) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>::swap(std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>&) /usr/include/c++/13/bits/shared_ptr_base.h:1686 (prv_instrument_test+0xb92dcc)
+    #2 std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>::operator=(std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>&&) /usr/include/c++/13/bits/shared_ptr_base.h:1620 (prv_instrument_test+0xb92dcc)
+    #3 std::shared_ptr<bc::SlotContent const>::operator=(std::shared_ptr<bc::SlotContent const>&&) /usr/include/c++/13/bits/shared_ptr.h:440 (prv_instrument_test+0xb92dcc)
+    #4 bc::Session::Slot::operator=(bc::Session::Slot&&) /home/claude/wt-ab/third_party/choppage/include/choppage/Session.h:33 (prv_instrument_test+0xb92dcc)
+    #5 bc::Session::installContent(int, std::shared_ptr<bc::SlotContent const>, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bool, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:566 (prv_instrument_test+0xb92dcc)
+    #6 bc::Session::loadDemo(int) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:512 (prv_instrument_test+0xb96423) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 ChoppageProcessor::loadDemo(int) /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.h:85 (prv_instrument_test+0x12f555) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:481 (prv_instrument_test+0x12f555)
+    #9 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Previous read of size 8 at 0x7f85e921ec00 by thread T20:
+    #0 std::__shared_ptr<bc::SlotContent const, (__gnu_cxx::_Lock_policy)2>::operator bool() const /usr/include/c++/13/bits/shared_ptr_base.h:1670 (prv_instrument_test+0x13b357) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 bool std::operator==<bc::SlotContent const>(std::shared_ptr<bc::SlotContent const> const&, decltype(nullptr)) /usr/include/c++/13/bits/shared_ptr.h:562 (prv_instrument_test+0x13b357)
+    #2 ChoppageProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.cpp:121 (prv_instrument_test+0x13b357)
+    #3 Chop::run(juce::MidiBuffer&, std::vector<float, std::allocator<float> >*, int) /home/claude/wt-ab/Tests/InstrumentTest.cpp:377 (prv_instrument_test+0x1376e4) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #4 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:474 (prv_instrument_test+0x12e9c2) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 __invoke_impl<void, choppageTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12e9c2)
+    #6 __invoke<choppageTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12e9c2)
+    #7 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12e9c2)
+    #8 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12e9c2)
+    #9 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12e9c2)
+    #10 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is heap block of size 241424 at 0x7f85e91f7000 allocated by main thread:
+    #0 operator new(unsigned long) ../../../../src/libsanitizer/tsan/tsan_new_delete.cpp:64 (libtsan.so.2+0xa6fae) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::__detail::_MakeUniq<ChoppageProcessor>::__single_object std::make_unique<ChoppageProcessor>() /usr/include/c++/13/bits/unique_ptr.h:1070 (prv_instrument_test+0x13742f) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 Chop::Chop(double, int) /home/claude/wt-ab/Tests/InstrumentTest.cpp:363 (prv_instrument_test+0x13742f)
+    #3 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:465 (prv_instrument_test+0x12f3f5) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #4 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Mutex M0 (0x7f85e9231c30) created at:
+    #0 pthread_mutex_lock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1341 (libtsan.so.2+0x59a13) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 __gthread_mutex_lock /usr/include/x86_64-linux-gnu/c++/13/bits/gthr-default.h:749 (prv_instrument_test+0xba6c99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 __gthread_recursive_mutex_lock /usr/include/x86_64-linux-gnu/c++/13/bits/gthr-default.h:811 (prv_instrument_test+0xba6c99)
+    #3 std::recursive_mutex::lock() /usr/include/c++/13/mutex:120 (prv_instrument_test+0xba6c99)
+    #4 std::lock_guard<std::recursive_mutex>::lock_guard(std::recursive_mutex&) /usr/include/c++/13/bits/std_mutex.h:249 (prv_instrument_test+0xb963b3) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 bc::Session::loadDemo(int) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:511 (prv_instrument_test+0xb963b3)
+    #6 bc::Session::Session() /home/claude/wt-ab/third_party/choppage/src/Session.cpp:200 (prv_instrument_test+0xb976c6) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 ChoppageProcessor::ChoppageProcessor() /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.cpp:41 (prv_instrument_test+0x13fb7c) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 std::__detail::_MakeUniq<ChoppageProcessor>::__single_object std::make_unique<ChoppageProcessor>() /usr/include/c++/13/bits/unique_ptr.h:1070 (prv_instrument_test+0x13743a) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 Chop::Chop(double, int) /home/claude/wt-ab/Tests/InstrumentTest.cpp:363 (prv_instrument_test+0x13743a)
+    #10 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:465 (prv_instrument_test+0x12f3f5) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #11 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T20 (tid=1472, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /usr/include/c++/13/bits/move.h:199 in std::enable_if<std::__and_<std::__not_<std::__is_tuple_like<bc::SlotContent const*> >, std::is_move_constructible<bc::SlotContent const*>, std::is_move_assignable<bc::SlotContent const*> >::value, void>::type std::swap<bc::SlotContent const*>(bc::SlotContent const*&, bc::SlotContent const*&)
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=1354)
+  Read of size 8 at 0x724c00000868 by thread T20:
+    #0 ChoppageProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.cpp:121 (prv_instrument_test+0x13b37d) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 Chop::run(juce::MidiBuffer&, std::vector<float, std::allocator<float> >*, int) /home/claude/wt-ab/Tests/InstrumentTest.cpp:377 (prv_instrument_test+0x1376e4) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 operator() /home/claude/wt-ab/Tests/InstrumentTest.cpp:474 (prv_instrument_test+0x12e9c2) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #3 __invoke_impl<void, choppageTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (prv_instrument_test+0x12e9c2)
+    #4 __invoke<choppageTests()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (prv_instrument_test+0x12e9c2)
+    #5 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (prv_instrument_test+0x12e9c2)
+    #6 operator() /usr/include/c++/13/bits/std_thread.h:299 (prv_instrument_test+0x12e9c2)
+    #7 _M_run /usr/include/c++/13/bits/std_thread.h:244 (prv_instrument_test+0x12e9c2)
+    #8 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 8 at 0x724c00000868 by main thread (mutexes: write M0):
+    #0 bc::Session::reslice(int, bool, float, int) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:558 (prv_instrument_test+0xb978a1) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #1 ChoppageProcessor::reslice(int, bool, float, int) /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.h:87 (prv_instrument_test+0x12f597) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:482 (prv_instrument_test+0x12f597)
+    #3 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Location is heap block of size 408 at 0x724c00000700 allocated by main thread:
+    #0 operator new(unsigned long) ../../../../src/libsanitizer/tsan/tsan_new_delete.cpp:64 (libtsan.so.2+0xa6fae) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::__new_allocator<std::_Sp_counted_ptr_inplace<bc::SlotContent, std::allocator<void>, (__gnu_cxx::_Lock_policy)2> >::allocate(unsigned long, void const*) /usr/include/c++/13/bits/new_allocator.h:151 (prv_instrument_test+0xb9537c) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 std::allocator<std::_Sp_counted_ptr_inplace<bc::SlotContent, std::allocator<void>, (__gnu_cxx::_Lock_policy)2> >::allocate(unsigned long) /usr/include/c++/13/bits/allocator.h:198 (prv_instrument_test+0xb9537c)
+    #3 std::allocator_traits<std::allocator<std::_Sp_counted_ptr_inplace<bc::SlotContent, std::allocator<void>, (__gnu_cxx::_Lock_policy)2> > >::allocate(std::allocator<std::_Sp_counted_ptr_inplace<bc::SlotContent, std::allocator<void>, (__gnu_cxx::_Lock_policy)2> >&, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:482 (prv_instrument_test+0xb9537c)
+    #4 std::__allocated_ptr<std::allocator<std::_Sp_counted_ptr_inplace<bc::SlotContent, std::allocator<void>, (__gnu_cxx::_Lock_policy)2> > > std::__allocate_guarded<std::allocator<std::_Sp_counted_ptr_inplace<bc::SlotContent, std::allocator<void>, (__gnu_cxx::_Lock_policy)2> > >(std::allocator<std::_Sp_counted_ptr_inplace<bc::SlotContent, std::allocator<void>, (__gnu_cxx::_Lock_policy)2> >&) /usr/include/c++/13/bits/allocated_ptr.h:98 (prv_instrument_test+0xb9537c)
+    #5 std::__shared_count<(__gnu_cxx::_Lock_policy)2>::__shared_count<bc::SlotContent, std::allocator<void>>(bc::SlotContent*&, std::_Sp_alloc_shared_tag<std::allocator<void> >) /usr/include/c++/13/bits/shared_ptr_base.h:969 (prv_instrument_test+0xb9537c)
+    #6 std::__shared_ptr<bc::SlotContent, (__gnu_cxx::_Lock_policy)2>::__shared_ptr<std::allocator<void>>(std::_Sp_alloc_shared_tag<std::allocator<void> >) /usr/include/c++/13/bits/shared_ptr_base.h:1712 (prv_instrument_test+0xb9537c)
+    #7 std::shared_ptr<bc::SlotContent>::shared_ptr<std::allocator<void>>(std::_Sp_alloc_shared_tag<std::allocator<void> >) /usr/include/c++/13/bits/shared_ptr.h:464 (prv_instrument_test+0xb9537c)
+    #8 std::shared_ptr<bc::SlotContent> std::make_shared<bc::SlotContent>() /usr/include/c++/13/bits/shared_ptr.h:1010 (prv_instrument_test+0xb9537c)
+    #9 bc::analyseBreak(std::shared_ptr<bc::SampleData const> const&, bool, float, int, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, bool) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:143 (prv_instrument_test+0xb9537c)
+    #10 bc::Session::reslice(int, bool, float, int) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:556 (prv_instrument_test+0xb97832) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #11 ChoppageProcessor::reslice(int, bool, float, int) /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.h:87 (prv_instrument_test+0x12f597) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #12 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:482 (prv_instrument_test+0x12f597)
+    #13 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Mutex M0 (0x7f85e9231c30) created at:
+    #0 pthread_mutex_lock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1341 (libtsan.so.2+0x59a13) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 __gthread_mutex_lock /usr/include/x86_64-linux-gnu/c++/13/bits/gthr-default.h:749 (prv_instrument_test+0xba6c99) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #2 __gthread_recursive_mutex_lock /usr/include/x86_64-linux-gnu/c++/13/bits/gthr-default.h:811 (prv_instrument_test+0xba6c99)
+    #3 std::recursive_mutex::lock() /usr/include/c++/13/mutex:120 (prv_instrument_test+0xba6c99)
+    #4 std::lock_guard<std::recursive_mutex>::lock_guard(std::recursive_mutex&) /usr/include/c++/13/bits/std_mutex.h:249 (prv_instrument_test+0xb963b3) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #5 bc::Session::loadDemo(int) /home/claude/wt-ab/third_party/choppage/src/Session.cpp:511 (prv_instrument_test+0xb963b3)
+    #6 bc::Session::Session() /home/claude/wt-ab/third_party/choppage/src/Session.cpp:200 (prv_instrument_test+0xb976c6) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #7 ChoppageProcessor::ChoppageProcessor() /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.cpp:41 (prv_instrument_test+0x13fb7c) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #8 std::__detail::_MakeUniq<ChoppageProcessor>::__single_object std::make_unique<ChoppageProcessor>() /usr/include/c++/13/bits/unique_ptr.h:1070 (prv_instrument_test+0x13743a) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #9 Chop::Chop(double, int) /home/claude/wt-ab/Tests/InstrumentTest.cpp:363 (prv_instrument_test+0x13743a)
+    #10 choppageTests /home/claude/wt-ab/Tests/InstrumentTest.cpp:465 (prv_instrument_test+0x12f3f5) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+    #11 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+  Thread T20 (tid=1472, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 main /home/claude/wt-ab/Tests/InstrumentTest.cpp:610 (prv_instrument_test+0x11e550) (BuildId: 4f43d10e2f2f63fcc39303d6064837e416f687c1)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/wt-ab/third_party/choppage/desktop/ChoppageProcessor.cpp:121 in ChoppageProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&)
+==================
+  PASS P3    60 sample loads / clears / reslices on one thread while 26725 blocks played on another: all finite
+  PASS P4    3000 blocks of random slice settings (limits included) and notes: all finite
+  PASS P5    state round trip: 3736 bytes saved, restored and saved again identically
+  PASS P6    44.1 / 48 / 88.2 / 96 kHz x blocks 32 / 441 / 2048 (HOLD): sounds, then silent after the release
+         P7: not run in a sanitizer build (the allocation hooks are off)
+
+18 / 21 checks passed - FAILURES
+ThreadSanitizer: reported 28 warnings
