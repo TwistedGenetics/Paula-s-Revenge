@@ -6,9 +6,9 @@ Original audit items: **121**. Found while checking: **17** (NEW-001..NEW-017). 
 
 | Class | Meaning | Items |
 |---|---|---|
-| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 55 |
-| **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 11 |
-| **Further investigation** | Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is. | 16 |
+| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 58 |
+| **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 10 |
+| **Further investigation** | Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is. | 14 |
 | **Needs independent DSP-Lab measurement** | Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No change on this branch until then; the three HELD changes wait on engineering/dsp-held. | 45 |
 | **Intentional DSP character to preserve** | Behaviour that is the instrument's sound or design: documented, not to be 'fixed'. | 9 |
 | **Not applicable** | Cannot happen with the current code, or not a problem at the product's operating points; the evidence says why. | 2 |
@@ -22,7 +22,7 @@ Original audit items: **121**. Found while checking: **17** (NEW-001..NEW-017). 
 - **CHOPPAGE**: its slice playback, distortion and interpolation (PR-DSP-032/033) wait for DSP-Lab; nothing changed here.
 - **The vintage effects' character**: DUB feedback above unity, BBD model, Akaizer integer maths, MULTITAP mono input (class below).
 
-## Confirmed and corrected (55)
+## Confirmed and corrected (58)
 
 Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner.
 
@@ -81,10 +81,13 @@ Fixed on engineering-audit with a regression test and evidence (the Fix line of 
 | [NEW-008](ISSUE_REGISTER.md#new-008) | Modulation tables built on the audio thread on first use | M | CONFIRMED |  |
 | [NEW-009](ISSUE_REGISTER.md#new-009) | Long System Exclusive input allocates on the audio thread | M | CONFIRMED |  |
 | [NEW-010](ISSUE_REGISTER.md#new-010) | MIDI events outside an oversized block are dropped (a stuck note) | L | CONFIRMED |  |
+| [NEW-011](ISSUE_REGISTER.md#new-011) | A failed autosave isn't retried until the song changes again | L | CONFIRMED |  |
+| [NEW-012](ISSUE_REGISTER.md#new-012) | Crash recovery offers only the newest autosave | L | CONFIRMED |  |
+| [NEW-013](ISSUE_REGISTER.md#new-013) | An older session's autosave can be offered after a crash | L | CONFIRMED |  |
 | [NEW-015](ISSUE_REGISTER.md#new-015) | Damaged song files were only tested for the audited fields | M | CONFIRMED |  |
 | [NEW-017](ISSUE_REGISTER.md#new-017) | A damaged loop (start + length past 2^31) was accepted as a loop | M | CONFIRMED |  |
 
-## Confirmed but outstanding (11)
+## Confirmed but outstanding (10)
 
 True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given.
 
@@ -93,16 +96,15 @@ True of the code, no DSP sound change needed, not yet fixed: candidates for auth
 | [PR-AUD-001](ISSUE_REGISTER.md#pr-aud-001) | Blocking audio callback spinlock | H | CONFIRMED | 1: the long lock holders are gone (QA-002 measures every hold); what is left is field data from the hold report and, if any holder still shows, moving it out. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). |
 | [PR-AUD-008](ISSUE_REGISTER.md#pr-aud-008) | Latency clamping | M | CONFIRMED | 2: report a clamped plug-in latency (> 16383 samples) in diagnostics / the mixer instead of misaligning silently; no audio change. |
 | [PR-DSP-021](ISSUE_REGISTER.md#pr-dsp-021) | Block-dependent meter decay | M | CONFIRMED | 3: LOW-END CHECK meter decays per block, so its speed depends on block size; display only (no audio). |
-| [NEW-011](ISSUE_REGISTER.md#new-011) | A failed autosave isn't retried until the song changes again | L | CONFIRMED | 4: retry a failed autosave (small change; owner to choose when it retries). |
-| [NEW-014](ISSUE_REGISTER.md#new-014) | No frozen song files guard backwards compatibility | M | CONFIRMED | 5: v37 frozen now; files written by earlier releases still to be made and frozen. |
-| [PR-DSP-022](ISSUE_REGISTER.md#pr-dsp-022) | True-peak and loudness metering | L | CONFIRMED | 6: true-peak / loudness metering is a feature, not a fault: needs separate authorisation. |
-| [PR-PERF-003](ISSUE_REGISTER.md#pr-perf-003) | Inaudible sub oscillator | M | CONFIRMED | 7 (optimisation): must be shown bit-identical before it goes in; no reliability gain. |
-| [PR-PERF-008](ISSUE_REGISTER.md#pr-perf-008) | Zero-delay fast path | M | CONFIRMED | 7 (optimisation): as PERF-003. |
-| [PR-PERF-011](ISSUE_REGISTER.md#pr-perf-011) | Spring invariant feedback | M | CONFIRMED | 7 (optimisation): as PERF-003. |
-| [PR-PERF-017](ISSUE_REGISTER.md#pr-perf-017) | Helix/Crafty parameter scans | M | CONFIRMED | 7 (optimisation): as PERF-003. |
-| [PR-PERF-018](ISSUE_REGISTER.md#pr-perf-018) | Tremolo invariant denominator | L | CONFIRMED | 7 (optimisation): as PERF-003. |
+| [NEW-014](ISSUE_REGISTER.md#new-014) | No frozen song files guard backwards compatibility | M | CONFIRMED | 4: v37 frozen now; files written by earlier releases still to be made and frozen. |
+| [PR-DSP-022](ISSUE_REGISTER.md#pr-dsp-022) | True-peak and loudness metering | L | CONFIRMED | 5: true-peak / loudness metering is a feature, not a fault: needs separate authorisation. |
+| [PR-PERF-003](ISSUE_REGISTER.md#pr-perf-003) | Inaudible sub oscillator | M | CONFIRMED | 6 (optimisation): must be shown bit-identical before it goes in; no reliability gain. |
+| [PR-PERF-008](ISSUE_REGISTER.md#pr-perf-008) | Zero-delay fast path | M | CONFIRMED | 6 (optimisation): as PERF-003. |
+| [PR-PERF-011](ISSUE_REGISTER.md#pr-perf-011) | Spring invariant feedback | M | CONFIRMED | 6 (optimisation): as PERF-003. |
+| [PR-PERF-017](ISSUE_REGISTER.md#pr-perf-017) | Helix/Crafty parameter scans | M | CONFIRMED | 6 (optimisation): as PERF-003. |
+| [PR-PERF-018](ISSUE_REGISTER.md#pr-perf-018) | Tremolo invariant denominator | L | CONFIRMED | 6 (optimisation): as PERF-003. |
 
-## Further investigation (16)
+## Further investigation (14)
 
 Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is.
 
@@ -121,8 +123,6 @@ Needs field data, profiling or an owner decision before anyone can say whether i
 | [PR-PERF-014](ISSUE_REGISTER.md#pr-perf-014) | Modulation table clearing | L | CONFIRMED-MEASURE | Profiling first (CPU cost), then a bit-identical change if it is worth it. |
 | [PR-PERF-015](ISSUE_REGISTER.md#pr-perf-015) | Shared SIMD | M | CONFIRMED-MEASURE | Profiling first (CPU cost), then a bit-identical change if it is worth it. |
 | [PR-PERF-016](ISSUE_REGISTER.md#pr-perf-016) | Multicore feasibility | L | CONFIRMED-MEASURE | Profiling first (CPU cost), then a bit-identical change if it is worth it. |
-| [NEW-012](ISSUE_REGISTER.md#new-012) | Crash recovery offers only the newest autosave | L | CONFIRMED | UI decision for the owner (offer the spare autosave). |
-| [NEW-013](ISSUE_REGISTER.md#new-013) | An older session's autosave can be offered after a crash | L | CONFIRMED | UI decision for the owner (say when an offered autosave is from an earlier session). |
 | [NEW-016](ISSUE_REGISTER.md#new-016) | MIDI notes below C-1 all play and release as the same note | L | CONFIRMED | Behaviour decision for the owner (MIDI notes below the tracker's range). |
 
 ## Needs independent DSP-Lab measurement (45)

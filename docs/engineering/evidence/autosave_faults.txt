@@ -1,0 +1,101 @@
+Autosave fault injection and retry evidence (NEW-011, NEW-012, NEW-013) - engineering-audit, 2026-12-01
+Release build, Linux x86_64. prv_file_test and prv_processor_test; fault injection through autosaveFaultHook() (tests only).
+
+== PR-SW-004: autosave reports failures and keeps the last good one
+ok   writeAutosave (a, "first.prv", dir)
+ok   writeAutosave (b, "second.prv", dir)
+ok   readName (dir.getChildFile ("autosave.prv")) == "SECOND" && readName (dir.getChildFile ("autosave-previous.prv")) == "FIRST"
+ok   ! writeAutosave (a, "", notDir)
+ok   writeAutosave (a, "", dir2)
+ok   writeAutosave (b, "", dir2, &at) && at == AutosaveStep::ReplaceSpare
+ok   readName (dir2.getChildFile ("autosave.prv")) == "SECOND" && readName (dir2.getChildFile ("autosave-previous.tmp")) == "FIRST"
+ok   ! dir2.getChildFile ("autosave.tmp").exists()
+== NEW-011 / -012: every step of an autosave write made to fail: no good autosave is ever lost
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T MAKE THE AUTOSAVE FOLDER      -> returned 0 (step 1); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T PACK THE SONG                 -> returned 0 (step 2); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T WRITE THE FILE (DISK FULL?)   -> returned 0 (step 3); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at THE FILE WRITTEN DIDN'T READ BACK      -> returned 0 (step 4); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T COPY THE LAST AUTOSAVE TO THE SPARE -> returned 0 (step 6); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T PUT THE NEW AUTOSAVE IN PLACE -> returned 0 (step 7); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at the spare's rename -> returned 1 (step 8); newest Z, waiting X, spare Y; offered: 3
+ok   ok && at == AutosaveStep::ReplaceSpare
+ok   readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.tmp")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y"
+ok   c.size() == 3 && c[1].file.getFileName() == "autosave-previous.tmp" && c[1].from == "x.prv"
+ok   ! writeAutosave (named ("W"), "w.prv", d, "S3", &at) && at == AutosaveStep::FinishSpare
+ok   readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.tmp")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y"
+ok   writeAutosave (named ("W"), "w.prv", d, "S3", &at) && at == AutosaveStep::None
+ok   readName (d.getChildFile ("autosave.prv")) == "W" && readName (d.getChildFile ("autosave-previous.prv")) == "Z" && leftovers (d) == 0
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+ok   ! writeAutosave (named ("Z"), "z.prv", d, "S3", &at) && at == AutosaveStep::WriteTemp
+ok   readName (d.getChildFile ("autosave.prv")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y"
+ok   writeAutosave (named ("Z"), "z.prv", d, "S3", &at)
+     a damaged newest is replaced but never becomes the spare: newest Z, spare Y
+ok   readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.prv")) == "Y"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     newest damaged: 2 offered; newest loads 0, then the spare loads 1 (RECOVER THE AUTOSAVE BEFORE IT: Y (AUTOSAVED 00:12, 01 DEC) - FROM AN EARLIER SESSION)
+ok   c.size() == 2 && ! newest && spare && c[1].spare
+== NEW-013: an autosave from an earlier session is labelled as one
+ok   writeAutosave (a, "/songs/tune.prv", d, "2026-11-30T10:00:00", nullptr)
+     crashed session wrote it: "RECOVER TUNE (AUTOSAVED 00:12, 01 DEC)"
+     an earlier session did: "RECOVER TUNE (AUTOSAVED 00:12, 01 DEC) - FROM AN EARLIER SESSION"
+ok   ! same[0].earlierSession && other[0].earlierSession && recoveryLabel (other[0]).endsWith ("FROM AN EARLIER SESSION")
+ok   old[0].from == "/songs/old.prv" && old[0].session.isEmpty() && ! old[0].earlierSession
+
+== NEW-011 / -013: autosave retries on a bounded schedule, says when it fails and recovers, waits for the
+   recovery question - and the audio thread, playing throughout, never allocates, frees or locks
+ok   prv::writeAutosave (old, "/songs/earlier.prv", dir, "2026-11-29T09:00:00", nullptr)
+     crash found 1; offered: "RECOVER EARLIER (AUTOSAVED 00:13, 01 DEC) - FROM AN EARLIER SESSION"
+ok   crashed && offered.size() == 1 && offered[0].earlierSession
+ok   dir.getChildFile ("running.flag").loadFileAsString().trim() == as.sessionStamp()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+     retry gaps (s): 10 30 60 120 120 120; failures in a row 7
+ok   gaps.size() == 6 && gaps[0] == 10 && gaps[1] == 30 && gaps[2] == 60 && gaps[3] == 120 && gaps[4] == 120 && gaps[5] == 120
+ok   prv::recoveryCandidates (dir, "x").size() == 1
+ok   as.tick()
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 30 S
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 60 S
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 120 S
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 120 S
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 120 S
+     status line: AUTOSAVE WORKING AGAIN
+ok   said.size() >= 2 && said[0].startsWith ("AUTOSAVE FAILED: COULDN'T WRITE THE FILE") && said[said.size() - 1] == "AUTOSAVE WORKING AGAIN"
+ok   as.failuresInARow() == 0 && as.changesSafe() && as.savesFailed() == 7 && as.savesMade() == 1
+ok   after.size() == 2 && ! after[0].earlierSession && after[1].from == "/songs/earlier.prv"
+ok   ! dir.getChildFile ("running.flag").exists()
+     the audio thread meanwhile: 2 blocks, 0 allocations, 0 frees, 0 C allocator calls, 0 mutex locks
+
+ALL PASSED
+ALL PASSED
+Suite: ctest -L 'engine|quick|lab' - 11 of 11 passed.

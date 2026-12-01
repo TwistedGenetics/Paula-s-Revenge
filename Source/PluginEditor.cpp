@@ -881,7 +881,11 @@ void PaulaEditor::timerCallback()
     recordAutomation();
     if (arrange.isVisible()) arrange.tick();
     if (mixer.isVisible()) mixer.tick();
-    if (autosave != nullptr) autosave->tick();
+    if (autosave != nullptr)
+    {
+        autosave->tick();
+        if (const auto msg = autosave->takeStatus(); msg.isNotEmpty()) setStatus (msg);   // (NEW-011)
+    }
     auto& st = proc.editorState;
     const bool playing = proc.player.isPlaying();
     const int seqNow = proc.player.uiSeqPos.load();
@@ -2012,41 +2016,64 @@ void PaulaEditor::startAutosave()
 {
     autosave = std::make_unique<prv::Autosave> (proc);
     if (! autosave->startSession()) return;
-    // the last session didn't end cleanly: offer its autosave back
-    const auto when = autosave->savedAt();
-    const auto from = prv::Autosave::savedFrom();
-    const juce::String name = from.isNotEmpty() ? juce::File (from).getFileNameWithoutExtension().toUpperCase() : juce::String ("AN UNSAVED SONG");
+    // the last session didn't end cleanly: offer its autosave back (NEW-013: labelled when an earlier session wrote it).
+    // No autosave is written until this is answered, so nothing offered here can be replaced meanwhile.
+    autosave->hold = true;
+    const auto all = autosave->candidates();
+    if (all.empty()) { autosave->hold = false; return; }
+    const auto label = prv::recoveryLabel (all.front());
     juce::Component::SafePointer<PaulaEditor> safe (this);
-    juce::Timer::callAfterDelay (500, [safe, when, name]
+    juce::Timer::callAfterDelay (500, [safe, label]
     {
         if (safe == nullptr) return;
         safe->choice.show (*safe, "PAULA'S REVENGE DIDN'T CLOSE PROPERLY LAST TIME",
-                           { "RECOVER " + name + " (AUTOSAVED " + when.formatted ("%H:%M").toUpperCase() + ", " + when.formatted ("%d %b").toUpperCase() + ")",
-                             "START AS NORMAL (THE AUTOSAVE IS KEPT UNTIL THE NEXT ONE)" },
-                           [safe] (int a) { if (safe != nullptr && a == 0) safe->recoverAutosave(); });
+                           { label, "START AS NORMAL (THE AUTOSAVE IS KEPT UNTIL THE NEXT ONE)" },
+                           [safe] (int a)
+                           {
+                               if (safe == nullptr) return;
+                               if (a == 0) safe->recoverAutosave();
+                               else if (safe->autosave != nullptr) safe->autosave->hold = false;
+                           });
     });
 }
 
 void PaulaEditor::endAutosave()
 {
-    if (autosave != nullptr) autosave->waitForIt();
-    prv::Autosave::endSession();
+    if (autosave != nullptr) autosave->endSession();
 }
 
-bool PaulaEditor::recoverAutosave()
+bool PaulaEditor::recoverAutosave (int which)
 {
-    const auto file = prv::Autosave::songFile();
-    if (! file.existsAsFile()) { setStatus ("NO AUTOSAVE TO RECOVER"); return false; }
-    const auto from = prv::Autosave::savedFrom();
-    const auto when = file.getLastModificationTime();
-    if (! loadSongFrom (file)) return false;
+    const auto all = autosave != nullptr ? autosave->candidates() : std::vector<prv::RecoveryCandidate> {};
+    if (which < 0 || which >= (int) all.size()) { setStatus ("NO AUTOSAVE TO RECOVER"); if (autosave != nullptr) autosave->hold = false; return false; }
+    const auto c = all[(size_t) which];
+    if (! loadSongFrom (c.file))
+    {
+        // (NEW-012) the newest didn't load: offer the one before it, if there is one
+        if (which + 1 < (int) all.size())
+        {
+            const auto next = prv::recoveryLabel (all[(size_t) which + 1]);
+            juce::Component::SafePointer<PaulaEditor> safe (this);
+            choice.show (*this, "THE AUTOSAVE COULDN'T BE LOADED", { next, "START AS NORMAL (BOTH AUTOSAVES ARE KEPT)" },
+                         [safe, which] (int a)
+                         {
+                             if (safe == nullptr) return;
+                             if (a == 0) safe->recoverAutosave (which + 1);
+                             else if (safe->autosave != nullptr) safe->autosave->hold = false;
+                         });
+        }
+        else if (autosave != nullptr) autosave->hold = false;
+        return false;
+    }
     // back as the song it was: its own file (if it had one), with changes not saved there yet
     auto& st = proc.editorState;
-    st.currentFile = from;
-    proc.withLock ([&] { proc.song.name = from.isNotEmpty() ? songNameFor (juce::File (from)).toStdString() : std::string(); });
+    st.currentFile = c.from;
+    proc.withLock ([&] { proc.song.name = c.from.isNotEmpty() ? songNameFor (juce::File (c.from)).toStdString() : std::string(); });
     proc.history.markChanged();
-    if (autosave != nullptr) autosave->tick (true);   // (and that's the new autosave)
-    setStatus ("RECOVERED THE AUTOSAVE FROM " + when.formatted ("%H:%M").toUpperCase() + " - SAVE IT TO KEEP IT");
+    autosave->hold = false;
+    autosave->tick (true);   // (and that's the new autosave)
+    setStatus ("RECOVERED THE " + juce::String (c.spare ? "EARLIER " : "") + "AUTOSAVE FROM " + c.when.formatted ("%H:%M").toUpperCase()
+               + (c.earlierSession ? " (AN EARLIER SESSION)" : "") + " - SAVE IT TO KEEP IT");
     refreshAll();
     return true;
 }

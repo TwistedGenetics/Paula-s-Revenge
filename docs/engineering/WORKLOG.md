@@ -351,3 +351,47 @@ same-song-same-bytes on every platform. `golden_v37.prv` was rewritten with the 
 never released. Evidence: [evidence/golden_crossplatform.txt](evidence/golden_crossplatform.txt).
 
 The autosave retry proposal (NEW-011) is in the register, for review before implementation.
+
+## 16. Autosave: bounded retries, nothing lost on a failed write, recovery from the spare, earlier sessions labelled
+
+Owner approval, 2026-12-01: NEW-011, NEW-012 and NEW-013.
+
+**The write (`Source/AutosaveFile.h`)**
+
+Before this change, `juce::File::moveFileTo` and `copyFileTo` deleted their target before writing it. A failure in
+the middle could therefore lose the spare, or briefly leave no newest autosave.
+
+The write now:
+1. Flushes the new song to a temporary file and reads it back as a song.
+2. Finishes any spare copy an earlier write left waiting.
+3. Copies the newest autosave for the spare, but only if the newest still reads as a song.
+4. Puts the new song in place with one atomic rename.
+5. Only then replaces the spare with one atomic rename.
+
+If step 5 fails, the new song is already saved. The old newest is kept as `autosave-previous.tmp`: recovery offers it,
+and the next write finishes the job.
+
+Tests make all 8 steps fail by injection, plus two real failures. After each failure the newest and the spare are
+unchanged and no temporary file is left. One PR-SW-004 check changed: with the spare's place blocked, the new song is
+now saved and the old newest is kept for recovery, instead of the whole write failing. The test's promise is unchanged
+and still checked: the last good autosave survives.
+
+**Retry, status and recovery (`Source/Autosave.h`, `PluginEditor`)**
+- A failed write is retried after 10, 30 and 60 s, then every 120 s, one write at a time.
+- After two failures in a row the status line names the step that failed. It says "AUTOSAVE WORKING AGAIN" once a
+  write succeeds.
+- Nothing is written while the crash question is open.
+- If the newest autosave doesn't load, the editor offers the next candidate.
+- Autosaves from another session are labelled "FROM AN EARLIER SESSION".
+- All of this runs on the message thread and the autosave worker thread. A playing audio thread, tracked for the whole
+  test, showed 0 allocations, frees, C-allocator calls and mutex locks.
+- The recovery dialogue itself is not driven by an automated test; its logic is tested at the data level.
+
+**Golden file**
+
+The original fixture from `6bfbba0` is kept as `Tests/data/golden_v37_original_6bfbba0.prv`, as historical evidence,
+SHA-256 `2ae98d40acea3fd6e2f3c30d07ac86e55b126a853a41ac9bd683f695f540b16c`. The current fixture is `golden_v37.prv`,
+SHA-256 `c25d7ca53c6b708a8244cc4172ec6a8ba95c23e3d354d3384292a5b59f1d9ae9`.
+
+**Evidence:** [evidence/autosave_faults.txt](evidence/autosave_faults.txt). Suite: `ctest -L 'engine|quick|lab'`, 11 of
+11 passed.

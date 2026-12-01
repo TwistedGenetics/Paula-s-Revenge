@@ -7,6 +7,7 @@
 #include "../Source/PluginHost.h"
 #include "../Source/RadioHost.h"
 #include "../Source/SongFile.h"
+#include "../Source/Autosave.h"
 #include "../Source/engine/BuiltinSynths.h"
 #include <cstdlib>
 #include <atomic>
@@ -742,6 +743,97 @@ int main()
         CHECK (inside < 0.3 * held);   // (released: only SUB's release and the reverb are left)
         CHECK (std::abs (past - inside) < 0.05 * inside && std::abs (farPast - inside) < 0.05 * inside);   // (as if in the block)
     }
+    std::printf ("== NEW-011 / -013: autosave retries on a bounded schedule, says when it fails and recovers, waits for the\n"
+                 "   recovery question - and the audio thread, playing throughout, never allocates, frees or locks\n");
+    {
+        auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-autosave-retry");
+        dir.deleteRecursively(); dir.createDirectory();
+        // a session that "crashed": its flag and an autosave written by an earlier session
+        prv::Song old; old.name = "EARLIER";
+        CHECK (prv::writeAutosave (old, "/songs/earlier.prv", dir, "2026-11-29T09:00:00", nullptr));
+        dir.getChildFile ("running.flag").replaceWithText ("2026-11-30T20:00:00");
+
+        // the audio, on its own thread, the whole time (tracked: allocations, frees, C allocator, mutexes)
+        std::atomic<bool> stop { false };
+        std::atomic<long> audioBlocks { 0 }, audioAllocs { 0 }, audioFrees { 0 }, audioC { 0 }, audioLocks { 0 };
+        proc->withLock ([&] { proc->player.playSong(); });
+        std::thread audio ([&]
+        {
+            juce::AudioBuffer<float> b (2, 256); juce::MidiBuffer m;
+            while (! stop.load())
+            {
+                const long a0 = allocations.load(), f0 = frees.load();
+#if defined(PRV_COUNT_LOCKS)
+                const long c0 = cAllocs.load() + cFrees.load(), l0 = mutexLocks.load();
+#endif
+                b.clear();
+                tracking = true; proc->processBlock (b, m); tracking = false;
+                audioAllocs += allocations.load() - a0; audioFrees += frees.load() - f0;
+#if defined(PRV_COUNT_LOCKS)
+                audioC += cAllocs.load() + cFrees.load() - c0; audioLocks += mutexLocks.load() - l0;
+#endif
+                ++audioBlocks;
+                std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            }
+        });
+
+        prv::Autosave as (*proc, dir);
+        double t = 1000.0;
+        as.clockMs = [&] { return t; };
+        const bool crashed = as.startSession();
+        const auto offered = as.candidates();
+        std::printf ("     crash found %d; offered: \"%s\"\n", (int) crashed, offered.empty() ? "" : prv::recoveryLabel (offered[0]).toRawUTF8());
+        CHECK (crashed && offered.size() == 1 && offered[0].earlierSession);
+        CHECK (dir.getChildFile ("running.flag").loadFileAsString().trim() == as.sessionStamp());
+
+        // while the question is open, nothing is written over what it offers
+        as.hold = true;
+        proc->history.markChanged();
+        t += 200000.0;
+        CHECK (! as.tick());
+        as.hold = false;
+
+        // every write fails (the temporary file refused): retried after 10, 30, 60 s, then each interval (120 s)
+        prv::autosaveFaultHook() = [] (prv::AutosaveStep s) { return s == prv::AutosaveStep::WriteTemp; };
+        juce::StringArray said;
+        std::vector<double> gaps;
+        double lastWrite = t;
+        CHECK (as.tick());   // (first write: the interval had passed)
+        for (int k = 0; k < 6; ++k)
+        {
+            as.waitForIt();
+            if (auto m = as.takeStatus(); m.isNotEmpty()) said.add (m);
+            const double next = as.nextRetryMs();
+            gaps.push_back ((next - lastWrite) / 1000.0);
+            t = next - 1.0; CHECK (! as.tick());   // (not before its time)
+            t = next; CHECK (as.tick());           // (then it goes)
+            lastWrite = t;
+        }
+        as.waitForIt();
+        std::printf ("     retry gaps (s):"); for (double g : gaps) std::printf (" %.0f", g); std::printf ("; failures in a row %d\n", as.failuresInARow());
+        CHECK (gaps.size() == 6 && gaps[0] == 10 && gaps[1] == 30 && gaps[2] == 60 && gaps[3] == 120 && gaps[4] == 120 && gaps[5] == 120);
+        // the good autosave from before is untouched by all of it
+        CHECK (prv::recoveryCandidates (dir, "x").size() == 1);
+        // the disk works again
+        prv::autosaveFaultHook() = nullptr;
+        t = as.nextRetryMs(); CHECK (as.tick()); as.waitForIt();
+        if (auto m = as.takeStatus(); m.isNotEmpty()) said.add (m);
+        for (const auto& m : said) std::printf ("     status line: %s\n", m.toRawUTF8());
+        CHECK (said.size() >= 2 && said[0].startsWith ("AUTOSAVE FAILED: COULDN'T WRITE THE FILE") && said[said.size() - 1] == "AUTOSAVE WORKING AGAIN");
+        CHECK (as.failuresInARow() == 0 && as.changesSafe() && as.savesFailed() == 7 && as.savesMade() == 1);
+        const auto after = prv::recoveryCandidates (dir, as.sessionStamp());
+        CHECK (after.size() == 2 && ! after[0].earlierSession && after[1].from == "/songs/earlier.prv");   // (the new one, and the earlier one as the spare)
+        as.endSession();
+        CHECK (! dir.getChildFile ("running.flag").exists());
+
+        stop = true; audio.join();
+        proc->withLock ([&] { proc->player.stop(); });
+        std::printf ("     the audio thread meanwhile: %ld blocks, %ld allocations, %ld frees, %ld C allocator calls, %ld mutex locks\n",
+                     audioBlocks.load(), audioAllocs.load(), audioFrees.load(), audioC.load(), audioLocks.load());
+        CHECK (audioBlocks.load() > 0 && audioAllocs.load() == 0 && audioFrees.load() == 0 && audioC.load() == 0 && audioLocks.load() == 0);
+        dir.deleteRecursively();
+    }
+
     proc->releaseResources();
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;

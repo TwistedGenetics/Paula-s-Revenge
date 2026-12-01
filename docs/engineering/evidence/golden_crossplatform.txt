@@ -28,3 +28,7 @@ frozen bytes) runs on macOS in CI and will show any libm-dependent default, with
 Compatibility meaning: song files store each float's bits; reading never recomputes them, so a file written on any
 platform reads back the same on every other (the round-trip check, all three platforms). Platform arithmetic only
 affects values computed fresh on that platform (a new song's defaults, the audio itself), never a saved file.
+
+Fixtures (both kept):
+  Tests/data/golden_v37_original_6bfbba0.prv  sha256 2ae98d40acea3fd6e2f3c30d07ac86e55b126a853a41ac9bd683f695f540b16c  (first version, commit 6bfbba0; historical evidence)
+  Tests/data/golden_v37.prv                    sha256 c25d7ca53c6b708a8244cc4172ec6a8ba95c23e3d354d3384292a5b59f1d9ae9  (exact-value version, commit e48eab6; the one tested)

@@ -137,7 +137,7 @@ public:
     // crash it offers the autosave back
     void startAutosave();
     void endAutosave();                               // a clean quit
-    bool recoverAutosave();                           // (the RECOVER answer; tests too)
+    bool recoverAutosave (int which = 0);             // (the RECOVER answer; 1: the spare; tests too)
     prv::Autosave* getAutosave() { return autosave.get(); }
     bool saveNow() { const bool ok = saveSongDirect(); finishSaving(); return ok && lastSaveOk; }   // tests: SAVE, and wait for it
     void waitForSave();                               // a save still being written: wait for it (quitting, loading)

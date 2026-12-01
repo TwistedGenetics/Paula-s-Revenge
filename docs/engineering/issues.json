@@ -783,7 +783,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "6: true-peak / loudness metering is a feature, not a fault: needs separate authorisation."
+   "class_note": "5: true-peak / loudness metering is a feature, not a fault: needs separate authorisation."
   },
   {
    "id": "PR-DSP-023",
@@ -1483,7 +1483,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "7 (optimisation): must be shown bit-identical before it goes in; no reliability gain."
+   "class_note": "6 (optimisation): must be shown bit-identical before it goes in; no reliability gain."
   },
   {
    "id": "PR-PERF-004",
@@ -1553,7 +1553,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "7 (optimisation): as PERF-003."
+   "class_note": "6 (optimisation): as PERF-003."
   },
   {
    "id": "PR-PERF-009",
@@ -1595,7 +1595,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "7 (optimisation): as PERF-003."
+   "class_note": "6 (optimisation): as PERF-003."
   },
   {
    "id": "PR-PERF-012",
@@ -1679,7 +1679,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "7 (optimisation): as PERF-003."
+   "class_note": "6 (optimisation): as PERF-003."
   },
   {
    "id": "PR-PERF-018",
@@ -1693,7 +1693,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "7 (optimisation): as PERF-003."
+   "class_note": "6 (optimisation): as PERF-003."
   },
   {
    "id": "NEW-001",
@@ -1844,10 +1844,10 @@
    "evidence": "tick() records the change it is saving (lastId) before the background write; if writeAutosave fails (disk full, folder unwritable) the counter goes up (PR-SW-004) but the same changes are never tried again - the next attempt waits for the next edit. Found by reading; the failure itself is already reported in diagnostics.",
    "plan": "PROPOSAL (2026-11-30, for review): the worker reports success or failure through an atomic (never the audio thread; the message thread's timer reads it). On failure lastId is not advanced, so the next tick tries again; retries back off 10 s, 30 s, 60 s, then every interval (120 s), with no limit on how long changes stay protected but at most one write in flight (busy flag) and no retry storm. After 2 consecutive failures the status line says AUTOSAVE FAILED: <reason> - and the reason (couldn't make the folder / write / move into place) comes back from writeAutosave as text; after the next success it says AUTOSAVE OK AGAIN once. The last good autosave and its spare are never touched by a failed attempt (already so: temporary file first). Test: a folder made read-only (and a planted failure hook for Windows) - failures counted, retried on the schedule, status text set, success after the folder is writable again; and the audio thread is never involved (the sweep's counters).",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": "",
-   "class": "OUTSTANDING",
-   "class_note": "4: retry a failed autosave (small change; owner to choose when it retries)."
+   "status": "FIXED",
+   "fix": "Owner-approved 2026-12-01. Autosave (Source/Autosave.h): a change is marked safe only when its write succeeds; a failed write is retried after 10, 30 and 60 s, then every interval (120 s), one write at a time; after 2 failures in a row the status line says AUTOSAVE FAILED: <the step that failed> - TRYING AGAIN IN <n> S, and AUTOSAVE WORKING AGAIN once it works. writeAutosave (Source/AutosaveFile.h) rewritten so no failed write loses a good file: the new song is flushed and read back before anything is touched; files are replaced by single atomic renames (juce::File::moveFileTo / copyFileTo delete the target first - not used for replacing); a damaged newest never becomes the spare; the old spare is retired only after the new song is in place, and a spare copy that couldn't be put in place is kept (and offered) until the next write finishes it. Tests: FileTest makes each of the 8 steps fail by injection, plus two real failures (a folder in the temporary file's place, a damaged newest): after every failure the newest and the spare are what they were and no temporary file is left. ProcessorTest: retry gaps 10 / 30 / 60 / 120 / 120 / 120 s, status messages, recovery after the fault clears, and an audio thread playing throughout with 0 allocations, frees, C-allocator calls and mutex locks. One earlier test changed (PR-SW-004's blocked spare): the new song is now saved and the old newest kept for recovery, instead of the whole write failing - its promise (the last good autosave survives) is unchanged and still checked. Evidence: evidence/autosave_faults.txt.",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "NEW-012",
@@ -1858,10 +1858,10 @@
    "evidence": "writeAutosave keeps the previous autosave as autosave-previous.prv, but recovery only ever offers autosave.prv. If that file fails to load, recovery reports the error and the spare is never mentioned. (The write is atomic - temporary file, then rename - so a half-written autosave.prv has not been produced in any test; the spare protects against a song that crashes on load.)",
    "plan": "Ambiguous (UI): when autosave.prv fails to load, offer the spare in the same dialog. Needs owner approval before implementation.",
    "gate": "G6",
-   "status": "OPEN",
-   "fix": "",
-   "class": "INVESTIGATE",
-   "class_note": "UI decision for the owner (offer the spare autosave)."
+   "status": "FIXED",
+   "fix": "Owner-approved 2026-12-01. recoveryCandidates() lists the newest, a waiting spare copy (if it reads as a song) and the spare; PaulaEditor::recoverAutosave (which) loads the first, and if it doesn't load, asks whether to recover the next ('THE AUTOSAVE COULDN'T BE LOADED'), keeping both. No autosave is written while the crash question is open (Autosave::hold), so nothing offered can be replaced meanwhile. Test (data level): newest damaged - 2 offered, the newest fails to load, the spare loads. The dialogue itself is not driven by a test (message-thread UI).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "NEW-013",
@@ -1872,10 +1872,10 @@
    "evidence": "A crash is detected as 'running.flag present and an autosave present'. If a session crashes before its first autosave (the first one comes after 2 minutes and a change), the autosave offered is the last session's - the dialog does show its time and song name, so nothing is overwritten unless it is chosen.",
    "plan": "Ambiguous (UI): note the session's start time in running.flag and say 'FROM AN EARLIER SESSION' when the autosave is older. Needs owner approval.",
    "gate": "G6",
-   "status": "OPEN",
-   "fix": "",
-   "class": "INVESTIGATE",
-   "class_note": "UI decision for the owner (say when an offered autosave is from an earlier session)."
+   "status": "FIXED",
+   "fix": "Owner-approved 2026-12-01. running.flag holds when its session started; each autosave's .txt holds from= and session=. An autosave written by a session other than the one that crashed is labelled '- FROM AN EARLIER SESSION' in the recovery question and the status line; files from before this change (the file name alone) read as before, with no label. Tests: same session / earlier session / old-format labels (FileTest); a crashed session finding an earlier session's autosave (ProcessorTest).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "NEW-014",
@@ -1889,7 +1889,7 @@
    "status": "IN-PROGRESS",
    "fix": "Tests/data/golden_v37.prv frozen (PRV_WRITE_GOLDEN=1 prv_file_test). FileTest COMPAT-001 checks both: the frozen file read and written again is byte-identical (semantic and byte-level compatibility), and the same song built on each platform writes the frozen bytes. The first version of the second check failed on macOS only (CI 46529363326): traced to the test's own a * b + c values being fused (FMA) by clang on Apple Silicon - reproduced on Linux with -mfma -ffp-contract=fast, gone with exact binary-fraction values (evidence/golden_crossplatform.txt). Earlier versions: outstanding (see plan).",
    "class": "OUTSTANDING",
-   "class_note": "5: v37 frozen now; files written by earlier releases still to be made and frozen."
+   "class_note": "4: v37 frozen now; files written by earlier releases still to be made and frozen."
   },
   {
    "id": "NEW-015",

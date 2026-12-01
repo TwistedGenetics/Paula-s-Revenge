@@ -205,10 +205,106 @@ int main()
         CHECK (writeAutosave (a, "", dir2));
         dir2.getChildFile ("autosave-previous.prv").createDirectory();
         dir2.getChildFile ("autosave-previous.prv").getChildFile ("keep").replaceWithText ("x");
-        CHECK (! writeAutosave (b, "", dir2));
-        CHECK (readName (dir2.getChildFile ("autosave.prv")) == "FIRST");
+        // (NEW-011/-012 changed what happens, not what is promised: the new song is now saved, and the last good one
+        // survives as the spare copy waiting to go in place - offered by recovery - instead of the whole write failing)
+        AutosaveStep at = AutosaveStep::None;
+        CHECK (writeAutosave (b, "", dir2, &at) && at == AutosaveStep::ReplaceSpare);
+        CHECK (readName (dir2.getChildFile ("autosave.prv")) == "SECOND" && readName (dir2.getChildFile ("autosave-previous.tmp")) == "FIRST");
         CHECK (! dir2.getChildFile ("autosave.tmp").exists());
         dir.deleteRecursively(); dir2.deleteRecursively(); notDir.deleteFile();
+    }
+
+    std::printf ("== NEW-011 / -012: every step of an autosave write made to fail: no good autosave is ever lost\n");
+    {
+        auto readName = [] (const juce::File& f) { juce::MemoryBlock mb; if (! f.loadFileAsData (mb)) return juce::String ("(missing)"); Song s; juce::String e; return readSong (mb.getData(), mb.getSize(), s, e) ? juce::String (s.name) : juce::String ("(unreadable)"); };
+        auto named = [] (const char* n) { Song s = testSong(); s.name = n; return s; };
+        auto leftovers = [] (const juce::File& d) { int n = 0; for (auto f : d.findChildFiles (juce::File::findFiles, false, "*.tmp")) { (void) f; ++n; } return n; };
+        auto fresh = [&] (const char* tag)
+        {   // newest X (session S2), spare Y (session S1)
+            auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (juce::String ("prv-as-") + tag);
+            d.deleteRecursively(); d.createDirectory();
+            CHECK (writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr));
+            return d;
+        };
+        const AutosaveStep failing[] = { AutosaveStep::Folder, AutosaveStep::Pack, AutosaveStep::WriteTemp, AutosaveStep::VerifyTemp,
+                                         AutosaveStep::CopySpare, AutosaveStep::ReplaceNewest };
+        for (auto step : failing)
+        {
+            auto d = fresh ("f");
+            autosaveFaultHook() = [step] (AutosaveStep s) { return s == step; };
+            AutosaveStep at = AutosaveStep::None;
+            const bool ok = writeAutosave (named ("Z"), "z.prv", d, "S3", &at);
+            autosaveFaultHook() = nullptr;
+            const auto n = readName (d.getChildFile ("autosave.prv")), sp = readName (d.getChildFile ("autosave-previous.prv"));
+            std::printf ("     fail at %-38s -> returned %d (step %d); newest %s, spare %s, temporary files left %d\n",
+                         autosaveStepText (step), (int) ok, (int) at, n.toRawUTF8(), sp.toRawUTF8(), leftovers (d));
+            CHECK (! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0);
+            CHECK (readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1");
+            d.deleteRecursively();
+        }
+        {   // the last rename (the spare) refused: the new song is saved; the old newest waits as autosave-previous.tmp
+            auto d = fresh ("r");
+            autosaveFaultHook() = [] (AutosaveStep s) { return s == AutosaveStep::ReplaceSpare; };
+            AutosaveStep at = AutosaveStep::None;
+            const bool ok = writeAutosave (named ("Z"), "z.prv", d, "S3", &at);
+            const auto c = recoveryCandidates (d, "S3");
+            std::printf ("     fail at the spare's rename -> returned %d (step %d); newest %s, waiting %s, spare %s; offered: %d\n",
+                         (int) ok, (int) at, readName (d.getChildFile ("autosave.prv")).toRawUTF8(), readName (d.getChildFile ("autosave-previous.tmp")).toRawUTF8(),
+                         readName (d.getChildFile ("autosave-previous.prv")).toRawUTF8(), (int) c.size());
+            CHECK (ok && at == AutosaveStep::ReplaceSpare);
+            CHECK (readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.tmp")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y");
+            CHECK (c.size() == 3 && c[1].file.getFileName() == "autosave-previous.tmp" && c[1].from == "x.prv");
+            // the next write can't finish it either: stops, nothing lost
+            autosaveFaultHook() = [] (AutosaveStep s) { return s == AutosaveStep::FinishSpare; };
+            CHECK (! writeAutosave (named ("W"), "w.prv", d, "S3", &at) && at == AutosaveStep::FinishSpare);
+            CHECK (readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.tmp")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y");
+            // and then it can: finished, then rotated as usual
+            autosaveFaultHook() = nullptr;
+            CHECK (writeAutosave (named ("W"), "w.prv", d, "S3", &at) && at == AutosaveStep::None);
+            CHECK (readName (d.getChildFile ("autosave.prv")) == "W" && readName (d.getChildFile ("autosave-previous.prv")) == "Z" && leftovers (d) == 0);
+            d.deleteRecursively();
+        }
+        {   // real failures, no injection: the temporary file's place taken by a folder; a damaged newest
+            auto d = fresh ("real");
+            d.getChildFile ("autosave.tmp").createDirectory();
+            d.getChildFile ("autosave.tmp").getChildFile ("keep").replaceWithText ("x");   // (not empty: can't be removed to write)
+            AutosaveStep at = AutosaveStep::None;
+            CHECK (! writeAutosave (named ("Z"), "z.prv", d, "S3", &at) && at == AutosaveStep::WriteTemp);
+            CHECK (readName (d.getChildFile ("autosave.prv")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y");
+            d.getChildFile ("autosave.tmp").deleteRecursively();
+            d.getChildFile ("autosave.prv").replaceWithText ("damaged");   // (the newest no longer reads)
+            CHECK (writeAutosave (named ("Z"), "z.prv", d, "S3", &at));
+            std::printf ("     a damaged newest is replaced but never becomes the spare: newest %s, spare %s\n",
+                         readName (d.getChildFile ("autosave.prv")).toRawUTF8(), readName (d.getChildFile ("autosave-previous.prv")).toRawUTF8());
+            CHECK (readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.prv")) == "Y");
+            d.deleteRecursively();
+        }
+        {   // NEW-012: recovery order when the newest won't load - the spare is next, and it loads
+            auto d = fresh ("rec");
+            d.getChildFile ("autosave.prv").replaceWithText ("damaged");
+            const auto c = recoveryCandidates (d, "S2");
+            juce::MemoryBlock mb; Song s; juce::String e; juce::StringArray notes;
+            const bool newest = c.size() == 2 && loadSongFile (c[0].file, s, e, notes);
+            const bool spare = c.size() == 2 && loadSongFile (c[1].file, s, e, notes) && s.name == "Y";
+            std::printf ("     newest damaged: %d offered; newest loads %d, then the spare loads %d (%s)\n", (int) c.size(), (int) newest, (int) spare, recoveryLabel (c.size() > 1 ? c[1] : c[0]).toRawUTF8());
+            CHECK (c.size() == 2 && ! newest && spare && c[1].spare);
+            d.deleteRecursively();
+        }
+    }
+
+    std::printf ("== NEW-013: an autosave from an earlier session is labelled as one\n");
+    {
+        auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-as-session");
+        d.deleteRecursively(); d.createDirectory();
+        Song a = testSong(); a.name = "A";
+        CHECK (writeAutosave (a, "/songs/tune.prv", d, "2026-11-30T10:00:00", nullptr));
+        const auto same = recoveryCandidates (d, "2026-11-30T10:00:00"), other = recoveryCandidates (d, "2026-11-30T18:00:00");
+        std::printf ("     crashed session wrote it: \"%s\"\n     an earlier session did: \"%s\"\n", recoveryLabel (same[0]).toRawUTF8(), recoveryLabel (other[0]).toRawUTF8());
+        CHECK (! same[0].earlierSession && other[0].earlierSession && recoveryLabel (other[0]).endsWith ("FROM AN EARLIER SESSION"));
+        d.getChildFile ("autosave.txt").replaceWithText ("/songs/old.prv");   // (written before NEW-013: the file name alone)
+        const auto old = recoveryCandidates (d, "2026-11-30T18:00:00");
+        CHECK (old[0].from == "/songs/old.prv" && old[0].session.isEmpty() && ! old[0].earlierSession);
+        d.deleteRecursively();
     }
 
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");

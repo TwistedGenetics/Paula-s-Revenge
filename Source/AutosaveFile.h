@@ -1,23 +1,212 @@
-// Paula's Revenge - writing an autosave safely (PR-SW-004); used by Autosave.h, tested by the engine tests
+// Paula's Revenge - writing an autosave safely, and finding one to recover (PR-SW-004, NEW-011, NEW-012, NEW-013)
+// Used by Autosave.h (the app) and tested by Tests/FileTest.cpp. Nothing here runs on the audio thread: writes happen on
+// the autosave's worker thread, recovery on the message thread.
 #pragma once
 
 #include <JuceHeader.h>
 #include "SongFile.h"
+#include <filesystem>
+#include <functional>
+#include <vector>
 
 namespace prv
 {
-// The write, step by step, each step checked. The last good autosave is never lost: the new one goes to a temporary
-// file first; only when that's complete does the current one become the spare and the new one replace it.
-// Returns false (leaving the last good autosave where it was) if any step fails.
-inline bool writeAutosave (const Song& song, const juce::String& from, const juce::File& dir)
+// The files in the autosave folder:
+//   autosave.prv / autosave.txt                    the newest autosave and what it is (its song's file, its session)
+//   autosave-previous.prv / autosave-previous.txt  the one before it (the spare)
+//   *.tmp                                          being written; never read, cleared by the next write
+// Each .txt holds "from=<the song's own file>" and "session=<when the app session that wrote it started>". (Before
+// NEW-013 autosave.txt held the file name alone; that still reads, as a session we can't name.)
+
+// the steps of a write, in order - a failure names the step (and tests make each one fail on purpose)
+enum class AutosaveStep { None = 0, Folder, Pack, WriteTemp, VerifyTemp, FinishSpare, CopySpare, ReplaceNewest, ReplaceSpare, Count };
+inline const char* autosaveStepText (AutosaveStep s)
 {
-    if (! dir.createDirectory()) return false;
+    switch (s)
+    {
+        case AutosaveStep::Folder:        return "COULDN'T MAKE THE AUTOSAVE FOLDER";
+        case AutosaveStep::Pack:          return "COULDN'T PACK THE SONG";
+        case AutosaveStep::WriteTemp:     return "COULDN'T WRITE THE FILE (DISK FULL?)";
+        case AutosaveStep::VerifyTemp:    return "THE FILE WRITTEN DIDN'T READ BACK";
+        case AutosaveStep::FinishSpare:   return "COULDN'T FINISH UPDATING THE SPARE";
+        case AutosaveStep::CopySpare:     return "COULDN'T COPY THE LAST AUTOSAVE TO THE SPARE";
+        case AutosaveStep::ReplaceSpare:  return "COULDN'T REPLACE THE SPARE";
+        case AutosaveStep::ReplaceNewest: return "COULDN'T PUT THE NEW AUTOSAVE IN PLACE";
+        default:                          return "";
+    }
+}
+// (tests only) return true to make that step fail as if the disk had refused; empty in the app
+inline std::function<bool (AutosaveStep)>& autosaveFaultHook() { static std::function<bool (AutosaveStep)> f; return f; }
+
+namespace autosave_detail
+{
+    inline bool injected (AutosaveStep s) { auto& f = autosaveFaultHook(); return f && f (s); }
+    inline std::filesystem::path fsPath (const juce::File& f)
+    {
+       #if JUCE_WINDOWS
+        return std::filesystem::path (f.getFullPathName().toWideCharPointer());
+       #else
+        return std::filesystem::path (f.getFullPathName().toStdString());
+       #endif
+    }
+    // one rename that replaces the target in a single step (POSIX rename; MoveFileEx with REPLACE_EXISTING on Windows):
+    // the target is the old file or the new one, never missing. (juce::File::moveFileTo deletes the target first.)
+    inline bool replaceAtomically (const juce::File& from, const juce::File& to)
+    {
+        std::error_code ec;
+        std::filesystem::rename (fsPath (from), fsPath (to), ec);
+        return ! ec;
+    }
+    // written and flushed to the disk (FileOutputStream::flush syncs it), then its size checked
+    inline bool writeWhole (const juce::File& f, const void* data, size_t n)
+    {
+        f.deleteFile();
+        {
+            juce::FileOutputStream os (f);
+            if (! os.openedOk() || ! os.write (data, n)) return false;
+            os.flush();
+            if (os.getStatus().failed()) return false;
+        }
+        return f.getSize() == (juce::int64) n;
+    }
+    inline bool readsAsSong (const juce::File& f, juce::String* error = nullptr)
+    {
+        juce::MemoryBlock mb;
+        if (! f.loadFileAsData (mb) || mb.getSize() == 0) { if (error) *error = "EMPTY OR UNREADABLE FILE"; return false; }
+        Song s; juce::String e;
+        if (! readSong (mb.getData(), mb.getSize(), s, e)) { if (error) *error = e.isEmpty() ? juce::String ("NOT A SONG") : e; return false; }
+        return true;
+    }
+    inline juce::String infoText (const juce::String& from, const juce::String& session)
+    {
+        return "from=" + from + "\nsession=" + session + "\n";
+    }
+}
+
+struct AutosaveInfo { juce::String from, session; };
+inline AutosaveInfo readAutosaveInfo (const juce::File& txt)
+{
+    AutosaveInfo i;
+    const auto text = txt.loadFileAsString();
+    if (! text.startsWith ("from="))   // (an autosave.txt from before NEW-013: the song's file name alone)
+    {
+        i.from = text.trim();
+        return i;
+    }
+    juce::StringArray lines; lines.addLines (text);
+    for (const auto& l : lines)
+    {
+        if (l.startsWith ("from=")) i.from = l.substring (5);
+        else if (l.startsWith ("session=")) i.session = l.substring (8).trim();
+    }
+    return i;
+}
+
+// The write, step by step, each step checked. No write - failed or not - ever loses the newest good autosave, and a
+// failed write loses nothing at all:
+//  1. the new song goes to autosave.tmp, is flushed, and is read back as a song before anything else is touched;
+//  2. (a spare left half-rotated by an earlier write, autosave-previous.tmp, is put in place first - or this write stops)
+//  3. the newest autosave, if it still reads as a song, is copied to autosave-previous.tmp (a damaged newest never
+//     becomes the spare);
+//  4. the new song replaces the newest in one rename (the newest is the old one or the new one, never missing);
+//  5. only then does the copy replace the spare in one rename - the old spare is retired only once the new song is in.
+// If 5 fails, the new song is saved (true is returned, *failedAt says ReplaceSpare) and the copy stays as
+// autosave-previous.tmp: recovery offers it, and the next write finishes the job (step 2).
+inline bool writeAutosave (const Song& song, const juce::String& from, const juce::File& dir,
+                           const juce::String& session = {}, AutosaveStep* failedAt = nullptr)
+{
+    using namespace autosave_detail;
+    const auto tmp = dir.getChildFile ("autosave.tmp"), cur = dir.getChildFile ("autosave.prv"), curTxt = dir.getChildFile ("autosave.txt");
+    const auto spareTmp = dir.getChildFile ("autosave-previous.tmp"), spare = dir.getChildFile ("autosave-previous.prv"), spareTxt = dir.getChildFile ("autosave-previous.txt");
+    const auto txtTmp = dir.getChildFile ("autosave.txt.tmp"), spareTxtTmp = dir.getChildFile ("autosave-previous.txt.tmp");
+    auto fail = [&] (AutosaveStep s, bool dropSpareCopy)
+    {
+        tmp.deleteFile(); txtTmp.deleteFile();
+        if (dropSpareCopy) { spareTmp.deleteFile(); spareTxtTmp.deleteFile(); }
+        if (failedAt != nullptr) *failedAt = s;
+        return false;
+    };
+    if (failedAt != nullptr) *failedAt = AutosaveStep::None;
+    if (injected (AutosaveStep::Folder) || ! dir.createDirectory()) return fail (AutosaveStep::Folder, false);
     const auto data = writeSong (song);
-    if (data.getSize() == 0) return false;
-    const auto tmp = dir.getChildFile ("autosave.tmp"), cur = dir.getChildFile ("autosave.prv"), old = dir.getChildFile ("autosave-previous.prv");
-    if (! tmp.replaceWithData (data.getData(), data.getSize()) || tmp.getSize() != (juce::int64) data.getSize()) { tmp.deleteFile(); return false; }
-    if (cur.existsAsFile() && ! cur.copyFileTo (old)) { tmp.deleteFile(); return false; }
-    if (! tmp.moveFileTo (cur)) { tmp.deleteFile(); return false; }
-    return dir.getChildFile ("autosave.txt").replaceWithText (from);
+    if (injected (AutosaveStep::Pack) || data.getSize() == 0) return fail (AutosaveStep::Pack, false);
+    if (injected (AutosaveStep::WriteTemp) || ! writeWhole (tmp, data.getData(), data.getSize())) return fail (AutosaveStep::WriteTemp, false);
+    if (injected (AutosaveStep::VerifyTemp) || ! readsAsSong (tmp)) return fail (AutosaveStep::VerifyTemp, false);
+    const auto info = infoText (from, session).toStdString();
+    if (! writeWhole (txtTmp, info.data(), info.size())) return fail (AutosaveStep::WriteTemp, false);
+    // 2. a spare copy an earlier write couldn't put in place: finish that first (a half-written one is just removed)
+    if (spareTmp.existsAsFile())
+    {
+        if (! readsAsSong (spareTmp)) { spareTmp.deleteFile(); spareTxtTmp.deleteFile(); }
+        else
+        {
+            if (injected (AutosaveStep::FinishSpare) || ! replaceAtomically (spareTmp, spare)) return fail (AutosaveStep::FinishSpare, false);
+            if (spareTxtTmp.existsAsFile()) replaceAtomically (spareTxtTmp, spareTxt); else spareTxt.deleteFile();
+        }
+    }
+    // 3. the newest, if good, copied for the spare
+    const bool rotate = cur.existsAsFile() && readsAsSong (cur);
+    if (rotate)
+    {
+        if (injected (AutosaveStep::CopySpare) || ! cur.copyFileTo (spareTmp) || spareTmp.getSize() != cur.getSize())
+            return fail (AutosaveStep::CopySpare, true);
+        spareTxtTmp.deleteFile();
+        if (curTxt.existsAsFile() && ! curTxt.copyFileTo (spareTxtTmp)) return fail (AutosaveStep::CopySpare, true);
+    }
+    // 4. the new song in place
+    if (injected (AutosaveStep::ReplaceNewest) || ! replaceAtomically (tmp, cur)) return fail (AutosaveStep::ReplaceNewest, true);
+    replaceAtomically (txtTmp, curTxt);   // (what it is: only a label - the song itself is already safe)
+    // 5. the old newest becomes the spare (the old spare is retired only now)
+    if (rotate)
+    {
+        if (injected (AutosaveStep::ReplaceSpare) || ! replaceAtomically (spareTmp, spare))
+        {
+            if (failedAt != nullptr) *failedAt = AutosaveStep::ReplaceSpare;   // (saved; the spare is finished next time)
+            return true;
+        }
+        if (spareTxtTmp.existsAsFile()) replaceAtomically (spareTxtTmp, spareTxt); else spareTxt.deleteFile();
+    }
+    return true;
+}
+inline bool writeAutosave (const Song& song, const juce::String& from, const juce::File& dir, AutosaveStep* failedAt)
+{
+    return writeAutosave (song, from, dir, {}, failedAt);
+}
+
+// What there is to recover, newest first: the newest autosave, then the spare(s) (NEW-012). earlierSession: written by a
+// session other than the one that didn't close properly (NEW-013) - unknown (false) for autosaves from before NEW-013.
+struct RecoveryCandidate
+{
+    juce::File file;
+    juce::Time when;
+    juce::String from, session;
+    bool spare = false, earlierSession = false;
+};
+inline std::vector<RecoveryCandidate> recoveryCandidates (const juce::File& dir, const juce::String& crashedSession)
+{
+    std::vector<RecoveryCandidate> v;
+    // (the newest; a spare copy an interrupted write left, autosave-previous.tmp, if it's a whole song; the spare)
+    const std::pair<const char*, const char*> files[] = { { "autosave.prv", "autosave.txt" }, { "autosave-previous.tmp", "autosave-previous.txt.tmp" },
+                                                          { "autosave-previous.prv", "autosave-previous.txt" } };
+    for (int k = 0; k < 3; ++k)
+    {
+        const auto f = dir.getChildFile (files[k].first);
+        if (! f.existsAsFile() || (k == 1 && ! autosave_detail::readsAsSong (f))) continue;
+        RecoveryCandidate c;
+        c.file = f; c.when = f.getLastModificationTime(); c.spare = k > 0;
+        const auto info = readAutosaveInfo (dir.getChildFile (files[k].second));
+        c.from = info.from; c.session = info.session;
+        c.earlierSession = c.session.isNotEmpty() && crashedSession.isNotEmpty() && c.session != crashedSession;
+        v.push_back (c);
+    }
+    return v;
+}
+// the label the recovery question shows for one
+inline juce::String recoveryLabel (const RecoveryCandidate& c)
+{
+    const juce::String name = c.from.isNotEmpty() ? juce::File (c.from).getFileNameWithoutExtension().toUpperCase() : juce::String ("AN UNSAVED SONG");
+    return juce::String (c.spare ? "RECOVER THE AUTOSAVE BEFORE IT: " : "RECOVER ") + name
+         + " (AUTOSAVED " + c.when.formatted ("%H:%M").toUpperCase() + ", " + c.when.formatted ("%d %b").toUpperCase() + ")"
+         + (c.earlierSession ? " - FROM AN EARLIER SESSION" : "");
 }
 } // namespace prv

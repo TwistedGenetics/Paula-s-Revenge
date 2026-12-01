@@ -14,10 +14,10 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **17**.
 
 | Status | Count |
 |---|---|
-| FIXED | 55 |
+| FIXED | 58 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 79 |
+| OPEN | 76 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -156,9 +156,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-008](#new-008) | Modulation tables built on the audio thread on first use | M | CONFIRMED | G2 | FIXED |
 | [NEW-009](#new-009) | Long System Exclusive input allocates on the audio thread | M | CONFIRMED | G2 | FIXED |
 | [NEW-010](#new-010) | MIDI events outside an oversized block are dropped (a stuck note) | L | CONFIRMED | G3 | FIXED |
-| [NEW-011](#new-011) | A failed autosave isn't retried until the song changes again | L | CONFIRMED | G2 | OPEN |
-| [NEW-012](#new-012) | Crash recovery offers only the newest autosave | L | CONFIRMED | G6 | OPEN |
-| [NEW-013](#new-013) | An older session's autosave can be offered after a crash | L | CONFIRMED | G6 | OPEN |
+| [NEW-011](#new-011) | A failed autosave isn't retried until the song changes again | L | CONFIRMED | G2 | FIXED |
+| [NEW-012](#new-012) | Crash recovery offers only the newest autosave | L | CONFIRMED | G6 | FIXED |
+| [NEW-013](#new-013) | An older session's autosave can be offered after a crash | L | CONFIRMED | G6 | FIXED |
 | [NEW-014](#new-014) | No frozen song files guard backwards compatibility | M | CONFIRMED | G2 | IN-PROGRESS |
 | [NEW-015](#new-015) | Damaged song files were only tested for the audited fields | M | CONFIRMED | G2 | FIXED |
 | [NEW-016](#new-016) | MIDI notes below C-1 all play and release as the same note | L | CONFIRMED | G6 | OPEN |
@@ -1270,27 +1270,30 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-011
 
-**A failed autosave isn't retried until the song changes again** · priority L · CONFIRMED · gate G2 · **OPEN**
+**A failed autosave isn't retried until the song changes again** · priority L · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/Autosave.h Autosave::tick`
 - **Evidence:** tick() records the change it is saving (lastId) before the background write; if writeAutosave fails (disk full, folder unwritable) the counter goes up (PR-SW-004) but the same changes are never tried again - the next attempt waits for the next edit. Found by reading; the failure itself is already reported in diagnostics.
 - **Plan:** PROPOSAL (2026-11-30, for review): the worker reports success or failure through an atomic (never the audio thread; the message thread's timer reads it). On failure lastId is not advanced, so the next tick tries again; retries back off 10 s, 30 s, 60 s, then every interval (120 s), with no limit on how long changes stay protected but at most one write in flight (busy flag) and no retry storm. After 2 consecutive failures the status line says AUTOSAVE FAILED: <reason> - and the reason (couldn't make the folder / write / move into place) comes back from writeAutosave as text; after the next success it says AUTOSAVE OK AGAIN once. The last good autosave and its spare are never touched by a failed attempt (already so: temporary file first). Test: a folder made read-only (and a planted failure hook for Windows) - failures counted, retried on the schedule, status text set, success after the folder is writable again; and the audio thread is never involved (the sweep's counters).
+- **Fix:** Owner-approved 2026-12-01. Autosave (Source/Autosave.h): a change is marked safe only when its write succeeds; a failed write is retried after 10, 30 and 60 s, then every interval (120 s), one write at a time; after 2 failures in a row the status line says AUTOSAVE FAILED: <the step that failed> - TRYING AGAIN IN <n> S, and AUTOSAVE WORKING AGAIN once it works. writeAutosave (Source/AutosaveFile.h) rewritten so no failed write loses a good file: the new song is flushed and read back before anything is touched; files are replaced by single atomic renames (juce::File::moveFileTo / copyFileTo delete the target first - not used for replacing); a damaged newest never becomes the spare; the old spare is retired only after the new song is in place, and a spare copy that couldn't be put in place is kept (and offered) until the next write finishes it. Tests: FileTest makes each of the 8 steps fail by injection, plus two real failures (a folder in the temporary file's place, a damaged newest): after every failure the newest and the spare are what they were and no temporary file is left. ProcessorTest: retry gaps 10 / 30 / 60 / 120 / 120 / 120 s, status messages, recovery after the fault clears, and an audio thread playing throughout with 0 allocations, frees, C-allocator calls and mutex locks. One earlier test changed (PR-SW-004's blocked spare): the new song is now saved and the old newest kept for recovery, instead of the whole write failing - its promise (the last good autosave survives) is unchanged and still checked. Evidence: evidence/autosave_faults.txt.
 
 ## NEW-012
 
-**Crash recovery offers only the newest autosave** · priority L · CONFIRMED · gate G6 · **OPEN**
+**Crash recovery offers only the newest autosave** · priority L · CONFIRMED · gate G6 · **FIXED**
 
 - **Location (verified):** `Source/PluginEditor.cpp recoverAutosave; Source/AutosaveFile.h`
 - **Evidence:** writeAutosave keeps the previous autosave as autosave-previous.prv, but recovery only ever offers autosave.prv. If that file fails to load, recovery reports the error and the spare is never mentioned. (The write is atomic - temporary file, then rename - so a half-written autosave.prv has not been produced in any test; the spare protects against a song that crashes on load.)
 - **Plan:** Ambiguous (UI): when autosave.prv fails to load, offer the spare in the same dialog. Needs owner approval before implementation.
+- **Fix:** Owner-approved 2026-12-01. recoveryCandidates() lists the newest, a waiting spare copy (if it reads as a song) and the spare; PaulaEditor::recoverAutosave (which) loads the first, and if it doesn't load, asks whether to recover the next ('THE AUTOSAVE COULDN'T BE LOADED'), keeping both. No autosave is written while the crash question is open (Autosave::hold), so nothing offered can be replaced meanwhile. Test (data level): newest damaged - 2 offered, the newest fails to load, the spare loads. The dialogue itself is not driven by a test (message-thread UI).
 
 ## NEW-013
 
-**An older session's autosave can be offered after a crash** · priority L · CONFIRMED · gate G6 · **OPEN**
+**An older session's autosave can be offered after a crash** · priority L · CONFIRMED · gate G6 · **FIXED**
 
 - **Location (verified):** `Source/Autosave.h startSession`
 - **Evidence:** A crash is detected as 'running.flag present and an autosave present'. If a session crashes before its first autosave (the first one comes after 2 minutes and a change), the autosave offered is the last session's - the dialog does show its time and song name, so nothing is overwritten unless it is chosen.
 - **Plan:** Ambiguous (UI): note the session's start time in running.flag and say 'FROM AN EARLIER SESSION' when the autosave is older. Needs owner approval.
+- **Fix:** Owner-approved 2026-12-01. running.flag holds when its session started; each autosave's .txt holds from= and session=. An autosave written by a session other than the one that crashed is labelled '- FROM AN EARLIER SESSION' in the recovery question and the status line; files from before this change (the file name alone) read as before, with no label. Tests: same session / earlier session / old-format labels (FileTest); a crashed session finding an earlier session's autosave (ProcessorTest).
 
 ## NEW-014
 
