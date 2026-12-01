@@ -36,12 +36,12 @@ is the 11 above plus `instruments.integration`.
 | Release, final (with NEW-018 corrected; C6b added) | CRAFTY 0.25, CHOPPAGE 0.17.5 | **25 / 25** | `instrument_test_release.log` |
 | Release, before NEW-018's correction | same | C6b **failed** (arp presets depend on block size) | report §3a |
 | Release, `main` `e9348ec` | CRAFTY 0.21, CHOPPAGE 0.17.2 | **17 / 25** (C2, C3, C7 ×4, C10, P2b fail) | `instrument_test_MAIN_e9348ec.log` |
-| RelWithDebInfo, ASan + UBSan (`-fno-sanitize-recover=undefined`), leak check on | same, before NEW-018 | **21 / 21**, no sanitiser report | `instrument_test_asan_ubsan.log` |
-| RelWithDebInfo, ThreadSanitizer | same, before NEW-018 | **21 / 21**, **0** race reports | `instrument_test_tsan.log` |
+| RelWithDebInfo, ASan + UBSan (`-fno-sanitize-recover=undefined`), leak check on | same, final | **22 / 22**, no sanitiser report | `instrument_test_asan_ubsan.log` |
+| RelWithDebInfo, ThreadSanitizer | same, final | **22 / 22**, **0** race reports | `instrument_test_tsan.log` |
 | Release, previous versions (A/B) | CRAFTY 0.21, CHOPPAGE 0.17.2 | 21 / 24: **fails C2, C3, P2b** | `instrument_test_PREVIOUS_crafty021_choppage0172.log` |
 | ThreadSanitizer, previous versions | same | 18 / 21; **28 race reports** (CRAFTY `cr_wt_build`, CHOPPAGE `SlotContent`) | `instrument_test_PREVIOUS_tsan.log` |
 
-In the sanitiser builds the allocation and lock hooks are off, so C10, C10b and P7 do not run there; hence 21 checks.
+In the sanitiser builds the allocation and lock hooks are off, so C10, C10b and P7 do not run there; hence 22 checks.
 
 The previous-version rows show that the checks detect the defects the upstream corrections fixed.
 
