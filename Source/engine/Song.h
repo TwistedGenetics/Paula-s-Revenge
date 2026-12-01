@@ -455,6 +455,8 @@ struct Song
     ChordTable chords;                 // 0xy on a CHORD instrument's note plays slot xy; saved in the song
     bool chordsLegacy = false;         // (a v0.11 song: 0xy = two intervals, x and y semitones up)
     bool chordsSaved = true;           // (loading: false when the file had no chord table - it gets the global set)
+    bool incompleteFile = false;       // (NEW-020, loading only, never saved) the file ended before its packed data did: cut off,
+                                       // or still being copied / synced. What could be read is there; the file must not be saved over.
 
     Song() { reset(); }
 
@@ -475,6 +477,7 @@ struct Song
         chords = defaultChordTable();
         chordsLegacy = false;
         chordsSaved = true;
+        incompleteFile = false;
     }
 
     int safeBlock (int b) const { return std::clamp (b, 0, (int) blocks.size() - 1); }

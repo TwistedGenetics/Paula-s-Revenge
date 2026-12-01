@@ -1,0 +1,20 @@
+== NEW-020: a song file cut short (interrupted copy, sync under way) never opens as if it were whole
+ok   whole == files.size() && whole >= 2 && flaggedWhole == 0
+     412 cut files: 55 refused with a reason, 357 opened flagged incomplete, 0 opened silently
+ok   silent == 0 && refused + flagged == cuts
+
+== project integrity
+  PASS missing VST3 instrument + missing AU insert: the project still plays (rms -9.1 dBFS), finite
+  PASS the missing plug-in is reported: "NOT INSTALLED ON THIS COMPUTER"
+  PASS a project with missing plug-ins saves ()
+  PASS after the save their keys and settings are byte-for-byte as they were (300 + 777 bytes): ready for the computer that has them
+  PASS the vocal's sample removed: the rest of the project plays (rms -9.1 dBFS), finite
+  PASS an empty file: refused in 0 ms - "Couldn't read BAD.prv"
+  PASS 3 bytes: refused in 0 ms - "Not a Paula's Revenge song file."
+  PASS 4 KB of noise: refused in 0 ms - "Not a Paula's Revenge song file."
+  PASS a WAV renamed .prv: refused in 0 ms - "Not a Paula's Revenge song file."
+  PASS the jungle project cut off at 10.0 %: opened flagged INCOMPLETE, as an unsaved song in 1 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 50.0 %: opened flagged INCOMPLETE, as an unsaved song in 3 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 90.0 %: opened flagged INCOMPLETE, as an unsaved song in 4 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 99.9 %: refused in 6 ms - "The automation / plug-in instrument part of this song is damaged."
+  PASS a song saved by a newer version (format 99): refused in 3 ms - "This song was saved by a newer version."

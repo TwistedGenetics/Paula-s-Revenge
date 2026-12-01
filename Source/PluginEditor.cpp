@@ -2001,10 +2001,12 @@ bool PaulaEditor::loadSongFrom (const juce::File& file)
     }
     if (s.chordsLegacy || s.chordsSaved) notes.add (proc.chordReport (s));
     if (file.hasFileExtension ("prv")) s.name = songNameFor (file).toStdString();   // (a MOD keeps its own name)
+    const bool incomplete = s.incompleteFile;   // (NEW-020: opened as an unsaved song - SAVE asks for a name)
+    if (incomplete) prv::Diagnostics::get().log ("LOADED AN INCOMPLETE FILE (ENDS EARLY), OPEN AS UNSAVED: " + file.getFullPathName());
     proc.replaceSong (std::move (s));
     auto& st2 = proc.editorState;
     st2.block = proc.song.safeBlock (proc.song.sequence[0]); st2.line = 0; st2.seqPos = 0; st2.track = 0;
-    st2.currentFile = file.hasFileExtension ("prv") ? file.getFullPathName() : juce::String();
+    st2.currentFile = file.hasFileExtension ("prv") && ! incomplete ? file.getFullPathName() : juce::String();
     knownFileTime = file.getLastModificationTime();
     prv::Diagnostics::get().log ("LOADED " + file.getFullPathName() + " (" + juce::String (file.getSize() / 1048576.0, 1) + " MB)");
     setStatus ("LOADED " + file.getFileName() + (notes.isEmpty() ? juce::String() : "  -  " + notes.joinIntoString ("  ")));

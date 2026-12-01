@@ -703,6 +703,27 @@ static void readStrip (juce::MemoryInputStream& in, ChannelStrip& c, int version
     for (int k = 0; k < kSends; ++k) { c.send[k] = readFloat (in, 0.0f, 1.0f, 0.0f); c.sendPre[k] = in.readByte() != 0; }
 }
 
+// (NEW-020) whether the packed data ran to its end. A .prv is zlib data, which ends with the Adler-32 of everything it unpacks to:
+// a file cut short (an interrupted copy, a sync still under way) loses that ending, so its last four bytes don't match. JUCE's
+// GZIPDecompressorInputStream can't tell a finished stream from one that ran out of input - this can, without unpacking twice.
+static bool packedDataComplete (const void* data, size_t size, const juce::MemoryBlock& unpacked)
+{
+    const auto* d = static_cast<const uint8_t*> (data);
+    const bool zlib = size > 6 && (d[0] & 0x0F) == 8 && ((d[0] << 8) | d[1]) % 31 == 0;
+    if (! zlib) return true;   // (not zlib: nothing to check against)
+    uint32_t a = 1, b = 0;
+    const auto* u = static_cast<const uint8_t*> (unpacked.getData());
+    size_t left = unpacked.getSize();
+    while (left > 0)
+    {
+        const size_t n = std::min<size_t> (left, 5552);   // (the most bytes before the sums must be reduced: zlib's NMAX)
+        for (size_t i = 0; i < n; ++i) { a += u[i]; b += a; }
+        a %= 65521u; b %= 65521u; u += n; left -= n;
+    }
+    const uint32_t trailer = ((uint32_t) d[size - 4] << 24) | ((uint32_t) d[size - 3] << 16) | ((uint32_t) d[size - 2] << 8) | d[size - 1];
+    return trailer == ((b << 16) | a);
+}
+
 bool readSong (const void* data, size_t size, Song& out, juce::String& error) { return readSongLimited (data, size, out, error, kMaxUnpacked); }
 
 bool readSongLimited (const void* data, size_t size, Song& out, juce::String& error, uint64_t maxUnpacked)
@@ -726,6 +747,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         }
     }
     juce::MemoryInputStream in (rawBlock, false);
+    const bool complete = packedDataComplete (data, size, rawBlock);
 
     if (rawBlock.getSize() < 16 || (uint32_t) in.readIntBigEndian() != kMagic) { error = "Not a Paula's Revenge song file."; return false; }
     const int version = in.readIntBigEndian();
@@ -1368,6 +1390,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         }
         else convertChordFlags (s);
     }
+    s.incompleteFile = ! complete;
     out = std::move (s);
     return true;
 }
@@ -1387,7 +1410,15 @@ bool loadSongFile (const juce::File& file, Song& out, juce::String& error, juce:
     {
         Song s;
         juce::String err;
-        if (readSong (mb.getData(), mb.getSize(), s, err)) { out = std::move (s); return true; }
+        if (readSong (mb.getData(), mb.getSize(), s, err))
+        {
+            // (NEW-020) a cut-short file still opens with what's in it (as before), but says so - and the editor opens it as an
+            // unsaved song, so a save can't replace the whole file with the part that could be read
+            if (s.incompleteFile)
+                notes.add ("THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPEN AS AN UNSAVED SONG."
+                           " THE FILE ITSELF IS UNCHANGED - USE SAVE AS FOR THIS COPY, AND TRY OPENING THE FILE AGAIN LATER");
+            out = std::move (s); return true;
+        }
         if (file.hasFileExtension ("prv")) { error = err; return false; }
     }
 

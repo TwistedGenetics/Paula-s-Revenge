@@ -217,6 +217,44 @@ int main()
         dir.deleteRecursively(); dir2.deleteRecursively(); notDir.deleteFile();
     }
 
+    std::printf ("== NEW-020: a song file cut short (interrupted copy, sync under way) never opens as if it were whole\n");
+    {
+        // whole files: never flagged (the golden file and the beta fixtures)
+        int whole = 0, flaggedWhole = 0;
+        auto files = juce::File (__FILE__).getParentDirectory().getChildFile ("data/beta_fixtures").findChildFiles (juce::File::findFiles, false, "*.prv");
+        files.add (goldenFile());
+        for (auto& f : files)
+        {
+            Song s; juce::String err; juce::StringArray notes;
+            if (loadSongFile (f, s, err, notes)) { ++whole; flaggedWhole += s.incompleteFile ? 1 : 0; }
+        }
+        CHECK (whole == files.size() && whole >= 2 && flaggedWhole == 0);
+        // the same files cut at every 1 % of their length (and 1, 2, 3, 4 bytes short): each is refused with a reason, or opens
+        // flagged incomplete with a note saying so - never as an ordinary file (before: 3 of 4 cut points opened silently)
+        int cuts = 0, refused = 0, flagged = 0, silent = 0;
+        for (auto& f : files)
+        {
+            juce::MemoryBlock whole2; f.loadFileAsData (whole2);
+            std::vector<size_t> at;
+            for (int pc = 1; pc < 100; ++pc) at.push_back (whole2.getSize() * (size_t) pc / 100);
+            for (size_t k = 1; k <= 4; ++k) at.push_back (whole2.getSize() - k);
+            for (size_t n : at)
+            {
+                const auto t = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-cut.prv");
+                t.replaceWithData (whole2.getData(), n);
+                Song s; juce::String err; juce::StringArray notes;
+                const bool ok = loadSongFile (t, s, err, notes);
+                ++cuts;
+                if (! ok) refused += err.isNotEmpty() ? 1 : 0;
+                else if (s.incompleteFile && notes.joinIntoString (" ").contains ("ENDS EARLY")) ++flagged;
+                else ++silent;
+                t.deleteFile();
+            }
+        }
+        std::printf ("     %d cut files: %d refused with a reason, %d opened flagged incomplete, %d opened silently\n", cuts, refused, flagged, silent);
+        CHECK (silent == 0 && refused + flagged == cuts);
+    }
+
     std::printf ("== NEW-019: Save / Save As - a failed save never deletes the song it was replacing\n");
     {
         auto readName = [] (const juce::File& f) { juce::MemoryBlock mb; if (! f.loadFileAsData (mb)) return juce::String ("(missing)"); Song s; juce::String e; return readSong (mb.getData(), mb.getSize(), s, e) ? juce::String (s.name) : juce::String ("(unreadable)"); };
