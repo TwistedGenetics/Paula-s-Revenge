@@ -623,7 +623,8 @@ void PaulaEditor::setView (View v)
     if (st.view == View::Engine && v != View::Engine) proc.withLock ([&] { proc.player.jamAllOff(); });   // (v0.79)
     auto wide = [] (View w) { return w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
     if (st.view == View::Visuals && v != View::Visuals) visualsPage.closed();
-    const bool layoutChange = wide (st.view) != wide (v);
+    const bool layoutChange = wide (st.view) != wide (v)
+                           || (modernUi && (st.view == View::Engine) != (v == View::Engine));   // (UI-4: the spectrum's room)
     st.view = v;
     if (layoutChange) resized();
     pattern.setVisible (v == View::Pattern);
@@ -1334,7 +1335,8 @@ void PaulaEditor::resized()
     // AUTOMATION under the pattern takes the spectrum's place (and as much room as it's dragged to)
     const bool autoShown = st.showAutomation && st.view == View::Pattern;
     automation.setVisible (autoShown);
-    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside));
+    // (UI-4) under MUTATOR / POLAR a built-in synth's page takes the spectrum strip's room too: 13 synth panels need the height
+    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside) && ! (modernUi && st.view == View::Engine));
     if (autoShown)
     {
         const int h = juce::jlimit ((int) (px * 60), std::max ((int) (px * 60), main.getHeight() - (int) (px * 80)), st.autoHeight > 0 ? st.autoHeight : (int) (main.getHeight() * 0.42f));

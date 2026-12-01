@@ -6,6 +6,7 @@
 #include <limits>
 #include "ChoiceBox.h"
 #include "SynthPresets.h"
+#include "modern/ModernTheme.h"
 
 namespace prv::ui
 {
@@ -614,6 +615,7 @@ void EnginePage::build()
     shownKey = inst().pluginKey;
     look = lookFor (shownKey);
     Theme::markPanelLook (*this, look);
+    getProperties().set ("prvModern", true);   // (UI-4: drawn the modern way when the skin is MUTATOR or POLAR, else as before)
     const auto& ps = builtinParams (shownKey);
     for (int i = 0; i < (int) ps.size(); ++i)
     {
@@ -810,8 +812,25 @@ void EnginePage::build()
                 // a pad's face: its group's colour (four groups across the kit), an LED, its short name
                 const auto padName = pad->getButtonText();
                 pad->setButtonText ("");
+                pad->getProperties().set ("prvOwnFace", true);   // (UI-4: under MUTATOR / POLAR its decorate draws the whole key)
                 pad->decorate = [this, voice, padName, p = pad.get()] (juce::Graphics& g, juce::Rectangle<float> a, const Theme::Palette&)
                 {
+                    if (prv::ui::modern::appliesTo (*p))
+                    {
+                        // (UI-4) a modern key: lit while it plays, an LED, its short name; the group's colour as the LED's
+                        namespace M = prv::ui::modern;
+                        const auto& T = M::live();
+                        const float px2 = Theme::px;
+                        const bool lit = padDown[(size_t) voice];
+                        const int groups = std::max (1, (int) drumPads.size());
+                        const juce::Colour grp = T.trackColour[juce::jlimit (0, 7, (voice * 4 / groups) * 2)];
+                        auto f = p->getLocalBounds().toFloat().reduced (px2 * 0.5f);
+                        M::State st; st.enabled = p->isEnabled(); st.hover = p->isMouseOver(); st.pressed = p->isDown();
+                        M::paint::key (g, f, T, padName, lit, M::KeyKind::Normal, st, px2 * 7.0f);
+                        M::paint::led (g, { f.getCentreX(), f.getY() + px2 * 3.0f }, px2 * 2.6f, T, lit, grp);
+                        juce::ignoreUnused (a);
+                        return;
+                    }
                     const auto* sk = Theme::panelSkin (look);
                     const float px2 = Theme::px;
                     const int groups = std::max (1, (int) drumPads.size());
@@ -1623,8 +1642,152 @@ void EnginePage::layoutDrums (juce::Rectangle<int> r)
     }
 }
 
+// a box's title: its name, or what's in it (ROM's tones, PAD's sample layers), as much as fits the room the box has
+// (titleWidth measures in the type the title is drawn in)
+juce::String EnginePage::boxHead (const Box& b, const Theme::PanelSkin* ps, const std::function<float (const juce::String&)>& measure)
+{
+    const float px = Theme::px;
+    std::optional<PixelFont::PanelType> panelType;   // (on a panel: measure the titles in the type they're drawn in)
+    if (ps != nullptr) panelType.emplace();
+        const auto titleWidth = [&] (const juce::String& c) { return measure ? measure (c) : ps != nullptr ? PixelFont::labelWidth (c, px) : PixelFont::textWidth (c, px); };
+        juce::String head = b.title;
+        // (ROM: a TONE's box says what's in it - "TONE 1: WND ACORD (3)", as much as fits)
+        if (shownKey == kRomKey && b.title.startsWith ("TONE "))
+        {
+            const int t = juce::jlimit (0, kRomTones - 1, b.title.getTrailingIntValue() - 1);
+            const auto& rb = inst().rom;
+            const int n = rb != nullptr ? rb->zonesOf (t) : 0;
+            const juce::String nm = n == 0 ? juce::String ("EMPTY") : juce::String (rb->toneName[(size_t) t]).toUpperCase();
+            const float room = b.area.getWidth() - px * (ps != nullptr ? 12 : 30);
+            for (const auto& c : { b.title + ": " + nm + (n > 0 ? " (" + juce::String (n) + ")" : juce::String()), b.title + ": " + nm, nm })
+                if (titleWidth (c) <= room) { head = c; break; }
+        }
+        // (PAD: a layer playing a sample says which - "SOURCE: BREATH", on SAMPLES "LAYER A: BREATH", "LAYER B: 05 STRINGS")
+        const int padL = shownKey == kPadKey ? padSampleBox (b.key) : -1;
+        const auto padV = padL >= 0 ? readBuiltinState (inst()) : std::vector<float>();
+        if (padL >= 0 && padV.size() >= (size_t) pad::Count && std::lround (padV[(size_t) pad::p (padL, pad::Wave)]) == pad::Sample)
+        {
+            const int l = padL;
+            const auto& v = padV;
+            const int slot = (int) std::lround (v[(size_t) pad::s (l, pad::SmpSlot)]);
+            const int from = slot == 0 ? proc.editorState.instrument : slot - 1;
+            juce::String nm = "NO SAMPLE";
+            if (from >= 0 && from < kMaxInstruments && ! proc.song.instruments[(size_t) from].data.empty())
+                nm = (slot == 0 ? juce::String() : hex2 (slot) + " ") + juce::String (proc.song.instruments[(size_t) from].name).toUpperCase();
+            const juce::String t = b.title;
+            const float room = b.area.getWidth() - px * (ps != nullptr ? 12 : 30);
+            const juce::String letter = t.startsWith ("LAYER ") ? t.getLastCharacters (1) + ": " + nm : nm;   // ("A: BREATH" - which layer, still)
+            for (const auto& c : { t + ": " + nm, letter, nm, t })
+                if (titleWidth (c) <= room) { head = c; break; }
+        }
+        else if (padL >= 0 && b.key.startsWith ("7:"))   // (its WAVE isn't SAMPLE: LOAD SAMPLE... makes it one)
+        {
+            for (const auto& c : { b.title + ": NOT A SAMPLE", b.title.getLastCharacters (1) + ": NOT A SAMPLE", b.title })
+                if (titleWidth (c) <= b.area.getWidth() - px * (ps != nullptr ? 12 : 30)) { head = c; break; }
+        }
+        return head;
+}
+
+
+// (UI-4) the page under MUTATOR / POLAR: the design system's window, plates, section titles, screens and keys, in the same
+// boxes the vintage panel uses (so every control keeps its place, its parameter and its behaviour). No wood, cream, membrane,
+// rack ears or screws: each skin's own materials and type. The controls draw themselves (PixSlider, LeverSwitch, PixButton
+// all have a modern path for a page marked prvModern).
+void EnginePage::paintModern (juce::Graphics& g)
+{
+    namespace M = prv::ui::modern;
+    const auto& T = M::live();
+    const float px = Theme::px;
+    M::paint::window (g, getLocalBounds().toFloat(), T);
+    // the header: the synth's name, its line, and the instrument in a small screen at the right
+    if (! titleArea.isEmpty())
+    {
+        auto ta = titleArea;
+        const juce::String name = model.isNotEmpty() ? model : juce::String (inst().pluginName).toUpperCase();
+        const auto big = T.label (std::min (ta.getHeight() * 0.95f, px * 10.0f));
+        const float nw = juce::GlyphArrangement::getStringWidth (big, T.caps (name)) + px * 3;
+        M::paint::text (g, T.caps (name), ta.withWidth (std::min (nw, ta.getWidth())), big, T.accent, juce::Justification::centredLeft, T.letterSpacing);
+        ta.removeFromLeft (nw + px * 3);
+        const juce::String lcdText = hex2 (proc.editorState.instrument + 1) + " " + juce::String (inst().name).toUpperCase();
+        const auto mono = T.mono (px * 7.0f);
+        const float lw = std::min (ta.getWidth() * 0.45f, juce::GlyphArrangement::getStringWidth (mono, lcdText) + px * 8);
+        if (lw > px * 30)
+        {
+            auto lcd = ta.removeFromRight (lw).reduced (0, px * 0.6f);
+            M::paint::well (g, lcd, T, true);
+            M::paint::text (g, lcdText, lcd.reduced (px * 2, 0), mono, T.text, juce::Justification::centred);
+        }
+        const auto small = T.labelLight (px * 7.0f);
+        if (tagline.isNotEmpty() && juce::GlyphArrangement::getStringWidth (small, tagline) + px * 4 < ta.getWidth())
+            M::paint::text (g, T.caps (tagline), ta, small, T.muted, juce::Justification::centredLeft, T.letterSpacing);
+    }
+    const auto titleFont = T.label (px * 7.0f);
+    const auto measure = [&] (const juce::String& c) { return juce::GlyphArrangement::getStringWidth (titleFont, T.caps (c)) * (1.0f + T.letterSpacing * 0.1f); };
+    const float th = px * 11;
+    for (const auto& b : boxes)
+    {
+        if (b.area.isEmpty()) continue;
+        const juce::String head = boxHead (b, nullptr, measure);
+        if (b.display) { paintDisplay (g, b.area); continue; }
+        M::paint::plate (g, b.area, T);
+        M::paint::sectionTitle (g, b.area.withHeight (th).reduced (px * 2, 0), T, T.caps (head));
+    }
+    if (! drumDispArea.isEmpty()) paintDisplay (g, drumDispArea);
+    if (! padsArea.isEmpty()) M::paint::well (g, padsArea.expanded (px * 2), T);
+    if (browsingTone >= 0 && ! romHeadArea.isEmpty())
+    {
+        const auto nm = inst().rom != nullptr ? juce::String (inst().rom->toneName[(size_t) browsingTone]).toUpperCase() : juce::String();
+        const auto t = "TONE " + juce::String (browsingTone + 1);
+        const auto f = T.label (px * 7.0f);
+        for (const auto& line : { t + ": " + (nm.isEmpty() ? juce::String ("PICK A SOUND") : nm) + " - PLAY THE KEYS TO HEAR IT",
+                                  t + ": " + (nm.isEmpty() ? juce::String ("PICK A SOUND") : nm), t })
+            if (juce::GlyphArrangement::getStringWidth (f, line) <= romHeadArea.getWidth())
+            { M::paint::text (g, T.caps (line), romHeadArea, f, T.text, juce::Justification::centredLeft); break; }
+    }
+    if (! waveArea.isEmpty())
+    {
+        // GRANULAR: the sound in a screen, POSITION (and where SCAN has taken it), the grains playing
+        juce::String head = waveName;
+        const auto f = T.label (px * 7.0f);
+        if (juce::GlyphArrangement::getStringWidth (f, head) > waveArea.getWidth() - px * 24)
+            head = head.upToFirstOccurrenceOf (" - ", false, false).upToFirstOccurrenceOf (":", false, false);
+        M::paint::plate (g, waveArea, T);
+        M::paint::sectionTitle (g, waveArea.withHeight (th).reduced (px * 2, 0), T, T.caps (head));
+        auto in = waveArea.reduced (px * 4).withTrimmedTop (th);
+        const auto foot = in.removeFromBottom (px * 10).reduced (px * 2, 0);
+        in.removeFromBottom (px);
+        M::paint::well (g, in, T, true);
+        if (waveOk && ! wavePeaks.empty())
+        {
+            const float mid = in.getCentreY(), half = in.getHeight() * 0.46f;
+            const float w = in.getWidth() / (float) wavePeaks.size();
+            g.setColour (T.accent.withAlpha (0.85f));
+            for (size_t k = 0; k < wavePeaks.size(); ++k)
+            {
+                const float h = std::max (px * 0.5f, wavePeaks[k] * half);
+                g.fillRect (in.getX() + (float) k * w, mid - h, std::max (1.0f, w), h * 2);
+            }
+        }
+        else M::paint::text (g, "NOTHING TO READ YET", in, f, T.dim, juce::Justification::centred);
+        const float pos = valueOf (grain::Position) * 0.01f;
+        g.setColour (T.second);
+        g.fillRect (in.getX() + pos * in.getWidth() - px, in.getY(), px * 2, in.getHeight());
+        if (waveGrains > 0)
+        {
+            g.setColour (T.hot);
+            g.fillRect (in.getX() + wavePos * in.getWidth() - px * 0.5f, in.getY(), px, in.getHeight());
+        }
+        juce::String note = juce::String (waveGrains) + " GRAINS - CLICK TO SET POSITION";
+        const auto lf = T.labelLight (px * 7.0f);
+        if (juce::GlyphArrangement::getStringWidth (lf, note) > foot.getWidth()) note = juce::String (waveGrains) + " GRAINS";
+        M::paint::text (g, T.caps (note), foot, lf, T.muted, juce::Justification::centredLeft);
+    }
+    if (hasKeyboardFocus (true)) { g.setColour (T.accent); g.drawRect (getLocalBounds().toFloat(), std::max (2.0f, px * 0.5f)); }
+}
+
 void EnginePage::paint (juce::Graphics& g)
 {
+    if (prv::ui::modern::appliesTo (*this)) { paintModern (g); return; }
     const auto& pal = Theme::palFor (*this);
     const float px = Theme::px;
     g.fillAll (pal.panel);
@@ -1745,41 +1908,7 @@ void EnginePage::paint (juce::Graphics& g)
         std::optional<PixelFont::PanelType> panelType;   // (on a panel: measure the titles in the type they're drawn in)
         if (ps != nullptr) panelType.emplace();
         const auto titleWidth = [&] (const juce::String& c) { return ps != nullptr ? PixelFont::labelWidth (c, px) : PixelFont::textWidth (c, px); };
-        juce::String head = b.title;
-        // (ROM: a TONE's box says what's in it - "TONE 1: WND ACORD (3)", as much as fits)
-        if (shownKey == kRomKey && b.title.startsWith ("TONE "))
-        {
-            const int t = juce::jlimit (0, kRomTones - 1, b.title.getTrailingIntValue() - 1);
-            const auto& rb = inst().rom;
-            const int n = rb != nullptr ? rb->zonesOf (t) : 0;
-            const juce::String nm = n == 0 ? juce::String ("EMPTY") : juce::String (rb->toneName[(size_t) t]).toUpperCase();
-            const float room = b.area.getWidth() - px * (ps != nullptr ? 12 : 30);
-            for (const auto& c : { b.title + ": " + nm + (n > 0 ? " (" + juce::String (n) + ")" : juce::String()), b.title + ": " + nm, nm })
-                if (titleWidth (c) <= room) { head = c; break; }
-        }
-        // (PAD: a layer playing a sample says which - "SOURCE: BREATH", on SAMPLES "LAYER A: BREATH", "LAYER B: 05 STRINGS")
-        const int padL = shownKey == kPadKey ? padSampleBox (b.key) : -1;
-        const auto padV = padL >= 0 ? readBuiltinState (inst()) : std::vector<float>();
-        if (padL >= 0 && padV.size() >= (size_t) pad::Count && std::lround (padV[(size_t) pad::p (padL, pad::Wave)]) == pad::Sample)
-        {
-            const int l = padL;
-            const auto& v = padV;
-            const int slot = (int) std::lround (v[(size_t) pad::s (l, pad::SmpSlot)]);
-            const int from = slot == 0 ? proc.editorState.instrument : slot - 1;
-            juce::String nm = "NO SAMPLE";
-            if (from >= 0 && from < kMaxInstruments && ! proc.song.instruments[(size_t) from].data.empty())
-                nm = (slot == 0 ? juce::String() : hex2 (slot) + " ") + juce::String (proc.song.instruments[(size_t) from].name).toUpperCase();
-            const juce::String t = b.title;
-            const float room = b.area.getWidth() - px * (ps != nullptr ? 12 : 30);
-            const juce::String letter = t.startsWith ("LAYER ") ? t.getLastCharacters (1) + ": " + nm : nm;   // ("A: BREATH" - which layer, still)
-            for (const auto& c : { t + ": " + nm, letter, nm, t })
-                if (titleWidth (c) <= room) { head = c; break; }
-        }
-        else if (padL >= 0 && b.key.startsWith ("7:"))   // (its WAVE isn't SAMPLE: LOAD SAMPLE... makes it one)
-        {
-            for (const auto& c : { b.title + ": NOT A SAMPLE", b.title.getLastCharacters (1) + ": NOT A SAMPLE", b.title })
-                if (titleWidth (c) <= b.area.getWidth() - px * (ps != nullptr ? 12 : 30)) { head = c; break; }
-        }
+        const juce::String head = boxHead (b, ps, {});
         if (b.display) { paintDisplay (g, b.area); continue; }
         if (ps == nullptr) { Theme::panelBox (g, b.area, head, pal); continue; }
         const int k = (int) (&b - boxes.data()) - (boxes.front().display ? 1 : 0);
@@ -1959,16 +2088,23 @@ void EnginePage::paintDisplay (juce::Graphics& g, juce::Rectangle<float> area)
     static const Look looks[] = { { 0xff04140a, 0xff5cff8a, 0xff0f3a1e }, { 0xff140b02, 0xffffb43a, 0xff3a2408 },
                                   { 0xffa8c27c, 0xff1b2a10, 0xff90a866 }, { 0xff041218, 0xff4fe8ff, 0xff0d3442 } };
     const auto L = looks[juce::jlimit (0, 3, kind)];
-    const juce::Colour bg (L.bg), fg (L.fg), grid (L.grid);
-    const bool glass = kind != 2;
+    const bool modernPage = prv::ui::modern::appliesTo (*this);   // (UI-4: the design system's screen and colours)
+    const auto& T = prv::ui::modern::live();
+    const juce::Colour bg (modernPage ? T.screen : juce::Colour (L.bg)), fg (modernPage ? T.accent : juce::Colour (L.fg)),
+                       grid (modernPage ? T.grid : juce::Colour (L.grid));
+    const bool glass = modernPage || kind != 2;
     // the bezel, the glass
     auto r = area.reduced (px);
-    g.setColour (juce::Colour (0xff0b0b0b));
-    g.fillRoundedRectangle (r.expanded (px * 1.2f), px * (glass ? 3.0f : 1.5f));
-    g.setColour (juce::Colour (0xff45474b));
-    g.drawRoundedRectangle (r.expanded (px * 1.2f), px * (glass ? 3.0f : 1.5f), std::max (1.0f, px * 0.6f));
-    g.setColour (bg);
-    g.fillRoundedRectangle (r, px * (glass ? 2.5f : 1.0f));
+    if (modernPage) prv::ui::modern::paint::well (g, r.expanded (px * 1.2f), T, true);
+    else
+    {
+        g.setColour (juce::Colour (0xff0b0b0b));
+        g.fillRoundedRectangle (r.expanded (px * 1.2f), px * (glass ? 3.0f : 1.5f));
+        g.setColour (juce::Colour (0xff45474b));
+        g.drawRoundedRectangle (r.expanded (px * 1.2f), px * (glass ? 3.0f : 1.5f), std::max (1.0f, px * 0.6f));
+        g.setColour (bg);
+        g.fillRoundedRectangle (r, px * (glass ? 2.5f : 1.0f));
+    }
     g.saveState();
     g.reduceClipRegion (r.toNearestInt());
     // the graticule

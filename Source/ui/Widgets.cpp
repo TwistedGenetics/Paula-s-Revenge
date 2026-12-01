@@ -953,6 +953,8 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
         }
         if (text == "-") text = juce::String::fromUTF8 ("\xe2\x88\x92");
         const auto b = getLocalBounds().toFloat().reduced (t.s (1));
+        // (UI-4) a key that draws its own face (the drum pads): its decorate draws the modern face itself
+        if (decorate && getProperties().contains ("prvOwnFace")) { decorate (g, b, Theme::palFor (*this)); return; }
         if (getProperties().contains ("prvTab")) modern::paint::tab (g, b, t, text, getToggleState(), st);
         else modern::paint::key (g, b, t, text, getToggleState(), kind, st, th);
         return;
@@ -1278,6 +1280,25 @@ void PixSlider::paint (juce::Graphics& g)
         return;
     }
     const float px = Theme::px;
+    if (fader && modern::appliesTo (*this))
+    {
+        // (UI-4) a fader on a modern synth page: the design system's channel and cap (no dB scale: these aren't levels in dB),
+        // the modulation's live position as a dot beside it, the name under it - in the same rows as before
+        const auto& T = modern::live();
+        auto r = getLocalBounds().toFloat();
+        const auto lines = knobLines (label, r.getWidth(), px);
+        auto names = r.removeFromBottom (px * 9.5f * (float) lines.size());
+        modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
+        const float w = std::min (r.getWidth(), px * 14.0f);
+        const auto channel = r.withSizeKeepingCentre (w, r.getHeight()).reduced (0, px);
+        modern::paint::fader (g, channel, T, value, -1.0f, st, false);
+        if (modLo >= 0.0f)
+            modern::paint::led (g, { channel.getRight() + px * 2.5f, channel.getBottom() - channel.getHeight() * modNow }, px * 2.2f, T, true, T.mod);
+        for (const auto& line : lines)
+            modern::paint::text (g, T.caps (line), names.removeFromTop (px * 9.5f), T.label (px * 7.0f),
+                                 isEnabled() ? T.text : T.disabledText, juce::Justification::centred, T.letterSpacing);
+        return;
+    }
     if (fader)
     {
         // a fader (v1.01 II): its slot, a printed scale either side (0, 5, 10 numbered), the cap; the name under it
@@ -1325,6 +1346,28 @@ void PixSlider::paint (juce::Graphics& g)
         }
         for (const auto& line : lines)
             PixelFont::drawCentred (g, line, names.removeFromTop (px * 9.5f), px, P.ink);
+        return;
+    }
+    if (knob && modern::appliesTo (*this))
+    {
+        // (UI-4) a knob on a modern synth page: the design system's knob (value arc, stepped ticks, the modulation range and
+        // its live position), the value under it in the mono face and the name under that - in the same rows as before, so
+        // the page's layout, hit areas and drag behaviour are unchanged
+        const auto& T = modern::live();
+        auto r = getLocalBounds().toFloat();
+        const float d = std::min (r.getWidth() - px, px * dialPx);
+        const juce::Rectangle<float> dial (r.getCentreX() - d * 0.5f, r.getY() + px * 0.5f, d, d);
+        modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
+        st.focus = hasKeyboardFocus (false);
+        modern::paint::knob (g, dial, T, value, false, modLo, modLo >= 0.0f ? modHi : -1.0f, modLo >= 0.0f ? modNow : -1.0f,
+                             steps > 1 ? steps : 0, st);
+        auto below = r.withTrimmedTop (d + px * 1.5f);
+        if (showValue)
+            modern::paint::text (g, format (value), below.removeFromTop (px * 9), T.mono (px * 7.0f),
+                                 isEnabled() ? T.accent : T.disabledText, juce::Justification::centred);
+        for (const auto& line : knobLines (label, r.getWidth(), px))
+            modern::paint::text (g, T.caps (line), below.removeFromTop (px * 9.5f), T.label (px * 7.0f),
+                                 isEnabled() ? T.text : T.disabledText, juce::Justification::centred, T.letterSpacing);
         return;
     }
     if (knob)
@@ -1725,6 +1768,24 @@ int LeverSwitch::pickAt (float y) const
 void LeverSwitch::paint (juce::Graphics& g)
 {
     const float px = Theme::px;
+    if (modern::appliesTo (*this))
+    {
+        // (UI-4) on a modern synth page: a vertical segmented selector - one key per setting, the chosen one lit - in the
+        // lever's own rows (pickAt is unchanged), the name under it
+        const auto& T = modern::live();
+        const float lh = lineH();
+        const auto w = std::min ((float) getWidth() - px * 2, std::max (px * 24.0f, (float) preferredWidth (px)));
+        const float x0 = ((float) getWidth() - w) * 0.5f;
+        modern::State st; st.enabled = isEnabled(); st.hover = isMouseOver();
+        for (int k = 0; k < options.size(); ++k)
+        {
+            const juce::Rectangle<float> key (x0, px + lh * (float) k, w, lh);
+            modern::paint::key (g, key.reduced (0, px * 0.4f), T, T.caps (options[k]), k == selected, modern::KeyKind::Normal, st, px * 6.0f);
+        }
+        modern::paint::text (g, T.caps (name), { 0.0f, px + lh * (float) options.size() + px, (float) getWidth(), px * 9.5f },
+                             T.label (px * 7.0f), T.text, juce::Justification::centred, T.letterSpacing);
+        return;
+    }
     const auto& P = Theme::palFor (*this);
     const auto* ps = Theme::panelSkinFor (*this);
     PixelFont::PanelType type;

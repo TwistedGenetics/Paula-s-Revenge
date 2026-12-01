@@ -70,6 +70,8 @@ private:
     PixButton* tabButton (int k) { return k >= 0 && k < (int) genTabs.size() ? genTabs[(size_t) k].get() : nullptr; }
   private:
     std::vector<Box> boxes;
+    juce::String boxHead (const Box&, const Theme::PanelSkin*, const std::function<float (const juce::String&)>& measure);
+    void paintModern (juce::Graphics&);                  // (UI-4) the page under MUTATOR / POLAR
     PixButton playBtn { juce::String::charToString ((juce::juce_wchar) 1) + " HOLD TO PLAY" }, optionsBtn { "OUTPUT & KNOBS..." }, closeBtn { "CLOSE" };
   public:
     // PRESETS (v0.74): the synth's own and yours (kept on this computer, for any song)

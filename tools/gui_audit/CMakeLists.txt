@@ -16,3 +16,9 @@ add_executable(ui2_test ${CMAKE_CURRENT_SOURCE_DIR}/ui2_test.cpp)
 target_include_directories(ui2_test PRIVATE $<TARGET_PROPERTY:gui_audit,INCLUDE_DIRECTORIES>)
 target_compile_definitions(ui2_test PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
 target_link_libraries(ui2_test PRIVATE PaulasRevenge prv_engine)
+
+# (UI-4) the 13 synth pages: shots and layout / mapping checks
+add_executable(ui4_shots ${CMAKE_CURRENT_SOURCE_DIR}/ui4_shots.cpp)
+target_include_directories(ui4_shots PRIVATE $<TARGET_PROPERTY:gui_audit,INCLUDE_DIRECTORIES>)
+target_compile_definitions(ui4_shots PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
+target_link_libraries(ui4_shots PRIVATE PaulasRevenge prv_engine)
