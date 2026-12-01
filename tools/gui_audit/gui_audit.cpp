@@ -8,6 +8,8 @@
 #include "engine/HelixSynth.h"
 #include "engine/CraftySynth.h"
 #include "ui/MixerPage.h"
+#include "ui/modern/ModernGallery.h"
+#include "ui/modern/ModernMainPreview.h"
 #include <cstdio>
 #include <cmath>
 
@@ -49,6 +51,28 @@ int main (int argc, char** argv)
     if (argc < 3) { std::printf ("usage: gui_audit <out> <skin> [sizes]\n"); return 2; }
     juce::ScopedJuceInitialiser_GUI init;
     outDir = juce::File (argv[1]); outDir.createDirectory();
+    // (UI-1) the component gallery and the proposed main layout, drawn by the real components
+    if (juce::String (argv[2]) == "gallery")
+    {
+        prv::ui::modern::GallerySheet sheet; sheet.setSize (1440, 940); pump (100); shot (sheet, "gallery_sheet.png");
+        prv::ui::modern::GalleryStates states; states.setSize (1440, 1370); pump (100); shot (states, "gallery_states.png");
+        return 0;
+    }
+    if (juce::String (argv[2]) == "layout")
+    {
+        for (auto look : { prv::ui::modern::Look::Mutator, prv::ui::modern::Look::Polar })
+        {
+            const juce::String n = look == prv::ui::modern::Look::Polar ? "polar" : "mutator";
+            prv::ui::modern::MainPreview mp (look);
+            const int dims[][2] = { { 1440, 940 }, { 1280, 800 }, { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 } };
+            for (auto& d : dims)
+            {
+                mp.setSize (d[0], d[1]); pump (50);
+                shot (mp, "layout_" + n + "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", d[0] == 1440 ? 2.0f : 1.0f);
+            }
+        }
+        return 0;
+    }
     const int skin = std::atoi (argv[2]);
     const bool sizes = argc > 3;
     auto proc = std::make_unique<PaulaProcessor>();
