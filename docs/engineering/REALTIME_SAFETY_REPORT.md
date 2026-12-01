@@ -45,8 +45,12 @@ waiting for the (virtual) CPU, not computing — and it was not spinning on the 
 | 5 min, **no edits** at all, same paced playback and autosave (`soak_noedit5/`) | 1 in 112 497 (4.8 ms) | spikes occur **without** any editing |
 | Same edit sequence, one thread, no pacing (`soak_replay.txt`), idle VM / both vCPUs loaded / 200 MB memory traffic alongside | 0 in 57 000, three times | the edits themselves never make a block expensive |
 
+| 60 min, editing, **release candidate** (`soak60_candidate/`) | 20 in 1 350 010 (1 per 67 500), 18 of them 0–4 blocks after a pattern-cell edit | longest lock wait in the hour 1.35 ms; no holder over 0.5 ms |
+
 Conclusion: the rare CPU-time spikes are a property of this paced, multi-threaded run on a virtual machine (CPU time charged to the
-thread while the vCPU is stolen or caches are cold after a sleep), not of the edits and not of the lock. They will be different — likely
+thread while the vCPU is stolen, caches are cold after a sleep, or concurrent message-thread work shares the hardware), not of the lock.
+In the candidate run they cluster just after cell edits, so concurrent editing work plausibly makes them likelier on this VM; the exact
+mechanism is **not identified**. They will be different — likely
 rarer — on a dedicated machine; the owner's DIAGNOSTICS report is the measurement that counts (§6).
 
 ## 4. What remains of PR-AUD-001

@@ -395,3 +395,41 @@ SHA-256 `c25d7ca53c6b708a8244cc4172ec6a8ba95c23e3d354d3384292a5b59f1d9ae9`.
 
 **Evidence:** [evidence/autosave_faults.txt](evidence/autosave_faults.txt). Suite: `ctest -L 'engine|quick|lab'`, 11 of
 11 passed.
+
+## 17. Engineering integration and DSP validation (Phases A–I)
+
+**IDs:** NEW-018 (found and corrected), PR-AUD-008 (corrected), PR-AUD-018 (test added), test links for 13 corrections.
+
+- Upstream instruments verified file-identical to their pinned commits (`tools/verify_instruments.py`); CRAFTY 0.25,
+  CHOPPAGE 0.17.5, HELIX 0.5.5. `prv_instrument_test` (ctest `instruments.integration`) 25 / 25; 22 / 22 under ASan + UBSan
+  and TSan. `main` fails 8 of the 25 checks. Details: INSTRUMENT_INTEGRATION_REPORT, DSP_VALIDATION_REPORT,
+  REGRESSION_TEST_REPORT.
+- **NEW-018** (`1306a01`): CRAFTY's arp / sequencer followed the host block size after PR-AUD-026; `arpCap()`
+  stops chunks before the next step. C6b bit-identical at every block size.
+- **PR-AUD-008** (`a65e015`): delay compensation's clamp counted and reported in DIAGNOSTICS; EngineTest
+  `testLatencyOverLimit`.
+
+## 18. NEW-019: Save / Save As could delete the song it replaced (P0)
+
+`4a7ced2`. `moveFileTo` deletes its target first; a refused move lost the song. `saveSongFile`: write, flush, read back,
+replace in one rename; the old file is kept on any failure. FileTest NEW-019 injects a fault at each step.
+
+## 19. Private Beta 1 (instruction of 1 December 2026)
+
+**IDs:** NEW-020, NEW-021 (found and corrected, P0); PR-AUD-001 (measured; beta impact proposed P2).
+
+- **Journeys and fixtures** (`46b73ab`, `74c4a91`): `Tests/JourneyTest.cpp` (`beta.journeys`): four genre projects from
+  synthetic material, each opened, played, saved, closed, reopened (playback bit-identical), rendered twice (byte-identical),
+  autosaved and recovered; integrity cases; stress (4 rates × 5 buffers, random blocks, live rate changes, transport, reloads,
+  long samples). 61 / 61. One real owner project (format v32) runs end to end via `PRV_OWNER_PROJECT` (not committed).
+- **NEW-020** (`71f1f50`): a cut-short `.prv` opened silently and SAVE wrote the fragment over it. The zlib trailer
+  (Adler-32) is now checked; such a file opens flagged, with a note, as an unsaved song. FileTest NEW-020: 412 cut files,
+  0 silent (before: the 10 / 50 / 90 % cuts opened silently — `evidence/beta_2026-12-01/new020_before.txt`).
+- **NEW-021** (`f80e4b4`): samples over 2^24 frames (5-minute takes / bounces at ≥ 88.2 kHz) reopened cut and the rest of
+  the song misread. Reader bound raised to 2^27; saves and autosaves check the shape of what reads back.
+- **Build identity** (`d809f2b`): DIAGNOSTICS shows version, label and commit.
+- **PR-AUD-001** (`44643d4`): 60-minute real-time soak with editing and autosave; control and replay runs. Longest
+  audio-thread wait 1.57 ms; CPU-time spikes shown to be the VM. REALTIME_SAFETY_REPORT.
+- **Audition package**: CRAFTY presets 56–63 from `main` and this branch; measured differences.
+- **Release branch** `release/private-beta-1` from `44643d4` + `d07652b` (label `beta.1`). CI artifacts only.
+- Suite at `f80e4b4`: ctest 13 / 13.

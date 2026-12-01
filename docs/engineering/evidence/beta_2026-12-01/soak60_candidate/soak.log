@@ -1,0 +1,67 @@
+minute 1: 22503 blocks, 4 deadline misses (0 over on CPU time), p99 437 us, max 10352 us (CPU max 811), max lock wait 0.00 ms, rss 91.2 MB, autosaves 1 (0 failed), 1197 edits
+minute 2: 22500 blocks, 2 deadline misses (0 over on CPU time), p99 416 us, max 3138 us (CPU max 1179), max lock wait 0.00 ms, rss 95.5 MB, autosaves 3 (0 failed), 2394 edits
+minute 3: 22515 blocks, 2 deadline misses (0 over on CPU time), p99 432 us, max 5682 us (CPU max 874), max lock wait 0.00 ms, rss 95.8 MB, autosaves 5 (0 failed), 3592 edits
+minute 4: 22489 blocks, 2 deadline misses (0 over on CPU time), p99 405 us, max 5083 us (CPU max 1013), max lock wait 0.00 ms, rss 96.2 MB, autosaves 7 (0 failed), 4789 edits
+minute 5: 22499 blocks, 3 deadline misses (0 over on CPU time), p99 432 us, max 3254 us (CPU max 2401), max lock wait 0.00 ms, rss 96.5 MB, autosaves 9 (0 failed), 5986 edits
+minute 6: 22502 blocks, 9 deadline misses (3 over on CPU time), p99 478 us, max 9606 us (CPU max 8158), max lock wait 0.00 ms, rss 96.9 MB, autosaves 11 (0 failed), 7183 edits
+minute 7: 22502 blocks, 1 deadline misses (0 over on CPU time), p99 448 us, max 3071 us (CPU max 975), max lock wait 0.00 ms, rss 97.2 MB, autosaves 13 (0 failed), 8380 edits
+minute 8: 22502 blocks, 2 deadline misses (0 over on CPU time), p99 451 us, max 3415 us (CPU max 730), max lock wait 0.00 ms, rss 97.6 MB, autosaves 15 (0 failed), 9577 edits
+minute 9: 22485 blocks, 2 deadline misses (0 over on CPU time), p99 438 us, max 3591 us (CPU max 742), max lock wait 0.00 ms, rss 98.7 MB, autosaves 17 (0 failed), 10773 edits
+minute 10: 22511 blocks, 3 deadline misses (0 over on CPU time), p99 417 us, max 5223 us (CPU max 624), max lock wait 0.00 ms, rss 99.1 MB, autosaves 19 (0 failed), 11971 edits
+minute 11: 22494 blocks, 0 deadline misses (0 over on CPU time), p99 418 us, max 5317 us (CPU max 1976), max lock wait 0.00 ms, rss 99.4 MB, autosaves 21 (0 failed), 13168 edits
+minute 12: 22497 blocks, 5 deadline misses (0 over on CPU time), p99 424 us, max 19496 us (CPU max 2061), max lock wait 0.00 ms, rss 99.8 MB, autosaves 23 (0 failed), 14365 edits
+minute 13: 22500 blocks, 2 deadline misses (0 over on CPU time), p99 411 us, max 2942 us (CPU max 1052), max lock wait 0.00 ms, rss 100.1 MB, autosaves 25 (0 failed), 15562 edits
+minute 14: 22506 blocks, 4 deadline misses (0 over on CPU time), p99 435 us, max 11619 us (CPU max 1258), max lock wait 0.00 ms, rss 100.5 MB, autosaves 27 (0 failed), 16760 edits
+minute 15: 22492 blocks, 5 deadline misses (0 over on CPU time), p99 461 us, max 3958 us (CPU max 997), max lock wait 0.00 ms, rss 100.8 MB, autosaves 29 (0 failed), 17957 edits
+minute 16: 22509 blocks, 2 deadline misses (0 over on CPU time), p99 473 us, max 3009 us (CPU max 835), max lock wait 0.00 ms, rss 101.2 MB, autosaves 31 (0 failed), 19155 edits
+minute 17: 22495 blocks, 7 deadline misses (0 over on CPU time), p99 403 us, max 8081 us (CPU max 799), max lock wait 0.00 ms, rss 101.5 MB, autosaves 33 (0 failed), 20352 edits
+minute 18: 22489 blocks, 2 deadline misses (0 over on CPU time), p99 395 us, max 16492 us (CPU max 1026), max lock wait 0.00 ms, rss 101.8 MB, autosaves 35 (0 failed), 21548 edits
+minute 19: 22499 blocks, 1 deadline misses (0 over on CPU time), p99 400 us, max 3284 us (CPU max 2204), max lock wait 0.00 ms, rss 102.2 MB, autosaves 37 (0 failed), 22745 edits
+minute 20: 22511 blocks, 0 deadline misses (0 over on CPU time), p99 405 us, max 2415 us (CPU max 1065), max lock wait 0.00 ms, rss 102.5 MB, autosaves 39 (0 failed), 23943 edits
+minute 21: 22488 blocks, 17 deadline misses (10 over on CPU time), p99 465 us, max 8215 us (CPU max 7312), max lock wait 0.00 ms, rss 102.9 MB, autosaves 41 (0 failed), 25140 edits
+minute 22: 22503 blocks, 5 deadline misses (0 over on CPU time), p99 396 us, max 8386 us (CPU max 1594), max lock wait 0.00 ms, rss 104.3 MB, autosaves 43 (0 failed), 26337 edits
+minute 23: 22497 blocks, 1 deadline misses (0 over on CPU time), p99 408 us, max 9367 us (CPU max 1352), max lock wait 0.00 ms, rss 105.3 MB, autosaves 45 (0 failed), 27534 edits
+minute 24: 22498 blocks, 1 deadline misses (0 over on CPU time), p99 400 us, max 2692 us (CPU max 699), max lock wait 0.00 ms, rss 105.7 MB, autosaves 47 (0 failed), 28731 edits
+minute 25: 22497 blocks, 5 deadline misses (0 over on CPU time), p99 421 us, max 14198 us (CPU max 1046), max lock wait 1.02 ms, rss 106.0 MB, autosaves 49 (0 failed), 29928 edits
+minute 26: 22505 blocks, 2 deadline misses (0 over on CPU time), p99 395 us, max 3216 us (CPU max 1185), max lock wait 0.00 ms, rss 106.3 MB, autosaves 51 (0 failed), 31126 edits
+minute 27: 22494 blocks, 7 deadline misses (1 over on CPU time), p99 412 us, max 7710 us (CPU max 6338), max lock wait 0.00 ms, rss 106.7 MB, autosaves 53 (0 failed), 32323 edits
+minute 28: 22501 blocks, 6 deadline misses (0 over on CPU time), p99 406 us, max 5682 us (CPU max 630), max lock wait 0.00 ms, rss 107.0 MB, autosaves 55 (0 failed), 33520 edits
+minute 29: 22500 blocks, 7 deadline misses (0 over on CPU time), p99 399 us, max 4666 us (CPU max 1663), max lock wait 0.00 ms, rss 107.4 MB, autosaves 57 (0 failed), 34717 edits
+minute 30: 22511 blocks, 5 deadline misses (0 over on CPU time), p99 391 us, max 17786 us (CPU max 542), max lock wait 0.00 ms, rss 107.7 MB, autosaves 59 (0 failed), 35914 edits
+minute 31: 22501 blocks, 3 deadline misses (1 over on CPU time), p99 411 us, max 9981 us (CPU max 3207), max lock wait 0.00 ms, rss 108.1 MB, autosaves 61 (0 failed), 37111 edits
+minute 32: 22494 blocks, 7 deadline misses (0 over on CPU time), p99 399 us, max 15089 us (CPU max 1574), max lock wait 0.00 ms, rss 108.4 MB, autosaves 63 (0 failed), 38308 edits
+minute 33: 22492 blocks, 1 deadline misses (0 over on CPU time), p99 364 us, max 2877 us (CPU max 1064), max lock wait 0.00 ms, rss 108.8 MB, autosaves 65 (0 failed), 39505 edits
+minute 34: 22495 blocks, 3 deadline misses (1 over on CPU time), p99 385 us, max 7263 us (CPU max 4011), max lock wait 1.35 ms, rss 109.1 MB, autosaves 67 (0 failed), 40702 edits
+minute 35: 22508 blocks, 1 deadline misses (0 over on CPU time), p99 392 us, max 3327 us (CPU max 2171), max lock wait 0.00 ms, rss 109.4 MB, autosaves 69 (0 failed), 41900 edits
+minute 36: 22495 blocks, 4 deadline misses (0 over on CPU time), p99 412 us, max 3320 us (CPU max 1022), max lock wait 0.00 ms, rss 109.8 MB, autosaves 71 (0 failed), 43097 edits
+minute 37: 22509 blocks, 7 deadline misses (0 over on CPU time), p99 381 us, max 14159 us (CPU max 742), max lock wait 0.00 ms, rss 110.1 MB, autosaves 73 (0 failed), 44295 edits
+minute 38: 22493 blocks, 7 deadline misses (0 over on CPU time), p99 375 us, max 5391 us (CPU max 869), max lock wait 0.00 ms, rss 110.5 MB, autosaves 75 (0 failed), 45492 edits
+minute 39: 22493 blocks, 4 deadline misses (0 over on CPU time), p99 437 us, max 5643 us (CPU max 1085), max lock wait 0.00 ms, rss 110.8 MB, autosaves 77 (0 failed), 46689 edits
+minute 40: 22507 blocks, 1 deadline misses (1 over on CPU time), p99 428 us, max 2690 us (CPU max 2770), max lock wait 0.00 ms, rss 111.2 MB, autosaves 79 (0 failed), 47887 edits
+minute 41: 22498 blocks, 2 deadline misses (1 over on CPU time), p99 593 us, max 4402 us (CPU max 3864), max lock wait 0.00 ms, rss 111.5 MB, autosaves 81 (0 failed), 49084 edits
+minute 42: 22498 blocks, 6 deadline misses (0 over on CPU time), p99 537 us, max 9389 us (CPU max 855), max lock wait 0.00 ms, rss 111.8 MB, autosaves 83 (0 failed), 50281 edits
+minute 43: 22496 blocks, 6 deadline misses (0 over on CPU time), p99 502 us, max 4781 us (CPU max 1622), max lock wait 0.00 ms, rss 112.2 MB, autosaves 85 (0 failed), 51478 edits
+minute 44: 22497 blocks, 3 deadline misses (0 over on CPU time), p99 418 us, max 3849 us (CPU max 1175), max lock wait 0.00 ms, rss 112.5 MB, autosaves 87 (0 failed), 52675 edits
+minute 45: 22509 blocks, 4 deadline misses (0 over on CPU time), p99 483 us, max 6564 us (CPU max 1061), max lock wait 0.00 ms, rss 112.9 MB, autosaves 89 (0 failed), 53873 edits
+minute 46: 22492 blocks, 5 deadline misses (0 over on CPU time), p99 422 us, max 5597 us (CPU max 943), max lock wait 0.00 ms, rss 113.2 MB, autosaves 91 (0 failed), 55070 edits
+minute 47: 22506 blocks, 1 deadline misses (0 over on CPU time), p99 411 us, max 4164 us (CPU max 631), max lock wait 0.00 ms, rss 113.6 MB, autosaves 93 (0 failed), 56268 edits
+minute 48: 22487 blocks, 2 deadline misses (0 over on CPU time), p99 439 us, max 3191 us (CPU max 2597), max lock wait 0.00 ms, rss 113.9 MB, autosaves 95 (0 failed), 57464 edits
+minute 49: 22510 blocks, 2 deadline misses (0 over on CPU time), p99 497 us, max 3470 us (CPU max 1480), max lock wait 0.00 ms, rss 114.2 MB, autosaves 97 (0 failed), 58662 edits
+minute 50: 22487 blocks, 0 deadline misses (0 over on CPU time), p99 424 us, max 2583 us (CPU max 2033), max lock wait 0.00 ms, rss 114.6 MB, autosaves 99 (0 failed), 59858 edits
+minute 51: 22505 blocks, 3 deadline misses (0 over on CPU time), p99 394 us, max 6055 us (CPU max 652), max lock wait 0.00 ms, rss 114.9 MB, autosaves 101 (0 failed), 61055 edits
+minute 52: 22498 blocks, 1 deadline misses (0 over on CPU time), p99 516 us, max 3181 us (CPU max 2233), max lock wait 0.00 ms, rss 115.3 MB, autosaves 103 (0 failed), 62252 edits
+minute 53: 22501 blocks, 3 deadline misses (2 over on CPU time), p99 446 us, max 6822 us (CPU max 6560), max lock wait 0.00 ms, rss 115.6 MB, autosaves 105 (0 failed), 63449 edits
+minute 54: 22506 blocks, 3 deadline misses (0 over on CPU time), p99 478 us, max 4008 us (CPU max 760), max lock wait 0.00 ms, rss 116.0 MB, autosaves 107 (0 failed), 64646 edits
+minute 55: 22502 blocks, 2 deadline misses (0 over on CPU time), p99 443 us, max 2937 us (CPU max 1105), max lock wait 0.00 ms, rss 116.3 MB, autosaves 109 (0 failed), 65843 edits
+minute 56: 22490 blocks, 1 deadline misses (0 over on CPU time), p99 370 us, max 3162 us (CPU max 665), max lock wait 0.00 ms, rss 116.6 MB, autosaves 111 (0 failed), 67040 edits
+minute 57: 22508 blocks, 4 deadline misses (0 over on CPU time), p99 423 us, max 3532 us (CPU max 796), max lock wait 0.00 ms, rss 117.0 MB, autosaves 113 (0 failed), 68238 edits
+minute 58: 22495 blocks, 1 deadline misses (0 over on CPU time), p99 444 us, max 2768 us (CPU max 729), max lock wait 0.00 ms, rss 117.3 MB, autosaves 115 (0 failed), 69435 edits
+minute 59: 22493 blocks, 3 deadline misses (0 over on CPU time), p99 415 us, max 4421 us (CPU max 1201), max lock wait 0.00 ms, rss 117.7 MB, autosaves 117 (0 failed), 70631 edits
+minute 60: 22501 blocks, 4 deadline misses (0 over on CPU time), p99 499 us, max 4404 us (CPU max 794), max lock wait 0.00 ms, rss 118.0 MB, autosaves 119 (0 failed), 71828 edits
+blocks over budget in CPU time: 20 (soak_slow_blocks.txt)
+MIDI: 0 events a block in; plug-in instrument queues dropped 0 events (PR-AUD-009 queues)
+(harness timing record: 20.6 MB, excluded from the growth figure)
+
+soak 60 min: 1350010 blocks, 71828 edits, 119 autosaves (0 failed), non-finite 0, rss 64.5 MB at start, 91.2 after 1 min, max 118.0 (growth 6.2 MB)
+SOAK PASSED
+exit 0

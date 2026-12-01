@@ -9,6 +9,19 @@ This is the canonical status page for the instruction *Engineering Integration a
 
 **Nothing here is engineering-approved.** Gates 5 and 6 are open.
 
+## 0. Current: Private Beta 1 (instruction of 1 December 2026)
+
+- Candidate branch `release/private-beta-1` (from `engineering-audit` `44643d4`, + label commit `d07652b`, + CI fix `a9ab385`);
+  exact build in [PRIVATE_BETA_RELEASE_NOTES.md](PRIVATE_BETA_RELEASE_NOTES.md). Stopped at the private-beta independent acceptance
+  checkpoint (PB-6); PB-7 (owner) not requested before it.
+- Three P0s found and corrected by this programme: NEW-019, NEW-020, NEW-021. PR-AUD-001 measured, P2 proposed.
+- One page: [PRIVATE_BETA_READINESS_REPORT.md](PRIVATE_BETA_READINESS_REPORT.md). Plan and estimates:
+  [PRIVATE_BETA_RELEASE_PLAN.md](PRIVATE_BETA_RELEASE_PLAN.md). Matrix: [PRIVATE_BETA_TEST_MATRIX.md](PRIVATE_BETA_TEST_MATRIX.md).
+- **CI note:** `engineering-audit` `46b73ab` and `74c4a91` failed CI (the new soak harness did not build on macOS / Windows). Fixed
+  in `b738f8a` (`a9ab385` on the release branch): run 46693060009 green on macOS and Windows.
+- **Owner action (B-1):** the repository is public and `main` publishes public releases; the beta instruction requires neither be
+  public. Not changed by engineering.
+
 ## 1. Baseline (established before any change)
 
 | Item | Value |

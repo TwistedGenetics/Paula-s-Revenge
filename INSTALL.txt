@@ -2,9 +2,17 @@ PAULA'S REVENGE - INSTALL (Mac, Apple Silicon or Intel)   (Windows: see INSTALL-
 
 Copy Paula's Revenge.app -> /Applications/
 
-Then in Terminal (downloaded files are quarantined by macOS):
+This build isn't notarised by Apple, so macOS refuses to open it the
+first time. Allow this one app (no system-wide setting changes) in
+either of two ways:
 
-  xattr -dr com.apple.quarantine "/Applications/Paula's Revenge.app"
+  1. Double-click it, click Done, then open System Settings >
+     Privacy & Security, scroll down to "Paula's Revenge was blocked"
+     and click Open Anyway (then Open).
+
+  2. Or in Terminal (downloaded files are quarantined by macOS):
+
+     xattr -dr com.apple.quarantine "/Applications/Paula's Revenge.app"
 
 (Builds signed with a Developer ID and notarised by Apple open straight
 away and don't need this step.)

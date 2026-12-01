@@ -1,5 +1,21 @@
 # Release acceptance report: 1 December 2026
 
+## Private Beta 1 — gates PB-1 to PB-7
+
+**Status: NOT ACCEPTED — submitted for independent review (PB-6).** Candidate `release/private-beta-1` (release notes give the commit).
+
+| Gate | Criteria | State | Evidence |
+|---|---|---|---|
+| PB-1 Build readiness | reproducible builds; CI; exact source; packaged app | **Ready for review** — CI run 46693060009 green on macOS and Windows at `a9ab385` | CI run; DIAGNOSTICS shows version + label + commit |
+| PB-2 Core functionality | workflows, sequencing / playback, instruments, mixer, export | **Automated part ready**; device and GUI part: owner | PRIVATE_BETA_TEST_MATRIX §1–3 |
+| PB-3 Project integrity | save / reload; recovery; no unresolved critical corruption defect | **Ready for review** — NEW-019 / -020 / -021 corrected; NEW-014 (older formats) P2 | TEST_MATRIX §4 |
+| PB-4 Stability | regressions pass; stress; soak; no critical stability blocker | **Ready for review** — PR-AUD-001 measured (P2 proposed) | REALTIME_SAFETY_REPORT, LONG_DURATION_STABILITY_REPORT |
+| PB-5 Distribution | installable packages; checksums; install docs; known issues | **Packages, checksums, docs ready; distribution blocked by B-1** (public repository) | RELEASE_NOTES, KNOWN_ISSUES, OWNER_TESTING_GUIDE |
+| PB-6 Independent review | ChatGPT | **Pending** | this package |
+| PB-7 Owner approval | owner | **Not requested** (after PB-6) | |
+
+## Engineering integration gates (earlier instruction)
+
 **Status: NOT ACCEPTED.** No release is proposed. `engineering-audit` is not merged into `main`.
 
 | Gate | Criterion | State | Evidence / what is missing |
