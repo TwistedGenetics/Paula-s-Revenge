@@ -10,3 +10,9 @@ add_executable(gui_audit gui_audit.cpp)
 target_include_directories(gui_audit PRIVATE ${PRV_SOURCE}/Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)
 target_compile_definitions(gui_audit PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
 target_link_libraries(gui_audit PRIVATE PaulasRevenge prv_engine)
+
+# (UI-2) the acceptance tests: controls, resizing, high-DPI, keyboard, GUI performance, the audio thread
+add_executable(ui2_test ${CMAKE_CURRENT_SOURCE_DIR}/ui2_test.cpp)
+target_include_directories(ui2_test PRIVATE $<TARGET_PROPERTY:gui_audit,INCLUDE_DIRECTORIES>)
+target_compile_definitions(ui2_test PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
+target_link_libraries(ui2_test PRIVATE PaulasRevenge prv_engine)

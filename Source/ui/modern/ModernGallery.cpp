@@ -108,7 +108,7 @@ struct GallerySheet::Half : public juce::Component
             paint::glowFill (g, bp, t.trackColour[i], 3, 0.6f);
             g.setColour (t.trackColour[i]); g.fillRect (bar);
             paint::text (g, juce::String (i + 1), tile.withHeight (30).translated (0, 2), t.polar() ? t.label (25) : t.label (20), t.trackColour[i], juce::Justification::centred);
-            paint::text (g, hex (t.trackColour[i]).substring (1), tile.withTrimmedTop (28).withTrimmedBottom (6), t.mono (13), t.text, juce::Justification::centred);
+            paint::text (g, hex (t.trackColour[i]).substring (1), tile.withTrimmedTop (28).withTrimmedBottom (6), t.mono (13), juce::Colours::white, juce::Justification::centred);   // (brighter: item 4)
         }
     }
 };

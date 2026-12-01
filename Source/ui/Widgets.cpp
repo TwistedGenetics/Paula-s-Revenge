@@ -1,5 +1,6 @@
 // Paula's Revenge - black & white bevelled widgets
 #include "Widgets.h"
+#include "modern/ModernTheme.h"
 
 namespace prv::ui
 {
@@ -932,6 +933,30 @@ namespace { float pressShift() { return std::max (1.0f, Theme::snap (Theme::px *
 
 void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
+    if (modern::appliesTo (*this))
+    {
+        // (UI-2) MUTATOR / POLAR on the main window: the modern key (or the angled view tab)
+        const auto& t = modern::live();
+        modern::State st; st.enabled = isEnabled(); st.hover = over; st.pressed = down;
+        const auto u = getButtonText().toUpperCase();
+        auto kind = modern::KeyKind::Normal;
+        if (getProperties().contains ("prvKind")) kind = (modern::KeyKind) (int) getProperties()["prvKind"];
+        else if (u.contains ("REC") || u.contains ("EDIT") || u.contains ("ARM")) kind = modern::KeyKind::Record;
+        else if (u.contains ("LEARN") || u.contains ("MODUL") || u.startsWith ("MOD")) kind = modern::KeyKind::Secondary;
+        const float th = getProperties().contains ("prvTextH") ? (float) getProperties()["prvTextH"] : 0.0f;
+        // "prvShort": a shorter modern label for the same command (LOOP SECT, x2); the retro label is unchanged
+        auto text = modern::symbols (getProperties().contains ("prvShort") ? getProperties()["prvShort"].toString() : getButtonText());
+        if (getProperties().contains ("prvDropdown"))
+        {
+            modern::paint::dropdown (g, getLocalBounds().toFloat().reduced (t.s (1)), t, text, st);
+            return;
+        }
+        if (text == "-") text = juce::String::fromUTF8 ("\xe2\x88\x92");
+        const auto b = getLocalBounds().toFloat().reduced (t.s (1));
+        if (getProperties().contains ("prvTab")) modern::paint::tab (g, b, t, text, getToggleState(), st);
+        else modern::paint::key (g, b, t, text, getToggleState(), kind, st, th);
+        return;
+    }
     auto r = getLocalBounds().toFloat().reduced (1.0f);
     const bool on = getToggleState() || down;
     const auto& P = Theme::palFor (*this);
@@ -1113,6 +1138,17 @@ int NumberBox::preferredWidth (float px) const
 
 void NumberBox::resized()
 {
+    if (modern::appliesTo (*this))
+    {
+        const auto& t = modern::live();
+        auto r = getLocalBounds().toFloat();
+        r.removeFromLeft (modernLabelW >= 0 ? modernLabelW : juce::GlyphArrangement::getStringWidth (t.label (t.polar() ? 23 : 16.5f), t.caps (label.trim())) + t.s (12));
+        const float bw = r.getHeight() * 0.86f;
+        minus.setBounds (r.removeFromLeft (bw).toNearestInt());
+        plus.setBounds (r.removeFromRight (bw).toNearestInt());
+        valueArea = r.reduced (t.s (5), 0);
+        return;
+    }
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     r.removeFromLeft (labelWidth (px));
@@ -1124,6 +1160,18 @@ void NumberBox::resized()
 
 void NumberBox::paint (juce::Graphics& g)
 {
+    if (modern::appliesTo (*this))
+    {
+        const auto& t = modern::live();
+        auto r = getLocalBounds().toFloat();
+        const float lw = minus.getX();
+        modern::paint::text (g, t.caps (label.trim()), r.withWidth (lw), t.label (t.polar() ? 23 : 16.5f), isEnabled() ? t.fieldLabel : t.disabledText, juce::Justification::centredLeft);
+        modern::paint::well (g, valueArea, t);
+        const float h = std::min (26.0f, valueArea.getHeight() / t.scale * 0.72f);
+        if (t.polar()) modern::paint::text (g, format (value), valueArea.translated (0, t.s (0.5f)), t.mono (h), t.accent.withAlpha (0.3f), juce::Justification::centred);
+        modern::paint::text (g, format (value), valueArea, t.mono (h), isEnabled() ? t.text : t.disabledText, juce::Justification::centred);
+        return;
+    }
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     const auto& P = Theme::palFor (*this);
@@ -1187,6 +1235,8 @@ PixSlider::PixSlider (const juce::String& l) : label (l)
 
 juce::Rectangle<float> PixSlider::trough() const
 {
+    if (! knob && ! fader && modern::appliesTo (*this))   // (the painter's slot, plus the px the callers take off)
+        return getLocalBounds().toFloat().reduced (std::max (0.0f, modern::live().s (10) - Theme::px), 0);
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     r.removeFromLeft (px * PixelFont::kCellW * labelChars);
@@ -1221,6 +1271,12 @@ juce::StringArray PixSlider::knobLines (const juce::String& label, float width, 
 
 void PixSlider::paint (juce::Graphics& g)
 {
+    if (! knob && ! fader && modern::appliesTo (*this))
+    {
+        modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
+        modern::paint::hslider (g, getLocalBounds().toFloat().reduced (modern::live().s (10), 0), modern::live(), value, st);
+        return;
+    }
     const float px = Theme::px;
     if (fader)
     {
@@ -1570,8 +1626,33 @@ void PixSlider::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 }
 
 // ---------------------------------------------------------------------------
+bool paintModernFold (juce::Graphics& g, juce::Component& c, const juce::String& title)
+{
+    if (! modern::appliesTo (c)) return false;
+    // a folded panel: the plate's title row alone, a key to open it
+    const auto& t = modern::live();
+    auto r = c.getLocalBounds().toFloat().reduced (t.s (2));
+    modern::paint::plate (g, r, t, {});
+    const auto f = t.polar() ? t.label (24) : t.label (17.5f);
+    modern::paint::text (g, juce::String::fromUTF8 ("\xe2\x96\xb8  ") + t.caps (title.substring (0, 1) + title.substring (1).toLowerCase()),
+                         r.reduced (t.s (16), 0), f, c.isMouseOver() ? t.text : t.muted, juce::Justification::centredLeft);
+    return true;
+}
+
 void PixLabel::paint (juce::Graphics& g)
 {
+    if (modern::appliesTo (*this))
+    {
+        // (UI-2) the status read-out: right-aligned, muted; long messages step down in size, then end in "..."
+        const auto& t = modern::live();
+        auto f = t.polar() ? t.label (21) : t.labelLight (16);
+        const float minH = f.getHeight() * 0.72f;
+        while (f.getHeight() > minH && juce::GlyphArrangement::getStringWidth (f, text) > (float) getWidth()) f = f.withHeight (f.getHeight() * 0.95f);
+        g.setFont (f);
+        g.setColour (colour.isTransparent() ? t.muted : colour);
+        g.drawText (text, getLocalBounds(), centre ? juce::Justification::centred : juce::Justification::centredRight, true);
+        return;
+    }
     float px = Theme::px * textScale;
     while (px > 1.5f && PixelFont::textWidth (text, px) > (float) getWidth()) px -= 0.5f;
     const auto c = (colour.isTransparent() || colour == Theme::ink) ? Theme::palFor (*this).ink : colour;   // (the page's text colour)

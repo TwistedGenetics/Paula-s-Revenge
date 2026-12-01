@@ -2,6 +2,8 @@
 #include "Spectrum.h"
 #include "MeterColours.h"
 #include "Analyser.h"
+#include "modern/ModernTheme.h"
+#include "../Prefs.h"
 
 namespace prv::ui
 {
@@ -84,8 +86,60 @@ void Spectrum::tick()
     repaint();
 }
 
+// (UI-2, D3) MUTATOR / POLAR: illuminated bars with peak caps unless LINE was picked (prefs "spectrumBars")
+bool Spectrum::barsStyle()
+{
+    return prv::prefs().getBoolValue ("spectrumBars", true);
+}
+bool Spectrum::isModernStyle() const { return modern::appliesTo (*this); }
+void Spectrum::setBarsStyle (bool on) { prv::prefs().setValue ("spectrumBars", on); prv::prefs().saveIfNeeded(); }
+
+void Spectrum::paintModern (juce::Graphics& g)
+{
+    const auto& t = modern::live();
+    auto r = getLocalBounds().toFloat();
+    modern::paint::well (g, r, t, true);
+    auto inner = r.reduced (t.s (12), t.s (8));
+    if (barsStyle())
+    {
+        // the 104 analysis bands gathered into as many bars as the strip holds at the approved bar width (the loudest of each)
+        const int n = juce::jlimit (16, kBands, (int) ((inner.getWidth() + t.s (3)) / t.s (17)));
+        float bv[kBands], pv[kBands];
+        for (int i = 0; i < n; ++i)
+        {
+            const int a = i * kBands / n, b = std::max (a + 1, (i + 1) * kBands / n);
+            bv[i] = pv[i] = 0;
+            for (int k = a; k < b; ++k) { bv[i] = std::max (bv[i], bands[k]); pv[i] = std::max (pv[i], peaks[k]); }
+        }
+        auto tk = t;
+        if (prv::prefs().containsKey ("spectrumColour"))   // (a colour picked: the bars in it)
+        {
+            tk.specFrom = meters::spectrum (0, 2); tk.specTo = meters::spectrum (1, 2);
+            if (meters::spectrumChoice() == meters::count() - 1) { tk.specFrom = t.trackColour[0]; tk.specTo = t.trackColour[7]; }
+        }
+        modern::paint::spectrum (g, inner, tk, bv, pv, n);
+    }
+    else
+    {
+        const std::vector<float> lv (std::begin (bands), std::end (bands)), pk (std::begin (peaks), std::end (peaks));
+        const bool picked = prv::prefs().containsKey ("spectrumColour");
+        drawAnalyser (g, inner, lv, pk, [&] (float x01) { return picked ? meters::spectrum (juce::roundToInt (x01 * (kBands - 1)), kBands)
+                                                                          : t.specFrom.interpolatedWith (t.specTo, x01); });
+    }
+    if (overlay) overlay (g, inner);
+    if (onlyInstrument >= 0)
+    {
+        const juce::String txt = "INSTRUMENT " + juce::String::toHexString (onlyInstrument + 1).toUpperCase().paddedLeft ('0', 2) + " ONLY";
+        const auto f = t.polar() ? t.label (17) : t.label (13);
+        auto box = juce::Rectangle<float> (juce::GlyphArrangement::getStringWidth (f, txt) + t.s (16), t.s (24)).withPosition (inner.getX(), inner.getY());
+        g.setColour (t.screen.withAlpha (0.85f)); g.fillRoundedRectangle (box, t.s (3));
+        modern::paint::text (g, txt, box, f, t.text, juce::Justification::centred);
+    }
+}
+
 void Spectrum::paint (juce::Graphics& g)
 {
+    if (modern::appliesTo (*this)) { paintModern (g); return; }
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
@@ -140,11 +194,28 @@ void OutputMeter::tick()
 
 void OutputMeter::paint (juce::Graphics& g)
 {
+    auto toFrac = [] (float v) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (v, -60.0f) + 48.0f) / 48.0f); };
+    if (modern::appliesTo (*this))
+    {
+        // (UI-2) L and R: segmented, the accent (or the colour picked for the meters), amber and red at the top, a peak hold
+        const auto& t = modern::live();
+        auto row = getLocalBounds().toFloat();
+        const float half = (row.getWidth() - t.s (30)) / 2;
+        const auto col = meters::vuChoice() == meters::count() - 1 ? t.accent : meters::vu (0);
+        int i = 0;
+        for (auto [v, hold, name] : { std::tuple<float, float, const char*> { l, holdL, "L" }, { r, holdR, "R" } })
+        {
+            modern::paint::text (g, name, row.removeFromLeft (t.s (26)), t.label (t.polar() ? 21 : 16.5f), t.fieldLabel, juce::Justification::centredLeft);
+            auto m = row.removeFromLeft (half - t.s (26)).withSizeKeepingCentre (half - t.s (26), t.s (14)).reduced (t.s (1.5f), 0);
+            modern::paint::meter (g, m, t, toFrac (v), toFrac (hold), col);
+            if (i++ == 0) row.removeFromLeft (t.s (30));
+        }
+        return;
+    }
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     auto area = getLocalBounds().toFloat();
     const float labelW = px * PixelFont::kCellW * 1.5f;
-    auto toFrac = [] (float v) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (v, -60.0f) + 48.0f) / 48.0f); };
     const float half = (area.getWidth() - px * 2) / 2.0f;
     int i = 0;
     for (auto [v, hold, name] : { std::tuple<float, float, const char*> { l, holdL, "L" }, { r, holdR, "R" } })

@@ -75,6 +75,7 @@ int main (int argc, char** argv)
     }
     const int skin = std::atoi (argv[2]);
     const bool sizes = argc > 3;
+    const bool still = argc > 4;   // (no playback: a still window, for pixel comparisons between builds)
     auto proc = std::make_unique<PaulaProcessor>();
     proc->prepareToPlay (48000, 480);
     proc->replaceSong (mockSong());
@@ -84,10 +85,12 @@ int main (int argc, char** argv)
     ed->setSkin (skin);
     auto& st = proc->editorState;
     st.instrument = 0; st.line = 19; st.track = 1;
+    st.fourTrackView = false;   // (BIG VIEW off, as in the accepted UI-1 renders: as many tracks as the width holds)
     ed->refreshAll(); pump (300);
     // play a little so the meters and spectrum carry real analysis data
     auto play = [&] (int blocks)
     {
+        if (still) return;
         proc->withLock ([&] { proc->player.playSong (5); });
         juce::AudioBuffer<float> b (2, 480); juce::MidiBuffer m;
         for (int i = 0; i < blocks; ++i) { b.clear(); proc->processBlock (b, m); if (i % 4 == 3) { ed->refreshMeters(); pump (1); } }

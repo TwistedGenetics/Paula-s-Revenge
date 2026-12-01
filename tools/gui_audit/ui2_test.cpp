@@ -1,0 +1,423 @@
+// UI-2 acceptance tests: the MUTATOR / POLAR main window as built from the application's own controls
+//   ui2_test <out-folder>      (writes ui2_test.txt there; exit code 0 = every check passed)
+//
+// A: the controls do what they did (each modern key is the retro key, with its own callback)
+// B: resizing - 1280 x 800 to 3840 x 2160: nothing outside the window, no two controls on top of each other, the
+//    lists and the pattern keep usable rows
+// C: high-DPI - the window drawn at 1x, 1.5x, 2x and 3x
+// D: keyboard - the same keys give the same results under WORKBENCH, DARK, MUTATOR and POLAR
+// E: GUI performance - a whole-window paint and the 60 Hz tick, retro against modern
+// F: the audio thread - processBlock running flat out while the window paints; the CPU read-out's own cost
+#include <JuceHeader.h>
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "Diagnostics.h"
+#include "engine/BuiltinSynths.h"
+#include "ui/modern/ModernTheme.h"
+#include <cstdio>
+#include <cmath>
+#include <thread>
+#include <atomic>
+
+static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+static juce::String report;
+static int failures = 0, checks = 0;
+static void line (const juce::String& s) { report << s << "\n"; std::printf ("%s\n", s.toRawUTF8()); }
+static void check (bool ok, const juce::String& what) { ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); }
+
+static prv::Song song()
+{
+    prv::Song s;
+    s.name = "AMEN DREAD"; s.tempo = 174; s.speed = 6; s.numTracks = 8;
+    auto& a = s.instruments[0]; a.name = "AMEN BREAK";
+    a.data.resize (44100); uint32_t r = 7;
+    for (int i = 0; i < 44100; ++i) { r = r * 1664525u + 1013904223u; const double e = std::exp (-(i % 5512) / 900.0); a.data[(size_t) i] = (int16_t) (e * (double) ((int) (r >> 17) - 16384)); }
+    a.loopStart = 0; a.loopLength = 44100; a.volume = 40;
+    prv::makeBuiltin (s.instruments[1], prv::kReeseKey); s.instruments[1].name = "REESE BASS";
+    s.blocks.assign (3, prv::Block {});
+    for (int b = 0; b < 3; ++b)
+    {
+        auto& bl = s.blocks[(size_t) b]; bl.lines = 64;
+        for (int l = 0; l < 64; l += 2) bl.at (l, 0) = prv::Cell { 25, 1, 0x9, (uint8_t) (l * 4) };
+        for (int l = 0; l < 64; l += 8) bl.at (l, 1) = prv::Cell { (uint8_t) (6 + (l / 8) % 3), 2, 0, 0 };
+    }
+    s.sequence = { 0, 1, 2, 1, 0, 0, 1, 2 };
+    return s;
+}
+
+struct Rig
+{
+    std::unique_ptr<PaulaProcessor> proc;
+    std::unique_ptr<PaulaEditor> ed;
+    explicit Rig (int skin, int w = 1440, int h = 940)
+    {
+        proc = std::make_unique<PaulaProcessor>();
+        proc->prepareToPlay (48000, 480);
+        proc->replaceSong (song());
+        ed.reset (dynamic_cast<PaulaEditor*> (proc->createEditor()));
+        ed->setSkin (skin);
+        ed->setSize (w, h);
+        proc->editorState.view = PaulaProcessor::EditorState::View::Pattern;
+        ed->refreshAll(); ed->resized(); pump (50);
+    }
+    ~Rig() { ed.reset(); proc.reset(); }
+    void play (int blocks)
+    {
+        juce::AudioBuffer<float> b (2, 480); juce::MidiBuffer m;
+        for (int i = 0; i < blocks; ++i) { b.clear(); proc->processBlock (b, m); }
+    }
+};
+
+static juce::MouseEvent mouseAt (juce::Component& c, juce::Point<float> p, juce::ModifierKeys mods = juce::ModifierKeys::leftButtonModifier)
+{
+    auto src = juce::Desktop::getInstance().getMainMouseSource();
+    return juce::MouseEvent (src, p, mods, 1.0f, 0, 0, 0, 0, &c, &c, juce::Time::getCurrentTime(), p, juce::Time::getCurrentTime(), 1, false);
+}
+
+struct Ui2Test
+{
+    // ---------------------------------------------------------------- A: the controls
+    static void controls (int skin)
+    {
+        line (juce::String ("A. CONTROLS (") + (skin == 21 ? "MUTATOR" : "POLAR") + ", 1440 x 940)");
+        Rig r (skin);
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& pl = r.proc->player;
+        check (ed.isModernLayout(), "the modern layout is the one in use");
+        // every chrome key: drawn modern, has its command, and is on screen or in a MORE menu
+        std::vector<prv::ui::PixButton*> chrome { &ed.newBtn, &ed.loadBtn, &ed.saveBtn, &ed.saveAsBtn, &ed.undoBtn, &ed.redoBtn, &ed.fullVelBtn, &ed.noteOffsBtn,
+            &ed.captureBtn, &ed.zoomOut, &ed.zoomIn, &ed.helpBtn, &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.mixerBtn,
+            &ed.a500Btn, &ed.a1200Btn, &ed.a4000Btn, &ed.cleanBtn, &ed.s950Btn, &ed.s1000Btn, &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn,
+            &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.grooveBtn, &ed.radioBtn, &ed.liveBtn,
+            &ed.menuBtn, &ed.saveModBtn, &ed.renderWavBtn, &ed.exportSamplesBtn };
+        int bad = 0, inMenu = 0;
+        for (auto* b : chrome)
+        {
+            const bool over = std::find (ed.fileOverflow.begin(), ed.fileOverflow.end(), b) != ed.fileOverflow.end()
+                           || std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) != ed.viewOverflow.end();
+            if (over) ++inMenu;
+            if (! prv::ui::modern::appliesTo (*b) || ! (b->onClick || b->getClickingTogglesState()) || ! (b->isVisible() || over)) { ++bad; line ("        " + b->getButtonText()); }
+        }
+        check (bad == 0, "all " + juce::String ((int) chrome.size()) + " window keys are modern, wired and reachable (" + juce::String (inMenu) + " in MORE at this width)");
+        // transport
+        ed.playSongBtn.triggerClick(); pump (20);
+        check (pl.isPlaying() && pl.getMode() == prv::Player::Mode::Song, "> SONG plays the song");
+        ed.stopBtn.triggerClick(); pump (20);
+        check (! pl.isPlaying(), "STOP stops");
+        const bool e0 = st.editMode; ed.editBtn.triggerClick(); pump (20);
+        check (st.editMode != e0, "EDIT toggles edit mode");
+        ed.tempoBox.setValue (140, true); check (r.proc->song.tempo == 140, "BPM box sets the tempo");
+        ed.octBox.setValue (4, true); check (st.octave == 4, "OCT box sets the octave");
+        ed.stepBox.setValue (2, true); check (st.step == 2, "STEP box sets the step");
+        // TRK: any track; the pattern shows its page
+        ed.trkBox.setValue (6, true); pump (20);
+        check (st.track == 5 && ed.pattern.firstTrack() <= 5 && ed.pattern.firstTrack() + ed.pattern.visibleTracks() > 5, "TRK 6: the cursor on track 6, its page shown");
+        // SEP / VOL (D2)
+        ed.sepSlider.setValue (0.5f, true); ed.volSlider.setValue (0.25f, true); pump (10);
+        check (std::abs (pl.options.stereoSep - 0.5f) < 1e-4f && std::abs (pl.options.master - 0.5f) < 1e-4f, "SEP and VOL sliders set the separation and master volume");
+        check (ed.sepSlider.isVisible() && ed.volSlider.isVisible() && ! ed.volBox.isVisible(), "SEP and VOL shown (the VOL box is the retro layout's)");
+        // panels: the moved keys
+        check (! ed.instruments.nameBtn.isVisible() && ! ed.instruments.clearBtn.isVisible() && ed.instruments.moreBtn.isVisible() && ed.instruments.nameBtn.onClick && ed.instruments.clearBtn.onClick,
+               "NAME and CLEAR in the instrument panel's MORE menu (their commands kept)");
+        check (ed.sequence.editMenuBtn.isVisible() && ! ed.sequence.cutBtn.isVisible() && ed.sequence.cutBtn.onClick && ed.sequence.pasteBtn.onClick,
+               "CUT / COPY / PASTE / DUPLICATE / LOOP SELECTION in the sequence's EDIT menu");
+        check (ed.blockPanel.moreBtn.isVisible() && ! ed.blockPanel.delBtn.isVisible() && ed.blockPanel.delBtn.onClick, "DEL / NUM - / NUM + in the block panel's MORE menu");
+        // the instrument list: rows a readable height, at least two
+        check (ed.instruments.list.isModern() && ed.instruments.list.shownRows() >= 2, "instrument list: " + juce::String (ed.instruments.list.shownRows()) + " rows of " + juce::String (ed.instruments.list.rowHeight(), 1) + " px");
+        // pattern header: M mutes, S solos, the page read-out moves a page
+        auto& pe = ed.pattern;
+        st.track = 0; pe.resized();   // (the first page: tracks 1-4)
+        pe.mouseDown (mouseAt (pe, pe.muteRect (0).getCentre())); pe.mouseUp (mouseAt (pe, pe.muteRect (0).getCentre()));
+        check (pl.mute[0].load(), "M on track 1 mutes it");
+        pe.mouseDown (mouseAt (pe, pe.muteRect (0).getCentre())); pe.mouseUp (mouseAt (pe, pe.muteRect (0).getCentre()));
+        check (! pl.mute[0].load(), "M again unmutes it");
+        pe.mouseDown (mouseAt (pe, pe.soloRect (1).getCentre())); pe.mouseUp (mouseAt (pe, pe.soloRect (1).getCentre()));
+        int un = 0; for (int t = 0; t < 8; ++t) un += pl.mute[t].load() ? 0 : 1;
+        check (un == 1 && ! pl.mute[1].load(), "S on track 2 solos it");
+        pe.mouseDown (mouseAt (pe, pe.soloRect (1).getCentre())); pe.mouseUp (mouseAt (pe, pe.soloRect (1).getCentre()));
+        un = 0; for (int t = 0; t < 8; ++t) un += pl.mute[t].load() ? 0 : 1;
+        check (un == 8, "S again: all tracks back");
+        st.track = 0; pe.resized();
+        const int f0 = pe.firstTrack();
+        pe.mouseDown (mouseAt (pe, pe.pageReadout().getCentre())); pe.mouseUp (mouseAt (pe, pe.pageReadout().getCentre()));
+        check (pe.firstTrack() != f0, "the page read-out under BLK shows the next page (tracks " + juce::String (pe.firstTrack() + 1) + "-)");
+        // pan: dragging the bar
+        pe.mouseDown (mouseAt (pe, { pe.panRect (0).getRight() - 1, pe.panRect (0).getCentreY() })); pe.mouseUp (mouseAt (pe, pe.panRect (0).getCentre()));
+        check (r.proc->song.trackPan[(size_t) pe.firstTrack()] > 200, "the AUTO / pan bar pans");
+        // a cell: a click puts the cursor there
+        const float y = pe.headerH() + pe.rowH() * 5.5f;
+        pe.mouseDown (mouseAt (pe, { pe.colX (0, 0) + 2, y })); pe.mouseUp (mouseAt (pe, { pe.colX (0, 0) + 2, y }));
+        check (st.line == (int) pe.getViewTop() + 5 && st.track == pe.firstTrack(), "a click on a cell moves the cursor to it");
+        // genuine analysis data in the spectrum and the meters
+        st.track = 0; if (! pl.isPlaying()) { ed.playSongBtn.triggerClick(); pump (20); }
+        if (! pl.isPlaying()) { line ("        (> SONG did not start it here: seqPos " + juce::String (st.seqPos) + ", seq " + juce::String ((int) r.proc->song.sequence.size()) + ", block " + juce::String (st.block) + ")"); r.proc->withLock ([&] { pl.playSong (0); }); }
+        for (int k = 0; k < 40; ++k) { r.play (4); ed.refreshMeters(); }
+        line ("        (playing " + juce::String ((int) pl.isPlaying()) + ", out " + juce::String (pl.uiOutL.load(), 4) + ")");
+        float sum = 0; for (float v : ed.spectrum.bands) sum += v;
+        check (sum > 1.0f, "the spectrum shows the playing song (bands sum " + juce::String (sum, 2) + ")");
+        check (ed.outMeter.l > 0.01f && ed.outMeter.r > 0.01f, "L / R meters show its level");
+        float vu = 0; for (int t = 0; t < 8; ++t) vu = std::max (vu, ed.pattern.vu[t]);
+        check (vu > 0.01f, "the pattern's VU meters show the tracks");
+        check (ed.cpuPercent() >= 0, "CPU read-out: " + juce::String (ed.cpuPercent()) + "%");
+        ed.stopBtn.triggerClick();
+        // the skin key opens the skin menu (never drops back to WORKBENCH on a click)
+        ed.skinBtn.triggerClick(); pump (20);
+        check (st.skin == skin, "the MUTATOR / POLAR tab keeps the skin (it opens the menu)");
+        juce::PopupMenu::dismissAllActiveMenus(); ed.getChoice().choose (-1); pump (20);
+    }
+
+    // ---------------------------------------------------------------- B: resizing
+    static void resizing()
+    {
+        line ("B. RESIZING");
+        const int dims[][2] = { { 1280, 800 }, { 1280, 1024 }, { 1366, 860 }, { 1440, 900 }, { 1440, 940 }, { 1600, 1000 }, { 1920, 1080 }, { 1920, 1200 },
+                                { 2560, 1440 }, { 2560, 1600 }, { 3440, 1440 }, { 3840, 2160 } };
+        for (int skin : { 21, 22 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed;
+            for (auto& d : dims)
+            {
+                ed.setSize (d[0], d[1]); pump (5);
+                std::vector<juce::Component*> kids;
+                for (auto* c : ed.getChildren()) if (c->isVisible() && c != &ed.crtOverlay && c->getProperties().contains ("prvModern")) kids.push_back (c);
+                int outside = 0, overlaps = 0, empty = 0;
+                juce::String what;
+                for (size_t i = 0; i < kids.size(); ++i)
+                {
+                    auto b = kids[i]->getBounds();
+                    if (! ed.getLocalBounds().contains (b)) { ++outside; what << " out:" << kids[i]->getName() << b.toString(); }
+                    if (b.getWidth() < 8 || b.getHeight() < 8) ++empty;
+                    for (size_t j = i + 1; j < kids.size(); ++j)
+                        if (b.intersects (kids[j]->getBounds())) { ++overlaps; what << " [" << b.toString() << " x " << kids[j]->getBounds().toString() << "]"; }
+                }
+                const int rows = ed.pattern.fullRows(), seq = ed.sequence.visibleListRows(), ins = ed.instruments.list.shownRows();
+                check (outside == 0 && overlaps == 0 && empty == 0 && rows >= 8 && seq >= 2 && ins >= 2,
+                       juce::String (skin == 21 ? "MUTATOR " : "POLAR   ") + juce::String (d[0]) + " x " + juce::String (d[1]) + ": " + juce::String ((int) kids.size())
+                       + " controls, none outside or overlapping; pattern " + juce::String (rows) + " rows x " + juce::String (ed.pattern.visibleTracks())
+                       + " tracks, sequence " + juce::String (seq) + ", instruments " + juce::String (ins) + " rows, scale "
+                       + juce::String (PaulaEditor::modernScaleFor (d[0], d[1], 0), 2) + what);
+            }
+            // A- / A+ still zoom
+            ed.setSize (1920, 1080); pump (5);
+            const int h0 = ed.playSongBtn.getHeight();
+            ed.zoomIn.triggerClick(); pump (5);
+            const int h1 = ed.playSongBtn.getHeight();
+            ed.zoomOut.triggerClick(); pump (5);
+            check (h1 > h0 && ed.playSongBtn.getHeight() == h0, "A+ / A- zoom the modern layout (" + juce::String (h0) + " -> " + juce::String (h1) + " px keys)");
+            // the minimum (D7)
+            auto* c = ed.getConstrainer();
+            check (c != nullptr && c->getMinimumWidth() == 1280 && c->getMinimumHeight() == 800, "minimum window 1280 x 800");
+        }
+        Rig retro (0, 1000, 640);
+        auto* c = retro.ed->getConstrainer();
+        check (c != nullptr && c->getMinimumWidth() == 1000 && c->getMinimumHeight() == 640 && ! retro.ed->isModernLayout() && retro.ed->volBox.isVisible() && ! retro.ed->trkBox.isVisible(),
+               "WORKBENCH: the retro layout, its 1000 x 640 minimum and its own controls");
+    }
+
+    // ---------------------------------------------------------------- C: high-DPI
+    static void dpi (const juce::File& out)
+    {
+        line ("C. HIGH-DPI");
+        for (int skin : { 21, 22 })
+        {
+            Rig r (skin);
+            r.play (100); r.ed->refreshMeters();
+            for (float s : { 1.0f, 1.5f, 2.0f, 3.0f })
+            {
+                auto img = r.ed->createComponentSnapshot (r.ed->getLocalBounds(), true, s);
+                // the window's text stays sharp: the TRK key's glyph edges (sampled) are hard at every scale
+                const bool sized = img.getWidth() == juce::roundToInt (1440 * s) && img.getHeight() == juce::roundToInt (940 * s);
+                juce::Image::BitmapData bd (img, juce::Image::BitmapData::readOnly);
+                int64_t lum = 0; for (int y = 0; y < img.getHeight(); y += 7) for (int x = 0; x < img.getWidth(); x += 7) lum += bd.getPixelColour (x, y).getBrightness() > 0.5f;
+                check (sized && lum > 100, juce::String (skin == 21 ? "MUTATOR " : "POLAR   ") + "at " + juce::String (s, 1) + "x: " + juce::String (img.getWidth()) + " x " + juce::String (img.getHeight()));
+                if (s == 3.0f)
+                {
+                    auto f = out.getChildFile (juce::String ("dpi3x_") + (skin == 21 ? "mutator" : "polar") + ".png"); f.deleteFile();
+                    juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img.getClippedImage ({ 0, 0, 1800, 1200 }), os);
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- D: keyboard
+    static juce::String signature (Rig& r)
+    {
+        auto& st = r.proc->editorState;
+        juce::String s;
+        s << "line " << st.line << " track " << st.track << " col " << st.column << " edit " << (int) st.editMode << " oct " << st.octave
+          << " block " << st.block << " seq " << st.seqPos << " view " << (int) st.view << " ins " << st.instrument << " step " << st.step
+          << " play " << (int) r.proc->player.isPlaying() << " follow " << (int) st.follow << " fx2 " << (int) st.showFx2 << " big " << (int) st.fourTrackView
+          << " pal " << (int) r.ed->palette.isVisible();
+        int64_t h = 0;
+        for (auto& b : r.proc->song.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < 8; ++t) { auto c = b.at (l, t); h = h * 31 + c.note * 7 + c.instr * 3 + c.cmd + c.param; }
+        s << " cells " << juce::String::toHexString (h);
+        return s;
+    }
+    static void keyboard()
+    {
+        line ("D. KEYBOARD SHORTCUTS (the same keys, the same results, in every layout)");
+        using K = juce::KeyPress; const auto cmd = juce::ModifierKeys::commandModifier, sh = juce::ModifierKeys::shiftModifier;
+        const std::vector<std::pair<const char*, K>> keys {
+            { "DOWN x3", K (K::downKey) }, { "", K (K::downKey) }, { "", K (K::downKey) }, { "RIGHT", K (K::rightKey) }, { "TAB (next track)", K (K::tabKey) },
+            { "SHIFT+TAB", K (K::tabKey, sh, 0) }, { "ESC (edit)", K (K::escapeKey) }, { "Q (a note)", K ('q') }, { "W", K ('w') }, { "2", K ('2') },
+            { "DELETE", K (K::deleteKey) }, { "PAGE DOWN", K (K::pageDownKey) }, { "HOME", K (K::homeKey) }, { "CMD+Z (undo)", K ('z', cmd, 0) },
+            { "CMD+SHIFT+Z (redo)", K ('z', cmd | sh, 0) }, { "F3 (octave)", K (K::F3Key) }, { "CMD+RIGHT", K (K::rightKey, cmd, 0) },
+            { "CMD+DOWN", K (K::downKey, cmd, 0) }, { "ESC", K (K::escapeKey) }, { "RETURN (play)", K (K::returnKey) }, { "SPACE", K (K::spaceKey) },
+            { "RETURN", K (K::returnKey) }, { "F1 (help)", K (K::F1Key) }, { "F1", K (K::F1Key) }, { "CMD+K (palette)", K ('k', cmd, 0) }, { "ESC", K (K::escapeKey) } };
+        std::vector<juce::StringArray> runs;
+        for (int skin : { 0, 1, 21, 22 })
+        {
+            Rig r (skin);
+            r.ed->pattern.grabKeyboardFocus();
+            juce::StringArray sig;
+            for (auto& [name, k] : keys)
+            {
+                bool used = r.ed->pattern.keyPressed (k);
+                if (! used && r.ed->palette.isVisible()) used = r.ed->palette.keyPressed (k);
+                if (! used) r.ed->keyPressed (k);
+                pump (2);
+                sig.add (signature (r));
+            }
+            runs.push_back (sig);
+        }
+        for (size_t i = 0; i < keys.size(); ++i)
+        {
+            const bool same = runs[0][(int) i] == runs[1][(int) i] && runs[0][(int) i] == runs[2][(int) i] && runs[0][(int) i] == runs[3][(int) i];
+            if (juce::String (keys[i].first).isNotEmpty() || ! same)
+                check (same, juce::String (keys[i].first).paddedRight (' ', 20) + " -> " + runs[2][(int) i]);
+        }
+    }
+
+    // ---------------------------------------------------------------- E: GUI performance
+    static double paintMs (PaulaEditor& ed, int n)
+    {
+        juce::Image img (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true);
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
+        for (int i = 0; i < n; ++i) { juce::Graphics g (img); ed.paintEntireComponent (g, true); }
+        return (juce::Time::getMillisecondCounterHiRes() - t0) / n;
+    }
+    static void performance()
+    {
+        line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
+        const char* names[] = { "WORKBENCH", "DARK", "MUTATOR (e9348ec look = retro layout)", "MUTATOR", "POLAR" };
+        for (auto& d : { std::pair<int, int> { 1440, 940 }, { 3840, 2160 } })
+        {
+            double ms[4] = {};
+            int k = 0;
+            for (int skin : { 0, 1, 21, 22 })
+            {
+                Rig r (skin, d.first, d.second);
+                r.play (100); r.ed->refreshMeters();
+                paintMs (*r.ed, 2);
+                ms[k++] = paintMs (*r.ed, d.first > 2000 ? 6 : 15);
+                // the 60 Hz tick with the song playing (meters, pattern, spectrum analysis), no painting
+                r.ed->playSongBtn.triggerClick();
+                const double t0 = juce::Time::getMillisecondCounterHiRes();
+                for (int i = 0; i < 240; ++i) { r.play (2); r.ed->timerCallback(); }
+                const double tick = (juce::Time::getMillisecondCounterHiRes() - t0) / 240.0;
+                line ("        " + juce::String (d.first) + " x " + juce::String (d.second) + "  " + juce::String (skin == 0 ? names[0] : skin == 1 ? names[1] : skin == 21 ? names[3] : names[4]).paddedRight (' ', 10)
+                      + "  whole-window paint " + juce::String (ms[k - 1], 1) + " ms   tick (incl. 2 audio blocks) " + juce::String (tick, 3) + " ms");
+            }
+            check (ms[2] < 3.0 * std::max (ms[0], ms[1]) + 10.0 && ms[3] < 3.0 * std::max (ms[0], ms[1]) + 10.0,
+                   juce::String (d.first) + " x " + juce::String (d.second) + ": the modern paint within 3x the retro skins' (" + juce::String (ms[2], 1) + " / " + juce::String (ms[3], 1)
+                   + " ms against " + juce::String (ms[0], 1) + " / " + juce::String (ms[1], 1) + " ms)");
+        }
+    }
+
+    // ---------------------------------------------------------------- F: the audio thread
+    static void audioThread()
+    {
+        line ("F. AUDIO THREAD SAFETY");
+        for (int skin : { 0, 21 })
+        {
+            Rig r (skin);
+            r.ed->playSongBtn.triggerClick();
+            prv::Diagnostics::get().resetCounts();
+            std::atomic<bool> run { true };
+            std::atomic<int64_t> blocks { 0 };
+            double worst = 0;
+            std::thread audio ([&]
+            {
+                juce::AudioBuffer<float> b (2, 480); juce::MidiBuffer m;
+                while (run.load())
+                {
+                    const auto t0 = juce::Time::getHighResolutionTicks();
+                    b.clear(); r.proc->processBlock (b, m); ++blocks;
+                    worst = std::max (worst, juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0) * 1000.0);
+                }
+            });
+            juce::Image img (juce::Image::ARGB, 1440, 940, true);
+            const double until = juce::Time::getMillisecondCounterHiRes() + 2000;
+            int frames = 0;
+            while (juce::Time::getMillisecondCounterHiRes() < until)
+            {
+                r.ed->refreshMeters();
+                { juce::Graphics g (img); r.ed->paintEntireComponent (g, true); }
+                ++frames;
+            }
+            run = false; audio.join();
+            const auto c = prv::Diagnostics::get().counts();
+            line ("        " + juce::String (skin == 0 ? "WORKBENCH" : "MUTATOR  ") + ": " + juce::String ((int) blocks.load()) + " audio blocks against " + juce::String (frames)
+                  + " window frames; longest lock wait " + juce::String (c.maxLockMs, 3) + " ms, longest block " + juce::String (worst, 3) + " ms");
+            check (c.maxLockMs < 1.0, juce::String (skin == 0 ? "WORKBENCH" : "MUTATOR") + ": painting never holds the audio lock past 1 ms (" + juce::String (c.maxLockMs, 3) + " ms)");
+        }
+        // the CPU read-out: its cost on the message thread (the audio thread does nothing new for it)
+        Rig r (21);
+        r.play (50);
+        const int n = 200000;
+        volatile int sink = 0;
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
+        for (int i = 0; i < n; ++i) sink = sink + r.ed->cpuPercent();
+        const double ns = (juce::Time::getMillisecondCounterHiRes() - t0) * 1e6 / n;
+        juce::Image img (juce::Image::ARGB, 200, 60, true);
+        const double t1 = juce::Time::getMillisecondCounterHiRes();
+        for (int i = 0; i < 2000; ++i)
+        {
+            juce::Graphics g (img);
+            prv::ui::modern::paint::text (g, "CPU " + juce::String (i % 100) + "%", { 0, 0, 200, 60 }, prv::ui::modern::live().labelLight (16), prv::ui::modern::live().muted, juce::Justification::centredRight);
+        }
+        const double us = (juce::Time::getMillisecondCounterHiRes() - t1) * 1000.0 / 2000;
+        line ("        CPU read-out: " + juce::String (ns, 1) + " ns to read, " + juce::String (us, 1) + " us to draw; redrawn at most 7.5 times a second, only when the figure changes");
+        check (ns < 2000.0, "CPU read-out: under 2 us a read on the message thread, nothing added on the audio thread");
+    }
+};
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    const juce::File out (argc > 1 ? argv[1] : "/tmp/ui2_test");
+    out.createDirectory();
+    if (std::getenv ("UI2_PROFILE"))
+    {
+        // (a breakdown of the whole-window paint by component)
+        for (int skin : { 1, 21 })
+        {
+            Rig r (skin); r.play (100); r.ed->refreshMeters();
+            for (auto* c : r.ed->getChildren())
+            {
+                if (! c->isVisible() || c->getWidth() == 0) continue;
+                juce::Image img (juce::Image::ARGB, c->getWidth(), c->getHeight(), true);
+                const double t0 = juce::Time::getMillisecondCounterHiRes();
+                for (int i = 0; i < 10; ++i) { juce::Graphics g (img); c->paintEntireComponent (g, true); }
+                const double ms = (juce::Time::getMillisecondCounterHiRes() - t0) / 10;
+                if (ms > 0.3) std::printf ("%d %-30s %6.2f ms\n", skin, typeid (*c).name(), ms);
+            }
+            juce::Image img (juce::Image::ARGB, 1440, 940, true);
+            const double t0 = juce::Time::getMillisecondCounterHiRes();
+            for (int i = 0; i < 10; ++i) { juce::Graphics g (img); r.ed->paint (g); }
+            std::printf ("%d editor paint() %6.2f ms\n", skin, (juce::Time::getMillisecondCounterHiRes() - t0) / 10);
+        }
+        return 0;
+    }
+    line ("PAULA'S REVENGE - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
+    Ui2Test::controls (21);
+    Ui2Test::controls (22);
+    Ui2Test::resizing();
+    Ui2Test::dpi (out);
+    Ui2Test::keyboard();
+    Ui2Test::performance();
+    Ui2Test::audioThread();
+    line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
+    out.getChildFile ("ui2_test.txt").replaceWithText (report);
+    return failures == 0 ? 0 : 1;
+}

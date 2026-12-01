@@ -1,5 +1,6 @@
 // Paula's Revenge - side and bottom panels
 #pragma once
+struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
@@ -28,7 +29,11 @@ public:
     std::function<juce::Colour (int)> getRowStripe;   // a coloured stripe at the row's left edge (transparent = none)
     std::function<void()> onRelease;                  // the mouse let go (after a click on a row)
     std::function<void (int, float)> onDoubleClickAt; // a double-click and its x (if set, instead of onDoubleClick)
-    float textX() const { return Theme::px * 8.0f; } // where the rows' text starts
+    float textX() const { return pxText() * 8.0f; } // where the rows' text starts
+    // (UI-2) MUTATOR / POLAR on the main window: taller rows, larger text, a screen well (set by the panel's layout)
+    float modernRowH = -1, modernTextPx = -1;
+    bool isModern() const;
+    float pxText() const { return isModern() ? modernTextPx : Theme::px; }
     float rowY (int row) const { return rowOrigin (row).y; }   // (may be off the list)
     // COLUMNS: the rows run down the first column, then the next (SHOW ALL on the sequence)
     int columns = 1;
@@ -80,7 +85,7 @@ public:
     void follow (int row);
     juce::uint32 userScrollAt = 0;
     void scrollBy (int rows);
-    float rowHeight() const { return Theme::px * 11; }
+    float rowHeight() const { return isModern() ? modernRowH : Theme::px * 11; }
 
 private:
     int scroll = 0;
@@ -95,7 +100,7 @@ private:
     int rowAt (float y) const;
     int visibleRows() const { return rowsPerColumn() * std::max (1, columns); }
     int maxScroll() const;
-    float barWidth() const { return Theme::px * 9; }
+    float barWidth() const;
     juce::Rectangle<float> barArea() const { return getLocalBounds().toFloat().removeFromRight (barWidth()); }
     juce::Rectangle<float> upArrow() const { return barArea().removeFromTop (barWidth()); }
     juce::Rectangle<float> downArrow() const { return barArea().removeFromBottom (barWidth()); }
@@ -106,6 +111,7 @@ private:
 
 class SequencePanel : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     SequencePanel (PaulaProcessor&, std::function<void()> changed);
     void refresh();
@@ -134,6 +140,7 @@ public:
 public:
     // SHOW ALL (in the title bar): the sequence gets the whole sidebar, the other panels fold to their titles
     PixButton wholeBtn { "SHOW ALL", true };
+    PixButton editMenuBtn { "EDIT" };   // (UI-2, MUTATOR / POLAR) CUT, COPY, PASTE, DUPLICATE, LOOP SELECTION
     std::function<void (bool)> onShowAll;
     int visibleListRows() const { return list.getHeight() > 0 ? list.shownRows() : 0; }
     int listColumns() const { return list.columns; }
@@ -160,6 +167,7 @@ void syncSectionLoop (PaulaProcessor&);
 
 class BlockPanel : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     BlockPanel (PaulaProcessor&, std::function<void()> changed);
     void refresh();
@@ -176,6 +184,8 @@ private:
     PixButton numDownBtn { "NUM -" }, numUpBtn { "NUM +" };
     PixLabel  countLabel;
     PixButton gridBtn { "GRID 4" };   // (v0.92) in the title bar: the pattern's highlighted lines
+    PixButton moreBtn { "MORE" };     // (UI-2, MUTATOR / POLAR) DEL, NUM -, NUM +
+    juce::Rectangle<float> modernCountArea;   // (UI-2) where OF and the block count are drawn
 public:
     std::function<void()> onGrid, onGridMenu;   // GRID: click (the next), right-click (pick)
     void setGridLines (int g) { gridBtn.setButtonText ("GRID " + juce::String (g)); }
@@ -205,6 +215,7 @@ private:
 
 class InstrumentPanel : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     void showLayerMenu (int r);              // (v0.95) LAYER: follow a track's notes
     void showLayerTrackMenu (int r, int from);
@@ -243,6 +254,7 @@ private:
     PixButton clearBtn { "CLEAR" }, nameBtn { "NAME" };   // (not on the panel: the right-click's CLEAR and RENAME (Cmd+R); a double-click opens the instrument)
     int shownInstrument = -1;
     PixButton loopBtn { "LOOP", true };
+    PixButton moreBtn { "MORE" };     // (UI-2, MUTATOR / POLAR) NAME, CLEAR - the list keeps its height
     NumberBox vol { "VOL", 0, 64, 64 }, fine { "FINE", -8, 7, 0 }, trans { "TRNS", -24, 24, 0 };
     NumberBox loopStart { "LSTRT", 0, 1, 0 }, loopLen { "LLEN", 0, 1, 0 };
     WaveView wave;

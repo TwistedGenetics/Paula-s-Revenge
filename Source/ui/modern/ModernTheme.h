@@ -61,6 +61,18 @@ struct Tokens
     static Tokens make (Look, float scale);
 };
 
+// ------------------------------------------------------------------ the app's live state (UI-2)
+// the tokens the app's own widgets draw with while MUTATOR or POLAR is the skin: the editor's modern layout sets the
+// look and the scale on every resize
+Tokens& live();
+void setLive (Look, float scale);
+// a widget draws the modern way when the skin is MUTATOR or POLAR and it, or a component it sits in, carries the
+// "prvModern" property (the editor marks the main window's controls, panels and pattern; pages not yet redesigned keep
+// their current drawing until UI-3..UI-5)
+bool appliesTo (const juce::Component&);
+// the pixel font's control characters (1 play, 2 stop, 3 up, 4 down, 5 record dot) as real symbols
+juce::String symbols (const juce::String&);
+
 // ------------------------------------------------------------------ painters (all geometry from the tokens)
 namespace paint
 {

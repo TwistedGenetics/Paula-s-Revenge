@@ -1,6 +1,7 @@
 // Paula's Revenge - the modern design system: tokens and painters (see ModernTheme.h)
 #include "ModernTheme.h"
 #include "PrvFonts.h"
+#include "../Widgets.h"
 #include <cmath>
 
 namespace prv::ui::modern
@@ -83,6 +84,33 @@ const Tokens& Tokens::get (Look look)
 {
     static const Tokens m = make (Look::Mutator, 1.0f), p = make (Look::Polar, 1.0f);
     return look == Look::Polar ? p : m;
+}
+
+Tokens& live() { static Tokens t = Tokens::make (Look::Mutator, 1.0f); return t; }
+void setLive (Look l, float scale) { if (live().look != l || live().scale != scale) live() = Tokens::make (l, scale); }
+bool appliesTo (const juce::Component& c)
+{
+    if (! Theme::skin.custom()) return false;
+    for (auto* p = &c; p != nullptr; p = p->getParentComponent())
+        if (p->getProperties().contains ("prvModern")) return (bool) p->getProperties()["prvModern"];
+    return false;
+}
+juce::String symbols (const juce::String& s)
+{
+    juce::String o;
+    for (auto ch : s)
+    {
+        switch ((int) ch)
+        {
+            case 1: o << juce::String::fromUTF8 ("\xe2\x96\xb8"); break;   // play
+            case 2: o << juce::String::fromUTF8 ("\xe2\x96\xaa"); break;   // stop
+            case 3: o << juce::String::fromUTF8 ("\xe2\x96\xb2"); break;   // up
+            case 4: o << juce::String::fromUTF8 ("\xe2\x96\xbc"); break;   // down
+            case 5: o << juce::String::fromUTF8 ("\xe2\x97\x8f"); break;   // record
+            default: o += ch;
+        }
+    }
+    return o;
 }
 
 namespace paint
@@ -293,7 +321,19 @@ void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
     auto lbl = t.caps (label);
     if (t.polar() && lit)   // a faint cyan glow behind the lit text
         text (g, lbl, r.translated (0, t.s (0.5f)), f, t.accent.withAlpha (0.35f), juce::Justification::centred);
-    text (g, lbl, st.pressed ? r.translated (0, t.s (1)) : r, f, ink, juce::Justification::centred);
+    auto tr = st.pressed ? r.translated (0, t.s (1)) : r;
+    if (lbl.startsWithChar ((juce::juce_wchar) 0x25cf))
+    {
+        // the REC dot a size smaller than the label, as the concept draws it (UI1_REPORT item 3)
+        const auto rest = lbl.substring (1);
+        const auto df = f.withHeight (f.getHeight() * 0.72f);
+        const float dw = juce::GlyphArrangement::getStringWidth (df, lbl.substring (0, 1)), rw = juce::GlyphArrangement::getStringWidth (f, rest);
+        const float x0 = tr.getCentreX() - (dw + rw) * 0.5f;
+        text (g, lbl.substring (0, 1), juce::Rectangle<float> (x0, tr.getY(), dw, tr.getHeight()).translated (0, -t.s (0.5f)), df, ink, juce::Justification::centred);
+        text (g, rest, juce::Rectangle<float> (x0 + dw, tr.getY(), rw + t.s (2), tr.getHeight()), f, ink, juce::Justification::centredLeft);
+        return;
+    }
+    text (g, lbl, tr, f, ink, juce::Justification::centred);
 }
 
 void led (juce::Graphics& g, juce::Point<float> c0, float d, const Tokens& t, bool on, juce::Colour colour, float glow)
@@ -383,19 +423,19 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
             g.setGradientFill (gr); g.fillEllipse (cap);
         }
         // 48 grip ridges round the cap's edge
-        for (int i = 0; i < 48; ++i)
+        for (int i = 0; i < 36; ++i)   // (UI-2: coarser, as the concept - UI1_REPORT item 1)
         {
-            const float a = juce::MathConstants<float>::twoPi * (float) i / 48.0f;
+            const float a = juce::MathConstants<float>::twoPi * (float) i / 36.0f;
             const float r0 = capR * 0.80f, r1 = capR * 0.98f;
             g.setColour ((i % 2 ? juce::Colours::white.withAlpha (0.07f) : juce::Colours::black.withAlpha (0.35f)).withMultipliedAlpha (alpha));
-            g.drawLine (ctr.x + r0 * std::sin (a), ctr.y - r0 * std::cos (a), ctr.x + r1 * std::sin (a), ctr.y - r1 * std::cos (a), t.s (0.9f));
+            g.drawLine (ctr.x + r0 * std::sin (a), ctr.y - r0 * std::cos (a), ctr.x + r1 * std::sin (a), ctr.y - r1 * std::cos (a), t.s (1.3f));
         }
         // the clear top with the colour-A glow rising with the value
         auto top = cap.reduced (capR * 0.2f);
         {
             const float lift = 0.25f + 0.75f * v;
             juce::ColourGradient gr (t.accent.withAlpha (0.85f * lift * alpha), ctr.x, ctr.y, juce::Colour (0xff141a15), ctr.x, top.getBottom(), true);
-            gr.addColour (0.25, t.accent.withAlpha (0.45f * lift * alpha).interpolatedWith (juce::Colour (0xff1a2a1c), 0.4f));
+            gr.addColour (0.45, t.accent.withAlpha (0.42f * lift * alpha).interpolatedWith (juce::Colour (0xff1a2a1c), 0.35f));   // (broader, softer: item 1)
             g.setGradientFill (gr); g.fillEllipse (top);
         }
         // the gloss across the top
@@ -417,9 +457,9 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
         if (std::abs (aV - aFrom) > 0.001f)
         {
             const auto vp = arcPath (ringR, aFrom, aV);
-            if (st.enabled) glowStroke (g, vp, t.accent, d * 0.035f, d * 0.045f, 0.6f);
+            if (st.enabled) glowStroke (g, vp, t.accent, d * 0.045f, d * 0.045f, 0.6f);   // (thicker to the dome: item 2)
             g.setColour (t.accent.withMultipliedAlpha (alpha));
-            g.strokePath (vp, juce::PathStrokeType (d * 0.035f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath (vp, juce::PathStrokeType (d * 0.045f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
         for (float a : { kArcStart, 0.0f, kArcEnd })
         {
@@ -732,7 +772,7 @@ void wordmark (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t)
     helix (g, a.removeFromLeft (r.getHeight() * 0.42f).reduced (0, r.getHeight() * 0.06f), t);
     a.removeFromLeft (t.s (12));
     juce::String name ("PAULA'S REVENGE");
-    juce::Font f = t.polar() ? t.label (37).withExtraKerningFactor (0.09f) : t.label (33);
+    juce::Font f = t.polar() ? t.label (37).withExtraKerningFactor (0.09f) : t.label (31);   // (MUTATOR a little smaller: item 5)
     auto nameArea = a;
     if (! t.polar())
     {
