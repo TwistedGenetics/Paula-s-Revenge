@@ -83,6 +83,7 @@ What each upstream commit means for Paula:
 | C4 | 44.1 / 48 / 88.2 / 96 kHz | A4, preset 0: frequency (Hann-windowed Goertzel, parabolic refinement) and RMS against 44.1 kHz | ≤ 0.1 cent (50× under the ~5 cent JND; rate must not change pitch); ≤ 0.5 dB | PASS: 440.0002 Hz at all four; 0.000 cent; ≤ 0.01 dB |
 | C5 | Host rate change | 48 kHz playing, then `prepare(96 kHz)` on the live instance | finite; pitch within C4 | PASS |
 | C6 | Variable buffer sizes | blocks 1, 7, 37, 64, 480, 1024, 4096, and a random size every block | bit-exact with 512 | PASS (all 0) |
+| C6b | Variable buffer sizes: arp / sequencer presets 56..63 | blocks 64, 480, 1024 against 512 | bit-exact | **FAILED** at first (up to 0.866). That is a regression of the PR-AUD-026 fix, now NEW-018: see §3a. **PASS** after the correction. |
 | C7 | Sample-accurate MIDI timing | onset vs event offset, offsets 0..511, at 4 rates | spread ≤ ⌈4·rate/44100⌉+1 (the core's 4-frame control step: a design limit, PR-AUD-026) | PASS: spreads 3 / 5 / 9 / 9 against 5 / 6 / 9 / 10 |
 | C8 | Clipping and numerical overflow | all 64 presets, 4-note chord, velocity 127 | no NaN / Inf | PASS. Loudest is preset 37 ORGAN at −2.71 dBFS; none reach 0 dBFS. |
 | C9 | Automation | every control swept through its range under a held note, blocks of 64 | finite; peak < 4.0 (the engine test's wild-settings bound) | PASS (peak 0.847) |
@@ -90,6 +91,31 @@ What each upstream commit means for Paula:
 | C10b | Allocation / locking during preset changes | all 64 preset changes (bank rebuilds) on the rendering thread | 0 | PASS: 0 and 0 |
 | C11 | CPU and initialisation | timings, reported (§5) | none (reported) | median construct 533 µs; preset change 249 µs (max 662); block of 512 with 4 notes: median 48 µs, p99 66 µs, deadline 10 667 µs |
 | C12 | Preset compatibility (format) | every preset written to and read back from an Instrument | exact | PASS |
+
+### 3a. A regression found and corrected: NEW-018
+
+C6b found that CRAFTY's arpeggiator and sequencer presets (56..63) sounded different at different host block sizes on
+`engineering-audit`. `main` passes C6b.
+
+**Cause.** `cr_arp_run` steps at the start of the render call in which its frame count reaches the step. The PR-AUD-026
+correction (notes on time) cut CRAFTY's chunks at block ends, so where render calls start, and so where arp steps land,
+followed the host's blocks.
+
+**Correction.** `CraftySynth::Impl::arpCap()`, in Paula's host code; Crafty's files are unchanged. A chunk also stops on
+the 4-frame grid just before the arp's next step or gate end.
+
+**Results:**
+- C6b: bit-identical at every block size.
+- C6 and C7 still pass.
+- Full ctest: 12 / 12 (`ctest_after_fix.log`).
+
+**Consequences:**
+- Arp steps now land within 4 frames of their count. On `main` they land up to 128 frames early, and with PR-AUD-026 alone
+  they varied with the block size.
+- Arp presets differ from `main` in timing only. This is flagged as a sound change for the owner (register NEW-018,
+  *DSP*).
+- Crafty's own AU / VST3 (0.23+, which carry PR-AUD-026) probably have the same issue. They were **not** changed, because
+  that repository needs authorisation.
 
 A/B against CRAFTY 0.21 (`main`'s version, built in otherwise the same tree):
 - **Previous version fails exactly the shared-memory checks:** C2 failed (32–37 of 96 renders differ) and so did C3. These
@@ -199,6 +225,28 @@ CI at `16ec3b0`, all jobs success: macOS AU+VST3+Standalone, Linux VST3 + tests,
 | Paula's Uxy / 9xx / Sxx with the real processor | `testChoppageCommands` covers U and S against a stand-in synth (PASS in the full ctest). With the real ChoppageProcessor: not done. |
 | AU / VST3 | No macOS. |
 
+## 4a. Against `main` itself (the version users have)
+
+The same tests built on `main` `e9348ec` ([instrument_test_MAIN_e9348ec.log](evidence/integration_2026-12-01/instrument_test_MAIN_e9348ec.log)):
+**17 / 25**. Failures:
+
+| Check | What failed on `main` | Corrected by |
+|---|---|---|
+| C2, C3 | Concurrent instances | CRAFTY 0.22 |
+| C7, at every rate | CRAFTY notes up to 121–264 samples late | PR-AUD-026 |
+| C10 | 2474 allocations on the audio thread in 2000 blocks | the audit's event queues, PR-AUD-002..010 |
+| P2b | A dropped release | CHOPPAGE 0.17.3 |
+
+`engineering-audit` passes all 25.
+
+**Sound against `main`:**
+- HELIX: 54 / 54 bit-identical.
+- CHOPPAGE: as §4 (slice edges, −68.6 dBFS).
+- CRAFTY: 2 presets identical. 54 first differ at the note-off, because the release now lands on time (PR-AUD-026). The 8
+  arp / sequencer presets differ from about sample 1 400–2 900 (step timing).
+
+All of these are the intended timing corrections. None is a change to an algorithm.
+
 ## 5. CPU and initialisation, previous against current (C11, Release, same machine)
 
 | | CRAFTY 0.21 | CRAFTY 0.25 |
@@ -216,6 +264,7 @@ claimed improvement.** `cr_src_init`'s speed-up (`962f748`) applies only to the 
 - **Files:** 85 identical, 5 patched as recorded.
 - **Regression:** HELIX is in the regression suite: ctest `engine.helix`, and `engine.all` (`testHelix`, `testHelixOwnTables`),
   both PASS at `cea30e2`.
-- **Behaviour against `main`:** a bit-for-bit comparison of HELIX's factory presets on `main` and on this branch is in
-  progress (`prv_instrument_test renders` adds HELIX). The result will be added here. Until then: **unverified**.
+- **Behaviour against `main`:** **verified unchanged.** All 54 HELIX factory presets (3-note chord, 48 kHz, stereo) render
+  **bit-identically** on `main` `e9348ec` and on this branch, so the audit's engine changes leave HELIX alone
+  ([ab_main_vs_engineering_audit.txt](evidence/integration_2026-12-01/ab_main_vs_engineering_audit.txt)).
 - **Algorithms:** no change was made to HELIX.

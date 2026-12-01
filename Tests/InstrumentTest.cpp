@@ -257,6 +257,24 @@ static void craftyTests()
         info ("largest difference from blocks of 512 by block size:" + row + fmt (" random:%.3g", dv));
         check (worst == 0.0, "C6", "blocks of 1, 7, 37, 64, 480, 1024, 4096 and a random size each block: bit-identical to 512");
     }
+    // C6b (NEW-018): the same for the arpeggiator / sequencer presets (56..63): their steps come from CRAFTY's free-running arp
+    // (cr_arp_run counts frames per render call). Reported per block size: the largest difference from blocks of 512 and
+    // the arp's first step time. Expected bit-identical as C6 (block size must not change the music)
+    {
+        double worst = 0; std::string row;
+        for (int p = 56; p < std::min (64, presets); ++p)
+        {
+            const auto ref = craftyRender (p, 48000, 512, { 48 }, 1.0, 0.2);
+            for (int b : { 64, 480, 1024 })
+            {
+                const double d = maxDiff (ref, craftyRender (p, 48000, b, { 48 }, 1.0, 0.2));
+                worst = std::max (worst, d);
+                if (d > 0) row += fmt (" %d@%d:%.3g", p, b, d);
+            }
+        }
+        if (! row.empty()) info ("arp presets differing from blocks of 512 (preset@block:max difference):" + row);
+        check (worst == 0.0, "C6b", fmt ("arp / sequencer presets 56..63 at blocks of 64, 480, 1024: largest difference from 512 = %.3g", worst));
+    }
     // C7: note timing at every rate: a note's onset after its offset in the block, offsets 0..511. The spread must be
     // within the core's control step (4 frames at 44.1 kHz = 4 * rate / 44100 samples, +1 for the converter's rounding)
     {

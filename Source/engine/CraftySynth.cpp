@@ -166,6 +166,24 @@ struct CraftySynth::Impl
             default: break;
         }
     }
+    // (Integration, Dec 2026: a regression of PR-AUD-026, found by prv_instrument_test C6b) CRAFTY's free-running
+    // arpeggiator / sequencer steps at the start of the render call in which its count reaches the step (cr_arp_run adds
+    // the call's frames first), so its timing follows where calls start. With fixed 128-frame chunks (before PR-AUD-026)
+    // that was the same whatever the host's blocks, but up to 128 frames early; with chunks cut at block ends it changed
+    // with the host's block size. A chunk now also stops on the 4-frame grid just before the arp's next step or gate end,
+    // so each lands on the same frame whatever the blocks (and within 4 frames of where it falls, not 128)
+    int arpCap() const
+    {
+        const cr_arp_t& a = inst->arp;
+        if (! a.playing) return (int) CR_INST_FRAMES;
+        cr_patch_t ap;
+        cr_synth_arp_view (&inst->syn, &inst->p, &ap);
+        const float tempo = (float) bpm > 0.0f ? (float) bpm : cr_arp_bpm (&ap);   // (as cr_inst_render: the host's tempo)
+        const float stepLen = 44100.0f * 60.0f / tempo * (float) cr_arp_ticks (&ap) / 24.0f;
+        const float target = (a.sounding >= 0 && a.acc < a.gate_at) ? a.gate_at : stepLen;
+        const int r = (int) std::ceil (target - a.acc);   // frames until the count reaches it
+        return std::max ((int) CR_CTRL, (r - 1) / (int) CR_CTRL * (int) CR_CTRL);
+    }
     // the next frame in, at 44.1 kHz
     // (PR-AUD-026) the core used to render 128 frames ahead every time, so an event changed nothing until the next chunk:
     // notes landed up to 128 frames (2.9 ms) late, a different amount each time. A chunk now stops at the next event (or
@@ -178,6 +196,7 @@ struct CraftySynth::Impl
         {
             int len = (int) CR_INST_FRAMES;
             if (untilEvent < len) len = std::max ((int) CR_CTRL, untilEvent / (int) CR_CTRL * (int) CR_CTRL);
+            len = std::min (len, arpCap());
             cr_inst_transport (inst.get(), -1.0, (float) bpm, 1);
             cr_inst_render (inst.get(), chunk, (uint32_t) len);
             chunkLen = len; chunkAt = 0;

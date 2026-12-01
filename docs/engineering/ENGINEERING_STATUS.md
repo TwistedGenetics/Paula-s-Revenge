@@ -45,7 +45,7 @@ GUI branch and either engineering branch.
 | Baseline | **Done** | §1 |
 | A: CRAFTY 0.25 | **Integrated** (earlier, `a058327`). **Validated** headless: 12 checks; ASan / TSan clean; A/B against 0.21 | [INSTRUMENT_INTEGRATION_REPORT.md](INSTRUMENT_INTEGRATION_REPORT.md) §3 |
 | B: CHOPPAGE 0.17.5 | **Integrated** (earlier); three-way merge **verified** byte-identical; **validated**: 9 checks; ASan / TSan clean; A/B against 0.17.2 | INSTRUMENT_INTEGRATION_REPORT §2, §4 |
-| C: HELIX | 0.5.5 confirmed; file-identical; in the suite. A/B against `main`: **in progress** | INSTRUMENT_INTEGRATION_REPORT §6 |
+| C: HELIX | 0.5.5 confirmed; file-identical; in the suite. **54 / 54 presets bit-identical to `main`** | INSTRUMENT_INTEGRATION_REPORT §6 |
 | D: interface | Not touched by this work; status in §4 | |
 | E: recent features | **Partial**: existing tests pass; most listed cases not yet tested | [REGRESSION_TEST_REPORT.md](REGRESSION_TEST_REPORT.md) §3 |
 | F: DSP-Lab | Used (read-only, M1 v0.2.0): self-test 65 / 65; CRAFTY rate invariance measured. Product measurements await DSP-Lab M3 | [DSP_VALIDATION_REPORT.md](DSP_VALIDATION_REPORT.md) |
@@ -69,6 +69,11 @@ GUI branch and either engineering branch.
   authorisation needed to change those repositories. They were not touched.
 
 ## 5. Open risks and next work (in order)
+
+0. **NEW-018** (found and corrected in this work): the PR-AUD-026 timing fix had made CRAFTY's arp / sequencer presets
+   depend on the host's block size. It is corrected in Paula's host code. Arp presets now differ from `main` in step
+   timing: **owner to confirm**. Crafty's own AU / VST3 probably need the same correction: **authorisation needed** for
+   that repository.
 
 1. **Gate 5:** send this package to the independent reviewer: the reports in this folder, the evidence, and commits
    `c1e0844` onwards.

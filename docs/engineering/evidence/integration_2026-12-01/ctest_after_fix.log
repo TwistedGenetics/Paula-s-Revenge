@@ -1,0 +1,38 @@
+Test project /home/claude/held/ref
+      Start  7: engine.all
+      Start 10: engine.ring
+ 1/12 Test #10: engine.ring ......................   Passed  129.49 sec
+      Start  8: engine.helix
+ 2/12 Test  #8: engine.helix .....................   Passed   55.23 sec
+      Start  5: app.processor
+ 3/12 Test  #5: app.processor ....................   Passed   40.11 sec
+      Start 11: engine.studio
+ 4/12 Test #11: engine.studio ....................   Passed   27.42 sec
+      Start  4: files.robustness
+ 5/12 Test  #7: engine.all .......................   Passed  273.52 sec
+      Start  3: lab.gate
+ 6/12 Test  #4: files.robustness .................   Passed   28.46 sec
+      Start 12: engine.audit
+ 7/12 Test #12: engine.audit .....................   Passed    1.57 sec
+      Start  2: lab.calibrate
+ 8/12 Test  #3: lab.gate .........................   Passed    9.33 sec
+      Start  9: engine.tg101
+ 9/12 Test  #2: lab.calibrate ....................   Passed    1.26 sec
+      Start  1: lab.smoke
+10/12 Test  #1: lab.smoke ........................   Passed    0.01 sec
+      Start  6: instruments.integration
+11/12 Test  #9: engine.tg101 .....................   Passed    0.75 sec
+12/12 Test  #6: instruments.integration ..........   Passed    6.40 sec
+
+100% tests passed, 0 tests failed out of 12
+
+Label Time Summary:
+engine    = 348.49 sec*proc (4 tests)
+lab       =  10.60 sec*proc (3 tests)
+quick     = 298.77 sec*proc (9 tests)
+
+Total Test time (real) = 289.97 sec
+
+real	4m50.005s
+user	9m14.957s
+sys	0m1.692s

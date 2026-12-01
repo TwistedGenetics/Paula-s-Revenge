@@ -277,8 +277,13 @@ I("NEW-017","A damaged loop (start + length past 2^31) was accepted as a loop","
   "CONFIRMED","Found by CRASH-001 under UndefinedBehaviorSanitizer: loopStart + loopLength is computed in int; with loopStart 2028773612 and loopLength 686575852 (a damaged file) the sum overflows (undefined behaviour; in practice it wraps negative), so isLooped() said yes and the reader kept the loop instead of clearing it. Reproduced in the release build: read back as start 2028773612, length 686575852, looped 1. The player then plays a loop far outside the sample.",
   "Compare in 64 bits. Only values outside any real sample change meaning; every valid loop is unchanged.","G2")
 
+I("NEW-018","CRAFTY's arpeggiator / sequencer depended on the host's block size (a regression of the PR-AUD-026 fix)","M","Source/engine/CraftySynth.cpp CraftySynth::Impl::pull (chunk length); third_party/crafty/core/cr_arp.c cr_arp_run",
+  "CONFIRMED","Found 1 Dec 2026 by prv_instrument_test C6b (integration work): factory presets 56..63 (arp / sequencer) rendered in blocks of 64, 480 or 1024 differed from blocks of 512 by up to 0.866 (full-scale notes moved). Cause: cr_arp_run steps at the start of the render call in which its frame count reaches the step; PR-AUD-026 cut chunks at block ends, so where calls start - and so the arp - followed the host's blocks. main (fixed 128-frame chunks) passes C6b but places steps up to 128 frames early.",
+  "Cut chunks also on the 4-frame grid just before the arp's next step or gate end (Paula's host code; Crafty's own files unchanged). Same check must hold for Crafty's AU / VST3 (8e6baa1 carried PR-AUD-026 there): to be raised with the owner.","G3")
+
 # ------------------------------------------------------------------ FIXES (status + evidence; commit hashes in WORKLOG.md)
 FIXES = {
+ "NEW-018": "CraftySynth::Impl::arpCap(): a chunk also stops on the CR_CTRL grid strictly before the free-running arp's next step or gate end (computed from cr_inst's arp state and cr_arp_bpm / cr_arp_ticks as cr_inst_render does). prv_instrument_test C6b: presets 56..63 at blocks 64 / 480 / 1024 now bit-identical to 512 (before: up to 0.866); C6 (blocks 1..4096, random) and C7 (onset spread) still pass; full ctest 12/12. Arp steps now land within 4 frames of their count (before PR-AUD-026: up to 128 frames early), so arp presets sound slightly different from main (timing only). Evidence: evidence/integration_2026-12-01/instrument_test_release.log, ctest_after_fix.log. Crafty's own plugins (0.23+) likely share the regression: not changed here (needs authorisation for that repo).",
  "PR-QA-004": "Tautology removed: CHECK (fxParamText (Vast, 10, p) == \"NEBULA\"). Real value probed first (NEBULA). Mutation proof: expecting ABYSS makes the check FAIL (evidence/qa004_mutation.txt). Full scan of EngineTest.cpp for `|| true`, CHECK(true), self-comparisons: none left.",
  "NEW-002": "CHECK (m.isFlat() == false) (probed value: false); mutation to `== true` fails (evidence/qa004_mutation.txt).",
  "PR-QA-005": "exportDir() checks PRV_DIR is a folder; writeF32() checks fopen, the fwrite count and fclose; any failure prints FAIL and the analysis mode exits 1. Evidence: unset -> 1, missing folder -> 1, unwritable (/proc) -> 1, good folder -> 0 with 12 files (evidence/qa005_qa006.txt).",
@@ -379,7 +384,8 @@ DSP_SOUND_FIXED = {"PR-DSP-034": "Choppage 0.17.5 echo glide (released upstream;
                    "PR-DSP-042": "Choppage 0.17.5 slice edges (released upstream; synced)",
                    "PR-DSP-039": "Crafty 0.25 bank level (released upstream; synced; factory banks bit-identical)",
                    "PR-DSP-043": "Choppage stutter timing", "PR-DSP-027": "Helix transport position",
-                   "PR-AUD-015": "final NaN/Inf containment (silent only for non-finite samples)"}
+                   "PR-AUD-015": "final NaN/Inf containment (silent only for non-finite samples)",
+                   "NEW-018": "CRAFTY arp / sequencer step timing (within 4 frames; block-size independent) - arp presets differ from main in timing only"}
 CLASS_OVERRIDE = {
  "PR-AUD-001": ("OUTSTANDING", "1: the long lock holders are gone (QA-002 measures every hold); what is left is field data from the hold report and, if any holder still shows, moving it out. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks)."),
  "PR-AUD-008": ("OUTSTANDING", "2: report a clamped plug-in latency (> 16383 samples) in diagnostics / the mixer instead of misaligning silently; no audio change."),

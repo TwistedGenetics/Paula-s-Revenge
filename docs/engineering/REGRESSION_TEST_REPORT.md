@@ -24,13 +24,20 @@ Logs are in [evidence/integration_2026-12-01/](evidence/integration_2026-12-01/)
 The run before it, at `6bfbba0`, failed on macOS (COMPAT-001: FMA in the test's own values). That was fixed in `e48eab6`;
 see WORKLOG §16.
 
+## 1a. Full suite after this work's correction (NEW-018), Release
+
+`ctest -j2`: **12 / 12 passed**, 290 s ([ctest_after_fix.log](evidence/integration_2026-12-01/ctest_after_fix.log)). That
+is the 11 above plus `instruments.integration`.
+
 ## 2. New: instrument integration tests (`prv_instrument_test`, ctest `instruments.integration`)
 
 | Build | Instruments | Result | Log |
 |---|---|---|---|
-| Release | CRAFTY 0.25, CHOPPAGE 0.17.5 | **24 / 24** | `instrument_test_release.log` |
-| RelWithDebInfo, ASan + UBSan (`-fno-sanitize-recover=undefined`), leak check on | same | **21 / 21**, no sanitiser report | `instrument_test_asan_ubsan.log` |
-| RelWithDebInfo, ThreadSanitizer | same | **21 / 21**, **0** race reports | `instrument_test_tsan.log` |
+| Release, final (with NEW-018 corrected; C6b added) | CRAFTY 0.25, CHOPPAGE 0.17.5 | **25 / 25** | `instrument_test_release.log` |
+| Release, before NEW-018's correction | same | C6b **failed** (arp presets depend on block size) | report §3a |
+| Release, `main` `e9348ec` | CRAFTY 0.21, CHOPPAGE 0.17.2 | **17 / 25** (C2, C3, C7 ×4, C10, P2b fail) | `instrument_test_MAIN_e9348ec.log` |
+| RelWithDebInfo, ASan + UBSan (`-fno-sanitize-recover=undefined`), leak check on | same, before NEW-018 | **21 / 21**, no sanitiser report | `instrument_test_asan_ubsan.log` |
+| RelWithDebInfo, ThreadSanitizer | same, before NEW-018 | **21 / 21**, **0** race reports | `instrument_test_tsan.log` |
 | Release, previous versions (A/B) | CRAFTY 0.21, CHOPPAGE 0.17.2 | 21 / 24: **fails C2, C3, P2b** | `instrument_test_PREVIOUS_crafty021_choppage0172.log` |
 | ThreadSanitizer, previous versions | same | 18 / 21; **28 race reports** (CRAFTY `cr_wt_build`, CHOPPAGE `SlotContent`) | `instrument_test_PREVIOUS_tsan.log` |
 

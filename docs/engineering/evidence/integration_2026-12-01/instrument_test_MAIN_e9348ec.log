@@ -1,0 +1,36 @@
+Paula's Revenge - built-in instrument integration tests (Tests/InstrumentTest.cpp)
+
+== CRAFTY built in (third_party/crafty)
+  PASS C1    8 simultaneous instances (8 presets) equal each played alone: largest difference 0
+  FAIL C2    96 instances created / played / destroyed on 8 threads at once, all bit-identical to their references (21 differ)
+  FAIL C3    an instance plays unchanged while another rebuilds banks for every preset on another thread
+         A4, preset 0: 44.1k: 440.0002 Hz (+0.000 c, +0.00 dB) 48.0k: 440.0002 Hz (+0.000 c, -0.01 dB) 88.2k: 440.0002 Hz (+0.000 c, -0.01 dB) 96.0k: 440.0002 Hz (+0.000 c, -0.01 dB)
+  PASS C4    44.1 / 48 / 88.2 / 96 kHz: pitch within 0.000 cent, level within 0.01 dB of 44.1 kHz
+  PASS C5    48 -> 96 kHz on a sounding instance: finite, 440.0002 Hz against 440.0002 Hz fresh
+         largest difference from blocks of 512 by block size: 1:0 7:0 37:0 64:0 480:0 1024:0 4096:0 random:0
+  PASS C6    blocks of 1, 7, 37, 64, 480, 1024, 4096 and a random size each block: bit-identical to 512
+  PASS C6b   arp / sequencer presets 56..63 at blocks of 64, 480, 1024: largest difference from 512 = 0
+  FAIL C7    44.1 kHz: onsets 3..124 samples after the event, spread 121 (limit 5: the 4-frame control step)
+  FAIL C7    48.0 kHz: onsets 2..121 samples after the event, spread 119 (limit 6: the 4-frame control step)
+  FAIL C7    88.2 kHz: onsets 4..242 samples after the event, spread 238 (limit 9: the 4-frame control step)
+  FAIL C7    96.0 kHz: onsets 4..264 samples after the event, spread 260 (limit 10: the 4-frame control step)
+         loudest: preset 37 ORGAN at 0.732 (-2.71 dBFS); 0 of 64 presets reach 0 dBFS with a 4-note chord at velocity 127
+  PASS C8    all 64 presets, 4-note chords at velocity 127: no NaN or Inf (0 not finite)
+  PASS C9    65 controls automated through their range under a held note: finite, peak 0.847
+  FAIL C10   2000 blocks with notes, bends, CCs and parameter changes: 2474 allocations, 0 blocking locks
+  PASS C10b  all 64 preset changes (bank rebuilds) on the rendering thread: 0 allocations, 0 blocking locks
+         C11 construct + prepare: median 534 us, max 574 us | preset change: median 254 us, max 690 us | block of 512 at 48 kHz (4 notes): median 53.1 us, p99 71.8 us, max 109.1 us (deadline 10667 us)
+  PASS C12   all 64 presets: saved and read back exactly
+
+== CHOPPAGE 0.17.2 (third_party/choppage, Paula's embedded build)
+  PASS P1    LATCH: plays (1.000), keeps playing after the release (1.000, by design), the key again stops it (0); HOLD: plays (1.000), the release stops it (0)
+  PASS P1b   slice notes 52..67 over the playing break: 16 of 16 sound
+  PASS P2    HOLD: 5 blocks of 1000 on/off pairs, 1000 ons (held: 1.001), then 1024 offs in one block: 0 in the last 0.5 s
+  FAIL P2b   a block of 2102 events ending in the break key's release (list holds 2048): 1 in the last 0.5 s
+  PASS P3    60 sample loads / clears / reslices on one thread while 55459 blocks played on another: all finite
+  PASS P4    3000 blocks of random slice settings (limits included) and notes: all finite
+  PASS P5    state round trip: 3736 bytes saved, restored and saved again identically
+  PASS P6    44.1 / 48 / 88.2 / 96 kHz x blocks 32 / 441 / 2048 (HOLD): sounds, then silent after the release
+  PASS P7    2000 blocks of notes: 0 allocations, 0 blocking locks in processBlock
+
+17 / 25 checks passed - FAILURES

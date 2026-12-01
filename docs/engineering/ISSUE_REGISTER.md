@@ -2,19 +2,19 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **17**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **18**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 70 |
+| CONFIRMED | 71 |
 | CONFIRMED-MEASURE | 49 |
 | NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 58 |
+| FIXED | 59 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
 | OPEN | 76 |
@@ -163,6 +163,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-015](#new-015) | Damaged song files were only tested for the audited fields | M | CONFIRMED | G2 | FIXED |
 | [NEW-016](#new-016) | MIDI notes below C-1 all play and release as the same note | L | CONFIRMED | G6 | OPEN |
 | [NEW-017](#new-017) | A damaged loop (start + length past 2^31) was accepted as a loop | M | CONFIRMED | G2 | FIXED |
+| [NEW-018](#new-018) | CRAFTY's arpeggiator / sequencer depended on the host's block size (a regression of the PR-AUD-026 fix) | M | CONFIRMED | G3 | FIXED |
 
 ## PR-AUD-001
 
@@ -1329,3 +1330,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found by CRASH-001 under UndefinedBehaviorSanitizer: loopStart + loopLength is computed in int; with loopStart 2028773612 and loopLength 686575852 (a damaged file) the sum overflows (undefined behaviour; in practice it wraps negative), so isLooped() said yes and the reader kept the loop instead of clearing it. Reproduced in the release build: read back as start 2028773612, length 686575852, looped 1. The player then plays a loop far outside the sample.
 - **Plan:** Compare in 64 bits. Only values outside any real sample change meaning; every valid loop is unchanged.
 - **Fix:** isLooped() adds in int64_t. FileTest NEW-017 (the fuzz's values): read back as start 0, length 0, not looped (before: kept as a loop); the song as it was plays 1 s, finite. The UBSan report is gone from the fuzz run (evidence/file_fuzz.txt).
+
+## NEW-018
+
+**CRAFTY's arpeggiator / sequencer depended on the host's block size (a regression of the PR-AUD-026 fix)** · priority M · CONFIRMED · gate G3 · **FIXED**
+
+- **Location (verified):** `Source/engine/CraftySynth.cpp CraftySynth::Impl::pull (chunk length); third_party/crafty/core/cr_arp.c cr_arp_run`
+- **Evidence:** Found 1 Dec 2026 by prv_instrument_test C6b (integration work): factory presets 56..63 (arp / sequencer) rendered in blocks of 64, 480 or 1024 differed from blocks of 512 by up to 0.866 (full-scale notes moved). Cause: cr_arp_run steps at the start of the render call in which its frame count reaches the step; PR-AUD-026 cut chunks at block ends, so where calls start - and so the arp - followed the host's blocks. main (fixed 128-frame chunks) passes C6b but places steps up to 128 frames early.
+- **Plan:** Cut chunks also on the 4-frame grid just before the arp's next step or gate end (Paula's host code; Crafty's own files unchanged). Same check must hold for Crafty's AU / VST3 (8e6baa1 carried PR-AUD-026 there): to be raised with the owner.
+- **Fix:** CraftySynth::Impl::arpCap(): a chunk also stops on the CR_CTRL grid strictly before the free-running arp's next step or gate end (computed from cr_inst's arp state and cr_arp_bpm / cr_arp_ticks as cr_inst_render does). prv_instrument_test C6b: presets 56..63 at blocks 64 / 480 / 1024 now bit-identical to 512 (before: up to 0.866); C6 (blocks 1..4096, random) and C7 (onset spread) still pass; full ctest 12/12. Arp steps now land within 4 frames of their count (before PR-AUD-026: up to 128 frames early), so arp presets sound slightly different from main (timing only). Evidence: evidence/integration_2026-12-01/instrument_test_release.log, ctest_after_fix.log. Crafty's own plugins (0.23+) likely share the regression: not changed here (needs authorisation for that repo).
