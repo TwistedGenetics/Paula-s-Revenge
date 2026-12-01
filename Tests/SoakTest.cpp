@@ -23,15 +23,47 @@
 #include <cstdio>
 #include <fstream>
 #include <random>
+#include <mutex>
 #include <thread>
-#include <time.h>
-#include <unistd.h>
+#if JUCE_LINUX || JUCE_MAC
+ #include <time.h>
+#endif
+#if JUCE_LINUX
+ #include <unistd.h>
+#elif JUCE_MAC
+ #include <mach/mach.h>
+#endif
 
 using Clock = std::chrono::steady_clock;
-static long rssKb()
+static long rssKb()   // resident memory (0 where not measured: Windows)
 {
+#if JUCE_LINUX
     std::ifstream f ("/proc/self/statm"); long pages = 0, rss = 0; f >> pages >> rss;
     return rss * (long) (sysconf (_SC_PAGESIZE) / 1024);
+#elif JUCE_MAC
+    mach_task_basic_info info {}; mach_msg_type_number_t n = MACH_TASK_BASIC_INFO_COUNT;
+    return task_info (mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t) &info, &n) == KERN_SUCCESS ? (long) (info.resident_size / 1024) : 0;
+#else
+    return 0;
+#endif
+}
+// this thread's CPU time in µs (Windows: wall time - the CPU / pre-emption split is not made there)
+static double threadCpuUs()
+{
+#if JUCE_LINUX || JUCE_MAC
+    timespec t; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t); return (double) t.tv_sec * 1e6 + (double) t.tv_nsec / 1e3;
+#else
+    return juce::Time::getMillisecondCounterHiRes() * 1e3;
+#endif
+}
+// the message loop for a while (where JUCE allows running it; otherwise just the wait)
+static void pumpMessages (int ms)
+{
+#if JUCE_MODAL_LOOPS_PERMITTED
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (ms);
+#else
+    juce::Thread::sleep (ms);
+#endif
 }
 
 // PRV_SOAK_REPLAY=EDITS: one thread, no pacing - an edit, then 19 blocks (50 ms), measured in thread CPU time. A block over its
@@ -42,7 +74,7 @@ static int replay (PaulaProcessor& proc, int edits, double rate, int block)
     juce::AudioBuffer<float> buf (2, block); juce::MidiBuffer midi;
     const double budget = 1e6 * block / rate;
     int slow = 0; long n = 0;
-    auto cpuNow = [] { timespec t; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t); return (double) t.tv_sec * 1e6 + (double) t.tv_nsec / 1e3; };
+    auto cpuNow = [] { return threadCpuUs(); };
     for (int e = 0; e < edits; ++e)
     {
         const int kind = (int) (rng() % 10);
@@ -69,7 +101,7 @@ static int replay (PaulaProcessor& proc, int edits, double rate, int block)
         }
         else if (kind < 9 && rng() % 20 == 0) { proc.withLock ([&] { proc.player.playSong ((int) (rng() % proc.song.sequence.size()), 0); }); what = "jump"; }
         else if (rng() % 50 == 0) { proc.history.undo(); what = "undo"; }
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+        pumpMessages (1);
         for (int k = 0; k < 19; ++k, ++n)
         {
             buf.clear();
@@ -134,12 +166,11 @@ int main (int argc, char** argv)
                 const int nn = 36 + (int) ((blocks.load() * 7 + e * 5) % 32);
                 midi.addEvent (e % 2 ? juce::MidiMessage::noteOff (1, nn) : juce::MidiMessage::noteOn (1, nn, (juce::uint8) 100), (e * block) / std::max (1, midiLoad));
             }
-            timespec c0, c1; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &c0);
+            const double c0 = threadCpuUs();
             const auto t0 = Clock::now();
             proc.processBlock (buf, midi);
             const double wall = std::chrono::duration<double, std::micro> (Clock::now() - t0).count();
-            clock_gettime (CLOCK_THREAD_CPUTIME_ID, &c1);
-            const double cpu = (double) (c1.tv_sec - c0.tv_sec) * 1e6 + (double) (c1.tv_nsec - c0.tv_nsec) / 1e3;
+            const double cpu = threadCpuUs() - c0;
             took.push_back (wall); cpuTook.push_back (cpu);
             if (cpu > 1e6 * block / rate && nSlow.load() < 256)
             { const int k = nSlow.load(); slow[k] = { blocks.load(), wall, cpu, lastEdit.load(), blocks.load() - lastEditBlock.load() }; nSlow = k + 1; }
@@ -154,25 +185,27 @@ int main (int argc, char** argv)
     // the autosave: every 30 s, on its own thread, from a copy taken without the lock (as Autosave.h does)
     std::atomic<int> autosaves { 0 }, autosaveFails { 0 };
     const auto asDir = out.getChildFile ("autosave");
+    // (the copy is taken on this thread - the message thread, which owns the song - when one is due, and written on the saver's)
+    std::mutex copyLock; std::shared_ptr<prv::Song> pending; std::atomic<bool> due { false };
     std::thread saver ([&]
     {
         int waited = 0;
         while (! stop.load())
         {
             std::this_thread::sleep_for (std::chrono::milliseconds (250));
-            if ((waited += 250) < 30000) continue;
-            waited = 0;
             std::shared_ptr<prv::Song> copy;
-            std::pair<PaulaProcessor*, std::shared_ptr<prv::Song>*> args (&proc, &copy);
-            if (stop.load()) break;
-            juce::MessageManager::getInstance()->callFunctionOnMessageThread ([] (void* p) -> void* {
-                auto* pr = static_cast<std::pair<PaulaProcessor*, std::shared_ptr<prv::Song>*>*> (p);
-                pr->first->capturePluginStates();
-                *pr->second = std::make_shared<prv::Song> (pr->first->song);
-                return nullptr; }, &args);
-            if (copy && prv::writeAutosave (*copy, "soak.prv", asDir, "SOAK", nullptr)) ++autosaves; else ++autosaveFails;
+            { std::lock_guard<std::mutex> g (copyLock); copy.swap (pending); }
+            if (copy) { if (prv::writeAutosave (*copy, "soak.prv", asDir, "SOAK", nullptr)) ++autosaves; else ++autosaveFails; }
+            if ((waited += 250) >= 30000) { waited = 0; due = true; }
         }
     });
+    auto takeCopyIfDue = [&]
+    {
+        if (! due.exchange (false)) return;
+        proc.capturePluginStates();
+        auto c = std::make_shared<prv::Song> (proc.song);
+        std::lock_guard<std::mutex> g (copyLock); pending = std::move (c);
+    };
 
     // the person: edits at about 20 a second, the way the GUI makes them (withLock, then an undo step)
     std::mt19937 rng (1234);
@@ -217,7 +250,8 @@ int main (int argc, char** argv)
             else if (! noEdit && rng() % 50 == 0)
                 mark (4), proc.history.undo();
             ++edits;
-            juce::MessageManager::getInstance()->runDispatchLoopUntil (50);   // (~20 edits a second; the message loop runs)
+            takeCopyIfDue();
+            pumpMessages (50);   // (~20 edits a second; the message loop runs where JUCE allows it)
         }
         // the minute's figures (processing times from the audio thread's record up to now: read racily but only appended)
         const auto c = prv::Diagnostics::get().counts();
@@ -241,7 +275,6 @@ int main (int argc, char** argv)
         std::fflush (stdout);
     }
     stop = true;
-    for (int i = 0; i < 40; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);   // (the saver may be waiting on the message thread)
     audio.join(); saver.join();
     // the blocks over budget in CPU time, with the last edit before them (0 pattern cell, 1 mixer, 2 instrument, 3 transport jump, 4 undo)
     {
