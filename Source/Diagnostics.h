@@ -75,4 +75,7 @@ private:
     int64_t summaryBlocks = 0, summaryOverruns = 0;
     void write (const juce::String& line);
 };
+
+// the build's pre-release label ("" on main, "beta.2" on a beta branch): CMake's PRV_BUILD_LABEL
+juce::String buildLabel();
 } // namespace prv

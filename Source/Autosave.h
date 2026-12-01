@@ -16,6 +16,7 @@
 #include "PluginProcessor.h"
 #include "SongFile.h"
 #include "AutosaveFile.h"
+#include "Diagnostics.h"
 #include <mutex>
 
 namespace prv
@@ -23,11 +24,16 @@ namespace prv
 class Autosave
 {
 public:
-    static juce::File folder()
+    // (Private Beta 2: coexistence) a labelled build keeps its autosaves and its crash flag in its own folder, so two betas
+    // installed side by side never rotate out or answer for each other's recovery copies. An unlabelled build (main) and
+    // Private Beta 1 (built before this) use the folder itself.
+    static juce::File folderFor (const juce::String& label)
     {
-        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                   .getChildFile ("Paula's Revenge").getChildFile ("Autosave");
+        auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                        .getChildFile ("Paula's Revenge").getChildFile ("Autosave");
+        return label.isEmpty() ? base : base.getChildFile (juce::File::createLegalFileName (label));
     }
+    static juce::File folder() { return folderFor (buildLabel()); }
 
     explicit Autosave (PaulaProcessor& p, juce::File where = folder()) : proc (p), dir (where) {}
     ~Autosave() { waitForIt(); }

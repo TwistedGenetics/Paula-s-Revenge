@@ -793,6 +793,24 @@ int main()
         CHECK (inside < 0.3 * held);   // (released: only SUB's release and the reverb are left)
         CHECK (std::abs (past - inside) < 0.05 * inside && std::abs (farPast - inside) < 0.05 * inside);   // (as if in the block)
     }
+    std::printf ("== BETA-COEXIST: a labelled build's autosaves live in their own folder (Beta 1 / Beta 2 side by side)\n");
+    {
+        const auto base = prv::Autosave::folderFor ({});
+        const auto b2 = prv::Autosave::folderFor ("beta.2");
+        CHECK (b2.isAChildOf (base) && b2.getFileName() == "beta.2" && b2 != base);
+        CHECK (prv::Autosave::folderFor ("beta.3") != b2);
+        CHECK (prv::Autosave::folder() == prv::Autosave::folderFor (prv::buildLabel()));
+        // two autosaves, one per build: neither build's writes touch the other's
+        const auto root = juce::File::createTempFile ("coexist"); root.createDirectory();
+        const auto d1 = root.getChildFile ("Autosave"), d2 = d1.getChildFile ("beta.2");
+        prv::Song one, two; one.name = "BETA ONE SONG"; two.name = "BETA TWO SONG";
+        CHECK (prv::writeAutosave (one, "one.prv", d1) && prv::writeAutosave (two, "two.prv", d2) && prv::writeAutosave (two, "two.prv", d2));
+        const auto c1 = prv::recoveryCandidates (d1, {});
+        bool oneKept = false; for (auto& c : c1) { prv::Song s; juce::String e; juce::StringArray n; oneKept |= prv::loadSongFile (c.file, s, e, n) && s.name == "BETA ONE SONG"; }
+        CHECK (oneKept);
+        root.deleteRecursively();
+    }
+
     std::printf ("== NEW-011 / -013: autosave retries on a bounded schedule, says when it fails and recovers, waits for the\n"
                  "   recovery question - and the audio thread, playing throughout, never allocates, frees or locks\n");
     {

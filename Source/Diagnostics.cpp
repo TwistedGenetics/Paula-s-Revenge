@@ -15,6 +15,8 @@ Diagnostics& Diagnostics::get()
 #ifndef PRV_GIT_COMMIT
  #define PRV_GIT_COMMIT "unknown"
 #endif
+juce::String buildLabel() { return PRV_BUILD_LABEL; }
+
 // (Private Beta 1) "1.01.0-beta.1 (commit 46b73ab1c2d3)": which build a log or report came from
 static juce::String buildIdentity()
 {
