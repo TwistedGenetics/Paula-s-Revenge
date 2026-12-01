@@ -1,0 +1,46 @@
+Paula's Revenge - private-beta user journeys (Tests/JourneyTest.cpp), working in /tmp/prv-journey
+
+== JUNGLE 170: the user journey
+  PASS plays: rms -9.0 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved JUNGLE 170.prv (473011 bytes)
+  PASS reopened
+  PASS reopened project matches: 2 blocks, sequence of 4, tempo 170, instrument 1 'BREAK 170'
+  PASS after reopening it plays the same: rms -9.03 vs -9.03 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered JUNGLE 170.wav: 26.1 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (7520222 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== SPEED GARAGE 134: the user journey
+  PASS plays: rms -9.4 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved SPEED GARAGE 134.prv (14247 bytes)
+  PASS reopened
+  PASS reopened project matches: 1 blocks, sequence of 2, tempo 134, instrument 1 '909'
+  PASS after reopening it plays the same: rms -9.41 vs -9.41 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered SPEED GARAGE 134.wav: 17.1 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (4915166 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== DEEP HOUSE 122: the user journey
+  PASS plays: rms -8.9 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved DEEP HOUSE 122.prv (1412 bytes)
+  PASS reopened
+  PASS reopened project matches: 2 blocks, sequence of 6, tempo 122, instrument 1 '808'
+  PASS after reopening it plays the same: rms -8.88 vs -8.88 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered DEEP HOUSE 122.wav: 99.9 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (28778462 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== stress: rates, block sizes, variable blocks, repeated transport and loads (JUNGLE 170)
+  PASS 44.1 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 48.0 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 88.2 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 96.0 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS a different block size every block (1..2048): rms -8.9 dBFS, finite
+  PASS 200 stop / play / jump operations: finite; silent within 3 s of the last stop (no stuck notes)
+  PASS 20 project loads while playing: finite throughout
+
+31 / 31 checks passed
+
+real	0m47.110s
+user	0m35.986s
+sys	0m0.225s

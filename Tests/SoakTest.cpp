@@ -1,0 +1,182 @@
+// Paula's Revenge - real-time and long-duration soak (Private Beta 1, sections 9 and 14; PR-AUD-001)
+//
+//   prv_soak_test MINUTES [OUT_DIR]   (not in ctest: it runs in real time)
+//
+// The JUNGLE 170 beta fixture (Tests/data/beta_fixtures) plays through the real audio processor on an audio thread paced in
+// real time (128-sample blocks at 48 kHz: 2.667 ms each), while the "message thread" edits it the way a person does -
+// pattern cells, instrument and mixer settings, undo steps, transport jumps, plug-in state capture - and the autosave
+// writes every 30 s (its own thread, as in the app). Each minute it records, from DIAGNOSTICS (the app's own
+// measurement in processBlock) and from the process:
+//   blocks, deadline misses (a block took longer than its budget), close calls (> 80 %), processing time p50 / p99 / max,
+//   lock-wait histogram and the longest wait, the longest message-thread lock holds (where from), non-finite output,
+//   resident memory, autosaves written / failed, edits made.
+// Exit 1 on: non-finite output, a failed autosave, a crash (by not finishing), or resident memory growing by more than
+// 64 MB after the first minute (a leak at this edit rate would show far beyond that).
+#include <JuceHeader.h>
+#include "../Source/PluginProcessor.h"
+#include "../Source/SongFile.h"
+#include "../Source/AutosaveFile.h"
+#include "../Source/Diagnostics.h"
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <random>
+#include <thread>
+#include <time.h>
+#include <unistd.h>
+
+using Clock = std::chrono::steady_clock;
+static long rssKb()
+{
+    std::ifstream f ("/proc/self/statm"); long pages = 0, rss = 0; f >> pages >> rss;
+    return rss * (long) (sysconf (_SC_PAGESIZE) / 1024);
+}
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    const int minutes = argc > 1 ? std::max (1, std::atoi (argv[1])) : 60;
+    const juce::File out (argc > 2 ? argv[2] : "/tmp/prv-soak");
+    out.createDirectory();
+    const juce::File fixture = juce::File (__FILE__).getParentDirectory().getChildFile ("data/beta_fixtures/JUNGLE 170.prv");
+    prv::Song song; juce::String err; juce::StringArray notes;
+    if (! prv::loadSongFile (fixture, song, err, notes)) { std::printf ("can't load %s: %s\n", fixture.getFullPathName().toRawUTF8(), err.toRawUTF8()); return 2; }
+
+    const double rate = 48000; const int block = 128;
+    PaulaProcessor proc;
+    proc.setRateAndBufferSizeDetails (rate, block);
+    proc.prepareToPlay (rate, block);
+    proc.replaceSong (std::move (song));
+    juce::Thread::sleep (500);
+    proc.withLock ([&] { proc.player.playSong (0, 0); proc.player.setLineLoop (-1, 0, 0); });
+
+    std::atomic<bool> stop { false }, nonFinite { false };
+    std::atomic<long> blocks { 0 };
+    std::vector<double> took, cpuTook; took.reserve (1 << 24); cpuTook.reserve (1 << 24);   // (reserved up front: 4 h at 375 blocks/s fits; no reallocation under the reader)   // (the audio thread's own processing times, µs; read only after it stops)
+    std::vector<int> minuteMark;
+    std::thread audio ([&]
+    {
+        juce::AudioBuffer<float> buf (2, block); juce::MidiBuffer midi;
+        const auto period = std::chrono::nanoseconds ((long long) (1e9 * block / rate));
+        auto next = Clock::now();
+        while (! stop.load())
+        {
+            buf.clear();
+            timespec c0, c1; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &c0);
+            const auto t0 = Clock::now();
+            proc.processBlock (buf, midi);
+            const double wall = std::chrono::duration<double, std::micro> (Clock::now() - t0).count();
+            clock_gettime (CLOCK_THREAD_CPUTIME_ID, &c1);
+            const double cpu = (double) (c1.tv_sec - c0.tv_sec) * 1e6 + (double) (c1.tv_nsec - c0.tv_nsec) / 1e3;
+            took.push_back (wall); cpuTook.push_back (cpu);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < block; ++i) if (! std::isfinite (buf.getSample (c, i))) nonFinite = true;
+            ++blocks;
+            next += period;
+            std::this_thread::sleep_until (next);   // (real time: as a sound card would ask)
+            if (Clock::now() > next + period * 8) next = Clock::now();   // (after a long stall, don't race to catch up)
+        }
+    });
+
+    // the autosave: every 30 s, on its own thread, from a copy taken without the lock (as Autosave.h does)
+    std::atomic<int> autosaves { 0 }, autosaveFails { 0 };
+    const auto asDir = out.getChildFile ("autosave");
+    std::thread saver ([&]
+    {
+        int waited = 0;
+        while (! stop.load())
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (250));
+            if ((waited += 250) < 30000) continue;
+            waited = 0;
+            std::shared_ptr<prv::Song> copy;
+            std::pair<PaulaProcessor*, std::shared_ptr<prv::Song>*> args (&proc, &copy);
+            if (stop.load()) break;
+            juce::MessageManager::getInstance()->callFunctionOnMessageThread ([] (void* p) -> void* {
+                auto* pr = static_cast<std::pair<PaulaProcessor*, std::shared_ptr<prv::Song>*>*> (p);
+                pr->first->capturePluginStates();
+                *pr->second = std::make_shared<prv::Song> (pr->first->song);
+                return nullptr; }, &args);
+            if (copy && prv::writeAutosave (*copy, "soak.prv", asDir, "SOAK", nullptr)) ++autosaves; else ++autosaveFails;
+        }
+    });
+
+    // the person: edits at about 20 a second, the way the GUI makes them (withLock, then an undo step)
+    std::mt19937 rng (1234);
+    long edits = 0;
+    std::ofstream csv (out.getChildFile ("soak_minutes.csv").getFullPathName().toStdString());
+    csv << "minute,blocks,deadline_misses,close_calls,p50_us,p99_us,max_us,cpu_p99_us,cpu_max_us,over_budget_wall,over_budget_cpu,lock_waits_over_1ms,max_lock_wait_ms,cum_wait_lt_0.01ms,cum_wait_0.01_0.05,cum_wait_0.05_0.1,cum_wait_0.1_0.25,cum_wait_0.25_0.5,cum_wait_0.5_1,cum_wait_1_5,cum_wait_over_5,rss_mb,autosaves,autosave_fails,edits\n";
+    const long rss0 = rssKb();
+    long rssAfter1 = 0, rssMax = 0;
+    size_t tookFrom = 0, cpuFrom = 0;
+    const auto start = Clock::now();
+    for (int m = 1; m <= minutes; ++m)
+    {
+        prv::Diagnostics::get().resetCounts();
+        const auto until = start + std::chrono::minutes (m);
+        while (Clock::now() < until)
+        {
+            const int kind = (int) (rng() % 10);
+            const int blk = (int) (rng() % proc.song.blocks.size()), line = (int) (rng() % 64), trk = (int) (rng() % 8);
+            if (kind < 5)
+            {
+                proc.history.block (blk, "EDIT", true);
+                proc.withLock ([&] { auto& c = proc.song.blocks[(size_t) blk].at (line, trk); c.note = (uint8_t) (rng() % 3 ? 25 + rng() % 36 : 0); c.instr = (uint8_t) (1 + rng() % 4); });
+            }
+            else if (kind < 7)
+            {
+                proc.history.mixer ("MIXER", true);
+                proc.withLock ([&] { auto& s = proc.song.mixer.ch[trk].inserts[0]; if (s.type != prv::FxType::None) s.p[rng() % 6] = (float) (rng() % 100) / 100.0f; proc.song.mixer.ch[trk].volumeDb = -(float) (rng() % 12); });
+            }
+            else if (kind < 8)
+            {
+                proc.history.instrument (0, "VOLUME", true);
+                proc.withLock ([&] { proc.song.instruments[0].volume = 32 + (int) (rng() % 32); });
+            }
+            else if (kind < 9 && rng() % 20 == 0)
+                proc.withLock ([&] { proc.player.playSong ((int) (rng() % proc.song.sequence.size()), 0); });
+            else if (rng() % 50 == 0)
+                proc.history.undo();
+            ++edits;
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (50);   // (~20 edits a second; the message loop runs)
+        }
+        // the minute's figures (processing times from the audio thread's record up to now: read racily but only appended)
+        const auto c = prv::Diagnostics::get().counts();
+        const size_t upto = took.size();
+        std::vector<double> t (took.begin() + (long) tookFrom, took.begin() + (long) upto); tookFrom = upto;
+        std::vector<double> ct (cpuTook.begin() + (long) cpuFrom, cpuTook.begin() + (long) upto); cpuFrom = upto;
+        const double budget = 1e6 * block / rate;
+        int wallOver = 0, cpuOver = 0; for (size_t i = 0; i < t.size(); ++i) { wallOver += t[i] > budget; cpuOver += ct[i] > budget; }
+        std::sort (t.begin(), t.end()); std::sort (ct.begin(), ct.end());
+        auto pct = [&] (double q) { return t.empty() ? 0.0 : t[(size_t) std::min ((double) t.size() - 1, q * (double) t.size())]; };
+        const long rss = rssKb(); if (m == 1) rssAfter1 = rss; rssMax = std::max (rssMax, rss);
+        auto& d = prv::Diagnostics::get();
+        csv << m << "," << c.blocks << "," << c.overruns << "," << c.close << "," << pct (0.5) << "," << pct (0.99) << "," << (t.empty() ? 0 : t.back()) << ","
+            << (ct.empty() ? 0 : ct[(size_t) (0.99 * (double) ct.size())]) << "," << (ct.empty() ? 0 : ct.back()) << "," << wallOver << "," << cpuOver << ","
+            << c.lockWaits << "," << c.maxLockMs;
+        for (int b = 0; b < prv::Diagnostics::kWaitBuckets; ++b) csv << "," << d.waitCount (b);
+        csv << "," << rss / 1024.0 << "," << autosaves.load() << "," << autosaveFails.load() << "," << edits << "\n";
+        csv.flush();
+        std::printf ("minute %d: %lld blocks, %lld deadline misses (%d over on CPU time), p99 %.0f us, max %.0f us (CPU max %.0f), max lock wait %.2f ms, rss %.1f MB, autosaves %d (%d failed), %ld edits\n",
+                     m, (long long) c.blocks, (long long) c.overruns, cpuOver, pct (0.99), t.empty() ? 0.0 : t.back(), ct.empty() ? 0.0 : ct.back(), c.maxLockMs, rss / 1024.0, autosaves.load(), autosaveFails.load(), edits);
+        std::fflush (stdout);
+    }
+    stop = true;
+    for (int i = 0; i < 40; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);   // (the saver may be waiting on the message thread)
+    audio.join(); saver.join();
+    // the longest message-thread lock holds of the whole run (where from)
+    std::ofstream h (out.getChildFile ("soak_lock_holders.txt").getFullPathName().toStdString());
+    h << "message-thread lock holds longer than " << prv::Diagnostics::kHoldReportMs << " ms (each with where it was taken):\n";
+    if (prv::Diagnostics::get().holders().empty()) h << "none\n";
+    for (const auto& x : prv::Diagnostics::get().holders()) h << x.file << ":" << x.line << " count " << x.count << " max " << x.maxMs << " ms total " << x.totalMs << " ms\n";
+    // (the harness's own record of block times grows by 16 bytes a block - not the application's memory: taken off)
+    const double harnessMb = (double) (took.size() + cpuTook.size()) * sizeof (double) / (1024.0 * 1024.0);
+    const double growth = (rssMax - rssAfter1) / 1024.0 - harnessMb;
+    std::printf ("(harness timing record: %.1f MB, excluded from the growth figure)\n", harnessMb);
+    std::printf ("\nsoak %d min: %ld blocks, %ld edits, %d autosaves (%d failed), non-finite %d, rss %.1f MB at start, %.1f after 1 min, max %.1f (growth %.1f MB)\n",
+                 minutes, blocks.load(), edits, autosaves.load(), autosaveFails.load(), (int) nonFinite.load(), rss0 / 1024.0, rssAfter1 / 1024.0, rssMax / 1024.0, growth);
+    const bool ok = ! nonFinite.load() && autosaveFails.load() == 0 && growth < 64.0 && (minutes < 1 || autosaves.load() > 0 || minutes == 0);
+    std::printf ("%s\n", ok ? "SOAK PASSED" : "SOAK FAILED");
+    return ok ? 0 : 1;
+}
