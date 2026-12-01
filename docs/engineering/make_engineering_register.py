@@ -93,6 +93,7 @@ BETA_ITEM = {
  "PR-AUD-011": ("P3", "CPU cost question; no dropout evidence."),
  "NEW-019":    ("P0 (corrected)", "Project data loss on a failed save: corrected before the beta; its test is in the beta regression run."),
  "NEW-020":    ("P0 (corrected)", "Project data loss by saving over a cut-short file: corrected before the beta; its test is in the beta regression run."),
+ "NEW-021":    ("P0 (corrected)", "A long take recorded at 88.2 kHz or above reopened wrong (project data loss): corrected before the beta; its test is in the beta regression run."),
 }
 def beta_impact(r, status):
     if r["id"] in BETA_ITEM: return BETA_ITEM[r["id"]]

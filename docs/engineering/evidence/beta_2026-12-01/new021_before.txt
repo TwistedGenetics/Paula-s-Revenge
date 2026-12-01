@@ -1,0 +1,6 @@
+== NEW-021: a sample longer than 2^24 frames (5 minutes recorded at 88.2 / 96 kHz) saves and reopens whole
+     16825216 frames stereo (59 MB packed): read ok, 16777216 frames back, next instrument "ï=Þ\Í{¼«9šX‰wxg5VTEs4#1Pn" ()
+FAIL /home/claude/wt-audit/Tests/FileTest.cpp:277  ok && back.instruments[1].data.size() == n && back.instruments[1].dataR.size() == n
+FAIL /home/claude/wt-audit/Tests/FileTest.cpp:278  ok && back.instruments[1].data == in.data && back.instruments[1].dataR == in.dataR
+FAIL /home/claude/wt-audit/Tests/FileTest.cpp:279  ok && back.instruments[2].name == "AFTER IT" && back.tempo == 174
+== NEW-019: Save / Save As - a failed save never deletes the song it was replacing

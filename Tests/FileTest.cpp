@@ -255,6 +255,42 @@ int main()
         CHECK (silent == 0 && refused + flagged == cuts);
     }
 
+    std::printf ("== NEW-021: a sample longer than 2^24 frames (5 minutes recorded at 88.2 / 96 kHz) saves and reopens whole\n");
+    {
+        // SAMPLE records up to 300 s at the device's rate and BOUNCE up to 5 minutes: at 96 kHz that is 28.8 M frames. The writer wrote
+        // them whole; the reader capped a sample's length at 2^24 (16.8 M frames), so the rest of the sample - and everything after it
+        // in the file - was read as the wrong fields
+        Song s = testSong();
+        auto& in = s.instruments[1];
+        in.name = "LONG TAKE";
+        const size_t n = (size_t) (1 << 24) + 48000;   // (2^24 and one more second at 48 kHz: 350 s)
+        in.data.resize (n); in.dataR.resize (n);
+        for (size_t i = 0; i < n; ++i) { in.data[i] = (int16_t) ((i * 7919u) & 0x7fff); in.dataR[i] = (int16_t) -(int16_t) ((i * 104729u) & 0x7fff); }
+        in.rate = 96000; in.natRate = 96000;
+        s.instruments[2].name = "AFTER IT";   // (a field after the long sample: read from the right place?)
+        s.tempo = 174;
+        const auto packed = writeSong (s);
+        Song back; juce::String err;
+        const bool ok = readSong (packed.getData(), packed.getSize(), back, err);
+        std::printf ("     %zu frames stereo (%.0f MB packed): read %s, %zu frames back, next instrument \"%s\" (%s)\n", n, packed.getSize() / 1048576.0,
+                     ok ? "ok" : "REFUSED", back.instruments[1].data.size(), back.instruments[2].name.c_str(), err.toRawUTF8());
+        CHECK (ok && back.instruments[1].data.size() == n && back.instruments[1].dataR.size() == n);
+        CHECK (ok && back.instruments[1].data == in.data && back.instruments[1].dataR == in.dataR);
+        CHECK (ok && back.instruments[2].name == "AFTER IT" && back.tempo == 174);
+        // and a save now checks the shape of what reads back (sample lengths, blocks): a song that reads back differently is a
+        // failed save (the old file kept), not a file that opens as something else
+        juce::String why;
+        Song cut = s; cut.instruments[1].data.resize (1 << 24); cut.instruments[1].dataR.resize (1 << 24);
+        CHECK (autosave_detail::sameShape (s, s, why));
+        CHECK (! autosave_detail::sameShape (s, cut, why) && why.contains ("INSTRUMENT 2"));
+        const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-long-take.prv");
+        juce::String err2;
+        CHECK (saveSongFile (s, f, err2));
+        Song back2; juce::StringArray notes2;
+        CHECK (loadSongFile (f, back2, err2, notes2) && back2.instruments[1].data == in.data && ! back2.incompleteFile);
+        f.deleteFile();
+    }
+
     std::printf ("== NEW-019: Save / Save As - a failed save never deletes the song it was replacing\n");
     {
         auto readName = [] (const juce::File& f) { juce::MemoryBlock mb; if (! f.loadFileAsData (mb)) return juce::String ("(missing)"); Song s; juce::String e; return readSong (mb.getData(), mb.getSize(), s, e) ? juce::String (s.name) : juce::String ("(unreadable)"); };

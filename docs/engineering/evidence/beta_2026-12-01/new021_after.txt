@@ -1,0 +1,10 @@
+== NEW-021: a sample longer than 2^24 frames (5 minutes recorded at 88.2 / 96 kHz) saves and reopens whole
+     16825216 frames stereo (59 MB packed): read ok, 16825216 frames back, next instrument "AFTER IT" ()
+ok   ok && back.instruments[1].data.size() == n && back.instruments[1].dataR.size() == n
+ok   ok && back.instruments[1].data == in.data && back.instruments[1].dataR == in.dataR
+ok   ok && back.instruments[2].name == "AFTER IT" && back.tempo == 174
+ok   autosave_detail::sameShape (s, s, why)
+ok   ! autosave_detail::sameShape (s, cut, why) && why.contains ("INSTRUMENT 2")
+ok   saveSongFile (s, f, err2)
+ok   loadSongFile (f, back2, err2, notes2) && back2.instruments[1].data == in.data && ! back2.incompleteFile
+== NEW-019: Save / Save As - a failed save never deletes the song it was replacing

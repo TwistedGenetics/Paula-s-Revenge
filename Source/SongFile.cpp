@@ -16,6 +16,7 @@ namespace prv
 namespace
 {
     constexpr uint32_t kMagic = 0x50525631; // "PRV1"
+    constexpr int kMaxSampleFrames = 1 << 27;   // (NEW-021) a sample's length as read: 134 M frames (11.6 minutes at 192 kHz)
     constexpr int kVersion = 37;   // (v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
                                   // v2: stereo samples, v3: shaping + track pans, v4: 2nd effect column + sample rates,
                                   // v5: ping-pong loops + slices, v6: song sections, v7: mixer, v8: plug-in effects,
@@ -795,7 +796,10 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         ins.loopLength = in.readIntBigEndian();
         // (PR-SW-002) a length is only believed as far as the file still has the bytes for it: a damaged length can't
         // allocate more than the file holds (a cut-short file still loads, as before, with what's there)
-        const int claimed = juce::jlimit (0, 1 << 24, in.readIntBigEndian());   // (read first: then what's left after it)
+        // (NEW-021) the cap was 2^24 frames - less than SAMPLE (300 s) or BOUNCE (5 min) make at 88.2 kHz and above, so a long
+        // take was cut on reading and the rest of the file read from the wrong place. kMaxSampleFrames is above anything the
+        // app makes (300 s + pre-roll at 192 kHz is 61 M frames); the bytes-remaining bound above still limits what's allocated
+        const int claimed = juce::jlimit (0, kMaxSampleFrames, in.readIntBigEndian());   // (read first: then what's left after it)
         const int len = (int) std::min<juce::int64> (claimed, in.getNumBytesRemaining() / 2);
         ins.data.resize ((size_t) len);
         for (auto& v : ins.data) v = in.readShortBigEndian();

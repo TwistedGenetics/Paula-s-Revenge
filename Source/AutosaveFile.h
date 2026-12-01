@@ -69,12 +69,27 @@ namespace autosave_detail
         }
         return f.getSize() == (juce::int64) n;
     }
-    inline bool readsAsSong (const juce::File& f, juce::String* error = nullptr)
+    // (NEW-021) the shape of what was written, checked on what reads back: every block's length, the song list, every sample's
+    // length (both sides). Cheap (no second packing); a writer / reader disagreement - a length the reader caps, a section it
+    // skips - fails the save before it replaces anything, instead of making a file that reads back as something else
+    inline bool sameShape (const Song& wrote, const Song& read, juce::String& why)
+    {
+        if (read.incompleteFile) { why = "IT ENDS EARLY"; return false; }
+        if (read.blocks.size() != wrote.blocks.size() || read.sequence.size() != wrote.sequence.size()) { why = "BLOCKS OR SONG LIST DIFFER"; return false; }
+        for (size_t b = 0; b < wrote.blocks.size(); ++b)
+            if (read.blocks[b].lines != wrote.blocks[b].lines) { why = "BLOCK " + juce::String ((int) b) + "'S LENGTH DIFFERS"; return false; }
+        for (size_t i = 0; i < wrote.instruments.size(); ++i)
+            if (read.instruments[i].data.size() != wrote.instruments[i].data.size() || read.instruments[i].dataR.size() != wrote.instruments[i].dataR.size())
+            { why = "INSTRUMENT " + juce::String ((int) i + 1) + "'S SAMPLE LENGTH DIFFERS"; return false; }
+        return true;
+    }
+    inline bool readsAsSong (const juce::File& f, juce::String* error = nullptr, const Song* wrote = nullptr)
     {
         juce::MemoryBlock mb;
         if (! f.loadFileAsData (mb) || mb.getSize() == 0) { if (error) *error = "EMPTY OR UNREADABLE FILE"; return false; }
         Song s; juce::String e;
         if (! readSong (mb.getData(), mb.getSize(), s, e)) { if (error) *error = e.isEmpty() ? juce::String ("NOT A SONG") : e; return false; }
+        if (wrote != nullptr && ! sameShape (*wrote, s, e)) { if (error) *error = "IT READS BACK DIFFERENTLY (" + e + ")"; return false; }
         return true;
     }
     inline juce::String infoText (const juce::String& from, const juce::String& session)
@@ -131,7 +146,7 @@ inline bool writeAutosave (const Song& song, const juce::String& from, const juc
     const auto data = writeSong (song);
     if (injected (AutosaveStep::Pack) || data.getSize() == 0) return fail (AutosaveStep::Pack, false);
     if (injected (AutosaveStep::WriteTemp) || ! writeWhole (tmp, data.getData(), data.getSize())) return fail (AutosaveStep::WriteTemp, false);
-    if (injected (AutosaveStep::VerifyTemp) || ! readsAsSong (tmp)) return fail (AutosaveStep::VerifyTemp, false);
+    if (injected (AutosaveStep::VerifyTemp) || ! readsAsSong (tmp, nullptr, &song)) return fail (AutosaveStep::VerifyTemp, false);
     const auto info = infoText (from, session).toStdString();
     if (! writeWhole (txtTmp, info.data(), info.size())) return fail (AutosaveStep::WriteTemp, false);
     // 2. a spare copy an earlier write couldn't put in place: finish that first (a half-written one is just removed)
@@ -234,7 +249,7 @@ inline bool saveSongFile (const Song& song, const juce::File& file, juce::String
         return fail (SaveStep::WriteTemp, "COULDN'T WRITE " + tmp.getFileName() + " (DISK FULL OR READ-ONLY?)");
     }
     juce::String why;
-    if (injected (SaveStep::VerifyTemp) || ! autosave_detail::readsAsSong (tmp, &why))
+    if (injected (SaveStep::VerifyTemp) || ! autosave_detail::readsAsSong (tmp, &why, &song))
     {
         tmp.deleteFile();
         return fail (SaveStep::VerifyTemp, "THE FILE WRITTEN DIDN'T READ BACK" + (why.isNotEmpty() ? ": " + why : juce::String()));
