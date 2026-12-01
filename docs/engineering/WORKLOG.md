@@ -433,3 +433,14 @@ replace in one rename; the old file is kept on any failure. FileTest NEW-019 inj
 - **Audition package**: CRAFTY presets 56–63 from `main` and this branch; measured differences.
 - **Release branch** `release/private-beta-1` from `44643d4` + `d07652b` (label `beta.1`). CI artifacts only.
 - Suite at `f80e4b4`: ctest 13 / 13.
+
+## 20. Controlled Beta Programme (instruction of 1 December 2026, evening)
+
+- Baseline confirmed: `release/private-beta-1` @ `a9ab385` untouched; register 142 / 72 confirmed defects / 63 corrected / 9 open /
+  61 awaiting verification / 2 needing linked tests (as the instruction states).
+- `ad0d040` beta coexistence: autosaves per build label. `4c6c324` GOVERNANCE (owner's public-repository decision, Beta 1 freeze),
+  feedback register (JSON + generator / checker; no entries), BETA_COEXISTENCE.
+- `982a701` NEW-020 extended to autosave recovery. P0_PROJECT_INTEGRITY_VERIFICATION dossier for NEW-019/020/021.
+- `277598e` CPU-time overruns profiled: 69 slower processor (calibration loop), 21 thread not running, 24 unexplained.
+- ctest 13 / 13 at `982a701` (`evidence/controlled_beta_2026-12-01/ctest_full.log`).
+- GUI (`gui/mutator-polar`): `942d37c` UI-4 first increment — 13 synth pages modern; 273 retro-skin shots identical; owner sheet for UI-2.
