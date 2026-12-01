@@ -30,6 +30,9 @@ int main (int argc, char** argv)
     ed->setSize (W, H);
     ed->setSkin (skin);
     pump (200);
+    if (std::getenv ("UI4_NO_PANELS"))   // (the PANELS key off: the side panels folded away, the page gets the window's width)
+        for (auto* c : ed->getChildren())
+            if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->getButtonText() == "PANELS") { b->triggerClick(); pump (200); }
     struct S { const char* key; const char* name; };
     const S synths[] = { { prv::kSubKey, "sub" }, { prv::kReeseKey, "reese" }, { prv::kRaveKey, "rave" }, { prv::kRomKey, "rom" },
                          { prv::kMorphKey, "morph" }, { prv::kAcidKey, "acid" }, { prv::kTg101Key, "tg101" }, { prv::kPadKey, "pad" },
@@ -51,7 +54,6 @@ int main (int argc, char** argv)
         }
         // every parameter: one control, visible on its page (pages: some synths have tabs - visit each)
         const auto& ps = prv::builtinParams (sy.key);
-        const auto pageBounds = page.getLocalBounds();
         page.showPage (0); pump (60);
         int missing = 0, outside = 0, hidden = 0;
         std::vector<std::pair<juce::Rectangle<int>, int>> shown;
@@ -59,10 +61,26 @@ int main (int argc, char** argv)
         if (page.tabCount() > 0) for (int t = 0; t < page.tabCount(); ++t) pagesToVisit.push_back (10 + t);
         else pagesToVisit = { 0, 1, 3 };
         std::vector<bool> seen (ps.size(), false);
+        auto visitAll = [&]
+        {
         for (int pg : pagesToVisit)
         {
             page.showPage (pg); pump (60);
+            if (std::getenv ("UI4_ALL_PAGES"))   // (every tab / sub-page as well, for review)
+            {
+                auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+                auto f = out.getChildFile (juce::String ("synth_") + sy.name + "_p" + juce::String (pg) + ".png"); f.deleteFile();
+                juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
+            }
+            // (a drum machine on a narrow page shows its voices four at a time - VOICES 1-4 / 5-8 / 9-12: visit each group)
+            std::vector<juce::Button*> groups;
+            for (auto* ch : page.getChildren())
+                if (auto* bt = dynamic_cast<juce::Button*> (ch)) if (bt->isVisible() && bt->getButtonText().startsWith ("VOICES ")) groups.push_back (bt);
+            for (size_t gi = 0; gi < std::max<size_t> (1, groups.size()); ++gi)
+            {
+            if (! groups.empty() && groups[gi]->onClick) { groups[gi]->onClick(); pump (30); }
             shown.clear();
+            const auto pageBounds = page.getLocalBounds();   // (per tab: a modern synth page widens when a tab needs it)
             for (int i = 0; i < (int) ps.size(); ++i)
             {
                 auto* c = page.controlFor (i);
@@ -79,6 +97,30 @@ int main (int argc, char** argv)
                 for (size_t b = a + 1; b < shown.size(); ++b)
                     if (shown[a].first.reduced (1).intersects (shown[b].first.reduced (1)))
                     { check (false, tag + ": controls overlap, params " + juce::String (shown[a].second) + " and " + juce::String (shown[b].second)); }
+            }
+            if (! groups.empty() && groups[0]->onClick) { groups[0]->onClick(); pump (30); }
+        }
+        };
+        visitAll();
+        // (controls shown only in some states, by design - SUB's BEAT rows, GRANULAR's SAMPLE, PAD's layer SAMPLE rows: put the
+        // synth in each state and visit again, so every control is proven reachable; the synth's values put back after)
+        {
+            auto& in = proc->song.instruments[(size_t) st.instrument];
+            const auto before = prv::readBuiltinState (in);
+            std::vector<std::vector<std::pair<int, float>>> states;
+            if (juce::String (sy.key) == prv::kSubKey) states = { { { prv::sub::BeatOn, 1.0f } }, { { prv::sub::BeatOn, 2.0f } } };
+            if (juce::String (sy.key) == prv::kGrainKey) states = { { { prv::grain::Source, 1.0f } } };
+            if (juce::String (sy.key) == prv::kPadKey)
+            { std::vector<std::pair<int, float>> v; for (int l = 0; l < prv::pad::kLayers; ++l) v.push_back ({ prv::pad::p (l, prv::pad::Wave), (float) prv::pad::Sample }); states = { v }; }
+            for (const auto& stt : states)
+            {
+                auto v = before;
+                for (auto [pi, val] : stt) if (pi < (int) v.size()) v[(size_t) pi] = val;
+                proc->withLock ([&] { prv::writeBuiltinState (in, v); });
+                ed->refreshAll(); pump (100);
+                visitAll();
+            }
+            if (! states.empty()) { proc->withLock ([&] { prv::writeBuiltinState (in, before); }); ed->refreshAll(); pump (100); }
         }
         // (MAP lines: every parameter, whether it has a control and whether it is ever shown - compared before / after: the modern
         // page must keep exactly the vintage page's set; parameters with no control at all are the page's own design, listed)

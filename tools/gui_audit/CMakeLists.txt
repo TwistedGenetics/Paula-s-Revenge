@@ -22,3 +22,9 @@ add_executable(ui4_shots ${CMAKE_CURRENT_SOURCE_DIR}/ui4_shots.cpp)
 target_include_directories(ui4_shots PRIVATE $<TARGET_PROPERTY:gui_audit,INCLUDE_DIRECTORIES>)
 target_compile_definitions(ui4_shots PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
 target_link_libraries(ui4_shots PRIVATE PaulasRevenge prv_engine)
+
+# (Beta 1.1) CHOPPAGE's panel under every skin - compared across skins and builds with compare_chop.py
+add_executable(chop_shots ${CMAKE_CURRENT_SOURCE_DIR}/chop_shots.cpp)
+target_include_directories(chop_shots PRIVATE $<TARGET_PROPERTY:gui_audit,INCLUDE_DIRECTORIES>)
+target_compile_definitions(chop_shots PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
+target_link_libraries(chop_shots PRIVATE PaulasRevenge prv_engine)

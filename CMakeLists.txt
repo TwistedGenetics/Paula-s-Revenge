@@ -404,8 +404,15 @@ target_link_libraries(PaulasRevenge
         juce::juce_cryptography
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+# (build speed) link-time optimisation for every target that links the app. PRV_DEV_FAST=ON skips it for local development
+# builds only: each of the dozen executables otherwise re-optimises the whole program at link (minutes each). It changes no
+# compiler or floating-point flag; CI and every release package keep LTO (the default). ctest heritage.baseline proves a
+# dev build renders the protected engines the same.
+option(PRV_DEV_FAST "Local development build: no link-time optimisation (never for releases)" OFF)
+if(NOT PRV_DEV_FAST)
+    target_link_libraries(PaulasRevenge PUBLIC juce::juce_recommended_lto_flags)
+endif()
 
 if(PRV_BUILD_TESTS)
     add_executable(prv_engine_test Tests/EngineTest.cpp)

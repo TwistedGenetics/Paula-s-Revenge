@@ -90,6 +90,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     // CV out to a modular (ES-9)
     cvPage.onClose = [this] { setView (View::Pattern); };
     enginePage.onClose = [this] { setView (View::Pattern); };
+    enginePage.onFitChanged = [this] { if (! inEngineWideCheck && modernUi && proc.editorState.view == View::Engine) resized(); };
     enginePage.onChanged = [this] { instruments.refresh(); };
     enginePage.onStatus = [this] (const juce::String& m) { setStatus (m); };
     enginePage.onLoadSample = [this] { openLoad (0); setStatus ("PICK A SAMPLE FOR GRANULAR - DOUBLE-CLICK OR LOAD INTO LOADS IT"); };
@@ -1122,6 +1123,22 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
 
 void PaulaEditor::resized()
 {
+    // (UI-4, MUTATOR / POLAR) a built-in synth's page is laid out beside the side panels; if even its smallest knobs don't fit
+    // there (MORPH's and GRAIN's pages at 1440 x 940), it takes the window's width instead, as the mixer does - every control
+    // stays reachable. Decided afresh on every layout (a bigger window brings the panels back); the retro skins never do this.
+    if (! inEngineWideCheck)
+    {
+        inEngineWideCheck = true;
+        engineWide = false;
+        resized();
+        if (modernUi && proc.editorState.view == View::Engine && ! enginePage.fitsPage())
+        {
+            engineWide = true;
+            resized();
+        }
+        inEngineWideCheck = false;
+        return;
+    }
     using prv::ui::Theme;
     auto& st = proc.editorState;
     const float base = std::min ((float) getHeight() / 300.0f, (float) getWidth() / 480.0f);
@@ -1268,7 +1285,8 @@ void PaulaEditor::resized()
     tablePage.setBounds (main);
     livePage.setBounds (main);
     visualsPage.setBounds (getLocalBounds());   // (VISUALS: the whole window)
-    const bool wideView = st.view == View::Mixer || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table;
+    const bool wideView = st.view == View::Mixer || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
+                       || (engineWide && st.view == View::Engine);   // (UI-4: a synth page that doesn't fit beside the panels)
     const bool panels = showPanels && ! wideView;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
     const int fold = st.sidebarFold;

@@ -1471,45 +1471,69 @@ void EnginePage::layoutOnce()
         cols = juce::jlimit (1, maxCols, (int) std::ceil ((double) total / std::max (1, r.getHeight())) + (pass == 1 ? extraCols : 0));
         colW = (r.getWidth() - gap * 3 * (cols - 1)) / std::max (1, cols);
     }
-    // which column each box goes in: whatever makes the tallest column shortest (each column keeps the boxes' order;
-    // a few boxes, so every way is tried - first the boxes in order, so a tie keeps the natural reading order)
     const int n = (int) shownBoxes.size();
     std::vector<int> hs ((size_t) n);
-    for (int k = 0; k < n; ++k) hs[(size_t) k] = boxHeight (*shownBoxes[(size_t) k], colW) + gap * 2;
     std::vector<int> colOf ((size_t) n, 0), bestOf ((size_t) n, 0);
     int best = std::numeric_limits<int>::max();
-    auto score = [&]
+    auto assignColumns = [&]
     {
-        int h[4] {};
-        for (int k = 0; k < n; ++k) h[colOf[(size_t) k]] += hs[(size_t) k];
-        return std::max ({ h[0], h[1], h[2], h[3] });
+        best = std::numeric_limits<int>::max();
+        // which column each box goes in: whatever makes the tallest column shortest (each column keeps the boxes' order;
+        // a few boxes, so every way is tried - first the boxes in order, so a tie keeps the natural reading order)
+        for (int k = 0; k < n; ++k) hs[(size_t) k] = boxHeight (*shownBoxes[(size_t) k], colW) + gap * 2;
+        auto score = [&]
+        {
+            int h[4] {};
+            for (int k = 0; k < n; ++k) h[colOf[(size_t) k]] += hs[(size_t) k];
+            return std::max ({ h[0], h[1], h[2], h[3] });
+        };
+        {
+            // in order first: a run per column, cut where the columns come out most even
+            int total = 0;
+            for (int x : hs) total += x;
+            int c = 0, acc = 0;
+            for (int k = 0; k < n; ++k)
+            {
+                if (c < cols - 1 && acc > 0 && acc + hs[(size_t) k] / 2 > total * (c + 1) / cols) ++c;
+                colOf[(size_t) k] = c; acc += hs[(size_t) k];
+            }
+            best = score(); bestOf = colOf;
+        }
+        if (cols > 1 && n <= (cols > 3 ? 9 : 12))
+        {
+            long combos = 1;
+            for (int k = 0; k < n; ++k) combos *= cols;
+            for (long m = 0; m < combos; ++m)
+            {
+                long q = m;
+                for (int k = 0; k < n; ++k) { colOf[(size_t) k] = (int) (q % cols); q /= cols; }
+                const int sc = score();
+                if (sc > best) continue;
+                // (as short: the one nearest the reading order - fewest boxes in an earlier column than one before them)
+                auto disorder = [&] (const std::vector<int>& co) { int d = 0; for (int x = 0; x < n; ++x) for (int y = x + 1; y < n; ++y) d += co[(size_t) x] > co[(size_t) y] ? 1 : 0; return d; };
+                if (sc < best || disorder (colOf) < disorder (bestOf)) { best = sc; bestOf = colOf; }
+            }
+        }
+
     };
+    assignColumns();
+    // (UI-4, MUTATOR / POLAR) the column count that makes the tallest column shortest - fewer columns can win, because a box
+    // can't span columns and a narrow column makes its knob grid taller (MORPH's and GRAIN's pages were cut off with four
+    // narrow columns when two or three fitted). The retro skins keep their own rule, unchanged.
+    if (prv::ui::modern::appliesTo (*this) && n > 0)
     {
-        // in order first: a run per column, cut where the columns come out most even
-        int total = 0;
-        for (int x : hs) total += x;
-        int c = 0, acc = 0;
-        for (int k = 0; k < n; ++k)
+        int bestCols = cols, bestScore = best;
+        std::vector<int> keepOf = bestOf;
+        for (int c = 1; c <= std::min (maxCols, n); ++c)
         {
-            if (c < cols - 1 && acc > 0 && acc + hs[(size_t) k] / 2 > total * (c + 1) / cols) ++c;
-            colOf[(size_t) k] = c; acc += hs[(size_t) k];
+            if (c == bestCols) continue;
+            cols = c; colW = (r.getWidth() - gap * 3 * (cols - 1)) / std::max (1, cols);
+            assignColumns();
+            if (best < bestScore) { bestScore = best; bestCols = c; keepOf = bestOf; }
         }
-        best = score(); bestOf = colOf;
-    }
-    if (cols > 1 && n <= (cols > 3 ? 9 : 12))
-    {
-        long combos = 1;
-        for (int k = 0; k < n; ++k) combos *= cols;
-        for (long m = 0; m < combos; ++m)
-        {
-            long q = m;
-            for (int k = 0; k < n; ++k) { colOf[(size_t) k] = (int) (q % cols); q /= cols; }
-            const int sc = score();
-            if (sc > best) continue;
-            // (as short: the one nearest the reading order - fewest boxes in an earlier column than one before them)
-            auto disorder = [&] (const std::vector<int>& co) { int d = 0; for (int x = 0; x < n; ++x) for (int y = x + 1; y < n; ++y) d += co[(size_t) x] > co[(size_t) y] ? 1 : 0; return d; };
-            if (sc < best || disorder (colOf) < disorder (bestOf)) { best = sc; bestOf = colOf; }
-        }
+        cols = bestCols; colW = (r.getWidth() - gap * 3 * (cols - 1)) / std::max (1, cols);
+        for (int k = 0; k < n; ++k) hs[(size_t) k] = boxHeight (*shownBoxes[(size_t) k], colW) + gap * 2;
+        best = bestScore; bestOf = keepOf;
     }
     std::vector<int> colY ((size_t) cols, r.getY());
     for (int k = 0; k < n; ++k)
@@ -1535,6 +1559,13 @@ void EnginePage::layoutOnce()
 }
 
 void EnginePage::resized()
+{
+    const bool fittedBefore = lastFit;
+    resizedInner();
+    if (lastFit != fittedBefore && onFitChanged) onFitChanged();
+}
+
+void EnginePage::resizedInner()
 {
     // a hardware panel: the biggest knobs that fit (with the display; then without it; then smaller), a column more
     // when the boxes need it - the words always their size

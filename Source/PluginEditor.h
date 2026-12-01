@@ -240,6 +240,7 @@ private:
     NumberBox trkBox { "TRK", 1, 16, 1 };
     struct ModernRects { juce::Rectangle<float> title, songBox, cpu, sepText, sepVal, volText, volVal, patternPlate; } mr;
     std::vector<PixButton*> fileOverflow, viewOverflow;   // (the keys that went into MORE at this width)
+    bool engineWide = false, inEngineWideCheck = false;   // (UI-4: a synth page that needs the window's width)
     bool modernUi = false;                                // (the last layout was the modern one)
     int cpuShown = -1;                                    // (the CPU figure as drawn: repaint when it changes)
     juce::String songShown;                               // (the song's name and unsaved dot as drawn)
