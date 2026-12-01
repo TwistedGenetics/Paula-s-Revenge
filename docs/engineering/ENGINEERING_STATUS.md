@@ -18,7 +18,8 @@ This is the canonical status page for the instruction *Engineering Integration a
 | Instrument manifest on `main` | CRAFTY 0.21 (`0a2898f`), CHOPPAGE 0.17.2 (`2739249`), HELIX 0.5.5 (`00fa808`) |
 | Instrument manifest on `engineering-audit` | CRAFTY 0.25 (`ab4ef0b`), CHOPPAGE 0.17.5 (`16ec3b0`), HELIX 0.5.5 (`00fa808`): matches every upstream head |
 | GitHub issue #2 | Open: "Built-in instruments have updates". It lists the same 8 upstream commits against `main`. They are already on `engineering-audit`; the issue closes when that reaches `main`. |
-| Last CI | `engineering-audit` `cea30e2` success; `gui/mutator-polar` `16216de` success; `engineering/dsp-held` `db7aa09` success |
+| CI after this work | `engineering-audit` `556f392` (with NEW-018): run 46639514877, macOS universal and Windows x64 **success**. `ctest -L engine` on both ran `instruments.integration`: Passed (8.9 s / 8.0 s). Earlier: `c1e0844` and `8e8b1bd` success. |
+| Last CI at the start | `engineering-audit` `cea30e2` success; `gui/mutator-polar` `16216de` success; `engineering/dsp-held` `db7aa09` success |
 
 **Rollback points.** Annotated tags `rollback/2026-12-01-main` (→ `e9348ec`) and `rollback/2026-12-01-engineering-audit` (→ `cea30e2`)
 exist locally. **Pushing tags was refused** by this environment's git proxy, so they are not on GitHub. Each branch's
