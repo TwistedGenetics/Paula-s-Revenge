@@ -572,6 +572,29 @@ static void choppageTests()
 #endif
 }
 
+// ============================================================================ owner audition (Private Beta 1, NEW-018)
+// CRAFTY's arpeggiator / sequencer presets (56..63) as WAVs: a C minor chord held 4 s at 48 kHz, rendered with host blocks
+// of 64 and of 1024 samples. Run on main and on the beta: on main the two block sizes differ, on the beta they are the same.
+static int audition (const juce::File& dir, const juce::String& tag)
+{
+    dir.createDirectory();
+    int n = 0;
+    for (int p = 56; p < std::min (64, craftyPresetCount()); ++p)
+        for (int block : { 64, 1024 })
+        {
+            const auto x = craftyRender (p, 48000, block, { 48, 51, 55 }, 4.0, 1.0);
+            juce::AudioBuffer<float> b (1, (int) x.size());
+            for (int i = 0; i < (int) x.size(); ++i) b.setSample (0, i, x[(size_t) i]);
+            const auto f = dir.getChildFile (juce::String::formatted ("CRAFTY_%02d_", p) + tag + juce::String::formatted ("_block%d.wav", block));
+            f.deleteFile();
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (new juce::FileOutputStream (f), 48000, 1, 24, {}, 0));
+            if (w) { w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()); ++n; }
+        }
+    std::printf ("wrote %d audition WAVs to %s\n", n, dir.getFullPathName().toRawUTF8());
+    return n > 0 ? 0 : 1;
+}
+
 // ============================================================================ A/B between builds
 static int renders (const juce::File& dir)
 {
@@ -628,6 +651,7 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
     if (argc > 2 && std::string (argv[1]) == "renders") return renders (juce::File (argv[2]));
+    if (argc > 3 && std::string (argv[1]) == "audition") return audition (juce::File (argv[2]), argv[3]);
     if (argc > 2 && std::string (argv[1]) == "loadstate") return loadstate (juce::File (argv[2]));
     std::printf ("Paula's Revenge - built-in instrument integration tests (Tests/InstrumentTest.cpp)\n");
     const char* only = std::getenv ("PRV_ONLY");

@@ -1,0 +1,78 @@
+Paula's Revenge - private-beta user journeys (Tests/JourneyTest.cpp), working in /tmp/fx
+
+== JUNGLE 170: the user journey
+  PASS plays: rms -9.0 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved JUNGLE 170.prv (473011 bytes)
+  PASS reopened
+  PASS reopened project matches: 2 blocks, sequence of 4, tempo 170, instrument 1 'BREAK 170'
+  PASS after reopening it plays the same: rms -9.03 vs -9.03 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered JUNGLE 170.wav: 26.1 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (7520222 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== SPEED GARAGE 134: the user journey
+  PASS plays: rms -9.4 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved SPEED GARAGE 134.prv (14247 bytes)
+  PASS reopened
+  PASS reopened project matches: 1 blocks, sequence of 2, tempo 134, instrument 1 '909'
+  PASS after reopening it plays the same: rms -9.41 vs -9.41 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered SPEED GARAGE 134.wav: 17.1 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (4915166 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== DEEP HOUSE 122: the user journey
+  PASS plays: rms -8.9 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved DEEP HOUSE 122.prv (1412 bytes)
+  PASS reopened
+  PASS reopened project matches: 2 blocks, sequence of 6, tempo 122, instrument 1 '808'
+  PASS after reopening it plays the same: rms -8.88 vs -8.88 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered DEEP HOUSE 122.wav: 99.9 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (28778462 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== TECH HOUSE 126: the user journey
+  PASS plays: rms -9.2 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved TECH HOUSE 126.prv (1131 bytes)
+  PASS reopened
+  PASS reopened project matches: 2 blocks, sequence of 4, tempo 126, instrument 1 '909'
+  PASS after reopening it plays the same: rms -9.15 vs -9.15 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered TECH HOUSE 126.wav: 33.2 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (9560030 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== project integrity
+  PASS missing VST3 instrument + missing AU insert: the project still plays (rms -9.1 dBFS), finite
+  PASS the missing plug-in is reported: "NOT INSTALLED ON THIS COMPUTER"
+  PASS a project with missing plug-ins saves ()
+  PASS after the save their keys and settings are byte-for-byte as they were (300 + 777 bytes): ready for the computer that has them
+  PASS the vocal's sample removed: the rest of the project plays (rms -9.1 dBFS), finite
+  PASS an empty file: refused in 0 ms - "Couldn't read BAD.prv"
+  PASS 3 bytes: refused in 0 ms - "Not a Paula's Revenge song file."
+  PASS 4 KB of noise: refused in 0 ms - "Not a Paula's Revenge song file."
+  PASS a WAV renamed .prv: refused in 0 ms - "Not a Paula's Revenge song file."
+  PASS the jungle project cut off at 10.0 %: opened flagged INCOMPLETE, as an unsaved song in 1 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 50.0 %: opened flagged INCOMPLETE, as an unsaved song in 2 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 90.0 %: opened flagged INCOMPLETE, as an unsaved song in 4 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 99.9 %: refused in 5 ms - "The automation / plug-in instrument part of this song is damaged."
+  PASS a song saved by a newer version (format 99): refused in 3 ms - "This song was saved by a newer version."
+
+== an owner project from an earlier version: a6e01a11-For_Claude.prv
+  PASS format v32 (this version writes v37): opens ()
+  PASS plays 10 s (3 instruments in use, 1 blocks): rms -24.4 dBFS, peak -18.9 dBFS, finite
+  PASS saves in the current format
+  PASS reopens as the same song (written again: byte-identical)
+  PASS the resaved project plays the same 10 s as the original file (largest difference 0)
+
+== stress: rates, block sizes, variable blocks, repeated transport and loads (JUNGLE 170)
+  PASS 44.1 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 48.0 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 88.2 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 96.0 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS a different block size every block (1..2048): rms -8.9 dBFS, finite
+  PASS 200 stop / play / jump operations: finite; silent within 3 s of the last stop (no stuck notes)
+  PASS 20 project loads while playing: finite throughout
+  PASS the rate changed 5 times on one playing processor (44.1 -> 96 -> 48 -> 88.2 -> 44.1 -> 96): plays each time ( 96.0k:-9.1 48.0k:-9.0 88.2k:-9.1 44.1k:-9.4 96.0k:-9.2)
+  PASS two 10-minute stereo samples in the project play (rms -9.2 dBFS)
+  PASS and save (186.5 MB file, 8560 ms) and reload sample-exact
+
+61 / 61 checks passed

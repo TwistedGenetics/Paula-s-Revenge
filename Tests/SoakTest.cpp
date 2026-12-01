@@ -52,7 +52,13 @@ int main (int argc, char** argv)
     juce::Thread::sleep (500);
     proc.withLock ([&] { proc.player.playSong (0, 0); proc.player.setLineLoop (-1, 0, 0); });
 
+    // PRV_SOAK_MIDI=N: N MIDI note events into every block as well (a keyboard / controller hammering the jam input)
+    const int midiLoad = std::getenv ("PRV_SOAK_MIDI") ? std::max (0, std::atoi (std::getenv ("PRV_SOAK_MIDI"))) : 0;
     std::atomic<bool> stop { false }, nonFinite { false };
+    // (what the person last did, for blocks that took longer than their budget in CPU time - engine cost, not pre-emption)
+    std::atomic<int> lastEdit { -1 }; std::atomic<long> lastEditBlock { 0 };
+    struct Slow { long block; double wall, cpu; int edit; long sinceEdit; };
+    Slow slow[256]; std::atomic<int> nSlow { 0 };
     std::atomic<long> blocks { 0 };
     std::vector<double> took, cpuTook; took.reserve (1 << 24); cpuTook.reserve (1 << 24);   // (reserved up front: 4 h at 375 blocks/s fits; no reallocation under the reader)   // (the audio thread's own processing times, µs; read only after it stops)
     std::vector<int> minuteMark;
@@ -63,7 +69,12 @@ int main (int argc, char** argv)
         auto next = Clock::now();
         while (! stop.load())
         {
-            buf.clear();
+            buf.clear(); midi.clear();
+            for (int e = 0; e < midiLoad; ++e)
+            {
+                const int nn = 36 + (int) ((blocks.load() * 7 + e * 5) % 32);
+                midi.addEvent (e % 2 ? juce::MidiMessage::noteOff (1, nn) : juce::MidiMessage::noteOn (1, nn, (juce::uint8) 100), (e * block) / std::max (1, midiLoad));
+            }
             timespec c0, c1; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &c0);
             const auto t0 = Clock::now();
             proc.processBlock (buf, midi);
@@ -71,6 +82,8 @@ int main (int argc, char** argv)
             clock_gettime (CLOCK_THREAD_CPUTIME_ID, &c1);
             const double cpu = (double) (c1.tv_sec - c0.tv_sec) * 1e6 + (double) (c1.tv_nsec - c0.tv_nsec) / 1e3;
             took.push_back (wall); cpuTook.push_back (cpu);
+            if (cpu > 1e6 * block / rate && nSlow.load() < 256)
+            { const int k = nSlow.load(); slow[k] = { blocks.load(), wall, cpu, lastEdit.load(), blocks.load() - lastEditBlock.load() }; nSlow = k + 1; }
             for (int c = 0; c < 2; ++c) for (int i = 0; i < block; ++i) if (! std::isfinite (buf.getSample (c, i))) nonFinite = true;
             ++blocks;
             next += period;
@@ -119,25 +132,29 @@ int main (int argc, char** argv)
         {
             const int kind = (int) (rng() % 10);
             const int blk = (int) (rng() % proc.song.blocks.size()), line = (int) (rng() % 64), trk = (int) (rng() % 8);
+            auto mark = [&] (int what) { lastEdit = what; lastEditBlock = blocks.load(); };
             if (kind < 5)
             {
+                mark (0);
                 proc.history.block (blk, "EDIT", true);
                 proc.withLock ([&] { auto& c = proc.song.blocks[(size_t) blk].at (line, trk); c.note = (uint8_t) (rng() % 3 ? 25 + rng() % 36 : 0); c.instr = (uint8_t) (1 + rng() % 4); });
             }
             else if (kind < 7)
             {
+                mark (1);
                 proc.history.mixer ("MIXER", true);
                 proc.withLock ([&] { auto& s = proc.song.mixer.ch[trk].inserts[0]; if (s.type != prv::FxType::None) s.p[rng() % 6] = (float) (rng() % 100) / 100.0f; proc.song.mixer.ch[trk].volumeDb = -(float) (rng() % 12); });
             }
             else if (kind < 8)
             {
+                mark (2);
                 proc.history.instrument (0, "VOLUME", true);
                 proc.withLock ([&] { proc.song.instruments[0].volume = 32 + (int) (rng() % 32); });
             }
             else if (kind < 9 && rng() % 20 == 0)
-                proc.withLock ([&] { proc.player.playSong ((int) (rng() % proc.song.sequence.size()), 0); });
+                mark (3), proc.withLock ([&] { proc.player.playSong ((int) (rng() % proc.song.sequence.size()), 0); });
             else if (rng() % 50 == 0)
-                proc.history.undo();
+                mark (4), proc.history.undo();
             ++edits;
             juce::MessageManager::getInstance()->runDispatchLoopUntil (50);   // (~20 edits a second; the message loop runs)
         }
@@ -165,6 +182,13 @@ int main (int argc, char** argv)
     stop = true;
     for (int i = 0; i < 40; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);   // (the saver may be waiting on the message thread)
     audio.join(); saver.join();
+    // the blocks over budget in CPU time, with the last edit before them (0 pattern cell, 1 mixer, 2 instrument, 3 transport jump, 4 undo)
+    {
+        std::ofstream sl (out.getChildFile ("soak_slow_blocks.txt").getFullPathName().toStdString());
+        sl << "block,wall_us,cpu_us,last_edit_kind,blocks_since_edit\n";
+        for (int i = 0; i < nSlow.load(); ++i) sl << slow[i].block << "," << slow[i].wall << "," << slow[i].cpu << "," << slow[i].edit << "," << slow[i].sinceEdit << "\n";
+        std::printf ("blocks over budget in CPU time: %d (soak_slow_blocks.txt)\n", nSlow.load());
+    }
     // the longest message-thread lock holds of the whole run (where from)
     std::ofstream h (out.getChildFile ("soak_lock_holders.txt").getFullPathName().toStdString());
     h << "message-thread lock holds longer than " << prv::Diagnostics::kHoldReportMs << " ms (each with where it was taken):\n";
@@ -173,6 +197,9 @@ int main (int argc, char** argv)
     // (the harness's own record of block times grows by 16 bytes a block - not the application's memory: taken off)
     const double harnessMb = (double) (took.size() + cpuTook.size()) * sizeof (double) / (1024.0 * 1024.0);
     const double growth = (rssMax - rssAfter1) / 1024.0 - harnessMb;
+    uint32_t droppedMidi = 0;
+    for (int i = 0; i < prv::kMaxInstruments; ++i) if (auto* sy = proc.synthAt (i)) droppedMidi += sy->droppedMidi();
+    std::printf ("MIDI: %d events a block in; plug-in instrument queues dropped %u events (PR-AUD-009 queues)\n", midiLoad, droppedMidi);
     std::printf ("(harness timing record: %.1f MB, excluded from the growth figure)\n", harnessMb);
     std::printf ("\nsoak %d min: %ld blocks, %ld edits, %d autosaves (%d failed), non-finite %d, rss %.1f MB at start, %.1f after 1 min, max %.1f (growth %.1f MB)\n",
                  minutes, blocks.load(), edits, autosaves.load(), autosaveFails.load(), (int) nonFinite.load(), rss0 / 1024.0, rssAfter1 / 1024.0, rssMax / 1024.0, growth);

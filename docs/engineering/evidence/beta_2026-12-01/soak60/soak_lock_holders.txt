@@ -1,0 +1,2 @@
+message-thread lock holds longer than 0.5 ms (each with where it was taken):
+/home/claude/wt-audit/Tests/SoakTest.cpp:138 count 1 max 2.615 ms total 2.615 ms

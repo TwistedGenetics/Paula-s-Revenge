@@ -9,7 +9,7 @@
 // transport and project loads.
 //
 //   prv_journey_test                 everything; exit 1 on any failure
-//   prv_journey_test fixtures DIR    also writes the three genre projects (.prv) and their samples there
+//   prv_journey_test fixtures DIR    also writes the four genre projects (.prv) and their samples there
 //
 // What this cannot do (needs a person and hardware): choose an audio interface, open files from the dialogs, hear it.
 // Those steps are in OWNER_TESTING_GUIDE.md.
@@ -215,6 +215,35 @@ static Fixture house (const juce::File&)
     return fx;
 }
 
+static Fixture techHouse (const juce::File&)
+{
+    Fixture fx { "TECH HOUSE 126", {} };
+    auto& s = fx.song;
+    s.name = fx.name; s.tempo = 126; s.speed = 6; s.numTracks = 8;
+    makeBuiltin (s.instruments[0], "SYN:909");   s.instruments[0].name = "909";
+    makeBuiltin (s.instruments[1], "SYN:ACID");  s.instruments[1].name = "ROLLER";
+    makeBuiltin (s.instruments[2], "SYN:SUB");   s.instruments[2].name = "SUB";
+    makeBuiltin (s.instruments[3], "SYN:CRAFTY"); s.instruments[3].name = "STAB";
+    s.blocks.assign (2, Block {});
+    for (int k = 0; k < 2; ++k)
+    {
+        auto& b = s.blocks[(size_t) k]; b.lines = 64;
+        for (int l = 0; l < 64; l += 4) note (b, l, 0, 37, 1);                     // kick
+        for (int l = 2; l < 64; l += 4) note (b, l, 1, 42, 1);                     // offbeat hat
+        for (int l = 4; l < 64; l += 8) note (b, l, 2, 39, 1);                     // clap
+        for (int l = 0; l < 64; l += 2) note (b, l, 3, (l % 8 == 6) ? 25 : 13 + (l % 3), 2);   // rolling bass, 16ths
+        for (int l = 0; l < 64; l += 16) note (b, l, 4, 13, 3);                    // sub
+        if (k) for (int l = 3; l < 64; l += 6) note (b, l, 5, 49, 4);              // stabs, syncopated
+    }
+    s.sequence = { 0, 0, 1, 1 };
+    initFxSlot (s.mixer.ch[3].inserts[0], FxType::Filter);
+    initFxSlot (s.mixer.ch[3].inserts[1], FxType::Drive);
+    initFxSlot (s.mixer.ret[1].inserts[0], FxType::Delay);
+    s.mixer.ch[5].send[1] = 0.4f;
+    s.mixer.setUpDuck (0, 0b11000, 0.5f, 90.0f);   // the kick ducks the bass
+    return fx;
+}
+
 // ---------------------------------------------------------------------------- playing through the real processor
 struct Played { std::vector<float> L; double rms = 0, peak = 0; bool finite = true; };
 static Played play (PaulaProcessor& p, double seconds, int block, std::function<int (int)> blockSize = nullptr)
@@ -358,6 +387,154 @@ static void stress (const juce::File& dir)
         }
         CHECK (finite, "20 project loads while playing: finite throughout");
     }
+    {
+        // sample-rate changes on one running processor (the audio settings changed while a project plays)
+        auto p = openProject (Song (song), 44100, 256);
+        bool ok = true; std::string row;
+        for (double rate : { 96000.0, 48000.0, 88200.0, 44100.0, 96000.0 })
+        {
+            p->releaseResources(); p->setRateAndBufferSizeDetails (rate, 256); p->prepareToPlay (rate, 256);
+            const auto r = play (*p, 2.0, 256);
+            ok &= r.finite && r.rms > 1e-3 && r.peak < 4.0;
+            char t[48]; std::snprintf (t, sizeof t, " %.1fk:%.1f", rate / 1000, db (r.rms)); row += t;
+        }
+        CHECK (ok, "the rate changed 5 times on one playing processor (44.1 -> 96 -> 48 -> 88.2 -> 44.1 -> 96): plays each time (%s)", row.c_str());
+    }
+    {
+        // large samples: two 10-minute stereo 48 kHz samples (2 x 110 MB as the engine holds them), played and saved
+        Song s = jungle (dir).song;
+        for (int k : { 5, 6 })
+        {
+            auto& in = s.instruments[(size_t) k]; in = Instrument(); in.name = k == 5 ? "LONG A" : "LONG B";
+            const size_t n = 48000u * 600u; in.data.resize (n); in.dataR.resize (n);
+            for (size_t i = 0; i < n; ++i) { const int16_t v = (int16_t) (8000.0 * std::sin ((double) i * 0.0577 * (k - 4))); in.data[i] = v; in.dataR[i] = (int16_t) -v; }
+            in.rate = 48000; in.natRate = 48000;
+            note (s.blocks[0], 0, 6, 37, k + 1);
+        }
+        auto p = openProject (std::move (s), 48000, 512);
+        const auto r = play (*p, 4.0, 512);
+        CHECK (r.finite && r.rms > 1e-3, "two 10-minute stereo samples in the project play (rms %.1f dBFS)", db (r.rms));
+        p->capturePluginStates();
+        const auto f = dir.getChildFile ("LARGE SAMPLES.prv"); juce::String err;
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        const bool saved = saveSongFile (p->song, f, err);
+        const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+        Song back; juce::StringArray notes;
+        const bool loaded = saved && loadSongFile (f, back, err, notes);
+        CHECK (saved && loaded && back.instruments[5].data == p->song.instruments[5].data && back.instruments[6].dataR == p->song.instruments[6].dataR,
+               "and save (%.1f MB file, %.0f ms) and reload sample-exact", f.getSize() / 1048576.0, ms);
+        f.deleteFile();
+    }
+}
+
+// ---------------------------------------------------------------------------- project integrity (beta section 8)
+// missing plug-ins, an instrument with no sample, damaged / foreign / newer files. (Samples, ROM tones, CHOPPAGE's
+// break and every built-in synth's settings are inside the .prv itself, so a project can't lose them by moving
+// computer: the only references outside it are VST3 / AU plug-ins and MIDI / CV gear.)
+static void integrity (const juce::File& dir)
+{
+    std::printf ("\n== project integrity\n");
+    // 1. plug-ins that aren't installed: the project opens and plays, and their settings survive a save untouched
+    {
+        Song s = house (dir).song;
+        std::vector<uint8_t> instState (300), fxState (777);
+        for (size_t i = 0; i < instState.size(); ++i) instState[i] = (uint8_t) (i * 7 + 1);
+        for (size_t i = 0; i < fxState.size(); ++i) fxState[i] = (uint8_t) (i * 13 + 5);
+        auto& in = s.instruments[6];
+        in = Instrument(); in.name = "GONE SYNTH"; in.plugin = true;
+        in.pluginKey = "VST3|/Library/Audio/Plug-Ins/VST3/Not Installed.vst3|BETA1234"; in.pluginName = "NOT INSTALLED"; in.pluginState = instState;
+        note (s.blocks[0], 0, 7, 37, 7); note (s.blocks[0], 16, 7, 44, 7);
+        auto& fx = s.mixer.ch[1].inserts[2];
+        fx = FxSlot(); fx.type = FxType::Plugin; fx.pluginKey = "AU|aufx|Gone|Beta"; fx.pluginName = "GONE FX"; fx.pluginState = fxState;
+        auto p = openProject (std::move (s), 48000, 256);
+        const auto out = play (*p, 4.0, 256);
+        CHECK (out.finite && out.rms > 1e-4, "missing VST3 instrument + missing AU insert: the project still plays (rms %.1f dBFS), finite", db (out.rms));
+        CHECK (p->pluginHost.lastError ("VST3|/Library/Audio/Plug-Ins/VST3/Not Installed.vst3|BETA1234").isNotEmpty(),
+               "the missing plug-in is reported: \"%s\"", p->pluginHost.lastError ("VST3|/Library/Audio/Plug-Ins/VST3/Not Installed.vst3|BETA1234").toRawUTF8());
+        p->capturePluginStates();
+        const auto f = dir.getChildFile ("MISSING PLUGINS.prv");
+        juce::String err;
+        CHECK (saveSongFile (p->song, f, err), "a project with missing plug-ins saves (%s)", err.toRawUTF8());
+        Song back; juce::StringArray notes;
+        const bool ok = loadSongFile (f, back, err, notes);
+        CHECK (ok && back.instruments[6].pluginKey == p->song.instruments[6].pluginKey && back.instruments[6].pluginState == instState
+                  && back.mixer.ch[1].inserts[2].type == FxType::Plugin && back.mixer.ch[1].inserts[2].pluginState == fxState,
+               "after the save their keys and settings are byte-for-byte as they were (300 + 777 bytes): ready for the computer that has them");
+    }
+    // 2. an instrument with no sample (deleted, or never loaded) that the patterns still play
+    {
+        Song s = garage (dir).song;
+        s.instruments[1].data.clear(); s.instruments[1].dataR.clear(); s.instruments[1].loopStart = 0; s.instruments[1].loopLength = 0;
+        auto p = openProject (std::move (s), 44100, 512);
+        const auto out = play (*p, 4.0, 512);
+        CHECK (out.finite && out.rms > 1e-4, "the vocal's sample removed: the rest of the project plays (rms %.1f dBFS), finite", db (out.rms));
+    }
+    // 3. files that aren't usable songs: refused with a reason, quickly, nothing half-loaded
+    {
+        const auto good = juce::File (__FILE__).getParentDirectory().getChildFile ("data/beta_fixtures/JUNGLE 170.prv");
+        juce::MemoryBlock whole; good.loadFileAsData (whole);
+        std::vector<std::pair<std::string, juce::MemoryBlock>> bad;
+        bad.push_back ({ "an empty file", {} });
+        bad.push_back ({ "3 bytes", juce::MemoryBlock ("PRV", 3) });
+        { juce::MemoryBlock m (4096); juce::Random r (7); for (size_t i = 0; i < m.getSize(); ++i) m[i] = (char) r.nextInt (256); bad.push_back ({ "4 KB of noise", m }); }
+        { juce::MemoryBlock m; dir.getChildFile ("break170.wav").loadFileAsData (m); bad.push_back ({ "a WAV renamed .prv", m }); }
+        for (double frac : { 0.1, 0.5, 0.9, 0.999 })
+            bad.push_back ({ "the jungle project cut off at " + std::to_string ((int) (frac * 1000) / 10.0).substr (0, 4) + " %", juce::MemoryBlock (whole.getData(), (size_t) ((double) whole.getSize() * frac)) });
+        // (a song from a newer version: the same project with a version number past this one's)
+        {
+            juce::MemoryOutputStream raw; { juce::GZIPDecompressorInputStream gz (new juce::MemoryInputStream (whole, false), true); raw.writeFromInputStream (gz, -1); }
+            juce::MemoryBlock plain = raw.getMemoryBlock();
+            if (plain.getSize() > 8) { plain[4] = 0; plain[5] = 0; plain[6] = 0; plain[7] = 99; }
+            juce::MemoryOutputStream z; { juce::GZIPCompressorOutputStream gz (z); gz.write (plain.getData(), plain.getSize()); }
+            bad.push_back ({ "a song saved by a newer version (format 99)", z.getMemoryBlock() });
+        }
+        for (auto& [what, data] : bad)
+        {
+            const auto f = dir.getChildFile ("BAD.prv"); f.replaceWithData (data.getData(), data.getSize());
+            Song s; juce::String err; juce::StringArray notes;
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            const bool ok = loadSongFile (f, s, err, notes);
+            const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+            // refused with a reason - or, for a file cut short, opened flagged incomplete with a note (NEW-020); never silently
+            const bool flagged = ok && s.incompleteFile && notes.joinIntoString (" ").contains ("ENDS EARLY");
+            const std::string verdict = ! ok ? "refused" : flagged ? "opened flagged INCOMPLETE, as an unsaved song" : "OPENED SILENTLY";
+            CHECK (((! ok && err.isNotEmpty()) || flagged) && ms < 2000, "%s: %s in %.0f ms - \"%s\"", what.c_str(), verdict.c_str(), ms,
+                   (ok ? notes.joinIntoString (" ") : err).substring (0, 90).toRawUTF8());
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- a real project from an earlier version
+// PRV_OWNER_PROJECT=file.prv: a project the owner made with an earlier release (not kept in the repository: it may
+// hold samples that aren't ours to publish). It opens, plays, saves and reopens as the same song.
+static void ownerProject (const juce::File& dir)
+{
+    const char* path = std::getenv ("PRV_OWNER_PROJECT");
+    if (path == nullptr) return;
+    const juce::File f (path);
+    std::printf ("\n== an owner project from an earlier version: %s\n", f.getFileName().toRawUTF8());
+    juce::MemoryBlock raw; f.loadFileAsData (raw);
+    juce::MemoryOutputStream plain; { juce::GZIPDecompressorInputStream gz (new juce::MemoryInputStream (raw, false), true); plain.writeFromInputStream (gz, -1); }
+    const int version = plain.getDataSize() >= 8 ? (int) juce::ByteOrder::bigEndianInt ((const char*) plain.getData() + 4) : -1;
+    Song s; juce::String err; juce::StringArray notes;
+    const bool ok = loadSongFile (f, s, err, notes);
+    CHECK (ok, "format v%d (this version writes v37): opens (%s)", version, ok ? notes.joinIntoString ("; ").toRawUTF8() : err.toRawUTF8());
+    if (! ok) return;
+    int used = 0; for (auto& in : s.instruments) used += ! in.data.empty() || in.isPlugin();
+    auto p = openProject (Song (s), 48000, 256);
+    const auto r = play (*p, 10.0, 256);
+    CHECK (r.finite && r.rms > 1e-4, "plays 10 s (%d instruments in use, %d blocks): rms %.1f dBFS, peak %.1f dBFS, finite", used, (int) s.blocks.size(), db (r.rms), db (r.peak));
+    p->capturePluginStates();
+    const auto again = dir.getChildFile ("OWNER RESAVED.prv");
+    CHECK (saveSongFile (p->song, again, err), "saves in the current format");
+    Song back; juce::StringArray n2;
+    const bool ok2 = loadSongFile (again, back, err, n2);
+    CHECK (ok2 && writeSong (back).getSize() > 0 && writeSong (back) == writeSong (p->song), "reopens as the same song (written again: byte-identical)");
+    auto p2 = openProject (std::move (back), 48000, 256);
+    const auto r2 = play (*p2, 10.0, 256);
+    double diff = 0; for (size_t i = 0; i < std::min (r.L.size(), r2.L.size()); ++i) diff = std::max (diff, (double) std::abs (r.L[i] - r2.L[i]));
+    CHECK (r2.finite && diff <= 0.0, "the resaved project plays the same 10 s as the original file (largest difference %.3g)", diff);
+    again.deleteFile();
 }
 
 int main (int argc, char** argv)
@@ -370,6 +547,9 @@ int main (int argc, char** argv)
     journey (jungle (out), out);
     journey (garage (out), out);
     journey (house (out), out);
+    journey (techHouse (out), out);
+    integrity (out);
+    ownerProject (out);
     if (! std::getenv ("PRV_JOURNEY_QUICK")) stress (out);
     std::printf ("\n%d / %d checks passed%s\n", checks - failures, checks, failures ? " - FAILURES" : "");
     return failures ? 1 : 0;
