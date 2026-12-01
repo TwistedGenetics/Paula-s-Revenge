@@ -27,6 +27,8 @@ This is the canonical status page for the instruction *Engineering Integration a
 - Private Beta 1 (`release/private-beta-1` @ `a9ab385`) is the owner's frozen reference build ([GOVERNANCE.md](GOVERNANCE.md)).
 - Owner feedback register: [PAULA_BETA_FEEDBACK_REGISTER.md](PAULA_BETA_FEEDBACK_REGISTER.md) (initialised, no entries yet).
 - Beta 1 / Beta 2 side by side: [BETA_COEXISTENCE.md](BETA_COEXISTENCE.md); autosave separation in `ad0d040`.
+- Heritage DSP protection policy (owner, 1 Dec 2026): [HERITAGE_DSP_POLICY.md](HERITAGE_DSP_POLICY.md); 152 reference renders guarded by
+  ctest `heritage.baseline` (identical on `main`; green on macOS and Windows CI, run 46745343911).
 - Next major beta: Private Beta 2 — GUI Edition ([PRIVATE_BETA_2_RELEASE_PLAN.md](PRIVATE_BETA_2_RELEASE_PLAN.md),
   [GUI_COMPLETION_PLAN.md](GUI_COMPLETION_PLAN.md)).
 
