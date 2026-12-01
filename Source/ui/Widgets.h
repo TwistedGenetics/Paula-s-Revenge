@@ -183,6 +183,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     bool allowTyping = true;   // double-click the number to type one in
+    float modernLabelW = -1;   // (UI-2) the modern layout's label width (-1: measured)
 
     int preferredWidth (float px) const;
 
@@ -272,6 +273,7 @@ private:
 };
 
 // SMARTER LAYOUT: a folded sidebar panel - just its title bar (click it to open the panel)
+bool paintModernFold (juce::Graphics&, juce::Component&, const juce::String& title);   // (UI-2) false: not modern
 class FoldBar : public juce::Component
 {
 public:
@@ -280,6 +282,7 @@ public:
     std::function<void()> onClick, onRightClick;
     void paint (juce::Graphics& g) override
     {
+        if (paintModernFold (g, *this, title)) return;   // (UI-2: MUTATOR / POLAR)
         const auto& P = Theme::palFor (*this);
         Theme::panelBox (g, getLocalBounds().toFloat(), juce::String::charToString ((juce::juce_wchar) 4) + " " + title, P);
         if (isMouseOver()) { g.setColour (P.ink.withAlpha (0.08f)); g.fillRect (getLocalBounds()); }

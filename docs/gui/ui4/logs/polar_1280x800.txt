@@ -1,0 +1,742 @@
+MAP sub 0 MODE control 1 shown 1
+MAP sub 1 GLIDE control 1 shown 1
+MAP sub 2 SHAPE control 1 shown 1
+MAP sub 3 OCTAVE control 1 shown 1
+MAP sub 4 FINE control 1 shown 1
+MAP sub 5 OSC 2 control 1 shown 1
+MAP sub 6 INTERVAL control 1 shown 1
+MAP sub 7 NOISE control 1 shown 1
+MAP sub 8 NOISE DEC control 1 shown 1
+MAP sub 9 DROP control 1 shown 1
+MAP sub 10 DROP TIME control 1 shown 1
+MAP sub 11 DRIVE control 1 shown 1
+MAP sub 12 TYPE control 1 shown 1
+MAP sub 13 TONE control 1 shown 1
+MAP sub 14 ATTACK control 1 shown 1
+MAP sub 15 DECAY control 1 shown 1
+MAP sub 16 SUSTAIN control 1 shown 1
+MAP sub 17 RELEASE control 1 shown 1
+MAP sub 18 VELOCITY control 1 shown 1
+MAP sub 19 LEVEL control 1 shown 1
+MAP sub 20 BEAT control 0 shown 0
+MAP sub 21 BEAT RATE control 1 shown 0
+MAP sub 22 BEAT AMT control 1 shown 0
+MAP sub 23 BEAT ST control 1 shown 0
+MAP sub 24 BEAT WAIT control 1 shown 0
+MAP sub 25 HARM 2 control 1 shown 1
+MAP sub 26 HARM 3 control 1 shown 1
+MAP sub 27 CLICK control 1 shown 1
+MAP sub 28 CLICK HZ control 1 shown 1
+MAP sub 29 DROP ON control 0 shown 0
+MAP sub 30 RES control 1 shown 1
+MAP sub 31 ENV AMT control 1 shown 1
+MAP sub 32 ENV DECAY control 1 shown 1
+MAP sub 33 KEY TRACK control 1 shown 1
+MAP sub 34 RATE control 1 shown 1
+MAP sub 35 DEPTH control 1 shown 1
+MAP sub 36 TARGET control 0 shown 0
+MAP sub 37 SYNC control 1 shown 1
+MAP sub 38 SHAPE control 1 shown 1
+MAP sub 39 HIGH-PASS control 1 shown 1
+     sub: 40 parameters, 3 with no control on the page (by its design: BEAT DROP ON TARGET )
+CHECK FAIL sub @1280x800 skin 22: every control can be shown on some tab (4 never shown)
+MAP reese 0 MODE control 1 shown 1
+MAP reese 1 GLIDE control 1 shown 1
+MAP reese 2 TYPE control 0 shown 0
+MAP reese 3 VOICES control 1 shown 1
+MAP reese 4 DETUNE control 1 shown 1
+MAP reese 5 SPREAD control 1 shown 1
+MAP reese 6 OCTAVE control 1 shown 1
+MAP reese 7 MOVE RATE control 1 shown 1
+MAP reese 8 MOVE control 1 shown 1
+MAP reese 9 BEND control 1 shown 1
+MAP reese 10 BEND TIME control 1 shown 1
+MAP reese 11 PWM control 1 shown 1
+MAP reese 12 PWM RATE control 1 shown 1
+MAP reese 13 SUB control 1 shown 1
+MAP reese 14 CUTOFF control 1 shown 1
+MAP reese 15 RES control 1 shown 1
+MAP reese 16 ENV AMT control 1 shown 1
+MAP reese 17 ENV DECAY control 1 shown 1
+MAP reese 18 WOB RATE control 1 shown 1
+MAP reese 19 WOBBLE control 1 shown 1
+MAP reese 20 DRIVE control 1 shown 1
+MAP reese 21 CHORUS control 1 shown 1
+MAP reese 22 ATTACK control 1 shown 1
+MAP reese 23 DECAY control 1 shown 1
+MAP reese 24 SUSTAIN control 1 shown 1
+MAP reese 25 RELEASE control 1 shown 1
+MAP reese 26 VELOCITY control 1 shown 1
+MAP reese 27 LEVEL control 1 shown 1
+MAP reese 28 SUB OCT control 0 shown 0
+MAP reese 29 SUB SHAPE control 1 shown 1
+MAP reese 30 WAVE control 1 shown 1
+MAP reese 31 SPREAD BY control 0 shown 0
+MAP reese 32 STACK control 1 shown 1
+MAP reese 33 NOISE control 1 shown 1
+MAP reese 34 DRIFT control 1 shown 1
+MAP reese 35 TYPE control 1 shown 1
+MAP reese 36 KEY TRACK control 1 shown 1
+MAP reese 37 DRIVE control 1 shown 1
+MAP reese 38 ENV ATK control 1 shown 1
+MAP reese 39 SHAPE control 1 shown 1
+MAP reese 40 SYNC control 1 shown 1
+MAP reese 41 TARGET control 1 shown 1
+MAP reese 42 RESTART control 0 shown 0
+MAP reese 43 TYPE control 1 shown 1
+MAP reese 44 SQUASH control 1 shown 1
+MAP reese 45 MIX control 1 shown 1
+MAP reese 46 RATE control 1 shown 1
+MAP reese 47 DEPTH control 1 shown 1
+MAP reese 48 FEEDBACK control 1 shown 1
+MAP reese 49 MIX control 1 shown 1
+MAP reese 50 RATE control 1 shown 1
+MAP reese 51 DEPTH control 1 shown 1
+MAP reese 52 FEEDBACK control 1 shown 1
+MAP reese 53 WIDTH control 1 shown 1
+MAP reese 54 MONO BASS control 1 shown 1
+     reese: 55 parameters, 4 with no control on the page (by its design: TYPE SUB OCT SPREAD BY RESTART )
+MAP rave 0 TYPE control 1 shown 1
+MAP rave 1 CHORD control 1 shown 1
+MAP rave 2 DETUNE control 1 shown 1
+MAP rave 3 OCTAVE control 1 shown 1
+MAP rave 4 CUTOFF control 1 shown 1
+MAP rave 5 RES control 1 shown 1
+MAP rave 6 ENV AMT control 1 shown 1
+MAP rave 7 ENV DECAY control 1 shown 1
+MAP rave 8 ATTACK control 1 shown 1
+MAP rave 9 DECAY control 1 shown 1
+MAP rave 10 SUSTAIN control 1 shown 1
+MAP rave 11 RELEASE control 1 shown 1
+MAP rave 12 CHORUS control 1 shown 1
+MAP rave 13 ECHO control 1 shown 1
+MAP rave 14 ECHO TIME control 1 shown 1
+MAP rave 15 VELOCITY control 1 shown 1
+MAP rave 16 LEVEL control 1 shown 1
+MAP rave 17 LAYER control 1 shown 1
+MAP rave 18 LEVEL control 1 shown 1
+MAP rave 19 OCTAVE control 1 shown 1
+MAP rave 20 INVERSION control 1 shown 1
+MAP rave 21 SPREAD control 1 shown 1
+MAP rave 22 STRUM control 1 shown 1
+MAP rave 23 TYPE control 0 shown 0
+MAP rave 24 KEY TRACK control 1 shown 1
+MAP rave 25 PITCH ENV control 1 shown 1
+MAP rave 26 PITCH TIME control 1 shown 1
+MAP rave 27 GLIDE control 1 shown 1
+MAP rave 28 VIB RATE control 1 shown 1
+MAP rave 29 VIB DEPTH control 1 shown 1
+MAP rave 30 VIB DELAY control 1 shown 1
+MAP rave 31 DRIVE control 1 shown 1
+MAP rave 32 CRUSH control 1 shown 1
+MAP rave 33 FEEDBACK control 1 shown 1
+MAP rave 34 WIDTH control 1 shown 1
+     rave: 35 parameters, 1 with no control on the page (by its design: TYPE )
+MAP rom 0 LEVEL control 1 shown 1
+MAP rom 1 PAN control 1 shown 1
+MAP rom 2 TUNE control 1 shown 1
+MAP rom 3 FINE control 1 shown 1
+MAP rom 4 LEVEL control 1 shown 1
+MAP rom 5 PAN control 1 shown 1
+MAP rom 6 TUNE control 1 shown 1
+MAP rom 7 FINE control 1 shown 1
+MAP rom 8 LEVEL control 1 shown 1
+MAP rom 9 PAN control 1 shown 1
+MAP rom 10 TUNE control 1 shown 1
+MAP rom 11 FINE control 1 shown 1
+MAP rom 12 LEVEL control 1 shown 1
+MAP rom 13 PAN control 1 shown 1
+MAP rom 14 TUNE control 1 shown 1
+MAP rom 15 FINE control 1 shown 1
+MAP rom 16 CHORD control 1 shown 1
+MAP rom 17 OCTAVE control 1 shown 1
+MAP rom 18 VIBRATO control 1 shown 1
+MAP rom 19 VIB RATE control 1 shown 1
+MAP rom 20 CUTOFF control 1 shown 1
+MAP rom 21 RES control 1 shown 1
+MAP rom 22 ENV AMT control 1 shown 1
+MAP rom 23 ENV DECAY control 1 shown 1
+MAP rom 24 ATTACK control 1 shown 1
+MAP rom 25 DECAY control 1 shown 1
+MAP rom 26 SUSTAIN control 1 shown 1
+MAP rom 27 RELEASE control 1 shown 1
+MAP rom 28 CHORUS control 1 shown 1
+MAP rom 29 ECHO control 1 shown 1
+MAP rom 30 ECHO TIME control 1 shown 1
+MAP rom 31 VELOCITY control 1 shown 1
+MAP rom 32 LEVEL control 1 shown 1
+MAP rom 33 FILTER control 0 shown 0
+MAP rom 34 MODEL control 1 shown 1
+MAP rom 35 MORPH control 1 shown 1
+MAP rom 36 ENV>MORPH control 1 shown 1
+MAP rom 37 LFO>MORPH control 1 shown 1
+MAP rom 38 LFO RATE control 1 shown 1
+MAP rom 39 VEL>MORPH control 1 shown 1
+MAP rom 40 FREQ control 1 shown 1
+MAP rom 41 KEY TRACK control 1 shown 1
+MAP rom 42 EMPHASIS control 1 shown 1
+     rom: 43 parameters, 1 with no control on the page (by its design: FILTER )
+     outside: morph page 11 param 36 33 488 156 83 (page 0 0 732 510)
+MAP morph 0 WAVE 1 control 1 shown 1
+MAP morph 1 WAVE 2 control 1 shown 1
+MAP morph 2 OSC 2 control 1 shown 1
+MAP morph 3 DETUNE control 1 shown 1
+MAP morph 4 OSC2 TUNE control 1 shown 1
+MAP morph 5 PW control 1 shown 1
+MAP morph 6 MODEL control 1 shown 1
+MAP morph 7 MORPH control 1 shown 1
+MAP morph 8 FREQ control 1 shown 1
+MAP morph 9 EMPHASIS control 1 shown 1
+MAP morph 10 KEY TRACK control 1 shown 1
+MAP morph 11 VEL>MORPH control 1 shown 1
+MAP morph 12 AMOUNT control 1 shown 1
+MAP morph 13 ATTACK control 1 shown 1
+MAP morph 14 DECAY control 1 shown 1
+MAP morph 15 SUSTAIN control 1 shown 1
+MAP morph 16 RELEASE control 1 shown 1
+MAP morph 17 RATE control 1 shown 1
+MAP morph 18 DEPTH control 1 shown 1
+MAP morph 19 ATTACK control 1 shown 1
+MAP morph 20 DECAY control 1 shown 1
+MAP morph 21 SUSTAIN control 1 shown 1
+MAP morph 22 RELEASE control 1 shown 1
+MAP morph 23 CHORD control 1 shown 1
+MAP morph 24 OCTAVE control 1 shown 1
+MAP morph 25 CHORUS control 1 shown 1
+MAP morph 26 ECHO control 1 shown 1
+MAP morph 27 ECHO TIME control 1 shown 1
+MAP morph 28 VELOCITY control 1 shown 1
+MAP morph 29 LEVEL control 1 shown 1
+MAP morph 30 ROUTE control 0 shown 0
+MAP morph 31 MODEL control 1 shown 1
+MAP morph 32 MORPH +/- control 1 shown 1
+MAP morph 33 FREQ control 1 shown 1
+MAP morph 34 SHAPE control 1 shown 1
+MAP morph 35 SYNC control 1 shown 1
+MAP morph 36 RANDOM control 1 shown 1
+MAP morph 37 SUB control 1 shown 1
+MAP morph 38 NOISE control 1 shown 1
+MAP morph 39 DRIVE control 1 shown 1
+MAP morph 40 GLIDE control 1 shown 1
+MAP morph 41 PITCH ENV control 1 shown 1
+MAP morph 42 PITCH TIME control 1 shown 1
+MAP morph 43 FEEDBACK control 1 shown 1
+MAP morph 44 WIDTH control 1 shown 1
+     morph: 45 parameters, 1 with no control on the page (by its design: ROUTE )
+CHECK FAIL morph @1280x800 skin 22: controls inside the page (1 outside)
+MAP acid 0 WAVE control 0 shown 0
+MAP acid 1 TUNE control 1 shown 1
+MAP acid 2 FINE control 1 shown 1
+MAP acid 3 SHAPE control 1 shown 1
+MAP acid 4 CUTOFF control 1 shown 1
+MAP acid 5 RESONANCE control 1 shown 1
+MAP acid 6 ENV MOD control 1 shown 1
+MAP acid 7 DECAY control 1 shown 1
+MAP acid 8 ACCENT control 1 shown 1
+MAP acid 9 ACCENT FROM control 1 shown 1
+MAP acid 10 ACC DECAY control 1 shown 1
+MAP acid 11 ATTACK control 1 shown 1
+MAP acid 12 SWEEP control 1 shown 1
+MAP acid 13 AMP DECAY control 1 shown 1
+MAP acid 14 RELEASE control 1 shown 1
+MAP acid 15 TRACKING control 1 shown 1
+MAP acid 16 FILTER FM control 1 shown 1
+MAP acid 17 RES BASS control 1 shown 1
+MAP acid 18 TIME control 1 shown 1
+MAP acid 19 SLIDE control 0 shown 0
+MAP acid 20 MUFFLER control 0 shown 0
+MAP acid 21 DRIVE control 1 shown 1
+MAP acid 22 SUB control 1 shown 1
+MAP acid 23 VELOCITY control 1 shown 1
+MAP acid 24 LEVEL control 1 shown 1
+     acid: 25 parameters, 3 with no control on the page (by its design: WAVE SLIDE MUFFLER )
+MAP tg101 0 RANGE control 1 shown 1
+MAP tg101 1 TUNE control 1 shown 1
+MAP tg101 2 FINE control 1 shown 1
+MAP tg101 3 VIBRATO control 1 shown 1
+MAP tg101 4 PW control 1 shown 1
+MAP tg101 5 PWM control 0 shown 0
+MAP tg101 6 PULSE control 1 shown 1
+MAP tg101 7 SAW control 1 shown 1
+MAP tg101 8 SUB control 1 shown 1
+MAP tg101 9 SUB TYPE control 0 shown 0
+MAP tg101 10 NOISE control 1 shown 1
+MAP tg101 11 FREQ control 1 shown 1
+MAP tg101 12 RES control 1 shown 1
+MAP tg101 13 ENV control 1 shown 1
+MAP tg101 14 LFO control 1 shown 1
+MAP tg101 15 KYBD control 1 shown 1
+MAP tg101 16 BENDER control 1 shown 1
+MAP tg101 17 ATTACK control 1 shown 1
+MAP tg101 18 DECAY control 1 shown 1
+MAP tg101 19 SUSTAIN control 1 shown 1
+MAP tg101 20 RELEASE control 1 shown 1
+MAP tg101 21 TRIGGER control 0 shown 0
+MAP tg101 22 VCA control 0 shown 0
+MAP tg101 23 RATE control 1 shown 1
+MAP tg101 24 WAVE control 1 shown 1
+MAP tg101 25 SYNC control 1 shown 1
+MAP tg101 26 GLIDE control 0 shown 0
+MAP tg101 27 TIME control 1 shown 1
+MAP tg101 28 MODE control 1 shown 1
+MAP tg101 29 STEP control 1 shown 1
+MAP tg101 30 OCTAVES control 0 shown 0
+MAP tg101 31 GATE control 1 shown 1
+MAP tg101 32 HOLD control 0 shown 0
+MAP tg101 33 VELOCITY control 1 shown 1
+MAP tg101 34 DRIVE control 1 shown 1
+MAP tg101 35 LEVEL control 1 shown 1
+     tg101: 36 parameters, 7 with no control on the page (by its design: PWM SUB TYPE TRIGGER VCA GLIDE OCTAVES HOLD )
+MAP pad 0 LAYER control 0 shown 0
+MAP pad 1 WAVE control 1 shown 1
+MAP pad 2 OCTAVE control 1 shown 1
+MAP pad 3 TUNE control 1 shown 1
+MAP pad 4 FINE control 1 shown 1
+MAP pad 5 VOICES control 1 shown 1
+MAP pad 6 DETUNE control 1 shown 1
+MAP pad 7 SPREAD control 1 shown 1
+MAP pad 8 DRIFT control 1 shown 1
+MAP pad 9 FILTER control 1 shown 1
+MAP pad 10 CUTOFF control 1 shown 1
+MAP pad 11 RES control 1 shown 1
+MAP pad 12 ENV>CUT control 1 shown 1
+MAP pad 13 ATTACK control 1 shown 1
+MAP pad 14 DECAY control 1 shown 1
+MAP pad 15 SUSTAIN control 1 shown 1
+MAP pad 16 RELEASE control 1 shown 1
+MAP pad 17 DELAY control 1 shown 1
+MAP pad 18 LEVEL control 1 shown 1
+MAP pad 19 PAN control 1 shown 1
+MAP pad 20 KEY LOW control 1 shown 1
+MAP pad 21 KEY HIGH control 1 shown 1
+MAP pad 22 VELOCITY control 0 shown 0
+MAP pad 23 LAYER control 0 shown 0
+MAP pad 24 WAVE control 1 shown 1
+MAP pad 25 OCTAVE control 1 shown 1
+MAP pad 26 TUNE control 1 shown 1
+MAP pad 27 FINE control 1 shown 1
+MAP pad 28 VOICES control 1 shown 1
+MAP pad 29 DETUNE control 1 shown 1
+MAP pad 30 SPREAD control 1 shown 1
+MAP pad 31 DRIFT control 1 shown 1
+MAP pad 32 FILTER control 1 shown 1
+MAP pad 33 CUTOFF control 1 shown 1
+MAP pad 34 RES control 1 shown 1
+MAP pad 35 ENV>CUT control 1 shown 1
+MAP pad 36 ATTACK control 1 shown 1
+MAP pad 37 DECAY control 1 shown 1
+MAP pad 38 SUSTAIN control 1 shown 1
+MAP pad 39 RELEASE control 1 shown 1
+MAP pad 40 DELAY control 1 shown 1
+MAP pad 41 LEVEL control 1 shown 1
+MAP pad 42 PAN control 1 shown 1
+MAP pad 43 KEY LOW control 1 shown 1
+MAP pad 44 KEY HIGH control 1 shown 1
+MAP pad 45 VELOCITY control 0 shown 0
+MAP pad 46 LAYER control 0 shown 0
+MAP pad 47 WAVE control 1 shown 1
+MAP pad 48 OCTAVE control 1 shown 1
+MAP pad 49 TUNE control 1 shown 1
+MAP pad 50 FINE control 1 shown 1
+MAP pad 51 VOICES control 1 shown 1
+MAP pad 52 DETUNE control 1 shown 1
+MAP pad 53 SPREAD control 1 shown 1
+MAP pad 54 DRIFT control 1 shown 1
+MAP pad 55 FILTER control 1 shown 1
+MAP pad 56 CUTOFF control 1 shown 1
+MAP pad 57 RES control 1 shown 1
+MAP pad 58 ENV>CUT control 1 shown 1
+MAP pad 59 ATTACK control 1 shown 1
+MAP pad 60 DECAY control 1 shown 1
+MAP pad 61 SUSTAIN control 1 shown 1
+MAP pad 62 RELEASE control 1 shown 1
+MAP pad 63 DELAY control 1 shown 1
+MAP pad 64 LEVEL control 1 shown 1
+MAP pad 65 PAN control 1 shown 1
+MAP pad 66 KEY LOW control 1 shown 1
+MAP pad 67 KEY HIGH control 1 shown 1
+MAP pad 68 VELOCITY control 0 shown 0
+MAP pad 69 LAYER control 0 shown 0
+MAP pad 70 WAVE control 1 shown 1
+MAP pad 71 OCTAVE control 1 shown 1
+MAP pad 72 TUNE control 1 shown 1
+MAP pad 73 FINE control 1 shown 1
+MAP pad 74 VOICES control 1 shown 1
+MAP pad 75 DETUNE control 1 shown 1
+MAP pad 76 SPREAD control 1 shown 1
+MAP pad 77 DRIFT control 1 shown 1
+MAP pad 78 FILTER control 1 shown 1
+MAP pad 79 CUTOFF control 1 shown 1
+MAP pad 80 RES control 1 shown 1
+MAP pad 81 ENV>CUT control 1 shown 1
+MAP pad 82 ATTACK control 1 shown 1
+MAP pad 83 DECAY control 1 shown 1
+MAP pad 84 SUSTAIN control 1 shown 1
+MAP pad 85 RELEASE control 1 shown 1
+MAP pad 86 DELAY control 1 shown 1
+MAP pad 87 LEVEL control 1 shown 1
+MAP pad 88 PAN control 1 shown 1
+MAP pad 89 KEY LOW control 1 shown 1
+MAP pad 90 KEY HIGH control 1 shown 1
+MAP pad 91 VELOCITY control 0 shown 0
+MAP pad 92 TYPE control 1 shown 1
+MAP pad 93 CUTOFF control 1 shown 1
+MAP pad 94 RES control 1 shown 1
+MAP pad 95 ENV AMT control 1 shown 1
+MAP pad 96 KEY TRACK control 1 shown 1
+MAP pad 97 VEL>CUT control 1 shown 1
+MAP pad 98 ATTACK control 1 shown 1
+MAP pad 99 DECAY control 1 shown 1
+MAP pad 100 SUSTAIN control 1 shown 1
+MAP pad 101 RELEASE control 1 shown 1
+MAP pad 102 SHAPE control 1 shown 1
+MAP pad 103 RATE control 1 shown 1
+MAP pad 104 DEPTH control 1 shown 1
+MAP pad 105 TARGET control 1 shown 1
+MAP pad 106 SHAPE control 1 shown 1
+MAP pad 107 RATE control 1 shown 1
+MAP pad 108 DEPTH control 1 shown 1
+MAP pad 109 TARGET control 1 shown 1
+MAP pad 110 CHORUS control 1 shown 1
+MAP pad 111 RATE control 1 shown 1
+MAP pad 112 ECHO control 1 shown 1
+MAP pad 113 TIME control 1 shown 1
+MAP pad 114 FEEDBACK control 1 shown 1
+MAP pad 115 REVERB control 1 shown 1
+MAP pad 116 SIZE control 1 shown 1
+MAP pad 117 TONE control 1 shown 1
+MAP pad 118 GLIDE control 1 shown 1
+MAP pad 119 VEL SENS control 1 shown 1
+MAP pad 120 WIDTH control 1 shown 1
+MAP pad 121 LEVEL control 1 shown 1
+MAP pad 122 SAMPLE control 1 shown 0
+MAP pad 123 ROOT control 1 shown 0
+MAP pad 124 START control 1 shown 0
+MAP pad 125 LOOP control 0 shown 0
+MAP pad 126 XFADE control 1 shown 0
+MAP pad 127 SAMPLE control 1 shown 0
+MAP pad 128 ROOT control 1 shown 0
+MAP pad 129 START control 1 shown 0
+MAP pad 130 LOOP control 0 shown 0
+MAP pad 131 XFADE control 1 shown 0
+MAP pad 132 SAMPLE control 1 shown 0
+MAP pad 133 ROOT control 1 shown 0
+MAP pad 134 START control 1 shown 0
+MAP pad 135 LOOP control 0 shown 0
+MAP pad 136 XFADE control 1 shown 0
+MAP pad 137 SAMPLE control 1 shown 0
+MAP pad 138 ROOT control 1 shown 0
+MAP pad 139 START control 1 shown 0
+MAP pad 140 LOOP control 0 shown 0
+MAP pad 141 XFADE control 1 shown 0
+     pad: 142 parameters, 12 with no control on the page (by its design: LAYER VELOCITY LAYER VELOCITY LAYER VELOCITY LAYER VELOCITY LOOP LOOP LOOP LOOP )
+CHECK FAIL pad @1280x800 skin 22: every control can be shown on some tab (16 never shown)
+MAP grain 0 SOURCE control 0 shown 0
+MAP grain 1 TABLE control 1 shown 1
+MAP grain 2 SAMPLE control 1 shown 0
+MAP grain 3 POSITION control 1 shown 1
+MAP grain 4 SCAN control 1 shown 1
+MAP grain 5 SIZE control 1 shown 1
+MAP grain 6 DENSITY control 1 shown 1
+MAP grain 7 SPRAY control 1 shown 1
+MAP grain 8 PITCH control 1 shown 1
+MAP grain 9 SPREAD control 1 shown 1
+MAP grain 10 REVERSE control 1 shown 1
+MAP grain 11 STEREO control 1 shown 1
+MAP grain 12 FREEZE control 0 shown 0
+MAP grain 13 ATTACK control 1 shown 1
+MAP grain 14 DECAY control 1 shown 1
+MAP grain 15 SUSTAIN control 1 shown 1
+MAP grain 16 RELEASE control 1 shown 1
+MAP grain 17 LFO1 RATE control 1 shown 1
+MAP grain 18 LFO1 AMT control 1 shown 1
+MAP grain 19 LFO1 TO control 1 shown 1
+MAP grain 20 LFO2 RATE control 1 shown 1
+MAP grain 21 LFO2 AMT control 1 shown 1
+MAP grain 22 LFO2 TO control 1 shown 1
+MAP grain 23 ENV AMT control 1 shown 1
+MAP grain 24 ENV TO control 1 shown 1
+MAP grain 25 CUTOFF control 1 shown 1
+MAP grain 26 RES control 1 shown 1
+MAP grain 27 DIFFUSE control 1 shown 1
+MAP grain 28 LEVEL control 1 shown 1
+MAP grain 29 WINDOW control 1 shown 1
+MAP grain 30 SCALE control 1 shown 1
+MAP grain 31 DETUNE control 1 shown 1
+MAP grain 32 KEY>POS control 1 shown 1
+MAP grain 33 SHIMMER control 1 shown 1
+MAP grain 34 LFO1 SHAPE control 1 shown 1
+MAP grain 35 LFO1 SYNC control 1 shown 1
+MAP grain 36 LFO2 SHAPE control 1 shown 1
+MAP grain 37 LFO2 SYNC control 1 shown 1
+MAP grain 38 ECHO control 1 shown 1
+MAP grain 39 ECHO TIME control 1 shown 1
+MAP grain 40 FEEDBACK control 1 shown 1
+MAP grain 41 WIDTH control 1 shown 1
+     grain: 42 parameters, 2 with no control on the page (by its design: SOURCE FREEZE )
+CHECK FAIL grain @1280x800 skin 22: every control can be shown on some tab (1 never shown)
+MAP helix 0 PRESET control 1 shown 1
+MAP helix 1 OSC A control 0 shown 0
+MAP helix 2 TABLE control 1 shown 1
+MAP helix 3 WT POS control 1 shown 1
+MAP helix 4 OCTAVE control 1 shown 1
+MAP helix 5 SEMI control 1 shown 1
+MAP helix 6 FINE control 1 shown 1
+MAP helix 7 LEVEL control 1 shown 1
+MAP helix 8 WARP control 1 shown 1
+MAP helix 9 WARP AMT control 1 shown 1
+MAP helix 10 UNISON control 1 shown 1
+MAP helix 11 DETUNE control 1 shown 1
+MAP helix 12 SPREAD control 1 shown 1
+MAP helix 13 OSC B control 0 shown 0
+MAP helix 14 TABLE control 1 shown 1
+MAP helix 15 WT POS control 1 shown 1
+MAP helix 16 OCTAVE control 1 shown 1
+MAP helix 17 SEMI control 1 shown 1
+MAP helix 18 FINE control 1 shown 1
+MAP helix 19 LEVEL control 1 shown 1
+MAP helix 20 WARP control 1 shown 1
+MAP helix 21 WARP AMT control 1 shown 1
+MAP helix 22 UNISON control 1 shown 1
+MAP helix 23 DETUNE control 1 shown 1
+MAP helix 24 SPREAD control 1 shown 1
+MAP helix 25 SUB control 0 shown 0
+MAP helix 26 SHAPE control 1 shown 1
+MAP helix 27 OCTAVE control 0 shown 0
+MAP helix 28 LEVEL control 1 shown 1
+MAP helix 29 NOISE control 0 shown 0
+MAP helix 30 TYPE control 1 shown 1
+MAP helix 31 LEVEL control 1 shown 1
+MAP helix 32 FILTER 1 control 0 shown 0
+MAP helix 33 TYPE control 1 shown 1
+MAP helix 34 CUTOFF control 1 shown 1
+MAP helix 35 RES control 1 shown 1
+MAP helix 36 DRIVE control 1 shown 1
+MAP helix 37 KEY TRACK control 1 shown 1
+MAP helix 38 FILTER 2 control 0 shown 0
+MAP helix 39 TYPE control 1 shown 1
+MAP helix 40 CUTOFF control 1 shown 1
+MAP helix 41 RES control 1 shown 1
+MAP helix 42 SER > PAR control 1 shown 1
+MAP helix 43 ATTACK control 1 shown 1
+MAP helix 44 DECAY control 1 shown 1
+MAP helix 45 SUSTAIN control 1 shown 1
+MAP helix 46 RELEASE control 1 shown 1
+MAP helix 47 ATTACK control 1 shown 1
+MAP helix 48 DECAY control 1 shown 1
+MAP helix 49 SUSTAIN control 1 shown 1
+MAP helix 50 RELEASE control 1 shown 1
+MAP helix 51 SHAPE control 1 shown 1
+MAP helix 52 SYNC control 0 shown 0
+MAP helix 53 RATE control 1 shown 1
+MAP helix 54 DIV control 1 shown 1
+MAP helix 55 SHAPE control 1 shown 1
+MAP helix 56 SYNC control 0 shown 0
+MAP helix 57 RATE control 1 shown 1
+MAP helix 58 DIV control 1 shown 1
+MAP helix 59 MACRO 1 control 1 shown 1
+MAP helix 60 MACRO 2 control 1 shown 1
+MAP helix 61 MACRO 3 control 1 shown 1
+MAP helix 62 MACRO 4 control 1 shown 1
+MAP helix 63 MACRO 5 control 1 shown 1
+MAP helix 64 MACRO 6 control 1 shown 1
+MAP helix 65 MACRO 7 control 1 shown 1
+MAP helix 66 MACRO 8 control 1 shown 1
+MAP helix 67 MODE control 0 shown 0
+MAP helix 68 GLIDE control 1 shown 1
+MAP helix 69 VELOCITY control 1 shown 1
+MAP helix 70 LEVEL control 1 shown 1
+     helix: 71 parameters, 10 with no control on the page (by its design: OSC A OSC B SUB OCTAVE NOISE FILTER 1 FILTER 2 SYNC SYNC MODE )
+MAP crafty 0 PRESET control 1 shown 1
+MAP crafty 1 BANK 1 control 1 shown 1
+MAP crafty 2 WAVE 1 control 1 shown 1
+MAP crafty 3 BANK 2 control 1 shown 1
+MAP crafty 4 WAVE 2 control 1 shown 1
+MAP crafty 5 MIX control 1 shown 1
+MAP crafty 6 MOD MODE control 1 shown 1
+MAP crafty 7 OSC MOD control 1 shown 1
+MAP crafty 8 B MODE control 1 shown 1
+MAP crafty 9 B MOD control 1 shown 1
+MAP crafty 10 SPREAD control 1 shown 1
+MAP crafty 11 TUNE control 1 shown 1
+MAP crafty 12 FINE control 1 shown 1
+MAP crafty 13 OCTAVE control 1 shown 1
+MAP crafty 14 GLIDE control 1 shown 1
+MAP crafty 15 SUB LVL control 1 shown 1
+MAP crafty 16 SUB OCT control 1 shown 1
+MAP crafty 17 SUB WAVE control 1 shown 1
+MAP crafty 18 TYPE control 1 shown 1
+MAP crafty 19 CUTOFF control 1 shown 1
+MAP crafty 20 RESO control 1 shown 1
+MAP crafty 21 MORPH control 1 shown 1
+MAP crafty 22 FILT EG control 1 shown 1
+MAP crafty 23 ATTACK control 1 shown 1
+MAP crafty 24 DECAY control 1 shown 1
+MAP crafty 25 SUSTAIN control 1 shown 1
+MAP crafty 26 RELEASE control 1 shown 1
+MAP crafty 27 ATTACK control 1 shown 1
+MAP crafty 28 DECAY control 1 shown 1
+MAP crafty 29 SUSTAIN control 1 shown 1
+MAP crafty 30 RELEASE control 1 shown 1
+MAP crafty 31 AMP EG control 1 shown 1
+MAP crafty 32 ATTACK control 1 shown 1
+MAP crafty 33 DECAY control 1 shown 1
+MAP crafty 34 SUSTAIN control 1 shown 1
+MAP crafty 35 RELEASE control 1 shown 1
+MAP crafty 36 RATE control 1 shown 1
+MAP crafty 37 SHAPE control 1 shown 1
+MAP crafty 38 MODE control 1 shown 1
+MAP crafty 39 SYNC control 1 shown 1
+MAP crafty 40 RATE control 1 shown 1
+MAP crafty 41 SHAPE control 1 shown 1
+MAP crafty 42 MODE control 1 shown 1
+MAP crafty 43 SYNC control 1 shown 1
+MAP crafty 44 DISTORT control 1 shown 1
+MAP crafty 45 DELAY control 1 shown 1
+MAP crafty 46 TIME control 1 shown 1
+MAP crafty 47 FEEDBACK control 1 shown 1
+MAP crafty 48 SYNC control 1 shown 1
+MAP crafty 49 MODE control 1 shown 1
+MAP crafty 50 SIZE control 1 shown 1
+MAP crafty 51 DECAY control 1 shown 1
+MAP crafty 52 REVERB control 1 shown 1
+MAP crafty 53 WARP control 1 shown 1
+MAP crafty 54 DENSITY control 1 shown 1
+MAP crafty 55 MOD control 1 shown 1
+MAP crafty 56 CHORUS control 1 shown 1
+MAP crafty 57 CH RATE control 1 shown 1
+MAP crafty 58 PHASER control 1 shown 1
+MAP crafty 59 PH RATE control 1 shown 1
+MAP crafty 60 ERA control 1 shown 1
+MAP crafty 61 CRUSH control 1 shown 1
+MAP crafty 62 OTT control 1 shown 1
+MAP crafty 63 ARP control 1 shown 1
+MAP crafty 64 RATE control 1 shown 1
+MAP crafty 65 VOLUME control 1 shown 1
+     crafty: 66 parameters, 0 with no control on the page (by its design: )
+MAP 808 0 LEVEL control 1 shown 1
+MAP 808 1 TUNE control 1 shown 1
+MAP 808 2 DECAY control 1 shown 1
+MAP 808 3 TONE control 1 shown 1
+MAP 808 4 PAN control 1 shown 1
+MAP 808 5 LEVEL control 1 shown 1
+MAP 808 6 TUNE control 1 shown 1
+MAP 808 7 DECAY control 1 shown 1
+MAP 808 8 TONE control 1 shown 1
+MAP 808 9 PAN control 1 shown 1
+MAP 808 10 LEVEL control 1 shown 1
+MAP 808 11 TUNE control 1 shown 1
+MAP 808 12 DECAY control 1 shown 1
+MAP 808 13 SNAPPY control 1 shown 1
+MAP 808 14 PAN control 1 shown 1
+MAP 808 15 LEVEL control 1 shown 1
+MAP 808 16 TUNE control 1 shown 1
+MAP 808 17 DECAY control 1 shown 1
+MAP 808 18 TONE control 1 shown 1
+MAP 808 19 PAN control 1 shown 1
+MAP 808 20 LEVEL control 1 shown 0
+MAP 808 21 TUNE control 1 shown 0
+MAP 808 22 DECAY control 1 shown 0
+MAP 808 23 NOISE control 1 shown 0
+MAP 808 24 PAN control 1 shown 0
+MAP 808 25 LEVEL control 1 shown 0
+MAP 808 26 TUNE control 1 shown 0
+MAP 808 27 DECAY control 1 shown 0
+MAP 808 28 TONE control 1 shown 0
+MAP 808 29 PAN control 1 shown 0
+MAP 808 30 LEVEL control 1 shown 0
+MAP 808 31 TUNE control 1 shown 0
+MAP 808 32 DECAY control 1 shown 0
+MAP 808 33 NOISE control 1 shown 0
+MAP 808 34 PAN control 1 shown 0
+MAP 808 35 LEVEL control 1 shown 0
+MAP 808 36 TUNE control 1 shown 0
+MAP 808 37 DECAY control 1 shown 0
+MAP 808 38 TONE control 1 shown 0
+MAP 808 39 PAN control 1 shown 0
+MAP 808 40 LEVEL control 1 shown 0
+MAP 808 41 TUNE control 1 shown 0
+MAP 808 42 DECAY control 1 shown 0
+MAP 808 43 NOISE control 1 shown 0
+MAP 808 44 PAN control 1 shown 0
+MAP 808 45 LEVEL control 1 shown 0
+MAP 808 46 TUNE control 1 shown 0
+MAP 808 47 DECAY control 1 shown 0
+MAP 808 48 TONE control 1 shown 0
+MAP 808 49 PAN control 1 shown 0
+MAP 808 50 LEVEL control 1 shown 0
+MAP 808 51 TUNE control 1 shown 0
+MAP 808 52 DECAY control 1 shown 0
+MAP 808 53 TONE control 1 shown 0
+MAP 808 54 PAN control 1 shown 0
+MAP 808 55 LEVEL control 1 shown 0
+MAP 808 56 TUNE control 1 shown 0
+MAP 808 57 DECAY control 1 shown 0
+MAP 808 58 TONE control 1 shown 0
+MAP 808 59 PAN control 1 shown 0
+MAP 808 60 LEVEL control 1 shown 1
+MAP 808 61 DRIVE control 1 shown 1
+MAP 808 62 ACCENT control 1 shown 1
+     808: 63 parameters, 0 with no control on the page (by its design: )
+CHECK FAIL 808 @1280x800 skin 22: every control can be shown on some tab (40 never shown)
+MAP 909 0 LEVEL control 1 shown 1
+MAP 909 1 TUNE control 1 shown 1
+MAP 909 2 DECAY control 1 shown 1
+MAP 909 3 ATTACK control 1 shown 1
+MAP 909 4 PAN control 1 shown 1
+MAP 909 5 LEVEL control 1 shown 1
+MAP 909 6 TUNE control 1 shown 1
+MAP 909 7 DECAY control 1 shown 1
+MAP 909 8 TONE control 1 shown 1
+MAP 909 9 PAN control 1 shown 1
+MAP 909 10 LEVEL control 1 shown 1
+MAP 909 11 TUNE control 1 shown 1
+MAP 909 12 DECAY control 1 shown 1
+MAP 909 13 SNAPPY control 1 shown 1
+MAP 909 14 PAN control 1 shown 1
+MAP 909 15 LEVEL control 1 shown 1
+MAP 909 16 TUNE control 1 shown 1
+MAP 909 17 DECAY control 1 shown 1
+MAP 909 18 TONE control 1 shown 1
+MAP 909 19 PAN control 1 shown 1
+MAP 909 20 LEVEL control 1 shown 0
+MAP 909 21 TUNE control 1 shown 0
+MAP 909 22 DECAY control 1 shown 0
+MAP 909 23 NOISE control 1 shown 0
+MAP 909 24 PAN control 1 shown 0
+MAP 909 25 LEVEL control 1 shown 0
+MAP 909 26 TUNE control 1 shown 0
+MAP 909 27 DECAY control 1 shown 0
+MAP 909 28 TONE control 1 shown 0
+MAP 909 29 PAN control 1 shown 0
+MAP 909 30 LEVEL control 1 shown 0
+MAP 909 31 TUNE control 1 shown 0
+MAP 909 32 DECAY control 1 shown 0
+MAP 909 33 NOISE control 1 shown 0
+MAP 909 34 PAN control 1 shown 0
+MAP 909 35 LEVEL control 1 shown 0
+MAP 909 36 TUNE control 1 shown 0
+MAP 909 37 DECAY control 1 shown 0
+MAP 909 38 TONE control 1 shown 0
+MAP 909 39 PAN control 1 shown 0
+MAP 909 40 LEVEL control 1 shown 0
+MAP 909 41 TUNE control 1 shown 0
+MAP 909 42 DECAY control 1 shown 0
+MAP 909 43 NOISE control 1 shown 0
+MAP 909 44 PAN control 1 shown 0
+MAP 909 45 LEVEL control 1 shown 0
+MAP 909 46 TUNE control 1 shown 0
+MAP 909 47 DECAY control 1 shown 0
+MAP 909 48 TONE control 1 shown 0
+MAP 909 49 PAN control 1 shown 0
+MAP 909 50 LEVEL control 1 shown 0
+MAP 909 51 TUNE control 1 shown 0
+MAP 909 52 DECAY control 1 shown 0
+MAP 909 53 TONE control 1 shown 0
+MAP 909 54 PAN control 1 shown 0
+MAP 909 55 LEVEL control 1 shown 1
+MAP 909 56 DRIVE control 1 shown 1
+MAP 909 57 ACCENT control 1 shown 1
+     909: 58 parameters, 0 with no control on the page (by its design: )
+CHECK FAIL 909 @1280x800 skin 22: every control can be shown on some tab (35 never shown)
+ui4_shots skin 22 1280x800: 33 checks ok, 6 failed

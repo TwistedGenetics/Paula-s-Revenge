@@ -168,6 +168,7 @@ public:
         int  skin = 1;                // SKIN: 0 WORKBENCH, 1 DARK, 2 KICKSTART 1.3, 3 HIGH CONTRAST
         bool crt = false;             // CRT: scanlines over the window
         bool scopes = true;           // the tracks' scopes in the pattern's header
+        bool modernScopes = false;    // (UI-2, D4) the same in the MUTATOR / POLAR layout: off until turned on
         int  sidebarFold = 0;         // folded sidebar panels: 1 SEQUENCE, 2 BLOCK, 4 INSTRUMENTS
         bool sidebarTabs = false;     // one sidebar panel open at a time
         bool showLane = false;        // THE LANE: the song as a strip of coloured clips over the pattern

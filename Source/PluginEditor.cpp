@@ -13,6 +13,7 @@
 #include "engine/Bounce.h"
 #include "engine/ModuleIO.h"
 #include "Prefs.h"
+#include "ui/modern/ModernTheme.h"
 
 using namespace prv::ui;
 
@@ -31,7 +32,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     Theme::crt = st.crt;
     // DARK: click flips WORKBENCH / DARK; right-click (or the View menu) has every SKIN and CRT
     skinBtn.setClickingTogglesState (false);
-    skinBtn.onClick = [this, &st] { setSkin (st.skin == 0 ? 1 : 0); };
+    skinBtn.onClick = [this, &st] { if (prv::ui::Theme::skin.custom()) showSkinMenu(); else setSkin (st.skin == 0 ? 1 : 0); };   // (MUTATOR / POLAR: the menu - a click never drops back to WORKBENCH)
     skinBtn.onRightClick = [this] { showSkinMenu(); };
     specBtn.onClick = [this, &st] { st.showSpectrum = specBtn.getToggleState(); resized(); };
     autoBtn.onClick = [this, &st]
@@ -505,10 +506,13 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         addAndMakeVisible (c);
 
     panelsBtn.setToggleState (true, juce::dontSendNotification);
+    initModern();   // (UI-2: MUTATOR / POLAR)
     setStatus (kHelpText);
 
     setResizable (true, true);
-    setResizeLimits (1000, 640, 8000, 5000);   // (the transport row at full size)
+    // (the transport row at full size; MUTATOR / POLAR: 1280 x 800, D7)
+    if (prv::ui::Theme::skin.custom()) setResizeLimits (1280, 800, 8000, 5000);
+    else setResizeLimits (1000, 640, 8000, 5000);
     setSize (1440, 900);
     refreshAll();
     setView (st.view == View::Browser ? View::Pattern : st.view);
@@ -620,7 +624,8 @@ void PaulaEditor::setView (View v)
     if (st.view == View::Engine && v != View::Engine) proc.withLock ([&] { proc.player.jamAllOff(); });   // (v0.79)
     auto wide = [] (View w) { return w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
     if (st.view == View::Visuals && v != View::Visuals) visualsPage.closed();
-    const bool layoutChange = wide (st.view) != wide (v);
+    const bool layoutChange = wide (st.view) != wide (v)
+                           || (modernUi && (st.view == View::Engine) != (v == View::Engine));   // (UI-4: the spectrum's room)
     st.view = v;
     if (layoutChange) resized();
     pattern.setVisible (v == View::Pattern);
@@ -761,7 +766,7 @@ void PaulaEditor::refreshAll()
     instruments.refresh();
     pattern.repaint();
     if (arrange.isVisible()) arrange.repaint();
-    repaint (getLocalBounds().removeFromTop ((int) (prv::ui::Theme::px * 14)));
+    repaint (getLocalBounds().removeFromTop (modernUi ? (int) std::ceil (mr.title.getBottom()) : (int) (prv::ui::Theme::px * 14)));
 }
 
 void PaulaEditor::setStatus (const juce::String& s)
@@ -775,6 +780,7 @@ void PaulaEditor::timerCallback()
 {
     // (v0.79) a key that came up while a menu or another window had the keys: its note stops anyway
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
+    if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
     // FILL: while F2 is held (or latched with Shift+F2, or the BREAK page's FILL)
     {
         const bool held = hasKeyboardFocus (true) && juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::F2Key);
@@ -933,6 +939,7 @@ void PaulaEditor::paint (juce::Graphics& g)
 {
     using prv::ui::Theme;
     using prv::ui::PixelFont;
+    if (modernUi) { paintModern (g); return; }
     Theme::paintBackground (g, getLocalBounds());
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
@@ -1132,10 +1139,29 @@ void PaulaEditor::resized()
     crtOverlay.toFront (false);
     const float px = Theme::px;
     const int rowH = (int) (px * 11);
-    const int gap = (int) std::max (2.0f, px * 1.5f);
+    int gap = (int) std::max (2.0f, px * 1.5f);
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
 
     auto r = getLocalBounds();
+    modernUi = Theme::skin.custom();
+    juce::Rectangle<int> main;
+    if (modernUi)
+    {
+        // (UI-2) MUTATOR / POLAR: the approved layout (EditorModern.cpp); the main area below is shared
+        layoutModernChrome (main);
+        gap = (int) std::round (prv::ui::modern::live().s (12));
+    }
+    else
+    {
+    // (the modern layout's own keys away; what it may have put into MORE back)
+    for (auto* c : std::initializer_list<juce::Component*> { &menuBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &fileMoreBtn, &viewMoreBtn, &trkBox, &sepSlider, &volSlider })
+        c->setVisible (false);
+    for (auto* b : { &newBtn, &loadBtn, &saveBtn, &saveAsBtn, &undoBtn, &redoBtn, &fullVelBtn, &noteOffsBtn, &captureBtn, &followBtn, &viewBtn, &panelsBtn,
+                     &skinBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &grooveBtn, &radioBtn, &liveBtn })
+        b->setVisible (true);
+    volBox.setVisible (true);
+    mr.patternPlate = {};
+    if (modernBack.isValid()) { setModernKeysBuffered (false); modernBack = {}; modernBackKey.clear(); }
 
     // title bar buttons (right side)
     auto title = r.removeFromTop ((int) (px * 14)).reduced (gap, (int) (px * 1.5f));
@@ -1229,7 +1255,8 @@ void PaulaEditor::resized()
     }
 
     // main area
-    auto main = r.reduced (gap, 0);
+    main = r.reduced (gap, 0);
+    }
     // the mixer uses the whole width
     // the mixer and HELP use the whole width
     if (st.view == View::Mixer) mixer.setBounds (main);
@@ -1257,7 +1284,8 @@ void PaulaEditor::resized()
     const bool padsShown = st.showPads && st.view == View::Pattern;
     pads.setVisible (padsShown);
     padsBeside = padsShown && ! panels;
-    if (panels)
+    if (panels && modernUi) layoutModernPanels (main, fold);
+    if (panels && ! modernUi)
     {
         auto left = main.removeFromLeft (std::min (charsW (32), main.getWidth() / 2));
         main.removeFromLeft (gap * 2);
@@ -1277,6 +1305,9 @@ void PaulaEditor::resized()
         if (instOpen) instruments.setBounds (left);
         else instFold.setBounds (left.removeFromTop (foldH));
         juce::ignoreUnused (room);
+    }
+    if (panels)
+    {
         // SHOW ALL: when the song is longer than the sidebar shows, the sequence spreads across the main area
         // too, in columns (the pattern is back when SHOW ALL is off)
         sequence.layoutList();
@@ -1294,6 +1325,13 @@ void PaulaEditor::resized()
         }
         else seqSpread = false;
     }
+    if (modernUi && st.view == View::Pattern && ! seqSpread)
+    {
+        // (UI-2) the pattern's plate: the pattern, the spectrum (or AUTOMATION, PADS) inside it
+        mr.patternPlate = main.toFloat().reduced (prv::ui::modern::live().s (2));
+        main = main.reduced ((int) std::round (prv::ui::modern::live().s (10)));
+    }
+    else if (modernUi) mr.patternPlate = {};
     if (padsShown && ! padsBeside)
     {
         pads.setBounds (main.removeFromBottom (std::min (pads.preferredHeightFor (main.getWidth()), (int) (main.getHeight() * 0.3f))));
@@ -1302,7 +1340,8 @@ void PaulaEditor::resized()
     // AUTOMATION under the pattern takes the spectrum's place (and as much room as it's dragged to)
     const bool autoShown = st.showAutomation && st.view == View::Pattern;
     automation.setVisible (autoShown);
-    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside));
+    // (UI-4) under MUTATOR / POLAR a built-in synth's page takes the spectrum strip's room too: 13 synth panels need the height
+    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside) && ! (modernUi && st.view == View::Engine));
     if (autoShown)
     {
         const int h = juce::jlimit ((int) (px * 60), std::max ((int) (px * 60), main.getHeight() - (int) (px * 80)), st.autoHeight > 0 ? st.autoHeight : (int) (main.getHeight() * 0.42f));
@@ -1311,7 +1350,7 @@ void PaulaEditor::resized()
     }
     else if (spectrum.isVisible())
     {
-        spectrum.setBounds (main.removeFromBottom ((int) (px * 22)));
+        spectrum.setBounds (main.removeFromBottom (modernUi ? (int) std::round (prv::ui::modern::live().s (96)) : (int) (px * 22)));
         main.removeFromBottom (gap);
     }
     // THE LANE over the pattern, the PADS beside it (the pattern page only)
@@ -1780,9 +1819,19 @@ void PaulaEditor::showMeterColourMenu (bool forSpectrum)
     // one colour for every level meter (pattern VU bars, L/R, mixer), another for the spectrum
     namespace meters = prv::ui::meters;
     juce::Component::SafePointer<PaulaEditor> safe (this);
-    choice.show (*this, forSpectrum ? "SPECTRUM COLOUR" : "VU METER COLOUR", meters::names (forSpectrum), [safe, forSpectrum] (int a)
+    auto names = meters::names (forSpectrum);
+    const bool styles = forSpectrum && spectrum.isModernStyle();   // (UI-2, D3: MUTATOR / POLAR draw bars or the line)
+    if (styles) { names.add ("STYLE: BARS WITH PEAKS"); names.add ("STYLE: LINE"); }
+    choice.show (*this, forSpectrum ? "SPECTRUM COLOUR" : "VU METER COLOUR", names, [safe, forSpectrum, styles] (int a)
     {
         if (safe == nullptr || a < 0) return;
+        if (styles && a >= meters::count())
+        {
+            prv::ui::Spectrum::setBarsStyle (a == meters::count());
+            safe->setStatus (a == meters::count() ? "SPECTRUM: BARS WITH PEAKS" : "SPECTRUM: LINE");
+            safe->repaint();
+            return;
+        }
         if (forSpectrum) meters::setSpectrumChoice (a); else meters::setVuChoice (a);
         safe->setStatus ((forSpectrum ? "SPECTRUM: " : "VU METERS: ") + meters::names (forSpectrum)[a]
                          + (forSpectrum ? " - RIGHT-CLICK THE METERS FOR THEIR COLOUR" : " - RIGHT-CLICK THE SPECTRUM FOR ITS COLOUR"));
@@ -2727,6 +2776,9 @@ void PaulaEditor::setSkin (int id)
     st.skin = juce::jlimit (0, prv::ui::Theme::kSkins - 1, id);
     st.darkSkin = prv::ui::Theme::skinIsDark (st.skin);
     prv::ui::Theme::setSkinId ((prv::ui::Theme::SkinId) st.skin);
+    // (MUTATOR / POLAR: the modern layout's minimum, D7; the window grows to it if it was smaller)
+    if (prv::ui::Theme::skin.custom()) setResizeLimits (1280, 800, 8000, 5000);
+    else setResizeLimits (1000, 640, 8000, 5000);
     refreshAll();
     resized();
     repaint();
@@ -2936,7 +2988,7 @@ void PaulaEditor::openBreak()
 
 void PaulaEditor::setScopes (bool on)
 {
-    proc.editorState.scopes = on;
+    (pattern.isModern() ? proc.editorState.modernScopes : proc.editorState.scopes) = on;   // (UI-2: the modern layout has its own)
     pattern.resized();
     pattern.repaint();
     setStatus (on ? "TRACK SCOPES ON (VIEW > TRACK SCOPES)" : "TRACK SCOPES OFF");

@@ -749,6 +749,7 @@ void PaulaProcessor::getStateInformation (juce::MemoryBlock& destData)
     st.setProperty ("skin", e.skin, nullptr);
     st.setProperty ("crt", e.crt, nullptr);
     st.setProperty ("scopes", e.scopes, nullptr);
+    st.setProperty ("modernScopes", e.modernScopes, nullptr);
     st.setProperty ("sidebarFold", e.sidebarFold, nullptr);
     st.setProperty ("sidebarTabs", e.sidebarTabs, nullptr);
     st.setProperty ("showLane", e.showLane, nullptr);
@@ -802,6 +803,7 @@ void PaulaProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (e.darkSkin != prv::ui::Theme::skinIsDark (e.skin)) e.skin = e.darkSkin ? 1 : 0;   // (an older DARK setting wins)
     e.crt = st.getProperty ("crt", false);
     e.scopes = st.getProperty ("scopes", true);
+    e.modernScopes = st.getProperty ("modernScopes", false);
     e.sidebarFold = juce::jlimit (0, 7, (int) st.getProperty ("sidebarFold", 0));
     e.sidebarTabs = st.getProperty ("sidebarTabs", false);
     e.showLane = st.getProperty ("showLane", false);

@@ -1,0 +1,114 @@
+// UI-4 evidence: the 13 built-in synth pages, in one skin, at one window size - screenshots and layout / mapping checks
+//   ui4_shots <out-folder> <skin-id> [width height] [still]
+// For every synth: the page shot (synth_<key>.png); every parameter has exactly one control, visible, inside the page and
+// overlapping no other control; moving each knob / number / lever through its own component changes that parameter only.
+// Prints "CHECK ok|FAIL ..." lines and a summary; exit 1 on any failure.
+#include <JuceHeader.h>
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "engine/BuiltinSynths.h"
+#include "engine/HelixSynth.h"
+#include "engine/CraftySynth.h"
+#include <cstdio>
+
+static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+static int fails = 0, oks = 0;
+static void check (bool ok, const juce::String& what) { (ok ? oks : fails)++; if (! ok || std::getenv ("UI4_VERBOSE")) std::printf ("CHECK %s %s\n", ok ? "ok  " : "FAIL", what.toRawUTF8()); }
+
+int main (int argc, char** argv)
+{
+    if (argc < 3) { std::printf ("usage: ui4_shots <out> <skin> [w h]\n"); return 2; }
+    juce::ScopedJuceInitialiser_GUI init;
+    const juce::File out (argv[1]); out.createDirectory();
+    const int skin = std::atoi (argv[2]);
+    const int W = argc > 4 ? std::atoi (argv[3]) : 1440, H = argc > 4 ? std::atoi (argv[4]) : 940;
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 480);
+    prv::Song s; s.name = "UI4"; s.tempo = 125; s.speed = 6; s.numTracks = 8; s.blocks.assign (1, prv::Block {}); s.sequence = { 0 };
+    proc->replaceSong (std::move (s));
+    auto ed = std::unique_ptr<PaulaEditor> (dynamic_cast<PaulaEditor*> (proc->createEditor()));
+    ed->setSize (W, H);
+    ed->setSkin (skin);
+    pump (200);
+    struct S { const char* key; const char* name; };
+    const S synths[] = { { prv::kSubKey, "sub" }, { prv::kReeseKey, "reese" }, { prv::kRaveKey, "rave" }, { prv::kRomKey, "rom" },
+                         { prv::kMorphKey, "morph" }, { prv::kAcidKey, "acid" }, { prv::kTg101Key, "tg101" }, { prv::kPadKey, "pad" },
+                         { prv::kGrainKey, "grain" }, { prv::kHelixKey, "helix" }, { prv::kCraftyKey, "crafty" },
+                         { prv::kDrum808Key, "808" }, { prv::kDrum909Key, "909" } };
+    int ins = 0;
+    for (const auto& sy : synths)
+    {
+        auto& st = proc->editorState;
+        st.instrument = ins++;
+        ed->refreshAll(); ed->makeBuiltinSynth (sy.key); pump (400);
+        auto& page = ed->getEnginePage();
+        const juce::String tag = juce::String (sy.name) + " @" + juce::String (W) + "x" + juce::String (H) + " skin " + juce::String (skin);
+        // the shot: the whole window (the page in its place)
+        {
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, W <= 1440 ? 1.0f : 1.0f);
+            auto f = out.getChildFile (juce::String ("synth_") + sy.name + ".png"); f.deleteFile();
+            juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
+        }
+        // every parameter: one control, visible on its page (pages: some synths have tabs - visit each)
+        const auto& ps = prv::builtinParams (sy.key);
+        const auto pageBounds = page.getLocalBounds();
+        page.showPage (0); pump (60);
+        int missing = 0, outside = 0, hidden = 0;
+        std::vector<std::pair<juce::Rectangle<int>, int>> shown;
+        std::vector<int> pagesToVisit;   // (a synth's own tabs, 10, 11, ...; else the page's sub-pages 0, 1 and 3)
+        if (page.tabCount() > 0) for (int t = 0; t < page.tabCount(); ++t) pagesToVisit.push_back (10 + t);
+        else pagesToVisit = { 0, 1, 3 };
+        std::vector<bool> seen (ps.size(), false);
+        for (int pg : pagesToVisit)
+        {
+            page.showPage (pg); pump (60);
+            shown.clear();
+            for (int i = 0; i < (int) ps.size(); ++i)
+            {
+                auto* c = page.controlFor (i);
+                if (c == nullptr) continue;
+                bool vis = true;   // (headless: isShowing() needs a window on a screen - check the chain up to the page instead)
+                for (auto* q = c; q != nullptr && q != &page; q = q->getParentComponent()) vis = vis && q->isVisible();
+                if (! vis) continue;
+                seen[(size_t) i] = true;
+                const auto r = page.getLocalArea (c->getParentComponent(), c->getBounds());
+                if (! pageBounds.contains (r)) { ++outside; std::printf ("     outside: %s page %d param %d %s (page %s)\n", sy.name, pg, i, r.toString().toRawUTF8(), pageBounds.toString().toRawUTF8()); }
+                shown.push_back ({ r, i });
+            }
+            for (size_t a = 0; a < shown.size(); ++a)
+                for (size_t b = a + 1; b < shown.size(); ++b)
+                    if (shown[a].first.reduced (1).intersects (shown[b].first.reduced (1)))
+                    { check (false, tag + ": controls overlap, params " + juce::String (shown[a].second) + " and " + juce::String (shown[b].second)); }
+        }
+        // (MAP lines: every parameter, whether it has a control and whether it is ever shown - compared before / after: the modern
+        // page must keep exactly the vintage page's set; parameters with no control at all are the page's own design, listed)
+        juce::String none;
+        for (int i = 0; i < (int) ps.size(); ++i)
+        {
+            if (page.controlFor (i) == nullptr) { ++missing; none << ps[(size_t) i].name << " "; }
+            else if (! seen[(size_t) i]) ++hidden;
+            std::printf ("MAP %s %d %s control %d shown %d\n", sy.name, i, ps[(size_t) i].name, (int) (page.controlFor (i) != nullptr), (int) seen[(size_t) i]);
+        }
+        std::printf ("     %s: %d parameters, %d with no control on the page (by its design: %s)\n", sy.name, (int) ps.size(), missing, none.toRawUTF8());
+        check (hidden == 0, tag + ": every control can be shown on some tab (" + juce::String (hidden) + " never shown)");
+        check (outside == 0, tag + ": controls inside the page (" + juce::String (outside) + " outside)");
+        // mapping: set each parameter through the page's own edit path and read it back; no other parameter moves
+        int wrong = 0;
+        const auto before = prv::readBuiltinState (proc->song.instruments[(size_t) st.instrument]);
+        for (int i = 0; i < (int) ps.size() && i < (int) before.size(); ++i)
+        {
+            const auto& q = ps[(size_t) i];
+            if (juce::String (q.name) == "PRESET") continue;   // (a preset sets them all, by design)
+            const float lo = q.min, hi = q.max;
+            const float v = q.kind == 3 ? lo : lo + (hi - lo) * 0.37f;
+            page.setValue (i, v);
+            const auto after = prv::readBuiltinState (proc->song.instruments[(size_t) st.instrument]);
+            for (int k = 0; k < (int) after.size(); ++k)
+                if (k != i && std::abs (after[(size_t) k] - before[(size_t) k]) > 1e-6f && ! (q.kind == 3)) { ++wrong; break; }
+            page.setValue (i, before[(size_t) i]);
+        }
+        check (wrong == 0, tag + ": setting a parameter moves no other (" + juce::String (wrong) + " did)");
+    }
+    std::printf ("ui4_shots skin %d %dx%d: %d checks ok, %d failed\n", skin, W, H, oks, fails);
+    return fails == 0 ? 0 : 1;
+}

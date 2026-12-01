@@ -268,9 +268,14 @@ target_sources(PaulasRevenge PRIVATE
     Source/History.cpp
     Source/PluginUndo.cpp
     Source/PluginEditor.cpp
+    Source/EditorModern.cpp
     Source/SongFile.cpp
     Source/ui/PixelFont.cpp
     Source/ui/Widgets.cpp
+    Source/ui/modern/ModernTheme.cpp
+    Source/ui/modern/ModernControls.cpp
+    Source/ui/modern/ModernGallery.cpp
+    Source/ui/modern/ModernMainPreview.cpp
     Source/ui/PatternEditor.cpp
     Source/ui/Panels.cpp
     Source/ui/LanePads.cpp
@@ -384,7 +389,8 @@ juce_add_binary_data(PaulasRevengeFonts
     HEADER_NAME PrvFonts.h
     NAMESPACE PrvFonts
     SOURCES Resources/fonts/JetBrainsMono-Bold.ttf Resources/fonts/Inter-SemiBold.ttf Resources/fonts/SpaceGrotesk-Bold.ttf
-            Resources/fonts/BarlowCondensed-SemiBold.ttf Resources/fonts/Nunito-ExtraBold.ttf Resources/fonts/Montserrat-Bold.ttf)
+            Resources/fonts/BarlowCondensed-SemiBold.ttf Resources/fonts/Nunito-ExtraBold.ttf Resources/fonts/Montserrat-Bold.ttf
+            Resources/fonts/Montserrat-Medium.ttf)
 
 target_link_libraries(PaulasRevenge
     PRIVATE

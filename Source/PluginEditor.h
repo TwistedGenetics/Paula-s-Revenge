@@ -1,5 +1,6 @@
 // Paula's Revenge - main window
 #pragma once
+struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 
 #include <JuceHeader.h>
 #include <mutex>
@@ -36,6 +37,7 @@
 
 class PaulaEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     explicit PaulaEditor (PaulaProcessor&);
     ~PaulaEditor() override;
@@ -231,6 +233,33 @@ private:
     PixButton mixerBtn { "MIXER", true };
     PixButton skinBtn { "DARK", true }, specBtn { "SPECTRUM", true }, fx2Btn { "FX2", true }, recAutoBtn { "REC AUTO", true }, grooveBtn { "GROOVE", true }, radioBtn { "RADIO", true }, autoBtn { "AUTOMATION", true }, liveBtn { "LIVE", true };
     PixLabel  statusLabel;
+    // (UI-2) MUTATOR / POLAR: the approved modern layout of this window (docs/gui/accepted/ui1). The keys below are its
+    // own: the command palette, the File menu's exports, the overflow menus and the cursor's track
+    PixButton menuBtn { juce::String::fromUTF8 ("\xe2\x98\xb0") }, saveModBtn { "SAVE MOD" }, renderWavBtn { "RENDER WAV" }, exportSamplesBtn { "EXPORT SAMPLES" };
+    PixButton fileMoreBtn { "MORE" }, viewMoreBtn { "MORE" };
+    NumberBox trkBox { "TRK", 1, 16, 1 };
+    struct ModernRects { juce::Rectangle<float> title, songBox, cpu, sepText, sepVal, volText, volVal, patternPlate; } mr;
+    std::vector<PixButton*> fileOverflow, viewOverflow;   // (the keys that went into MORE at this width)
+    bool modernUi = false;                                // (the last layout was the modern one)
+    int cpuShown = -1;                                    // (the CPU figure as drawn: repaint when it changes)
+    juce::String songShown;                               // (the song's name and unsaved dot as drawn)
+    void initModern();
+    void layoutModernChrome (juce::Rectangle<int>& main);
+    void layoutModernPanels (juce::Rectangle<int>& main, int fold);
+    void paintModern (juce::Graphics&);
+    void paintModernBack (juce::Graphics&);    // (cached: what changes only with the layout)
+    void paintModernPlate (juce::Graphics&);
+    void paintModernFront (juce::Graphics&);   // (the read-outs over it)
+    juce::Image modernBack;
+    juce::String modernBackKey;
+    void tickModern();
+    void setModernKeysBuffered (bool);
+    void showOverflow (PixButton& from, const std::vector<PixButton*>& keys);
+public:
+    static float modernScaleFor (int w, int h, int uiZoom);   // (tests) the modern layout's scale at a window size
+    int cpuPercent() const;                                   // (tests) the CPU read-out: the audio callback's share of its time
+    bool isModernLayout() const { return modernUi; }
+private:
 
     prv::ui::PatternEditor pattern;
     prv::ui::ArrangeLane lane;
@@ -277,7 +306,7 @@ public:
     prv::ui::CommandPalette& getPalette() { return palette; }
     std::vector<prv::ui::PaletteItem> paletteItems();
     std::function<void (std::vector<prv::ui::PaletteItem>&)> addAppCommands;   // the app's menu commands (the standalone app sets it)
-    bool scopesOn() const { return proc.editorState.scopes; }
+    bool scopesOn() const { return pattern.scopesShown(); }
     int  skinId() const { return proc.editorState.skin; }
     bool crtOn() const { return proc.editorState.crt; }
     void showSkinMenu();

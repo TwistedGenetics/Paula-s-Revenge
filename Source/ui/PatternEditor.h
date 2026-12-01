@@ -1,5 +1,6 @@
 // Paula's Revenge - the pattern (block) editor
 #pragma once
+struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
@@ -11,6 +12,7 @@ namespace prv::ui
 {
 class PatternEditor : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     explicit PatternEditor (PaulaProcessor&);
     // a second editor with its own cursor, on one track of a block only (PHRASES: the phrase, written with
@@ -252,8 +254,19 @@ private:
     int   notesSeen[prv::kMaxTracks] {};
     bool  scopeLive = false;                       // (something on a scope: redraw the header each frame)
     float tabH() const;                            // the name / pan part of the header
+    // (UI-2) MUTATOR / POLAR on the main window: the approved layout (UI-1) - the same cells, keys and mouse actions
+public:
+    bool  isModern() const;
+    bool  scopesShown() const;                     // the scopes: their own setting in the modern layout (off at first)
+    juce::Rectangle<float> soloRect (int slot) const;   // (modern) the S key in a track's header
+    juce::Rectangle<float> muteRect (int slot) const;   // (modern) the M key
+    juce::Rectangle<float> pageReadout() const;         // (modern) "1-4 / 8" under BLK: a click shows the next page
+private:
+    float trackLeft (int slot) const;              // where a track's column starts (its divider)
+    int   slotAt (float x) const;
     float scopeH() const;                          // the scopes under it (0 when off)
     void  paintScope (juce::Graphics&, juce::Rectangle<float>, int track);
+    void  paintModernHeader (juce::Graphics&);
 public:
     juce::Rectangle<float> scopeRect (int slot) const;   // (tests use it too)
     float flashOf (int track) const { return flash[track]; }
@@ -274,9 +287,9 @@ private:
     int firstTrack() const;
     float fontPx() const;
     void placeArrows();
-    float arrowsW() const { return Theme::px * 10.0f; }   // the ▲ ● ▼ column at the right
+    float arrowsW() const;            // the ▲ ● ▼ column at the right
     // BIG VIEW: the tab after the 4 tracks shown, to the other 4 ("TRACKS 5-8 >" / "< TRACKS 1-4")
-    bool  halfTabShown() const { return onlyTrack < 0 && visibleTracks() < proc.song.numTracks; }
+    bool  halfTabShown() const { return onlyTrack < 0 && ! isModern() && visibleTracks() < proc.song.numTracks; }
     float halfTabMinW() const { return halfTabShown() ? Theme::px * (PixelFont::kCellW + 4) : 0.0f; }   // one character wide
     float halfTabW() const;           // what's left beside the tracks (at least one character wide)
     PixButton halfBtn { "TRACKS\n5-8\n\x01" };

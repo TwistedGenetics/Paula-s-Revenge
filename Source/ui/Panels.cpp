@@ -6,6 +6,7 @@
 #include "../engine/Slicer.h"
 #include "../engine/BreakTools.h"
 #include "ChoiceBox.h"
+#include "modern/ModernTheme.h"
 
 namespace prv::ui
 {
@@ -22,13 +23,17 @@ juce::Rectangle<float> PixList::thumb() const
     return { t.getX(), y, t.getWidth(), h };
 }
 
+bool PixList::isModern() const { return modernRowH > 0 && modern::appliesTo (*this); }
+float PixList::barWidth() const { return isModern() ? modern::live().s (12) : Theme::px * 9; }
+
 void PixList::paint (juce::Graphics& g)
 {
-    const float px = Theme::px;
+    const bool mod = isModern();
+    const float px = pxText();
     const float rh = rowHeight();
     auto r = getLocalBounds().toFloat();
-    g.setColour (Theme::skin.bg);
-    g.fillRect (r);
+    if (mod) modern::paint::well (g, r, modern::live(), true);
+    else { g.setColour (Theme::skin.bg); g.fillRect (r); }
     const float listW = r.getWidth() - barWidth();
 
     const int n = getNumRows ? getNumRows() : 0;
@@ -56,7 +61,21 @@ void PixList::paint (juce::Graphics& g)
             g.setColour (Theme::skin.hot.withAlpha (0.30f));
             g.fillRect (rr);
         }
-        if (row == selected && Theme::skin.custom())
+        if (row == selected && mod)
+        {
+            // (UI-2) as approved in UI-1: MUTATOR colour A fading to B, POLAR a raised key face; a glowing bar at the left
+            const auto& t = modern::live();
+            if (t.polar()) modern::paint::key (g, rr.reduced (0, t.s (1)), t, {}, false, modern::KeyKind::Normal, {});
+            else
+            {
+                g.setGradientFill (juce::ColourGradient (t.accent.withAlpha (0.22f), rr.getX(), 0, t.second.withAlpha (0.10f), rr.getRight(), 0, false));
+                g.fillRect (rr);
+            }
+            auto bar = rr.withWidth (t.s (3));
+            juce::Path bp; bp.addRectangle (bar); modern::paint::glowFill (g, bp, t.accent, t.s (3), 0.6f);
+            g.setColour (t.accent); g.fillRect (bar);
+        }
+        else if (row == selected && Theme::skin.custom())
         {
             // MUTATOR: colour A fading to colour B, a lit bar at its left; POLAR: a raised key face, a glowing cyan bar
             const auto& K = Theme::skin;
@@ -186,6 +205,19 @@ void PixList::paint (juce::Graphics& g)
         g.fillRect (o.x, y - px * 0.75f, columns > 1 ? columnWidth() : listW, px * 1.5f);
     }
 
+    if (mod)
+    {
+        // (UI-2) a slim scrollbar; its ends still scroll by a row when clicked, as the arrows do
+        const auto& tk = modern::live();
+        auto bar = barArea().reduced (tk.s (3), tk.s (6));
+        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (bar, tk.s (2));
+        if (n > visibleRows())
+        {
+            auto th = thumb().withX (bar.getX()).withWidth (bar.getWidth());
+            g.setColour (tk.dim); g.fillRoundedRectangle (th, tk.s (2));
+        }
+        return;
+    }
     // scrollbar: arrow buttons + track + thumb
     const float t = std::max (1.0f, px * 0.5f);
     for (int dir : { -1, 1 })
@@ -617,7 +649,11 @@ void SequencePanel::refresh()
     list.repaint();
 }
 
-void SequencePanel::paint (juce::Graphics& g) { Theme::panelBox (g, getLocalBounds().toFloat(), "SEQUENCE"); }
+void SequencePanel::paint (juce::Graphics& g)
+{
+    if (modern::appliesTo (*this)) { modern::paint::plate (g, getLocalBounds().toFloat().reduced (modern::live().s (2)), modern::live(), "Sequence"); return; }
+    Theme::panelBox (g, getLocalBounds().toFloat(), "SEQUENCE");
+}
 
 void SequencePanel::combineSelection()
 {
@@ -651,8 +687,74 @@ void SequencePanel::setLoopSelection (bool on)
                                : juce::String ("LOOP SELECTION OFF"));
 }
 
+
+// (UI-2) MUTATOR / POLAR: the panels laid out as approved in UI-1 (docs/gui/accepted/ui1). Geometry in the modern
+// tokens' scale; the plate's content box as the painter draws it.
+static juce::Rectangle<float> modernContent (const juce::Component& c, bool polar)
+{
+    const auto& t = modern::live();
+    auto r = c.getLocalBounds().toFloat().reduced (t.s (2)).reduced (t.s (16), t.s (6));
+    r.removeFromTop (t.s (polar ? 30 : 24) + t.s (8));
+    return r;
+}
+// a list's row: 33 at the approved size; when the room holds a whole number of rows only by closing up, down to 28
+static float modernRowFit (float h, const modern::Tokens& t)
+{
+    const int rows = std::max (2, (int) std::floor (h / t.s (33) + 0.0001f));
+    return std::floor (juce::jlimit (t.s (28), t.s (33), (h - 1.0f) / (float) rows) * 8.0f) / 8.0f;   // (whole rows, never a hair short)
+}
+static void modernKey (PixButton& b, juce::Rectangle<float> r, const juce::String& text = {})
+{
+    b.getProperties().set ("prvModern", true);
+    if (text.isNotEmpty()) b.setButtonText (text);
+    b.setVisible (true);
+    b.setBounds (r.toNearestInt());
+}
+static void popupOf (juce::Component& target, std::vector<std::pair<juce::String, std::function<void()>>> items)
+{
+    juce::PopupMenu m;
+    for (size_t i = 0; i < items.size(); ++i) m.addItem ((int) i + 1, items[i].first);
+    auto shared = std::make_shared<decltype (items)> (std::move (items));
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target), [shared] (int r) { if (r > 0 && (*shared)[(size_t) r - 1].second) (*shared)[(size_t) r - 1].second(); });
+}
+
 void SequencePanel::resized()
 {
+    editMenuBtn.setVisible (false);
+    if (modern::appliesTo (*this))
+    {
+        const auto& t = modern::live();
+        auto S = [&] (float v) { return t.s (v); };
+        auto c = modernContent (*this, t.polar());
+        // SHOW ALL in the title row
+        wholeBtn.getProperties().set ("prvTextH", t.polar() ? 19 : 14);
+        wholeBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (96), S (8), S (96), S (26)).toNearestInt());
+        const float rowH = std::min (S (38), std::max (S (24), (c.getHeight() - S (33) * 2 - S (22)) / 2));
+        auto row2 = c.removeFromBottom (rowH); c.removeFromBottom (S (7));
+        auto row1 = c.removeFromBottom (rowH); c.removeFromBottom (S (6));
+        blockBox.modernLabelW = S (64);
+        blockBox.setBounds (row1.removeFromLeft (S (262)).toNearestInt()); row1.removeFromLeft (S (7));
+        for (auto* b : { &insBtn, &newBtn, &delBtn }) { b->setBounds (row1.removeFromLeft (S (84)).toNearestInt()); row1.removeFromLeft (S (7)); }
+        const std::pair<PixButton*, float> keys2[] = { { &upBtn, 46 }, { &downBtn, 46 }, { &cloneInPlaceBtn, 150 }, { &arrangeBtn, 104 }, { &loopSectBtn, 104 } };
+        for (auto& [b, w] : keys2) { b->setBounds (row2.removeFromLeft (S (w)).toNearestInt()); row2.removeFromLeft (S (5)); }
+        loopSectBtn.getProperties().set ("prvShort", "LOOP SECT");
+        if (editMenuBtn.getParentComponent() == nullptr) addChildComponent (editMenuBtn);
+        editMenuBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);
+        modernKey (editMenuBtn, row2.removeFromLeft (S (82)), juce::String::fromUTF8 ("EDIT \xe2\x96\xbe"));
+        editMenuBtn.onClick = [this]
+        {
+            popupOf (editMenuBtn, { { "CUT", [this] { cutBtn.onClick(); } }, { "COPY", [this] { copyBtn.onClick(); } },
+                                    { "PASTE", [this] { pasteBtn.onClick(); } }, { "DUPLICATE", [this] { dupBtn.onClick(); } },
+                                    { loopSelBtn.getToggleState() ? "LOOP SELECTION: OFF" : "LOOP SELECTION", [this] { loopSelBtn.triggerClick(); } } });
+        };
+        for (auto* b : { &cutBtn, &copyBtn, &pasteBtn, &dupBtn, &loopSelBtn }) b->setVisible (false);
+        list.modernRowH = modernRowFit (c.getHeight(), t); list.modernTextPx = S (1.8f);
+        list.setBounds (c.toNearestInt());
+        layoutList();
+        return;
+    }
+    for (auto* b : { &cutBtn, &copyBtn, &pasteBtn, &dupBtn, &loopSelBtn }) b->setVisible (true);
+    list.modernRowH = -1;
     // four rows of buttons under the list:
     //   BLOCK [-] 000 [+]   ADD  NEW  DEL
     //   [UP] [DOWN]  CUT  COPY  PASTE  ARRANGE
@@ -707,7 +809,7 @@ void SequencePanel::resized()
 
 void SequencePanel::layoutList()
 {
-    const float px = Theme::px;
+    const float px = list.pxText();
     // SHOW ALL: as many columns as the song needs, each wide enough for a row (at least 22 characters)
     {
         const float all = (float) list.getWidth() - px * 9;
@@ -721,7 +823,7 @@ void SequencePanel::layoutList()
     // that takes about half of what's left, the block number (it never changes), then the section label
     {
         const float cell = px * PixelFont::kCellW;
-        const float listW = list.columns > 1 ? list.columnWidth() : (float) list.getWidth() - px * 9;   // (less the scrollbar)
+        const float listW = list.columns > 1 ? list.columnWidth() : (float) list.getWidth() - (list.isModern() ? modern::live().s (12) : px * 9);   // (less the scrollbar)
         list.nameX = px * 8.0f + PixelFont::textWidth ("000  ", px);
         const float rest = listW - list.nameX - PixelFont::textWidth (" 000  ", px);
         const int nameChars = juce::jlimit (5, 18, (int) (rest * 0.55f / cell));
@@ -941,12 +1043,60 @@ void BlockPanel::paint (juce::Graphics& g)
     // the title carries the block's name when it has one and it fits
     const auto nm = juce::String (proc.song.blocks[(size_t) proc.song.safeBlock (proc.editorState.block)].name).toUpperCase().trim();
     juce::String title = "BLOCK";
+    if (modern::appliesTo (*this))
+    {
+        const auto& t = modern::live();
+        const auto tf = t.label (t.polar() ? 24 : 17.5f);
+        if (nm.isNotEmpty() && juce::GlyphArrangement::getStringWidth (tf, "BLOCK: " + nm) < (float) getWidth() * 0.5f) title = "BLOCK: " + nm;
+        modern::paint::plate (g, getLocalBounds().toFloat().reduced (t.s (2)), t, title);
+        // OF and the block count in a well (the retro count label is not shown)
+        auto a = modernCountArea;
+        modern::paint::text (g, t.caps ("OF"), a.removeFromLeft (t.s (34)), t.label (t.polar() ? 23 : 16.5f), t.fieldLabel, juce::Justification::centredLeft);
+        modern::paint::well (g, a, t);
+        modern::paint::text (g, juce::String ((int) proc.song.blocks.size()).paddedLeft ('0', 3), a, t.mono (std::min (26.0f, a.getHeight() / t.scale * 0.72f)), t.text, juce::Justification::centred);
+        return;
+    }
     if (nm.isNotEmpty() && PixelFont::textWidth ("BLOCK: " + nm, Theme::px) < getWidth() - Theme::px * 24 - gridBtn.getWidth() * 2) title = "BLOCK: " + nm;
     Theme::panelBox (g, getLocalBounds().toFloat(), title);
 }
 
 void BlockPanel::resized()
 {
+    moreBtn.setVisible (false);
+    if (modern::appliesTo (*this))
+    {
+        const auto& t = modern::live();
+        auto S = [&] (float v) { return t.s (v); };
+        auto c = modernContent (*this, t.polar());
+        // GRID as a dropdown in the title row
+        gridBtn.getProperties().set ("prvDropdown", true);
+        gridBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (112), S (6), S (112), S (28)).toNearestInt());
+        const float rowH = std::min (S (34), (c.getHeight() - S (7)) / 2);
+        auto row1 = c.removeFromTop (rowH); c.removeFromTop (S (7));
+        current.modernLabelW = S (64);
+        current.setBounds (row1.removeFromLeft (S (290)).toNearestInt()); row1.removeFromLeft (S (12));
+        modernCountArea = row1.removeFromLeft (S (120));
+        countLabel.setVisible (false);
+        auto row2 = c.removeFromTop (rowH);
+        lines.modernLabelW = S (64);
+        lines.setBounds (row2.removeFromLeft (S (220)).toNearestInt()); row2.removeFromLeft (S (6));
+        doubleBtn.getProperties().set ("prvShort", juce::String::fromUTF8 ("\xc3\x97" "2"));
+        halveBtn.getProperties().set ("prvShort", juce::String::fromUTF8 ("\xc2\xbd"));
+        const std::pair<PixButton*, float> keys2[] = { { &doubleBtn, 48 }, { &halveBtn, 48 }, { &newBtn, 62 }, { &cloneBtn, 78 } };
+        for (auto& [b, w] : keys2) { b->setBounds (row2.removeFromLeft (S (w)).toNearestInt()); row2.removeFromLeft (S (5)); }
+        if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
+        modernKey (moreBtn, row2.removeFromLeft (S (82)), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
+        moreBtn.onClick = [this]
+        {
+            popupOf (moreBtn, { { "DELETE BLOCK", [this] { delBtn.onClick(); } }, { "NUM - (SWAP WITH THE BLOCK BEFORE)", [this] { numDownBtn.onClick(); } },
+                                { "NUM + (SWAP WITH THE BLOCK AFTER)", [this] { numUpBtn.onClick(); } } });
+        };
+        for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (false);
+        return;
+    }
+    for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (true);
+    countLabel.setVisible (true);
+    gridBtn.getProperties().remove ("prvDropdown");
     const float px = Theme::px;
     auto r = getLocalBounds().reduced ((int) (px * 2));
     {
@@ -985,6 +1135,47 @@ int WaveView::sampleAt (float x) const
 
 void WaveView::paint (juce::Graphics& g)
 {
+    if (modern::appliesTo (*this))
+    {
+        // (UI-2) a screen well with the sample's own min / max outline in the accent, its rate at the right
+        const auto& t = modern::live();
+        auto r = getLocalBounds().toFloat();
+        modern::paint::well (g, r, t, true);
+        const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
+        auto inner = r.reduced (t.s (6), t.s (4));
+        if (! in.hasData())
+        {
+            modern::paint::text (g, openSample ? "NO SAMPLE - CLICK TO RECORD" : "NO SAMPLE", inner, t.polar() ? t.label (18) : t.label (14), t.dim, juce::Justification::centred);
+            return;
+        }
+        const juce::String rateText = juce::String (juce::roundToInt (in.rate)) + " HZ" + (in.isStereo() ? " ST" : "");
+        const auto rf = t.mono (std::min (19.0f, inner.getHeight() / t.scale * 0.7f));
+        auto rateArea = inner.removeFromRight (juce::GlyphArrangement::getStringWidth (rf, rateText) + t.s (10));
+        const float n = (float) in.data.size();
+        if (in.isLooped())
+        {
+            const float x1 = inner.getX() + inner.getWidth() * in.loopStart / n, x2 = inner.getX() + inner.getWidth() * (in.loopStart + in.loopLength) / n;
+            g.setColour (t.accent.withAlpha (0.08f)); g.fillRect (x1, inner.getY(), x2 - x1, inner.getHeight());
+            g.setColour (t.second); g.fillRect (x1, inner.getY(), t.s (1), inner.getHeight()); g.fillRect (x2 - t.s (1), inner.getY(), t.s (1), inner.getHeight());
+        }
+        const int cols = std::max (2, (int) (inner.getWidth() / t.s (1.5f)));
+        juce::Path p;
+        for (int x = 0; x < cols; ++x)
+        {
+            const int a = (int) ((int64_t) x * (int64_t) in.data.size() / cols);
+            const int b = std::max (a + 1, (int) ((int64_t) (x + 1) * (int64_t) in.data.size() / cols));
+            int lo = 32767, hi = -32768;
+            for (int i = a; i < b && i < (int) in.data.size(); ++i) { lo = std::min (lo, (int) in.data[(size_t) i]); hi = std::max (hi, (int) in.data[(size_t) i]); }
+            const float xx = inner.getX() + inner.getWidth() * (float) x / (float) (cols - 1);
+            p.startNewSubPath (xx, inner.getCentreY() - hi / 32768.0f * inner.getHeight() * 0.48f);
+            p.lineTo (xx, inner.getCentreY() - lo / 32768.0f * inner.getHeight() * 0.48f + t.s (0.5f));
+        }
+        // (one soft underlay, not the full glow: a few hundred strokes - see UI2_REPORT, GUI performance)
+        g.setColour (t.accent.withAlpha (0.22f)); g.strokePath (p, juce::PathStrokeType (t.s (3.0f)));
+        g.setColour (t.accent); g.strokePath (p, juce::PathStrokeType (t.s (1.2f)));
+        modern::paint::text (g, rateText, rateArea, rf, t.text, juce::Justification::centredRight);
+        return;
+    }
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     g.setColour (Theme::skin.bg);
@@ -1287,10 +1478,51 @@ void InstrumentPanel::refresh()
     wave.repaint();
 }
 
-void InstrumentPanel::paint (juce::Graphics& g) { Theme::panelBox (g, getLocalBounds().toFloat(), "INSTRUMENTS"); }
+void InstrumentPanel::paint (juce::Graphics& g)
+{
+    if (modern::appliesTo (*this)) { modern::paint::plate (g, getLocalBounds().toFloat().reduced (modern::live().s (2)), modern::live(), "Instruments"); return; }
+    Theme::panelBox (g, getLocalBounds().toFloat(), "INSTRUMENTS");
+}
 
 void InstrumentPanel::resized()
 {
+    moreBtn.setVisible (false);
+    if (modern::appliesTo (*this))
+    {
+        const auto& t = modern::live();
+        auto S = [&] (float v) { return t.s (v); };
+        auto c = modernContent (*this, t.polar());
+        // bottom up: the waveform (folded away when the list would drop under two rows), the value boxes, the keys
+        const bool showWave = c.getHeight() - S (36 + 6 + 32 + 6 + 32 + 8) >= S (28) * 2 + 2;   // (rows close up to 28 first, as approved)
+        wave.setVisible (showWave);
+        if (showWave) { wave.setBounds (c.removeFromBottom (S (36)).toNearestInt()); c.removeFromBottom (S (6)); }
+        auto r2 = c.removeFromBottom (S (32)); c.removeFromBottom (S (6));
+        auto r1 = c.removeFromBottom (S (32)); c.removeFromBottom (S (8));
+        loopStart.setVisible (false); loopLen.setVisible (false);
+        const std::pair<PixButton*, float> keys1[] = { { &loadBtn, 76 }, { &editBtn, 70 }, { &paramsBtn, 92 }, { &fxBtn, 80 }, { &loopBtn, 80 } };
+        for (auto& [b, w] : keys1) { b->setBounds (r1.removeFromLeft (S (w)).toNearestInt()); r1.removeFromLeft (S (6)); }
+        loopBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
+        editBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);   // (the sample editor, not record)
+        if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
+        modernKey (moreBtn, r1.removeFromLeft (S (96)), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
+        moreBtn.onClick = [this]
+        {
+            popupOf (moreBtn, { { "NAME... (CMD+R)", [this] { nameBtn.onClick(); } }, { "CLEAR", [this] { clearBtn.onClick(); } } });
+        };
+        for (auto* nb : { &vol, &fine, &trans })
+        {
+            nb->modernLabelW = S (nb == &vol ? 44 : nb == &fine ? 52 : 58);
+            nb->setBounds (r2.removeFromLeft (S (180)).toNearestInt()); r2.removeFromLeft (S (6));
+        }
+        list.modernRowH = modernRowFit ((float) c.toNearestInt().getHeight(), t); list.modernTextPx = S (1.8f);
+        list.rowPictureW = S (64);
+        list.setBounds (c.toNearestInt());
+        return;
+    }
+    wave.setVisible (true);
+    list.modernRowH = -1;
+    loopBtn.getProperties().remove ("prvKind");
+    editBtn.getProperties().remove ("prvKind");
     const float px = Theme::px;
     list.rowPictureW = px * 20;
     auto r = getLocalBounds().reduced ((int) (px * 2));
