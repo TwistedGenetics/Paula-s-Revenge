@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/home/claude/Crafty-Synth/tools/gen_cr_font.py", line 15, in <module>
+    import gen_font  # noqa: E402
+    ^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'gen_font'
+
+real	0m0.199s
+user	0m0.159s
+sys	0m0.029s

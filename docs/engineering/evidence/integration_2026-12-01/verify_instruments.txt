@@ -1,0 +1,11 @@
+CHOPPAGE 0.17.5 at 16ec3b0fbc92 (TwistedGenetics/Choppage): 43 files identical, 0 differ
+  PATCHED  third_party/choppage/desktop/ChoppageProcessor.h: Paula's copy differs from upstream by +24 / -2 lines (on purpose: merge by hand)
+  PATCHED  third_party/choppage/desktop/ChoppageProcessor.cpp: Paula's copy differs from upstream by +7 / -1 lines (on purpose: merge by hand)
+HELIX 0.5.5 at 00fa808085d6 (TwistedGenetics/Twisted-Helix): 85 files identical, 0 differ
+  PATCHED  third_party/helix-core/src/TableLibrary.cpp: Paula's copy differs from upstream by +2 / -0 lines (on purpose: merge by hand)
+  PATCHED  third_party/helix-core/include/helix/Halfband.h: Paula's copy differs from upstream by +1 / -1 lines (on purpose: merge by hand)
+  PATCHED  third_party/helix-core/third_party/charosc/dreadbass.h: Paula's copy differs from upstream by +32 / -2 lines (on purpose: merge by hand)
+  PATCHED  third_party/helix-core/third_party/dnfx/dn_fxc.c: Paula's copy differs from upstream by +8 / -661 lines (on purpose: merge by hand)
+  PATCHED  third_party/helix-core/third_party/dnfx/dn_fx.c: Paula's copy differs from upstream by +12 / -23 lines (on purpose: merge by hand)
+CRAFTY 0.25 at ab4ef0b0314f (TwistedGenetics/Crafty-Synth): 26 files identical, 0 differ
+RESULT: every unpatched file is identical to upstream

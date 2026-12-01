@@ -1,0 +1,111 @@
+## CRAFTY ab4ef0b (0.25) host tests, cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, ASan+UBSan on inst/src/wav
+## synth_test
+     wavetables: an imported square's levels peak at 32600, 0 at the limit; factory samples at it: 0
+     the heaviest patch: 368 ns a frame on this PC (the FM-1's budget is ~22,700 ns)
+     reverb ROOM   peak 0.65, 3 s after the note 0.119
+     reverb HALL   peak 0.55, 3 s after the note 0.144
+     reverb HALO   peak 0.57, 3 s after the note 0.130
+     reverb SWELL  peak 0.59, 3 s after the note 0.109
+     reverb ABYSS  peak 0.63, 3 s after the note 0.355
+     reverb DUB    peak 0.48, 3 s after the note 0.278
+     preset  1 INIT SAW    peak 0.46 rms 0.057
+     preset  2 PWM LEAD    peak 0.46 rms 0.104
+     preset  3 SYNC SWEEP  peak 0.57 rms 0.055
+     preset  4 FM BELL     peak 0.30 rms 0.003
+     preset  5 ROUND PAD   peak 0.56 rms 0.014
+     preset  6 WARM BASS   peak 0.39 rms 0.032
+     preset  7 RING BELLS  peak 0.19 rms 0.000
+     preset  8 WEST COAST  peak 0.47 rms 0.001
+     preset  9 SUB BASS    peak 0.58 rms 0.119
+     preset 10 DREAD       peak 0.36 rms 0.090
+     preset 11 DONK        peak 0.47 rms 0.001
+     preset 12 REESE       peak 0.39 rms 0.018
+     preset 13 ROLLER      peak 0.38 rms 0.017
+     preset 14 ACID        peak 0.36 rms 0.079
+     preset 15 FM GROWL    peak 0.36 rms 0.122
+     preset 16 808 BOOM    peak 0.42 rms 0.006
+     preset 17 HOOVER      peak 0.66 rms 0.009
+     preset 18 RAVE STAB   peak 0.25 rms 0.001
+     preset 19 PHRYG STAB  peak 0.29 rms 0.000
+     preset 20 DUB SIREN   peak 0.55 rms 0.047
+     preset 21 NEURO       peak 0.56 rms 0.051
+     preset 22 TECH STAB   peak 0.25 rms 0.000
+     preset 23 WOBBLE      peak 0.47 rms 0.034
+     preset 24 MIN REESE   peak 0.39 rms 0.041
+     preset 25 VOCAL LEAD  peak 0.29 rms 0.001
+     preset 26 FORMANTS    peak 0.33 rms 0.009
+     preset 27 CRUSH LEAD  peak 0.41 rms 0.108
+     preset 28 GLIDE LEAD  peak 0.59 rms 0.058
+     preset 29 PPG SWEEP   peak 0.37 rms 0.008
+     preset 30 SCREAMER    peak 0.36 rms 0.125
+     preset 31 WHISTLE     peak 0.44 rms 0.035
+     preset 32 POLY LEAD   peak 0.51 rms 0.059
+     preset 33 MAJOR STAB  peak 0.32 rms 0.001
+     preset 34 MINOR STAB  peak 0.24 rms 0.001
+     preset 35 MAJ6 KEYS   peak 0.35 rms 0.002
+     preset 36 SUS STAB    peak 0.50 rms 0.001
+     preset 37 FIFTHS      peak 0.58 rms 0.034
+     preset 38 ORGAN       peak 0.82 rms 0.053
+     preset 39 DETROIT     peak 0.32 rms 0.000
+     preset 40 DUB CHORD   peak 0.14 rms 0.000
+     preset 41 DRONE       peak 0.53 rms 0.020
+     preset 42 VOWEL PAD   peak 0.26 rms 0.002
+     preset 43 GLASS DRONE peak 0.34 rms 0.005
+     preset 44 NOISE WIND  peak 0.30 rms 0.004
+     preset 45 SLOW VOWELS peak 0.30 rms 0.002
+     preset 46 DARK SWELL  peak 0.12 rms 0.001
+     preset 47 POLYGONS    peak 0.67 rms 0.031
+     preset 48 SHIMMER     peak 0.34 rms 0.008
+     preset 49 DE-REZ      peak 0.48 rms 0.060
+     preset 50 GLITCH SINE peak 0.50 rms 0.090
+     preset 51 WINDOW AMP  peak 0.48 rms 0.046
+     preset 52 MIN MOD     peak 0.47 rms 0.067
+     preset 53 SINE FOLD   peak 0.48 rms 0.016
+     preset 54 SCRUNCH     peak 0.49 rms 0.030
+     preset 55 LO-FI PHASE peak 0.45 rms 0.005
+     preset 56 WINDOW SYNC peak 0.39 rms 0.014
+     preset 57 ARP PLUCK   peak 0.24 rms 0.001
+     preset 58 PHRYG SEQ   peak 0.45 rms 0.006
+     preset 59 ACID SEQ    peak 0.36 rms 0.019
+     preset 60 OCTAVES     peak 0.35 rms 0.000
+     preset 61 DUB SEQ     peak 0.34 rms 0.001
+     preset 62 TRIPLETS    peak 0.39 rms 0.000
+     preset 63 BLIPS       peak 0.25 rms 0.000
+     preset 64 RAVE SEQ    peak 0.27 rms 0.000
+ok   synth: 0 failure(s)
+## inst_test
+inst: 192640 bytes an instance, 150048 the store
+inst: the sub (sine, -2 OCT under A4): 110.0 Hz, peak 0.44
+inst: the sub (square, -2 OCT under A4): 110.0 Hz, peak 0.31
+inst: mod wheel moves bank 1 from 0 to 40; expression the arp's tempo to 294 BPM
+inst: deferred bank builds and a wavetable file in place of a bank
+inst: arp at 120 BPM from the host: 16 notes in 4 beats, the first in block 0 (6 ticks a step)
+ok   inst
+## src_test
+src  48.0 kHz, tone  1.0 kHz: level +0.00 dB, worst other -113.1 dBc at  4.90 kHz | Hermite -0.00 dB,  -92.0 dBc at  4.90 kHz
+src  48.0 kHz, tone  5.0 kHz: level +0.00 dB, worst other -109.2 dBc at  8.90 kHz | Hermite -0.03 dB,  -47.1 dBc at  8.90 kHz
+src  48.0 kHz, tone 10.0 kHz: level +0.00 dB, worst other -110.6 dBc at 13.90 kHz | Hermite -0.38 dB,  -26.7 dBc at 13.90 kHz
+src  48.0 kHz, tone 15.0 kHz: level -0.00 dB, worst other -107.6 dBc at 18.90 kHz | Hermite -1.65 dB,  -14.3 dBc at 18.90 kHz
+src  48.0 kHz, tone 18.0 kHz: level -0.00 dB, worst other -106.7 dBc at 21.90 kHz | Hermite -3.10 dB,   -8.2 dBc at 21.90 kHz
+src  48.0 kHz, tone 20.0 kHz: level -1.74 dB, worst other  -94.7 dBc at 23.90 kHz | Hermite -4.44 dB,   -3.8 dBc at 23.90 kHz
+src  96.0 kHz, tone  1.0 kHz: level +0.00 dB, worst other -112.6 dBc at 43.10 kHz | Hermite -0.00 dB,  -91.9 dBc at 43.10 kHz
+src  96.0 kHz, tone  5.0 kHz: level +0.00 dB, worst other -109.9 dBc at 39.11 kHz | Hermite -0.03 dB,  -47.8 dBc at 39.11 kHz
+src  96.0 kHz, tone 10.0 kHz: level +0.00 dB, worst other -110.5 dBc at 34.10 kHz | Hermite -0.38 dB,  -26.6 dBc at 34.10 kHz
+src  96.0 kHz, tone 15.0 kHz: level -0.00 dB, worst other -107.3 dBc at 29.10 kHz | Hermite -1.65 dB,  -13.9 dBc at 29.10 kHz
+src  96.0 kHz, tone 18.0 kHz: level -0.00 dB, worst other -106.3 dBc at 26.10 kHz | Hermite -3.10 dB,   -7.8 dBc at 26.10 kHz
+src  96.0 kHz, tone 20.0 kHz: level -1.74 dB, worst other  -95.4 dBc at 24.11 kHz | Hermite -4.44 dB,   -4.5 dBc at 24.11 kHz
+src  32.0 kHz, tone  1.0 kHz: level +0.00 dB, worst other -114.3 dBc at 11.10 kHz | Hermite -0.00 dB,  -92.3 dBc at 11.10 kHz
+src  32.0 kHz, tone  5.0 kHz: level +0.00 dB, worst other -112.0 dBc at  7.10 kHz | Hermite -0.03 dB,  -47.6 dBc at  7.10 kHz
+src  32.0 kHz, tone 10.0 kHz: level +0.00 dB, worst other -121.5 dBc at 15.60 kHz | Hermite -0.38 dB,  -27.0 dBc at  2.10 kHz
+src  44.1 kHz, tone  1.0 kHz: level +0.00 dB, worst other -122.6 dBc at  1.21 kHz | Hermite -0.00 dB, -122.6 dBc at  0.80 kHz
+src  44.1 kHz, tone  5.0 kHz: level +0.00 dB, worst other -124.8 dBc at  5.21 kHz | Hermite +0.00 dB, -124.6 dBc at  5.21 kHz
+src  44.1 kHz, tone 10.0 kHz: level -0.00 dB, worst other -120.7 dBc at  9.80 kHz | Hermite +0.00 dB, -120.6 dBc at 10.20 kHz
+src  44.1 kHz, tone 15.0 kHz: level +0.00 dB, worst other -120.8 dBc at 14.80 kHz | Hermite -0.00 dB, -120.7 dBc at 15.20 kHz
+src  44.1 kHz, tone 18.0 kHz: level +0.00 dB, worst other -121.6 dBc at 18.20 kHz | Hermite -0.00 dB, -121.7 dBc at 17.80 kHz
+src  44.1 kHz, tone 20.0 kHz: level -0.00 dB, worst other -124.8 dBc at 20.21 kHz | Hermite -0.00 dB, -124.9 dBc at 20.20 kHz
+src: an impulse at 48 kHz comes out 34 samples later (latency 34.3)
+ok   src: band-limited to the host's rate (64 taps x 256 phases)
+## wav_test
+random: full depth changes 66.3 values a patch; 113 of 200 took a user bank
+random: 92129 values changed in 2000 patches (46.1 a patch), cutoff moved 1798 times
+ok   wav and random

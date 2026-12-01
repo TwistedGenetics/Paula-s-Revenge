@@ -1,0 +1,223 @@
+WAV variants
+  [PASS] 24-bit WAV loads: plain
+  [PASS] 24-bit WAV loads: WAVE_FORMAT_EXTENSIBLE
+  [PASS] 24-bit WAV loads: odd LIST chunk without its pad byte
+  [PASS] 24-bit WAV loads: odd atem chunk without its pad byte (MPC)
+  [PASS] 24-bit WAV loads: data size 0xFFFFFFFF
+  [PASS] 24-bit WAV loads: data size 0
+  [PASS] 24-bit WAV loads: data before fmt
+  [PASS] 24-bit WAV loads: JUNK + bext + smpl
+
+== Analysis ==
+  [PASS] 2 bars at 170 BPM from its length (170.0)
+  [PASS] BPM hint in the file name (think_break_136 -> 136, 1 bar)
+  [PASS] name says 170: 85-BPM-length loop read as 4 bars at 170
+  [PASS] classifier badges every demo hit (23/23: KKSGKGKKSGOKKGSGKGKSSGH)
+  [PASS] original pattern = slices in order on their 16ths
+
+== Generators ==
+  [PASS] AMOUNT 0 gives back the original order
+  [PASS] AMOUNT 100% rewrites the pattern
+  [PASS] same seed, same pattern
+  [PASS] a locked step survives the dice
+  [PASS] JUNGLE: a kick on the one every roll, a snare backbeat in 40 / 40
+  [PASS] AMEN EDIT: a kick on the one every roll, a snare backbeat in 40 / 40
+  [PASS] ROLLERS: a kick on the one every roll, a snare backbeat in 40 / 40
+  [PASS] BREAKBEAT: a kick on the one every roll, a snare backbeat in 40 / 40
+  [PASS] HALFTIME: a kick on the one every roll, a snare backbeat in 40 / 40
+  [PASS] UK GARAGE: a kick on the one every roll, a snare backbeat in 40 / 40
+  [PASS] HOUSE: a kick on the one every roll, a snare backbeat in 40 / 40
+  [PASS] ELECTRO: a kick on the one every roll, a snare backbeat in 40 / 40
+  [PASS] FX dice scatters events and leaves the one clean (6)
+  [PASS] swap finds another slice with the same badge
+
+== Playback ==
+  [PASS] host playing, no break key pressed: silent (a break plays only when its key triggers it)
+  [PASS] demo break ready in slot 1
+  [PASS] C1 pressed, host playing: the break plays in time (rms 0.344)
+  [PASS] BAR SYNC: bar 2 starts on step 17 (got 17)
+  [PASS] BAR SYNC follows a relocate (step 9)
+  [PASS] C#1 switches to break 2
+  [PASS] host stop: silence
+  [PASS] host stopped, nothing latched: silent
+  [PASS] LATCH: a tap on C1 runs the break on the internal clock
+  [PASS] LATCH: the same key again stops it
+  [PASS] HOLD: plays while held, stops on release
+  [PASS] ONE SHOT: a note starts the pattern; its note-off doesn't stop it
+  [PASS] ONE SHOT: stops at the end of the pattern (32 steps)
+  [PASS] ONE SHOT: the next note plays it again
+  [PASS] break 3 in mute group 2
+  [PASS] same group: break 2 takes over from break 1
+  [PASS] BAR SYNC: break 2 carries on from the same step (4 -> 4)
+  [PASS] different groups: break 2 and break 3 play together
+  [PASS] ... in step with each other
+  [PASS] mute groups are saved with the session
+  [PASS] loading another break into a slot keeps its mute group
+  [PASS] MPC / host stop ends both
+  [PASS] MIDI mode: E2 plays slice 1 on the sample it arrives
+  [PASS] SWING moves the off-beat 16ths
+  [PASS] FIT: REPITCH and KEEP differ at 120 BPM
+
+== FX pads and character ==
+  [PASS] pad STUTTER changes the sound (0.1064)
+  [PASS] pad ROLL changes the sound (0.1238)
+  [PASS] pad REVERSE changes the sound (0.1433)
+  [PASS] pad TAPE STOP changes the sound (0.1532)
+  [PASS] pad HALF-TIME changes the sound (0.1171)
+  [PASS] pad AKAIZE changes the sound (0.1361)
+  [PASS] pad FILT DIVE changes the sound (0.0582)
+  [PASS] pad S950 DROP changes the sound (0.0131)
+  [PASS] AKAIZE held on screen, host playing, STRETCH changes the sound (0.2391)
+  [PASS] AKAIZE held on screen, host playing, IN TIME changes the sound (0.1508)
+  [PASS] AKAIZE held on screen, host stopped, STRETCH changes the sound (0.2399)
+  [PASS] AKAIZE held on screen, host stopped, IN TIME changes the sound (0.1494)
+  [PASS] CYCLE FREQ: linked 41000 / length like the original (800 -> 51), or MANUAL
+  [PASS] AKAIZE pad: CYCLE LENGTH and a MANUAL FREQ change it
+  [PASS] AKAIZE pad keeps its level (overlapping grains scaled)
+  [PASS] slice STRETCH x2: CYCLE LENGTH changes it
+  [PASS] AKAIZE MODE IN TIME at pitch 0 changes the sound (not the dry break): 0.0803
+  [PASS] AKAIZE MODE IN TIME on the pad differs from STRETCH, IN TIME PITCH changes it
+  [PASS] slice STRETCH x2 IN TIME changes the sound: 0.1735
+  [PASS] slice STRETCH x2 IN TIME plays the grains at normal speed
+  [PASS] S950 character differs from CLEAN
+  [PASS] SAMPLE RATE fader at 4 kHz crunches it
+  [PASS] all post FX at once: stable
+  [PASS] HP filter: stable
+  [PASS] FX lane events change the sound
+
+== trig conditions, roll and half-time modes ==
+  [PASS] the conditions: ALWAYS, FILL ... NOT 1ST, 1% .. 99%, 1:2 .. 8:8 (65)
+  [PASS] ALWAYS plays every bar
+  [PASS] 1:2 plays the 1st and 3rd time round only (0.290 0.0000 0.290 0.0000)
+  [PASS] 1ST / NOT 1ST
+  [PASS] FILL plays only with FILL on, NOT FILL without it
+  [PASS] 50% plays some hits (rms 0.199 of 0.290), 1% hardly any (0.0000)
+  [PASS] FX PROB: FILL (off) keeps a step's FX out
+  [PASS] ... the conditions come back
+  [PASS] ROLL MODE: PITCH UP, VEL UP, VEL UP +PITCH, VEL DOWN, VEL DOWN -PITCH, PITCH DOWN all differ
+  [PASS] VEL UP gets louder, VEL DOWN quieter (0.023 -> 0.101, 0.094 -> 0.010)
+  [PASS] HALF-TIME MODE: 1/2, 3/4, 2/3, 1/4, 1/2 TAPE all differ
+
+== CC: slice, pad setting ==
+  [PASS] CC 102 = 18 plays slice 19
+  [PASS] CC 104 = 4 makes ROLL 1/64 for that press (0.934564)
+
+== AKAIZE IN TIME under the FX lane ==
+  [PASS] AKAIZE held through a lane STUTTER comes back in time (1.072943 / 1.002085)
+
+== undo / redo ==
+  [PASS] nothing to undo at the start
+  [PASS] a pattern roll is a step
+  [PASS] undo: the condition goes, the filter stays
+  [PASS] undo: the filter knob goes back
+  [PASS] undo: the pattern roll goes back
+  [PASS] after undo, redo is there (and a settled state doesn't clear it)
+  [PASS] redo: the roll comes back
+  [PASS] undo after a load / a badge change puts it back
+  [PASS] undo straight after an edit takes it back
+  [PASS] and redo brings it back
+
+== Editing, history, state ==
+  [PASS] history back goes back a roll
+  [PASS] history forward comes back
+  [PASS] ORIGINAL plays the break as recorded
+  [PASS] SLICE edits only the selected slice
+  [PASS] ALL edits the whole break
+  [PASS] add a marker
+  [PASS] delete it
+  [PASS] badge override + mute
+  [PASS] set a step's slice (MPC step knob)
+  [PASS] clear pattern
+  [PASS] memory 4 recalled
+  [PASS] restore: pattern + FX lane
+  [PASS] restore: mutes, ALL, badges
+  [PASS] restore: memories
+  [PASS] restored session plays
+  [PASS] G#3+3 (memory 4) recalls on the next poll
+
+== Files, browser, renders ==
+  [PASS] WAV loads and reads 136 BPM from its name
+  [PASS] transient slicer finds the hits (24)
+  [PASS] audition decodes the browsed file
+  [PASS] audition plays with no break running
+  [PASS] an unreadable file stops the audition
+  [PASS] auditionStop: silence
+  [PASS] a missing file says so
+  [PASS] AIFF reads back sample-exact (16-bit)
+  [PASS] browser lists 4 breaks, slowest first (slow_94)
+  [PASS] AKAIZE RENDER runs
+  [PASS] renders to 170 BPM (length x0.800)
+  [PASS] render saved in Renders/ so the project finds it
+  [PASS] render is a 16-bit _akaized.wav, like the original (think_break_136_akaized.wav)
+  [PASS] render: STRETCH 250% by hand
+  [PASS] ... 2.5 x as long (x2.500)
+  [PASS] LOOP BPM set by hand
+  [PASS] render: SYNC 85 -> 170 BPM, PITCH +12, FREQ 700 cps
+  [PASS] ... half the length, now 170 BPM (x0.500)
+  [PASS] a second render gets its own file
+  [PASS] render: AKAIZE MODE IN TIME, PITCH +7
+  [PASS] ... IN TIME keeps the length, the beat (x1.000)
+  [PASS] bounce: one pattern pass (124518 samples)
+
+== Params ==
+  [PASS] table matches the index enum (67)
+  [PASS] ids sit at their indices
+  [PASS] SAMPLE RATE skew: 15 kHz mid-travel
+  [PASS] value text: 10.0 kHz / 35% / ROLLERS
+
+== REX loops ==
+  [PASS] 120Stereo.rx2 decodes
+  [PASS] 120Stereo.rx2: audio in it (peak 0.676397)
+  [PASS] 120Stereo.rx2: ReCycle's slice points (10)
+  [PASS] 120Stereo.rx2: its tempo, 1 bar(s) (120.000000)
+  [PASS] 120Stereo.rx2: listed by the browser
+  [PASS] 120Stereo.rx2: loads with ReCycle's slices and tempo
+  [PASS] 120RexTest.rex decodes
+  [PASS] 120RexTest.rex: audio in it (peak 0.673192)
+  [PASS] 120RexTest.rex: ReCycle's slice points (10)
+  [PASS] 120RexTest.rex: its tempo, 1 bar(s) (79.281493)
+  [PASS] 120RexTest.rex: listed by the browser
+  [PASS] 120RexTest.rex: loads with ReCycle's slices and tempo
+
+== Pad quantise, reset to original ==
+  [PASS] PAD QUANTISE 1/8: an early press waits for the next line (pressed 3.400000, started 4.025004, line 4.000000)
+  [PASS] letting go ends it on the next line
+  [PASS] PAD QUANTISE OFF: the pad acts at once
+  [PASS] PAD QUANTISE 1 BAR: an early press waits for the next line (pressed 6.409887, started 16.031655, line 16.000000)
+  [PASS] letting go ends it on the next line
+  [PASS] dice changed the pattern and the FX lane
+  [PASS] RESET: the break as recorded, FX lane empty
+  [PASS] RESET can be undone
+
+== Snap to hits ==
+  [PASS] rough touches land on the hit, loud or quiet (32 of 32)
+  [PASS] nothing near: the touch stays where it was
+
+== audit: MIDI overflow, stutter timing
+  [PASS] queue fills
+  [PASS] a note-on into a full list is dropped
+  [PASS] a note-off into a full list gets in
+  [PASS] ...in place of the newest note-on, order kept
+  stutter 16 x 1001/16 at rate 0.7: 1431 samples (exact 1430)
+  [PASS] stutter repeats keep exact time (within 2 samples overall: rounding, and the block that ends it)
+
+== audit: the audio and message threads at once (run under TSan)
+  200 edits, 17936 audio blocks, last tempo read 189
+  [PASS] both threads ran
+  [PASS] the audio thread reads a tempo the message thread set
+  [PASS] selectedBpm follows setBreakBpm
+  [PASS] an empty break's tempo reads 0
+
+== audit: ECHO time changes without a click
+  largest second difference: 0.000645578 steady, 0.0014931 as the time changes
+  [PASS] no click when the echo time changes (the read glides)
+
+== audit: a slice reads only its own samples
+  the loudest sample out of a 0.1 slice beside a 10.0 one (plain, stretched x1.6, x0.6): 0.101061
+  [PASS] no leak from the next slice
+
+176 / 176 checks passed
+
+real	0m10.385s
+user	0m2.751s
+sys	0m0.032s

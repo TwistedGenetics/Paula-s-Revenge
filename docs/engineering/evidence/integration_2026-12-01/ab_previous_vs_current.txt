@@ -1,0 +1,7 @@
+# A/B: abprev (CRAFTY 0.21, CHOPPAGE 0.17.2, else as engineering-audit) vs held/ref (CRAFTY 0.25, CHOPPAGE 0.17.5)
+CRAFTY: 64 factory presets (3-note chord, 48 kHz): 64 bit-identical
+CHOPPAGE: the demo break (HOLD) then 16 slice notes, 266240 samples at 48 kHz: max difference 0.0003708 (-68.6 dBFS), 110 samples differ (0.041 %), rms of the difference 1.76e-06 against the signal's 0.307
+CHOPPAGE state: 3736 / 3736 bytes; 1 byte(s) differ at [71]: b'rsion="0.17.2" ' / b'rsion="0.17.5" '
+# cross-loading states
+0.17.2 state into 0.17.5: loaded 3736 bytes: slot 0 READY, slice 1 field 1 = 0.700; saved again: 3736 bytes
+0.17.5 state into 0.17.2: loaded 3736 bytes: slot 0 READY, slice 1 field 1 = 0.700; saved again: 3736 bytes
