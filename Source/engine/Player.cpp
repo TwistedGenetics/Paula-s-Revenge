@@ -2033,6 +2033,7 @@ void Player::alignInstruments (int nt)
     // instrument moves to the track of its latest note, and its first note would be late otherwise). The mixer then
     // lines the tracks' own inserts up from there.
     int late = 0;
+    int over = 0, overWorst = 0;   // (PR-AUD-008: a synth or an instrument's inserts later than an instrument can be delayed)
     for (int ins = 0; ins < kMaxInstruments; ++ins)
     {
         instLate[ins] = 0;
@@ -2041,12 +2042,21 @@ void Player::alignInstruments (int nt)
         auto* s = rack.at (ins);
         const bool synth = s != nullptr && ! in.isMidiOut() && instrumentIsOn (ins);
         if (! synth && ! instChain[ins]) continue;
-        int l = synth ? std::clamp (s->latency(), 0, MixerEngine::kMaxSlotDelay) : 0;
-        if (instChain[ins] && ! skipInstrumentFx) l += mixerEngine.instrumentLatency (song->mixer, ins);
+        const int said = synth ? std::max (0, s->latency()) : 0;
+        int l = std::min (said, MixerEngine::kMaxSlotDelay);
+        if (instChain[ins] && ! skipInstrumentFx)
+        {
+            l += mixerEngine.instrumentLatency (song->mixer, ins);
+            for (int k = 0; k < kInserts && ins < kMixInstruments; ++k)
+                if (const int r = mixerEngine.slotLatencyReported (instrumentSlot (ins, k)); r > MixerEngine::kMaxSlotDelay) { ++over; overWorst = std::max (overWorst, r); }
+        }
+        if (said > MixerEngine::kMaxSlotDelay || l > MixerEngine::kMaxSlotDelay) { ++over; overWorst = std::max ({ overWorst, said, l }); }
         instLate[ins] = std::min (l, MixerEngine::kMaxSlotDelay);
         late = std::max (late, instLate[ins]);
     }
     (void) nt;
+    mixerEngine.instOverLimit.store (over, std::memory_order_relaxed);
+    mixerEngine.instOverWorst.store (overWorst, std::memory_order_relaxed);
     for (int t = 0; t < kMaxTracks; ++t) { sampleDelay[t] = late; mixerEngine.setInputLatency (t, late); }
     for (int ins = 0; ins < kMaxInstruments; ++ins) instPad[ins] = late - instLate[ins];
 }

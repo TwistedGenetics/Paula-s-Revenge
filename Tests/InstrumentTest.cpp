@@ -163,7 +163,7 @@ static void craftyTests()
         double worst = 0; for (int k = 0; k < n; ++k) worst = std::max (worst, maxDiff (alone[(size_t) k], together[(size_t) k]));
         check (worst == 0.0, "C1", fmt ("8 simultaneous instances (8 presets) equal each played alone: largest difference %.3g", worst));
     }
-    // C2: instances created, played and destroyed on 8 threads at once, each building its own banks (presets chosen at
+    // C2 (PR-SW-007): instances created, played and destroyed on 8 threads at once, each building its own banks (presets chosen at
     // random), every render compared with its single-threaded reference: bit-exact. (Under TSan: no data race reports.)
     {
         const int threads = 8, rounds = 12;
@@ -477,7 +477,7 @@ static void choppageTests()
         const float tail = c.silence (lastBlocks);
         check (tail < 1.0e-4f, "P2b", fmt ("a block of 2102 events ending in the break key's release (list holds 2048): %.2g in the last 0.5 s", tail));
     }
-    // P3: the sample replaced, cleared and reloaded from another thread while the audio thread plays it (Choppage 0.17.4,
+    // P3 (PR-AUD-034): the sample replaced, cleared and reloaded from another thread while the audio thread plays it (Choppage 0.17.4,
     // 27de5ff). Pass: no crash, every sample finite. (Run under ASan and TSan for the memory-safety half of the claim.)
     {
         Chop c; c.demo(); c.demo (1);

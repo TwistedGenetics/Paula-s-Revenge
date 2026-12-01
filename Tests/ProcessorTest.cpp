@@ -8,6 +8,7 @@
 #include "../Source/RadioHost.h"
 #include "../Source/SongFile.h"
 #include "../Source/Autosave.h"
+#include "../Source/Diagnostics.h"
 #include "../Source/engine/BuiltinSynths.h"
 #include <cstdlib>
 #include <atomic>
@@ -350,6 +351,52 @@ int main()
         CHECK (edits > 10 && blocks.load() > 10 && packed.load() > 0);
     }
 
+    std::printf ("== PR-AUD-018: replacing the project doesn't keep the audio waiting while the undo history is freed\n");
+    {
+        // a large history (instrument steps of a 1.5 M-sample instrument and block steps), then a new song loaded while the
+        // audio thread runs; the audio thread's longest wait for the lock (DIAGNOSTICS, measured in processBlock) is compared
+        // with a control that frees the same history inside the lock (what replaceSong did before the correction)
+        auto fill = [&]
+        {
+            proc->withLock ([&] { auto& in = proc->song.instruments[2]; in.clear(); in.name = "BIG"; in.data.assign (1500000, 100); });
+            for (int i = 0; i < 100; ++i)
+            {
+                proc->history.instrument (2, "BIG " + juce::String (i));
+                proc->withLock ([&] { proc->song.instruments[2].data[(size_t) i] = (int16_t) i; });   // (a different step each time)
+                proc->history.block (0, "B " + juce::String (i));
+            }
+        };
+        auto runWith = [&] (std::function<void()> action)
+        {
+            std::atomic<bool> stop { false };
+            std::thread audio ([&]
+            {
+                juce::AudioBuffer<float> buf (2, 128); juce::MidiBuffer midi;
+                while (! stop.load()) { buf.clear(); proc->processBlock (buf, midi); }
+            });
+            std::this_thread::sleep_for (std::chrono::milliseconds (50));
+            prv::Diagnostics::get().resetCounts();
+            const auto t0 = std::chrono::steady_clock::now();
+            action();
+            const double actionMs = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+            std::this_thread::sleep_for (std::chrono::milliseconds (50));
+            stop = true; audio.join();
+            return std::make_pair (prv::Diagnostics::get().counts().maxLockMs, actionMs);
+        };
+        fill();
+        const int steps = proc->history.size();
+        const auto [controlWait, controlMs] = runWith ([&] { proc->withLock ([&] { proc->history.clear(); }); });   // (the old order)
+        fill();
+        const auto [wait, loadMs] = runWith ([&] { prv::Song fresh; proc->replaceSong (std::move (fresh)); });
+        std::printf ("     history of %d steps: freed inside the lock (control) -> the audio waited up to %.3f ms (action %.1f ms);\n"
+                     "     replaceSong -> the audio waited up to %.3f ms (load %.1f ms); history after the load: %d steps\n",
+                     steps, controlWait, controlMs, wait, loadMs, proc->history.size());
+        CHECK (proc->history.size() == 0);
+        // the load's own locked section (swap, mixer and synth changes) is small: the wait must be under a fifth of the
+        // control's when the control is measurable (> 1 ms), and under 2 ms in any case (a 128-sample block at 48 kHz is 2.67 ms)
+        CHECK (wait < 2.0 && (controlWait < 1.0 || wait < controlWait * 0.2));
+    }
+
     std::printf ("== PR-AUD-009: a hosted plug-in instrument's MIDI: no allocation, no stuck notes\n");
     {
         prv::PluginHost host;
@@ -523,6 +570,8 @@ int main()
         ph.chunkTransport (6.5, 120.0, false, 48000.0);
         CHECK (! ph.getPosition()->getIsPlaying());
     }
+    // (evidence for NEW-001 settings copies, NEW-008 modulation tables from the first block, NEW-009 SysEx input, with
+    //  PR-AUD-002 / -010: every built-in synth and effect, counted from block 0 - no allocation, free or mutex)
     std::printf ("== RT-SWEEP: a full song through processBlock - every built-in synth, every built-in effect, live MIDI,\n"
                  "   transport jumps, block sizes 1..2048, NaN / Inf input: no allocation, no free, no mutex, finite output\n");
     {
@@ -712,6 +761,7 @@ int main()
         CHECK (nanBlocks > 0 && afterNaN > 1.0);   // (still making sound after the poisoned blocks)
         proc->withLock ([&] { proc->player.stop(); });
     }
+    // (NEW-010)
     std::printf ("== RT-003: a note-off placed past the end of an oversized block still ends the note\n");
     {
         // (the RT sweep's song is loaded: instrument 1 is SUB, which sounds for as long as the key is held and stops

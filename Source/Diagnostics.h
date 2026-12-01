@@ -33,6 +33,7 @@ public:
     std::function<juce::String()> describeAudio;              // the device, its rate and buffer
     std::function<juce::String()> describeSong;               // what the song holds (samples, plug-ins)
     std::function<juce::String()> describeRadio;              // the radio, if it's playing
+    std::function<juce::String()> latencyWarning;             // (PR-AUD-008) "" or what delay compensation had to clamp
 
     juce::File logFile() const;
     juce::File folder() const;
@@ -68,7 +69,7 @@ private:
     mutable std::mutex holderLock;
     int64_t stalls = 0, xrunsSeen = -1, xrunsTotal = 0;
     double lastTick = 0, lastSummary = 0, doingSince = 0;
-    juce::String doing;
+    juce::String doing, latencyShown;
     juce::StringArray recent;                                 // the last lines (for the report)
     juce::CriticalSection cs;
     int64_t summaryBlocks = 0, summaryOverruns = 0;

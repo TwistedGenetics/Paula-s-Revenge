@@ -1645,6 +1645,57 @@ namespace
     }
 }
 
+// (PR-AUD-008) a plug-in later than delay compensation can follow is still clamped (the audio path is unchanged) but now
+// counted and reported, at the limit, one over it and far over it; on a track insert, a return, and as a synth
+static void testLatencyOverLimit()
+{
+    std::printf ("\n== audit: plug-in latency over what delay compensation can follow is reported (PR-AUD-008)\n");
+    struct SaysFx : Effect   // (says it is late; does nothing: the count, not the audio, is under test)
+    {
+        int lat; explicit SaysFx (int l) : lat (l) {}
+        void prepare (double) override {} void reset() override {}
+        void process (float*, float*, int, const float*, double) override {}
+        int latency() const override { return lat; }
+    };
+    const int limit = MixerEngine::kMaxSlotDelay;
+    for (int said : { limit, limit + 1, 20000 })
+        for (int where = 0; where < 2; ++where)
+        {
+            MixerEngine mx; mx.prepare (48000);
+            MixerSettings m;
+            for (auto& r : m.ret) for (auto& x : r.inserts) x.type = FxType::None;
+            auto& sl = where == 0 ? m.ch[0].inserts[0] : m.ret[0].inserts[0];
+            sl.type = FxType::Plugin; sl.pluginKey = "says"; sl.pluginName = "SAYS";
+            mx.pluginFactory = [said] (int, const FxSlot&, double) { return std::make_unique<SaysFx> (said); };
+            mx.syncEffectsNow (m);
+            std::vector<float> a (512, 0.0f), b (512, 0.0f), oL (512), oR (512);
+            float* tl[1] = { a.data() }; float* tr[1] = { b.data() };
+            mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 512, 120);
+            const bool over = said > limit;
+            std::printf ("  %s says %d: counted %d, worst %d, compensation %d\n", where == 0 ? "track insert" : "return insert", said,
+                         mx.latencyOverLimit(), mx.latencyOverLimitWorst(), mx.slotLatency (where == 0 ? trackSlot (0, 0) : returnSlot (0, 0)));
+            CHECK (mx.latencyOverLimit() == (over ? 1 : 0) && mx.latencyOverLimitWorst() == (over ? said : 0));
+            CHECK (mx.slotLatency (where == 0 ? trackSlot (0, 0) : returnSlot (0, 0)) == std::min (said, limit));   // (still clamped)
+            CHECK (latencyWarningText (mx.latencyOverLimit(), mx.latencyOverLimitWorst(), 48000).empty() == ! over);
+        }
+    // a synth (instrument) later than the limit, through the Player
+    {
+        Song song; song.numTracks = 1;
+        auto& in = song.instruments[0]; in.plugin = true; in.pluginKey = "late"; in.pluginName = "LATE";
+        song.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
+        std::vector<Ev> log; long long clock = 0;
+        Player p; p.setSampleRate (48000); p.setSong (&song);
+        p.synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<LateSynth> (&log, &clock, 30000); };
+        p.synths().syncNow (song, 48000);
+        p.playBlock (0);
+        std::vector<float> L (512), R (512);
+        for (int i = 0; i < 4; ++i) p.render (L.data(), R.data(), 512);
+        std::printf ("  a synth saying 30000: counted %d, worst %d -> \"%s\"\n", p.latencyOverLimit(), p.latencyOverLimitWorst(),
+                     latencyWarningText (p.latencyOverLimit(), p.latencyOverLimitWorst(), 48000).c_str());
+        CHECK (p.latencyOverLimit() >= 1 && p.latencyOverLimitWorst() == 30000);
+    }
+}
+
 static void testLatency()
 {
     // ---- tracks line up with the slowest one; a bypassed plug-in keeps its delay; sends too
@@ -6202,6 +6253,7 @@ static void testMorphDeep()
 }
 
 // (v0.84) GRANULAR, deeper: presets, every window, the scale, shimmer, synced S&H, echo - finite and in range
+// (NEW-006: the peak >= 0.01 check is what caught GRANULAR falling silent in the -O1 sanitizer builds)
 static void testGrainDeep()
 {
     std::printf ("\n== GRANULAR (v0.84: DEEPER)\n");
@@ -8412,7 +8464,7 @@ int main()
         }
         return exportFailures ? 1 : 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();

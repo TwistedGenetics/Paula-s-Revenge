@@ -296,13 +296,16 @@ def gate(lab_bin, d):
     fails = []
     for r in load_json(d, "rt.json"):
         if r["alloc_steady"] != 0: fails.append(f"PR-AUD-010: {r['kind']} {r['name']} allocates in steady state ({r['alloc_steady']})")
+        # (PR-AUD-007 lazy FIR taps, PR-AUD-029 granular / chord tables, NEW-008: nothing built on first use on the audio thread)
+        if r["alloc_first_blocks"] != 0: fails.append(f"PR-AUD-007 / PR-AUD-029: {r['kind']} {r['name']} allocates in its first blocks ({r['alloc_first_blocks']})")
         if r["alloc_param_edit"] != 0: fails.append(f"NEW-001: {r['kind']} {r['name']} allocates on a settings change ({r['alloc_param_edit']})")
         if r.get("free_automation", 0) != 0: fails.append(f"PR-AUD-027: {r['kind']} {r['name']} frees memory when automated ({r['free_automation']})")
+        # (NEW-004: no retired Helix table freed on the audio thread - collectGarbage no longer called from HelixSynth)
         if r.get("alloc_automation", 0) != 0: fails.append(f"PR-AUD-027: {r['kind']} {r['name']} allocates when automated ({r['alloc_automation']})")
     ev = load_json(d, "events.json")
     ctrl = {r["synth"]: r["peak_after_4s"] for r in ev if r["events_each_way"] == 64}
     for r in ev:
-        if r["allocations_in_dense_block"] != 0: fails.append(f"PR-AUD-010: {r['synth']} allocates in a dense block ({r['allocations_in_dense_block']})")
+        if r["allocations_in_dense_block"] != 0: fails.append(f"PR-AUD-010 / PR-AUD-006 (allocation-free stable sort): {r['synth']} allocates in a dense block ({r['allocations_in_dense_block']})")
         if r["peak_after_4s"] > max(1e-4, 10 * ctrl.get(r["synth"], 0.0)): fails.append(f"PR-AUD-010: {r['synth']} stuck notes after {r['events_each_way']} events")
     for r in load_json(d, "blocks.json"):
         if r["max_abs_diff_vs_512"] != 0: fails.append(f"block consistency: {r['synth']} block {r['block']} differs by {r['max_abs_diff_vs_512']}")

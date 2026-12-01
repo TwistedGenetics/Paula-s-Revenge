@@ -93,6 +93,14 @@ for r in issues:
             if not fn.endswith(".cpp"): continue
             for k, line in enumerate(open(os.path.join(ROOT, "Tests", fn), encoding="utf-8", errors="replace"), 1):
                 if p.search(line): ts.append(f"{fn}:{k}"); break
+    # (the DSP lab's gate - ctest lab.gate - names what each of its checks holds)
+    if not ts:
+        for k, line in enumerate(open(os.path.join(ROOT, "tools", "dsplab", "dsplab.py"), encoding="utf-8"), 1):
+            if p.search(line): ts.append(f"tools/dsplab/dsplab.py:{k} (ctest lab.gate)"); break
+    # (upstream's own tests built against Paula's instrument copies: tools/run_upstream_instrument_tests.sh)
+    if not ts:
+        for k, line in enumerate(open(os.path.join(ROOT, "tools", "run_upstream_instrument_tests.sh"), encoding="utf-8"), 1):
+            if line.startswith("#") and p.search(line): ts.append(f"tools/run_upstream_instrument_tests.sh:{k} (upstream tests on Paula's copy)"); break
     # (test functions the Fix line names)
     for name in re.findall(r"\b(test[A-Z]\w+)", r.get("fix") or ""):
         for fn, lst in tests.items():

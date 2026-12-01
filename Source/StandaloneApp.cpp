@@ -221,6 +221,12 @@ public:
                        + juce::String (mb, 1) + " MB), " + juce::String (plugs) + " plug-in instruments, " + juce::String (fx) + " plug-in effects, "
                        + juce::String (proc->song.tempo) + " BPM";
             };
+            d.latencyWarning = [this]
+            {
+                auto* proc = holder != nullptr ? dynamic_cast<PaulaProcessor*> (holder->processor.get()) : nullptr;
+                if (proc == nullptr) return juce::String();
+                return juce::String (prv::latencyWarningText (proc->player.latencyOverLimit(), proc->player.latencyOverLimitWorst(), proc->getSampleRate()));
+            };
             d.describeRadio = [this]
             {
                 auto* proc = holder != nullptr ? dynamic_cast<PaulaProcessor*> (holder->processor.get()) : nullptr;

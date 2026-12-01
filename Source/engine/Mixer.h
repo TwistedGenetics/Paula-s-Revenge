@@ -1,5 +1,7 @@
 // Paula's Revenge - the mixer: per-track EQ, inserts, sends, returns, master (plain C++)
 #pragma once
+#include <cstdio>
+#include <string>
 
 #include "MixerTypes.h"
 #include "Effects.h"
@@ -95,7 +97,12 @@ public:
     static constexpr int kMaxTrackDelay = 65535, kMaxSlotDelay = 16383;
     void setInputLatency (int track, int samples) { if (track >= 0 && track < kMixTracks) inputLat[track] = std::max (0, samples); }
     void setExtraDelay (int samples) { extraDelay = std::clamp (samples, 0, kMaxTrackDelay / 2); }
-    int  slotLatency (int slot) const;                          // the effect's latency (0 = none / empty)
+    int  slotLatency (int slot) const;                          // the effect's latency (0 = none / empty), at most kMaxSlotDelay
+    int  slotLatencyReported (int slot) const;                  // (PR-AUD-008) what the effect says, before that limit
+    // (PR-AUD-008) effects in use this block whose latency was over what compensation can delay (kMaxSlotDelay a slot,
+    // kMaxTrackDelay a track): how many, and the largest latency reported. Read on any thread (atomics)
+    int  latencyOverLimit() const { return uiOverLimit.load (std::memory_order_relaxed); }   // (latencyWarningText says it)
+    int  latencyOverLimitWorst() const { return uiOverLimitWorst.load (std::memory_order_relaxed); }
     int  trackLatency (int t) const { return t >= 0 && t < kMixTracks ? uiTrackLat[t].load (std::memory_order_relaxed) : 0; }
     int  totalLatency() const { return uiTotalLat.load (std::memory_order_relaxed); }   // everything, return and master included
     // (PR-AUD-025) where the stems come out relative to the master: a track waits for the slowest return and the
@@ -129,10 +136,24 @@ private:
     int inputLat[kMixTracks] {};
     int extraDelay = 0;
     std::atomic<int> uiTrackLat[kMixTracks] {}, uiTotalLat { 0 }, uiReturnLat { 0 }, uiMasterLat { 0 };
+    std::atomic<int> uiOverLimit { 0 }, uiOverLimitWorst { 0 };   // (PR-AUD-008)
+public:
+    std::atomic<int> instOverLimit { 0 }, instOverWorst { 0 };     // (PR-AUD-008: the Player's instrument chains and synths)
+private:
 public:
     std::atomic<uint32_t> nonFiniteEvents { 0 };   // (NEW-003) blocks where NaN / Inf was caught and an effect reset (diagnostics, tests)
 private:
     bool slotReady (const FxSlot&, int slot) const;
     void runInserts (const FxSlot* slots, int firstSlot, float* L, float* R, int n, double bpm);
 };
+// (PR-AUD-008) what Diagnostics logs when delay compensation clamps: "" when nothing does
+inline std::string latencyWarningText (int count, int worst, double sampleRate)
+{
+    if (count <= 0) return {};
+    const double ms = sampleRate > 0 ? worst * 1000.0 / sampleRate : 0.0;
+    char b[256];
+    std::snprintf (b, sizeof b, "LATENCY: %d PLUG-IN%s OR TRACK%s LATER THAN DELAY COMPENSATION CAN FOLLOW (%d SAMPLES, %.0f MS; THE LIMIT IS %d A SLOT): "
+                   "THOSE TRACKS ARE OUT OF TIME BY THE DIFFERENCE", count, count == 1 ? "" : "S", count == 1 ? "" : "S", worst, ms, MixerEngine::kMaxSlotDelay);
+    return b;
+}
 } // namespace prv

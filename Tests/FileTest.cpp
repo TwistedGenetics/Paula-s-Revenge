@@ -366,6 +366,7 @@ int main()
         CHECK (bad == 0);
     }
 
+    // (NEW-015: every field damaged, not only the audited ones)
     std::printf ("== CRASH-001: damaged song files (random bytes changed, cut short, bytes added) never crash the reader\n");
     {
         const auto raw = unpack (writeSong (goldenSong()));

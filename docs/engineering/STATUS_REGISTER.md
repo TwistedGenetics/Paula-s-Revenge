@@ -6,8 +6,8 @@ Original audit items: **121**. Found while checking: **18** (NEW-001..NEW-017). 
 
 | Class | Meaning | Items |
 |---|---|---|
-| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 59 |
-| **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 10 |
+| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 60 |
+| **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 9 |
 | **Further investigation** | Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is. | 14 |
 | **Needs independent DSP-Lab measurement** | Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No change on this branch until then; the three HELD changes wait on engineering/dsp-held. | 45 |
 | **Intentional DSP character to preserve** | Behaviour that is the instrument's sound or design: documented, not to be 'fixed'. | 9 |
@@ -22,7 +22,7 @@ Original audit items: **121**. Found while checking: **18** (NEW-001..NEW-017). 
 - **CHOPPAGE**: its slice playback, distortion and interpolation (PR-DSP-032/033) wait for DSP-Lab; nothing changed here.
 - **The vintage effects' character**: DUB feedback above unity, BBD model, Akaizer integer maths, MULTITAP mono input (class below).
 
-## Confirmed and corrected (59)
+## Confirmed and corrected (60)
 
 Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner.
 
@@ -33,6 +33,7 @@ Fixed on engineering-audit with a regression test and evidence (the Fix line of 
 | [PR-AUD-005](ISSUE_REGISTER.md#pr-aud-005) | Acid held-note storage | M | CONFIRMED |  |
 | [PR-AUD-006](ISSUE_REGISTER.md#pr-aud-006) | Acid stable sort | H | CONFIRMED |  |
 | [PR-AUD-007](ISSUE_REGISTER.md#pr-aud-007) | Lazy FIR initialization | M | PARTIAL |  |
+| [PR-AUD-008](ISSUE_REGISTER.md#pr-aud-008) | Latency clamping | M | CONFIRMED |  |
 | [PR-AUD-009](ISSUE_REGISTER.md#pr-aud-009) | External MIDI buffer growth | M | CONFIRMED |  |
 | [PR-AUD-010](ISSUE_REGISTER.md#pr-aud-010) | Shared MIDI infrastructure | H | CONFIRMED |  |
 | [PR-AUD-012](ISSUE_REGISTER.md#pr-aud-012) | PhatCrusher latency reporting | H | CONFIRMED |  |
@@ -88,14 +89,13 @@ Fixed on engineering-audit with a regression test and evidence (the Fix line of 
 | [NEW-017](ISSUE_REGISTER.md#new-017) | A damaged loop (start + length past 2^31) was accepted as a loop | M | CONFIRMED |  |
 | [NEW-018](ISSUE_REGISTER.md#new-018) | CRAFTY's arpeggiator / sequencer depended on the host's block size (a regression of the PR-AUD-026 fix) | M | CONFIRMED | **DSP**: CRAFTY arp / sequencer step timing (within 4 frames; block-size independent) - arp presets differ from main in timing only |
 
-## Confirmed but outstanding (10)
+## Confirmed but outstanding (9)
 
 True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given.
 
 | ID | Title | Pri | Was | Note |
 |---|---|---|---|---|
 | [PR-AUD-001](ISSUE_REGISTER.md#pr-aud-001) | Blocking audio callback spinlock | H | CONFIRMED | 1: the long lock holders are gone (QA-002 measures every hold); what is left is field data from the hold report and, if any holder still shows, moving it out. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). |
-| [PR-AUD-008](ISSUE_REGISTER.md#pr-aud-008) | Latency clamping | M | CONFIRMED | 2: report a clamped plug-in latency (> 16383 samples) in diagnostics / the mixer instead of misaligning silently; no audio change. |
 | [PR-DSP-021](ISSUE_REGISTER.md#pr-dsp-021) | Block-dependent meter decay | M | CONFIRMED | 3: LOW-END CHECK meter decays per block, so its speed depends on block size; display only (no audio). |
 | [NEW-014](ISSUE_REGISTER.md#new-014) | No frozen song files guard backwards compatibility | M | CONFIRMED | 4: v37 frozen now; files written by earlier releases still to be made and frozen. |
 | [PR-DSP-022](ISSUE_REGISTER.md#pr-dsp-022) | True-peak and loudness metering | L | CONFIRMED | 5: true-peak / loudness metering is a feature, not a fault: needs separate authorisation. |

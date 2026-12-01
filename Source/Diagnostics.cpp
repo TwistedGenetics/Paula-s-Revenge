@@ -119,6 +119,12 @@ void Diagnostics::tick()
     }
     lastTick = now;
     if (doing.isNotEmpty() && now - doingSince > 10000) doing.clear();
+    // (PR-AUD-008) a plug-in later than delay compensation can follow: said once when it starts (and when it ends)
+    if (latencyWarning)
+    {
+        const auto w = latencyWarning();
+        if (w != latencyShown) { write (w.isNotEmpty() ? w : juce::String ("LATENCY: EVERYTHING WITHIN WHAT DELAY COMPENSATION CAN FOLLOW AGAIN")); latencyShown = w; }
+    }
 
     // slow audio blocks
     int shown = 0, more = 0;
@@ -179,6 +185,7 @@ juce::String Diagnostics::report()
       << "Memory:   " << juce::SystemStats::getMemorySizeInMegabytes() << " MB\n";
     if (describeAudio) r << "Audio:    " << describeAudio() << "\n";
     if (describeSong)  r << "Song:     " << describeSong() << "\n";
+    if (latencyWarning && latencyWarning().isNotEmpty()) r << "Latency:  " << latencyWarning() << "\n";
     if (describeRadio) r << "Radio:    " << describeRadio() << "\n";
     const auto c = counts();
     r << "\nTHIS SESSION\n"

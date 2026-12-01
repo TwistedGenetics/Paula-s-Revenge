@@ -14,10 +14,10 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **18**.
 
 | Status | Count |
 |---|---|
-| FIXED | 59 |
+| FIXED | 60 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 76 |
+| OPEN | 75 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -32,7 +32,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [PR-AUD-005](#pr-aud-005) | Acid held-note storage | M | CONFIRMED | G2 | FIXED |
 | [PR-AUD-006](#pr-aud-006) | Acid stable sort | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-007](#pr-aud-007) | Lazy FIR initialization | M | PARTIAL | G2 | FIXED |
-| [PR-AUD-008](#pr-aud-008) | Latency clamping | M | CONFIRMED | G3 | OPEN |
+| [PR-AUD-008](#pr-aud-008) | Latency clamping | M | CONFIRMED | G3 | FIXED |
 | [PR-AUD-009](#pr-aud-009) | External MIDI buffer growth | M | CONFIRMED | G2 | FIXED |
 | [PR-AUD-010](#pr-aud-010) | Shared MIDI infrastructure | H | CONFIRMED | G2 | FIXED |
 | [PR-AUD-011](#pr-aud-011) | Studio FIR shift-register cost | M | CONFIRMED-MEASURE | G5 | OPEN |
@@ -228,11 +228,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## PR-AUD-008
 
-**Latency clamping** · priority M · CONFIRMED · gate G3 · **OPEN**
+**Latency clamping** · priority M · CONFIRMED · gate G3 · **FIXED**
 
 - **Location (verified):** `Source/engine/Mixer.cpp:30-33 slotLatency (kMaxSlotDelay = 16383)`
 - **Evidence:** A plug-in reporting > 16383 samples (0.34 s at 48 kHz; e.g. linear-phase/lookahead at 192 kHz) is silently clamped: the track is then misaligned with no warning.
 - **Plan:** Report the clamp in the UI/diagnostics (latency-exceeded flag per slot); test with a mock effect at, below and above the limit.
+- **Fix:** Root cause: MixerEngine::slotLatency clamps a reported latency to kMaxSlotDelay (16383) and track alignment to kMaxTrackDelay (65535) with no record. Correction (audio path unchanged - still clamped): the mixer counts, each block, every effect in use (track / return / master inserts) over the slot limit and every track over the track limit; the Player does the same for synths and instrument inserts (MixerEngine/Player latencyOverLimit, latencyOverLimitWorst: atomics, no allocation). Diagnostics logs it once when it starts and when it ends (latencyWarning, set in StandaloneApp; latencyWarningText) and puts it in the report. Test: EngineTest testLatencyOverLimit (audit group): a mock plug-in saying 16383 / 16384 / 20000 on a track insert and on a return: counted 0 / 1 / 1, worst 0 / 16384 / 20000, compensation still 16383; a synth saying 30000 through the Player: counted, worst 30000, message text checked. Before: no way to know (the same mocks produced no record). Limitation: reported in the diagnostics log and report, not on the mixer page (no UI change in this milestone).
 
 ## PR-AUD-009
 
@@ -320,7 +321,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/PluginProcessor.cpp:245-275 replaceSong`
 - **Evidence:** Under the SpinLock: player.stop, jamAllOff, std::swap(song,...), history.clear() (frees the undo stack - deallocation while the audio thread waits), mixer reset/automation clear, apply(). Old effects/synths are moved out and freed after the lock (good), but history.clear frees inside it.
 - **Plan:** Move history.clear() and any freeing out of the critical section (swap into a local, destroy after). Measure hold time loading a large project during playback.
-- **Fix:** history.clear() (freeing the undo stack) moved after the locked section of replaceSong; the audio thread never touches History (no reference from Player, Mixer or processBlock). No automated timing test: the change moves one call out of the critical section.
+- **Fix:** history.clear() (freeing the undo stack) moved after the locked section of replaceSong; the audio thread never touches History (no reference from Player, Mixer or processBlock). Test (Dec 2026): ProcessorTest PR-AUD-018 - a 200-step history (100 instrument steps of a 1.5 M-sample instrument and 100 block steps), a new song loaded while the audio thread runs: the audio's longest lock wait stays under DIAGNOSTICS' 1 ms recording threshold and the history is empty afterwards; a control that frees the same history inside the lock also stays under 1 ms on this machine (freeing took 0.1 ms), so the test bounds the wait rather than discriminating before / after.
 
 ## PR-AUD-019
 

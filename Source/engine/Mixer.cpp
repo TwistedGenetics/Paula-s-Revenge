@@ -35,6 +35,12 @@ int MixerEngine::slotLatency (int slot) const
     return std::clamp (fx[slot]->latency(), 0, kMaxSlotDelay);
 }
 
+int MixerEngine::slotLatencyReported (int slot) const
+{
+    if (slot < 0 || slot >= kTotalSlots || fx[slot] == nullptr) return 0;
+    return std::max (0, fx[slot]->latency());
+}
+
 bool MixerEngine::slotReady (const FxSlot& s, int slot) const
 {
     return fx[slot] && fxType[slot] == s.type && (s.type != FxType::Plugin || fxKey[slot] == s.pluginKey);
@@ -213,12 +219,22 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     for (int r = 0; r < kReturns; ++r) { std::fill (sendL[r].begin(), sendL[r].begin() + n, 0.0f); std::fill (sendR[r].begin(), sendR[r].begin() + n, 0.0f); }
 
     // delay compensation: how late each track comes out of its inserts
+    // (PR-AUD-008) an effect later than one slot's delay line can hold (kMaxSlotDelay), or a track later than its alignment
+    // can delay (kMaxTrackDelay), is still clamped - the audio path is unchanged - but it is counted, so the clamp is reported
+    // (Diagnostics) instead of misaligning silently
+    int overLimit = 0, overWorst = 0;
+    auto note = [&] (int slot)
+    {
+        const int r = slotLatencyReported (slot);
+        if (r > kMaxSlotDelay) { ++overLimit; overWorst = std::max (overWorst, r); }
+    };
     int lat[kMixTracks] {}, maxLat = 0;
     for (int t = 0; t < numTracks && t < kMixTracks; ++t)
     {
         lat[t] = inputLat[t];
         for (int k = 0; k < kInserts; ++k)
-            if (m.ch[t].inserts[k].type != FxType::None && slotReady (m.ch[t].inserts[k], trackSlot (t, k))) lat[t] += slotLatency (trackSlot (t, k));
+            if (m.ch[t].inserts[k].type != FxType::None && slotReady (m.ch[t].inserts[k], trackSlot (t, k))) { lat[t] += slotLatency (trackSlot (t, k)); note (trackSlot (t, k)); }
+        if (lat[t] + extraDelay > kMaxTrackDelay) { ++overLimit; overWorst = std::max (overWorst, lat[t] + extraDelay); }
         maxLat = std::max (maxLat, lat[t]);
         uiTrackLat[t].store (lat[t], std::memory_order_relaxed);
     }
@@ -228,18 +244,20 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         for (int r = 0; r < kReturns; ++r)
         {
             int rl = 0;
-            for (int k = 0; k < kInserts; ++k) if (m.ret[r].inserts[k].type != FxType::None && slotReady (m.ret[r].inserts[k], returnSlot (r, k))) rl += slotLatency (returnSlot (r, k));
+            for (int k = 0; k < kInserts; ++k) if (m.ret[r].inserts[k].type != FxType::None && slotReady (m.ret[r].inserts[k], returnSlot (r, k))) { rl += slotLatency (returnSlot (r, k)); note (returnSlot (r, k)); }
             retLat[r] = rl;
             after = std::max (after, rl);
         }
         retMax = after;
         int ml = 0;
-        for (int k = 0; k < kInserts; ++k) if (m.master.inserts[k].type != FxType::None && slotReady (m.master.inserts[k], masterSlot (k))) ml += slotLatency (masterSlot (k));
+        for (int k = 0; k < kInserts; ++k) if (m.master.inserts[k].type != FxType::None && slotReady (m.master.inserts[k], masterSlot (k))) { ml += slotLatency (masterSlot (k)); note (masterSlot (k)); }
         after += ml;
         uiReturnLat.store (retMax, std::memory_order_relaxed);
         uiMasterLat.store (ml, std::memory_order_relaxed);
         uiTotalLat.store (std::min (maxLat + extraDelay, kMaxTrackDelay) + after, std::memory_order_relaxed);
     }
+    uiOverLimit.store (overLimit + instOverLimit.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    uiOverLimitWorst.store (std::max (overWorst, instOverWorst.load (std::memory_order_relaxed)), std::memory_order_relaxed);
 
     // MODULATION: it hears every track first (for the followers), then works out this block
     const bool modsOn = m.mods.any() || m.anyInstMacro();

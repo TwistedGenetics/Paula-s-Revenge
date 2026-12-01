@@ -248,6 +248,9 @@ public:
 
     // samples the whole output is late by (plug-in delays, MIDI-out lead)
     int latencySamples() const { return mixerEngine.totalLatency(); }
+    // (PR-AUD-008) effects / synths / tracks later than delay compensation can follow (it clamps them): how many, the worst
+    int latencyOverLimit() const      { return mixerEngine.latencyOverLimit(); }
+    int latencyOverLimitWorst() const { return mixerEngine.latencyOverLimitWorst(); }
 
     // Read by the UI
     std::atomic<int>   uiSeqPos { 0 }, uiBlock { 0 }, uiLine { 0 }, uiTempo { 125 }, uiSpeed { 6 };

@@ -108,10 +108,10 @@
    "evidence": "A plug-in reporting > 16383 samples (0.34 s at 48 kHz; e.g. linear-phase/lookahead at 192 kHz) is silently clamped: the track is then misaligned with no warning.",
    "plan": "Report the clamp in the UI/diagnostics (latency-exceeded flag per slot); test with a mock effect at, below and above the limit.",
    "gate": "G3",
-   "status": "OPEN",
-   "fix": "",
-   "class": "OUTSTANDING",
-   "class_note": "2: report a clamped plug-in latency (> 16383 samples) in diagnostics / the mixer instead of misaligning silently; no audio change."
+   "status": "FIXED",
+   "fix": "Root cause: MixerEngine::slotLatency clamps a reported latency to kMaxSlotDelay (16383) and track alignment to kMaxTrackDelay (65535) with no record. Correction (audio path unchanged - still clamped): the mixer counts, each block, every effect in use (track / return / master inserts) over the slot limit and every track over the track limit; the Player does the same for synths and instrument inserts (MixerEngine/Player latencyOverLimit, latencyOverLimitWorst: atomics, no allocation). Diagnostics logs it once when it starts and when it ends (latencyWarning, set in StandaloneApp; latencyWarningText) and puts it in the report. Test: EngineTest testLatencyOverLimit (audit group): a mock plug-in saying 16383 / 16384 / 20000 on a track insert and on a return: counted 0 / 1 / 1, worst 0 / 16384 / 20000, compensation still 16383; a synth saying 30000 through the Player: counted, worst 30000, message text checked. Before: no way to know (the same mocks produced no record). Limitation: reported in the diagnostics log and report, not on the mixer page (no UI change in this milestone).",
+   "class": "CORRECTED",
+   "class_note": ""
   },
   {
    "id": "PR-AUD-009",
@@ -249,7 +249,7 @@
    "plan": "Move history.clear() and any freeing out of the critical section (swap into a local, destroy after). Measure hold time loading a large project during playback.",
    "gate": "G2",
    "status": "FIXED",
-   "fix": "history.clear() (freeing the undo stack) moved after the locked section of replaceSong; the audio thread never touches History (no reference from Player, Mixer or processBlock). No automated timing test: the change moves one call out of the critical section.",
+   "fix": "history.clear() (freeing the undo stack) moved after the locked section of replaceSong; the audio thread never touches History (no reference from Player, Mixer or processBlock). Test (Dec 2026): ProcessorTest PR-AUD-018 - a 200-step history (100 instrument steps of a 1.5 M-sample instrument and 100 block steps), a new song loaded while the audio thread runs: the audio's longest lock wait stays under DIAGNOSTICS' 1 ms recording threshold and the history is empty afterwards; a control that frees the same history inside the lock also stays under 1 ms on this machine (freeing took 0.1 ms), so the test bounds the wait rather than discriminating before / after.",
    "class": "CORRECTED",
    "class_note": ""
   },
