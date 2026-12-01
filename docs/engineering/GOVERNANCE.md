@@ -18,6 +18,7 @@ restating these rules.
 | 1 Dec 2026 | **The repository stays public** for the present development stage. Supersedes the Private Beta 1 requirement that repository privacy be resolved first. | Owner (via the *Controlled Beta Programme* instruction) | B-1 is **no longer a blocker** to the owner's controlled beta evaluation. It stays a documented commercial consideration (below). |
 | 1 Dec 2026 | Private Beta 1 is the owner's **reference testing baseline** and is frozen (below). | Owner | Corrections reach the owner only as separately identified builds. |
 | 1 Dec 2026 | Owner feedback arrives through ChatGPT as *Paula Bug / Feature / GUI / Performance*; it is recorded in [PAULA_BETA_FEEDBACK_REGISTER.md](PAULA_BETA_FEEDBACK_REGISTER.md). | Owner | Feedback IDs PB- / PF- / PG- / PP-; audit IDs unchanged. |
+| 1 Dec 2026 | **Heritage DSP protection policy** (mandatory): the 8-bit and Akai-style playback engines, and vintage emulations / character processors, are protected; profile-specific validation; no intentional characteristic removed without owner approval. | Owner | [HERITAGE_DSP_POLICY.md](HERITAGE_DSP_POLICY.md); ctest `heritage.baseline` |
 | 1 Dec 2026 | Next major beta: **Private Beta 2 — GUI Edition** (provisionally 1.01.0-beta.2), after the GUI programme. Proposed sequence: Beta 2 GUI → Beta 3 Feedback → Beta 4 DSP → Release Candidate → release; names and scopes may change. | Owner | [PRIVATE_BETA_2_RELEASE_PLAN.md](PRIVATE_BETA_2_RELEASE_PLAN.md) |
 
 ## Public repository: conditions (owner decision of 1 December 2026)
