@@ -83,3 +83,34 @@ long-term correction; it is not needed to start the private beta on this evidenc
 OWNER_TESTING_GUIDE §2 and §7: play and edit for an hour at 64 and 128 samples, then `Help > Save Diagnostics Report...`. The report
 holds the same lock-wait histogram and the list of long holders with their source lines. Any wait over 1 ms there, or any holder other
 than pre-emption, reopens the P1 question.
+
+
+## 7. The CPU-time overruns, profiled (Controlled Beta Programme, 1 December 2026)
+
+The reviewer asked that the release-candidate overruns not be attributed to the virtual machine without evidence. Two measurements were
+added to the soak harness (`PRV_SOAK_PROFILE=1`, Linux; `tools/soak_symbolise.py`; the application itself is unchanged):
+
+- a **sampling profiler** aimed at the audio thread: a 100 µs wall-clock timer records the thread's call stack; a block's stacks are
+  kept when the block went over budget (and for 1 in 2000 ordinary blocks, as the baseline), with its page faults and context switches;
+- a **fixed calibration loop** (the same 4 000 multiply-adds every time) timed just before and just after every block: if the
+  processor itself was slower at that moment, the loop is slower too.
+
+20-minute run, same edit pattern (`evidence/controlled_beta_2026-12-01/soak_profile20/`; the profiler's own cost raises the overrun
+count — 114 blocks over budget, 0.025 %):
+
+| Evidence for each slow block | Blocks | Reading |
+|---|---|---|
+| The fixed calibration loop next to it ran above its p99 (46 µs; median 11.3 µs) — up to 197 µs, 17× slower | **69** | the processor ran the same fixed instructions many times slower at that moment: the machine, not Paula's work |
+| Otherwise: the 100 µs sampler got fewer than 60 % of the samples the block's length implies | **21** | the thread was not running for part of the block while CPU time was charged to it (time taken by the host) |
+| Neither | **24** | **unexplained**: the thread ran throughout at normal calibration speed, through ordinary engine code |
+| Page faults / context switches inside slow blocks | 1 fault, 1 switch in 114 blocks | not paging, not the scheduler inside the guest |
+
+Where the time went inside slow blocks is the same code as in ordinary blocks (sample voices `Player::renderChunk` / `renderVoice`, REESE,
+SUB, the mixer) — no function appears only in slow blocks; the sample-voice path takes a larger share (19 % vs 9 % self), which fits
+memory-bound code slowing most when the processor is contended, but does not prove it.
+
+**Conclusion, stated with its limits.** 90 of 114 overruns have direct evidence that the processor or the host, not the engine, took the
+time. 24 have no such evidence and remain **unexplained**; they are not attributed to the VM. Next steps: count active voices per block
+in the profile (to test "more work at that moment"), run the same profile on real hardware (macOS / Windows — the harness's profiler is
+Linux-only; on the owner's machines the DIAGNOSTICS report is the measure), and compare the owner's DIAGNOSTICS deadline misses with
+these figures.

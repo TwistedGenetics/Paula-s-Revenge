@@ -1,0 +1,28 @@
+slow blocks: 114
+(a) fixed calibration loop next to the block ran > p99 (46 us, median 11.3): 69
+(b) otherwise: the 100-us wall-clock sampler got < 60 % of the samples the block's length implies (thread not running part of the time): 21
+(c) neither: 24
+    block 65057: 2832 / 2796 us, 29 samples, flt 0/0, csw 0/0, cal 15.0/14.4 us, prv::Player::renderVoice x8; prv::Player::renderChunk x5; prv::
+    block 65064: 2711 / 2715 us, 27 samples, flt 0/0, csw 0/0, cal 14.3/14.7 us, prv::Player::renderVoice x3; prv::Player::renderChunk x3; prv::
+    block 65065: 2800 / 2798 us, 28 samples, flt 0/0, csw 0/0, cal 14.5/14.5 us, prv::Player::renderChunk x8; prv::ReeseSynth::render x5; prv::P
+    block 65071: 2792 / 2790 us, 28 samples, flt 0/0, csw 0/0, cal 14.6/14.1 us, prv::Player::renderChunk x12; prv::ReeseSynth::render x4; libm.
+    block 65072: 2797 / 2795 us, 28 samples, flt 0/0, csw 0/0, cal 14.6/14.1 us, prv::ReeseSynth::render x7; prv::Player::renderChunk x5; prv::P
+    block 65073: 2820 / 2818 us, 28 samples, flt 0/0, csw 0/0, cal 14.2/14.8 us, prv::ReeseSynth::render x7; prv::MixerEngine::process x5; prv::
+    block 82886: 3290 / 3287 us, 33 samples, flt 0/0, csw 0/0, cal 14.4/12.6 us, prv::ReeseSynth::render x14; prv::Player::renderChunk x6; prv::
+    block 109001: 2775 / 2774 us, 28 samples, flt 0/0, csw 0/0, cal 12.5/13.8 us, prv::MixerEngine::process x7; prv::ReeseSynth::render x4; prv:
+    block 147266: 2992 / 2991 us, 19 samples, flt 0/0, csw 0/0, cal 12.3/12.4 us, prv::ReeseSynth::render x5; prv::Player::renderVoice x4; prv::
+    block 157523: 2756 / 2754 us, 28 samples, flt 0/0, csw 0/0, cal 14.2/11.8 us, prv::Player::renderVoice x5; prv::ReeseSynth::render x5; prv::
+    block 157656: 2705 / 2703 us, 27 samples, flt 0/0, csw 0/0, cal 14.2/40.6 us, prv::Player::renderChunk x5; libm.so.6 x3; prv::MixerEngine::p
+    block 179325: 2860 / 2683 us, 29 samples, flt 0/0, csw 0/0, cal 34.1/12.9 us, prv::Player::renderChunk x7; libm.so.6 x6; main::{lambda x2
+    block 188498: 4309 / 4306 us, 42 samples, flt 0/0, csw 0/0, cal 14.8/15.2 us, prv::Player::renderChunk x10; libm.so.6 x6; prv::Player::updat
+    block 197389: 2717 / 2716 us, 27 samples, flt 0/0, csw 0/0, cal 15.2/12.4 us, prv::ReeseSynth::render x7; prv::Player::renderChunk x6; prv::
+    block 224001: 4236 / 4200 us, 45 samples, flt 0/0, csw 0/0, cal 15.0/15.1 us, prv::Player::renderChunk x8; prv::ReeseSynth::render x6; prv::
+    block 224004: 4627 / 4625 us, 50 samples, flt 0/0, csw 0/0, cal 14.8/12.4 us, prv::Player::renderChunk x15; prv::ReeseSynth::renderVoice x5;
+    block 255582: 2932 / 2931 us, 29 samples, flt 0/0, csw 0/0, cal 43.5/12.4 us, libm.so.6 x12; prv::ReeseSynth::render x4; prv::Player::render
+    block 287241: 3090 / 3088 us, 31 samples, flt 0/0, csw 0/0, cal 14.9/14.8 us, prv::Player::renderChunk x8; prv::Player::renderVoice x6; prv:
+    block 287242: 3521 / 3204 us, 36 samples, flt 0/0, csw 0/0, cal 14.7/14.9 us, prv::Player::renderChunk x8; prv::ReeseSynth::render x5; main:
+    block 308928: 2704 / 2702 us, 26 samples, flt 0/0, csw 0/0, cal 12.4/12.1 us, prv::Player::renderVoice x7; prv::ReeseSynth::render x7; prv::
+    block 326959: 3120 / 3119 us, 31 samples, flt 0/0, csw 0/0, cal 12.7/15.2 us, prv::ReeseSynth::render x7; prv::Player::renderChunk x5; prv::
+    block 333677: 2667 / 2664 us, 27 samples, flt 0/0, csw 0/0, cal 14.9/15.0 us, prv::ReeseSynth::render x8; prv::Player::renderChunk x6; prv::
+    block 333681: 2730 / 2728 us, 27 samples, flt 0/0, csw 0/0, cal 40.3/12.0 us, prv::ReeseSynth::render x6; libc.so.6 x2; libm.so.6 x2
+    block 417956: 3703 / 3701 us, 37 samples, flt 0/0, csw 0/0, cal 15.4/15.0 us, prv::Player::renderChunk x8; libm.so.6 x6; prv::ReeseSynth::re

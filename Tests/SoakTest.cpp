@@ -34,6 +34,70 @@
  #include <mach/mach.h>
 #endif
 
+#if JUCE_LINUX
+ #include <csignal>
+ #include <execinfo.h>
+ #include <sys/resource.h>
+ #include <sys/syscall.h>
+// ---------------------------------------------------------------------------- (PRV_SOAK_PROFILE=1, Linux) where a slow block's time goes
+// A high-resolution timer aimed at the audio thread fires every 100 µs (wall clock) and records the call stack into a
+// preallocated ring; after each block the stacks taken during it are kept only if the block went over budget (plus a 1-in-2000
+// sample of ordinary blocks, as the baseline). getrusage per block adds page faults and context switches. Nothing in the
+// application changes; the harness only observes.
+namespace soakprof
+{
+    constexpr int kDepth = 20, kRing = 4096;
+    struct Sample { long block; int n; void* pc[kDepth]; };
+    static Sample ring[kRing];
+    static std::atomic<int> head { 0 };
+    static std::atomic<long> currentBlock { -1 };
+    static void onTick (int)
+    {
+        const int i = head.fetch_add (1) % kRing;
+        ring[i].block = currentBlock.load (std::memory_order_relaxed);
+        ring[i].n = backtrace (ring[i].pc, kDepth);
+    }
+    static timer_t timer;
+    static void startOnThisThread()
+    {
+        void* warm[4]; backtrace (warm, 4);   // (loads the unwinder before the first signal: no allocation inside the handler)
+        struct sigaction sa {}; sa.sa_handler = onTick; sa.sa_flags = SA_RESTART; sigaction (SIGPROF, &sa, nullptr);
+        sigevent ev {}; ev.sigev_notify = SIGEV_THREAD_ID; ev.sigev_signo = SIGPROF;
+        ev._sigev_un._tid = (pid_t) syscall (SYS_gettid);
+        timer_create (CLOCK_MONOTONIC, &ev, &timer);   // (a CPU-time timer only fires at the scheduler tick: too coarse)
+        itimerspec it {}; it.it_interval.tv_nsec = 100000; it.it_value.tv_nsec = 100000;
+        timer_settime (timer, 0, &it, nullptr);
+    }
+    static void stop() { itimerspec it {}; timer_settime (timer, 0, &it, nullptr); }
+    struct Kept { long block; double cpu, wall; long minflt, majflt, nivcsw, nvcsw; bool slow; std::vector<std::vector<void*>> stacks; double calBefore = 0, calAfter = 0; };
+    // a fixed piece of arithmetic (the same instructions every time), timed just before and just after each block: if a slow
+    // block's neighbours are slow too, the processor itself was slower then; if they are normal, the block had more work
+    static double calibrate()
+    {
+        const auto t0 = std::chrono::steady_clock::now();
+        volatile double x = 1.0;
+        for (int i = 0; i < 4000; ++i) x = x * 1.0000001 + 0.5;
+        return std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count();
+    }
+    static std::vector<float> calAll;   // every block's "before" figure (for the median)
+    static std::vector<Kept> kept;
+    static int scan = 0;   // ring index already looked at
+    static void endBlock (long block, double cpu, double wall, const rusage& r0, const rusage& r1, bool slow, bool baseline, double calB, double calA)
+    {
+        const int h = head.load();
+        if (calAll.size() < calAll.capacity()) calAll.push_back ((float) calB);
+        if (slow || baseline)
+        {
+            Kept k { block, cpu, wall, r1.ru_minflt - r0.ru_minflt, r1.ru_majflt - r0.ru_majflt, r1.ru_nivcsw - r0.ru_nivcsw, r1.ru_nvcsw - r0.ru_nvcsw, slow, {}, calB, calA };
+            for (int i = std::max (scan, h - kRing); i < h; ++i)
+                if (ring[i % kRing].block == block) k.stacks.emplace_back (ring[i % kRing].pc, ring[i % kRing].pc + ring[i % kRing].n);
+            if (kept.size() < 4000) kept.push_back (std::move (k));
+        }
+        scan = h;
+    }
+}
+#endif
+
 using Clock = std::chrono::steady_clock;
 static long rssKb()   // resident memory (0 where not measured: Windows)
 {
@@ -158,6 +222,11 @@ int main (int argc, char** argv)
         juce::AudioBuffer<float> buf (2, block); juce::MidiBuffer midi;
         const auto period = std::chrono::nanoseconds ((long long) (1e9 * block / rate));
         auto next = Clock::now();
+       #if JUCE_LINUX
+        const bool profile = std::getenv ("PRV_SOAK_PROFILE") != nullptr;
+        if (profile) { soakprof::calAll.reserve (1 << 23); soakprof::startOnThisThread(); }
+        double calB = 0;
+       #endif
         while (! stop.load())
         {
             buf.clear(); midi.clear();
@@ -166,11 +235,24 @@ int main (int argc, char** argv)
                 const int nn = 36 + (int) ((blocks.load() * 7 + e * 5) % 32);
                 midi.addEvent (e % 2 ? juce::MidiMessage::noteOff (1, nn) : juce::MidiMessage::noteOn (1, nn, (juce::uint8) 100), (e * block) / std::max (1, midiLoad));
             }
+           #if JUCE_LINUX
+            rusage r0 {}, r1 {};
+            if (profile) { calB = soakprof::calibrate(); getrusage (RUSAGE_THREAD, &r0); soakprof::currentBlock = blocks.load(); }
+           #endif
             const double c0 = threadCpuUs();
             const auto t0 = Clock::now();
             proc.processBlock (buf, midi);
             const double wall = std::chrono::duration<double, std::micro> (Clock::now() - t0).count();
             const double cpu = threadCpuUs() - c0;
+           #if JUCE_LINUX
+            if (profile)
+            {
+                soakprof::currentBlock = -1;
+                getrusage (RUSAGE_THREAD, &r1);
+                const double calA = soakprof::calibrate();
+                soakprof::endBlock (blocks.load(), cpu, wall, r0, r1, cpu > 1e6 * block / rate, blocks.load() % 2000 == 0, calB, calA);
+            }
+           #endif
             took.push_back (wall); cpuTook.push_back (cpu);
             if (cpu > 1e6 * block / rate && nSlow.load() < 256)
             { const int k = nSlow.load(); slow[k] = { blocks.load(), wall, cpu, lastEdit.load(), blocks.load() - lastEditBlock.load() }; nSlow = k + 1; }
@@ -276,6 +358,29 @@ int main (int argc, char** argv)
     }
     stop = true;
     audio.join(); saver.join();
+   #if JUCE_LINUX
+    if (std::getenv ("PRV_SOAK_PROFILE") != nullptr)
+    {
+        soakprof::stop();
+        // raw stacks as "module(+offset) [address]" (symbolised afterwards with addr2line: tools/soak_symbolise.py)
+        std::ofstream pf (out.getChildFile ("soak_profile.txt").getFullPathName().toStdString());
+        std::vector<float> c = soakprof::calAll; std::sort (c.begin(), c.end());
+        pf << "# calibration loop: median " << (c.empty() ? 0.0f : c[c.size() / 2]) << " us, p99 " << (c.empty() ? 0.0f : c[(size_t) (0.99 * (double) c.size())]) << " us over " << c.size() << " blocks\n";
+        pf << "# block cpu_us wall_us minflt majflt nivcsw nvcsw slow samples cal_before_us cal_after_us\n";
+        for (auto& k : soakprof::kept)
+        {
+            pf << "BLOCK " << k.block << " " << k.cpu << " " << k.wall << " " << k.minflt << " " << k.majflt << " " << k.nivcsw << " " << k.nvcsw << " " << (k.slow ? 1 : 0) << " " << k.stacks.size() << " " << k.calBefore << " " << k.calAfter << "\n";
+            for (auto& st : k.stacks)
+            {
+                char** names = backtrace_symbols (st.data(), (int) st.size());
+                pf << "STACK";
+                for (size_t i = 0; i < st.size(); ++i) pf << " " << (names ? names[i] : "?");
+                pf << "\n";
+                std::free (names);
+            }
+        }
+    }
+   #endif
     // the blocks over budget in CPU time, with the last edit before them (0 pattern cell, 1 mixer, 2 instrument, 3 transport jump, 4 undo)
     {
         std::ofstream sl (out.getChildFile ("soak_slow_blocks.txt").getFullPathName().toStdString());

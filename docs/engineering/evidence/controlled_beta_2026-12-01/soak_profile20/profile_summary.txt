@@ -1,0 +1,189 @@
+# calibration loop: median 11.306 us, p99 46.091 us over 449978 blocks
+
+== SLOW (over budget in CPU time): 114 blocks, 3449 samples
+   cpu     median    3304.1  max   10152.8  blocks with >0: 114
+   wall    median    3291.4  max   12831.4  blocks with >0: 114
+   minflt  median       0.0  max       1.0  blocks with >0: 1
+   majflt  median       0.0  max       0.0  blocks with >0: 0
+   nivcsw  median       0.0  max       1.0  blocks with >0: 1
+   nvcsw   median       0.0  max       0.0  blocks with >0: 0
+   cal_before median      15.5  max    1168.4  blocks with >0: 114
+   cal_after median      15.1  max     588.1  blocks with >0: 114
+   self:
+      19.0 %  prv::Player::renderChunk
+      16.4 %  prv::ReeseSynth::render
+      11.5 %  prv::Player::renderVoice
+       8.6 %  libm.so.6
+       5.8 %  prv::MixerEngine::process
+       4.7 %  prv::ReeseSynth::renderVoice
+       4.6 %  prv::
+       4.3 %  prv::SubSynth::render
+       2.6 %  prv::SubSynth::renderVoice
+       1.7 %  ChoppageProcessor::processBlock
+       1.6 %  control
+       1.5 %  prv::MixerEngine::runInserts
+   inclusive:
+     100.0 %  libc.so.6
+     100.0 %  main::{lambda
+     100.0 %  libstdc++.so.6
+      98.6 %  PaulaProcessor::processChunk
+      95.9 %  prv::Player::render
+      95.7 %  prv::Player::renderChunk
+      25.1 %  prv::ReeseSynth::render
+      13.5 %  prv::MixerEngine::process
+      11.6 %  prv::Player::renderVoice
+      10.4 %  prv::SubSynth::render
+       8.6 %  libm.so.6
+       8.0 %  prv::ReeseSynth::renderVoice
+
+== BASELINE (1 in 2000 ordinary blocks): 224 blocks, 602 samples
+   cpu     median     244.4  max     895.5  blocks with >0: 224
+   wall    median     244.0  max     893.1  blocks with >0: 224
+   minflt  median       0.0  max      10.0  blocks with >0: 1
+   majflt  median       0.0  max       0.0  blocks with >0: 0
+   nivcsw  median       0.0  max       0.0  blocks with >0: 0
+   nvcsw   median       0.0  max       0.0  blocks with >0: 0
+   cal_before median      11.3  max      62.0  blocks with >0: 224
+   cal_after median      11.3  max      56.2  blocks with >0: 224
+   self:
+      27.1 %  prv::ReeseSynth::render
+       9.3 %  prv::Player::renderChunk
+       8.3 %  libm.so.6
+       8.0 %  prv::SubSynth::render
+       6.8 %  prv::Player::renderVoice
+       5.8 %  prv::
+       4.8 %  prv::MixerEngine::process
+       4.2 %  prv::ReeseSynth::renderVoice
+       3.8 %  control
+       3.5 %  prv::SubSynth::renderVoice
+       2.7 %  cr_synth_render
+       1.7 %  bc::SoundChain::process
+   inclusive:
+     100.0 %  libc.so.6
+     100.0 %  main::{lambda
+     100.0 %  libstdc++.so.6
+      99.2 %  PaulaProcessor::processChunk
+      97.3 %  prv::Player::render
+      96.5 %  prv::Player::renderChunk
+      36.9 %  prv::ReeseSynth::render
+      13.8 %  prv::MixerEngine::process
+      13.3 %  prv::SubSynth::render
+      10.1 %  prv::CraftySynth::render
+       9.1 %  prv::ReeseSynth::renderVoice
+       9.0 %  cr_synth_render
+
+== each slow block: cpu / wall us, page faults minor / major, involuntary / voluntary switches, top self frames
+   block 18869: 3001 / 2999 us, 7 samples, flt 0/0, csw 0/0, cal 12.6/12.6 us, prv::ReeseSynth::render x3; prv::Player::renderChunk x1; ?? x1
+   block 41508: 2740 / 2737 us, 12 samples, flt 0/0, csw 0/0, cal 13.5/87.5 us, prv::Player::renderChunk x3; prv::ReeseSynth::render x2; prv::SubSynth::renderVoice x2
+   block 41513: 2736 / 3106 us, 7 samples, flt 0/0, csw 0/0, cal 12.6/12.7 us, prv::Player::renderVoice x3; prv::ReeseSynth::render x1; prv::SubSynth::renderVoice x1
+   block 65045: 2697 / 2695 us, 27 samples, flt 0/0, csw 0/0, cal 93.7/92.6 us, prv::ReeseSynth::render x5; libm.so.6 x4; prv::Player::renderVoice x3
+   block 65052: 2700 / 2698 us, 27 samples, flt 0/0, csw 0/0, cal 98.7/91.1 us, prv::Player::renderChunk x9; prv::SubSynth::render x4; prv:: x4
+   block 65053: 3031 / 3028 us, 29 samples, flt 0/0, csw 0/0, cal 14.4/81.5 us, prv::Player::renderChunk x7; libm.so.6 x4; prv::ReeseSynth::render x4
+   block 65054: 2815 / 2813 us, 28 samples, flt 0/0, csw 0/0, cal 83.3/100.2 us, prv::Player::renderChunk x7; prv::ReeseSynth::render x6; prv::Player::renderVoice x2
+   block 65057: 2832 / 2796 us, 29 samples, flt 0/0, csw 0/0, cal 15.0/14.4 us, prv::Player::renderVoice x8; prv::Player::renderChunk x5; prv::ReeseSynth::render x5
+   block 65059: 2993 / 2991 us, 30 samples, flt 0/0, csw 0/0, cal 87.5/13.3 us, prv::Player::renderVoice x5; prv:: x5; prv::Player::renderChunk x4
+   block 65062: 2711 / 2709 us, 29 samples, flt 0/0, csw 0/0, cal 90.2/14.5 us, prv::Player::renderChunk x7; libm.so.6 x5; prv::Player::renderVoice x3
+   block 65064: 2711 / 2715 us, 27 samples, flt 0/0, csw 0/0, cal 14.3/14.7 us, prv::Player::renderVoice x3; prv::Player::renderChunk x3; prv::ReeseSynth::render x3
+   block 65065: 2800 / 2798 us, 28 samples, flt 0/0, csw 0/0, cal 14.5/14.5 us, prv::Player::renderChunk x8; prv::ReeseSynth::render x5; prv::Player::renderVoice x3
+   block 65069: 2826 / 2823 us, 30 samples, flt 0/0, csw 0/0, cal 84.6/14.5 us, prv::Player::renderChunk x8; prv::Player::renderVoice x6; prv::ReeseSynth::render x4
+   block 65070: 2988 / 2808 us, 30 samples, flt 0/0, csw 0/0, cal 14.4/92.5 us, prv::Player::renderVoice x6; prv::ReeseSynth::render x6; prv::Player::renderChunk x4
+   block 65071: 2792 / 2790 us, 28 samples, flt 0/0, csw 0/0, cal 14.6/14.1 us, prv::Player::renderChunk x12; prv::ReeseSynth::render x4; libm.so.6 x3
+   block 65072: 2797 / 2795 us, 28 samples, flt 0/0, csw 0/0, cal 14.6/14.1 us, prv::ReeseSynth::render x7; prv::Player::renderChunk x5; prv::Player::stepPhrases x2
+   block 65073: 2820 / 2818 us, 28 samples, flt 0/0, csw 0/0, cal 14.2/14.8 us, prv::ReeseSynth::render x7; prv::MixerEngine::process x5; prv::Player::renderVoice x4
+   block 65075: 2692 / 2508 us, 27 samples, flt 0/0, csw 0/0, cal 14.4/85.2 us, prv::Player::renderChunk x6; libm.so.6 x3; prv::Player::renderVoice x3
+   block 67371: 4597 / 4595 us, 9 samples, flt 0/0, csw 0/0, cal 11.6/11.4 us, prv::Player::renderChunk x3; prv::Player::renderVoice x2; prv::ReeseSynth::renderVoice x1
+   block 67377: 3099 / 3097 us, 15 samples, flt 0/0, csw 0/0, cal 11.4/31.5 us, prv::Player::renderVoice x4; prv::Player::renderChunk x3; prv::ReeseSynth::render x3
+   block 67910: 3034 / 3032 us, 18 samples, flt 0/0, csw 0/0, cal 12.8/12.6 us, libm.so.6 x8; bc::SoundChain::process x3; prv::Player::renderVoice x2
+   block 68238: 5014 / 5013 us, 26 samples, flt 0/0, csw 0/0, cal 145.3/12.1 us, prv::Player::renderChunk x9; prv::ReeseSynth::renderVoice x5; prv:: x5
+   block 68239: 3748 / 3746 us, 21 samples, flt 1/0, csw 0/0, cal 194.7/11.5 us, prv::MixerEngine::process x4; prv::Player::renderChunk x3; control x3
+   block 68267: 3336 / 3306 us, 34 samples, flt 0/0, csw 0/0, cal 103.2/14.9 us, prv::Player::renderVoice x5; prv::ReeseSynth::render x4; control x4
+   block 72897: 6898 / 6897 us, 12 samples, flt 0/0, csw 0/0, cal 12.4/12.4 us, prv::SubSynth::renderVoice x4; prv::Player::renderChunk x2; prv::ReeseSynth::render x2
+   block 72898: 4381 / 4380 us, 22 samples, flt 0/0, csw 0/0, cal 12.4/12.6 us, prv::Player::renderChunk x4; prv::ReeseSynth::renderVoice x4; prv::SubSynth::render x4
+   block 82886: 3290 / 3287 us, 33 samples, flt 0/0, csw 0/0, cal 14.4/12.6 us, prv::ReeseSynth::render x14; prv::Player::renderChunk x6; prv::ReeseSynth::renderVoice x4
+   block 95303: 3152 / 3150 us, 31 samples, flt 0/0, csw 0/0, cal 12.7/187.3 us, libm.so.6 x5; prv::ReeseSynth::render x5; prv::SubSynth::render x3
+   block 109001: 2775 / 2774 us, 28 samples, flt 0/0, csw 0/0, cal 12.5/13.8 us, prv::MixerEngine::process x7; prv::ReeseSynth::render x4; prv::Player::renderChunk x3
+   block 133345: 6123 / 4170 us, 10 samples, flt 0/0, csw 0/0, cal 12.9/11.4 us, prv::ReeseSynth::render x3; cr_synth_render x2; ChoppageProcessor::processBlock x2
+   block 147265: 3310 / 3309 us, 14 samples, flt 0/0, csw 0/0, cal 12.4/12.5 us, prv::ReeseSynth::render x4; prv::Player::renderChunk x4; libm.so.6 x3
+   block 147266: 2992 / 2991 us, 19 samples, flt 0/0, csw 0/0, cal 12.3/12.4 us, prv::ReeseSynth::render x5; prv::Player::renderVoice x4; prv::Player::renderChunk x4
+   block 147686: 3042 / 3041 us, 11 samples, flt 0/0, csw 0/0, cal 49.6/15.7 us, prv::Player::renderChunk x3; prv::ReeseSynth::render x3; prv::ReeseSynth::renderVoice x3
+   block 147687: 4567 / 4591 us, 20 samples, flt 0/0, csw 0/0, cal 15.7/11.4 us, prv::ReeseSynth::render x6; prv::SubSynth::renderVoice x4; libm.so.6 x3
+   block 157523: 2756 / 2754 us, 28 samples, flt 0/0, csw 0/0, cal 14.2/11.8 us, prv::Player::renderVoice x5; prv::ReeseSynth::render x5; prv::Player::renderChunk x3
+   block 157656: 2705 / 2703 us, 27 samples, flt 0/0, csw 0/0, cal 14.2/40.6 us, prv::Player::renderChunk x5; libm.so.6 x3; prv::MixerEngine::process x3
+   block 179325: 2860 / 2683 us, 29 samples, flt 0/0, csw 0/0, cal 34.1/12.9 us, prv::Player::renderChunk x7; libm.so.6 x6; main::{lambda x2
+   block 187506: 3825 / 3823 us, 15 samples, flt 0/0, csw 0/0, cal 11.4/38.6 us, prv::Player::renderVoice x5; ?? x2; prv::Player::renderChunk x2
+   block 188495: 4751 / 4590 us, 47 samples, flt 0/0, csw 0/0, cal 197.3/12.4 us, prv::ReeseSynth::render x10; prv::Player::renderVoice x8; prv::Player::renderChunk x6
+   block 188496: 3601 / 3598 us, 36 samples, flt 0/0, csw 0/0, cal 41.2/98.6 us, prv::Player::renderChunk x9; prv::SubSynth::render x6; prv::ReeseSynth::render x3
+   block 188497: 4061 / 4059 us, 39 samples, flt 0/0, csw 0/0, cal 96.1/130.4 us, prv::Player::renderChunk x10; libm.so.6 x7; prv::ReeseSynth::render x4
+   block 188498: 4309 / 4306 us, 42 samples, flt 0/0, csw 0/0, cal 14.8/15.2 us, prv::Player::renderChunk x10; libm.so.6 x6; prv::Player::updateSynths x4
+   block 188499: 3291 / 3288 us, 32 samples, flt 0/0, csw 0/0, cal 96.8/15.0 us, prv::Player::renderChunk x7; prv::Player::renderVoice x5; prv::ReeseSynth::render x5
+   block 188500: 3395 / 3392 us, 34 samples, flt 0/0, csw 0/0, cal 97.1/83.7 us, prv::Player::renderVoice x7; prv::ReeseSynth::render x4; prv::Player::renderChunk x3
+   block 188501: 3419 / 3416 us, 34 samples, flt 0/0, csw 0/0, cal 15.2/94.0 us, prv::Player::renderVoice x10; prv::ReeseSynth::render x6; prv::Player::renderChunk x5
+   block 188502: 3376 / 3373 us, 34 samples, flt 0/0, csw 0/0, cal 98.5/13.3 us, prv::Player::renderVoice x9; libm.so.6 x4; prv::ReeseSynth::render x4
+   block 188503: 3122 / 3089 us, 31 samples, flt 0/0, csw 0/0, cal 79.6/95.3 us, prv::Player::renderChunk x6; prv::Player::renderVoice x5; prv::ReeseSynth::render x4
+   block 188504: 3087 / 3085 us, 31 samples, flt 0/0, csw 0/0, cal 95.8/410.8 us, prv::Player::renderChunk x6; prv::ReeseSynth::render x5; prv::Player::renderVoice x4
+   block 188505: 2900 / 2895 us, 28 samples, flt 0/0, csw 0/0, cal 96.4/89.3 us, prv::ReeseSynth::render x6; prv::Player::renderChunk x5; prv::Player::renderVoice x5
+   block 197389: 2717 / 2716 us, 27 samples, flt 0/0, csw 0/0, cal 15.2/12.4 us, prv::ReeseSynth::render x7; prv::Player::renderChunk x6; prv::Player::renderVoice x3
+   block 204969: 5242 / 5240 us, 21 samples, flt 0/0, csw 0/0, cal 11.3/11.4 us, libm.so.6 x5; bc::PerfFx::process x5; prv::Player::renderChunk x4
+   block 204970: 3502 / 3500 us, 16 samples, flt 0/0, csw 0/0, cal 11.4/11.4 us, prv::CraftySynth::render x7; libm.so.6 x4; PaulaProcessor::processChunk x1
+   block 205159: 5582 / 5620 us, 6 samples, flt 0/0, csw 0/0, cal 416.4/38.6 us, prv::Player::renderChunk x3; prv::ReeseSynth::render x1; fx_tail x1
+   block 205162: 8021 / 12831 us, 20 samples, flt 0/0, csw 0/0, cal 11.3/11.4 us, prv::ReeseSynth::render x6; prv::SubSynth::renderVoice x5; prv::ReeseSynth::renderVoice x4
+   block 205165: 5339 / 6429 us, 12 samples, flt 0/0, csw 0/0, cal 11.3/37.2 us, prv::Player::renderChunk x9; prv::ReeseSynth::render x2; bc::Engine::renderVoices x1
+   block 205169: 2719 / 2719 us, 11 samples, flt 0/0, csw 0/0, cal 11.4/11.4 us, fx_tail x4; prv::ReeseSynth::render x3; cr_fx_ott x2
+   block 205205: 4998 / 5911 us, 7 samples, flt 0/0, csw 0/0, cal 12.3/13.3 us, prv::ReeseSynth::render x2; prv::MixerEngine::process x2; prv::Player::renderChunk x1
+   block 205213: 6613 / 8485 us, 6 samples, flt 0/0, csw 0/0, cal 17.5/11.4 us, prv::Player::renderChunk x2; libm.so.6 x2; prv::SubSynth::render x1
+   block 223996: 6598 / 6595 us, 55 samples, flt 0/0, csw 0/0, cal 102.1/91.3 us, prv::Player::renderChunk x23; prv::ReeseSynth::render x8; prv::Player::renderVoice x7
+   block 223997: 4888 / 4885 us, 49 samples, flt 0/0, csw 0/0, cal 15.0/100.5 us, prv::Player::renderChunk x9; prv::Player::renderVoice x7; prv::ReeseSynth::render x6
+   block 223998: 4840 / 4990 us, 48 samples, flt 0/0, csw 1/0, cal 284.0/13.8 us, prv::MixerEngine::process x11; prv::Player::renderChunk x9; libm.so.6 x7
+   block 223999: 4010 / 4007 us, 39 samples, flt 0/0, csw 0/0, cal 187.0/100.1 us, prv::Player::renderVoice x10; prv::ReeseSynth::render x8; prv::Player::renderChunk x6
+   block 224000: 4643 / 4640 us, 45 samples, flt 0/0, csw 0/0, cal 12.2/102.8 us, prv::Player::renderChunk x9; prv::Player::renderVoice x9; prv::ReeseSynth::render x9
+   block 224001: 4236 / 4200 us, 45 samples, flt 0/0, csw 0/0, cal 15.0/15.1 us, prv::Player::renderChunk x8; prv::ReeseSynth::render x6; prv::SubSynth::render x6
+   block 224002: 5310 / 5307 us, 52 samples, flt 0/0, csw 0/0, cal 92.5/184.1 us, prv::Player::renderVoice x9; libm.so.6 x9; prv::ReeseSynth::render x8
+   block 224003: 4193 / 4191 us, 42 samples, flt 0/0, csw 0/0, cal 97.5/15.0 us, prv::Player::renderChunk x11; prv::Player::renderVoice x8; prv::ReeseSynth::render x6
+   block 224004: 4627 / 4625 us, 50 samples, flt 0/0, csw 0/0, cal 14.8/12.4 us, prv::Player::renderChunk x15; prv::ReeseSynth::renderVoice x5; prv::ReeseSynth::render x5
+   block 224005: 4806 / 4804 us, 48 samples, flt 0/0, csw 0/0, cal 12.3/288.6 us, prv::Player::renderVoice x10; prv::Player::renderChunk x7; prv::ReeseSynth::render x6
+   block 224006: 4462 / 4487 us, 44 samples, flt 0/0, csw 0/0, cal 90.4/99.2 us, prv::Player::renderChunk x12; prv::Player::renderVoice x6; libm.so.6 x5
+   block 224007: 4746 / 4714 us, 50 samples, flt 0/0, csw 0/0, cal 14.9/103.5 us, prv::Player::renderChunk x9; prv::Player::renderVoice x8; prv::ReeseSynth::render x7
+   block 224008: 4110 / 4107 us, 41 samples, flt 0/0, csw 0/0, cal 282.0/86.7 us, prv::Player::renderChunk x6; prv::Player::renderVoice x5; libm.so.6 x4
+   block 224009: 4901 / 4898 us, 49 samples, flt 0/0, csw 0/0, cal 93.6/99.4 us, prv::Player::renderVoice x10; prv::Player::renderChunk x8; prv::ReeseSynth::render x6
+   block 224010: 4320 / 4316 us, 42 samples, flt 0/0, csw 0/0, cal 181.2/78.3 us, prv::ReeseSynth::render x7; prv::Player::renderChunk x6; prv::Player::renderVoice x4
+   block 224011: 5484 / 5481 us, 54 samples, flt 0/0, csw 0/0, cal 97.5/12.5 us, prv::Player::renderChunk x15; prv::Player::renderVoice x8; prv::ReeseSynth::render x7
+   block 237620: 3415 / 3414 us, 9 samples, flt 0/0, csw 0/0, cal 11.6/11.4 us, prv::Player::renderChunk x2; prv::ReeseSynth::render x2; prv::ReeseSynth::renderVoice x2
+   block 237675: 6328 / 6470 us, 18 samples, flt 0/0, csw 0/0, cal 11.3/12.8 us, prv::Player::renderChunk x15; libm.so.6 x1; prv::ReeseSynth::render x1
+   block 255582: 2932 / 2931 us, 29 samples, flt 0/0, csw 0/0, cal 43.5/12.4 us, libm.so.6 x12; prv::ReeseSynth::render x4; prv::Player::renderChunk x3
+   block 258618: 3011 / 3007 us, 30 samples, flt 0/0, csw 0/0, cal 14.5/290.5 us, prv::Player::renderChunk x9; prv::ReeseSynth::render x4; prv:: x4
+   block 266142: 3243 / 3241 us, 11 samples, flt 0/0, csw 0/0, cal 77.2/43.0 us, prv::ReeseSynth::render x3; libm.so.6 x2; prv::Player::renderVoice x2
+   block 287238: 2985 / 2983 us, 30 samples, flt 0/0, csw 0/0, cal 14.7/84.5 us, prv::Player::renderVoice x5; prv::Player::renderChunk x5; libm.so.6 x4
+   block 287239: 2705 / 2702 us, 27 samples, flt 0/0, csw 0/0, cal 92.0/89.0 us, prv::Player::renderVoice x7; prv::ReeseSynth::render x6; prv::Player::renderChunk x4
+   block 287240: 3099 / 3098 us, 31 samples, flt 0/0, csw 0/0, cal 283.3/94.8 us, prv::ReeseSynth::render x6; prv::Player::renderChunk x5; prv::MixerEngine::process x4
+   block 287241: 3090 / 3088 us, 31 samples, flt 0/0, csw 0/0, cal 14.9/14.8 us, prv::Player::renderChunk x8; prv::Player::renderVoice x6; prv::ReeseSynth::render x4
+   block 287242: 3521 / 3204 us, 36 samples, flt 0/0, csw 0/0, cal 14.7/14.9 us, prv::Player::renderChunk x8; prv::ReeseSynth::render x5; main::{lambda x4
+   block 287243: 3108 / 3106 us, 31 samples, flt 0/0, csw 0/0, cal 84.2/231.6 us, prv::Player::renderVoice x6; prv::Player::renderChunk x4; prv::Player::stepPhrases x4
+   block 308928: 2704 / 2702 us, 26 samples, flt 0/0, csw 0/0, cal 12.4/12.1 us, prv::Player::renderVoice x7; prv::ReeseSynth::render x7; prv::Player::renderChunk x3
+   block 319467: 2971 / 2879 us, 30 samples, flt 0/0, csw 0/0, cal 104.0/12.5 us, prv::Player::renderChunk x7; prv::ReeseSynth::render x6; prv::Player::renderVoice x3
+   block 326955: 3252 / 3249 us, 33 samples, flt 0/0, csw 0/0, cal 101.8/15.0 us, prv::Player::renderChunk x7; prv::Player::renderVoice x4; prv::ReeseSynth::renderVoice x3
+   block 326959: 3120 / 3119 us, 31 samples, flt 0/0, csw 0/0, cal 12.7/15.2 us, prv::ReeseSynth::render x7; prv::Player::renderChunk x5; prv::Player::renderVoice x3
+   block 326960: 3495 / 3493 us, 35 samples, flt 0/0, csw 0/0, cal 14.8/100.4 us, prv::Player::renderChunk x6; prv::Player::renderVoice x5; PaulaProcessor::processChunk x4
+   block 326961: 3477 / 3472 us, 35 samples, flt 0/0, csw 0/0, cal 89.6/15.3 us, prv::Player::renderChunk x11; prv::Player::renderVoice x7; prv:: x5
+   block 326962: 2887 / 2885 us, 29 samples, flt 0/0, csw 0/0, cal 103.5/14.9 us, prv::ReeseSynth::render x9; prv::Player::renderChunk x8; prv::Player::renderVoice x3
+   block 326963: 3028 / 3025 us, 29 samples, flt 0/0, csw 0/0, cal 15.3/201.3 us, prv::Player::renderChunk x7; libm.so.6 x6; prv::MixerEngine::runInserts x4
+   block 329420: 2944 / 2943 us, 29 samples, flt 0/0, csw 0/0, cal 12.0/100.5 us, prv::ReeseSynth::render x8; prv::Player::renderChunk x5; prv:: x5
+   block 333676: 2809 / 2807 us, 28 samples, flt 0/0, csw 0/0, cal 105.5/100.5 us, prv::Player::renderChunk x5; libm.so.6 x3; prv::ReeseSynth::render x3
+   block 333677: 2667 / 2664 us, 27 samples, flt 0/0, csw 0/0, cal 14.9/15.0 us, prv::ReeseSynth::render x8; prv::Player::renderChunk x6; prv::SubSynth::render x3
+   block 333678: 3298 / 3294 us, 33 samples, flt 0/0, csw 0/0, cal 98.9/61.5 us, prv::ReeseSynth::render x9; bc::Engine::process x6; prv::Player::renderChunk x5
+   block 333681: 2730 / 2728 us, 27 samples, flt 0/0, csw 0/0, cal 40.3/12.0 us, prv::ReeseSynth::render x6; libc.so.6 x2; libm.so.6 x2
+   block 334518: 5295 / 5293 us, 53 samples, flt 0/0, csw 0/0, cal 103.6/185.4 us, prv::Player::renderChunk x15; prv::ReeseSynth::render x13; libm.so.6 x8
+   block 334519: 5402 / 5399 us, 51 samples, flt 0/0, csw 0/0, cal 292.7/100.0 us, prv::ReeseSynth::renderVoice x12; prv::Player::renderChunk x7; prv::ReeseSynth::render x4
+   block 334520: 4897 / 4793 us, 48 samples, flt 0/0, csw 0/0, cal 104.7/14.9 us, prv::ReeseSynth::render x16; prv::Player::renderChunk x5; prv::SubSynth::renderVoice x4
+   block 334521: 4512 / 4509 us, 47 samples, flt 0/0, csw 0/0, cal 182.7/180.8 us, prv::ReeseSynth::render x8; prv::Player::renderVoice x6; prv::Player::renderChunk x4
+   block 334522: 5520 / 5516 us, 57 samples, flt 0/0, csw 0/0, cal 178.9/15.4 us, prv::Player::renderChunk x13; prv::MixerEngine::process x8; prv::ReeseSynth::render x7
+   block 359172: 3055 / 3033 us, 31 samples, flt 0/0, csw 0/0, cal 76.3/12.4 us, prv::ReeseSynth::render x7; prv::Player::renderChunk x6; prv::Player::renderVoice x3
+   block 364602: 5870 / 5682 us, 59 samples, flt 0/0, csw 0/0, cal 104.3/15.0 us, prv::Player::renderChunk x11; prv::ReeseSynth::render x10; prv::TakeRecorder::process x6
+   block 388005: 10153 / 10177 us, 22 samples, flt 0/0, csw 0/0, cal 12.5/11.3 us, prv::SubSynth::renderVoice x9; libm.so.6 x6; cr_fx_set x3
+   block 389107: 4500 / 4417 us, 26 samples, flt 0/0, csw 0/0, cal 653.7/581.7 us, prv::ReeseSynth::render x7; prv::MixerEngine::process x4; prv::Player::renderChunk x3
+   block 389108: 6062 / 6191 us, 21 samples, flt 0/0, csw 0/0, cal 11.3/588.1 us, juce::Time::getHighResolutionTicks x7; prv:: x4; prv::MixerEngine::process x3
+   block 389109: 8138 / 8136 us, 38 samples, flt 0/0, csw 0/0, cal 1168.4/11.4 us, prv::ReeseSynth::render x23; libm.so.6 x5; prv::ReeseSynth::renderVoice x4
+   block 408687: 4913 / 4911 us, 49 samples, flt 0/0, csw 0/0, cal 82.3/98.8 us, prv::Player::renderChunk x11; prv::ReeseSynth::render x9; libm.so.6 x5
+   block 417956: 3703 / 3701 us, 37 samples, flt 0/0, csw 0/0, cal 15.4/15.0 us, prv::Player::renderChunk x8; libm.so.6 x6; prv::ReeseSynth::render x5
+   block 417957: 3099 / 3097 us, 31 samples, flt 0/0, csw 0/0, cal 14.7/90.7 us, prv::Player::renderVoice x6; prv::Player::renderChunk x6; prv::ReeseSynth::render x6
+   block 417958: 3290 / 3288 us, 33 samples, flt 0/0, csw 0/0, cal 99.0/97.1 us, prv::Player::renderVoice x10; prv::ReeseSynth::render x5; prv::Player::renderChunk x3
+   block 417959: 3132 / 3130 us, 31 samples, flt 0/0, csw 0/0, cal 75.2/95.7 us, prv::Player::renderVoice x9; prv::ReeseSynth::render x4; prv::Player::renderChunk x3
