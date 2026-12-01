@@ -2006,7 +2006,7 @@ bool PaulaEditor::loadSongFrom (const juce::File& file)
     proc.replaceSong (std::move (s));
     auto& st2 = proc.editorState;
     st2.block = proc.song.safeBlock (proc.song.sequence[0]); st2.line = 0; st2.seqPos = 0; st2.track = 0;
-    st2.currentFile = file.hasFileExtension ("prv") && ! incomplete ? file.getFullPathName() : juce::String();
+    st2.currentFile = prv::fileToBindAfterOpen (file, proc.song);
     knownFileTime = file.getLastModificationTime();
     prv::Diagnostics::get().log ("LOADED " + file.getFullPathName() + " (" + juce::String (file.getSize() / 1048576.0, 1) + " MB)");
     setStatus ("LOADED " + file.getFileName() + (notes.isEmpty() ? juce::String() : "  -  " + notes.joinIntoString ("  ")));
@@ -2070,13 +2070,14 @@ bool PaulaEditor::recoverAutosave (int which)
     }
     // back as the song it was: its own file (if it had one), with changes not saved there yet
     auto& st = proc.editorState;
-    st.currentFile = c.from;
+    st.currentFile = prv::fileToBindAfterRecovery (c.from, proc.song);   // (NEW-020: a cut-short autosave stays unsaved)
     proc.withLock ([&] { proc.song.name = c.from.isNotEmpty() ? songNameFor (juce::File (c.from)).toStdString() : std::string(); });
     proc.history.markChanged();
     autosave->hold = false;
     autosave->tick (true);   // (and that's the new autosave)
     setStatus ("RECOVERED THE " + juce::String (c.spare ? "EARLIER " : "") + "AUTOSAVE FROM " + c.when.formatted ("%H:%M").toUpperCase()
-               + (c.earlierSession ? " (AN EARLIER SESSION)" : "") + " - SAVE IT TO KEEP IT");
+               + (c.earlierSession ? " (AN EARLIER SESSION)" : "")
+               + (proc.song.incompleteFile ? " - IT ENDS EARLY, SO IT IS OPEN AS AN UNSAVED SONG: USE SAVE AS" : " - SAVE IT TO KEEP IT"));
     refreshAll();
     return true;
 }

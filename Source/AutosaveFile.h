@@ -197,6 +197,16 @@ struct RecoveryCandidate
     juce::String from, session;
     bool spare = false, earlierSession = false;
 };
+// (NEW-020) which file an opened song is bound to (what SAVE writes over): none for a file that ended early - opened from
+// the song itself, or recovered from an autosave that was cut short - so the part that could be read never replaces a whole file
+inline juce::String fileToBindAfterOpen (const juce::File& opened, const Song& s)
+{
+    return opened.hasFileExtension ("prv") && ! s.incompleteFile ? opened.getFullPathName() : juce::String();
+}
+inline juce::String fileToBindAfterRecovery (const juce::String& autosavedFrom, const Song& s)
+{
+    return s.incompleteFile ? juce::String() : autosavedFrom;
+}
 inline std::vector<RecoveryCandidate> recoveryCandidates (const juce::File& dir, const juce::String& crashedSession)
 {
     std::vector<RecoveryCandidate> v;

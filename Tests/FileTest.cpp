@@ -291,6 +291,32 @@ int main()
         f.deleteFile();
     }
 
+    std::printf ("== NEW-020 (recovery): an autosave cut short is recovered unbound - SAVE can't write it over the song it came from\n");
+    {
+        const auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-new020-recover");
+        d.deleteRecursively(); d.createDirectory();
+        const auto mine = d.getChildFile ("MY SONG.prv");
+        Song s = testSong(); s.name = "MY SONG";
+        juce::String err;
+        CHECK (saveSongFile (s, mine, err));
+        CHECK (writeAutosave (s, mine.getFullPathName(), d.getChildFile ("Autosave")));
+        // whole: recovered as the song it was (bound to its own file)
+        auto c = recoveryCandidates (d.getChildFile ("Autosave"), {});
+        Song r; juce::StringArray notes;
+        CHECK (! c.empty() && loadSongFile (c[0].file, r, err, notes) && fileToBindAfterRecovery (c[0].from, r) == mine.getFullPathName());
+        // the autosave cut at 60 %: it still opens (what can be read), flagged, and is bound to nothing
+        juce::MemoryBlock mb; c[0].file.loadFileAsData (mb);
+        c[0].file.replaceWithData (mb.getData(), mb.getSize() * 6 / 10);
+        Song r2; juce::StringArray notes2;
+        const bool opened = loadSongFile (c[0].file, r2, err, notes2);
+        std::printf ("     cut autosave: opened %d, incomplete %d, bound to '%s'\n", (int) opened, (int) r2.incompleteFile, fileToBindAfterRecovery (c[0].from, r2).toRawUTF8());
+        CHECK (! opened || (r2.incompleteFile && fileToBindAfterRecovery (c[0].from, r2).isEmpty()));
+        // and an ordinary open of a cut file: bound to nothing; of a whole file: bound to it
+        CHECK (fileToBindAfterOpen (mine, s) == mine.getFullPathName() && fileToBindAfterOpen (mine, r2).isEmpty() == r2.incompleteFile);
+        CHECK (fileToBindAfterOpen (d.getChildFile ("TUNE.mod"), s).isEmpty());
+        d.deleteRecursively();
+    }
+
     std::printf ("== NEW-019: Save / Save As - a failed save never deletes the song it was replacing\n");
     {
         auto readName = [] (const juce::File& f) { juce::MemoryBlock mb; if (! f.loadFileAsData (mb)) return juce::String ("(missing)"); Song s; juce::String e; return readSong (mb.getData(), mb.getSize(), s, e) ? juce::String (s.name) : juce::String ("(unreadable)"); };
