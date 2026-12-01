@@ -10,7 +10,7 @@
 | PB-2 Core functionality | workflows, sequencing / playback, instruments, mixer, export | **Automated part ready**; device and GUI part: owner | PRIVATE_BETA_TEST_MATRIX §1–3 |
 | PB-3 Project integrity | save / reload; recovery; no unresolved critical corruption defect | **Ready for review** — NEW-019 / -020 / -021 corrected; NEW-014 (older formats) P2 | TEST_MATRIX §4 |
 | PB-4 Stability | regressions pass; stress; soak; no critical stability blocker | **Ready for review** — PR-AUD-001 measured (P2 proposed) | REALTIME_SAFETY_REPORT, LONG_DURATION_STABILITY_REPORT |
-| PB-5 Distribution | installable packages; checksums; install docs; known issues | **Packages, checksums, docs ready; distribution blocked by B-1** (public repository) | RELEASE_NOTES, KNOWN_ISSUES, OWNER_TESTING_GUIDE |
+| PB-5 Distribution | installable packages; checksums; install docs; known issues | **Packages, checksums, docs ready.** B-1 withdrawn as a blocker by the owner's decision of 1 Dec 2026 (repository stays public; GOVERNANCE.md) | RELEASE_NOTES, KNOWN_ISSUES, OWNER_TESTING_GUIDE |
 | PB-6 Independent review | ChatGPT | **Pending** | this package |
 | PB-7 Owner approval | owner | **Not requested** (after PB-6) | |
 

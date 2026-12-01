@@ -1,0 +1,32 @@
+{
+  "register": "Paula's Revenge beta feedback register",
+  "source_of_truth": "this file; PAULA_BETA_FEEDBACK_REGISTER.md is generated from it by make_feedback_register.py",
+  "created": "2026-12-01",
+  "governance": "GOVERNANCE.md",
+  "id_prefixes": {
+    "PB": "functional beta bug",
+    "PF": "feature request",
+    "PG": "GUI and usability feedback",
+    "PP": "performance and resource-use observation"
+  },
+  "owner_conventions": {
+    "Paula Bug": "PB",
+    "Paula Feature": "PF",
+    "Paula GUI": "PG",
+    "Paula Performance": "PP"
+  },
+  "fields": [
+    "id", "date_reported", "owner_description", "technical_description", "category", "app_version", "os", "component",
+    "reproduction", "expected", "actual", "severity", "release_priority", "related_finding", "target_release", "status",
+    "corrective_commit", "regression_test", "independent_verification", "owner_confirmation", "notes", "history"
+  ],
+  "statuses": [
+    "Reported", "Triaged", "Reproduction pending", "Reproduced", "Approved for implementation", "In development",
+    "Correction implemented", "Automated validation complete", "Awaiting independent verification", "Awaiting owner confirmation",
+    "Closed", "Duplicate", "Deferred", "Not reproducible", "Blocked", "Rejected with justification"
+  ],
+  "release_priorities": ["P0", "P1", "P2", "P3", "unknown"],
+  "severities": ["Critical", "Major", "Normal", "Minor", "unknown"],
+  "unknown": "unknown",
+  "items": []
+}

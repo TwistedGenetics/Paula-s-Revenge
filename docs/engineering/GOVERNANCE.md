@@ -1,0 +1,63 @@
+# Paula's Revenge — engineering governance and decisions
+
+The canonical record of how the programme is run and of the owner's standing decisions. Other documents link here rather than
+restating these rules.
+
+## Roles
+
+| Role | Who | Does |
+|---|---|---|
+| Product owner | Jamie | Final approval of every beta, release, merge to `main` and repository setting. Tests the product by making music with it. |
+| Independent engineering authority | ChatGPT | Writes the engineering instructions, classifies and prioritises owner feedback, verifies corrections independently, accepts or rejects gates. |
+| Implementation | Claude | Writes the code, tests and evidence; never accepts its own work. |
+
+## Decisions log
+
+| Date | Decision | By | Effect |
+|---|---|---|---|
+| 1 Dec 2026 | **The repository stays public** for the present development stage. Supersedes the Private Beta 1 requirement that repository privacy be resolved first. | Owner (via the *Controlled Beta Programme* instruction) | B-1 is **no longer a blocker** to the owner's controlled beta evaluation. It stays a documented commercial consideration (below). |
+| 1 Dec 2026 | Private Beta 1 is the owner's **reference testing baseline** and is frozen (below). | Owner | Corrections reach the owner only as separately identified builds. |
+| 1 Dec 2026 | Owner feedback arrives through ChatGPT as *Paula Bug / Feature / GUI / Performance*; it is recorded in [PAULA_BETA_FEEDBACK_REGISTER.md](PAULA_BETA_FEEDBACK_REGISTER.md). | Owner | Feedback IDs PB- / PF- / PG- / PP-; audit IDs unchanged. |
+| 1 Dec 2026 | Next major beta: **Private Beta 2 — GUI Edition** (provisionally 1.01.0-beta.2), after the GUI programme. Proposed sequence: Beta 2 GUI → Beta 3 Feedback → Beta 4 DSP → Release Candidate → release; names and scopes may change. | Owner | [PRIVATE_BETA_2_RELEASE_PLAN.md](PRIVATE_BETA_2_RELEASE_PLAN.md) |
+
+## Public repository: conditions (owner decision of 1 December 2026)
+
+- Keep `TwistedGenetics/Paula-s-Revenge` public until the owner says otherwise. **Engineering does not change repository visibility.**
+- Keep using GitHub-hosted Actions runners. **Do not connect a persistent personal self-hosted runner** to this public repository's
+  workflows (anyone can open a pull request that runs code on it).
+- Do not promote a public beta or a commercial release without owner approval. The beta branches produce CI artifacts only; the public
+  GitHub Release job remains restricted to `main` (as before this decision).
+- **Acknowledged exposure:** the source, every commit, every CI log and every CI artifact of a public repository can be seen and
+  downloaded by third parties (artifacts by anyone signed in to GitHub). That includes the Private Beta packages and these documents.
+  This is a commercial consideration the owner has accepted for now, not a security control.
+
+## Private Beta 1: the frozen reference baseline
+
+| Item | Frozen value |
+|---|---|
+| Version | 1.01.0-beta.1 |
+| Branch / build commit | `release/private-beta-1` at **`a9ab385`** |
+| CI run / packages | 46693060009 — `PaulasRevenge-macOS` (sha256 `322f89c9…66ad8c`), `PaulasRevenge-Windows` (sha256 `ae8fa71e…522587`) |
+| Instruments | CRAFTY 0.25, CHOPPAGE 0.17.5, HELIX 0.5.5 |
+| DSP | reference; held changes off |
+| Documents | PRIVATE_BETA_RELEASE_NOTES, PRIVATE_BETA_KNOWN_ISSUES, the test evidence in `evidence/beta_2026-12-01/` |
+
+Rules:
+- No commit is added to `release/private-beta-1`, and its history is never rewritten or force-pushed.
+- An emergency correction for Beta 1 (feedback P0) is built as a **separately identified maintenance build**: branch
+  `release/private-beta-1.1` from `a9ab385`, label `beta.1.1`, only the correction and its test, its own CI run, hashes and notes.
+  It never replaces the Beta 1 packages, and needs the reviewer's and the owner's approval before it is given to the owner.
+- Features and experimental DSP never enter a maintenance build.
+- Check: `git rev-parse origin/release/private-beta-1` must print `a9ab385…`.
+
+## Workstreams
+
+| | Workstream | Where |
+|---|---|---|
+| A | Owner beta testing (Beta 1) | owner; feedback via ChatGPT |
+| B | Reliability engineering | `engineering-audit` |
+| C | GUI completion (MUTATOR / POLAR) | `gui/mutator-polar` |
+| D | DSP research | DSP-Lab repository, separate authorisations — not modified from Paula sessions |
+
+Integration of B and C happens on a separate candidate branch for review, never directly on `main` and never on a beta branch that has
+been given to the owner.

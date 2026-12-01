@@ -19,8 +19,16 @@ This is the canonical status page for the instruction *Engineering Integration a
   [PRIVATE_BETA_RELEASE_PLAN.md](PRIVATE_BETA_RELEASE_PLAN.md). Matrix: [PRIVATE_BETA_TEST_MATRIX.md](PRIVATE_BETA_TEST_MATRIX.md).
 - **CI note:** `engineering-audit` `46b73ab` and `74c4a91` failed CI (the new soak harness did not build on macOS / Windows). Fixed
   in `b738f8a` (`a9ab385` on the release branch): run 46693060009 green on macOS and Windows.
-- **Owner action (B-1):** the repository is public and `main` publishes public releases; the beta instruction requires neither be
-  public. Not changed by engineering.
+- **B-1 (repository visibility): no longer a blocker.** The owner decided on 1 December 2026 that the repository stays public for this
+  stage ([GOVERNANCE.md](GOVERNANCE.md)); the exposure stays a documented commercial consideration.
+
+## 0a. Current programme: Controlled Beta Programme (instruction of 1 December 2026, evening)
+
+- Private Beta 1 (`release/private-beta-1` @ `a9ab385`) is the owner's frozen reference build ([GOVERNANCE.md](GOVERNANCE.md)).
+- Owner feedback register: [PAULA_BETA_FEEDBACK_REGISTER.md](PAULA_BETA_FEEDBACK_REGISTER.md) (initialised, no entries yet).
+- Beta 1 / Beta 2 side by side: [BETA_COEXISTENCE.md](BETA_COEXISTENCE.md); autosave separation in `ad0d040`.
+- Next major beta: Private Beta 2 — GUI Edition ([PRIVATE_BETA_2_RELEASE_PLAN.md](PRIVATE_BETA_2_RELEASE_PLAN.md),
+  [GUI_COMPLETION_PLAN.md](GUI_COMPLETION_PLAN.md)).
 
 ## 1. Baseline (established before any change)
 
