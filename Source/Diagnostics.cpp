@@ -9,10 +9,23 @@ Diagnostics& Diagnostics::get()
     return d;
 }
 
+#ifndef PRV_BUILD_LABEL
+ #define PRV_BUILD_LABEL ""
+#endif
+#ifndef PRV_GIT_COMMIT
+ #define PRV_GIT_COMMIT "unknown"
+#endif
+// (Private Beta 1) "1.01.0-beta.1 (commit 46b73ab1c2d3)": which build a log or report came from
+static juce::String buildIdentity()
+{
+    return juce::String (JucePlugin_VersionString) + (juce::String (PRV_BUILD_LABEL).isEmpty() ? juce::String() : "-" + juce::String (PRV_BUILD_LABEL))
+         + " (commit " + PRV_GIT_COMMIT + ")";
+}
+
 Diagnostics::Diagnostics()
 {
     folder().createDirectory();
-    write ("==== SESSION START: PAULA'S REVENGE " JucePlugin_VersionString " on " + juce::SystemStats::getOperatingSystemName()
+    write ("==== SESSION START: PAULA'S REVENGE " + buildIdentity() + " on " + juce::SystemStats::getOperatingSystemName()
            + ", " + juce::SystemStats::getCpuModel() + " (" + juce::String (juce::SystemStats::getNumCpus()) + " cores), "
            + juce::String (juce::SystemStats::getMemorySizeInMegabytes() / 1024.0, 1) + " GB");
 }
@@ -179,7 +192,7 @@ juce::String Diagnostics::report()
     juce::String r;
     r << "PAULA'S REVENGE DIAGNOSTICS REPORT\n"
       << "Made " << juce::Time::getCurrentTime().toString (true, true) << "\n\n"
-      << "App:      " << JucePlugin_VersionString << "\n"
+      << "App:      " << buildIdentity() << "\n"
       << "System:   " << juce::SystemStats::getOperatingSystemName() << (juce::SystemStats::isOperatingSystem64Bit() ? " (64-bit)" : "") << "\n"
       << "CPU:      " << juce::SystemStats::getCpuModel() << ", " << juce::SystemStats::getNumCpus() << " cores (" << juce::SystemStats::getNumPhysicalCpus() << " physical)\n"
       << "Memory:   " << juce::SystemStats::getMemorySizeInMegabytes() << " MB\n";
