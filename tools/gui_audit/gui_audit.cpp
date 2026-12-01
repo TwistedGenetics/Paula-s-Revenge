@@ -1,0 +1,104 @@
+// UI-0 evidence: running-application screenshots of every audited surface, per skin, headless (not part of the repo)
+//   gui_audit <out-folder> <skin-id> [sizes]
+#include <JuceHeader.h>
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "SongFile.h"
+#include "engine/BuiltinSynths.h"
+#include "engine/HelixSynth.h"
+#include "engine/CraftySynth.h"
+#include "ui/MixerPage.h"
+#include <cstdio>
+#include <cmath>
+
+static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+static juce::File outDir;
+static void shot (juce::Component& c, const juce::String& name, float scale = 2.0f)
+{
+    auto img = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
+    auto f = outDir.getChildFile (name); f.deleteFile();
+    juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
+    std::printf ("shot %s %dx%d\n", name.toRawUTF8(), img.getWidth(), img.getHeight());
+}
+// a song like the mock-ups': "AMEN DREAD", 174 BPM, speed 6, an AMEN BREAK sample, a REESE, 4 tracks of notes
+static prv::Song mockSong()
+{
+    prv::Song s;
+    s.name = "AMEN DREAD"; s.tempo = 174; s.speed = 6; s.numTracks = 8;
+    auto& a = s.instruments[0]; a.name = "AMEN BREAK";
+    a.data.resize (44100); uint32_t r = 7;
+    for (int i = 0; i < 44100; ++i) { r = r * 1664525u + 1013904223u; const double e = std::exp (-(i % 5512) / 900.0); a.data[(size_t) i] = (int16_t) (e * (double) ((int) (r >> 17) - 16384)); }
+    a.loopStart = 0; a.loopLength = 44100; a.volume = 40;
+    prv::makeBuiltin (s.instruments[1], prv::kReeseKey); s.instruments[1].name = "REESE BASS";
+    s.instruments[2].name = "HAT"; s.instruments[2].data = std::vector<int16_t> (a.data.begin(), a.data.begin() + 3000);
+    s.instruments[3].name = "STAB"; s.instruments[3].data = std::vector<int16_t> (a.data.begin() + 5000, a.data.begin() + 12000);
+    s.blocks.assign (3, prv::Block {});
+    for (int b = 0; b < 3; ++b)
+    {
+        auto& bl = s.blocks[(size_t) b]; bl.lines = 64;
+        for (int l = 0; l < 64; l += 2) bl.at (l, 0) = prv::Cell { 25, 1, 0x9, (uint8_t) (l * 4) };
+        for (int l = 0; l < 64; l += 8) bl.at (l, 1) = prv::Cell { (uint8_t) (6 + (l / 8) % 3), 2, 0, 0 };
+        for (int l = 4; l < 64; l += 16) bl.at (l, 2) = prv::Cell { 52, 3, 0xE, 0x01 };
+        for (int l = 0; l < 64; ++l) bl.at (l, 3) = prv::Cell { 55, 4, 0xC, (uint8_t) (0x10 + (l % 4) * 0x0A) };
+    }
+    s.sequence = { 0, 1, 2, 1, 0, 0, 1, 2 };
+    return s;
+}
+int main (int argc, char** argv)
+{
+    if (argc < 3) { std::printf ("usage: gui_audit <out> <skin> [sizes]\n"); return 2; }
+    juce::ScopedJuceInitialiser_GUI init;
+    outDir = juce::File (argv[1]); outDir.createDirectory();
+    const int skin = std::atoi (argv[2]);
+    const bool sizes = argc > 3;
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 480);
+    proc->replaceSong (mockSong());
+    proc->updateMixerEffects();
+    auto ed = std::unique_ptr<PaulaEditor> (dynamic_cast<PaulaEditor*> (proc->createEditor()));
+    ed->setSize (1440, 940);
+    ed->setSkin (skin);
+    auto& st = proc->editorState;
+    st.instrument = 0; st.line = 19; st.track = 1;
+    ed->refreshAll(); pump (300);
+    // play a little so the meters and spectrum carry real analysis data
+    auto play = [&] (int blocks)
+    {
+        proc->withLock ([&] { proc->player.playSong (5); });
+        juce::AudioBuffer<float> b (2, 480); juce::MidiBuffer m;
+        for (int i = 0; i < blocks; ++i) { b.clear(); proc->processBlock (b, m); if (i % 4 == 3) { ed->refreshMeters(); pump (1); } }
+    };
+    play (200);
+    shot (*ed, "01_main.png");
+    if (sizes)
+    {
+        const int dims[][2] = { { 1280, 800 }, { 1440, 940 }, { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 } };
+        for (auto& d : dims) { ed->setSize (d[0], d[1]); pump (300); play (40); shot (*ed, juce::String ("size_") + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", 1.0f); }
+        ed->setSize (1440, 940); pump (300);
+        return 0;
+    }
+    ed->setView (PaulaProcessor::EditorState::View::Mixer); pump (300); play (60);
+    shot (*ed, "02_mixer.png");
+    ed->getMixer().openEffect (prv::returnSlot (0, 0)); pump (300);
+    shot (*ed, "03_effect_editor.png");
+    ed->getMixer().showMods (0); pump (300);
+    shot (*ed, "04_modulation.png");
+    ed->setView (PaulaProcessor::EditorState::View::Pattern); pump (200);
+    st.showAutomation = true; ed->refreshAll(); ed->resized(); pump (300);
+    shot (*ed, "05_automation.png");
+    st.showAutomation = false;
+    const std::pair<const char*, const char*> synths[] = { { prv::kSubKey, "06_synth_sub.png" }, { prv::kHelixKey, "07_synth_helix.png" }, { prv::kCraftyKey, "08_synth_crafty.png" } };
+    int ins = 8;
+    for (auto& [key, name] : synths)
+    {
+        st.instrument = ins++; ed->refreshAll(); ed->makeBuiltinSynth (key); pump (600);
+        shot (*ed, name);
+    }
+    st.instrument = 0; ed->setView (PaulaProcessor::EditorState::View::SampleEdit); ed->refreshAll(); pump (400);
+    shot (*ed, "09_sample_editor.png");
+    ed->setView (PaulaProcessor::EditorState::View::Pattern); ed->refreshAll(); pump (200);
+    ed->showLoadMenu(); pump (300);
+    shot (*ed, "10_dialog_load.png");
+    ed->getChoice().choose (-1); pump (200);
+    return 0;
+}

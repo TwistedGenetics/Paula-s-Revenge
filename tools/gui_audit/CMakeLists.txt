@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.22)
+project(prvgui LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(PRV_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/../.. CACHE PATH "Paula's Revenge source")
+# JUCE_DIR: pass -DJUCE_DIR=<juce checkout>
+set(PRV_STEMS OFF CACHE BOOL "" FORCE)
+set(PRV_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${PRV_SOURCE} prv)
+add_executable(gui_audit gui_audit.cpp)
+target_include_directories(gui_audit PRIVATE ${PRV_SOURCE}/Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)
+target_compile_definitions(gui_audit PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
+target_link_libraries(gui_audit PRIVATE PaulasRevenge prv_engine)
