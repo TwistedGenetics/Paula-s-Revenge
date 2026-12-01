@@ -82,7 +82,29 @@ def location_now(loc):
         return f"`{path}` present" + (f"; `{name}` present" if name else "")
     return f"`{path}` present"
 
+# ---- private-beta release impact (Private Beta Release Programme, 1 Dec 2026, section 4). Separate from the technical
+# severity and classification, which are unchanged. Rules, then the items decided one by one (with why)
+BETA_ITEM = {
+ "PR-AUD-001": ("P1 (provisional)", "Audio-thread wait on the song lock during editing. The long holders were moved out; whether what remains causes dropouts in real projects is being measured (REALTIME_SAFETY_REPORT). P1 until shown otherwise."),
+ "NEW-014":    ("P2", "Older song files (v1-v36) are read by code with no frozen fixtures; the owner's own older projects are the practical test (OWNER_TESTING_GUIDE)."),
+ "PR-DSP-021": ("P2", "LOW-END CHECK meter speed depends on block size: display only."),
+ "NEW-016":    ("P2", "MIDI notes below C-1: rare; owner decision on behaviour."),
+ "PR-DSP-022": ("P3", "A metering feature, not a fault."),
+ "PR-AUD-011": ("P3", "CPU cost question; no dropout evidence."),
+ "NEW-019":    ("P0 (corrected)", "Project data loss on a failed save: corrected before the beta; its test is in the beta regression run."),
+}
+def beta_impact(r, status):
+    if r["id"] in BETA_ITEM: return BETA_ITEM[r["id"]]
+    if r["class"] == "CORRECTED": return ("- (corrected)", "Corrected; its test is in the beta regression run.")
+    if r["class"] == "PRESERVE": return ("- (intended)", "Intended character.")
+    if r["class"] == "N/A": return ("-", "Not applicable (see justification).")
+    if r["status"] == "HELD": return ("P3", "Held DSP improvement: not in the beta (reference DSP).")
+    if r["class"] == "DSP-LAB": return ("P3", "Sound-quality measurement for DSP-Lab; reference DSP ships in the beta.")
+    if r["id"].startswith("PR-PERF"): return ("P3", "CPU optimisation; promoted only if beta use shows dropouts it would cure.")
+    raise SystemExit("no beta impact for " + r["id"])
+
 rows, counts = [], collections.Counter()
+beta_counts = collections.Counter()
 for r in issues:
     p = pat(r["id"])
     cs = [h for h, s, full in commits if p.search(full)]
@@ -119,7 +141,9 @@ for r in issues:
             "Open": "As described; not yet corrected.", "Blocked": "Needs field data or an owner decision.",
             "Deferred": "Decided by DSP-Lab measurement (M3) / held DSP change awaiting acceptance.",
             "Not applicable, with justification": r.get("class_note") or "See justification."}[status]
-    rows.append((r, cls, status, cs, ts, measured, risk))
+    bi, bwhy = beta_impact(r, status)
+    beta_counts[bi.split(" ")[0]] += 1
+    rows.append((r, cls, status, cs, ts, measured, risk, bi, bwhy))
 
 out = []
 out.append("# Engineering issue register (Phase H reconciliation)\n")
@@ -140,13 +164,18 @@ out.append("| Classification | Status | Items |\n|---|---|---|")
 for (c, s), n in sorted(counts.items()):
     out.append(f"| {c} | {s} | {n} |")
 out.append(f"| **All** | | **{len(issues)}** |\n")
+out.append("### Private-beta release impact (separate from severity; PRIVATE_BETA_RELEASE_PLAN.md)\n")
+out.append("| Impact | Items |\n|---|---|")
+for k, n in sorted(beta_counts.items()): out.append(f"| {k} | {n} |")
+out.append("")
 out.append("## Findings\n")
-out.append("| ID | Description | Sev | Component | Location (at e9348ec) | Location now | Classification | Status | Corrective commit(s) | Relevant test(s) | Measured result / note | Remaining risk |")
-out.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
-for r, cls, status, cs, ts, measured, risk in rows:
+out.append("| ID | Description | Sev | Component | Location (at e9348ec) | Location now | Classification | Status | Private beta | Corrective commit(s) | Relevant test(s) | Measured result / note | Remaining risk |")
+out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+for r, cls, status, cs, ts, measured, risk, bi, bwhy in rows:
     short = measured if len(measured) < 400 else measured[:400] + "... (see ISSUE_REGISTER.md)"
     out.append(f"| [{r['id']}](ISSUE_REGISTER.md#{r['id'].lower()}) | {r['title']} | {r['priority']} | {component(r)} | "
-               f"{r['location'].replace('|', '/')} | {location_now(r['location'])} | {cls} | {status} | "
+               f"{r['location'].replace('|', '/')} | {location_now(r['location'])} | {cls} | {status} | **{bi}**: {bwhy} | "
                f"{', '.join('`'+c+'`' for c in cs) or '-'} | {', '.join('`'+t+'`' for t in ts) or '-'} | {short or '-'} | {risk} |")
 open(os.path.join(HERE, "ENGINEERING_ISSUE_REGISTER.md"), "w").write("\n".join(out) + "\n")
 print(f"{len(issues)} findings; " + ", ".join(f"{c} / {s}: {n}" for (c, s), n in sorted(counts.items())))
+print("beta impact: " + ", ".join(f"{k}: {n}" for k, n in sorted(beta_counts.items())))

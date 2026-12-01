@@ -2,19 +2,19 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **18**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **19**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 71 |
+| CONFIRMED | 72 |
 | CONFIRMED-MEASURE | 49 |
 | NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 60 |
+| FIXED | 61 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
 | OPEN | 75 |
@@ -164,6 +164,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-016](#new-016) | MIDI notes below C-1 all play and release as the same note | L | CONFIRMED | G6 | OPEN |
 | [NEW-017](#new-017) | A damaged loop (start + length past 2^31) was accepted as a loop | M | CONFIRMED | G2 | FIXED |
 | [NEW-018](#new-018) | CRAFTY's arpeggiator / sequencer depended on the host's block size (a regression of the PR-AUD-026 fix) | M | CONFIRMED | G3 | FIXED |
+| [NEW-019](#new-019) | Save / Save As could delete the song it was replacing when the final rename failed | H | CONFIRMED | G2 | FIXED |
 
 ## PR-AUD-001
 
@@ -1340,3 +1341,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found 1 Dec 2026 by prv_instrument_test C6b (integration work): factory presets 56..63 (arp / sequencer) rendered in blocks of 64, 480 or 1024 differed from blocks of 512 by up to 0.866 (full-scale notes moved). Cause: cr_arp_run steps at the start of the render call in which its frame count reaches the step; PR-AUD-026 cut chunks at block ends, so where calls start - and so the arp - followed the host's blocks. main (fixed 128-frame chunks) passes C6b but places steps up to 128 frames early.
 - **Plan:** Cut chunks also on the 4-frame grid just before the arp's next step or gate end (Paula's host code; Crafty's own files unchanged). Same check must hold for Crafty's AU / VST3 (8e6baa1 carried PR-AUD-026 there): to be raised with the owner.
 - **Fix:** CraftySynth::Impl::arpCap(): a chunk also stops on the CR_CTRL grid strictly before the free-running arp's next step or gate end (computed from cr_inst's arp state and cr_arp_bpm / cr_arp_ticks as cr_inst_render does). prv_instrument_test C6b: presets 56..63 at blocks 64 / 480 / 1024 now bit-identical to 512 (before: up to 0.866); C6 (blocks 1..4096, random) and C7 (onset spread) still pass; full ctest 12/12. Arp steps now land within 4 frames of their count (before PR-AUD-026: up to 128 frames early), so arp presets sound slightly different from main (timing only). Evidence: evidence/integration_2026-12-01/instrument_test_release.log, ctest_after_fix.log. Crafty's own plugins (0.23+) likely share the regression: not changed here (needs authorisation for that repo).
+
+## NEW-019
+
+**Save / Save As could delete the song it was replacing when the final rename failed** · priority H · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/PluginEditor.cpp PaulaEditor::startSaving (the save thread: tmp.moveFileTo (file), then tmp.deleteFile() on failure)`
+- **Evidence:** Found 1 Dec 2026 while preparing the private beta (project integrity review). The save wrote '.<name>.saving' and then juce::File::moveFileTo'd it over the song; moveFileTo deletes its target first (juce_File.cpp: newFile.deleteFile(), then moveInternal), so a move refused after that delete - a file locked by another program or a sync client on Windows, a removed or full disk - left no song, and the failure path then deleted the .saving file as well: both copies gone. Not reproduced on a real failure here (needs one); the sequence is shown by FileTest (the delete-then-refused-move) and by the JUCE source. The autosave already avoided this (NEW-011); the user's own save did not.
+- **Plan:** Save as the autosave does: write, flush and read back the temporary, then replace the song in one rename; on any failure leave the song untouched and keep a temporary that holds a good song.
+- **Fix:** prv::saveSongFile (AutosaveFile.h), used by Save / Save As (PaulaEditor::startSaving's thread): pack; write '.<name>.saving' with writeWhole (flushed, size checked); read it back as a song; replace the song with replaceAtomically (std::filesystem::rename: POSIX rename / MoveFileEx REPLACE_EXISTING - the song is the old file or the new one, never missing). Any failure: the song untouched; the temporary removed if bad, kept if it holds the good new song (the status line says where). The reason reaches the status line and the diagnostics log. Test: FileTest NEW-019 - two saves (no temporary left); each step made to fail (Pack, WriteTemp, VerifyTemp, Replace): the song still reads as the last good one, the temporary kept only after a failed replace and reads as the new song; a read-only folder (non-root only); the old sequence (delete, then a refused move) shown to leave no song. Limitation: not exercised against a real Windows file lock (needs Windows).

@@ -168,8 +168,8 @@ private:
     std::thread saveThread;
     bool saving = false, lastSaveOk = false;
     juce::Time knownFileTime;                         // the song's file as this app last wrote / read it
-    void saveFinished (bool ok, const juce::File&, uint64_t changeId, double ms, size_t bytes);
-    struct SaveResult { bool ok; juce::File file; uint64_t id; double ms; size_t bytes; };
+    void saveFinished (bool ok, const juce::File&, uint64_t changeId, double ms, size_t bytes, const juce::String& why = {});
+    struct SaveResult { bool ok; juce::File file; uint64_t id; double ms; size_t bytes; juce::String why; };
     std::mutex saveMutex;
     std::optional<SaveResult> pendingSave;
     void finishPendingSave();

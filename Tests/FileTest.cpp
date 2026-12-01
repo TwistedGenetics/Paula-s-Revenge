@@ -3,6 +3,9 @@
 // Builds real song files with writeSong, damages them in the ways the audit describes, and checks what readSong and
 // writeAutosave do. Exit status 1 on any failure.
 #include <JuceHeader.h>
+#if ! JUCE_WINDOWS
+ #include <unistd.h>
+#endif
 #include "../Source/SongFile.h"
 #include "../Source/AutosaveFile.h"
 #include "../Source/engine/BuiltinSynths.h"
@@ -212,6 +215,56 @@ int main()
         CHECK (readName (dir2.getChildFile ("autosave.prv")) == "SECOND" && readName (dir2.getChildFile ("autosave-previous.tmp")) == "FIRST");
         CHECK (! dir2.getChildFile ("autosave.tmp").exists());
         dir.deleteRecursively(); dir2.deleteRecursively(); notDir.deleteFile();
+    }
+
+    std::printf ("== NEW-019: Save / Save As - a failed save never deletes the song it was replacing\n");
+    {
+        auto readName = [] (const juce::File& f) { juce::MemoryBlock mb; if (! f.loadFileAsData (mb)) return juce::String ("(missing)"); Song s; juce::String e; return readSong (mb.getData(), mb.getSize(), s, e) ? juce::String (s.name) : juce::String ("(unreadable)"); };
+        auto named = [] (const char* n) { Song s = testSong(); s.name = n; return s; };
+        auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-save-new019");
+        d.deleteRecursively(); d.createDirectory();
+        const auto song = d.getChildFile ("MY TUNE.prv");
+        juce::String err;
+        // a normal save, then a second over it: the new one in place, no temporary left
+        CHECK (saveSongFile (named ("ONE"), song, err) && readName (song) == "ONE");
+        CHECK (saveSongFile (named ("TWO"), song, err) && readName (song) == "TWO" && ! saveTempFor (song).exists());
+        // every step made to fail: the song on disk is still the last good one; where the new song was written and read
+        // back (the replace failed), it is kept beside it as .saving
+        for (auto step : { SaveStep::Pack, SaveStep::WriteTemp, SaveStep::VerifyTemp, SaveStep::Replace })
+        {
+            saveFaultHook() = [step] (SaveStep s) { return s == step; };
+            SaveStep at = SaveStep::None;
+            const bool ok = saveSongFile (named ("THREE"), song, err, &at);
+            saveFaultHook() = nullptr;
+            const bool keptTemp = saveTempFor (song).existsAsFile();
+            std::printf ("     step %d fails: saved %d, failed at %d, song reads '%s', .saving kept %d (%s)\n", (int) step, (int) ok, (int) at,
+                         readName (song).toRawUTF8(), (int) keptTemp, err.toRawUTF8());
+            CHECK (! ok && at == step && readName (song) == "TWO");
+            CHECK (keptTemp == (step == SaveStep::Replace) && (! keptTemp || readName (saveTempFor (song)) == "THREE"));
+            saveTempFor (song).deleteFile();
+        }
+        // a real failure, not an injected one: the song's folder made read-only (POSIX) - the rename can't happen
+#if ! JUCE_WINDOWS
+        if (::geteuid() != 0)   // (root ignores permissions)
+        {
+            d.setReadOnly (true);
+            const bool ok = saveSongFile (named ("FOUR"), song, err);
+            d.setReadOnly (false);
+            std::printf ("     read-only folder: saved %d, song reads '%s' (%s)\n", (int) ok, readName (song).toRawUTF8(), err.toRawUTF8());
+            CHECK (! ok && readName (song) == "TWO");
+        }
+        else std::printf ("     (read-only folder case skipped: running as root)\n");
+#endif
+        // the old way, shown for the record: juce::File::moveFileTo deletes its target before the rename, so a rename that
+        // fails after that leaves no song. (Simulated: the delete happens, then the move is refused.)
+        {
+            const auto tmp = d.getChildFile ("old-way.saving");
+            CHECK (tmp.replaceWithText ("x") && song.existsAsFile());
+            CHECK (song.deleteFile());                      // (what moveFileTo does first)
+            std::printf ("     old way, move refused after its delete: song exists %d\n", (int) song.existsAsFile());
+            CHECK (! song.existsAsFile());                  // (the defect NEW-019 removes)
+        }
+        d.deleteRecursively();
     }
 
     std::printf ("== NEW-011 / -012: every step of an autosave write made to fail: no good autosave is ever lost\n");

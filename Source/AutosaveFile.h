@@ -209,4 +209,38 @@ inline juce::String recoveryLabel (const RecoveryCandidate& c)
          + " (AUTOSAVED " + c.when.formatted ("%H:%M").toUpperCase() + ", " + c.when.formatted ("%d %b").toUpperCase() + ")"
          + (c.earlierSession ? " - FROM AN EARLIER SESSION" : "");
 }
+// ---------------------------------------------------------------------------- SAVE / SAVE AS (NEW-019)
+// The user's own save. It used to write "<name>.saving" and then juce::File::moveFileTo it over the song: moveFileTo
+// deletes the target first, so a failed move (a locked file on Windows, a synced folder, a full or removed disk) left the
+// song deleted, and the code then deleted the .saving file too - both copies gone. Now:
+//  1. the song is packed and written to ".<name>.saving" next to it, flushed, and read back as a song;
+//  2. it replaces the song in one rename (the song file is the old one or the new one, never missing);
+//  3. if anything fails, the song file is untouched; the .saving copy is kept when it holds a good song (recoverable by
+//     hand: it is the work just saved), removed only when it is itself bad.
+enum class SaveStep { None = 0, Pack, WriteTemp, VerifyTemp, Replace };
+inline std::function<bool (SaveStep)>& saveFaultHook() { static std::function<bool (SaveStep)> f; return f; }
+inline juce::File saveTempFor (const juce::File& file) { return file.getSiblingFile ("." + file.getFileNameWithoutExtension() + ".saving"); }
+inline bool saveSongFile (const Song& song, const juce::File& file, juce::String& error, SaveStep* failedAt = nullptr)
+{
+    auto fail = [&] (SaveStep s, const juce::String& why) { if (failedAt) *failedAt = s; error = why; return false; };
+    auto injected = [] (SaveStep s) { auto& f = saveFaultHook(); return f && f (s); };
+    if (failedAt) *failedAt = SaveStep::None;
+    const auto data = writeSong (song);
+    if (data.getSize() == 0 || injected (SaveStep::Pack)) return fail (SaveStep::Pack, "COULDN'T PACK THE SONG");
+    const auto tmp = saveTempFor (file);
+    if (injected (SaveStep::WriteTemp) || ! autosave_detail::writeWhole (tmp, data.getData(), data.getSize()))
+    {
+        tmp.deleteFile();
+        return fail (SaveStep::WriteTemp, "COULDN'T WRITE " + tmp.getFileName() + " (DISK FULL OR READ-ONLY?)");
+    }
+    juce::String why;
+    if (injected (SaveStep::VerifyTemp) || ! autosave_detail::readsAsSong (tmp, &why))
+    {
+        tmp.deleteFile();
+        return fail (SaveStep::VerifyTemp, "THE FILE WRITTEN DIDN'T READ BACK" + (why.isNotEmpty() ? ": " + why : juce::String()));
+    }
+    if (injected (SaveStep::Replace) || ! autosave_detail::replaceAtomically (tmp, file))
+        return fail (SaveStep::Replace, "COULDN'T PUT THE NEW FILE IN PLACE: " + file.getFileName() + " IS AS IT WAS; THIS SAVE IS IN " + tmp.getFileName());
+    return true;
+}
 } // namespace prv

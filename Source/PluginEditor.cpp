@@ -1,5 +1,6 @@
 // Paula's Revenge - main window
 #include "PluginEditor.h"
+#include "AutosaveFile.h"
 #include "engine/Crunch.h"
 #include "engine/HelixSynth.h"
 #include "engine/CraftySynth.h"
@@ -2121,18 +2122,16 @@ void PaulaEditor::startSaving (const juce::File& file)
     juce::Component::SafePointer<PaulaEditor> safe (this);
     saveThread = std::thread ([copy, file, safe, id, t0]
     {
-        const auto data = prv::writeSong (*copy);
-        // written next to it, then put in its place: never half a song (and a synced folder
-        // never sends half of one to the other computer)
-        const auto tmp = file.getSiblingFile ("." + file.getFileNameWithoutExtension() + ".saving");
-        bool ok = tmp.replaceWithData (data.getData(), data.getSize());
-        if (ok) ok = tmp.moveFileTo (file);
-        if (! ok) tmp.deleteFile();
+        // (NEW-019) written next to it, read back, then put in its place in one rename: never half a song, and a failed
+        // save never deletes the song it was replacing (prv::saveSongFile, AutosaveFile.h)
+        juce::String why;
+        const bool ok = prv::saveSongFile (*copy, file, why);
+        const size_t size = ok ? (size_t) file.getSize() : 0;
         const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
         if (auto* ed = safe.getComponent())   // (the window joins this thread before it goes)
         {
             std::lock_guard<std::mutex> l (ed->saveMutex);
-            ed->pendingSave = SaveResult { ok, file, id, ms, data.getSize() };
+            ed->pendingSave = SaveResult { ok, file, id, ms, size, why };
         }
         juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->finishPendingSave(); });
     });
@@ -2145,7 +2144,7 @@ void PaulaEditor::finishPendingSave()
         std::lock_guard<std::mutex> l (saveMutex);
         r.swap (pendingSave);
     }
-    if (r) saveFinished (r->ok, r->file, r->id, r->ms, r->bytes);
+    if (r) saveFinished (r->ok, r->file, r->id, r->ms, r->bytes, r->why);
 }
 
 void PaulaEditor::waitForSave()
@@ -2153,15 +2152,15 @@ void PaulaEditor::waitForSave()
     if (saveThread.joinable()) saveThread.join();
 }
 
-void PaulaEditor::saveFinished (bool ok, const juce::File& file, uint64_t changeId, double ms, size_t bytes)
+void PaulaEditor::saveFinished (bool ok, const juce::File& file, uint64_t changeId, double ms, size_t bytes, const juce::String& why)
 {
     saving = false;
     lastSaveOk = ok;
     prv::Diagnostics::get().log ((ok ? "SAVED " : "SAVE FAILED: ") + file.getFullPathName() + " (" + juce::String (bytes / 1048576.0, 1) + " MB, "
-                                  + juce::String (juce::roundToInt (ms)) + " MS)");
+                                  + juce::String (juce::roundToInt (ms)) + " MS)" + (ok ? juce::String() : ": " + why));
     if (! ok)
     {
-        setStatus ("ERROR: COULDN'T WRITE " + file.getFullPathName());
+        setStatus ("ERROR: " + (why.isNotEmpty() ? why : "COULDN'T WRITE " + file.getFullPathName()));
         return;
     }
     auto& st = proc.editorState;
