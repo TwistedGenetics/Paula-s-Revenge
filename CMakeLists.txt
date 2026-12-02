@@ -453,6 +453,8 @@ if(PRV_BUILD_TESTS)
     target_compile_definitions(prv_processor_test PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
     target_link_libraries(prv_processor_test PRIVATE PaulasRevenge prv_engine)
     add_test(NAME app.processor COMMAND prv_processor_test)
+    add_test(NAME app.new022 COMMAND prv_processor_test defect-new-022)   # (NEW-022: undo brings a plug-in back as it was)
+    set_tests_properties(app.new022 PROPERTIES LABELS "engine;quick" TIMEOUT 120)
     set_tests_properties(app.processor PROPERTIES LABELS "engine;quick" TIMEOUT 300)
 
     # (Engineering integration, Dec 2026) the built-in instruments' integration checks: CRAFTY and CHOPPAGE as Paula runs

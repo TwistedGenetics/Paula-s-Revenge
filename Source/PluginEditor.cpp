@@ -2610,7 +2610,8 @@ void PaulaEditor::renderTo (const juce::File& file, bool stems)
     prv::Song copy;
     prv::PaulaOptions opts;
     proc.capturePluginStates();   // plug-ins render with their current settings
-    proc.withLock ([&] { copy = proc.song; opts = proc.player.options; });
+    copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)
+    proc.withLock ([&] { opts = proc.player.options; });
     juce::String err;
     juce::StringArray leftOut, cvFiles;
     const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
@@ -2748,7 +2749,8 @@ bool PaulaEditor::bounceSelection (int fx)
     prv::Song copy;
     prv::PaulaOptions opts;
     proc.capturePluginStates();
-    proc.withLock ([&] { copy = proc.song; opts = proc.player.options; });
+    copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)
+    proc.withLock ([&] { opts = proc.player.options; });
     prv::BounceResult res;
     std::string err;
     const double rate = 44100.0;
@@ -3059,7 +3061,8 @@ bool PaulaEditor::resampleChop()
     prv::Song copy;
     prv::PaulaOptions opts;
     proc.capturePluginStates();
-    proc.withLock ([&] { copy = proc.song; opts = proc.player.options; });
+    copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)
+    proc.withLock ([&] { opts = proc.player.options; });
     prv::BounceResult res;
     std::string err;
     const double rate = 44100.0;

@@ -26,6 +26,10 @@ History::Entry History::capture (Kind kind, int index) const
         case Kind::Instrument:
             e.index = juce::jlimit (0, prv::kMaxInstruments - 1, index);
             e.inst = std::make_shared<prv::Instrument> (song.instruments[(size_t) e.index]);
+            // (NEW-022) a plug-in instrument's own settings as they are now, not as the last save / autosave captured them:
+            // every caller gets it, so UNDO of BACK TO A SAMPLE, CLEAR or LOAD INSTRUMENT brings the plug-in back as it was
+            if (e.inst->isPlugin())
+                if (auto* sy = proc.synthAt (e.index)) e.inst->pluginState = sy->state();
             e.instFx = std::make_shared<std::array<prv::FxSlot, prv::kInserts>>();
             for (int k = 0; k < prv::kInserts; ++k) (*e.instFx)[(size_t) k] = song.mixer.inst[e.index][k];
             if (e.index < prv::kMixInstruments)
@@ -37,6 +41,9 @@ History::Entry History::capture (Kind kind, int index) const
             break;
         case Kind::Mixer:
             e.mix = std::make_shared<prv::MixerSettings> (song.mixer);
+            for (int i = 0; i < prv::kTotalSlots; ++i)   // (NEW-022: the effect plug-ins' settings as they are now)
+                if (e.mix->slot (i).type == prv::FxType::Plugin)
+                    if (auto* p = proc.pluginAt (i)) e.mix->slot (i).pluginState = p->state();
             e.bytes = sizeof (prv::MixerSettings);
             break;
         case Kind::Plugin:
