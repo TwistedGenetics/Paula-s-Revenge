@@ -4,6 +4,7 @@
 #include "ModPage.h"
 #include "ChoiceBox.h"
 #include "MeterColours.h"
+#include "modern/ModernTheme.h"
 #include "../engine/Effects.h"
 #include "../engine/LowEnd.h"
 
@@ -46,6 +47,27 @@ void MiniBar::paint (juce::Graphics& g)
 {
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat().reduced (1.0f);
+    if (modern::appliesTo (*this))
+    {
+        // (Beta 2) a modern bar: a recessed well, the amount lit in the accent (from the centre when bipolar), the words on it
+        namespace M = modern;
+        const auto& T = M::live();
+        M::paint::well (g, r, T);
+        if (showFill)
+        {
+            auto in = r.reduced (px * 0.8f);
+            const float c = in.getCentreX(), x = in.getX() + in.getWidth() * value;
+            const auto lit = bipolar ? juce::Rectangle<float> (std::min (c, x), in.getY(), std::max (px * 0.6f, std::abs (x - c)), in.getHeight())
+                                     : in.withWidth (in.getWidth() * value);
+            g.setGradientFill (juce::ColourGradient (T.sliderFrom.withAlpha (0.55f), lit.getX(), 0, T.sliderTo.withAlpha (0.75f), lit.getRight(), 0, false));
+            g.fillRoundedRectangle (lit, px * 0.6f);
+        }
+        juce::String t = label.isEmpty() ? format (value) : label + " " + format (value);
+        const auto f = T.mono (std::min (r.getHeight() * 0.62f, px * 7.0f));
+        if (juce::GlyphArrangement::getStringWidth (f, t) > r.getWidth() - px * 2) t = format (value);
+        M::paint::text (g, t, r, f, isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
+        return;
+    }
     g.setColour (Theme::palFor (*this).paper);
     g.fillRect (r);
     if (showFill)
@@ -158,6 +180,26 @@ void FaderMeter::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat();
     auto trough = troughArea();
     auto meter = r.withTrimmedLeft (r.getWidth() * 0.5f).reduced (px, px * 3);
+    if (modern::appliesTo (*this))
+    {
+        // (Beta 2) the design system's fader (channel, dB marks, unity line, cap) beside a segmented meter per side, in the
+        // track's meter colour; the same areas as before, so dragging and the hit area are unchanged
+        namespace M = modern;
+        const auto& T = M::live();
+        M::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
+        M::paint::fader (g, trough.expanded (px * 2.5f, px * 1.5f), T, dbToPos (db), dbToPos (0.0f), st, true);
+        const auto col = meters::vu (track);
+        auto lvl = [] (float g01) { return dbToPos (juce::Decibels::gainToDecibels (g01, -60.0f)); };
+        if (stereo)
+        {
+            auto left = meter.removeFromLeft (meter.getWidth() * 0.5f - px * 0.4f);
+            meter.removeFromLeft (px * 0.8f);
+            M::paint::meter (g, left, T, lvl (levelL), lvl (holdL), col);
+            M::paint::meter (g, meter, T, lvl (levelR), lvl (holdR), col);
+        }
+        else M::paint::meter (g, meter, T, lvl (std::max (levelL, levelR)), lvl (std::max (holdL, holdR)), col);
+        return;
+    }
 
     // scale ticks (0 dB marked) between the fader and the meter
     g.setColour (Theme::palFor (*this).ink);
@@ -496,6 +538,21 @@ public:
         const auto& sk = Theme::skin;
         const float px = Theme::px;
         auto r = getLocalBounds().toFloat();
+        if (modern::appliesTo (*this))
+        {
+            // (Beta 2) a strip on a plate: the track's colour along its top, the dB readout in a screen, spare rows' words quiet
+            namespace M = modern;
+            const auto& T = M::live();
+            M::paint::plate (g, r, T);
+            g.setColour (fader.colour);
+            g.fillRoundedRectangle (r.reduced (px * 1.5f, 0).withHeight (px * 1.2f).translated (0, px * 0.6f), px * 0.6f);
+            M::paint::well (g, dbArea, T, true);
+            M::paint::text (g, FaderMeter::dbText (currentDb()), dbArea, T.mono (std::min (dbArea.getHeight() * 0.7f, px * 7.0f)), T.accent,
+                            juce::Justification::centred);
+            for (auto& [area, text] : spare)
+                M::paint::text (g, T.caps (text), area, T.labelLight (px * 6.5f), T.muted, juce::Justification::centred, T.letterSpacing);
+            return;
+        }
         g.setColour (Theme::palFor (*this).panel);
         g.fillRect (r);
         Theme::bevel (g, r, true, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
@@ -648,6 +705,7 @@ public:
 MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
 {
     Theme::markDarkPage (*this);   // (dark with light text in the dark skin)
+    getProperties().set ("prvModern", true);   // (Beta 2: the mixer in the MUTATOR / POLAR design system; the retro skins as before)
     setWantsKeyboardFocus (true);
     setOpaque (true);
 
@@ -1835,6 +1893,7 @@ juce::String MixerPage::effectInfo (FxType t)
 
 void MixerPage::paint (juce::Graphics& g)
 {
+    if (modern::appliesTo (*this)) { paintModern (g); return; }
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     g.fillAll (Theme::palFor (*this).panel);
@@ -1966,6 +2025,134 @@ void MixerPage::paint (juce::Graphics& g)
             auto row = r.removeFromTop (lh);
             PixelFont::drawLeft (g, fit (l, row.getWidth()), row, px, (&l == &lines.getReference (0)) ? Theme::palFor (*this).ink : Theme::palFor (*this).ink);
         }
+    }
+}
+
+// (Beta 2) the mixer in MUTATOR / POLAR: the same areas and words as the retro paint above, drawn with the design system -
+// plates with titles for the boxes, screens for the readouts, the tokens' type and colours. Layout and controls unchanged.
+void MixerPage::paintModern (juce::Graphics& g)
+{
+    namespace M = modern;
+    const auto& T = M::live();
+    const float px = Theme::px;
+    M::paint::window (g, getLocalBounds().toFloat(), T);
+    const auto f = T.label (px * 7.0f);
+    const auto body = T.labelLight (px * 7.0f);
+    auto fits = [&] (juce::String t, float w, const juce::Font& font)
+    {
+        while (t.length() > 4 && juce::GlyphArrangement::getStringWidth (font, t) > w) t = t.dropLastCharacters (3) + "..";
+        return t;
+    };
+    auto textL = [&] (const juce::String& t, juce::Rectangle<float> a, juce::Colour c, const juce::Font& font)
+    { M::paint::text (g, fits (T.caps (t), a.getWidth(), font), a, font, c, juce::Justification::centredLeft, T.letterSpacing); };
+    auto box = [&] (juce::Rectangle<float> a, const juce::String& title)
+    {
+        if (a.isEmpty()) return;
+        M::paint::plate (g, a, T);
+        M::paint::sectionTitle (g, a.withHeight (px * 11).reduced (px * 2, 0), T, T.caps (title));
+    };
+    {
+        auto t = pageTitle();
+        const auto big = T.label (std::min (titleArea.getHeight() * 0.9f, px * 9.0f));
+        if (currentPage == Page::Strips && juce::GlyphArrangement::getStringWidth (big, t) > titleArea.getWidth())
+        {
+            const int i = proc.editorState.instrument;
+            t = "MIXER  KEYS " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " OCT " + juce::String (proc.editorState.octave) + delayText();
+            if (juce::GlyphArrangement::getStringWidth (big, t) > titleArea.getWidth()) t = "MIXER";
+        }
+        M::paint::text (g, T.caps (t), titleArea, big, T.accent, juce::Justification::centredLeft, T.letterSpacing);
+    }
+    if (currentPage == Page::Strips)
+    {
+        if (lowEndOn) paintLowEnd (g);
+        if (duckOn) paintDuck (g);
+        return;
+    }
+    if (currentPage == Page::Channel)
+    {
+        {
+            const auto& q = curEq();
+            const int b = eqGraph.selected;
+            box (bandBox, b >= 0 && q.band[b].used ? "EQ POINT " + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ"));
+        }
+        box (chInsertsBox, chInstrument >= 0 ? "BUILT-IN EFFECTS" : "INSERTS");
+        if (chInstrument >= 0)
+        {
+            box (chSendsBox, "IN THIS ORDER");
+            auto r = chSendsBox.reduced (px * 3);
+            r.removeFromTop (px * 10);
+            const auto& in = proc.song.instruments[(size_t) chInstrument];
+            const bool plug = in.isPlugin();
+            juce::StringArray lines { plug ? "1 THE PLUG-IN" : "1 THE SAMPLE",
+                                      in.volEnv.on || in.filter != FilterType::Off ? "2 FILTER, ENVELOPES" : "2 FILTER, ENVELOPES (OFF)",
+                                      in.hasUtility() ? "3 UTILITY" : "3 UTILITY (OFF)",
+                                      in.hasEq() ? "4 THIS EQ" : "4 THIS EQ (FLAT)",
+                                      "5 THESE EFFECTS", "6 ITS MIXER TRACK" };
+            const float lh = px * 11;
+            for (auto& l : lines)
+            {
+                if (r.getHeight() < lh) break;
+                textL (l, r.removeFromTop (lh), l.contains ("(") ? T.muted : T.text, body);
+            }
+            if (! chMacroBox.isEmpty()) box (chMacroBox, "MACROS");
+            return;
+        }
+        box (chSendsBox, "SENDS AND FADER");
+        box (chAutoBox, "AUTOMATION KNOBS");
+        const auto& a = proc.song.mixer.trackAuto[chTrack][0];
+        const auto& b = proc.song.mixer.trackAuto[chTrack][1];
+        textL ("A (V): " + (a.valid() ? juce::String (a.name) : juce::String ("NOT SET")), chAutoA.withTrimmedLeft (px), a.valid() ? T.text : T.muted, body);
+        textL ("B (J): " + (b.valid() ? juce::String (b.name) : juce::String ("NOT SET")), chAutoB.withTrimmedLeft (px), b.valid() ? T.text : T.muted, body);
+        return;
+    }
+    if (currentPage == Page::Mods) return;   // (the MODULATION page draws itself)
+    const auto& s = proc.song.mixer.slot (fxSlot);
+    M::paint::well (g, fxInfoArea, T, true);
+    {
+        const juce::String info = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT") : effectInfo (s.type);
+        M::paint::text (g, fits (T.caps (info), fxInfoArea.getWidth() - px * 4, body), fxInfoArea, body, T.text, juce::Justification::centred, T.letterSpacing);
+    }
+    if (! browsingPlugins && s.type != FxType::None)
+    {
+        const int tr = learnTrackBox.getValue() - 1;
+        const auto& a = proc.song.mixer.trackAuto[tr][0];
+        const auto& b = proc.song.mixer.trackAuto[tr][1];
+        const int room = (int) (learnInfoArea.getWidth() / (px * PixelFont::kCellW)) / 2 - 4;
+        const juce::String t = learner.armed ? juce::String ("MOVE A CONTROL, OR CLICK BYPASS")
+                             : "A: " + (a.valid() ? shortTargetName (a.name, room) : juce::String ("-")) + "  B: " + (b.valid() ? shortTargetName (b.name, room) : juce::String ("-"));
+        textL (t, learnInfoArea, learner.armed ? T.accent : T.text, body);
+    }
+    if (browsingPlugins)
+    {
+        const auto st = proc.pluginHost.scanStatus();
+        const juce::String t = proc.pluginHost.isScanning() || st.isNotEmpty() ? st
+                             : juce::String ((int) pluginChoices.size()) + (pluginSearch.query.isNotEmpty() || pluginSearch.favouritesOnly ? " FOUND" : " EFFECT PLUG-INS")
+                               + " - RIGHT-CLICK ONE TO STAR IT";
+        textL (t, listStatusArea, T.text, body);
+    }
+    else if (s.type == FxType::Plugin)
+    {
+        auto r = pluginInfoArea;
+        const float lh = px * 11;
+        juce::PluginDescription d;
+        const bool known = proc.pluginHost.findDescription (s.pluginKey, d);
+        auto* pe = proc.pluginAt (fxSlot);
+        juce::StringArray lines;
+        lines.add (juce::String (s.pluginName));
+        if (known) lines.add ("BY " + d.manufacturerName.toUpperCase() + "  -  " + (d.pluginFormatName == "AudioUnit" ? juce::String ("AU") : d.pluginFormatName.toUpperCase()));
+        if (pe != nullptr)
+        {
+            const int lat = pe->instance().getLatencySamples();
+            const double sr = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
+            lines.add (lat > 0 ? "LATENCY " + juce::String (lat * 1000.0 / sr, 1) + " MS - COMPENSATED" : juce::String ("NO LATENCY"));
+        }
+        else
+        {
+            const auto err = proc.pluginHost.lastError (s.pluginKey);
+            lines.add ("MISSING: " + (err.isNotEmpty() ? err : juce::String ("NOT LOADED")));
+            lines.add ("AUDIO PASSES THROUGH; ITS SETTINGS ARE KEPT IN THE SONG");
+        }
+        for (int i = 0; i < lines.size(); ++i) textL (lines[i], r.removeFromTop (lh), i == 0 ? T.accent : T.text, i == 0 ? f : body);
     }
 }
 

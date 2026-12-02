@@ -20,6 +20,7 @@ namespace
 
 ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
 {
+    getProperties().set ("prvModern", true);   // (Beta 2: drawn in the MUTATOR / POLAR design system under those skins)
     for (int i = 0; i < kMods; ++i)
     {
         modBtn[i] = std::make_unique<PixButton> ("", true);

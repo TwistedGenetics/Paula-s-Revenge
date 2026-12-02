@@ -1254,7 +1254,15 @@ PixSlider::PixSlider (const juce::String& l) : label (l)
 juce::Rectangle<float> PixSlider::trough() const
 {
     if (! knob && ! fader && modern::appliesTo (*this))   // (the painter's slot, plus the px the callers take off)
-        return getLocalBounds().toFloat().reduced (std::max (0.0f, modern::live().s (10) - Theme::px), 0);
+    {
+        auto r = getLocalBounds().toFloat();
+        if (! getProperties().contains ("prvModern"))   // (Beta 2: on a page - the label left, the value right, as on every skin)
+        {
+            r.removeFromLeft (Theme::px * PixelFont::kCellW * labelChars);
+            r.removeFromRight (Theme::px * PixelFont::kCellW * valueChars);
+        }
+        return r.reduced (std::max (0.0f, modern::live().s (10) - Theme::px), 0);
+    }
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     r.removeFromLeft (px * PixelFont::kCellW * labelChars);
@@ -1292,7 +1300,26 @@ void PixSlider::paint (juce::Graphics& g)
     if (! knob && ! fader && modern::appliesTo (*this))
     {
         modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
-        modern::paint::hslider (g, getLocalBounds().toFloat().reduced (modern::live().s (10), 0), modern::live(), value, st);
+        const auto& T = modern::live();
+        auto r = getLocalBounds().toFloat();
+        if (! getProperties().contains ("prvModern"))
+        {
+            // (Beta 2) a slider on a page (the mixer's effects, editors): its name left, its value right, the slider between -
+            // the same proportions as the retro skins', so nothing it said is lost
+            const float pxl = Theme::px;
+            auto lab = r.removeFromLeft (pxl * PixelFont::kCellW * labelChars);
+            auto val = r.removeFromRight (pxl * PixelFont::kCellW * valueChars);
+            const auto lf = T.labelLight (std::min (r.getHeight() * 0.62f, pxl * 7.0f));
+            juce::String name = T.caps (label);
+            while (name.length() > 3 && juce::GlyphArrangement::getStringWidth (lf, name) > lab.getWidth() - pxl) name = name.dropLastCharacters (1);
+            modern::paint::text (g, name, lab, lf, isEnabled() ? T.muted : T.disabledText, juce::Justification::centredLeft, T.letterSpacing);
+            auto vf = T.mono (std::min (r.getHeight() * 0.62f, pxl * 7.0f));
+            const auto vt = format (value);
+            const float vw = juce::GlyphArrangement::getStringWidth (vf, vt);
+            if (vw > val.getWidth() - pxl) vf = T.mono (std::max (pxl * 4.0f, vf.getHeight() * (val.getWidth() - pxl) / vw));
+            modern::paint::text (g, vt, val, vf, isEnabled() ? T.accent : T.disabledText, juce::Justification::centredRight);
+        }
+        modern::paint::hslider (g, r.reduced (T.s (10), 0), T, value, st);
         return;
     }
     const float px = Theme::px;

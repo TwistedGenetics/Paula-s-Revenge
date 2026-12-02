@@ -1,4 +1,5 @@
 // Paula's Revenge - graphical AUTOMATION (see AutomationPanel.h)
+#include "modern/ModernTheme.h"
 #include "AutomationPanel.h"
 #include "../engine/GearMaps.h"
 #include "../engine/BuiltinSynths.h"
@@ -81,6 +82,7 @@ namespace
 
 AutomationPanel::AutomationPanel (PaulaProcessor& p) : proc (p)
 {
+    getProperties().set ("prvModern", true);   // (Beta 2: drawn in the MUTATOR / POLAR design system under those skins)
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
     targetList.getNumRows = [this] { return (int) list.size(); };
@@ -589,20 +591,29 @@ void AutomationPanel::paint (juce::Graphics& g)
     const float px = Theme::px;
     const auto& P = Theme::palFor (*this);
     const juce::Colour accent = Theme::skin.accentMod;
+    const bool modernPage = modern::appliesTo (*this);   // (Beta 2: MUTATOR / POLAR - the design system's type, never cut)
+    const auto& T = modern::live();
+    auto words = [&] (const juce::String& t, juce::Rectangle<float> a, juce::Colour c, juce::Justification j, bool mono = false)
+    {
+        if (modernPage) modern::paint::textFit (g, t, a, T, mono, c, j, px * 8.0f);
+        else if (j == juce::Justification::centred) PixelFont::drawCentred (g, t, a, px, c);
+        else PixelFont::drawLeft (g, t, a, px, c);
+    };
+    if (modernPage) modern::paint::window (g, getLocalBounds().toFloat(), T); else
     g.fillAll (P.panel);
     // the grab strip along the top
     g.setColour (P.ink.withAlpha (0.35f));
     for (int i = 0; i < 3; ++i) g.fillRect ((float) getWidth() * 0.5f - px * 12, px * (1.5f + i * 1.5f), px * 24, px * 0.6f);
     const int blk = block();
-    PixelFont::drawLeft (g, "TRACK " + juce::String (proc.editorState.track + 1) + "  BLOCK " + juce::String (blk).paddedLeft ('0', 3), header, px, P.ink);
+    words ("TRACK " + juce::String (proc.editorState.track + 1) + "  BLOCK " + juce::String (blk).paddedLeft ('0', 3), header, modernPage ? T.accent : P.ink, juce::Justification::centredLeft);
     // search
-    g.setColour (P.paper); g.fillRect (searchArea);
-    Theme::bevel (g, searchArea, false, std::max (1.0f, px * 0.5f), P);
-    PixelFont::drawLeft (g, query.isEmpty() ? juce::String ("TYPE TO SEARCH") : "SEARCH: " + query + (hasKeyboardFocus (false) ? "_" : ""),
-                         searchArea.reduced (px * 2, 0), px, query.isEmpty() ? P.ink.withAlpha (0.5f) : P.ink);
+    if (modernPage) modern::paint::well (g, searchArea, T, false, hasKeyboardFocus (false));
+    else { g.setColour (P.paper); g.fillRect (searchArea); Theme::bevel (g, searchArea, false, std::max (1.0f, px * 0.5f), P); }
+    words (query.isEmpty() ? juce::String ("TYPE TO SEARCH") : "SEARCH: " + query + (hasKeyboardFocus (false) ? "_" : ""),
+           searchArea.reduced (px * 2, 0), query.isEmpty() ? (modernPage ? T.muted : P.ink.withAlpha (0.5f)) : (modernPage ? T.text : P.ink), juce::Justification::centredLeft);
     // the graph
-    g.setColour (P.paper); g.fillRect (graph);
-    Theme::bevel (g, graph, false, std::max (1.0f, px * 0.5f), P);
+    if (modernPage) modern::paint::well (g, graph, T, true);
+    else { g.setColour (P.paper); g.fillRect (graph); Theme::bevel (g, graph, false, std::max (1.0f, px * 0.5f), P); }
     if (blk < 0) return;
     const int n = lines();
     const auto in = graph.reduced (px * 3);
@@ -614,13 +625,13 @@ void AutomationPanel::paint (juce::Graphics& g)
         if (! beat && in.getWidth() / n < px * 3) continue;
         g.setColour (P.ink.withAlpha (bar ? 0.45f : beat ? 0.25f : 0.1f));
         g.fillRect (x - (bar ? px * 0.5f : px * 0.25f), in.getY(), bar ? px : px * 0.5f, in.getHeight());
-        if (bar && l < n) PixelFont::drawLeft (g, juce::String (l).paddedLeft ('0', 2), juce::Rectangle<float> (x + px * 2, in.getY(), px * 20, px * 9), px, P.ink.withAlpha (0.6f));
+        if (bar && l < n) words (juce::String (l).paddedLeft ('0', 2), juce::Rectangle<float> (x + px * 2, in.getY(), px * 20, px * 9), modernPage ? T.muted : P.ink.withAlpha (0.6f), juce::Justification::centredLeft, true);
     }
     g.setColour (P.ink.withAlpha (0.2f));
     g.fillRect (in.getX(), toScreen (0, 0.5f).y, in.getWidth(), px * 0.5f);
     const auto* l = lane();
     if (l == nullptr || l->points.empty())
-        PixelFont::drawCentred (g, selRow < 0 ? juce::String ("NOTHING TO AUTOMATE ON THIS TRACK") : juce::String ("DOUBLE-CLICK TO ADD A POINT, OR DRAW"), in, px, P.ink.withAlpha (0.6f));
+        words (selRow < 0 ? juce::String ("NOTHING TO AUTOMATE ON THIS TRACK") : juce::String ("DOUBLE-CLICK TO ADD A POINT, OR DRAW"), in.reduced (px * 4, 0), modernPage ? T.muted : P.ink.withAlpha (0.6f), juce::Justification::centred);
     if (l != nullptr && ! l->points.empty())
     {
         // the envelope, then its points

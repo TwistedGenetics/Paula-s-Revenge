@@ -164,6 +164,7 @@ private:
     float duckShownDb = 0.0f;
     void refreshDuck();
     void paintDuck (juce::Graphics&);
+    void paintModern (juce::Graphics&);   // (Beta 2: MUTATOR / POLAR)
     int lowEndTicks = 0;
     std::vector<prv::LowEndLine> lowEndShown;
     juce::Rectangle<float> lowEndArea;

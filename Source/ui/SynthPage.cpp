@@ -57,6 +57,7 @@ namespace
 
 SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
 {
+    getProperties().set ("prvModern", true);   // (Beta 2: drawn in the MUTATOR / POLAR design system under those skins)
     proc.pluginHost.onDockGone = [this] (juce::AudioPluginInstance& fx)
     {
         if (auto* dv = static_cast<DockView*> (dockView.get()); dv != nullptr && dv->editor != nullptr && dv->editor->getAudioProcessor() == &fx)

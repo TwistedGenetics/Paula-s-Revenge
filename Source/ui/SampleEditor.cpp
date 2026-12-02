@@ -1,4 +1,5 @@
 // Paula's Revenge - sample (instrument waveform) editor
+#include "modern/ModernTheme.h"
 #include "SampleEditor.h"
 #include "ChoiceBox.h"
 #include "../SongFile.h"
@@ -76,6 +77,7 @@ namespace
 
 SampleEditor::SampleEditor (PaulaProcessor& p) : proc (p)
 {
+    getProperties().set ("prvModern", true);   // (Beta 2: drawn in the MUTATOR / POLAR design system under those skins)
     setWantsKeyboardFocus (true);
     setOpaque (true);
 
@@ -731,7 +733,18 @@ void SampleEditor::paint (juce::Graphics& g)
 {
     const auto& sk = Theme::skin;
     const float px = Theme::px;
-    g.fillAll (Theme::panel);
+    const bool modernPage = modern::appliesTo (*this);   // (Beta 2: MUTATOR / POLAR)
+    const auto& T = modern::live();
+    if (modernPage) modern::paint::window (g, getLocalBounds().toFloat(), T);
+    else g.fillAll (Theme::panel);
+    // a marker's tag: the pixel font as before; on a modern page the label face sized to its tag, so it stays inside it
+    auto tag = [&] (const juce::String& t, juce::Rectangle<float> r, juce::Colour c)
+    {
+        if (! modernPage) { PixelFont::drawCentred (g, t, r, px, c); return; }
+        float h = r.getHeight() * 0.72f;
+        while (h > 6.0f && juce::GlyphArrangement::getStringWidth (T.label (h), t) > r.getWidth() - 2.0f) h -= 0.5f;
+        modern::paint::text (g, t, r, T.label (h), c, juce::Justification::centred);
+    };
     const auto& in = inst();
     const int len = length();
 
@@ -751,6 +764,15 @@ void SampleEditor::paint (juce::Graphics& g)
         auto line2 = headerArea.withTrimmedTop (headerArea.getHeight() / 2);
         auto drawPair = [&] (juce::Rectangle<float> r, const juce::String& l, const juce::String& rt)
         {
+            if (modernPage)
+            {
+                // the name in the label face, the figures in the mono face; both sized to the line, never cut
+                float h = std::min (r.getHeight() * 0.78f, px * 9.0f);
+                while (h > px * 4.0f && juce::GlyphArrangement::getStringWidth (T.label (h), l) + juce::GlyphArrangement::getStringWidth (T.mono (h * 0.85f), rt) + px * 6 > r.getWidth()) h -= px * 0.5f;
+                modern::paint::text (g, l, r, T.label (h), r.getY() == line1.getY() ? T.accent : T.text, juce::Justification::centredLeft, T.letterSpacing);
+                modern::paint::text (g, rt, r, T.mono (h * 0.85f), T.text, juce::Justification::centredRight);
+                return;
+            }
             float hp = px;
             while (hp > 1.5f && PixelFont::textWidth (l + "  " + rt, hp) > r.getWidth()) hp -= 0.5f;
             PixelFont::drawLeft (g, l, r, hp, Theme::ink);
@@ -761,8 +783,12 @@ void SampleEditor::paint (juce::Graphics& g)
     }
 
     // waveform
-    g.setColour (sk.bg);
-    g.fillRect (waveArea);
+    if (modernPage) modern::paint::well (g, waveArea.expanded (px * 0.5f), T, true);
+    else
+    {
+        g.setColour (sk.bg);
+        g.fillRect (waveArea);
+    }
     if (len == 0)
     {
         PixelFont::drawCentred (g, "NO SAMPLE - LOAD ONE, OR PASTE", waveArea, px, sk.dim);
@@ -811,7 +837,7 @@ void SampleEditor::paint (juce::Graphics& g)
                 auto tab = sliceHandle (i);
                 if (tab.getX() < lastRight) continue;   // no room for the number
                 g.fillRect (tab);
-                PixelFont::drawCentred (g, juce::String (i + 1), tab, px, sk.bg);
+                tag (juce::String (i + 1), tab, sk.bg);
                 lastRight = tab.getRight() + px;
             }
         }
@@ -850,7 +876,7 @@ void SampleEditor::paint (juce::Graphics& g)
                 const juce::Rectangle<float> tab (x, waveArea.getBottom() - h, w, h);
                 g.setColour (sk.track[3].withAlpha (0.85f));
                 g.fillRect (tab);
-                PixelFont::drawCentred (g, label, tab, px, sk.bg);
+                tag (label, tab, sk.bg);
                 lastRight = tab.getRight() + px;
             }
         }
@@ -869,7 +895,7 @@ void SampleEditor::paint (juce::Graphics& g)
                 if (in.hasRange()) g.fillRect (x - 1.0f, waveArea.getY(), 2.0f, waveArea.getHeight());
                 auto hnd = playHandle (which);
                 g.fillRect (hnd);
-                PixelFont::drawCentred (g, which == 1 ? "START" : "END", hnd, px, sk.bg);
+                tag (which == 1 ? "START" : "END", hnd, sk.bg);
             }
         }
         // loop markers with grab handles at the top
@@ -882,7 +908,7 @@ void SampleEditor::paint (juce::Graphics& g)
                 g.setColour (Theme::panel);
                 g.fillRect (hnd);
                 Theme::bevel (g, hnd, true, std::max (1.0f, px * 0.5f));
-                PixelFont::drawCentred (g, which == 1 ? "LOOP" : "LOOP END", hnd, px, Theme::ink);
+                tag (which == 1 ? "LOOP" : "LOOP END", hnd, Theme::ink);
             }
             const juce::String lt = "DRAG LOOP OR LOOP END IN TO LOOP";
             if (waveArea.getWidth() > PixelFont::textWidth (lt, px) + px * 30)
@@ -898,7 +924,7 @@ void SampleEditor::paint (juce::Graphics& g)
                 g.fillRect (x - 1.0f, waveArea.getY(), 2.0f, waveArea.getHeight());
                 auto hnd = loopHandle (which);
                 g.fillRect (hnd);
-                PixelFont::drawCentred (g, which == 1 ? "LOOP" : "LOOP END", hnd, px, sk.bg);
+                tag (which == 1 ? "LOOP" : "LOOP END", hnd, sk.bg);
             }
             if (in.pingPong)
             {

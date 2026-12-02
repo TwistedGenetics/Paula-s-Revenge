@@ -113,6 +113,7 @@ void FilterScope::drawCurve (juce::Graphics& g, juce::Rectangle<float> r, const 
 
 ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
 {
+    getProperties().set ("prvModern", true);   // (Beta 2: drawn in the MUTATOR / POLAR design system under those skins)
     addChildComponent (filterScope);
     fxRow.onOpen = [this] (int slot) { if (onOpenFx) onOpenFx (slot); };
     fxRow.onOpenPage = [this] { if (onOpenEqFx) onOpenEqFx(); };

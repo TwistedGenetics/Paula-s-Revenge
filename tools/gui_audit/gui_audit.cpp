@@ -75,7 +75,7 @@ int main (int argc, char** argv)
     }
     const int skin = std::atoi (argv[2]);
     const bool sizes = argc > 3;
-    const bool still = argc > 4;   // (no playback: a still window, for pixel comparisons between builds)
+    const bool still = argc > 4 || std::getenv ("GA_STILL") != nullptr;   // (no playback: a still window, for pixel comparisons between builds)
     auto proc = std::make_unique<PaulaProcessor>();
     proc->prepareToPlay (48000, 480);
     proc->replaceSong (mockSong());

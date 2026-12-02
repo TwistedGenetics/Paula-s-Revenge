@@ -20,6 +20,7 @@ namespace
 
 SamplePage::SamplePage (PaulaProcessor& p) : proc (p)
 {
+    getProperties().set ("prvModern", true);   // (Beta 2: drawn in the MUTATOR / POLAR design system under those skins)
     setWantsKeyboardFocus (true);
     setOpaque (true);
     Theme::markDarkPage (*this);

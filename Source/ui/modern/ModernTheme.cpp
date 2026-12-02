@@ -796,5 +796,16 @@ void wordmark (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t)
     if (t.polar()) gr.addColour (0.5, t.accent);
     g.setGradientFill (gr); g.fillPath (p);
 }
+
+void textFit (juce::Graphics& g, const juce::String& s, juce::Rectangle<float> r, const Tokens& t, bool mono, juce::Colour col,
+              juce::Justification j, float maxHeight)
+{
+    if (s.isEmpty() || r.isEmpty()) return;
+    float h = std::min (maxHeight, r.getHeight() * 0.8f);
+    auto font = [&] (float hh) { return mono ? t.mono (hh / t.scale) : t.label (hh / t.scale); };
+    const auto shown = mono ? s : t.caps (s);
+    while (h > 5.0f && juce::GlyphArrangement::getStringWidth (font (h), shown) > r.getWidth()) h -= 0.5f;
+    text (g, shown, r, font (h), col, j, mono ? 0.0f : t.letterSpacing);
+}
 } // namespace paint
 } // namespace prv::ui::modern

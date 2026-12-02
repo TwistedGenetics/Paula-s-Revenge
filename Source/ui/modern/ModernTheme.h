@@ -113,5 +113,8 @@ namespace paint
     void helix (juce::Graphics&, juce::Rectangle<float>, const Tokens&);
     void text (juce::Graphics&, const juce::String&, juce::Rectangle<float>, juce::Font, juce::Colour, juce::Justification,
                float kerning = 0);
+    // (Beta 2) words on a page, never cut: the label (or mono) face at up to maxHeight, smaller until they fit the area
+    void textFit (juce::Graphics&, const juce::String&, juce::Rectangle<float>, const Tokens&, bool mono, juce::Colour,
+                  juce::Justification, float maxHeight);
 }
 } // namespace prv::ui::modern
