@@ -1,0 +1,9 @@
+aud018-study: 150 rounds, 0 busy threads, 2 CPUs
+  replaceSong: mean 0.790 ms; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000); wait longer than the whole replaceSong in 0
+  control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+aud018-study: 150 rounds, 2 busy threads, 2 CPUs
+  replaceSong: mean 245.488 ms; recorded audio wait >= 2.0 ms in 15 rounds (worst 4.024); wait longer than the whole replaceSong in 0
+  control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+aud018-study: 150 rounds, 4 busy threads, 2 CPUs
+  replaceSong: mean 474.469 ms; recorded audio wait >= 2.0 ms in 73 rounds (worst 13.619); wait longer than the whole replaceSong in 1
+  control, nothing holding the lock: recorded wait > 1.0 ms in 2 rounds, >= 2.0 ms in 1 (worst 8.030)

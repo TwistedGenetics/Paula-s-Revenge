@@ -455,6 +455,12 @@ if(PRV_BUILD_TESTS)
     target_link_libraries(prv_processor_test PRIVATE PaulasRevenge prv_engine)
     add_test(NAME app.processor COMMAND prv_processor_test)
     add_test(NAME app.new022 COMMAND prv_processor_test defect-new-022)   # (NEW-022: undo brings a plug-in back as it was)
+    # (Beta 2, PR-AUD-001 / PR-AUD-018) measurements, not pass / fail: the audio lock's longest holds on this machine (incl. the
+    # rank-1 render copy, inside the lock and outside it) and the PR-AUD-018 wait study. CI runs them on macOS and Windows at
+    # integration checkpoints (label "profile"; not in the "engine" run) and keeps the output.
+    add_test(NAME profile.lockholds COMMAND prv_processor_test lockprofile 3)
+    add_test(NAME profile.aud018 COMMAND prv_processor_test aud018-study 100 0)
+    set_tests_properties(profile.lockholds profile.aud018 PROPERTIES LABELS "profile" TIMEOUT 900)
     set_tests_properties(app.new022 PROPERTIES LABELS "engine;quick" TIMEOUT 120)
     set_tests_properties(app.processor PROPERTIES LABELS "engine;quick" TIMEOUT 300)
 

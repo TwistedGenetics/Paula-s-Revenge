@@ -146,3 +146,46 @@ load-sensitive timing check (not relaxed, not hidden); it is the integration aut
 - NEW-024: heritage playback; owner decision.
 - `register_data.py` not edited: the three entries are proposed above, to avoid two workstreams editing the register at once.
 - Lock-hold figures on macOS / Windows (other allocators): not measurable here; `prv_processor_test lockprofile` runs anywhere.
+
+## 7. Review checkpoint 1 follow-up (2 December 2026)
+
+### PR-AUD-018 — the load-sensitive failure (threshold kept at 2.0 ms)
+
+`prv_processor_test aud018-study [rounds] [busy threads]` repeats the PR-AUD-018 scenario and, beside each round, a control in which
+**nothing holds the lock** (`aud018_study.txt`, 150 rounds each, this 2-vCPU VM):
+
+| Busy threads | replaceSong, mean | rounds with a recorded audio wait ≥ 2.0 ms | wait longer than the whole replaceSong | control (no holder): wait ≥ 2.0 ms |
+|---|---|---|---|---|
+| 0 | 0.79 ms | 0 / 150 | 0 | 0 |
+| 2 | 245 ms | 15 / 150 (worst 4.0 ms) | 0 | 0 |
+| 4 | 474 ms | 73 / 150 (worst 13.6 ms) | 1 | 1 (8.0 ms) |
+
+Two mechanisms, neither in replaceSong's code:
+1. **Lock-holder preemption.** With the CPUs saturated, a 0.8 ms load takes 245–474 ms: the message thread is descheduled, sometimes
+   *while holding the spin lock*, and the audio thread waits for it to be scheduled again. This is the PR-AUD-001 design risk itself
+   (one lock shared by the audio and message threads), shown under contention.
+2. **Waiter preemption.** The recorded "wait" is the time from asking for the lock to having it; if the audio thread is descheduled
+   in between, that time counts even with no holder (the control's 8.0 ms with nothing holding the lock, and the original failure:
+   2.104 ms recorded against a 0.8 ms load).
+
+The earlier failure (2.104 ms, `ctest_final_run1.txt`) matches mechanism 2 on a loaded VM. On native machines the audio thread runs at
+real-time priority (CoreAudio / WASAPI), which makes mechanism 2 rare; mechanism 1 (a normal-priority holder) is not removed by
+priority. The 2.0 ms check is **kept unchanged**: it passed in every CI run on macOS and Windows. CI now records the study natively
+(`profile.aud018`, below).
+
+### PR-AUD-001 — rank 1 natively, and rank 2 corrected
+
+- **Native measurement:** ctest label `profile` (not pass / fail): `profile.lockholds` (`lockprofile 3`: every ranked section, the
+  old form and the narrowed one, on a 184 MB song) and `profile.aud018`. CI runs them on macOS and Windows at integration checkpoints
+  and keeps the output as an artifact, so rank 1 and the rest are measured on native schedulers and allocators.
+- **Rank 1 (render / bounce / resample copy), here:** inside the lock, hold 19.6 ms median / 87.3 ms max with the audio waiting as
+  long; outside (the correction), 0.000 ms (`lockprofile_before_rank2.txt`).
+- **Rank 2 — opening a song:** the audio thread still waited **2.6–2.8 ms** (over a 128-sample block) while `replaceSong` held the
+  lock. Statement timing (a temporary build, not committed): `player.mixer().reset()` took 0.2–5.8 ms; everything else under 0.2 ms.
+  It cleared the delay / reverb memory of the *old* song's effects, which `apply()` swaps out on the next line for freshly prepared
+  ones. Correction: `MixerEngine::resetExcept (changes)` resets everything but the slots being replaced (`replaceSong` reloads
+  every slot). After: the audio wait **below the 1 ms recording threshold** in two runs (recorded 0.000), the whole load 25 → 9 ms
+  (`lockprofile_after_rank2.txt`). No change to sound: the new effects are freshly prepared, as before; `beta.journeys`' renders and
+  `engine.all` unchanged (ctest below).
+- **Not resolved:** PR-AUD-001 stays OUTSTANDING — the shared spin lock remains, and mechanism 1 above is its general risk. Ranks 3–4
+  (Akai receive, in-place instrument replacement: 0.6 ms and below here) proposed only.
