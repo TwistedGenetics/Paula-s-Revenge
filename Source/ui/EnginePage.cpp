@@ -1,5 +1,6 @@
 // Paula's Revenge - a built-in synth's page
 #include "EnginePage.h"
+#include "Tooltips.h"
 #include "HelixTables.h"
 #include <optional>
 #include "Panels.h"
@@ -767,6 +768,27 @@ void EnginePage::build()
             box = boxes.end() - 1;
         }
         box->rowIndex.push_back ((int) rows.size());
+        {
+            // (Beta 2, workstream A) the control's tooltip, shown under the modern / heritage skins only (Tooltips.h)
+            juce::String where (q.section);
+            if (where.contains (">")) where = where.fromLastOccurrenceOf (">", false, false);
+            if (where.contains ("|")) where = where.upToFirstOccurrenceOf ("|", false, false);
+            juce::String head = juce::String (q.name).trim() + (where.trim().isNotEmpty() ? "  -  " + where.trim() : juce::String());
+            juce::String range;
+            if (q.kind == 3)
+            {
+                const auto names = choiceList (q);
+                range = names.size() <= 8 ? juce::StringArray (names.data(), (int) names.size()).joinIntoString (" / ")
+                                          : juce::String ((int) names.size()) + " settings: " + names.front() + ", " + names[1] + ", " + names[2] + " ... " + names.back();
+            }
+            else range = juce::String (q.text (q.min)) + " to " + juce::String (q.text (q.max)) + "   (default " + juce::String (q.text (q.def)) + ")";
+            const juce::String learn = "Right-click: automate it, or give it to knob A-D / a track's AUTO";
+            if (r.slider)  setTip (r.slider.get(),  head + "\n" + range + "\nDrag or scroll to change, SHIFT for fine.  Double-click: default.\n" + learn);
+            if (r.lever)   setTip (r.lever.get(),   head + "\n" + range + "\nClick or drag the lever.\n" + learn);
+            if (r.cycle)   setTip (r.cycle.get(),   head + "\n" + range + "\nClick for the list.\n" + learn);
+            for (auto& b : r.choices) setTip (b.get(), head + "\n" + range + "\nClick to choose.\n" + learn);
+            if (r.number)  setTip (r.number.get(),  head + "\n" + range + "\nDrag up / down or scroll, SHIFT for single steps.  Double-click: type a value.");
+        }
         rows.push_back (std::move (r));
     }
     // (v1.01 II) the hardware panel: its name, its display (first, on every page), the knobs' caps, the drum pads
