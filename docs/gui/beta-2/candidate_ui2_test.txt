@@ -1,0 +1,184 @@
+PAULA'S REVENGE - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+A. CONTROLS (MUTATOR, 1440 x 940)
+  PASS  the modern layout is the one in use
+  PASS  all 43 window keys are modern, wired and reachable (4 in MORE at this width)
+  PASS  > SONG plays the song
+  PASS  STOP stops
+  PASS  EDIT toggles edit mode
+  PASS  BPM box sets the tempo
+  PASS  OCT box sets the octave
+  PASS  STEP box sets the step
+  PASS  TRK 6: the cursor on track 6, its page shown
+  PASS  SEP and VOL sliders set the separation and master volume
+  PASS  SEP and VOL shown (the VOL box is the retro layout's)
+  PASS  NAME and CLEAR in the instrument panel's MORE menu (their commands kept)
+  PASS  CUT / COPY / PASTE / DUPLICATE / LOOP SELECTION in the sequence's EDIT menu
+  PASS  DEL / NUM - / NUM + in the block panel's MORE menu
+  PASS  instrument list: 2 rows of 33.0 px
+  PASS  M on track 1 mutes it
+  PASS  M again unmutes it
+  PASS  S on track 2 solos it
+  PASS  S again: all tracks back
+  PASS  the page read-out under BLK shows the next page (tracks 5-)
+  PASS  the AUTO / pan bar pans
+  PASS  a click on a cell moves the cursor to it
+        (playing 1, out 0.2021)
+  PASS  the spectrum shows the playing song (bands sum 37.89)
+  PASS  L / R meters show its level
+  PASS  the pattern's VU meters show the tracks
+  PASS  CPU read-out: 3%
+  PASS  the MUTATOR / POLAR tab keeps the skin (it opens the menu)
+A. CONTROLS (POLAR, 1440 x 940)
+  PASS  the modern layout is the one in use
+  PASS  all 43 window keys are modern, wired and reachable (4 in MORE at this width)
+  PASS  > SONG plays the song
+  PASS  STOP stops
+  PASS  EDIT toggles edit mode
+  PASS  BPM box sets the tempo
+  PASS  OCT box sets the octave
+  PASS  STEP box sets the step
+  PASS  TRK 6: the cursor on track 6, its page shown
+  PASS  SEP and VOL sliders set the separation and master volume
+  PASS  SEP and VOL shown (the VOL box is the retro layout's)
+  PASS  NAME and CLEAR in the instrument panel's MORE menu (their commands kept)
+  PASS  CUT / COPY / PASTE / DUPLICATE / LOOP SELECTION in the sequence's EDIT menu
+  PASS  DEL / NUM - / NUM + in the block panel's MORE menu
+  PASS  instrument list: 2 rows of 28.5 px
+  PASS  M on track 1 mutes it
+  PASS  M again unmutes it
+  PASS  S on track 2 solos it
+  PASS  S again: all tracks back
+  PASS  the page read-out under BLK shows the next page (tracks 5-)
+  PASS  the AUTO / pan bar pans
+  PASS  a click on a cell moves the cursor to it
+        (playing 1, out 0.2021)
+  PASS  the spectrum shows the playing song (bands sum 37.89)
+  PASS  L / R meters show its level
+  PASS  the pattern's VU meters show the tracks
+  PASS  CPU read-out: 5%
+  PASS  the MUTATOR / POLAR tab keeps the skin (it opens the menu)
+B. RESIZING
+  PASS  MUTATOR 1280 x 800: 55 controls, none outside or overlapping; pattern 16 rows x 4 tracks, sequence 2, instruments 2 rows, scale 0.90
+  PASS  MUTATOR 1280 x 1024: 55 controls, none outside or overlapping; pattern 27 rows x 4 tracks, sequence 5, instruments 6 rows, scale 0.90
+  PASS  MUTATOR 1366 x 860: 55 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 3, instruments 2 rows, scale 0.91
+  PASS  MUTATOR 1440 x 900: 55 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 3, instruments 2 rows, scale 0.96
+  PASS  MUTATOR 1440 x 940: 55 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 3, instruments 2 rows, scale 1.00
+  PASS  MUTATOR 1600 x 1000: 55 controls, none outside or overlapping; pattern 18 rows x 4 tracks, sequence 3, instruments 2 rows, scale 1.06
+  PASS  MUTATOR 1920 x 1080: 57 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 3, instruments 2 rows, scale 1.15
+  PASS  MUTATOR 1920 x 1200: 55 controls, none outside or overlapping; pattern 18 rows x 4 tracks, sequence 3, instruments 2 rows, scale 1.28
+  PASS  MUTATOR 2560 x 1440: 57 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 3, instruments 2 rows, scale 1.53
+  PASS  MUTATOR 2560 x 1600: 55 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 3, instruments 2 rows, scale 1.70
+  PASS  MUTATOR 3440 x 1440: 57 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 3, instruments 2 rows, scale 1.53
+  PASS  MUTATOR 3840 x 2160: 57 controls, none outside or overlapping; pattern 18 rows x 4 tracks, sequence 3, instruments 2 rows, scale 2.30
+  PASS  A+ / A- zoom the modern layout (44 -> 46 px keys)
+  PASS  minimum window 1280 x 800
+  PASS  POLAR   1280 x 800: 55 controls, none outside or overlapping; pattern 16 rows x 4 tracks, sequence 2, instruments 2 rows, scale 0.90
+  PASS  POLAR   1280 x 1024: 55 controls, none outside or overlapping; pattern 27 rows x 4 tracks, sequence 4, instruments 5 rows, scale 0.90
+  PASS  POLAR   1366 x 860: 55 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 2, instruments 3 rows, scale 0.91
+  PASS  POLAR   1440 x 900: 55 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 2, instruments 3 rows, scale 0.96
+  PASS  POLAR   1440 x 940: 55 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 2, instruments 2 rows, scale 1.00
+  PASS  POLAR   1600 x 1000: 55 controls, none outside or overlapping; pattern 18 rows x 4 tracks, sequence 2, instruments 3 rows, scale 1.06
+  PASS  POLAR   1920 x 1080: 57 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 2, instruments 2 rows, scale 1.15
+  PASS  POLAR   1920 x 1200: 55 controls, none outside or overlapping; pattern 18 rows x 4 tracks, sequence 2, instruments 2 rows, scale 1.28
+  PASS  POLAR   2560 x 1440: 57 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 2, instruments 2 rows, scale 1.53
+  PASS  POLAR   2560 x 1600: 55 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 2, instruments 2 rows, scale 1.70
+  PASS  POLAR   3440 x 1440: 57 controls, none outside or overlapping; pattern 19 rows x 4 tracks, sequence 2, instruments 2 rows, scale 1.53
+  PASS  POLAR   3840 x 2160: 57 controls, none outside or overlapping; pattern 18 rows x 4 tracks, sequence 2, instruments 2 rows, scale 2.30
+  PASS  A+ / A- zoom the modern layout (44 -> 46 px keys)
+  PASS  minimum window 1280 x 800
+  PASS  WORKBENCH: the retro layout, its 1000 x 640 minimum and its own controls
+C. HIGH-DPI
+  PASS  MUTATOR at 1.0x: 1440 x 940
+  PASS  MUTATOR at 1.5x: 2160 x 1410
+  PASS  MUTATOR at 2.0x: 2880 x 1880
+  PASS  MUTATOR at 3.0x: 4320 x 2820
+  PASS  POLAR   at 1.0x: 1440 x 940
+  PASS  POLAR   at 1.5x: 2160 x 1410
+  PASS  POLAR   at 2.0x: 2880 x 1880
+  PASS  POLAR   at 3.0x: 4320 x 2820
+D. KEYBOARD SHORTCUTS (the same keys, the same results, in every layout)
+  PASS  DOWN x3              -> line 1 track 0 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  RIGHT                -> line 3 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  TAB (next track)     -> line 3 track 1 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  SHIFT+TAB            -> line 3 track 0 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  ESC (edit)           -> line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  Q (a note)           -> line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  W                    -> line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  2                    -> line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  DELETE               -> line 4 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  PAGE DOWN            -> line 20 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  HOME                 -> line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  CMD+Z (undo)         -> line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  CMD+SHIFT+Z (redo)   -> line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  F3 (octave)          -> line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  CMD+RIGHT            -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells d65ee12e336c5533
+  PASS  CMD+DOWN             -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells da52b51388c91213
+  PASS  ESC                  -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells da52b51388c91213
+  PASS  RETURN (play)        -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 1 pal 0 cells da52b51388c91213
+  PASS  SPACE                -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 1 pal 0 cells da52b51388c91213
+  PASS  RETURN               -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 1 pal 0 cells da52b51388c91213
+  PASS  F1 (help)            -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 8 ins 0 step 1 play 1 follow 1 fx2 0 big 1 pal 0 cells da52b51388c91213
+  PASS  F1                   -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 1 pal 0 cells da52b51388c91213
+  PASS  CMD+K (palette)      -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 1 pal 1 cells da52b51388c91213
+  PASS  ESC                  -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 1 pal 1 cells da52b51388c91213
+D2. DIALOGS AND MENUS BY KEYBOARD (UP / DOWN / TAB move, RETURN / SPACE choose, ESC cancels; digits never choose)
+  PASS  nothing highlighted until a key moves (skin 0)
+  PASS  RETURN with nothing highlighted does nothing (skin 0)
+  PASS  typing digits and notes never picks an answer (skin 0)
+  PASS  DOWN twice: the second answer highlighted (skin 0)
+  PASS  RETURN chooses it (skin 0)
+  PASS  UP from nothing: CANCEL (the last) (skin 0)
+  PASS  SPACE on CANCEL cancels (skin 0)
+  PASS  TAB, TAB, SHIFT-TAB: the first (skin 0)
+  PASS  ESC cancels (skin 0)
+  PASS  nothing highlighted until a key moves (skin 21)
+  PASS  RETURN with nothing highlighted does nothing (skin 21)
+  PASS  typing digits and notes never picks an answer (skin 21)
+  PASS  DOWN twice: the second answer highlighted (skin 21)
+  PASS  RETURN chooses it (skin 21)
+  PASS  UP from nothing: CANCEL (the last) (skin 21)
+  PASS  SPACE on CANCEL cancels (skin 21)
+  PASS  TAB, TAB, SHIFT-TAB: the first (skin 21)
+  PASS  ESC cancels (skin 21)
+  PASS  nothing highlighted until a key moves (skin 24)
+  PASS  RETURN with nothing highlighted does nothing (skin 24)
+  PASS  typing digits and notes never picks an answer (skin 24)
+  PASS  DOWN twice: the second answer highlighted (skin 24)
+  PASS  RETURN chooses it (skin 24)
+  PASS  UP from nothing: CANCEL (the last) (skin 24)
+  PASS  SPACE on CANCEL cancels (skin 24)
+  PASS  TAB, TAB, SHIFT-TAB: the first (skin 24)
+  PASS  ESC cancels (skin 24)
+T1. TOOLTIPS: SAMPLE EDITOR AND MIXER STRIPS (on under MUTATOR / POLAR / HERITAGE, off under the retro skins)
+  PASS  tooltips off (skin 0)
+  PASS  tooltips on (skin 21)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 21)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 21)
+  PASS  tooltips on (skin 22)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 22)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 22)
+  PASS  tooltips on (skin 23)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 23)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 23)
+  PASS  tooltips on (skin 24)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 24)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 24)
+E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)
+        1440 x 940  WORKBENCH   whole-window paint 4.0 ms   tick (incl. 2 audio blocks) 0.682 ms
+        1440 x 940  DARK        whole-window paint 3.9 ms   tick (incl. 2 audio blocks) 0.692 ms
+        1440 x 940  MUTATOR     whole-window paint 7.7 ms   tick (incl. 2 audio blocks) 0.688 ms
+        1440 x 940  POLAR       whole-window paint 8.4 ms   tick (incl. 2 audio blocks) 0.759 ms
+  PASS  1440 x 940: the modern paint within 3x the retro skins' (7.7 / 8.4 ms against 4.0 / 3.9 ms)
+        3840 x 2160  WORKBENCH   whole-window paint 19.7 ms   tick (incl. 2 audio blocks) 0.847 ms
+        3840 x 2160  DARK        whole-window paint 15.5 ms   tick (incl. 2 audio blocks) 0.675 ms
+        3840 x 2160  MUTATOR     whole-window paint 35.4 ms   tick (incl. 2 audio blocks) 0.588 ms
+        3840 x 2160  POLAR       whole-window paint 27.3 ms   tick (incl. 2 audio blocks) 0.675 ms
+  PASS  3840 x 2160: the modern paint within 3x the retro skins' (35.4 / 27.3 ms against 19.7 / 15.5 ms)
+F. AUDIO THREAD SAFETY
+        WORKBENCH: 6354 audio blocks against 544 window frames; longest lock wait 0.000 ms, longest block 1.462 ms
+  PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
+        MUTATOR  : 6242 audio blocks against 245 window frames; longest lock wait 0.000 ms, longest block 3.732 ms
+  PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
+        CPU read-out: 6.6 ns to read, 12.3 us to draw; redrawn at most 7.5 times a second, only when the figure changes
+  PASS  CPU read-out: under 2 us a read on the message thread, nothing added on the audio thread
+160 / 160 PASSED
