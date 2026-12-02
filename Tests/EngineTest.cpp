@@ -8336,8 +8336,219 @@ static bool writeF32 (const std::string& path, const float* data, size_t n)
     return true;
 }
 
+// ---------------------------------------------------------------- (Private Beta 2, reliability) observation only
+// Sample playback at its edges, in every playback model: empty and one-frame samples, loops at the very end, loops that
+// don't fit, 9xx offsets at and past the end, reverse (Uxx) at the edges, START / END at the edges, the smallest
+// ping-pong loop, a right side of another length, the highest note on the smallest loop. Nothing here changes sound:
+// each case is played and checked for finite, bounded output and for sounding / falling silent where it must.
+static void testSampleBoundaries()
+{
+    std::printf ("\n== reliability: sample playback boundaries, every playback model\n");
+    struct Model { const char* name; PaulaOptions o; };
+    std::vector<Model> models;
+    auto add = [&] (const char* n, PaulaOptions::Model m, bool zoh = true, bool eight = true)
+    { PaulaOptions o; o.model = m; o.zeroOrderHold = zoh; o.eightBit = eight; models.push_back ({ n, o }); };
+    add ("A500", PaulaOptions::Model::A500); add ("A1200", PaulaOptions::Model::A1200); add ("A4000", PaulaOptions::Model::A4000);
+    add ("CLEAN stepped", PaulaOptions::Model::Clean); add ("CLEAN interp", PaulaOptions::Model::Clean, false, false);
+    add ("S950", PaulaOptions::Model::S950); add ("S1000", PaulaOptions::Model::S1000);
+
+    auto squareData = [] (int n, int period) { std::vector<int16_t> d ((size_t) n); for (int i = 0; i < n; ++i) d[(size_t) i] = (int16_t) ((i % period) < period / 2 ? 20000 : -20000); return d; };
+    const uint8_t U = cmdLetter ('U'), S = cmdLetter ('S');
+    enum class Want { Silent, SoundsThenSilent, Sustains, Finite };
+    struct Case { const char* name; Instrument in; Cell cell; Want want; };
+    std::vector<Case> cases;
+    auto inst = [] (std::vector<int16_t> d) { Instrument in; in.name = "EDGE"; in.volume = 64; in.data = std::move (d); return in; };
+    {   Instrument in = inst ({}); in.loopStart = 0; in.loopLength = 8; in.playStart = 5; in.playEnd = 9;
+        cases.push_back ({ "empty sample (loop / START / END set)", in, Cell { 37, 1, 0, 0 }, Want::Silent });
+        cases.push_back ({ "empty sample, 9xx + Uxx", in, Cell { 37, 1, 0x9, 0x10, U, 0x01 }, Want::Silent });
+        cases.push_back ({ "empty sample, Sxx", in, Cell { 37, 1, S, 0x0F }, Want::Silent }); }
+    cases.push_back ({ "one frame", inst ({ 20000 }), Cell { 37, 1, 0, 0 }, Want::SoundsThenSilent });
+    cases.push_back ({ "one frame, reversed", inst ({ 20000 }), Cell { 37, 1, U, 0x01 }, Want::SoundsThenSilent });
+    cases.push_back ({ "one frame, 9x01 (past the end)", inst ({ 20000 }), Cell { 37, 1, 0x9, 0x01 }, Want::Silent });
+    cases.push_back ({ "one frame, S0F", inst ({ 20000 }), Cell { 37, 1, S, 0x0F }, Want::Finite });
+    {   Instrument in = inst ({ 20000 }); in.loopStart = 0; in.loopLength = 1;   // (shorter than a loop can be: plays once)
+        cases.push_back ({ "one frame, loop of 1", in, Cell { 37, 1, 0, 0 }, Want::SoundsThenSilent }); }
+    {   // (NEW-024, recorded, not changed - heritage playback: a loop of exactly 4 frames ending at END is a loop for the
+        //  instrument (isLooped) but the voice takes it as one only when it starts more than 4 frames before END, so it
+        //  plays once. Observed here as it is today; a 5-frame loop there sustains.)
+        Instrument in = inst (squareData (1000, 4)); in.loopStart = 996; in.loopLength = 4;
+        cases.push_back ({ "4-frame loop ending at END (NEW-024: plays once today)", in, Cell { 37, 1, 0, 0 }, Want::SoundsThenSilent });
+        cases.push_back ({ "4-frame loop ending at END, reversed (NEW-024)", in, Cell { 37, 1, U, 0x01 }, Want::SoundsThenSilent });
+        in.loopStart = 995; in.loopLength = 5;
+        cases.push_back ({ "5-frame loop ending at END", in, Cell { 37, 1, 0, 0 }, Want::Sustains });
+        in.loopStart = 996; in.loopLength = 4; in.playEnd = 1000 - 1;   // (and one frame of END cut off it: not a loop)
+        cases.push_back ({ "4-frame loop cut by END", in, Cell { 37, 1, 0, 0 }, Want::SoundsThenSilent }); }
+    {   Instrument in = inst (squareData (1000, 4)); in.loopStart = 992; in.loopLength = 8;
+        cases.push_back ({ "8-frame loop at the very end", in, Cell { 37, 1, 0, 0 }, Want::Sustains });
+        cases.push_back ({ "8-frame loop at the end, reversed", in, Cell { 37, 1, U, 0x01 }, Want::Sustains });
+        cases.push_back ({ "8-frame loop at the end, highest note", in, Cell { kNoteMax, 1, 0, 0 }, Want::Sustains });
+        in.pingPong = true;
+        cases.push_back ({ "8-frame ping-pong loop at the end", in, Cell { 37, 1, 0, 0 }, Want::Sustains });
+        cases.push_back ({ "8-frame ping-pong loop at the end, reversed", in, Cell { 37, 1, U, 0x01 }, Want::Sustains }); }
+    {   Instrument in = inst (squareData (1000, 8)); in.loopStart = 0; in.loopLength = 1000;
+        cases.push_back ({ "loop of the whole sample", in, Cell { 37, 1, 0, 0 }, Want::Sustains });
+        in.pingPong = true;
+        cases.push_back ({ "ping-pong loop of the whole sample", in, Cell { 37, 1, 0, 0 }, Want::Sustains }); }
+    {   Instrument in = inst (squareData (1000, 8)); in.loopStart = 990; in.loopLength = 20;   // (past the end: not a loop)
+        cases.push_back ({ "loop past the end of the data", in, Cell { 37, 1, 0, 0 }, Want::SoundsThenSilent }); }
+    {   Instrument in = inst (squareData (257, 8)); in.data[256] = 20000;
+        cases.push_back ({ "9x01 onto the last frame", in, Cell { 37, 1, 0x9, 0x01 }, Want::SoundsThenSilent });
+        cases.push_back ({ "9x02 past the end (one-shot)", in, Cell { 37, 1, 0x9, 0x02 }, Want::Silent });
+        cases.push_back ({ "9xFF past the end (one-shot)", in, Cell { 37, 1, 0x9, 0xFF }, Want::Silent });
+        cases.push_back ({ "9x02 past the end, reversed", in, Cell { 37, 1, 0x9, 0x02, U, 0x01 }, Want::Silent });
+        cases.push_back ({ "9x01 onto the last frame, reversed", in, Cell { 37, 1, 0x9, 0x01, U, 0x01 }, Want::SoundsThenSilent }); }
+    {   Instrument in = inst (squareData (300, 8)); in.loopStart = 100; in.loopLength = 200;
+        cases.push_back ({ "9xFF past the end of a looped sample (into the loop)", in, Cell { 37, 1, 0x9, 0xFF }, Want::Sustains });
+        cases.push_back ({ "9xFF past the end of a looped sample, reversed", in, Cell { 37, 1, 0x9, 0xFF, U, 0x01 }, Want::Sustains }); }
+    {   Instrument in = inst (squareData (1000, 8)); in.playStart = 999;
+        cases.push_back ({ "START on the last frame", in, Cell { 37, 1, 0, 0 }, Want::SoundsThenSilent });
+        cases.push_back ({ "START on the last frame, reversed", in, Cell { 37, 1, U, 0x01 }, Want::SoundsThenSilent });
+        in.playStart = 5000; in.playEnd = 3;   // (START past the data, END before START)
+        cases.push_back ({ "START past the data, END before START", in, Cell { 37, 1, 0, 0 }, Want::SoundsThenSilent });
+        cases.push_back ({ "START past the data, END before START, reversed + 9xx", in, Cell { 37, 1, 0x9, 0x03, U, 0x01 }, Want::Finite }); }
+    {   Instrument in = inst (squareData (1000, 8)); in.dataR.assign (10, 30000);   // (a right side of another length: played mono)
+        cases.push_back ({ "right side shorter than the left", in, Cell { 37, 1, 0, 0 }, Want::SoundsThenSilent });
+        in.loopStart = 992; in.loopLength = 8;
+        cases.push_back ({ "right side shorter, looped at the end, reversed", in, Cell { 37, 1, U, 0x01 }, Want::Sustains }); }
+
+    const int n = 48000, blk = 256;
+    int bad = 0, runs = 0;
+    for (const auto& c : cases)
+        for (const auto& m : models)
+        {
+            Song s; s.numTracks = 4; s.instruments[0] = c.in; s.blocks[0].at (0, 0) = c.cell; s.sequence = { 0 };
+            for (auto& r : s.mixer.ret) for (auto& x : r.inserts) x.type = FxType::None;
+            auto p = std::make_unique<Player>();
+            p->setSampleRate (48000); p->options = m.o; p->setSong (&s); p->playBlock (0);
+            std::vector<float> L (blk), R (blk);
+            bool finite = true; float peak = 0; double early = 0, late = 0;
+            for (int a = 0; a < n; a += blk)
+            {
+                p->render (L.data(), R.data(), blk);
+                for (int i = 0; i < blk; ++i)
+                {
+                    const float l = L[(size_t) i], r = R[(size_t) i];
+                    finite &= std::isfinite (l) && std::isfinite (r);
+                    peak = std::max ({ peak, std::abs (l), std::abs (r) });
+                    const double e = (double) l * l + (double) r * r;
+                    if (a + i < 4800) early += e; else if (a + i >= n - 9600) late += e;
+                }
+            }
+            bool ok = finite && peak < 4.0f;
+            switch (c.want)
+            {
+                case Want::Silent:           ok &= early < 1e-12 && late < 1e-12; break;
+                case Want::SoundsThenSilent: ok &= early > 1e-6 && late < 1e-9; break;
+                case Want::Sustains:         ok &= late > 1e-5; break;   // (the highest note on a tiny loop is mostly above the A500 / A4000 output filters: ~8e-4)
+                case Want::Finite:           ok &= late < 1e-9; break;   // (whatever it plays, it ends)
+            }
+            ++runs;
+            if (! ok)
+            {
+                ++bad;
+                std::printf ("FAIL  %-58s %-13s finite %d, peak %.3f, energy first 0.1 s %.3g, last 0.2 s %.3g\n", c.name, m.name, (int) finite, peak, early, late);
+            }
+        }
+    std::printf ("sample boundaries: %zu cases x %zu models = %d runs, %d outside expectation\n", cases.size(), models.size(), runs, bad);
+    CHECK (bad == 0);
+}
+
+// Offline rendering doesn't depend on how it is cut into blocks: the same song through the same engine with blocks of
+// 4096 (RENDER WAV), 512, 64, 1 and random sizes, and twice in fresh players - sample instruments in every command used
+// here, built-in synths, built-in effects on the tracks and the master, sends, tempo changes. Observed and compared.
+static void testRenderBlockSizes()
+{
+    std::printf ("\n== reliability: offline render - the same song cut into different blocks\n");
+    auto make = []
+    {
+        Song s; s.numTracks = 6; s.tempo = 140; s.speed = 6;
+        auto& a = s.instruments[0]; a.name = "SQ"; a.volume = 50; a.data.resize (4000);
+        for (int i = 0; i < 4000; ++i) a.data[(size_t) i] = (int16_t) ((i % 37) < 18 ? 12000 : -12000);
+        a.loopStart = 2000; a.loopLength = 2000;
+        auto& b = s.instruments[1]; b.name = "NOISE"; b.volume = 40; b.data.resize (6000); b.dataR.resize (6000);
+        uint32_t r = 7; for (int i = 0; i < 6000; ++i) { r = r * 1664525u + 1013904223u; b.data[(size_t) i] = (int16_t) ((int) (r >> 18) - 8192); b.dataR[(size_t) i] = (int16_t) (b.data[(size_t) i] / 2); }
+        makeBuiltin (s.instruments[2], "SYN:SUB"); makeBuiltin (s.instruments[3], "SYN:REESE"); makeBuiltin (s.instruments[4], "SYN:CRAFTY");
+        s.blocks.assign (2, Block {});
+        for (int k = 0; k < 2; ++k)
+        {
+            auto& bl = s.blocks[(size_t) k]; bl.lines = 32;
+            for (int l = 0; l < 32; l += 4) bl.at (l, 0) = Cell { (uint8_t) (25 + l % 12), 1, 0, 0 };
+            bl.at (2, 1) = Cell { 37, 2, 0x9, 0x08 }; bl.at (10, 1) = Cell { 37, 2, cmdLetter ('U'), 0x01 }; bl.at (18, 1) = Cell { 37, 2, 0xE, 0x93 };
+            bl.at (0, 2) = Cell { 25, 3, 0, 0 }; bl.at (12, 2) = Cell { kNoteOff, 0, 0, 0 };
+            bl.at (16, 3) = Cell { 37, 4, 0, 0 }; bl.at (28, 3) = Cell { kNoteOff, 0, 0, 0 };
+            bl.at (4, 4) = Cell { 49, 5, 0, 0 }; bl.at (20, 4) = Cell { 52, 5, 0, 0 };
+            bl.at (8, 5) = Cell { 0, 0, 0x4, 0x46 };
+            bl.at (24, 5) = Cell { 0, 0, 0xF, k == 0 ? (uint8_t) 0xA0 : (uint8_t) 0x8C };   // (tempo changes)
+        }
+        s.sequence = { 0, 1, 0 };
+        int fx = 1;
+        for (int t = 0; t < 6; ++t)
+        {
+            s.mixer.ch[t].send[0] = 0.2f;
+            auto type = (FxType) fx;
+            while (! isBuiltinFx (type)) type = (FxType) (++fx < (int) FxType::Count ? fx : (fx = 1));
+            auto& sl = s.mixer.ch[t].inserts[0]; sl.type = type;
+            for (int q = 0; q < kFxParams; ++q) sl.p[q] = 0.2f + 0.05f * (float) ((q + t) % 8);
+            fx = fx + 3 < (int) FxType::Count ? fx + 3 : 1;
+        }
+        return s;
+    };
+    const Song song = make();
+    auto render = [&] (std::function<int (int)> nextBlock, const PaulaOptions& o)
+    {
+        auto p = std::make_unique<Player>();
+        p->options = o; p->setSampleRate (48000);
+        p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
+        p->synths().syncNow (song, 48000);
+        p->synths().prepare (48000, MixerEngine::kMaxBlock);
+        p->setSong (&song);
+        p->mixer().syncEffectsNow (song.mixer);
+        std::vector<float> L (MixerEngine::kMaxBlock), R (MixerEngine::kMaxBlock);
+        p->render (L.data(), R.data(), MixerEngine::kMaxBlock);   // (as renderSongToWav: once round, then play)
+        p->playSong();
+        const int total = 6 * 48000;
+        std::vector<float> out; out.reserve ((size_t) total * 2);
+        std::vector<float> bl (4096), br (4096);
+        int done = 0, k = 0;
+        while (done < total)
+        {
+            const int n = std::min (nextBlock (k++), total - done);
+            p->render (bl.data(), br.data(), n);
+            for (int i = 0; i < n; ++i) { out.push_back (bl[(size_t) i]); out.push_back (br[(size_t) i]); }
+            done += n;
+        }
+        return out;
+    };
+    auto diff = [] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        double d = 0; for (size_t i = 0; i < std::min (a.size(), b.size()); ++i) d = std::max (d, (double) std::abs (a[i] - b[i]));
+        return a.size() == b.size() ? d : 1e9;
+    };
+    struct Cfg { const char* name; PaulaOptions o; };
+    std::vector<Cfg> cfgs;
+    { PaulaOptions o; cfgs.push_back ({ "A500 (default)", o }); }
+    { PaulaOptions o; o.model = PaulaOptions::Model::Clean; o.zeroOrderHold = false; o.eightBit = false; cfgs.push_back ({ "CLEAN interp", o }); }
+    { PaulaOptions o; o.model = PaulaOptions::Model::S1000; cfgs.push_back ({ "S1000", o }); }
+    for (const auto& c : cfgs)
+    {
+        const auto ref = render ([] (int) { return 4096; }, c.o);
+        const auto again = render ([] (int) { return 4096; }, c.o);
+        double e = 0; for (float v : ref) e += (double) v * v;
+        uint32_t rng = 99;
+        const double d512 = diff (ref, render ([] (int) { return 512; }, c.o));
+        const double d64 = diff (ref, render ([] (int) { return 64; }, c.o));
+        const double d1 = diff (ref, render ([] (int) { return 1; }, c.o));
+        const double dr = diff (ref, render ([&] (int) { rng = rng * 1664525u + 1013904223u; return 1 + (int) ((rng >> 8) % 4096); }, c.o));
+        std::printf ("%-15s energy %.1f; twice at 4096: %g; against 4096: 512 %g, 64 %g, 1 %g, random 1..4096 %g\n",
+                     c.name, e, diff (ref, again), d512, d64, d1, dr);
+        CHECK (e > 1.0 && diff (ref, again) == 0.0);
+        CHECK (d512 == 0.0 && d64 == 0.0 && d1 == 0.0 && dr == 0.0);
+    }
+}
+
 int main()
 {
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "reliability") { testSampleBoundaries(); testRenderBlockSizes(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "helix") { testHelix(); testCrafty(); std::printf (failures == 0 ? "\nALL PASSED\n" : "\nFAILED\n"); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "tg101") { testTg101(); std::printf (failures == 0 ? "\nALL PASSED\n" : "\nFAILED\n"); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "renderwav")
@@ -8578,6 +8789,8 @@ int main()
     testModRoundTrip();
     test8SVX();
     testFuzz();
+    testSampleBoundaries();
+    testRenderBlockSizes();
     std::printf (failures ? "%d FAILURES\n" : "ALL PASSED\n", failures);
     return failures ? 1 : 0;
 }
