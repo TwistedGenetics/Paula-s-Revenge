@@ -47,7 +47,7 @@ No other critical defect or inaccessible control was found by the checks below.
 | CHOPPAGE panel, skins 0–22 here against skins 0–20 in Private Beta 1 | 23 / 23 pixel-identical (and identical across skins) |
 | Soak, 10 minutes real time (128 samples at 48 kHz, editing and autosave) | passed — see *Soak* below |
 | CI on the integration commit `ba779fa`, macOS Universal and Windows x64 (engine tests included) | green — run 46770629250 |
-| CI on the release commit | see *Packages* below |
+| CI on the release commit `6fe0f3c` | green — run 46774630260, engine tests 6 / 6 on macOS and on Windows |
 
 Screenshots: `docs/gui/beta-1.1/` (MORPH and GRAIN in both skins; MORPH's second tab widened; CHOPPAGE under MUTATOR).
 
@@ -67,7 +67,21 @@ nothing to the audio thread, and the restriction stays **128 samples or more for
 
 ## Packages
 
-_Filled in from the CI run of the release branch._
+Release commit **`6fe0f3c`** (`release/beta-1.1-gui-preview`; `ba779fa` + the label). CI run **46774630260 — green**.
+
+| Package | Artifact | Size | SHA-256 of the artifact download (GitHub's digest) |
+|---|---|---|---|
+| macOS Universal (arm64 + x86_64) `.app` + INSTALL.txt | `PaulasRevenge-macOS` | 53 333 160 bytes | `45c2898eb7734d4540f62b13c78c223ecfb8d921b5fbf835b4f7802a5b6a80bb` |
+| Windows x64 + INSTALL.txt | `PaulasRevenge-Windows` | 22 192 029 bytes | `99729bc52dedb338173dba9eaad3360c51a70b826b5b07d1f5df89a7c1bff5db` |
+
+- Download: the run's page → *Artifacts* (GitHub sign-in needed). Artifacts expire on 1 March 2027.
+- The digests are GitHub's SHA-256 of each artifact as downloaded (the outer zip); engineering cannot download artifacts here to hash
+  the inner zip. Check after download: `shasum -a 256 PaulasRevenge-macOS.zip` / `Get-FileHash PaulasRevenge-Windows.zip`.
+- In that run: files.robustness, app.processor, instruments.integration, beta.journeys, heritage.baseline, engine.all — passed on both.
+  macOS **ad-hoc signed, not notarised**; Windows **unsigned**, **ASIO included**.
+- No GitHub Release is created (that job runs for `main` only). Check the version after unpacking: DIAGNOSTICS must show
+  `1.01.0-beta.1.1 (commit 6fe0f3c…)`.
+- Same artifact names as Beta 1 (`PaulasRevenge-macOS` / `-Windows`): keep the downloads in separate folders.
 
 ## Keeping it beside Private Beta 1
 
@@ -91,4 +105,10 @@ package). In addition:
 
 ## Tag (for the owner — tag pushes are refused from this environment)
 
-_The command is given with the release commit once CI is green._
+```
+git fetch origin
+git tag -a v1.01.0-beta.1.1 6fe0f3c -m "Paula's Revenge 1.01.0-beta.1.1 (Beta 1.1 GUI Preview)"
+git push origin v1.01.0-beta.1.1
+```
+
+Only after acceptance. The repository is public, so the tag is public; pushing it starts a CI build (no release: that job is for `main`).
