@@ -1,0 +1,16 @@
+skin 0 1280x800: ui4_shots skin 0 1280x800: 52 checks ok, 0 failed 
+skin 0 1440x940: ui4_shots skin 0 1440x940: 52 checks ok, 0 failed 
+skin 0 1920x1080: ui4_shots skin 0 1920x1080: 52 checks ok, 0 failed 
+skin 21 1280x800: ui4_shots skin 21 1280x800: 52 checks ok, 0 failed 
+skin 21 1440x940: ui4_shots skin 21 1440x940: 52 checks ok, 0 failed 
+skin 21 1920x1080: ui4_shots skin 21 1920x1080: 52 checks ok, 0 failed 
+skin 22 1280x800: ui4_shots skin 22 1280x800: 52 checks ok, 0 failed 
+skin 22 1440x940: ui4_shots skin 22 1440x940: 52 checks ok, 0 failed 
+skin 22 1920x1080: ui4_shots skin 22 1920x1080: 52 checks ok, 0 failed 
+skin 23 1280x800: ui4_shots skin 23 1280x800: 52 checks ok, 0 failed 
+skin 23 1440x940: ui4_shots skin 23 1440x940: 52 checks ok, 0 failed 
+skin 23 1920x1080: ui4_shots skin 23 1920x1080: 52 checks ok, 0 failed 
+skin 24 1280x800: ui4_shots skin 24 1280x800: 52 checks ok, 0 failed 
+skin 24 1440x940: ui4_shots skin 24 1440x940: 52 checks ok, 0 failed 
+skin 24 1920x1080: ui4_shots skin 24 1920x1080: 52 checks ok, 0 failed 
+25 of 25 identical; reference 1200x825:8e018570faac7d2

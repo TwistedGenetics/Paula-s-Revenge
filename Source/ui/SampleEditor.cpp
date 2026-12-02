@@ -1,6 +1,7 @@
 // Paula's Revenge - sample (instrument waveform) editor
 #include "modern/ModernTheme.h"
 #include "SampleEditor.h"
+#include "Tooltips.h"
 #include "ChoiceBox.h"
 #include "../SongFile.h"
 #include "../engine/TimeStretch.h"
@@ -199,6 +200,60 @@ SampleEditor::SampleEditor (PaulaProcessor& p) : proc (p)
         stTime.setValue (juce::roundToInt (target / secs * 100.0));
         repaint();
     };
+    // (Beta 2, workstream C) tooltips - shown under MUTATOR / POLAR and their HERITAGE skins only (Tooltips.h)
+    {
+        const juce::String range = "\nWorks on the selection, or the whole sample when nothing is selected";
+        const std::pair<juce::Component*, const char*> words[] = {
+            { &playBtn, "PLAY\nHear the whole sample" }, { &playSelBtn, "PLAY SELECTION\nHear only what is selected" },
+            { &loopBtn, "REPEAT\nPLAY keeps going round until STOP" }, { &stopBtn, "STOP\nStop the preview" },
+            { &zoomInBtn, "ZOOM IN\nOn the selection's middle, or the view's" }, { &zoomOutBtn, "ZOOM OUT" },
+            { &showAllBtn, "FIT ALL\nShow the whole sample" }, { &zoomSelBtn, "FIT SELECTION\nFill the view with the selection" },
+            { &selAllBtn, "SELECT ALL" }, { &drawBtn, "DRAW\nDraw the wave by hand with the mouse (zoom in first)" },
+            { &cutBtn, "CUT\nRemove the selection and keep it for PASTE" }, { &copyBtn, "COPY\nKeep the selection for PASTE" },
+            { &pasteBtn, "PASTE\nPut in what was cut or copied (from any instrument)" }, { &deleteBtn, "DELETE\nRemove the selection" },
+            { &cropBtn, "CROP\nKeep only the selection" },
+            { &undoBtn, "UNDO\nTake back the last sample edit" }, { &redoBtn, "REDO" }, { &closeBtn, "CLOSE\nBack to the tracker" },
+            { &loopSelBtn, "SET LOOP\nLoop the selection" }, { &monoBtn, "TO MONO\nMix a stereo sample down to one channel" },
+            { &selKeysBtn, "SEL KEYS\nThe keyboard plays only the selection (looped when REPEAT is on)" },
+            { &stretchBtn, "STRETCH\nOpen the old-sampler time-stretch and pitch-shift panel" },
+            { &rateBox, "RATE (Hz)\nThe rate the sample plays at for C-3: changing it retunes the sample, the data stays.\nDrag or scroll, double-click to type" },
+            { &presetBtn, "PRESET\nStep RATE through 8363, 11025, 16574, 22050, 32000, 44100, 48000 Hz" },
+            { &toBox, "TO (Hz)\nThe rate RESAMPLE converts to" },
+            { &rawBtn, "RAW\nRESAMPLE without filtering, nearest sample: the rough old-sampler sound" },
+            { &resampleBtn, "RESAMPLE\nConvert the sample to the TO rate, keeping its pitch (fewer samples = less memory, more grit)" },
+            { &loopOnBtn, "LOOP\nOn: loop the selection, or the whole sample.  Off: play once" },
+            { &pingBtn, "PING-PONG\nThe loop plays forwards then backwards" },
+            { &loopStartBox, "LOOP start (samples)\nDrag or scroll, double-click to type.  Or drag the LOOP tag on the wave" },
+            { &loopEndBox, "LOOP end (samples)\nDrag or scroll, double-click to type.  Or drag the LOOP END tag on the wave" },
+            { &sliceBtn, "SLICE\nOpen the slicer: cut a break into hits for the keys or the Sxx command" },
+            { &toolsBtn, "TOOLS\nSplit into stems, gain in dB, normalise, remove DC, trim or insert silence, crossfade the loop" },
+            { &saveBtn, "SAVE\nWrite this sample as a WAV file" }, { &loadBtn, "LOAD\nLoad a sample file into this instrument" },
+            { &slAuto, "AUTO\nPut a slice on each hit it finds (SENS sets how many)" }, { &slSens, "SENS\nHow easily AUTO takes a hit for a slice: higher = more slices" },
+            { &slEven, "EVEN\nCOUNT equal slices" }, { &slCount, "COUNT\nHow many slices EVEN makes" },
+            { &slAdd, "ADD AT CURSOR\nA slice at the cursor (or the selection's start)" }, { &slRemove, "REMOVE\nThe selected slice, or the one at the cursor" },
+            { &slClear, "CLEAR ALL\nNo slices: Sxx plays equal parts of START..END instead" },
+            { &slKeys, "SLICE TO KEYS\nNotes play slices: C-3 = slice 1, C#3 = slice 2 ... in patterns too" },
+            { &slPlay, "PLAY SLICE\nHear the selected slice" }, { &slSxx, "SXX PARTS\nWith no slices, how many equal parts the Sxx command cuts START..END into, and whether they snap to hits" },
+            { &slThru, "PLAY THRU\nOn: a slice or Sxx starts at its point and plays on to the end.  Off: it stops at its own end" },
+            { &slDone, "DONE\nClose the slicer" },
+            { &stClassic, "CLASSIC\nThe old-sampler cyclic stretch as measured from the real thing: fixed cycles, crossfaded" }, { &stRevised, "REVISED\nAs CLASSIC, but each cycle is lined up with the last by its shape" },
+            { &stHard, "HARD\nAs CLASSIC, but the cycles are butted together with no crossfade" }, { &stAkaizer, "AKAIZER\nThe Akaizer method: windowed grains, overlap-added and clipped to 16 bits" },
+            { &stTime, "TIME %\nThe new length: 200 = twice as long, 50 = half" }, { &stCycle, "CYCLE\nThe length of each repeated piece: the grain of the stretch" },
+            { &stLines, "LINES\nHow many pattern lines FIT TO LINES aims for" }, { &stFit, "FIT TO LINES\nSet TIME so the selection (or the sample) lasts LINES lines at the song's speed and BPM" },
+            { &stSemi, "SEMI\nShift the pitch in semitones while stretching" }, { &stCents, "CENTS\nFine pitch shift" },
+            { &stFreqLink, "FREQ LINKED\nAKAIZER's grain frequency follows CYCLE; off: set FREQ by hand" }, { &stFreq, "FREQ\nAKAIZER's grain frequency, when not linked" },
+            { &stQuirk, "STEREO QUIRK\nAKAIZER processes stereo interleaved, as the original program does" },
+            { &stBpmFrom, "LOOP BPM\nThe tempo the loop was made at" }, { &stBpmTo, "TO BPM\nThe tempo it should fit" },
+            { &stBpmSet, "SET TIME\nSet TIME % from LOOP BPM and TO BPM" },
+            { &stPreview, "PREVIEW\nHear the stretch without changing the sample" }, { &stApply, "APPLY\nStretch the sample (UNDO takes it back)" },
+            { &stCancel, "CANCEL\nClose the panel, nothing changed" } };
+        for (const auto& w : words) setTip (w.first, w.second);
+        const std::pair<juce::Component*, const char*> ranged[] = {
+            { &silenceBtn, "SILENCE\nMake it silent" }, { &reverseBtn, "REVERSE\nTurn it backwards" }, { &normBtn, "MAX VOL\nAs loud as it goes without clipping" },
+            { &fadeInBtn, "FADE IN" }, { &fadeOutBtn, "FADE OUT" }, { &gainDownBtn, "VOL -\n3 dB quieter" }, { &gainUpBtn, "VOL +\n3 dB louder (clips at full scale)" } };
+        for (const auto& w : ranged) setTip (w.first, juce::String (w.second) + range);
+    }
+
     stPreview.onClick = [this] { previewStretch (stretchSettings()); };
     stApply.onClick = [this] { applyStretch (stretchSettings()); showStretch (false); };
     stCancel.onClick = [this] { stop(); showStretch (false); };

@@ -331,6 +331,50 @@ struct Ui2Test
         }
     }
 
+    // (Beta 2) tooltips: every control of the sample editor (its slicer and stretch panels too) and of every mixer strip
+    static void editorTips()
+    {
+        line ("T1. TOOLTIPS: SAMPLE EDITOR AND MIXER STRIPS (on under MUTATOR / POLAR / HERITAGE, off under the retro skins)");
+        using View = PaulaProcessor::EditorState::View;
+        auto tipOf = [] (juce::Component* c)
+        {
+            for (auto* p = c; p != nullptr; p = p->getParentComponent())
+                if (p->getProperties().contains ("prvTip")) return p->getProperties()["prvTip"].toString();
+            return juce::String();
+        };
+        std::function<void (juce::Component&, std::function<void (juce::Component&)>)> walk = [&] (juce::Component& c, std::function<void (juce::Component&)> fn)
+        { fn (c); for (auto* ch : c.getChildren()) walk (*ch, fn); };
+        for (int skin : { 0, 21, 22, 23, 24 })
+        {
+            Rig r (skin);
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            check (prv::ui::TipWindow::active() == (skin >= 21), juce::String ("tooltips ") + (skin >= 21 ? "on" : "off") + sk);
+            if (skin < 21) continue;
+            r.proc->editorState.instrument = 0;
+            r.ed->setView (View::SampleEdit); r.ed->refreshAll(); pump (200);
+            int controls = 0, without = 0; juce::String first;
+            walk (*r.ed, [&] (juce::Component& c)
+            {
+                auto* se = dynamic_cast<prv::ui::SampleEditor*> (c.getParentComponent());
+                if (se == nullptr || (dynamic_cast<juce::Button*> (&c) == nullptr && dynamic_cast<prv::ui::NumberBox*> (&c) == nullptr)) return;
+                ++controls;
+                if (tipOf (&c).isEmpty()) { ++without; if (first.isEmpty()) if (auto* b = dynamic_cast<juce::Button*> (&c)) first = b->getButtonText(); }
+            });
+            check (controls >= 60 && without == 0, "sample editor: " + juce::String (controls) + " controls, " + juce::String (without) + " without a tooltip" + (first.isNotEmpty() ? " (" + first + ")" : juce::String()) + sk);
+            r.ed->setView (View::Mixer); r.ed->refreshAll(); pump (200);
+            controls = without = 0;
+            walk (*r.ed, [&] (juce::Component& c)
+            {
+                auto* par = c.getParentComponent();
+                if (par == nullptr || ! juce::String (typeid (*par).name()).contains ("MixStrip") || ! c.isVisible()) return;
+                ++controls;
+                if (tipOf (&c).isEmpty()) ++without;
+            });
+            check (controls >= 40 && without == 0, "mixer strips: " + juce::String (controls) + " controls, " + juce::String (without) + " without a tooltip" + sk);
+            r.ed->setView (View::Pattern);
+        }
+    }
+
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -451,6 +495,7 @@ int main (int argc, char** argv)
     Ui2Test::dpi (out);
     Ui2Test::keyboard();
     Ui2Test::dialogKeys();
+    Ui2Test::editorTips();
     Ui2Test::performance();
     Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
