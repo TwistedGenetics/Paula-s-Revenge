@@ -2,19 +2,19 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **24**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **25**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 77 |
+| CONFIRMED | 78 |
 | CONFIRMED-MEASURE | 49 |
 | NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 65 |
+| FIXED | 66 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
 | OPEN | 76 |
@@ -170,6 +170,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-022](#new-022) | Undo of an instrument step brought a plug-in instrument back with the settings of the last save / autosave, not those it had at the step | M | CONFIRMED | G2 | FIXED |
 | [NEW-023](#new-023) | An autosave's label could name the previous song's file after a refused or interrupted label rename: SAVE after recovery overwrote that song | H | CONFIRMED | G2 | FIXED |
 | [NEW-024](#new-024) | A loop of exactly 4 frames ending at END is not looped by the voice: it plays once | L | CONFIRMED | G2 | OPEN |
+| [NEW-025](#new-025) | RENDER WAV, stems, CV files and sample export reported a failed write (disk full, removed drive) as done, and deleted the file being replaced before writing | H | CONFIRMED | G2 | FIXED |
 
 ## PR-AUD-001
 
@@ -1399,3 +1400,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp voice start (looped = in.isLooped() && in.loopStart < re - 4)`
 - **Evidence:** Found 2 Dec 2026 by engine.all testSampleBoundaries (Beta 2): Instrument::isLooped accepts loopLength >= 4, the voice only loops when the loop starts more than 4 frames before END; a MOD's smallest loop at the end of its sample plays once (all seven playback models). Heritage playback: not changed.
 - **Plan:** Owner decision under the heritage DSP policy. Proposed if accepted: loopStart <= re - 4 (heritage.baseline has no such loop and would not move).
+
+## NEW-025
+
+**RENDER WAV, stems, CV files and sample export reported a failed write (disk full, removed drive) as done, and deleted the file being replaced before writing** · priority H · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/SongFile.cpp renderSongToWav, writeInstrumentWav`
+- **Evidence:** Reported by the owner via the independent review (2 Dec 2026, 'failed writes could be reported as successful'). Reproduced on a real full disk (1 MB tmpfs, FileTest NEW-025 with PRV_FULL_DIR): render returned TRUE with no error, and the user's earlier MIX.wav was replaced by a cut-short file (evidence/reliability_beta2_2026-12-02/new025_before.txt). Cause: the writers' return values were ignored, the header written on close was never checked, and each target was deleted before writing.
+- **Plan:** Write each WAV to a hidden temporary beside it, check every write, close it and read it back (channels, rate, length), then put it over the target in one rename; all stems / CV files verified before any is replaced. A failure keeps the existing files and reports the reason.
+- **Fix:** SongFile.cpp SafeWav (renderSongToWav, its stems and CV files, writeInstrumentWav for EXPORT SAMPLE / the sample editor): '.<name>.rendering.wav', every write checked, closed and read back (channels, rate, length in frames), then replaceAtomically over the target; with stems, every file is verified before any is replaced. FileTest NEW-025: a real full disk - before: 'render returned TRUE', the earlier MIX.wav CHANGED; after: the failure reported, MIX.wav unchanged, no temporary left (new025_before.txt, new025_after.txt); each step made to fail (open, write, read-back, replace) for render and sample export: reported, the earlier file byte-identical, no temporary; a stems render failing part-way keeps every earlier stem. beta.journeys' byte-identical renders unchanged. Limitation: if one of several stems can't be renamed into place after all were verified, the stems before it are new and the rest old (the error names the file).

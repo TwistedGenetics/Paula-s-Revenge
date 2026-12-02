@@ -1,0 +1,34 @@
+== NEW-025: RENDER WAV / stems / sample export never report a failed write as done, and never lose the file they replace
+ok   writeInstrumentWav (testSong().instruments[0], out, err)
+     full disk: render returned false, error "WRITING MIX.wav FAILED (DISK FULL OR REMOVED?)"; MIX.wav unchanged; 1 files in the folder
+ok   ! ok && err.isNotEmpty()
+ok   bytesOf (out) == before && wavFrames (out, ch) == 1000
+ok   dir.getNumberOfChildFiles (juce::File::findFiles) == 1
+ok   renderSongToWav (s, opt, 48000.0, out, err)
+ok   goodFrames > 48000 && ch == 2 && ! wavTempFor (out).exists()
+     open fails: render reports the failure ("COULDN'T WRITE /tmp/prv-render-new025/.MIX.rendering.wav (READ-ONLY OR MISSING FOLDER?)")
+ok   ! r1 && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   ! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+     write fails: render reports the failure ("WRITING MIX.wav FAILED (DISK FULL OR REMOVED?)")
+ok   ! r1 && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   ! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+     read-back fails: render reports the failure ("MIX.wav DIDN'T READ BACK AS WRITTEN (DISK FULL OR REMOVED?)")
+ok   ! r1 && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   ! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+     replace fails: render reports the failure ("COULDN'T PUT MIX.wav IN PLACE (IN USE?)")
+ok   ! r1 && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   ! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   renderSongToWav (s, opt, 48000.0, out, err, nullptr, nullptr, true)
+ok   goodMaster.getSize() > 0
+ok   ! renderSongToWav (s, opt, 48000.0, out, err, nullptr, nullptr, true)
+ok   bytesOf (master) == goodMaster
+ok   stemFolderFor (out).findChildFiles (juce::File::findFiles, false, ".*").isEmpty()
+== COMPAT-001: a frozen v37 song file still reads as the song that wrote it

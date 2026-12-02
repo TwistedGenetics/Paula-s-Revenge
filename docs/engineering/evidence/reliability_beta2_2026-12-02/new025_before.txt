@@ -1,0 +1,7 @@
+== NEW-025: RENDER WAV / stems / sample export never report a failed write as done, and never lose the file they replace
+ok   writeInstrumentWav (testSong().instruments[0], out, err)
+     full disk: render returned TRUE, error ""; MIX.wav CHANGED; 1 files in the folder
+FAIL /home/claude/wt-rel2/Tests/FileTest.cpp:561  ! ok && err.isNotEmpty()
+FAIL /home/claude/wt-rel2/Tests/FileTest.cpp:562  bytesOf (out) == before && wavFrames (out, ch) == 1000
+ok   dir.getNumberOfChildFiles (juce::File::findFiles) == 1
+== COMPAT-001: a frozen v37 song file still reads as the song that wrote it
