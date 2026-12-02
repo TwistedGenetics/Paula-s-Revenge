@@ -477,3 +477,14 @@ replace in one rename; the old file is kept on any failure. FileTest NEW-019 inj
 - CI (`b63c069`): builds at checkpoints only (integration / release / main / tags), docs-only commits skipped, superseded runs cancelled.
 - Integration `f8381a6`: ctest 15 / 15, heritage 152 / 152, ui2 147 / 147, ui4 52 / 52 x 15, retro 210 / 210, CHOPPAGE 25 / 25, CI green.
   Soak: the first 60-minute run was cut at minute 36 by a VM restart (not the app); rerun. Record: BETA_2_CHECKPOINT_2.md.
+
+## 24. Private Beta 2 candidate (2 December 2026)
+
+- Owner direction (18:46): proceed; Heritage skins included as provisional for evaluation; no further cosmetic work before packaging.
+- `gui/beta-2` `3d828a0` (sample editor tooltips, tooltip coverage test). Integration `40489f9`: ctest 15 / 15, heritage 152 / 152,
+  ui2 160 / 160, ui4 52 / 52 x 15, retro 210 / 210, CHOPPAGE 25 / 25. Release-settings 60-minute soak passed (34 CPU-time overruns;
+  Beta 1: 16-20) - reported. PB-001 (WAV export) entered in the feedback register.
+- `release/private-beta-2` `17dfb6e` (label `beta.2`): CI 46951082960 green, packages recorded in PRIVATE_BETA_2.md.
+- CI note: the integration push of `40489f9` also started a build (46952230575) - one more run than intended; from now a candidate's
+  integration commit is pushed together with its release branch only when its own build is wanted.
+- `release/private-beta-1` `a9ab385` and `release/beta-1.1-gui-preview` `6fe0f3c` unchanged; nothing merged into main.

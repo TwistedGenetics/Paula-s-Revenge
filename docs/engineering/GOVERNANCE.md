@@ -66,6 +66,14 @@ Rules:
 
 Release notes, evidence and known issues: [BETA_1_1_GUI_PREVIEW.md](BETA_1_1_GUI_PREVIEW.md).
 
+## Private Beta 2 — Completed GUI Edition (candidate)
+
+`release/private-beta-2` at `17dfb6e` (integration `40489f9` + the label `beta.2`; `1.01.0-beta.2`; autosaves in `Autosave/beta.2`).
+Frozen like the earlier betas once submitted: corrections go to `integration/beta-2` and a new candidate, never onto this commit.
+MUTATOR HERITAGE and POLAR HERITAGE are included as **provisional** skins by the owner's direction of 2 Dec 2026 (for evaluation; not
+final visual acceptance; alignment with the approved mockups deferred to the next GUI refinement update).
+Release notes, evidence, known issues: [PRIVATE_BETA_2.md](PRIVATE_BETA_2.md). Acceptance: ChatGPT's review, then the owner.
+
 ## Workstreams
 
 | | Workstream | Where |
