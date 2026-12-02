@@ -460,6 +460,79 @@ int main()
         d.deleteRecursively();
     }
 
+    // (Private Beta 2, reliability) an autosave's label (autosave.txt: "from=") is what recovery binds the recovered song to
+    // - what SAVE then writes over (PluginEditor::recoverAutosave, fileToBindAfterRecovery). The song and its label go in
+    // place in two renames; a refused label rename (a locked or synced file), or the app stopping between the two, must not
+    // leave the label naming the PREVIOUS song's file: recovering the new song and pressing SAVE would write it over that
+    // other song. Allowed outcomes: the song's own label, or none (recovered as an unsaved song: SAVE asks where).
+    std::printf ("== NEW-023: an autosave's label never names another song's file (recovery binds SAVE to it)\n");
+    {
+        auto readName = [] (const juce::File& f) { juce::MemoryBlock mb; if (! f.loadFileAsData (mb)) return juce::String ("(missing)"); Song s; juce::String e; return readSong (mb.getData(), mb.getSize(), s, e) ? juce::String (s.name) : juce::String ("(unreadable)"); };
+        auto named = [] (const char* n) { Song s = testSong(); s.name = n; return s; };
+        auto leftovers = [] (const juce::File& d) { return (int) d.findChildFiles (juce::File::findFiles, false, "*.tmp").size(); };
+        auto fresh = [] (const char* tag)
+        {
+            auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (juce::String ("prv-label-") + tag);
+            d.deleteRecursively(); d.createDirectory();
+            return d;
+        };
+        // (whatever is offered: each candidate's song and the file it would be bound to)
+        auto bound = [&] (const juce::File& d, int k, juce::String& song)
+        {
+            const auto c = recoveryCandidates (d, "S1");
+            if (k >= (int) c.size()) { song = "(none)"; return juce::String ("(none)"); }
+            song = readName (c[(size_t) k].file);
+            return c[(size_t) k].from;
+        };
+        int wrong = 0;
+        {   // the newest's label refused: song B is in, its label isn't
+            auto d = fresh ("newest");
+            CHECK (writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr));
+            autosaveFaultHook() = [] (AutosaveStep s) { return s == AutosaveStep::ReplaceLabel; };
+            AutosaveStep at = AutosaveStep::None;
+            const bool ok = writeAutosave (named ("B"), "/songs/b.prv", d, "S1", &at);
+            autosaveFaultHook() = nullptr;
+            juce::String song; const auto from = bound (d, 0, song);
+            std::printf ("     newest's label refused: returned %d (step %d); newest is song %s, bound to \"%s\"; temporary files left %d\n",
+                         (int) ok, (int) at, song.toRawUTF8(), from.toRawUTF8(), leftovers (d));
+            CHECK (song == "B" && from != "/songs/a.prv" && (from == "/songs/b.prv" || from.isEmpty()));
+            CHECK (leftovers (d) == 0);
+            wrong += from == "/songs/a.prv" ? 1 : 0;
+            // the next write labels it properly again
+            CHECK (writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr));
+            juce::String s2; const auto f2 = bound (d, 0, s2);
+            CHECK (s2 == "C" && f2 == "/songs/c.prv");
+            d.deleteRecursively();
+        }
+        {   // the spare's label refused, in the rotation: the spare is song B, its label must not stay A's
+            auto d = fresh ("spare");
+            CHECK (writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr) && writeAutosave (named ("B"), "/songs/b.prv", d, "S1", nullptr));
+            autosaveFaultHook() = [] (AutosaveStep s) { return s == AutosaveStep::ReplaceSpareLabel; };
+            const bool ok = writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr);
+            autosaveFaultHook() = nullptr;
+            juce::String n0, n1; const auto f0 = bound (d, 0, n0), f1 = bound (d, 1, n1);
+            std::printf ("     spare's label refused: returned %d; newest %s -> \"%s\", spare %s -> \"%s\"\n", (int) ok, n0.toRawUTF8(), f0.toRawUTF8(), n1.toRawUTF8(), f1.toRawUTF8());
+            CHECK (n0 == "C" && f0 == "/songs/c.prv" && n1 == "B" && f1 != "/songs/a.prv" && (f1 == "/songs/b.prv" || f1.isEmpty()));
+            wrong += f1 == "/songs/a.prv" ? 1 : 0;
+            d.deleteRecursively();
+        }
+        {   // the spare left half-rotated by an earlier write (autosave-previous.tmp), finished by the next one with its label refused
+            auto d = fresh ("finish");
+            CHECK (writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr) && writeAutosave (named ("B"), "/songs/b.prv", d, "S1", nullptr));
+            autosaveFaultHook() = [] (AutosaveStep s) { return s == AutosaveStep::ReplaceSpare; };
+            CHECK (writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr));   // (B waits as autosave-previous.tmp; the spare is still A)
+            autosaveFaultHook() = [] (AutosaveStep s) { return s == AutosaveStep::ReplaceSpareLabel; };
+            const bool ok = writeAutosave (named ("D"), "/songs/d.prv", d, "S1", nullptr);
+            autosaveFaultHook() = nullptr;
+            juce::String n0, n1; const auto f0 = bound (d, 0, n0), f1 = bound (d, 1, n1);
+            std::printf ("     finishing a half-rotated spare, its label refused: returned %d; newest %s -> \"%s\", spare %s -> \"%s\"\n", (int) ok, n0.toRawUTF8(), f0.toRawUTF8(), n1.toRawUTF8(), f1.toRawUTF8());
+            CHECK (n0 == "D" && f0 == "/songs/d.prv" && n1 == "C" && f1 != "/songs/a.prv" && f1 != "/songs/b.prv" && (f1 == "/songs/c.prv" || f1.isEmpty()));
+            wrong += (f1 == "/songs/a.prv" || f1 == "/songs/b.prv") ? 1 : 0;
+            d.deleteRecursively();
+        }
+        std::printf ("     candidates bound to another song's file: %d\n", wrong);
+    }
+
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {
         const auto made = writeSong (goldenSong());
