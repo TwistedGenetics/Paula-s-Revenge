@@ -19,7 +19,8 @@ namespace prv
 // NEW-013 autosave.txt held the file name alone; that still reads, as a session we can't name.)
 
 // the steps of a write, in order - a failure names the step (and tests make each one fail on purpose)
-enum class AutosaveStep { None = 0, Folder, Pack, WriteTemp, VerifyTemp, FinishSpare, CopySpare, ReplaceNewest, ReplaceSpare, Count };
+// (ReplaceLabel / ReplaceSpareLabel, Private Beta 2: the label that goes with the newest / the spare - NEW-023)
+enum class AutosaveStep { None = 0, Folder, Pack, WriteTemp, VerifyTemp, FinishSpare, CopySpare, ReplaceNewest, ReplaceSpare, ReplaceLabel, ReplaceSpareLabel, Count };
 inline const char* autosaveStepText (AutosaveStep s)
 {
     switch (s)
@@ -32,6 +33,8 @@ inline const char* autosaveStepText (AutosaveStep s)
         case AutosaveStep::CopySpare:     return "COULDN'T COPY THE LAST AUTOSAVE TO THE SPARE";
         case AutosaveStep::ReplaceSpare:  return "COULDN'T REPLACE THE SPARE";
         case AutosaveStep::ReplaceNewest: return "COULDN'T PUT THE NEW AUTOSAVE IN PLACE";
+        case AutosaveStep::ReplaceLabel:      return "COULDN'T LABEL THE NEW AUTOSAVE";
+        case AutosaveStep::ReplaceSpareLabel: return "COULDN'T LABEL THE SPARE";
         default:                          return "";
     }
 }
@@ -96,6 +99,32 @@ namespace autosave_detail
     {
         return "from=" + from + "\nsession=" + session + "\n";
     }
+    // (NEW-023) a song file and its label (the .txt: which song file it came from - what SAVE writes over once it is
+    // recovered) put in place together, so that the label never names another song than the one beside it. The old label
+    // goes first (kept here, and put back if the song can't go in), then the song (one rename), then its label (one rename).
+    // Stopped anywhere - the app ends, a rename is refused - the song has its own label or none, and one with none is
+    // recovered as an unsaved song (SAVE asks where). It used to be the song and then the label: a refused label rename (a
+    // locked or synced file) or a stop between the two left the new song labelled as the song before it.
+    // Returns false (nothing changed but, at worst, the old label's loss) when the song couldn't go in.
+    inline bool replaceLabelled (const juce::File& song, const juce::File& songTo, const juce::File& label, const juce::File& labelTo,
+                                 AutosaveStep songStep, AutosaveStep labelStep)
+    {
+        const bool hadLabel = labelTo.existsAsFile();
+        const juce::String oldLabel = hadLabel ? labelTo.loadFileAsString() : juce::String();
+        if (hadLabel && ! labelTo.deleteFile()) return false;
+        if (injected (songStep) || ! replaceAtomically (song, songTo))
+        {
+            if (hadLabel)   // (the old song is still there: its label back, written beside it and renamed in)
+            {
+                const auto back = labelTo.getSiblingFile (labelTo.getFileName() + ".back.tmp");
+                const auto t = oldLabel.toStdString();
+                if (! writeWhole (back, t.data(), t.size()) || ! replaceAtomically (back, labelTo)) back.deleteFile();
+            }
+            return false;
+        }
+        if (label.existsAsFile() && (injected (labelStep) || ! replaceAtomically (label, labelTo))) label.deleteFile();
+        return true;
+    }
 }
 
 struct AutosaveInfo { juce::String from, session; };
@@ -127,6 +156,7 @@ inline AutosaveInfo readAutosaveInfo (const juce::File& txt)
 //  5. only then does the copy replace the spare in one rename - the old spare is retired only once the new song is in.
 // If 5 fails, the new song is saved (true is returned, *failedAt says ReplaceSpare) and the copy stays as
 // autosave-previous.tmp: recovery offers it, and the next write finishes the job (step 2).
+// (NEW-023) In 2, 4 and 5 each song goes in with its label (replaceLabelled): a label never names another song's file.
 inline bool writeAutosave (const Song& song, const juce::String& from, const juce::File& dir,
                            const juce::String& session = {}, AutosaveStep* failedAt = nullptr)
 {
@@ -155,8 +185,8 @@ inline bool writeAutosave (const Song& song, const juce::String& from, const juc
         if (! readsAsSong (spareTmp)) { spareTmp.deleteFile(); spareTxtTmp.deleteFile(); }
         else
         {
-            if (injected (AutosaveStep::FinishSpare) || ! replaceAtomically (spareTmp, spare)) return fail (AutosaveStep::FinishSpare, false);
-            if (spareTxtTmp.existsAsFile()) replaceAtomically (spareTxtTmp, spareTxt); else spareTxt.deleteFile();
+            if (! replaceLabelled (spareTmp, spare, spareTxtTmp, spareTxt, AutosaveStep::FinishSpare, AutosaveStep::ReplaceSpareLabel))
+                return fail (AutosaveStep::FinishSpare, false);
         }
     }
     // 3. the newest, if good, copied for the spare
@@ -168,18 +198,16 @@ inline bool writeAutosave (const Song& song, const juce::String& from, const juc
         spareTxtTmp.deleteFile();
         if (curTxt.existsAsFile() && ! curTxt.copyFileTo (spareTxtTmp)) return fail (AutosaveStep::CopySpare, true);
     }
-    // 4. the new song in place
-    if (injected (AutosaveStep::ReplaceNewest) || ! replaceAtomically (tmp, cur)) return fail (AutosaveStep::ReplaceNewest, true);
-    replaceAtomically (txtTmp, curTxt);   // (what it is: only a label - the song itself is already safe)
+    // 4. the new song in place, with its label (NEW-023: never the previous song's label beside it)
+    if (! replaceLabelled (tmp, cur, txtTmp, curTxt, AutosaveStep::ReplaceNewest, AutosaveStep::ReplaceLabel)) return fail (AutosaveStep::ReplaceNewest, true);
     // 5. the old newest becomes the spare (the old spare is retired only now)
     if (rotate)
     {
-        if (injected (AutosaveStep::ReplaceSpare) || ! replaceAtomically (spareTmp, spare))
+        if (! replaceLabelled (spareTmp, spare, spareTxtTmp, spareTxt, AutosaveStep::ReplaceSpare, AutosaveStep::ReplaceSpareLabel))
         {
             if (failedAt != nullptr) *failedAt = AutosaveStep::ReplaceSpare;   // (saved; the spare is finished next time)
             return true;
         }
-        if (spareTxtTmp.existsAsFile()) replaceAtomically (spareTxtTmp, spareTxt); else spareTxt.deleteFile();
     }
     return true;
 }

@@ -1,0 +1,16 @@
+ 1/14 Test  #1: lab.smoke ........................   Passed    0.00 sec
+ 2/14 Test  #2: lab.calibrate ....................   Passed    1.50 sec
+ 3/14 Test  #3: lab.gate .........................   Passed   11.60 sec
+ 4/14 Test  #4: files.robustness .................   Passed   32.53 sec
+ 5/14 Test  #5: app.processor ....................   Passed   48.76 sec
+ 6/14 Test  #6: instruments.integration ..........   Passed    8.22 sec
+ 7/14 Test  #7: beta.journeys ....................   Passed   91.50 sec
+ 8/14 Test  #8: heritage.baseline ................   Passed    2.50 sec
+ 9/14 Test  #9: engine.all .......................   Passed  386.38 sec
+10/14 Test #10: engine.helix .....................   Passed   73.17 sec
+11/14 Test #11: engine.tg101 .....................   Passed    0.87 sec
+12/14 Test #12: engine.ring ......................   Passed  161.94 sec
+13/14 Test #13: engine.studio ....................   Passed   32.27 sec
+14/14 Test #14: engine.audit .....................   Passed    1.85 sec
+100% tests passed, 0 tests failed out of 14
+Total Test time (real) = 853.10 sec

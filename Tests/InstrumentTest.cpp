@@ -549,6 +549,71 @@ static void choppageTests()
             }
         check (ok, "P6", "44.1 / 48 / 88.2 / 96 kHz x blocks 32 / 441 / 2048 (HOLD): sounds, then silent after the release" + row);
     }
+    // P8 (Private Beta 2, reliability): the host's transport and tempo under a playing break - stopped, started, jumped
+    // back and forward, started mid-bar, tempo changed mid-play (slow, fast, the extremes a host may send), the tempo
+    // gone and back, the host block size changing as it goes. Pass: no crash, every sample finite, levels bounded, the
+    // break sounds while the key is held, and is silent after its release. Observation only.
+    {
+        struct ScriptedHead : juce::AudioPlayHead
+        {
+            double bpm = 170.0, ppq = 0.0; bool playing = false, hasBpm = true;
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo p;
+                if (hasBpm) p.setBpm (bpm);
+                p.setIsPlaying (playing); p.setPpqPosition (ppq);
+                p.setTimeInSeconds (ppq * 60.0 / std::max (1.0, bpm));
+                return p;
+            }
+        } head;
+        Chop c; c.demo(); c.hold();
+        c.p->setPlayHead (&head);
+        juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 0);
+        bool finite = true; float peak = 0; int quietPhases = 0, phases = 0;
+        std::string row;
+        auto phase = [&] (const char* what, int blocks, std::function<void (int)> each, bool mustSound = true)
+        {
+            float pk = 0;
+            for (int b = 0; b < blocks; ++b)
+            {
+                if (each) each (b);
+                const int n = 32 + (b * 97) % 481;   // (32..512, within what it was prepared for: the host's block changes as it goes)
+                const float v = c.run (m, nullptr, n);
+                if (v >= 1.0e9f) finite = false;
+                pk = std::max (pk, v);
+                if (head.playing && head.hasBpm) head.ppq += n / 48000.0 * head.bpm / 60.0;
+            }
+            peak = std::max (peak, pk);
+            if (! mustSound) { row += fmt (" [%s: %.2g, not required to sound]", what, pk); return; }
+            ++phases;
+            if (pk < 1.0e-3f) { ++quietPhases; row += fmt (" [%s: %.2g]", what, pk); }
+        };
+        phase ("stopped", 60, nullptr);
+        phase ("started", 60, [&] (int b) { if (b == 0) head.playing = true; });
+        phase ("jumped back to 0", 40, [&] (int b) { if (b == 0) head.ppq = 0.0; });
+        phase ("jumped forward 64 beats", 40, [&] (int b) { if (b == 0) head.ppq += 64.0; });
+        phase ("170 -> 90 BPM", 60, [&] (int b) { if (b == 0) head.bpm = 90.0; });
+        phase ("90 -> 300 BPM", 60, [&] (int b) { if (b == 0) head.bpm = 300.0; });
+        phase ("a tempo change every block", 60, [&] (int b) { head.bpm = 60.0 + (b * 37) % 240; });
+        phase ("stopped mid-play", 40, [&] (int b) { if (b == 0) head.playing = false; });
+        // (CHOPPAGE's design: "host stop ends every latch" - HOLD's too, so a key still held doesn't resume on restart;
+        //  the key is pressed again, as the song's next note does in Paula)
+        phase ("started mid-bar, key again", 40, [&] (int b) { if (b == 0) { head.playing = true; head.ppq = 7.3; head.bpm = 174.0;
+                                                                                m.addEvent (juce::MidiMessage::noteOff (1, 36), 0); m.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 1); } });
+        phase ("no tempo from the host", 40, [&] (int b) { if (b == 0) head.hasBpm = false; });
+        // (1 BPM: a sixteenth every 15 s - a slice may well have ended; finite and bounded is what counts)
+        phase ("tempo back, 1 BPM", 40, [&] (int b) { if (b == 0) { head.hasBpm = true; head.bpm = 1.0; } }, false);
+        phase ("999 BPM", 40, [&] (int b) { if (b == 0) head.bpm = 999.0; });
+        phase ("jumping every block", 60, [&] (int b) { head.bpm = 160.0; head.ppq = (b % 2) ? 3.25 * b : 0.0; });
+        // released (HOLD): silent after the tail
+        m.addEvent (juce::MidiMessage::noteOff (1, 36), 0); c.run (m);
+        c.silence ((int) (2.0 * 48000 / 512));
+        const float tail = c.silence ((int) (0.5 * 48000 / 512));
+        c.p->setPlayHead (nullptr);
+        check (finite && peak < 8.0f && quietPhases == 0 && tail < 1.0e-4f, "P8",
+               fmt ("transport: stop / start / jumps / start mid-bar / tempo 1..999 BPM and every block / no tempo, host blocks 32..512: "
+                    "finite %d, peak %.3f, %d of %d phases sounding, %.2g after the release%s", (int) finite, peak, phases - quietPhases, phases, tail, row.c_str()));
+    }
 #if PRV_HOOKS
     // P7: real time: allocations and blocking locks in processBlock with notes, after warm-up (expected 0)
     {

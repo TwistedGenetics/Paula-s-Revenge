@@ -1,0 +1,17 @@
+== NEW-023: an autosave's label never names another song's file (recovery binds SAVE to it)
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr)
+     newest's label refused: returned 1 (step 0); newest is song B, bound to ""; temporary files left 0
+ok   song == "B" && from != "/songs/a.prv" && (from == "/songs/b.prv" || from.isEmpty())
+ok   leftovers (d) == 0
+ok   writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr)
+ok   s2 == "C" && f2 == "/songs/c.prv"
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr) && writeAutosave (named ("B"), "/songs/b.prv", d, "S1", nullptr)
+     spare's label refused: returned 1; newest C -> "/songs/c.prv", spare B -> ""
+ok   n0 == "C" && f0 == "/songs/c.prv" && n1 == "B" && f1 != "/songs/a.prv" && (f1 == "/songs/b.prv" || f1.isEmpty())
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr) && writeAutosave (named ("B"), "/songs/b.prv", d, "S1", nullptr)
+ok   writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr)
+     finishing a half-rotated spare, its label refused: returned 1; newest D -> "/songs/d.prv", spare C -> ""
+ok   n0 == "D" && f0 == "/songs/d.prv" && n1 == "C" && f1 != "/songs/a.prv" && f1 != "/songs/b.prv" && (f1 == "/songs/c.prv" || f1.isEmpty())
+     candidates bound to another song's file: 0
+(full files.robustness output tail)
+ALL PASSED

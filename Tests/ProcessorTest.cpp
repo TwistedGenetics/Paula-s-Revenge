@@ -10,14 +10,20 @@
 #include "../Source/Autosave.h"
 #include "../Source/Diagnostics.h"
 #include "../Source/engine/BuiltinSynths.h"
+#include "../Source/engine/StretchSync.h"
+#include "ChoppageProcessor.h"
 #include <cstdlib>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <thread>
 #include <mutex>
+#include <algorithm>
+#include <functional>
 #include <limits>
 #include <cmath>
+#include <cstring>
+#include <string>
 #if defined(__GLIBC__)
  #include <malloc.h>   // (mallinfo2: catches malloc-based allocations too - juce::HeapBlock - which an operator new hook misses)
 #endif
@@ -215,11 +221,283 @@ struct MockRamp : MockBase
     }
 };
 
+// ---- (Private Beta 2, reliability) stand-in plug-ins made through a plug-in FORMAT, so the real PluginHost paths
+// (findDescription, createPluginInstance, wrap / createSynth with the stored settings) load them like a VST3 / AU
+// an insert that delays its input by its latency (which can change while it runs, as a lookahead plug-in's does)
+struct MockLateFx : MockBase
+{
+    MockLateFx() : MockBase (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo(), true).withOutput ("Out", juce::AudioChannelSet::stereo(), true))
+    { setLatencySamples (100); }
+    const juce::String getName() const override { return "MOCKLATEFX"; }
+    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    static constexpr int kRing = 1 << 16;
+    std::vector<float> ring[2] { std::vector<float> (kRing, 0.0f), std::vector<float> (kRing, 0.0f) };
+    int w = 0;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
+    {
+        const int lat = std::clamp (getLatencySamples(), 0, kRing - 1);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            for (int c = 0; c < 2; ++c) { ring[c][(size_t) w] = b.getSample (c, i); b.setSample (c, i, ring[c][(size_t) ((w - lat + kRing) % kRing)]); }
+            w = (w + 1) % kRing;
+        }
+    }
+};
+// an instrument whose sound is late by its latency: 0.1 from (note-on + latency) on
+struct MockLateSyn : MockBase
+{
+    MockLateSyn() : MockBase (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true)) { setLatencySamples (64); }
+    const juce::String getName() const override { return "MOCKLATESYN"; }
+    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    long t = 0, startAt = -1;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        for (const auto meta : m) if (meta.getMessage().isNoteOn() && startAt < 0) startAt = t + meta.samplePosition + getLatencySamples();
+        for (int i = 0; i < b.getNumSamples(); ++i) { const float v = startAt >= 0 && t + i >= startAt ? 0.1f : 0.0f; b.setSample (0, i, v); b.setSample (1, i, v); }
+        t += b.getNumSamples();
+    }
+};
+// an instrument with settings of its own (one value), as a VST3 / AU keeps them: what UNDO has to bring back
+struct MockStateSyn : MockBase
+{
+    MockStateSyn() : MockBase (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true)) {}
+    const juce::String getName() const override { return "MOCKSTATESYN"; }
+    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    float value = 0.25f;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { b.clear(); }
+    void getStateInformation (juce::MemoryBlock& mb) override { mb.reset(); mb.append ("MOCK", 4); mb.append (&value, sizeof (value)); }
+    void setStateInformation (const void* d, int n) override
+    {
+        if (n == 4 + (int) sizeof (float) && std::memcmp (d, "MOCK", 4) == 0) std::memcpy (&value, (const char*) d + 4, sizeof (float));
+    }
+};
+struct MockFormat : juce::AudioPluginFormat
+{
+    juce::String getName() const override { return "PRVMOCK"; }
+    void findAllTypesForFile (juce::OwnedArray<juce::PluginDescription>&, const juce::String&) override {}
+    bool fileMightContainThisPluginType (const juce::String& f) override { return f.startsWith ("MOCK"); }
+    juce::String getNameOfPluginFromIdentifier (const juce::String& f) override { return f; }
+    bool pluginNeedsRescanning (const juce::PluginDescription&) override { return false; }
+    bool doesPluginStillExist (const juce::PluginDescription&) override { return true; }
+    bool canScanForPlugins() const override { return false; }
+    bool isTrivialToScan() const override { return true; }
+    juce::StringArray searchPathsForPlugins (const juce::FileSearchPath&, bool, bool) override { return {}; }
+    juce::FileSearchPath getDefaultLocationsToSearch() override { return {}; }
+    bool requiresUnblockedMessageThreadDuringCreation (const juce::PluginDescription&) const override { return false; }
+    void createPluginInstance (const juce::PluginDescription& d, double, int, PluginCreationCallback cb) override
+    {
+        std::unique_ptr<juce::AudioPluginInstance> p;
+        if (d.name == "MOCKLATEFX") p = std::make_unique<MockLateFx>();
+        else if (d.name == "MOCKLATESYN") p = std::make_unique<MockLateSyn>();
+        else if (d.name == "MOCKSTATESYN") p = std::make_unique<MockStateSyn>();
+        const juce::String err = p == nullptr ? "NO SUCH MOCK" : "";
+        cb (std::move (p), err);
+    }
+};
+static juce::PluginDescription mockDesc (const char* name, bool instrument)
+{
+    juce::PluginDescription d;
+    d.name = d.descriptiveName = name; d.pluginFormatName = "PRVMOCK"; d.fileOrIdentifier = name; d.manufacturerName = "TEST"; d.version = "1";
+    d.uniqueId = d.deprecatedUid = juce::String (name).hashCode();
+    d.isInstrument = instrument; d.numInputChannels = instrument ? 0 : 2; d.numOutputChannels = 2;
+    return d;
+}
+static void addMocks (prv::PluginHost& host)
+{
+    host.showWindows = false;
+    host.formats.addFormat (new MockFormat());   // (the manager owns it)
+    for (auto [n, ins] : { std::pair<const char*, bool> { "MOCKLATEFX", false }, { "MOCKLATESYN", true }, { "MOCKSTATESYN", true } })
+        host.known.addType (mockDesc (n, ins));
+}
+
+// (NEW-022, a confirmed defect in History.cpp / the UI's instrument pages - not this workstream's files to correct)
+// `prv_processor_test defect-new-022`: an instrument step recorded without capturing the plug-in's own settings first
+// (BACK TO A SAMPLE, CLEAR INSTRUMENT, LOAD INSTRUMENT do this) brings the plug-in back on UNDO with the settings it had at
+// the last capture (save, autosave, render), not those it had when the step was made. Exit 1 while the defect is there.
+static int defectNew022()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    addMocks (proc->pluginHost);
+    const std::string key = prv::PluginHost::keyFor (mockDesc ("MOCKSTATESYN", true));
+    const int i = 5;
+    auto mockAt = [&] { auto* s = proc->synthAt (i); return s != nullptr ? dynamic_cast<MockStateSyn*> (&s->instance()) : nullptr; };
+    int bad = 0;
+    for (const char* what : { "BACK TO A SAMPLE", "CLEAR INSTRUMENT" })
+    {
+        proc->withLock ([&] { auto& in = proc->song.instruments[(size_t) i]; in = prv::Instrument {}; in.plugin = true; in.pluginKey = key; in.pluginName = "MOCKSTATESYN"; });
+        proc->updateMixerEffects();
+        if (mockAt() == nullptr) { std::printf ("FAIL the mock didn't load\n"); return 2; }
+        mockAt()->value = 0.8f;
+        proc->capturePluginStates();   // (the last save / autosave: 0.8 is in the song)
+        mockAt()->value = 0.6f;        // (then a tweak in the plug-in's own window)
+        // exactly what SynthPage's BACK TO A SAMPLE / InstrumentPanel::clearInstrument do
+        proc->history.instrument (i, what);
+        proc->withLock ([&] { auto& in = proc->song.instruments[(size_t) i];
+                              if (std::string (what) == "CLEAR INSTRUMENT") in = prv::Instrument {};
+                              else { in.plugin = false; in.pluginKey.clear(); in.pluginName.clear(); in.pluginState.clear(); } });
+        proc->updateMixerEffects();
+        proc->history.undo();
+        const float got = mockAt() != nullptr ? mockAt()->value : -1.0f;
+        std::printf ("%s, then UNDO: the plug-in is back with %.2f (it had 0.60 when the step was made; 0.80 was the last capture)\n", what, got);
+        bad += got != 0.6f ? 1 : 0;
+        proc->history.clear();
+    }
+    std::printf (bad == 0 ? "NEW-022: not reproduced (corrected)\n" : "NEW-022: REPRODUCED in %d of 2 paths\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
+// (PR-AUD-001, Private Beta 2) `prv_processor_test lockprofile [ROUNDS]`: how long the message thread holds the audio lock
+// in the sections a static scan (tools/lock_audit.py) ranks highest, measured here (not real time; not part of ctest). Two
+// numbers each: the hold itself (timed inside the lock) and the longest wait it caused an audio thread spinning on 128-sample
+// blocks (DIAGNOSTICS' own lock-wait measurement in processBlock). Sections in UI files this program can't call are
+// reproduced statement for statement (the file and line are named), next to the narrowed form proposed for them.
+// Nothing here changes the app; these are figures for a ranked list, on whatever machine runs it.
+static int lockProfile (int rounds)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 128);
+    using C = std::chrono::steady_clock;
+    auto ms = [] (C::time_point a, C::time_point b) { return std::chrono::duration<double, std::milli> (b - a).count(); };
+    // a big song, as a sample-heavy project is: 16 instruments of 30 s stereo at 48 kHz (~184 MB of sample data), 64 blocks,
+    // a built-in effect on every track insert
+    auto big = []
+    {
+        prv::Song s; s.numTracks = 16;
+        for (int i = 0; i < 16; ++i)
+        {
+            auto& in = s.instruments[(size_t) i]; in.name = "BIG"; in.volume = 64;
+            in.data.assign (48000 * 30, (int16_t) (100 + i)); in.dataR.assign (48000 * 30, (int16_t) (-100 - i));
+        }
+        s.blocks.assign (64, prv::Block {});
+        for (int b = 0; b < 64; ++b) for (int l = 0; l < 64; l += 4) s.blocks[(size_t) b].at (l, l % 16) = prv::Cell { 37, (uint8_t) (1 + l % 16), 0, 0 };
+        s.sequence.clear(); for (int b = 0; b < 64; ++b) s.sequence.push_back (b);
+        int fx = 1;
+        for (int t = 0; t < 16; ++t)
+        {
+            auto type = (prv::FxType) fx;
+            while (! prv::isBuiltinFx (type)) type = (prv::FxType) (++fx < (int) prv::FxType::Count ? fx : (fx = 1));
+            s.mixer.ch[t].inserts[0].type = type;
+            fx = fx + 1 < (int) prv::FxType::Count ? fx + 1 : 1;
+        }
+        return s;
+    };
+    proc->replaceSong (big());
+    proc->updateMixerEffects();
+    proc->withLock ([&] { proc->player.playSong(); });
+
+    // the audio thread, as a sound card's: 128-sample blocks, back to back
+    std::atomic<bool> stop { false };
+    std::thread audio ([&]
+    {
+        juce::AudioBuffer<float> b (2, 128); juce::MidiBuffer m;
+        while (! stop.load()) { b.clear(); proc->processBlock (b, m); std::this_thread::sleep_for (std::chrono::microseconds (200)); }
+    });
+    std::this_thread::sleep_for (std::chrono::milliseconds (100));
+
+    struct Row { std::string what, where; std::vector<double> hold, wait; };
+    std::vector<Row> rowsOut;
+    auto measure = [&] (const std::string& what, const std::string& where, std::function<double()> once, std::function<void()> setup = {})
+    {
+        Row r { what, where, {}, {} };
+        for (int k = 0; k < rounds; ++k)
+        {
+            if (setup) setup();
+            std::this_thread::sleep_for (std::chrono::milliseconds (20));
+            prv::Diagnostics::get().resetCounts();
+            const double h = once();
+            std::this_thread::sleep_for (std::chrono::milliseconds (20));
+            r.hold.push_back (h); r.wait.push_back (prv::Diagnostics::get().counts().maxLockMs);
+        }
+        rowsOut.push_back (r);
+        std::printf ("  measured: %s\n", what.c_str());
+    };
+    auto held = [&] (std::function<void()> fn) { double h = 0; proc->withLock ([&] { const auto a = C::now(); fn(); h = ms (a, C::now()); }); return h; };
+
+    // 1. RENDER WAV / BOUNCE / RESAMPLE take their copy of the song inside the lock
+    {
+        prv::PaulaOptions opts;
+        measure ("RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock", "PluginEditor.cpp:2613, :2751, :3062",
+                 [&] { prv::Song copy; const double h = held ([&] { copy = proc->song; opts = proc->player.options; }); return h; });
+        measure ("  proposed: song copied outside (the message thread is its only writer), options inside", "",
+                 [&] { prv::Song copy = proc->song; return held ([&] { opts = proc->player.options; }); });
+    }
+    // 2. an instrument replaced by a fresh one (choose a plug-in instrument, CHOPPAGE, MIDI out): its sample freed inside
+    {
+        const int i = 3;
+        auto refill = [&] { proc->withLock ([&] { auto& in = proc->song.instruments[(size_t) i]; if (in.data.size() < 48000 * 30) { std::vector<int16_t> d (48000 * 30, 7), r (48000 * 30, -7); std::swap (in.data, d); std::swap (in.dataR, r); } }); };
+        measure ("instrument replaced in place (in = Instrument {}): the old sample freed inside", "SynthPage.cpp:208, PluginEditor.cpp:1601, MidiOutPage.cpp:165",
+                 [&] { return held ([&] { auto& in = proc->song.instruments[(size_t) i]; const auto v = in.volume; in = prv::Instrument {}; in.volume = v; }); }, refill);
+        measure ("  proposed: the fresh instrument built outside, swapped in, the old one freed after", "",
+                 [&] { prv::Instrument fresh; fresh.volume = 64; const double h = held ([&] { std::swap (proc->song.instruments[(size_t) i], fresh); }); return h; }, refill);
+    }
+    // 3. GET SAMPLE FROM THE S1000: the received sample copied inside the lock (and the old one freed there)
+    {
+        const int i = 4;
+        std::vector<int16_t> got (2000000, 1234);   // (an S1000's 2 M frames)
+        measure ("Akai receive: in.data = received (copy, old freed) inside", "AkaiPanel.cpp:235",
+                 [&] { return held ([&] { auto& in = proc->song.instruments[(size_t) i]; in.data = got; in.dataR.clear(); }); },
+                 [&] { proc->withLock ([&] { std::vector<int16_t> d (48000 * 30, 3); std::swap (proc->song.instruments[(size_t) i].data, d); }); });
+        measure ("  proposed: copied outside, swapped in, the old freed after", "",
+                 [&] { auto d = got; std::vector<int16_t> r; const double h = held ([&] { auto& in = proc->song.instruments[(size_t) i]; std::swap (in.data, d); std::swap (in.dataR, r); }); return h; },
+                 [&] { proc->withLock ([&] { std::vector<int16_t> d (48000 * 30, 3); std::swap (proc->song.instruments[(size_t) i].data, d); }); });
+    }
+    // 4. STRETCH off / edited: the stretched sample (or the source) freed inside the lock
+    {
+        const int i = 5;
+        auto stretched = [&] { proc->withLock ([&] { auto& in = proc->song.instruments[(size_t) i]; std::vector<int16_t> a (48000 * 20, 9), b (48000 * 20, 9); std::swap (in.stretchSrc.data, a); std::swap (in.stretchSrc.dataR, b); }); };
+        measure ("STRETCH off: stretch::restore (the stretched data freed by the move) inside", "PluginProcessor.cpp:231 (refreshStretches)",
+                 [&] { return held ([&] { prv::stretch::restore (proc->song.instruments[(size_t) i]); }); }, stretched);
+        measure ("STRETCH kept as the sample: stretch::bake (the source freed) inside", "PluginProcessor.cpp:238 (refreshStretches)",
+                 [&] { return held ([&] { prv::stretch::bake (proc->song.instruments[(size_t) i]); }); }, stretched);
+        measure ("  proposed: the parts to free swapped out inside, freed after", "",
+                 [&] { prv::Instrument::StretchSource gone; const double h = held ([&] { std::swap (proc->song.instruments[(size_t) i].stretchSrc, gone); }); return h; }, stretched);
+    }
+    // 5. the app's own functions, as they are (their whole locked sections)
+    {
+        measure ("replaceSong (open a song): its locked section (swap, mixer reset, effects in)", "PluginProcessor.cpp:277",
+                 [&] { auto s = std::make_unique<prv::Song> (big()); const auto a = C::now(); proc->replaceSong (std::move (*s)); const double t = ms (a, C::now()); s.reset();
+                       proc->withLock ([&] { proc->player.playSong(); }); return -t; });   // (negative: the whole call, not the hold)
+        measure ("undo of an instrument step (the 30 s sample swapped back)", "History.cpp:168",
+                 [&] { const auto a = C::now(); proc->history.undo(); return -ms (a, C::now()); },
+                 [&] { proc->history.instrument (6, "X"); proc->withLock ([&] { proc->song.instruments[6].volume = 10; }); });
+        measure ("undo of a mixer step (the whole mixer swapped)", "History.cpp:179",
+                 [&] { const auto a = C::now(); proc->history.undo(); return -ms (a, C::now()); },
+                 [&] { proc->history.mixer ("X"); proc->withLock ([&] { proc->song.mixer.ch[0].volumeDb = -3.0f; }); });
+        measure ("updateMixerEffects after every track insert changed type", "PluginProcessor.cpp:213",
+                 [&] { const auto a = C::now(); proc->updateMixerEffects(); return -ms (a, C::now()); },
+                 [&] { proc->withLock ([&] { for (int t = 0; t < 16; ++t) { auto& sl = proc->song.mixer.ch[t].inserts[1]; sl.type = sl.type == prv::FxType::None ? prv::FxType::Morph : prv::FxType::None; } }); });
+        measure ("a pattern cell typed (the baseline: what most edits are)", "PatternEditor.cpp (cell entry)",
+                 [&] { return held ([&] { proc->song.blocks[3].at (5, 2) = prv::Cell { 40, 2, 0, 0 }; }); });
+    }
+    stop = true; audio.join();
+    proc->withLock ([&] { proc->player.stop(); });
+
+    auto stat = [] (std::vector<double> v, double q) { for (auto& x : v) x = std::abs (x); std::sort (v.begin(), v.end()); return v[(size_t) std::min ((double) v.size() - 1, q * (double) v.size())]; };
+    std::printf ("\n%d rounds each; ms. 'hold' = inside the lock (* = the whole call, the hold not separable here); 'audio wait' = the longest\n"
+                 "wait of the audio thread for the lock in that round (DIAGNOSTICS, measured in processBlock)\n\n", rounds);
+    std::printf ("%-92s %9s %9s %11s %11s  %s\n", "section", "hold p50", "hold max", "wait p50", "wait max", "where");
+    for (const auto& r : rowsOut)
+    {
+        const bool whole = ! r.hold.empty() && r.hold[0] < 0;
+        std::printf ("%-92s %8.3f%s %8.3f%s %11.3f %11.3f  %s\n", r.what.c_str(), stat (r.hold, 0.5), whole ? "*" : " ", stat (r.hold, 1.0), whole ? "*" : " ",
+                     stat (r.wait, 0.5), stat (r.wait, 1.0), r.where.c_str());
+    }
+    std::printf ("\nDIAGNOSTICS' long holders over the whole run (withLock > %.1f ms, file:line, longest):\n", prv::Diagnostics::kHoldReportMs);
+    for (const auto& h : prv::Diagnostics::get().holders())
+        std::printf ("  %s:%d  %lldx  %.2f ms\n", juce::File (h.file).getFileName().toRawUTF8(), h.line, (long long) h.count, h.maxMs);
+    return 0;
+}
+
 static int failures = 0;
 #define CHECK(cond) do { if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } else std::printf ("ok   %s\n", #cond); } while (0)
 
-int main()
+int main (int argc, char** argv)
 {
+    if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
+    if (argc > 1 && std::string (argv[1]) == "lockprofile") return lockProfile (argc > 2 ? std::max (1, std::atoi (argv[2])) : 7);
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // (a crash still shows how far it got)
     juce::ScopedJuceInitialiser_GUI init;
     auto proc = std::make_unique<PaulaProcessor>();
@@ -811,6 +1089,36 @@ int main()
         root.deleteRecursively();
     }
 
+    // (Private Beta 2, reliability) the crash flag is per build too: one build's crash is offered by that build only, and
+    // the other build's session - starting, autosaving, quitting - leaves it where it is
+    std::printf ("== COEXIST-RECOVERY: a crashed Beta 2 session is offered by Beta 2 only; Beta 1 running meanwhile leaves it alone\n");
+    {
+        const auto root = juce::File::createTempFile ("coexist-rec"); root.createDirectory();
+        const auto base = root.getChildFile ("Autosave"), b2 = base.getChildFile ("beta.2");
+        prv::Song s1, s2; s1.name = "BETA ONE SONG"; s2.name = "BETA TWO SONG";
+        CHECK (prv::writeAutosave (s1, "/songs/one.prv", base, "S-ONE", nullptr));            // (Beta 1 closed cleanly: no flag)
+        CHECK (prv::writeAutosave (s2, "/songs/two.prv", b2, "S-TWO", nullptr));              // (Beta 2 crashed: its flag stays)
+        b2.getChildFile ("running.flag").replaceWithText ("S-TWO");
+        {
+            prv::Autosave one (*proc, base);
+            const bool offered = one.startSession();
+            proc->history.markChanged();
+            one.tick (true); one.waitForIt();                                                   // (Beta 1 autosaves meanwhile)
+            one.endSession();
+            CHECK (! offered && one.savesMade() == 1);
+        }
+        prv::Autosave two (*proc, b2);
+        const bool crashed = two.startSession();
+        const auto c = two.candidates();
+        prv::Song back; juce::String e; juce::StringArray n;
+        const bool loads = ! c.empty() && prv::loadSongFile (c[0].file, back, e, n) && back.name == "BETA TWO SONG";
+        std::printf ("     Beta 1 started, autosaved and quit: offered nothing; Beta 2 then: crash found %d, %zu offered (\"%s\"), loads %d\n",
+                     (int) crashed, c.size(), c.empty() ? "" : prv::recoveryLabel (c[0]).toRawUTF8(), (int) loads);
+        CHECK (crashed && c.size() == 1 && c[0].from == "/songs/two.prv" && loads);
+        two.endSession();
+        root.deleteRecursively();
+    }
+
     std::printf ("== NEW-011 / -013: autosave retries on a bounded schedule, says when it fails and recovers, waits for the\n"
                  "   recovery question - and the audio thread, playing throughout, never allocates, frees or locks\n");
     {
@@ -900,6 +1208,213 @@ int main()
                      audioBlocks.load(), audioAllocs.load(), audioFrees.load(), audioC.load(), audioLocks.load());
         CHECK (audioBlocks.load() > 0 && audioAllocs.load() == 0 && audioFrees.load() == 0 && audioC.load() == 0 && audioLocks.load() == 0);
         dir.deleteRecursively();
+    }
+
+    // (Private Beta 2, reliability: CHOP-TRANSPORT) CHOPPAGE hosted as the song's instrument while the song's transport and
+    // tempo move under it: song tempo commands (Fxx) mid-play, the message thread starting, stopping, jumping (song and
+    // block play, mid-block) and changing the tempo and speed as the settings page does, host blocks of varying size.
+    // CHOPPAGE follows the song through HostPlayHead (PR-AUD-019 / -022). Pass: no crash, every sample finite, levels
+    // bounded, and it plays. Observation only.
+    std::printf ("== CHOP-TRANSPORT: CHOPPAGE in a playing song - starts, stops, jumps and tempo changes, from the song and the editor\n");
+    {
+        std::vector<uint8_t> demo;
+        {
+            ChoppageProcessor c; c.loadDemo (0);
+            for (int k = 0; k < 2000 && c.isBusy(); ++k) juce::Thread::sleep (2);
+            juce::MemoryBlock mb; c.getStateInformation (mb);
+            demo.assign ((const uint8_t*) mb.getData(), (const uint8_t*) mb.getData() + mb.getSize());
+        }
+        prv::Song s; s.numTracks = 4; s.tempo = 170; s.speed = 6;
+        auto& ch = s.instruments[0]; ch.plugin = true; ch.pluginKey = prv::kChoppageKey; ch.pluginName = "CHOPPAGE"; ch.name = "CHOPPAGE"; ch.pluginState = demo;
+        s.blocks.assign (2, prv::Block {});
+        for (int b = 0; b < 2; ++b)
+        {
+            auto& bl = s.blocks[(size_t) b]; bl.lines = 64;
+            bl.at (0, 0) = prv::Cell { 37, 1, 0, 0 };
+            bl.at (40, 0) = prv::Cell { 37, 1, 0, 0 };
+            bl.at (16, 1) = prv::Cell { 0, 0, 0xF, b == 0 ? (uint8_t) 0x5A : (uint8_t) 0x8C };   // (90 / 140 BPM)
+            bl.at (48, 1) = prv::Cell { 0, 0, 0xF, b == 0 ? (uint8_t) 0xC8 : (uint8_t) 0xAA };   // (200 / 170 BPM)
+        }
+        s.sequence = { 0, 1, 0, 1 };
+        proc->replaceSong (std::move (s));
+        for (int k = 0; k < 40; ++k) juce::Thread::sleep (10);   // (it loads its break on its own thread)
+        const bool loaded = proc->pluginLoadedInstrument (0);
+        proc->withLock ([&] { proc->player.playSong (0, 0); });
+        uint32_t rng = 4242;
+        auto rnd = [&] (int n) { rng = rng * 1664525u + 1013904223u; return (int) ((rng >> 8) % (uint32_t) n); };
+        bool finite = true; float peak = 0; double energy = 0; int actions = 0;
+        juce::AudioBuffer<float> buf (2, 2048); juce::MidiBuffer midi;
+        for (int blk = 0; blk < 1600; ++blk)
+        {
+            if (blk % 25 == 24)
+            {
+                ++actions;
+                const int what = rnd (7);
+                proc->withLock ([&]
+                {
+                    if (what == 0) proc->player.playSong (rnd (4), rnd (64));
+                    else if (what == 1) proc->player.playBlock (rnd (2), rnd (64));
+                    else if (what == 2) proc->player.stop();
+                    else if (what == 3) proc->song.tempo = 60 + rnd (200);    // (the settings page's TEMPO)
+                    else if (what == 4) proc->song.speed = 2 + rnd (10);      // (and SPEED)
+                    else if (what == 5) proc->player.playSong (0, 48);
+                    else proc->player.playSong (rnd (4), 0);
+                });
+            }
+            const int n = 16 + rnd (2000);
+            buf.setSize (2, n, false, false, true); buf.clear();
+            proc->processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c)
+                for (int k = 0; k < n; ++k)
+                {
+                    const float v = buf.getSample (c, k);
+                    if (! std::isfinite (v)) finite = false;
+                    else { peak = std::max (peak, std::abs (v)); energy += (double) v * v; }
+                }
+        }
+        proc->withLock ([&] { proc->player.stop(); proc->song.tempo = 125; proc->song.speed = 6; });
+        std::printf ("     CHOPPAGE loaded %d; %d transport / tempo actions; finite %d, peak %.3f, energy %.1f\n", (int) loaded, actions, (int) finite, peak, energy);
+        CHECK (loaded && finite && peak < 4.0f && energy > 1.0);
+    }
+
+    // (Private Beta 2, reliability: LAT-HOST) the engine tests line effects up with stand-in Effect objects; this goes
+    // through the real host: a plug-in format, the scan list, PluginHost::create / createSynth and their wrappers, whose
+    // latency() is the plug-in's own getLatencySamples(), read every block
+    std::printf ("== LAT-HOST: plug-in delay compensation through the real plug-in host (reported, followed when it changes)\n");
+    {
+        prv::PluginHost host;
+        addMocks (host);
+        const std::string fxKey = prv::PluginHost::keyFor (mockDesc ("MOCKLATEFX", false)), synKey = prv::PluginHost::keyFor (mockDesc ("MOCKLATESYN", true));
+        // tracks 1-4; instrument 1 a short click (a one-shot), instrument 2 the late plug-in instrument
+        auto makeSong = [&] (bool fxOnTrack1, bool synthLoaded, bool clickNote, bool synthNote)
+        {
+            prv::Song s; s.numTracks = 4;
+            auto& c = s.instruments[0]; c.name = "CLICK"; c.volume = 64; c.data.assign (2000, 0);
+            for (int k = 0; k < 300; ++k) c.data[(size_t) k] = 6000;
+            for (auto& r : s.mixer.ret) for (auto& x : r.inserts) x.type = prv::FxType::None;   // (no reverb smearing the onset)
+            if (fxOnTrack1) { auto& sl = s.mixer.ch[0].inserts[0]; sl.type = prv::FxType::Plugin; sl.pluginKey = fxKey; sl.pluginName = "MOCKLATEFX"; }
+            if (synthLoaded) { auto& in = s.instruments[1]; in.plugin = true; in.pluginKey = synKey; in.pluginName = "MOCKLATESYN"; in.name = "LATE"; }
+            if (clickNote) s.blocks[0].at (0, 1) = prv::Cell { 37, 1, 0, 0 };   // (track 2: no plug-in of its own)
+            if (synthNote) s.blocks[0].at (0, 2) = prv::Cell { 37, 2, 0, 0 };
+            s.sequence = { 0 };
+            return s;
+        };
+        struct Run { std::unique_ptr<prv::Song> song; std::unique_ptr<prv::Player> p; };
+        auto start = [&] (prv::Song s)
+        {
+            Run r { std::make_unique<prv::Song> (std::move (s)), std::make_unique<prv::Player>() };
+            auto& p = *r.p;
+            p.setSampleRate (48000); p.setSong (r.song.get());
+            p.options.model = prv::PaulaOptions::Model::Clean;
+            p.mixer().pluginFactory = [&host] (int, const prv::FxSlot& sl, double sr) { return host.create (-1, sl, sr); };
+            p.synths().factory = [&host] (int i, const prv::Instrument& in, double sr) { return host.createSynth (i, in, sr); };
+            p.synths().syncNow (*r.song, 48000);
+            p.mixer().syncEffectsNow (r.song->mixer);
+            p.playBlock (0);
+            return r;
+        };
+        auto onset = [] (prv::Player& p, int n)
+        {
+            std::vector<float> L (512), R (512);
+            for (int a = 0; a < n; a += 512)
+            {
+                p.render (L.data(), R.data(), 512);
+                for (int i = 0; i < 512; ++i) if (std::abs (L[(size_t) i]) > 1e-3f) return a + i;
+            }
+            return -1;
+        };
+        auto plain = start (makeSong (false, false, true, false));
+        const int base = onset (*plain.p, 8192);
+        auto withFx = start (makeSong (true, false, true, false));
+        const int fxAt = onset (*withFx.p, 8192);
+        auto* pe = dynamic_cast<prv::PluginEffect*> (withFx.p->mixer().effectAt (prv::trackSlot (0, 0)));
+        std::printf ("     click alone at %d; with a 100-sample plug-in on track 1 the click on track 2 at %d; reported %d (track 1 %d); wrapper says %d\n",
+                     base, fxAt, withFx.p->latencySamples(), withFx.p->mixer().trackLatency (0), pe != nullptr ? pe->latency() : -1);
+        CHECK (pe != nullptr && pe->latency() == 100);
+        CHECK (base >= 0 && fxAt - base == 100 && withFx.p->latencySamples() == 100 && withFx.p->mixer().trackLatency (0) == 100);
+        // the plug-in changes its latency while the song plays (a lookahead switched on): followed from the next block
+        if (pe != nullptr)
+        {
+            pe->instance().setLatencySamples (300);
+            std::vector<float> L (512), R (512);
+            for (int k = 0; k < 16; ++k) withFx.p->render (L.data(), R.data(), 512);   // (the first click's tail goes)
+            const int reported = withFx.p->latencySamples();
+            withFx.p->playBlock (0);
+            const int again = onset (*withFx.p, 8192);
+            std::printf ("     latency changed to 300 while playing: reported %d; the click on track 2 now at %d\n", reported, again);
+            CHECK (reported == 300 && again - base == 300);
+            // past what compensation can delay: still clamped, but counted for the DIAGNOSTICS warning (PR-AUD-008)
+            pe->instance().setLatencySamples (prv::MixerEngine::kMaxSlotDelay + 1);
+            withFx.p->render (L.data(), R.data(), 512);
+            std::printf ("     latency %d: over-limit count %d, worst %d\n", prv::MixerEngine::kMaxSlotDelay + 1, withFx.p->latencyOverLimit(), withFx.p->latencyOverLimitWorst());
+            CHECK (withFx.p->latencyOverLimit() >= 1 && withFx.p->latencyOverLimitWorst() == prv::MixerEngine::kMaxSlotDelay + 1);
+            CHECK (! prv::latencyWarningText (withFx.p->latencyOverLimit(), withFx.p->latencyOverLimitWorst(), 48000).empty());
+        }
+        // a late plug-in instrument (64): the samples wait for it, and its own sound lines up with them
+        auto clickSyn = start (makeSong (false, true, true, false));
+        const int clickAt = onset (*clickSyn.p, 8192);
+        auto synOnly = start (makeSong (false, true, false, true));
+        const int synAt = onset (*synOnly.p, 8192);
+        auto* ps = dynamic_cast<prv::PluginSynthImpl*> (clickSyn.p->synths().at (1));
+        std::printf ("     a 64-sample plug-in instrument loaded: the click at %d (alone %d), the instrument's own note at %d; wrapper says %d\n",
+                     clickAt, base, synAt, ps != nullptr ? ps->latency() : -1);
+        CHECK (ps != nullptr && ps->latency() == 64);
+        // (the click's own first sample over the threshold is `base` into its note; the instrument's step is at its note-on)
+        CHECK (clickAt - base == 64 && synAt == clickAt - base);
+    }
+
+    // (Private Beta 2, reliability: UNDO-PLUG) a VST3 / AU instrument's own settings through UNDO and REDO, on the real
+    // processor and history: a tweak in its window (the step PluginUndoWatch records), and the instrument replaced by
+    // another plug-in (SynthPage::choose: settings captured first) - both undone and redone
+    std::printf ("== UNDO-PLUG: a plug-in instrument's own settings come back with UNDO / REDO\n");
+    {
+        proc->withLock ([&] { proc->player.stop(); });
+        addMocks (proc->pluginHost);
+        const std::string stateKey = prv::PluginHost::keyFor (mockDesc ("MOCKSTATESYN", true)), lateKey = prv::PluginHost::keyFor (mockDesc ("MOCKLATESYN", true));
+        const int i = 5;
+        auto mockAt = [&] { auto* s = proc->synthAt (i); return s != nullptr ? dynamic_cast<MockStateSyn*> (&s->instance()) : nullptr; };
+        auto choose = [&] (const std::string& key, const char* name)   // (as SynthPage::choose)
+        {
+            proc->capturePluginStates();
+            proc->history.instrument (i, juce::String ("PLUG-IN INSTRUMENT ") + name);
+            proc->withLock ([&] { auto& in = proc->song.instruments[(size_t) i]; in = prv::Instrument {}; in.plugin = true; in.pluginKey = key; in.pluginName = name; in.name = name; });
+            proc->updateMixerEffects();
+        };
+        proc->history.clear();
+        choose (stateKey, "MOCKSTATESYN");
+        CHECK (mockAt() != nullptr && mockAt()->value == 0.25f);
+        if (mockAt() != nullptr)
+        {
+            // 1. a tweak in the plug-in's own window: its settings from before become the undo step
+            auto before = proc->synthAt (i)->state();
+            mockAt()->value = 0.8f;
+            proc->history.pluginState (false, i, std::move (before), "MOCKSTATESYN: PLUG-IN SETTINGS");
+            const bool u1 = proc->history.undo(); const float afterUndo = mockAt()->value;
+            const bool r1 = proc->history.redo(); const float afterRedo = mockAt()->value;
+            std::printf ("     a tweak 0.25 -> 0.80: undo %.2f, redo %.2f\n", afterUndo, afterRedo);
+            CHECK (u1 && afterUndo == 0.25f && r1 && afterRedo == 0.8f);
+            // 2. replaced by another plug-in instrument, then undone: the same plug-in, with its settings as they were
+            choose (lateKey, "MOCKLATESYN");
+            const bool replaced = mockAt() == nullptr && proc->synthAt (i) != nullptr;
+            const bool u2 = proc->history.undo(); const float back = mockAt() != nullptr ? mockAt()->value : -1.0f;
+            const bool r2 = proc->history.redo(); const bool gone = mockAt() == nullptr && proc->synthAt (i) != nullptr;
+            const bool u3 = proc->history.undo(); const float backAgain = mockAt() != nullptr ? mockAt()->value : -1.0f;
+            std::printf ("     replaced by another plug-in %d; undo -> %.2f; redo -> replaced again %d; undo -> %.2f\n", (int) replaced, back, (int) gone, backAgain);
+            CHECK (replaced && u2 && back == 0.8f && r2 && gone && u3 && backAgain == 0.8f);
+            // 3. and the earlier tweak's step still applies, to the instance that came back
+            const bool u4 = proc->history.undo(); const float first = mockAt() != nullptr ? mockAt()->value : -1.0f;
+            std::printf ("     undo once more (the tweak) -> %.2f\n", first);
+            CHECK (u4 && first == 0.25f);
+            // 4. the song saved now holds what the plug-in holds (capturePluginStates before saving)
+            mockAt()->value = 0.4f;
+            proc->capturePluginStates();
+            const auto& st = proc->song.instruments[(size_t) i].pluginState;
+            float saved = -1.0f; if (st.size() == 8) std::memcpy (&saved, st.data() + 4, 4);
+            CHECK (saved == 0.4f);
+        }
+        proc->history.clear();
+        proc->withLock ([&] { proc->song.instruments[(size_t) i] = prv::Instrument {}; });
+        proc->updateMixerEffects();
     }
 
     proc->releaseResources();
