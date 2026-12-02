@@ -2,22 +2,22 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **21**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **24**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 74 |
+| CONFIRMED | 77 |
 | CONFIRMED-MEASURE | 49 |
 | NOT-REPRODUCED | 4 |
 | PARTIAL | 5 |
 
 | Status | Count |
 |---|---|
-| FIXED | 63 |
+| FIXED | 65 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 75 |
+| OPEN | 76 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -167,6 +167,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-019](#new-019) | Save / Save As could delete the song it was replacing when the final rename failed | H | CONFIRMED | G2 | FIXED |
 | [NEW-020](#new-020) | A song file cut short (an interrupted copy, a sync still under way) opened silently as if it were whole | H | CONFIRMED | G2 | FIXED |
 | [NEW-021](#new-021) | A sample longer than 2^24 frames (a 5-minute take or bounce at 88.2 kHz and above) reopened cut, and the rest of the song misread | H | CONFIRMED | G2 | FIXED |
+| [NEW-022](#new-022) | Undo of an instrument step brought a plug-in instrument back with the settings of the last save / autosave, not those it had at the step | M | CONFIRMED | G2 | FIXED |
+| [NEW-023](#new-023) | An autosave's label could name the previous song's file after a refused or interrupted label rename: SAVE after recovery overwrote that song | H | CONFIRMED | G2 | FIXED |
+| [NEW-024](#new-024) | A loop of exactly 4 frames ending at END is not looped by the voice: it plays once | L | CONFIRMED | G2 | OPEN |
 
 ## PR-AUD-001
 
@@ -1370,3 +1373,29 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found 1 Dec 2026 by the private-beta stress test (two 10-minute samples saved and reopened: not sample-exact). SAMPLE records up to 300 s and BOUNCE up to 5 minutes at the device's rate: 26.5 M frames at 88.2 kHz, 28.8 M at 96 kHz. The writer wrote every frame; the reader capped a sample's length at 2^24 (16.8 M), so it read that many and then took the rest of the sample as the following fields - FileTest NEW-021 before the fix: 'read ok', 16 777 216 of 16 825 216 frames, the next instrument's name garbage (evidence/beta_2026-12-01/new021_before.txt). The save's read-back check (NEW-019) passed, because it only checked that the file read as a song.
 - **Plan:** Read lengths up to a bound above anything the app makes (the PR-SW-002 bytes-remaining bound still limits what is allocated). Save and autosave also check that what reads back has the shape that was written (block lengths, song list, every sample's length), so a future writer / reader disagreement fails the save and keeps the old file.
 - **Fix:** SongFile.cpp kMaxSampleFrames = 1 << 27 (134 M frames; the app makes at most ~61 M: 300 s + pre-roll at 192 kHz) replaces the 1 << 24 cap; the PR-SW-002 bytes-remaining bound is unchanged. AutosaveFile.h autosave_detail::sameShape (block count and lengths, song list length, each instrument's sample lengths, not incomplete) is now part of the read-back in saveSongFile and writeAutosave. FileTest NEW-021: 2^24 + 48 000 frames stereo at 96 kHz round-trips sample-exact with the next instrument and the tempo intact (before: cut at 2^24, next name garbage); sameShape catches a cut sample; saveSongFile + loadSongFile of it exact. JourneyTest stress: two 10-minute stereo 48 kHz samples (28.8 M frames each) save (186 MB) and reopen sample-exact. Limitation: long samples are not otherwise stress-tested for playback precision beyond 4 s of play.
+
+## NEW-022
+
+**Undo of an instrument step brought a plug-in instrument back with the settings of the last save / autosave, not those it had at the step** · priority M · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/History.cpp History::capture (callers without capturePluginStates: BACK TO A SAMPLE, CLEAR INSTRUMENT, LOAD INSTRUMENT)`
+- **Evidence:** Found 2 Dec 2026 by workstream E (Beta 2): prv_processor_test defect-new-022 - last capture 0.80, a tweak to 0.60 in the plug-in's window, then BACK TO A SAMPLE or CLEAR INSTRUMENT and UNDO: the plug-in came back with 0.80 (evidence/reliability_beta2_2026-12-02/new022_repro.txt). History::capture copied the instrument's pluginState as stored in the song; only some callers captured the plug-in first.
+- **Plan:** Capture the running plug-in's state in History::capture itself (instrument and mixer steps), so every caller records the settings as they are now.
+- **Fix:** History::capture: an instrument step takes a running plug-in instrument's state (synthAt()->state()) and a mixer step each running effect plug-in's state (pluginAt()->state()) at the moment of the step, on the message thread. ctest app.new022 (prv_processor_test defect-new-022): exit 1 before (evidence/reliability_beta2_2026-12-02/new022_repro.txt), passes after. Limitation: an instrument's own insert plug-ins in an instrument step are still as last captured.
+
+## NEW-023
+
+**An autosave's label could name the previous song's file after a refused or interrupted label rename: SAVE after recovery overwrote that song** · priority H · CONFIRMED · gate G2 · **FIXED**
+
+- **Location (verified):** `Source/AutosaveFile.h writeAutosave (song replaced first, label second, the label rename's result ignored)`
+- **Evidence:** Found 2 Dec 2026 by workstream E (Beta 2): files.robustness NEW-023 fault injection - before the fix 3 of 3 cases bound the recovered song to another song's file (4 checks failed; evidence/reliability_beta2_2026-12-02/new023_before.txt).
+- **Plan:** Remove the old label first (put it back if the song can't go in), then the song, then its label: stopped anywhere, a song has its own label or none.
+- **Fix:** AutosaveFile.h replaceLabelled: the old label goes first (put back if the song can't go in), then the song, then its label; two inert fault-injection steps for the test. files.robustness NEW-023: before 3 of 3 cases bound to another song's file, after none (evidence/reliability_beta2_2026-12-02/new023_before.txt, new023_after.txt). Trade-off: an old label that can't be removed at all makes that autosave fail and retry instead of succeeding with a wrong label. Commit 303e732.
+
+## NEW-024
+
+**A loop of exactly 4 frames ending at END is not looped by the voice: it plays once** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp voice start (looped = in.isLooped() && in.loopStart < re - 4)`
+- **Evidence:** Found 2 Dec 2026 by engine.all testSampleBoundaries (Beta 2): Instrument::isLooped accepts loopLength >= 4, the voice only loops when the loop starts more than 4 frames before END; a MOD's smallest loop at the end of its sample plays once (all seven playback models). Heritage playback: not changed.
+- **Plan:** Owner decision under the heritage DSP policy. Proposed if accepted: loopStart <= re - 4 (heritage.baseline has no such loop and would not move).

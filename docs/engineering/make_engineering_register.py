@@ -93,6 +93,7 @@ BETA_ITEM = {
  "PR-AUD-011": ("P3", "CPU cost question; no dropout evidence."),
  "NEW-019":    ("P0 (corrected)", "Project data loss on a failed save: corrected before the beta; its test is in the beta regression run."),
  "NEW-020":    ("P0 (corrected)", "Project data loss by saving over a cut-short file: corrected before the beta; its test is in the beta regression run."),
+ "NEW-024":    ("P3 (proposed)", "A 4-frame loop at the very end of a sample plays once (some chip MODs): heritage playback, owner decision; not changed in Beta 2."),
  "NEW-021":    ("P0 (corrected)", "A long take recorded at 88.2 kHz or above reopened wrong (project data loss): corrected before the beta; its test is in the beta regression run."),
 }
 def beta_impact(r, status):
