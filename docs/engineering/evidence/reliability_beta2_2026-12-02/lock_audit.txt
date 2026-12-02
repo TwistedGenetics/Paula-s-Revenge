@@ -1,0 +1,48 @@
+297 locked sections (287 withLock, 10 ScopedLockType); top 45 by reading score:
+
+score  lines  where
+   84    189  Source/PluginProcessor.cpp:517 (ScopedLock): loop x11
+   59     20  Source/PluginProcessor.cpp:174 (ScopedLock): loop x2, calls a plug-in / prepares x2, allocates buffers x8
+   16     12  Source/PluginEditor.cpp:2670 (withLock): copies sample data x3, string work
+   13     16  Source/ui/BreakPage.cpp:381 (withLock): loop, container grows x2, copies an instrument / block
+   13     14  Source/ui/PatternEditor.cpp:1742 (withLock): loop x4, container grows
+   10      1  Source/PluginProcessor.cpp:203 (withLock): calls a plug-in / prepares, allocates buffers
+   10     18  Source/ui/PatternEditor.cpp:2545 (withLock): string work x5
+    9     13  Source/ui/AutomationPanel.cpp:499 (withLock): loop x2, container grows
+    8      1  Source/PluginProcessor.cpp:231 (withLock): STRETCH work x2
+    8      1  Source/PluginProcessor.cpp:238 (withLock): STRETCH work x2
+    8     11  Source/ui/Panels.cpp:969 (withLock): loop x3
+    7     18  Source/PluginEditor.cpp:1802 (withLock): loop
+    7     10  Source/ui/AkaiPanel.cpp:235 (withLock): copies sample data, string work
+    7     13  Source/ui/PatternEditor.cpp:2577 (withLock): loop x2
+    6      1  Source/PluginEditor.cpp:2141 (withLock): file work
+    6      1  Source/PluginEditor.cpp:2613 (withLock): copies the song
+    6      1  Source/PluginEditor.cpp:2751 (withLock): copies the song
+    6      1  Source/PluginEditor.cpp:3062 (withLock): copies the song
+    6     10  Source/ui/BreakPage.cpp:233 (withLock): container grows x2
+    6      9  Source/ui/PatternEditor.cpp:173 (withLock): loop x2
+    5      6  Source/History.cpp:168 (withLock): loop x2, swap (cheap: what the lock is for) x3
+    5     12  Source/PluginEditor.cpp:1601 (withLock): loop
+    5      7  Source/ui/AutomationPanel.cpp:531 (withLock): container grows x2
+    5     12  Source/ui/EnginePage.cpp:147 (withLock): string work x2
+    5     13  Source/ui/MidiOutPage.cpp:165 (withLock): string work x2
+    5      8  Source/ui/PhraseView.cpp:103 (withLock): loop, container grows
+    4      1  Source/PluginProcessor.cpp:253 (withLock): STRETCH work
+    4      5  Source/ui/AutomationPanel.cpp:320 (withLock): loop, container grows
+    4     10  Source/ui/BreakPage.cpp:185 (withLock): loop
+    4      5  Source/ui/MidiOutPage.cpp:124 (withLock): loop, string work x2
+    4      5  Source/ui/Panels.cpp:560 (withLock): container grows x2
+    4      1  Source/ui/Panels.cpp:1020 (withLock): loop x2
+    4     15  Source/ui/PatternEditor.cpp:2140 (withLock): -
+    4     10  Source/ui/SampleEditor.cpp:1014 (withLock): loop
+    3      6  Source/PluginEditor.cpp:1582 (withLock): loop
+    3      7  Source/PluginProcessor.cpp:91 (withLock): loop
+    3     14  Source/PluginProcessor.cpp:277 (ScopedLock): swap (cheap: what the lock is for)
+    3      3  Source/PluginProcessor.cpp:728 (ScopedLock): allocates
+    3      6  Source/ui/Panels.cpp:1676 (withLock): loop
+    3      8  Source/ui/PatternEditor.cpp:1794 (withLock): loop
+    3      8  Source/ui/PatternEditor.cpp:2249 (withLock): loop
+    3     14  Source/ui/SampleBrowser.cpp:299 (withLock): swap (cheap: what the lock is for) x2
+    3     11  Source/ui/SynthPage.cpp:208 (withLock): string work
+    2     11  Source/History.cpp:201 (withLock): -
+    2     11  Source/PluginEditor.cpp:681 (withLock): -

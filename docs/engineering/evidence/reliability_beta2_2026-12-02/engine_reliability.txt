@@ -1,0 +1,10 @@
+
+== reliability: sample playback boundaries, every playback model
+sample boundaries: 33 cases x 7 models = 231 runs, 0 outside expectation
+
+== reliability: offline render - the same song cut into different blocks
+A500 (default)  energy 57346.6; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
+CLEAN interp    energy 55716.1; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
+S1000           energy 55631.6; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
+
+0 checks failed

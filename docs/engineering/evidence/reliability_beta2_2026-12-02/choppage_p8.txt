@@ -1,0 +1,1 @@
+12:  PASS P8    transport: stop / start / jumps / start mid-bar / tempo 1..999 BPM and every block / no tempo, host blocks 32..512: finite 1, peak 1.001, 12 of 12 phases sounding, 0 after the release [tempo back, 1 BPM: 0, not required to sound]

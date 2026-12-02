@@ -1,0 +1,17 @@
+== NEW-023: an autosave's label never names another song's file (recovery binds SAVE to it)
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr)
+     newest's label refused: returned 1 (step 0); newest is song B, bound to "/songs/a.prv"; temporary files left 1
+FAIL /home/claude/wt-rel2/Tests/FileTest.cpp:498  song == "B" && from != "/songs/a.prv" && (from == "/songs/b.prv" || from.isEmpty())
+FAIL /home/claude/wt-rel2/Tests/FileTest.cpp:499  leftovers (d) == 0
+ok   writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr)
+ok   s2 == "C" && f2 == "/songs/c.prv"
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr) && writeAutosave (named ("B"), "/songs/b.prv", d, "S1", nullptr)
+     spare's label refused: returned 1; newest C -> "/songs/c.prv", spare B -> "/songs/a.prv"
+FAIL /home/claude/wt-rel2/Tests/FileTest.cpp:515  n0 == "C" && f0 == "/songs/c.prv" && n1 == "B" && f1 != "/songs/a.prv" && (f1 == "/songs/b.prv" || f1.isEmpty())
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr) && writeAutosave (named ("B"), "/songs/b.prv", d, "S1", nullptr)
+ok   writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr)
+     finishing a half-rotated spare, its label refused: returned 1; newest D -> "/songs/d.prv", spare C -> "/songs/a.prv"
+FAIL /home/claude/wt-rel2/Tests/FileTest.cpp:529  n0 == "D" && f0 == "/songs/d.prv" && n1 == "C" && f1 != "/songs/a.prv" && f1 != "/songs/b.prv" && (f1 == "/songs/c.prv" || f1.isEmpty())
+     candidates bound to another song's file: 3
+(full files.robustness output tail)
+4 FAILED
