@@ -296,6 +296,41 @@ struct Ui2Test
         for (int i = 0; i < n; ++i) { juce::Graphics g (img); ed.paintEntireComponent (g, true); }
         return (juce::Time::getMillisecondCounterHiRes() - t0) / n;
     }
+    // (Beta 2) dialogs and right-click menus (one component: ChoiceBox) by keyboard, in a retro and a modern skin
+    static void dialogKeys()
+    {
+        line ("D2. DIALOGS AND MENUS BY KEYBOARD (UP / DOWN / TAB move, RETURN / SPACE choose, ESC cancels; digits never choose)");
+        using K = juce::KeyPress;
+        for (int skin : { 0, 21, 24 })
+        {
+            Rig r (skin);
+            auto& cb = r.ed->getChoice();
+            int got = -99;
+            auto ask = [&] { got = -99; cb.show (*r.ed, "TEST", { "ONE", "TWO", "THREE" }, [&] (int a) { got = a; }); };
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            ask();
+            check (cb.highlighted() == -1, "nothing highlighted until a key moves" + sk);
+            cb.keyPressed (K (K::returnKey));
+            check (got == -99 && cb.isShowing(), "RETURN with nothing highlighted does nothing" + sk);
+            for (auto c : { '1', '2', '5', 'q' }) cb.keyPressed (K (c));
+            check (got == -99 && cb.isShowing(), "typing digits and notes never picks an answer" + sk);
+            cb.keyPressed (K (K::downKey)); cb.keyPressed (K (K::downKey));
+            check (cb.highlighted() == 1, "DOWN twice: the second answer highlighted" + sk);
+            cb.keyPressed (K (K::returnKey));
+            check (got == 1 && ! cb.isShowing(), "RETURN chooses it" + sk);
+            ask();
+            cb.keyPressed (K (K::upKey));
+            check (cb.highlighted() == 3, "UP from nothing: CANCEL (the last)" + sk);
+            cb.keyPressed (K (K::spaceKey));
+            check (got == -1, "SPACE on CANCEL cancels" + sk);
+            ask();
+            cb.keyPressed (K (K::tabKey)); cb.keyPressed (K (K::tabKey)); cb.keyPressed (K (K::tabKey, juce::ModifierKeys::shiftModifier, 0));
+            check (cb.highlighted() == 0, "TAB, TAB, SHIFT-TAB: the first" + sk);
+            cb.keyPressed (K (K::escapeKey));
+            check (got == -1 && ! cb.isShowing(), "ESC cancels" + sk);
+        }
+    }
+
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -415,6 +450,7 @@ int main (int argc, char** argv)
     Ui2Test::resizing();
     Ui2Test::dpi (out);
     Ui2Test::keyboard();
+    Ui2Test::dialogKeys();
     Ui2Test::performance();
     Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

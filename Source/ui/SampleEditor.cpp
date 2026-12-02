@@ -657,9 +657,17 @@ juce::Rectangle<float> SampleEditor::loopHandle (int which) const
     const bool looped = in.isLooped();
     const int pos = which == 1 ? (looped ? in.loopStart : 0) : (looped ? in.loopStart + in.loopLength : length());
     // (v1.01) named in words, so a loop handle isn't taken for START / END
-    const float w = PixelFont::textWidth (which == 1 ? "LOOP" : "LOOP END", px) + px * 4, h = px * 11;
+    const float w = PixelFont::textWidth (which == 1 ? "LOOP" : "LOOP END", px) + px * 4, h = tagHeight (px * 11);
     const float x = sampleToX (pos);
     return juce::Rectangle<float> (which == 1 ? x : x - w, waveArea.getY(), w, h);
+}
+
+// (Beta 2, MUTATOR / POLAR) the marker tags - LOOP at the top, START / END in the middle, Sxx at the bottom - share the wave's
+// height: on a short wave they shrink so the three rows never overlap (their words are fitted to them). The retro skins: as before.
+float SampleEditor::tagHeight (float wanted) const
+{
+    if (! modern::appliesTo (*this)) return wanted;
+    return std::max (6.0f, std::min (wanted, (waveArea.getHeight() - 4.0f) / 3.0f));
 }
 
 juce::Rectangle<float> SampleEditor::playHandle (int which) const
@@ -667,7 +675,7 @@ juce::Rectangle<float> SampleEditor::playHandle (int which) const
     const auto& in = inst();
     const float px = Theme::px;
     const int pos = which == 1 ? in.rangeStart() : in.rangeEnd();
-    const float w = PixelFont::textWidth (which == 1 ? "START" : "END", px) + px * 4, h = px * 11;
+    const float w = PixelFont::textWidth (which == 1 ? "START" : "END", px) + px * 4, h = tagHeight (px * 11);
     const float x = sampleToX (pos);
     return juce::Rectangle<float> (which == 1 ? x : x - w, waveArea.getCentreY() - h * 0.5f, w, h);
 }
@@ -848,7 +856,7 @@ void SampleEditor::paint (juce::Graphics& g)
         {
             const double lo = in.rangeStart(), hi = in.rangeEnd();
             const int parts = in.sxxPartCount();
-            const float h = px * 9;
+            const float h = tagHeight (px * 9);
             // the tags every 1, 2, 4, 8 or 16 parts - whichever is the first to fit - so they land on beats and bars
             const float tagW = PixelFont::textWidth ("S00", px) + px * 4;
             const float partW = (float) (sampleToX (lo + (hi - lo) / parts) - sampleToX (lo));

@@ -1,5 +1,6 @@
 // Paula's Revenge - the mixer: channel strips, channel EQ page, effect editor page
 #include "MixerPage.h"
+#include "Tooltips.h"
 #include "FxPresets.h"
 #include "ModPage.h"
 #include "ChoiceBox.h"
@@ -435,6 +436,19 @@ public:
         addAndMakeVisible (nameBtn);
         if (kind == Kind::Track) { addAndMakeVisible (eqBtn); addAndMakeVisible (soloBtn); }
         if (kind != Kind::Master) addAndMakeVisible (muteBtn);
+
+        // (Beta 2, workstream B) tooltips - shown under MUTATOR / POLAR and their HERITAGE skins only (Tooltips.h)
+        const juce::String who = kind == Kind::Track ? "TRACK " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + index) + " RETURN" : juce::String ("MASTER");
+        setTip (&nameBtn, who + (kind == Kind::Track ? "\nClick: open its channel (EQ, inserts, sends, fader, automation).\n" : "\n") + "Right-click: copy / paste / reset the strip" + (kind == Kind::Track ? juce::String (", open the channel") : juce::String()));
+        setTip (&eqBtn, who + " EQ\nClick: open the channel and its EQ curve (drawn faintly here when not flat)");
+        for (int k2 = 0; k2 < kInserts; ++k2)
+            setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: choose or edit its effect.  SHIFT-click: bypass.\nRight-click: open, copy / paste, bypass, clear");
+        for (int s2 = 0; s2 < kSends; ++s2)
+            setTip (&send[s2], who + juce::String (" SEND ") + (char) ('A' + s2) + "\nHow much goes to the SEND " + (char) ('A' + s2) + " bus.  Drag to change, double-click: off");
+        setTip (&pan, who + " PAN\nDrag to place it." + (kind == Kind::Track ? juce::String ("  AUTO: the song's own panning (the Amiga channel layout and its commands).  Double-click: AUTO") : juce::String()));
+        setTip (&fader, who + " LEVEL (dB)\nDrag the fader.  The meter beside it: right-click for meter colours");
+        setTip (&muteBtn, who + " MUTE");
+        setTip (&soloBtn, who + " SOLO (only the soloed tracks heard)");
     }
 
     int slotIndex (int k) const
@@ -1500,12 +1514,15 @@ void MixerPage::refreshEffect()
         if (tog)
         {
             paramToggle[i]->setButtonText (juce::String (ps[(size_t) i].name) + ": " + (s.p[i] > 0.5f ? "ON" : "OFF"));
+            setTip (paramToggle[i].get(), juce::String (ps[(size_t) i].name) + "  -  " + juce::String (fxName (s.type)) + "\nClick: on / off");
             paramToggle[i]->setToggleState (s.p[i] > 0.5f, juce::dontSendNotification);
         }
         else
         {
             param[i]->setLabel (ps[(size_t) i].name);
             param[i]->defaultValue = ps[(size_t) i].def;
+            setTip (param[i].get(), juce::String (ps[(size_t) i].name) + "  -  " + juce::String (fxName (s.type))
+                    + "\nDrag or scroll to change, SHIFT for fine.  Double-click: default.\nRight-click: automate it (draw its envelope)");
             param[i]->setValue (s.p[i]);
             param[i]->repaint();
         }
