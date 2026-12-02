@@ -53,6 +53,9 @@ Release order (instruction): Beta 1.1 first; Beta 2 = the complete GUI, Heritage
 
 ## 5. Optional: testing on the owner's Windows i9 (no runner, nothing connected to GitHub)
 
+The full guide (build, ctest, heritage, soak, lock profile, CPU profiling, offline render, memory) is now
+[WINDOWS_WORKSTATION.md](WINDOWS_WORKSTATION.md); the short version:
+
 Only if the owner wants a faster local check; nothing here is required for a beta.
 
 ```

@@ -22,6 +22,13 @@ This is the canonical status page for the instruction *Engineering Integration a
 - **B-1 (repository visibility): no longer a blocker.** The owner decided on 1 December 2026 that the repository stays public for this
   stage ([GOVERNANCE.md](GOVERNANCE.md)); the exposure stays a documented commercial consideration.
 
+## 0c. Current: Private Beta 2 — integration checkpoint 2 (2 December 2026)
+
+- `integration/beta-2`: Heritage skins (25 skins), modern mixer / editors / dialogs / menus, tooltips, reliability corrections
+  NEW-022, -023, -025, PR-AUD-001 ranks 1-2. Not a candidate. Records: [BETA_2_CHECKPOINT_1.md](BETA_2_CHECKPOINT_1.md),
+  [BETA_2_CHECKPOINT_2.md](BETA_2_CHECKPOINT_2.md). Open: Heritage mockups (not received), NEW-024 (owner), PR-AUD-001, a
+  release-settings 60-minute soak, keyboard focus traversal (owner decision).
+
 ## 0b. Current: Beta 1.1 GUI Preview (Accelerated Parallel Development Programme, 1–2 December 2026)
 
 - Candidate `release/beta-1.1-gui-preview` (`ba779fa` + label `6fe0f3c`, `1.01.0-beta.1.1`): Beta 1's reliability work, the MUTATOR /

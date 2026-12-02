@@ -466,3 +466,14 @@ replace in one rename; the old file is kept on any failure. FileTest NEW-019 inj
   resample copy the song outside the lock, PR-SW-005 rule). `gui/beta-2` `eb25c0e`: tooltips on every synth control (modern and
   heritage skins only). Integration `573869b`: ctest 15 / 15, heritage 152 / 152 unchanged, ui2 120 / 120, ui4 52 / 52 × 5 skins,
   CHOPPAGE 25 / 25, CI 46798863739 green. Record: BETA_2_CHECKPOINT_1.md.
+
+## 23. Beta 2 checkpoint 2 (2 December 2026) — response to review checkpoint 1
+
+- NEW-025 (WAV export: failed writes reported as done, the earlier file replaced): reproduced on a real full disk, corrected
+  (`8a6829e`). NEW-024 researched (MOD format / Paula hardware), proposal trialled and reverted, owner decision (`c8e1ae2`).
+- PR-AUD-001 rank 2 corrected (opening a song: audio wait 2.6-2.8 ms -> below 1 ms); PR-AUD-018 study: preemption, threshold kept
+  (`52568f5`). CI runs `ctest -L profile` on macOS and Windows: rank 1 and 2 confirmed natively (run 46880450188).
+- GUI (`554e812`): modern dialogs and menus with keyboard; mixer and effect tooltips; sample editor tags; 52 full-size review shots.
+- CI (`b63c069`): builds at checkpoints only (integration / release / main / tags), docs-only commits skipped, superseded runs cancelled.
+- Integration `f8381a6`: ctest 15 / 15, heritage 152 / 152, ui2 147 / 147, ui4 52 / 52 x 15, retro 210 / 210, CHOPPAGE 25 / 25, CI green.
+  Soak: the first 60-minute run was cut at minute 36 by a VM restart (not the app); rerun. Record: BETA_2_CHECKPOINT_2.md.
