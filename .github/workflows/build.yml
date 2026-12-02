@@ -1,9 +1,21 @@
 name: Build
 
+# (Beta 2, owner's direction: builds at meaningful checkpoints only.) A push builds only main, the integration and release
+# branches and version tags; a workstream branch (gui/**, reliability/**, ...) is built on request (Actions > Build > Run workflow).
+# Commits that change only documents don't build. A newer push to the same branch cancels the older run (not on main).
+# (Standard GitHub-hosted runners are free on a public repository; this keeps the runs few and meaningful all the same.)
 on:
   push:
+    branches: [ main, 'integration/**', 'release/**' ]
+    tags: [ 'v*' ]
+    paths-ignore: [ 'docs/**', '**/*.md' ]
   pull_request:
+    paths-ignore: [ 'docs/**', '**/*.md' ]
   workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: write   # lets the build publish a GitHub Release
@@ -52,12 +64,20 @@ jobs:
       - name: Engine tests
         run: PRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
 
+      # (Beta 2, PR-AUD-001 / -018) the audio lock measured on this platform: measurements, not pass / fail
+      - name: Lock profile
+        if: always()
+        shell: bash
+        run: ctest --test-dir build -L profile -C Release -V 2>&1 | tee build/lock-profile.txt || true
+
       - name: Keep the test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: engine-tests-macos
-          path: build/engine-tests.xml
+          path: |
+            build/engine-tests.xml
+            build/lock-profile.txt
           if-no-files-found: ignore
 
       # Signed with a Developer ID and notarised when the repo has the secrets (see docs/SIGNING.md);
@@ -199,12 +219,20 @@ jobs:
       - name: Engine tests
         run: PRV_STEM_MODELS="$(cygpath -m "$PWD")/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
 
+      # (Beta 2, PR-AUD-001 / -018) the audio lock measured on this platform: measurements, not pass / fail
+      - name: Lock profile
+        if: always()
+        shell: bash
+        run: ctest --test-dir build -L profile -C Release -V 2>&1 | tee build/lock-profile.txt || true
+
       - name: Keep the test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: engine-tests-windows
-          path: build/engine-tests.xml
+          path: |
+            build/engine-tests.xml
+            build/lock-profile.txt
           if-no-files-found: ignore
 
       # Signed with your code-signing certificate when the repo has the secrets (see docs/SIGNING.md)
