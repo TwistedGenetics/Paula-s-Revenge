@@ -74,6 +74,13 @@ void MixerEngine::setFeedbackRide (const MixerSettings& m, float v)
 
 void MixerEngine::reset()
 {
+    resetExcept ({});
+}
+
+void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
+{
+    bool skip[kTotalSlots] = {};
+    for (const auto& p : replaced) if (p.slot >= 0 && p.slot < kTotalSlots) skip[p.slot] = true;
     mods.reset();
     for (auto& t : throwTo) t = 0.0f;
     for (auto& t : throwNow) t = 0.0f;
@@ -81,7 +88,7 @@ void MixerEngine::reset()
     dubEver = false;
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& e : eq) e.reset();
-    for (auto& f : fx) if (f) f->reset();
+    for (int i = 0; i < kTotalSlots; ++i) if (fx[i] && ! skip[i]) fx[i]->reset();
     dryAlign.clear();
     for (auto& d : returnAlign) d.clear();
 }

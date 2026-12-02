@@ -13,7 +13,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); ranks 2-4 (replaceSong, S950/S1000 receive, in-place instrument replacement) proposed, not changed. Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks)."
+   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-4 (S950/S1000 receive, in-place instrument replacement) proposed, not changed. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks)."
   },
   {
    "id": "PR-AUD-002",
@@ -2030,6 +2030,20 @@
    "fix": "",
    "class": "INVESTIGATE",
    "class_note": "Heritage playback (a 4-frame loop at END plays once): changing it changes how such a sample plays - the owner's decision under the heritage DSP policy."
+  },
+  {
+   "id": "NEW-025",
+   "title": "RENDER WAV, stems, CV files and sample export reported a failed write (disk full, removed drive) as done, and deleted the file being replaced before writing",
+   "priority": "H",
+   "location": "Source/SongFile.cpp renderSongToWav, writeInstrumentWav",
+   "disposition": "CONFIRMED",
+   "evidence": "Reported by the owner via the independent review (2 Dec 2026, 'failed writes could be reported as successful'). Reproduced on a real full disk (1 MB tmpfs, FileTest NEW-025 with PRV_FULL_DIR): render returned TRUE with no error, and the user's earlier MIX.wav was replaced by a cut-short file (evidence/reliability_beta2_2026-12-02/new025_before.txt). Cause: the writers' return values were ignored, the header written on close was never checked, and each target was deleted before writing.",
+   "plan": "Write each WAV to a hidden temporary beside it, check every write, close it and read it back (channels, rate, length), then put it over the target in one rename; all stems / CV files verified before any is replaced. A failure keeps the existing files and reports the reason.",
+   "gate": "G2",
+   "status": "FIXED",
+   "fix": "SongFile.cpp SafeWav (renderSongToWav, its stems and CV files, writeInstrumentWav for EXPORT SAMPLE / the sample editor): '.<name>.rendering.wav', every write checked, closed and read back (channels, rate, length in frames), then replaceAtomically over the target; with stems, every file is verified before any is replaced. FileTest NEW-025: a real full disk - before: 'render returned TRUE', the earlier MIX.wav CHANGED; after: the failure reported, MIX.wav unchanged, no temporary left (new025_before.txt, new025_after.txt); each step made to fail (open, write, read-back, replace) for render and sample export: reported, the earlier file byte-identical, no temporary; a stems render failing part-way keeps every earlier stem. beta.journeys' byte-identical renders unchanged. Limitation: if one of several stems can't be renamed into place after all were verified, the stems before it are new and the rest old (the error names the file).",
+   "class": "CORRECTED",
+   "class_note": ""
   }
  ]
 }

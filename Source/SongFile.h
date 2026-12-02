@@ -59,6 +59,14 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
                       std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory = nullptr,
                       std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory = nullptr,
                       bool stems = false, juce::StringArray* leftOut = nullptr, juce::StringArray* cvFiles = nullptr);
+// (NEW-025) how every WAV the app writes (RENDER WAV, stems, CV files, an instrument's sample) reaches the disk: into a hidden
+// ".<name>.rendering.wav" beside it, every write checked, read back (channels, rate, length) and only then put over the file in
+// one rename. A failure leaves any existing file as it was, removes the temporary and returns false with the reason.
+#define PRV_HAS_WAV_FAULT_HOOK 1
+enum class WavStep { None = 0, Open, Write, Verify, Replace };
+// (tests only) return true to make that step fail as if the disk had refused; empty in the app
+std::function<bool (WavStep)>& wavFaultHook();
+juce::File wavTempFor (const juce::File& file);
 // the interface outputs (3-16) a song's CV uses
 std::vector<int> usedCvOutputs (const Song&);
 // an instrument's sample as a 16-bit WAV (stereo kept) at the rate C-3 plays it at

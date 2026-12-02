@@ -494,9 +494,63 @@ static int lockProfile (int rounds)
 static int failures = 0;
 #define CHECK(cond) do { if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } else std::printf ("ok   %s\n", #cond); } while (0)
 
+// (PR-AUD-018 investigation, Beta 2 review item 6 - not in ctest, the threshold in the ctest check is unchanged)
+// `prv_processor_test aud018-study [rounds] [hogs]`: the PR-AUD-018 scenario repeated, with `hogs` busy threads competing for
+// the CPUs, and beside it a control with NO lock holder at all (the audio thread alone). The audio thread's recorded "wait" is
+// the time from asking for the lock to having it; when that exceeds the whole time anything held the lock (the replaceSong call
+// is the only holder, and its total time bounds its hold), the excess is time the audio thread was not running.
+static int aud018Study (int rounds, int hogs)
+{
+    std::setvbuf (stdout, nullptr, _IONBF, 0);
+    juce::ScopedJuceInitialiser_GUI init;
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    std::atomic<bool> hogStop { false };
+    std::vector<std::thread> hogThreads;
+    for (int h = 0; h < hogs; ++h) hogThreads.emplace_back ([&] { volatile double x = 1; while (! hogStop.load (std::memory_order_relaxed)) x = x * 1.0000001 + 1e-9; });
+    auto window = [&] (std::function<void()> action, double& actionMs)
+    {
+        std::atomic<bool> stop { false };
+        std::thread audio ([&] { juce::AudioBuffer<float> buf (2, 128); juce::MidiBuffer midi; while (! stop.load()) { buf.clear(); proc->processBlock (buf, midi); } });
+        std::this_thread::sleep_for (std::chrono::milliseconds (20));
+        prv::Diagnostics::get().resetCounts();
+        const auto t0 = std::chrono::steady_clock::now();
+        action();
+        actionMs = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+        std::this_thread::sleep_for (std::chrono::milliseconds (20));
+        stop = true; audio.join();
+        return (double) prv::Diagnostics::get().counts().maxLockMs;
+    };
+    int over2 = 0, overAction = 0, ctrlOver1 = 0, ctrlOver2 = 0;
+    double worst = 0, worstCtrl = 0, sumAction = 0;
+    for (int r = 0; r < rounds; ++r)
+    {
+        proc->withLock ([&] { auto& in = proc->song.instruments[2]; in.clear(); in.name = "BIG"; in.data.assign (1500000, 100); });
+        for (int i = 0; i < 20; ++i) { proc->history.instrument (2, "BIG"); proc->history.block (0, "B"); }
+        double actionMs = 0;
+        const double wait = window ([&] { prv::Song fresh; proc->replaceSong (std::move (fresh)); }, actionMs);
+        double idleMs = 0;
+        const double ctrl = window ([&] { std::this_thread::sleep_for (std::chrono::milliseconds (1)); }, idleMs);   // (no holder)
+        sumAction += actionMs;
+        worst = std::max (worst, wait); worstCtrl = std::max (worstCtrl, ctrl);
+        if (wait >= 2.0) ++over2;
+        if (wait > actionMs + 0.05) ++overAction;
+        if (ctrl > 1.0) ++ctrlOver1;
+        if (ctrl >= 2.0) ++ctrlOver2;
+        if (wait >= 2.0) std::printf ("     round %d: replaceSong took %.3f ms, the audio thread's recorded wait %.3f ms\n", r, actionMs, wait);
+    }
+    hogStop = true; for (auto& t : hogThreads) t.join();
+    std::printf ("aud018-study: %d rounds, %d busy threads, %u CPUs\n", rounds, hogs, std::thread::hardware_concurrency());
+    std::printf ("  replaceSong: mean %.3f ms; recorded audio wait >= 2.0 ms in %d rounds (worst %.3f); wait longer than the whole replaceSong in %d\n",
+                 sumAction / rounds, over2, worst, overAction);
+    std::printf ("  control, nothing holding the lock: recorded wait > 1.0 ms in %d rounds, >= 2.0 ms in %d (worst %.3f)\n", ctrlOver1, ctrlOver2, worstCtrl);
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
+    if (argc > 1 && std::string (argv[1]) == "aud018-study") return aud018Study (argc > 2 ? std::max (1, std::atoi (argv[2])) : 200, argc > 3 ? std::atoi (argv[3]) : 0);
     if (argc > 1 && std::string (argv[1]) == "lockprofile") return lockProfile (argc > 2 ? std::max (1, std::atoi (argv[2])) : 7);
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // (a crash still shows how far it got)
     juce::ScopedJuceInitialiser_GUI init;

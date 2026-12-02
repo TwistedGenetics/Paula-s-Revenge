@@ -282,7 +282,7 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
         player.setLineLoop (-1, 0, 0);
         editorState.loopOn = false;
         editorState.loopBlock = -1;
-        player.mixer().reset();
+        player.mixer().resetExcept (changes);   // (PR-AUD-001 rank 2: not the old effects apply() is about to swap out)
         player.mixer().clearAutomation();
         player.resetSwitches();
         player.mixer().apply (changes, oldEffects);

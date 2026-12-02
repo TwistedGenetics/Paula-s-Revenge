@@ -1,0 +1,3 @@
+      7 FAIL  4-frame loop ending at END (NEW-024: plays once today)
+      7 FAIL  4-frame loop ending at END, reversed (NEW-024)        
+      1 FAIL /home/claude/wt-rel2/Tests/EngineTest.cpp:8453  bad == 

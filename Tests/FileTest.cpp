@@ -533,6 +533,75 @@ int main()
         std::printf ("     candidates bound to another song's file: %d\n", wrong);
     }
 
+    std::printf ("== NEW-025: RENDER WAV / stems / sample export never report a failed write as done, and never lose the file they replace\n");
+    {
+        Song s = testSong();
+        s.blocks.assign (1, Block {}); s.blocks[0].lines = 64; s.blocks[0].at (0, 0) = Cell { 25, 1, 0, 0, 0, 0 }; s.sequence = { 0 };   // (~8 s: 2 MB of 24-bit stereo)
+        PaulaOptions opt;
+        auto bytesOf = [] (const juce::File& f) { juce::MemoryBlock mb; f.loadFileAsData (mb); return mb; };
+        auto wavFrames = [] (const juce::File& f, int& ch) -> juce::int64
+        {
+            std::unique_ptr<juce::AudioFormatReader> r;
+            if (auto in = f.createInputStream()) r.reset (juce::WavAudioFormat().createReaderFor (in.release(), true));
+            ch = r ? (int) r->numChannels : 0; return r ? r->lengthInSamples : -1;
+        };
+        // (a real full disk, when the run gives one: PRV_FULL_DIR = a small, empty filesystem - CI and the default run skip it.
+        // This part uses only the public calls, so it also runs against the code before NEW-025 to show the defect.)
+        if (auto* full = std::getenv ("PRV_FULL_DIR"))
+        {
+            const juce::File dir (full);
+            const auto out = dir.getChildFile ("MIX.wav");
+            juce::String err;
+            CHECK (writeInstrumentWav (testSong().instruments[0], out, err));   // the user's earlier render, small
+            const auto before = bytesOf (out);
+            int ch = 0;
+            const bool ok = renderSongToWav (s, opt, 48000.0, out, err);       // more than the disk holds
+            std::printf ("     full disk: render returned %s, error \"%s\"; MIX.wav %s; %d files in the folder\n", ok ? "TRUE" : "false", err.toRawUTF8(),
+                         bytesOf (out) == before ? "unchanged" : (out.existsAsFile() ? "CHANGED" : "MISSING"), dir.getNumberOfChildFiles (juce::File::findFiles | juce::File::ignoreHiddenFiles));
+            CHECK (! ok && err.isNotEmpty());
+            CHECK (bytesOf (out) == before && wavFrames (out, ch) == 1000);
+            CHECK (dir.getNumberOfChildFiles (juce::File::findFiles) == 1);   // (no temporary left behind)
+            out.deleteFile();
+        }
+       #if PRV_HAS_WAV_FAULT_HOOK
+        auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-render-new025");
+        d.deleteRecursively(); d.createDirectory();
+        const auto out = d.getChildFile ("MIX.wav");
+        juce::String err;
+        int ch = 0;
+        CHECK (renderSongToWav (s, opt, 48000.0, out, err));                  // a good render: a WAV, nothing else left
+        const auto good = bytesOf (out);
+        const auto goodFrames = wavFrames (out, ch);
+        CHECK (goodFrames > 48000 && ch == 2 && ! wavTempFor (out).exists());
+        const char* names[] = { "", "open", "write", "read-back", "replace" };
+        for (auto step : { WavStep::Open, WavStep::Write, WavStep::Verify, WavStep::Replace })
+        {
+            wavFaultHook() = [step] (WavStep x) { return x == step; };
+            err = {};
+            const bool r1 = renderSongToWav (s, opt, 48000.0, out, err);
+            std::printf ("     %s fails: render %s (\"%s\")\n", names[(int) step], r1 ? "REPORTED DONE" : "reports the failure", err.toRawUTF8());
+            CHECK (! r1 && err.isNotEmpty());
+            CHECK (bytesOf (out) == good && ! wavTempFor (out).exists());   // the earlier render as it was, no temporary
+            err = {};
+            CHECK (! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty());   // EXPORT SAMPLE: the same
+            CHECK (bytesOf (out) == good && ! wavTempFor (out).exists());
+            wavFaultHook() = nullptr;
+        }
+        // stems: a failure part-way keeps every earlier stem
+        CHECK (renderSongToWav (s, opt, 48000.0, out, err, nullptr, nullptr, true));
+        const auto master = stemFolderFor (out).getChildFile (stemFileName (Player::kStems - 1));
+        const auto goodMaster = bytesOf (master);
+        CHECK (goodMaster.getSize() > 0);
+        int calls = 0;
+        wavFaultHook() = [&calls] (WavStep x) { return x == WavStep::Write && ++calls == 40; };
+        CHECK (! renderSongToWav (s, opt, 48000.0, out, err, nullptr, nullptr, true));
+        wavFaultHook() = nullptr;
+        CHECK (bytesOf (master) == goodMaster);
+        CHECK (stemFolderFor (out).findChildFiles (juce::File::findFiles, false, ".*").isEmpty());   // (no temporaries in the stems folder)
+        d.deleteRecursively();
+       #endif
+    }
+
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {
         const auto made = writeSong (goldenSong());

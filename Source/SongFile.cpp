@@ -1,6 +1,7 @@
 // Paula's Revenge - native song format, sample import and WAV rendering
 #include <memory>
 #include "SongFile.h"
+#include "AutosaveFile.h"
 #include "engine/StretchSync.h"
 #include "engine/ModuleIO.h"
 #include "engine/SongOps.h"
@@ -1605,6 +1606,74 @@ juce::String stemFileName (int stem)
     return juce::String (stem + 1).paddedLeft ('0', 2) + " MASTER.wav";
 }
 
+std::function<bool (WavStep)>& wavFaultHook() { static std::function<bool (WavStep)> f; return f; }
+juce::File wavTempFor (const juce::File& file) { return file.getSiblingFile ("." + file.getFileNameWithoutExtension() + ".rendering.wav"); }
+
+namespace
+{
+// (NEW-025) one WAV being written: to its temporary, every write checked, read back before it replaces the real file
+struct SafeWav
+{
+    juce::File target, temp;
+    std::unique_ptr<juce::AudioFormatWriter> w;
+    int channels = 2;
+    double rate = 48000;
+    juce::int64 frames = 0;
+    bool ok = true;
+    static bool injected (WavStep s) { auto& f = wavFaultHook(); return f && f (s); }
+
+    bool open (const juce::File& f, double sr, int ch, int bits, juce::String& error)
+    {
+        target = f; temp = wavTempFor (f); channels = ch; rate = sr;
+        temp.deleteFile();
+        std::unique_ptr<juce::FileOutputStream> os (injected (WavStep::Open) ? nullptr : temp.createOutputStream());
+        if (os == nullptr || ! os->openedOk()) { error = "COULDN'T WRITE " + temp.getFullPathName() + " (READ-ONLY OR MISSING FOLDER?)"; return false; }
+        w.reset (juce::WavAudioFormat().createWriterFor (os.get(), sr, (unsigned) ch, bits, {}, 0));
+        if (w == nullptr) { error = "COULDN'T CREATE THE WAV WRITER"; temp.deleteFile(); return false; }
+        os.release();
+        return true;
+    }
+    void write (const juce::AudioBuffer<float>& b, int from, int n)
+    {
+        if (! ok || n <= 0) return;
+        ok = ! injected (WavStep::Write) && w->writeFromAudioSampleBuffer (b, from, n);
+        frames += n;
+    }
+    void write (const float* const* chans, int n)
+    {
+        if (! ok || n <= 0) return;
+        ok = ! injected (WavStep::Write) && w->writeFromFloatArrays (chans, channels, n);
+        frames += n;
+    }
+    // closes the file (the header is written then) and reads it back: false = it isn't what was written
+    bool finish (juce::String& error)
+    {
+        w.reset();
+        if (! ok) { error = "WRITING " + target.getFileName() + " FAILED (DISK FULL OR REMOVED?)"; return false; }
+        std::unique_ptr<juce::AudioFormatReader> r;
+        if (! injected (WavStep::Verify))
+            if (auto in = temp.createInputStream()) r.reset (juce::WavAudioFormat().createReaderFor (in.release(), true));
+        if (r == nullptr || (int) r->numChannels != channels || r->lengthInSamples != frames || std::abs (r->sampleRate - rate) > 0.5)
+        { error = target.getFileName() + " DIDN'T READ BACK AS WRITTEN (DISK FULL OR REMOVED?)"; return false; }
+        return true;
+    }
+    bool replace (juce::String& error)
+    {
+        if (injected (WavStep::Replace) || ! autosave_detail::replaceAtomically (temp, target))
+        { error = "COULDN'T PUT " + target.getFileName() + " IN PLACE (IN USE?)"; return false; }
+        return true;
+    }
+    ~SafeWav() { w.reset(); temp.deleteFile(); }   // (a temporary never outlives a failure; after replace() it is gone already)
+};
+// every file finished and read back first, then each put in place: on any failure the existing files are as they were
+bool commitAll (std::vector<std::unique_ptr<SafeWav>>& files, juce::String& error)
+{
+    for (auto& f : files) if (! f->finish (error)) return false;
+    for (auto& f : files) if (! f->replace (error)) return false;
+    return true;
+}
+} // namespace
+
 bool renderSongToWav (const Song& song, const PaulaOptions& options, double sampleRate,
                       const juce::File& file, juce::String& error,
                       std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory,
@@ -1650,37 +1719,25 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
         stemList.push_back (Player::kStems - 1);
     }
     else stemList.push_back (Player::kStems - 1);
-    std::vector<std::unique_ptr<juce::AudioFormatWriter>> writers;
+    // (NEW-025) each file written to its temporary and checked; the existing files are replaced only when all of them are good
+    std::vector<std::unique_ptr<SafeWav>> writers;
     juce::File folder = stems ? stemFolderFor (file) : file.getParentDirectory();
     if (stems && ! folder.createDirectory()) { error = "Couldn't make the folder " + folder.getFullPathName(); return false; }
     for (int st : stemList)
     {
-        const auto f = stems ? folder.getChildFile (stemFileName (st)) : file;
-        f.deleteFile();
-        std::unique_ptr<juce::FileOutputStream> os (f.createOutputStream());
-        if (os == nullptr) { error = "Couldn't write " + f.getFullPathName(); return false; }
-        juce::WavAudioFormat wav;
-        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), sampleRate, 2, 24, {}, 0));
-        if (w == nullptr) { error = "Couldn't create the WAV writer."; return false; }
-        os.release();
-        writers.push_back (std::move (w));
+        writers.push_back (std::make_unique<SafeWav>());
+        if (! writers.back()->open (stems ? folder.getChildFile (stemFileName (st)) : file, sampleRate, 2, 24, error)) return false;
     }
 
     // CV: a 32-bit float WAV per interface output the song uses (1.0 = the interface's full scale)
     const auto cvOuts = usedCvOutputs (song);
-    std::vector<std::unique_ptr<juce::AudioFormatWriter>> cvWriters;
+    std::vector<std::unique_ptr<SafeWav>> cvWriters;
     juce::AudioBuffer<float> cvBuf (std::max (1, (int) cvOuts.size()), block);
     for (int o : cvOuts)
     {
         const auto f = folder.getChildFile (file.getFileNameWithoutExtension() + " CV OUT " + juce::String (o) + ".wav");
-        f.deleteFile();
-        std::unique_ptr<juce::FileOutputStream> os (f.createOutputStream());
-        if (os == nullptr) { error = "Couldn't write " + f.getFullPathName(); return false; }
-        std::unique_ptr<juce::AudioFormatWriter> w (juce::WavAudioFormat().createWriterFor (os.get(), sampleRate, 1, 32, {}, 0));
-        if (w == nullptr) { error = "Couldn't create the WAV writer."; return false; }
-        os.release();
-        cvWriters.push_back (std::move (w));
-        if (cvFiles != nullptr) cvFiles->add (f.getFileName());
+        cvWriters.push_back (std::make_unique<SafeWav>());
+        if (! cvWriters.back()->open (f, sampleRate, 1, 32, error)) return false;
     }
 
     StemCollector tap (block);
@@ -1699,11 +1756,11 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
         for (size_t k = 0; k < stemList.size(); ++k)
         {
             const auto& b = stems ? tap.bufs[stemList[k]] : buf;
-            if (from < block) writers[k]->writeFromAudioSampleBuffer (b, from, block - from);
+            if (from < block) writers[k]->write (b, from, block - from);
             peak = std::max (peak, b.getMagnitude (0, block));
         }
         for (size_t k = 0; k < cvOuts.size(); ++k)
-            if (from < block) { const float* src = cvBuf.getReadPointer ((int) k) + from; cvWriters[k]->writeFromFloatArrays (&src, 1, block - from); }
+            if (from < block) { const float* src = cvBuf.getReadPointer ((int) k) + from; cvWriters[k]->write (&src, block - from); }
         return peak;
     };
 
@@ -1724,25 +1781,26 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
         tail += block;
     }
     p.stemTap = nullptr;
+    for (auto& c : cvWriters) writers.push_back (std::move (c));
+    if (! commitAll (writers, error)) return false;
+    if (cvFiles != nullptr)
+        for (int o : cvOuts) cvFiles->add (file.getFileNameWithoutExtension() + " CV OUT " + juce::String (o) + ".wav");
     return true;
 }
 bool writeInstrumentWav (const Instrument& in, const juce::File& f, juce::String& error)
 {
     if (! in.hasData()) { error = "No sample"; return false; }
-    f.deleteFile();
-    std::unique_ptr<juce::FileOutputStream> os (f.createOutputStream());
-    if (os == nullptr) { error = "Couldn't write " + f.getFullPathName(); return false; }
     const int chans = in.isStereo() ? 2 : 1;
     const double rate = juce::jlimit (1000.0, 192000.0, in.rate > 0 ? in.rate : kSampleRateAtC3);
-    std::unique_ptr<juce::AudioFormatWriter> w (juce::WavAudioFormat().createWriterFor (os.get(), rate, (unsigned) chans, 16, {}, 0));
-    if (w == nullptr) { error = "Couldn't write " + f.getFileName(); return false; }
-    os.release();
+    SafeWav out;   // (NEW-025: the existing file stays as it was if this fails)
+    if (! out.open (f, rate, chans, 16, error)) return false;
     juce::AudioBuffer<float> buf (chans, (int) in.data.size());
     for (int k = 0; k < (int) in.data.size(); ++k)
     {
         buf.setSample (0, k, in.data[(size_t) k] / 32768.0f);
         if (chans == 2) buf.setSample (1, k, in.dataR[(size_t) k] / 32768.0f);
     }
-    return w->writeFromAudioSampleBuffer (buf, 0, buf.getNumSamples());
+    out.write (buf, 0, buf.getNumSamples());
+    return out.finish (error) && out.replace (error);
 }
 } // namespace prv

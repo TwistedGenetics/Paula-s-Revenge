@@ -1,0 +1,41 @@
+Test project /home/claude/rel2build
+      Start  1: lab.smoke
+ 1/15 Test  #1: lab.smoke ........................   Passed    0.01 sec
+      Start  2: lab.calibrate
+ 2/15 Test  #2: lab.calibrate ....................   Passed    2.28 sec
+      Start  3: lab.gate
+ 3/15 Test  #3: lab.gate .........................   Passed   11.20 sec
+      Start  4: files.robustness
+ 4/15 Test  #4: files.robustness .................   Passed   35.12 sec
+      Start  5: app.processor
+ 5/15 Test  #5: app.processor ....................   Passed   49.03 sec
+      Start  6: app.new022
+ 6/15 Test  #6: app.new022 .......................   Passed    0.04 sec
+      Start  7: instruments.integration
+ 7/15 Test  #7: instruments.integration ..........   Passed    8.35 sec
+      Start  8: beta.journeys
+ 8/15 Test  #8: beta.journeys ....................   Passed   91.82 sec
+      Start  9: heritage.baseline
+ 9/15 Test  #9: heritage.baseline ................   Passed    2.92 sec
+      Start 10: engine.all
+10/15 Test #10: engine.all .......................   Passed  353.99 sec
+      Start 11: engine.helix
+11/15 Test #11: engine.helix .....................   Passed   70.27 sec
+      Start 12: engine.tg101
+12/15 Test #12: engine.tg101 .....................   Passed    0.89 sec
+      Start 13: engine.ring
+13/15 Test #13: engine.ring ......................   Passed  160.27 sec
+      Start 14: engine.studio
+14/15 Test #14: engine.studio ....................   Passed   33.91 sec
+      Start 15: engine.audit
+15/15 Test #15: engine.audit .....................   Passed    1.94 sec
+
+100% tests passed, 0 tests failed out of 15
+
+Label Time Summary:
+engine    = 541.27 sec*proc (7 tests)
+lab       =  13.49 sec*proc (3 tests)
+quick     = 373.95 sec*proc (11 tests)
+
+Total Test time (real) = 822.06 sec
+CTEST_EXIT 0

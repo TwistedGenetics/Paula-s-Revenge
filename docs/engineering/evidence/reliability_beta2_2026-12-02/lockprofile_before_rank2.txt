@@ -1,0 +1,46 @@
+7: Test command: /home/claude/rel2build/prv_processor_test "lockprofile" "3"
+7: Working Directory: /home/claude/rel2build
+7: Test timeout computed to be: 900
+7:   measured: RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock
+7:   measured:   proposed: song copied outside (the message thread is its only writer), options inside
+7:   measured: instrument replaced in place (in = Instrument {}): the old sample freed inside
+7:   measured:   proposed: the fresh instrument built outside, swapped in, the old one freed after
+7:   measured: Akai receive: in.data = received (copy, old freed) inside
+7:   measured:   proposed: copied outside, swapped in, the old freed after
+7:   measured: STRETCH off: stretch::restore (the stretched data freed by the move) inside
+7:   measured: STRETCH kept as the sample: stretch::bake (the source freed) inside
+7:   measured:   proposed: the parts to free swapped out inside, freed after
+7:   measured: replaceSong (open a song): its locked section (swap, mixer reset, effects in)
+7:   measured: undo of an instrument step (the 30 s sample swapped back)
+7:   measured: undo of a mixer step (the whole mixer swapped)
+7:   measured: updateMixerEffects after every track insert changed type
+7:   measured: a pattern cell typed (the baseline: what most edits are)
+7: 3 rounds each; ms. 'hold' = inside the lock (* = the whole call, the hold not separable here); 'audio wait' = the longest
+7: wait of the audio thread for the lock in that round (DIAGNOSTICS, measured in processBlock)
+7: section                                                                                       hold p50  hold max    wait p50    wait max  where
+7: RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock                                    19.587    87.332       19.310      87.108  PluginEditor.cpp:2613, :2751,
+7:   proposed: song copied outside (the message thread is its only writer), options inside         0.000     0.000        0.000       0.000  
+7: instrument replaced in place (in = Instrument {}): the old sample freed inside                  0.006     0.027        0.000       0.000  SynthPage.cpp:208, PluginEdit
+7:   proposed: the fresh instrument built outside, swapped in, the old one freed after             0.003     0.004        0.000       0.000  
+7: Akai receive: in.data = received (copy, old freed) inside                                       0.641     0.697        0.000       0.000  AkaiPanel.cpp:235
+7:   proposed: copied outside, swapped in, the old freed after                                     0.000     0.001        0.000       0.000  
+7: STRETCH off: stretch::restore (the stretched data freed by the move) inside                     0.005     0.052        0.000       0.000  PluginProcessor.cpp:231 (refr
+7: STRETCH kept as the sample: stretch::bake (the source freed) inside                             0.004     0.005        0.000       0.000  PluginProcessor.cpp:238 (refr
+7:   proposed: the parts to free swapped out inside, freed after                                   0.000     0.000        0.000       0.000  
+7: replaceSong (open a song): its locked section (swap, mixer reset, effects in)                  24.785*   31.560*       2.593       2.793  PluginProcessor.cpp:277
+7: undo of an instrument step (the 30 s sample swapped back)                                       1.447*    1.499*       0.000       0.000  History.cpp:168
+7: undo of a mixer step (the whole mixer swapped)                                                  0.412*    0.438*       0.000       0.000  History.cpp:179
+7: updateMixerEffects after every track insert changed type                                        0.241*    0.321*       0.000       0.000  PluginProcessor.cpp:213
+7: a pattern cell typed (the baseline: what most edits are)                                        0.001     0.001        0.000       0.000  PatternEditor.cpp (cell entry
+7: DIAGNOSTICS' long holders over the whole run (withLock > 0.5 ms, file:line, longest):
+7:   ProcessorTest.cpp:417  6x  87.33 ms
+7:   ProcessorTest.cpp:430  5x  0.95 ms
+7:   ProcessorTest.cpp:450  9x  0.62 ms
+7:   ProcessorTest.cpp:445  1x  0.59 ms
+8: Test command: /home/claude/rel2build/prv_processor_test "aud018-study" "100" "0"
+8: Working Directory: /home/claude/rel2build
+8: Test timeout computed to be: 900
+8:      round 56: replaceSong took 1.291 ms, the audio thread's recorded wait 2.105 ms
+8: aud018-study: 100 rounds, 0 busy threads, 2 CPUs
+8:   replaceSong: mean 0.861 ms; recorded audio wait >= 2.0 ms in 1 rounds (worst 2.105); wait longer than the whole replaceSong in 1
+8:   control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)

@@ -58,6 +58,9 @@ public:
     Effect* effectAt (int slot) const { return slot >= 0 && slot < kTotalSlots ? fx[slot].get() : nullptr; }
     double sampleRate() const { return sr; }
     void reset();
+    // (PR-AUD-001 rank 2) the same, except the effects in `replaced`'s slots: they are about to be swapped out by apply() for
+    // freshly prepared ones, so clearing their buffers (delay / reverb memory: milliseconds, inside the audio lock) is wasted
+    void resetExcept (const std::vector<Pending>& replaced);
 
     // Per-track stereo buffers (n <= kMaxBlock) are processed in place and mixed,
     // with `extraL/R` (preview notes) added to the master bus, into outL/outR.
