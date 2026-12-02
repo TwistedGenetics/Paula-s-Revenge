@@ -50,3 +50,16 @@ and the original retro skin. Window shots at 1280 × 800, 1920 × 1080 and 2560 
 
 **CHOPPAGE:** no CHOPPAGE file changed on `gui/mutator-polar` (`git diff --stat` lists none); its window is its own editor and is not
 drawn by any code touched here.
+
+## Beta 1.1 GUI Preview (integration `ba779fa`, 2 December 2026)
+
+| Check | Result |
+|---|---|
+| Inaccessible controls (MORPH, GRAIN under MUTATOR / POLAR at 1280×800, 1440×940) | fixed: 0 outside the page, all 13 synths, 3 sizes, skins 0 / 21 / 22 (39 / 39 each) |
+| Conditional controls (SUB BEAT, GRANULAR SAMPLE, PAD layer SAMPLE, 808 / 909 voice groups) | each reached in its state; same control set as skin 0 |
+| Retro skins 0–20, synth pages | 273 / 273 pixel-identical to `gui/mutator-polar` |
+| CHOPPAGE | 23 / 23 skins pixel-identical to Private Beta 1 |
+| ui2_test | 120 / 120 |
+
+Still not claimed: the GUI is **not complete** (mixer, remaining editors, dialogs, menus are retro-styled under the modern skins), and
+no real-screen / high-DPI look by the owner yet. Evidence: `evidence/beta-1.1_2026-12-01/gui_checks_ba779fa.txt`, `docs/gui/beta-1.1/`.

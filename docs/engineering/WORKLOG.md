@@ -444,3 +444,18 @@ replace in one rename; the old file is kept on any failure. FileTest NEW-019 inj
 - `277598e` CPU-time overruns profiled: 69 slower processor (calibration loop), 21 thread not running, 24 unexplained.
 - ctest 13 / 13 at `982a701` (`evidence/controlled_beta_2026-12-01/ctest_full.log`).
 - GUI (`gui/mutator-polar`): `942d37c` UI-4 first increment — 13 synth pages modern; 273 retro-skin shots identical; owner sheet for UI-2.
+
+## 21. Beta 1.1 GUI Preview and the Accelerated Parallel Development Programme (1–2 December 2026)
+
+- Integration branch `integration/beta-1.1-gui-preview`: `bfbdfb1` merges `gui/mutator-polar` `942d37c` into `engineering-audit`
+  `455db86` (no conflicts; the GUI branch touches no engine or file-format file).
+- `ba779fa` inaccessible controls fixed first: MORPH / GRAIN controls cut off under MUTATOR / POLAR at 1280×800 and 1440×940 (12
+  outside the page). A modern synth page that can't fit beside the side panels takes the window's width on that tab. ui4_shots
+  extended (page measured per tab, drum voice groups, conditional states); `chop_shots` + `compare_chop.py` added; `PRV_DEV_FAST`.
+- Tier 4 on `ba779fa`: ctest 14 / 14 (incl. `heritage.baseline`), ui2_test 120 / 120, ui4_shots 39 / 39 × 9, retro shots 273 / 273
+  identical, CHOPPAGE 23 / 23 identical to Beta 1, soak 10 min passed (74 wall-clock misses, 1 over in CPU time — reported).
+  CI run 46770629250 green on macOS and Windows.
+- Release branch `release/beta-1.1-gui-preview` = `ba779fa` + `6fe0f3c` (label `beta.1.1`). GOVERNANCE: the Beta 1 maintenance
+  label becomes `beta.1-fix.N` (branch `release/private-beta-1-fix`) so `beta.1.1` names this preview.
+- `release/private-beta-1` still at `a9ab385`.
+- Heritage skins: architecture planned (PARALLEL_PROGRAMME §7); blocked on the approved mockups, which did not arrive.

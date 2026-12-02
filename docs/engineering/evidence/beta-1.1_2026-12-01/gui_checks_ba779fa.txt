@@ -1,0 +1,25 @@
+Beta 1.1 GUI Preview - GUI checks on integration/beta-1.1-gui-preview ba779fa (Linux, headless, 1 Dec 2026)
+
+ui4_shots <out> <skin> <w> <h>  (13 synth pages; every parameter has one control, shown on some tab/state, inside the page,
+no overlaps; each control changes its own parameter only)
+  skin 21 MUTATOR 1280x800: 39 checks ok, 0 failed
+  skin 21 MUTATOR 1440x940: 39 checks ok, 0 failed
+  skin 21 MUTATOR 1920x1080: 39 checks ok, 0 failed
+  skin 22 POLAR   1280x800: 39 checks ok, 0 failed
+  skin 22 POLAR   1440x940: 39 checks ok, 0 failed
+  skin 22 POLAR   1920x1080: 39 checks ok, 0 failed
+  skin 0 WORKBENCH 1280x800 / 1440x940 / 1920x1080: 39 checks ok, 0 failed each
+  Before the fix (bfbdfb1 merge, same tool before its per-tab page measurement): MORPH 12 controls outside the page at
+  1280x800 and 1440x940 in skins 21 and 22 (tab 2 MORPH FILTER / FILTER 2 / ENV, tab 3); GRAIN cut off likewise.
+  Parameter -> control map (MAP lines) identical between skin 0 and skin 21 at 1440x940 (same set of controls; the
+  conditional ones - SUB BEAT rows, GRANULAR SAMPLE, PAD layer SAMPLE rows, 808/909 voice groups - are reached in their states).
+
+Retro skins (0-20), synth page shots, integration build vs gui/mutator-polar 942d37c, 1440x940:
+  identical 273 different 0
+
+CHOPPAGE (chop_shots + compare_chop.py), 1440x940, CHOPPAGE's own panel:
+  Private Beta 1 a9ab385 skins 0-20 vs integration ba779fa skins 0-22: 23 of 23 identical; reference 1200x825:8e018570faac7d2
+  (all skins in both builds give the same image)
+
+ui2_test: 120 / 120 PASSED (ui2_test_ba779fa.log)
+ctest (prv): 14 / 14 passed, including heritage.baseline (ctest_integration_ba779fa.log)

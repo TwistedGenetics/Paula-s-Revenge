@@ -22,6 +22,14 @@ This is the canonical status page for the instruction *Engineering Integration a
 - **B-1 (repository visibility): no longer a blocker.** The owner decided on 1 December 2026 that the repository stays public for this
   stage ([GOVERNANCE.md](GOVERNANCE.md)); the exposure stays a documented commercial consideration.
 
+## 0b. Current: Beta 1.1 GUI Preview (Accelerated Parallel Development Programme, 1–2 December 2026)
+
+- Candidate `release/beta-1.1-gui-preview` (`ba779fa` + label `6fe0f3c`, `1.01.0-beta.1.1`): Beta 1's reliability work, the MUTATOR /
+  POLAR main windows and modern synth pages, heritage protection, per-build autosave. Release notes, evidence, known issues and tag
+  command: [BETA_1_1_GUI_PREVIEW.md](BETA_1_1_GUI_PREVIEW.md). Waiting for ChatGPT's review, then the owner.
+- Programme plan, schedule, testing tiers, build measurements, Heritage architecture: [PARALLEL_PROGRAMME.md](PARALLEL_PROGRAMME.md).
+- Heritage skins blocked on the mockups (not received).
+
 ## 0a. Current programme: Controlled Beta Programme (instruction of 1 December 2026, evening)
 
 - Private Beta 1 (`release/private-beta-1` @ `a9ab385`) is the owner's frozen reference build ([GOVERNANCE.md](GOVERNANCE.md)).

@@ -1,0 +1,17 @@
+minute 1: 22501 blocks, 6 deadline misses (0 over on CPU time), p99 467 us, max 4482 us (CPU max 1169), max lock wait 0.00 ms, rss 90.9 MB, autosaves 1 (0 failed), 1197 edits
+minute 2: 22504 blocks, 13 deadline misses (0 over on CPU time), p99 481 us, max 11628 us (CPU max 1848), max lock wait 1.50 ms, rss 95.2 MB, autosaves 3 (0 failed), 2394 edits
+minute 3: 22499 blocks, 9 deadline misses (0 over on CPU time), p99 485 us, max 5899 us (CPU max 2475), max lock wait 0.00 ms, rss 95.5 MB, autosaves 5 (0 failed), 3591 edits
+minute 4: 22495 blocks, 5 deadline misses (0 over on CPU time), p99 491 us, max 3416 us (CPU max 1213), max lock wait 0.00 ms, rss 95.9 MB, autosaves 7 (0 failed), 4788 edits
+minute 5: 22499 blocks, 5 deadline misses (0 over on CPU time), p99 459 us, max 9933 us (CPU max 1362), max lock wait 0.00 ms, rss 96.2 MB, autosaves 9 (0 failed), 5985 edits
+minute 6: 22504 blocks, 3 deadline misses (0 over on CPU time), p99 460 us, max 5856 us (CPU max 1088), max lock wait 0.00 ms, rss 97.0 MB, autosaves 11 (0 failed), 7182 edits
+minute 7: 22511 blocks, 9 deadline misses (0 over on CPU time), p99 455 us, max 5071 us (CPU max 1260), max lock wait 0.00 ms, rss 97.4 MB, autosaves 13 (0 failed), 8380 edits
+minute 8: 22497 blocks, 8 deadline misses (1 over on CPU time), p99 414 us, max 4734 us (CPU max 2708), max lock wait 0.00 ms, rss 97.7 MB, autosaves 15 (0 failed), 9577 edits
+minute 9: 22498 blocks, 8 deadline misses (0 over on CPU time), p99 428 us, max 13648 us (CPU max 1483), max lock wait 0.00 ms, rss 98.8 MB, autosaves 17 (0 failed), 10774 edits
+minute 10: 22488 blocks, 8 deadline misses (0 over on CPU time), p99 421 us, max 5022 us (CPU max 1078), max lock wait 0.00 ms, rss 99.1 MB, autosaves 19 (0 failed), 11970 edits
+blocks over budget in CPU time: 1 (soak_slow_blocks.txt)
+MIDI: 0 events a block in; plug-in instrument queues dropped 0 events (PR-AUD-009 queues)
+(harness timing record: 3.4 MB, excluded from the growth figure)
+
+soak 10 min: 225006 blocks, 11970 edits, 19 autosaves (0 failed), non-finite 0, rss 64.2 MB at start, 90.9 after 1 min, max 99.1 (growth 4.8 MB)
+SOAK PASSED
+SOAK_EXIT 0

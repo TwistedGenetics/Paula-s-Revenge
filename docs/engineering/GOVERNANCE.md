@@ -46,10 +46,25 @@ restating these rules.
 Rules:
 - No commit is added to `release/private-beta-1`, and its history is never rewritten or force-pushed.
 - An emergency correction for Beta 1 (feedback P0) is built as a **separately identified maintenance build**: branch
-  `release/private-beta-1.1` from `a9ab385`, label `beta.1.1`, only the correction and its test, its own CI run, hashes and notes.
+  `release/private-beta-1-fix` from `a9ab385`, label `beta.1-fix.1` (then `.2`, …), only the correction and its test, its own CI run,
+  hashes and notes. (Renamed 1 Dec 2026: the name `beta.1.1` now belongs to the Beta 1.1 GUI Preview, below; no maintenance build had
+  been made under the old name.)
   It never replaces the Beta 1 packages, and needs the reviewer's and the owner's approval before it is given to the owner.
 - Features and experimental DSP never enter a maintenance build.
 - Check: `git rev-parse origin/release/private-beta-1` must print `a9ab385…`.
+
+## Beta 1.1 GUI Preview
+
+| Item | Value |
+|---|---|
+| Version / label | 1.01.0-beta.1.1 (label `beta.1.1`; autosaves in `Autosave/beta.1.1`, apart from Beta 1's) |
+| Integration branch | `integration/beta-1.1-gui-preview`: `engineering-audit` + `gui/mutator-polar` + the Beta 1.1 corrections |
+| Release branch | `release/beta-1.1-gui-preview`: the integration commit + one commit setting the label (as Beta 1) |
+| Contents | Beta 1's reliability corrections and the later reviewed ones; the MUTATOR / POLAR main windows and modern synth pages; heritage DSP protection and its baseline test; version-specific autosave |
+| Not in it | Heritage skins (MUTATOR HERITAGE / POLAR HERITAGE), held DSP changes, unapproved features |
+| Acceptance | ChatGPT's independent review, then the owner's approval. It does not replace Beta 1, which stays the reference baseline. |
+
+Release notes, evidence and known issues: [BETA_1_1_GUI_PREVIEW.md](BETA_1_1_GUI_PREVIEW.md).
 
 ## Workstreams
 

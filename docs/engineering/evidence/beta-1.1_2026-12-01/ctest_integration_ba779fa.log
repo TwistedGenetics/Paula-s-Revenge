@@ -1,0 +1,40 @@
+Internal ctest changing into directory: /home/claude/intsnap/build/prv
+Test project /home/claude/intsnap/build/prv
+      Start  1: lab.smoke
+ 1/14 Test  #1: lab.smoke ........................   Passed    0.00 sec
+      Start  2: lab.calibrate
+ 2/14 Test  #2: lab.calibrate ....................   Passed    1.73 sec
+      Start  3: lab.gate
+ 3/14 Test  #3: lab.gate .........................   Passed    8.79 sec
+      Start  4: files.robustness
+ 4/14 Test  #4: files.robustness .................   Passed   27.05 sec
+      Start  5: app.processor
+ 5/14 Test  #5: app.processor ....................   Passed   40.05 sec
+      Start  6: instruments.integration
+ 6/14 Test  #6: instruments.integration ..........   Passed    6.37 sec
+      Start  7: beta.journeys
+ 7/14 Test  #7: beta.journeys ....................   Passed   70.16 sec
+      Start  8: heritage.baseline
+ 8/14 Test  #8: heritage.baseline ................   Passed    1.85 sec
+      Start  9: engine.all
+ 9/14 Test  #9: engine.all .......................   Passed  268.50 sec
+      Start 10: engine.helix
+10/14 Test #10: engine.helix .....................   Passed   55.45 sec
+      Start 11: engine.tg101
+11/14 Test #11: engine.tg101 .....................   Passed    0.61 sec
+      Start 12: engine.ring
+12/14 Test #12: engine.ring ......................   Passed  125.19 sec
+      Start 13: engine.studio
+13/14 Test #13: engine.studio ....................   Passed   26.98 sec
+      Start 14: engine.audit
+14/14 Test #14: engine.audit .....................   Passed    1.58 sec
+
+100% tests passed, 0 tests failed out of 14
+
+Label Time Summary:
+engine    = 413.98 sec*proc (6 tests)
+lab       =  10.52 sec*proc (3 tests)
+quick     = 293.92 sec*proc (10 tests)
+
+Total Test time (real) = 634.32 sec
+CTEST_EXIT 0
