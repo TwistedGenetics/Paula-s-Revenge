@@ -459,3 +459,10 @@ replace in one rename; the old file is kept on any failure. FileTest NEW-019 inj
   label becomes `beta.1-fix.N` (branch `release/private-beta-1-fix`) so `beta.1.1` names this preview.
 - `release/private-beta-1` still at `a9ab385`.
 - Heritage skins: architecture planned (PARALLEL_PROGRAMME §7); blocked on the approved mockups, which did not arrive.
+
+## 22. Beta 2 checkpoint 1 (2 December 2026)
+
+- Start `912c97e`. `reliability/beta-2` `0c8cba8`: NEW-022 corrected (ctest `app.new022`), PR-AUD-001 rank 1 narrowed (render / bounce /
+  resample copy the song outside the lock, PR-SW-005 rule). `gui/beta-2` `eb25c0e`: tooltips on every synth control (modern and
+  heritage skins only). Integration `573869b`: ctest 15 / 15, heritage 152 / 152 unchanged, ui2 120 / 120, ui4 52 / 52 × 5 skins,
+  CHOPPAGE 25 / 25, CI 46798863739 green. Record: BETA_2_CHECKPOINT_1.md.

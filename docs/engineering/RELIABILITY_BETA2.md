@@ -97,7 +97,7 @@ swap-only or rare. PR-AUD-001 stays **Open**: the shared lock is unchanged, and 
   all three, 0 leftovers, all of `files.robustness` passes (`new023_after.txt`). The existing NEW-011 / -012 fault tests (label kept
   when the song itself can't go in) still pass.
 
-### NEW-022 (proposed) — UNDO of BACK TO A SAMPLE / CLEAR INSTRUMENT brings a plug-in instrument back with stale settings — **not corrected (not this workstream's files)**
+### NEW-022 (proposed) — UNDO of BACK TO A SAMPLE / CLEAR INSTRUMENT brings a plug-in instrument back with stale settings — **corrected by the integration authority (`0c8cba8`): see the end of this section**
 - **Severity:** M (the user's tweaks in the plug-in's window since the last capture are lost on undo; bounded by the autosave interval,
   as each autosave captures). Proposed P2.
 - **Where:** `History::capture` (`Source/History.cpp:26`) copies the instrument's `pluginState` as stored in the song; only some callers
@@ -140,6 +140,9 @@ load-sensitive timing check (not relaxed, not hidden); it is the integration aut
 ## 6. Not done, and why
 - The real-time soak (`prv_soak_test`): not run, by instruction (needs a quiet machine).
 - NEW-022 and the PR-AUD-001 narrowings: in `History.cpp` / `PluginEditor.cpp` / `Source/ui/**`, outside this workstream's files.
+  Later done by the integration authority (`0c8cba8`): NEW-022 corrected; PR-AUD-001 **rank 1 only** (RENDER WAV / BOUNCE / RESAMPLE
+  copy the song outside the lock, under the PR-SW-005 rule Save and the autosave already use). Ranks 2-4 still proposed only.
+  PR-AUD-001 stays OUTSTANDING.
 - NEW-024: heritage playback; owner decision.
 - `register_data.py` not edited: the three entries are proposed above, to avoid two workstreams editing the register at once.
 - Lock-hold figures on macOS / Windows (other allocators): not measurable here; `prv_processor_test lockprofile` runs anywhere.
