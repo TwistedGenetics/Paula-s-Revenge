@@ -1,4 +1,5 @@
 // Paula's Revenge - black & white bevelled widgets
+#include "heritage/Heritage.h"
 #include "Widgets.h"
 #include "modern/ModernTheme.h"
 
@@ -40,14 +41,18 @@ juce::String Theme::skinName (SkinId id)
         case SkinId::DarkIII:      return "DARK III";
         case SkinId::Mutator:      return "MUTATOR";
         case SkinId::Polar:        return "POLAR";
+        case SkinId::MutatorHeritage: return "MUTATOR HERITAGE";
+        case SkinId::PolarHeritage:   return "POLAR HERITAGE";
         default:                   return {};
     }
 }
 
 void Theme::setSkin (bool dark) { setSkinId (dark ? SkinId::Dark : SkinId::Workbench); }
 
-void Theme::setSkinId (SkinId id)
+void Theme::setSkinId (SkinId shownId)
 {
+    // (Beta 2) the HERITAGE skins are their host's window exactly: build the host, then mark the presentation
+    const SkinId id = hostOf (shownId);
     Skin k;
     k.id = id;
     k.dark = skinIsDark ((int) id);
@@ -330,6 +335,9 @@ void Theme::setSkinId (SkinId id)
         }
     }
     for (int i = 8; i < 16; ++i) k.track[i] = k.track[i - 8];   // (tracks 9-16: the same colours as 1-8)
+    k.id = shownId;
+    k.host = id;
+    k.presentation = presentationOf (shownId);
     skin = k;
     PixelFont::smooth = k.smoothType;
     PixelFont::sans = k.sans;
@@ -959,6 +967,14 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
         else modern::paint::key (g, b, t, text, getToggleState(), kind, st, th);
         return;
     }
+    if (! decorate && Theme::panelSkinFor (*this) != nullptr)
+        if (const auto* her = heritage::materialOn (*this))
+        {
+            // (Beta 2) HERITAGE: a key on the synth's panel - moulded, its LED lit when it's on
+            heritage::paint::State st; st.enabled = isEnabled(); st.hover = over; st.pressed = down; st.focus = hasKeyboardFocus (false);
+            heritage::paint::key (g, getLocalBounds().toFloat().reduced (1.0f), getButtonText(), getToggleState() || down, st, *her, Theme::px);
+            return;
+        }
     auto r = getLocalBounds().toFloat().reduced (1.0f);
     const bool on = getToggleState() || down;
     const auto& P = Theme::palFor (*this);
@@ -1299,6 +1315,20 @@ void PixSlider::paint (juce::Graphics& g)
                                  isEnabled() ? T.text : T.disabledText, juce::Justification::centred, T.letterSpacing);
         return;
     }
+    if (fader && heritage::materialOn (*this) != nullptr && Theme::panelSkinFor (*this) != nullptr)
+    {
+        // (Beta 2) HERITAGE: the synth's own slider, drawn in its materials; the name under it in the panel's type
+        const auto& M = *heritage::materialOn (*this);
+        auto r = getLocalBounds().toFloat();
+        const auto lines = knobLines (label, r.getWidth(), px);
+        auto names = r.removeFromBottom (px * 9.5f * (float) lines.size());
+        heritage::paint::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
+        st.focus = hasKeyboardFocus (false);
+        heritage::paint::fader (g, r, value, capFace, capHi, pointer, modLo >= 0.0f ? modNow : -1.0f, st, M, px);
+        for (const auto& line : lines)
+            heritage::paint::legendText (g, line, names.removeFromTop (px * 9.5f), isEnabled() ? M.ink : M.quiet, px * 8.4f);
+        return;
+    }
     if (fader)
     {
         // a fader (v1.01 II): its slot, a printed scale either side (0, 5, 10 numbered), the cap; the name under it
@@ -1377,6 +1407,23 @@ void PixSlider::paint (juce::Graphics& g)
         auto r = getLocalBounds().toFloat();
         const auto& P = Theme::palFor (*this);
         const auto* ps = Theme::panelSkinFor (*this);
+        if (ps != nullptr)
+            if (const auto* her = heritage::materialOn (*this))
+            {
+                // (Beta 2) HERITAGE: the synth's own knob in its materials; the value in the display face, the name in the
+                // panel's type, both larger than before - in the same rows, so layout, hit areas and dragging are unchanged
+                const float d = std::min (r.getWidth() - px, px * dialPx);
+                const juce::Rectangle<float> dial (r.getCentreX() - d * 0.5f, r.getY() + px * 0.5f, d, d);
+                heritage::paint::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
+                st.focus = hasKeyboardFocus (false);
+                heritage::paint::knob (g, dial, value, steps, capFace, capHi, pointer, modLo, modLo >= 0.0f ? modHi : -1.0f,
+                                       modLo >= 0.0f ? modNow : -1.0f, st, *her, px);
+                auto below = r.withTrimmedTop (d + px * 1.5f);
+                if (showValue) heritage::paint::valueText (g, format (value), below.removeFromTop (px * 9), isEnabled() ? her->print : her->quiet, px * 7.2f);
+                for (const auto& line : knobLines (label, r.getWidth(), px))
+                    heritage::paint::legendText (g, line, below.removeFromTop (px * 9.5f), isEnabled() ? her->ink : her->quiet, px * 8.6f);
+                return;
+            }
         if (ps == nullptr && Theme::skin.custom())
         {
             // MUTATOR's lit encoder (a clear cap glowing colour A with the value, grip ridges, the value arc, no pointer)
@@ -1784,6 +1831,29 @@ void LeverSwitch::paint (juce::Graphics& g)
         }
         modern::paint::text (g, T.caps (name), { 0.0f, px + lh * (float) options.size() + px, (float) getWidth(), px * 9.5f },
                              T.label (px * 7.0f), T.text, juce::Justification::centred, T.letterSpacing);
+        return;
+    }
+    if (const auto* her = Theme::panelSkinFor (*this) != nullptr ? heritage::materialOn (*this) : nullptr)
+    {
+        // (Beta 2) HERITAGE: the toggle in its bushing, its settings printed beside it (the one chosen lit), the name under
+        const float lh = lineH();
+        const int n = std::max (1, options.size());
+        const float x0 = (getWidth() - (float) preferredWidth (px)) * 0.5f + px;
+        const juce::Rectangle<float> slot (x0, px, px * 6, lh * (float) n);
+        heritage::paint::State st; st.enabled = isEnabled(); st.hover = isMouseOver(); st.focus = hasKeyboardFocus (false);
+        heritage::paint::lever (g, slot, n, selected, st, *her, px);
+        for (int k = 0; k < options.size(); ++k)
+        {
+            const juce::Rectangle<float> row (slot.getRight() + px * 2, slot.getY() + lh * (float) k, (float) getWidth() - slot.getRight() - px * 2, lh);
+            if (k == selected)
+            {
+                g.setColour (her->led.withAlpha (0.9f));
+                g.fillEllipse (row.getX(), row.getCentreY() - px, px * 2, px * 2);
+            }
+            heritage::paint::legendText (g, options[k], row.withTrimmedLeft (px * 3), k == selected ? her->ink : her->quiet, px * 8.2f,
+                                         juce::Justification::centredLeft);
+        }
+        heritage::paint::legendText (g, name, { 0.0f, slot.getBottom() + px, (float) getWidth(), px * 9.5f }, her->ink, px * 8.6f);
         return;
     }
     const auto& P = Theme::palFor (*this);

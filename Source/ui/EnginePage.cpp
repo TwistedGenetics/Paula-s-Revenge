@@ -7,6 +7,7 @@
 #include "ChoiceBox.h"
 #include "SynthPresets.h"
 #include "modern/ModernTheme.h"
+#include "heritage/Heritage.h"
 
 namespace prv::ui
 {
@@ -48,6 +49,10 @@ EnginePage::EnginePage (PaulaProcessor& p) : proc (p)
     closeBtn.onClick = [this] { if (onClose) onClose(); };
     presetsBtn.onClick = [this] { showPresets(); };
     for (auto* c : { &playBtn, &optionsBtn, &closeBtn, &presetsBtn }) addAndMakeVisible (c);
+    // (Beta 2) the page's own keys - play, options, presets, close, the tabs - are the host's under HERITAGE
+    for (auto* c : std::initializer_list<juce::Component*> { &playBtn, &optionsBtn, &closeBtn, &presetsBtn, &pageBtn[0], &pageBtn[1], &pageBtn[2],
+                                                             &drumHalf[0], &drumHalf[1], &drumHalf[2] })
+        c->getProperties().set ("prvHost", true);
     for (int h = 0; h < 3; ++h)
     {
         drumHalf[h].setClickingTogglesState (false);
@@ -614,8 +619,13 @@ void EnginePage::build()
     const auto oldKey = shownKey;
     shownKey = inst().pluginKey;
     look = lookFor (shownKey);
+    // (Beta 2) HERITAGE: the 808 is its original dark machine (the charcoal panel's palette: light legends)
+    if (Theme::skin.heritage() && shownKey == kDrum808Key) look = Theme::PanelLook::DrumWood;
+    builtPresentation = (int) Theme::skin.presentation;
     Theme::markPanelLook (*this, look);
+    heritage::markInstrument (*this, shownKey);
     getProperties().set ("prvModern", true);   // (UI-4: drawn the modern way when the skin is MUTATOR or POLAR, else as before)
+    getProperties().set ("prvInstrument", true);   // (Beta 2: under MUTATOR / POLAR HERITAGE the synth's own hardware panel)
     const auto& ps = builtinParams (shownKey);
     for (int i = 0; i < (int) ps.size(); ++i)
     {
@@ -734,6 +744,7 @@ void EnginePage::build()
                 b->setClickingTogglesState (false);
                 b->onClick = [this, t] { showPage (10 + t); };
                 addAndMakeVisible (*b);
+                b->getProperties().set ("prvHost", true);
                 genTabs.push_back (std::move (b));
             }
             boxes.push_back ({ sec.fromFirstOccurrenceOf (">", false, false), {}, {}, 10 + t, sec });
@@ -831,6 +842,32 @@ void EnginePage::build()
                         juce::ignoreUnused (a);
                         return;
                     }
+                    if (const auto* her = heritage::materialOn (*p))
+                    {
+                        // (Beta 2) HERITAGE: the machine's own pads - a moulded key in its group's colour, its LED, its name
+                        const float px2 = Theme::px;
+                        const int groups = std::max (1, (int) drumPads.size());
+                        const auto grp = her->section[juce::jlimit (0, 3, voice * 4 / groups)];
+                        const bool lit = padDown[(size_t) voice];
+                        auto f = p->getLocalBounds().toFloat().reduced (px2 * 0.6f);
+                        g.setColour (juce::Colours::black.withAlpha (0.4f));
+                        g.fillRoundedRectangle (f.translated (0, px2 * 0.8f), px2 * 1.4f);
+                        const auto face = shownKey == kDrum909Key ? juce::Colour (0xfff1eee6) : grp;
+                        g.setGradientFill (juce::ColourGradient (face.brighter (lit ? 0.35f : 0.15f), 0, f.getY(), face.darker (p->isDown() ? 0.45f : 0.2f), 0, f.getBottom(), false));
+                        g.fillRoundedRectangle (f, px2 * 1.4f);
+                        g.setColour (juce::Colours::white.withAlpha (0.25f));
+                        g.fillRect (f.reduced (px2 * 1.2f, 0).withHeight (std::max (1.0f, px2 * 0.4f)).translated (0, px2 * 0.6f));
+                        g.setColour (juce::Colours::black.withAlpha (0.8f));
+                        g.drawRoundedRectangle (f, px2 * 1.4f, std::max (1.0f, px2 * 0.45f));
+                        const juce::Rectangle<float> led (f.getCentreX() - px2 * 1.6f, f.getY() + px2 * 1.6f, px2 * 3.2f, px2 * 3.2f);
+                        if (lit) { g.setColour (her->led.withAlpha (0.4f)); g.fillEllipse (led.expanded (px2 * 1.5f)); }
+                        g.setColour (lit ? her->led : juce::Colour (0xff3a1410));
+                        g.fillEllipse (led);
+                        heritage::paint::legendText (g, padName, f.withTrimmedTop (px2 * 5.5f), face.getPerceivedBrightness() > 0.6f ? juce::Colour (0xff141414) : juce::Colours::white,
+                                                     std::min (px2 * 9.0f, f.getHeight() * 0.42f));
+                        juce::ignoreUnused (a);
+                        return;
+                    }
                     const auto* sk = Theme::panelSkin (look);
                     const float px2 = Theme::px;
                     const int groups = std::max (1, (int) drumPads.size());
@@ -916,7 +953,7 @@ void EnginePage::sync()
 void EnginePage::refresh()
 {
     if (browsingTone >= 0 && (shownInstrument != proc.editorState.instrument || inst().pluginKey != shownKey)) { browsingTone = -1; browseBefore = nullptr; closeRomBrowser (true); }
-    if (inst().pluginKey != shownKey || rows.empty()) { build(); shownInstrument = proc.editorState.instrument; sync(); resized(); }
+    if (inst().pluginKey != shownKey || rows.empty() || builtPresentation != (int) Theme::skin.presentation) { build(); shownInstrument = proc.editorState.instrument; sync(); resized(); }
     shownInstrument = proc.editorState.instrument;
     sync();
 }
@@ -1823,7 +1860,18 @@ void EnginePage::paint (juce::Graphics& g)
     const float px = Theme::px;
     g.fillAll (pal.panel);
     const auto* ps = Theme::panelSkin (look);
-    if (ps != nullptr)
+    // (Beta 2) HERITAGE: the same panel, its parts drawn by heritage:: in the synth's own materials, sitting in the host
+    const auto* her = ps != nullptr ? heritage::materialOn (*this) : nullptr;
+    if (her != nullptr)
+    {
+        g.fillAll (Theme::lightPalette().paper);
+        for (const auto side : { juce::Rectangle<int> (0, 0, faceArea.getX(), getHeight()), juce::Rectangle<int> (faceArea.getRight(), 0, getWidth() - faceArea.getRight(), getHeight()) })
+            heritage::paint::trim (g, side.toFloat(), side.getX() == 0, *her, px);
+        heritage::paint::face (g, faceArea.toFloat(), *her, px);
+        if (! titleArea.isEmpty() && model.isEmpty())
+            heritage::paint::display (g, titleArea.reduced (0, px * 0.5f), *her, px);
+    }
+    else if (ps != nullptr)
     {
         // a vintage panel: its face (brushed metal: fine lines across it), then the cheeks or the rack ears
         g.setGradientFill (juce::ColourGradient (ps->face, 0, (float) faceArea.getY(), ps->face2, 0, (float) faceArea.getBottom(), false));
@@ -1896,7 +1944,16 @@ void EnginePage::paint (juce::Graphics& g)
                             : inst().pluginKey == kDrum909Key ? " - TR-909 DRUM MACHINE" : "";
     const juce::String num = hex2 (proc.editorState.instrument + 1);
     const auto titleIn = ps != nullptr ? titleArea.reduced (px * 3, 0) : titleArea;
-    if (ps != nullptr && model.isNotEmpty() && ! titleArea.isEmpty())
+    if (her != nullptr && model.isNotEmpty() && ! titleArea.isEmpty())
+        heritage::paint::titleBar (g, titleArea, model, tagline, num + " " + name, *her, px);
+    else if (her != nullptr && ! titleArea.isEmpty())
+    {
+        auto in = titleArea.reduced (px * 3, px * 0.8f);
+        for (const auto& t : { "INSTRUMENT " + num + ": " + name + what, "INSTRUMENT " + num + ": " + name, num + " " + name, name })
+            if (juce::GlyphArrangement::getStringWidth (heritage::value (in.getHeight() * 0.8f), t) <= in.getWidth())
+            { heritage::paint::valueText (g, t, in, her->lcdInk, in.getHeight() * 0.8f); break; }
+    }
+    else if (ps != nullptr && model.isNotEmpty() && ! titleArea.isEmpty())
     {
         // (v1.01 II) the panel's name, big, and its line under it; the instrument in a small display beside them
         auto ta = titleArea;
@@ -1944,6 +2001,23 @@ void EnginePage::paint (juce::Graphics& g)
         if (ps == nullptr) { Theme::panelBox (g, b.area, head, pal); continue; }
         const int k = (int) (&b - boxes.data()) - (boxes.front().display ? 1 : 0);
         const auto col = ps->stripe[(k % 5 + 5) % 5];
+        if (her != nullptr)
+        {
+            if (drumLayout() && b.title != "OUTPUT")
+            {
+                // a drum voice's name plate in its group's colour (the original machine's four colours)
+                const auto grp = her->section[juce::jlimit (0, 3, k * 4 / std::max (1, (int) drumPads.size()))];
+                auto plate = b.area.withHeight (px * 11).reduced (px * 0.6f, 0);
+                g.setGradientFill (juce::ColourGradient (grp.brighter (0.08f), 0, plate.getY(), grp.darker (0.12f), 0, plate.getBottom(), false));
+                g.fillRoundedRectangle (plate, px * 0.8f);
+                heritage::paint::legendText (g, head, plate.reduced (px, 0), grp.getPerceivedBrightness() > 0.6f ? juce::Colour (0xff15130f) : juce::Colours::white, px * 8.6f);
+                g.setColour (her->ink.withAlpha (0.14f));
+                g.fillRect (b.area.getRight() + px * 0.2f, b.area.getY(), std::max (1.0f, px * 0.5f), b.area.getHeight());
+                continue;
+            }
+            heritage::paint::section (g, b.area, head, her->section[(k % 5 + 5) % 5], *her, px);
+            continue;
+        }
         const float th = px * 11;
         if (drumLayout() && b.title != "OUTPUT")
         {
@@ -2018,7 +2092,15 @@ void EnginePage::paint (juce::Graphics& g)
         const float title = px * 11;
         auto in = waveArea.reduced (px * 4).withTrimmedTop (title);
         juce::Colour waveInk = pal.ink.withAlpha (0.75f), lineInk = pal.pressed, footInk = pal.ink;
-        if (ps != nullptr)
+        if (her != nullptr)
+        {
+            auto bez = waveArea.reduced (px);
+            heritage::paint::display (g, bez.expanded (px * 1.2f), *her, px);
+            heritage::paint::legendText (g, head, bez.reduced (px * 3, 0).withHeight (title), her->lcdInk, px * 8.0f, juce::Justification::centredLeft);
+            in = bez.reduced (px * 2).withTrimmedTop (title);
+            waveInk = her->lcdInk.withAlpha (0.85f); lineInk = her->lcdInk; footInk = her->lcdInk;
+        }
+        else if (ps != nullptr)
         {
             // (a hardware panel: in its display - the sound in the display's own colours)
             PixelFont::PanelType type;
@@ -2120,13 +2202,16 @@ void EnginePage::paintDisplay (juce::Graphics& g, juce::Rectangle<float> area)
                                   { 0xffa8c27c, 0xff1b2a10, 0xff90a866 }, { 0xff041218, 0xff4fe8ff, 0xff0d3442 } };
     const auto L = looks[juce::jlimit (0, 3, kind)];
     const bool modernPage = prv::ui::modern::appliesTo (*this);   // (UI-4: the design system's screen and colours)
+    const auto* her = heritage::materialOn (*this);                // (Beta 2: the synth's own display, in its glass)
     const auto& T = prv::ui::modern::live();
-    const juce::Colour bg (modernPage ? T.screen : juce::Colour (L.bg)), fg (modernPage ? T.accent : juce::Colour (L.fg)),
-                       grid (modernPage ? T.grid : juce::Colour (L.grid));
-    const bool glass = modernPage || kind != 2;
+    const juce::Colour bg (modernPage ? T.screen : her != nullptr ? her->lcd : juce::Colour (L.bg)),
+                       fg (modernPage ? T.accent : her != nullptr ? her->lcdInk : juce::Colour (L.fg)),
+                       grid (modernPage ? T.grid : her != nullptr ? her->lcdInk.withAlpha (0.13f) : juce::Colour (L.grid));
+    const bool glass = modernPage || (her != nullptr ? ! her->lcdGlow.isTransparent() : kind != 2);
     // the bezel, the glass
     auto r = area.reduced (px);
     if (modernPage) prv::ui::modern::paint::well (g, r.expanded (px * 1.2f), T, true);
+    else if (her != nullptr) heritage::paint::display (g, r.expanded (px * 1.2f), *her, px);
     else
     {
         g.setColour (juce::Colour (0xff0b0b0b));

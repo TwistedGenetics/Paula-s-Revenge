@@ -276,6 +276,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/modern/ModernControls.cpp
     Source/ui/modern/ModernGallery.cpp
     Source/ui/modern/ModernMainPreview.cpp
+    Source/ui/heritage/Heritage.cpp
     Source/ui/PatternEditor.cpp
     Source/ui/Panels.cpp
     Source/ui/LanePads.cpp

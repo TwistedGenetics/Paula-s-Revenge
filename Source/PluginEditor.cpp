@@ -752,6 +752,8 @@ void PaulaEditor::refreshAll()
         resized();   // (SHOW ALL: the song grew past the sidebar)
     // (WORKBENCH and DARK: the button says DARK, off or on; the long names short; the rest by name)
     skinBtn.setButtonText (st.skin == 2 ? "KS 1.3" : st.skin == 3 ? "HI CON" : st.skin <= 1 ? "DARK"
+                           : st.skin == (int) prv::ui::Theme::SkinId::MutatorHeritage ? juce::String ("M HERITAGE")
+                           : st.skin == (int) prv::ui::Theme::SkinId::PolarHeritage ? juce::String ("P HERITAGE")
                            : prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) juce::jlimit (0, prv::ui::Theme::kSkins - 1, st.skin)));
     specBtn.setToggleState (st.showSpectrum, juce::dontSendNotification);
     autoBtn.setToggleState (st.showAutomation, juce::dontSendNotification);

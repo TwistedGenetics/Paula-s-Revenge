@@ -1,0 +1,25 @@
+skins 0-22 synth pages vs Beta 1.1 integration: identical 299 different 0 []
+ui4_shots skin 0 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 1 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 10 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 11 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 12 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 13 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 14 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 15 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 16 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 17 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 18 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 19 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 2 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 20 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 21 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 22 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 3 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 4 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 5 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 6 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 7 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 8 1440x940: 39 checks ok, 0 failed
+ui4_shots skin 9 1440x940: 39 checks ok, 0 failed
+DONE

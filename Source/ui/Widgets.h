@@ -36,9 +36,20 @@ struct Theme
     // colour B cyan, Montserrat) and POLAR (v1.01: gunmetal plates, embossed keys, sunken wells, a cyan glow, Barlow caps)
     enum class SkinId { Workbench = 0, Dark, Kickstart, HighContrast, Glass, Modern, Studio, Neon, Hardware, Prism,
                         BlueWave, Paper, Violet, Ember, Forest, Prism2, Aurora, Boombox, DarkII, GlassII, DarkIII,
-                        Mutator, Polar, Count };   // (append only: the number is saved)
+                        Mutator, Polar,
+                        MutatorHeritage, PolarHeritage,   // (Beta 2: MUTATOR's / POLAR's window with each synth's own hardware panel)
+                        Count };   // (append only: the number is saved)
     static constexpr int kSkins = (int) SkinId::Count;
     static juce::String skinName (SkinId);
+    // (Beta 2) a skin is two choices: the HOST (the window, panels, pattern, mixer, editors) and the INSTRUMENT PRESENTATION
+    // (how a built-in synth's page is drawn). MUTATOR HERITAGE = MUTATOR's host + HERITAGE instruments; POLAR HERITAGE likewise.
+    enum class Presentation { Vintage = 0, Modern, Heritage };   // VINTAGE: the retro skins' synth panels, as they always were
+    static SkinId hostOf (SkinId id) { return id == SkinId::MutatorHeritage ? SkinId::Mutator : id == SkinId::PolarHeritage ? SkinId::Polar : id; }
+    static Presentation presentationOf (SkinId id)
+    {
+        return (id == SkinId::MutatorHeritage || id == SkinId::PolarHeritage) ? Presentation::Heritage
+             : (id == SkinId::Mutator || id == SkinId::Polar) ? Presentation::Modern : Presentation::Vintage;
+    }
     static bool skinIsDark (int id) { return id != (int) SkinId::Workbench && id != (int) SkinId::Modern && id != (int) SkinId::Paper; }
     // how raised and sunken things are drawn: Amiga bevels, glass (a gloss on top, a soft inner shadow), or flat (thin borders)
     enum class Style { Bevel, Glass, Flat };
@@ -70,7 +81,10 @@ struct Theme
         bool angledRail = false;   // POLAR: the bottom view bar's keys are angled tabs
         bool edgeGlow = false;     // POLAR: a glowing cyan line down the pattern's left edge
         juce::Colour amber, slot, bezel, accentB, disabledInk, well, wellTop;
-        bool custom() const { return knobStyle != 0; }   // (MUTATOR or POLAR)
+        bool custom() const { return knobStyle != 0; }   // (MUTATOR or POLAR host: also the two HERITAGE skins)
+        SkinId host = SkinId::Workbench;                  // (Beta 2) the host this skin's window is drawn as
+        Presentation presentation = Presentation::Vintage;
+        bool heritage() const { return presentation == Presentation::Heritage; }
     };
     static Skin skin;
     static void setSkin (bool dark);         // WORKBENCH or DARK

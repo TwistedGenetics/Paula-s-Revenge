@@ -140,6 +140,7 @@ private:
   public:
     void showPage (int);
     void resizedInner();
+    int builtPresentation = -1;   // (Beta 2: the skin's instrument presentation the page was built for)
     bool fitsPage() const { return lastFit; }   // (UI-4: did the last layout fit - the editor widens the page if not)
     std::function<void()> onFitChanged;          // (UI-4: a tab or a synth that fits differently - the editor lays out again)
     int  pageNow() const { return pageShown; }
