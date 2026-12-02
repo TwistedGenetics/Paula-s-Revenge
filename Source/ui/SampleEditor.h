@@ -153,6 +153,7 @@ private:
     juce::Rectangle<float> slicerInfoArea, slicerHelpArea;
     juce::Rectangle<float> loopHandle (int which) const;   // 1 start, 2 end (top of the waveform)
     juce::Rectangle<float> playHandle (int which) const;   // START / END: at the middle of the waveform
+    float tagHeight (float wanted) const;   // (Beta 2: tags fitted to a short wave under MUTATOR / POLAR)
     void askValue (const juce::String& title, const juce::String& prompt, double def, std::function<void (double)> then);
     juce::Rectangle<float> sliceHandle (int index) const;  // numbered tab at the bottom
     void syncLoopControls();
