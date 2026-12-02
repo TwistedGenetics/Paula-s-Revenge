@@ -134,6 +134,24 @@ int main (int argc, char** argv)
         std::printf ("     %s: %d parameters, %d with no control on the page (by its design: %s)\n", sy.name, (int) ps.size(), missing, none.toRawUTF8());
         check (hidden == 0, tag + ": every control can be shown on some tab (" + juce::String (hidden) + " never shown)");
         check (outside == 0, tag + ": controls inside the page (" + juce::String (outside) + " outside)");
+        // (Beta 2, workstream A) every control has a tooltip naming its parameter; shown only under MUTATOR / POLAR / HERITAGE
+        int untipped = 0;
+        for (int i = 0; i < (int) ps.size(); ++i)
+            if (auto* c = page.controlFor (i))
+                if (! c->getProperties()["prvTip"].toString().startsWith (juce::String (ps[(size_t) i].name).trim())) ++untipped;
+        check (untipped == 0 && prv::ui::TipWindow::active() == (skin >= 21),
+               tag + ": every control has its tooltip (" + juce::String (untipped) + " without), tooltips " + (prv::ui::TipWindow::active() ? "on" : "off") + " in this skin");
+        if (std::getenv ("UI4_TIP") != nullptr)   // (evidence: the first control's tooltip, drawn as the tooltip window draws it)
+            if (auto* c = page.controlFor (0))
+            {
+                prv::ui::TipLook look;
+                const auto tip = c->getProperties()["prvTip"].toString();
+                const auto b = look.getTooltipBounds (tip, { 0, 0 }, { 0, 0, 2000, 1000 });
+                juce::Image im (juce::Image::ARGB, b.getWidth(), b.getHeight(), true);
+                { juce::Graphics g (im); look.drawTooltip (g, tip, b.getWidth(), b.getHeight()); }
+                auto f = out.getChildFile (juce::String ("tip_") + sy.name + ".png"); f.deleteFile();
+                juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (im, os);
+            }
         // mapping: set each parameter through the page's own edit path and read it back; no other parameter moves
         int wrong = 0;
         const auto before = prv::readBuiltinState (proc->song.instruments[(size_t) st.instrument]);

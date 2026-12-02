@@ -19,6 +19,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/ParamsPage.h"
 #include "ui/SynthPage.h"
 #include "ui/EnginePage.h"
+#include "ui/Tooltips.h"
 #include "ui/MidiOutPage.h"
 #include "ui/ChoiceBox.h"
 #include "ui/HelpPage.h"
@@ -241,6 +242,7 @@ private:
     struct ModernRects { juce::Rectangle<float> title, songBox, cpu, sepText, sepVal, volText, volVal, patternPlate; } mr;
     std::vector<PixButton*> fileOverflow, viewOverflow;   // (the keys that went into MORE at this width)
     bool engineWide = false, inEngineWideCheck = false;   // (UI-4: a synth page that needs the window's width)
+    prv::ui::TipWindow tips { this };   // (Beta 2: tooltips under the modern / heritage skins only)
     bool modernUi = false;                                // (the last layout was the modern one)
     int cpuShown = -1;                                    // (the CPU figure as drawn: repaint when it changes)
     juce::String songShown;                               // (the song's name and unsaved dot as drawn)
