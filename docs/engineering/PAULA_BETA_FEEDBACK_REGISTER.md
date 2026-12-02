@@ -19,11 +19,24 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 
 ## Summary
 
-*No feedback has been received yet.* (Initialised 1 December 2026; no entries are invented.)
+| Kind | Status | Items |
+|---|---|---|
+| PB | Awaiting independent verification | 1 |
+| **All** | | **1** |
 
 ## Bugs (PB)
 
-None yet.
+| ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PB-001 | 2026-12-02 | (As relayed by the independent reviewer in 'Independent review checkpoint 1 response', item 8 - the owner's own wording was not passed on to engineering:) "Investigate the newly reported offline WAV export issue, where failed writes could be incorrectly reported as successful. Preserve existing output files when exports fail." | RENDER WAV, its stems and CV files, and sample export ignored the WAV writer's results, never checked the header written on close, and deleted the target before writing. On a full disk the render returned success with no error and the earlier file of that name was replaced by a cut-short one. | unknown (reported after 1.01.0-beta.1.1; the code is the same in Beta 1 and Beta 1.1) / unknown | Offline render / WAV export (Source/SongFile.cpp) | Major | P1 | NEW-025 | Private Beta 2 | Awaiting independent verification | 8a6829e (reliability/beta-2; in integration/beta-2 from f8381a6) | ctest files.robustness - FileTest NEW-025 (every step forced to fail for render, stems and sample export; the real full disk with PRV_FULL_DIR) | Pending | Pending |
+
+### PB-001
+
+- **Reproduction:** FileTest NEW-025 with PRV_FULL_DIR set to a 1 MB filesystem holding an earlier MIX.wav: render a song longer than the disk holds.
+- **Expected:** The render reports that it failed; the earlier file stays as it was.
+- **Actual:** Before the correction: 'render returned TRUE', no error, MIX.wav changed (evidence/reliability_beta2_2026-12-02/new025_before.txt).
+- **Notes:** Present in Private Beta 1 and Beta 1.1 (not corrected there: both are frozen). Workaround in those builds: check a render's length after exporting to a nearly full or removable disk, and render to a new file name.
+- **History:** 2026-12-02 Reported (Through the independent review (checkpoint 1 response, item 8).); 2026-12-02 Reproduced (On a real full disk; registered as NEW-025.); 2026-12-02 Correction implemented (8a6829e.); 2026-12-02 Automated validation complete (ctest 15/15 at integration f8381a6; CI 46880450188 green on macOS and Windows.); 2026-12-02 Awaiting independent verification (Submitted with Beta 2 checkpoint 2.)
 
 ## Feature requests (PF)
 

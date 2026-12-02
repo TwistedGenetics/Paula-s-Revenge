@@ -16,17 +16,112 @@
     "Paula Performance": "PP"
   },
   "fields": [
-    "id", "date_reported", "owner_description", "technical_description", "category", "app_version", "os", "component",
-    "reproduction", "expected", "actual", "severity", "release_priority", "related_finding", "target_release", "status",
-    "corrective_commit", "regression_test", "independent_verification", "owner_confirmation", "notes", "history"
+    "id",
+    "date_reported",
+    "owner_description",
+    "technical_description",
+    "category",
+    "app_version",
+    "os",
+    "component",
+    "reproduction",
+    "expected",
+    "actual",
+    "severity",
+    "release_priority",
+    "related_finding",
+    "target_release",
+    "status",
+    "corrective_commit",
+    "regression_test",
+    "independent_verification",
+    "owner_confirmation",
+    "notes",
+    "history"
   ],
   "statuses": [
-    "Reported", "Triaged", "Reproduction pending", "Reproduced", "Approved for implementation", "In development",
-    "Correction implemented", "Automated validation complete", "Awaiting independent verification", "Awaiting owner confirmation",
-    "Closed", "Duplicate", "Deferred", "Not reproducible", "Blocked", "Rejected with justification"
+    "Reported",
+    "Triaged",
+    "Reproduction pending",
+    "Reproduced",
+    "Approved for implementation",
+    "In development",
+    "Correction implemented",
+    "Automated validation complete",
+    "Awaiting independent verification",
+    "Awaiting owner confirmation",
+    "Closed",
+    "Duplicate",
+    "Deferred",
+    "Not reproducible",
+    "Blocked",
+    "Rejected with justification"
   ],
-  "release_priorities": ["P0", "P1", "P2", "P3", "unknown"],
-  "severities": ["Critical", "Major", "Normal", "Minor", "unknown"],
+  "release_priorities": [
+    "P0",
+    "P1",
+    "P2",
+    "P3",
+    "unknown"
+  ],
+  "severities": [
+    "Critical",
+    "Major",
+    "Normal",
+    "Minor",
+    "unknown"
+  ],
   "unknown": "unknown",
-  "items": []
+  "items": [
+    {
+      "id": "PB-001",
+      "date_reported": "2026-12-02",
+      "owner_description": "(As relayed by the independent reviewer in 'Independent review checkpoint 1 response', item 8 - the owner's own wording was not passed on to engineering:) \"Investigate the newly reported offline WAV export issue, where failed writes could be incorrectly reported as successful. Preserve existing output files when exports fail.\"",
+      "technical_description": "RENDER WAV, its stems and CV files, and sample export ignored the WAV writer's results, never checked the header written on close, and deleted the target before writing. On a full disk the render returned success with no error and the earlier file of that name was replaced by a cut-short one.",
+      "category": "Bug",
+      "app_version": "unknown (reported after 1.01.0-beta.1.1; the code is the same in Beta 1 and Beta 1.1)",
+      "os": "unknown",
+      "component": "Offline render / WAV export (Source/SongFile.cpp)",
+      "reproduction": "FileTest NEW-025 with PRV_FULL_DIR set to a 1 MB filesystem holding an earlier MIX.wav: render a song longer than the disk holds.",
+      "expected": "The render reports that it failed; the earlier file stays as it was.",
+      "actual": "Before the correction: 'render returned TRUE', no error, MIX.wav changed (evidence/reliability_beta2_2026-12-02/new025_before.txt).",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "NEW-025",
+      "target_release": "Private Beta 2",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "8a6829e (reliability/beta-2; in integration/beta-2 from f8381a6)",
+      "regression_test": "ctest files.robustness - FileTest NEW-025 (every step forced to fail for render, stems and sample export; the real full disk with PRV_FULL_DIR)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Present in Private Beta 1 and Beta 1.1 (not corrected there: both are frozen). Workaround in those builds: check a render's length after exporting to a nearly full or removable disk, and render to a new file name.",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "status": "Reported",
+          "note": "Through the independent review (checkpoint 1 response, item 8)."
+        },
+        {
+          "date": "2026-12-02",
+          "status": "Reproduced",
+          "note": "On a real full disk; registered as NEW-025."
+        },
+        {
+          "date": "2026-12-02",
+          "status": "Correction implemented",
+          "note": "8a6829e."
+        },
+        {
+          "date": "2026-12-02",
+          "status": "Automated validation complete",
+          "note": "ctest 15/15 at integration f8381a6; CI 46880450188 green on macOS and Windows."
+        },
+        {
+          "date": "2026-12-02",
+          "status": "Awaiting independent verification",
+          "note": "Submitted with Beta 2 checkpoint 2."
+        }
+      ]
+    }
+  ]
 }
