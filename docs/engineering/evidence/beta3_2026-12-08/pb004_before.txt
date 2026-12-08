@@ -1,0 +1,8 @@
+pattern edit (Block)                       playing after the edit 1, after UNDO 1, after REDO 1, 200 blocks later 1
+sequence edit (Structure)                  playing after the edit 1, after UNDO 0, after REDO 0, 200 blocks later 0
+new block (Structure)                      playing after the edit 1, after UNDO 0, after REDO 0, 200 blocks later 0
+remove the playing position (Structure)    playing after the edit 1, after UNDO 0, after REDO 0, 200 blocks later 0
+instrument edit                            playing after the edit 1, after UNDO 1, after REDO 1, 200 blocks later 1
+mixer edit                                 playing after the edit 1, after UNDO 1, after REDO 1, 200 blocks later 1
+song settings                              playing after the edit 1, after UNDO 1, after REDO 1, 200 blocks later 1
+PB-004 REPRODUCED in 3 of 7 kinds of step

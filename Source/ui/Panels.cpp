@@ -600,7 +600,11 @@ bool SequencePanel::keyPressed (const juce::KeyPress& k)
         if (ch == 'a') { ops.select (0, (int) proc.song.sequence.size() - 1); changed(); return true; }
         if (ch == 'r') { nameBlockAt (proc.editorState.seqPos); return true; }   // (v0.79) Cmd+R: BLOCK NAME...
     }
-    if (! m.isAnyModifierKeyDown() && (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)) { ops.remove(); return true; }
+    // (PB-002) Cmd+Backspace / Cmd+Delete removes the position(s); a plain Delete or Backspace used to, so a note deleted
+    // after a click in this list took a position out of the song instead. It now goes to the page being edited.
+    const bool del = code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey;
+    if (del && m.isCommandDown() && ! m.isShiftDown() && ! m.isAltDown()) { ops.remove(); return true; }
+    if (del && ! m.isAnyModifierKeyDown()) { if (returnFocus) returnFocus(); if (keyToPage) keyToPage (k); return true; }
     // anything else (notes, space, undo ...) goes on to the pattern, which gets the keyboard back
     if (returnFocus) returnFocus();
     return false;
@@ -1304,7 +1308,7 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
     {
         st.instrument = r;
         proc.jamInstrument = r;
-        grabKeyboardFocus();   // (Delete clears it, up / down move)
+        if (returnFocus) returnFocus(); else grabKeyboardFocus();   // (PB-002: the keyboard stays with the page being edited)
         if (e.mods.isPopupMenu()) { changed(); showInstrumentMenu (r); return; }
         if (e.mods.isAltDown()) proc.withLock ([&] { proc.player.jamNoteOn (37, r); });
         changed();
@@ -1358,9 +1362,10 @@ bool InstrumentPanel::keyPressed (const juce::KeyPress& k)
     auto& st = proc.editorState;
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
-        const auto& in = proc.song.instruments[(size_t) st.instrument];
-        if (! in.hasData() && ! in.isPlugin() && in.name.empty()) { status ("INSTRUMENT IS EMPTY ALREADY"); return true; }
-        clearInstrument();
+        // (PB-002) Delete here used to clear the whole instrument - after a click in this list, a note deleted in the pattern
+        // took the instrument's sample and settings instead. The key now goes to the page being edited; CLEAR is the right-click's.
+        if (returnFocus) returnFocus();
+        if (keyToPage) keyToPage (k);
         return true;
     }
     if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey)

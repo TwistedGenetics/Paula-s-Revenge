@@ -1,0 +1,8 @@
+FAIL  Delete with the instrument list focused: the instrument keeps its sample
+FAIL  Delete with the instrument list focused: the note under the pattern's cursor is cleared
+FAIL  Backspace with the instrument list focused: the instrument keeps its sample
+FAIL  Delete with the position list focused: the song keeps its 3 positions
+FAIL  Delete with the position list focused: the note under the pattern's cursor is cleared
+ok    Cmd+Backspace with the position list focused: removes the position (the deliberate way)
+ok    ... and UNDO brings it back
+PB-002 REPRODUCED (5 checks)

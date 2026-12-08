@@ -397,6 +397,12 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             case View::Pattern:    pattern.grabKeyboardFocus(); break;
         }
     };
+    // (PB-002) the side lists never keep Delete, and the instrument list never keeps the keyboard
+    instruments.returnFocus = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
+    sequence.keyToPage = instruments.keyToPage = [this] (const juce::KeyPress& k)
+    {
+        if (proc.editorState.view == View::Pattern) pattern.keyPressed (k);
+    };
     arrange.onClose = [this] { setView (View::Pattern); };
     arrange.onChanged = [this] { sequence.refresh(); blockPanel.refresh(); };
     arrange.onStatus = [this] (const juce::String& m) { setStatus (m); };

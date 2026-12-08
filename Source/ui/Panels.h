@@ -120,6 +120,9 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     SeqEditor& editor() { return ops; }
     std::function<void()> returnFocus;   // hand the keyboard back (to the pattern)
+    // (PB-002) a plain Delete / Backspace pressed here belongs to the page being edited, not to the song's positions: it is
+    // handed on with the keyboard. (Removing positions: DEL, the right-click, Cmd+X, or Cmd+Backspace.)
+    std::function<void (const juce::KeyPress&)> keyToPage;
 
 private:
     PaulaProcessor& proc;
@@ -221,6 +224,10 @@ public:
     void showLayerTrackMenu (int r, int from);
     void setLayer (int r, int from, int track);   // from -1: off
     InstrumentPanel (PaulaProcessor&, std::function<void()> changed, std::function<void (const juce::String&)> status);
+    // (PB-002) choosing an instrument doesn't take the keyboard: notes, arrows and Delete stay with the page being edited.
+    // Delete never clears an instrument (CLEAR is the right-click's).
+    std::function<void()> returnFocus;
+    std::function<void (const juce::KeyPress&)> keyToPage;
     void refresh();
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -237,7 +244,7 @@ public:
     std::function<void()> openLoadMenu;   // (v0.79) LOAD: what kind of instrument - a sample, a built-in synth, a plug-in...
 
     std::function<void()> openEqFx;    // EQ/FX: the instrument's own EQ and effects
-    bool keyPressed (const juce::KeyPress&) override;   // Delete / Backspace: clear the instrument; up / down: the next one
+    bool keyPressed (const juce::KeyPress&) override;   // up / down: the next instrument; Delete / Backspace go to the page (PB-002)
     void clearInstrument();            // (the right-click's CLEAR, the Delete key; tests)
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back
     bool saveInstrument (int instrument, const juce::String& name);   // (the name prompt's answer; tests)

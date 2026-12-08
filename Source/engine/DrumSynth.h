@@ -96,6 +96,7 @@ private:
     BuiltinStateCache stateCache;   // (NEW-001)
     EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<Voice, drums::kSlots> v;
+    std::array<Voice, drums::kSlots> tail;   // (PB-005 / PB-006) a ringing drum hit again: its old ring, fading out under the new hit
     double fs = 48000.0 * kOs, outSr = 48000.0;
     static constexpr int kChunk = 128;
     std::array<float, kChunk * kOs> hiL {}, hiR {};

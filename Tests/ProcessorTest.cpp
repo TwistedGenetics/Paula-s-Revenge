@@ -4,6 +4,7 @@
 // Exit status 1 on any failure.
 #include <JuceHeader.h>
 #include "../Source/PluginProcessor.h"
+#include "../Source/PluginEditor.h"
 #include "../Source/PluginHost.h"
 #include "../Source/RadioHost.h"
 #include "../Source/SongFile.h"
@@ -547,9 +548,94 @@ static int aud018Study (int rounds, int hogs)
     return 0;
 }
 
+// `prv_processor_test defect-pb-004` (PB-004: UNDO unexpectedly stops playback): with the song playing, each kind of undo
+// step is made, undone and redone; playback must carry on and the song must be as it was. Exit 1 while the defect is there.
+static int defectPb004()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    proc->withLock ([&] { auto& s = proc->song; s.blocks.assign (3, prv::Block {}); for (auto& b : s.blocks) b.lines = 64; s.sequence = { 0, 1, 2, 1 }; });
+    auto run = [&] (int blocks) { juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi; for (int i = 0; i < blocks; ++i) { buf.clear(); proc->processBlock (buf, midi); } };
+    struct Step { const char* name; std::function<void()> make; };
+    const Step steps[] = {
+        { "pattern edit (Block)",       [&] { proc->history.block (0, "NOTE"); proc->withLock ([&] { proc->song.blocks[0].at (0, 0).note = 25; }); } },
+        { "sequence edit (Structure)",  [&] { proc->history.structure ("ARRANGE"); proc->withLock ([&] { proc->song.sequence.push_back (2); }); } },
+        { "new block (Structure)",      [&] { proc->history.structure ("NEW BLOCK"); proc->withLock ([&] { proc->song.blocks.push_back (prv::Block {}); }); } },
+        { "remove the playing position (Structure)", [&] { proc->history.structure ("DELETE"); proc->withLock ([&] { proc->song.sequence = { 0 }; }); } },
+        { "instrument edit",            [&] { proc->history.instrument (1, "VOLUME"); proc->withLock ([&] { proc->song.instruments[1].volume = 32; }); } },
+        { "mixer edit",                 [&] { proc->history.mixer ("FADER"); proc->withLock ([&] { proc->song.mixer.ch[0].volumeDb = -6.0f; }); } },
+        { "song settings",              [&] { proc->history.settings ("TEMPO"); proc->withLock ([&] { proc->song.tempo = 150; }); } } };
+    int bad = 0;
+    for (const auto& st : steps)
+    {
+        proc->history.clear();
+        proc->player.playSong (2, 0);
+        run (40);
+        st.make();
+        run (10);
+        const bool afterEdit = proc->player.isPlaying();
+        proc->history.undo(); run (10);
+        const bool afterUndo = proc->player.isPlaying();
+        proc->history.redo(); run (10);
+        const bool afterRedo = proc->player.isPlaying();
+        proc->history.undo(); run (200);   // (and on through the song: positions stay valid)
+        const bool later = proc->player.isPlaying();
+        std::printf ("%-42s playing after the edit %d, after UNDO %d, after REDO %d, 200 blocks later %d\n", st.name, afterEdit, afterUndo, afterRedo, later);
+        bad += (afterEdit && afterUndo && afterRedo && later) ? 0 : 1;
+        proc->player.stop();
+    }
+    std::printf (bad == 0 ? "PB-004 not reproduced: playback carries on through every kind of UNDO / REDO\n" : "PB-004 REPRODUCED in %d of 7 kinds of step\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
+// `prv_processor_test defect-pb-002` (PB-002: wrong keyboard focus and deletion targeting): Delete or Backspace pressed
+// while a side list has the keyboard (after a click on an instrument, or on a song position) must clear what is under the
+// pattern's cursor - never the instrument, never a position of the song. Exit 1 while the defect is there.
+static int defectPb002()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    proc->withLock ([&] { auto& s = proc->song; s.blocks.assign (2, prv::Block {}); s.sequence = { 0, 1, 0 };
+                          auto& in = s.instruments[0]; in.name = "KICK"; in.data.assign (4000, 1000); in.volume = 64;
+                          s.blocks[0].at (0, 0) = prv::Cell { 25, 1, 0, 0, 0, 0 }; });
+    auto ed = std::unique_ptr<PaulaEditor> (dynamic_cast<PaulaEditor*> (proc->createEditor()));
+    ed->setSize (1440, 940);
+    auto& st = proc->editorState;
+    st.view = PaulaProcessor::EditorState::View::Pattern; st.block = 0; st.seqPos = 0; st.line = 0; st.track = 0; st.instrument = 0; st.editMode = true;
+    ed->refreshAll();
+    using K = juce::KeyPress;
+    int bad = 0;
+    auto report = [&] (const char* what, bool ok) { std::printf ("%s  %s\n", ok ? "ok  " : "FAIL", what); bad += ok ? 0 : 1; };
+    // the instrument list has the keyboard (it was clicked); Delete is pressed to clear the note under the cursor
+    ed->getInstruments().keyPressed (K (K::deleteKey));
+    report ("Delete with the instrument list focused: the instrument keeps its sample", proc->song.instruments[0].hasData());
+    report ("Delete with the instrument list focused: the note under the pattern's cursor is cleared", proc->song.blocks[0].at (0, 0).note == 0);
+    proc->withLock ([&] { proc->song.blocks[0].at (0, 0) = prv::Cell { 25, 1, 0, 0, 0, 0 }; });
+    st.line = 0; st.track = 0;
+    ed->getInstruments().keyPressed (K (K::backspaceKey));
+    report ("Backspace with the instrument list focused: the instrument keeps its sample", proc->song.instruments[0].hasData());
+    // the song's position list has the keyboard
+    proc->withLock ([&] { proc->song.blocks[0].at (0, 0) = prv::Cell { 25, 1, 0, 0, 0, 0 }; });
+    st.line = 0; st.track = 0; st.seqPos = 0; st.block = 0;
+    ed->getSequence().keyPressed (K (K::deleteKey));
+    report ("Delete with the position list focused: the song keeps its 3 positions", proc->song.sequence.size() == 3);
+    report ("Delete with the position list focused: the note under the pattern's cursor is cleared", proc->song.blocks[0].at (0, 0).note == 0);
+    ed->getSequence().keyPressed (K (K::backspaceKey, juce::ModifierKeys::commandModifier, 0));
+    report ("Cmd+Backspace with the position list focused: removes the position (the deliberate way)", proc->song.sequence.size() == 2);
+    proc->history.undo();
+    report ("... and UNDO brings it back", proc->song.sequence.size() == 3);
+    ed.reset();
+    std::printf (bad == 0 ? "PB-002 not reproduced\n" : "PB-002 REPRODUCED (%d checks)\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
+    if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();
+    if (argc > 1 && std::string (argv[1]) == "defect-pb-002") return defectPb002();
     if (argc > 1 && std::string (argv[1]) == "aud018-study") return aud018Study (argc > 2 ? std::max (1, std::atoi (argv[2])) : 200, argc > 3 ? std::atoi (argv[3]) : 0);
     if (argc > 1 && std::string (argv[1]) == "lockprofile") return lockProfile (argc > 2 ? std::max (1, std::atoi (argv[2])) : 7);
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // (a crash still shows how far it got)

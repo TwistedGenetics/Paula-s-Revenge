@@ -166,7 +166,8 @@ void History::apply (Entry& e)
                 std::swap (song.sections, e.structure->sections);
                 std::swap (song.chords, e.structure->chords);
                 std::swap (song.chordsLegacy, e.structure->chordsLegacy);
-                if (proc.player.isPlaying()) proc.player.stop();
+                // (PB-004) playback carries on, as it does through the same edit made forwards: the player puts its
+                // position back inside the song at its next tick (Player::doTick). It used to be stopped here.
             });
             st.seqPos = juce::jlimit (0, (int) song.sequence.size() - 1, e.seqPos);
             st.block = song.safeBlock (e.blockSel);

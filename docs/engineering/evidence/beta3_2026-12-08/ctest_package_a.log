@@ -1,0 +1,45 @@
+Test project /home/claude/rel2build
+      Start  1: lab.smoke
+ 1/17 Test  #1: lab.smoke ........................   Passed    0.01 sec
+      Start  2: lab.calibrate
+ 2/17 Test  #2: lab.calibrate ....................   Passed    2.24 sec
+      Start  3: lab.gate
+ 3/17 Test  #3: lab.gate .........................   Passed   10.74 sec
+      Start  4: files.robustness
+ 4/17 Test  #4: files.robustness .................   Passed   34.11 sec
+      Start  5: app.processor
+ 5/17 Test  #5: app.processor ....................   Passed   47.88 sec
+      Start  6: app.pb004
+ 6/17 Test  #6: app.pb004 ........................   Passed    0.13 sec
+      Start  7: app.new022
+ 7/17 Test  #7: app.new022 .......................   Passed    0.05 sec
+      Start  8: instruments.integration
+ 8/17 Test  #8: instruments.integration ..........   Passed    7.75 sec
+      Start  9: beta.journeys
+ 9/17 Test  #9: beta.journeys ....................   Passed   85.41 sec
+      Start 10: drums.rehit
+10/17 Test #10: drums.rehit ......................   Passed    3.20 sec
+      Start 11: heritage.baseline
+11/17 Test #11: heritage.baseline ................   Passed    3.29 sec
+      Start 12: engine.all
+12/17 Test #12: engine.all .......................   Passed  344.15 sec
+      Start 13: engine.helix
+13/17 Test #13: engine.helix .....................   Passed   62.38 sec
+      Start 14: engine.tg101
+14/17 Test #14: engine.tg101 .....................   Passed    0.75 sec
+      Start 15: engine.ring
+15/17 Test #15: engine.ring ......................   Passed  142.70 sec
+      Start 16: engine.studio
+16/17 Test #16: engine.studio ....................   Passed   31.51 sec
+      Start 17: engine.audit
+17/17 Test #17: engine.audit .....................   Passed    1.83 sec
+
+100% tests passed, 0 tests failed out of 17
+
+Label Time Summary:
+engine    = 525.96 sec*proc (9 tests)
+lab       =  12.98 sec*proc (3 tests)
+quick     = 346.30 sec*proc (13 tests)
+
+Total Test time (real) = 778.12 sec
+CTEST_EXIT 0

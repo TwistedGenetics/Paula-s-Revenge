@@ -21,8 +21,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 
 | Kind | Status | Items |
 |---|---|---|
-| PB | Awaiting independent verification | 1 |
-| PB | Reproduction pending | 5 |
+| PB | Awaiting independent verification | 5 |
+| PB | Reproduction pending | 1 |
 | PF | Triaged | 16 |
 | PG | Triaged | 12 |
 | **All** | | **34** |
@@ -32,11 +32,11 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | PB-001 | 2026-12-02 | (As relayed by the independent reviewer in 'Independent review checkpoint 1 response', item 8 - the owner's own wording was not passed on to engineering:) "Investigate the newly reported offline WAV export issue, where failed writes could be incorrectly reported as successful. Preserve existing output files when exports fail." | RENDER WAV, its stems and CV files, and sample export ignored the WAV writer's results, never checked the header written on close, and deleted the target before writing. On a full disk the render returned success with no error and the earlier file of that name was replaced by a cut-short one. | unknown (reported after 1.01.0-beta.1.1; the code is the same in Beta 1 and Beta 1.1) / unknown | Offline render / WAV export (Source/SongFile.cpp) | Major | P1 | NEW-025 | Private Beta 2 | Awaiting independent verification | 8a6829e (reliability/beta-2; in integration/beta-2 from f8381a6) | ctest files.robustness - FileTest NEW-025 (every step forced to fail for render, stems and sample export; the real full disk with PRV_FULL_DIR) | Pending | Pending |
-| PB-002 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Incorrect keyboard focus and deletion targeting. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | Keyboard focus: PluginEditor key routing, PatternEditor, side panels (Panels.cpp), ArrangePage | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
+| PB-002 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Incorrect keyboard focus and deletion targeting. | A click on an instrument, or on a position of the song, moved the keyboard to that side list without any sign of it. Delete or Backspace pressed next - meant for the note under the pattern's cursor - cleared the whole instrument (sample and settings), or removed the position from the song. Correction: choosing an instrument no longer takes the keyboard; a plain Delete / Backspace in either list goes to the pattern; removing positions stays on DEL, the right-click, Cmd+X and Cmd+Backspace; clearing an instrument stays on the right-click's CLEAR. | unknown (reported after 1.01.0-beta.2) / unknown | Keyboard focus: PluginEditor key routing, PatternEditor, side panels (Panels.cpp), ArrangePage | Major | P1 | unknown | Beta 3 (proposed; scope under review) | Awaiting independent verification | see b3/a-reliability (commit recorded in BETA_3_CHECKPOINT_1.md) | ctest app.pb002 | Pending | Pending |
 | PB-003 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Missing sequencer track-view functionality in modern skins, linked to PF-008. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | PatternEditor track pages / BIG VIEW; EditorModern.cpp button row | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
-| PB-004 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Undo operations unexpectedly stopping playback. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | History.cpp apply / PluginEditor undo-redo; Player | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
-| PB-005 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 808 synthesiser. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | Source/engine/DrumSynth.cpp (808 voices) | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
-| PB-006 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 909 synthesiser. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | Source/engine/DrumSynth.cpp (909 voices) | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
+| PB-004 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Undo operations unexpectedly stopping playback. | UNDO / REDO of any arrangement-level step (a song position added, moved or removed, a new or cloned block, sections, recorded automation, multi-block edits) stopped playback on purpose in History::apply; the same edits made forwards do not. Correction: playback carries on; the player already puts its position back inside the song at its next tick, as it does for forward edits. | unknown (reported after 1.01.0-beta.2) / unknown | History.cpp apply / PluginEditor undo-redo; Player | Normal | P1 | unknown | Beta 3 (proposed; scope under review) | Awaiting independent verification | see b3/a-reliability (commit recorded in BETA_3_CHECKPOINT_1.md) | ctest app.pb004 | Pending | Pending |
+| PB-005 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 808 synthesiser. | The 808's ringing drums (kick, toms, rim shot) hit again while still sounding: the envelope jumped back to full with the wave carrying on mid-cycle - a step several times the drum's own attack (kick 0.208 of full scale against its own 0.024; toms about 20 times). A single hit was clean. Correction: the old ring fades out in 3 ms under the new hit, which starts exactly as a first hit does. A drum hit once is bit-for-bit unchanged; hats, cymbals, snare, clap, cowbell and clave are untouched. | unknown (reported after 1.01.0-beta.2) / unknown | Source/engine/DrumSynth.cpp (808 voices) | Normal | P1 | unknown | Beta 3 (proposed; scope under review) | Awaiting independent verification | see b3/a-reliability (commit recorded in BETA_3_CHECKPOINT_1.md) | ctest drums.rehit (and the single-hit hash in its output: unchanged) | Pending | Pending |
+| PB-006 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 909 synthesiser. | As PB-005, for the 909 (toms and rim shot measured; the kick treated the same way): same cause, same correction. | unknown (reported after 1.01.0-beta.2) / unknown | Source/engine/DrumSynth.cpp (909 voices) | Normal | P1 | unknown | Beta 3 (proposed; scope under review) | Awaiting independent verification | see b3/a-reliability (commit recorded in BETA_3_CHECKPOINT_1.md) | ctest drums.rehit (and the single-hit hash in its output: unchanged) | Pending | Pending |
 
 ### PB-001
 
@@ -48,11 +48,11 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 
 ### PB-002
 
-- **Reproduction:** Not reproduced yet.
-- **Expected:** unknown
-- **Actual:** unknown
-- **Notes:** Work package A. Which views, which key and what was deleted are not stated: needed to reproduce. Related open decision from Beta 2: keyboard focus traversal of the main window.
-- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+- **Reproduction:** prv_processor_test defect-pb-002 (ctest app.pb002): before, 5 of 7 checks fail (docs/engineering/evidence/beta3_2026-12-08/pb002_before.txt).
+- **Expected:** Delete clears what is under the pattern's cursor.
+- **Actual:** The instrument was cleared / the song position removed (both could be undone).
+- **Notes:** Work package A. Which views, which key and what was deleted are not stated: needed to reproduce. Related open decision from Beta 2: keyboard focus traversal of the main window. Reproduced from the code and a test; whether this is everything the owner saw is for the owner to confirm (the original description was not passed on). No project corruption: both wrong deletions were undo steps.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.); 2026-12-08 Reproduced (prv_processor_test defect-pb-002 (ctest app.pb002): before, 5 of 7 checks fail (docs/engineering/evidence/beta3_2026-12-08/pb002_before.txt).); 2026-12-08 Correction implemented (b3/a-reliability.); 2026-12-08 Automated validation complete (ctest 17/17 (heritage 152/152 unchanged) on the package branch.); 2026-12-08 Awaiting independent verification (Not verified; not confirmed by the owner.)
 
 ### PB-003
 
@@ -64,27 +64,27 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 
 ### PB-004
 
-- **Reproduction:** Not reproduced yet.
-- **Expected:** unknown
-- **Actual:** unknown
+- **Reproduction:** prv_processor_test defect-pb-004 (ctest app.pb004): before, 3 of 7 kinds of step stop playback (docs/engineering/evidence/beta3_2026-12-08/pb004_before.txt).
+- **Expected:** Playback carries on through UNDO / REDO.
+- **Actual:** Playback stopped.
 - **Notes:** Work package A. Which kind of undo step (pattern, instrument, mixer, song-wide) is not stated.
-- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.); 2026-12-08 Reproduced (prv_processor_test defect-pb-004 (ctest app.pb004): before, 3 of 7 kinds of step stop playback (docs/engineering/evidence/beta3_2026-12-08/pb004_before.txt).); 2026-12-08 Correction implemented (b3/a-reliability.); 2026-12-08 Automated validation complete (ctest 17/17 (heritage 152/152 unchanged) on the package branch.); 2026-12-08 Awaiting independent verification (Not verified; not confirmed by the owner.)
 
 ### PB-005
 
-- **Reproduction:** Not reproduced yet.
-- **Expected:** unknown
-- **Actual:** unknown
-- **Notes:** Work package A. Character DSP: any change needs measurement first and explicit acceptance (HERITAGE_DSP_POLICY; handover section 2: preserve the intended attack, no indiscriminate smoothing). Which voices, at note start / retrigger / end, and at what buffer size are not stated.
-- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+- **Reproduction:** prv_drum_click_test (ctest drums.rehit): before, 9 ringing drums across both machines click on a re-hit (docs/engineering/evidence/beta3_2026-12-08/drums_rehit_before.txt); listening files in docs/engineering/evidence/beta3_2026-12-08/drum_wavs/.
+- **Expected:** No click beyond the drum's own attack.
+- **Actual:** A click on a re-hit while ringing.
+- **Notes:** Work package A. Character DSP: any change needs measurement first and explicit acceptance (HERITAGE_DSP_POLICY; handover section 2: preserve the intended attack, no indiscriminate smoothing). Which voices, at note start / retrigger / end, and at what buffer size are not stated. A change to a character synth: offered for evaluation by ear and explicit acceptance, not accepted. If the owner's clicks are elsewhere (a first hit, the end of a sound, a particular buffer size), that is not yet reproduced.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.); 2026-12-08 Reproduced (prv_drum_click_test (ctest drums.rehit): before, 9 ringing drums across both machines click on a re-hit (docs/engineering/evidence/beta3_2026-12-08/drums_rehit_before.txt); listening files in docs/engineering/evidence/beta3_2026-12-08/drum_wavs/.); 2026-12-08 Correction implemented (b3/a-reliability.); 2026-12-08 Automated validation complete (ctest 17/17 (heritage 152/152 unchanged) on the package branch.); 2026-12-08 Awaiting independent verification (Not verified; not confirmed by the owner.)
 
 ### PB-006
 
-- **Reproduction:** Not reproduced yet.
-- **Expected:** unknown
-- **Actual:** unknown
-- **Notes:** Work package A. As PB-005.
-- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+- **Reproduction:** prv_drum_click_test (ctest drums.rehit): before, 9 ringing drums across both machines click on a re-hit (docs/engineering/evidence/beta3_2026-12-08/drums_rehit_before.txt); listening files in docs/engineering/evidence/beta3_2026-12-08/drum_wavs/.
+- **Expected:** No click beyond the drum's own attack.
+- **Actual:** A click on a re-hit while ringing.
+- **Notes:** Work package A. As PB-005. A change to a character synth: offered for evaluation by ear and explicit acceptance, not accepted. If the owner's clicks are elsewhere (a first hit, the end of a sound, a particular buffer size), that is not yet reproduced.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.); 2026-12-08 Reproduced (prv_drum_click_test (ctest drums.rehit): before, 9 ringing drums across both machines click on a re-hit (docs/engineering/evidence/beta3_2026-12-08/drums_rehit_before.txt); listening files in docs/engineering/evidence/beta3_2026-12-08/drum_wavs/.); 2026-12-08 Correction implemented (b3/a-reliability.); 2026-12-08 Automated validation complete (ctest 17/17 (heritage 152/152 unchanged) on the package branch.); 2026-12-08 Awaiting independent verification (Not verified; not confirmed by the owner.)
 
 ## Feature requests (PF)
 

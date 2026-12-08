@@ -134,6 +134,7 @@ void DrumSynth::prepare (double sampleRate, int)
     fs = outSr * kOs;
     decL.reset(); decR.reset();
     for (auto& w : v) w = Voice {};
+    for (auto& w : tail) w = Voice {};
 }
 
 void DrumSynth::setValues (const std::vector<float>& x) { for (size_t i = 0; i < x.size() && i < p.size(); ++i) p[i] = x[i]; }
@@ -174,6 +175,20 @@ void DrumSynth::trigger (int slot, int vel)
             if (drumKind (is909, s) == OpHat && v[(size_t) s].active) v[(size_t) s].fadeStep = (float) (1.0 / (0.003 * fs));
     const float acc = p[(size_t) drumOutParam (is909, OutAccent)] * 0.01f;
     const float lvl = ctl (slot, Level) * 0.01f;
+    // (PB-005 / PB-006) the ringing drums - kick, toms, rim shot - hit again while they still sound: the envelope used to
+    // jump back to full with the wave carrying on mid-cycle, an edge several times the drum's own attack (a click). Now the
+    // old ring is handed to `tail` and fades out in 3 ms, and the new hit starts exactly as a first hit does (the wave from
+    // zero, the filters at rest): the attack is the drum's own, untouched. A drum hit once, and the hats, cymbals, snare,
+    // clap, cowbell and clave (whose oscillators run on, as on the machines) are as they were.
+    const bool rings = k == Kick || k == LowTom || k == MidTom || k == HiTom || k == Rim;
+    if (rings && w.active)
+    {
+        auto& old = tail[(size_t) slot];
+        // (a third hit inside the 3 ms replaces the older tail, which is nearly gone)
+        old = w;
+        old.fadeStep = (float) (1.0 / (0.003 * fs));
+        w.active = false;   // (so the hit below starts from rest)
+    }
     w.kind = k;
     w.gain = lvl * lvl * (1.0f - acc * (1.0f - std::clamp (vel, 1, 127) / 127.0f));
     const float pan = std::clamp (ctl (slot, Pan) / 50.0f, -1.0f, 1.0f);
@@ -348,12 +363,13 @@ void DrumSynth::renderHi (int n)
     const float out = p[(size_t) drumOutParam (is909, drums::OutLevel)] * 0.01f;
     const float dg = 1.0f + drive * 5.0f, dn = 1.0f / std::tanh (dg);
     for (auto& w : v) w.coefs = false;   // (the filters follow the controls: set again once a chunk)
+    for (auto& w : tail) w.coefs = false;
     for (int i = 0; i < n; ++i)
     {
         while (ev < (int) events.size() && events[(size_t) ev].offset <= i)
         {
             const auto& e = events[(size_t) ev++];
-            if (e.panic) { for (auto& w : v) if (w.active) w.fadeStep = (float) (1.0 / (0.004 * fs)); continue; }
+            if (e.panic) { for (auto* set : { &v, &tail }) for (auto& w : *set) if (w.active && w.fadeStep <= 0) w.fadeStep = (float) (1.0 / (0.004 * fs)); continue; }
             int slot = ((e.note % 12) + 12) % 12;
             if (drumKind (is909, slot) == drums::None) slot = 0;   // (the 909's B: its kick again)
             trigger (slot, e.vel);
@@ -362,6 +378,13 @@ void DrumSynth::renderHi (int n)
         for (int s = 0; s < drums::kSlots; ++s)
         {
             auto& w = v[(size_t) s];
+            if (! w.active) continue;
+            const float y = voiceOut (s, w);
+            l += y * w.panL; r += y * w.panR;
+        }
+        for (int s = 0; s < drums::kSlots; ++s)   // (the old rings fading under re-hits)
+        {
+            auto& w = tail[(size_t) s];
             if (! w.active) continue;
             const float y = voiceOut (s, w);
             l += y * w.panL; r += y * w.panR;
