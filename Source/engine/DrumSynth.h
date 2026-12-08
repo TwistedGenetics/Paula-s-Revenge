@@ -67,6 +67,11 @@ public:
     // (tests)
     int  hits() const { return hitCount; }
     bool sounding (int slot) const { return slot >= 0 && slot < drums::kSlots && v[(size_t) slot].active; }
+    // (tests: the PB-005 / PB-006 study, Tests/DrumClickTest.cpp. The product never calls this: it runs Tail at 3 ms.)
+    //   Hard: the re-hit as it was before the correction.  Tail: the old ring fades out, the new hit starts from rest.
+    //   Ramp: "envelope smoothing" - the wave carries on, the level is cross-faded from the old ring to the new hit.
+    enum class Rehit { Hard, Tail, Ramp };
+    void setRehitStudy (Rehit m, double ms) { rehit = m; rehitSec = ms * 0.001; }
 
 private:
     struct Event { int offset; int note; int vel; bool panic = false; };   // (panic: all notes off at this offset)
@@ -85,6 +90,7 @@ private:
         double t = 0;                 // seconds since the hit
         float gain = 1;               // velocity
         float fade = 1, fadeStep = 0; // a choke / all notes off: down to 0
+        float rise = 1, riseStep = 0; // (the Ramp study only: up to 1. Otherwise 1, and the sums are what they were)
         double ph[6] {};              // oscillators' phases (0..1)
         float env = 0, env2 = 0, penv = 0, click = 0;
         Svf f1, f2, f3;
@@ -96,13 +102,17 @@ private:
     BuiltinStateCache stateCache;   // (NEW-001)
     EventQueue<Event> events;   // (fixed capacity, never allocates: EventQueue.h)
     std::array<Voice, drums::kSlots> v;
-    std::array<Voice, drums::kSlots> tail;   // (PB-005 / PB-006) a ringing drum hit again: its old ring, fading out under the new hit
+    // (PB-005 / PB-006) a ringing drum hit again: its old ring, fading out under the new hit. Four to a drum, so hits closer
+    // together than the fade (a flam, a buzz roll, a MIDI double trigger) each keep their own fading ring.
+    static constexpr int kTails = 4;
+    std::array<Voice, drums::kSlots * kTails> tail;
     double fs = 48000.0 * kOs, outSr = 48000.0;
     static constexpr int kChunk = 128;
     std::array<float, kChunk * kOs> hiL {}, hiR {};
     Decimator decL, decR;
     uint32_t rng = 0x9E3779B9u;
     int hitCount = 0;
+    Rehit rehit = Rehit::Tail; double rehitSec = 0.003;
     float noise() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float) ((int32_t) rng) * (1.0f / 2147483648.0f); }
     float ctl (int slot, drums::Ctl c) const { return p[(size_t) drumParam (is909, slot, c)]; }
     void trigger (int slot, int vel);

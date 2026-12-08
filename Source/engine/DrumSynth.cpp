@@ -181,13 +181,24 @@ void DrumSynth::trigger (int slot, int vel)
     // zero, the filters at rest): the attack is the drum's own, untouched. A drum hit once, and the hats, cymbals, snare,
     // clap, cowbell and clave (whose oscillators run on, as on the machines) are as they were.
     const bool rings = k == Kick || k == LowTom || k == MidTom || k == HiTom || k == Rim;
-    if (rings && w.active)
+    bool ramp = false;
+    // (w.t == 0: hit twice at the same instant - the same drum on two tracks. The first has made no sound yet: nothing to
+    //  fade, and the ring it has just handed over must not be replaced by it)
+    if (rings && w.active && w.t > 0 && rehit != Rehit::Hard)
     {
-        auto& old = tail[(size_t) slot];
-        // (a third hit inside the 3 ms replaces the older tail, which is nearly gone)
+        // a free place; with all four still fading (hits under a millisecond apart), the one that has faded furthest
+        Voice* slotTail = &tail[(size_t) (slot * kTails)];
+        Voice* use = slotTail;
+        for (int i = 0; i < kTails; ++i)
+        {
+            if (! slotTail[i].active) { use = &slotTail[i]; break; }
+            if (slotTail[i].fade < use->fade) use = &slotTail[i];
+        }
+        auto& old = *use;
         old = w;
-        old.fadeStep = (float) (1.0 / (0.003 * fs));
-        w.active = false;   // (so the hit below starts from rest)
+        old.fadeStep = (float) (1.0 / (rehitSec * fs));
+        if (rehit == Rehit::Tail) w.active = false;   // (so the hit below starts from rest)
+        else ramp = true;                             // (study: the wave carries on, and comes up as the old ring goes down)
     }
     w.kind = k;
     w.gain = lvl * lvl * (1.0f - acc * (1.0f - std::clamp (vel, 1, 127) / 127.0f));
@@ -195,6 +206,7 @@ void DrumSynth::trigger (int slot, int vel)
     w.panL = (float) std::cos ((pan + 1.0) * 0.25 * 3.141592653589793);
     w.panR = (float) std::sin ((pan + 1.0) * 0.25 * 3.141592653589793);
     w.t = 0; w.fade = 1; w.fadeStep = 0;
+    w.rise = ramp ? 0.0f : 1.0f; w.riseStep = ramp ? (float) (1.0 / (rehitSec * fs)) : 0.0f;
     w.env = 1; w.env2 = 1; w.penv = 1; w.click = 1; w.coefs = false;
     if (! w.active) { for (auto& ph : w.ph) ph = 0; w.f1.reset(); w.f2.reset(); w.f3.reset(); }
     w.active = true;
@@ -353,6 +365,7 @@ float DrumSynth::voiceOut (int slot, Voice& w)
     const bool two = w.kind == Snare || w.kind == Cymbal || w.kind == Crash || w.kind == Cowbell;
     const bool gone = w.kind == Clap ? w.env2 < 1.0e-5f : (w.env < 1.0e-5f && (! two || w.env2 < 1.0e-5f));
     if (w.t > 0.05 && gone) w.active = false;
+    if (w.riseStep > 0) { const float r = w.rise; w.rise = std::min (1.0f, w.rise + w.riseStep); if (w.rise >= 1.0f) w.riseStep = 0; return y * w.gain * w.fade * r; }
     return y * w.gain * w.fade;
 }
 
@@ -369,7 +382,13 @@ void DrumSynth::renderHi (int n)
         while (ev < (int) events.size() && events[(size_t) ev].offset <= i)
         {
             const auto& e = events[(size_t) ev++];
-            if (e.panic) { for (auto* set : { &v, &tail }) for (auto& w : *set) if (w.active && w.fadeStep <= 0) w.fadeStep = (float) (1.0 / (0.004 * fs)); continue; }
+            if (e.panic)
+            {
+                const float step = (float) (1.0 / (0.004 * fs));
+                for (auto& w : v)    if (w.active && w.fadeStep <= 0) w.fadeStep = step;
+                for (auto& w : tail) if (w.active && w.fadeStep <= 0) w.fadeStep = step;
+                continue;
+            }
             int slot = ((e.note % 12) + 12) % 12;
             if (drumKind (is909, slot) == drums::None) slot = 0;   // (the 909's B: its kick again)
             trigger (slot, e.vel);
@@ -382,11 +401,11 @@ void DrumSynth::renderHi (int n)
             const float y = voiceOut (s, w);
             l += y * w.panL; r += y * w.panR;
         }
-        for (int s = 0; s < drums::kSlots; ++s)   // (the old rings fading under re-hits)
+        for (int s = 0; s < drums::kSlots * kTails; ++s)   // (the old rings fading under re-hits)
         {
             auto& w = tail[(size_t) s];
             if (! w.active) continue;
-            const float y = voiceOut (s, w);
+            const float y = voiceOut (s / kTails, w);
             l += y * w.panL; r += y * w.panR;
         }
         l *= 1.41f * out; r *= 1.41f * out;
