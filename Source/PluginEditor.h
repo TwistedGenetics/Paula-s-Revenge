@@ -241,7 +241,8 @@ private:
     NumberBox trkBox { "TRK", 1, 16, 1 };
     struct ModernRects { juce::Rectangle<float> title, songBox, cpu, sepText, sepVal, volText, volVal, patternPlate; } mr;
     std::vector<PixButton*> fileOverflow, viewOverflow;   // (the keys that went into MORE at this width)
-    bool engineWide = false, inEngineWideCheck = false;   // (UI-4: a synth page that needs the window's width)
+    bool engineWide = false, inEngineWideCheck = false;
+    juce::uint32 lastSongPress = 0;   // (PG-012: SONG twice quickly = from the beginning)   // (UI-4: a synth page that needs the window's width)
     prv::ui::TipWindow tips { this };   // (Beta 2: tooltips under the modern / heritage skins only)
     bool modernUi = false;                                // (the last layout was the modern one)
     int cpuShown = -1;                                    // (the CPU figure as drawn: repaint when it changes)

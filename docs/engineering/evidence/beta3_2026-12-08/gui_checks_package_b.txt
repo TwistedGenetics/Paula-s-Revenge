@@ -1,0 +1,26 @@
+ui4_shots skin 0 1440x940: 52 checks ok, 0 failed 
+ui4_shots skin 21 1440x940: 52 checks ok, 0 failed 
+ui4_shots skin 24 1440x940: 52 checks ok, 0 failed 
+25 of 25 identical; reference 1200x825:8e018570faac7d2
+0 identical 10 different []
+1 identical 10 different []
+2 identical 10 different []
+3 identical 10 different []
+4 identical 10 different []
+5 identical 10 different []
+6 identical 10 different []
+7 identical 10 different []
+8 identical 10 different []
+9 identical 10 different []
+10 identical 10 different []
+11 identical 10 different []
+12 identical 10 different []
+13 identical 10 different []
+14 identical 10 different []
+15 identical 10 different []
+16 identical 10 different []
+17 identical 10 different []
+18 identical 10 different []
+19 identical 10 different []
+20 identical 10 different []
+DONE

@@ -17,7 +17,7 @@
 
 using namespace prv::ui;
 
-namespace { const juce::String kHelpText = "SPACE=PLAY+REC  RETURN=PLAY  ESC=EDIT"; }
+namespace { const juce::String kHelpText = "SPACE=PLAY  RETURN=PLAY+REC  ESC=EDIT"; }
 
 PaulaEditor::PaulaEditor (PaulaProcessor& p)
     : AudioProcessorEditor (p), proc (p),
@@ -67,9 +67,9 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     help.onClose = [this] { setView (helpReturn == View::Help ? View::Pattern : helpReturn); };
     help.onStatus = [this] (const juce::String& m) { setStatus (m); };
     addChildComponent (help);
-    // (Space while the song plays: it stops, and EDIT goes off as Space switched it on)
-    chords.onStopSong = [this] { pattern.stopPlayback(); proc.editorState.editMode = false; refreshAll(); setStatus ("STOPPED"); };
-    sampleEditor.onStopSong = [this] { pattern.stopPlayback(); proc.editorState.editMode = false; refreshAll(); setStatus ("STOPPED"); };
+    // (Space while the song plays: it stops. PG-011: Space no longer touches EDIT)
+    chords.onStopSong = [this] { pattern.stopPlayback(); refreshAll(); setStatus ("STOPPED"); };
+    sampleEditor.onStopSong = [this] { pattern.stopPlayback(); refreshAll(); setStatus ("STOPPED"); };
     chords.onClose = [this] { setView (chordsReturn == View::Chords || chordsReturn == View::Help ? View::Pattern : chordsReturn); };
     chords.onStatus = [this] (const juce::String& m) { setStatus (m); };
     chords.onChanged = [this] { refreshAll(); };
@@ -191,7 +191,18 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
 
     // ---- transport
     // SONG / BLOCK: play - and back to the main page (the pattern) from whatever page is open
-    playSongBtn.onClick  = [this, &st] { if (st.view != View::Pattern) setView (View::Pattern); proc.withLock ([&] { proc.player.playSong (st.seqPos, 0); }); refreshAll(); };
+    playSongBtn.onClick  = [this, &st]
+    {
+        // (PG-012) SONG pressed twice quickly: the song from its first position (once: from the position selected, as before)
+        const auto now = juce::Time::getMillisecondCounter();
+        const bool twice = lastSongPress != 0 && now - lastSongPress < 450;
+        lastSongPress = twice ? 0 : now;
+        if (twice) st.seqPos = 0;
+        if (st.view != View::Pattern) setView (View::Pattern);
+        proc.withLock ([&] { proc.player.playSong (st.seqPos, 0); });
+        if (twice) { st.block = proc.song.safeBlock (proc.song.sequence[0]); st.line = 0; setStatus ("SONG: FROM THE BEGINNING"); }
+        refreshAll();
+    };
     playBlockBtn.onClick = [this, &st]
     {
         if (st.view != View::Pattern) setView (View::Pattern);
@@ -1939,13 +1950,13 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         if ((space || ret) && ! mm.isCommandDown() && ! mm.isCtrlDown() && ! mm.isAltDown()
             && v != View::Pattern && v != View::Help)
         {
-            // Space: play and record (EDIT on) / stop (EDIT off); Return: play / stop only
+            // (PG-011) Space: play / stop only; Return: play and record (EDIT on) / stop (EDIT off)
             const bool previewOnly = ! proc.player.isPlaying() && proc.previewPos.load() >= 0;
             sampleEditor.stop();
             proc.stopPreview();
-            if (! previewOnly) pattern.togglePlayStop (mm.isShiftDown(), space);
+            if (! previewOnly) pattern.togglePlayStop (mm.isShiftDown(), ret);
             refreshAll();
-            setStatus (proc.player.isPlaying() ? (space ? "PLAYING, RECORDING (SPACE STOPS IT)" : "PLAYING (RETURN STOPS IT)") : "STOPPED");
+            setStatus (proc.player.isPlaying() ? (ret ? "PLAYING, RECORDING (RETURN STOPS IT)" : "PLAYING (SPACE STOPS IT)") : "STOPPED");
             return true;
         }
     }

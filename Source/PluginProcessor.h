@@ -163,7 +163,7 @@ public:
         int column = 0;
         bool editMode = false;
         bool follow = true;
-        bool fourTrackView = true;  // "BIG VIEW": 4 tracks at a time with large text
+        bool fourTrackView = false; // "BIG VIEW": 4 tracks at a time with large text (PF-008: off to start with - 8 tracks a page)
         bool darkSkin = true;         // (kept in step with skin: anything but WORKBENCH)
         int  skin = 1;                // SKIN: 0 WORKBENCH, 1 DARK, 2 KICKSTART 1.3, 3 HIGH CONTRAST
         bool crt = false;             // CRT: scanlines over the window

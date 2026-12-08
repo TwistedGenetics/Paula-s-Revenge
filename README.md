@@ -359,7 +359,7 @@ LOAD in the instrument panel opens a browser in place of the pattern. Every samp
 | `↑` `↓` / `PgUp` `PgDn` | Move (and hear) the next sample |
 | `→` / `Enter` on a folder | Open it · `←` or `Backspace` goes up |
 | `Enter` / double-click | Load into the current instrument |
-| `Space` | Play / stop (on every page: Space plays and records, or stops and switches EDIT off; Return plays or stops) |
+| `Space` | Play / stop (on every page: Space plays or stops; Return plays and records, or stops and switches EDIT off) |
 | Note keys | Play the sample at that pitch |
 | `Alt` + a letter | Jump to the next name starting with it |
 | `Esc` | Close |
@@ -555,9 +555,9 @@ Tracks are shown a page at a time: **BIG VIEW** (on by default, large text) show
 | `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P` | Notes, upper octave |
 | `1` | Note off |
 | `0–9 A–F` | Hex entry in the instrument / command columns |
-| `Space` | **Play and record**: plays the block (from the loop start when a loop is marked) with EDIT switched on; press again to stop, and EDIT goes off · `Shift+Space` the song |
+| `Space` | **Play / stop** without touching EDIT: the block (from the loop start when a loop is marked) · `Shift+Space` the song |
 | `Esc` or `\` | Edit mode on/off (`\` is the key next to Return on a UK Mac keyboard) |
-| `Return` | **Play / stop** without touching EDIT: the block · `Shift+Return` the song · `Cmd+Return` the block from the cursor line |
+| `Return` | **Play and record**: plays the block with EDIT switched on; press again to stop, and EDIT goes off · `Shift+Return` the song · `Cmd+Return` plays the block from the cursor line (no record) |
 | Arrows | Move · `Shift+↑/↓` 4 lines · `Shift+←/→` track |
 | `Tab` / `Shift+Tab` | Next / previous track (in the pattern). On an instrument's pages: **EDIT → EQ/FX → PARAMS → the pattern**, and round again (`Shift+Tab` back) |
 | `PgUp` / `PgDn`, `Home` / `End` | Jump |

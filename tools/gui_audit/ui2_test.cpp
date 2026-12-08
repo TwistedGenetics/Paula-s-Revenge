@@ -136,10 +136,14 @@ struct Ui2Test
         pe.mouseDown (mouseAt (pe, pe.soloRect (1).getCentre())); pe.mouseUp (mouseAt (pe, pe.soloRect (1).getCentre()));
         un = 0; for (int t = 0; t < 8; ++t) un += pl.mute[t].load() ? 0 : 1;
         check (un == 8, "S again: all tracks back");
+        // (PF-008: 8 tracks fill a page now, so the read-out pages only when the song has more - 16 here, then back to 8)
+        r.proc->withLock ([&] { r.proc->song.numTracks = 16; });
         st.track = 0; pe.resized();
         const int f0 = pe.firstTrack();
         pe.mouseDown (mouseAt (pe, pe.pageReadout().getCentre())); pe.mouseUp (mouseAt (pe, pe.pageReadout().getCentre()));
         check (pe.firstTrack() != f0, "the page read-out under BLK shows the next page (tracks " + juce::String (pe.firstTrack() + 1) + "-)");
+        r.proc->withLock ([&] { r.proc->song.numTracks = 8; });
+        st.track = 0; pe.resized();
         // pan: dragging the bar
         pe.mouseDown (mouseAt (pe, { pe.panRect (0).getRight() - 1, pe.panRect (0).getCentreY() })); pe.mouseUp (mouseAt (pe, pe.panRect (0).getCentre()));
         check (r.proc->song.trackPan[(size_t) pe.firstTrack()] > 200, "the AUTO / pan bar pans");
@@ -375,6 +379,62 @@ struct Ui2Test
         }
     }
 
+    // (Beta 3, package B) PB-003 / PF-008 track banks, PG-008 track names, PG-011 Space / Return, PG-012 SONG twice
+    static void sequencer()
+    {
+        line ("S1. SEQUENCER AND TRANSPORT (PB-003, PF-008, PG-008, PG-011, PG-012)");
+        using K = juce::KeyPress;
+        for (int skin : { 0, 21, 22, 23, 24 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& pat = ed.pattern; auto& pl = r.proc->player;
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            auto show = [&] (int tracks, bool big, int cursor) { r.proc->withLock ([&] { r.proc->song.numTracks = tracks; }); st.fourTrackView = big; st.track = cursor; ed.refreshAll(); ed.resized(); pump (20); };
+            // PF-008 / PB-003: the normal view shows 8 tracks a page, BIG VIEW 4 - in every skin, whatever the window's width
+            show (8, false, 0);  check (pat.visibleTracks() == 8 && pat.firstTrack() == 0, "8 tracks, normal view: 1-8 shown (" + juce::String (pat.visibleTracks()) + " shown)" + sk);
+            show (8, true, 5);   check (pat.visibleTracks() == 4 && pat.firstTrack() == 4, "8 tracks, BIG VIEW, cursor on 6: bank 5-8" + sk);
+            show (16, false, 9); check (pat.visibleTracks() == 8 && pat.firstTrack() == 8, "16 tracks, normal view, cursor on 10: 9-16 (" + juce::String (pat.firstTrack() + 1) + "-" + juce::String (pat.firstTrack() + pat.visibleTracks()) + ")" + sk);
+            bool banks = true;
+            for (int c : { 0, 4, 8, 12 }) { show (16, true, c + 2); banks = banks && pat.visibleTracks() == 4 && pat.firstTrack() == c; }
+            check (banks, "16 tracks, BIG VIEW: banks 1-4, 5-8, 9-12, 13-16" + sk);
+            // hidden tracks keep playing: the same audio whichever bank is shown
+            auto renderWith = [&] (int cursor) { show (16, true, cursor); pl.stop(); r.proc->withLock ([&] { pl.playSong (0, 0); });
+                                                 juce::AudioBuffer<float> all (2, 480 * 40); juce::MidiBuffer midi;
+                                                 for (int b = 0; b < 40; ++b) { juce::AudioBuffer<float> buf (2, 480); buf.clear(); r.proc->processBlock (buf, midi); all.copyFrom (0, b * 480, buf, 0, 0, 480); all.copyFrom (1, b * 480, buf, 1, 0, 480); }
+                                                 pl.stop(); return juce::SHA256 (all.getReadPointer (0), (size_t) all.getNumSamples() * sizeof (float)).toHexString(); };
+            // (a render isn't repeatable from one play to the next - effect tails, free-running LFOs and noise carry over - so
+            // the check is on the notes: with the last bank shown, tracks 1-4 (hidden) still trigger as they do when shown)
+            juce::ignoreUnused (renderWith);
+            auto hitsOn = [&] (int cursor) { show (16, true, cursor); pl.stop(); int before = 0; for (int t = 0; t < 4; ++t) before += pl.uiNotes[t].load();
+                                             r.proc->withLock ([&] { pl.playSong (0, 0); }); r.play (60);
+                                             int n = 0; for (int t = 0; t < 4; ++t) n += pl.uiNotes[t].load(); pl.stop(); return n - before; };
+            const int shown = hitsOn (1), hidden = hitsOn (13);
+            check (shown > 0 && hidden == shown, "hidden tracks keep playing: tracks 1-4 sound with bank 13-16 shown as with 1-4 shown (" + juce::String (hidden) + " / " + juce::String (shown) + ")" + sk);
+            show (8, false, 0);
+            // PG-008: a click on a track's name selects the track; it doesn't mute it
+            for (auto& m : pl.mute) m = false;
+            const auto h = pat.headerRect (2);
+            const juce::Point<float> name (h.getX() + 3.0f, h.getY() + h.getHeight() * 0.22f);   // (the name / number, left of M and S)
+            pat.mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), name, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &pat, &pat, juce::Time::getCurrentTime(), name, juce::Time::getCurrentTime(), 1, false));
+            check (! pl.mute[2].load() && st.track == 2, "a click on track 3's name: not muted, the cursor on track 3 (muted " + juce::String ((int) pl.mute[2].load()) + ", cursor on " + juce::String (st.track + 1) + ")" + sk);
+            // PG-011: Space plays / stops and never changes EDIT; Return is the record-and-play toggle
+            st.view = PaulaProcessor::EditorState::View::Pattern; st.editMode = false; pl.stop();
+            pat.keyPressed (K (K::spaceKey));  const bool p1 = pl.isPlaying(), e1 = st.editMode;
+            pat.keyPressed (K (K::spaceKey));  const bool p2 = pl.isPlaying(), e2 = st.editMode;
+            check (p1 && ! e1 && ! p2 && ! e2, "Space: plays, then stops; EDIT stays off" + sk);
+            pat.keyPressed (K (K::returnKey)); const bool p3 = pl.isPlaying(), e3 = st.editMode;
+            pat.keyPressed (K (K::returnKey)); const bool p4 = pl.isPlaying(), e4 = st.editMode;
+            check (p3 && e3 && ! p4 && ! e4, "Return: plays and records (EDIT on), then stops (EDIT off)" + sk);
+            // PG-012: SONG pressed twice quickly starts again from the song's first position
+            st.seqPos = 1; ed.clickPlay (true); r.play (2);
+            const int at1 = pl.playPos().seqPos;
+            ed.clickPlay (true); r.play (2);
+            const int at2 = pl.playPos().seqPos;
+            check (at1 == 1 && pl.isPlaying() && at2 == 0 && st.seqPos == 0, "SONG once: from the position selected (" + juce::String (at1) + "); twice quickly: from the beginning (" + juce::String (at2) + ", list on " + juce::String (st.seqPos) + ")" + sk);
+            pl.stop();
+        }
+    }
+
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -495,6 +555,7 @@ int main (int argc, char** argv)
     Ui2Test::dpi (out);
     Ui2Test::keyboard();
     Ui2Test::dialogKeys();
+    Ui2Test::sequencer();
     Ui2Test::editorTips();
     Ui2Test::performance();
     Ui2Test::audioThread();

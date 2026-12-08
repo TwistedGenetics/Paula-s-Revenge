@@ -92,7 +92,7 @@ public:
     void transposeTrack (int semis);
     void insertLine();
     void deleteLine();
-    // Space (record = true): play with EDIT on / stop with EDIT off. Return (record = false): play / stop only
+    // (PG-011) Return (record = true): play with EDIT on / stop with EDIT off. Space (record = false): play / stop only
     void togglePlayStop (bool song, bool record = false, bool fromCursor = false);
     void stopPlayback();
     void toggleEdit();
@@ -279,7 +279,7 @@ public:
 private:
 
     // geometry
-    int pageTracks() const;           // tracks a page: 4 (BIG VIEW) or 8
+    int pageTracks() const;           // tracks a page: 4 (BIG VIEW) or 8, in every skin (PF-008)
     int visibleTracks() const;
     int trackChars() const;
     int numColumns() const;

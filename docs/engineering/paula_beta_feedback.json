@@ -182,23 +182,23 @@
       "id": "PB-003",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Missing sequencer track-view functionality in modern skins, linked to PF-008.",
-      "technical_description": "unknown (not yet investigated)",
+      "technical_description": "Reproduced: in the four modern skins the normal (BIG VIEW off) page showed 'as many tracks as fit' - 4 of 8 at 1440x940 with the side panels - so the 8-track view could not be had, and banks were uneven. Now 8 tracks a page (4 in BIG VIEW) in every skin; when a header is too narrow for a name it shows the track's number.",
       "category": "Bug",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
       "component": "PatternEditor track pages / BIG VIEW; EditorModern.cpp button row",
-      "reproduction": "Not reproduced yet.",
+      "reproduction": "ui2_test S1 (5 skins): before '8 tracks, normal view: 1-8 shown (4 shown)' failed in skins 21-24 (docs/engineering/evidence/beta3_2026-12-08/ui2_sequencer_before.txt).",
       "expected": "unknown",
       "actual": "unknown",
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Reproduction pending",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
-      "owner_confirmation": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3/b-sequencer (commit recorded in BETA_3_CHECKPOINT_1.md)",
+      "regression_test": "ui2_test S1 (5 skins): before '8 tracks, normal view: 1-8 shown (4 shown)' failed in skins 21-24 (docs/engineering/evidence/beta3_2026-12-08/ui2_sequencer_before.txt).",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Work package B. Linked to PF-008. Code reading only (not a reproduction): BIG VIEW is placed in the modern skins' button row; what is missing has to be established on the owner's description.",
       "history": [
         {
@@ -210,6 +210,26 @@
           "date": "2026-12-08",
           "status": "Reproduction pending",
           "note": "Registered; reported, not reproduced."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Reproduced",
+          "note": "ui2_test S1 (5 skins): before '8 tracks, normal view: 1-8 shown (4 shown)' failed in skins 21-24 (docs/engineering/evidence/beta3_2026-12-08/ui2_sequencer_before.txt)."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "b3/b-sequencer."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 205/205."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -627,7 +647,7 @@
       "id": "PG-008",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Clicking track names must not mute tracks. Retain dedicated Mute and Solo buttons.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: a click on a track's name selects the track and no longer mutes it. Mute / solo: the M and S keys (modern skins); in the retro skins the scopes under the name (click: mute; right-click or Alt: solo) and the mixer's MUTE / SOLO. The retro skins' headers have no M / S keys of their own (their drawing is unchanged).",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -639,11 +659,11 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
-      "owner_confirmation": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3/b-sequencer (commit recorded in BETA_3_CHECKPOINT_1.md)",
+      "regression_test": "ui2_test S1 (5 skins)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Work package B.",
       "history": [
         {
@@ -655,6 +675,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's direction of 8 Dec 2026 (checkpoint 0 response): proceed with the agreed sequencer, transport, Arranger and instrument improvements."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "b3/b-sequencer."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 205/205."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -732,7 +772,7 @@
       "id": "PG-011",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Exchange Spacebar and Return functions. Spacebar starts playback only; Return performs the existing record-and-play toggle.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: Space plays / stops and never changes EDIT; Return is the play-and-record toggle (EDIT on / off); Shift: the song; Cmd+Return still plays from the cursor's line without recording. Decided by engineering: Space also stops. Pages with their own Space / Return (tables, chords, lists, dialogs) unchanged. README updated.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -744,11 +784,11 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
-      "owner_confirmation": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3/b-sequencer (commit recorded in BETA_3_CHECKPOINT_1.md)",
+      "regression_test": "ui2_test S1 (5 skins)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Work package B. Open point: whether Space also stops playback. Pages that use Space / Return themselves (tables, chords, lists, dialogs) must keep text entry and their own behaviour.",
       "history": [
         {
@@ -760,6 +800,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's direction of 8 Dec 2026 (checkpoint 0 response): proceed with the agreed sequencer, transport, Arranger and instrument improvements."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "b3/b-sequencer."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 205/205."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -767,7 +827,7 @@
       "id": "PG-012",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Double-press SONG to restart playback from the beginning.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: SONG pressed twice within 450 ms plays the song from its first position (once: from the position selected, as before).",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -779,11 +839,11 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
-      "owner_confirmation": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3/b-sequencer (commit recorded in BETA_3_CHECKPOINT_1.md)",
+      "regression_test": "ui2_test S1 (5 skins)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Work package B.",
       "history": [
         {
@@ -795,6 +855,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's direction of 8 Dec 2026 (checkpoint 0 response): proceed with the agreed sequencer, transport, Arranger and instrument improvements."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "b3/b-sequencer."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 205/205."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1047,7 +1127,7 @@
       "id": "PF-008",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Default eight tracks, maximum sixteen. Restore normal eight-track banking and use BIG VIEW for four-track presentation. Four-track banks: 1-4, 5-8, 9-12 and 13-16. Keep horizontal track banking independent of vertical zoom. Hidden tracks must continue playing.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: 8 tracks a page and banks 1-8 / 9-16; BIG VIEW 4 a page, banks 1-4, 5-8, 9-12, 13-16; a new set-up starts in the normal view (a saved choice is kept); songs already start with 8 tracks, 16 at most. Hidden tracks keep playing (notes counted on tracks 1-4 with bank 13-16 shown). Vertical zoom (PF-004) not yet built.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1059,11 +1139,11 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
-      "owner_confirmation": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3/b-sequencer (commit recorded in BETA_3_CHECKPOINT_1.md)",
+      "regression_test": "ui2_test S1 (5 skins)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Work package B. Linked to PB-003. Code reading: songs already start with 8 tracks (max 16); BIG VIEW currently starts on.",
       "history": [
         {
@@ -1075,6 +1155,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's direction of 8 Dec 2026 (checkpoint 0 response): proceed with the agreed sequencer, transport, Arranger and instrument improvements."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "b3/b-sequencer."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 205/205."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },

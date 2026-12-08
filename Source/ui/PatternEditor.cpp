@@ -314,14 +314,9 @@ int PatternEditor::numColumns() const { return st.showFx2 ? 9 : 6; }
 // (v0.94) up to 16 tracks: shown a page at a time - 4 in BIG VIEW, else 8 - the page the cursor's track is on
 int PatternEditor::pageTracks() const
 {
-    if (st.fourTrackView) return 4;
-    if (isModern())
-    {
-        // (UI-2, D4) as many tracks as fit at the approved width per track, 4 to 8 (TRK and the page read-out reach the rest)
-        const auto& t = modern::live();
-        return juce::jlimit (4, 8, (int) (((float) getWidth() - t.s (82) - t.s (14)) / t.s (186)));   // (UI-1's rule)
-    }
-    return 8;
+    // (PF-008 / PB-003) 8 tracks a page, 4 in BIG VIEW - in every skin. (The modern skins used to show "as many as fit", 4 at
+    // the usual window size, so the normal 8-track view could not be had there: PB-003.) Banks: 1-8 / 9-16, or 1-4 ... 13-16.
+    return st.fourTrackView ? 4 : 8;
 }
 
 bool PatternEditor::isModern() const { return onlyTrack < 0 && modern::appliesTo (*this); }
@@ -551,12 +546,22 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         const auto fc = muted ? t.dim : col;
         if (! muted) { juce::Path fp; fp.addRectangle (foot); modern::paint::glowFill (g, fp, fc, S (3), 0.5f); }
         g.setColour (fc); g.fillRect (foot);
-        modern::paint::led (g, { h.getX() + S (16), h.getY() + S (17) }, S (11), t, ! muted, col, 0.5f + 0.5f * flash[tr]);
         const auto nf = t.polar() ? t.label (24) : t.label (18.5f);
         auto nameArea = juce::Rectangle<float> (h.getX() + S (28), h.getY() + S (4), muteRect (s).getX() - h.getX() - S (32), S (26));
         juce::String name = muted ? t.caps ("Muted") : t.caps ("Track " + juce::String (tr + 1));
         if (juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth()) name = (muted ? "M" : "T") + juce::String (tr + 1);
-        modern::paint::text (g, name, nameArea, nf, muted ? t.muted : t.text, juce::Justification::centredLeft);
+        if (juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth())
+        {
+            // (PF-008: 8 tracks beside the side panels leave no room for a name: the track's number, in its colour, where its
+            // lamp was - so a track can always be told from the next)
+            modern::paint::text (g, juce::String (tr + 1), { h.getX() + S (2), h.getY() + S (4), muteRect (s).getX() - h.getX() - S (4), S (26) },
+                                 nf, muted ? t.muted : col.brighter (0.25f), juce::Justification::centred);
+        }
+        else
+        {
+            modern::paint::led (g, { h.getX() + S (16), h.getY() + S (17) }, S (11), t, ! muted, col, 0.5f + 0.5f * flash[tr]);
+            modern::paint::text (g, name, nameArea, nf, muted ? t.muted : t.text, juce::Justification::centredLeft);
+        }
         // M and S: lit when that track is muted / is the only one playing
         const float kh = t.polar() ? 15 : 12;
         modern::paint::key (g, muteRect (s), t, "M", muted, modern::KeyKind::Record, {}, kh);
@@ -1482,6 +1487,17 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
             setPanFromX (panDragTrack, e.position.x);
             return;
         }
+        // (PG-008) a click on the track's name selects the track; it no longer mutes it. Mute and solo: the M and S keys in
+        // the modern skins' header; in the retro skins the scopes under the name (click: mute, right-click or Alt: solo),
+        // and the mixer's MUTE / SOLO in every skin.
+        if (slot >= 0 && slot < nVis && e.position.y < tabH()
+            && ! (isModern() && (muteRect (slot).contains (e.position) || soloRect (slot).contains (e.position))))
+        {
+            st.track = first + slot;
+            grabKeyboardFocus();
+            changed();
+            return;
+        }
         if (slot >= 0 && slot < nVis)
         {
             auto& m = proc.player.mute[first + slot];
@@ -2372,11 +2388,12 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     if (code == juce::KeyPress::endKey)  { st.line = blockLines() - 1; changed(); return true; }
 
     // --- transport: space plays/stops (shift = song), esc toggles edit mode
-    // Space: play and record (EDIT on) / stop (EDIT off); Return: play / stop, EDIT as it is
-    if (code == juce::KeyPress::spaceKey) { togglePlayStop (shift, true); return true; }
+    // (PG-011: the two exchanged) Space: play / stop, EDIT as it is; Return: play and record (EDIT on) / stop (EDIT off).
+    // Shift: the song. Cmd+Return: play from the cursor's line (as before; Cmd+Space is the system's on a Mac).
+    if (code == juce::KeyPress::spaceKey) { togglePlayStop (shift, false); return true; }
     // EDIT on/off: Esc, or \ (by key code: on a UK Mac keyboard it's the key next to Return)
     if (code == juce::KeyPress::escapeKey || (code == '\\' && ! mods.isCommandDown()) || k.getTextCharacter() == '\\') { toggleEdit(); return true; }
-    if (code == juce::KeyPress::returnKey) { togglePlayStop (shift, false, cmd); return true; }   // (Cmd: from the cursor line)
+    if (code == juce::KeyPress::returnKey) { togglePlayStop (shift, ! cmd, cmd); return true; }   // (Cmd: play from the cursor line, no record)
 
     // --- clipboard / undo
     if (cmd)
