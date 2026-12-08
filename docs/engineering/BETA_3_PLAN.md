@@ -47,7 +47,7 @@ Autosaves for the label `beta.3` go to `Autosave/beta.3`, as for the earlier bet
 | C | Arranger, blocks, project | PG-001…006, PG-009, PF-001, 002, 003, 006, 014, 015, 016 | `Source/ui/Panels.*`, `Source/ui/ArrangePage.*`, `Source/engine/SongOps.*` |
 | D | Instruments and presets | PG-010, PF-011, PF-009 | `Source/ui/EnginePage.*`, `Source/ui/SampleBrowser.*`, `Source/engine/BuiltinSynths.*` |
 | E | FX commands | PF-012, PF-013 | `Source/ui/CommandPicker.*`, `Source/engine/Commands.*`, `Source/engine/Mixer*` |
-| F | Branding and skins | PF-010, PG-007 | `Source/ui/Theme*`, `Source/ui/modern/**`, `Source/ui/heritage/**`, product naming in `CMakeLists.txt` |
+| F | Branding and skins | PF-010, PG-007 | `Source/ui/modern/**`, `Source/ui/heritage/**`; the skin tables in `Widgets.*` and product naming in `CMakeLists.txt` by agreement with integration |
 
 **Shared files — integration only, or one package at a time by agreement:** `Source/PluginEditor.*` and `Source/EditorModern.cpp`
 (key routing, button rows: A, B, C, D and F all need them), `Source/ui/Widgets.*` and `ChoiceBox.h` (inline editing for C; skins for
@@ -170,6 +170,8 @@ Proposed for Beta 3 (a workflow change, to be made with the first code checkpoin
 Standard GitHub-hosted runners are free for a public repository, so these builds should not draw on the paid Actions budget; the
 measures keep runs few regardless, and matter fully if the repository is ever made private. No self-hosted runner is used or proposed.
 Local-machine work happens only on the owner's instruction.
+
+Also seen: a scheduled workflow, *Instrument updates*, runs on `main` (about 15 seconds a run). It is not part of this plan and is left as it is.
 
 ## 11. Not started (by instruction)
 
