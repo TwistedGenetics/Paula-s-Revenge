@@ -292,7 +292,7 @@
       "id": "PB-005",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 808 synthesiser.",
-      "technical_description": "The 808's ringing drums (kick, toms, rim shot) hit again while still sounding: the envelope jumped back to full with the wave carrying on mid-cycle - a step several times the drum's own attack (kick 0.208 of full scale against its own 0.024; toms about 20 times). A single hit was clean. Correction: the old ring fades out in 3 ms under the new hit, which starts exactly as a first hit does. A drum hit once is bit-for-bit unchanged; hats, cymbals, snare, clap, cowbell and clave are untouched.",
+      "technical_description": "The 808's ringing drums (kick, toms, rim shot) hit again while still sounding: the envelope jumped back to full with the wave carrying on mid-cycle - a step several times the drum's own attack (kick 0.208 of full scale against its own 0.024; toms about 20 times). A single hit was clean. Correction: the old ring fades out in 3 ms under the new hit, which starts exactly as a first hit does. A drum hit once is bit-for-bit unchanged; hats, cymbals, snare, clap, cowbell and clave are untouched. Checkpoint 2 (5616e1a): validated over rolls from 16ths at 170 BPM to a 1 ms buzz against the old re-hit, DSP-Lab's 2 ms tail and envelope smoothing (docs/engineering/evidence/beta3_2026-12-08/drums_study.txt). The study found a fault in the first correction - hits closer than the fade, or the same drum twice at one instant while ringing, cut a ring that had not faded (up to 26.8x the drum's own attack) - corrected: four fading rings per drum. Open for DSP-Lab and the owner: with TAIL, fast rolls peak up to 4.7 dB above a single hit (the new attack over the fading ring); with RAMP the level is as before but the 909 kick's re-hit attack edge is 0.2x its own.",
       "category": "Bug",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -305,8 +305,8 @@
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
       "status": "Awaiting independent verification",
-      "corrective_commit": "c3e86e2 (b3/a-reliability)",
-      "regression_test": "ctest drums.rehit (and the single-hit hash in its output: unchanged)",
+      "corrective_commit": "c3e86e2, 5616e1a (integration/beta-3)",
+      "regression_test": "ctest drums.rehit: re-hit edge, DSP-Lab hand-off check (288 cases), close hits (60 cases), no allocation, block-size independence, single-hit hash",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Work package A. Character DSP: any change needs measurement first and explicit acceptance (HERITAGE_DSP_POLICY; handover section 2: preserve the intended attack, no indiscriminate smoothing). Which voices, at note start / retrigger / end, and at what buffer size are not stated. A change to a character synth: offered for evaluation by ear and explicit acceptance, not accepted. If the owner's clicks are elsewhere (a first hit, the end of a sound, a particular buffer size), that is not yet reproduced.",
@@ -340,6 +340,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 2: 5616e1a (roll study, four rings, hand-off check). Still not verified; TAIL against RAMP is for DSP-Lab and the owner."
         }
       ]
     },
@@ -347,7 +352,7 @@
       "id": "PB-006",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 909 synthesiser.",
-      "technical_description": "As PB-005, for the 909 (toms and rim shot measured; the kick treated the same way): same cause, same correction.",
+      "technical_description": "As PB-005, for the 909 (toms and rim shot measured; the kick treated the same way): same cause, same correction. Checkpoint 2 (5616e1a): validated over rolls from 16ths at 170 BPM to a 1 ms buzz against the old re-hit, DSP-Lab's 2 ms tail and envelope smoothing (docs/engineering/evidence/beta3_2026-12-08/drums_study.txt). The study found a fault in the first correction - hits closer than the fade, or the same drum twice at one instant while ringing, cut a ring that had not faded (up to 26.8x the drum's own attack) - corrected: four fading rings per drum. Open for DSP-Lab and the owner: with TAIL, fast rolls peak up to 4.7 dB above a single hit (the new attack over the fading ring); with RAMP the level is as before but the 909 kick's re-hit attack edge is 0.2x its own.",
       "category": "Bug",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -360,8 +365,8 @@
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
       "status": "Awaiting independent verification",
-      "corrective_commit": "c3e86e2 (b3/a-reliability)",
-      "regression_test": "ctest drums.rehit (and the single-hit hash in its output: unchanged)",
+      "corrective_commit": "c3e86e2, 5616e1a (integration/beta-3)",
+      "regression_test": "ctest drums.rehit: re-hit edge, DSP-Lab hand-off check (288 cases), close hits (60 cases), no allocation, block-size independence, single-hit hash",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Work package A. As PB-005. A change to a character synth: offered for evaluation by ear and explicit acceptance, not accepted. If the owner's clicks are elsewhere (a first hit, the end of a sound, a particular buffer size), that is not yet reproduced.",
@@ -395,6 +400,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 2: 5616e1a (roll study, four rings, hand-off check). Still not verified; TAIL against RAMP is for DSP-Lab and the owner."
         }
       ]
     },
@@ -402,7 +412,7 @@
       "id": "PG-001",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Display actual bar count per block.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: the Block Menu's title gives the block's length in bars (16 lines to the bar: 64 lines = 4 BARS, 24 = 1.5 BARS), after the name when both fit. The right-click menu's title gives it for a song position's block. Not taken from tempo or speed commands: a block that changes speed is still counted at 16 lines to the bar.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -414,10 +424,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "prv_engine_test testPositionRuns (blockBarsText); ui2_test A1",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C.",
       "history": [
@@ -430,6 +440,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -437,7 +467,7 @@
       "id": "PG-002",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Inline block-name editing using double-click.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: a double-click on the Block Menu's title (or BLOCK NAME in its right-click menu) opens the name in a box where it stands; Return or a click elsewhere keeps it, Esc leaves it; one undo step. The double-click on a row of the SEQUENCE list / SONG VIEW still opens that block in the pattern (not taken away).",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -449,10 +479,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "ui2_test A1 (3 skins)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Shares an inline text editor with PG-003 and PG-006.",
       "history": [
@@ -465,6 +495,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -472,7 +522,7 @@
       "id": "PG-003",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Inline marker-name editing using double-click.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: a double-click on a section's name in the ARRANGER's header, or in the label zone of a SONG VIEW row, edits it where it stands (an empty name removes the divider; where there is none, a new section starts there); one undo step. In SONG VIEW a single click in the label zone no longer opens the dialog (SECTION and the right-click still do). The SEQUENCE list's label click still opens the dialog.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -484,10 +534,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "ui2_test A1 (3 skins)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Shares an inline text editor with PG-002 and PG-006.",
       "history": [
@@ -500,6 +550,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -507,7 +577,7 @@
       "id": "PG-004",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Automatic capitalisation of names, preserving manual overrides where appropriate.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "In part: names typed into the new in-place boxes are capitalised as typed, as every name in the app already was on entry (the app's own typeface has capitals only). 'Preserving manual overrides' is not implemented: there is no rule yet for what an override is, or where mixed case would show. Needs the owner's definition.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -519,10 +589,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "In development",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "ui2_test A1 (capitals as typed)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Open design point: what counts as a manual override, and which names it covers.",
       "history": [
@@ -535,6 +605,16 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "In development",
+          "note": "Part implemented in ad35de1; see the technical description for what is not."
         }
       ]
     },
@@ -542,7 +622,7 @@
       "id": "PG-005",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Contextual right-click editing menus.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: one right-click menu for a song position, the same in the ARRANGER, the SEQUENCE list and SONG VIEW: COPY, CUT, PASTE, PASTE TO BLOCK, DUPLICATE, REMOVE FROM THE SONG (THE BLOCK STAYS), SELECT THE WHOLE SECTION, PLAY BLOCK AGAIN, NEW EMPTY BLOCK, SECTION NAME, BLOCK NAME, CLONE IN PLACE, COMBINE, LOOP SELECTION.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -554,10 +634,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "ui2_test A1 (3 skins)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Arranger and Song View section of the handover.",
       "history": [
@@ -570,6 +650,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -577,7 +677,7 @@
       "id": "PG-006",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Double-click to edit or rename wherever appropriate.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "In part: double-click editing in place for block names (Block Menu title) and section names (ARRANGER header, SONG VIEW). Existing double-clicks kept: a SEQUENCE / SONG VIEW row opens its block; an instrument's wave opens the sample editor; a number box asks for a value; sliders reset. Not yet: instrument names, track names, the song's name.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -589,10 +689,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "In development",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "ui2_test A1",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Cross-cutting; built on the inline editor of PG-002 / PG-003. Existing double-click actions (e.g. a double-click opens the instrument) must be listed first so none is taken away unknowingly.",
       "history": [
@@ -605,6 +705,16 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "In development",
+          "note": "Part implemented in ad35de1; see the technical description for what is not."
         }
       ]
     },
@@ -702,7 +812,7 @@
       "id": "PG-009",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Rename The Lane to Arranger and provide direct ARRANGER access from the main window.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: THE LANE is named ARRANGER everywhere it is shown; the ARRANGE page is SONG VIEW. An ARRANGER key is on the main window in the SEQUENCE panel's title bar (every skin): the transport, view and title rows have no room for another key at the default window size (tried: 41 px wide on the retro skins, and it crushed the BPM / SPD / OCT / STEP boxes on MUTATOR). From another page the key returns to the pattern with the arranger open. Reading taken: THE LANE (the song as clips) is the ARRANGER, the list page is SONG VIEW - told to the owner at checkpoint 1, not objected to; not expressly confirmed.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -714,10 +824,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "ui2_test A1 (3 skins)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. The app has both THE LANE (the song as clips over the pattern) and an ARRANGE page: which one becomes ARRANGER, and what happens to the other name, needs confirming.",
       "history": [
@@ -730,6 +840,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -882,7 +1012,7 @@
       "id": "PF-001",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Select, cut, copy, paste and duplicate arrangement sections.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: in the ARRANGER, click / shift-click / drag to highlight positions, a click on a section's name selects the section; Cmd+C / X / V / D / A. Cut, copy, paste and duplicate now carry the section dividers that start inside the run (SEQUENCE list and SONG VIEW too); music a marked run is pasted in front of keeps its own section. A position is an instance: none of these copy or delete a block.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -894,10 +1024,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "prv_engine_test testPositionRuns (model: every position's section); ui2_test A1",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Preserve shared block references; removing an arrangement instance is not deleting its block (handover section 4).",
       "history": [
@@ -910,6 +1040,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -917,7 +1067,7 @@
       "id": "PF-002",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Drag and rearrange sections.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: drag a highlighted run (or section) along the ARRANGER to a new place (a bar shows where it will go); Alt+Left / Right moves it one place. Section dividers move with their music (also for the existing moves in the SEQUENCE list and SONG VIEW, which used to leave the dividers where they were).",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -929,10 +1079,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "prv_engine_test testPositionRuns (every run to every place); ui2_test A1",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Depends on PF-001's selection model.",
       "history": [
@@ -945,6 +1095,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -952,7 +1122,7 @@
       "id": "PF-003",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Bidirectional synchronisation between Block Menu, sequencer and arrangement.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: arrangement to block was already so (a position selected shows its block in the Block Menu and the pattern). New: a block picked in the Block Menu or the sequencer takes the song position to the next place in the song that plays it, so the ARRANGER, SEQUENCE list and SONG VIEW show it; a block the song does not play leaves the position alone. Not while the song plays, not on LIVE. Note: this moves where SONG play starts.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -964,10 +1134,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "ui2_test A1 (3 skins)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Foundation for PF-001 / 002 / 006 and PG-005.",
       "history": [
@@ -980,6 +1150,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1057,7 +1247,7 @@
       "id": "PF-006",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Create and insert blocks directly from Song View.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: NEW BLOCK on SONG VIEW and NEW EMPTY BLOCK AFTER THIS in the shared right-click menu: a new empty block (as long as the current one) played by a new position after the highlight; one undo step. (The SEQUENCE panel's NEW already did this.)",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1069,10 +1259,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "ui2_test A1 (3 skins)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C.",
       "history": [
@@ -1085,6 +1275,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1357,7 +1567,7 @@
       "id": "PF-014",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Paste to Block, with a keyboard shortcut. Preserve normal Paste into the timeline. Proposed shortcut: Cmd/Ctrl+Shift+V, subject to conflict checks.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented, on this reading: PASTE TO BLOCK pastes the copied positions as copies of their blocks - new blocks of their own (each different block once; positions that shared a block share its copy) - so the pasted part can be changed without changing the original. Plain Paste is unchanged (the same blocks again). Cmd/Ctrl+Shift+V in the ARRANGER, SEQUENCE list and SONG VIEW; a key on SONG VIEW; a menu line. Conflict check: with the keyboard in the pattern, Cmd/Ctrl+Shift+V is already PASTE BLOCK (the copied block's contents into the current block) and still is. The reading is engineering's: if 'Paste to Block' meant something else, it needs saying.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1369,10 +1579,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "ad35de1 (integration/beta-3)",
+      "regression_test": "prv_engine_test testPositionRuns (copyClipBlocks); ui2_test A1",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Depends on PF-001's clipboard.",
       "history": [
@@ -1385,6 +1595,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 response: 'Complete the Arranger and block-editing improvements'; approved to continue without further planning stages."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 ad35de1."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
