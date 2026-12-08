@@ -131,7 +131,7 @@ private:
     PixButton insBtn { "ADD" }, newBtn { "NEW" }, delBtn { "DEL" };
     void insertPosition (bool newBlock);
     PixButton upBtn { juce::String::charToString ((juce::juce_wchar) 3) }, downBtn { juce::String::charToString ((juce::juce_wchar) 4) };
-    PixButton cloneInPlaceBtn { "CLONE IN PLACE" }, arrangeBtn { "ARRANGE" };
+    PixButton cloneInPlaceBtn { "CLONE IN PLACE" }, arrangeBtn { "SONG VIEW" };
     NumberBox blockBox { "BLOCK", 0, 255, 0 };
     PixButton loopSectBtn { "LOOP SECTION", true }, loopSelBtn { "LOOP SELECTION", true };
     PixButton cutBtn { "CUT" }, copyBtn { "COPY" }, pasteBtn { "PASTE" }, dupBtn { "DUPLICATE" };
@@ -143,6 +143,9 @@ public:
 public:
     // SHOW ALL (in the title bar): the sequence gets the whole sidebar, the other panels fold to their titles
     PixButton wholeBtn { "SHOW ALL", true };
+    // (PG-009) ARRANGER, on the main window: the song as clips over the pattern (was THE LANE, reached from a menu). In the
+    // title bar: the main window's own rows have no room for another key at the default size.
+    PixButton arrangerBtn { "ARRANGER", true };
     PixButton editMenuBtn { "EDIT" };   // (UI-2, MUTATOR / POLAR) CUT, COPY, PASTE, DUPLICATE, LOOP SELECTION
     std::function<void (bool)> onShowAll;
     int visibleListRows() const { return list.getHeight() > 0 ? list.shownRows() : 0; }
@@ -199,6 +202,16 @@ public:
     std::function<void()> onPasteBlock;
     void mouseDown (const juce::MouseEvent&) override;   // right-click: the block's menu
     void showBlockMenu();
+    // (PG-002) the block's name, typed in the title where it stands (a double-click there, or the menu)
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void renameBlock();
+    juce::Rectangle<int> titleArea() const;
+    juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
+    std::function<void (const juce::String&)> onStatus;
+    std::function<void()> returnFocus;
+private:
+    std::unique_ptr<juce::TextEditor> nameEdit;
+public:
 };
 
 class WaveView : public juce::Component

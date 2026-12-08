@@ -1,5 +1,6 @@
 // Paula's Revenge - song structure operations
 #include "SongOps.h"
+#include <cstdio>
 #include <algorithm>
 
 namespace prv
@@ -176,6 +177,110 @@ void sectionsRemoved (std::vector<SongSection>& s, int at, int count, int newLen
         else if (x.pos >= at) x.pos = at;   // its first positions went: it now starts at what follows
     }
     tidySections (s, newLength);
+}
+
+// ---- runs of song positions (PF-001 / PF-002 / PF-014)
+SeqClip copyPositions (const std::vector<int>& seq, const std::vector<SongSection>& secs, int from, int to)
+{
+    SeqClip c;
+    const int n = (int) seq.size();
+    if (from > to) std::swap (from, to);
+    from = std::max (0, from); to = std::min (n - 1, to);
+    if (from > to) return c;
+    c.blocks.assign (seq.begin() + from, seq.begin() + to + 1);
+    for (const auto& s : secs) if (s.pos >= from && s.pos <= to) c.sections.push_back ({ s.pos - from, s.name });
+    return c;
+}
+
+bool removePositions (std::vector<int>& seq, std::vector<SongSection>& secs, int from, int to)
+{
+    const int n = (int) seq.size();
+    if (from > to) std::swap (from, to);
+    if (from < 0 || to >= n || to - from + 1 >= n) return false;
+    seq.erase (seq.begin() + from, seq.begin() + to + 1);
+    sectionsRemoved (secs, from, to - from + 1, (int) seq.size());
+    return true;
+}
+
+bool insertPositions (std::vector<int>& seq, std::vector<SongSection>& secs, int at, const SeqClip& clip, int maxLength)
+{
+    const int count = (int) clip.blocks.size();
+    if (count == 0 || (int) seq.size() + count > maxLength) return false;
+    at = std::max (0, std::min ((int) seq.size(), at));
+    tidySections (secs, (int) seq.size());
+    // the section the music at `at` is in, when it doesn't start one itself (found before anything moves)
+    std::string carried; bool hasCarried = false, startsOne = false;
+    for (const auto& s : secs)
+    {
+        if (s.pos == at) startsOne = true;
+        if (s.pos < at) { carried = s.name; hasCarried = true; }
+    }
+    const bool clipStartsOne = std::any_of (clip.sections.begin(), clip.sections.end(), [] (const SongSection& s) { return s.pos == 0; });
+    seq.insert (seq.begin() + at, clip.blocks.begin(), clip.blocks.end());
+    // dividers at or after the place move along with their music. (A divider on position 0 stays when the clip brings no
+    // section of its own for that place: positions put in front of the song join its first section, as before.)
+    for (auto& s : secs) if (s.pos >= at && (s.pos > 0 || clipStartsOne)) s.pos += count;
+    for (const auto& s : clip.sections) if (s.pos >= 0 && s.pos < count) secs.push_back ({ at + s.pos, s.name });
+    if (! clip.sections.empty() && hasCarried && ! startsOne && at + count < (int) seq.size())
+        secs.push_back ({ at + count, carried });
+    tidySections (secs, (int) seq.size());
+    return true;
+}
+
+int movePositions (std::vector<int>& seq, std::vector<SongSection>& secs, int from, int to, int insertBefore)
+{
+    const int n = (int) seq.size();
+    if (from > to) std::swap (from, to);
+    if (from < 0 || to >= n) return -1;
+    const int len = to - from + 1;
+    if (len >= n || (insertBefore >= from && insertBefore <= to + 1)) return -1;   // (onto itself)
+    const auto clip = copyPositions (seq, secs, from, to);
+    int target = std::max (0, std::min (n, insertBefore));
+    if (target > to) target -= len;
+    if (! removePositions (seq, secs, from, to)) return -1;
+    insertPositions (seq, secs, target, clip, (int) seq.size() + len);
+    return target;
+}
+
+int copyClipBlocks (Song& song, SeqClip& clip)
+{
+    // (worked out on copies of the block list: nothing changes unless every copy has a place)
+    std::vector<int> from, made;
+    Song scratch;
+    scratch.blocks = song.blocks;
+    scratch.sequence = song.sequence;
+    for (int b : clip.blocks)
+    {
+        b = song.safeBlock (b);
+        if (std::find (from.begin(), from.end(), b) != from.end()) continue;
+        const int nb = nextFreeBlock (scratch);
+        if (nb < 0) return -1;
+        Block copy = song.blocks[(size_t) b];
+        if (nb == (int) scratch.blocks.size()) scratch.blocks.push_back (std::move (copy));
+        else scratch.blocks[(size_t) nb] = std::move (copy);
+        scratch.sequence.push_back (nb);   // (so the next free block is another one, even when this copy is empty)
+        from.push_back (b); made.push_back (nb);
+    }
+    song.blocks = std::move (scratch.blocks);
+    for (int& b : clip.blocks)
+    {
+        const auto it = std::find (from.begin(), from.end(), song.safeBlock (b));
+        if (it != from.end()) b = made[(size_t) (it - from.begin())];
+    }
+    return (int) made.size();
+}
+
+double blockBars (int lines) { return (double) std::max (0, lines) / 16.0; }
+
+std::string blockBarsText (int lines)
+{
+    const double bars = blockBars (lines);
+    char buf[32];
+    std::snprintf (buf, sizeof buf, "%.4f", bars);
+    std::string s (buf);
+    while (! s.empty() && s.back() == '0') s.pop_back();
+    if (! s.empty() && s.back() == '.') s.pop_back();
+    return s + (lines == 16 ? " BAR" : " BARS");
 }
 } // namespace prv
 

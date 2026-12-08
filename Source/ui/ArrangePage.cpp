@@ -1,5 +1,6 @@
 // Paula's Revenge - full-size song arrangement page
 #include "ArrangePage.h"
+#include "InlineEdit.h"
 #include "Panels.h"
 #include "ChoiceBox.h"
 #include "../engine/SongOps.h"
@@ -18,6 +19,8 @@ ArrangePage::ArrangePage (PaulaProcessor& p) : proc (p)
     pasteBtn.onClick  = [this] { paste(); };
     repeatBtn.onClick = [this] { repeatSelection(); };
     insertBtn.onClick = [this] { insertBlock (blockBox.getValue()); };
+    newBtn.onClick    = [this] { ops.insertNewBlock(); };   // (PF-006)
+    pasteBlockBtn.onClick = [this] { ops.pasteToBlock(); };   // (PF-014)
     setBtn.onClick    = [this] { setBlock (blockBox.getValue()); };
     deleteBtn.onClick = [this] { deleteSelection(); };
     undoBtn.onClick   = [this] { proc.history.undo(); opened(); };
@@ -37,7 +40,7 @@ ArrangePage::ArrangePage (PaulaProcessor& p) : proc (p)
     blockBox.format = [] (int v) { return juce::String (v).paddedLeft ('0', 3); };
     blockBox.labelChars = 6;
     for (auto* c : std::initializer_list<juce::Component*> { &upBtn, &downBtn, &copyBtn, &cutBtn, &pasteBtn, &repeatBtn,
-                                                             &insertBtn, &blockBox, &setBtn, &deleteBtn, &undoBtn, &redoBtn, &closeBtn, &sectionBtn, &loopSectBtn })
+                                                             &insertBtn, &blockBox, &setBtn, &deleteBtn, &undoBtn, &redoBtn, &closeBtn, &sectionBtn, &loopSectBtn, &newBtn, &pasteBlockBtn })
         addAndMakeVisible (c);
 }
 
@@ -101,9 +104,9 @@ void ArrangePage::resized()
     auto row1 = r.removeFromBottom (rowHgt); r.removeFromBottom (gap * 2);
     {
         // widths follow the labels so DUPLICATE fits at full size
-        std::vector<PixButton*> bs { &upBtn, &downBtn, &copyBtn, &cutBtn, &pasteBtn, &repeatBtn };
+        std::vector<PixButton*> bs { &upBtn, &downBtn, &copyBtn, &cutBtn, &pasteBtn, &pasteBlockBtn, &repeatBtn };
         float total = 0; for (auto* b : bs) total += (float) b->getButtonText().length() + 2.0f;
-        const float unit = (row1.getWidth() - gap * 5) / total;
+        const float unit = (row1.getWidth() - gap * 6) / total;
         for (auto* b : bs)
         {
             const int w = b == bs.back() ? row1.getWidth() : (int) (unit * ((float) b->getButtonText().length() + 2.0f));
@@ -111,7 +114,8 @@ void ArrangePage::resized()
         }
     }
     {
-        const int w = (row2.getWidth() - gap * 3) / 5;
+        const int w = (row2.getWidth() - gap * 4) / 6;
+        newBtn.setBounds (row2.removeFromLeft (w)); row2.removeFromLeft (gap);
         insertBtn.setBounds (row2.removeFromLeft (w)); row2.removeFromLeft (gap);
         blockBox.setBounds (row2.removeFromLeft (w * 2)); row2.removeFromLeft (gap);
         setBtn.setBounds (row2.removeFromLeft (w)); row2.removeFromLeft (gap);
@@ -230,7 +234,7 @@ void ArrangePage::paint (juce::Graphics& g)
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     g.fillAll (Theme::panel);
-    const juce::String title = "ARRANGE   SONG LENGTH " + juce::String ((int) proc.song.sequence.size())
+    const juce::String title = "SONG VIEW   SONG LENGTH " + juce::String ((int) proc.song.sequence.size())
                              + "   BLOCKS " + juce::String ((int) proc.song.blocks.size());
     PixelFont::drawLeft (g, title, titleArea, px, Theme::ink);
 
@@ -297,19 +301,7 @@ void ArrangePage::showPositionMenu (int row)
 {
     if (row < 0 || row >= (int) proc.song.sequence.size()) return;
     // right-click: the usual edits on the highlighted positions (or this one)
-    if (row < selStart() || row > selEnd()) { ops.select (row, row); changed ({}); }
-    juce::Component::SafePointer<ArrangePage> safe (this);
-    auto act = [safe] (void (ArrangePage::*fn)()) { return [safe, fn] { if (safe != nullptr) (safe.getComponent()->*fn)(); }; };
-    const int blk = proc.song.sequence[(size_t) row];
-    showMenu ("SONG POSITION " + juce::String (row).paddedLeft ('0', 3), {
-        { "COPY",                  act (&ArrangePage::copySelection) },
-        { "CUT",                   act (&ArrangePage::cutSelection) },
-        { "PASTE",                 act (&ArrangePage::paste) },
-        { "REPEAT (DUPLICATE)",    act (&ArrangePage::repeatSelection) },
-        { "DELETE",                act (&ArrangePage::deleteSelection) },
-        { "INSERT BLOCK " + juce::String (blk).paddedLeft ('0', 3) + " AGAIN", [safe, blk] { if (safe != nullptr) safe->insertBlock (blk); } },
-        { "SECTION LABEL...",      [safe, row] { if (safe != nullptr) editSectionDialog (safe->proc, row, [safe] (const juce::String& m) { if (safe != nullptr) safe->changed (m); }); } },
-    });
+    ops.showMenu (row);   // (PG-005) the same menu as the ARRANGER and the SEQUENCE list
 }
 
 void ArrangePage::mouseDown (const juce::MouseEvent& e)
@@ -321,13 +313,7 @@ void ArrangePage::mouseDown (const juce::MouseEvent& e)
     const int n = (int) proc.song.sequence.size();
     if (row < 0 || row >= n) return;
     if (e.mods.isPopupMenu()) { showPositionMenu (row); return; }
-    if (e.position.x >= tagX())
-    {
-        // the label zone at the right: add / rename / remove a section here
-        juce::Component::SafePointer<ArrangePage> safe (this);
-        editSectionDialog (proc, row, [safe] (const juce::String& m) { if (safe != nullptr) safe->changed (m); });
-        return;
-    }
+    // (the label zone at the right: a double-click edits the section's name there - PG-003; SECTION and the right-click still ask)
     selecting = false;
     if (e.mods.isShiftDown()) { ops.select (ops.anchor(), row); changed ({}); return; }
     if (row >= selStart() && row <= selEnd()) { dragFrom = row; return; }   // drag the highlight to move it
@@ -381,8 +367,46 @@ void ArrangePage::mouseUp (const juce::MouseEvent&)
 
 void ArrangePage::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (! listArea.contains (e.position)) return;
+    const int row = rowAt (e.position.y);
+    if (row < 0 || row >= (int) proc.song.sequence.size()) return;
+    if (e.position.x >= tagX()) { renameSectionAt (row); return; }   // (PG-003) the section's name, where it stands
     // double-click a position to edit its block in the pattern
-    if (listArea.contains (e.position) && rowAt (e.position.y) < (int) proc.song.sequence.size() && onClose) onClose();
+    if (onClose) onClose();
+}
+
+void ArrangePage::renameSectionAt (int row)
+{
+    const int n = (int) proc.song.sequence.size();
+    if (row < 0 || row >= n || row < scroll || row >= scroll + visibleRows()) return;
+    const int i = sectionAt (proc.song.sections, row);
+    const auto area = juce::Rectangle<float> (tagX(), listArea.getY() + (float) (row - scroll) * rowH(), listArea.getRight() - tagX(), rowH()).reduced (0.0f, Theme::px).getSmallestIntegerContainer();
+    juce::Component::SafePointer<ArrangePage> safe (this);
+    openInlineEdit (nameEdit, *this, area, i >= 0 ? juce::String (proc.song.sections[(size_t) i].name) : juce::String(), 16, [safe, row] (const juce::String& typed)
+    {
+        if (safe == nullptr) return;
+        auto& proc = safe->proc;
+        auto secs = proc.song.sections;
+        const int k = sectionAt (secs, row);
+        juce::String msg;
+        if (typed.isEmpty())
+        {
+            if (k < 0) { safe->grabKeyboardFocus(); return; }
+            secs.erase (secs.begin() + k);
+            msg = "SECTION NAME REMOVED AT POSITION " + juce::String (row).paddedLeft ('0', 3);
+        }
+        else
+        {
+            if (k >= 0 && juce::String (secs[(size_t) k].name) == typed) { safe->grabKeyboardFocus(); return; }
+            if (k >= 0) secs[(size_t) k].name = typed.toStdString(); else secs.push_back ({ row, typed.toStdString() });
+            msg = "SECTION \"" + typed + "\" STARTS AT POSITION " + juce::String (row).paddedLeft ('0', 3);
+        }
+        tidySections (secs, (int) proc.song.sequence.size());
+        proc.history.structure (k >= 0 ? "SECTION NAME" : "NEW SECTION");
+        proc.withLock ([&] { std::swap (proc.song.sections, secs); });
+        safe->changed (msg);
+        safe->grabKeyboardFocus();
+    });
 }
 
 void ArrangePage::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
@@ -403,7 +427,7 @@ bool ArrangePage::keyPressed (const juce::KeyPress& k)
         const auto ch = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code);
         if (ch == 'c') { copySelection(); return true; }
         if (ch == 'x') { cutSelection(); return true; }
-        if (ch == 'v') { paste(); return true; }
+        if (ch == 'v') { if (m.isShiftDown()) ops.pasteToBlock(); else paste(); return true; }   // (PF-014: Cmd+Shift+V)
         if (ch == 'd') { repeatSelection(); return true; }
         if (ch == 'a') { select (0, n - 1); return true; }
         if (ch == 'z') { if (m.isShiftDown()) proc.history.redo(); else proc.history.undo(); opened(); return true; }

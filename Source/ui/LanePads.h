@@ -2,37 +2,61 @@
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
 #include "Widgets.h"
+#include "SeqEditor.h"
+
+struct Ui2Test;
 
 namespace prv::ui
 {
-// THE LANE: the whole song along a strip over the pattern - one column per song position, a clip
+// THE ARRANGER (PG-009; was THE LANE): the whole song along a strip over the pattern - one column per song position, a clip
 // per track in its section's colour with its notes drawn small inside, the position being edited
 // ringed and (playing) a playhead running through. Click a column to go to that position.
 class ArrangeLane : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp)
 public:
     explicit ArrangeLane (PaulaProcessor&);
     std::function<void (int pos)> onPick;          // a column clicked: go to that song position
+    // (Beta 3: PF-001 / PF-002 / PG-003 / PG-005) the arranger edits the song too
+    std::function<void (const juce::String& status)> onChanged;   // the selection or the song changed (status may be empty)
+    std::function<void()> returnFocus;                              // hand the keyboard back (to the pattern)
+    std::function<void (const juce::KeyPress&)> keyToPage;          // (PB-002) a plain Delete belongs to the page being edited
     int  preferredHeight() const;                  // (header and a row per track shown)
     int  columnAt (float x) const;                 // the song position under x (-1 = none)
     juce::Rectangle<float> columnRect (int pos) const;   // (empty when not shown)
     int  tracksShown() const;
     int  firstColumn() const { return first; }
     void tick();                                   // repaints when the playhead or position moved
+    SeqEditor& seqOps() { return ops; }
+    void renameSectionAt (int pos);                // (PG-003) its name in a box where it stands (no section there: a new one)
+    juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
+    int  dropPosition() const { return dropAt; }   // (tests) where a drag would put the highlight (-1: no drag)
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
 
 private:
     PaulaProcessor& proc;
+    SeqEditor ops { proc };
+    std::unique_ptr<juce::TextEditor> nameEdit;
     int first = 0;            // the first position shown
     int lastKey = -1;
+    // a press on the highlight drags it to a new place; a press elsewhere drags out a new highlight
+    int dragFrom = -1, dropAt = -1;
+    bool dragging = false, selecting = false, pressedInside = false;
     float colW() const;
     float headerH() const;
     int visibleColumns() const;
     int currentPos() const;
     void keepVisible (int pos);
+    void changed (const juce::String& status) { repaint(); if (onChanged) onChanged (status); }
     juce::Colour sectionColour (int pos, int track) const;
     juce::String sectionNameAt (int pos) const;   // a section starting here ("" = none)
 };

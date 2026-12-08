@@ -232,6 +232,7 @@ private:
     // song strip
     PixButton viewBtn { "BIG VIEW", true };
     PixButton mixerBtn { "MIXER", true };
+    int syncedBlock = -1, syncedPos = -1;   // (PF-003) the block and song position as last shown
     PixButton skinBtn { "DARK", true }, specBtn { "SPECTRUM", true }, fx2Btn { "FX2", true }, recAutoBtn { "REC AUTO", true }, grooveBtn { "GROOVE", true }, radioBtn { "RADIO", true }, autoBtn { "AUTOMATION", true }, liveBtn { "LIVE", true };
     PixLabel  statusLabel;
     // (UI-2) MUTATOR / POLAR: the approved modern layout of this window (docs/gui/accepted/ui1). The keys below are its
@@ -294,7 +295,7 @@ public:
     // SMARTER LAYOUT: fold a sidebar panel to its title (1 SEQUENCE, 2 BLOCK, 4 INSTRUMENTS); TABS: one open at a time
     void foldPanel (int bit, bool folded);
     void setSidebarTabs (bool on);
-    // THE LANE (the song as coloured clips over the pattern) and the PADS (sixteen instrument pads beside it)
+    // THE ARRANGER (was THE LANE: the song as coloured clips over the pattern) and the PADS (sixteen instrument pads beside it)
     void setLane (bool on);
     void setPads (bool on);
     bool laneOn() const { return proc.editorState.showLane; }

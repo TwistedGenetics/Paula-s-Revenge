@@ -171,7 +171,7 @@ public:
         bool modernScopes = false;    // (UI-2, D4) the same in the MUTATOR / POLAR layout: off until turned on
         int  sidebarFold = 0;         // folded sidebar panels: 1 SEQUENCE, 2 BLOCK, 4 INSTRUMENTS
         bool sidebarTabs = false;     // one sidebar panel open at a time
-        bool showLane = false;        // THE LANE: the song as a strip of coloured clips over the pattern
+        bool showLane = false;        // THE ARRANGER (was THE LANE): the song as a strip of coloured clips over the pattern
         bool showPads = false;        // PADS: sixteen instrument pads beside the pattern
         int  padBank = 0;             // the pads' bank: 0 = instruments 1-16, 1 = 17-32, 2 = 33-48, 3 = 49-63
         enum class View { Pattern, SampleEdit, Browser, Params, Arrange, Mixer, Synth, MidiOut, Help, Chords, Sample, CvOut, CvSources, Radio, Break, Engine, Live, Visuals, Table } view = View::Pattern;
@@ -194,6 +194,7 @@ public:
         // highlighted song positions: seqAnchor .. seqPos (equal = just the one); shared clipboard
         int  seqAnchor = -1, seqSelCursor = -1;   // the range holds while seqPos == seqSelCursor
         std::vector<int> seqClip;
+        std::vector<prv::SongSection> seqClipSections;   // (PF-001) the section dividers that start inside the copied run
     } editorState;
 
     // MIDI notes jam the current instrument; the editor records them when in edit mode

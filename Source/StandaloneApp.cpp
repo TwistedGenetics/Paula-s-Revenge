@@ -46,7 +46,7 @@ enum CommandIDs
     cmdCrt           = 0x2034,
     cmdScopes        = 0x2035,
     cmdPalette       = 0x2036,
-    cmdLane          = 0x2037,   // THE LANE
+    cmdLane          = 0x2037,   // THE ARRANGER (was THE LANE)
     cmdPads          = 0x2038,   // PADS
     cmdSharedFolder  = 0x2030,
     cmdOpenShared    = 0x2031,
@@ -470,7 +470,7 @@ public:
         }
         else if (id == cmdLane)
         {
-            info.setInfo ("The Lane", "The whole song as a strip of coloured clips over the pattern; click one to go there", "View", 0);
+            info.setInfo ("Arranger", "The whole song as a strip of coloured clips over the pattern; click one to go there", "View", 0);
             auto* ed = editor();
             info.setTicked (ed != nullptr && ed->laneOn());
         }

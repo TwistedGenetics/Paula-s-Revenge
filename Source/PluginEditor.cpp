@@ -330,6 +330,10 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (lane);
     addChildComponent (pads);
     lane.onPick = [this] (int pos) { sequence.selectPosition (pos); };
+    // (Beta 3) the arranger edits the song: what it changes shows everywhere, and its keys follow the SEQUENCE list's rules
+    lane.onChanged = [this] (const juce::String& m) { refreshAll(); if (m.isNotEmpty()) setStatus (m); };
+    lane.returnFocus = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
+    lane.keyToPage = [this] (const juce::KeyPress& k) { if (proc.editorState.view == View::Pattern) pattern.keyPressed (k); };
     pads.onPadDown = [this] (int ins)
     {
         auto& es = proc.editorState;
@@ -424,6 +428,15 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     mixer.onOctave = [this] { refreshAll(); mixer.repaint(); };
     addChildComponent (mixer);
     mixerBtn.onClick = [this] { setView (proc.editorState.view == View::Mixer ? View::Pattern : View::Mixer); };
+    // (PG-009) ARRANGER: straight from the main window. From another page it comes back to the pattern with the arranger open.
+    sequence.arrangerBtn.setClickingTogglesState (false);
+    sequence.arrangerBtn.onClick = [this]
+    {
+        const bool shown = proc.editorState.showLane && proc.editorState.view == View::Pattern;
+        if (proc.editorState.view != View::Pattern) setView (View::Pattern);
+        setLane (! shown);
+    };
+    prv::ui::setTip (&sequence.arrangerBtn, "Arranger: the whole song as clips over the pattern. Click a clip to go there; drag to select; right-click to edit");
     fx2Btn.onClick = [this, &st] { st.showFx2 = fx2Btn.getToggleState(); if (! st.showFx2) st.column = std::min (st.column, 5); refreshAll(); };
     params.onClose = [this] { setView (View::Pattern); };
     params.onUsePlugin = [this]
@@ -453,6 +466,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     sequence.pushStructUndo = [this] (const juce::String& w) { pattern.pushStructureUndo (w); };
     blockPanel.pushStructUndo = [this] (const juce::String& w) { pattern.pushStructureUndo (w); };
     blockPanel.onDouble = [this] { pattern.doubleBlock(); };
+    blockPanel.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    blockPanel.returnFocus = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
     blockPanel.onHalve = [this] { pattern.halveBlock(); };
     pattern.onMoveSequence = [this] (int d) { sequence.moveSelected (d); };
     instruments.openBrowser = [this] { setView (View::Browser); };
@@ -670,6 +685,7 @@ void PaulaEditor::setView (View v)
     radioBtn.setToggleState (v == View::Radio || proc.radio.state() != prv::RadioPlayer::State::Stopped, juce::dontSendNotification);
     helpBtn.setToggleState (v == View::Help, juce::dontSendNotification);
     mixerBtn.setToggleState (v == View::Mixer, juce::dontSendNotification);
+    sequence.arrangerBtn.setToggleState (proc.editorState.showLane && v == View::Pattern, juce::dontSendNotification);
     if (v == View::Params) { params.refresh(); params.grabKeyboardFocus(); }
     else if (v == View::Synth) synthPage.opened (false);
     else if (v == View::MidiOut) midiPage.opened (false);
@@ -718,6 +734,23 @@ void PaulaEditor::refreshAll()
     const auto& song = proc.song;
     st.block = song.safeBlock (st.block);
     st.line = juce::jlimit (0, song.blocks[(size_t) st.block].lines - 1, st.line);
+    // (PF-003) the Block Menu and the sequencer lead the arrangement as well as following it: a block picked there (the
+    // song position not having moved) takes the position to the next place in the song that plays it, so the ARRANGER,
+    // the SEQUENCE list and SONG VIEW show where the block being edited is. A block the song doesn't play leaves the
+    // position alone. (Not while the song plays: the position is the player's then. Not on LIVE: its blocks are launched.)
+    {
+        const int n = (int) song.sequence.size();
+        st.seqPos = juce::jlimit (0, std::max (0, n - 1), st.seqPos);
+        const bool songPlaying = proc.player.isPlaying() && proc.player.getMode() == prv::Player::Mode::Song;
+        if (st.block != syncedBlock && st.seqPos == syncedPos && syncedBlock >= 0 && ! songPlaying && st.view != View::Live
+            && song.safeBlock (song.sequence[(size_t) st.seqPos]) != st.block)
+            for (int k = 1; k < n; ++k)
+            {
+                const int p = (st.seqPos + k) % n;
+                if (song.safeBlock (song.sequence[(size_t) p]) == st.block) { st.seqPos = p; st.seqAnchor = st.seqSelCursor = -1; break; }
+            }
+        syncedBlock = st.block; syncedPos = st.seqPos;
+    }
     st.track = juce::jlimit (0, song.numTracks - 1, st.track);
     // block play: picking another block plays it next, in time - the block playing plays to its end first (v0.79)
     if (st.block != lastPickedBlock)
@@ -1390,7 +1423,7 @@ void PaulaEditor::resized()
         spectrum.setBounds (main.removeFromBottom (modernUi ? (int) std::round (prv::ui::modern::live().s (96)) : (int) (px * 22)));
         main.removeFromBottom (gap);
     }
-    // THE LANE over the pattern, the PADS beside it (the pattern page only)
+    // THE ARRANGER over the pattern, the PADS beside it (the pattern page only)
     const bool laneShown = st.showLane && st.view == View::Pattern;
     lane.setVisible (laneShown);
     if (padsBeside)
@@ -2878,9 +2911,10 @@ void PaulaEditor::setSidebarTabs (bool on)
 void PaulaEditor::setLane (bool on)
 {
     proc.editorState.showLane = on;
+    sequence.arrangerBtn.setToggleState (on && proc.editorState.view == View::Pattern, juce::dontSendNotification);
     resized();
     repaint();
-    setStatus (on ? "THE LANE: THE WHOLE SONG AS CLIPS OVER THE PATTERN - CLICK ONE TO GO THERE" : "THE LANE: OFF");
+    setStatus (on ? "ARRANGER: THE WHOLE SONG AS CLIPS OVER THE PATTERN - CLICK ONE TO GO THERE, RIGHT-CLICK TO EDIT" : "ARRANGER: OFF");
 }
 
 void PaulaEditor::setPads (bool on)
@@ -2898,7 +2932,7 @@ void PaulaEditor::showSidebarMenu()
     prv::ui::showMenu ("SIDEBAR", {
         { st.sidebarTabs ? "TABS: OFF (ALL PANELS)" : "TABS: ONE PANEL AT A TIME", [safe] { if (safe) safe->setSidebarTabs (! safe->sidebarTabs()); } },
         { "OPEN ALL PANELS", [safe] { if (safe) { safe->proc.editorState.sidebarTabs = false; safe->proc.editorState.sidebarFold = 0; safe->resized(); safe->repaint(); } } },
-        { st.showLane ? "THE LANE: OFF" : "THE LANE: THE SONG OVER THE PATTERN", [safe] { if (safe) safe->setLane (! safe->laneOn()); } },
+        { st.showLane ? "ARRANGER: OFF" : "ARRANGER: THE SONG OVER THE PATTERN", [safe] { if (safe) safe->setLane (! safe->laneOn()); } },
         { st.showPads ? "PADS: OFF" : "PADS: 16 INSTRUMENT PADS", [safe] { if (safe) safe->setPads (! safe->padsOn()); } },
     });
 }
@@ -2931,7 +2965,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     walk (*this);
     // the pages
     using V = View;
-    const std::pair<const char*, V> pages[] = { { "PAGE: PATTERN", V::Pattern }, { "PAGE: MIXER", V::Mixer }, { "PAGE: ARRANGE", V::Arrange },
+    const std::pair<const char*, V> pages[] = { { "PAGE: PATTERN", V::Pattern }, { "PAGE: MIXER", V::Mixer }, { "PAGE: SONG VIEW", V::Arrange },
                                                 { "PAGE: CHORDS", V::Chords }, { "PAGE: RADIO", V::Radio }, { "PAGE: INSTRUMENT PARAMS", V::Params },
                                                 { "PAGE: SAMPLE EDITOR", V::SampleEdit }, { "PAGE: SAMPLE (RECORD)", V::Sample } };
     for (auto& [n, v] : pages) { const auto vv = v; out.push_back ({ n, {}, "PAGE", [safe, vv] { if (safe) safe->setView (vv); } }); }
@@ -2950,7 +2984,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
         out.push_back ({ "SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) i), {}, "VIEW", [safe, i] { if (safe) safe->setSkin (i); } });
     out.push_back ({ "CRT SCANLINES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setCrt (! safe->crtOn()); } });
     out.push_back ({ "TRACK SCOPES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setScopes (! safe->scopesOn()); } });
-    out.push_back ({ "THE LANE (SONG CLIPS OVER THE PATTERN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setLane (! safe->laneOn()); } });
+    out.push_back ({ "ARRANGER (SONG CLIPS OVER THE PATTERN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setLane (! safe->laneOn()); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });
     out.push_back ({ "SIDEBAR TABS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setSidebarTabs (! safe->sidebarTabs()); } });
     out.push_back ({ "SIDEBAR: OPEN ALL PANELS", {}, "VIEW", [safe] { if (safe) { safe->proc.editorState.sidebarTabs = false; safe->proc.editorState.sidebarFold = 0; safe->resized(); } } });

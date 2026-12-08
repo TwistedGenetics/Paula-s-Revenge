@@ -6,10 +6,13 @@
 #include "Widgets.h"
 #include "SeqEditor.h"
 
+struct Ui2Test;   // (tools/gui_audit/ui2_test.cpp)
+
 namespace prv::ui
 {
 class ArrangePage : public juce::Component
 {
+    friend struct ::Ui2Test;
 public:
     explicit ArrangePage (PaulaProcessor&);
 
@@ -39,12 +42,16 @@ public:
     void insertBlock (int block);
     void setBlock (int block);
     void showPositionMenu (int row);   // the right-click menu
+    void renameSectionAt (int row);    // (PG-003) the section's name in a box where it stands
+    juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
+    SeqEditor& seqOps() { return ops; }
     int selStart() const { return ops.selStart(); }
     int selEnd() const { return ops.selEnd(); }
 
 private:
     PaulaProcessor& proc;
     SeqEditor ops { proc };
+    std::unique_ptr<juce::TextEditor> nameEdit;
     int scroll = 0;
     // PICTURES: the MINIMAP - the whole song in one strip; the part the list shows is framed; click or drag to go there
     juce::Rectangle<float> mapArea;
@@ -67,7 +74,8 @@ private:
               copyBtn { "COPY" }, cutBtn { "CUT" }, pasteBtn { "PASTE" }, repeatBtn { "DUPLICATE" },
               insertBtn { "INSERT" }, setBtn { "SET" }, deleteBtn { "DELETE" },
               undoBtn { "UNDO" }, redoBtn { "REDO" }, closeBtn { "CLOSE" },
-              sectionBtn { "SECTION" }, loopSectBtn { "LOOP SECTION", true };
+              sectionBtn { "SECTION" }, loopSectBtn { "LOOP SECTION", true },
+              newBtn { "NEW BLOCK" }, pasteBlockBtn { "PASTE TO BLOCK" };   // (PF-006, PF-014)
     NumberBox blockBox { "BLOCK", 0, 255, 0 };
 
     juce::Rectangle<float> titleArea, listArea;

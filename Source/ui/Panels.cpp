@@ -1,5 +1,6 @@
 // Paula's Revenge - side panels
 #include "Panels.h"
+#include "InlineEdit.h"
 #include "../SongFile.h"
 #include "../engine/SongOps.h"
 #include "../engine/Groove.h"
@@ -420,29 +421,26 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     };
     ops.onDone = [this] (const juce::String& m) { this->changed(); if (onStatus && m.isNotEmpty()) onStatus (m); };
     setWantsKeyboardFocus (true);
+    {
+        juce::Component::SafePointer<SequencePanel> safe (this);
+        SeqEditor::sharedMenuLines() = [safe] (int) -> std::vector<MenuItem>
+        {
+            if (safe == nullptr) return {};
+            auto act = [safe] (std::function<void (SequencePanel&)> f) { return [safe, f] { if (safe != nullptr) f (*safe); }; };
+            return {
+                { "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)", act ([] (SequencePanel& s) { s.cloneInPlace(); }) },
+                { "COMBINE INTO ONE BLOCK", act ([] (SequencePanel& s) { s.combineSelection(); }) },
+                { safe->proc.editorState.selectionLoop ? "LOOP SELECTION: OFF" : "LOOP SELECTION", act ([] (SequencePanel& s) { s.setLoopSelection (! s.proc.editorState.selectionLoop); }) },
+            };
+        };
+    }
     list.onClick = [this] (int r, const juce::MouseEvent& e)
     {
         grabKeyboardFocus();   // so CUT/COPY/PASTE/DUP keys work here; other keys go on to the pattern
         if (e.mods.isPopupMenu())
         {
-            // right-click: the position (or the highlight it's in), then what to do with it
-            if (! (ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd())) selectPosition (r);
-            juce::Component::SafePointer<SequencePanel> safe (this);
-            auto act = [safe] (std::function<void (SequencePanel&)> f) { return [safe, f] { if (safe != nullptr) f (*safe); }; };
-            showMenu ("SONG POSITION " + juce::String (r).paddedLeft ('0', 3), {
-                { "COPY", act ([] (SequencePanel& s) { s.ops.copy(); }) },
-                { "CUT", act ([] (SequencePanel& s) { s.ops.cut(); }) },
-                { "PASTE", act ([] (SequencePanel& s) { s.ops.paste(); }) },
-                { "DUPLICATE", act ([] (SequencePanel& s) { s.ops.duplicate(); }) },
-                { "DELETE", act ([] (SequencePanel& s) { s.ops.remove(); }) },
-                { "INSERT THE SAME BLOCK", act ([] (SequencePanel& s) { s.insertPosition (false); }) },
-                { "INSERT A NEW BLOCK", act ([] (SequencePanel& s) { s.insertPosition (true); }) },
-                { "CLONE IN PLACE", act ([] (SequencePanel& s) { s.cloneInPlace(); }) },
-                { "COMBINE INTO ONE BLOCK", act ([] (SequencePanel& s) { s.combineSelection(); }) },
-                { proc.editorState.selectionLoop ? "LOOP SELECTION: OFF" : "LOOP SELECTION", act ([] (SequencePanel& s) { s.setLoopSelection (! s.proc.editorState.selectionLoop); }) },
-                { "SECTION NAME...", act ([r] (SequencePanel& s) { s.list.onTagClick (r); }) },
-                { "BLOCK NAME... (CMD+R)", act ([r] (SequencePanel& s) { s.nameBlockAt (r); }) },
-            });
+            // (PG-005) right-click: the same menu as the ARRANGER and the SONG VIEW page
+            ops.showMenu (r);
             return;
         }
         if (e.mods.isShiftDown()) { ops.select (ops.anchor(), r); this->changed(); return; }
@@ -518,6 +516,7 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     arrangeBtn.onClick = [this] { if (openArrange) openArrange(); };
     addAndMakeVisible (arrangeBtn);
     addAndMakeVisible (wholeBtn);
+    addAndMakeVisible (arrangerBtn);
     wholeBtn.setClickingTogglesState (false);
     wholeBtn.onClick = [this] { if (onShowAll) onShowAll (! wholeBtn.getToggleState()); };
     addAndMakeVisible (upBtn);
@@ -590,6 +589,7 @@ bool SequencePanel::keyPressed (const juce::KeyPress& k)
 {
     const auto m = k.getModifiers();
     const int code = k.getKeyCode();
+    if (m.isCommandDown() && m.isShiftDown() && ! m.isAltDown() && juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code) == 'v') { ops.pasteToBlock(); return true; }   // (PF-014)
     if (m.isCommandDown() && ! m.isShiftDown())
     {
         const auto ch = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code);
@@ -733,6 +733,9 @@ void SequencePanel::resized()
         // SHOW ALL in the title row
         wholeBtn.getProperties().set ("prvTextH", t.polar() ? 19 : 14);
         wholeBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (96), S (8), S (96), S (26)).toNearestInt());
+        arrangerBtn.getProperties().set ("prvTextH", t.polar() ? 19 : 14);
+        arrangerBtn.setVisible (true);
+        arrangerBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (96) - S (8) - S (108), S (8), S (108), S (26)).toNearestInt());
         const float rowH = std::min (S (38), std::max (S (24), (c.getHeight() - S (33) * 2 - S (22)) / 2));
         auto row2 = c.removeFromBottom (rowH); c.removeFromBottom (S (7));
         auto row1 = c.removeFromBottom (rowH); c.removeFromBottom (S (6));
@@ -773,6 +776,11 @@ void SequencePanel::resized()
         // SHOW ALL sits at the right end of the title bar
         auto titleRow = r.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2));
         wholeBtn.setBounds (titleRow.removeFromRight (charsW (8)).withTrimmedTop (-(int) px).withTrimmedBottom ((int) (px * 0.5f)));
+        // ARRANGER at the left end (the title is in the middle); not when the panel is too narrow for it beside the title
+        const int aw2 = charsW (8);
+        const bool room = (titleRow.getWidth() + charsW (8)) / 2 - (int) (PixelFont::textWidth ("SEQUENCE", px) * 0.5f) - (int) (px * 4) >= aw2;
+        arrangerBtn.setVisible (room);
+        arrangerBtn.setBounds (titleRow.removeFromLeft (aw2).withTrimmedTop (-(int) px).withTrimmedBottom ((int) (px * 0.5f)));
     }
 
     auto row4 = r.removeFromBottom (rowH); r.removeFromBottom (gap);
@@ -1009,6 +1017,41 @@ void BlockPanel::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu()) showBlockMenu();
 }
 
+juce::Rectangle<int> BlockPanel::titleArea() const
+{
+    // the title row, left of GRID
+    if (modern::appliesTo (*this))
+    {
+        const auto& t = modern::live();
+        return juce::Rectangle<float> (t.s (10), t.s (5), (float) gridBtn.getX() - t.s (18), t.s (30)).toNearestInt();
+    }
+    const float px = Theme::px;
+    return juce::Rectangle<float> (px * 2, 0.0f, (float) gridBtn.getX() - px * 4, PixelFont::textHeight (px) + px * 3).toNearestInt();
+}
+
+// (PG-002) a double-click on the title: the block's name, typed where it stands
+void BlockPanel::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (titleArea().contains (e.getPosition())) renameBlock();
+}
+
+void BlockPanel::renameBlock()
+{
+    const int b = proc.song.safeBlock (proc.editorState.block);
+    juce::Component::SafePointer<BlockPanel> safe (this);
+    openInlineEdit (nameEdit, *this, titleArea(), juce::String (proc.song.blocks[(size_t) b].name).toUpperCase().trim(), 24, [safe, b] (const juce::String& typed)
+    {
+        if (safe == nullptr) return;
+        const bool same = typed == juce::String (safe->proc.song.blocks[(size_t) safe->proc.song.safeBlock (b)].name);
+        setBlockName (safe->proc, b, typed);
+        safe->changed();
+        if (! same && safe->onStatus)
+            safe->onStatus (typed.isEmpty() ? "BLOCK " + juce::String (b).paddedLeft ('0', 3) + ": NAME REMOVED"
+                                            : "BLOCK " + juce::String (b).paddedLeft ('0', 3) + " IS NOW \"" + typed + "\"");
+        if (safe->returnFocus) safe->returnFocus();
+    });
+}
+
 void BlockPanel::showBlockMenu()
 {
     const int b = proc.song.safeBlock (proc.editorState.block);
@@ -1029,6 +1072,7 @@ void BlockPanel::showBlockMenu()
         { "DELETE BLOCK", act ([] (BlockPanel& p) { p.delBtn.onClick(); }) },
         { "DOUBLE LENGTH", act ([] (BlockPanel& p) { if (p.onDouble) p.onDouble(); }) },
         { "HALVE LENGTH", act ([] (BlockPanel& p) { if (p.onHalve) p.onHalve(); }) },
+        { "BLOCK NAME (OR DOUBLE-CLICK THE TITLE)", act ([] (BlockPanel& p) { p.renameBlock(); }) },
     });
 }
 
@@ -1045,13 +1089,20 @@ void BlockPanel::refresh()
 void BlockPanel::paint (juce::Graphics& g)
 {
     // the title carries the block's name when it has one and it fits
-    const auto nm = juce::String (proc.song.blocks[(size_t) proc.song.safeBlock (proc.editorState.block)].name).toUpperCase().trim();
+    const auto& blk = proc.song.blocks[(size_t) proc.song.safeBlock (proc.editorState.block)];
+    const auto nm = juce::String (blk.name).toUpperCase().trim();
+    // (PG-001) and its length in bars (16 lines to the bar): after the name when both fit, else in place of it
+    const auto bars = juce::String (blockBarsText (blk.lines));
     juce::String title = "BLOCK";
     if (modern::appliesTo (*this))
     {
         const auto& t = modern::live();
         const auto tf = t.label (t.polar() ? 24 : 17.5f);
-        if (nm.isNotEmpty() && juce::GlyphArrangement::getStringWidth (tf, "BLOCK: " + nm) < (float) getWidth() * 0.5f) title = "BLOCK: " + nm;
+        const float room = (float) getWidth() - t.s (150);   // (GRID is at the right of the title row)
+        const auto fits = [&] (const juce::String& s) { return juce::GlyphArrangement::getStringWidth (tf, t.caps (s)) < room; };
+        if (nm.isNotEmpty() && fits ("BLOCK: " + nm + "  -  " + bars)) title = "BLOCK: " + nm + "  -  " + bars;
+        else if (fits ("BLOCK  -  " + bars)) title = "BLOCK  -  " + bars;
+        else if (nm.isNotEmpty() && juce::GlyphArrangement::getStringWidth (tf, "BLOCK: " + nm) < (float) getWidth() * 0.5f) title = "BLOCK: " + nm;
         modern::paint::plate (g, getLocalBounds().toFloat().reduced (t.s (2)), t, title);
         // OF and the block count in a well (the retro count label is not shown)
         auto a = modernCountArea;
@@ -1060,7 +1111,13 @@ void BlockPanel::paint (juce::Graphics& g)
         modern::paint::text (g, juce::String ((int) proc.song.blocks.size()).paddedLeft ('0', 3), a, t.mono (std::min (26.0f, a.getHeight() / t.scale * 0.72f)), t.text, juce::Justification::centred);
         return;
     }
-    if (nm.isNotEmpty() && PixelFont::textWidth ("BLOCK: " + nm, Theme::px) < getWidth() - Theme::px * 24 - gridBtn.getWidth() * 2) title = "BLOCK: " + nm;
+    {
+        const float room = (float) getWidth() - Theme::px * 12 - (float) gridBtn.getWidth();
+        const auto fits = [&] (const juce::String& s) { return PixelFont::textWidth (s, Theme::px) < room; };
+        if (nm.isNotEmpty() && fits ("BLOCK: " + nm + " - " + bars)) title = "BLOCK: " + nm + " - " + bars;
+        else if (fits ("BLOCK - " + bars)) title = "BLOCK - " + bars;
+        else if (nm.isNotEmpty() && PixelFont::textWidth ("BLOCK: " + nm, Theme::px) < getWidth() - Theme::px * 24 - gridBtn.getWidth() * 2) title = "BLOCK: " + nm;
+    }
     Theme::panelBox (g, getLocalBounds().toFloat(), title);
 }
 

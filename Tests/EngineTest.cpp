@@ -3713,6 +3713,149 @@ static void testEqPointsAndUtility()
 }
 
 // v0.26: COMBINE: positions' blocks one after another in a new block, in their place
+// (Beta 3: PF-001 / PF-002 / PF-014, PG-001) runs of song positions: cut / copy / paste / move with their section
+// dividers, against a model in which every position carries the name of the section it is in.
+static void testPositionRuns()
+{
+    using Secs = std::vector<SongSection>;
+    // the model: each position's (block, section name)
+    auto label = [] (const std::vector<int>& seq, const Secs& secs)
+    {
+        std::vector<std::pair<int, std::string>> out;
+        for (int p = 0; p < (int) seq.size(); ++p)
+        {
+            std::string name;
+            for (const auto& s : secs) if (s.pos <= p) name = s.name;
+            out.push_back ({ seq[(size_t) p], name });
+        }
+        return out;
+    };
+    const std::vector<int> seq0 { 0, 1, 2, 3, 4, 5, 6, 7 };
+    const Secs secs0 { { 0, "INTRO" }, { 2, "VERSE" }, { 5, "CHORUS" } };
+    // copy: the blocks and the dividers inside, counted from the run's start
+    {
+        const auto c = copyPositions (seq0, secs0, 2, 5);
+        CHECK ((c.blocks == std::vector<int> { 2, 3, 4, 5 }));
+        CHECK (c.sections.size() == 2 && c.sections[0].pos == 0 && c.sections[0].name == "VERSE" && c.sections[1].pos == 3 && c.sections[1].name == "CHORUS");
+        CHECK (copyPositions (seq0, secs0, 5, 2).blocks == c.blocks);   // (either way round)
+        CHECK (copyPositions (seq0, secs0, 9, 12).empty());
+    }
+    // cut a whole section, paste it back: the song is what it was
+    {
+        auto seq = seq0; auto secs = secs0;
+        const auto c = copyPositions (seq, secs, 2, 4);
+        CHECK (removePositions (seq, secs, 2, 4));
+        CHECK ((seq == std::vector<int> { 0, 1, 5, 6, 7 }));
+        CHECK (secs.size() == 2 && secs[1].pos == 2 && secs[1].name == "CHORUS");   // (VERSE went with its music)
+        CHECK (insertPositions (seq, secs, 2, c, 999));
+        CHECK (label (seq, secs) == label (seq0, secs0));
+    }
+    // every position stays in its section when a marked run is pasted into the middle of another section
+    {
+        auto seq = seq0; auto secs = secs0;
+        const auto c = copyPositions (seq, secs, 5, 6);     // CHORUS x2
+        CHECK (insertPositions (seq, secs, 3, c, 999));     // into the middle of VERSE
+        const auto got = label (seq, secs);
+        CHECK ((seq == std::vector<int> { 0, 1, 2, 5, 6, 3, 4, 5, 6, 7 }));
+        CHECK (got[2].second == "VERSE" && got[3].second == "CHORUS" && got[4].second == "CHORUS");
+        CHECK (got[5].second == "VERSE" && got[6].second == "VERSE" && got[7].second == "CHORUS");   // (the rest of VERSE is still VERSE)
+    }
+    // a run with no divider of its own joins the section it is put into; nothing else changes section
+    {
+        auto seq = seq0; auto secs = secs0;
+        const auto c = copyPositions (seq, secs, 3, 4);     // (inside VERSE: no divider)
+        CHECK (c.sections.empty());
+        CHECK (insertPositions (seq, secs, 6, c, 999));
+        const auto got = label (seq, secs);
+        CHECK (got[6].first == 3 && got[6].second == "CHORUS" && got[8].first == 6 && got[8].second == "CHORUS" && secs.size() == 3);
+    }
+    // in front of the song: a marked run becomes the first section, and the old first section keeps its name
+    {
+        auto seq = seq0; auto secs = secs0;
+        const auto c = copyPositions (seq, secs, 5, 5);
+        CHECK (insertPositions (seq, secs, 0, c, 999));
+        const auto got = label (seq, secs);
+        CHECK (got[0].second == "CHORUS" && got[1].second == "INTRO" && got[2].second == "INTRO" && got[3].second == "VERSE");
+        // ... and an unmarked one joins the first section
+        auto seq2 = seq0; auto secs2 = secs0;
+        CHECK (insertPositions (seq2, secs2, 0, copyPositions (seq0, secs0, 3, 3), 999));
+        CHECK (label (seq2, secs2)[0].second == "INTRO" && label (seq2, secs2)[1].second == "INTRO" && secs2.size() == 3);
+    }
+    // at the end; the limit; a song keeps one position
+    {
+        auto seq = seq0; auto secs = secs0;
+        CHECK (insertPositions (seq, secs, (int) seq.size(), copyPositions (seq0, secs0, 0, 1), 999));
+        CHECK (seq.size() == 10 && label (seq, secs)[8].second == "INTRO" && label (seq, secs)[7].second == "CHORUS");
+        auto seq2 = seq0; auto secs2 = secs0;
+        CHECK (! insertPositions (seq2, secs2, 0, copyPositions (seq0, secs0, 0, 1), 9) && seq2 == seq0);
+        CHECK (! removePositions (seq2, secs2, 0, 7) && seq2 == seq0 && secs2.size() == 3);
+        CHECK (! removePositions (seq2, secs2, 3, 12) && seq2 == seq0);
+    }
+    // move: every way of moving every run keeps each position in its section when the run is whole sections, and never
+    // changes which blocks play (only their order); moving a run back restores the song
+    {
+        for (int from = 0; from < 8; ++from)
+            for (int to = from; to < 8; ++to)
+                for (int before = 0; before <= 8; ++before)
+                {
+                    auto seq = seq0; auto secs = secs0;
+                    const int at = movePositions (seq, secs, from, to, before);
+                    const int len = to - from + 1;
+                    if (before >= from && before <= to + 1) { CHECK (at == -1 && seq == seq0); continue; }
+                    if (len == 8) { CHECK (at == -1); continue; }
+                    CHECK (at >= 0 && seq.size() == 8);
+                    auto sorted = seq; std::sort (sorted.begin(), sorted.end());
+                    CHECK (sorted == seq0);
+                    for (int k = 0; k < len; ++k) CHECK (seq[(size_t) (at + k)] == seq0[(size_t) (from + k)]);
+                    for (size_t i = 1; i < secs.size(); ++i) CHECK (secs[i].pos > secs[i - 1].pos);
+                    for (const auto& s : secs) CHECK (s.pos >= 0 && s.pos < 8);
+                    // a run that starts with a divider keeps its sections' names on its own positions
+                    const bool marked = from == 0 || from == 2 || from == 5;
+                    if (marked)
+                    {
+                        const auto was = label (seq0, secs0), now = label (seq, secs);
+                        for (int k = 0; k < len; ++k) CHECK (now[(size_t) (at + k)].second == was[(size_t) (from + k)].second);
+                    }
+                }
+        auto seq = seq0; auto secs = secs0;
+        const int at = movePositions (seq, secs, 2, 4, 8);   // VERSE to the end
+        CHECK (at == 5 && (seq == std::vector<int> { 0, 1, 5, 6, 7, 2, 3, 4 }));
+        CHECK (label (seq, secs)[2].second == "CHORUS" && label (seq, secs)[5].second == "VERSE");
+        CHECK (movePositions (seq, secs, 5, 7, 2) == 2 && label (seq, secs) == label (seq0, secs0));
+    }
+    // PASTE TO BLOCK: copies of the blocks, the clip pointed at them; shared stays shared; the originals are untouched
+    {
+        Song s;
+        s.blocks.resize (4);
+        for (int b = 0; b < 4; ++b) { s.blocks[(size_t) b].lines = 16 + b; s.blocks[(size_t) b].at (0, 0).note = (uint8_t) (20 + b); s.blocks[(size_t) b].name = "B" + std::to_string (b); }
+        s.sequence = { 0, 1, 2, 1, 3 };
+        const auto before = s.blocks;
+        auto clip = copyPositions (s.sequence, s.sections, 1, 3);   // 1, 2, 1
+        CHECK (copyClipBlocks (s, clip) == 2);
+        CHECK (s.blocks.size() == 6 && s.sequence == (std::vector<int> { 0, 1, 2, 1, 3 }));
+        CHECK (clip.blocks.size() == 3 && clip.blocks[0] == clip.blocks[2] && clip.blocks[0] != clip.blocks[1] && clip.blocks[0] >= 4 && clip.blocks[1] >= 4);
+        CHECK (s.blocks[(size_t) clip.blocks[0]].at (0, 0).note == 21 && s.blocks[(size_t) clip.blocks[0]].lines == 17 && s.blocks[(size_t) clip.blocks[0]].name == "B1");
+        CHECK (s.blocks[(size_t) clip.blocks[1]].at (0, 0).note == 22);
+        for (int b = 0; b < 4; ++b) CHECK (s.blocks[(size_t) b].at (0, 0).note == before[(size_t) b].at (0, 0).note && s.blocks[(size_t) b].lines == before[(size_t) b].lines);
+        // changing a copy leaves the original alone
+        s.blocks[(size_t) clip.blocks[0]].at (0, 0).note = 60;
+        CHECK (s.blocks[1].at (0, 0).note == 21);
+        // an empty block is copied to a block of its own too (two empties don't land on one)
+        Song e; e.blocks.resize (2); e.sequence = { 0, 1 };
+        auto ec = copyPositions (e.sequence, e.sections, 0, 1);
+        CHECK (copyClipBlocks (e, ec) == 2 && ec.blocks[0] != ec.blocks[1] && e.blocks.size() == 4);
+        // no room: nothing changes
+        Song f; f.blocks.resize ((size_t) kMaxBlocks); f.sequence.clear();
+        for (int b = 0; b < kMaxBlocks; ++b) { f.blocks[(size_t) b].at (0, 0).note = 30; f.sequence.push_back (b); }
+        auto fc = copyPositions (f.sequence, f.sections, 0, 1);
+        const auto fcBefore = fc.blocks;
+        CHECK (copyClipBlocks (f, fc) == -1 && f.blocks.size() == (size_t) kMaxBlocks && fc.blocks == fcBefore);
+    }
+    // PG-001: bars
+    CHECK (blockBarsText (64) == "4 BARS" && blockBarsText (16) == "1 BAR" && blockBarsText (24) == "1.5 BARS" && blockBarsText (20) == "1.25 BARS");
+    CHECK (blockBarsText (256) == "16 BARS" && blockBarsText (1) == "0.0625 BARS" && blockBarsText (8) == "0.5 BARS" && blockBars (48) == 3.0);
+}
+
 static void testCombine()
 {
     Song s;
@@ -8720,6 +8863,7 @@ int main()
     testCvOut();
     testEqPointsAndUtility();
     testCombine();
+    testPositionRuns();
     testGrooveAndBreakTools();
     testInstrumentEqAndSynthShape();
     testRadio();

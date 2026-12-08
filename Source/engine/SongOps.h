@@ -47,6 +47,37 @@ void tidySections (std::vector<SongSection>& sections, int length);
 // Positions were inserted at `at` / removed from `at`: move the dividers with the music
 void sectionsInserted (std::vector<SongSection>& sections, int at, int count, int newLength);
 void sectionsRemoved (std::vector<SongSection>& sections, int at, int count, int newLength);
+
+// ---- (Beta 3: PF-001 / PF-002 / PF-014) a run of song positions as something to cut, copy, paste and move: the block
+// each one plays, and the section dividers that start inside the run (their `pos` counted from the run's first position).
+// A position is an INSTANCE of a block: none of these touch the blocks themselves, and positions that share a block
+// still share it afterwards.
+struct SeqClip
+{
+    std::vector<int> blocks;
+    std::vector<SongSection> sections;
+    bool empty() const { return blocks.empty(); }
+};
+SeqClip copyPositions (const std::vector<int>& sequence, const std::vector<SongSection>& sections, int from, int to);
+// Take positions from..to out. Dividers move with the music; one whose first positions went starts at what follows.
+// A song keeps at least one position: false (nothing changed) if the range is the whole sequence.
+bool removePositions (std::vector<int>& sequence, std::vector<SongSection>& sections, int from, int to);
+// Put the clip in before position `at` (at = the length: at the end). Its dividers come with it; when it brings any, the
+// music it was put in front of keeps the section it was in (a divider of that name is added after the clip).
+// False (nothing changed) if the song would pass `maxLength` positions.
+bool insertPositions (std::vector<int>& sequence, std::vector<SongSection>& sections, int at, const SeqClip& clip, int maxLength);
+// Move positions from..to so that they sit before `insertBefore` (a position in the sequence as it is now; the length = to
+// the end). Returns where the run now starts, or -1 if it would land where it is.
+int movePositions (std::vector<int>& sequence, std::vector<SongSection>& sections, int from, int to, int insertBefore);
+// PASTE TO BLOCK (PF-014): the clip's blocks copied into new blocks of their own (each different block once, so positions
+// that shared a block in the clip share its copy), and `clip.blocks` changed to play the copies. The song's sequence is
+// not touched: paste the returned clip with insertPositions. Returns the number of blocks made, or -1 if the song has
+// no room for them all (nothing is changed then).
+int copyClipBlocks (Song& song, SeqClip& clip);
+
+// (PG-001) a block's length in bars: 16 lines to the bar (4 lines a beat, 4 beats). 64 -> "4", 24 -> "1.5", 20 -> "1.25".
+double blockBars (int lines);
+std::string blockBarsText (int lines);   // "4 BARS", "1 BAR", "1.5 BARS"
 } // namespace prv
 
 namespace prv

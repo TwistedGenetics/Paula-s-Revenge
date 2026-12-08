@@ -1,12 +1,18 @@
 #include "LanePads.h"
 #include "PixelFont.h"
+#include "InlineEdit.h"
+#include "Panels.h"
+#include "../engine/SongOps.h"
 
 namespace prv::ui
 {
-// ============================================================================ THE LANE
+// ============================================================================ THE ARRANGER (was THE LANE)
 ArrangeLane::ArrangeLane (PaulaProcessor& p) : proc (p)
 {
     setOpaque (true);
+    setWantsKeyboardFocus (true);
+    setMouseClickGrabsKeyboardFocus (false);   // (taken in mouseDown, so a click that only scrolls doesn't)
+    ops.onDone = [this] (const juce::String& m) { keepVisible (proc.editorState.seqPos); changed (m); };
 }
 
 float ArrangeLane::colW() const    { return PixelFont::textWidth ("0000000", Theme::px); }   // (room for a short section name)
@@ -95,6 +101,19 @@ void ArrangeLane::paint (juce::Graphics& g)
     const float gapX = std::max (1.0f, px * 0.5f), gapY = std::max (1.0f, px * 0.4f);
     const float rad = std::min (px * Theme::skin.round, rowH * 0.4f);
 
+    // (PF-001) the highlighted positions: a band behind their clips
+    const int selA = ops.selStart(), selB = ops.selEnd();
+    if (ops.hasRange())
+    {
+        const float x0 = (float) (std::max (selA, first) - first) * cw, x1 = (float) (selB + 1 - first) * cw;
+        if (x1 > 0 && x0 < (float) getWidth())
+        {
+            g.setColour (sk.hot.withAlpha (0.22f));
+            g.fillRect (juce::Rectangle<float> (x0, 0.0f, x1 - x0, (float) getHeight() - 1.0f));
+            g.setColour (sk.hot);
+            g.drawRect (juce::Rectangle<float> (x0, 0.0f, x1 - x0, (float) getHeight() - 1.0f), std::max (1.0f, px * 0.5f));
+        }
+    }
     for (int pos = first; pos < n && pos < first + visibleColumns() + 1; ++pos)
     {
         const float x = (float) (pos - first) * cw;
@@ -170,15 +189,174 @@ void ArrangeLane::paint (juce::Graphics& g)
             }
         }
     }
-    // a hairline under the strip, between it and the pattern
-    g.setColour (sk.rule);
+    // (PF-002) where the dragged highlight would go: a bar between two columns
+    if (dragging && ! selecting && dropAt >= 0)
+    {
+        const float x = juce::jlimit (0.0f, (float) getWidth() - px, (float) (dropAt - first) * cw - px * 0.5f);
+        g.setColour (sk.text);
+        g.fillRect (x, 0.0f, std::max (2.0f, px), (float) getHeight());
+    }
+    // a hairline under the strip, between it and the pattern (the keyboard here: in the highlight colour)
+    g.setColour (hasKeyboardFocus (false) ? sk.hot : sk.rule);
     g.fillRect (0.0f, (float) getHeight() - 1.0f, (float) getWidth(), 1.0f);
 }
 
 void ArrangeLane::mouseDown (const juce::MouseEvent& e)
 {
     const int pos = columnAt ((float) e.x);
-    if (pos >= 0 && onPick) onPick (pos);
+    dragFrom = dropAt = -1; dragging = selecting = pressedInside = false;
+    if (pos < 0) return;
+    grabKeyboardFocus();
+    if (e.mods.isPopupMenu())
+    {
+        // (PG-005) the same menu as the SONG VIEW page and the SEQUENCE list
+        ops.showMenu (pos);
+        return;
+    }
+    if ((float) e.y < headerH() && ! e.mods.isShiftDown())
+    {
+        // (PF-001) the header: a click selects the whole section this position is in
+        ops.selectSection (pos);
+        dragFrom = pos; pressedInside = true;
+        return;
+    }
+    if (e.mods.isShiftDown()) { ops.select (ops.anchor(), pos); changed ({}); return; }
+    if (ops.hasRange() && pos >= ops.selStart() && pos <= ops.selEnd()) { dragFrom = pos; pressedInside = true; return; }   // (drag the highlight to move it)
+    // a new position: go there (as before); dragging from here highlights a range
+    if (onPick) onPick (pos); else { ops.select (pos, pos); changed ({}); }
+    dragFrom = pos;
+    selecting = true;
+}
+
+void ArrangeLane::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragFrom < 0) return;
+    if (! dragging && e.getDistanceFromDragStart() < 6) return;
+    dragging = true;
+    const int n = (int) proc.song.sequence.size();
+    const float x = juce::jlimit (0.0f, (float) getWidth() - 1.0f, (float) e.x);
+    // held past an edge: the strip moves along
+    if (e.x < 0 && first > 0) --first;
+    else if (e.x > getWidth() && first + visibleColumns() < n) ++first;
+    if (selecting)
+    {
+        const int pos = juce::jlimit (0, n - 1, first + (int) (x / colW()));
+        if (pos != proc.editorState.seqPos || ! ops.hasRange()) { ops.select (dragFrom, pos); changed ({}); }
+        return;
+    }
+    dropAt = juce::jlimit (0, n, first + juce::roundToInt (x / colW()));
+    repaint();
+}
+
+void ArrangeLane::mouseUp (const juce::MouseEvent& e)
+{
+    const bool wasDrag = dragging, wasSelecting = selecting;
+    const int drop = dropAt, from = dragFrom;
+    dragging = selecting = false; dragFrom = dropAt = -1;
+    if (wasDrag && ! wasSelecting && drop >= 0) { ops.moveTo (drop); repaint(); return; }
+    // a plain click inside the highlight (no drag): that position alone
+    if (! wasDrag && pressedInside && from >= 0 && (float) e.y >= headerH() && ! e.mods.isPopupMenu())
+    {
+        if (onPick) onPick (from); else { ops.select (from, from); changed ({}); }
+    }
+    pressedInside = false;
+    repaint();
+}
+
+void ArrangeLane::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    // (PG-003) the header: the section's name, edited where it stands
+    const int pos = columnAt ((float) e.x);
+    if (pos >= 0 && (float) e.y < headerH()) renameSectionAt (pos);
+}
+
+void ArrangeLane::renameSectionAt (int pos)
+{
+    const int n = (int) proc.song.sequence.size();
+    if (pos < 0 || pos >= n) return;
+    // the section this position is in: its name is edited at its first position. Before the first section (or with
+    // none): a new section starting at this position.
+    int start = -1;
+    for (const auto& s : proc.song.sections) if (s.pos <= pos && s.pos > start) start = s.pos;
+    const bool fresh = start < 0;
+    if (fresh) start = pos;
+    keepVisible (start);
+    int span = 1;
+    while (start + span < n && sectionNameAt (start + span).isEmpty()) ++span;
+    const float px = Theme::px;
+    const float x = (float) (start - first) * colW();
+    const float w = juce::jlimit (colW() * 2.0f, std::max (colW() * 2.0f, (float) getWidth() - x), (float) span * colW());
+    const auto area = juce::Rectangle<float> (x, 0.0f, w, PixelFont::textHeight (px) + px * 2.0f).getSmallestIntegerContainer();
+    juce::Component::SafePointer<ArrangeLane> safe (this);
+    openInlineEdit (nameEdit, *this, area, fresh ? juce::String() : sectionNameAt (start), 16, [safe, start, fresh] (const juce::String& typed)
+    {
+        if (safe == nullptr) return;
+        auto& proc = safe->proc;
+        auto secs = proc.song.sections;
+        const int i = sectionAt (secs, start);
+        juce::String msg;
+        if (typed.isEmpty())
+        {
+            if (i < 0) { if (safe->returnFocus) safe->returnFocus(); return; }   // (nothing typed, nothing there)
+            secs.erase (secs.begin() + i);
+            msg = "SECTION NAME REMOVED AT POSITION " + juce::String (start).paddedLeft ('0', 3);
+        }
+        else
+        {
+            if (i >= 0 && juce::String (secs[(size_t) i].name) == typed) { if (safe->returnFocus) safe->returnFocus(); return; }
+            if (i >= 0) secs[(size_t) i].name = typed.toStdString(); else secs.push_back ({ start, typed.toStdString() });
+            msg = "SECTION \"" + typed + "\" STARTS AT POSITION " + juce::String (start).paddedLeft ('0', 3);
+        }
+        tidySections (secs, (int) proc.song.sequence.size());
+        proc.history.structure (fresh ? "NEW SECTION" : "SECTION NAME");
+        proc.withLock ([&] { std::swap (proc.song.sections, secs); });
+        safe->changed (msg);
+        if (safe->returnFocus) safe->returnFocus();
+    });
+}
+
+bool ArrangeLane::keyPressed (const juce::KeyPress& k)
+{
+    const auto m = k.getModifiers();
+    const int code = k.getKeyCode();
+    const int n = (int) proc.song.sequence.size();
+    if (m.isCommandDown() && ! m.isAltDown())
+    {
+        const auto ch = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code);
+        if (m.isShiftDown())
+        {
+            if (ch == 'v') { ops.pasteToBlock(); return true; }   // (PF-014)
+        }
+        else
+        {
+            if (ch == 'x') { ops.cut(); return true; }
+            if (ch == 'c') { ops.copy(); return true; }
+            if (ch == 'v') { ops.paste(); return true; }
+            if (ch == 'd') { ops.duplicate(); return true; }
+            if (ch == 'a') { ops.select (0, n - 1); changed ({}); return true; }
+        }
+    }
+    const bool del = code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey;
+    // (PB-002's rule, as in the SEQUENCE list: Cmd+Backspace takes positions out; a plain Delete is the page's)
+    if (del && m.isCommandDown() && ! m.isShiftDown() && ! m.isAltDown()) { ops.remove(); return true; }
+    if (del && ! m.isAnyModifierKeyDown()) { if (returnFocus) returnFocus(); if (keyToPage) keyToPage (k); return true; }
+    if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey)
+    {
+        const int d = code == juce::KeyPress::leftKey ? -1 : 1;
+        if (m.isAltDown()) { ops.moveBy (d); return true; }   // (PF-002 by key)
+        if (! m.isCommandDown())
+        {
+            const int c = juce::jlimit (0, n - 1, proc.editorState.seqPos + d);
+            ops.select (m.isShiftDown() ? ops.anchor() : c, c);
+            keepVisible (c);
+            changed ({});
+            return true;
+        }
+    }
+    if (code == juce::KeyPress::escapeKey || code == juce::KeyPress::returnKey) { if (returnFocus) returnFocus(); return code == juce::KeyPress::escapeKey; }
+    // anything else (notes, space, undo ...) goes on to the pattern, which gets the keyboard back
+    if (returnFocus) returnFocus();
+    return false;
 }
 
 void ArrangeLane::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)

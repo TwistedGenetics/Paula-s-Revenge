@@ -435,6 +435,191 @@ struct Ui2Test
         }
     }
 
+    // ---- Beta 3, work package C: the ARRANGER, SONG VIEW, the Block Menu
+    static void arranger()
+    {
+        line ("A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 002, 003, 006, 014)");
+        using K = juce::KeyPress;
+        using V = PaulaProcessor::EditorState::View;
+        const auto cmd = juce::ModifierKeys::commandModifier, shift = juce::ModifierKeys::shiftModifier;
+        for (int skin : { 0, 21, 22 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& lane = ed.lane;
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            auto reset = [&]
+            {
+                r.proc->withLock ([&]
+                {
+                    song.blocks.resize (6);
+                    for (int b = 0; b < 6; ++b) { song.blocks[(size_t) b].lines = b == 4 ? 24 : 64; song.blocks[(size_t) b].name = "B" + std::to_string (b); song.blocks[(size_t) b].at (0, 0).note = (uint8_t) (30 + b); song.blocks[(size_t) b].at (0, 0).instr = 1; }
+                    song.sequence = { 0, 1, 2, 3, 4, 5, 1, 2 };
+                    song.sections = { { 0, "INTRO" }, { 2, "VERSE" }, { 5, "CHORUS" } };
+                });
+                st.seqPos = 0; st.block = 0; st.seqAnchor = st.seqSelCursor = -1; st.view = V::Pattern;
+                ed.refreshAll(); ed.resized(); pump (10);
+            };
+            auto seqText = [&] { juce::String t; for (int b : song.sequence) t << b << " "; return t.trim(); };
+            auto secText = [&] { juce::String t; for (auto& x : song.sections) t << x.pos << ":" << juce::String (x.name) << " "; return t.trim(); };
+            auto ev = [&] (juce::Component& c, juce::Point<float> at, juce::ModifierKeys mods, juce::Point<float> down, int clicks = 1, bool dragged = false)
+            { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods, 0, 0, 0, 0, 0, &c, &c, juce::Time::getCurrentTime(), down, juce::Time::getCurrentTime(), clicks, dragged); };
+            const auto left = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+            reset();
+
+            // PG-009: ARRANGER on the main window, in every skin; from another page it comes back with the arranger open
+            ed.setLane (false); ed.resized(); pump (5);
+            const auto ab = ed.sequence.arrangerBtn.getBounds();
+            check (ed.sequence.arrangerBtn.isVisible() && ed.sequence.isVisible() && ed.sequence.getLocalBounds().contains (ab) && ab.getWidth() > 20 && ed.sequence.arrangerBtn.getButtonText() == "ARRANGER", "ARRANGER is on the main window, in the SEQUENCE panel's title bar (" + ab.toString() + ")" + sk);
+            bool clear = true;
+            for (auto* c : ed.sequence.getChildren()) if (c != &ed.sequence.arrangerBtn && c->isVisible() && dynamic_cast<juce::Button*> (c) != nullptr && c->getBounds().intersects (ab)) clear = false;
+            check (clear, "ARRANGER overlaps no other key" + sk);
+            ed.sequence.arrangerBtn.onClick(); pump (5);
+            check (st.showLane && lane.isVisible() && ed.sequence.arrangerBtn.getToggleState(), "ARRANGER: the arranger opens over the pattern" + sk);
+            ed.setView (V::Mixer); pump (5);
+            ed.sequence.arrangerBtn.onClick(); pump (5);
+            check (st.view == V::Pattern && lane.isVisible(), "ARRANGER pressed on the MIXER page: back to the pattern, the arranger open" + sk);
+            ed.sequence.arrangerBtn.onClick(); pump (5);
+            check (! st.showLane && ! lane.isVisible() && ! ed.sequence.arrangerBtn.getToggleState(), "ARRANGER again: closed" + sk);
+            ed.sequence.arrangerBtn.onClick(); pump (5);
+
+            const float hh = lane.headerH();
+            auto clip = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), hh + (c.getHeight() - hh) * 0.5f); };
+            auto head = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), hh * 0.3f); };
+            auto click = [&] (juce::Point<float> at, juce::ModifierKeys mods = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier))
+            { lane.mouseDown (ev (lane, at, mods, at)); lane.mouseUp (ev (lane, at, mods.withoutMouseButtons(), at)); pump (2); };
+
+            // PF-003: a clip clicked - the Block Menu and the sequencer show its block; a block picked in the Block Menu - the
+            // arrangement goes to where it plays
+            click (clip (3));
+            check (st.seqPos == 3 && st.block == 3 && ed.blockPanel.current.getValue() == 3, "a clip clicked (position 3): the Block Menu and the pattern show block 3" + sk);
+            ed.blockPanel.current.setValue (5, true); pump (2);
+            check (st.block == 5 && st.seqPos == 5, "block 5 picked in the Block Menu: the arrangement goes to position 5, where it plays (now " + juce::String (st.seqPos) + ")" + sk);
+            ed.blockPanel.current.setValue (1, true); pump (2);
+            check (st.block == 1 && st.seqPos == 6, "block 1 picked: the next position after that playing it (6; now " + juce::String (st.seqPos) + ")" + sk);
+            ed.blockPanel.newBtn.onClick(); pump (2);
+            check (st.block == 6 && st.seqPos == 6 && song.sequence.size() == 8, "a new block the song doesn't play: the position stays (" + juce::String (st.seqPos) + ")" + sk);
+            reset(); ed.setLane (true); pump (5);
+
+            // PF-001: select (click, shift-click, a section by its name), copy, paste, duplicate, cut - with their section names
+            click (clip (3)); click (clip (5), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | shift));
+            check (lane.seqOps().selStart() == 3 && lane.seqOps().selEnd() == 5, "click 3, shift-click 5: positions 3-5 highlighted" + sk);
+            click (head (3));
+            check (lane.seqOps().selStart() == 2 && lane.seqOps().selEnd() == 4, "a click on VERSE in the header: the whole section, 2-4 (" + juce::String (lane.seqOps().selStart()) + "-" + juce::String (lane.seqOps().selEnd()) + ")" + sk);
+            const int blocksBefore = (int) song.blocks.size();
+            lane.keyPressed (K ('c', cmd, 0));
+            lane.seqOps().select (7, 7);
+            lane.keyPressed (K ('v', cmd, 0)); pump (2);
+            check (seqText() == "0 1 2 3 4 5 1 2 2 3 4" && secText() == "0:INTRO 2:VERSE 5:CHORUS 8:VERSE" && (int) song.blocks.size() == blocksBefore,
+                   "copy VERSE, paste after the end: the same blocks again, with its name (" + seqText() + " | " + secText() + ")" + sk);
+            // PF-014: PASTE TO BLOCK (Cmd+Shift+V) - copies of the blocks, their own
+            lane.seqOps().select (0, 0);
+            lane.keyPressed (K ('v', cmd | shift, 0)); pump (2);
+            const bool own = song.sequence.size() == 14 && song.sequence[1] >= blocksBefore && song.sequence[2] >= blocksBefore && song.sequence[3] >= blocksBefore
+                             && (int) song.blocks.size() == blocksBefore + 3 && song.blocks[(size_t) song.sequence[1]].at (0, 0).note == 32 && song.blocks[(size_t) song.sequence[3]].lines == 24;
+            check (own, "PASTE TO BLOCK: three new blocks, copies of 2, 3 and 4, played after position 0 (" + seqText() + "; " + juce::String ((int) song.blocks.size()) + " blocks)" + sk);
+            r.proc->withLock ([&] { song.blocks[(size_t) song.sequence[1]].at (0, 0).note = 77; });
+            check (song.blocks[2].at (0, 0).note == 32, "changing a pasted copy leaves the original block alone" + sk);
+            // undo, twice: the song as it was (and redo brings them back)
+            r.proc->history.undo(); r.proc->history.undo(); ed.refreshAll(); pump (2);
+            check (seqText() == "0 1 2 3 4 5 1 2" && secText() == "0:INTRO 2:VERSE 5:CHORUS" && (int) song.blocks.size() == blocksBefore, "undo twice: the song, its sections and its blocks as they were (" + seqText() + ")" + sk);
+            r.proc->history.redo(); ed.refreshAll(); pump (2);
+            check (seqText() == "0 1 2 3 4 5 1 2 2 3 4", "redo: the paste is back" + sk);
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            // duplicate, cut
+            click (head (5)); lane.keyPressed (K ('d', cmd, 0)); pump (2);
+            check (seqText() == "0 1 2 3 4 5 1 2 5 1 2" && secText() == "0:INTRO 2:VERSE 5:CHORUS 8:CHORUS", "duplicate CHORUS (" + seqText() + " | " + secText() + ")" + sk);
+            lane.keyPressed (K ('x', cmd, 0)); pump (2);
+            check (seqText() == "0 1 2 3 4 5 1 2" && secText() == "0:INTRO 2:VERSE 5:CHORUS" && (int) song.blocks.size() == blocksBefore, "cut the copy: gone from the song, every block still there" + sk);
+
+            // PF-002: drag a highlighted section to a new place
+            reset(); ed.setLane (true); pump (5);
+            click (head (5));
+            {
+                const auto from = clip (6); const auto to = juce::Point<float> (lane.columnRect (2).getX() + 1.0f, from.y);
+                lane.mouseDown (ev (lane, from, left, from));
+                lane.mouseDrag (ev (lane, to, left, from, 1, true));
+                const int drop = lane.dropPosition();
+                lane.mouseUp (ev (lane, to, juce::ModifierKeys(), from, 1, true)); pump (2);
+                check (drop == 2 && seqText() == "0 1 5 1 2 2 3 4" && secText() == "0:INTRO 2:CHORUS 5:VERSE",
+                       "CHORUS dragged in front of VERSE (drop at " + juce::String (drop) + "): " + seqText() + " | " + secText() + sk);
+                check (lane.seqOps().selStart() == 2 && lane.seqOps().selEnd() == 4, "the moved section stays highlighted" + sk);
+            }
+            // by key: Alt+Right moves the highlight one place
+            lane.keyPressed (K (K::rightKey, juce::ModifierKeys::altModifier, 0)); pump (2);
+            check (seqText() == "0 1 2 5 1 2 3 4", "Alt+Right: the highlight one place later (" + seqText() + ")" + sk);
+
+            // an instance removed is not a block deleted; a plain Delete here is the pattern's (PB-002)
+            reset(); ed.setLane (true); pump (5);
+            click (clip (4));
+            lane.keyPressed (K (K::backspaceKey, cmd, 0)); pump (2);
+            check (seqText() == "0 1 2 3 5 1 2" && (int) song.blocks.size() == 6 && song.blocks[4].lines == 24, "Cmd+Backspace on position 4: out of the song; block 4 still exists" + sk);
+            st.editMode = true; st.line = 0; st.track = 0;
+            const int lenBefore = (int) song.sequence.size();
+            click (clip (2));
+            lane.keyPressed (K (K::deleteKey)); pump (2);
+            check ((int) song.sequence.size() == lenBefore, "a plain Delete with the arranger clicked: no position removed" + sk);
+            st.editMode = false;
+
+            // PG-003 / PG-004: a double-click on a section's name edits it there; capitals as typed; Esc leaves it
+            reset(); ed.setLane (true); pump (5);
+            lane.mouseDoubleClick (ev (lane, head (3), left, head (3), 2));
+            auto* box = lane.nameBox();
+            check (box != nullptr && box->isVisible() && box->getText() == "VERSE" && box->getParentComponent() == &lane && box->getX() >= (int) lane.columnRect (2).getX() - 1,
+                   "double-click VERSE: its name in a box where it stands" + sk);
+            if (box != nullptr) { box->setText ("the drop", true); pump (3); const auto typed = box->getText(); box->onReturnKey(); pump (2);
+                                  check (typed == "THE DROP" && secText() == "0:INTRO 2:THE DROP 5:CHORUS", "typed \"the drop\": capitals as it goes in, kept on Return (" + secText() + ")" + sk); }
+            lane.mouseDoubleClick (ev (lane, head (0), left, head (0), 2));
+            box = lane.nameBox();
+            if (box != nullptr) { box->setText ("NOPE", true); box->onEscapeKey(); pump (2); }
+            check (secText() == "0:INTRO 2:THE DROP 5:CHORUS", "Esc: the name as it was (" + secText() + ")" + sk);
+            r.proc->history.undo(); ed.refreshAll();
+            check (secText() == "0:INTRO 2:VERSE 5:CHORUS", "the rename is one undo step" + sk);
+
+            // PG-002: the block's name, a double-click on the Block Menu's title
+            {
+                auto& bp = ed.blockPanel;
+                st.block = 3; ed.refreshAll(); pump (2);
+                const auto ta = bp.titleArea().getCentre().toFloat();
+                bp.mouseDoubleClick (ev (bp, ta, left, ta, 2));
+                auto* nb = bp.nameBox();
+                check (nb != nullptr && nb->isVisible() && nb->getText() == "B3" && bp.getLocalBounds().contains (nb->getBounds()), "double-click the Block Menu's title: block 3's name in a box there" + sk);
+                if (nb != nullptr) { nb->setText ("bass drop", true); nb->onReturnKey(); pump (2); }
+                check (song.blocks[3].name == "BASS DROP", "typed \"bass drop\": block 3 is BASS DROP (" + juce::String (song.blocks[3].name) + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll();
+                check (song.blocks[3].name == "B3", "the block's rename is one undo step" + sk);
+            }
+            // PG-001: bars
+            check (prv::blockBarsText (song.blocks[4].lines) == "1.5 BARS" && prv::blockBarsText (song.blocks[0].lines) == "4 BARS", "a 24-line block is 1.5 BARS, a 64-line block 4 BARS" + sk);
+
+            // PG-005: the right-click menu is the same in the ARRANGER, the SEQUENCE list and SONG VIEW
+            {
+                auto saved = prv::ui::menuHook();
+                juce::StringArray got[3]; juce::String titles[3]; int which = 0;
+                prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)>) { got[which] = names; titles[which] = t; };
+                which = 0; lane.mouseDown (ev (lane, clip (4), juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier), clip (4)));
+                which = 1; ed.sequence.seqOps().showMenu (4);
+                which = 2; ed.arrange.showPositionMenu (4);
+                prv::ui::menuHook() = saved;
+                bool has = true;
+                for (auto* want : { "COPY", "CUT", "PASTE (THE SAME BLOCKS AGAIN)", "PASTE TO BLOCK (COPIES OF THEIR OWN)", "DUPLICATE", "REMOVE FROM THE SONG (THE BLOCK STAYS)",
+                                    "SELECT THE WHOLE SECTION", "NEW EMPTY BLOCK AFTER THIS", "SECTION NAME...", "BLOCK NAME...", "COMBINE INTO ONE BLOCK" })
+                    has = has && got[0].contains (want);
+                check (has && got[0] == got[1] && got[1] == got[2] && titles[0].contains ("1.5 BARS"), "right-click: " + juce::String (got[0].size()) + " lines, the same in all three; the title gives the block's bars (" + titles[0] + ")" + sk);
+            }
+            // PF-006: a new block made and put in the song from SONG VIEW; PF-014 there too
+            reset();
+            ed.setView (V::Arrange); pump (5);
+            ed.arrange.select (2, 2);
+            ed.arrange.newBtn.onClick(); pump (2);
+            check (seqText() == "0 1 2 6 3 4 5 1 2" && song.blocks.size() == 7 && song.blocks[6].lines == 64 && st.seqPos == 3 && secText() == "0:INTRO 2:VERSE 6:CHORUS",
+                   "SONG VIEW, NEW BLOCK: a new empty block played after position 2 (" + seqText() + " | " + secText() + ")" + sk);
+            ed.arrange.select (0, 1); ed.arrange.keyPressed (K ('c', cmd, 0)); ed.arrange.keyPressed (K ('v', cmd | shift, 0)); pump (2);
+            check (song.sequence.size() == 11 && song.blocks.size() == 9 && song.sequence[2] == 7 && song.sequence[3] == 8, "SONG VIEW, Cmd+Shift+V: PASTE TO BLOCK (" + seqText() + ")" + sk);
+            check (ed.arrange.newBtn.isVisible() && ed.arrange.pasteBlockBtn.isVisible() && ed.arrange.pasteBlockBtn.getWidth() > 40 && ed.arrange.getLocalBounds().contains (ed.arrange.pasteBlockBtn.getBounds()), "SONG VIEW has NEW BLOCK and PASTE TO BLOCK keys" + sk);
+            ed.setView (V::Pattern); pump (2);
+        }
+    }
+
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -556,6 +741,7 @@ int main (int argc, char** argv)
     Ui2Test::keyboard();
     Ui2Test::dialogKeys();
     Ui2Test::sequencer();
+    Ui2Test::arranger();
     Ui2Test::editorTips();
     Ui2Test::performance();
     Ui2Test::audioThread();
