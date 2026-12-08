@@ -70,7 +70,10 @@ public:
     // (tests: the PB-005 / PB-006 study, Tests/DrumClickTest.cpp. The product never calls this: it runs Tail at 3 ms.)
     //   Hard: the re-hit as it was before the correction.  Tail: the old ring fades out, the new hit starts from rest.
     //   Ramp: "envelope smoothing" - the wave carries on, the level is cross-faded from the old ring to the new hit.
-    enum class Rehit { Hard, Tail, Ramp };
+    //   TailFit (checkpoint 3 proposal, not the product's): Tail with a fade time for each drum - as short as keeps the
+    //   fade's own edge under the drum's attack - so a fast roll's new attack doesn't sit on a ring still at full level.
+    enum class Rehit { Hard, Tail, Ramp, TailFit };
+    static double fitFadeMs (bool is909, drums::Kind k);
     void setRehitStudy (Rehit m, double ms) { rehit = m; rehitSec = ms * 0.001; }
 
 private:

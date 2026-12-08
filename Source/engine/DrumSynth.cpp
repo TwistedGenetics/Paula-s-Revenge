@@ -163,6 +163,14 @@ void DrumSynth::allNotesOff (int offset)
     events.push_back ({ offset, 0, 0, true });
 }
 
+// (study) the fade for each drum, from the roll measurements (evidence/beta3_2026-12-08/drums_study_short_fades.txt)
+double DrumSynth::fitFadeMs (bool is909, drums::Kind k)
+{
+    using namespace drums;
+    if (is909) return k == Kick ? 0.25 : k == LowTom ? 1.5 : k == MidTom ? 0.5 : k == HiTom ? 0.5 : k == Rim ? 2.0 : 3.0;
+    return k == LowTom ? 1.5 : k == MidTom ? 1.5 : k == HiTom ? 1.0 : 3.0;
+}
+
 void DrumSynth::trigger (int slot, int vel)
 {
     using namespace drums;
@@ -196,8 +204,8 @@ void DrumSynth::trigger (int slot, int vel)
         }
         auto& old = *use;
         old = w;
-        old.fadeStep = (float) (1.0 / (rehitSec * fs));
-        if (rehit == Rehit::Tail) w.active = false;   // (so the hit below starts from rest)
+        old.fadeStep = (float) (1.0 / ((rehit == Rehit::TailFit ? fitFadeMs (is909, k) * 0.001 : rehitSec) * fs));
+        if (rehit == Rehit::Tail || rehit == Rehit::TailFit) w.active = false;   // (so the hit below starts from rest)
         else ramp = true;                             // (study: the wave carries on, and comes up as the old ring goes down)
     }
     w.kind = k;

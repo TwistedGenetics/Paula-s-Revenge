@@ -144,6 +144,26 @@ static int handOffChecks()
                     }
         }
     std::printf ("DSP-Lab hand-off check (8 hits 88.2 ms apart; repeated-hit step / first-hit step < 3): %d cases, worst %.2fx (%s)\n", n, (double) worstAll, worstWhere.c_str());
+    {   // (the checkpoint 3 proposal, TAIL FIT: the same check - reported, not part of the pass / fail)
+        float w2 = 0; std::string where2; int n2 = 0, over = 0;
+        for (bool is909 : { false, true })
+            for (int slot = 0; slot < drumSlots (is909); ++slot)
+            {
+                const auto k = drumKind (is909, slot);
+                if (! (k == drums::Kick || k == drums::LowTom || k == drums::MidTom || k == drums::HiTom)) continue;
+                for (double sr : { 44100.0, 48000.0, 96000.0 })
+                    for (int preset = 0; preset < kDrumPresets; ++preset)
+                        for (float drive : { 0.0f, 50.0f, 100.0f })
+                        {
+                            Cfg c; c.sr = sr; c.preset = preset; c.drive = drive; c.mode = DrumSynth::Rehit::TailFit;
+                            const auto hits = roll (0.0882, 8);
+                            const float r = handOffRatio (renderCfg (c, is909, slot, hits, 0.8), hits, sr);
+                            ++n2; if (r >= 3.0f) ++over;
+                            if (r > w2) { w2 = r; where2 = std::string (is909 ? "909 " : "808 ") + drumName (is909, slot) + ", " + drumPresetName (is909, preset) + ", drive " + std::to_string ((int) drive) + ", " + std::to_string ((int) sr) + " Hz"; }
+                        }
+            }
+        std::printf ("  (proposal TAIL FIT, per-drum fades, same check: %d cases, worst %.2fx (%s), %d at 3x or over)\n", n2, (double) w2, where2.c_str(), over);
+    }
 
     // hits closer together than the fade, and the same drum hit twice at one instant while it rings (two tracks, one line):
     // no edge beyond the drum's own attack (found by the study: one fading ring per drum was not enough)
@@ -208,7 +228,7 @@ static int handOffChecks()
 }
 
 struct Mode { const char* name; DrumSynth::Rehit m; double ms; };
-static const Mode kModes[] = { { "HARD (was)", DrumSynth::Rehit::Hard, 3 }, { "TAIL 3 ms", DrumSynth::Rehit::Tail, 3 }, { "TAIL 2 ms", DrumSynth::Rehit::Tail, 2 },
+static const Mode kModes[] = { { "HARD (was)", DrumSynth::Rehit::Hard, 3 }, { "TAIL 3 ms", DrumSynth::Rehit::Tail, 3 }, { "TAIL 2 ms", DrumSynth::Rehit::Tail, 2 }, { "TAIL FIT", DrumSynth::Rehit::TailFit, 3 }, { "TAIL 1 ms", DrumSynth::Rehit::Tail, 1 },
                                { "RAMP 1 ms", DrumSynth::Rehit::Ramp, 1 }, { "RAMP 3 ms", DrumSynth::Rehit::Ramp, 3 } };
 
 static void study (const juce::File& dir)
