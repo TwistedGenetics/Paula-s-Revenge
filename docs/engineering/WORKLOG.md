@@ -496,3 +496,10 @@ replace in one rename; the old file is kept on any failure. FileTest NEW-019 inj
   queried). Bugs "Reproduction pending", requests "Triaged". The owner's own wording was not supplied: entries quote the handover.
 - BETA_3_PLAN.md: branches, work packages and file ownership, dependencies, priorities, proposed scope, decisions, test plan, CI plan.
 - Branch `b3/planning` (no CI). No code changed, no build run.
+
+## 26. Beta 3 checkpoint 1 (8 December 2026)
+
+- A (`c3e86e2`): PB-002, PB-004, PB-005 / 006 each reproduced with a test, then corrected. B (`3303c90`): PB-003 reproduced;
+  PF-008, PG-008, PG-011, PG-012. `integration/beta-3` created on `3303c90`: ctest 18 / 18, heritage 152 / 152, ui2 205 / 205,
+  ui4 52 / 52, CHOPPAGE 25 / 25, retro 210 / 210. No GitHub build. Record: BETA_3_CHECKPOINT_1.md.
+- A second agent was started and stopped at the owner's request (no changes made).

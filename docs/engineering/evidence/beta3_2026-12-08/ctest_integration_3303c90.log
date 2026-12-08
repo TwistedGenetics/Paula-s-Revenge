@@ -1,0 +1,47 @@
+Test project /home/claude/i2build
+      Start  1: lab.smoke
+ 1/18 Test  #1: lab.smoke ........................   Passed    0.07 sec
+      Start  2: lab.calibrate
+ 2/18 Test  #2: lab.calibrate ....................   Passed    1.59 sec
+      Start  3: lab.gate
+ 3/18 Test  #3: lab.gate .........................   Passed   10.36 sec
+      Start  4: files.robustness
+ 4/18 Test  #4: files.robustness .................   Passed   34.06 sec
+      Start  5: app.processor
+ 5/18 Test  #5: app.processor ....................   Passed   48.02 sec
+      Start  6: app.pb002
+ 6/18 Test  #6: app.pb002 ........................   Passed    0.12 sec
+      Start  7: app.pb004
+ 7/18 Test  #7: app.pb004 ........................   Passed    0.13 sec
+      Start  8: app.new022
+ 8/18 Test  #8: app.new022 .......................   Passed    0.04 sec
+      Start  9: instruments.integration
+ 9/18 Test  #9: instruments.integration ..........   Passed    7.84 sec
+      Start 10: beta.journeys
+10/18 Test #10: beta.journeys ....................   Passed   86.99 sec
+      Start 11: drums.rehit
+11/18 Test #11: drums.rehit ......................   Passed    3.19 sec
+      Start 12: heritage.baseline
+12/18 Test #12: heritage.baseline ................   Passed    2.62 sec
+      Start 13: engine.all
+13/18 Test #13: engine.all .......................   Passed  343.06 sec
+      Start 14: engine.helix
+14/18 Test #14: engine.helix .....................   Passed   66.33 sec
+      Start 15: engine.tg101
+15/18 Test #15: engine.tg101 .....................   Passed    0.74 sec
+      Start 16: engine.ring
+16/18 Test #16: engine.ring ......................   Passed  147.72 sec
+      Start 17: engine.studio
+17/18 Test #17: engine.studio ....................   Passed   32.65 sec
+      Start 18: engine.audit
+18/18 Test #18: engine.audit .....................   Passed    1.90 sec
+
+100% tests passed, 0 tests failed out of 18
+
+Label Time Summary:
+engine    = 526.08 sec*proc (10 tests)
+lab       =  12.01 sec*proc (3 tests)
+quick     = 355.73 sec*proc (14 tests)
+
+Total Test time (real) = 787.45 sec
+CTEST_EXIT 0
