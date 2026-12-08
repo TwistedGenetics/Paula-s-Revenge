@@ -766,6 +766,61 @@ struct Ui2Test
         }
     }
 
+    // ---- Beta 3: PF-012 real-time FX command editing
+    static void liveCommands()
+    {
+        line ("F1. REAL-TIME FX COMMAND EDITING (PF-012)");
+        using K = juce::KeyPress;
+        for (int skin : { 0, 21 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& pat = ed.pattern; auto& pl = r.proc->player;
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            r.proc->withLock ([&]
+            {
+                auto& b = song.blocks[0]; b.clear(); b.lines = 8;
+                auto& c = b.at (0, 0); c.note = 37; c.instr = 1; c.cmd = 12; c.param = 0x40; c.cmd2 = 12; c.param2 = 0x40;   // (C40 in both columns: full volume)
+            });
+            for (int t = 1; t < prv::kMaxTracks; ++t) pl.mute[t] = true;
+            st.block = 0; st.line = 0; st.track = 0; st.showFx2 = true; st.view = PaulaProcessor::EditorState::View::Pattern; ed.refreshAll(); ed.resized(); pump (5);
+            auto peakOver = [&] (int blocks) { float pk = 0; juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi; for (int i = 0; i < blocks; ++i) { buf.clear(); r.proc->processBlock (buf, midi); pk = std::max (pk, buf.getMagnitude (0, 480)); } return pk; };
+            pl.stop(); r.proc->withLock ([&] { pl.playBlock (0, 0); });
+            const float loud = peakOver (150);
+            // reopening an existing command shows what it holds; it is edited in place
+            pat.openCommandMenu (0, 0, 1); pump (2);
+            auto* pk = pat.commandMenu();
+            check (pk != nullptr && pk->isVisible() && pk->value() == 0x40 && pk->live, "the command window reopened on C40 shows 40, and edits it in place" + sk);
+            if (pk == nullptr) continue;
+            const int undoBefore = r.proc->history.undoCount();
+            pk->setValue (0x20); pk->setValue (0x08); pk->setValue (0x00); pump (2);
+            check (song.blocks[0].at (0, 0).param == 0x00 && song.blocks[0].at (0, 0).cmd == 12 && pk->isVisible() && pl.isPlaying(), "three changes: the cell reads C00, the window is still open, the block still plays" + sk);
+            check (r.proc->history.undoCount() == undoBefore + 1, "... as one undo step (" + juce::String (r.proc->history.undoCount() - undoBefore) + ")" + sk);
+            r.proc->withLock ([&] { song.blocks[0].at (0, 0).param2 = 0x00; });   // (the second column would set it back to 40: see below)
+            peakOver (160);                       // (to the note's next trigger and past it)
+            const float quiet = peakOver (120);
+            check (loud > 0.01f && quiet < loud * 0.15f && pl.isPlaying(), "heard on the next trigger, playback never restarted: peak " + juce::String (loud, 3) + " before, " + juce::String (quiet, 4) + " after" + sk);
+            // Esc puts back what the cell held
+            pk->keyPressed (K (K::escapeKey)); pump (2);
+            check (song.blocks[0].at (0, 0).param == 0x40 && ! pk->isVisible(), "Esc: the cell is C40 again, the window closed" + sk);
+            // the second effect column, kept with Return; then undo
+            r.proc->withLock ([&] { song.blocks[0].at (0, 0).param2 = 0x40; });
+            pat.openCommandMenu (0, 0, 2); pump (2);
+            check (pk->value() == 0x40 && pk->live, "the second effect column's command reopens with its value too" + sk);
+            pk->setValue (0x10); pump (2);
+            const bool wrote2 = song.blocks[0].at (0, 0).param2 == 0x10 && song.blocks[0].at (0, 0).param == 0x40;
+            pk->keyPressed (K (K::returnKey)); pump (2);
+            check (wrote2 && song.blocks[0].at (0, 0).param2 == 0x10 && ! pk->isVisible(), "column 2 changed in place (the first column untouched), kept with Return" + sk);
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            check (song.blocks[0].at (0, 0).param2 == 0x40, "undo: column 2 is C40 again - one step for the visit" + sk);
+            // an empty cell is not written while the list is browsed: only INSERT writes it
+            pat.openCommandMenu (3, 0, 1); pump (2);
+            pk->select (5); pk->setValue (0x33); pump (2);
+            check (! pk->live && song.blocks[0].at (3, 0).cmd == 0 && song.blocks[0].at (3, 0).param == 0, "an empty cell: browsing the list writes nothing until INSERT" + sk);
+            pk->keyPressed (K (K::escapeKey)); pump (2);
+            pl.stop();
+        }
+    }
+
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -889,6 +944,7 @@ int main (int argc, char** argv)
     Ui2Test::sequencer();
     Ui2Test::arranger();
     Ui2Test::pagedViews();
+    Ui2Test::liveCommands();
     Ui2Test::editorTips();
     Ui2Test::performance();
     Ui2Test::audioThread();

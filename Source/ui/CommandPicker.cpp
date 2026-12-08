@@ -58,8 +58,11 @@ void CommandPicker::open (int currentCmd, uint8_t currentParam)
         if (! c.extended || (c.param >> 4) == (currentParam >> 4)) { row = i; same = ! (currentCmd == 0 && currentParam == 0); break; }
     }
     shownRow = -1;
+    opening = true;
     select (row);
+    opening = false;
     if (same) param = currentParam;   // the value already in the cell
+    live = same && cmds[(size_t) row].cmd != kCmdChord;   // (PF-012: an existing command is edited in place; a chord has its own list)
     setVisible (true);
     toFront (true);
     list.ensureVisible (list.selected);
@@ -77,9 +80,20 @@ void CommandPicker::select (int row)
     {
         shownRow = row;
         loadCard();
+        if (! opening) liveOut();   // (another command picked while editing in place: that one, at its first example)
     }
     list.repaint();
     repaint();
+}
+
+void CommandPicker::liveOut()
+{
+    const auto& cmds = commandList();
+    if (! live || ! onLive || list.selected < 0 || list.selected >= (int) cmds.size()) return;
+    CommandInfo c = cmds[(size_t) list.selected];
+    if (c.cmd == kCmdChord) return;
+    c.param = param;
+    onLive (c);
 }
 
 void CommandPicker::loadCard()
@@ -110,6 +124,7 @@ void CommandPicker::pickExample (int k)
 {
     if (k < 0 || k >= (int) examples.size()) return;
     param = examples[(size_t) k];
+    if (live) { repaint(); liveOut(); return; }   // (editing in place: the example's value, the window still open)
     fromExample = true;
     insert();
     fromExample = false;
@@ -122,15 +137,17 @@ void CommandPicker::choose (int p, int k)
     const int v = part.choices[(size_t) k].first & part.mask;
     param = (uint8_t) ((param & ~(part.mask << part.shift)) | (v << part.shift));
     repaint();
+    liveOut();
 }
 
 void CommandPicker::nudge (int p, int by)
 {
-    if (p < 0 || p >= (int) parts.size()) { param = (uint8_t) juce::jlimit (0, 255, (int) param + by); repaint(); return; }
+    if (p < 0 || p >= (int) parts.size()) { param = (uint8_t) juce::jlimit (0, 255, (int) param + by); repaint(); liveOut(); return; }
     const auto& part = parts[(size_t) p];
     const int v = juce::jlimit (0, part.mask, ((param >> part.shift) & part.mask) + by);
     param = (uint8_t) ((param & ~(part.mask << part.shift)) | (v << part.shift));
     repaint();
+    liveOut();
 }
 
 void CommandPicker::typeDigit (int h)
@@ -144,6 +161,7 @@ void CommandPicker::typeDigit (int h)
         if (digit + 1 < (int) parts.size()) ++digit;                         // X, then on to Y
     }
     repaint();
+    liveOut();
 }
 
 juce::String CommandPicker::readout() const

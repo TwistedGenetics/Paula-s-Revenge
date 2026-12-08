@@ -1298,7 +1298,9 @@ void PatternEditor::openCommandMenu (int line, int track, int group)
     {
         picker = std::make_unique<CommandPicker>();
         picker->onPick = [this] (const CommandInfo& c) { applyPickedCommand (c); };
-        picker->onCancel = [this] { closeCommandMenu(); };
+        picker->onLive = [this] (const CommandInfo& c) { applyLiveCommand (c); };   // (PF-012)
+        picker->onCancel = [this] { cancelLiveCommand(); closeCommandMenu(); };
+        picker->onClose = [this] { liveEditing = false; closeCommandMenu(); };   // (a click outside: what was changed in place stays)
         // over the whole window, so the descriptions have room
         if (auto* top = getParentComponent()) top->addChildComponent (*picker);
         else addChildComponent (*picker);
@@ -1344,7 +1346,9 @@ void PatternEditor::openCommandMenu (int line, int track, int group)
         }
         return commandExamples (ci, chop, pad);
     };
+    liveEditing = false;
     picker->open (group == 2 ? c.cmd2 : c.cmd, group == 2 ? c.param2 : c.param);
+    if (picker->live && onStatus) onStatus ("EDITING THIS COMMAND IN PLACE: EVERY CHANGE IS IN THE PATTERN AT ONCE AND PLAYS ON ITS NEXT TRIGGER - RETURN KEEPS IT, ESC PUTS BACK WHAT WAS THERE");
     if (onStatus) onStatus ("PICK A COMMAND (CLICK, OR ARROWS + ENTER; TYPE ITS LETTER TO JUMP) - ESC CANCELS");
 }
 
@@ -1603,7 +1607,8 @@ void PatternEditor::applyPickedCommand (const CommandInfo& info)
         return;
     }
     if (info.cmd == kCmdDub) ensureDubEcho();
-    pushUndo (blk, "COMMAND " + juce::String (info.code) + " " + juce::String (info.name));
+    if (! liveEditing) pushUndo (blk, "COMMAND " + juce::String (info.code) + " " + juce::String (info.name));   // (edited in place: its undo step is already there)
+    liveEditing = false;
     proc.withLock ([&]
     {
         auto& c = proc.song.blocks[(size_t) blk].at (pickLine, pickTrack);
@@ -1616,6 +1621,46 @@ void PatternEditor::applyPickedCommand (const CommandInfo& info)
     st.column = (pickGroup == 2 ? 7 : 4) + (info.extended ? 1 : 0);
     changed();
     if (onStatus) onStatus (contextDescribe (pickLine, pickTrack, info.cmd, param) + "  -  TYPE HEX TO CHANGE THE VALUE");
+}
+
+// (PF-012) REAL-TIME FX EDITING. The command window, opened on a cell that already holds a command, writes every change
+// straight into that cell (either effect column), under the song lock, as whole bytes: the player reads the cell when the
+// line next plays, so the change is heard on the command's next trigger with the block or song still playing and the
+// window still open. The whole visit is one undo step; Esc puts back what the cell held.
+void PatternEditor::applyLiveCommand (const CommandInfo& info)
+{
+    const int blk = proc.song.safeBlock (st.block);
+    if (pickLine < 0 || pickLine >= proc.song.blocks[(size_t) blk].lines || info.cmd == kCmdChord) return;
+    const auto& cur = proc.song.blocks[(size_t) blk].at (pickLine, pickTrack);
+    const uint8_t oldCmd = pickGroup == 2 ? cur.cmd2 : cur.cmd, oldParam = pickGroup == 2 ? cur.param2 : cur.param;
+    if (oldCmd == info.cmd && oldParam == info.param) return;
+    if (! liveEditing)
+    {
+        liveEditing = true; liveBlock = blk; liveCmd = oldCmd; liveParam = oldParam;
+        pushUndo (blk, "EDIT COMMAND " + juce::String (info.code) + " " + juce::String (info.name));
+    }
+    if (info.cmd == kCmdDub) ensureDubEcho();
+    proc.withLock ([&]
+    {
+        auto& c = proc.song.blocks[(size_t) blk].at (pickLine, pickTrack);
+        if (pickGroup == 2) { c.cmd2 = info.cmd; c.param2 = info.param; } else { c.cmd = info.cmd; c.param = info.param; }
+    });
+    repaint();
+    if (onStatus) onStatus (contextDescribe (pickLine, pickTrack, info.cmd, info.param) + "  -  IN THE PATTERN NOW (PLAYS ON ITS NEXT TRIGGER)");
+}
+
+void PatternEditor::cancelLiveCommand()
+{
+    if (! liveEditing) return;
+    liveEditing = false;
+    if (liveBlock < (int) proc.song.blocks.size() && pickLine < proc.song.blocks[(size_t) liveBlock].lines)
+        proc.withLock ([&]
+        {
+            auto& c = proc.song.blocks[(size_t) liveBlock].at (pickLine, pickTrack);
+            if (pickGroup == 2) { c.cmd2 = liveCmd; c.param2 = liveParam; } else { c.cmd = liveCmd; c.param = liveParam; }
+        });
+    if (onStatus) onStatus ("COMMAND AS IT WAS");
+    changed();
 }
 
 void PatternEditor::changed()

@@ -17,6 +17,11 @@ public:
     // the command with the value built (CommandInfo::param holds it)
     std::function<void (const CommandInfo&)> onPick;
     std::function<void()> onCancel;
+    // (PF-012) REAL-TIME EDITING: opened on a cell that already holds a command, every change made here goes out at once
+    // (the owner writes it into the pattern: it is heard on the command's next trigger, the window still open)
+    std::function<void (const CommandInfo&)> onLive;
+    bool live = false;
+    uint8_t value() const { return param; }
     // context for the cell the list was opened on: a name and an overview to use instead of
     // the usual ones (empty = usual), and the line describing a command + value
     std::function<juce::String (const CommandInfo&)> nameFor, overviewFor;
@@ -31,8 +36,7 @@ public:
     void select (int row);                 // a command onto the card (it starts from its first example)
     void pick (int row);                   // (select + INSERT)
     void insert();                         // INSERT: the command, with the value on the card, into the pattern
-    uint8_t value() const { return param; }
-    void setValue (uint8_t v) { param = v; repaint(); }
+    void setValue (uint8_t v) { param = v; repaint(); liveOut(); }
     void choose (int part, int choice);    // a digit set to one of its values (tests)
     void pickExample (int k);              // an example into the pattern
     int  exampleCount() const { return (int) examples.size(); }
@@ -45,7 +49,8 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
-    void inputAttemptWhenModal() override { if (onCancel) onCancel(); }
+    std::function<void()> onClose;   // a click outside the window (not set: as Esc)
+    void inputAttemptWhenModal() override { if (onClose) onClose(); else if (onCancel) onCancel(); }
 
 private:
     PixList list;
@@ -59,6 +64,8 @@ private:
     int digit = -1;                        // the digit being typed into (0: X / XX, 1: Y), -1 none
 
     void loadCard();
+    void liveOut();
+    bool opening = false;
     void nudge (int part, int by);
     void typeDigit (int hex);
     static juce::StringArray wrap (const juce::String& text, int chars);

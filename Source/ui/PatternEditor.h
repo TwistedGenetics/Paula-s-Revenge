@@ -203,6 +203,10 @@ private:
     std::unique_ptr<CommandPicker> picker;
     std::unique_ptr<ChordPicker> chordPicker;
     int pickLine = 0, pickTrack = 0, pickGroup = 1;
+    // (PF-012) a command being edited in place: what the cell held (Esc puts it back), one undo step for the visit
+    bool liveEditing = false; int liveBlock = 0; uint8_t liveCmd = 0, liveParam = 0;
+    void applyLiveCommand (const CommandInfo&);
+    void cancelLiveCommand();
     bool chordFromCommandList = false;   // (the chord list opened by picking # CHORD in the command list)
     void placePicker (juce::Component&);
     void applyPickedChord (int slot);

@@ -292,7 +292,7 @@
       "id": "PB-005",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 808 synthesiser.",
-      "technical_description": "The 808's ringing drums (kick, toms, rim shot) hit again while still sounding: the envelope jumped back to full with the wave carrying on mid-cycle - a step several times the drum's own attack (kick 0.208 of full scale against its own 0.024; toms about 20 times). A single hit was clean. Correction: the old ring fades out in 3 ms under the new hit, which starts exactly as a first hit does. A drum hit once is bit-for-bit unchanged; hats, cymbals, snare, clap, cowbell and clave are untouched. Checkpoint 2 (5616e1a): validated over rolls from 16ths at 170 BPM to a 1 ms buzz against the old re-hit, DSP-Lab's 2 ms tail and envelope smoothing (docs/engineering/evidence/beta3_2026-12-08/drums_study.txt). The study found a fault in the first correction - hits closer than the fade, or the same drum twice at one instant while ringing, cut a ring that had not faded (up to 26.8x the drum's own attack) - corrected: four fading rings per drum. Open for DSP-Lab and the owner: with TAIL, fast rolls peak up to 4.7 dB above a single hit (the new attack over the fading ring); with RAMP the level is as before but the 909 kick's re-hit attack edge is 0.2x its own.",
+      "technical_description": "The 808's ringing drums (kick, toms, rim shot) hit again while still sounding: the envelope jumped back to full with the wave carrying on mid-cycle - a step several times the drum's own attack (kick 0.208 of full scale against its own 0.024; toms about 20 times). A single hit was clean. Correction: the old ring fades out in 3 ms under the new hit, which starts exactly as a first hit does. A drum hit once is bit-for-bit unchanged; hats, cymbals, snare, clap, cowbell and clave are untouched. Checkpoint 2 (5616e1a): validated over rolls from 16ths at 170 BPM to a 1 ms buzz against the old re-hit, DSP-Lab's 2 ms tail and envelope smoothing (docs/engineering/evidence/beta3_2026-12-08/drums_study.txt). The study found a fault in the first correction - hits closer than the fade, or the same drum twice at one instant while ringing, cut a ring that had not faded (up to 26.8x the drum's own attack) - corrected: four fading rings per drum. Open for DSP-Lab and the owner: with TAIL, fast rolls peak up to 4.7 dB above a single hit (the new attack over the fading ring); with RAMP the level is as before but the 909 kick's re-hit attack edge is 0.2x its own. Checkpoint 3: the roll peak investigated (owner's request). Cause: the new attack sits on the old ring while it is still near full level. Per-drum fade times (808 kick 3 ms, toms 1.5 / 1.5 / 1; 909 kick 0.25, toms 1.5 / 0.5 / 0.5, rim 2) bring a roll's peak to within 0.9 dB of a single hit (3 ms: +4.7 dB) with the fade's edge at most 2.0x the drum's own attack and the attack unchanged; DSP-Lab's hand-off check on it: 288 cases, worst 1.75x. PROPOSAL ONLY (test switch Rehit::TailFit): the build still runs 3 ms, the owner's current candidate.",
       "category": "Bug",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -345,6 +345,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 2: 5616e1a (roll study, four rings, hand-off check). Still not verified; TAIL against RAMP is for DSP-Lab and the owner."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 3: peak investigation and per-drum fade proposal recorded; product unchanged (3 ms)."
         }
       ]
     },
@@ -352,7 +357,7 @@
       "id": "PB-006",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 909 synthesiser.",
-      "technical_description": "As PB-005, for the 909 (toms and rim shot measured; the kick treated the same way): same cause, same correction. Checkpoint 2 (5616e1a): validated over rolls from 16ths at 170 BPM to a 1 ms buzz against the old re-hit, DSP-Lab's 2 ms tail and envelope smoothing (docs/engineering/evidence/beta3_2026-12-08/drums_study.txt). The study found a fault in the first correction - hits closer than the fade, or the same drum twice at one instant while ringing, cut a ring that had not faded (up to 26.8x the drum's own attack) - corrected: four fading rings per drum. Open for DSP-Lab and the owner: with TAIL, fast rolls peak up to 4.7 dB above a single hit (the new attack over the fading ring); with RAMP the level is as before but the 909 kick's re-hit attack edge is 0.2x its own.",
+      "technical_description": "As PB-005, for the 909 (toms and rim shot measured; the kick treated the same way): same cause, same correction. Checkpoint 2 (5616e1a): validated over rolls from 16ths at 170 BPM to a 1 ms buzz against the old re-hit, DSP-Lab's 2 ms tail and envelope smoothing (docs/engineering/evidence/beta3_2026-12-08/drums_study.txt). The study found a fault in the first correction - hits closer than the fade, or the same drum twice at one instant while ringing, cut a ring that had not faded (up to 26.8x the drum's own attack) - corrected: four fading rings per drum. Open for DSP-Lab and the owner: with TAIL, fast rolls peak up to 4.7 dB above a single hit (the new attack over the fading ring); with RAMP the level is as before but the 909 kick's re-hit attack edge is 0.2x its own. Checkpoint 3: the roll peak investigated (owner's request). Cause: the new attack sits on the old ring while it is still near full level. Per-drum fade times (808 kick 3 ms, toms 1.5 / 1.5 / 1; 909 kick 0.25, toms 1.5 / 0.5 / 0.5, rim 2) bring a roll's peak to within 0.9 dB of a single hit (3 ms: +4.7 dB) with the fade's edge at most 2.0x the drum's own attack and the attack unchanged; DSP-Lab's hand-off check on it: 288 cases, worst 1.75x. PROPOSAL ONLY (test switch Rehit::TailFit): the build still runs 3 ms, the owner's current candidate.",
       "category": "Bug",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -405,6 +410,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 2: 5616e1a (roll study, four rings, hand-off check). Still not verified; TAIL against RAMP is for DSP-Lab and the owner."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 3: peak investigation and per-drum fade proposal recorded; product unchanged (3 ms)."
         }
       ]
     },
@@ -1177,7 +1187,7 @@
       "id": "PF-004",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Full, half, quarter and eighth block views, automatic vertical sizing, page navigation and scrollbar.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: VIEW key in the Block panel's title bar (click: SCROLL > FULL > 1/2 > 1/4 > 1/8; right-click: pick). A paged view sizes the rows - and the text, down to the smallest that can be read - so a page fills the rows' area (rows up to 2.5 times their usual height), shows whole pages only, and turns the page with the cursor, Page Up / Page Down, the arrows, or the wheel when following playback. A scrollbar at the right of the rows shows where the view is (also in the usual view when the block is longer than the screen); click or drag it. A page that cannot fit at a readable size stays at the usual size and scrolls, and says so: at 1440 x 940 FULL fits a 64-line block on the original skins, not on MUTATOR / POLAR (their rows are taller; 1/2 fits). Default: SCROLL, as before. Track banking is independent of it.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1189,10 +1199,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "da877dc (integration/beta-3)",
+      "regression_test": "ui2_test P1 (3 skins)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package B. Vertical zoom; must stay independent of horizontal track banking (PF-008).",
       "history": [
@@ -1205,6 +1215,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 and 2 responses: continue remaining development."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 da877dc (integration/beta-3)."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 427/427, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1212,7 +1242,7 @@
       "id": "PF-005",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Selected page looping.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: LOOP PAGE (the VIEW key's right-click menu, Cmd+K, or LOOP pressed with nothing marked while a paged view is shown): block play loops the lines of the page shown; another page picked, the loop goes with it (while playing, the play line gets there at the loop's or block's end). LOOP off turns it off. Uses the existing line loop.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1224,10 +1254,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "da877dc (integration/beta-3)",
+      "regression_test": "ui2_test P1 (play line stays on the page; follows a page change)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package B. Depends on PF-004's pages.",
       "history": [
@@ -1240,6 +1270,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 and 2 responses: continue remaining development."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 da877dc (integration/beta-3)."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 427/427, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1497,7 +1547,7 @@
       "id": "PF-012",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Real-time FX command editing. Reopening an existing FX command must display its current parameters. Changes must be audible on the next scheduled trigger while the block or song plays, without closing the command window or restarting playback. Support both FX columns, undo and safe parameter updates.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: the command window opened on a cell that already holds a command shows its value (it did) and now edits it in place: every change (a value, a digit, an example, another command) is written to the cell at once under the song lock, in either effect column, with the window open and playback running, so it is heard on the command's next trigger. One undo step for the visit; Return or a click outside keeps it; Esc puts back what the cell held. An empty cell is not written while the list is browsed (INSERT writes it). Chord commands keep their own list. 'Safe parameter updates': whole bytes written under the lock the player reads under.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1509,10 +1559,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "HEAD of integration/beta-3 (checkpoint 3)",
+      "regression_test": "ui2_test F1 (2 skins): value shown, cell written with window open and block playing, peak before / after the next trigger, both columns, undo, Esc",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package E.",
       "history": [
@@ -1525,6 +1575,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 1 and 2 responses: continue remaining development."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "integration/beta-3 HEAD of integration/beta-3 (checkpoint 3)."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 427/427, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1567,7 +1637,7 @@
       "id": "PF-014",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Paste to Block, with a keyboard shortcut. Preserve normal Paste into the timeline. Proposed shortcut: Cmd/Ctrl+Shift+V, subject to conflict checks.",
-      "technical_description": "Implemented, on this reading: PASTE TO BLOCK pastes the copied positions as copies of their blocks - new blocks of their own (each different block once; positions that shared a block share its copy) - so the pasted part can be changed without changing the original. Plain Paste is unchanged (the same blocks again). Cmd/Ctrl+Shift+V in the ARRANGER, SEQUENCE list and SONG VIEW; a key on SONG VIEW; a menu line. Conflict check: with the keyboard in the pattern, Cmd/Ctrl+Shift+V is already PASTE BLOCK (the copied block's contents into the current block) and still is. The reading is engineering's: if 'Paste to Block' meant something else, it needs saying.",
+      "technical_description": "CORRECTED at checkpoint 3 after the owner's checkpoint 2 response (the checkpoint 2 implementation - pasting the copied positions as new copies of their blocks - was a misreading and is removed). Now: copy a block (COPY on its song position, COPY BLOCK in the Block Menu, Cmd+Shift+C in the pattern), select another block, PASTE TO BLOCK (Cmd/Ctrl+Shift+V; the SEQUENCE EDIT menu; the right-click menus; the Block Menu; a key on SONG VIEW). Every cell of all 16 tracks (note, instrument, both effect columns - so volume commands) and the block's automation go into the destination, which keeps its number, its name and every song position that plays it; no block and no position is made; one undo step, redo. Different lengths: it asks first (take the copy's length / keep this one's, saying how many of the lines left out hold notes or commands / cancel). Tracks: a copy with notes on tracks the song doesn't show keeps them and says so. Plain Paste unchanged. Engineering's additions not in the owner's list: the automation is copied too; the pattern's old PASTE BLOCK (which also replaced the name) is now this command.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1580,8 +1650,8 @@
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
       "status": "Awaiting independent verification",
-      "corrective_commit": "ad35de1 (integration/beta-3)",
-      "regression_test": "prv_engine_test testPositionRuns (copyClipBlocks); ui2_test A1",
+      "corrective_commit": "da877dc (integration/beta-3)",
+      "regression_test": "prv_engine_test (pasteBlockContents: lengths, tracks, name, automation); ui2_test A1 (15 checks x 3 skins)",
       "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Depends on PF-001's clipboard.",
@@ -1610,6 +1680,21 @@
           "date": "2026-12-08",
           "status": "Automated validation complete",
           "note": "ui2_test 310/310, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only: not built on macOS / Windows."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "Corrected implementation, da877dc. The checkpoint 2 version (ad35de1) is withdrawn."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 427/427, ctest 18/18 (heritage 152/152), CHOPPAGE 25/25. Linux only."
         },
         {
           "date": "2026-12-08",

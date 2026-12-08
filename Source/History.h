@@ -33,6 +33,7 @@ public:
     bool undo();
     bool redo();
     bool canUndo() const { return ! undoStack.empty(); }
+    int  undoCount() const { return (int) undoStack.size(); }   // (tests)
     bool canRedo() const { return ! redoStack.empty(); }
     juce::String nextUndoLabel() const { return undoStack.empty() ? juce::String() : undoStack.back().label; }
     juce::String nextRedoLabel() const { return redoStack.empty() ? juce::String() : redoStack.back().label; }
