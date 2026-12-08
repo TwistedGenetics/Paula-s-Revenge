@@ -209,6 +209,9 @@ public:
     // (PG-002) the block's name, typed in the title where it stands (a double-click there, or the menu)
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void renameBlock();
+    // (PF-016) PURGE UNUSED BLOCKS: the preview and the question; applyPurge does it (also tests). Returns the blocks deleted.
+    void purgeUnusedBlocks();
+    int  applyPurge (bool onlyEmpty);
     juce::Rectangle<int> titleArea() const;
     juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
     std::function<void (const juce::String&)> onStatus;
@@ -266,6 +269,12 @@ public:
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back
     bool saveInstrument (int instrument, const juce::String& name);   // (the name prompt's answer; tests)
     bool loadInstrument (int instrument, const juce::File&);
+    void renameInstrument (int instrument);                 // (PG-006) its name in a box in its row
+    juce::Rectangle<int> nameZone (int row) const;         // where a row's name is (in this panel)
+    juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
+    std::unique_ptr<juce::TextEditor> nameEdit;
+    void askSaveInstrument (int instrument);   // SAVE INSTRUMENT...: asks for the name
+    std::vector<std::pair<juce::String, std::function<void()>>> moreItems();   // (PG-010) MORE's lines
     void showLoadInstrument (int instrument);                          // the folder's instruments, a menu
     static juce::String fileNameFor (const juce::String& name);       // "REESE HIT" -> "REESE HIT.prvi" (safe for files)
 

@@ -21,6 +21,9 @@ struct Preset
 {
     std::string name, key;         // key: the synth's pluginKey ("SYN:SUB")
     std::vector<float> values;     // its controls, as readBuiltinState gives them
+    // (PF-011) the synth's whole settings block as the instrument holds it (the controls and its words - HELIX's own
+    // tables, say): what loading puts back. Empty in a factory preset and in one saved before Beta 3 (the controls only).
+    std::vector<uint8_t> state;
 };
 
 inline juce::String encode (const std::vector<Preset>& all)
@@ -34,6 +37,7 @@ inline juce::String encode (const std::vector<Preset>& all)
         juce::Array<juce::var> vals;
         for (float v : pr.values) vals.add ((double) v);
         o->setProperty ("v", vals);
+        if (! pr.state.empty()) o->setProperty ("st", juce::Base64::toBase64 (pr.state.data(), pr.state.size()));
         arr.add (juce::var (o));
     }
     return juce::JSON::toString (juce::var (arr), true);
@@ -56,6 +60,11 @@ inline std::vector<Preset> decode (const juce::String& text)
             const auto defs = builtinDefaults (pr.key);
             for (size_t i = pr.values.size(); i < defs.size(); ++i) pr.values.push_back (defs[i]);
             pr.values.resize (defs.size());
+            {
+                juce::MemoryOutputStream bytes;
+                const auto st = e.getProperty ("st", "").toString();
+                if (st.isNotEmpty() && juce::Base64::convertFromBase64 (bytes, st)) pr.state.assign ((const uint8_t*) bytes.getData(), (const uint8_t*) bytes.getData() + bytes.getDataSize());
+            }
             out.push_back (std::move (pr));
         }
     return out;
@@ -121,5 +130,55 @@ inline void remove (const std::string& key, const std::string& name)
     auto v = all();
     v.erase (std::remove_if (v.begin(), v.end(), [&] (const Preset& x) { return x.key == key && x.name == name; }), v.end());
     store (v);
+}
+
+// ---- (PF-011) a preset as a file, to keep, share or move to another computer: readable JSON, each control under its
+// own name as well as in order, so a file still loads after a control is added or moved - and so another program can
+// read it. (Not claimed to load in the stand-alone AU / VST versions of these synths: that has not been checked.)
+constexpr const char* kPresetExt = ".ttpreset";
+constexpr const char* kPresetFormat = "twisted-tracker-synth-preset";
+
+inline bool exportTo (const juce::File& file, const Preset& pr)
+{
+    const auto& ps = builtinParams (pr.key);
+    if (pr.name.empty() || ps.empty()) return false;
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("format", kPresetFormat);
+    o->setProperty ("version", 1);
+    o->setProperty ("synth", juce::String (pr.key));
+    o->setProperty ("name", juce::String (pr.name));
+    juce::Array<juce::var> vals;
+    auto* named = new juce::DynamicObject();
+    for (size_t i = 0; i < pr.values.size(); ++i)
+    {
+        vals.add ((double) pr.values[i]);
+        if (i < ps.size()) named->setProperty (juce::Identifier (juce::String (ps[i].section).replaceCharacter (' ', '_') + "__" + juce::String (ps[i].name).retainCharacters ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") + "__" + juce::String ((int) i)), (double) pr.values[i]);
+    }
+    o->setProperty ("values", vals);
+    o->setProperty ("controls", juce::var (named));
+    if (! pr.state.empty()) o->setProperty ("state", juce::Base64::toBase64 (pr.state.data(), pr.state.size()));
+    return file.replaceWithText (juce::JSON::toString (juce::var (o), false));
+}
+
+// false (with `error` set) when the file is not a preset this program can read. Nothing is changed.
+inline bool importFrom (const juce::File& file, Preset& out, juce::String& error)
+{
+    const auto v = juce::JSON::parse (file.loadFileAsString());
+    if (! v.isObject() || v.getProperty ("format", "").toString() != kPresetFormat) { error = "NOT A TWISTED TRACKER SYNTH PRESET"; return false; }
+    Preset pr;
+    pr.key = v.getProperty ("synth", "").toString().toStdString();
+    pr.name = v.getProperty ("name", "").toString().toUpperCase().trim().substring (0, 24).toStdString();
+    const auto defs = builtinDefaults (pr.key);
+    if (builtinParams (pr.key).empty()) { error = "FOR A SYNTH THIS VERSION DOESN'T HAVE (" + juce::String (pr.key) + ")"; return false; }
+    if (pr.name.empty()) pr.name = file.getFileNameWithoutExtension().toUpperCase().substring (0, 24).toStdString();
+    pr.values = defs;
+    if (auto* vals = v.getProperty ("values", {}).getArray())
+        for (int i = 0; i < vals->size() && i < (int) pr.values.size(); ++i) { const double x = (double) (*vals)[i]; if (std::isfinite (x)) pr.values[(size_t) i] = (float) x; }
+    else { error = "IT HOLDS NO VALUES"; return false; }
+    juce::MemoryOutputStream bytes;
+    const auto st = v.getProperty ("state", "").toString();
+    if (st.isNotEmpty() && juce::Base64::convertFromBase64 (bytes, st)) pr.state.assign ((const uint8_t*) bytes.getData(), (const uint8_t*) bytes.getData() + bytes.getDataSize());
+    out = std::move (pr);
+    return true;
 }
 } // namespace prv::ui::synthpresets

@@ -1020,6 +1020,72 @@ void BlockPanel::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu()) showBlockMenu();
 }
 
+// (PF-016) PURGE UNUSED BLOCKS: shows which blocks nothing plays, asks, then takes them out, closes the numbers up and
+// changes every reference (song positions, phrases) in one step that UNDO takes back whole. Nothing on disk is touched.
+void BlockPanel::purgeUnusedBlocks()
+{
+    auto say = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
+    if (proc.player.isPlaying()) { say ("PURGE UNUSED BLOCKS: STOP PLAYBACK FIRST (THE BLOCKS ARE RENUMBERED)"); return; }
+    const auto plan = planBlockPurge (proc.song);
+    const int n = (int) proc.song.blocks.size();
+    if (plan.unused.empty()) { say ("NO UNUSED BLOCKS: EVERY ONE OF THE " + juce::String (n) + " IS PLAYED BY A SONG POSITION OR A PHRASE"); return; }
+    // the preview: each block that would go, by number and name, and whether it holds anything
+    juce::String list;
+    const int shown = std::min ((int) plan.unused.size(), 10);
+    for (int i = 0; i < shown; ++i)
+    {
+        const int b = plan.unused[(size_t) i];
+        const auto& blk = proc.song.blocks[(size_t) b];
+        const bool empty = std::find (plan.emptyUnused.begin(), plan.emptyUnused.end(), b) != plan.emptyUnused.end();
+        list << (i > 0 ? ", " : "") << juce::String (b).paddedLeft ('0', 3) << (blk.name.empty() ? juce::String() : " " + juce::String (blk.name)) << (empty ? " (EMPTY)" : " (HAS NOTES)");
+    }
+    if ((int) plan.unused.size() > shown) list << " AND " << ((int) plan.unused.size() - shown) << " MORE";
+    const int all = (int) plan.unused.size(), empties = (int) plan.emptyUnused.size();
+    juce::Component::SafePointer<BlockPanel> safe (this);
+    std::vector<MenuItem> items;
+    items.push_back ({ "DELETE " + juce::String (all == 1 ? "THIS BLOCK" : "THESE " + juce::String (all) + " BLOCKS") + " - THE REST ARE RENUMBERED, THE SONG PLAYS THE SAME (UNDO BRINGS THEM BACK)", [safe] { if (safe != nullptr) safe->applyPurge (false); } });
+    if (empties > 0 && empties < all)
+        items.push_back ({ "DELETE ONLY THE " + juce::String (empties) + (empties == 1 ? " EMPTY ONE" : " EMPTY ONES") + " (KEEP THE ONES WITH NOTES)", [safe] { if (safe != nullptr) safe->applyPurge (true); } });
+    items.push_back ({ "CANCEL (NOTHING DELETED)", [safe] { if (safe != nullptr && safe->onStatus) safe->onStatus ("PURGE UNUSED BLOCKS: CANCELLED, NOTHING CHANGED"); } });
+    showMenu ("NO SONG POSITION OR PHRASE PLAYS " + juce::String (all) + " OF THE " + juce::String (n) + " BLOCKS: " + list, std::move (items));
+}
+
+int BlockPanel::applyPurge (bool onlyEmpty)
+{
+    auto say = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
+    if (proc.player.isPlaying()) { say ("PURGE UNUSED BLOCKS: STOP PLAYBACK FIRST"); return 0; }
+    auto& st = proc.editorState;
+    // worked out on a copy (blocks, positions, phrases), checked, then swapped in under the lock as one undo step
+    Song work;
+    work.blocks = proc.song.blocks;
+    work.sequence = proc.song.sequence;
+    work.sections = proc.song.sections;
+    for (size_t i = 0; i < work.instruments.size(); ++i) work.instruments[i].phrases = proc.song.instruments[i].phrases;
+    const auto plan = planBlockPurge (work, onlyEmpty);   // (planned again here: the song as it is now)
+    const int before = (int) work.blocks.size();
+    const int gone = applyBlockPurge (work, plan);
+    if (gone <= 0) { say ("PURGE UNUSED BLOCKS: NOTHING TO DELETE"); return 0; }
+    const auto wrong = checkBlockReferences (work);
+    if (! wrong.empty()) { say ("PURGE UNUSED BLOCKS: NOT DONE - THE CHECK FOUND " + juce::String (wrong.front()).toUpperCase() + " (NOTHING CHANGED)"); return 0; }
+    proc.history.structure ("PURGE " + juce::String (gone) + (gone == 1 ? " UNUSED BLOCK" : " UNUSED BLOCKS"));
+    proc.withLock ([&]
+    {
+        std::swap (proc.song.blocks, work.blocks);
+        std::swap (proc.song.sequence, work.sequence);
+        for (size_t i = 0; i < work.instruments.size(); ++i) std::swap (proc.song.instruments[i].phrases, work.instruments[i].phrases);
+        proc.player.setLineLoop (-1, 0, 0);
+    });
+    // what the editor points at follows its block; one that went: the block of the song position
+    const int cur = juce::jlimit (0, before - 1, st.block);
+    st.block = plan.newNumber[(size_t) cur] >= 0 ? plan.newNumber[(size_t) cur] : proc.song.safeBlock (proc.song.sequence[(size_t) juce::jlimit (0, (int) proc.song.sequence.size() - 1, st.seqPos)]);
+    st.line = std::min (st.line, proc.song.blocks[(size_t) st.block].lines - 1);
+    if (st.loopBlock >= 0) { const int lb = st.loopBlock < before ? plan.newNumber[(size_t) st.loopBlock] : -1; st.loopBlock = lb; if (lb < 0) { st.loopOn = false; st.pageLoop = false; } }
+    changed();
+    say (juce::String (gone) + (gone == 1 ? " UNUSED BLOCK" : " UNUSED BLOCKS") + " DELETED - " + juce::String ((int) proc.song.blocks.size()) + " LEFT, RENUMBERED 000-"
+         + juce::String ((int) proc.song.blocks.size() - 1).paddedLeft ('0', 3) + "; EVERY POSITION AND PHRASE PLAYS WHAT IT DID (UNDO BRINGS THEM BACK)");
+    return gone;
+}
+
 juce::Rectangle<int> BlockPanel::titleArea() const
 {
     // the title row, left of GRID
@@ -1076,6 +1142,7 @@ void BlockPanel::showBlockMenu()
         { "DOUBLE LENGTH", act ([] (BlockPanel& p) { if (p.onDouble) p.onDouble(); }) },
         { "HALVE LENGTH", act ([] (BlockPanel& p) { if (p.onHalve) p.onHalve(); }) },
         { "BLOCK NAME (OR DOUBLE-CLICK THE TITLE)", act ([] (BlockPanel& p) { p.renameBlock(); }) },
+        { "PURGE UNUSED BLOCKS...", act ([] (BlockPanel& p) { p.purgeUnusedBlocks(); }) },
     });
 }
 
@@ -1156,7 +1223,7 @@ void BlockPanel::resized()
         moreBtn.onClick = [this]
         {
             popupOf (moreBtn, { { "DELETE BLOCK", [this] { delBtn.onClick(); } }, { "NUM - (SWAP WITH THE BLOCK BEFORE)", [this] { numDownBtn.onClick(); } },
-                                { "NUM + (SWAP WITH THE BLOCK AFTER)", [this] { numUpBtn.onClick(); } } });
+                                { "NUM + (SWAP WITH THE BLOCK AFTER)", [this] { numUpBtn.onClick(); } }, { "PURGE UNUSED BLOCKS...", [this] { purgeUnusedBlocks(); } } });
         };
         for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (false);
         return;
@@ -1380,15 +1447,21 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
         changed();
     };
     // (v0.79) a double-click opens it - its EDIT page (an empty one: LOAD's kinds); RENAME is the right-click's, or Cmd+R
-    list.onDoubleClick = [this] (int)
+    // (PG-006, Beta 3) ... and a double-click on its NAME edits the name there. On its number, or its picture at the right,
+    // it opens the instrument as before.
+    list.onDoubleClickAt = [this] (int r, float x)
     {
         const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
-        if (! in.hasData() && ! in.isPlugin()) loadBtn.onClick();
+        if (! in.hasData() && ! in.isPlugin()) { loadBtn.onClick(); return; }
+        const auto zone = nameZone (r);
+        if (x >= (float) zone.getX() - list.rowOrigin (r).x && x < (float) zone.getRight() - list.rowOrigin (r).x) renameInstrument (r);
         else editBtn.onClick();
     };
     addAndMakeVisible (list);
 
-    loadBtn.onClick = [this] { if (openLoadMenu) openLoadMenu(); else if (openBrowser) openBrowser(); else loadSample(); };
+    // (PG-010) LOAD opens the sample browser (its tabs go on to synths, plug-ins, MIDI and CV out). The WHAT KIND? list it
+    // used to open is on the instrument's right-click and in MORE.
+    loadBtn.onClick = [this] { if (openSource) openSource (0); else if (openBrowser) openBrowser(); else if (openLoadMenu) openLoadMenu(); else loadSample(); };
     editBtn.onClick = [this] { if (openSampleEditor) openSampleEditor(); };
     paramsBtn.onClick = [this] { if (openParams) openParams(); };
     fxBtn.onClick = [this] { if (openEqFx) openEqFx(); };
@@ -1446,23 +1519,7 @@ bool InstrumentPanel::keyPressed (const juce::KeyPress& k)
 
 void InstrumentPanel::setupRest()
 {
-    nameBtn.onClick = [this]
-    {
-        const int idx = proc.editorState.instrument;
-        auto* w = new juce::AlertWindow ("Instrument name", "Name for instrument " + juce::String (idx + 1), juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", juce::String (proc.song.instruments[(size_t) idx].name));
-        w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        juce::Component::SafePointer<InstrumentPanel> safe (this);
-        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w, idx] (int result)
-        {
-            if (result != 1 || safe == nullptr) return;
-            const auto name = w->getTextEditorContents ("name").toUpperCase().substring (0, 22).toStdString();
-            safe->proc.history.instrument (idx, "INSTRUMENT NAME");
-            safe->proc.withLock ([&] { safe->proc.song.instruments[(size_t) idx].name = name; });
-            safe->changed();
-        }), true);
-    };
+    nameBtn.onClick = [this] { renameInstrument (proc.editorState.instrument); };   // (NAME..., Cmd+R, the right-click: in place too)
 
     vol.onChange   = [this] (int v) { editInstrument ("INSTRUMENT VOLUME", [v] (Instrument& in) { in.volume = v; }); };
     fine.onChange  = [this] (int v) { editInstrument ("FINETUNE", [v] (Instrument& in) { in.finetune = v; }); };
@@ -1578,7 +1635,7 @@ void InstrumentPanel::resized()
         modernKey (moreBtn, r1.removeFromLeft (S (96)), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
         moreBtn.onClick = [this]
         {
-            popupOf (moreBtn, { { "NAME... (CMD+R)", [this] { nameBtn.onClick(); } }, { "CLEAR", [this] { clearBtn.onClick(); } } });
+            popupOf (moreBtn, moreItems());
         };
         for (auto* nb : { &vol, &fine, &trans })
         {
@@ -1620,8 +1677,12 @@ void InstrumentPanel::resized()
     auto bRow = r.removeFromBottom (rowH);
     {
         // widths follow the label lengths so every label stays full size
-        const std::pair<PixButton*, int> btns[] = { { &loadBtn, 4 }, { &editBtn, 4 }, { &fxBtn, 5 }, { &paramsBtn, 6 } };
-        const int total = 4 + 4 + 5 + 6 + 4 * 2;
+        // (PG-010) MORE on the original skins too: SAVE / LOAD INSTRUMENT, NAME, CLEAR, the WHAT KIND? list
+        if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
+        moreBtn.setVisible (true);
+        moreBtn.onClick = [this] { juce::Component::SafePointer<InstrumentPanel> safe (this); std::vector<MenuItem> items; for (auto& [n, f] : moreItems()) items.push_back ({ n, f }); showMenu ("INSTRUMENT " + juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2) + ": MORE", std::move (items)); };
+        const std::pair<PixButton*, int> btns[] = { { &loadBtn, 4 }, { &editBtn, 4 }, { &fxBtn, 5 }, { &paramsBtn, 6 }, { &moreBtn, 4 } };
+        const int total = 4 + 4 + 5 + 6 + 4 + 5 * 2;
         const int avail = bRow.getWidth() - (int) px * 4;
         for (auto& [b, chars] : btns)
         {
@@ -1633,7 +1694,68 @@ void InstrumentPanel::resized()
     list.setBounds (r);
 }
 
+// (PG-006) the instrument's name, typed in its row of the list
+juce::Rectangle<int> InstrumentPanel::nameZone (int row) const
+{
+    const float px = list.pxText(), cell = px * PixelFont::kCellW;
+    const auto o = list.rowOrigin (row);
+    const float x0 = list.textX() + cell * 3.0f;                                   // (after "01 ")
+    const float x1 = (float) list.getWidth() - (list.isModern() ? modern::live().s (12) : px * 9) - list.rowPictureW - px * 2;
+    const float h = list.isModern() && list.modernRowH > 0 ? list.modernRowH : px * (PixelFont::kCellH + 4);
+    return juce::Rectangle<float> (x0 - px, o.y, std::max (cell * 6.0f, x1 - x0), h).toNearestInt() + list.getPosition();
+}
+
+void InstrumentPanel::renameInstrument (int idx)
+{
+    if (idx < 0 || idx >= kMaxInstruments) return;
+    auto area = nameZone (idx);
+    if (! list.getBounds().contains (area.getCentre())) area = nameZone (list.selected).withY (list.getY());   // (off the list: at its top)
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    openInlineEdit (nameEdit, *this, area, juce::String (proc.song.instruments[(size_t) idx].name).toUpperCase(), 22, [safe, idx] (const juce::String& typed)
+    {
+        if (safe == nullptr) return;
+        auto& proc = safe->proc;
+        if (typed.toStdString() != proc.song.instruments[(size_t) idx].name)
+        {
+            proc.history.instrument (idx, "INSTRUMENT NAME");
+            proc.withLock ([&] { proc.song.instruments[(size_t) idx].name = typed.toStdString(); });
+            safe->changed();
+            safe->status ("INSTRUMENT " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2) + (typed.isEmpty() ? juce::String (": NAME REMOVED") : " IS NOW \"" + typed + "\""));
+        }
+        if (safe->returnFocus) safe->returnFocus();
+    });
+}
+
 // ---- MY INSTRUMENTS
+void InstrumentPanel::askSaveInstrument (int r)
+{
+    const auto& in = proc.song.instruments[(size_t) r];
+    if (! in.hasData() && ! in.isPlugin()) { status ("NOTHING IN THIS INSTRUMENT TO SAVE"); return; }
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    auto* w = new juce::AlertWindow ("Save instrument", "A name for it (it goes in your instruments folder)", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("name", juce::String (in.name).toUpperCase());
+    w->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w, r] (int result)
+    {
+        if (result == 1 && safe != nullptr) safe->saveInstrument (r, w->getTextEditorContents ("name"));
+    }), true);
+}
+
+// (PG-010) what MORE holds, in every skin
+std::vector<std::pair<juce::String, std::function<void()>>> InstrumentPanel::moreItems()
+{
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    auto cur = [safe] { return safe != nullptr ? safe->proc.editorState.instrument : 0; };
+    return {
+        { "SAVE INSTRUMENT...", [safe, cur] { if (safe != nullptr) safe->askSaveInstrument (cur()); } },
+        { "LOAD INSTRUMENT... (ONE YOU SAVED)", [safe, cur] { if (safe != nullptr) safe->showLoadInstrument (cur()); } },
+        { "NAME... (CMD+R)", [safe] { if (safe != nullptr) safe->nameBtn.onClick(); } },
+        { "CLEAR", [safe] { if (safe != nullptr) safe->clearBtn.onClick(); } },
+        { "OPEN / LOAD: WHAT KIND? (SAMPLE, SYNTH, PLUG-IN, SAVED, MIDI, CV, RECORD)...", [safe] { if (safe != nullptr && safe->openLoadMenu) safe->openLoadMenu(); } },
+    };
+}
+
 juce::String InstrumentPanel::fileNameFor (const juce::String& name)
 {
     auto n = juce::File::createLegalFileName (name.toUpperCase().trim()).trim();
@@ -1805,20 +1927,8 @@ void InstrumentPanel::showInstrumentMenu (int r)
             } },
         { "CLEAR", [safe] { if (safe != nullptr) safe->clearBtn.onClick(); } },
         { "RENAME... (CMD+R)", [safe] { if (safe != nullptr) safe->nameBtn.onClick(); } },
-        { "SAVE INSTRUMENT...", [safe, r]
-            {
-                if (safe == nullptr) return;
-                const auto& in = safe->proc.song.instruments[(size_t) r];
-                if (! in.hasData() && ! in.isPlugin()) { safe->status ("NOTHING IN THIS INSTRUMENT TO SAVE"); return; }
-                auto* w = new juce::AlertWindow ("Save instrument", "A name for it (it goes in your instruments folder)", juce::MessageBoxIconType::NoIcon);
-                w->addTextEditor ("name", juce::String (in.name).toUpperCase());
-                w->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey));
-                w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w, r] (int result)
-                {
-                    if (result == 1 && safe != nullptr) safe->saveInstrument (r, w->getTextEditorContents ("name"));
-                }), true);
-            } },
+        { "SAVE INSTRUMENT...", [safe, r] { if (safe != nullptr) safe->askSaveInstrument (r); } },
+        { "OPEN / LOAD: WHAT KIND? (SAMPLE, SYNTH, PLUG-IN, SAVED, MIDI, CV, RECORD)...", [safe, r] { if (safe != nullptr && safe->openLoadMenu) { safe->proc.editorState.instrument = r; safe->changed(); safe->openLoadMenu(); } } },
         { "LOAD INSTRUMENT...", [safe, r] { if (safe != nullptr) safe->showLoadInstrument (r); } },
         { "LOAD SAMPLE...", [safe] { if (safe != nullptr) { if (safe->openBrowser) safe->openBrowser(); else safe->loadSample(); } } },
         { "LOAD A BUILT-IN SYNTH (SUB, REESE, RAVE, ROM, MORPH, ACID, TG 101, HELIX, CRAFTY, PAD...)...", [safe, r] { if (safe != nullptr && safe->openSource) { safe->proc.editorState.instrument = r; safe->openSource (4); } } },

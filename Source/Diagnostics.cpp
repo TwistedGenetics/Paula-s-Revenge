@@ -27,7 +27,7 @@ static juce::String buildIdentity()
 Diagnostics::Diagnostics()
 {
     folder().createDirectory();
-    write ("==== SESSION START: PAULA'S REVENGE " + buildIdentity() + " on " + juce::SystemStats::getOperatingSystemName()
+    write ("==== SESSION START: TWISTED TRACKER (PAULA'S REVENGE) " + buildIdentity() + " on " + juce::SystemStats::getOperatingSystemName()
            + ", " + juce::SystemStats::getCpuModel() + " (" + juce::String (juce::SystemStats::getNumCpus()) + " cores), "
            + juce::String (juce::SystemStats::getMemorySizeInMegabytes() / 1024.0, 1) + " GB");
 }
@@ -192,7 +192,7 @@ void Diagnostics::tick()
 juce::String Diagnostics::report()
 {
     juce::String r;
-    r << "PAULA'S REVENGE DIAGNOSTICS REPORT\n"
+    r << "TWISTED TRACKER (PAULA'S REVENGE) DIAGNOSTICS REPORT\n"
       << "Made " << juce::Time::getCurrentTime().toString (true, true) << "\n\n"
       << "App:      " << buildIdentity() << "\n"
       << "System:   " << juce::SystemStats::getOperatingSystemName() << (juce::SystemStats::isOperatingSystem64Bit() ? " (64-bit)" : "") << "\n"

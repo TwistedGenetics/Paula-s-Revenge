@@ -737,7 +737,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     // file can't make it allocate without limit (the old readIntoMemoryBlock unpacked everything first)
     {
         char head[4] {};
-        if (gz.read (head, 4) != 4 || (uint32_t) juce::ByteOrder::bigEndianInt (head) != kMagic) { error = "Not a Paula's Revenge song file."; return false; }
+        if (gz.read (head, 4) != 4 || (uint32_t) juce::ByteOrder::bigEndianInt (head) != kMagic) { error = "Not a Twisted Tracker (Paula's Revenge) song file."; return false; }
         rawBlock.append (head, 4);
         juce::HeapBlock<char> piece (1 << 16);
         for (;;)
@@ -751,7 +751,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     juce::MemoryInputStream in (rawBlock, false);
     const bool complete = packedDataComplete (data, size, rawBlock);
 
-    if (rawBlock.getSize() < 16 || (uint32_t) in.readIntBigEndian() != kMagic) { error = "Not a Paula's Revenge song file."; return false; }
+    if (rawBlock.getSize() < 16 || (uint32_t) in.readIntBigEndian() != kMagic) { error = "Not a Twisted Tracker (Paula's Revenge) song file."; return false; }
     const int version = in.readIntBigEndian();
     if (version > kVersion) { error = "This song was saved by a newer version."; return false; }
 

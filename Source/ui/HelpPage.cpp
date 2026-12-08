@@ -361,7 +361,7 @@ void HelpPage::paint (juce::Graphics& g)
     const float px = Theme::px;
     g.fillAll (Theme::panel);
     const auto headRow = getLocalBounds().reduced ((int) std::max (2.0f, px * 1.5f)).removeFromTop ((int) (px * 11)).toFloat();
-    if (searchArea.getX() > (int) headRow.getX() + 2) PixelFont::drawLeft (g, "HELP - PAULA'S REVENGE", headRow, px, Theme::ink);
+    if (searchArea.getX() > (int) headRow.getX() + 2) PixelFont::drawLeft (g, "HELP - TWISTED TRACKER", headRow, px, Theme::ink);
     {
         // the search box
         g.setColour (Theme::paper);

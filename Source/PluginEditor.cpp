@@ -1,5 +1,6 @@
 // Paula's Revenge - main window
 #include "PluginEditor.h"
+#include "ui/InlineEdit.h"
 #include "AutosaveFile.h"
 #include "engine/Crunch.h"
 #include "engine/HelixSynth.h"
@@ -333,6 +334,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     viewBtn.onClick = [this, &st] { st.fourTrackView = viewBtn.getToggleState(); refreshAll(); };
 
     pattern.onStateChanged = [this] { refreshAll(); };
+    pattern.onViewChanged = [this] { resized(); };
     pattern.onBounce = [this] { askBounce(); };
     params.onEditPhrase = [this] (int b, int t)
     {
@@ -1058,7 +1060,7 @@ void PaulaEditor::paintTitle (juce::Graphics& g, juce::Rectangle<float> title)
         Theme::bevel (g, title.reduced (1.0f), true, std::max (1.0f, px * 0.5f));
     }
     const float tpx = px * 1.5f;
-    const juce::String name = "PAULA'S REVENGE";
+    const juce::String name = "TWISTED TRACKER";   // (PF-010: was PAULA'S REVENGE)
     const float nameW = PixelFont::textWidth (name, tpx);
     auto nameArea = title.withTrimmedLeft (px * 4).withWidth (nameW + px * 2);
     if (nameArea.getRight() + px * 2 < helpBtn.getX())   // only when it fits (the window title has it anyway)
@@ -1073,6 +1075,7 @@ void PaulaEditor::paintTitle (juce::Graphics& g, juce::Rectangle<float> title)
     if (rules.getWidth() > snW + px * 8)
     {
         auto sn = rules.withSizeKeepingCentre (snW, rules.getHeight() + px * 2);
+        songNameRect = sn;
         g.setColour (Theme::panel);
         g.fillRect (sn);
         PixelFont::drawCentred (g, songName, sn, px, Theme::ink);
@@ -1141,7 +1144,7 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
     float x = logo.getRight() + px * 3;
     auto nameFont = PixelFont::face (mut ? PixelFont::Montserrat : PixelFont::BarlowCondensed, title.getHeight() * (mut ? 0.46f : 0.72f));
     if (! mut) nameFont = nameFont.withExtraKerningFactor (0.04f);
-    const juce::String name = "PAULA'S REVENGE";
+    const juce::String name = "TWISTED TRACKER";
     const float nameW = juce::GlyphArrangement::getStringWidth (nameFont, name);
     float nameRight = x;
     if (x + nameW < right)
@@ -1457,6 +1460,14 @@ void PaulaEditor::resized()
         main.removeFromTop (gap);
     }
     pattern.setBounds (main);
+    // (PF-004, checkpoint 3 response) VIEW FULL: when the whole block doesn't fit the rows at a size that can be read, the
+    // pattern takes the spectrum's room too (the spectrum comes back with any other view, or a taller window)
+    if (st.view == View::Pattern && st.blockView == 1 && spectrum.isVisible() && ! pattern.pagedView())
+    {
+        const auto all = main.getUnion (spectrum.getBounds());
+        spectrum.setVisible (false);
+        pattern.setBounds (all);
+    }
     sampleEditor.setBounds (main);
     params.setBounds (main);
     enginePage.setBounds (main);
@@ -2167,7 +2178,7 @@ void PaulaEditor::startAutosave()
     juce::Timer::callAfterDelay (500, [safe, label]
     {
         if (safe == nullptr) return;
-        safe->choice.show (*safe, "PAULA'S REVENGE DIDN'T CLOSE PROPERLY LAST TIME",
+        safe->choice.show (*safe, "TWISTED TRACKER DIDN'T CLOSE PROPERLY LAST TIME",
                            { label, "START AS NORMAL (THE AUTOSAVE IS KEPT UNTIL THE NEXT ONE)" },
                            [safe] (int a)
                            {
@@ -2605,11 +2616,50 @@ void PaulaEditor::saveDiagnostics()
     setStatus ("DIAGNOSTICS REPORT ON THE DESKTOP: " + f.getFileName().toUpperCase() + " - SEND IT OVER");
 }
 
-void PaulaEditor::saveSongAs()
+// (PG-006) the song's name, typed where it is shown (a double-click on it). A song is named after its file, so: one not
+// saved yet takes the name (the first SAVE offers it); one with a file is saved under the new name with SAVE AS (the old
+// file stays where it is - nothing is renamed or deleted on disk without being asked).
+void PaulaEditor::renameSongInPlace()
+{
+    const auto box = modernUi ? mr.songBox.reduced (prv::ui::modern::live().s (6), prv::ui::modern::live().s (3)) : songNameRect.expanded (Theme::px * 12, Theme::px);
+    if (box.isEmpty()) return;
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    prv::ui::openInlineEdit (songNameEdit, *this, box.toNearestInt(), juce::String (proc.song.name).toUpperCase(), 24, [safe] (const juce::String& typed)
+    {
+        if (safe == nullptr) return;
+        if (typed.isNotEmpty() && typed.toStdString() != safe->proc.song.name) safe->renameSong (typed);
+        safe->pattern.grabKeyboardFocus();
+    });
+}
+
+void PaulaEditor::renameSong (const juce::String& name)
+{
+    const auto nm = juce::File::createLegalFileName (name.toUpperCase().trim()).trim().substring (0, 24);
+    if (nm.isEmpty()) return;
+    auto& st = proc.editorState;
+    const bool hasFile = juce::File::isAbsolutePath (st.currentFile) && juce::File (st.currentFile).existsAsFile();
+    if (! hasFile)
+    {
+        proc.withLock ([&] { proc.song.name = nm.toStdString(); });
+        setStatus ("THE SONG IS NOW \"" + nm + "\" - SAVE KEEPS IT UNDER THAT NAME");
+        repaint();
+        return;
+    }
+    setStatus ("\"" + nm + "\": SAVE AS, TO KEEP THE SONG UNDER THE NEW NAME (THE FILE " + juce::File (st.currentFile).getFileName().toUpperCase() + " STAYS AS IT IS)");
+    saveSongAs (nm);
+}
+
+void PaulaEditor::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if ((modernUi ? mr.songBox : songNameRect.expanded (Theme::px * 4, Theme::px * 2)).contains (e.position)) renameSongInPlace();
+}
+
+void PaulaEditor::saveSongAs (const juce::String& newName)
 {
     auto& st = proc.editorState;
     const juce::File current (juce::File::isAbsolutePath (st.currentFile) ? st.currentFile : juce::String());
-    juce::File start = current != juce::File() ? current
+    juce::File start = current != juce::File() && newName.isNotEmpty() ? current.getSiblingFile (juce::File::createLegalFileName (newName.toLowerCase()) + ".prv")
+                     : current != juce::File() ? current
                      : sharedSongsFolder().isDirectory() ? sharedSongsFolder().getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase()) + ".prv")
                      : prv::startFolder (st.lastFolder, "songFolder")
                            .getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase()) + ".prv");
@@ -3006,6 +3056,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ "ARRANGER (SONG CLIPS OVER THE PATTERN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setLane (! safe->laneOn()); } });
     for (auto& [d, name] : { std::pair<int, const char*> { 0, "BLOCK VIEW: SCROLL (USUAL SIZE)" }, { 1, "BLOCK VIEW: FULL (THE WHOLE BLOCK)" }, { 2, "BLOCK VIEW: HALF (1/2)" }, { 4, "BLOCK VIEW: QUARTER (1/4)" }, { 8, "BLOCK VIEW: EIGHTH (1/8)" } })
         out.push_back ({ name, {}, "VIEW", [safe, d = d] { if (safe) safe->pattern.setBlockView (d); } });
+    out.push_back ({ "PURGE UNUSED BLOCKS...", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.purgeUnusedBlocks(); } });
     out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });
     out.push_back ({ "SIDEBAR TABS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setSidebarTabs (! safe->sidebarTabs()); } });

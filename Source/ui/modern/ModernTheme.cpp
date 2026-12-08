@@ -778,7 +778,7 @@ void wordmark (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t)
     auto a = r;
     helix (g, a.removeFromLeft (r.getHeight() * 0.42f).reduced (0, r.getHeight() * 0.06f), t);
     a.removeFromLeft (t.s (12));
-    juce::String name ("PAULA'S REVENGE");
+    juce::String name ("TWISTED TRACKER");   // (PF-010; the double helix beside it is unchanged)
     juce::Font f = t.polar() ? t.label (37).withExtraKerningFactor (0.09f) : t.label (31);   // (MUTATOR a little smaller: item 5)
     auto nameArea = a;
     if (! t.polar())

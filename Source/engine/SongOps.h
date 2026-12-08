@@ -80,6 +80,25 @@ int blockLinesUsedFrom (const Block& b, int fromLine);
 // The number of tracks the block uses: the highest track with anything on it, plus one (0 = empty)
 int blockTracksUsed (const Block& b);
 
+// ---- (PF-016) PURGE UNUSED BLOCKS. What points at a block by its number: the song's positions (`sequence`) and the
+// instruments' PHRASES. (Nothing else in a song does: sections count positions, automation lives inside its block.)
+// A block neither of those plays is unused. The plan lists them and gives every block its new number; applying it
+// takes the unused ones out, closes the numbers up and changes every reference in one go. At least one block stays.
+struct BlockPurgePlan
+{
+    std::vector<int> unused;       // the blocks that would go, in order
+    std::vector<int> emptyUnused;  // those of them that hold nothing at all (no cell, no automation, no name)
+    std::vector<int> newNumber;    // for every block now: its number afterwards, or -1 if it goes
+    int kept = 0;
+};
+// onlyEmpty: only the unused blocks that hold nothing go (the others keep their place in the plan as kept)
+BlockPurgePlan planBlockPurge (const Song& song, bool onlyEmpty = false);
+// Returns how many blocks went (0: nothing to do, nothing changed). The plan must be for this song as it is.
+int applyBlockPurge (Song& song, const BlockPurgePlan& plan);
+// Every block number the song holds is a block it has: an empty list, or what is wrong (one line each)
+std::vector<std::string> checkBlockReferences (const Song& song);
+bool blockIsEmpty (const Block& b);
+
 // (PG-001) a block's length in bars: 16 lines to the bar (4 lines a beat, 4 beats). 64 -> "4", 24 -> "1.5", 20 -> "1.25".
 double blockBars (int lines);
 std::string blockBarsText (int lines);   // "4 BARS", "1 BAR", "1.5 BARS"

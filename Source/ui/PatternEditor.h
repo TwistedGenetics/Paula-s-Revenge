@@ -82,6 +82,7 @@ public:
     float getViewTop() const { return viewTop; }
     // (PF-004) the block in pages: FULL (1), HALF (2), QUARTER (4), EIGHTH (8); 0 = the usual scrolling view
     void setBlockView (int divisions);
+    std::function<void()> onViewChanged;   // (the window lays out again: FULL may take the spectrum's room)
     int  blockView() const { return onlyTrack >= 0 ? 0 : st.blockView; }
     int  pageLines() const;                 // lines to a page (0: not a paged view)
     int  pageCount() const;

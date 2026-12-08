@@ -350,6 +350,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 3: peak investigation and per-drum fade proposal recorded; product unchanged (3 ms)."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 4: proposal written up for DSP-Lab (docs/engineering/DSP_LAB_SUBMISSION_DRUM_REHIT.md). Product unchanged (3 ms)."
         }
       ]
     },
@@ -415,6 +420,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 3: peak investigation and per-drum fade proposal recorded; product unchanged (3 ms)."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 4: proposal written up for DSP-Lab (docs/engineering/DSP_LAB_SUBMISSION_DRUM_REHIT.md). Product unchanged (3 ms)."
         }
       ]
     },
@@ -687,7 +697,7 @@
       "id": "PG-006",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Double-click to edit or rename wherever appropriate.",
-      "technical_description": "In part: double-click editing in place for block names (Block Menu title) and section names (ARRANGER header, SONG VIEW). Existing double-clicks kept: a SEQUENCE / SONG VIEW row opens its block; an instrument's wave opens the sample editor; a number box asks for a value; sliders reset. Not yet: instrument names, track names, the song's name.",
+      "technical_description": "Implemented for block names (Block panel title), section names (ARRANGER header, SONG VIEW), instrument names (a double-click on the name in its row; NAME..., Cmd+R and the right-click now edit there too; a double-click on the number or picture still opens the instrument) and the song's name (a double-click on it in the title area: an unsaved song takes the name; a saved one goes to SAVE AS under the new name - no file is renamed or deleted). NOT done: track names. A song has no track names to edit; storing them needs a new song-file version, and songs saved by Beta 3 would then not open in Beta 1 / 2. Owner decision needed.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -700,8 +710,8 @@
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
       "status": "In development",
-      "corrective_commit": "ad35de1 (integration/beta-3)",
-      "regression_test": "ui2_test A1",
+      "corrective_commit": "integration/beta-3, checkpoint 4 commit",
+      "regression_test": "ui2_test A1, I1",
       "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Cross-cutting; built on the inline editor of PG-002 / PG-003. Existing double-click actions (e.g. a double-click opens the instrument) must be listed first so none is taken away unknowingly.",
@@ -725,6 +735,11 @@
           "date": "2026-12-08",
           "status": "In development",
           "note": "Part implemented in ad35de1; see the technical description for what is not."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "In development",
+          "note": "Checkpoint 4: instruments and the song done; tracks wait for the file-format decision."
         }
       ]
     },
@@ -877,7 +892,7 @@
       "id": "PG-010",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Retain LOAD and MORE buttons. LOAD opens the existing sample browser. Preserve navigation from the sample browser to other instruments. Right-clicking an instrument provides access to the original instrument-opening functionality. MORE includes Save Instrument and Load Instrument. Preserve other useful existing MORE functions.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: LOAD opens the sample browser directly (its SAMPLES / SYNTHS / VST-AU / MIDI OUT / CV OUT tabs lead on to the other kinds). The WHAT KIND? list LOAD used to open is on the instrument's right-click (OPEN / LOAD: WHAT KIND?...) and in MORE. MORE is on the panel in every skin (the original skins had none): SAVE INSTRUMENT, LOAD INSTRUMENT, NAME, CLEAR, the WHAT KIND? list. The right-click menu keeps all it had.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -889,10 +904,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "integration/beta-3, checkpoint 4 commit",
+      "regression_test": "ui2_test I1 (2 skins): LOAD goes to the browser with tabs; MORE's lines; right-click; save then load an instrument",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package D.",
       "history": [
@@ -905,6 +920,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint responses 1-3: complete the remaining Beta 3 requirements."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "Checkpoint 4."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 483/483, prv_engine_test, ctest (see BETA_3_CHECKPOINT_4.md). Linux only."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1187,7 +1222,7 @@
       "id": "PF-004",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Full, half, quarter and eighth block views, automatic vertical sizing, page navigation and scrollbar.",
-      "technical_description": "Implemented: VIEW key in the Block panel's title bar (click: SCROLL > FULL > 1/2 > 1/4 > 1/8; right-click: pick). A paged view sizes the rows - and the text, down to the smallest that can be read - so a page fills the rows' area (rows up to 2.5 times their usual height), shows whole pages only, and turns the page with the cursor, Page Up / Page Down, the arrows, or the wheel when following playback. A scrollbar at the right of the rows shows where the view is (also in the usual view when the block is longer than the screen); click or drag it. A page that cannot fit at a readable size stays at the usual size and scrolls, and says so: at 1440 x 940 FULL fits a 64-line block on the original skins, not on MUTATOR / POLAR (their rows are taller; 1/2 fits). Default: SCROLL, as before. Track banking is independent of it.",
+      "technical_description": "Implemented (checkpoint 3) and revised at checkpoint 4 on the owner's response: VIEW FULL on MUTATOR / POLAR now fits all 64 rows at 1440 x 940 - the pattern takes the spectrum's room while FULL is on and the block would not otherwise fit, and the smallest text is about 7 px type (rows 8 px or more). 1/4 and 1/8 (and every paged view) now share out the whole height among a page's rows. Unchanged: VIEW key, page keys, scrollbar, SCROLL as the default.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1200,8 +1235,8 @@
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
       "status": "Awaiting independent verification",
-      "corrective_commit": "da877dc (integration/beta-3)",
-      "regression_test": "ui2_test P1 (3 skins)",
+      "corrective_commit": "integration/beta-3, checkpoint 4 commit",
+      "regression_test": "ui2_test P1 (3 skins); screens/view_full_skin21.png",
       "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package B. Vertical zoom; must stay independent of horizontal track banking (PF-008).",
@@ -1235,6 +1270,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 4: FULL fits on the modern skins; quarter and eighth views fill the height."
         }
       ]
     },
@@ -1477,7 +1517,7 @@
       "id": "PF-010",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Rename Paula's Revenge to Twisted Tracker. Retain the existing DNA double-helix logo used in MUTATOR and POLAR. Reuse the same logo in future branding. Do not redesign the logo. Preserve existing file compatibility, internal identifiers, automation IDs and plug-in compatibility. Repository renaming requires separate approval.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "In part: the name shown is TWISTED TRACKER - window title, the title bar of every skin (same length as the old name: nothing moves), the MUTATOR / POLAR wordmark beside the unchanged double-helix logo, HELP, the crash-recovery question, diagnostics headings, file error messages. Unchanged on purpose (compatibility): the application bundle and executable name, the plug-in name hosts list, the bundle and plug-in identifiers, the .prv / .prvi extensions, and the Paula's Revenge folders (Documents, settings, logs, autosave). Repository not renamed. Owner decision needed on whether the application file itself is renamed for Beta 3 (it changes install paths and what macOS shows in the menu bar).",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1489,10 +1529,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "In development",
+      "corrective_commit": "integration/beta-3, checkpoint 4 commit",
+      "regression_test": "screens in evidence; CHOPPAGE comparison",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package F. The user's Documents and application-data folders (Songs, Instruments, Autosave, settings, logs, stem models) are named \"Paula's Revenge\": they must keep working. The Amiga-era skins' own title art needs a decision.",
       "history": [
@@ -1505,6 +1545,16 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint responses 1-3: complete the remaining Beta 3 requirements."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "In development",
+          "note": "Checkpoint 4: display name done; application / plug-in file names and folders unchanged pending the owner."
         }
       ]
     },
@@ -1512,7 +1562,7 @@
       "id": "PF-011",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Introduce consistent user preset saving and loading for built-in synthesisers. Preserve complete sound-defining state and factory presets. Investigate interoperability with corresponding standalone AU/VST versions without assuming compatibility.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: user presets for the built-in synths existed (PRESETS... > SAVE THESE SETTINGS AS MY PRESET; kept on this computer for any song; factory presets listed first and untouched). Added: a user preset now holds the synth's whole settings block, not only its numbered controls - so HELIX's own tables come back with it (they were dropped before); and presets as files (EXPORT / IMPORT A PRESET FILE, .ttpreset: readable JSON with each control under its name, the values in order, and the settings block). Not covered by a preset: a sample the synth plays (GRANULAR, PAD) - SAVE INSTRUMENT keeps that. Interoperability with the stand-alone AU / VST synths: NOT assessed - their repositories are outside this session's permission to read; the file format is documented and self-describing so it can be assessed. No compatibility is claimed.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1524,10 +1574,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "integration/beta-3, checkpoint 4 commit",
+      "regression_test": "ui2_test I1: save, factory load, user load (controls and table), undo, export, import, a non-preset file refused",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package D. Code reading: the synth page already has a preset save; what is inconsistent or missing per synth has to be surveyed. Interoperability is an investigation, not a commitment.",
       "history": [
@@ -1540,6 +1590,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint responses 1-3: complete the remaining Beta 3 requirements."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "Checkpoint 4."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 483/483, prv_engine_test, ctest (see BETA_3_CHECKPOINT_4.md). Linux only."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1707,7 +1777,7 @@
       "id": "PF-015",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Purge Unused Instruments. Delete genuinely unused instruments, compact remaining hexadecimal instrument numbers and update every affected reference throughout the project. Requires: preview of affected items, confirmation before deletion, atomic reference remapping, undo and redo, referential-integrity checks, save/reopen regression testing, preservation of musical playback, no deletion of external sample files or saved presets.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "NOT IMPLEMENTED. Audit of what holds an instrument number or an instrument's mixer slot (all would have to move together, atomically, with undo): every cell's instrument column in every block; $xx TABLE commands; each instrument's own inserts and four macros in the mixer (arrays by instrument); the hosted VST / AU instrument and insert-effect instances (kept by instrument and slot number - their live state has to be captured and re-hosted); automation lanes in every block whose target is an instrument slot or knob; modulation routes and MIDI-learn assignments aimed at them; the editor's selected / jam instrument and the pads. No existing undo step holds all of that; one has to be added. Engineering has not started it rather than do it in a hurry: a mistake here damages projects.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1735,6 +1805,11 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Checkpoint 4: reference audit recorded; implementation not started. Next, on its own."
         }
       ]
     },
@@ -1742,7 +1817,7 @@
       "id": "PF-016",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Purge Unused Blocks. Delete unused blocks, compact remaining block numbers and update all arrangement and dependent references. Same requirements as PF-015.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Implemented: PURGE UNUSED BLOCKS (the Block panel's right-click and MORE, Cmd+K). References to a block number in a song: the song's positions and the instruments' phrases (audited: nothing else). Preview: the blocks nothing plays, by number and name, each marked EMPTY or HAS NOTES. Confirmation: delete all, delete only the empty ones, or cancel. Applied on a copy, every reference checked against the plan before anything moves, the result checked by a reference checker, then swapped in under the lock as one undo step; refused while playing. The editor's block and loop follow. Nothing on disk is touched. Found on the way and corrected: the structure undo did not hold phrases, so UNDO of the existing DELETE BLOCK brought the blocks back but left phrases renumbered; it now holds them.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1754,10 +1829,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "integration/beta-3, checkpoint 4 commit",
+      "regression_test": "prv_engine_test testBlockPurge (300 random songs against a model: what every position and phrase plays is unchanged; plan for another song or a block in use refused); ui2_test I1 (preview, cancel, empty-only, all, undo / redo, save and reopen, refused while playing)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. High-risk structural edit; shares the remapping and integrity checker with PF-015.",
       "history": [
@@ -1770,6 +1845,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint responses 1-3: complete the remaining Beta 3 requirements."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Correction implemented",
+          "note": "Checkpoint 4."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Automated validation complete",
+          "note": "ui2_test 483/483, prv_engine_test, ctest (see BETA_3_CHECKPOINT_4.md). Linux only."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     }

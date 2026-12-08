@@ -239,7 +239,7 @@ public:
         }
 
         commands.registerAllCommandsForTarget (this);
-        window = std::make_unique<MainWindow> (getApplicationName(), *holder->processor, appProperties.getUserSettings());
+        window = std::make_unique<MainWindow> ("Twisted Tracker", *holder->processor, appProperties.getUserSettings());   // (PF-010: the name shown; the application, its folders and identifiers keep theirs)
         window->addKeyListener (commands.getKeyMappings());
         if (auto* ed = editor()) ed->openAudioSettings = [this] { if (holder != nullptr) holder->showAudioSettingsDialog(); };
         if (auto* ed = editor()) ed->startAutosave();   // (and, after a crash, the offer to recover)
@@ -641,7 +641,7 @@ private:
                 // ... and the block being edited, by its name when it has one
                 const int b = proc->song.safeBlock (proc->editorState.block);
                 const juce::String bn = juce::String (proc->song.blocks[(size_t) b].name).trim().toUpperCase();
-                const juce::String t = getApplicationName() + " - " + juce::String (proc->song.name) + (proc->history.isDirty() ? " *" : "")
+                const juce::String t = juce::String ("Twisted Tracker") + " - " + juce::String (proc->song.name) + (proc->history.isDirty() ? " *" : "")
                                      + "  [BLOCK " + juce::String (b).paddedLeft ('0', 3) + (bn.isNotEmpty() ? ": " + bn : juce::String()) + "]";
                 if (window->getName() != t) window->setName (t);
             }

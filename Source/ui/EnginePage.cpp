@@ -531,15 +531,21 @@ void EnginePage::closeRomBrowser (bool keep)
 }
 
 // ---- presets
-void EnginePage::loadPreset (const std::string& name, const std::vector<float>& values)
+void EnginePage::loadPreset (const std::string& name, const std::vector<float>& values, const std::vector<uint8_t>& state)
 {
     const auto key = inst().pluginKey;
     if (builtinParams (key).empty() || values.empty()) return;
     proc.history.instrument (proc.editorState.instrument, juce::String (inst().pluginName) + " PRESET: " + juce::String (name));
     proc.withLock ([&]
     {
-        writeBuiltinState (inst(), values);
-        if (key == kHelixKey) { setBuiltinText (inst(), kHelixTableA, {}); setBuiltinText (inst(), kHelixTableB, {}); }   // (the preset's own tables)
+        // (PF-011) one of yours saved since Beta 3: the whole settings block, as it was saved (its own tables too). A
+        // factory preset, or an older one of yours: the controls, and the synth's built-in tables
+        if (state.size() >= 8 && std::memcmp (state.data(), "SYN1", 4) == 0) { inst().pluginState = state; writeBuiltinState (inst(), values); }
+        else
+        {
+            writeBuiltinState (inst(), values);
+            if (key == kHelixKey) { setBuiltinText (inst(), kHelixTableA, {}); setBuiltinText (inst(), kHelixTableB, {}); }   // (the preset's own tables)
+        }
     });
     sync();
     resized();
@@ -553,7 +559,7 @@ void EnginePage::savePreset (const juce::String& name)
     if (nm.isEmpty() || builtinParams (inst().pluginKey).empty()) return;
     bool had = false;
     for (const auto& p : synthpresets::mine (inst().pluginKey)) had |= p.name == nm.toStdString();
-    synthpresets::save ({ nm.toStdString(), inst().pluginKey, readBuiltinState (inst()) });
+    synthpresets::save ({ nm.toStdString(), inst().pluginKey, readBuiltinState (inst()), inst().pluginState });
     if (onStatus) onStatus ("SAVED AS MY PRESET " + nm + (had ? " (REPLACING THE OLD ONE)" : "") + " - IN PRESETS... FOR ANY " + juce::String (inst().pluginName) + " IN ANY SONG");
 }
 
@@ -579,7 +585,27 @@ void EnginePage::showPresets()
         items.push_back ({ juce::String (p.name), [safe, p] { if (safe != nullptr) safe->loadPreset (p.name, p.values); } });
     const auto my = synthpresets::mine (key);
     for (const auto& p : my)
-        items.push_back ({ "MY " + juce::String (p.name), [safe, p] { if (safe != nullptr) safe->loadPreset (p.name, p.values); } });
+        items.push_back ({ "MY " + juce::String (p.name), [safe, p] { if (safe != nullptr) safe->loadPreset (p.name, p.values, p.state); } });
+    // (PF-011) a preset as a file: to keep, share, or take to another computer
+    items.push_back ({ "EXPORT THESE SETTINGS AS A PRESET FILE...", [safe]
+    {
+        if (safe == nullptr) return;
+        auto fc = std::make_shared<juce::FileChooser> ("Export preset", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::String (safe->inst().name).toUpperCase() + synthpresets::kPresetExt), juce::String ("*") + synthpresets::kPresetExt);
+        fc->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [safe, fc] (const juce::FileChooser& c)
+        {
+            if (safe == nullptr || c.getResult() == juce::File()) return;
+            safe->exportPreset (c.getResult().withFileExtension (synthpresets::kPresetExt));
+        });
+    } });
+    items.push_back ({ "IMPORT A PRESET FILE...", [safe]
+    {
+        if (safe == nullptr) return;
+        auto fc = std::make_shared<juce::FileChooser> ("Import preset", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), juce::String ("*") + synthpresets::kPresetExt);
+        fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, fc] (const juce::FileChooser& c)
+        {
+            if (safe != nullptr && c.getResult().existsAsFile()) safe->importPreset (c.getResult());
+        });
+    } });
     if (! my.empty())
         items.push_back ({ "DELETE ONE OF MY PRESETS...", [safe, my, key]
         {
@@ -593,6 +619,26 @@ void EnginePage::showPresets()
             showMenu ("DELETE WHICH OF MY PRESETS?", std::move (del));
         } });
     showMenu (juce::String (inst().pluginName) + " PRESETS" + (my.empty() ? " (NONE OF YOURS YET)" : ""), std::move (items));
+}
+
+bool EnginePage::exportPreset (const juce::File& file)
+{
+    const auto nm = file.getFileNameWithoutExtension().toUpperCase().trim().substring (0, 24);
+    const bool ok = synthpresets::exportTo (file, { nm.toStdString(), inst().pluginKey, readBuiltinState (inst()), inst().pluginState });
+    if (onStatus) onStatus (ok ? "PRESET EXPORTED: " + file.getFileName().toUpperCase() + " - IMPORT A PRESET FILE... LOADS IT ON ANY COMPUTER" : "COULDN'T WRITE " + file.getFileName().toUpperCase());
+    return ok;
+}
+
+// the file's preset becomes one of yours for its synth (kept for any song); loaded now if this instrument is that synth
+bool EnginePage::importPreset (const juce::File& file)
+{
+    synthpresets::Preset pr; juce::String err;
+    if (! synthpresets::importFrom (file, pr, err)) { if (onStatus) onStatus ("COULDN'T IMPORT " + file.getFileName().toUpperCase() + ": " + err); return false; }
+    synthpresets::save (pr);
+    const bool here = pr.key == inst().pluginKey;
+    if (here) loadPreset (pr.name, pr.values, pr.state);
+    if (onStatus) onStatus ("IMPORTED AS MY PRESET " + juce::String (pr.name) + (here ? " AND LOADED (UNDO TO GO BACK)" : " - IT IS FOR " + juce::String (pr.key).fromFirstOccurrenceOf (":", false, false) + ": IN THAT SYNTH'S PRESETS..."));
+    return true;
 }
 
 juce::Component* EnginePage::controlFor (int param) const

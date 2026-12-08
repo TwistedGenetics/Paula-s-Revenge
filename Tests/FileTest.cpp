@@ -129,7 +129,7 @@ int main()
         const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
         std::printf ("     (not-a-song refused in %.2f ms)\n", ms);
         CHECK (ms < 50.0);
-        CHECK (err.contains ("Not a Paula"));
+        CHECK (err.contains ("Not a Twisted Tracker (Paula's Revenge) song file"));   // (PF-010: the message carries the new name; it said "Not a Paula's Revenge song file")
     }
 
     std::printf ("== PR-SW-002: a damaged sample length can't allocate past the file\n");

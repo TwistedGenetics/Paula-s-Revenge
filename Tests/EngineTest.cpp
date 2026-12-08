@@ -1,3 +1,4 @@
+#include <tuple>
 // Engine tests: render, pitch check, MOD round-trip, loader fuzzing.
 // Build: c++ -std=c++20 -O1 -g -fsanitize=address,undefined -I Source Tests/EngineTest.cpp Source/engine/*.cpp
 #include <filesystem>
@@ -3713,6 +3714,91 @@ static void testEqPointsAndUtility()
 }
 
 // v0.26: COMBINE: positions' blocks one after another in a new block, in their place
+// (Beta 3: PF-016) PURGE UNUSED BLOCKS against a model: what every position and every phrase plays is the same before
+// and after; nothing the song plays is lost; every number left is a block the song has.
+static void testBlockPurge()
+{
+    uint32_t seed = 0x1234567u;
+    auto rnd = [&] (int n) { seed = seed * 1664525u + 1013904223u; return (int) ((seed >> 8) % (uint32_t) std::max (1, n)); };
+    int purges = 0;
+    for (int round = 0; round < 300; ++round)
+    {
+        Song s;
+        const int nb = 1 + rnd (40);
+        s.blocks.resize ((size_t) nb);
+        for (int b = 0; b < nb; ++b)
+        {
+            auto& blk = s.blocks[(size_t) b];
+            blk.lines = 1 + rnd (64);
+            const int kind = rnd (4);   // some empty, some named only, some with notes
+            if (kind >= 2) { blk.at (0, 0).note = (uint8_t) (1 + b % 90); blk.at (blk.lines - 1, 3).param = (uint8_t) b; blk.at (0, 5).instr = (uint8_t) (1 + b % 60); }
+            if (kind == 1 || kind == 3) blk.name = "N" + std::to_string (b);
+        }
+        s.sequence.clear();
+        const int len = 1 + rnd (30);
+        for (int p = 0; p < len; ++p) s.sequence.push_back (rnd (nb) < nb / 2 + 1 ? rnd (std::max (1, nb / 2)) : rnd (nb));
+        for (int i = 0; i < 6; ++i)
+            if (rnd (3) == 0) { Phrase ph; ph.block = rnd (nb); ph.track = rnd (8); s.instruments[(size_t) rnd (kMaxInstruments)].phrases.push_back (ph); }
+        s.sections = { { 0, "A" } };
+        // the model: for each position and each phrase, a copy of the block it plays
+        auto played = [] (const Song& x)
+        {
+            std::vector<std::tuple<int, std::string, int, int, int>> out;   // (lines, name, three marker cells)
+            auto sig = [&] (const Block& b) { return std::make_tuple (b.lines, b.name, (int) b.at (0, 0).note, (int) b.at (b.lines - 1, 3).param, (int) b.at (0, 5).instr); };
+            for (int b : x.sequence) out.push_back (sig (x.blocks[(size_t) x.safeBlock (b)]));
+            for (const auto& in : x.instruments) for (const auto& ph : in.phrases) out.push_back (sig (x.blocks[(size_t) ph.block]));
+            return out;
+        };
+        const auto before = played (s);
+        const Song original = s;
+        for (bool onlyEmpty : { true, false })
+        {
+            Song w = original;
+            const auto plan = planBlockPurge (w, onlyEmpty);
+            // the plan: everything listed is unplayed (and empty, when asked); the numbers close up in order
+            std::vector<bool> used ((size_t) nb, false);
+            for (int b : w.sequence) used[(size_t) b] = true;
+            for (const auto& in : w.instruments) for (const auto& ph : in.phrases) used[(size_t) ph.block] = true;
+            int expect = 0, next = 0; bool planOk = true;
+            for (int b = 0; b < nb; ++b)
+            {
+                const bool goes = ! used[(size_t) b] && (! onlyEmpty || blockIsEmpty (w.blocks[(size_t) b]));
+                if (goes) { ++expect; planOk = planOk && plan.newNumber[(size_t) b] == -1 && std::find (plan.unused.begin(), plan.unused.end(), b) != plan.unused.end(); }
+                else planOk = planOk && plan.newNumber[(size_t) b] == next++;
+            }
+            CHECK (planOk && (int) plan.unused.size() == expect && plan.kept == nb - expect);
+            const int gone = applyBlockPurge (w, plan);
+            CHECK (gone == expect && (int) w.blocks.size() == nb - expect);
+            CHECK (played (w) == before);                       // the music is what it was
+            CHECK (checkBlockReferences (w).empty());
+            CHECK (w.sequence.size() == original.sequence.size() && w.sections.size() == 1);
+            // nothing left to purge the same way; a second go changes nothing
+            const auto again = planBlockPurge (w, onlyEmpty);
+            CHECK (again.unused.empty() && applyBlockPurge (w, again) == 0 && played (w) == before);
+            // kept blocks stay in their order (a kept block's content is found at its new number)
+            for (int b = 0; b < nb; ++b)
+                if (plan.newNumber[(size_t) b] >= 0) CHECK (w.blocks[(size_t) plan.newNumber[(size_t) b]].lines == original.blocks[(size_t) b].lines && w.blocks[(size_t) plan.newNumber[(size_t) b]].name == original.blocks[(size_t) b].name);
+            if (gone > 0) ++purges;
+            // a plan made for another song is refused: nothing changes
+            Song other = original; other.blocks.push_back (Block {});
+            CHECK (applyBlockPurge (other, plan) == 0 && other.blocks.size() == (size_t) nb + 1);
+            // a plan that would take a block something plays is refused (the song changed after the plan was made)
+            if (! plan.unused.empty())
+            {
+                Song changed = original; changed.sequence.push_back (plan.unused.front());
+                CHECK (applyBlockPurge (changed, plan) == 0 && (int) changed.blocks.size() == nb);
+            }
+        }
+    }
+    CHECK (purges > 200);
+    // the reference check finds what is wrong
+    Song bad; bad.blocks.resize (2); bad.sequence = { 0, 5 }; Phrase ph; ph.block = 9; bad.instruments[3].phrases.push_back (ph);
+    CHECK (checkBlockReferences (bad).size() == 2);
+    // a song whose only block is unplayed-by-nothing keeps it
+    Song one; one.blocks.resize (1); one.sequence = { 0 };
+    CHECK (planBlockPurge (one).unused.empty());
+}
+
 // (Beta 3: PF-001 / PF-002 / PF-014, PG-001) runs of song positions: cut / copy / paste / move with their section
 // dividers, against a model in which every position carries the name of the section it is in.
 static void testPositionRuns()
@@ -8885,6 +8971,7 @@ int main()
     testEqPointsAndUtility();
     testCombine();
     testPositionRuns();
+    testBlockPurge();
     testGrooveAndBreakTools();
     testInstrumentEqAndSynthShape();
     testRadio();

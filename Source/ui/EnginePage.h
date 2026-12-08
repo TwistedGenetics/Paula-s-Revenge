@@ -78,7 +78,9 @@ private:
     PixButton presetsBtn { "PRESETS..." };
     void showPresets();
     void savePreset (const juce::String& name);          // (the prompt's answer; also tests)
-    void loadPreset (const std::string& name, const std::vector<float>& values);
+    void loadPreset (const std::string& name, const std::vector<float>& values, const std::vector<uint8_t>& state = {});
+    bool exportPreset (const juce::File&);   // (PF-011) these settings as a preset file
+    bool importPreset (const juce::File&);   // a preset file into MY PRESETS (loaded too when it is for this synth)
     // ROM (v0.77): each TONE's samples - from the ROM FOLDER (by category and name), or WAV files picked
     PixButton toneBtn[kRomTones] { PixButton ("TONE 1"), PixButton ("TONE 2"), PixButton ("TONE 3"), PixButton ("TONE 4") };
     bool loadTone (int tone, const juce::Array<juce::File>& wavs, const juce::String& name, bool undoable = true);   // (also tests)

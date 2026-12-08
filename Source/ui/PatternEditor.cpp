@@ -378,7 +378,7 @@ float PatternEditor::fontPx() const
         const auto& t = modern::live();
         const float avail = trackW() - t.s (14) - t.s (18);
         float px = juce::jlimit (1.0f, t.s (2.0f), avail / (float) (PixelFont::kCellW * (st.showFx2 ? 14 : 10)));
-        if (blockView() > 0 && viewFitsPage()) px = juce::jlimit (std::min (px, t.s (1.0f)), px, viewRowTarget() / 11.2f);   // (PF-004: smaller for a page to fit, not below half size)
+        if (blockView() > 0 && viewFitsPage()) px = juce::jlimit (std::min (px, t.s (0.74f)), px, viewRowTarget() / 10.8f);   // (PF-004: smaller for a page to fit; the smallest is about 7 px type)
         return px;
     }
     const int chars = kLineNumChars + visibleTracks() * trackChars();
@@ -415,7 +415,7 @@ bool PatternEditor::pagedView() const { return pageLines() > 0 && viewFitsPage()
 bool PatternEditor::viewFitsPage() const
 {
     if (blockView() <= 0) return false;
-    if (isModern()) return viewRowTarget() >= modern::live().s (11.2f);
+    if (isModern()) return viewRowTarget() >= modern::live().s (8.0f);
     const float units = (float) pageLines() * (float) (PixelFont::kCellH + 1) + 24.0f + (scopesShown() ? 20.0f : 0.0f);
     return std::floor (((float) getHeight() - helpHeight()) / units * 4.0f) / 4.0f >= 1.0f;
 }
@@ -431,6 +431,7 @@ void PatternEditor::setBlockView (int d)
     d = (d == 1 || d == 2 || d == 4 || d == 8) ? d : 0;
     st.blockView = d;
     if (d == 0 && st.pageLoop) setPageLoop (false);
+    if (onViewChanged) onViewChanged();
     resized();
     if (st.pageLoop) setPageLoop (true);   // (the pages are another size: the loop is the page the cursor is on now)
     if (onStatus)
@@ -540,11 +541,11 @@ float PatternEditor::rowH() const
     if (blockView() > 0 && viewFitsPage())
     {
         // (PF-004) automatic vertical sizing: the rows share out the area a page has - never smaller than the text needs,
-        // and not stretched past 2.5 times their usual height (a page of a few lines doesn't become a poster)
-        if (isModern()) return juce::jlimit (modern::live().s (11.2f), modern::live().s (22.4f) * 2.5f, viewRowTarget());
+        // (the rows of a page share out all of the area: a quarter or an eighth of the block uses the whole height)
+        if (isModern()) return std::max (modern::live().s (8.0f), viewRowTarget());
         const float usual = fontPx() * (PixelFont::kCellH + 3), tight = fontPx() * (PixelFont::kCellH + 1);
         const float area = std::max (1.0f, (float) getHeight() - (tabH() + scopeH()) - helpHeight());
-        return juce::jlimit (tight, usual * 2.5f, area / (float) std::max (1, pageLines()));
+        return std::max (tight, area / (float) std::max (1, pageLines()));
     }
     return isModern() ? std::max (modern::live().s (22.4f), fontPx() * 10.5f) : fontPx() * (PixelFont::kCellH + 3);
 }

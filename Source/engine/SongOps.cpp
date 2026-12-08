@@ -276,6 +276,71 @@ int blockTracksUsed (const Block& b)
     return top;
 }
 
+// ---- (PF-016) purge unused blocks
+bool blockIsEmpty (const Block& b)
+{
+    if (! b.name.empty()) return false;
+    for (const auto& lane : b.lanes) if (! lane.points.empty()) return false;
+    return blockLinesUsedFrom (b, 0) == 0;
+}
+
+BlockPurgePlan planBlockPurge (const Song& song, bool onlyEmpty)
+{
+    BlockPurgePlan p;
+    const int n = (int) song.blocks.size();
+    std::vector<bool> used ((size_t) n, false);
+    for (int b : song.sequence) if (n > 0) used[(size_t) song.safeBlock (b)] = true;   // (a position past the end plays the block it is clamped to)
+    for (const auto& in : song.instruments)
+        for (const auto& ph : in.phrases) if (ph.block >= 0 && ph.block < n) used[(size_t) ph.block] = true;
+    p.newNumber.assign ((size_t) n, -1);
+    for (int b = 0; b < n; ++b)
+    {
+        const bool empty = blockIsEmpty (song.blocks[(size_t) b]);
+        if (! used[(size_t) b]) { p.unused.push_back (b); if (empty) p.emptyUnused.push_back (b); }
+    }
+    const auto& going = onlyEmpty ? p.emptyUnused : p.unused;
+    int next = 0;
+    for (int b = 0; b < n; ++b)
+        if (std::find (going.begin(), going.end(), b) == going.end()) p.newNumber[(size_t) b] = next++;
+    if (next == 0 && n > 0) { p.newNumber[0] = 0; next = 1; }   // (a song keeps a block)
+    p.kept = next;
+    if (onlyEmpty) p.unused = p.emptyUnused;
+    p.unused.erase (std::remove_if (p.unused.begin(), p.unused.end(), [&] (int b) { return p.newNumber[(size_t) b] >= 0; }), p.unused.end());
+    return p;
+}
+
+int applyBlockPurge (Song& song, const BlockPurgePlan& plan)
+{
+    const int n = (int) song.blocks.size();
+    if ((int) plan.newNumber.size() != n || plan.kept >= n || plan.kept < 1) return 0;
+    // (every reference is checked against the plan before anything moves: a block something still plays can't go)
+    for (int b : song.sequence) if (plan.newNumber[(size_t) song.safeBlock (b)] < 0) return 0;
+    for (const auto& in : song.instruments)
+        for (const auto& ph : in.phrases) if (ph.block >= 0 && ph.block < n && plan.newNumber[(size_t) ph.block] < 0) return 0;
+    std::vector<Block> kept ((size_t) plan.kept);
+    for (int b = 0; b < n; ++b) if (plan.newNumber[(size_t) b] >= 0) kept[(size_t) plan.newNumber[(size_t) b]] = std::move (song.blocks[(size_t) b]);
+    for (int& b : song.sequence) b = plan.newNumber[(size_t) std::clamp (b, 0, n - 1)];
+    for (auto& in : song.instruments)
+        for (auto& ph : in.phrases) if (ph.block >= 0 && ph.block < n) ph.block = plan.newNumber[(size_t) ph.block];
+    song.blocks = std::move (kept);
+    return n - plan.kept;
+}
+
+std::vector<std::string> checkBlockReferences (const Song& song)
+{
+    std::vector<std::string> bad;
+    const int n = (int) song.blocks.size();
+    if (n < 1) bad.push_back ("the song has no block");
+    if (song.sequence.empty()) bad.push_back ("the song has no position");
+    for (size_t p = 0; p < song.sequence.size(); ++p)
+        if (song.sequence[p] < 0 || song.sequence[p] >= n) bad.push_back ("position " + std::to_string (p) + " plays block " + std::to_string (song.sequence[p]) + " of " + std::to_string (n));
+    for (size_t i = 0; i < song.instruments.size(); ++i)
+        for (const auto& ph : song.instruments[i].phrases)
+            if (ph.block < 0 || ph.block >= n) bad.push_back ("instrument " + std::to_string (i + 1) + " has a phrase on block " + std::to_string (ph.block) + " of " + std::to_string (n));
+    for (const auto& s : song.sections) if (s.pos < 0 || s.pos >= (int) song.sequence.size()) bad.push_back ("a section starts at position " + std::to_string (s.pos));
+    return bad;
+}
+
 double blockBars (int lines) { return (double) std::max (0, lines) / 16.0; }
 
 std::string blockBarsText (int lines)

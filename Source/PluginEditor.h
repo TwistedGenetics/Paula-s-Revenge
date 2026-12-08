@@ -113,7 +113,13 @@ public:
     void newSong();
     void loadSong();
     void saveSong();
-    void saveSongAs();
+    void saveSongAs (const juce::String& newName = {});
+    // (PG-006) the song's name edited where it is shown
+    void renameSongInPlace();
+    void renameSong (const juce::String& name);
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    juce::Rectangle<float> songNameRect;
+    std::unique_ptr<juce::TextEditor> songNameEdit;
     void exportMod();
     void exportWav();
     void exportSamples();

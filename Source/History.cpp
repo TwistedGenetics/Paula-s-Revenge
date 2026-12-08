@@ -20,7 +20,8 @@ History::Entry History::capture (Kind kind, int index) const
             e.bytes = sizeof (prv::Cell) * prv::kMaxTracks * (size_t) prv::kMaxLines;
             break;
         case Kind::Structure:
-            e.structure = std::make_shared<Structure> (Structure { song.blocks, song.sequence, song.sections, song.chords, song.chordsLegacy });   // (chords: converting old ones changes both)
+            e.structure = std::make_shared<Structure> (Structure { song.blocks, song.sequence, song.sections, song.chords, song.chordsLegacy, {} });
+            for (const auto& in : song.instruments) e.structure->phrases.push_back (in.phrases);   // (chords: converting old ones changes both)
             e.bytes = sizeof (prv::Cell) * prv::kMaxTracks * (size_t) prv::kMaxLines * song.blocks.size();
             break;
         case Kind::Instrument:
@@ -166,6 +167,7 @@ void History::apply (Entry& e)
                 std::swap (song.sections, e.structure->sections);
                 std::swap (song.chords, e.structure->chords);
                 std::swap (song.chordsLegacy, e.structure->chordsLegacy);
+                for (size_t i = 0; i < song.instruments.size() && i < e.structure->phrases.size(); ++i) std::swap (song.instruments[i].phrases, e.structure->phrases[i]);
                 // (PB-004) playback carries on, as it does through the same edit made forwards: the player puts its
                 // position back inside the song at its next tick (Player::doTick). It used to be stopped here.
             });

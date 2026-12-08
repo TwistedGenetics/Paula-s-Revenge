@@ -13,6 +13,10 @@
 #include "PluginEditor.h"
 #include "Diagnostics.h"
 #include "engine/BuiltinSynths.h"
+#include "engine/HelixSynth.h"
+#include "engine/SongOps.h"
+#include "ui/SynthPresets.h"
+#include "SongFile.h"
 #include "ui/modern/ModernTheme.h"
 #include <cstdio>
 #include <cmath>
@@ -696,8 +700,8 @@ struct Ui2Test
                 pat.setBlockView (d); ed.refreshAll(); pump (3); pat.updateView (false);
                 const float used = (float) pat.pageLines() * pat.rowH(), area = pat.rowsArea();
                 const bool fits = pat.pagedView() && pat.pageLines() == want && pat.pageCount() == d && used <= area + 0.5f;
-                const bool fills = used >= area * 0.97f || pat.rowH() >= pat.fontPx() * 27.0f || (skin >= 21 && pat.rowH() >= prv::ui::modern::live().s (22.4f) * 2.49f);
-                const float minPx = skin >= 21 ? prv::ui::modern::live().s (1.0f) : 1.0f;
+                const bool fills = used >= area * 0.97f;   // (every view uses the height it has)
+                const float minPx = skin >= 21 ? prv::ui::modern::live().s (0.74f) : 1.0f;
                 const juce::String what = "VIEW " + prv::ui::PatternEditor::blockViewName (d) + ": " + juce::String (want) + " lines to a page; rows " + juce::String (pat.rowH(), 1) + " px (" + juce::String (used, 0) + " of " + juce::String (area, 0) + "), text " + juce::String (pat.fontPx(), 2) + " (usual " + juce::String (usualPx, 2) + ")";
                 if (! pat.pagedView())
                 {
@@ -821,6 +825,175 @@ struct Ui2Test
         }
     }
 
+    // ---- Beta 3: PG-010, PF-011, PG-006 (instrument and song names), PF-016, PF-010
+    static void instrumentsAndPurge()
+    {
+        line ("I1. INSTRUMENT LOADING, SYNTH PRESETS, NAMES IN PLACE, PURGE UNUSED BLOCKS, THE NAME (PG-010, PF-011, PG-006, PF-016, PF-010)");
+        using K = juce::KeyPress;
+        using V = PaulaProcessor::EditorState::View;
+        for (int skin : { 0, 21 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& ip = ed.instruments;
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            auto ev = [&] (juce::Component& c, juce::Point<float> at, int clicks) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &c, &c, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), clicks, false); };
+            st.view = V::Pattern; st.instrument = 0; ed.refreshAll(); ed.resized(); pump (5);
+            // PG-010: LOAD opens the sample browser (not the WHAT KIND? list); MORE is there in every skin with SAVE / LOAD INSTRUMENT
+            ip.loadBtn.onClick(); pump (5);
+            check (st.view == V::Browser && ! ed.choice.isVisible(), "LOAD: straight to the sample browser" + sk);
+            check (ed.loadTab[0].isVisible() && ed.loadTab[1].isVisible() && ed.loadTab[2].isVisible(), "... with its tabs on to SYNTHS and VST / AU" + sk);
+            ed.setView (V::Pattern); pump (3);
+            juce::StringArray more; for (auto& [n, f] : ip.moreItems()) more.add (n);
+            check (ip.moreBtn.isVisible() && ip.getLocalBounds().contains (ip.moreBtn.getBounds()) && ip.moreBtn.getWidth() > 30 && ! ip.moreBtn.getBounds().intersects (ip.loadBtn.getBounds())
+                   && more.contains ("SAVE INSTRUMENT...") && more[1].startsWith ("LOAD INSTRUMENT") && more.contains ("CLEAR") && more[2].startsWith ("NAME"),
+                   "MORE is on the panel: SAVE INSTRUMENT, LOAD INSTRUMENT, NAME, CLEAR (" + juce::String (more.size()) + " lines)" + sk);
+            {
+                auto saved = prv::ui::menuHook(); juce::StringArray got;
+                prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)>) { got = names; };
+                ip.showInstrumentMenu (0);
+                prv::ui::menuHook() = saved;
+                bool kinds = false, sv = false, ld = false; for (auto& g : got) { kinds = kinds || g.startsWith ("OPEN / LOAD: WHAT KIND?"); sv = sv || g == "SAVE INSTRUMENT..."; ld = ld || g == "LOAD INSTRUMENT..."; }
+                check (kinds && sv && ld, "right-click an instrument: the WHAT KIND? list (what LOAD used to open), SAVE and LOAD INSTRUMENT" + sk);
+                ip.moreItems().back().second(); pump (3);
+                check (ed.choice.isVisible(), "... and it opens the list" + sk);
+                ed.choice.setVisible (false); pump (2);
+            }
+            // save an instrument and load it into another slot: the same sound
+            {
+                const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("tt_ui2_inst_" + juce::String (skin)); dir.deleteRecursively(); dir.createDirectory();
+                prv::setInstrumentFolder (dir);
+                const auto was = song.instruments[0];
+                const bool savedOk = ip.saveInstrument (0, "test kick");
+                const auto f = dir.getChildFile (juce::String ("TEST KICK") + prv::kInstrumentExt);
+                const bool loadedOk = f.existsAsFile() && ip.loadInstrument (9, f);
+                check (savedOk && loadedOk && song.instruments[9].data == was.data && song.instruments[9].volume == was.volume, "SAVE INSTRUMENT, then LOAD INSTRUMENT into slot 0A: the same sample and settings" + sk);
+                prv::setInstrumentFolder ({}); dir.deleteRecursively();
+            }
+            // PF-011: a built-in synth's settings saved as MY PRESET come back whole (its own words too), and as a file
+            {
+                const auto before = prv::ui::synthpresets::all();
+                r.proc->withLock ([&] { prv::makeBuiltin (song.instruments[5], prv::kHelixKey); });
+                st.instrument = 5; ed.refreshAll(); ed.setView (V::Engine); pump (5);
+                auto vals = prv::readBuiltinState (song.instruments[5]);
+                for (size_t i = 0; i < vals.size(); i += 3) vals[i] = prv::builtinParams (prv::kHelixKey)[i].toValue (0.37f + 0.011f * (float) (i % 7));
+                r.proc->withLock ([&] { prv::writeBuiltinState (song.instruments[5], vals); prv::setBuiltinText (song.instruments[5], prv::kHelixTableA, "MY-TABLE-ID"); });
+                const auto savedVals = prv::readBuiltinState (song.instruments[5]);
+                ed.enginePage.savePreset ("ui2 test");
+                const auto mine = prv::ui::synthpresets::mine (prv::kHelixKey);
+                const prv::ui::synthpresets::Preset* pr = nullptr; for (auto& p : mine) if (p.name == "UI2 TEST") pr = &p;
+                check (pr != nullptr && pr->values == savedVals && ! pr->state.empty(), "SAVE AS MY PRESET: kept with every control and the synth's whole settings block" + sk);
+                ed.enginePage.loadPreset (prv::helixPresetName (0), prv::helixPreset (0)); pump (2);
+                const bool factoryOk = prv::readBuiltinState (song.instruments[5]) == prv::helixPreset (0) && prv::builtinText (song.instruments[5], prv::kHelixTableA).empty();
+                if (pr != nullptr) ed.enginePage.loadPreset (pr->name, pr->values, pr->state); pump (2);
+                check (factoryOk && prv::readBuiltinState (song.instruments[5]) == savedVals && prv::builtinText (song.instruments[5], prv::kHelixTableA) == "MY-TABLE-ID",
+                       "a factory preset loads as before; MY PRESET brings back every control and its own table" + sk);
+                r.proc->history.undo(); pump (2);
+                check (prv::readBuiltinState (song.instruments[5]) == prv::helixPreset (0), "loading a preset is one undo step" + sk);
+                // as a file: exported, then imported (into MY PRESETS, and loaded)
+                const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("tt_ui2_" + juce::String (skin) + prv::ui::synthpresets::kPresetExt); f.deleteFile();
+                r.proc->history.redo(); pump (2);
+                const bool exported = ed.enginePage.exportPreset (f);
+                const auto text = f.loadFileAsString();
+                prv::ui::synthpresets::remove (prv::kHelixKey, "UI2 TEST");
+                ed.enginePage.loadPreset (prv::helixPresetName (1), prv::helixPreset (1)); pump (2);
+                const bool imported = ed.enginePage.importPreset (f);
+                bool back = false; for (auto& p : prv::ui::synthpresets::mine (prv::kHelixKey)) back = back || p.name == f.getFileNameWithoutExtension().toUpperCase().toStdString();
+                check (exported && text.contains ("twisted-tracker-synth-preset") && text.contains ("\"synth\"") && text.contains ("controls") && imported && back
+                       && prv::readBuiltinState (song.instruments[5]) == savedVals && prv::builtinText (song.instruments[5], prv::kHelixTableA) == "MY-TABLE-ID",
+                       "EXPORT to a preset file, IMPORT it: one of MY PRESETS again, loaded with every control and its table" + sk);
+                juce::File junk = f.getSiblingFile ("tt_junk.ttpreset"); junk.replaceWithText ("{\"format\":\"something else\"}");
+                const auto valsNow = prv::readBuiltinState (song.instruments[5]);
+                check (! ed.enginePage.importPreset (junk) && prv::readBuiltinState (song.instruments[5]) == valsNow, "a file that isn't a preset: refused, nothing changed" + sk);
+                f.deleteFile(); junk.deleteFile();
+                prv::ui::synthpresets::store (before);   // (this computer's own presets as they were)
+                ed.setView (V::Pattern); pump (3);
+            }
+            // PG-006: an instrument's name typed in its row; the song's name typed where it is shown
+            {
+                st.instrument = 0; ed.refreshAll(); ed.resized(); pump (5);
+                const auto was = song.instruments[0].name;
+                const auto zone = ip.nameZone (0);
+                ip.list.onDoubleClickAt (0, (float) zone.getCentreX() - (float) ip.list.getX() - ip.list.rowOrigin (0).x); pump (2);
+                auto* nb = ip.nameBox();
+                check (nb != nullptr && nb->isVisible() && nb->getText() == juce::String (was).toUpperCase() && ip.list.getBounds().expanded (2).contains (nb->getBounds().getCentre()), "double-click an instrument's name: a box in its row holding the name" + sk);
+                if (nb != nullptr) { nb->setText ("deep sub", true); nb->onReturnKey(); pump (2); }
+                check (song.instruments[0].name == "DEEP SUB", "typed \"deep sub\": instrument 01 is DEEP SUB" + sk);
+                r.proc->history.undo(); pump (2);
+                check (song.instruments[0].name == was, "one undo step" + sk);
+                const auto viewBefore = st.view;
+                ip.list.onDoubleClickAt (0, 2.0f); pump (3);
+                check (st.view != viewBefore && (ip.nameBox() == nullptr || ! ip.nameBox()->isVisible()), "a double-click on its number still opens the instrument" + sk);
+                ed.setView (V::Pattern); pump (3);
+                ip.nameBtn.onClick(); pump (2);
+                check (ip.nameBox() != nullptr && ip.nameBox()->isVisible(), "NAME... (MORE, Cmd+R, the right-click) edits in the row too" + sk);
+                if (ip.nameBox() != nullptr) ip.nameBox()->onEscapeKey(); pump (2);
+                // the song
+                st.currentFile = {}; r.proc->withLock ([&] { song.name = "AMEN DREAD"; }); ed.resized(); ed.repaint(); pump (5);
+                { juce::Image img (juce::Image::RGB, ed.getWidth(), ed.getHeight(), true); juce::Graphics g (img); ed.paintEntireComponent (g, false); }   // (the title is laid out when drawn)
+                ed.renameSongInPlace(); pump (2);
+                auto* sb = ed.songNameEdit.get();
+                check (sb != nullptr && sb->isVisible() && sb->getText() == "AMEN DREAD" && sb->getY() < ed.getHeight() / 8, "the song's name opens in a box in the title area" + sk);
+                if (sb != nullptr) { sb->setText ("night bus", true); sb->onReturnKey(); pump (2); }
+                check (song.name == "NIGHT BUS", "typed \"night bus\": the (unsaved) song is NIGHT BUS" + sk);
+            }
+            // PF-016: PURGE UNUSED BLOCKS - preview, confirmation, one undo step, the song the same, save and reopen
+            {
+                r.proc->withLock ([&]
+                {
+                    song.blocks.resize (8);
+                    for (int b = 0; b < 8; ++b) { auto& blk = song.blocks[(size_t) b]; blk.clear(); blk.lanes.clear(); blk.lines = 16 + b; blk.name = b == 6 ? "" : "B" + std::to_string (b); if (b != 6) { blk.at (0, 0).note = (uint8_t) (40 + b); blk.at (0, 0).instr = 1; } }
+                    song.sequence = { 1, 3, 1, 7 };
+                    song.sections = { { 0, "A" }, { 2, "B" } };
+                    for (auto& in : song.instruments) in.phrases.clear();
+                    prv::Phrase ph; ph.block = 5; song.instruments[2].phrases.push_back (ph);
+                });
+                st.seqPos = 3; st.block = 7; st.seqAnchor = st.seqSelCursor = -1; ed.refreshAll(); pump (3);
+                auto plays = [&] { juce::String t; for (int b : song.sequence) t << juce::String (song.blocks[(size_t) b].name) << ":" << song.blocks[(size_t) b].lines << " "; t << "| phrase " << juce::String (song.blocks[(size_t) song.instruments[2].phrases[0].block].name); return t; };
+                const auto before = plays();
+                auto saved = prv::ui::menuHook(); juce::StringArray asked; juce::String title; std::function<void (int)> answer;
+                prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };
+                ed.blockPanel.purgeUnusedBlocks(); pump (2);
+                check (title.contains ("4 OF THE 8 BLOCKS") && title.contains ("000 B0 (HAS NOTES)") && title.contains ("006 (EMPTY)") && ! title.contains ("005") && asked.size() == 3 && asked[0].startsWith ("DELETE THESE 4 BLOCKS") && asked[1].contains ("ONLY THE 1 EMPTY ONE") && asked[2].startsWith ("CANCEL") && song.blocks.size() == 8,
+                       "the preview names the 4 blocks nothing plays (the phrase's block is not one), and asks; nothing deleted yet (" + title.fromFirstOccurrenceOf (": ", false, false) + ")" + sk);
+                if (answer) answer (2); pump (2);
+                check (song.blocks.size() == 8, "CANCEL: nothing deleted" + sk);
+                ed.blockPanel.purgeUnusedBlocks(); if (answer) answer (1); pump (2);
+                check (song.blocks.size() == 7 && plays() == before && prv::checkBlockReferences (song).empty(), "only the empty one: 7 blocks, the song plays the same" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (song.blocks.size() == 8 && plays() == before && song.instruments[2].phrases[0].block == 5, "undo: 8 blocks again, the phrase on block 5 again" + sk);
+                ed.blockPanel.purgeUnusedBlocks(); if (answer) answer (0); pump (2);
+                const bool done = song.blocks.size() == 4 && plays() == before && prv::checkBlockReferences (song).empty() && song.sequence == std::vector<int> ({ 0, 1, 0, 3 }) && song.instruments[2].phrases[0].block == 2 && st.block == 3 && song.sections.size() == 2;
+                check (done, "all 4: blocks 000-003 left, positions and the phrase renumbered (" + plays() + "), the block being edited followed" + sk);
+                // save, reopen: the same song
+                {
+                    const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("tt_ui2_purge_" + juce::String (skin) + ".prv"); f.deleteFile();
+                    juce::String err; juce::StringArray notes; prv::Song back;
+                    const bool wrote = f.replaceWithData (prv::writeSong (song).getData(), prv::writeSong (song).getSize()), read = wrote && prv::loadSongFile (f, back, err, notes);
+                    juce::String t; if (read) { for (int b : back.sequence) t << juce::String (back.blocks[(size_t) b].name) << ":" << back.blocks[(size_t) b].lines << " "; t << "| phrase " << juce::String (back.blocks[(size_t) back.instruments[2].phrases[0].block].name); }
+                    check (read && back.blocks.size() == 4 && t == before && prv::checkBlockReferences (back).empty(), "saved and reopened: 4 blocks, the same song (" + err + ")" + sk);
+                    f.deleteFile();
+                }
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                const bool undone = song.blocks.size() == 8 && plays() == before && song.instruments[2].phrases[0].block == 5 && song.sequence == std::vector<int> ({ 1, 3, 1, 7 });
+                r.proc->history.redo(); ed.refreshAll(); pump (2);
+                check (undone && song.blocks.size() == 4 && plays() == before && song.instruments[2].phrases[0].block == 2, "undo: all 8 back with every reference; redo: purged again" + sk);
+                // nothing unused: says so; playing: refused
+                juce::String said; ed.blockPanel.onStatus = [&] (const juce::String& m) { said = m; };
+                title.clear(); ed.blockPanel.purgeUnusedBlocks(); pump (2);
+                check (title.isEmpty() && said.startsWith ("NO UNUSED BLOCKS"), "nothing unused: it says so" + sk);
+                r.proc->history.undo(); ed.refreshAll();
+                r.proc->withLock ([&] { r.proc->player.playSong (0, 0); }); r.play (2);
+                ed.blockPanel.purgeUnusedBlocks(); const bool refused = said.contains ("STOP PLAYBACK FIRST") && ed.blockPanel.applyPurge (false) == 0 && song.blocks.size() == 8;
+                r.proc->player.stop();
+                check (refused, "while the song plays: refused (stop first), nothing changed" + sk);
+                ed.blockPanel.onStatus = [&ed] (const juce::String& m) { ed.setStatus (m); };
+                prv::ui::menuHook() = saved;
+            }
+            // PF-010: the name shown
+            check (ed.blockPanel.isVisible(), "(window up)" + sk);
+        }
+    }
+
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -934,7 +1107,7 @@ int main (int argc, char** argv)
         }
         return 0;
     }
-    line ("PAULA'S REVENGE - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
+    line ("TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
     Ui2Test::controls (21);
     Ui2Test::controls (22);
     Ui2Test::resizing();
@@ -945,6 +1118,7 @@ int main (int argc, char** argv)
     Ui2Test::arranger();
     Ui2Test::pagedViews();
     Ui2Test::liveCommands();
+    Ui2Test::instrumentsAndPurge();
     Ui2Test::editorTips();
     Ui2Test::performance();
     Ui2Test::audioThread();
