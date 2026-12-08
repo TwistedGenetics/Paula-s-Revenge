@@ -488,3 +488,11 @@ replace in one rename; the old file is kept on any failure. FileTest NEW-019 inj
 - CI note: the integration push of `40489f9` also started a build (46952230575) - one more run than intended; from now a candidate's
   integration commit is pushed together with its release branch only when its own build is wanted.
 - `release/private-beta-1` `a9ab385` and `release/beta-1.1-gui-preview` `6fe0f3c` unchanged; nothing merged into main.
+
+## 25. Beta 3 checkpoint 0 (8 December 2026)
+
+- Beta 3 Engineering Handover received. Baseline preserved (`release/private-beta-2` `17dfb6e`); Beta 3 starts from `4f3c585`.
+- Feedback register: PB-002...006, PG-001...012, PF-001...016 entered under their own identifiers (33 items; the handover says 32 -
+  queried). Bugs "Reproduction pending", requests "Triaged". The owner's own wording was not supplied: entries quote the handover.
+- BETA_3_PLAN.md: branches, work packages and file ownership, dependencies, priorities, proposed scope, decisions, test plan, CI plan.
+- Branch `b3/planning` (no CI). No code changed, no build run.

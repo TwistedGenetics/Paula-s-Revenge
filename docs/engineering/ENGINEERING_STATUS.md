@@ -22,6 +22,11 @@ This is the canonical status page for the instruction *Engineering Integration a
 - **B-1 (repository visibility): no longer a blocker.** The owner decided on 1 December 2026 that the repository stays public for this
   stage ([GOVERNANCE.md](GOVERNANCE.md)); the exposure stays a documented commercial consideration.
 
+## 0d. Current: Beta 3 — checkpoint 0, planning (8 December 2026)
+
+- Backlog registered (34 feedback items); plan and open decisions in [BETA_3_PLAN.md](BETA_3_PLAN.md), awaiting engineering review.
+  Nothing implemented; no reported defect reproduced yet. Private Beta 2 (`17dfb6e`) and the earlier betas preserved.
+
 ## 0c. Current: Private Beta 2 — integration checkpoint 2 (2 December 2026)
 
 - `integration/beta-2`: Heritage skins (25 skins), modern mixer / editors / dialogs / menus, tooltips, reliability corrections

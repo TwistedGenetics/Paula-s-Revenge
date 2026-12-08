@@ -22,13 +22,21 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | Kind | Status | Items |
 |---|---|---|
 | PB | Awaiting independent verification | 1 |
-| **All** | | **1** |
+| PB | Reproduction pending | 5 |
+| PF | Triaged | 16 |
+| PG | Triaged | 12 |
+| **All** | | **34** |
 
 ## Bugs (PB)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | PB-001 | 2026-12-02 | (As relayed by the independent reviewer in 'Independent review checkpoint 1 response', item 8 - the owner's own wording was not passed on to engineering:) "Investigate the newly reported offline WAV export issue, where failed writes could be incorrectly reported as successful. Preserve existing output files when exports fail." | RENDER WAV, its stems and CV files, and sample export ignored the WAV writer's results, never checked the header written on close, and deleted the target before writing. On a full disk the render returned success with no error and the earlier file of that name was replaced by a cut-short one. | unknown (reported after 1.01.0-beta.1.1; the code is the same in Beta 1 and Beta 1.1) / unknown | Offline render / WAV export (Source/SongFile.cpp) | Major | P1 | NEW-025 | Private Beta 2 | Awaiting independent verification | 8a6829e (reliability/beta-2; in integration/beta-2 from f8381a6) | ctest files.robustness - FileTest NEW-025 (every step forced to fail for render, stems and sample export; the real full disk with PRV_FULL_DIR) | Pending | Pending |
+| PB-002 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Incorrect keyboard focus and deletion targeting. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | Keyboard focus: PluginEditor key routing, PatternEditor, side panels (Panels.cpp), ArrangePage | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
+| PB-003 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Missing sequencer track-view functionality in modern skins, linked to PF-008. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | PatternEditor track pages / BIG VIEW; EditorModern.cpp button row | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
+| PB-004 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Undo operations unexpectedly stopping playback. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | History.cpp apply / PluginEditor undo-redo; Player | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
+| PB-005 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 808 synthesiser. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | Source/engine/DrumSynth.cpp (808 voices) | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
+| PB-006 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 909 synthesiser. | unknown (not yet investigated) | unknown (reported after 1.01.0-beta.2) / unknown | Source/engine/DrumSynth.cpp (909 voices) | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Reproduction pending | unknown | unknown | unknown | unknown |
 
 ### PB-001
 
@@ -38,13 +46,307 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** Present in Private Beta 1 and Beta 1.1 (not corrected there: both are frozen). Workaround in those builds: check a render's length after exporting to a nearly full or removable disk, and render to a new file name.
 - **History:** 2026-12-02 Reported (Through the independent review (checkpoint 1 response, item 8).); 2026-12-02 Reproduced (On a real full disk; registered as NEW-025.); 2026-12-02 Correction implemented (8a6829e.); 2026-12-02 Automated validation complete (ctest 15/15 at integration f8381a6; CI 46880450188 green on macOS and Windows.); 2026-12-02 Awaiting independent verification (Submitted with Beta 2 checkpoint 2.)
 
+### PB-002
+
+- **Reproduction:** Not reproduced yet.
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package A. Which views, which key and what was deleted are not stated: needed to reproduce. Related open decision from Beta 2: keyboard focus traversal of the main window.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+
+### PB-003
+
+- **Reproduction:** Not reproduced yet.
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package B. Linked to PF-008. Code reading only (not a reproduction): BIG VIEW is placed in the modern skins' button row; what is missing has to be established on the owner's description.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+
+### PB-004
+
+- **Reproduction:** Not reproduced yet.
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package A. Which kind of undo step (pattern, instrument, mixer, song-wide) is not stated.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+
+### PB-005
+
+- **Reproduction:** Not reproduced yet.
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package A. Character DSP: any change needs measurement first and explicit acceptance (HERITAGE_DSP_POLICY; handover section 2: preserve the intended attack, no indiscriminate smoothing). Which voices, at note start / retrigger / end, and at what buffer size are not stated.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+
+### PB-006
+
+- **Reproduction:** Not reproduced yet.
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package A. As PB-005.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Reproduction pending (Registered; reported, not reproduced.)
+
 ## Feature requests (PF)
 
-None yet.
+| ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PF-001 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Select, cut, copy, paste and duplicate arrangement sections. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | ArrangePage, sequence list, SongOps | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-002 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Drag and rearrange sections. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | ArrangePage | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-003 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Bidirectional synchronisation between Block Menu, sequencer and arrangement. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Block panel, PatternEditor, ArrangePage, editorState | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-004 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Full, half, quarter and eighth block views, automatic vertical sizing, page navigation and scrollbar. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | PatternEditor layout and scrolling | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-005 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Selected page looping. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | PatternEditor, Player line loop | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-006 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Create and insert blocks directly from Song View. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Sequence list / ArrangePage, SongOps | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-007 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Non-destructive sequencer sample fade-out and retrigger anti-click functionality. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Player sample voices (Player.cpp) | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-008 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Default eight tracks, maximum sixteen. Restore normal eight-track banking and use BIG VIEW for four-track presentation. Four-track banks: 1-4, 5-8, 9-12 and 13-16. Keep horizontal track banking independent of vertical zoom. Hidden tracks must continue playing. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | PatternEditor track pages; editorState.fourTrackView default | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-009 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Integrate MUTATOR as a built-in instrument. Follow the approved Twisted Genetics shared development architecture. Use versioned shared DSP code and stable parameter identifiers. Do not create divergent copies of the DSP engine. Independent DSP-Lab validation and shared-core readiness are mandatory prerequisites for final integration acceptance. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Built-in synths (BuiltinSynths), a shared MUTATOR DSP core from outside this repository | unknown | unknown | unknown | unknown (prerequisites / design approval first) | Triaged | unknown | unknown | unknown | unknown |
+| PF-010 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Rename Paula's Revenge to Twisted Tracker. Retain the existing DNA double-helix logo used in MUTATOR and POLAR. Reuse the same logo in future branding. Do not redesign the logo. Preserve existing file compatibility, internal identifiers, automation IDs and plug-in compatibility. Repository renaming requires separate approval. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Product name: CMake, window title, about, docs; user folders named "Paula's Revenge" | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-011 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Introduce consistent user preset saving and loading for built-in synthesisers. Preserve complete sound-defining state and factory presets. Investigate interoperability with corresponding standalone AU/VST versions without assuming compatibility. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | EnginePage presets, BuiltinSynths state | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-012 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Real-time FX command editing. Reopening an existing FX command must display its current parameters. Changes must be audible on the next scheduled trigger while the block or song plays, without closing the command window or restarting playback. Support both FX columns, undo and safe parameter updates. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | CommandPicker, PatternEditor command entry, Player command reads | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-013 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Additional reverb and delay FX commands. Preserve existing DUB THROW functionality. Introduce a dedicated reverb throw. Introduce another delay type. Stereo ping-pong is the proposed additional delay, pending final design approval. Support real-time FX editing. Preserve effect tails and existing command compatibility. Review return routing and command-character availability before implementation. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Commands.cpp, Player, Mixer sends / returns | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-014 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Paste to Block, with a keyboard shortcut. Preserve normal Paste into the timeline. Proposed shortcut: Cmd/Ctrl+Shift+V, subject to conflict checks. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | ArrangePage / sequence clipboard, shortcut table | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-015 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Purge Unused Instruments. Delete genuinely unused instruments, compact remaining hexadecimal instrument numbers and update every affected reference throughout the project. Requires: preview of affected items, confirmation before deletion, atomic reference remapping, undo and redo, referential-integrity checks, save/reopen regression testing, preservation of musical playback, no deletion of external sample files or saved presets. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | SongOps (new), every place an instrument number is stored | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PF-016 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Purge Unused Blocks. Delete unused blocks, compact remaining block numbers and update all arrangement and dependent references. Same requirements as PF-015. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | SongOps (new), sequence, sections, lane, editor state | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+
+### PF-001
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Preserve shared block references; removing an arrangement instance is not deleting its block (handover section 4).
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-002
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Depends on PF-001's selection model.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-003
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Foundation for PF-001 / 002 / 006 and PG-005.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-004
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package B. Vertical zoom; must stay independent of horizontal track banking (PF-008).
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-005
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package B. Depends on PF-004's pages.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-006
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-007
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package B. Touches sample playback: must be optional and off by default, with the heritage baseline (152 renders) unchanged when off; needs design review and explicit acceptance as a DSP change.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-008
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package B. Linked to PB-003. Code reading: songs already start with 8 tracks (max 16); BIG VIEW currently starts on.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-009
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package D. Blocked on prerequisites outside this repository (shared core, DSP-Lab validation); reading another Twisted Genetics repository needs authorisation.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-010
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package F. The user's Documents and application-data folders (Songs, Instruments, Autosave, settings, logs, stem models) are named "Paula's Revenge": they must keep working. The Amiga-era skins' own title art needs a decision.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-011
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package D. Code reading: the synth page already has a preset save; what is inconsistent or missing per synth has to be surveyed. Interoperability is an investigation, not a commitment.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-012
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package E.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-013
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package E. Depends on PF-012. Design approval pending (delay type, routing, command characters). File format: new commands must not change the meaning of existing songs.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-014
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Depends on PF-001's clipboard.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-015
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. High-risk structural edit: needs a complete inventory of instrument references first, and independent validation.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PF-016
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. High-risk structural edit; shares the remapping and integrity checker with PF-015.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
 
 ## GUI and usability (PG)
 
-None yet.
+| ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PG-001 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Display actual bar count per block. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Block panel (Panels.cpp BlockPanel), sequence list | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-002 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Inline block-name editing using double-click. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Block panel / sequence list (Panels.cpp) | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-003 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Inline marker-name editing using double-click. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Section markers: sequence list / arranger | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-004 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Automatic capitalisation of names, preserving manual overrides where appropriate. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Name entry (blocks, markers, instruments, songs) | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-005 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Contextual right-click editing menus. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Arranger and Song View (ArrangePage, sequence list); ChoiceBox menus | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-006 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Double-click to edit or rename wherever appropriate. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Application-wide: lists and name fields | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-007 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Modernise all 21 original skins using the quality and usability standards established by MUTATOR and POLAR. Retain each skin's original colours, identity and general appearance. Do not redesign the mixer. Preserve CHOPPAGE's appearance and functionality. Submit representative designs for owner approval before committing to the full skin programme. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Theme / Widgets / every page's retro drawing | unknown | unknown | unknown | unknown (prerequisites / design approval first) | Triaged | unknown | unknown | unknown | unknown |
+| PG-008 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Clicking track names must not mute tracks. Retain dedicated Mute and Solo buttons. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | PatternEditor track header (muteRect); MixerPage strip name | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-009 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Rename The Lane to Arranger and provide direct ARRANGER access from the main window. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | PluginEditor (THE LANE view option), ArrangePage / ARRANGE button | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-010 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Retain LOAD and MORE buttons. LOAD opens the existing sample browser. Preserve navigation from the sample browser to other instruments. Right-clicking an instrument provides access to the original instrument-opening functionality. MORE includes Save Instrument and Load Instrument. Preserve other useful existing MORE functions. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Instrument panel (Panels.cpp), SampleBrowser, instrument right-click menu | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-011 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Exchange Spacebar and Return functions. Spacebar starts playback only; Return performs the existing record-and-play toggle. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Transport keys: PluginEditor.cpp, PatternEditor::togglePlayStop, pages with their own Space / Return | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+| PG-012 | 2026-12-08 | (As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Double-press SONG to restart playback from the beginning. | unknown (not yet designed) | unknown (reported after 1.01.0-beta.2) / unknown | Transport buttons (PluginEditor) | unknown | unknown | unknown | Beta 3 (proposed; scope under review) | Triaged | unknown | unknown | unknown | unknown |
+
+### PG-001
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-002
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Shares an inline text editor with PG-003 and PG-006.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-003
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Shares an inline text editor with PG-002 and PG-006.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-004
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Open design point: what counts as a manual override, and which names it covers.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-005
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Arranger and Song View section of the handover.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-006
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. Cross-cutting; built on the inline editor of PG-002 / PG-003. Existing double-click actions (e.g. a double-click opens the instrument) must be listed first so none is taken away unknowingly.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-007
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package F. Replaces, for this request only and only once designs are approved, the standing rule that the 21 retro skins stay pixel-identical. Designs first; no code before approval.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-008
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package B.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-009
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package C. The app has both THE LANE (the song as clips over the pattern) and an ARRANGE page: which one becomes ARRANGER, and what happens to the other name, needs confirming.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-010
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package D.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-011
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package B. Open point: whether Space also stops playback. Pages that use Space / Return themselves (tables, chords, lists, dialogs) must keep text entry and their own behaviour.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
+
+### PG-012
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Work package B.
+- **History:** 2026-12-08 Reported (Beta 3 Engineering Handover; identifier as given there.); 2026-12-08 Triaged (Registered; registered request, not approved for implementation and not implemented.)
 
 ## Performance (PP)
 

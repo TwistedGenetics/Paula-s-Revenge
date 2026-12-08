@@ -122,6 +122,1161 @@
           "note": "Submitted with Beta 2 checkpoint 2."
         }
       ]
+    },
+    {
+      "id": "PB-002",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Incorrect keyboard focus and deletion targeting.",
+      "technical_description": "unknown (not yet investigated)",
+      "category": "Bug",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Keyboard focus: PluginEditor key routing, PatternEditor, side panels (Panels.cpp), ArrangePage",
+      "reproduction": "Not reproduced yet.",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Reproduction pending",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package A. Which views, which key and what was deleted are not stated: needed to reproduce. Related open decision from Beta 2: keyboard focus traversal of the main window.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Reproduction pending",
+          "note": "Registered; reported, not reproduced."
+        }
+      ]
+    },
+    {
+      "id": "PB-003",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Missing sequencer track-view functionality in modern skins, linked to PF-008.",
+      "technical_description": "unknown (not yet investigated)",
+      "category": "Bug",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "PatternEditor track pages / BIG VIEW; EditorModern.cpp button row",
+      "reproduction": "Not reproduced yet.",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Reproduction pending",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package B. Linked to PF-008. Code reading only (not a reproduction): BIG VIEW is placed in the modern skins' button row; what is missing has to be established on the owner's description.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Reproduction pending",
+          "note": "Registered; reported, not reproduced."
+        }
+      ]
+    },
+    {
+      "id": "PB-004",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Undo operations unexpectedly stopping playback.",
+      "technical_description": "unknown (not yet investigated)",
+      "category": "Bug",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "History.cpp apply / PluginEditor undo-redo; Player",
+      "reproduction": "Not reproduced yet.",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Reproduction pending",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package A. Which kind of undo step (pattern, instrument, mixer, song-wide) is not stated.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Reproduction pending",
+          "note": "Registered; reported, not reproduced."
+        }
+      ]
+    },
+    {
+      "id": "PB-005",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 808 synthesiser.",
+      "technical_description": "unknown (not yet investigated)",
+      "category": "Bug",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Source/engine/DrumSynth.cpp (808 voices)",
+      "reproduction": "Not reproduced yet.",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Reproduction pending",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package A. Character DSP: any change needs measurement first and explicit acceptance (HERITAGE_DSP_POLICY; handover section 2: preserve the intended attack, no indiscriminate smoothing). Which voices, at note start / retrigger / end, and at what buffer size are not stated.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Reproduction pending",
+          "note": "Registered; reported, not reproduced."
+        }
+      ]
+    },
+    {
+      "id": "PB-006",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Unwanted clicking in the 909 synthesiser.",
+      "technical_description": "unknown (not yet investigated)",
+      "category": "Bug",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Source/engine/DrumSynth.cpp (909 voices)",
+      "reproduction": "Not reproduced yet.",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Reproduction pending",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package A. As PB-005.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Reproduction pending",
+          "note": "Registered; reported, not reproduced."
+        }
+      ]
+    },
+    {
+      "id": "PG-001",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Display actual bar count per block.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Block panel (Panels.cpp BlockPanel), sequence list",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-002",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Inline block-name editing using double-click.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Block panel / sequence list (Panels.cpp)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Shares an inline text editor with PG-003 and PG-006.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-003",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Inline marker-name editing using double-click.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Section markers: sequence list / arranger",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Shares an inline text editor with PG-002 and PG-006.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-004",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Automatic capitalisation of names, preserving manual overrides where appropriate.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Name entry (blocks, markers, instruments, songs)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Open design point: what counts as a manual override, and which names it covers.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-005",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Contextual right-click editing menus.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Arranger and Song View (ArrangePage, sequence list); ChoiceBox menus",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Arranger and Song View section of the handover.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-006",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Double-click to edit or rename wherever appropriate.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Application-wide: lists and name fields",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Cross-cutting; built on the inline editor of PG-002 / PG-003. Existing double-click actions (e.g. a double-click opens the instrument) must be listed first so none is taken away unknowingly.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-007",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Modernise all 21 original skins using the quality and usability standards established by MUTATOR and POLAR. Retain each skin's original colours, identity and general appearance. Do not redesign the mixer. Preserve CHOPPAGE's appearance and functionality. Submit representative designs for owner approval before committing to the full skin programme.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Theme / Widgets / every page's retro drawing",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "unknown (prerequisites / design approval first)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package F. Replaces, for this request only and only once designs are approved, the standing rule that the 21 retro skins stay pixel-identical. Designs first; no code before approval.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-008",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Clicking track names must not mute tracks. Retain dedicated Mute and Solo buttons.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "PatternEditor track header (muteRect); MixerPage strip name",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package B.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-009",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Rename The Lane to Arranger and provide direct ARRANGER access from the main window.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "PluginEditor (THE LANE view option), ArrangePage / ARRANGE button",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. The app has both THE LANE (the song as clips over the pattern) and an ARRANGE page: which one becomes ARRANGER, and what happens to the other name, needs confirming.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-010",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Retain LOAD and MORE buttons. LOAD opens the existing sample browser. Preserve navigation from the sample browser to other instruments. Right-clicking an instrument provides access to the original instrument-opening functionality. MORE includes Save Instrument and Load Instrument. Preserve other useful existing MORE functions.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Instrument panel (Panels.cpp), SampleBrowser, instrument right-click menu",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package D.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-011",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Exchange Spacebar and Return functions. Spacebar starts playback only; Return performs the existing record-and-play toggle.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Transport keys: PluginEditor.cpp, PatternEditor::togglePlayStop, pages with their own Space / Return",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package B. Open point: whether Space also stops playback. Pages that use Space / Return themselves (tables, chords, lists, dialogs) must keep text entry and their own behaviour.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PG-012",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Double-press SONG to restart playback from the beginning.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "GUI",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Transport buttons (PluginEditor)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package B.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-001",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Select, cut, copy, paste and duplicate arrangement sections.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "ArrangePage, sequence list, SongOps",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Preserve shared block references; removing an arrangement instance is not deleting its block (handover section 4).",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-002",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Drag and rearrange sections.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "ArrangePage",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Depends on PF-001's selection model.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-003",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Bidirectional synchronisation between Block Menu, sequencer and arrangement.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Block panel, PatternEditor, ArrangePage, editorState",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Foundation for PF-001 / 002 / 006 and PG-005.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-004",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Full, half, quarter and eighth block views, automatic vertical sizing, page navigation and scrollbar.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "PatternEditor layout and scrolling",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package B. Vertical zoom; must stay independent of horizontal track banking (PF-008).",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-005",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Selected page looping.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "PatternEditor, Player line loop",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package B. Depends on PF-004's pages.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-006",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Create and insert blocks directly from Song View.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Sequence list / ArrangePage, SongOps",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-007",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Non-destructive sequencer sample fade-out and retrigger anti-click functionality.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Player sample voices (Player.cpp)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package B. Touches sample playback: must be optional and off by default, with the heritage baseline (152 renders) unchanged when off; needs design review and explicit acceptance as a DSP change.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-008",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Default eight tracks, maximum sixteen. Restore normal eight-track banking and use BIG VIEW for four-track presentation. Four-track banks: 1-4, 5-8, 9-12 and 13-16. Keep horizontal track banking independent of vertical zoom. Hidden tracks must continue playing.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "PatternEditor track pages; editorState.fourTrackView default",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package B. Linked to PB-003. Code reading: songs already start with 8 tracks (max 16); BIG VIEW currently starts on.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-009",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Integrate MUTATOR as a built-in instrument. Follow the approved Twisted Genetics shared development architecture. Use versioned shared DSP code and stable parameter identifiers. Do not create divergent copies of the DSP engine. Independent DSP-Lab validation and shared-core readiness are mandatory prerequisites for final integration acceptance.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Built-in synths (BuiltinSynths), a shared MUTATOR DSP core from outside this repository",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "unknown (prerequisites / design approval first)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package D. Blocked on prerequisites outside this repository (shared core, DSP-Lab validation); reading another Twisted Genetics repository needs authorisation.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-010",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Rename Paula's Revenge to Twisted Tracker. Retain the existing DNA double-helix logo used in MUTATOR and POLAR. Reuse the same logo in future branding. Do not redesign the logo. Preserve existing file compatibility, internal identifiers, automation IDs and plug-in compatibility. Repository renaming requires separate approval.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Product name: CMake, window title, about, docs; user folders named \"Paula's Revenge\"",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package F. The user's Documents and application-data folders (Songs, Instruments, Autosave, settings, logs, stem models) are named \"Paula's Revenge\": they must keep working. The Amiga-era skins' own title art needs a decision.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-011",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Introduce consistent user preset saving and loading for built-in synthesisers. Preserve complete sound-defining state and factory presets. Investigate interoperability with corresponding standalone AU/VST versions without assuming compatibility.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "EnginePage presets, BuiltinSynths state",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package D. Code reading: the synth page already has a preset save; what is inconsistent or missing per synth has to be surveyed. Interoperability is an investigation, not a commitment.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-012",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Real-time FX command editing. Reopening an existing FX command must display its current parameters. Changes must be audible on the next scheduled trigger while the block or song plays, without closing the command window or restarting playback. Support both FX columns, undo and safe parameter updates.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "CommandPicker, PatternEditor command entry, Player command reads",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package E.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-013",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Additional reverb and delay FX commands. Preserve existing DUB THROW functionality. Introduce a dedicated reverb throw. Introduce another delay type. Stereo ping-pong is the proposed additional delay, pending final design approval. Support real-time FX editing. Preserve effect tails and existing command compatibility. Review return routing and command-character availability before implementation.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "Commands.cpp, Player, Mixer sends / returns",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package E. Depends on PF-012. Design approval pending (delay type, routing, command characters). File format: new commands must not change the meaning of existing songs.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-014",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Paste to Block, with a keyboard shortcut. Preserve normal Paste into the timeline. Proposed shortcut: Cmd/Ctrl+Shift+V, subject to conflict checks.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "ArrangePage / sequence clipboard, shortcut table",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. Depends on PF-001's clipboard.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-015",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Purge Unused Instruments. Delete genuinely unused instruments, compact remaining hexadecimal instrument numbers and update every affected reference throughout the project. Requires: preview of affected items, confirmation before deletion, atomic reference remapping, undo and redo, referential-integrity checks, save/reopen regression testing, preservation of musical playback, no deletion of external sample files or saved presets.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "SongOps (new), every place an instrument number is stored",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. High-risk structural edit: needs a complete inventory of instrument references first, and independent validation.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
+    },
+    {
+      "id": "PF-016",
+      "date_reported": "2026-12-08",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Purge Unused Blocks. Delete unused blocks, compact remaining block numbers and update all arrangement and dependent references. Same requirements as PF-015.",
+      "technical_description": "unknown (not yet designed)",
+      "category": "Feature",
+      "app_version": "unknown (reported after 1.01.0-beta.2)",
+      "os": "unknown",
+      "component": "SongOps (new), sequence, sections, lane, editor state",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "unknown",
+      "target_release": "Beta 3 (proposed; scope under review)",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "unknown",
+      "owner_confirmation": "unknown",
+      "notes": "Work package C. High-risk structural edit; shares the remapping and integrity checker with PF-015.",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "status": "Reported",
+          "note": "Beta 3 Engineering Handover; identifier as given there."
+        },
+        {
+          "date": "2026-12-08",
+          "status": "Triaged",
+          "note": "Registered; registered request, not approved for implementation and not implemented."
+        }
+      ]
     }
   ]
 }
