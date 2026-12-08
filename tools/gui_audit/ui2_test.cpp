@@ -511,19 +511,73 @@ struct Ui2Test
             lane.keyPressed (K ('v', cmd, 0)); pump (2);
             check (seqText() == "0 1 2 3 4 5 1 2 2 3 4" && secText() == "0:INTRO 2:VERSE 5:CHORUS 8:VERSE" && (int) song.blocks.size() == blocksBefore,
                    "copy VERSE, paste after the end: the same blocks again, with its name (" + seqText() + " | " + secText() + ")" + sk);
-            // PF-014: PASTE TO BLOCK (Cmd+Shift+V) - copies of the blocks, their own
-            lane.seqOps().select (0, 0);
-            lane.keyPressed (K ('v', cmd | shift, 0)); pump (2);
-            const bool own = song.sequence.size() == 14 && song.sequence[1] >= blocksBefore && song.sequence[2] >= blocksBefore && song.sequence[3] >= blocksBefore
-                             && (int) song.blocks.size() == blocksBefore + 3 && song.blocks[(size_t) song.sequence[1]].at (0, 0).note == 32 && song.blocks[(size_t) song.sequence[3]].lines == 24;
-            check (own, "PASTE TO BLOCK: three new blocks, copies of 2, 3 and 4, played after position 0 (" + seqText() + "; " + juce::String ((int) song.blocks.size()) + " blocks)" + sk);
-            r.proc->withLock ([&] { song.blocks[(size_t) song.sequence[1]].at (0, 0).note = 77; });
-            check (song.blocks[2].at (0, 0).note == 32, "changing a pasted copy leaves the original block alone" + sk);
+            // PF-014 (as corrected at checkpoint 2): copy a block, select another, PASTE TO BLOCK - the copied block's contents
+            // into the destination, which keeps its number, its name and its places in the song; no block, no position made
+            {
+                r.proc->history.undo(); ed.refreshAll(); pump (2);   // (the paste above, out of the way)
+                auto cellsSame = [&] (int a, int b, int lines) { for (int l = 0; l < lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& x = song.blocks[(size_t) a].at (l, t); const auto& y = song.blocks[(size_t) b].at (l, t);
+                                                                 if (x.note != y.note || x.instr != y.instr || x.cmd != y.cmd || x.param != y.param || x.cmd2 != y.cmd2 || x.param2 != y.param2) return false; } return true; };
+                r.proc->withLock ([&] { auto& c = song.blocks[1].at (5, 3); c.note = 40; c.instr = 7; c.cmd = 12; c.param = 0x20; c.cmd2 = 10; c.param2 = 0x0f; });
+                const auto seqBefore = seqText(); const auto secBefore = secText(); const int nBlocks = (int) song.blocks.size();
+                lane.seqOps().select (1, 1); lane.keyPressed (K ('c', cmd, 0));                 // copy position 1: block 1
+                lane.seqOps().select (3, 3); lane.keyPressed (K ('v', cmd | shift, 0)); pump (2);   // into position 3's block: 3 (the same length)
+                check (cellsSame (3, 1, 64) && song.blocks[3].at (5, 3).instr == 7 && song.blocks[3].at (5, 3).param == 0x20 && song.blocks[3].at (5, 3).param2 == 0x0f,
+                       "PASTE TO BLOCK (Cmd+Shift+V): block 3 now holds block 1's notes, instruments and both effect columns" + sk);
+                check (song.blocks[3].name == "B3" && seqText() == seqBefore && secText() == secBefore && (int) song.blocks.size() == nBlocks && song.blocks[1].name == "B1",
+                       "... block 3 keeps its name; no block made, no position added (" + seqText() + "; " + juce::String ((int) song.blocks.size()) + " blocks)" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                const bool undone = song.blocks[3].at (0, 0).note == 33 && song.blocks[3].at (5, 3).note == 0;
+                r.proc->history.redo(); ed.refreshAll(); pump (2);
+                check (undone && cellsSame (3, 1, 64) && song.blocks[3].name == "B3", "undo: block 3 as it was; redo: the paste again" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                // different lengths: it asks; nothing is cut without being said
+                auto saved = prv::ui::menuHook();
+                juce::StringArray asked; juce::String title; std::function<void (int)> answer;
+                prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };
+                lane.seqOps().select (0, 0); lane.keyPressed (K ('c', cmd, 0));                     // block 0: 64 lines
+                r.proc->withLock ([&] { song.blocks[0].at (40, 1).note = 50; song.blocks[0].at (63, 0).cmd = 12; });
+                lane.keyPressed (K ('c', cmd, 0));
+                lane.seqOps().select (4, 4); lane.keyPressed (K ('v', cmd | shift, 0)); pump (2);   // into block 4: 24 lines
+                const bool nothingYet = song.blocks[4].lines == 24 && song.blocks[4].at (0, 0).note == 34;
+                check (asked.size() == 3 && title.contains ("24 LINES") && title.contains ("COPY 64") && asked[0].contains ("64 LINES") && asked[1].contains ("LINES 24-63 ARE LEFT OUT") && asked[1].contains (juce::String (prv::blockLinesUsedFrom (song.blocks[0], 24)) + " OF THEM HOLD") && prv::blockLinesUsedFrom (song.blocks[0], 24) >= 2 && nothingYet,
+                       "a 64-line copy into a 24-line block: it asks first, saying what keeping 24 lines leaves out (" + (asked.size() > 1 ? asked[1] : juce::String ("no question")) + ")" + sk);
+                if (answer) answer (2); pump (2);
+                check (song.blocks[4].lines == 24 && song.blocks[4].at (0, 0).note == 34, "CANCEL: nothing pasted" + sk);
+                lane.keyPressed (K ('v', cmd | shift, 0)); pump (2); if (answer) answer (0); pump (2);
+                check (song.blocks[4].lines == 64 && cellsSame (4, 0, 64) && song.blocks[4].name == "B4" && seqText() == seqBefore, "take the copy's length: block 4 is 64 lines, all of the copy, still B4, the song's positions unchanged" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (song.blocks[4].lines == 24 && song.blocks[4].at (0, 0).note == 34, "undo: block 4 is 24 lines again, its own notes back" + sk);
+                lane.keyPressed (K ('v', cmd | shift, 0)); pump (2); if (answer) answer (1); pump (2);
+                check (song.blocks[4].lines == 24 && cellsSame (4, 0, 24) && song.blocks[4].name == "B4", "keep 24 lines: the copy's first 24 lines" + sk);
+                r.proc->history.undo();
+                // a shorter copy into a longer block, keeping the length: the rest is left empty
+                lane.seqOps().select (4, 4); lane.keyPressed (K ('c', cmd, 0));
+                lane.seqOps().select (2, 2); lane.keyPressed (K ('v', cmd | shift, 0)); pump (2);
+                const bool q2 = asked.size() == 3 && asked[1].contains ("THE REST IS LEFT EMPTY");
+                if (answer) answer (1); pump (2);
+                bool restEmpty = true; for (int l = 24; l < 64; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) restEmpty = restEmpty && song.blocks[2].at (l, t).note == 0 && song.blocks[2].at (l, t).cmd == 0;
+                check (q2 && song.blocks[2].lines == 64 && cellsSame (2, 4, 24) && restEmpty, "a 24-line copy into a 64-line block, keeping 64: the copy, then empty lines" + sk);
+                r.proc->history.undo();
+                // the same from the pattern (Cmd+Shift+C, Cmd+Shift+V) and the Block Menu; nothing copied: says so, changes nothing
+                st.block = 1; ed.refreshAll(); ed.pattern.keyPressed (K ('c', cmd | shift, 0));
+                st.block = 5; ed.refreshAll(); ed.pattern.keyPressed (K ('v', cmd | shift, 0)); pump (2);
+                check (cellsSame (5, 1, 64) && song.blocks[5].name == "B5" && seqText() == seqBefore, "in the pattern, Cmd+Shift+C on block 1 then Cmd+Shift+V on block 5: the same PASTE TO BLOCK" + sk);
+                r.proc->history.undo(); ed.refreshAll();
+                st.blockClip.reset();
+                juce::String said; auto wasDone = lane.seqOps().onDone; lane.seqOps().onDone = [&] (const juce::String& m) { said = m; };
+                lane.seqOps().select (2, 2); lane.seqOps().pasteToBlock();
+                lane.seqOps().onDone = wasDone;
+                check (said.contains ("NOTHING TO PASTE") && song.blocks[2].at (0, 0).note == 32, "nothing copied: it says so and changes nothing" + sk);
+                prv::ui::menuHook() = saved;
+                reset(); ed.setLane (true); pump (5);
+                click (head (3)); lane.keyPressed (K ('c', cmd, 0)); lane.seqOps().select (7, 7); lane.keyPressed (K ('v', cmd, 0)); pump (2);
+                lane.seqOps().select (0, 0); lane.keyPressed (K ('d', cmd, 0)); pump (2);   // (two undo steps, for the check below)
+            }
             // undo, twice: the song as it was (and redo brings them back)
             r.proc->history.undo(); r.proc->history.undo(); ed.refreshAll(); pump (2);
             check (seqText() == "0 1 2 3 4 5 1 2" && secText() == "0:INTRO 2:VERSE 5:CHORUS" && (int) song.blocks.size() == blocksBefore, "undo twice: the song, its sections and its blocks as they were (" + seqText() + ")" + sk);
             r.proc->history.redo(); ed.refreshAll(); pump (2);
-            check (seqText() == "0 1 2 3 4 5 1 2 2 3 4", "redo: the paste is back" + sk);
+            check (seqText() == "0 1 2 3 4 5 1 2 2 3 4", "redo: the paste is back (" + seqText() + ")" + sk);
             r.proc->history.undo(); ed.refreshAll(); pump (2);
             // duplicate, cut
             click (head (5)); lane.keyPressed (K ('d', cmd, 0)); pump (2);
@@ -601,7 +655,7 @@ struct Ui2Test
                 which = 2; ed.arrange.showPositionMenu (4);
                 prv::ui::menuHook() = saved;
                 bool has = true;
-                for (auto* want : { "COPY", "CUT", "PASTE (THE SAME BLOCKS AGAIN)", "PASTE TO BLOCK (COPIES OF THEIR OWN)", "DUPLICATE", "REMOVE FROM THE SONG (THE BLOCK STAYS)",
+                for (auto* want : { "COPY", "CUT", "PASTE (NEW POSITIONS, THE SAME BLOCKS)", "PASTE TO BLOCK 004 (THE COPIED BLOCK'S CONTENTS INTO THIS ONE)", "DUPLICATE", "REMOVE FROM THE SONG (THE BLOCK STAYS)",
                                     "SELECT THE WHOLE SECTION", "NEW EMPTY BLOCK AFTER THIS", "SECTION NAME...", "BLOCK NAME...", "COMBINE INTO ONE BLOCK" })
                     has = has && got[0].contains (want);
                 check (has && got[0] == got[1] && got[1] == got[2] && titles[0].contains ("1.5 BARS"), "right-click: " + juce::String (got[0].size()) + " lines, the same in all three; the title gives the block's bars (" + titles[0] + ")" + sk);
@@ -613,10 +667,102 @@ struct Ui2Test
             ed.arrange.newBtn.onClick(); pump (2);
             check (seqText() == "0 1 2 6 3 4 5 1 2" && song.blocks.size() == 7 && song.blocks[6].lines == 64 && st.seqPos == 3 && secText() == "0:INTRO 2:VERSE 6:CHORUS",
                    "SONG VIEW, NEW BLOCK: a new empty block played after position 2 (" + seqText() + " | " + secText() + ")" + sk);
-            ed.arrange.select (0, 1); ed.arrange.keyPressed (K ('c', cmd, 0)); ed.arrange.keyPressed (K ('v', cmd | shift, 0)); pump (2);
-            check (song.sequence.size() == 11 && song.blocks.size() == 9 && song.sequence[2] == 7 && song.sequence[3] == 8, "SONG VIEW, Cmd+Shift+V: PASTE TO BLOCK (" + seqText() + ")" + sk);
+            ed.arrange.select (1, 1); ed.arrange.keyPressed (K ('c', cmd, 0)); ed.arrange.select (2, 2); ed.arrange.pasteBlockBtn.onClick(); pump (2);
+            check (song.sequence.size() == 9 && song.blocks.size() == 7 && song.blocks[2].at (0, 0).note == 31 && song.blocks[2].name == "B2", "SONG VIEW, PASTE TO BLOCK: block 2 holds block 1's contents, still B2; nothing added (" + seqText() + ")" + sk);
             check (ed.arrange.newBtn.isVisible() && ed.arrange.pasteBlockBtn.isVisible() && ed.arrange.pasteBlockBtn.getWidth() > 40 && ed.arrange.getLocalBounds().contains (ed.arrange.pasteBlockBtn.getBounds()), "SONG VIEW has NEW BLOCK and PASTE TO BLOCK keys" + sk);
             ed.setView (V::Pattern); pump (2);
+        }
+    }
+
+    // ---- Beta 3: PF-004 (full / half / quarter / eighth views, page navigation, scrollbar), PF-005 (page looping)
+    static void pagedViews()
+    {
+        line ("P1. BLOCK VIEWS AND PAGE LOOPING (PF-004, PF-005)");
+        using K = juce::KeyPress;
+        for (int skin : { 0, 21, 22 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& pat = ed.pattern; auto& pl = r.proc->player;
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            auto setLines = [&] (int n) { r.proc->withLock ([&] { song.blocks[0].lines = n; }); st.block = 0; st.line = 0; st.view = PaulaProcessor::EditorState::View::Pattern; ed.refreshAll(); ed.resized(); pump (5); };
+            setLines (64);
+            const float usualPx = pat.fontPx(), usualRow = pat.rowH(); bool fullFits = true;
+            check (pat.blockView() == 0 && ! pat.pagedView() && ed.blockPanel.getPageViewButton().isVisible() && ed.blockPanel.getPageViewButton().getButtonText() == "SCROLL"
+                   && ed.blockPanel.getLocalBounds().contains (ed.blockPanel.getPageViewButton().getBounds()) && ! ed.blockPanel.getPageViewButton().getBounds().intersects (ed.blockPanel.getGridButton().getBounds()),
+                   "a new set-up: the usual scrolling view; the VIEW key is in the Block panel's title bar, clear of GRID" + sk);
+            // every view of a 64-line block: the page's lines all on screen, the rows filling the area, the text no larger than usual
+            for (auto& [d, want] : { std::pair<int, int> { 1, 64 }, { 2, 32 }, { 4, 16 }, { 8, 8 } })
+            {
+                pat.setBlockView (d); ed.refreshAll(); pump (3); pat.updateView (false);
+                const float used = (float) pat.pageLines() * pat.rowH(), area = pat.rowsArea();
+                const bool fits = pat.pagedView() && pat.pageLines() == want && pat.pageCount() == d && used <= area + 0.5f;
+                const bool fills = used >= area * 0.97f || pat.rowH() >= pat.fontPx() * 27.0f || (skin >= 21 && pat.rowH() >= prv::ui::modern::live().s (22.4f) * 2.49f);
+                const float minPx = skin >= 21 ? prv::ui::modern::live().s (1.0f) : 1.0f;
+                const juce::String what = "VIEW " + prv::ui::PatternEditor::blockViewName (d) + ": " + juce::String (want) + " lines to a page; rows " + juce::String (pat.rowH(), 1) + " px (" + juce::String (used, 0) + " of " + juce::String (area, 0) + "), text " + juce::String (pat.fontPx(), 2) + " (usual " + juce::String (usualPx, 2) + ")";
+                if (! pat.pagedView())
+                {
+                    // (too many lines for this window at the smallest text that can be read: it must scroll, the text at its smallest)
+                    juce::ignoreUnused (minPx);
+                    check (pat.pageLines() == want && pat.fontPx() == usualPx && pat.rowH() == usualRow && (float) want * pat.rowH() > area, what + " - DOESN'T FIT THIS WINDOW AT A SIZE THAT CAN BE READ: the usual size, scrolling, " + juce::String (pat.fullRows()) + " lines shown" + sk);
+                    fullFits = fullFits && d != 1;
+                }
+                else check (fits && fills && pat.fontPx() <= usualPx * 2.0f + 0.001f && pat.fontPx() >= std::min (minPx, usualPx) - 0.001f, what + sk);
+                check (ed.blockPanel.getPageViewButton().getButtonText() == "VIEW " + prv::ui::PatternEditor::blockViewName (d), "the VIEW key reads " + ed.blockPanel.getPageViewButton().getButtonText() + sk);
+            }
+            // pages: the view holds whole pages; the cursor crossing a page's end turns it; Page Down / Up; round the block
+            pat.setBlockView (4); st.line = 0; ed.refreshAll(); pump (2); pat.updateView (false);
+            st.line = 15; ed.refreshAll(); const float t0 = pat.getViewTop();
+            pat.keyPressed (K (K::downKey)); pump (2); pat.updateView (false);
+            check (t0 == 0.0f && st.line == 16 && pat.getViewTop() == 16.0f, "1/4: line 15 is on page 1; one line down, page 2 (view from line " + juce::String (pat.getViewTop(), 0) + ")" + sk);
+            st.line = 21; ed.refreshAll();
+            pat.keyPressed (K (K::pageDownKey)); pump (2); pat.updateView (false); const int l1 = st.line; const float v1 = pat.getViewTop();
+            pat.keyPressed (K (K::pageDownKey)); pat.keyPressed (K (K::pageDownKey)); pump (2); pat.updateView (false); const int l2 = st.line;
+            pat.keyPressed (K (K::pageUpKey)); pump (2); pat.updateView (false);
+            check (l1 == 37 && v1 == 32.0f && l2 == 5 && st.line == 53 && pat.getViewTop() == 48.0f, "Page Down: the same place on the next page (21 > 37), round to the first (5); Page Up back to the last (53)" + sk);
+            pat.viewDownBtn.onClick(); pump (2); pat.updateView (false);
+            check (st.line == 5 && pat.getViewTop() == 0.0f, "the down arrow turns the page too" + sk);
+            // the scrollbar: there when there is more block than is shown; a click on its lower part goes to that page
+            const auto sb = pat.scrollBarRect();
+            check (! sb.isEmpty() && sb.getHeight() > 50 && sb.getRight() <= (float) pat.getWidth() && sb.getY() >= pat.headerH() - 1.0f, "a scrollbar at the right of the rows (" + sb.toString() + ")" + sk);
+            {
+                const juce::Point<float> at (sb.getCentreX(), sb.getY() + sb.getHeight() * 0.62f);
+                pat.mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &pat, &pat, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false));
+                pat.mouseUp (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys(), 0, 0, 0, 0, 0, &pat, &pat, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false));
+                pump (2); pat.updateView (false);
+                check (pat.pageOf (st.line) == 2 && pat.getViewTop() == 32.0f, "a click 62 % down the scrollbar: page 3 (line " + juce::String (st.line) + ")" + sk);
+            }
+            pat.setBlockView (1); pump (2); pat.updateView (false);
+            check (pat.scrollBarRect().isEmpty() == fullFits, fullFits ? "FULL: nothing more to scroll to, no scrollbar" + sk : "FULL doesn't fit this window: it scrolls, with the scrollbar" + sk);
+            // a block that isn't a whole number of pages; one too long to show whole at a size that can be read
+            setLines (24); pat.setBlockView (8); pump (2); pat.updateView (false);
+            check (pat.pageLines() == 3 && pat.pageCount() == 8 && pat.pagedView(), "24 lines in eighths: 3 lines to a page" + sk);
+            setLines (20); pat.setBlockView (8); pump (2); pat.updateView (false);
+            st.line = 19; ed.refreshAll(); pump (2); pat.updateView (false);
+            check (pat.pageLines() == 3 && pat.pageCount() == 7 && pat.pageOf (19) == 6 && pat.getViewTop() == 18.0f, "20 lines in eighths: 7 pages of 3 lines, the last one short" + sk);
+            setLines (256); pat.setBlockView (1); pump (2); pat.updateView (false);
+            st.line = 200; ed.refreshAll(); pump (2); pat.updateView (false);
+            check (! pat.pagedView() && pat.fullRows() < 256 && (float) st.line >= pat.getViewTop() && (float) st.line < pat.getViewTop() + (float) pat.fullRows() && ! pat.scrollBarRect().isEmpty(),
+                   "256 lines, FULL: can't be shown whole at a size that can be read - it scrolls (" + juce::String (pat.fullRows()) + " lines shown, the cursor among them), with the scrollbar" + sk);
+            // PF-005: LOOP PAGE - block play stays on the page shown; another page picked, the loop goes with it
+            setLines (64); pat.setBlockView (4); st.line = 20; st.follow = true; ed.refreshAll(); pump (2); pat.updateView (false);
+            st.loopOn = false; st.loopBlock = -1; st.pageLoop = false;
+            pat.setLoopOn (true); pump (2); pat.updateView (false);
+            check (st.pageLoop && st.loopOn && st.loopBlock == 0 && st.loopFrom == 16 && st.loopTo == 31, "LOOP with nothing marked, in a paged view: the page shown loops (lines " + juce::String (st.loopFrom) + "-" + juce::String (st.loopTo) + ")" + sk);
+            pl.stop(); r.proc->withLock ([&] { pl.playBlock (0, 16); });
+            int lo = 999, hi = -1; bool wrapped = false; int last = -1;
+            for (int i = 0; i < 400; ++i) { r.play (1); const int ln = pl.playPos().line; lo = std::min (lo, ln); hi = std::max (hi, ln); if (last >= 0 && ln < last) wrapped = true; last = ln; }
+            check (lo >= 16 && hi <= 31 && wrapped, "block play: the play line stays on lines 16-31 and comes round (" + juce::String (lo) + "-" + juce::String (hi) + ")" + sk);
+            pat.gotoPage (3); pump (2); pat.updateView (false);
+            check (st.loopFrom == 48 && st.loopTo == 63 && st.loopOn, "page 4 picked while it plays: the loop is lines 48-63" + sk);
+            lo = 999; hi = -1; int settled = 0;
+            for (int i = 0; i < 700; ++i) { r.play (1); const int ln = pl.playPos().line; if (ln >= 48) ++settled; if (settled > 40) { lo = std::min (lo, ln); hi = std::max (hi, ln); } }
+            check (settled > 40 && lo >= 48 && hi <= 63, "... and the play line gets there and stays (" + juce::String (lo) + "-" + juce::String (hi) + ")" + sk);
+            pl.stop();
+            pat.setLoopOn (false); pump (2); pat.updateView (false);
+            check (! st.pageLoop && ! st.loopOn, "LOOP off: the page loop is off" + sk);
+            // back to SCROLL: the pattern is as it was
+            pat.setBlockView (0); st.follow = false; ed.refreshAll(); pump (2); pat.updateView (false);
+            check (pat.fontPx() == usualPx && pat.rowH() == usualRow && ! pat.pagedView(), "VIEW SCROLL: the usual text and row size again" + sk);
         }
     }
 
@@ -742,6 +888,7 @@ int main (int argc, char** argv)
     Ui2Test::dialogKeys();
     Ui2Test::sequencer();
     Ui2Test::arranger();
+    Ui2Test::pagedViews();
     Ui2Test::editorTips();
     Ui2Test::performance();
     Ui2Test::audioThread();

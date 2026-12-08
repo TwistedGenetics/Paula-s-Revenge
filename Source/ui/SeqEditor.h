@@ -37,7 +37,7 @@ public:
     void setBlock (int block);
     // (Beta 3)
     void selectSection (int pos);   // PF-001: every position of the section `pos` is in
-    void pasteToBlock();            // PF-014: the copied positions pasted as copies of their blocks (their own, to change freely)
+    void pasteToBlock();            // PF-014: the copied block's contents into the selected position's block (see pasteClipToBlock)
     void insertNewBlock();          // PF-006: a new empty block (as long as this one), played by a new position after this one
     bool canPaste() const { return ! proc.editorState.seqClip.empty(); }
     // (PG-005) the right-click menu for song position `pos`, the same wherever the song is shown (the ARRANGER, the SONG
@@ -52,7 +52,13 @@ private:
     // the lock as one undo step
     bool edit (std::function<bool (std::vector<int>&, std::vector<SongSection>&)> fn, const juce::String& status);
     SeqClip clipboard() const;
+    void snapshotBlock (int pos, int positionsCopied);
     void done (const juce::String& s) { if (onDone) onDone (s); }
     static juce::String positions (int n) { return juce::String (n) + (n == 1 ? " POSITION" : " POSITIONS"); }
 };
+// PASTE TO BLOCK (PF-014): the copied block's contents into block `dest`. `dest` keeps its number, its name and every
+// song position that plays it; no block or position is made. One undo step. When the two are of different lengths it
+// asks first (take the copy's length, or keep this one's - saying what that leaves out); nothing is cut without being said.
+// `done` gets the status line (also when nothing was pasted).
+void pasteClipToBlock (PaulaProcessor&, int dest, std::function<void (const juce::String&)> done);
 } // namespace prv::ui

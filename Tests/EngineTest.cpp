@@ -3823,33 +3823,54 @@ static void testPositionRuns()
         CHECK (label (seq, secs)[2].second == "CHORUS" && label (seq, secs)[5].second == "VERSE");
         CHECK (movePositions (seq, secs, 5, 7, 2) == 2 && label (seq, secs) == label (seq0, secs0));
     }
-    // PASTE TO BLOCK: copies of the blocks, the clip pointed at them; shared stays shared; the originals are untouched
+    // PASTE TO BLOCK (as corrected): the copied block's contents into an existing block, which keeps its name
     {
-        Song s;
-        s.blocks.resize (4);
-        for (int b = 0; b < 4; ++b) { s.blocks[(size_t) b].lines = 16 + b; s.blocks[(size_t) b].at (0, 0).note = (uint8_t) (20 + b); s.blocks[(size_t) b].name = "B" + std::to_string (b); }
-        s.sequence = { 0, 1, 2, 1, 3 };
-        const auto before = s.blocks;
-        auto clip = copyPositions (s.sequence, s.sections, 1, 3);   // 1, 2, 1
-        CHECK (copyClipBlocks (s, clip) == 2);
-        CHECK (s.blocks.size() == 6 && s.sequence == (std::vector<int> { 0, 1, 2, 1, 3 }));
-        CHECK (clip.blocks.size() == 3 && clip.blocks[0] == clip.blocks[2] && clip.blocks[0] != clip.blocks[1] && clip.blocks[0] >= 4 && clip.blocks[1] >= 4);
-        CHECK (s.blocks[(size_t) clip.blocks[0]].at (0, 0).note == 21 && s.blocks[(size_t) clip.blocks[0]].lines == 17 && s.blocks[(size_t) clip.blocks[0]].name == "B1");
-        CHECK (s.blocks[(size_t) clip.blocks[1]].at (0, 0).note == 22);
-        for (int b = 0; b < 4; ++b) CHECK (s.blocks[(size_t) b].at (0, 0).note == before[(size_t) b].at (0, 0).note && s.blocks[(size_t) b].lines == before[(size_t) b].lines);
-        // changing a copy leaves the original alone
-        s.blocks[(size_t) clip.blocks[0]].at (0, 0).note = 60;
-        CHECK (s.blocks[1].at (0, 0).note == 21);
-        // an empty block is copied to a block of its own too (two empties don't land on one)
-        Song e; e.blocks.resize (2); e.sequence = { 0, 1 };
-        auto ec = copyPositions (e.sequence, e.sections, 0, 1);
-        CHECK (copyClipBlocks (e, ec) == 2 && ec.blocks[0] != ec.blocks[1] && e.blocks.size() == 4);
-        // no room: nothing changes
-        Song f; f.blocks.resize ((size_t) kMaxBlocks); f.sequence.clear();
-        for (int b = 0; b < kMaxBlocks; ++b) { f.blocks[(size_t) b].at (0, 0).note = 30; f.sequence.push_back (b); }
-        auto fc = copyPositions (f.sequence, f.sections, 0, 1);
-        const auto fcBefore = fc.blocks;
-        CHECK (copyClipBlocks (f, fc) == -1 && f.blocks.size() == (size_t) kMaxBlocks && fc.blocks == fcBefore);
+        auto fill = [] (Block& b, int lines, int tracks, int seed)
+        {
+            b.clear(); b.lines = lines;
+            for (int l = 0; l < lines; ++l) for (int t = 0; t < tracks; ++t)
+            { auto& c = b.at (l, t); c.note = (uint8_t) (1 + (l * 7 + t * 3 + seed) % 90); c.instr = (uint8_t) (1 + (l + t + seed) % 60); c.cmd = 12; c.param = (uint8_t) ((l * 5 + seed) & 63); c.cmd2 = 10; c.param2 = (uint8_t) (t + seed); }
+        };
+        auto same = [] (const Block& a, const Block& b, int lines)
+        {
+            for (int l = 0; l < lines; ++l) for (int t = 0; t < kMaxTracks; ++t)
+            { const auto& x = a.at (l, t); const auto& y = b.at (l, t); if (x.note != y.note || x.instr != y.instr || x.cmd != y.cmd || x.param != y.param || x.cmd2 != y.cmd2 || x.param2 != y.param2) return false; }
+            return true;
+        };
+        auto emptyFrom = [] (const Block& b, int from) { for (int l = from; l < kMaxLines; ++l) for (int t = 0; t < kMaxTracks; ++t) { const auto& c = b.at (l, t); if (c.note || c.instr || c.cmd || c.param || c.cmd2 || c.param2) return false; } return true; };
+        Block src, dst;
+        fill (src, 32, 8, 1); src.name = "SOURCE";
+        AutoLane lane; lane.target = 0; lane.param = 1; lane.points.push_back ({ 4.0f, 0.2f }); lane.points.push_back ({ 20.0f, 0.9f }); src.lanes.push_back (lane);
+        // the same length: every cell (note, instrument, both effect columns), the automation; the name stays
+        fill (dst, 32, 8, 9); dst.name = "DEST";
+        pasteBlockContents (dst, src, true);
+        CHECK (dst.name == "DEST" && dst.lines == 32 && same (dst, src, 32) && dst.lanes.size() == 1 && dst.lanes[0].points.size() == 2);
+        // a longer destination, taking the copy's length: 32 lines, nothing of the old block left behind
+        fill (dst, 64, 8, 9); dst.name = "DEST";
+        pasteBlockContents (dst, src, true);
+        CHECK (dst.lines == 32 && same (dst, src, 32) && emptyFrom (dst, 32) && dst.name == "DEST");
+        // ... keeping its own length: the copy, then empty lines
+        fill (dst, 64, 8, 9);
+        pasteBlockContents (dst, src, false);
+        CHECK (dst.lines == 64 && same (dst, src, 32) && emptyFrom (dst, 32));
+        // a shorter destination keeping its length: the first lines of the copy, and what is left out can be counted first
+        fill (dst, 16, 8, 9);
+        CHECK (blockLinesUsedFrom (src, 16) == 16 && blockLinesUsedFrom (src, 32) == 0 && blockLinesUsedFrom (src, 0) == 32);
+        pasteBlockContents (dst, src, false);
+        CHECK (dst.lines == 16 && same (dst, src, 16) && emptyFrom (dst, 16) && dst.lanes[0].points.size() == 1);
+        // ... taking the copy's length: all of it
+        fill (dst, 16, 8, 9);
+        pasteBlockContents (dst, src, true);
+        CHECK (dst.lines == 32 && same (dst, src, 32));
+        // tracks: every track's cells come across, used or not shown; the count of tracks used is known
+        Block wide; fill (wide, 8, 12, 3);
+        CHECK (blockTracksUsed (wide) == 12 && blockTracksUsed (src) == 8 && blockTracksUsed (Block {}) == 0);
+        fill (dst, 8, 4, 9);
+        pasteBlockContents (dst, wide, true);
+        CHECK (same (dst, wide, 8) && dst.at (3, 11).note == wide.at (3, 11).note && blockTracksUsed (dst) == 12);
+        // the source is not changed
+        Block ref; fill (ref, 32, 8, 1);
+        CHECK (same (src, ref, 32) && src.name == "SOURCE" && src.lines == 32);
     }
     // PG-001: bars
     CHECK (blockBarsText (64) == "4 BARS" && blockBarsText (16) == "1 BAR" && blockBarsText (24) == "1.5 BARS" && blockBarsText (20) == "1.25 BARS");

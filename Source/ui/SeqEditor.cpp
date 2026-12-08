@@ -50,6 +50,15 @@ bool SeqEditor::edit (std::function<bool (std::vector<int>&, std::vector<SongSec
     return true;
 }
 
+// (PF-014) the block the first copied position plays, as it is now: what PASTE TO BLOCK pastes
+void SeqEditor::snapshotBlock (int pos, int positionsCopied)
+{
+    auto& st = proc.editorState;
+    const int b = proc.song.safeBlock (proc.song.sequence[(size_t) juce::jlimit (0, (int) proc.song.sequence.size() - 1, pos)]);
+    st.blockClip = std::make_shared<Block> (proc.song.blocks[(size_t) b]);
+    st.blockClipFrom = b; st.blockClipPositions = positionsCopied;
+}
+
 SeqClip SeqEditor::clipboard() const
 {
     SeqClip c;
@@ -66,7 +75,8 @@ void SeqEditor::copy()
     auto& st = proc.editorState;
     const auto c = copyPositions (proc.song.sequence, proc.song.sections, selStart(), selEnd());
     st.seqClip = c.blocks; st.seqClipSections = c.sections;
-    done ("COPIED " + positions ((int) st.seqClip.size()));
+    snapshotBlock (selStart(), (int) c.blocks.size());
+    done ("COPIED " + positions ((int) st.seqClip.size()) + " (AND BLOCK " + juce::String (st.blockClipFrom).paddedLeft ('0', 3) + ", FOR PASTE TO BLOCK)");
 }
 
 void SeqEditor::cut()
@@ -75,6 +85,7 @@ void SeqEditor::cut()
     if (b - a + 1 >= (int) proc.song.sequence.size()) { done ("A SONG NEEDS AT LEAST ONE POSITION"); return; }
     const auto c = copyPositions (proc.song.sequence, proc.song.sections, a, b);
     proc.editorState.seqClip = c.blocks; proc.editorState.seqClipSections = c.sections;
+    snapshotBlock (a, (int) c.blocks.size());
     edit ([&] (std::vector<int>& s, std::vector<SongSection>& x) { return removePositions (s, x, a, b); }, "CUT " + positions (b - a + 1));
     select (a, a);
     done ("CUT " + positions (b - a + 1) + " - PASTE PUTS THEM BACK AFTER THE HIGHLIGHT (THEIR BLOCKS ARE STILL IN THE SONG)");
@@ -89,28 +100,59 @@ void SeqEditor::paste()
     if (! edit ([&] (std::vector<int>& s, std::vector<SongSection>& x) { return insertPositions (s, x, at, clip, kMaxSequence); }, "PASTED " + positions (count)))
     { done ("THE SONG IS FULL (" + juce::String (kMaxSequence) + " POSITIONS)"); return; }
     select (at, at + count - 1);
-    done ("PASTED " + positions (count) + " (THE SAME BLOCKS AGAIN - PASTE TO BLOCK MAKES COPIES)");
+    done ("PASTED " + positions (count) + " (NEW POSITIONS PLAYING THE SAME BLOCKS)");
 }
 
 void SeqEditor::pasteToBlock()
 {
-    auto clip = clipboard();
-    if (clip.empty()) { done ("NOTHING TO PASTE"); return; }
-    const int at = std::min (selEnd() + 1, (int) proc.song.sequence.size());
-    const int count = (int) clip.blocks.size();
-    if ((int) proc.song.sequence.size() + count > kMaxSequence) { done ("THE SONG IS FULL (" + juce::String (kMaxSequence) + " POSITIONS)"); return; }
-    // (built on copies, off the audio thread, then swapped in whole: one undo step)
-    Song scratch;
-    scratch.blocks = proc.song.blocks;
-    scratch.sequence = proc.song.sequence;
-    const int made = copyClipBlocks (scratch, clip);
-    if (made < 0) { done ("CAN'T PASTE TO BLOCK: NO ROOM FOR THE COPIES (THE SONG HAS " + juce::String (kMaxBlocks) + " BLOCKS)"); return; }
-    auto seq = proc.song.sequence; auto secs = proc.song.sections;
-    if (! insertPositions (seq, secs, at, clip, kMaxSequence)) return;
-    proc.history.structure ("PASTE TO BLOCK");
-    proc.withLock ([&] { std::swap (proc.song.blocks, scratch.blocks); std::swap (proc.song.sequence, seq); std::swap (proc.song.sections, secs); });
-    select (at, at + count - 1);
-    done ("PASTED " + positions (count) + " AS " + juce::String (made) + (made == 1 ? " NEW BLOCK" : " NEW BLOCKS") + " - COPIES OF THEIR OWN: CHANGING THEM LEAVES THE ORIGINALS ALONE");
+    auto* self = this;
+    pasteClipToBlock (proc, proc.song.safeBlock (proc.song.sequence[(size_t) juce::jlimit (0, (int) proc.song.sequence.size() - 1, proc.editorState.seqPos)]),
+                      [self] (const juce::String& m) { self->done (m); });
+}
+
+void pasteClipToBlock (PaulaProcessor& proc, int dest, std::function<void (const juce::String&)> done)
+{
+    auto& st = proc.editorState;
+    const auto clip = st.blockClip;
+    if (clip == nullptr) { if (done) done ("NOTHING TO PASTE TO THE BLOCK: COPY A BLOCK FIRST (COPY ON ITS SONG POSITION, OR COPY BLOCK)"); return; }
+    dest = proc.song.safeBlock (dest);
+    const auto d3 = juce::String (dest).paddedLeft ('0', 3);
+    const int srcLines = clip->lines, dstLines = proc.song.blocks[(size_t) dest].lines;
+    auto apply = [&proc, clip, dest, d3, done] (bool takeLength)
+    {
+        auto& st2 = proc.editorState;
+        if (dest >= (int) proc.song.blocks.size()) return;
+        Block made = proc.song.blocks[(size_t) dest];   // (built off the audio thread, swapped in whole)
+        const int was = made.lines;
+        pasteBlockContents (made, *clip, takeLength);
+        proc.history.block (dest, "PASTE TO BLOCK");
+        proc.withLock ([&] { std::swap (proc.song.blocks[(size_t) dest], made); });
+        const auto& now = proc.song.blocks[(size_t) dest];
+        int places = 0; for (int b : proc.song.sequence) if (proc.song.safeBlock (b) == dest) ++places;
+        juce::String m = (st2.blockClipFrom >= 0 ? "BLOCK " + juce::String (st2.blockClipFrom).paddedLeft ('0', 3) + "'S CONTENTS" : juce::String ("THE COPIED BLOCK'S CONTENTS"))
+                       + " PASTED INTO BLOCK " + d3 + (now.name.empty() ? juce::String() : " \"" + juce::String (now.name) + "\"");
+        if (now.lines != was) m << " - NOW " << now.lines << " LINES (WAS " << was << ")";
+        else if (clip->lines > now.lines) m << " - ITS FIRST " << now.lines << " LINES (THE BLOCK KEEPS ITS LENGTH)";
+        m << " - ITS NAME AND ITS " << places << (places == 1 ? " PLACE" : " PLACES") << " IN THE SONG ARE AS THEY WERE";
+        if (st2.blockClipPositions > 1) m << " (" << st2.blockClipPositions << " POSITIONS WERE COPIED: THIS IS THE FIRST ONE'S BLOCK)";
+        const int used = blockTracksUsed (*clip);
+        if (used > proc.song.numTracks) m << " - THE COPY HAS NOTES ON TRACKS " << (proc.song.numTracks + 1) << "-" << used << ": KEPT, BUT THIS SONG SHOWS " << proc.song.numTracks << " TRACKS";
+        if (done) done (m);
+    };
+    if (srcLines == dstLines) { apply (true); return; }
+    // different lengths: nothing is cut or stretched without being asked
+    juce::String keep = "KEEP BLOCK " + d3 + " AT " + juce::String (dstLines) + " LINES: ";
+    if (dstLines > srcLines) keep << "THE COPY FILLS LINES 0-" << (srcLines - 1) << ", THE REST IS LEFT EMPTY";
+    else
+    {
+        const int lost = blockLinesUsedFrom (*clip, dstLines);
+        keep << "THE COPY'S LINES " << dstLines << "-" << (srcLines - 1) << " ARE LEFT OUT (" << (lost == 0 ? juce::String ("ALL EMPTY") : juce::String (lost) + (lost == 1 ? " OF THEM HOLDS" : " OF THEM HOLD") + " NOTES OR COMMANDS") << ")";
+    }
+    ui::showMenu ("PASTE TO BLOCK " + d3 + ": IT IS " + juce::String (dstLines) + " LINES, THE COPY " + juce::String (srcLines), {
+        { "MAKE BLOCK " + d3 + " " + juce::String (srcLines) + " LINES, AS COPIED (ALL OF THE COPY)", [apply] { apply (true); } },
+        { keep, [apply] { apply (false); } },
+        { "CANCEL (NOTHING PASTED)", [done] { if (done) done ("PASTE TO BLOCK: CANCELLED, NOTHING CHANGED"); } },
+    });
 }
 
 void SeqEditor::duplicate()
@@ -201,8 +243,8 @@ void SeqEditor::showMenu (int pos, std::vector<MenuItem> extra)
     std::vector<MenuItem> items {
         { "COPY",                                               [self] { self->copy(); } },
         { "CUT",                                                [self] { self->cut(); } },
-        { "PASTE (THE SAME BLOCKS AGAIN)",                      [self] { self->paste(); } },
-        { "PASTE TO BLOCK (COPIES OF THEIR OWN)",               [self] { self->pasteToBlock(); } },
+        { "PASTE (NEW POSITIONS, THE SAME BLOCKS)",              [self] { self->paste(); } },
+        { "PASTE TO BLOCK " + b3 + " (THE COPIED BLOCK'S CONTENTS INTO THIS ONE)", [self] { self->pasteToBlock(); } },
         { "DUPLICATE",                                          [self] { self->duplicate(); } },
         { many ? "REMOVE THESE FROM THE SONG (THE BLOCKS STAY)" : "REMOVE FROM THE SONG (THE BLOCK STAYS)", [self] { self->remove(); } },
         { "SELECT THE WHOLE SECTION",                           [self, pos] { self->selectSection (pos); } },

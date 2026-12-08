@@ -751,7 +751,7 @@ void SequencePanel::resized()
         editMenuBtn.onClick = [this]
         {
             popupOf (editMenuBtn, { { "CUT", [this] { cutBtn.onClick(); } }, { "COPY", [this] { copyBtn.onClick(); } },
-                                    { "PASTE", [this] { pasteBtn.onClick(); } }, { "DUPLICATE", [this] { dupBtn.onClick(); } },
+                                    { "PASTE", [this] { pasteBtn.onClick(); } }, { "PASTE TO BLOCK", [this] { ops.pasteToBlock(); } }, { "DUPLICATE", [this] { dupBtn.onClick(); } },
                                     { loopSelBtn.getToggleState() ? "LOOP SELECTION: OFF" : "LOOP SELECTION", [this] { loopSelBtn.triggerClick(); } } });
         };
         for (auto* b : { &cutBtn, &copyBtn, &pasteBtn, &dupBtn, &loopSelBtn }) b->setVisible (false);
@@ -1007,8 +1007,11 @@ BlockPanel::BlockPanel (PaulaProcessor& p, std::function<void()> c)
     doubleBtn.onClick = [this] { if (onDouble) onDouble(); };
     gridBtn.onClick = [this] { if (onGrid) onGrid(); };
     gridBtn.onRightClick = [this] { if (onGridMenu) onGridMenu(); };
+    pageViewBtn.onClick = [this] { if (onPageView) onPageView(); };
+    pageViewBtn.onRightClick = [this] { if (onPageViewMenu) onPageViewMenu(); };
+    pageViewBtn.getProperties().set ("prvTip", "How much of the block the pattern shows: SCROLL (its usual size), FULL, 1/2, 1/4 or 1/8 of the block to a page. Right-click to pick, and for LOOP PAGE");
     halveBtn.onClick = [this] { if (onHalve) onHalve(); };
-    for (auto* c2 : std::initializer_list<juce::Component*> { &doubleBtn, &halveBtn, &gridBtn, &current, &lines, &newBtn, &cloneBtn, &delBtn, &countLabel, &numDownBtn, &numUpBtn })
+    for (auto* c2 : std::initializer_list<juce::Component*> { &doubleBtn, &halveBtn, &gridBtn, &pageViewBtn, &current, &lines, &newBtn, &cloneBtn, &delBtn, &countLabel, &numDownBtn, &numUpBtn })
         addAndMakeVisible (c2);
 }
 
@@ -1023,10 +1026,10 @@ juce::Rectangle<int> BlockPanel::titleArea() const
     if (modern::appliesTo (*this))
     {
         const auto& t = modern::live();
-        return juce::Rectangle<float> (t.s (10), t.s (5), (float) gridBtn.getX() - t.s (18), t.s (30)).toNearestInt();
+        return juce::Rectangle<float> (t.s (10), t.s (5), (float) pageViewBtn.getX() - t.s (18), t.s (30)).toNearestInt();
     }
     const float px = Theme::px;
-    return juce::Rectangle<float> (px * 2, 0.0f, (float) gridBtn.getX() - px * 4, PixelFont::textHeight (px) + px * 3).toNearestInt();
+    return juce::Rectangle<float> ((float) pageViewBtn.getRight() + px, 0.0f, (float) (gridBtn.getX() - pageViewBtn.getRight()) - px * 2, PixelFont::textHeight (px) + px * 3).toNearestInt();
 }
 
 // (PG-002) a double-click on the title: the block's name, typed where it stands
@@ -1060,7 +1063,7 @@ void BlockPanel::showBlockMenu()
     showMenu ("BLOCK " + juce::String (b).paddedLeft ('0', 3), {
         { "COPY BLOCK", act ([] (BlockPanel& p) { if (p.onCopyBlock) p.onCopyBlock (false); }) },
         { "CUT BLOCK", act ([] (BlockPanel& p) { if (p.onCopyBlock) p.onCopyBlock (true); }) },
-        { "PASTE BLOCK", act ([] (BlockPanel& p) { if (p.onPasteBlock) p.onPasteBlock(); }) },
+        { "PASTE TO BLOCK (THE COPIED BLOCK'S CONTENTS INTO THIS ONE)", act ([] (BlockPanel& p) { if (p.onPasteBlock) p.onPasteBlock(); }) },
         { "CLEAR BLOCK", act ([b] (BlockPanel& p)
             {
                 p.proc.history.block (b, "CLEAR BLOCK");
@@ -1098,7 +1101,7 @@ void BlockPanel::paint (juce::Graphics& g)
     {
         const auto& t = modern::live();
         const auto tf = t.label (t.polar() ? 24 : 17.5f);
-        const float room = (float) getWidth() - t.s (150);   // (GRID is at the right of the title row)
+        const float room = (float) getWidth() - t.s (150) - t.s (136);   // (VIEW and GRID are at the right of the title row)
         const auto fits = [&] (const juce::String& s) { return juce::GlyphArrangement::getStringWidth (tf, t.caps (s)) < room; };
         if (nm.isNotEmpty() && fits ("BLOCK: " + nm + "  -  " + bars)) title = "BLOCK: " + nm + "  -  " + bars;
         else if (fits ("BLOCK  -  " + bars)) title = "BLOCK  -  " + bars;
@@ -1112,7 +1115,8 @@ void BlockPanel::paint (juce::Graphics& g)
         return;
     }
     {
-        const float room = (float) getWidth() - Theme::px * 12 - (float) gridBtn.getWidth();
+        // (the title is centred between VIEW, at the left, and GRID: what fits between them)
+        const float room = (float) getWidth() - Theme::px * 12 - 2.0f * (float) std::max (gridBtn.getWidth(), pageViewBtn.getWidth());
         const auto fits = [&] (const juce::String& s) { return PixelFont::textWidth (s, Theme::px) < room; };
         if (nm.isNotEmpty() && fits ("BLOCK: " + nm + " - " + bars)) title = "BLOCK: " + nm + " - " + bars;
         else if (fits ("BLOCK - " + bars)) title = "BLOCK - " + bars;
@@ -1132,6 +1136,8 @@ void BlockPanel::resized()
         // GRID as a dropdown in the title row
         gridBtn.getProperties().set ("prvDropdown", true);
         gridBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (112), S (6), S (112), S (28)).toNearestInt());
+        pageViewBtn.getProperties().set ("prvDropdown", true);
+        pageViewBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (112) - S (8) - S (124), S (6), S (124), S (28)).toNearestInt());
         const float rowH = std::min (S (34), (c.getHeight() - S (7)) / 2);
         auto row1 = c.removeFromTop (rowH); c.removeFromTop (S (7));
         current.modernLabelW = S (64);
@@ -1158,12 +1164,15 @@ void BlockPanel::resized()
     for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (true);
     countLabel.setVisible (true);
     gridBtn.getProperties().remove ("prvDropdown");
+    pageViewBtn.getProperties().remove ("prvDropdown");
     const float px = Theme::px;
     auto r = getLocalBounds().reduced ((int) (px * 2));
     {
         // GRID at the right end of the title bar (as SEQUENCE's SHOW ALL)
         auto titleRow = r.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2));
         gridBtn.setBounds (titleRow.removeFromRight ((int) (px * 6 * 7 + px * 4)).withTrimmedTop (-(int) px).withTrimmedBottom ((int) (px * 0.5f)));
+        // VIEW at the left end of the title bar (as ARRANGER on SEQUENCE's)
+        pageViewBtn.setBounds (titleRow.removeFromLeft ((int) (px * 6 * pageViewBtn.getButtonText().length() + px * 4)).withTrimmedTop (-(int) px).withTrimmedBottom ((int) (px * 0.5f)));
     }
     const int rowH = (int) (px * 11);
     auto row1 = r.removeFromTop (rowH);

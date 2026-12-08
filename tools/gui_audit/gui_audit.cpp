@@ -97,6 +97,16 @@ int main (int argc, char** argv)
     };
     play (200);
     shot (*ed, "01_main.png");
+    if (std::getenv ("GA_BETA3") != nullptr)
+    {
+        // (Beta 3) the ARRANGER open with a section highlighted, and the paged block views - for looking at, not for comparison
+        proc->withLock ([&] { proc->song.sections = { { 0, "INTRO" }, { 2, "VERSE" }, { 4, "DROP" } }; });
+        ed->setLane (true); st.seqAnchor = 2; st.seqPos = 3; st.seqSelCursor = 3; st.block = proc->song.safeBlock (proc->song.sequence[3]); ed->refreshAll(); pump (100);
+        shot (*ed, "b3_arranger.png");
+        ed->setLane (false);
+        for (int d : { 1, 2, 4, 8 }) { st.blockView = d; st.line = 19; ed->refreshAll(); ed->resized(); ed->repaint(); pump (100); shot (*ed, ("b3_view_" + std::to_string (d) + ".png").c_str()); }
+        return 0;
+    }
     if (sizes)
     {
         const int dims[][2] = { { 1280, 800 }, { 1440, 940 }, { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 } };

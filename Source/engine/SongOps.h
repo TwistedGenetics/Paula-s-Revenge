@@ -69,11 +69,16 @@ bool insertPositions (std::vector<int>& sequence, std::vector<SongSection>& sect
 // Move positions from..to so that they sit before `insertBefore` (a position in the sequence as it is now; the length = to
 // the end). Returns where the run now starts, or -1 if it would land where it is.
 int movePositions (std::vector<int>& sequence, std::vector<SongSection>& sections, int from, int to, int insertBefore);
-// PASTE TO BLOCK (PF-014): the clip's blocks copied into new blocks of their own (each different block once, so positions
-// that shared a block in the clip share its copy), and `clip.blocks` changed to play the copies. The song's sequence is
-// not touched: paste the returned clip with insertPositions. Returns the number of blocks made, or -1 if the song has
-// no room for them all (nothing is changed then).
-int copyClipBlocks (Song& song, SeqClip& clip);
+// PASTE TO BLOCK (PF-014, as corrected at checkpoint 2): the contents of `src` - every cell of every track (note,
+// instrument, both effect columns, so volume commands too) and its automation - into `dst`, an existing block. `dst`
+// keeps its name; nothing else about the song changes (its number, the positions that play it). takeLength: `dst`
+// becomes as long as `src` (nothing of the copy is left out). Otherwise `dst` keeps its length: a longer copy is cut at
+// the end, a shorter one leaves the rest of `dst` empty.
+void pasteBlockContents (Block& dst, const Block& src, bool takeLength);
+// How many of the block's lines from `fromLine` on hold anything (what keeping a shorter length would leave out)
+int blockLinesUsedFrom (const Block& b, int fromLine);
+// The number of tracks the block uses: the highest track with anything on it, plus one (0 = empty)
+int blockTracksUsed (const Block& b);
 
 // (PG-001) a block's length in bars: 16 lines to the bar (4 lines a beat, 4 beats). 64 -> "4", 24 -> "1.5", 20 -> "1.25".
 double blockBars (int lines);

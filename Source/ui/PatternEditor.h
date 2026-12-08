@@ -80,6 +80,19 @@ public:
 
     // the view: the line shown at the top (fractional while following playback)
     float getViewTop() const { return viewTop; }
+    // (PF-004) the block in pages: FULL (1), HALF (2), QUARTER (4), EIGHTH (8); 0 = the usual scrolling view
+    void setBlockView (int divisions);
+    int  blockView() const { return onlyTrack >= 0 ? 0 : st.blockView; }
+    int  pageLines() const;                 // lines to a page (0: not a paged view)
+    int  pageCount() const;
+    int  pageOf (int line) const;
+    bool pagedView() const;                 // a paged view whose page fits on the screen (else it scrolls, as the usual view)
+    void gotoPage (int page);               // the cursor to the same place on that page (LOOP PAGE: the loop goes there)
+    static juce::String blockViewName (int divisions);
+    // (PF-005) LOOP PAGE: block play loops the page shown; another page picked, the loop goes with it
+    void setPageLoop (bool on);
+    juce::Rectangle<float> scrollBarRect() const;   // (PF-004) at the right of the rows: where the view is in the block
+    void paintOverChildren (juce::Graphics&) override;
     int   fullRows() const;      // whole rows that fit
 
     // actions also reachable from buttons
@@ -171,10 +184,13 @@ private:
 
     std::vector<prv::Cell> trackClip;
     int trackClipLines = 0;
-    std::unique_ptr<prv::Block> blockClip;
 
     // scrolling: line 0 sits at the top; the view moves when the cursor nears an edge
     float viewTop = 0;
+    bool scrollDragging = false;
+    void scrollBarTo (float y);
+    bool  viewFitsPage() const;
+    float viewRowTarget() const;   // (a paged view) the height a row needs for a page to fill the rows' area
     int viewLine = -1, viewBlock = -1, viewFull = -1;
     bool wantMargin = true;            // keyboard moves keep a few lines of context; clicks don't
     void updateView (bool fromTick);

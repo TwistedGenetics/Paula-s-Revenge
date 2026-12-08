@@ -190,11 +190,15 @@ private:
     PixButton numDownBtn { "NUM -" }, numUpBtn { "NUM +" };
     PixLabel  countLabel;
     PixButton gridBtn { "GRID 4" };   // (v0.92) in the title bar: the pattern's highlighted lines
+    PixButton pageViewBtn { "SCROLL" };   // (PF-004) in the title bar: how much of the block the pattern shows (FULL, 1/2, 1/4, 1/8)
     PixButton moreBtn { "MORE" };     // (UI-2, MUTATOR / POLAR) DEL, NUM -, NUM +
     juce::Rectangle<float> modernCountArea;   // (UI-2) where OF and the block count are drawn
 public:
     std::function<void()> onGrid, onGridMenu;   // GRID: click (the next), right-click (pick)
     void setGridLines (int g) { gridBtn.setButtonText ("GRID " + juce::String (g)); }
+    std::function<void()> onPageView, onPageViewMenu;   // VIEW: click (the next), right-click (pick; LOOP PAGE)
+    void setPageViewName (const juce::String& n) { const auto t = n == "SCROLL" ? n : "VIEW " + n; if (pageViewBtn.getButtonText() != t) { pageViewBtn.setButtonText (t); resized(); repaint(); } }
+    PixButton& getPageViewButton() { return pageViewBtn; }
     PixButton& getGridButton() { return gridBtn; }   // (tests)
     std::function<void (const juce::String&)> pushStructUndo;
     std::function<void()> onDouble, onHalve;

@@ -1,5 +1,6 @@
 // Paula's Revenge - audio processor (shared by the plugin and the standalone app)
 #pragma once
+#include <memory>
 
 #include <JuceHeader.h>
 #include <source_location>
@@ -186,6 +187,10 @@ public:
         juce::String sampleFolder;    // sample browser
         juce::String currentFile;     // where SAVE writes ("" = ask)
         // marked loop in the pattern (lines, inclusive); loopBlock < 0 = none
+        // (PF-004) how much of the block the pattern shows at once: 0 = as before (its usual size, scrolling), else the block
+        // in 1 / 2 / 4 / 8 pages, the rows sized to fit a page. (PF-005) pageLoop: LOOP follows the page shown.
+        int  blockView = 0;
+        bool pageLoop = false;
         bool loopOn = false;
         int  loopBlock = -1, loopFrom = 0, loopTo = 0;
         bool sectionLoop = false;     // song play loops the selected position's section
@@ -194,7 +199,12 @@ public:
         // highlighted song positions: seqAnchor .. seqPos (equal = just the one); shared clipboard
         int  seqAnchor = -1, seqSelCursor = -1;   // the range holds while seqPos == seqSelCursor
         std::vector<int> seqClip;
-        std::vector<prv::SongSection> seqClipSections;   // (PF-001) the section dividers that start inside the copied run
+        std::vector<prv::SongSection> seqClipSections;
+        // (PF-014) the copied block, for PASTE TO BLOCK: COPY BLOCK (the Block Menu, Cmd+Shift+C in the pattern), or the block
+        // of the first position copied in the SEQUENCE list / ARRANGER / SONG VIEW - whichever was copied last. A snapshot.
+        std::shared_ptr<prv::Block> blockClip;
+        int blockClipFrom = -1;        // (its number when copied: for the status line)
+        int blockClipPositions = 0;    // (copied with this many song positions; 0 = copied as a block)   // (PF-001) the section dividers that start inside the copied run
     } editorState;
 
     // MIDI notes jam the current instrument; the editor records them when in edit mode

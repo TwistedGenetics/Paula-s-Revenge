@@ -1,5 +1,6 @@
 // Paula's Revenge - the pattern (block) editor
 #include "PatternEditor.h"
+#include "SeqEditor.h"
 #include "../engine/Groove.h"
 #include "ChoiceBox.h"
 #include "MeterColours.h"
@@ -41,8 +42,8 @@ PatternEditor::PatternEditor (PaulaProcessor& p, PaulaProcessor::EditorState& st
     setOpaque (true);
     wheel.stepsPerUnit = 12.0f;
     // ▲ ● ▼: the view a page up / down (held: on and on), ● to the play line
-    viewUpBtn.onClick = [this] { scrollView (-std::max (1, fullRows() - 2)); };
-    viewDownBtn.onClick = [this] { scrollView (std::max (1, fullRows() - 2)); };
+    viewUpBtn.onClick = [this] { if (pagedView()) gotoPage (pageOf (st.line) - 1); else scrollView (-std::max (1, fullRows() - 2)); };
+    viewDownBtn.onClick = [this] { if (pagedView()) gotoPage (pageOf (st.line) + 1); else scrollView (std::max (1, fullRows() - 2)); };
     viewPlayBtn.onClick = [this] { showPlayLine(); };
     halfBtn.onClick = [this] { showOtherHalf(); };
     addTrackBtn.onClick = [this]
@@ -71,7 +72,7 @@ PatternEditor::PatternEditor (PaulaProcessor& p, PaulaProcessor::EditorState& st
 }
 
 float PatternEditor::rowsArea() const { return std::max (1.0f, (float) getHeight() - headerH() - helpHeight()); }
-int PatternEditor::fullRows() const   { return std::max (1, (int) std::floor (rowsArea() / rowH())); }
+int PatternEditor::fullRows() const   { return std::max (1, (int) std::floor (rowsArea() / rowH() + 0.01f)); }
 
 void PatternEditor::updateView (bool fromTick)
 {
@@ -100,6 +101,8 @@ void PatternEditor::updateView (bool fromTick)
         }
     }
     viewTop = juce::jlimit (0.0f, maxTop, viewTop);
+    // (PF-004) a paged view shows the page the cursor (or, following, the play line) is on - whole pages, never part of one
+    if (pagedView()) viewTop = (float) (pageOf (st.line) * pageLines());
     viewLine = st.line;
     viewBlock = blk;
     viewFull = full;
@@ -374,16 +377,177 @@ float PatternEditor::fontPx() const
         // (UI-2) JetBrains Mono at the approved 19.5 px a 1440 x 940 window, smaller only if a track would not hold it
         const auto& t = modern::live();
         const float avail = trackW() - t.s (14) - t.s (18);
-        return juce::jlimit (1.0f, t.s (2.0f), avail / (float) (PixelFont::kCellW * (st.showFx2 ? 14 : 10)));
+        float px = juce::jlimit (1.0f, t.s (2.0f), avail / (float) (PixelFont::kCellW * (st.showFx2 ? 14 : 10)));
+        if (blockView() > 0 && viewFitsPage()) px = juce::jlimit (std::min (px, t.s (1.0f)), px, viewRowTarget() / 11.2f);   // (PF-004: smaller for a page to fit, not below half size)
+        return px;
     }
     const int chars = kLineNumChars + visibleTracks() * trackChars();
     const float maxPx = onlyTrack >= 0 ? Theme::px : Theme::px * 1.5f;   // (one track: the page's own text size)
-    return PixelFont::fitPx (chars, (float) getWidth() - 8.0f - arrowsW() - halfTabMinW(), maxPx);
+    float px = PixelFont::fitPx (chars, (float) getWidth() - 8.0f - arrowsW() - halfTabMinW(), maxPx);
+    if (blockView() > 0)
+    {
+        // (a page of few lines: the text may grow to what the width holds, up to twice the usual limit)
+        if (viewFitsPage()) px = PixelFont::fitPx (chars, (float) getWidth() - 8.0f - arrowsW() - halfTabMinW(), maxPx * 2.0f);
+        // (PF-004) the text as large as lets a page fill the rows' area: the header (24 px units, the scopes 20) and each
+        // row (kCellH + 3) scale with it. In quarter-pixel steps (crisp), never under 1 (below that it can't be read:
+        // a page that still doesn't fit scrolls)
+        // (the rows may close up from kCellH + 3 to kCellH + 1 when that is what lets the page fit)
+        const float units = (float) pageLines() * (float) (PixelFont::kCellH + 1) + 24.0f + (scopesShown() ? 20.0f : 0.0f);
+        const float fit = std::floor (((float) getHeight() - helpHeight()) / units * 4.0f) / 4.0f;
+        if (fit >= std::min (px, 1.0f)) px = std::min (px, fit);   // (a page that can't fit even at the smallest: the usual size, scrolling)
+    }
+    return px;
+}
+
+// ---------------------------------------------------------------- (PF-004 / PF-005) paged views
+juce::String PatternEditor::blockViewName (int d) { return d == 1 ? "FULL" : d == 2 ? "1/2" : d == 4 ? "1/4" : d == 8 ? "1/8" : "SCROLL"; }
+
+int PatternEditor::pageLines() const
+{
+    const int d = blockView();
+    return d <= 0 ? 0 : std::max (1, (blockLines() + d - 1) / d);
+}
+int PatternEditor::pageCount() const { const int pl = pageLines(); return pl <= 0 ? 1 : (blockLines() + pl - 1) / pl; }
+int PatternEditor::pageOf (int line) const { const int pl = pageLines(); return pl <= 0 ? 0 : juce::jlimit (0, pageCount() - 1, line / pl); }
+bool PatternEditor::pagedView() const { return pageLines() > 0 && viewFitsPage() && fullRows() >= pageLines(); }
+
+// can a page be shown whole at a size that can be read? (if not, the view is the usual one, scrolling)
+bool PatternEditor::viewFitsPage() const
+{
+    if (blockView() <= 0) return false;
+    if (isModern()) return viewRowTarget() >= modern::live().s (11.2f);
+    const float units = (float) pageLines() * (float) (PixelFont::kCellH + 1) + 24.0f + (scopesShown() ? 20.0f : 0.0f);
+    return std::floor (((float) getHeight() - helpHeight()) / units * 4.0f) / 4.0f >= 1.0f;
+}
+
+float PatternEditor::viewRowTarget() const
+{
+    // (modern skins: the header doesn't scale with the text, so the rows' area is known first)
+    return std::max (1.0f, (float) getHeight() - headerH() - helpHeight()) / (float) std::max (1, pageLines());
+}
+
+void PatternEditor::setBlockView (int d)
+{
+    d = (d == 1 || d == 2 || d == 4 || d == 8) ? d : 0;
+    st.blockView = d;
+    if (d == 0 && st.pageLoop) setPageLoop (false);
+    resized();
+    if (st.pageLoop) setPageLoop (true);   // (the pages are another size: the loop is the page the cursor is on now)
+    if (onStatus)
+    {
+        if (d == 0) onStatus ("VIEW: SCROLL - THE BLOCK AT ITS USUAL SIZE, SCROLLING");
+        else if (pagedView()) onStatus ("VIEW: " + juce::String (d == 1 ? "FULL - THE WHOLE BLOCK" : d == 2 ? "HALF THE BLOCK" : d == 4 ? "A QUARTER OF THE BLOCK" : "AN EIGHTH OF THE BLOCK")
+                                        + " (" + juce::String (pageLines()) + " LINES) AT ONCE" + (pageCount() > 1 ? " - PAGE UP / PAGE DOWN, " + juce::String::charToString ((juce::juce_wchar) 3) + " " + juce::String::charToString ((juce::juce_wchar) 4) + " OR THE BAR AT THE RIGHT FOR THE OTHERS; LOOP LOOPS THE PAGE" : juce::String()));
+        else onStatus ("VIEW: " + blockViewName (d) + " - " + juce::String (pageLines()) + " LINES DON'T FIT THIS WINDOW AT A SIZE THAT CAN BE READ: IT SCROLLS (A TALLER WINDOW, OR A SMALLER PART OF THE BLOCK, FITS)");
+    }
+    changed();
+}
+
+void PatternEditor::gotoPage (int page)
+{
+    if (! pagedView()) return;
+    const int pl = pageLines(), n = pageCount();
+    page = ((page % n) + n) % n;   // (round, as the cursor goes round the block)
+    const int line = std::min (blockLines() - 1, page * pl + st.line % pl);
+    const bool following = proc.player.isPlaying() && st.follow;
+    if (st.pageLoop)
+    {
+        st.loopBlock = proc.song.safeBlock (st.block); st.loopFrom = page * pl; st.loopTo = std::min (blockLines() - 1, page * pl + pl - 1); st.loopOn = true;
+        syncLoop();
+    }
+    if (! following) st.line = line;
+    else viewTop = (float) (page * pl);
+    if (onStatus) onStatus ("PAGE " + juce::String (page + 1) + " OF " + juce::String (n) + ": LINES " + juce::String (page * pl).paddedLeft ('0', 3) + "-" + juce::String (std::min (blockLines() - 1, page * pl + pl - 1)).paddedLeft ('0', 3)
+                            + (st.pageLoop ? (following ? " - LOOPS HERE NEXT (WHEN THE PLAY LINE GETS TO THE LOOP'S END OR THE BLOCK'S)" : " - LOOPED") : ""));
+    changed();
+}
+
+void PatternEditor::setPageLoop (bool on)
+{
+    if (on && ! (pagedView() && pageCount() > 1))
+    {
+        st.pageLoop = false;
+        if (onStatus) onStatus (pagedView() ? "LOOP PAGE: THE WHOLE BLOCK IS ONE PAGE (BLOCK PLAY LOOPS IT ANYWAY)" : "LOOP PAGE: PICK A PAGED VIEW FIRST (VIEW IN THE BLOCK PANEL: 1/2, 1/4, 1/8)");
+        changed();
+        return;
+    }
+    st.pageLoop = on;
+    if (on)
+    {
+        const int pl = pageLines(), page = pageOf (st.line);
+        st.loopBlock = proc.song.safeBlock (st.block); st.loopFrom = page * pl; st.loopTo = std::min (blockLines() - 1, page * pl + pl - 1); st.loopOn = true;
+        if (onStatus) onStatus ("LOOP PAGE " + juce::String (page + 1) + " OF " + juce::String (pageCount()) + ": BLOCK PLAY LOOPS LINES " + juce::String (st.loopFrom).paddedLeft ('0', 3) + "-" + juce::String (st.loopTo).paddedLeft ('0', 3) + " - ANOTHER PAGE PICKED, THE LOOP GOES WITH IT");
+    }
+    else
+    {
+        st.loopOn = false; st.loopBlock = -1;
+        if (onStatus) onStatus ("LOOP PAGE: OFF");
+    }
+    syncLoop();
+    changed();
+}
+
+juce::Rectangle<float> PatternEditor::scrollBarRect() const
+{
+    // only when there is more of the block than is shown
+    if (onlyTrack >= 0 || blockLines() <= fullRows()) return {};
+    const float w = isModern() ? modern::live().s (6) : std::max (3.0f, std::min (6.0f, Theme::px * 2.0f));
+    return { (float) getWidth() - arrowsW() - w - 1.0f, headerH(), w, rowsArea() };
+}
+
+void PatternEditor::scrollBarTo (float y)
+{
+    const auto r = scrollBarRect();
+    if (r.isEmpty()) return;
+    const int lines = blockLines();
+    const float f = juce::jlimit (0.0f, 1.0f, (y - r.getY()) / std::max (1.0f, r.getHeight()));
+    if (pagedView()) { const int p = juce::jlimit (0, pageCount() - 1, (int) (f * (float) pageCount())); if (p != pageOf (proc.player.isPlaying() && st.follow ? (int) viewTop : st.line)) gotoPage (p); return; }
+    const int full = fullRows();
+    const int top = juce::jlimit (0, std::max (0, lines - full), (int) std::lround (f * (float) lines - (float) full * 0.5f));
+    if (proc.player.isPlaying() && st.follow) { viewTop = (float) top; repaint(); return; }
+    // stopped: the cursor goes with the view (the view follows the cursor), keeping its place on the screen
+    const int offset = juce::jlimit (0, full - 1, st.line - (int) viewTop);
+    viewTop = (float) top;
+    st.line = juce::jlimit (0, lines - 1, top + offset);
+    viewLine = st.line;
+    changed();
+}
+
+void PatternEditor::paintOverChildren (juce::Graphics& g)
+{
+    const auto r = scrollBarRect();
+    if (r.isEmpty()) return;
+    const auto& sk = Theme::skin;
+    const int lines = blockLines();
+    const float shown = pagedView() ? (float) pageLines() : (float) fullRows();
+    const float y0 = r.getY() + r.getHeight() * juce::jlimit (0.0f, 1.0f, viewTop / (float) lines);
+    const float h = std::max (r.getWidth() * 2.0f, r.getHeight() * juce::jlimit (0.0f, 1.0f, shown / (float) lines));
+    g.setColour (sk.rule.withAlpha (0.55f));
+    g.fillRect (r);
+    if (pagedView())   // (a tick between pages)
+    {
+        g.setColour (sk.bg);
+        for (int p = 1; p < pageCount(); ++p) g.fillRect (r.getX(), std::round (r.getY() + r.getHeight() * (float) (p * pageLines()) / (float) lines), r.getWidth(), 1.0f);
+    }
+    g.setColour (isModern() ? modern::live().accent : sk.text);
+    g.fillRect (juce::Rectangle<float> (r.getX(), std::min (y0, r.getBottom() - h), r.getWidth(), h));
 }
 
 float PatternEditor::helpHeight() const { return st.column >= 3 ? (isModern() ? modern::live().s (36) : Theme::px * 12) : 0.0f; }
 
-float PatternEditor::rowH() const     { return isModern() ? std::max (modern::live().s (22.4f), fontPx() * 10.5f) : fontPx() * (PixelFont::kCellH + 3); }
+float PatternEditor::rowH() const
+{
+    if (blockView() > 0 && viewFitsPage())
+    {
+        // (PF-004) automatic vertical sizing: the rows share out the area a page has - never smaller than the text needs,
+        // and not stretched past 2.5 times their usual height (a page of a few lines doesn't become a poster)
+        if (isModern()) return juce::jlimit (modern::live().s (11.2f), modern::live().s (22.4f) * 2.5f, viewRowTarget());
+        const float usual = fontPx() * (PixelFont::kCellH + 3), tight = fontPx() * (PixelFont::kCellH + 1);
+        const float area = std::max (1.0f, (float) getHeight() - (tabH() + scopeH()) - helpHeight());
+        return juce::jlimit (tight, usual * 2.5f, area / (float) std::max (1, pageLines()));
+    }
+    return isModern() ? std::max (modern::live().s (22.4f), fontPx() * 10.5f) : fontPx() * (PixelFont::kCellH + 3);
+}
 float PatternEditor::tabH() const     { return isModern() ? modern::live().s (64) : fontPx() * 24; }
 float PatternEditor::scopeH() const   { return scopesShown() ? (isModern() ? modern::live().s (52) : fontPx() * 20) : 0.0f; }
 float PatternEditor::headerH() const  { return tabH() + scopeH(); }
@@ -727,7 +891,8 @@ void PatternEditor::paint (juce::Graphics& g)
     const float area = bounds.getHeight() - hh - helpH;
     if (! (proc.player.isPlaying() && st.follow)) updateView (false);
     const int firstRow = (int) std::floor (viewTop);
-    const int visRows = (int) std::ceil (area / rh) + 1;
+    // (PF-004) a paged view draws its page and nothing of the next one
+    const int visRows = pagedView() ? pageLines() : (int) std::ceil (area / rh) + 1;
     auto rowY = [&] (int l) { return std::round (hh + ((float) l - viewTop) * rh); };
     g.saveState();
     g.reduceClipRegion (juce::Rectangle<float> (0, hh, bounds.getWidth(), area).toNearestInt());
@@ -1463,6 +1628,8 @@ void PatternEditor::changed()
 void PatternEditor::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
+    scrollDragging = false;
+    if (! e.mods.isPopupMenu() && scrollBarRect().expanded (3.0f, 0.0f).contains (e.position)) { scrollDragging = true; scrollBarTo (e.position.y); return; }   // (PF-004)
     // hit-test against the view as it's shown (the cursor may have moved since the last paint)
     if (! (proc.player.isPlaying() && st.follow)) updateView (false);
     wantMargin = false;
@@ -1620,6 +1787,7 @@ bool PatternEditor::cellAt (juce::Point<float> p, int& line, int& track, int& co
 
 void PatternEditor::mouseUp (const juce::MouseEvent&)
 {
+    if (scrollDragging) { scrollDragging = false; return; }
     edgeScroll.stop();
     if (moveDragging) { finishMove(); return; }
     if (downInGrid && ! selDragging)
@@ -1636,6 +1804,7 @@ void PatternEditor::mouseUp (const juce::MouseEvent&)
 
 void PatternEditor::mouseDrag (const juce::MouseEvent& e)
 {
+    if (scrollDragging) { scrollBarTo (e.position.y); return; }
     if (panDragTrack >= 0) { setPanFromX (panDragTrack, e.position.x); return; }
     if (moveDragging)
     {
@@ -1903,9 +2072,11 @@ void PatternEditor::resizeLoop (bool twice)
 
 void PatternEditor::setLoopOn (bool on)
 {
+    if (on && st.loopBlock < 0 && pagedView() && pageCount() > 1) { setPageLoop (true); return; }   // (PF-005) nothing marked, a paged view: the page
+    if (! on && st.pageLoop) { setPageLoop (false); return; }
     if (on && st.loopBlock < 0)
     {
-        if (onStatus) onStatus ("MARK A LOOP FIRST: DRAG OVER THE LINE NUMBERS, OR SHIFT+CLICK A LINE");
+        if (onStatus) onStatus ("MARK A LOOP FIRST: DRAG OVER THE LINE NUMBERS, OR SHIFT+CLICK A LINE (OR PICK A PAGED VIEW - VIEW IN THE BLOCK PANEL - AND LOOP LOOPS THE PAGE)");
         st.loopOn = false;
         changed();
         return;
@@ -1937,6 +2108,11 @@ void PatternEditor::mouseDoubleClick (const juce::MouseEvent& e)
 
 void PatternEditor::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
+    if (pagedView() && proc.player.isPlaying() && st.follow)
+    {
+        if (const int d = wheel (w); d != 0) gotoPage (pageOf (st.line) + (d > 0 ? 1 : -1));   // (following: the wheel turns the page)
+        return;
+    }
     if (proc.player.isPlaying() && st.follow)
     {
         // following: the wheel scrolls the view (the cursor goes on with playback)
@@ -2241,7 +2417,9 @@ void PatternEditor::pasteTrack()
 
 void PatternEditor::copyBlock (bool cut)
 {
-    blockClip = std::make_unique<Block> (proc.song.blocks[(size_t) proc.song.safeBlock (st.block)]);
+    const int b = proc.song.safeBlock (st.block);
+    st.blockClip = std::make_shared<Block> (proc.song.blocks[(size_t) b]);
+    st.blockClipFrom = b; st.blockClipPositions = 0;
     if (cut)
     {
         pushUndo (st.block, "CUT BLOCK");
@@ -2250,13 +2428,17 @@ void PatternEditor::copyBlock (bool cut)
     }
 }
 
+// (PF-014) PASTE TO BLOCK: the copied block's contents into this block, which keeps its name and its places in the song
 void PatternEditor::pasteBlock()
 {
-    if (! blockClip) return;
-    pushUndo (st.block, "PASTE BLOCK");
-    proc.withLock ([&] { proc.song.blocks[(size_t) proc.song.safeBlock (st.block)] = *blockClip; });
-    st.line = std::min (st.line, blockLines() - 1);
-    changed();
+    juce::Component::SafePointer<PatternEditor> safe (this);
+    pasteClipToBlock (proc, st.block, [safe] (const juce::String& m)
+    {
+        if (safe == nullptr) return;
+        safe->st.line = std::min (safe->st.line, safe->blockLines() - 1);
+        safe->changed();
+        if (safe->onStatus && m.isNotEmpty()) safe->onStatus (m);
+    });
 }
 
 void PatternEditor::transposeTrack (int semis)
@@ -2382,8 +2564,9 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     if (code == juce::KeyPress::leftKey)  { if (shift) moveTrack (-1); else moveColumn (-1); return true; }
     if (code == juce::KeyPress::rightKey) { if (shift) moveTrack (1);  else moveColumn (1);  return true; }
     if (code == juce::KeyPress::tabKey)   { st.column = 0; moveTrack (shift ? -1 : 1); return true; }
-    if (code == juce::KeyPress::pageUpKey)   { moveLine (-16); return true; }
-    if (code == juce::KeyPress::pageDownKey) { moveLine (16); return true; }
+    // (PF-004) a paged view: the page before / after; else 16 lines, as before
+    if (code == juce::KeyPress::pageUpKey)   { if (pagedView()) gotoPage (pageOf (st.line) - 1); else moveLine (-16); return true; }
+    if (code == juce::KeyPress::pageDownKey) { if (pagedView()) gotoPage (pageOf (st.line) + 1); else moveLine (16); return true; }
     if (code == juce::KeyPress::homeKey) { st.line = 0; changed(); return true; }
     if (code == juce::KeyPress::endKey)  { st.line = blockLines() - 1; changed(); return true; }
 

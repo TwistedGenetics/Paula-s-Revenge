@@ -242,32 +242,38 @@ int movePositions (std::vector<int>& seq, std::vector<SongSection>& secs, int fr
     return target;
 }
 
-int copyClipBlocks (Song& song, SeqClip& clip)
+void pasteBlockContents (Block& dst, const Block& src, bool takeLength)
 {
-    // (worked out on copies of the block list: nothing changes unless every copy has a place)
-    std::vector<int> from, made;
-    Song scratch;
-    scratch.blocks = song.blocks;
-    scratch.sequence = song.sequence;
-    for (int b : clip.blocks)
-    {
-        b = song.safeBlock (b);
-        if (std::find (from.begin(), from.end(), b) != from.end()) continue;
-        const int nb = nextFreeBlock (scratch);
-        if (nb < 0) return -1;
-        Block copy = song.blocks[(size_t) b];
-        if (nb == (int) scratch.blocks.size()) scratch.blocks.push_back (std::move (copy));
-        else scratch.blocks[(size_t) nb] = std::move (copy);
-        scratch.sequence.push_back (nb);   // (so the next free block is another one, even when this copy is empty)
-        from.push_back (b); made.push_back (nb);
-    }
-    song.blocks = std::move (scratch.blocks);
-    for (int& b : clip.blocks)
-    {
-        const auto it = std::find (from.begin(), from.end(), song.safeBlock (b));
-        if (it != from.end()) b = made[(size_t) (it - from.begin())];
-    }
-    return (int) made.size();
+    const int srcLines = std::max (1, std::min (kMaxLines, src.lines));
+    const int lines = takeLength ? srcLines : std::max (1, std::min (kMaxLines, dst.lines));
+    const int n = std::min (lines, srcLines);
+    for (int l = 0; l < kMaxLines; ++l)
+        if (l < n) dst.rows[(size_t) l] = src.rows[(size_t) l];
+        else dst.rows[(size_t) l].fill (Cell {});
+    dst.lines = lines;
+    dst.lanes = src.lanes;
+    for (auto& lane : dst.lanes)   // (automation past the end goes with the lines it belonged to)
+        lane.points.erase (std::remove_if (lane.points.begin(), lane.points.end(), [lines] (const AutoPoint& p) { return p.pos >= (float) lines; }), lane.points.end());
+}
+
+static bool cellUsed (const Cell& c) { return c.note != 0 || c.instr != 0 || c.cmd != 0 || c.param != 0 || c.cmd2 != 0 || c.param2 != 0; }
+
+int blockLinesUsedFrom (const Block& b, int fromLine)
+{
+    int n = 0;
+    for (int l = std::max (0, fromLine); l < std::min (b.lines, kMaxLines); ++l)
+        for (int t = 0; t < kMaxTracks; ++t)
+            if (cellUsed (b.at (l, t))) { ++n; break; }
+    return n;
+}
+
+int blockTracksUsed (const Block& b)
+{
+    int top = 0;
+    for (int l = 0; l < std::min (b.lines, kMaxLines); ++l)
+        for (int t = kMaxTracks - 1; t >= top; --t)
+            if (cellUsed (b.at (l, t))) { top = t + 1; break; }
+    return top;
 }
 
 double blockBars (int lines) { return (double) std::max (0, lines) / 16.0; }

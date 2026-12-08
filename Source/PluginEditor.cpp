@@ -268,6 +268,24 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         pattern.grabKeyboardFocus();
     };
     blockPanel.onGridMenu = [this] { chooseGrid(); };
+    // (PF-004 / PF-005) VIEW: click steps SCROLL > FULL > 1/2 > 1/4 > 1/8; right-click picks one, and LOOP PAGE
+    blockPanel.onPageView = [this]
+    {
+        const int v = pattern.blockView();
+        pattern.setBlockView (v == 0 ? 1 : v >= 8 ? 0 : v * 2);
+        pattern.grabKeyboardFocus();
+    };
+    blockPanel.onPageViewMenu = [this]
+    {
+        juce::Component::SafePointer<PaulaEditor> safe (this);
+        std::vector<prv::ui::MenuItem> items;
+        const std::pair<int, const char*> views[] = { { 0, "SCROLL: THE BLOCK AT ITS USUAL SIZE" }, { 1, "FULL: THE WHOLE BLOCK AT ONCE" }, { 2, "1/2: HALF THE BLOCK TO A PAGE" },
+                                                      { 4, "1/4: A QUARTER TO A PAGE" }, { 8, "1/8: AN EIGHTH TO A PAGE" } };
+        for (auto& [d, name] : views)
+            items.push_back ({ (pattern.blockView() == d ? "> " : "  ") + juce::String (name), [safe, d = d] { if (safe) { safe->pattern.setBlockView (d); safe->pattern.grabKeyboardFocus(); } } });
+        items.push_back ({ proc.editorState.pageLoop ? "LOOP PAGE: OFF" : "LOOP PAGE: BLOCK PLAY LOOPS THE PAGE SHOWN", [safe] { if (safe) { safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); safe->pattern.grabKeyboardFocus(); } } });
+        prv::ui::showMenu ("HOW MUCH OF THE BLOCK THE PATTERN SHOWS", std::move (items));
+    };
     blockPanel.setGridLines (prv::ui::PatternEditor::gridLines());
     panelsBtn.onClick    = [this] { showPanels = panelsBtn.getToggleState(); resized(); };
     for (auto* b : { &tempoBox, &speedBox, &octBox, &stepBox }) b->compact = true;
@@ -796,6 +814,7 @@ void PaulaEditor::refreshAll()
     stepBox.setValue (st.step);
 
     viewBtn.setToggleState (st.fourTrackView, juce::dontSendNotification);
+    blockPanel.setPageViewName (prv::ui::PatternEditor::blockViewName (pattern.blockView()));
     if (st.darkSkin != prv::ui::Theme::skinIsDark (st.skin)) st.skin = st.darkSkin ? 1 : 0;   // (something set DARK directly)
     skinBtn.setToggleState (st.skin != 0, juce::dontSendNotification);
     if (sequence.wholeBtn.getToggleState() && seqSpread != (sequence.visibleListRows() < (int) proc.song.sequence.size() || seqSpread))
@@ -2985,6 +3004,9 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ "CRT SCANLINES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setCrt (! safe->crtOn()); } });
     out.push_back ({ "TRACK SCOPES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setScopes (! safe->scopesOn()); } });
     out.push_back ({ "ARRANGER (SONG CLIPS OVER THE PATTERN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setLane (! safe->laneOn()); } });
+    for (auto& [d, name] : { std::pair<int, const char*> { 0, "BLOCK VIEW: SCROLL (USUAL SIZE)" }, { 1, "BLOCK VIEW: FULL (THE WHOLE BLOCK)" }, { 2, "BLOCK VIEW: HALF (1/2)" }, { 4, "BLOCK VIEW: QUARTER (1/4)" }, { 8, "BLOCK VIEW: EIGHTH (1/8)" } })
+        out.push_back ({ name, {}, "VIEW", [safe, d = d] { if (safe) safe->pattern.setBlockView (d); } });
+    out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });
     out.push_back ({ "SIDEBAR TABS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setSidebarTabs (! safe->sidebarTabs()); } });
     out.push_back ({ "SIDEBAR: OPEN ALL PANELS", {}, "VIEW", [safe] { if (safe) { safe->proc.editorState.sidebarTabs = false; safe->proc.editorState.sidebarFold = 0; safe->resized(); } } });
