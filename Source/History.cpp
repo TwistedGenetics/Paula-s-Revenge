@@ -58,12 +58,22 @@ History::Entry History::capture (Kind kind, int index) const
             e.bytes = e.plug->size() + 64;
             break;
         }
+        case Kind::WholeSong:
+        {
+            proc.capturePluginStates();   // (the plug-ins' settings as they are now go into the copy)
+            e.whole = std::make_shared<prv::Song> (song);
+            size_t bytes = sizeof (prv::Song) + sizeof (prv::Cell) * prv::kMaxTracks * (size_t) prv::kMaxLines * song.blocks.size();
+            for (const auto& in : song.instruments) bytes += (in.data.size() + in.dataR.size()) * sizeof (int16_t);
+            e.bytes = bytes;
+            break;
+        }
         case Kind::Settings:
         {
             auto s = std::make_shared<Settings>();
             s->name = song.name; s->numTracks = song.numTracks; s->tempo = song.tempo; s->speed = song.speed;
             s->led = song.ledFilterAtStart;
             std::copy (std::begin (song.trackPan), std::end (song.trackPan), s->trackPan);
+            s->trackNames = song.trackNames;
             s->chords = song.chords; s->chordsLegacy = song.chordsLegacy;
             std::copy (std::begin (song.cvSources), std::end (song.cvSources), s->cvSources);
             s->cvFullScale = song.cvFullScale; s->cvDelayMs = song.cvDelayMs;
@@ -104,6 +114,7 @@ void History::structure (const juce::String& label)                      { recor
 void History::instrument (int i, const juce::String& label, bool merge)  { record (Kind::Instrument, i, label, merge); }
 void History::settings (const juce::String& label, bool merge)           { record (Kind::Settings, 0, label, merge); }
 void History::mixer (const juce::String& label, bool merge)              { record (Kind::Mixer, 0, label, merge); }
+void History::wholeSong (const juce::String& label)                      { record (Kind::WholeSong, 0, label, false); }
 
 void History::pluginState (bool fx, int index, std::vector<uint8_t> before, const juce::String& label)
 {
@@ -189,6 +200,16 @@ void History::apply (Entry& e)
             proc.withLock ([&] { std::swap (song.mixer, *e.mix); });
             proc.updateMixerEffects();
             break;
+        case Kind::WholeSong:
+            if (e.whole != nullptr)
+            {
+                proc.exchangeSong (*e.whole);   // (what was there is in e.whole now, and is freed with the step)
+                st.seqPos = juce::jlimit (0, (int) song.sequence.size() - 1, e.seqPos);
+                st.block = song.safeBlock (e.blockSel);
+                st.instrument = juce::jlimit (0, prv::kMaxInstruments - 1, e.instrument);
+                proc.jamInstrument = st.instrument;
+            }
+            break;
         case Kind::Plugin:
         {
             // the plug-in takes its settings back (on the message thread, as plug-ins expect)
@@ -213,6 +234,7 @@ void History::apply (Entry& e)
                 song.numTracks = juce::jlimit (1, prv::kMaxTracks, s.numTracks);
                 song.ledFilterAtStart = s.led;
                 std::copy (std::begin (s.trackPan), std::end (s.trackPan), song.trackPan);
+                song.trackNames = s.trackNames;
                 song.chords = s.chords; song.chordsLegacy = s.chordsLegacy;
                 std::copy (std::begin (s.cvSources), std::end (s.cvSources), song.cvSources);
                 song.cvFullScale = s.cvFullScale; song.cvDelayMs = s.cvDelayMs;
@@ -233,7 +255,7 @@ bool History::step (std::vector<Entry>& from, std::vector<Entry>& to, const char
     auto e = std::move (from.back());
     from.pop_back();
     // keep what's there now so the step can be reversed
-    auto back = capture (e.kind, e.kind == Kind::Structure || e.kind == Kind::Settings || e.kind == Kind::Mixer ? 0 : e.index);   // (Plugin: its index keeps fx + slot)
+    auto back = capture (e.kind, e.kind == Kind::Structure || e.kind == Kind::Settings || e.kind == Kind::Mixer || e.kind == Kind::WholeSong ? 0 : e.index);   // (Plugin: its index keeps fx + slot)
     back.label = e.label;
     back.state = current;
     apply (e);

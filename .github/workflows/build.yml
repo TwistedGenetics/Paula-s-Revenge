@@ -91,7 +91,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
-          APP="build/PaulasRevenge_artefacts/Release/Standalone/Paula's Revenge.app"
+          APP="build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app"
           if [ -z "$MACOS_CERT_P12" ] || [ -z "$MACOS_SIGN_IDENTITY" ]; then
             echo "No Developer ID secrets: ad-hoc signing"
             codesign --force --deep --sign - "$APP"
@@ -119,28 +119,28 @@ jobs:
 
       - name: Check the app starts
         run: |
-          APP="build/PaulasRevenge_artefacts/Release/Standalone/Paula's Revenge.app/Contents/MacOS/Paula's Revenge"
+          APP="build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app/Contents/MacOS/Twisted Tracker"
           test -x "$APP"
           file "$APP" | grep -q arm64
           file "$APP" | grep -q x86_64
           # STEMS: ONNX Runtime inside the bundle, and the app finds it
-          test -f "build/PaulasRevenge_artefacts/Release/Standalone/Paula's Revenge.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib"
+          test -f "build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib"
           otool -l "$APP" | grep -A2 LC_RPATH | grep -q "@executable_path/../Frameworks"
 
       - name: Package
         run: |
           ART="build/PaulasRevenge_artefacts/Release"
           mkdir -p dist
-          ditto "$ART/Standalone/Paula's Revenge.app" "dist/Paula's Revenge.app"
+          ditto "$ART/Standalone/Twisted Tracker.app" "dist/Twisted Tracker.app"
           cp INSTALL.txt dist/
           cp build/_deps/onnxruntime-src/LICENSE "dist/ONNX Runtime LICENSE.txt" || true
           cp docs/screenshot.png dist/ 2>/dev/null || true
-          cd dist && ditto -c -k --keepParent . ../PaulasRevenge-macOS.zip
+          cd dist && ditto -c -k --keepParent . ../TwistedTracker-macOS.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PaulasRevenge-macOS
-          path: PaulasRevenge-macOS.zip
+          name: TwistedTracker-macOS
+          path: TwistedTracker-macOS.zip
 
   windows:
     name: Windows x64 (standalone app)
@@ -241,28 +241,28 @@ jobs:
           WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          EXE="build/PaulasRevenge_artefacts/Release/Standalone/Paula's Revenge.exe"
+          EXE="build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.exe"
           if [ -z "$WINDOWS_CERT_PFX" ]; then echo "No code-signing secrets: not signed"; exit 0; fi
           echo "$WINDOWS_CERT_PFX" | base64 --decode > "$RUNNER_TEMP/cert.pfx"
-          signtool.exe sign /f "$RUNNER_TEMP/cert.pfx" /p "$WINDOWS_CERT_PASSWORD" /fd sha256 /tr http://timestamp.digicert.com /td sha256 /d "Paula's Revenge" "$EXE"
+          signtool.exe sign /f "$RUNNER_TEMP/cert.pfx" /p "$WINDOWS_CERT_PASSWORD" /fd sha256 /tr http://timestamp.digicert.com /td sha256 /d "Twisted Tracker" "$EXE"
           signtool.exe verify /pa "$EXE"
           rm -f "$RUNNER_TEMP/cert.pfx"
 
       - name: Package
         run: |
           ART="build/PaulasRevenge_artefacts/Release/Standalone"
-          test -f "$ART/Paula's Revenge.exe"
-          mkdir -p "dist/Paula's Revenge"
-          cp "$ART/Paula's Revenge.exe" "dist/Paula's Revenge/"
-          cp "$ART/onnxruntime.dll" "dist/Paula's Revenge/"   # (STEMS)
-          cp INSTALL-Windows.txt "dist/Paula's Revenge/INSTALL.txt"
-          cp build/_deps/onnxruntime-src/LICENSE "dist/Paula's Revenge/ONNX Runtime LICENSE.txt" || true
-          cd dist && 7z a -tzip ../PaulasRevenge-Windows.zip "Paula's Revenge" > /dev/null
+          test -f "$ART/Twisted Tracker.exe"
+          mkdir -p "dist/Twisted Tracker"
+          cp "$ART/Twisted Tracker.exe" "dist/Twisted Tracker/"
+          cp "$ART/onnxruntime.dll" "dist/Twisted Tracker/"   # (STEMS)
+          cp INSTALL-Windows.txt "dist/Twisted Tracker/INSTALL.txt"
+          cp build/_deps/onnxruntime-src/LICENSE "dist/Twisted Tracker/ONNX Runtime LICENSE.txt" || true
+          cd dist && 7z a -tzip ../TwistedTracker-Windows.zip "Twisted Tracker" > /dev/null
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PaulasRevenge-Windows
-          path: PaulasRevenge-Windows.zip
+          name: TwistedTracker-Windows
+          path: TwistedTracker-Windows.zip
 
   # Every green build of main becomes one downloadable Release with both
   # (repo front page -> Releases), so there's no digging in Actions.
@@ -289,12 +289,12 @@ jobs:
           cp docs/manual/Paulas-Revenge-Manual.pdf dist/Paulas-Revenge-Manual.pdf
           cp docs/manual/Paulas-Revenge-Keys.pdf dist/Paulas-Revenge-Keys.pdf
           cp docs/manual/Paulas-Revenge-Addendum.pdf dist/Paulas-Revenge-Addendum.pdf
-          gh release create "$TAG" dist/PaulasRevenge-macOS.zip dist/PaulasRevenge-Windows.zip dist/Paulas-Revenge-Manual.pdf dist/Paulas-Revenge-Addendum.pdf dist/Paulas-Revenge-Keys.pdf \
+          gh release create "$TAG" dist/TwistedTracker-macOS.zip dist/TwistedTracker-Windows.zip dist/Paulas-Revenge-Manual.pdf dist/Paulas-Revenge-Addendum.pdf dist/Paulas-Revenge-Keys.pdf \
             --target "${{ github.sha }}" \
-            --title "Paula's Revenge ${VERSION} (build ${{ github.run_number }})" \
+            --title "Twisted Tracker ${VERSION} (build ${{ github.run_number }})" \
             --latest \
             --notes "$(git log -1 --pretty=%B)
 
           Mac: unzip, then follow INSTALL.txt (app into Applications, clear quarantine).
-          Windows: unzip, run Paula's Revenge.exe (first time: More info -> Run anyway). See INSTALL.txt inside.
+          Windows: unzip, run Twisted Tracker.exe (first time: More info -> Run anyway). See INSTALL.txt inside.
           Manual: Paulas-Revenge-Manual.pdf, what's new since it: Paulas-Revenge-Addendum.pdf, every keyboard shortcut: Paulas-Revenge-Keys.pdf (below)."

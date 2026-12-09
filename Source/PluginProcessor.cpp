@@ -293,6 +293,29 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
     history.clear();
 }
 
+void PaulaProcessor::exchangeSong (prv::Song& other)
+{
+    std::vector<std::unique_ptr<prv::Effect>> oldEffects;   // (freed after the lock is released)
+    std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
+    auto changes = player.mixer().plan (other.mixer, true);
+    auto synthChanges = player.synths().plan (other, currentRate, true);
+    {
+        const juce::SpinLock::ScopedLockType sl (lock);
+        player.stop();
+        player.jamAllOff();
+        std::swap (song, other);
+        player.setSong (&song);
+        player.setLineLoop (-1, 0, 0);
+        editorState.loopOn = false; editorState.pageLoop = false;
+        editorState.loopBlock = -1;
+        player.mixer().resetExcept (changes);
+        player.mixer().clearAutomation();
+        player.resetSwitches();
+        player.mixer().apply (changes, oldEffects);
+        player.synths().apply (synthChanges, oldSynths);
+    }
+}
+
 juce::String PaulaProcessor::chordReport (const prv::Song& s) const
 {
     if (s.chordsLegacy) return "CHORDS: OLD 0XY INTERVALS - CONVERT THEM ON THE CHORDS PAGE";

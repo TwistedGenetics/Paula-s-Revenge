@@ -2259,6 +2259,19 @@ bool PaulaEditor::writeSongTo (const juce::File& file, bool checkChanged)
 void PaulaEditor::startSaving (const juce::File& file)
 {
     waitForSave();
+    // (Beta 3) a song with track names is written as file version 38, which Beta 1 and Beta 2 refuse. The first time such a
+    // save would replace a file those betas can open, that file is kept beside it, untouched, under another name.
+    newerFormatNote.clear();
+    if (proc.song.hasTrackNames())
+    {
+        newerFormatNote = " - IT HAS TRACK NAMES: THIS FILE WON'T OPEN IN BETA 1 OR BETA 2";
+        const int was = file.existsAsFile() ? prv::songFileVersion (file) : 0;
+        if (was > 0 && was < 38)
+        {
+            const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + " (before track names)", ".prv", false);
+            if (file.copyFileTo (keep)) newerFormatNote << "; THE FILE AS IT WAS IS KEPT AS " << keep.getFileName().toUpperCase();
+        }
+    }
     // the song is called what its file is called
     proc.withLock ([&] { proc.song.name = songNameFor (file).toStdString(); });
     proc.capturePluginStates();
@@ -2322,7 +2335,7 @@ void PaulaEditor::saveFinished (bool ok, const juce::File& file, uint64_t change
     proc.history.markSavedAt (changeId);
     if (proc.song.name != songNameFor (file).toStdString()) proc.withLock ([&] { proc.song.name = songNameFor (file).toStdString(); });
     const auto shared = sharedSongsFolder();
-    setStatus ("SAVED " + file.getFileName() + (shared != juce::File() && file.isAChildOf (shared) ? " IN THE SHARED FOLDER" : " IN " + file.getParentDirectory().getFullPathName()));
+    setStatus ("SAVED " + file.getFileName() + (shared != juce::File() && file.isAChildOf (shared) ? " IN THE SHARED FOLDER" : " IN " + file.getParentDirectory().getFullPathName()) + newerFormatNote);
     refreshAll();
     repaint();
 }
@@ -2624,7 +2637,7 @@ void PaulaEditor::renameSongInPlace()
     const auto box = modernUi ? mr.songBox.reduced (prv::ui::modern::live().s (6), prv::ui::modern::live().s (3)) : songNameRect.expanded (Theme::px * 12, Theme::px);
     if (box.isEmpty()) return;
     juce::Component::SafePointer<PaulaEditor> safe (this);
-    prv::ui::openInlineEdit (songNameEdit, *this, box.toNearestInt(), juce::String (proc.song.name).toUpperCase(), 24, [safe] (const juce::String& typed)
+    prv::ui::openInlineEdit (songNameEdit, *this, box.toNearestInt(), juce::String (proc.song.name), 24, [safe] (const juce::String& typed)
     {
         if (safe == nullptr) return;
         if (typed.isNotEmpty() && typed.toStdString() != safe->proc.song.name) safe->renameSong (typed);
@@ -2634,7 +2647,7 @@ void PaulaEditor::renameSongInPlace()
 
 void PaulaEditor::renameSong (const juce::String& name)
 {
-    const auto nm = juce::File::createLegalFileName (name.toUpperCase().trim()).trim().substring (0, 24);
+    const auto nm = juce::File::createLegalFileName (name.trim()).trim().substring (0, 24);
     if (nm.isEmpty()) return;
     auto& st = proc.editorState;
     const bool hasFile = juce::File::isAbsolutePath (st.currentFile) && juce::File (st.currentFile).existsAsFile();
@@ -3056,6 +3069,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ "ARRANGER (SONG CLIPS OVER THE PATTERN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setLane (! safe->laneOn()); } });
     for (auto& [d, name] : { std::pair<int, const char*> { 0, "BLOCK VIEW: SCROLL (USUAL SIZE)" }, { 1, "BLOCK VIEW: FULL (THE WHOLE BLOCK)" }, { 2, "BLOCK VIEW: HALF (1/2)" }, { 4, "BLOCK VIEW: QUARTER (1/4)" }, { 8, "BLOCK VIEW: EIGHTH (1/8)" } })
         out.push_back ({ name, {}, "VIEW", [safe, d = d] { if (safe) safe->pattern.setBlockView (d); } });
+    out.push_back ({ "PURGE UNUSED INSTRUMENTS...", {}, "INSTRUMENT", [safe] { if (safe) safe->instruments.purgeUnusedInstruments(); } });
     out.push_back ({ "PURGE UNUSED BLOCKS...", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.purgeUnusedBlocks(); } });
     out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });

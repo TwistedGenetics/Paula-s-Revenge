@@ -1,5 +1,7 @@
 // Paula's Revenge - song structure operations
 #include "SongOps.h"
+#include "BuiltinSynths.h"
+#include <cmath>
 #include <cstdio>
 #include <algorithm>
 
@@ -338,6 +340,171 @@ std::vector<std::string> checkBlockReferences (const Song& song)
         for (const auto& ph : song.instruments[i].phrases)
             if (ph.block < 0 || ph.block >= n) bad.push_back ("instrument " + std::to_string (i + 1) + " has a phrase on block " + std::to_string (ph.block) + " of " + std::to_string (n));
     for (const auto& s : song.sections) if (s.pos < 0 || s.pos >= (int) song.sequence.size()) bad.push_back ("a section starts at position " + std::to_string (s.pos));
+    return bad;
+}
+
+// ---- (PF-015) purge unused instruments
+bool instrumentHoldsSomething (const Instrument& in)
+{
+    return in.hasData() || in.isPlugin() || ! in.name.empty() || in.hasPhrase() || in.rom != nullptr || in.table.used();
+}
+
+namespace
+{
+    // the instrument a target is about (-1: not an instrument's)
+    int targetInstrument (int target)
+    {
+        if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros) return (target - kInstMacroBase) / kInstMacros;
+        if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments) return target - kAutoInstrumentBase;
+        if (isInstrumentSlot (target)) return (target - kMixerSlots) / kInserts;
+        return -1;
+    }
+    int movedTarget (int target, const std::vector<int>& to)
+    {
+        const int i = targetInstrument (target);
+        if (i < 0 || to[(size_t) i] < 0) return target;
+        const int n = to[(size_t) i];
+        if (target >= kInstMacroBase) return kInstMacroBase + n * kInstMacros + (target - kInstMacroBase) % kInstMacros;
+        if (target >= kAutoInstrumentBase) return kAutoInstrumentBase + n;
+        return instrumentSlot (n, (target - kMixerSlots) % kInserts);
+    }
+    int grainSource (const Instrument& in)   // (0-based; -1: not a GRANULAR playing a sample slot)
+    {
+        if (in.pluginKey != kGrainKey) return -1;
+        const auto v = readBuiltinState (in);
+        if ((int) v.size() <= grain::SampleSlot) return -1;
+        const int s = (int) std::lround (v[(size_t) grain::SampleSlot]) - 1;
+        return s >= 0 && s < kMaxInstruments ? s : -1;
+    }
+    template <typename Fn> void eachTarget (Song& song, Fn&& fn)   // (every target the song holds, with the instrument that owns it or -1)
+    {
+        for (auto& b : song.blocks) for (auto& lane : b.lanes) fn (lane.target, -1);
+        for (auto& tr : song.mixer.trackAuto) for (auto& k : tr) fn (k.target, -1);
+        for (auto& m : song.mixer.mods.mod) for (auto& r : m.route) fn (r.target, -1);
+        for (int i = 0; i < kMixInstruments; ++i) for (auto& m : song.mixer.instMacro[i]) for (auto& r : m.route) fn (r.target, i);
+        for (int i = 0; i < kMaxInstruments; ++i) for (auto& k : song.instruments[(size_t) i].knobs) fn (k.target, i);
+    }
+}
+
+InstrumentPurgePlan planInstrumentPurge (const Song& songIn)
+{
+    auto& song = const_cast<Song&> (songIn);   // (eachTarget only reads here)
+    std::vector<bool> used ((size_t) kMaxInstruments, false);
+    auto mark = [&] (int number) { if (number >= 1 && number <= kMaxInstruments) used[(size_t) number - 1] = true; };
+    for (const auto& b : songIn.blocks)
+        for (const auto& row : b.rows)
+            for (const auto& c : row)
+            {
+                mark (c.instr);
+                if (c.cmd == kCmdTable) mark (c.param);
+                if (c.cmd2 == kCmdTable) mark (c.param2);
+            }
+    for (int i = 0; i < kMaxInstruments; ++i)
+        if (songIn.instruments[(size_t) i].layerFrom >= 0 && instrumentHoldsSomething (songIn.instruments[(size_t) i])) used[(size_t) i] = true;
+    eachTarget (song, [&] (int& target, int owner) { const int i = targetInstrument (target); if (i >= 0 && i != owner) used[(size_t) i] = true; });
+    // what a USED instrument itself names is used too - the instrument whose TABLE its own table calls, the one whose
+    // sample its GRANULAR plays - and so on down the chain. (What an unused instrument names doesn't count: it is going.)
+    for (bool more = true; more;)
+    {
+        more = false;
+        for (int i = 0; i < kMaxInstruments; ++i)
+        {
+            if (! used[(size_t) i]) continue;
+            const auto& in = songIn.instruments[(size_t) i];
+            auto chain = [&] (int number) { if (number >= 1 && number <= kMaxInstruments && ! used[(size_t) number - 1]) { used[(size_t) number - 1] = true; more = true; } };
+            for (const auto& r : in.table.rows) { if (r.cmd == kCmdTable) chain (r.param); if (r.cmd2 == kCmdTable) chain (r.param2); }
+            const int g = grainSource (in);
+            if (g >= 0) chain (g + 1);
+        }
+    }
+
+    InstrumentPurgePlan p;
+    p.newIndex.assign ((size_t) kMaxInstruments, -1);
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        if (used[(size_t) i]) { p.newIndex[(size_t) i] = p.kept; if (p.kept != i) ++p.renumbered; ++p.kept; }
+        else if (instrumentHoldsSomething (songIn.instruments[(size_t) i])) p.unused.push_back (i);
+    }
+    return p;
+}
+
+bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)
+{
+    if ((int) plan.newIndex.size() != kMaxInstruments) return false;
+    // the plan must be the one this song gives now (a reference made since would be lost otherwise)
+    const auto now = planInstrumentPurge (song);
+    if (now.newIndex != plan.newIndex || now.unused != plan.unused) return false;
+    if (plan.unused.empty() && plan.renumbered == 0) return false;
+    const auto& to = plan.newIndex;
+    auto moved = [&] (uint8_t number) -> uint8_t { return number >= 1 && number <= kMaxInstruments && to[(size_t) number - 1] >= 0 ? (uint8_t) (to[(size_t) number - 1] + 1) : number; };
+    // 1, 2: cells and $xx
+    for (auto& b : song.blocks)
+        for (auto& row : b.rows)
+            for (auto& c : row)
+            {
+                c.instr = moved (c.instr);
+                if (c.cmd == kCmdTable) c.param = moved (c.param);
+                if (c.cmd2 == kCmdTable) c.param2 = moved (c.param2);
+            }
+    // 5: GRANULAR's SAMPLE (before the instruments move: found by their old places)
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        auto& in = song.instruments[(size_t) i];
+        const int g = grainSource (in);
+        const int dest = g < 0 ? -1 : (g == i ? to[(size_t) i] : to[(size_t) g]);
+        if (g >= 0 && dest >= 0 && dest != g) { auto v = readBuiltinState (in); v[(size_t) grain::SampleSlot] = (float) (dest + 1); writeBuiltinState (in, v); }
+        for (auto& r : in.table.rows) { if (r.cmd == kCmdTable) r.param = moved (r.param); if (r.cmd2 == kCmdTable) r.param2 = moved (r.param2); }
+    }
+    // 3: targets
+    eachTarget (song, [&] (int& target, int) { target = movedTarget (target, to); });
+    // 4: the instruments, their inserts and MACROs, to their new places; the places left are empty
+    std::array<Instrument, kMaxInstruments> ins;
+    std::vector<std::array<FxSlot, kInserts>> fx ((size_t) kMixInstruments);
+    std::vector<std::array<InstMacro, kInstMacros>> mac ((size_t) kMixInstruments);
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        const int n = to[(size_t) i];
+        if (n < 0) continue;
+        ins[(size_t) n] = std::move (song.instruments[(size_t) i]);
+        if (i < kMixInstruments && n < kMixInstruments)
+        {
+            for (int k = 0; k < kInserts; ++k) fx[(size_t) n][(size_t) k] = song.mixer.inst[i][k];
+            for (int k = 0; k < kInstMacros; ++k) mac[(size_t) n][(size_t) k] = song.mixer.instMacro[i][k];
+        }
+    }
+    song.instruments = std::move (ins);
+    for (int i = 0; i < kMixInstruments; ++i)
+    {
+        for (int k = 0; k < kInserts; ++k) song.mixer.inst[i][k] = fx[(size_t) i][(size_t) k];
+        for (int k = 0; k < kInstMacros; ++k) song.mixer.instMacro[i][k] = mac[(size_t) i][(size_t) k];
+    }
+    return true;
+}
+
+std::vector<std::string> checkInstrumentReferences (const Song& songIn)
+{
+    std::vector<std::string> bad;
+    auto& song = const_cast<Song&> (songIn);
+    for (size_t b = 0; b < songIn.blocks.size() && bad.size() < 20; ++b)
+        for (const auto& row : songIn.blocks[b].rows)
+            for (const auto& c : row)
+            {
+                if (c.instr > kMaxInstruments) bad.push_back ("block " + std::to_string (b) + " has instrument number " + std::to_string ((int) c.instr));
+                if ((c.cmd == kCmdTable && c.param > kMaxInstruments) || (c.cmd2 == kCmdTable && c.param2 > kMaxInstruments)) bad.push_back ("block " + std::to_string (b) + " has a $ command past instrument 3F");
+            }
+    eachTarget (song, [&] (int& target, int owner)
+    {
+        if (target < 0) return;
+        const bool known = target < kTotalSlots || targetInstrument (target) >= 0 || (target >= kModStripBase && target < kModStripBase + kMixTracks) || (target >= kModMacroBase && target < kModMacroBase + kMods);
+        if (! known) bad.push_back ("a target of " + std::to_string (target) + " is none the song has");
+        // an instrument's own knobs and MACROs are about itself
+        if (owner >= 0 && targetInstrument (target) >= 0 && targetInstrument (target) != owner) bad.push_back ("instrument " + std::to_string (owner + 1) + " has a knob or MACRO aimed at instrument " + std::to_string (targetInstrument (target) + 1));
+    });
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        const int g = grainSource (songIn.instruments[(size_t) i]);
+        if (g >= 0 && g != i && ! songIn.instruments[(size_t) g].hasData()) bad.push_back ("instrument " + std::to_string (i + 1) + " (GRANULAR) plays the sample of instrument " + std::to_string (g + 1) + ", which has none");
+    }
     return bad;
 }
 

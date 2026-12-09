@@ -81,6 +81,10 @@ public:
     // the view: the line shown at the top (fractional while following playback)
     float getViewTop() const { return viewTop; }
     // (PF-004) the block in pages: FULL (1), HALF (2), QUARTER (4), EIGHTH (8); 0 = the usual scrolling view
+    // (Beta 3) a track's own name, typed in its header (a double-click on the name)
+    void renameTrack (int track);
+    juce::Rectangle<int> trackNameRect (int slot) const;
+    std::unique_ptr<juce::TextEditor> trackNameEdit;
     void setBlockView (int divisions);
     std::function<void()> onViewChanged;   // (the window lays out again: FULL may take the spectrum's room)
     int  blockView() const { return onlyTrack >= 0 ? 0 : st.blockView; }

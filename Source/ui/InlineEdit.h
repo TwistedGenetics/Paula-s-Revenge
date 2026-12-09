@@ -9,8 +9,28 @@ namespace prv::ui
 {
 // A text box over `area` of `parent`, holding `text` (all selected). Return, or a click anywhere else, keeps what was typed
 // (`commit`); Esc leaves the name as it was. `slot` owns the box: the component that shows the name keeps one.
-// (PG-004) What is typed is capitalised as it goes in: the app's names are capitals (its own typeface has no small letters).
-inline juce::String capitalisedName (const juce::String& typed, int maxChars) { return typed.toUpperCase().trim().substring (0, maxChars); }
+// (PG-004, as the owner defined it at checkpoint 4) Names: the first letter of each word is capitalised for you. A name you
+// type with capitals of your own - "DnB Intro", "INTRO 2" - is kept exactly as typed: that is the manual override.
+// The 21 original skins draw every name in capitals as they always have (their typeface has no small letters);
+// MUTATOR shows the name as stored; POLAR sets its labels in capitals.
+inline juce::String capitalisedName (const juce::String& typed, int maxChars)
+{
+    auto t = typed.trim().substring (0, maxChars).trimEnd();
+    if (t != t.toLowerCase()) return t;   // (capitals of the user's own: kept)
+    juce::String out; bool start = true;
+    for (auto p = t.getCharPointer(); ! p.isEmpty(); ++p)
+    {
+        const juce::juce_wchar c = *p;
+        out += start ? juce::CharacterFunctions::toUpperCase (c) : c;
+        start = juce::CharacterFunctions::isWhitespace (c) || c == '-' || c == '_' || c == '/' || c == '(';
+    }
+    return out;
+}
+// a stored name as this skin shows it
+inline juce::String shownName (const juce::String& stored)
+{
+    return Theme::skin.custom() ? modern::live().caps (stored) : stored.toUpperCase();
+}
 
 inline void openInlineEdit (std::unique_ptr<juce::TextEditor>& slot, juce::Component& parent, juce::Rectangle<int> area, const juce::String& text,
                             int maxChars, std::function<void (const juce::String&)> commit)
@@ -53,12 +73,6 @@ inline void openInlineEdit (std::unique_ptr<juce::TextEditor>& slot, juce::Compo
         juce::Component::SafePointer<juce::TextEditor> safeEd (e);
         juce::MessageManager::callAsync ([safeParent, safeEd, &slot] { if (safeParent != nullptr && safeEd != nullptr && slot.get() == safeEd.getComponent()) slot.reset(); });
         if (safeParent != nullptr) safeParent->repaint();
-    };
-    e->onTextChange = [e]
-    {
-        // capitals as they are typed (the caret stays where it is)
-        const auto t = e->getText(), up = t.toUpperCase();
-        if (t != up) { const int c = e->getCaretPosition(); e->setText (up, false); e->setCaretPosition (c); }
     };
     e->onReturnKey = [finish] { finish (true); };
     e->onEscapeKey = [finish] { finish (false); };

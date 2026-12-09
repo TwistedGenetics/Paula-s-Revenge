@@ -462,7 +462,7 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     list.getRowTag = [this] (int r)
     {
         const int i = sectionAt (proc.song.sections, r);
-        return i < 0 ? juce::String() : juce::String (proc.song.sections[(size_t) i].name).toUpperCase();
+        return i < 0 ? juce::String() : shownName (juce::String (proc.song.sections[(size_t) i].name));
     };
     list.isRowLooped = [this] (int r)
     {
@@ -472,7 +472,7 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     list.getRowName = [this] (int r)
     {
         if (r < 0 || r >= (int) proc.song.sequence.size()) return juce::String();
-        const auto nm = juce::String (proc.song.blocks[(size_t) proc.song.safeBlock (proc.song.sequence[(size_t) r])].name).toUpperCase().trim();
+        const auto nm = shownName (juce::String (proc.song.blocks[(size_t) proc.song.safeBlock (proc.song.sequence[(size_t) r])].name)).trim();
         return nm.isEmpty() ? juce::String ("BLOCK") : nm;   // (the name takes the place of the word BLOCK)
     };
     list.getRowNumber = [this] (int r)
@@ -886,7 +886,7 @@ void editSectionDialog (PaulaProcessor& proc, int pos, std::function<void (const
         if (r == 2) { if (i >= 0) secs.erase (secs.begin() + i); msg = "SECTION REMOVED"; }
         else
         {
-            auto name = w->getTextEditorContents ("name").toUpperCase().trim().substring (0, 16).toStdString();
+            auto name = capitalisedName (w->getTextEditorContents ("name"), 16).toStdString();
             if (name.empty()) name = "SECTION";
             if (i >= 0) secs[(size_t) i].name = name; else secs.push_back ({ pos, name });
             msg = "SECTION \"" + juce::String (name) + "\" STARTS AT POSITION " + juce::String (pos).paddedLeft ('0', 3);
@@ -931,7 +931,7 @@ void editBlockNameDialog (PaulaProcessor& proc, int block, std::function<void (c
 void setBlockName (PaulaProcessor& proc, int block, const juce::String& name)
 {
     block = proc.song.safeBlock (block);
-    const auto n = name.toUpperCase().trim().substring (0, 24).toStdString();
+    const auto n = capitalisedName (name, 24).toStdString();
     if (n == proc.song.blocks[(size_t) block].name) return;
     proc.history.block (block, "BLOCK NAME");
     proc.withLock ([&] { proc.song.blocks[(size_t) block].name = n; });
@@ -1108,7 +1108,7 @@ void BlockPanel::renameBlock()
 {
     const int b = proc.song.safeBlock (proc.editorState.block);
     juce::Component::SafePointer<BlockPanel> safe (this);
-    openInlineEdit (nameEdit, *this, titleArea(), juce::String (proc.song.blocks[(size_t) b].name).toUpperCase().trim(), 24, [safe, b] (const juce::String& typed)
+    openInlineEdit (nameEdit, *this, titleArea(), juce::String (proc.song.blocks[(size_t) b].name).trim(), 24, [safe, b] (const juce::String& typed)
     {
         if (safe == nullptr) return;
         const bool same = typed == juce::String (safe->proc.song.blocks[(size_t) safe->proc.song.safeBlock (b)].name);
@@ -1160,7 +1160,7 @@ void BlockPanel::paint (juce::Graphics& g)
 {
     // the title carries the block's name when it has one and it fits
     const auto& blk = proc.song.blocks[(size_t) proc.song.safeBlock (proc.editorState.block)];
-    const auto nm = juce::String (blk.name).toUpperCase().trim();
+    const auto nm = shownName (juce::String (blk.name)).trim();
     // (PG-001) and its length in bars (16 lines to the bar): after the name when both fit, else in place of it
     const auto bars = juce::String (blockBarsText (blk.lines));
     juce::String title = "BLOCK";
@@ -1711,7 +1711,7 @@ void InstrumentPanel::renameInstrument (int idx)
     auto area = nameZone (idx);
     if (! list.getBounds().contains (area.getCentre())) area = nameZone (list.selected).withY (list.getY());   // (off the list: at its top)
     juce::Component::SafePointer<InstrumentPanel> safe (this);
-    openInlineEdit (nameEdit, *this, area, juce::String (proc.song.instruments[(size_t) idx].name).toUpperCase(), 22, [safe, idx] (const juce::String& typed)
+    openInlineEdit (nameEdit, *this, area, juce::String (proc.song.instruments[(size_t) idx].name), 22, [safe, idx] (const juce::String& typed)
     {
         if (safe == nullptr) return;
         auto& proc = safe->proc;
@@ -1742,6 +1742,58 @@ void InstrumentPanel::askSaveInstrument (int r)
     }), true);
 }
 
+// (PF-015) PURGE UNUSED INSTRUMENTS: shows the instruments that hold something nothing plays, asks, then takes them out,
+// closes the numbers up from 01 and moves every reference with them (SongOps: applyInstrumentPurge). Done on a copy of the
+// song, checked, then exchanged for the song whole - so the plug-ins are made again from their saved settings, as when a
+// song is loaded - and one undo step puts the whole song back. No file on disk is touched.
+void InstrumentPanel::purgeUnusedInstruments()
+{
+    if (proc.player.isPlaying()) { status ("PURGE UNUSED INSTRUMENTS: STOP PLAYBACK FIRST (THE INSTRUMENTS ARE RENUMBERED)"); return; }
+    const auto plan = planInstrumentPurge (proc.song);
+    auto hex = [] (int i) { return juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2); };
+    if (plan.unused.empty() && plan.renumbered == 0) { status ("NO UNUSED INSTRUMENTS: ALL " + juce::String (plan.kept) + " ARE PLAYED, AND THEIR NUMBERS HAVE NO GAPS"); return; }
+    juce::String list;
+    const int shown = std::min ((int) plan.unused.size(), 10);
+    for (int k = 0; k < shown; ++k)
+    {
+        const auto& in = proc.song.instruments[(size_t) plan.unused[(size_t) k]];
+        list << (k > 0 ? ", " : "") << hex (plan.unused[(size_t) k]) << " " << (in.name.empty() ? juce::String (in.isPlugin() ? juce::String (in.pluginName) : juce::String ("(NO NAME)")) : juce::String (in.name).toUpperCase());
+    }
+    if ((int) plan.unused.size() > shown) list << " AND " << ((int) plan.unused.size() - shown) << " MORE";
+    const int n = (int) plan.unused.size();
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    const juce::String after = juce::String (plan.kept) + (plan.kept == 1 ? " INSTRUMENT STAYS" : " INSTRUMENTS STAY") + (plan.kept > 0 ? ", AS 01-" + hex (plan.kept - 1) : juce::String())
+                             + (plan.renumbered > 0 ? " (" + juce::String (plan.renumbered) + (plan.renumbered == 1 ? " CHANGES NUMBER" : " CHANGE NUMBER") + ")" : juce::String());
+    std::vector<MenuItem> items;
+    items.push_back ({ (n > 0 ? "DELETE " + juce::String (n == 1 ? "IT" : "THESE " + juce::String (n)) + " AND CLOSE UP THE NUMBERS" : juce::String ("CLOSE UP THE NUMBERS"))
+                       + " - EVERY NOTE, $ COMMAND AND AUTOMATION FOLLOWS; THE SONG PLAYS THE SAME (UNDO BRINGS IT ALL BACK)", [safe] { if (safe != nullptr) safe->applyInstrumentPurgeNow(); } });
+    items.push_back ({ "CANCEL (NOTHING DELETED)", [safe] { if (safe != nullptr) safe->status ("PURGE UNUSED INSTRUMENTS: CANCELLED, NOTHING CHANGED"); } });
+    showMenu ((n > 0 ? "NOTHING PLAYS " + juce::String (n) + (n == 1 ? " INSTRUMENT: " : " INSTRUMENTS: ") + list + ". " : juce::String ("EVERY INSTRUMENT IS PLAYED, BUT THE NUMBERS HAVE GAPS. ")) + after, std::move (items));
+}
+
+int InstrumentPanel::applyInstrumentPurgeNow()
+{
+    if (proc.player.isPlaying()) { status ("PURGE UNUSED INSTRUMENTS: STOP PLAYBACK FIRST"); return 0; }
+    auto& st = proc.editorState;
+    proc.history.wholeSong ("PURGE UNUSED INSTRUMENTS");   // (takes the plug-ins' own settings into the song, then copies it)
+    Song work = proc.song;
+    const auto plan = planInstrumentPurge (work);            // (planned again: the song as it is now)
+    const int gone = (int) plan.unused.size();
+    if (! applyInstrumentPurge (work, plan)) { proc.history.dropLast(); status ("PURGE UNUSED INSTRUMENTS: NOTHING TO DO"); return 0; }
+    auto wrong = checkInstrumentReferences (work);
+    for (const auto& w : checkBlockReferences (work)) wrong.push_back (w);
+    if (! wrong.empty()) { proc.history.dropLast(); status ("PURGE UNUSED INSTRUMENTS: NOT DONE - THE CHECK FOUND " + juce::String (wrong.front()).toUpperCase() + " (NOTHING CHANGED)"); return 0; }
+    const int cur = juce::jlimit (0, kMaxInstruments - 1, st.instrument);
+    proc.exchangeSong (work);                                 // (`work` now holds the song as it was; it goes with this function)
+    st.instrument = plan.newIndex[(size_t) cur] >= 0 ? plan.newIndex[(size_t) cur] : 0;
+    proc.jamInstrument = st.instrument;
+    changed();
+    auto hex = [] (int i) { return juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2); };
+    status ((gone > 0 ? juce::String (gone) + (gone == 1 ? " UNUSED INSTRUMENT DELETED" : " UNUSED INSTRUMENTS DELETED") : juce::String ("THE NUMBERS CLOSED UP"))
+            + " - " + juce::String (plan.kept) + " LEFT" + (plan.kept > 0 ? ", 01-" + hex (plan.kept - 1) : juce::String()) + "; EVERY NOTE AND COMMAND PLAYS THE INSTRUMENT IT DID (UNDO BRINGS IT ALL BACK)");
+    return std::max (gone, plan.renumbered > 0 ? 1 : 0);
+}
+
 // (PG-010) what MORE holds, in every skin
 std::vector<std::pair<juce::String, std::function<void()>>> InstrumentPanel::moreItems()
 {
@@ -1752,6 +1804,7 @@ std::vector<std::pair<juce::String, std::function<void()>>> InstrumentPanel::mor
         { "LOAD INSTRUMENT... (ONE YOU SAVED)", [safe, cur] { if (safe != nullptr) safe->showLoadInstrument (cur()); } },
         { "NAME... (CMD+R)", [safe] { if (safe != nullptr) safe->nameBtn.onClick(); } },
         { "CLEAR", [safe] { if (safe != nullptr) safe->clearBtn.onClick(); } },
+        { "PURGE UNUSED INSTRUMENTS...", [safe] { if (safe != nullptr) safe->purgeUnusedInstruments(); } },
         { "OPEN / LOAD: WHAT KIND? (SAMPLE, SYNTH, PLUG-IN, SAVED, MIDI, CV, RECORD)...", [safe] { if (safe != nullptr && safe->openLoadMenu) safe->openLoadMenu(); } },
     };
 }
@@ -1928,6 +1981,7 @@ void InstrumentPanel::showInstrumentMenu (int r)
         { "CLEAR", [safe] { if (safe != nullptr) safe->clearBtn.onClick(); } },
         { "RENAME... (CMD+R)", [safe] { if (safe != nullptr) safe->nameBtn.onClick(); } },
         { "SAVE INSTRUMENT...", [safe, r] { if (safe != nullptr) safe->askSaveInstrument (r); } },
+        { "PURGE UNUSED INSTRUMENTS...", [safe] { if (safe != nullptr) safe->purgeUnusedInstruments(); } },
         { "OPEN / LOAD: WHAT KIND? (SAMPLE, SYNTH, PLUG-IN, SAVED, MIDI, CV, RECORD)...", [safe, r] { if (safe != nullptr && safe->openLoadMenu) { safe->proc.editorState.instrument = r; safe->changed(); safe->openLoadMenu(); } } },
         { "LOAD INSTRUMENT...", [safe, r] { if (safe != nullptr) safe->showLoadInstrument (r); } },
         { "LOAD SAMPLE...", [safe] { if (safe != nullptr) { if (safe->openBrowser) safe->openBrowser(); else safe->loadSample(); } } },

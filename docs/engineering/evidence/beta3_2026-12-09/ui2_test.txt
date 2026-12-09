@@ -1,0 +1,549 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+A. CONTROLS (MUTATOR, 1440 x 940)
+  PASS  the modern layout is the one in use
+  PASS  all 43 window keys are modern, wired and reachable (4 in MORE at this width)
+  PASS  > SONG plays the song
+  PASS  STOP stops
+  PASS  EDIT toggles edit mode
+  PASS  BPM box sets the tempo
+  PASS  OCT box sets the octave
+  PASS  STEP box sets the step
+  PASS  TRK 6: the cursor on track 6, its page shown
+  PASS  SEP and VOL sliders set the separation and master volume
+  PASS  SEP and VOL shown (the VOL box is the retro layout's)
+  PASS  NAME and CLEAR in the instrument panel's MORE menu (their commands kept)
+  PASS  CUT / COPY / PASTE / DUPLICATE / LOOP SELECTION in the sequence's EDIT menu
+  PASS  DEL / NUM - / NUM + in the block panel's MORE menu
+  PASS  instrument list: 2 rows of 33.0 px
+  PASS  M on track 1 mutes it
+  PASS  M again unmutes it
+  PASS  S on track 2 solos it
+  PASS  S again: all tracks back
+  PASS  the page read-out under BLK shows the next page (tracks 9-)
+  PASS  the AUTO / pan bar pans
+  PASS  a click on a cell moves the cursor to it
+        (playing 1, out 0.2020)
+  PASS  the spectrum shows the playing song (bands sum 37.90)
+  PASS  L / R meters show its level
+  PASS  the pattern's VU meters show the tracks
+  PASS  CPU read-out: 3%
+  PASS  the MUTATOR / POLAR tab keeps the skin (it opens the menu)
+A. CONTROLS (POLAR, 1440 x 940)
+  PASS  the modern layout is the one in use
+  PASS  all 43 window keys are modern, wired and reachable (4 in MORE at this width)
+  PASS  > SONG plays the song
+  PASS  STOP stops
+  PASS  EDIT toggles edit mode
+  PASS  BPM box sets the tempo
+  PASS  OCT box sets the octave
+  PASS  STEP box sets the step
+  PASS  TRK 6: the cursor on track 6, its page shown
+  PASS  SEP and VOL sliders set the separation and master volume
+  PASS  SEP and VOL shown (the VOL box is the retro layout's)
+  PASS  NAME and CLEAR in the instrument panel's MORE menu (their commands kept)
+  PASS  CUT / COPY / PASTE / DUPLICATE / LOOP SELECTION in the sequence's EDIT menu
+  PASS  DEL / NUM - / NUM + in the block panel's MORE menu
+  PASS  instrument list: 2 rows of 28.5 px
+  PASS  M on track 1 mutes it
+  PASS  M again unmutes it
+  PASS  S on track 2 solos it
+  PASS  S again: all tracks back
+  PASS  the page read-out under BLK shows the next page (tracks 9-)
+  PASS  the AUTO / pan bar pans
+  PASS  a click on a cell moves the cursor to it
+        (playing 1, out 0.2020)
+  PASS  the spectrum shows the playing song (bands sum 37.90)
+  PASS  L / R meters show its level
+  PASS  the pattern's VU meters show the tracks
+  PASS  CPU read-out: 4%
+  PASS  the MUTATOR / POLAR tab keeps the skin (it opens the menu)
+B. RESIZING
+  PASS  MUTATOR 1280 x 800: 55 controls, none outside or overlapping; pattern 16 rows x 8 tracks, sequence 2, instruments 2 rows, scale 0.90
+  PASS  MUTATOR 1280 x 1024: 55 controls, none outside or overlapping; pattern 27 rows x 8 tracks, sequence 5, instruments 6 rows, scale 0.90
+  PASS  MUTATOR 1366 x 860: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 0.91
+  PASS  MUTATOR 1440 x 900: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 0.96
+  PASS  MUTATOR 1440 x 940: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 1.00
+  PASS  MUTATOR 1600 x 1000: 55 controls, none outside or overlapping; pattern 18 rows x 8 tracks, sequence 3, instruments 2 rows, scale 1.06
+  PASS  MUTATOR 1920 x 1080: 57 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 1.15
+  PASS  MUTATOR 1920 x 1200: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 1.28
+  PASS  MUTATOR 2560 x 1440: 57 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 1.53
+  PASS  MUTATOR 2560 x 1600: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 1.70
+  PASS  MUTATOR 3440 x 1440: 57 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 1.53
+  PASS  MUTATOR 3840 x 2160: 57 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 3, instruments 2 rows, scale 2.30
+  PASS  A+ / A- zoom the modern layout (44 -> 46 px keys)
+  PASS  minimum window 1280 x 800
+  PASS  POLAR   1280 x 800: 55 controls, none outside or overlapping; pattern 16 rows x 8 tracks, sequence 2, instruments 2 rows, scale 0.90
+  PASS  POLAR   1280 x 1024: 55 controls, none outside or overlapping; pattern 27 rows x 8 tracks, sequence 4, instruments 5 rows, scale 0.90
+  PASS  POLAR   1366 x 860: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 3 rows, scale 0.91
+  PASS  POLAR   1440 x 900: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 3 rows, scale 0.96
+  PASS  POLAR   1440 x 940: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 2 rows, scale 1.00
+  PASS  POLAR   1600 x 1000: 55 controls, none outside or overlapping; pattern 18 rows x 8 tracks, sequence 2, instruments 3 rows, scale 1.06
+  PASS  POLAR   1920 x 1080: 57 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 2 rows, scale 1.15
+  PASS  POLAR   1920 x 1200: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 2 rows, scale 1.28
+  PASS  POLAR   2560 x 1440: 57 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 2 rows, scale 1.53
+  PASS  POLAR   2560 x 1600: 55 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 2 rows, scale 1.70
+  PASS  POLAR   3440 x 1440: 57 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 2 rows, scale 1.53
+  PASS  POLAR   3840 x 2160: 57 controls, none outside or overlapping; pattern 19 rows x 8 tracks, sequence 2, instruments 2 rows, scale 2.30
+  PASS  A+ / A- zoom the modern layout (44 -> 46 px keys)
+  PASS  minimum window 1280 x 800
+  PASS  WORKBENCH: the retro layout, its 1000 x 640 minimum and its own controls
+C. HIGH-DPI
+  PASS  MUTATOR at 1.0x: 1440 x 940
+  PASS  MUTATOR at 1.5x: 2160 x 1410
+  PASS  MUTATOR at 2.0x: 2880 x 1880
+  PASS  MUTATOR at 3.0x: 4320 x 2820
+  PASS  POLAR   at 1.0x: 1440 x 940
+  PASS  POLAR   at 1.5x: 2160 x 1410
+  PASS  POLAR   at 2.0x: 2880 x 1880
+  PASS  POLAR   at 3.0x: 4320 x 2820
+D. KEYBOARD SHORTCUTS (the same keys, the same results, in every layout)
+  PASS  DOWN x3              -> line 1 track 0 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  RIGHT                -> line 3 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  TAB (next track)     -> line 3 track 1 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  SHIFT+TAB            -> line 3 track 0 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  ESC (edit)           -> line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  Q (a note)           -> line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  W                    -> line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  2                    -> line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  DELETE               -> line 4 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  PAGE DOWN            -> line 20 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  HOME                 -> line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  CMD+Z (undo)         -> line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  CMD+SHIFT+Z (redo)   -> line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  F3 (octave)          -> line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  CMD+RIGHT            -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
+  PASS  CMD+DOWN             -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213
+  PASS  ESC                  -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213
+  PASS  RETURN (play)        -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213
+  PASS  SPACE                -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213
+  PASS  RETURN               -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213
+  PASS  F1 (help)            -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 8 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213
+  PASS  F1                   -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213
+  PASS  CMD+K (palette)      -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 1 cells da52b51388c91213
+  PASS  ESC                  -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 1 cells da52b51388c91213
+D2. DIALOGS AND MENUS BY KEYBOARD (UP / DOWN / TAB move, RETURN / SPACE choose, ESC cancels; digits never choose)
+  PASS  nothing highlighted until a key moves (skin 0)
+  PASS  RETURN with nothing highlighted does nothing (skin 0)
+  PASS  typing digits and notes never picks an answer (skin 0)
+  PASS  DOWN twice: the second answer highlighted (skin 0)
+  PASS  RETURN chooses it (skin 0)
+  PASS  UP from nothing: CANCEL (the last) (skin 0)
+  PASS  SPACE on CANCEL cancels (skin 0)
+  PASS  TAB, TAB, SHIFT-TAB: the first (skin 0)
+  PASS  ESC cancels (skin 0)
+  PASS  nothing highlighted until a key moves (skin 21)
+  PASS  RETURN with nothing highlighted does nothing (skin 21)
+  PASS  typing digits and notes never picks an answer (skin 21)
+  PASS  DOWN twice: the second answer highlighted (skin 21)
+  PASS  RETURN chooses it (skin 21)
+  PASS  UP from nothing: CANCEL (the last) (skin 21)
+  PASS  SPACE on CANCEL cancels (skin 21)
+  PASS  TAB, TAB, SHIFT-TAB: the first (skin 21)
+  PASS  ESC cancels (skin 21)
+  PASS  nothing highlighted until a key moves (skin 24)
+  PASS  RETURN with nothing highlighted does nothing (skin 24)
+  PASS  typing digits and notes never picks an answer (skin 24)
+  PASS  DOWN twice: the second answer highlighted (skin 24)
+  PASS  RETURN chooses it (skin 24)
+  PASS  UP from nothing: CANCEL (the last) (skin 24)
+  PASS  SPACE on CANCEL cancels (skin 24)
+  PASS  TAB, TAB, SHIFT-TAB: the first (skin 24)
+  PASS  ESC cancels (skin 24)
+S1. SEQUENCER AND TRANSPORT (PB-003, PF-008, PG-008, PG-011, PG-012)
+  PASS  8 tracks, normal view: 1-8 shown (8 shown) (skin 0)
+  PASS  8 tracks, BIG VIEW, cursor on 6: bank 5-8 (skin 0)
+  PASS  16 tracks, normal view, cursor on 10: 9-16 (9-16) (skin 0)
+  PASS  16 tracks, BIG VIEW: banks 1-4, 5-8, 9-12, 13-16 (skin 0)
+  PASS  hidden tracks keep playing: tracks 1-4 sound with bank 13-16 shown as with 1-4 shown (5 / 5) (skin 0)
+  PASS  a click on track 3's name: not muted, the cursor on track 3 (muted 0, cursor on 3) (skin 0)
+  PASS  Space: plays, then stops; EDIT stays off (skin 0)
+  PASS  Return: plays and records (EDIT on), then stops (EDIT off) (skin 0)
+  PASS  SONG once: from the position selected (1); twice quickly: from the beginning (0, list on 0) (skin 0)
+  PASS  8 tracks, normal view: 1-8 shown (8 shown) (skin 21)
+  PASS  8 tracks, BIG VIEW, cursor on 6: bank 5-8 (skin 21)
+  PASS  16 tracks, normal view, cursor on 10: 9-16 (9-16) (skin 21)
+  PASS  16 tracks, BIG VIEW: banks 1-4, 5-8, 9-12, 13-16 (skin 21)
+  PASS  hidden tracks keep playing: tracks 1-4 sound with bank 13-16 shown as with 1-4 shown (5 / 5) (skin 21)
+  PASS  a click on track 3's name: not muted, the cursor on track 3 (muted 0, cursor on 3) (skin 21)
+  PASS  Space: plays, then stops; EDIT stays off (skin 21)
+  PASS  Return: plays and records (EDIT on), then stops (EDIT off) (skin 21)
+  PASS  SONG once: from the position selected (1); twice quickly: from the beginning (0, list on 0) (skin 21)
+  PASS  8 tracks, normal view: 1-8 shown (8 shown) (skin 22)
+  PASS  8 tracks, BIG VIEW, cursor on 6: bank 5-8 (skin 22)
+  PASS  16 tracks, normal view, cursor on 10: 9-16 (9-16) (skin 22)
+  PASS  16 tracks, BIG VIEW: banks 1-4, 5-8, 9-12, 13-16 (skin 22)
+  PASS  hidden tracks keep playing: tracks 1-4 sound with bank 13-16 shown as with 1-4 shown (5 / 5) (skin 22)
+  PASS  a click on track 3's name: not muted, the cursor on track 3 (muted 0, cursor on 3) (skin 22)
+  PASS  Space: plays, then stops; EDIT stays off (skin 22)
+  PASS  Return: plays and records (EDIT on), then stops (EDIT off) (skin 22)
+  PASS  SONG once: from the position selected (1); twice quickly: from the beginning (0, list on 0) (skin 22)
+  PASS  8 tracks, normal view: 1-8 shown (8 shown) (skin 23)
+  PASS  8 tracks, BIG VIEW, cursor on 6: bank 5-8 (skin 23)
+  PASS  16 tracks, normal view, cursor on 10: 9-16 (9-16) (skin 23)
+  PASS  16 tracks, BIG VIEW: banks 1-4, 5-8, 9-12, 13-16 (skin 23)
+  PASS  hidden tracks keep playing: tracks 1-4 sound with bank 13-16 shown as with 1-4 shown (5 / 5) (skin 23)
+  PASS  a click on track 3's name: not muted, the cursor on track 3 (muted 0, cursor on 3) (skin 23)
+  PASS  Space: plays, then stops; EDIT stays off (skin 23)
+  PASS  Return: plays and records (EDIT on), then stops (EDIT off) (skin 23)
+  PASS  SONG once: from the position selected (1); twice quickly: from the beginning (0, list on 0) (skin 23)
+  PASS  8 tracks, normal view: 1-8 shown (8 shown) (skin 24)
+  PASS  8 tracks, BIG VIEW, cursor on 6: bank 5-8 (skin 24)
+  PASS  16 tracks, normal view, cursor on 10: 9-16 (9-16) (skin 24)
+  PASS  16 tracks, BIG VIEW: banks 1-4, 5-8, 9-12, 13-16 (skin 24)
+  PASS  hidden tracks keep playing: tracks 1-4 sound with bank 13-16 shown as with 1-4 shown (5 / 5) (skin 24)
+  PASS  a click on track 3's name: not muted, the cursor on track 3 (muted 0, cursor on 3) (skin 24)
+  PASS  Space: plays, then stops; EDIT stays off (skin 24)
+  PASS  Return: plays and records (EDIT on), then stops (EDIT off) (skin 24)
+  PASS  SONG once: from the position selected (1); twice quickly: from the beginning (0, list on 0) (skin 24)
+A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 002, 003, 006, 014)
+  PASS  ARRANGER is on the main window, in the SEQUENCE panel's title bar (6 3 156 32) (skin 0)
+  PASS  ARRANGER overlaps no other key (skin 0)
+  PASS  ARRANGER: the arranger opens over the pattern (skin 0)
+  PASS  ARRANGER pressed on the MIXER page: back to the pattern, the arranger open (skin 0)
+  PASS  ARRANGER again: closed (skin 0)
+  PASS  a clip clicked (position 3): the Block Menu and the pattern show block 3 (skin 0)
+  PASS  block 5 picked in the Block Menu: the arrangement goes to position 5, where it plays (now 5) (skin 0)
+  PASS  block 1 picked: the next position after that playing it (6; now 6) (skin 0)
+  PASS  a new block the song doesn't play: the position stays (6) (skin 0)
+  PASS  click 3, shift-click 5: positions 3-5 highlighted (skin 0)
+  PASS  a click on VERSE in the header: the whole section, 2-4 (2-4) (skin 0)
+  PASS  copy VERSE, paste after the end: the same blocks again, with its name (0 1 2 3 4 5 1 2 2 3 4 | 0:INTRO 2:VERSE 5:CHORUS 8:VERSE) (skin 0)
+  PASS  PASTE TO BLOCK (Cmd+Shift+V): block 3 now holds block 1's notes, instruments and both effect columns (skin 0)
+  PASS  ... block 3 keeps its name; no block made, no position added (0 1 2 3 4 5 1 2; 6 blocks) (skin 0)
+  PASS  undo: block 3 as it was; redo: the paste again (skin 0)
+  PASS  a 64-line copy into a 24-line block: it asks first, saying what keeping 24 lines leaves out (KEEP BLOCK 004 AT 24 LINES: THE COPY'S LINES 24-63 ARE LEFT OUT (21 OF THEM HOLD NOTES OR COMMANDS)) (skin 0)
+  PASS  CANCEL: nothing pasted (skin 0)
+  PASS  take the copy's length: block 4 is 64 lines, all of the copy, still B4, the song's positions unchanged (skin 0)
+  PASS  undo: block 4 is 24 lines again, its own notes back (skin 0)
+  PASS  keep 24 lines: the copy's first 24 lines (skin 0)
+  PASS  a 24-line copy into a 64-line block, keeping 64: the copy, then empty lines (skin 0)
+  PASS  in the pattern, Cmd+Shift+C on block 1 then Cmd+Shift+V on block 5: the same PASTE TO BLOCK (skin 0)
+  PASS  nothing copied: it says so and changes nothing (skin 0)
+  PASS  undo twice: the song, its sections and its blocks as they were (0 1 2 3 4 5 1 2) (skin 0)
+  PASS  redo: the paste is back (0 1 2 3 4 5 1 2 2 3 4) (skin 0)
+  PASS  duplicate CHORUS (0 1 2 3 4 5 1 2 5 1 2 | 0:INTRO 2:VERSE 5:CHORUS 8:CHORUS) (skin 0)
+  PASS  cut the copy: gone from the song, every block still there (skin 0)
+  PASS  CHORUS dragged in front of VERSE (drop at 2): 0 1 5 1 2 2 3 4 | 0:INTRO 2:CHORUS 5:VERSE (skin 0)
+  PASS  the moved section stays highlighted (skin 0)
+  PASS  Alt+Right: the highlight one place later (0 1 2 5 1 2 3 4) (skin 0)
+  PASS  Cmd+Backspace on position 4: out of the song; block 4 still exists (skin 0)
+  PASS  a plain Delete with the arranger clicked: no position removed (skin 0)
+  PASS  double-click VERSE: its name in a box where it stands (skin 0)
+  PASS  typed "the drop": The Drop - each word's first letter capitalised (0:INTRO 2:The Drop 5:CHORUS) (skin 0)
+  PASS  Esc: the name as it was (0:INTRO 2:The Drop 5:CHORUS) (skin 0)
+  PASS  the rename is one undo step (skin 0)
+  PASS  double-click the Block Menu's title: block 3's name in a box there (skin 0)
+  PASS  typed "bass drop": block 3 is Bass Drop (Bass Drop) (skin 0)
+  PASS  typed "DnB INTRO v2": kept exactly as typed (DnB INTRO v2) (skin 0)
+  PASS  the rule: first letters of words; your own capitals kept; cut to the length (skin 0)
+  PASS  shown: the original skins and POLAR in capitals, MUTATOR as stored (BASS DROP) (skin 0)
+  PASS  the block's rename is one undo step (skin 0)
+  PASS  a 24-line block is 1.5 BARS, a 64-line block 4 BARS (skin 0)
+  PASS  right-click: 14 lines, the same in all three; the title gives the block's bars (POSITION 004: BLOCK 004 B4  (1.5 BARS)) (skin 0)
+  PASS  SONG VIEW, NEW BLOCK: a new empty block played after position 2 (0 1 2 6 3 4 5 1 2 | 0:INTRO 2:VERSE 6:CHORUS) (skin 0)
+  PASS  SONG VIEW, PASTE TO BLOCK: block 2 holds block 1's contents, still B2; nothing added (0 1 2 6 3 4 5 1 2) (skin 0)
+  PASS  SONG VIEW has NEW BLOCK and PASTE TO BLOCK keys (skin 0)
+  PASS  ARRANGER is on the main window, in the SEQUENCE panel's title bar (352 8 108 26) (skin 21)
+  PASS  ARRANGER overlaps no other key (skin 21)
+  PASS  ARRANGER: the arranger opens over the pattern (skin 21)
+  PASS  ARRANGER pressed on the MIXER page: back to the pattern, the arranger open (skin 21)
+  PASS  ARRANGER again: closed (skin 21)
+  PASS  a clip clicked (position 3): the Block Menu and the pattern show block 3 (skin 21)
+  PASS  block 5 picked in the Block Menu: the arrangement goes to position 5, where it plays (now 5) (skin 21)
+  PASS  block 1 picked: the next position after that playing it (6; now 6) (skin 21)
+  PASS  a new block the song doesn't play: the position stays (6) (skin 21)
+  PASS  click 3, shift-click 5: positions 3-5 highlighted (skin 21)
+  PASS  a click on VERSE in the header: the whole section, 2-4 (2-4) (skin 21)
+  PASS  copy VERSE, paste after the end: the same blocks again, with its name (0 1 2 3 4 5 1 2 2 3 4 | 0:INTRO 2:VERSE 5:CHORUS 8:VERSE) (skin 21)
+  PASS  PASTE TO BLOCK (Cmd+Shift+V): block 3 now holds block 1's notes, instruments and both effect columns (skin 21)
+  PASS  ... block 3 keeps its name; no block made, no position added (0 1 2 3 4 5 1 2; 6 blocks) (skin 21)
+  PASS  undo: block 3 as it was; redo: the paste again (skin 21)
+  PASS  a 64-line copy into a 24-line block: it asks first, saying what keeping 24 lines leaves out (KEEP BLOCK 004 AT 24 LINES: THE COPY'S LINES 24-63 ARE LEFT OUT (21 OF THEM HOLD NOTES OR COMMANDS)) (skin 21)
+  PASS  CANCEL: nothing pasted (skin 21)
+  PASS  take the copy's length: block 4 is 64 lines, all of the copy, still B4, the song's positions unchanged (skin 21)
+  PASS  undo: block 4 is 24 lines again, its own notes back (skin 21)
+  PASS  keep 24 lines: the copy's first 24 lines (skin 21)
+  PASS  a 24-line copy into a 64-line block, keeping 64: the copy, then empty lines (skin 21)
+  PASS  in the pattern, Cmd+Shift+C on block 1 then Cmd+Shift+V on block 5: the same PASTE TO BLOCK (skin 21)
+  PASS  nothing copied: it says so and changes nothing (skin 21)
+  PASS  undo twice: the song, its sections and its blocks as they were (0 1 2 3 4 5 1 2) (skin 21)
+  PASS  redo: the paste is back (0 1 2 3 4 5 1 2 2 3 4) (skin 21)
+  PASS  duplicate CHORUS (0 1 2 3 4 5 1 2 5 1 2 | 0:INTRO 2:VERSE 5:CHORUS 8:CHORUS) (skin 21)
+  PASS  cut the copy: gone from the song, every block still there (skin 21)
+  PASS  CHORUS dragged in front of VERSE (drop at 2): 0 1 5 1 2 2 3 4 | 0:INTRO 2:CHORUS 5:VERSE (skin 21)
+  PASS  the moved section stays highlighted (skin 21)
+  PASS  Alt+Right: the highlight one place later (0 1 2 5 1 2 3 4) (skin 21)
+  PASS  Cmd+Backspace on position 4: out of the song; block 4 still exists (skin 21)
+  PASS  a plain Delete with the arranger clicked: no position removed (skin 21)
+  PASS  double-click VERSE: its name in a box where it stands (skin 21)
+  PASS  typed "the drop": The Drop - each word's first letter capitalised (0:INTRO 2:The Drop 5:CHORUS) (skin 21)
+  PASS  Esc: the name as it was (0:INTRO 2:The Drop 5:CHORUS) (skin 21)
+  PASS  the rename is one undo step (skin 21)
+  PASS  double-click the Block Menu's title: block 3's name in a box there (skin 21)
+  PASS  typed "bass drop": block 3 is Bass Drop (Bass Drop) (skin 21)
+  PASS  typed "DnB INTRO v2": kept exactly as typed (DnB INTRO v2) (skin 21)
+  PASS  the rule: first letters of words; your own capitals kept; cut to the length (skin 21)
+  PASS  shown: the original skins and POLAR in capitals, MUTATOR as stored (Bass Drop) (skin 21)
+  PASS  the block's rename is one undo step (skin 21)
+  PASS  a 24-line block is 1.5 BARS, a 64-line block 4 BARS (skin 21)
+  PASS  right-click: 14 lines, the same in all three; the title gives the block's bars (POSITION 004: BLOCK 004 B4  (1.5 BARS)) (skin 21)
+  PASS  SONG VIEW, NEW BLOCK: a new empty block played after position 2 (0 1 2 6 3 4 5 1 2 | 0:INTRO 2:VERSE 6:CHORUS) (skin 21)
+  PASS  SONG VIEW, PASTE TO BLOCK: block 2 holds block 1's contents, still B2; nothing added (0 1 2 6 3 4 5 1 2) (skin 21)
+  PASS  SONG VIEW has NEW BLOCK and PASTE TO BLOCK keys (skin 21)
+  PASS  ARRANGER is on the main window, in the SEQUENCE panel's title bar (352 8 108 26) (skin 22)
+  PASS  ARRANGER overlaps no other key (skin 22)
+  PASS  ARRANGER: the arranger opens over the pattern (skin 22)
+  PASS  ARRANGER pressed on the MIXER page: back to the pattern, the arranger open (skin 22)
+  PASS  ARRANGER again: closed (skin 22)
+  PASS  a clip clicked (position 3): the Block Menu and the pattern show block 3 (skin 22)
+  PASS  block 5 picked in the Block Menu: the arrangement goes to position 5, where it plays (now 5) (skin 22)
+  PASS  block 1 picked: the next position after that playing it (6; now 6) (skin 22)
+  PASS  a new block the song doesn't play: the position stays (6) (skin 22)
+  PASS  click 3, shift-click 5: positions 3-5 highlighted (skin 22)
+  PASS  a click on VERSE in the header: the whole section, 2-4 (2-4) (skin 22)
+  PASS  copy VERSE, paste after the end: the same blocks again, with its name (0 1 2 3 4 5 1 2 2 3 4 | 0:INTRO 2:VERSE 5:CHORUS 8:VERSE) (skin 22)
+  PASS  PASTE TO BLOCK (Cmd+Shift+V): block 3 now holds block 1's notes, instruments and both effect columns (skin 22)
+  PASS  ... block 3 keeps its name; no block made, no position added (0 1 2 3 4 5 1 2; 6 blocks) (skin 22)
+  PASS  undo: block 3 as it was; redo: the paste again (skin 22)
+  PASS  a 64-line copy into a 24-line block: it asks first, saying what keeping 24 lines leaves out (KEEP BLOCK 004 AT 24 LINES: THE COPY'S LINES 24-63 ARE LEFT OUT (21 OF THEM HOLD NOTES OR COMMANDS)) (skin 22)
+  PASS  CANCEL: nothing pasted (skin 22)
+  PASS  take the copy's length: block 4 is 64 lines, all of the copy, still B4, the song's positions unchanged (skin 22)
+  PASS  undo: block 4 is 24 lines again, its own notes back (skin 22)
+  PASS  keep 24 lines: the copy's first 24 lines (skin 22)
+  PASS  a 24-line copy into a 64-line block, keeping 64: the copy, then empty lines (skin 22)
+  PASS  in the pattern, Cmd+Shift+C on block 1 then Cmd+Shift+V on block 5: the same PASTE TO BLOCK (skin 22)
+  PASS  nothing copied: it says so and changes nothing (skin 22)
+  PASS  undo twice: the song, its sections and its blocks as they were (0 1 2 3 4 5 1 2) (skin 22)
+  PASS  redo: the paste is back (0 1 2 3 4 5 1 2 2 3 4) (skin 22)
+  PASS  duplicate CHORUS (0 1 2 3 4 5 1 2 5 1 2 | 0:INTRO 2:VERSE 5:CHORUS 8:CHORUS) (skin 22)
+  PASS  cut the copy: gone from the song, every block still there (skin 22)
+  PASS  CHORUS dragged in front of VERSE (drop at 2): 0 1 5 1 2 2 3 4 | 0:INTRO 2:CHORUS 5:VERSE (skin 22)
+  PASS  the moved section stays highlighted (skin 22)
+  PASS  Alt+Right: the highlight one place later (0 1 2 5 1 2 3 4) (skin 22)
+  PASS  Cmd+Backspace on position 4: out of the song; block 4 still exists (skin 22)
+  PASS  a plain Delete with the arranger clicked: no position removed (skin 22)
+  PASS  double-click VERSE: its name in a box where it stands (skin 22)
+  PASS  typed "the drop": The Drop - each word's first letter capitalised (0:INTRO 2:The Drop 5:CHORUS) (skin 22)
+  PASS  Esc: the name as it was (0:INTRO 2:The Drop 5:CHORUS) (skin 22)
+  PASS  the rename is one undo step (skin 22)
+  PASS  double-click the Block Menu's title: block 3's name in a box there (skin 22)
+  PASS  typed "bass drop": block 3 is Bass Drop (Bass Drop) (skin 22)
+  PASS  typed "DnB INTRO v2": kept exactly as typed (DnB INTRO v2) (skin 22)
+  PASS  the rule: first letters of words; your own capitals kept; cut to the length (skin 22)
+  PASS  shown: the original skins and POLAR in capitals, MUTATOR as stored (BASS DROP) (skin 22)
+  PASS  the block's rename is one undo step (skin 22)
+  PASS  a 24-line block is 1.5 BARS, a 64-line block 4 BARS (skin 22)
+  PASS  right-click: 14 lines, the same in all three; the title gives the block's bars (POSITION 004: BLOCK 004 B4  (1.5 BARS)) (skin 22)
+  PASS  SONG VIEW, NEW BLOCK: a new empty block played after position 2 (0 1 2 6 3 4 5 1 2 | 0:INTRO 2:VERSE 6:CHORUS) (skin 22)
+  PASS  SONG VIEW, PASTE TO BLOCK: block 2 holds block 1's contents, still B2; nothing added (0 1 2 6 3 4 5 1 2) (skin 22)
+  PASS  SONG VIEW has NEW BLOCK and PASTE TO BLOCK keys (skin 22)
+P1. BLOCK VIEWS AND PAGE LOOPING (PF-004, PF-005)
+  PASS  a new set-up: the usual scrolling view; the VIEW key is in the Block panel's title bar, clear of GRID (skin 0)
+  PASS  VIEW FULL: 64 lines to a page; rows 10.5 px (669 of 669), text 1.00 (usual 1.00) (skin 0)
+  PASS  the VIEW key reads VIEW FULL (skin 0)
+  PASS  VIEW 1/2: 32 lines to a page; rows 20.9 px (669 of 669), text 1.00 (usual 1.00) (skin 0)
+  PASS  the VIEW key reads VIEW 1/2 (skin 0)
+  PASS  VIEW 1/4: 16 lines to a page; rows 41.8 px (669 of 669), text 1.00 (usual 1.00) (skin 0)
+  PASS  the VIEW key reads VIEW 1/4 (skin 0)
+  PASS  VIEW 1/8: 8 lines to a page; rows 83.6 px (669 of 669), text 1.00 (usual 1.00) (skin 0)
+  PASS  the VIEW key reads VIEW 1/8 (skin 0)
+  PASS  1/4: line 15 is on page 1; one line down, page 2 (view from line 16) (skin 0)
+  PASS  Page Down: the same place on the next page (21 > 37), round to the first (5); Page Up back to the last (53) (skin 0)
+  PASS  the down arrow turns the page too (skin 0)
+  PASS  a scrollbar at the right of the rows (799 44 6 669) (skin 0)
+  PASS  a click 62 % down the scrollbar: page 3 (line 37) (skin 0)
+  PASS  FULL: nothing more to scroll to, no scrollbar (skin 0)
+  PASS  24 lines in eighths: 3 lines to a page (skin 0)
+  PASS  20 lines in eighths: 7 pages of 3 lines, the last one short (skin 0)
+  PASS  256 lines, FULL: can't be shown whole at a size that can be read - it scrolls (67 lines shown, the cursor among them), with the scrollbar (skin 0)
+  PASS  LOOP with nothing marked, in a paged view: the page shown loops (lines 16-31) (skin 0)
+  PASS  block play: the play line stays on lines 16-31 and comes round (16-31) (skin 0)
+  PASS  page 4 picked while it plays: the loop is lines 48-63 (skin 0)
+  PASS  ... and the play line gets there and stays (48-63) (skin 0)
+  PASS  LOOP off: the page loop is off (skin 0)
+  PASS  VIEW SCROLL: the usual text and row size again (skin 0)
+  PASS  a new set-up: the usual scrolling view; the VIEW key is in the Block panel's title bar, clear of GRID (skin 21)
+  PASS  VIEW FULL: 64 lines to a page; rows 8.3 px (534 of 534), text 0.77 (usual 1.00) (skin 21)
+  PASS  the VIEW key reads VIEW FULL (skin 21)
+  PASS  VIEW 1/2: 32 lines to a page; rows 13.3 px (426 of 426), text 1.00 (usual 1.00) (skin 21)
+  PASS  the VIEW key reads VIEW 1/2 (skin 21)
+  PASS  VIEW 1/4: 16 lines to a page; rows 26.6 px (426 of 426), text 1.00 (usual 1.00) (skin 21)
+  PASS  the VIEW key reads VIEW 1/4 (skin 21)
+  PASS  VIEW 1/8: 8 lines to a page; rows 53.2 px (426 of 426), text 1.00 (usual 1.00) (skin 21)
+  PASS  the VIEW key reads VIEW 1/8 (skin 21)
+  PASS  1/4: line 15 is on page 1; one line down, page 2 (view from line 16) (skin 21)
+  PASS  Page Down: the same place on the next page (21 > 37), round to the first (5); Page Up back to the last (53) (skin 21)
+  PASS  the down arrow turns the page too (skin 21)
+  PASS  a scrollbar at the right of the rows (778 64 6 426) (skin 21)
+  PASS  a click 62 % down the scrollbar: page 3 (line 37) (skin 21)
+  PASS  FULL: nothing more to scroll to, no scrollbar (skin 21)
+  PASS  24 lines in eighths: 3 lines to a page (skin 21)
+  PASS  20 lines in eighths: 7 pages of 3 lines, the last one short (skin 21)
+  PASS  256 lines, FULL: can't be shown whole at a size that can be read - it scrolls (23 lines shown, the cursor among them), with the scrollbar (skin 21)
+  PASS  LOOP with nothing marked, in a paged view: the page shown loops (lines 16-31) (skin 21)
+  PASS  block play: the play line stays on lines 16-31 and comes round (16-31) (skin 21)
+  PASS  page 4 picked while it plays: the loop is lines 48-63 (skin 21)
+  PASS  ... and the play line gets there and stays (48-63) (skin 21)
+  PASS  LOOP off: the page loop is off (skin 21)
+  PASS  VIEW SCROLL: the usual text and row size again (skin 21)
+  PASS  a new set-up: the usual scrolling view; the VIEW key is in the Block panel's title bar, clear of GRID (skin 22)
+  PASS  VIEW FULL: 64 lines to a page; rows 8.3 px (534 of 534), text 0.77 (usual 1.00) (skin 22)
+  PASS  the VIEW key reads VIEW FULL (skin 22)
+  PASS  VIEW 1/2: 32 lines to a page; rows 13.3 px (426 of 426), text 1.00 (usual 1.00) (skin 22)
+  PASS  the VIEW key reads VIEW 1/2 (skin 22)
+  PASS  VIEW 1/4: 16 lines to a page; rows 26.6 px (426 of 426), text 1.00 (usual 1.00) (skin 22)
+  PASS  the VIEW key reads VIEW 1/4 (skin 22)
+  PASS  VIEW 1/8: 8 lines to a page; rows 53.2 px (426 of 426), text 1.00 (usual 1.00) (skin 22)
+  PASS  the VIEW key reads VIEW 1/8 (skin 22)
+  PASS  1/4: line 15 is on page 1; one line down, page 2 (view from line 16) (skin 22)
+  PASS  Page Down: the same place on the next page (21 > 37), round to the first (5); Page Up back to the last (53) (skin 22)
+  PASS  the down arrow turns the page too (skin 22)
+  PASS  a scrollbar at the right of the rows (778 64 6 426) (skin 22)
+  PASS  a click 62 % down the scrollbar: page 3 (line 37) (skin 22)
+  PASS  FULL: nothing more to scroll to, no scrollbar (skin 22)
+  PASS  24 lines in eighths: 3 lines to a page (skin 22)
+  PASS  20 lines in eighths: 7 pages of 3 lines, the last one short (skin 22)
+  PASS  256 lines, FULL: can't be shown whole at a size that can be read - it scrolls (23 lines shown, the cursor among them), with the scrollbar (skin 22)
+  PASS  LOOP with nothing marked, in a paged view: the page shown loops (lines 16-31) (skin 22)
+  PASS  block play: the play line stays on lines 16-31 and comes round (16-31) (skin 22)
+  PASS  page 4 picked while it plays: the loop is lines 48-63 (skin 22)
+  PASS  ... and the play line gets there and stays (48-63) (skin 22)
+  PASS  LOOP off: the page loop is off (skin 22)
+  PASS  VIEW SCROLL: the usual text and row size again (skin 22)
+F1. REAL-TIME FX COMMAND EDITING (PF-012)
+  PASS  the command window reopened on C40 shows 40, and edits it in place (skin 0)
+  PASS  three changes: the cell reads C00, the window is still open, the block still plays (skin 0)
+  PASS  ... as one undo step (1) (skin 0)
+  PASS  heard on the next trigger, playback never restarted: peak 0.160 before, 0.0000 after (skin 0)
+  PASS  Esc: the cell is C40 again, the window closed (skin 0)
+  PASS  the second effect column's command reopens with its value too (skin 0)
+  PASS  column 2 changed in place (the first column untouched), kept with Return (skin 0)
+  PASS  undo: column 2 is C40 again - one step for the visit (skin 0)
+  PASS  an empty cell: browsing the list writes nothing until INSERT (skin 0)
+  PASS  the command window reopened on C40 shows 40, and edits it in place (skin 21)
+  PASS  three changes: the cell reads C00, the window is still open, the block still plays (skin 21)
+  PASS  ... as one undo step (1) (skin 21)
+  PASS  heard on the next trigger, playback never restarted: peak 0.160 before, 0.0000 after (skin 21)
+  PASS  Esc: the cell is C40 again, the window closed (skin 21)
+  PASS  the second effect column's command reopens with its value too (skin 21)
+  PASS  column 2 changed in place (the first column untouched), kept with Return (skin 21)
+  PASS  undo: column 2 is C40 again - one step for the visit (skin 21)
+  PASS  an empty cell: browsing the list writes nothing until INSERT (skin 21)
+I1. INSTRUMENT LOADING, SYNTH PRESETS, NAMES IN PLACE, PURGE UNUSED BLOCKS, THE NAME (PG-010, PF-011, PG-006, PF-016, PF-010)
+  PASS  LOAD: straight to the sample browser (skin 0)
+  PASS  ... with its tabs on to SYNTHS and VST / AU (skin 0)
+  PASS  MORE is on the panel: SAVE INSTRUMENT, LOAD INSTRUMENT, NAME, CLEAR (6 lines) (skin 0)
+  PASS  right-click an instrument: the WHAT KIND? list (what LOAD used to open), SAVE and LOAD INSTRUMENT (skin 0)
+  PASS  ... and it opens the list (skin 0)
+  PASS  SAVE INSTRUMENT, then LOAD INSTRUMENT into slot 0A: the same sample and settings (skin 0)
+  PASS  SAVE AS MY PRESET: kept with every control and the synth's whole settings block (skin 0)
+  PASS  a factory preset loads as before; MY PRESET brings back every control and its own table (skin 0)
+  PASS  loading a preset is one undo step (skin 0)
+  PASS  EXPORT to a preset file, IMPORT it: one of MY PRESETS again, loaded with every control and its table (skin 0)
+  PASS  a file that isn't a preset: refused, nothing changed (skin 0)
+  PASS  double-click an instrument's name: a box in its row holding the name (skin 0)
+  PASS  typed "deep sub": instrument 01 is Deep Sub (skin 0)
+  PASS  one undo step (skin 0)
+  PASS  a double-click on its number still opens the instrument (skin 0)
+  PASS  NAME... (MORE, Cmd+R, the right-click) edits in the row too (skin 0)
+  PASS  the song's name opens in a box in the title area (skin 0)
+  PASS  typed "night bus": the (unsaved) song is Night Bus (skin 0)
+  PASS  double-click track 3's name: a box in its header (skin 0)
+  PASS  typed "sub bass": track 3 is Sub Bass; the song now saves as file version 38 and reads back with the name (skin 0)
+  PASS  the first track name says what it means for earlier betas (A SONG WITH TRACK NAMES IS SAVED IN A NEWER FORMAT: ONCE SAVED IT WON'T OPEN IN BETA 1 OR BETA 2) (skin 0)
+  PASS  undo: no track name, and the song saves as version 37 again (skin 0)
+  PASS  a double-click lower in the header (the pan) is still the pan's (skin 0)
+  PASS  the preview names the 4 blocks nothing plays (the phrase's block is not one), and asks; nothing deleted yet (000 B0 (HAS NOTES), 002 B2 (HAS NOTES), 004 B4 (HAS NOTES), 006 (EMPTY)) (skin 0)
+  PASS  CANCEL: nothing deleted (skin 0)
+  PASS  only the empty one: 7 blocks, the song plays the same (skin 0)
+  PASS  undo: 8 blocks again, the phrase on block 5 again (skin 0)
+  PASS  all 4: blocks 000-003 left, positions and the phrase renumbered (B1:17 B3:19 B1:17 B7:23 | phrase B5), the block being edited followed (skin 0)
+  PASS  saved and reopened: 4 blocks, the same song () (skin 0)
+  PASS  undo: all 8 back with every reference; redo: purged again (skin 0)
+  PASS  nothing unused: it says so (skin 0)
+  PASS  while the song plays: refused (stop first), nothing changed (skin 0)
+  PASS  the preview names the 3 instruments nothing plays, in hex, and what stays; nothing deleted yet (NOTHING PLAYS 3 INSTRUMENTS: 01 OLD BREAK, 03 SPARE, 07 PAD. 3 INSTRUMENTS STAY, AS 01-03 (3 CHANGE NUMBER)) (skin 0)
+  PASS  CANCEL: nothing changed (skin 0)
+  PASS  DELETE: Kick, Lead, Tab are 01-03; the notes, the $ command, the automation lane and the plug-in settings followed; a volume of 06 is still 06; the selected instrument followed (Kick Lead $Tab vol6 lane>Lead state@Lead:3) (skin 0)
+  PASS  it says what it did (3 UNUSED INSTRUMENTS DELETED - 3 LEFT, 01-03; EVERY NOTE AND COMMAND PLAYS THE INSTRUMENT IT DID (UNDO BRINGS IT ALL BACK)) (skin 0)
+  PASS  saved and read back: the same notes, $ command and lane () (skin 0)
+  PASS  one undo: all six instruments back at their numbers, with every reference and the selection (skin 0)
+  PASS  redo: purged again (skin 0)
+  PASS  nothing unused: it says so (NO UNUSED INSTRUMENTS: ALL 3 ARE PLAYED, AND THEIR NUMBERS HAVE NO GAPS) (skin 0)
+  PASS  while the song plays: refused (stop first), nothing changed (skin 0)
+  PASS  (window up) (skin 0)
+  PASS  LOAD: straight to the sample browser (skin 21)
+  PASS  ... with its tabs on to SYNTHS and VST / AU (skin 21)
+  PASS  MORE is on the panel: SAVE INSTRUMENT, LOAD INSTRUMENT, NAME, CLEAR (6 lines) (skin 21)
+  PASS  right-click an instrument: the WHAT KIND? list (what LOAD used to open), SAVE and LOAD INSTRUMENT (skin 21)
+  PASS  ... and it opens the list (skin 21)
+  PASS  SAVE INSTRUMENT, then LOAD INSTRUMENT into slot 0A: the same sample and settings (skin 21)
+  PASS  SAVE AS MY PRESET: kept with every control and the synth's whole settings block (skin 21)
+  PASS  a factory preset loads as before; MY PRESET brings back every control and its own table (skin 21)
+  PASS  loading a preset is one undo step (skin 21)
+  PASS  EXPORT to a preset file, IMPORT it: one of MY PRESETS again, loaded with every control and its table (skin 21)
+  PASS  a file that isn't a preset: refused, nothing changed (skin 21)
+  PASS  double-click an instrument's name: a box in its row holding the name (skin 21)
+  PASS  typed "deep sub": instrument 01 is Deep Sub (skin 21)
+  PASS  one undo step (skin 21)
+  PASS  a double-click on its number still opens the instrument (skin 21)
+  PASS  NAME... (MORE, Cmd+R, the right-click) edits in the row too (skin 21)
+  PASS  the song's name opens in a box in the title area (skin 21)
+  PASS  typed "night bus": the (unsaved) song is Night Bus (skin 21)
+  PASS  double-click track 3's name: a box in its header (skin 21)
+  PASS  typed "sub bass": track 3 is Sub Bass; the song now saves as file version 38 and reads back with the name (skin 21)
+  PASS  the first track name says what it means for earlier betas (A SONG WITH TRACK NAMES IS SAVED IN A NEWER FORMAT: ONCE SAVED IT WON'T OPEN IN BETA 1 OR BETA 2) (skin 21)
+  PASS  undo: no track name, and the song saves as version 37 again (skin 21)
+  PASS  a double-click lower in the header (the pan) is still the pan's (skin 21)
+  PASS  the preview names the 4 blocks nothing plays (the phrase's block is not one), and asks; nothing deleted yet (000 B0 (HAS NOTES), 002 B2 (HAS NOTES), 004 B4 (HAS NOTES), 006 (EMPTY)) (skin 21)
+  PASS  CANCEL: nothing deleted (skin 21)
+  PASS  only the empty one: 7 blocks, the song plays the same (skin 21)
+  PASS  undo: 8 blocks again, the phrase on block 5 again (skin 21)
+  PASS  all 4: blocks 000-003 left, positions and the phrase renumbered (B1:17 B3:19 B1:17 B7:23 | phrase B5), the block being edited followed (skin 21)
+  PASS  saved and reopened: 4 blocks, the same song () (skin 21)
+  PASS  undo: all 8 back with every reference; redo: purged again (skin 21)
+  PASS  nothing unused: it says so (skin 21)
+  PASS  while the song plays: refused (stop first), nothing changed (skin 21)
+  PASS  the preview names the 3 instruments nothing plays, in hex, and what stays; nothing deleted yet (NOTHING PLAYS 3 INSTRUMENTS: 01 OLD BREAK, 03 SPARE, 07 PAD. 3 INSTRUMENTS STAY, AS 01-03 (3 CHANGE NUMBER)) (skin 21)
+  PASS  CANCEL: nothing changed (skin 21)
+  PASS  DELETE: Kick, Lead, Tab are 01-03; the notes, the $ command, the automation lane and the plug-in settings followed; a volume of 06 is still 06; the selected instrument followed (Kick Lead $Tab vol6 lane>Lead state@Lead:3) (skin 21)
+  PASS  it says what it did (3 UNUSED INSTRUMENTS DELETED - 3 LEFT, 01-03; EVERY NOTE AND COMMAND PLAYS THE INSTRUMENT IT DID (UNDO BRINGS IT ALL BACK)) (skin 21)
+  PASS  saved and read back: the same notes, $ command and lane () (skin 21)
+  PASS  one undo: all six instruments back at their numbers, with every reference and the selection (skin 21)
+  PASS  redo: purged again (skin 21)
+  PASS  nothing unused: it says so (NO UNUSED INSTRUMENTS: ALL 3 ARE PLAYED, AND THEIR NUMBERS HAVE NO GAPS) (skin 21)
+  PASS  while the song plays: refused (stop first), nothing changed (skin 21)
+  PASS  (window up) (skin 21)
+T1. TOOLTIPS: SAMPLE EDITOR AND MIXER STRIPS (on under MUTATOR / POLAR / HERITAGE, off under the retro skins)
+  PASS  tooltips off (skin 0)
+  PASS  tooltips on (skin 21)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 21)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 21)
+  PASS  tooltips on (skin 22)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 22)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 22)
+  PASS  tooltips on (skin 23)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 23)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 23)
+  PASS  tooltips on (skin 24)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 24)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 24)
+E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)
+        1440 x 940  WORKBENCH   whole-window paint 4.4 ms   tick (incl. 2 audio blocks) 0.739 ms
+        1440 x 940  DARK        whole-window paint 4.2 ms   tick (incl. 2 audio blocks) 0.669 ms
+        1440 x 940  MUTATOR     whole-window paint 8.5 ms   tick (incl. 2 audio blocks) 0.699 ms
+        1440 x 940  POLAR       whole-window paint 7.9 ms   tick (incl. 2 audio blocks) 0.703 ms
+  PASS  1440 x 940: the modern paint within 3x the retro skins' (8.5 / 7.9 ms against 4.4 / 4.2 ms)
+        3840 x 2160  WORKBENCH   whole-window paint 19.9 ms   tick (incl. 2 audio blocks) 0.678 ms
+        3840 x 2160  DARK        whole-window paint 20.7 ms   tick (incl. 2 audio blocks) 0.670 ms
+        3840 x 2160  MUTATOR     whole-window paint 35.1 ms   tick (incl. 2 audio blocks) 0.646 ms
+        3840 x 2160  POLAR       whole-window paint 28.2 ms   tick (incl. 2 audio blocks) 0.642 ms
+  PASS  3840 x 2160: the modern paint within 3x the retro skins' (35.1 / 28.2 ms against 19.9 / 20.7 ms)
+F. AUDIO THREAD SAFETY
+        WORKBENCH: 6718 audio blocks against 489 window frames; longest lock wait 0.000 ms, longest block 2.839 ms
+  PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
+        MUTATOR  : 6308 audio blocks against 239 window frames; longest lock wait 0.000 ms, longest block 2.477 ms
+  PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
+        CPU read-out: 4.7 ns to read, 12.0 us to draw; redrawn at most 7.5 times a second, only when the figure changes
+  PASS  CPU read-out: under 2 us a read on the message thread, nothing added on the audio thread
+520 / 520 PASSED

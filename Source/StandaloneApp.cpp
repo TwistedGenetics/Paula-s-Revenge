@@ -119,7 +119,7 @@ public:
     PaulaApp()
     {
         juce::PropertiesFile::Options o;
-        o.applicationName     = juce::CharPointer_UTF8 (JucePlugin_Name);
+        o.applicationName     = "Paula's Revenge";   // (PF-010: the settings file keeps its name, so a renamed application finds the settings it had)
         o.filenameSuffix      = ".settings";
         o.osxLibrarySubFolder = "Application Support";
        #if JUCE_LINUX || JUCE_BSD

@@ -18,7 +18,7 @@ namespace
 {
     constexpr uint32_t kMagic = 0x50525631; // "PRV1"
     constexpr int kMaxSampleFrames = 1 << 27;   // (NEW-021) a sample's length as read: 134 M frames (11.6 minutes at 192 kHz)
-    constexpr int kVersion = 37;   // (v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
+    constexpr int kVersion = 38;   // (v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
                                   // v2: stereo samples, v3: shaping + track pans, v4: 2nd effect column + sample rates,
                                   // v5: ping-pong loops + slices, v6: song sections, v7: mixer, v8: plug-in effects,
                                   // v9: automation + plug-in instruments, v10: instruments switched off,
@@ -150,7 +150,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
     const Song& song = unstretched != nullptr ? *unstretched : songIn;
     juce::MemoryOutputStream raw;
     raw.writeIntBigEndian ((int) kMagic);
-    raw.writeIntBigEndian (kVersion);
+    raw.writeIntBigEndian (song.hasTrackNames() ? kVersion : 37);
     writeStr (raw, song.name);
     raw.writeByte ((char) song.numTracks);
     raw.writeShortBigEndian ((short) song.tempo);
@@ -591,6 +591,9 @@ juce::MemoryBlock writeSong (const Song& songIn)
             raw.writeByte ((char) r.cmd2); raw.writeByte ((char) r.param2);
         }
     }
+    // v38: the tracks' names (only in a song that has any - see kVersion)
+    if (song.hasTrackNames())
+        for (const auto& n : song.trackNames) writeStr (raw, n.substr (0, 16));
 
     juce::MemoryOutputStream packed;
     {
@@ -724,6 +727,20 @@ static bool packedDataComplete (const void* data, size_t size, const juce::Memor
     }
     const uint32_t trailer = ((uint32_t) d[size - 4] << 24) | ((uint32_t) d[size - 3] << 16) | ((uint32_t) d[size - 2] << 8) | d[size - 1];
     return trailer == ((b << 16) | a);
+}
+
+int songFileVersion (const void* data, size_t size)
+{
+    juce::MemoryInputStream packed (data, size, false);
+    juce::GZIPDecompressorInputStream gz (packed);
+    char head[8] {};
+    if (gz.read (head, 8) != 8 || (uint32_t) juce::ByteOrder::bigEndianInt (head) != kMagic) return 0;
+    return (int) juce::ByteOrder::bigEndianInt (head + 4);
+}
+int songFileVersion (const juce::File& file)
+{
+    juce::MemoryBlock mb;
+    return file.loadFileAsData (mb) ? songFileVersion (mb.getData(), mb.getSize()) : 0;
 }
 
 bool readSong (const void* data, size_t size, Song& out, juce::String& error) { return readSongLimited (data, size, out, error, kMaxUnpacked); }
@@ -1385,6 +1402,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (r.cmd2 >= kNumCommands) { r.cmd2 = 0; r.param2 = 0; }
             }
         }
+    if (version >= 38 && ! in.isExhausted())
+        for (auto& n : s.trackNames) { if (in.isExhausted()) break; n = readStr (in).substr (0, 16); }
     if (version < 13)
     {
         // chords are #xy now (0xy is an arpeggio again): convert the old ones so they sound the same

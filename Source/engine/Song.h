@@ -441,6 +441,9 @@ struct Song
     int tempo     = 125;               // BPM (32..255)
     int speed     = 6;                 // ticks per line (1..31)
     bool ledFilterAtStart = false;
+    // (Beta 3) a name for each track (empty: "TRACK n"). A song with any is saved as file version 38; without, as 37.
+    std::array<std::string, kMaxTracks> trackNames;
+    bool hasTrackNames() const { for (const auto& n : trackNames) if (! n.empty()) return true; return false; }
     int  trackPan[kMaxTracks] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };  // -1 = automatic, else 0..255 (128 = centre)
     std::vector<Block> blocks;
     std::vector<int> sequence;         // block indices
@@ -465,6 +468,7 @@ struct Song
         name = "UNTITLED";
         numTracks = 8; tempo = 125; speed = 6; ledFilterAtStart = false;
         for (auto& p : trackPan) p = -1;
+        for (auto& n : trackNames) n.clear();
         blocks.assign (1, Block{});
         sequence.assign (1, 0);
         sections.clear();

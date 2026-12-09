@@ -107,7 +107,10 @@ public:
 
     // Replace the whole song (loading). Stops playback.
     juce::StringArray refreshStretches();       // STRETCH: refit stretched instruments to the tempo (message thread)
-    void replaceSong (prv::Song&& newSong);   // (a song without its own chord table gets the global set)
+    void replaceSong (prv::Song&& newSong);
+    // (PF-015) the whole song exchanged for `other`, which gets the song as it was: every effect and plug-in is made again
+    // from the new song, as when a song is loaded. Playback stops. The undo history is kept (the whole-song undo step uses this).
+    void exchangeSong (prv::Song& other);   // (a song without its own chord table gets the global set)
     prv::ChordTable globalChords = prv::loadGlobalChords();
     // output fade (0..1): the standalone app fades out, switches the output device, fades back in
     std::atomic<float> outputGainTarget { 1.0f };

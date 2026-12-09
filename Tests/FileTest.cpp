@@ -602,6 +602,29 @@ int main()
        #endif
     }
 
+    std::printf ("== COMPAT-002 (Beta 3): track names - file version 38 only for a song that has them; without, still 37\n");
+    {
+        Song plain = goldenSong();
+        const auto a = writeSong (plain);
+        CHECK (songFileVersion (a.getData(), a.getSize()) == 37);                 // (opens in Beta 1 / 2 as before)
+        Song named = goldenSong();
+        named.trackNames[0] = "Kick"; named.trackNames[11] = "Pad Left"; named.trackNames[15] = "Sixteen";
+        const auto b = writeSong (named);
+        CHECK (songFileVersion (b.getData(), b.getSize()) == 38);
+        Song back; juce::String err;
+        CHECK (readSong (b.getData(), b.getSize(), back, err));
+        CHECK (back.trackNames[0] == "Kick" && back.trackNames[11] == "Pad Left" && back.trackNames[15] == "Sixteen" && back.trackNames[1].empty());
+        // everything else as a v37 file holds it: the names taken away again, the bytes are the plain song's
+        back.trackNames = {};
+        CHECK (unpack (writeSong (back)) == unpack (writeSong ([&] { Song p2; juce::String e2; readSong (a.getData(), a.getSize(), p2, e2); return p2; }())));
+        // a v37 file reads with no track names
+        Song old; CHECK (readSong (a.getData(), a.getSize(), old, err) && ! old.hasTrackNames());
+        // a newer file than this build knows is refused with a message (as Beta 2 refuses a v38 file)
+        juce::MemoryBlock raw = unpack (b); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 99;
+        juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
+        Song no; CHECK (! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version"));
+        CHECK (songFileVersion ("junk", 4) == 0);
+    }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {
         const auto made = writeSong (goldenSong());

@@ -597,7 +597,7 @@
       "id": "PG-004",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Automatic capitalisation of names, preserving manual overrides where appropriate.",
-      "technical_description": "In part: names typed into the new in-place boxes are capitalised as typed, as every name in the app already was on entry (the app's own typeface has capitals only). 'Preserving manual overrides' is not implemented: there is no rule yet for what an override is, or where mixed case would show. Needs the owner's definition.",
+      "technical_description": "Implemented to the owner's checkpoint 4 rule: a name typed in lower case gets the first letter of each word capitalised (Title Case); a name typed with any capital letter in it is kept exactly as typed (the manual override). Covers block, section, instrument, track and song-name boxes. Shown as stored on MUTATOR; the 21 retro skins and POLAR show capitals only, as their typography always has - the stored name is not changed by that.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -609,12 +609,12 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "In development",
-      "corrective_commit": "ad35de1 (integration/beta-3)",
-      "regression_test": "ui2_test A1 (capitals as typed)",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "integration/beta-3, release-candidate commit (see PRIVATE_BETA_3.md)",
+      "regression_test": "ui2_test A1, I1 (Title Case, override kept as typed, shown-name rule per skin)",
       "independent_verification": "Pending",
       "owner_confirmation": "unknown",
-      "notes": "Work package C. Open design point: what counts as a manual override, and which names it covers.",
+      "notes": "Work package C.",
       "history": [
         {
           "date": "2026-12-08",
@@ -635,6 +635,21 @@
           "date": "2026-12-08",
           "status": "In development",
           "note": "Part implemented in ad35de1; see the technical description for what is not."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "Beta 3 release candidate."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "ui2_test 520/520, ctest 18/18 (Linux; see PRIVATE_BETA_3.md for the native builds)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -697,7 +712,7 @@
       "id": "PG-006",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Double-click to edit or rename wherever appropriate.",
-      "technical_description": "Implemented for block names (Block panel title), section names (ARRANGER header, SONG VIEW), instrument names (a double-click on the name in its row; NAME..., Cmd+R and the right-click now edit there too; a double-click on the number or picture still opens the instrument) and the song's name (a double-click on it in the title area: an unsaved song takes the name; a saved one goes to SAVE AS under the new name - no file is renamed or deleted). NOT done: track names. A song has no track names to edit; storing them needs a new song-file version, and songs saved by Beta 3 would then not open in Beta 1 / 2. Owner decision needed.",
+      "technical_description": "Implemented for block names (Block panel title), section names (ARRANGER header, SONG VIEW), instrument names (a double-click on the name in its row; NAME..., Cmd+R and the right-click now edit there too; a double-click on the number or picture still opens the instrument) and the song's name (a double-click on it in the title area: an unsaved song takes the name; a saved one goes to SAVE AS under the new name - no file is renamed or deleted). Track names (owner's checkpoint 4 decision): a double-click on a track's name area in its header edits it there, in every skin; up to 16 characters; one undo step. Stored in a new song-file section, version 38. A song with no track names is still written as version 37 and opens in Beta 1 and Beta 2; the first track name in a song says that the saved file won't open in them, the SAVED message repeats it, and a save that would replace an older-format file first keeps the original beside it as '<name> (before track names).prv'. Older songs open unchanged (COMPAT-001 frozen v37 file).",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -709,9 +724,9 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "In development",
-      "corrective_commit": "integration/beta-3, checkpoint 4 commit",
-      "regression_test": "ui2_test A1, I1",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "integration/beta-3, release-candidate commit (see PRIVATE_BETA_3.md)",
+      "regression_test": "ui2_test A1, I1 (track rename, version 37 / 38, the warning, undo); prv_file_test COMPAT-001, COMPAT-002",
       "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. Cross-cutting; built on the inline editor of PG-002 / PG-003. Existing double-click actions (e.g. a double-click opens the instrument) must be listed first so none is taken away unknowingly.",
@@ -740,6 +755,21 @@
           "date": "2026-12-08",
           "status": "In development",
           "note": "Checkpoint 4: instruments and the song done; tracks wait for the file-format decision."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "Beta 3 release candidate."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "ui2_test 520/520, ctest 18/18 (Linux; see PRIVATE_BETA_3.md for the native builds)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1517,7 +1547,7 @@
       "id": "PF-010",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Rename Paula's Revenge to Twisted Tracker. Retain the existing DNA double-helix logo used in MUTATOR and POLAR. Reuse the same logo in future branding. Do not redesign the logo. Preserve existing file compatibility, internal identifiers, automation IDs and plug-in compatibility. Repository renaming requires separate approval.",
-      "technical_description": "In part: the name shown is TWISTED TRACKER - window title, the title bar of every skin (same length as the old name: nothing moves), the MUTATOR / POLAR wordmark beside the unchanged double-helix logo, HELP, the crash-recovery question, diagnostics headings, file error messages. Unchanged on purpose (compatibility): the application bundle and executable name, the plug-in name hosts list, the bundle and plug-in identifiers, the .prv / .prvi extensions, and the Paula's Revenge folders (Documents, settings, logs, autosave). Repository not renamed. Owner decision needed on whether the application file itself is renamed for Beta 3 (it changes install paths and what macOS shows in the menu bar).",
+      "technical_description": "Implemented to the owner's checkpoint 4 decision: the standalone application is Twisted Tracker (Twisted Tracker.app / Twisted Tracker.exe, window title, title bar of every skin, MUTATOR / POLAR wordmark beside the unchanged DNA logo, HELP, diagnostics, messages, install notes, package names TwistedTracker-macOS / -Windows). Kept for compatibility: bundle identifier, plug-in and manufacturer codes, the .prv / .prvi extensions, and the Paula's Revenge folders and settings file (Documents, settings, logs, autosave, stem models). Repository not renamed. The manual PDFs keep their Paula's Revenge titles for this beta. Not checked natively until the Beta 3 build: that the renamed app finds the existing settings on macOS and Windows.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1529,9 +1559,9 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "In development",
-      "corrective_commit": "integration/beta-3, checkpoint 4 commit",
-      "regression_test": "screens in evidence; CHOPPAGE comparison",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "integration/beta-3, release-candidate commit (see PRIVATE_BETA_3.md)",
+      "regression_test": "prv_file_test (message text); CI package steps; CHOPPAGE comparison 25/25",
       "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package F. The user's Documents and application-data folders (Songs, Instruments, Autosave, settings, logs, stem models) are named \"Paula's Revenge\": they must keep working. The Amiga-era skins' own title art needs a decision.",
@@ -1555,6 +1585,21 @@
           "date": "2026-12-08",
           "status": "In development",
           "note": "Checkpoint 4: display name done; application / plug-in file names and folders unchanged pending the owner."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "Beta 3 release candidate."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "ui2_test 520/520, ctest 18/18 (Linux; see PRIVATE_BETA_3.md for the native builds). Renamed packages not yet built natively at the time of this entry."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -1777,11 +1822,11 @@
       "id": "PF-015",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Purge Unused Instruments. Delete genuinely unused instruments, compact remaining hexadecimal instrument numbers and update every affected reference throughout the project. Requires: preview of affected items, confirmation before deletion, atomic reference remapping, undo and redo, referential-integrity checks, save/reopen regression testing, preservation of musical playback, no deletion of external sample files or saved presets.",
-      "technical_description": "NOT IMPLEMENTED. Audit of what holds an instrument number or an instrument's mixer slot (all would have to move together, atomically, with undo): every cell's instrument column in every block; $xx TABLE commands; each instrument's own inserts and four macros in the mixer (arrays by instrument); the hosted VST / AU instrument and insert-effect instances (kept by instrument and slot number - their live state has to be captured and re-hosted); automation lanes in every block whose target is an instrument slot or knob; modulation routes and MIDI-learn assignments aimed at them; the editor's selected / jam instrument and the pads. No existing undo step holds all of that; one has to be added. Engineering has not started it rather than do it in a hurry: a mistake here damages projects.",
+      "technical_description": "Implemented: PURGE UNUSED INSTRUMENTS (the instrument's right-click, MORE, and the command list). What holds an instrument number in a song (audited in the code, all moved together): every cell's instrument column in every block; $xx TABLE commands in cells and in instruments' own TABLE rows; automation and modulation targets in three forms (an instrument's insert slot, its knobs, its MACROs) held by block lanes, track AUTO knobs, the modulators' routes, the instruments' MACRO routes and instrument knobs; a GRANULAR synth's sample-from instrument; and the three per-instrument arrays (the instruments, their mixer inserts, their MACROs). MIDI-learn holds control numbers on the slot, which moves with its instrument. 'Used' means: named by a note or $ command, aimed at by a lane / AUTO / modulator (an instrument's own knobs and MACROs don't count), a LAYER, or - followed down the chain - named by a used instrument's TABLE or GRANULAR. Preview: each unused instrument in hex with its name, how many stay and how many change number. Confirm or cancel. Applied on a copy of the song, re-planned (a stale plan is refused), checked by a reference checker (instruments and blocks), then exchanged for the song whole, so hosted plug-ins are made again from their saved settings at their new numbers, as when a song is opened. One undo step holds the whole song (plug-in settings captured first); redo likewise. Refused while playing. Nothing on disk is touched. NOT tested with a real VST / AU instrument loaded: the test rigs here cannot host one; the plug-in settings bytes are shown to travel with the instrument. Needs a native check with a plug-in instrument before acceptance.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
-      "component": "SongOps (new), every place an instrument number is stored",
+      "component": "SongOps, History (whole-song step), PaulaProcessor::exchangeSong, Instrument panel",
       "reproduction": "unknown",
       "expected": "unknown",
       "actual": "unknown",
@@ -1789,10 +1834,10 @@
       "release_priority": "unknown",
       "related_finding": "unknown",
       "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "integration/beta-3, release-candidate commit (see PRIVATE_BETA_3.md)",
+      "regression_test": "prv_engine_test testInstrumentPurge (250 random songs against a name-based model: every note, $ command, table row, lane, AUTO, modulator and MACRO route names the same instrument after; inserts and MACRO values travel; a second purge finds nothing; a stale plan is refused); ui2_test I1 (preview, cancel, apply, selection follows, save and read back, undo, redo, nothing unused, refused while playing)",
+      "independent_verification": "Pending",
       "owner_confirmation": "unknown",
       "notes": "Work package C. High-risk structural edit: needs a complete inventory of instrument references first, and independent validation.",
       "history": [
@@ -1810,6 +1855,26 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Checkpoint 4: reference audit recorded; implementation not started. Next, on its own."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "Owner's checkpoint 4 response: 'Complete Purge Unused Instruments with comprehensive reference remapping, plugin state preservation, integrity checking and atomic undo/redo.'"
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "Beta 3 release candidate."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "ui2_test 520/520, ctest 18/18 (Linux; see PRIVATE_BETA_3.md for the native builds). Not exercised with a hosted plug-in."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner."
         }
       ]
     },

@@ -242,7 +242,9 @@ set(PRV_FORMATS Standalone)
 juce_add_plugin(PaulasRevenge
     COMPANY_NAME "Twisted Genetics"
     BUNDLE_ID "com.twistedgenetics.paulasrevenge"
-    PRODUCT_NAME "Paula's Revenge"
+    # (PF-010, owner's decision at checkpoint 4) the application is "Twisted Tracker". The bundle identifier and the
+    # manufacturer / plug-in codes are unchanged, as are the settings file and the data folders (still "Paula's Revenge").
+    PRODUCT_NAME "Twisted Tracker"
     PLUGIN_MANUFACTURER_CODE Twgn
     PLUGIN_CODE PlRv
     FORMATS ${PRV_FORMATS}
@@ -255,7 +257,7 @@ juce_add_plugin(PaulasRevenge
     VST3_CATEGORIES Instrument Synth Sampler
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Paula's Revenge records audio into instruments on its SAMPLE page."
+    MICROPHONE_PERMISSION_TEXT "Twisted Tracker records audio into instruments on its SAMPLE page."
     # INTERNET RADIO: many stations stream over plain http
     PLIST_TO_MERGE "<plist><dict><key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict></dict></plist>"
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon_1024.png"

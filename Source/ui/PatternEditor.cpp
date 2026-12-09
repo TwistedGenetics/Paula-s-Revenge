@@ -1,5 +1,6 @@
 // Paula's Revenge - the pattern (block) editor
 #include "PatternEditor.h"
+#include "InlineEdit.h"
 #include "SeqEditor.h"
 #include "../engine/Groove.h"
 #include "ChoiceBox.h"
@@ -713,7 +714,9 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         g.setColour (fc); g.fillRect (foot);
         const auto nf = t.polar() ? t.label (24) : t.label (18.5f);
         auto nameArea = juce::Rectangle<float> (h.getX() + S (28), h.getY() + S (4), muteRect (s).getX() - h.getX() - S (32), S (26));
-        juce::String name = muted ? t.caps ("Muted") : t.caps ("Track " + juce::String (tr + 1));
+        const auto own = juce::String (proc.song.trackNames[(size_t) tr]);   // (Beta 3: its own name, when it has one)
+        juce::String name = muted ? t.caps ("Muted") : t.caps (own.isNotEmpty() ? own : "Track " + juce::String (tr + 1));
+        while (! muted && own.isNotEmpty() && name.length() > 3 && juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth()) name = name.dropLastCharacters (1);
         if (juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth()) name = (muted ? "M" : "T") + juce::String (tr + 1);
         if (juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth())
         {
@@ -830,7 +833,9 @@ void PatternEditor::paint (juce::Graphics& g)
             g.setColour (muted ? Theme::faint : sk.track[t]);
             g.fillRect (top.removeFromBottom (px * 1.5f).reduced (px, 0));
         }
-        juce::String label = muted ? "MUTED" : (sk.ledTitles ? "Track " : "TRACK ") + juce::String (t + 1);
+        const auto own = juce::String (proc.song.trackNames[(size_t) t]);   // (Beta 3: its own name, when it has one)
+        juce::String label = muted ? "MUTED" : own.isNotEmpty() ? own.toUpperCase() : (sk.ledTitles ? "Track " : "TRACK ") + juce::String (t + 1);
+        while (! muted && own.isNotEmpty() && label.length() > 2 && PixelFont::textWidth (label, px) > top.getWidth() - px * 2) label = label.dropLastCharacters (1);
         if (PixelFont::textWidth (label, px) > top.getWidth() - px * 2) label = muted ? "M" + juce::String (t + 1) : "T" + juce::String (t + 1);
         PixelFont::drawCentred (g, label, top, px, Theme::ink);
 
@@ -2138,9 +2143,44 @@ void PatternEditor::syncLoop()
     proc.withLock ([&] { proc.player.setLineLoop (st.loopOn ? st.loopBlock : -1, st.loopFrom, st.loopTo); });
 }
 
+// (PG-006, Beta 3) a track's name, typed in its header. An empty name: "TRACK n" again.
+juce::Rectangle<int> PatternEditor::trackNameRect (int slot) const
+{
+    auto h = headerRect (slot);
+    if (isModern()) return juce::Rectangle<float> (h.getX() + modern::live().s (2), h.getY() + modern::live().s (3), std::max (modern::live().s (14), muteRect (slot).getX() - h.getX() - modern::live().s (4)), modern::live().s (28)).toNearestInt();
+    return h.withHeight (h.getHeight() * 0.5f).toNearestInt();
+}
+
+void PatternEditor::renameTrack (int track)
+{
+    if (track < firstTrack() || track >= firstTrack() + visibleTracks()) return;
+    juce::Component::SafePointer<PatternEditor> safe (this);
+    auto box = trackNameRect (track - firstTrack());
+    box = box.withWidth (std::max (box.getWidth(), (int) headerRect (track - firstTrack()).getWidth() - 4));   // (a narrow header: the box takes its width while typing)
+    openInlineEdit (trackNameEdit, *this, box, juce::String (proc.song.trackNames[(size_t) track]), 16, [safe, track] (const juce::String& typed)
+    {
+        if (safe == nullptr) return;
+        auto& proc = safe->proc;
+        if (typed.toStdString() != proc.song.trackNames[(size_t) track])
+        {
+            const bool first = ! proc.song.hasTrackNames() && typed.isNotEmpty();
+            proc.history.settings ("TRACK " + juce::String (track + 1) + " NAME");
+            proc.withLock ([&] { proc.song.trackNames[(size_t) track] = typed.toStdString(); });
+            if (safe->onStatus)
+                safe->onStatus (typed.isEmpty() ? "TRACK " + juce::String (track + 1) + ": ITS NAME REMOVED"
+                                : "TRACK " + juce::String (track + 1) + " IS NOW \"" + typed + "\""
+                                  + (first ? juce::String (" - A SONG WITH TRACK NAMES IS SAVED IN A NEWER FORMAT: ONCE SAVED IT WON'T OPEN IN BETA 1 OR BETA 2") : juce::String()));
+            safe->changed();
+        }
+        safe->grabKeyboardFocus();
+    });
+}
+
 void PatternEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
     if (e.position.y >= headerH()) return;
+    for (int s = 0; s < visibleTracks(); ++s)
+        if (trackNameRect (s).toFloat().contains (e.position) && ! (isModern() && (muteRect (s).contains (e.position) || soloRect (s).contains (e.position)))) { renameTrack (firstTrack() + s); return; }
     const int slot = (int) std::floor ((e.position.x - lineNumW() + fontPx() * PixelFont::kCellW * 0.5f) / trackW());
     if (slot >= 0 && slot < visibleTracks() && e.position.y > headerRect (slot).getCentreY() && e.position.y < tabH())
     {

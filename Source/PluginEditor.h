@@ -118,6 +118,7 @@ public:
     void renameSongInPlace();
     void renameSong (const juce::String& name);
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    juce::String newerFormatNote;   // (Beta 3) said with SAVED when the song was written in the newer file format
     juce::Rectangle<float> songNameRect;
     std::unique_ptr<juce::TextEditor> songNameEdit;
     void exportMod();

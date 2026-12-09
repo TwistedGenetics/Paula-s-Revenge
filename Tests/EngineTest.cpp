@@ -3714,6 +3714,146 @@ static void testEqPointsAndUtility()
 }
 
 // v0.26: COMBINE: positions' blocks one after another in a new block, in their place
+// (Beta 3: PF-015) PURGE UNUSED INSTRUMENTS against a model: everything that names an instrument - cells, $xx, automation
+// lanes, AUTO knobs, modulator routes, MACRO routes, knobs, GRANULAR's SAMPLE - names the same instrument afterwards,
+// and each instrument keeps its own inserts and MACROs.
+static void testInstrumentPurge()
+{
+    uint32_t seed = 0xBEEF123u;
+    auto rnd = [&] (int n) { seed = seed * 1664525u + 1013904223u; return (int) ((seed >> 8) % (uint32_t) std::max (1, n)); };
+    int purged = 0, renumberedOnly = 0;
+    for (int round = 0; round < 250; ++round)
+    {
+        Song s;
+        const int span = 4 + rnd (58);                       // instruments in 01 .. span
+        std::vector<int> loaded;
+        for (int i = 0; i < span; ++i)
+            if (rnd (3) != 0)
+            {
+                auto& in = s.instruments[(size_t) i];
+                in.name = "I" + std::to_string (i);
+                if (rnd (4) != 0) in.data.assign (16, (int16_t) i);
+                s.mixer.inst[i][0].type = FxType::Delay; s.mixer.inst[i][0].p[0] = (float) i;      // (its own insert, marked)
+                s.mixer.instMacro[i][1].value = (float) i / 100.0f;
+                if (rnd (3) == 0) { s.mixer.instMacro[i][0].route[0].target = instrumentSlot (i, 1); s.mixer.instMacro[i][0].route[0].param = 2; }   // (a MACRO on its own insert)
+                if (rnd (4) == 0) { in.knobs[0].target = kAutoInstrumentBase + i; in.knobs[0].param = 3; }
+                loaded.push_back (i);
+            }
+        if (loaded.empty()) continue;
+        auto pick = [&] { return loaded[(size_t) rnd ((int) loaded.size())]; };
+        s.blocks.resize ((size_t) (1 + rnd (5)));
+        for (auto& b : s.blocks)
+        {
+            b.lines = 8 + rnd (56);
+            for (int n = 0; n < 12; ++n)
+            {
+                auto& c = b.at (rnd (kMaxLines), rnd (kMaxTracks));        // (some past the block's length)
+                c.note = 30; c.instr = (uint8_t) (rnd (6) == 0 ? 1 + rnd (kMaxInstruments) : pick() + 1);   // (now and then an empty slot's number)
+                if (rnd (5) == 0) { c.cmd = kCmdTable; c.param = (uint8_t) (pick() + 1); }
+                if (rnd (7) == 0) { c.cmd2 = kCmdTable; c.param2 = (uint8_t) (pick() + 1); }
+                if (rnd (9) == 0) { c.cmd = 12; c.param = (uint8_t) (pick() + 1); }   // (a volume command that happens to hold the same number: not a reference)
+            }
+            for (int n = rnd (3); n > 0; --n)
+            {
+                AutoLane lane; const int i = pick(), k = rnd (4);
+                lane.target = k == 0 ? instrumentSlot (i, rnd (kInserts)) : k == 1 ? kAutoInstrumentBase + i : k == 2 ? kInstMacroBase + i * kInstMacros + rnd (kInstMacros) : rnd (kMixerSlots);
+                lane.param = rnd (5); lane.points.push_back ({ 1.0f, 0.3f });
+                b.lanes.push_back (lane);
+            }
+        }
+        if (rnd (2)) { s.mixer.trackAuto[rnd (kMixTracks)][rnd (2)].target = kAutoInstrumentBase + pick(); }
+        if (rnd (2)) { auto& r = s.mixer.mods.mod[rnd (kMods)].route[rnd (kModRoutes)]; r.target = rnd (2) ? instrumentSlot (pick(), 0) : kInstMacroBase + pick() * kInstMacros + 2; r.param = 1; }
+        if (rnd (2)) { auto& r = s.mixer.mods.mod[rnd (kMods)].route[rnd (kModRoutes)]; r.target = kModStripBase + rnd (kMixTracks); r.param = 0; }   // (a track's: not an instrument's)
+        if (rnd (3) == 0) s.instruments[(size_t) pick()].layerFrom = rnd (4);
+        if (rnd (3) == 0) s.instruments[(size_t) pick()].table.rows[0].cmd = kCmdTable, s.instruments[(size_t) loaded.front()].table.rows[0].param = (uint8_t) (pick() + 1);
+        int grainAt = -1;
+        if (rnd (3) == 0)
+        {
+            grainAt = pick(); const int src = rnd (3) == 0 ? grainAt : pick();
+            auto& g = s.instruments[(size_t) grainAt];
+            const auto nm = g.name; makeBuiltin (g, kGrainKey); g.name = nm;
+            auto v = readBuiltinState (g); v[(size_t) grain::SampleSlot] = (float) (src + 1); writeBuiltinState (g, v);
+            if (src != grainAt) s.instruments[(size_t) src].data.assign (16, 1);
+            if (rnd (2)) s.blocks[0].at (0, 0).instr = (uint8_t) (grainAt + 1);   // (sometimes the GRANULAR itself is played)
+        }
+        // the model: what each reference names (an instrument by its name; "" = an empty slot)
+        auto nameOf = [] (const Song& x, int number) { return number >= 1 && number <= kMaxInstruments ? x.instruments[(size_t) number - 1].name : std::string ("-"); };
+        auto targetName = [&] (const Song& x, int target) -> std::string
+        {
+            if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros) return "macro " + std::to_string ((target - kInstMacroBase) % kInstMacros) + " of " + x.instruments[(size_t) ((target - kInstMacroBase) / kInstMacros)].name;
+            if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments) return "instrument " + x.instruments[(size_t) (target - kAutoInstrumentBase)].name;
+            if (isInstrumentSlot (target)) return "insert " + std::to_string ((target - kMixerSlots) % kInserts) + " of " + x.instruments[(size_t) ((target - kMixerSlots) / kInserts)].name;
+            return "other " + std::to_string (target);
+        };
+        auto model = [&] (const Song& x)
+        {
+            std::vector<std::string> m;
+            for (const auto& b : x.blocks)
+            {
+                for (const auto& row : b.rows) for (const auto& c : row)
+                    if (c.note || c.instr || c.cmd || c.cmd2) m.push_back (nameOf (x, c.instr) + "/" + (c.cmd == kCmdTable ? "$" + nameOf (x, c.param) : std::to_string (c.cmd) + ":" + std::to_string (c.param)) + "/" + (c.cmd2 == kCmdTable ? "$" + nameOf (x, c.param2) : std::to_string (c.cmd2)));
+                for (const auto& l : b.lanes) m.push_back ("lane " + targetName (x, l.target) + " p" + std::to_string (l.param));
+            }
+            for (const auto& tr : x.mixer.trackAuto) for (const auto& k : tr) if (k.target >= 0) m.push_back ("auto " + targetName (x, k.target));
+            for (const auto& md : x.mixer.mods.mod) for (const auto& r : md.route) if (r.target >= 0) m.push_back ("mod " + targetName (x, r.target));
+            return m;
+        };
+        // each kept instrument, by name: its sample, insert, MACRO, own routes, layer, table reference, GRANULAR source
+        auto own = [&] (const Song& x)
+        {
+            std::vector<std::string> m;
+            for (int i = 0; i < kMaxInstruments; ++i)
+            {
+                const auto& in = x.instruments[(size_t) i];
+                if (in.name.empty()) continue;
+                std::string line = in.name + " data " + std::to_string (in.data.size()) + " fx " + std::to_string ((int) x.mixer.inst[i][0].p[0]) + " macro " + std::to_string ((int) std::lround (x.mixer.instMacro[i][1].value * 100.0f))
+                                 + " layer " + std::to_string (in.layerFrom);
+                if (x.mixer.instMacro[i][0].route[0].target >= 0) line += " own-macro " + targetName (x, x.mixer.instMacro[i][0].route[0].target);
+                if (in.knobs[0].target >= 0) line += " knob " + targetName (x, in.knobs[0].target);
+                if (in.table.rows[0].cmd == kCmdTable) line += " table $" + nameOf (x, in.table.rows[0].param);
+                if (in.pluginKey == kGrainKey) line += " grain " + nameOf (x, (int) std::lround (readBuiltinState (in)[(size_t) grain::SampleSlot]));
+                m.push_back (line);
+            }
+            return m;
+        };
+        const Song original = s;
+        const auto plan = planInstrumentPurge (s);
+        // the plan lists only instruments nothing names; what is kept closes up in order from 01
+        const auto before = model (s);
+        int next = 0; bool order = true;
+        for (int i = 0; i < kMaxInstruments; ++i) if (plan.newIndex[(size_t) i] >= 0) order = order && plan.newIndex[(size_t) i] == next++;
+        CHECK (order && next == plan.kept);
+        for (int u : plan.unused) CHECK (plan.newIndex[(size_t) u] == -1 && ! original.instruments[(size_t) u].name.empty());
+        const bool changes = ! plan.unused.empty() || plan.renumbered > 0;
+        CHECK (applyInstrumentPurge (s, plan) == changes);
+        if (! changes) { CHECK (model (s) == before); continue; }
+        if (plan.unused.empty()) ++renumberedOnly; else ++purged;
+        CHECK (model (s) == before);                              // every reference names what it did
+        CHECK (checkInstrumentReferences (s).empty());
+        // each kept instrument is whole; each purged one is gone; nothing else appeared
+        auto ownBefore = own (original), ownAfter = own (s);
+        std::vector<std::string> expect;
+        for (const auto& line : ownBefore)
+        {
+            bool gone = false;
+            for (int u : plan.unused) gone = gone || line.rfind (original.instruments[(size_t) u].name + " ", 0) == 0;
+            if (! gone) expect.push_back (line);
+        }
+        CHECK (ownAfter == expect);
+        for (int i = plan.kept; i < kMaxInstruments; ++i) CHECK (! instrumentHoldsSomething (s.instruments[(size_t) i]) && s.mixer.inst[i][0].type == FxType::None && s.mixer.instMacro[i][0].route[0].target < 0);
+        // done once, nothing more to do; an old plan is refused
+        const auto again = planInstrumentPurge (s);
+        CHECK (again.unused.empty() && again.renumbered == 0 && ! applyInstrumentPurge (s, again));
+        Song other = original; other.blocks[0].at (1, 1).instr = (uint8_t) (plan.unused.empty() ? 63 : plan.unused.front() + 1); other.blocks[0].at (1, 1).note = 30;
+        const auto otherBefore = model (other);
+        if (! plan.unused.empty()) CHECK (! applyInstrumentPurge (other, plan) && model (other) == otherBefore);   // (it is played now: the old plan would lose it)
+    }
+    CHECK (purged > 120 && renumberedOnly > 3);
+    // the check finds what is wrong
+    Song bad; bad.blocks[0].at (0, 0).instr = 200; AutoLane l; l.target = 9999; l.param = 0; bad.blocks[0].lanes.push_back (l);
+    CHECK (checkInstrumentReferences (bad).size() == 2);
+}
+
 // (Beta 3: PF-016) PURGE UNUSED BLOCKS against a model: what every position and every phrase plays is the same before
 // and after; nothing the song plays is lost; every number left is a block the song has.
 static void testBlockPurge()
@@ -8972,6 +9112,7 @@ int main()
     testCombine();
     testPositionRuns();
     testBlockPurge();
+    testInstrumentPurge();
     testGrooveAndBreakTools();
     testInstrumentEqAndSynthShape();
     testRadio();

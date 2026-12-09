@@ -1,8 +1,8 @@
 PAULA'S REVENGE - INSTALL (Windows 10 / 11, 64-bit)
 
-1. Unzip PaulasRevenge-Windows.zip somewhere you keep programs,
-   for example C:\Program Files\Paula's Revenge or your Documents folder.
-2. Double-click "Paula's Revenge.exe".
+1. Unzip TwistedTracker-Windows.zip somewhere you keep programs,
+   for example C:\Program Files\Twisted Tracker or your Documents folder.
+2. Double-click "Twisted Tracker.exe".
 
 The first time, Windows may show "Windows protected your PC": the app
 isn't code-signed yet. Click "More info", then "Run anyway". It only
@@ -30,3 +30,6 @@ Settings and the global chord set are kept in
 SAMPLE (Ctrl+4) records audio from the input chosen in File > Audio/MIDI
 Settings. If it only records silence, check Windows Settings > Privacy &
 security > Microphone and allow desktop apps to use it.
+
+(Twisted Tracker was called Paula's Revenge up to Beta 2. It is the same program: its settings and
+songs stay where they were, in %APPDATA%\Paula's Revenge and Documents\Paula's Revenge.)

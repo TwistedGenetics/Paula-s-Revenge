@@ -128,7 +128,7 @@ void ArrangeLane::paint (juce::Graphics& g)
             int span = 1;
             while (pos + span < n && sectionNameAt (pos + span).isEmpty()) ++span;
             const float room = (float) span * cw - px * 2;
-            juce::String shown = name.toUpperCase();
+            juce::String shown = shownName (name);
             while (shown.isNotEmpty() && PixelFont::textWidth (shown, px) - px > room) shown = shown.dropLastCharacters (1);
             g.setColour (sectionColour (pos, 0));
             g.fillRect (x + px * 0.25f, nameY, std::max (1.0f, px * 0.5f), PixelFont::textHeight (px));   // (a tick where it starts)

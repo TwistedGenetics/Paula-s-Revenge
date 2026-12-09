@@ -99,6 +99,35 @@ int applyBlockPurge (Song& song, const BlockPurgePlan& plan);
 std::vector<std::string> checkBlockReferences (const Song& song);
 bool blockIsEmpty (const Block& b);
 
+// ---- (PF-015) PURGE UNUSED INSTRUMENTS. An instrument's number (1-63, shown in hex 01-3F) is held in:
+//   1. every cell's instrument column, in every block (all 16 tracks, every line - also lines past a block's length);
+//   2. $xx TABLE commands (either effect column of a cell; either command of a row of any instrument's TABLE);
+//   3. automation and modulation targets - a block's automation lanes, the tracks' AUTO A / B, the modulators' routes,
+//      the instruments' MACRO routes and own knobs - in three forms: one of the instrument's insert slots, the instrument
+//      itself (kAutoInstrumentBase + n), one of its MACROs (kInstMacroBase + n * 4 + knob);
+//   4. the arrays kept per instrument: the instruments, their inserts, their MACROs;
+//   5. GRANULAR's SAMPLE control (the number of the instrument whose sample it plays).
+// (Tracks, blocks, chords, CV sources and the sidechain hold no instrument number. The hosted plug-ins are made again
+// from the song by the caller.)
+// USED: named by a cell or a $xx; aimed at by an automation lane, an AUTO knob or a modulator; played from by another
+// used instrument's GRANULAR or TABLE (and so on down the chain); or a LAYER (it plays another track's notes). Its own
+// knobs and MACROs don't make it used, and nor does anything an unused instrument names.
+// The plan: instruments that hold something and aren't used go; those used keep their order and close up from 01.
+struct InstrumentPurgePlan
+{
+    std::vector<int> unused;       // (0-based) the instruments that hold something and would go
+    std::vector<int> newIndex;     // for each of the 63: its place afterwards (0-based), or -1 (it goes, or was empty)
+    int kept = 0;                  // how many are used (they become 01 .. kept)
+    int renumbered = 0;            // how many of those change number
+};
+InstrumentPurgePlan planInstrumentPurge (const Song& song);
+// Does it, on this song: false (nothing changed) if the plan isn't for the song as it is.
+bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan);
+// Every instrument number the song holds is 1-63 (or none), and every target is one the song can have: an empty list,
+// or what is wrong.
+std::vector<std::string> checkInstrumentReferences (const Song& song);
+bool instrumentHoldsSomething (const Instrument& in);
+
 // (PG-001) a block's length in bars: 16 lines to the bar (4 lines a beat, 4 beats). 64 -> "4", 24 -> "1.5", 20 -> "1.25".
 double blockBars (int lines);
 std::string blockBarsText (int lines);   // "4 BARS", "1 BAR", "1.5 BARS"

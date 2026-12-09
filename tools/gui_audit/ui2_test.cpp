@@ -16,6 +16,7 @@
 #include "engine/HelixSynth.h"
 #include "engine/SongOps.h"
 #include "ui/SynthPresets.h"
+#include "ui/InlineEdit.h"
 #include "SongFile.h"
 #include "ui/modern/ModernTheme.h"
 #include <cstdio>
@@ -624,12 +625,12 @@ struct Ui2Test
             auto* box = lane.nameBox();
             check (box != nullptr && box->isVisible() && box->getText() == "VERSE" && box->getParentComponent() == &lane && box->getX() >= (int) lane.columnRect (2).getX() - 1,
                    "double-click VERSE: its name in a box where it stands" + sk);
-            if (box != nullptr) { box->setText ("the drop", true); pump (3); const auto typed = box->getText(); box->onReturnKey(); pump (2);
-                                  check (typed == "THE DROP" && secText() == "0:INTRO 2:THE DROP 5:CHORUS", "typed \"the drop\": capitals as it goes in, kept on Return (" + secText() + ")" + sk); }
+            if (box != nullptr) { box->setText ("the drop", true); pump (3); box->onReturnKey(); pump (2);
+                                  check (secText() == "0:INTRO 2:The Drop 5:CHORUS", "typed \"the drop\": The Drop - each word's first letter capitalised (" + secText() + ")" + sk); }
             lane.mouseDoubleClick (ev (lane, head (0), left, head (0), 2));
             box = lane.nameBox();
             if (box != nullptr) { box->setText ("NOPE", true); box->onEscapeKey(); pump (2); }
-            check (secText() == "0:INTRO 2:THE DROP 5:CHORUS", "Esc: the name as it was (" + secText() + ")" + sk);
+            check (secText() == "0:INTRO 2:The Drop 5:CHORUS", "Esc: the name as it was (" + secText() + ")" + sk);
             r.proc->history.undo(); ed.refreshAll();
             check (secText() == "0:INTRO 2:VERSE 5:CHORUS", "the rename is one undo step" + sk);
 
@@ -642,7 +643,14 @@ struct Ui2Test
                 auto* nb = bp.nameBox();
                 check (nb != nullptr && nb->isVisible() && nb->getText() == "B3" && bp.getLocalBounds().contains (nb->getBounds()), "double-click the Block Menu's title: block 3's name in a box there" + sk);
                 if (nb != nullptr) { nb->setText ("bass drop", true); nb->onReturnKey(); pump (2); }
-                check (song.blocks[3].name == "BASS DROP", "typed \"bass drop\": block 3 is BASS DROP (" + juce::String (song.blocks[3].name) + ")" + sk);
+                check (song.blocks[3].name == "Bass Drop", "typed \"bass drop\": block 3 is Bass Drop (" + juce::String (song.blocks[3].name) + ")" + sk);
+                // PG-004: capitals of your own are kept as typed (the manual override)
+                bp.renameBlock(); if (bp.nameBox() != nullptr) { bp.nameBox()->setText ("DnB INTRO v2", true); bp.nameBox()->onReturnKey(); pump (2); }
+                check (song.blocks[3].name == "DnB INTRO v2", "typed \"DnB INTRO v2\": kept exactly as typed (" + juce::String (song.blocks[3].name) + ")" + sk);
+                check (prv::ui::capitalisedName ("  deep  sub-bass (take 2) ", 40) == "Deep  Sub-Bass (Take 2)" && prv::ui::capitalisedName ("ALL CAPS", 40) == "ALL CAPS" && prv::ui::capitalisedName ("abcdefghij", 4) == "Abcd",
+                       "the rule: first letters of words; your own capitals kept; cut to the length" + sk);
+                check (prv::ui::shownName ("Bass Drop") == (skin == 21 ? juce::String ("Bass Drop") : juce::String ("BASS DROP")), "shown: the original skins and POLAR in capitals, MUTATOR as stored (" + prv::ui::shownName ("Bass Drop") + ")" + sk);
+                r.proc->history.undo();
                 r.proc->history.undo(); ed.refreshAll();
                 check (song.blocks[3].name == "B3", "the block's rename is one undo step" + sk);
             }
@@ -915,9 +923,9 @@ struct Ui2Test
                 const auto zone = ip.nameZone (0);
                 ip.list.onDoubleClickAt (0, (float) zone.getCentreX() - (float) ip.list.getX() - ip.list.rowOrigin (0).x); pump (2);
                 auto* nb = ip.nameBox();
-                check (nb != nullptr && nb->isVisible() && nb->getText() == juce::String (was).toUpperCase() && ip.list.getBounds().expanded (2).contains (nb->getBounds().getCentre()), "double-click an instrument's name: a box in its row holding the name" + sk);
+                check (nb != nullptr && nb->isVisible() && nb->getText() == juce::String (was) && ip.list.getBounds().expanded (2).contains (nb->getBounds().getCentre()), "double-click an instrument's name: a box in its row holding the name" + sk);
                 if (nb != nullptr) { nb->setText ("deep sub", true); nb->onReturnKey(); pump (2); }
-                check (song.instruments[0].name == "DEEP SUB", "typed \"deep sub\": instrument 01 is DEEP SUB" + sk);
+                check (song.instruments[0].name == "Deep Sub", "typed \"deep sub\": instrument 01 is Deep Sub" + sk);
                 r.proc->history.undo(); pump (2);
                 check (song.instruments[0].name == was, "one undo step" + sk);
                 const auto viewBefore = st.view;
@@ -934,7 +942,30 @@ struct Ui2Test
                 auto* sb = ed.songNameEdit.get();
                 check (sb != nullptr && sb->isVisible() && sb->getText() == "AMEN DREAD" && sb->getY() < ed.getHeight() / 8, "the song's name opens in a box in the title area" + sk);
                 if (sb != nullptr) { sb->setText ("night bus", true); sb->onReturnKey(); pump (2); }
-                check (song.name == "NIGHT BUS", "typed \"night bus\": the (unsaved) song is NIGHT BUS" + sk);
+                check (song.name == "Night Bus", "typed \"night bus\": the (unsaved) song is Night Bus" + sk);
+                // a track's name, typed in its header; saved in the song (file version 38) and read back; one undo step
+                st.view = V::Pattern; ed.refreshAll(); ed.resized(); pump (3);
+                auto& pat = ed.pattern;
+                const auto verBefore = prv::songFileVersion (prv::writeSong (song).getData(), prv::writeSong (song).getSize());
+                const auto tr = pat.trackNameRect (2).getCentre().toFloat();
+                pat.mouseDoubleClick (ev (pat, tr, 2)); pump (2);
+                auto* tb = pat.trackNameEdit.get();
+                check (tb != nullptr && tb->isVisible() && tb->getText().isEmpty() && tb->getBounds().getCentreY() < (int) pat.headerH(), "double-click track 3's name: a box in its header" + sk);
+                juce::String said; auto wasStatus = pat.onStatus; pat.onStatus = [&] (const juce::String& m) { said = m; };
+                if (tb != nullptr) { tb->setText ("sub bass", true); tb->onReturnKey(); pump (2); }
+                pat.onStatus = wasStatus;
+                const auto mb = prv::writeSong (song);
+                prv::Song back; juce::String err;
+                const bool read = prv::readSong (mb.getData(), mb.getSize(), back, err);
+                check (song.trackNames[2] == "Sub Bass" && verBefore == 37 && prv::songFileVersion (mb.getData(), mb.getSize()) == 38 && read && back.trackNames[2] == "Sub Bass" && back.trackNames[0].empty(),
+                       "typed \"sub bass\": track 3 is Sub Bass; the song now saves as file version 38 and reads back with the name" + sk);
+                check (said.contains ("WON'T OPEN IN BETA 1 OR BETA 2"), "the first track name says what it means for earlier betas (" + said.fromFirstOccurrenceOf (" - ", false, false) + ")" + sk);
+                r.proc->history.undo(); pump (2);
+                const auto mb2 = prv::writeSong (song);
+                check (song.trackNames[2].empty() && prv::songFileVersion (mb2.getData(), mb2.getSize()) == 37, "undo: no track name, and the song saves as version 37 again" + sk);
+                pat.mouseDoubleClick (ev (pat, juce::Point<float> (tr.x, pat.headerRect (2).getBottom() - 2.0f), 2)); pump (2);
+                check (pat.trackNameEdit == nullptr || ! pat.trackNameEdit->isVisible() || skin >= 21, "a double-click lower in the header (the pan) is still the pan's" + sk);
+                if (pat.trackNameEdit != nullptr && pat.trackNameEdit->isVisible()) pat.trackNameEdit->onEscapeKey();
             }
             // PF-016: PURGE UNUSED BLOCKS - preview, confirmation, one undo step, the song the same, save and reopen
             {
@@ -987,6 +1018,74 @@ struct Ui2Test
                 r.proc->player.stop();
                 check (refused, "while the song plays: refused (stop first), nothing changed" + sk);
                 ed.blockPanel.onStatus = [&ed] (const juce::String& m) { ed.setStatus (m); };
+                prv::ui::menuHook() = saved;
+            }
+            // PF-015: PURGE UNUSED INSTRUMENTS - preview, cancel, one undo step, every reference follows, save and reopen
+            {
+                r.proc->withLock ([&]
+                {
+                    song.blocks.resize (1); auto& blk = song.blocks[0]; blk.clear(); blk.lanes.clear(); blk.lines = 16; blk.name = "P";
+                    song.sequence = { 0 }; song.sections.clear();
+                    for (auto& in : song.instruments) in = prv::Instrument();
+                    auto make = [&] (int i, const char* name) { auto& in = song.instruments[(size_t) i]; in.name = name; in.data.assign (64, (int16_t) (i * 100)); };
+                    make (0, "Old Break"); make (1, "Kick"); make (2, "Spare"); make (3, "Lead"); make (5, "Tab"); make (6, "Pad");
+                    song.instruments[3].pluginState = { 9, 8, 7 };                     // (its plug-in's saved settings go with it)
+                    blk.at (0, 0).note = 40; blk.at (0, 0).instr = 2;                  // Kick
+                    blk.at (4, 1).note = 52; blk.at (4, 1).instr = 4;                  // Lead...
+                    blk.at (4, 1).cmd = prv::kCmdTable; blk.at (4, 1).param = 6;       // ...with Tab's TABLE ($06)
+                    blk.at (8, 0).cmd = 12; blk.at (8, 0).param = 6;                   // (a volume that happens to be 06: not a reference)
+                    prv::AutoLane lane; lane.target = prv::kAutoInstrumentBase + 3; lane.param = 1; lane.points.push_back ({ 1.0f, 0.5f }); blk.lanes.push_back (lane);
+                });
+                st.seqPos = 0; st.block = 0; st.instrument = 3; ed.refreshAll(); pump (3);
+                auto shape = [&] (const prv::Song& sg)
+                {
+                    juce::String t; const auto& b = sg.blocks[0];
+                    auto nm = [&] (int number) { return number >= 1 && number <= prv::kMaxInstruments ? juce::String (sg.instruments[(size_t) number - 1].name) : juce::String ("-"); };
+                    t << nm (b.at (0, 0).instr) << " " << nm (b.at (4, 1).instr) << " $" << nm (b.at (4, 1).param) << " vol" << (int) b.at (8, 0).param;
+                    for (const auto& l : b.lanes) if (l.target >= prv::kAutoInstrumentBase && l.target < prv::kAutoInstrumentBase + prv::kMaxInstruments) t << " lane>" << nm (l.target - prv::kAutoInstrumentBase + 1);
+                    for (const auto& in : sg.instruments) if (! in.pluginState.empty()) t << " state@" << juce::String (in.name) << ":" << (int) in.pluginState.size();
+                    return t;
+                };
+                const auto plan = prv::planInstrumentPurge (song);
+                const auto before = shape (song);
+                auto saved = prv::ui::menuHook(); juce::StringArray asked; juce::String title; std::function<void (int)> answer;
+                prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };
+                juce::String said; auto wasStatus = ed.instruments.status; ed.instruments.status = [&] (const juce::String& m) { said = m; };
+                ed.instruments.purgeUnusedInstruments(); pump (2);
+                check (plan.unused == std::vector<int> ({ 0, 2, 6 }) && plan.kept == 3 && title.contains ("NOTHING PLAYS 3 INSTRUMENTS: 01 OLD BREAK, 03 SPARE, 07 PAD") && title.contains ("3 INSTRUMENTS STAY, AS 01-03 (3 CHANGE NUMBER)")
+                           && asked.size() == 2 && asked[0].startsWith ("DELETE THESE 3") && asked[1].startsWith ("CANCEL") && song.instruments[0].name == "Old Break",
+                       "the preview names the 3 instruments nothing plays, in hex, and what stays; nothing deleted yet (" + title + ")" + sk);
+                if (answer) answer (1); pump (2);
+                check (shape (song) == before && song.instruments[6].name == "Pad" && said.contains ("CANCELLED"), "CANCEL: nothing changed" + sk);
+                ed.instruments.purgeUnusedInstruments(); if (answer) answer (0); pump (2); ed.refreshAll(); pump (2);
+                const auto& b0 = song.blocks[0];
+                const bool moved = song.instruments[0].name == "Kick" && song.instruments[1].name == "Lead" && song.instruments[2].name == "Tab" && song.instruments[3].name.empty() && song.instruments[6].name.empty()
+                                && b0.at (0, 0).instr == 1 && b0.at (4, 1).instr == 2 && b0.at (4, 1).param == 3 && b0.at (8, 0).param == 6 && b0.lanes.size() == 1 && b0.lanes[0].target == prv::kAutoInstrumentBase + 1
+                                && song.instruments[1].pluginState == std::vector<uint8_t> ({ 9, 8, 7 });
+                check (moved && shape (song) == before && prv::checkInstrumentReferences (song).empty() && st.instrument == 1,
+                       "DELETE: Kick, Lead, Tab are 01-03; the notes, the $ command, the automation lane and the plug-in settings followed; a volume of 06 is still 06; the selected instrument followed (" + shape (song) + ")" + sk);
+                check (said.contains ("3 UNUSED INSTRUMENTS DELETED") && said.contains ("3 LEFT, 01-03"), "it says what it did (" + said + ")" + sk);
+                {
+                    const auto mb = prv::writeSong (song); prv::Song back; juce::String err;
+                    const bool read = prv::readSong (mb.getData(), mb.getSize(), back, err);
+                    // (a song file keeps plug-in settings only for an instrument that IS a plug-in; this rig has none to load, so the three marker bytes are compared in memory above, not here)
+                    check (read && shape (back) == before.upToFirstOccurrenceOf (" state@", false, false) && back.instruments[2].name == "Tab" && prv::checkInstrumentReferences (back).empty(), "saved and read back: the same notes, $ command and lane (" + err + ")" + sk);
+                }
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                const bool undone = song.instruments[0].name == "Old Break" && song.instruments[3].name == "Lead" && song.instruments[6].name == "Pad" && song.blocks[0].at (4, 1).instr == 4 && song.blocks[0].at (4, 1).param == 6
+                                 && song.blocks[0].lanes[0].target == prv::kAutoInstrumentBase + 3 && song.instruments[3].pluginState.size() == 3 && shape (song) == before && st.instrument == 3;
+                check (undone, "one undo: all six instruments back at their numbers, with every reference and the selection" + sk);
+                r.proc->history.redo(); ed.refreshAll(); pump (2);
+                check (song.instruments[1].name == "Lead" && song.blocks[0].at (4, 1).instr == 2 && shape (song) == before && prv::checkInstrumentReferences (song).empty(), "redo: purged again" + sk);
+                title.clear(); said.clear(); ed.instruments.purgeUnusedInstruments(); pump (2);
+                check (title.isEmpty() && said.startsWith ("NO UNUSED INSTRUMENTS"), "nothing unused: it says so (" + said + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                r.proc->withLock ([&] { r.proc->player.playSong (0, 0); }); r.play (2);
+                title.clear(); ed.instruments.purgeUnusedInstruments();
+                const bool refused = title.isEmpty() && said.contains ("STOP PLAYBACK FIRST") && ed.instruments.applyInstrumentPurgeNow() == 0 && song.instruments[6].name == "Pad";
+                r.proc->player.stop();
+                check (refused, "while the song plays: refused (stop first), nothing changed" + sk);
+                ed.instruments.status = wasStatus;
                 prv::ui::menuHook() = saved;
             }
             // PF-010: the name shown

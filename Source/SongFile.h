@@ -9,6 +9,9 @@ namespace prv
 {
 // Native song file (.prv): our own compact binary format, gzip-compressed
 juce::MemoryBlock writeSong (const Song& song);
+// The version a song file holds (0: not a song file). 38 = Beta 3 with track names: Beta 1 / 2 won't open it.
+int songFileVersion (const juce::File& file);
+int songFileVersion (const void* data, size_t size);
 bool readSong (const void* data, size_t size, Song& out, juce::String& error);
 // (PR-SW-001) the same with a limit on how far the file may unpack (readSong: 5 GiB; tests use small limits)
 bool readSongLimited (const void* data, size_t size, Song& out, juce::String& error, uint64_t maxUnpacked);

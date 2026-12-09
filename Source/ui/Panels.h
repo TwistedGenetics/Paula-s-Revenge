@@ -273,6 +273,9 @@ public:
     juce::Rectangle<int> nameZone (int row) const;         // where a row's name is (in this panel)
     juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
     std::unique_ptr<juce::TextEditor> nameEdit;
+    // (PF-015) PURGE UNUSED INSTRUMENTS: the preview and the question; applyInstrumentPurgeNow does it (also tests)
+    void purgeUnusedInstruments();
+    int  applyInstrumentPurgeNow();
     void askSaveInstrument (int instrument);   // SAVE INSTRUMENT...: asks for the name
     std::vector<std::pair<juce::String, std::function<void()>>> moreItems();   // (PG-010) MORE's lines
     void showLoadInstrument (int instrument);                          // the folder's instruments, a menu

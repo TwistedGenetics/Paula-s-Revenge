@@ -261,7 +261,7 @@ void ArrangePage::paint (juce::Graphics& g)
         const float textW = px * PixelFont::kCellW * 19 + px * 12;
         // section: divider line above the row and its name at the right
         const int si = sectionAt (proc.song.sections, row);
-        const juce::String tag = si >= 0 ? juce::String (proc.song.sections[(size_t) si].name).toUpperCase() : juce::String();
+        const juce::String tag = si >= 0 ? shownName (juce::String (proc.song.sections[(size_t) si].name)) : juce::String();
         const float tagW = PixelFont::textWidth ("WWWWWWWWWWWW", px) + px * 4;   // room for 12 characters
         paintPreview (g, rr.withTrimmedLeft (textW).withTrimmedRight (tagW).reduced (px * 2, px * 2), blk);
         if (proc.editorState.sectionLoop && row >= proc.player.songLoopStart() && row <= proc.player.songLoopEnd())
