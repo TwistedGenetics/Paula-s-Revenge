@@ -1,6 +1,9 @@
 PAULA'S REVENGE - INSTALL (Mac, Apple Silicon or Intel)   (Windows: see INSTALL-Windows.txt)
 
-Copy Twisted Tracker.app -> /Applications/
+From the disk image (TwistedTracker-macOS.dmg): open it and drag
+Twisted Tracker onto the Applications folder beside it, then eject it.
+From the zip (TwistedTracker-macOS.zip): unzip it and
+copy Twisted Tracker.app -> /Applications/
 
 This build isn't notarised by Apple, so macOS refuses to open it the
 first time. Allow this one app (no system-wide setting changes) in

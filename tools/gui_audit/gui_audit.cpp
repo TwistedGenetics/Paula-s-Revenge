@@ -1,5 +1,6 @@
 // UI-0 evidence: running-application screenshots of every audited surface, per skin, headless (not part of the repo)
 //   gui_audit <out-folder> <skin-id> [sizes]
+#include <cstdlib>
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
@@ -15,8 +16,10 @@
 
 static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
 static juce::File outDir;
-static void shot (juce::Component& c, const juce::String& name, float scale = 2.0f)
+static void shot (juce::Component& c, const juce::String& name, float scale = -1.0f)
 {
+    // (Beta 3.1) GA_SCALE: the scale of shots that don't ask for one (default 2: Retina)
+    if (scale <= 0.0f) { const char* e = std::getenv ("GA_SCALE"); scale = e != nullptr && std::atof (e) > 0.0 ? (float) std::atof (e) : 2.0f; }
     auto img = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
     auto f = outDir.getChildFile (name); f.deleteFile();
     juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);

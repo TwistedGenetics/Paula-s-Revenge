@@ -142,6 +142,60 @@ jobs:
           name: TwistedTracker-macOS
           path: TwistedTracker-macOS.zip
 
+      # (Beta 3.1 owner-testing build) the same signed app as a disk image too: open it, drag the app onto Applications
+      - name: Disk image
+        run: |
+          mkdir -p dmg
+          ditto "dist/Twisted Tracker.app" "dmg/Twisted Tracker.app"
+          cp INSTALL.txt dmg/
+          cp "dist/ONNX Runtime LICENSE.txt" dmg/ 2>/dev/null || true
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Twisted Tracker" -srcfolder dmg -ov -format UDZO TwistedTracker-macOS.dmg
+          hdiutil verify TwistedTracker-macOS.dmg
+          shasum -a 256 TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
+          ls -l TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TwistedTracker-macOS-DMG
+          path: TwistedTracker-macOS.dmg
+
+      # (Beta 3.1) the GUI acceptance tests and the POLAR screenshots on this platform. Findings, not a gate: they run after
+      # the packages are uploaded and cannot fail the build. (A second build of the app with the test tools, Apple Silicon only.)
+      - name: Native GUI checks
+        continue-on-error: true
+        timeout-minutes: 60
+        shell: bash
+        run: |
+          set -o pipefail
+          cmake -B guibuild -S tools/gui_audit -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$PWD/build/_deps/juce-src" -DCMAKE_OSX_ARCHITECTURES=arm64 > guibuild-configure.log 2>&1 || { tail -60 guibuild-configure.log; exit 1; }
+          cmake --build guibuild --config Release -j 4 --target ui2_test gui_audit > guibuild.log 2>&1 || { grep -E "error:" guibuild.log | head -40; exit 1; }
+          mkdir -p native-gui
+          ./guibuild/ui2_test native-gui/ui2 > native-gui/ui2_test.txt 2>&1 || true
+          grep -E "^  FAIL|PASSED" native-gui/ui2_test.txt || tail -20 native-gui/ui2_test.txt
+          for sz in 1440x940 1280x800 1920x1200; do
+            GA_STILL=1 GA_POLAR=after GA_SIZE=$sz ./guibuild/gui_audit native-gui/polar_$sz 22 2>&1 | grep -E "^MEASURE|^MENU" || true
+          done
+          GA_STILL=1 GA_POLAR=before GA_SIZE=1440x940 ./guibuild/gui_audit native-gui/polar_before_1440x940 22 2>&1 | grep -E "^MEASURE" || true
+          # a few of them into this log as JPEG (base64), so they can be read from the log
+          for f in polar_1440x940/p02_normal_16_banks polar_1440x940/p03_bigview_16_banks polar_1440x940/p06_view_1 polar_1440x940/p10_master_140 polar_1280x800/p03_bigview_16_banks; do
+            if [ -f "native-gui/$f.png" ]; then
+              sips -s format jpeg -s formatOptions 72 -Z 1440 "native-gui/$f.png" --out "native-gui/log.jpg" > /dev/null
+              echo "BEGIN-IMAGE macos/$f"; base64 -b 120 -i native-gui/log.jpg; echo "END-IMAGE"
+            fi
+          done
+          for f in polar_1440x940/p08_menu polar_1440x940/p09_audio_dropdown; do
+            if [ -f "native-gui/$f.png" ]; then echo "BEGIN-IMAGE macos/$f.png"; base64 -b 120 -i "native-gui/$f.png"; echo "END-IMAGE"; fi
+          done
+
+      - name: Keep the native GUI results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-gui-macos
+          path: native-gui
+          if-no-files-found: ignore
+
   windows:
     name: Windows x64 (standalone app)
     runs-on: windows-latest
@@ -263,6 +317,35 @@ jobs:
         with:
           name: TwistedTracker-Windows
           path: TwistedTracker-Windows.zip
+
+      # (Beta 3.1) as on the Mac: findings, not a gate, after the package is uploaded
+      - name: Native GUI checks
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          JUCE="$(cygpath -m "$PWD/build/_deps/juce-src")"
+          cmake -B guibuild -S tools/gui_audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DJUCE_DIR="$JUCE" > guibuild-configure.log 2>&1 || { tail -60 guibuild-configure.log; exit 1; }
+          cmake --build guibuild -j 4 --target ui2_test gui_audit > guibuild.log 2>&1 || { grep -iE "error [A-Z]+[0-9]+|error LNK|fatal error" guibuild.log | sort -u | head -40; exit 1; }
+          mkdir -p native-gui
+          ./guibuild/ui2_test.exe native-gui/ui2 > native-gui/ui2_test.txt 2>&1 || true
+          grep -E "^  FAIL|PASSED" native-gui/ui2_test.txt || tail -20 native-gui/ui2_test.txt
+          for sz in 1440x940 1280x800; do
+            GA_STILL=1 GA_POLAR=after GA_SIZE=$sz ./guibuild/gui_audit.exe native-gui/polar_$sz 22 2>&1 | grep -E "^MEASURE" || true
+          done
+          # two of them into this log at 1x (PNG, base64), so they can be read from the log
+          GA_STILL=1 GA_POLAR=after GA_SIZE=1440x940 GA_SCALE=1 ./guibuild/gui_audit.exe native-gui/polar_1x 22 > /dev/null 2>&1 || true
+          for f in p03_bigview_16_banks p02_normal_16_banks; do
+            if [ -f "native-gui/polar_1x/$f.png" ]; then echo "BEGIN-IMAGE windows/$f.png"; base64 -w 120 "native-gui/polar_1x/$f.png"; echo "END-IMAGE"; fi
+          done
+
+      - name: Keep the native GUI results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-gui-windows
+          path: native-gui
+          if-no-files-found: ignore
 
   # Every green build of main becomes one downloadable Release with both
   # (repo front page -> Releases), so there's no digging in Actions.
