@@ -77,6 +77,24 @@ private:
     // PRESETS (v0.74): the synth's own and yours (kept on this computer, for any song)
     PixButton presetsBtn { "PRESETS..." };
     void showPresets();
+    // (Beta 3.1, PF-011) the preset control: the current preset's name (a click: the list), < and > to the one before and
+    // after - the synth's own, then yours - heard at once; SAVE PRESET and SAVE PRESET AS in the list. A preset is the
+    // synth's patch only; SAVE INSTRUMENT (the instrument's MORE) keeps the whole instrument - patch, effects, settings.
+    PixButton prevPresetBtn { "<" }, nextPresetBtn { ">" };
+    struct PresetEntry { std::string name; std::vector<float> values; std::vector<uint8_t> state; bool mine = false; };
+    std::vector<PresetEntry> presetList() const;          // the synth's own, then yours by name
+    int  currentPreset() const;                           // its place in that list (-1: none of them)
+    bool presetEdited() const;                            // changed since it was loaded
+    juce::String presetLabel() const;                     // what the control shows
+    void stepPreset (int by);                             // the one before / after (round the ends)
+    void savePresetHere();                                // SAVE PRESET: over yours when one of yours is loaded, else asks a name
+    void askPresetName();
+  private:
+    struct Shown { std::string key, name; std::vector<float> values; };
+    std::map<int, Shown> shownPreset;                     // by instrument: the last preset loaded there (this session)
+    bool browsingPresets = false;
+    const Instrument& cinst() const;
+  public:
     void savePreset (const juce::String& name);          // (the prompt's answer; also tests)
     void loadPreset (const std::string& name, const std::vector<float>& values, const std::vector<uint8_t>& state = {});
     bool exportPreset (const juce::File&);   // (PF-011) these settings as a preset file

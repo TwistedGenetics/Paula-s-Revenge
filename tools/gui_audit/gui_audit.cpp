@@ -97,6 +97,36 @@ int main (int argc, char** argv)
     };
     play (200);
     shot (*ed, "01_main.png");
+    if (std::getenv ("GA_BETA31") != nullptr)
+    {
+        // (Beta 3.1) for looking at: the track banks bar, the focus outline, a drag's destination marker, the notes
+        using F = PaulaProcessor::FocusSection;
+        proc->withLock ([&] { proc->song.numTracks = 16; proc->song.sections = { { 0, "INTRO" }, { 2, "VERSE" }, { 4, "DROP" } }; });
+        st.track = 9; ed->refreshAll(); ed->resized(); pump (100);
+        ed->setFocusSection (F::Sequence); pump (50);
+        shot (*ed, "b31_banks_focus_sequence.png");
+        st.fourTrackView = true; st.track = 13; ed->refreshAll(); ed->resized(); ed->setFocusSection (F::Block); pump (100);
+        shot (*ed, "b31_bigview_banks_focus_block.png");
+        st.fourTrackView = false; st.track = 0; proc->withLock ([&] { proc->song.numTracks = 8; });
+        ed->setLane (true); ed->refreshAll(); ed->resized(); pump (100);
+        ed->setFocusSection (F::Arranger);
+        {
+            auto& lane = ed->getLane();
+            const auto c = lane.columnRect (4), to = lane.columnRect (1);
+            const juce::Point<float> from (c.getCentreX(), c.getBottom() - 30.0f), dest (to.getX() + 2.0f, c.getBottom() - 30.0f);
+            auto ev = [&] (juce::Point<float> at, bool drag) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 0, 0, 0, 0, 0, &lane, &lane, juce::Time::getCurrentTime(), from, juce::Time::getCurrentTime(), 1, drag); };
+            lane.mouseDown (ev (from, false)); lane.mouseDrag (ev (dest, true)); pump (50);
+            shot (*ed, "b31_arranger_drag_focus.png");
+            lane.mouseUp (ev (from, true));
+        }
+        ed->setLane (false); ed->setFocusSection (F::Page);
+        ed->openNotes (true); pump (100);
+        ed->getNotes().addFeedbackEntry ("BUG"); pump (50);
+        shot (*ed, "b31_feedback_notes.png");
+        ed->openNotes (false); pump (100);
+        shot (*ed, "b31_song_notes.png");
+        return 0;
+    }
     if (std::getenv ("GA_BETA3") != nullptr)
     {
         // (Beta 3) the ARRANGER open with a section highlighted, and the paged block views - for looking at, not for comparison

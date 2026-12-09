@@ -304,6 +304,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/ChordsPage.cpp
     Source/ui/ChordPicker.cpp
     Source/ui/CommandPalette.cpp
+    Source/ui/NotesPanel.cpp
     Source/ui/BreakPage.cpp
     Source/ui/TablePage.cpp
     Source/ui/SamplePage.cpp

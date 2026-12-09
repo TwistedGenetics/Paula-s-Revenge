@@ -200,6 +200,11 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'Retain the new section-specific focus implementation ... The INSTRUMENTS list may remain a picker ... Native macOS keyboard testing is mandatory before accepting PB-002.' Not accepted; native test outstanding (engineering has no Mac)."
         }
       ]
     },
@@ -1512,7 +1517,7 @@
       "id": "PF-007",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Non-destructive sequencer sample fade-out and retrigger anti-click functionality.",
-      "technical_description": "unknown (not yet designed)",
+      "technical_description": "Design proposed, not implemented: ANTICLICK_DESIGN_PROPOSAL.md.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1540,6 +1545,11 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Design proposal written for review, nothing implemented (ANTICLICK_DESIGN_PROPOSAL.md): a per-step fade-out as a pattern command, with an optional CLEAN-only anti-click. Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'Do not introduce these DSP changes until the design and measurements have been independently reviewed.'"
         }
       ]
     },
@@ -1697,7 +1707,7 @@
       "id": "PF-011",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Introduce consistent user preset saving and loading for built-in synthesisers. Preserve complete sound-defining state and factory presets. Investigate interoperability with corresponding standalone AU/VST versions without assuming compatibility.",
-      "technical_description": "Implemented: user presets for the built-in synths existed (PRESETS... > SAVE THESE SETTINGS AS MY PRESET; kept on this computer for any song; factory presets listed first and untouched). Added: a user preset now holds the synth's whole settings block, not only its numbered controls - so HELIX's own tables come back with it (they were dropped before); and presets as files (EXPORT / IMPORT A PRESET FILE, .ttpreset: readable JSON with each control under its name, the values in order, and the settings block). Not covered by a preset: a sample the synth plays (GRANULAR, PAD) - SAVE INSTRUMENT keeps that. Interoperability with the stand-alone AU / VST synths: NOT assessed - their repositories are outside this session's permission to read; the file format is documented and self-describing so it can be assessed. No compatibility is claimed.",
+      "technical_description": "Implemented: user presets for the built-in synths existed (PRESETS... > SAVE THESE SETTINGS AS MY PRESET; kept on this computer for any song; factory presets listed first and untouched). Added: a user preset now holds the synth's whole settings block, not only its numbered controls - so HELIX's own tables come back with it (they were dropped before); and presets as files (EXPORT / IMPORT A PRESET FILE, .ttpreset: readable JSON with each control under its name, the values in order, and the settings block). Not covered by a preset: a sample the synth plays (GRANULAR, PAD) - SAVE INSTRUMENT keeps that. Interoperability with the stand-alone AU / VST synths: NOT assessed - their repositories are outside this session's permission to read; the file format is documented and self-describing so it can be assessed. No compatibility is claimed. Beta 3.1: the preset control on a built-in synth's page - < NAME > in the title row where PRESETS... was. The name of the preset loaded (MY ... for one of yours, * when changed since); a click opens the list (the synth's own, then yours, SAVE PRESET, SAVE PRESET AS, export / import a file); < and > step through them, loaded into the synth at once so the next note played is heard with it (one undo step for a run of them). SAVE PRESET writes over one of yours, or asks a name when the synth's own is loaded. A preset is the synth's patch; SAVE INSTRUMENT (the instrument's MORE) keeps the whole instrument, as before. Limits: the name shows 10 characters (7 when the row is tight; the tip has it whole); which preset is loaded is remembered for the session and otherwise found by comparing the controls - it is not stored in the song; SAVE / SAVE AS are in the list, not keys of their own (no room in the title row); hosted AU / VST plug-ins keep their own preset handling.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1708,12 +1718,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "unknown",
-      "target_release": "Beta 3 (proposed; scope under review)",
+      "target_release": "Beta 3.1",
       "status": "Awaiting independent verification",
       "corrective_commit": "integration/beta-3, checkpoint 4 commit",
-      "regression_test": "ui2_test I1: save, factory load, user load (controls and table), undo, export, import, a non-preset file refused",
+      "regression_test": "ui2_test I1: save, factory load, user load (controls and table), undo, export, import, a non-preset file refused; ui2_test (the control, stepping, wrap, starred when changed, save over one of yours)",
       "independent_verification": "Pending",
-      "owner_confirmation": "unknown",
+      "owner_confirmation": "Pending",
       "notes": "Work package D. Code reading: the synth page already has a preset save; what is inconsistent or missing per synth has to be surveyed. Interoperability is an investigation, not a commitment.",
       "history": [
         {
@@ -1750,6 +1760,26 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Extended (Phase C item 7, not started). Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Provide a consistent preset control for built-in synthesisers: current preset name, previous and next preset arrows, preset selection menu, factory and user presets, Save Preset and Save As, live auditioning while browsing. Save Preset saves the synthesiser patch. Save Instrument saves the complete instrument, including the patch, associated effects, hosted plugins and instrument settings.'"
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'Proceed with Phase C. Implement the previously approved improvements'."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 2; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_2.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     },
@@ -2057,7 +2087,7 @@
       "id": "PF-017",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'The owner has clarified that the separate SONG VIEW is not wanted. Consolidate its useful functionality into ARRANGER and the Block section before removing it.' (cut / copy / paste / rearrange; single and multiple selection; drag and drop; synchronised arrangement and block changes; new blocks in ARRANGER; markers made by highlighting and clicking the marker area; double-click block and marker names to rename inline; right-click menus instead of extra buttons) 'Correct the existing marker interaction, which jumps to the previous section name instead of creating a new marker. Improve Arranger scrolling and navigation.'",
-      "technical_description": "Implemented. SONG VIEW: its key is gone from the SEQUENCE panel and the command list; anything that still asks for the page gets the pattern with the ARRANGER (the page's source is still in the tree, unreachable; to be deleted once this is accepted). What it had and the ARRANGER lacked: nothing that isn't now there or in the SEQUENCE panel (its minimap -> the ARRANGER's scroll bar; SET -> the SEQUENCE panel's BLOCK box). ARRANGER: three header rows - marker, position number, block name (its number when unnamed). Markers: positions highlighted, then a click in the marker row over them -> a box for a NEW marker that covers the highlight (the marker it was inside carries on after it); a double-click on a marker's name edits it; a double-click elsewhere in the marker row makes a new marker AT THAT POSITION (reproduced defect: Beta 3 opened the name of the section the position was in - the previous marker). Block names: a double-click on the name, the number or a clip. New blocks: a + cell after the last position (and the right-click menu, as before). Scrolling: a scroll bar under the clips (drag, or click beside it for a page), Home / End / Page Up / Page Down, the wheel as before. SEQUENCE list: a marker's name is typed in its row (was a dialog). Selection, drag, cut / copy / paste / duplicate and the shared right-click menu are Beta 3's, unchanged.",
+      "technical_description": "Implemented. SONG VIEW: its key is gone from the SEQUENCE panel and the command list; anything that still asks for the page gets the pattern with the ARRANGER (the page's source is still in the tree, unreachable; to be deleted once this is accepted). What it had and the ARRANGER lacked: nothing that isn't now there or in the SEQUENCE panel (its minimap -> the ARRANGER's scroll bar; SET -> the SEQUENCE panel's BLOCK box). ARRANGER: three header rows - marker, position number, block name (its number when unnamed). Markers: positions highlighted, then a click in the marker row over them -> a box for a NEW marker that covers the highlight (the marker it was inside carries on after it); a double-click on a marker's name edits it; a double-click elsewhere in the marker row makes a new marker AT THAT POSITION (reproduced defect: Beta 3 opened the name of the section the position was in - the previous marker). Block names: a double-click on the name, the number or a clip. New blocks: a + cell after the last position (and the right-click menu, as before). Scrolling: a scroll bar under the clips (drag, or click beside it for a page), Home / End / Page Up / Page Down, the wheel as before. SEQUENCE list: a marker's name is typed in its row (was a dialog). Selection, drag, cut / copy / paste / duplicate and the shared right-click menu are Beta 3's, unchanged. Checkpoint 2: one model in the ARRANGER and the SEQUENCE list. A click on a block: that position alone (any other highlight is dropped). A drag on a block MOVES it - without highlighting first; inside a highlight the whole highlight moves. A drag begun on the position numbers highlights a range; shift-click extends; a click on a marker's name takes its section. The destination is a bar in the skin's highlight colour with an arrowhead at each end and a dark edge, and the status line says where the drop will go; dropped on itself, nothing moves and no undo step is made. Held at an edge, the strip scrolls at a steady pace (it used to move only when the mouse did). Markers and inline renaming as at checkpoint 1.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2071,7 +2101,7 @@
       "target_release": "Beta 3.1",
       "status": "Awaiting independent verification",
       "corrective_commit": "none",
-      "regression_test": "ui2_test (markers from a highlight, new marker where clicked, block rename in ARRANGER and SEQUENCE, + cell, Home / End, SONG VIEW redirect)",
+      "regression_test": "ui2_test (markers from a highlight, new marker where clicked, block rename in ARRANGER and SEQUENCE, + cell, Home / End, SONG VIEW redirect); checkpoint 2: ui2_test (click selects one, drag moves an unhighlighted block both ways, drop on itself, range by the numbers, highlight moved as one, the same four in the SEQUENCE list)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Beta 3.1.",
@@ -2100,6 +2130,31 @@
           "date": "2026-12-09",
           "status": "Automated validation complete",
           "note": "Linux: see BETA_3_1_CHECKPOINT_1.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'The owner reported that dragging blocks to rearrange them does not work and selecting individual blocks is difficult. The checkpoint report states that selection and drag-and-drop remain unchanged from Beta 3. Therefore, these issues cannot be considered resolved.' (This part of the owner's report was not in the handover engineering received for checkpoint 1.)"
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduced",
+          "note": "By the code, in both places: a press-and-drag on a block that was not already highlighted drew a highlight instead of moving it (ARRANGER: any clip; SEQUENCE list: also needed the drag to start on the position number). A click in the ARRANGER's header took the whole section, and a click inside a highlight did nothing until release."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 2; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_2.md."
         },
         {
           "date": "2026-12-09",
@@ -2287,7 +2342,7 @@
       "id": "PG-014",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Transport controls - Option A approved. Introduce subtle vertical dividers between BPM, SPD, OCT, STEP and equivalent adjacent controls. Retain existing colours, typography, control positions and overall layout. MUTATOR and POLAR remain the modern GUI references.'",
-      "technical_description": "Not started.",
+      "technical_description": "Implemented on MUTATOR and POLAR (the skins the transport's run-together read-outs are in): a thin vertical line, in the skin's muted colour, between BPM | SPD | OCT | STEP and one each side of the group. Nothing moved; colours and type unchanged. The 21 original skins already box each read-out and are untouched. Looked at on MUTATOR and POLAR screenshots.",
       "category": "GUI",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2299,11 +2354,11 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Awaiting independent verification",
       "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "regression_test": "none (drawing only); screenshots in evidence/beta3_1_2026-12-09/screens",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2320,6 +2375,21 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 2; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_2.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     },
@@ -2327,7 +2397,7 @@
       "id": "PF-018",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Fit hosted AU/VST plugin interfaces within the available window space where supported by the plugin. Preserve aspect ratio and readability. Provide scrolling or appropriate fallback for fixed-size editors. Add a Back button to plugin and EQ windows that returns to the previous relevant page.'",
-      "technical_description": "Not started.",
+      "technical_description": "Partly implemented. BACK: the plug-in page and the docked plug-in view have a BACK key beside CLOSE - BACK returns to the page the instrument's page was opened from (the mixer, the sample page ...), CLOSE to the pattern. The EQ / FX page already had BACK (it returns to the page it was opened from) - unchanged. Fitting: the docked view (CHOPPAGE) already scales its editor to the page keeping its shape. A hosted AU / VST opens in its own window at the size the plug-in gives; now, when that is larger than the screen, a plug-in that allows resizing is brought inside the screen and any other is placed with its title bar on the screen. NOT done: showing third-party plug-in editors inside the app's own window, scaled or scrolled. A hosted editor is a native view; scaling it from outside blurs it or moves its click targets, and a native view does not clip inside a scrolling area. That needs a prototype on the owner's Mac with real plug-ins, which engineering cannot run. None of the plug-in window code can be exercised on the Linux test machine (no plug-ins): untested.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2339,9 +2409,9 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Awaiting owner confirmation",
       "corrective_commit": "none",
-      "regression_test": "none yet",
+      "regression_test": "none possible here for hosted plug-ins",
       "independent_verification": "Not started",
       "owner_confirmation": "Not started",
       "notes": "Beta 3.1.",
@@ -2355,6 +2425,21 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'Proceed with Phase C. Implement the previously approved improvements'."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "Partly: BACK keys and on-screen placement. integration/beta-3.1 (checkpoint 2)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting owner confirmation",
+          "note": "Needs a native check with real plug-ins; in-window fitting of third-party editors needs a decision (see technical description)."
         }
       ]
     },
@@ -2362,7 +2447,7 @@
       "id": "PF-019",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Provide an accessible autosave enable/disable control and clearly indicate its current state. Preserve existing crash recovery functionality.'",
-      "technical_description": "Not started.",
+      "technical_description": "Implemented: AUTOSAVE ON / OFF - File menu (ticked when on), the command list. Kept with the app's settings. While it is off the title says AUTOSAVE OFF (beside the CPU read-out on MUTATOR / POLAR, after the song's name on the original skins). Off: no copies are written; the session flag, the copies already written and the recovery question at the next start are untouched.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2374,11 +2459,11 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Awaiting independent verification",
       "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "regression_test": "prv_processor_test (off: nothing written, recovery candidates kept, on again: writes); ui2_test (the switch is kept)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2390,6 +2475,26 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'Proceed with Phase C. Implement the previously approved improvements'."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 2; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_2.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     },
@@ -2397,7 +2502,7 @@
       "id": "PF-020",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add MP3 as an optional format for full-song export. Retain WAV and existing stem export behaviour. Review encoder dependencies and licensing before implementation.'",
-      "technical_description": "Not started. The licence and dependency review comes first, as instructed.",
+      "technical_description": "Reviewed, not implemented. Recommendation: bundle the lame program (LGPL) as a separate executable run by the app (JUCE's LAMEEncoderAudioFormat), with licence text and a source offer. See the review.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2409,7 +2514,7 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Blocked",
       "corrective_commit": "none",
       "regression_test": "none yet",
       "independent_verification": "Not started",
@@ -2425,6 +2530,11 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Blocked",
+          "note": "Licensing review done (PF_020_MP3_LICENSING_REVIEW.md); not implemented. Needs the owner's agreement to ship LAME (LGPL) as a separate program with its notices, a source for a pinned LAME release that CI can reach, and a native test."
         }
       ]
     },
@@ -2432,7 +2542,7 @@
       "id": "PF-021",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add a notepad for recording notes about the current song or project. Notes must persist when the project is saved and reopened.'",
-      "technical_description": "Not started. Needs a new song-file section (a format version step, as track names were: older betas would not open a song that has notes).",
+      "technical_description": "Implemented: SONG NOTES (File menu, the command list): a notepad over the page, large text. Kept in the song (up to 20 000 characters), one undo step a visit. Song-file version 39, written only by a song that has notes: without notes a song is still version 37 (or 38 with track names) and opens in the earlier betas. The first note says the saved file won't open in Beta 1, 2 or 3; the SAVED message repeats it; a save that would replace an older-format file keeps the original beside it as '<name> (before notes).prv'.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2444,11 +2554,11 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Awaiting independent verification",
       "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "regression_test": "prv_file_test COMPAT-003; ui2_test (typed, in the song, saved and read back, undo, older format again)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2460,6 +2570,26 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'Proceed with Phase C. Implement the previously approved improvements'."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 2; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_2.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     },
@@ -2467,7 +2597,7 @@
       "id": "PF-022",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add a separate application-wide area for recording bugs, feature requests and GUI suggestions. This must remain accessible across different songs and projects. Provide a straightforward way to copy or export feedback for engineering review.'",
-      "technical_description": "Not started.",
+      "technical_description": "Implemented: FEEDBACK NOTES (Help menu, the command list; the second tab of the notes panel). One text file for the whole app in the app's data folder ('Feedback Notes.txt' beside the settings and logs), whatever song is open; nothing of it is in any song. + BUG / + FEATURE / + GUI start a dated entry stamped with the version, skin and song name. COPY ALL puts it on the clipboard; EXPORT TO DESKTOP writes a dated copy to send. Not yet reachable from a key on the main window - only the menu and the command list.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2479,11 +2609,11 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Awaiting independent verification",
       "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "regression_test": "ui2_test (separate from the song, entry stamped, export, still there afterwards)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2495,6 +2625,26 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'Proceed with Phase C. Implement the previously approved improvements'."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 2; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_2.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     }

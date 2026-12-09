@@ -43,6 +43,10 @@ public:
 
     int intervalSeconds = 120;
     bool hold = false;   // (message thread) no writes while the crash-recovery question is open
+    // (Beta 3.1, PF-019) AUTOSAVE ON / OFF, the user's choice. Off: no copies are written. The session flag, the copies
+    // already there and the recovery question at the next start are untouched - crash recovery works as before with
+    // whatever was last written.
+    bool enabled = true;
     static constexpr int kRetrySeconds[] = { 10, 30, 60 };   // then intervalSeconds
     static constexpr int kReportAfter = 2;                     // failures in a row before the status line says so
     std::function<double()> clockMs = [] { return juce::Time::getMillisecondCounterHiRes(); };   // (tests move time on)
@@ -73,7 +77,7 @@ public:
         collect();
         const auto id = proc.history.changeId();
         const double now = clockMs();
-        if (busy.load() || (hold && ! force) || (id == savedId && ! force)) return false;
+        if (busy.load() || ((hold || ! enabled) && ! force) || (id == savedId && ! force)) return false;
         if (! force)
         {
             if (failures > 0 ? now < nextTry : now - lastSave < intervalSeconds * 1000.0) return false;

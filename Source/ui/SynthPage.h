@@ -18,6 +18,8 @@ public:
     explicit SynthPage (PaulaProcessor&);
     ~SynthPage() override;
 
+    std::function<void()> onBack;   // (Beta 3.1, PF-018) BACK: the page this one was opened from (CLOSE: the pattern)
+    PixButton backBtn { "BACK" };
     std::function<void()> onClose, onChanged, onChords;   // onChords: CHORDS... (the chord table page)
     std::function<void (const juce::String&)> onStatus;
     std::function<void (int slot)> onOpenFx;   // an instrument FX slot clicked: edit it (the mixer's effect page)

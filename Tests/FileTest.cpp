@@ -625,6 +625,31 @@ int main()
         Song no; CHECK (! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version"));
         CHECK (songFileVersion ("junk", 4) == 0);
     }
+    std::printf ("== COMPAT-003 (Beta 3.1): song notes - file version 39 only for a song that has them\n");
+    {
+        Song plain = goldenSong();
+        const auto a = writeSong (plain);
+        CHECK (songFileVersion (a.getData(), a.getSize()) == 37);                 // (no notes, no track names: still v37)
+        Song named = goldenSong(); named.trackNames[2] = "Bass";
+        const auto n = writeSong (named);
+        CHECK (songFileVersion (n.getData(), n.getSize()) == 38);                 // (track names only: still v38, opens in Beta 3)
+        Song noted = goldenSong();
+        noted.notes = "Mix notes:\n- the bass is too loud after bar 32\n- \xc3\xa9 \xe2\x82\xac (not only ASCII)\n";
+        const auto b = writeSong (noted);
+        CHECK (songFileVersion (b.getData(), b.getSize()) == 39);
+        Song back; juce::String err;
+        CHECK (readSong (b.getData(), b.getSize(), back, err));
+        CHECK (back.notes == noted.notes && ! back.hasTrackNames());
+        Song both = goldenSong(); both.trackNames[0] = "Kick"; both.notes = std::string (30000, 'x');   // (longer than the limit: cut, not refused)
+        const auto c = writeSong (both);
+        Song back2; CHECK (readSong (c.getData(), c.getSize(), back2, err) && back2.trackNames[0] == "Kick" && back2.notes.size() == 20000);
+        // the notes taken away again: the bytes are the plain song's
+        back.notes.clear();
+        CHECK (unpack (writeSong (back)) == unpack (a));
+        // older files read with no notes
+        Song old; CHECK (readSong (a.getData(), a.getSize(), old, err) && ! old.hasNotes());
+        Song old38; CHECK (readSong (n.getData(), n.getSize(), old38, err) && ! old38.hasNotes() && old38.trackNames[2] == "Bass");
+    }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {
         const auto made = writeSong (goldenSong());

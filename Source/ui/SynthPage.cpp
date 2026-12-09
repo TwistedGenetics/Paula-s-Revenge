@@ -14,10 +14,10 @@ namespace
     class DockView : public juce::Component
     {
     public:
-        PixButton pageBtn { "PLUG-IN PAGE..." }, closeBtn { "CLOSE" };
+        PixButton pageBtn { "PLUG-IN PAGE..." }, closeBtn { "CLOSE" }, backBtn { "BACK" };
         juce::AudioProcessorEditor* editor = nullptr;
         juce::String title;
-        DockView() { setOpaque (true); addAndMakeVisible (pageBtn); addAndMakeVisible (closeBtn); }
+        DockView() { setOpaque (true); addAndMakeVisible (pageBtn); addAndMakeVisible (closeBtn); addAndMakeVisible (backBtn); }
         void setEditor (juce::AudioProcessorEditor* e)
         {
             if (e == editor) return;
@@ -41,6 +41,7 @@ namespace
             auto top = r.removeFromTop ((int) (px * 13)).reduced ((int) px);
             const auto cw = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
             closeBtn.setBounds (top.removeFromRight (cw (5))); top.removeFromRight ((int) px);
+            backBtn.setBounds (top.removeFromRight (cw (4))); top.removeFromRight ((int) px);
             pageBtn.setBounds (top.removeFromRight (cw (15)));
             if (editor == nullptr) return;
             const int bw = std::max (1, editor->getWidth()), bh = std::max (1, editor->getHeight());
@@ -111,6 +112,8 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
         if (onClose) onClose();
     };
     closeBtn.onClick = [this] { if (onClose) onClose(); };
+    backBtn.onClick = [this] { if (onBack) onBack(); else if (onClose) onClose(); };
+    addAndMakeVisible (backBtn);
 
     outBox.labelChars = 7; outBox.valueChars = 6;
     outBox.format = [] (int v) { return v == 0 ? juce::String ("AUTO") : "TRACK " + juce::String (v); };
@@ -267,6 +270,7 @@ void SynthPage::updateDock()
     {
         auto d = std::make_unique<DockView>();
         d->closeBtn.onClick = [this] { if (onClose) onClose(); };
+        d->backBtn.onClick = [this] { if (onBack) onBack(); else if (onClose) onClose(); };
         d->pageBtn.onClick = [this] { showPluginPage = true; updateDock(); };
         addChildComponent (*d);
         dockView = std::move (d);
@@ -527,7 +531,8 @@ void SynthPage::resized()
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
     auto r = getLocalBounds().reduced (gap);
     auto head = r.removeFromTop (rowH);
-    closeBtn.setBounds (head.removeFromRight (charsW (5)));
+    closeBtn.setBounds (head.removeFromRight (charsW (5))); head.removeFromRight (gap);
+    backBtn.setBounds (head.removeFromRight (charsW (4))); head.removeFromRight (gap);
     titleArea = head.toFloat();
     r.removeFromTop (gap);
 

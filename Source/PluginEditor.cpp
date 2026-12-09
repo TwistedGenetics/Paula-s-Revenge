@@ -349,6 +349,10 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     pattern.onResample = [this] { resampleChop(); };
     addChildComponent (lane);
     addChildComponent (bankBar);
+    addChildComponent (notes);
+    notes.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    notes.onClose = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
+    notes.onSongChanged = [this] { repaint(); };
     addChildComponent (pads);
     lane.onPick = [this] (int pos) { sequence.selectPosition (pos); };
     // (Beta 3) the arranger edits the song: what it changes shows everywhere, and its keys follow the SEQUENCE list's rules
@@ -464,6 +468,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     midiPage.onStatus = [this] (const juce::String& m) { setStatus (m); };
     addChildComponent (midiPage);
     synthPage.onClose = [this] { setView (View::Pattern); };
+    synthPage.onBack = [this] { setView (instrPageReturn); };   // (PF-018: where the plug-in's page was opened from)
     synthPage.onChanged = [this] { refreshAll(); };
     synthPage.onStatus = [this] (const juce::String& m) { setStatus (m); };
     addChildComponent (synthPage);
@@ -742,6 +747,13 @@ void PaulaEditor::setView (View v)
     // (Beta 3.1) the SONG VIEW page is consolidated into the ARRANGER: anything that still asks for it (a saved window
     // state, an old shortcut) gets the pattern with the ARRANGER over it
     if (v == View::Arrange) { v = View::Pattern; st.showLane = true; }
+    if (notes.isOpen()) notes.close();
+    {
+        // (PF-018) BACK on a plug-in's page: the page it was opened from - remembered when the instrument's pages are entered
+        // from somewhere else (the mixer, the sample page ...), not when moving between its own pages
+        auto own = [] (View w) { return w == View::Synth || w == View::Params || w == View::Engine || w == View::MidiOut || w == View::CvOut; };
+        if (own (v) && ! own (st.view)) instrPageReturn = st.view == View::Help || st.view == View::Browser ? View::Pattern : st.view;
+    }
     if (v == View::Browser && st.view != View::Browser) returnView = st.view;
     if (st.view == View::SampleEdit && v != View::SampleEdit) sampleEditor.stop();
     if (st.view == View::Params && v != View::Params) proc.withLock ([&] { proc.player.jamAllOff(); });
@@ -1147,7 +1159,7 @@ void PaulaEditor::paintTitle (juce::Graphics& g, juce::Rectangle<float> title)
     g.setColour (Theme::ink);
     for (float y = rules.getY(); y < rules.getBottom(); y += px * 2)
         g.fillRect (rules.getX(), y, std::max (0.0f, rules.getWidth()), std::max (1.0f, px * 0.5f));
-    const juce::String songName = "\"" + juce::String (proc.song.name) + "\"" + (proc.history.isDirty() ? " *" : "");
+    const juce::String songName = "\"" + juce::String (proc.song.name) + "\"" + (proc.history.isDirty() ? " *" : "") + (autosaveOn() ? "" : "  AUTOSAVE OFF");   // (PF-019: said for as long as it is off)
     const float snW = PixelFont::textWidth (songName, px) + px * 4;
     if (rules.getWidth() > snW + px * 8)
     {
@@ -1537,6 +1549,7 @@ void PaulaEditor::resized()
         main.removeFromTop (gap);
     }
     // (Beta 3.1) the track banks, when the song has more tracks than a page
+    if (notes.isOpen()) if (auto* page = pageComponent()) notes.setBounds (page->getBounds());
     bankBar.setVisible (st.view == View::Pattern && bankBar.wanted());
     if (bankBar.isVisible()) bankBar.setBounds (main.removeFromTop (bankBar.preferredHeight()));
     pattern.setBounds (main);
@@ -2261,6 +2274,7 @@ bool PaulaEditor::loadSongFrom (const juce::File& file)
 void PaulaEditor::startAutosave()
 {
     autosave = std::make_unique<prv::Autosave> (proc);
+    autosave->enabled = prv::prefs().getBoolValue ("autosaveOn", true);   // (PF-019)
     if (! autosave->startSession()) return;
     // the last session didn't end cleanly: offer its autosave back (NEW-013: labelled when an earlier session wrote it).
     // No autosave is written until this is answered, so nothing offered here can be replaced meanwhile.
@@ -2281,6 +2295,25 @@ void PaulaEditor::startAutosave()
                                else if (safe->autosave != nullptr) safe->autosave->hold = false;
                            });
     });
+}
+
+// (Beta 3.1, PF-019) AUTOSAVE ON / OFF: kept with the app's settings, said in the title for as long as it is off
+bool PaulaEditor::autosaveOn() const { return autosave != nullptr ? autosave->enabled : prv::prefs().getBoolValue ("autosaveOn", true); }
+void PaulaEditor::setAutosaveOn (bool on)
+{
+    prv::prefs().setValue ("autosaveOn", on);
+    if (autosave != nullptr) autosave->enabled = on;
+    setStatus (on ? "AUTOSAVE ON: A COPY OF THE SONG EVERY 2 MINUTES WHILE IT CHANGES, OFFERED BACK AFTER A CRASH"
+                  : "AUTOSAVE OFF: NO COPIES ARE WRITTEN UNTIL IT IS SWITCHED ON AGAIN (THE TITLE SAYS SO) - SAVE OFTEN. THE LAST COPY ALREADY WRITTEN IS KEPT");
+    repaint();
+}
+
+// (Beta 3.1, PF-021 / PF-022) NOTES: the song's own, or the feedback notes kept for every song
+void PaulaEditor::openNotes (bool feedback)
+{
+    if (notes.isOpen() && notes.showingFeedback() == feedback) { notes.close(); return; }
+    if (auto* page = pageComponent()) notes.setBounds (page->getBounds());
+    notes.open (feedback);
 }
 
 void PaulaEditor::endAutosave()
@@ -2355,14 +2388,16 @@ void PaulaEditor::startSaving (const juce::File& file)
     waitForSave();
     // (Beta 3) a song with track names is written as file version 38, which Beta 1 and Beta 2 refuse. The first time such a
     // save would replace a file those betas can open, that file is kept beside it, untouched, under another name.
+    // (Beta 3.1) the same for a song with notes: file version 39, which Beta 3 refuses too.
     newerFormatNote.clear();
-    if (proc.song.hasTrackNames())
+    if (proc.song.hasTrackNames() || proc.song.hasNotes())
     {
-        newerFormatNote = " - IT HAS TRACK NAMES: THIS FILE WON'T OPEN IN BETA 1 OR BETA 2";
+        const int now = proc.song.hasNotes() ? 39 : 38;
+        newerFormatNote = now == 39 ? " - IT HAS SONG NOTES: THIS FILE WON'T OPEN IN BETA 1, 2 OR 3" : " - IT HAS TRACK NAMES: THIS FILE WON'T OPEN IN BETA 1 OR BETA 2";
         const int was = file.existsAsFile() ? prv::songFileVersion (file) : 0;
-        if (was > 0 && was < 38)
+        if (was > 0 && was < now)
         {
-            const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + " (before track names)", ".prv", false);
+            const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + (now == 39 ? " (before notes)" : " (before track names)"), ".prv", false);
             if (file.copyFileTo (keep)) newerFormatNote << "; THE FILE AS IT WAS IS KEPT AS " << keep.getFileName().toUpperCase();
         }
     }
@@ -3163,6 +3198,9 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     for (auto& [d, name] : { std::pair<int, const char*> { 0, "BLOCK VIEW: SCROLL (USUAL SIZE)" }, { 1, "BLOCK VIEW: FULL (THE WHOLE BLOCK)" }, { 2, "BLOCK VIEW: HALF (1/2)" }, { 4, "BLOCK VIEW: QUARTER (1/4)" }, { 8, "BLOCK VIEW: EIGHTH (1/8)" } })
         out.push_back ({ name, {}, "VIEW", [safe, d = d] { if (safe) safe->pattern.setBlockView (d); } });
     out.push_back ({ "PURGE UNUSED INSTRUMENTS...", {}, "INSTRUMENT", [safe] { if (safe) safe->instruments.purgeUnusedInstruments(); } });
+    out.push_back ({ "SONG NOTES (KEPT IN THE SONG)...", {}, "SONG", [safe] { if (safe) safe->openNotes (false); } });
+    out.push_back ({ "FEEDBACK NOTES: BUGS, REQUESTS, SUGGESTIONS (KEPT FOR EVERY SONG)...", {}, "APP", [safe] { if (safe) safe->openNotes (true); } });
+    out.push_back ({ autosaveOn() ? "AUTOSAVE: ON - SWITCH IT OFF" : "AUTOSAVE: OFF - SWITCH IT ON", {}, "APP", [safe] { if (safe) safe->setAutosaveOn (! safe->autosaveOn()); } });
     out.push_back ({ "PURGE UNUSED BLOCKS...", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.purgeUnusedBlocks(); } });
     out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });

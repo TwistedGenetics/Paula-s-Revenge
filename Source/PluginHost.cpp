@@ -538,6 +538,23 @@ struct PluginHost::Window : public juce::DocumentWindow
         setContentOwned (ed, true);
         setResizable (ed->isResizable(), false);
         centreWithSize (getWidth(), getHeight());
+        // (Beta 3.1, PF-018) a plug-in window larger than the screen. One the plug-in lets be resized is brought inside the
+        // screen, as near its own shape as the plug-in's limits allow. One of a fixed size is left that size - scaling a
+        // hosted view from outside blurs it or moves its click targets off what is drawn - and is placed with its title bar
+        // on the screen, so it can be moved to reach the rest.
+        if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getBounds()))
+        {
+            const auto area = d->userArea.reduced (8);
+            if (getWidth() > area.getWidth() || getHeight() > area.getHeight())
+            {
+                if (ed->isResizable())
+                {
+                    const float sc = std::min ((float) area.getWidth() / (float) std::max (1, getWidth()), (float) area.getHeight() / (float) std::max (1, getHeight()));
+                    setBounds (juce::Rectangle<int> (juce::roundToInt ((float) getWidth() * sc), juce::roundToInt ((float) getHeight() * sc)).withCentre (area.getCentre()).constrainedWithin (area));
+                }
+                setTopLeftPosition (std::max (area.getX(), getX()), std::max (area.getY(), getY()));
+            }
+        }
         // (the hosted VST3 view swallows every key, so listen before it gets them)
         addKeyListener (&keys);
         ed->addKeyListener (&keys);

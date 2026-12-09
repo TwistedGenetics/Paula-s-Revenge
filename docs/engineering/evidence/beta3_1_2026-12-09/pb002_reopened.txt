@@ -12,6 +12,7 @@ ok    SEQUENCE list, Delete: the position is taken out of the song (2 left); bot
 ok    ... and UNDO puts the position back
 ok    ... and REDO takes it out again
 ok    SEQUENCE list, Backspace: the same - a position, not a note
+ok    8 destructive keys sent straight to the pattern while SEQUENCE, then BLOCK, has the keyboard: the pattern, the song and the blocks are untouched
 ok    Esc: the keyboard is the page's again
 ok    ... and Delete clears the note under the pattern's cursor again
 PB-002 not reproduced

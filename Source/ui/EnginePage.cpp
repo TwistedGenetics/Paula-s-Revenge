@@ -49,7 +49,10 @@ EnginePage::EnginePage (PaulaProcessor& p) : proc (p)
     optionsBtn.onClick = [this] { if (onOptions) onOptions(); };
     closeBtn.onClick = [this] { if (onClose) onClose(); };
     presetsBtn.onClick = [this] { showPresets(); };
-    for (auto* c : { &playBtn, &optionsBtn, &closeBtn, &presetsBtn }) addAndMakeVisible (c);
+    prevPresetBtn.onClick = [this] { stepPreset (-1); };
+    nextPresetBtn.onClick = [this] { stepPreset (1); };
+    for (auto* c : { &prevPresetBtn, &nextPresetBtn }) { c->setWantsKeyboardFocus (false); c->setMouseClickGrabsKeyboardFocus (false); }
+    for (auto* c : { &playBtn, &optionsBtn, &closeBtn, &presetsBtn, &prevPresetBtn, &nextPresetBtn }) addAndMakeVisible (c);
     // (Beta 2) the page's own keys - play, options, presets, close, the tabs - are the host's under HERITAGE
     for (auto* c : std::initializer_list<juce::Component*> { &playBtn, &optionsBtn, &closeBtn, &presetsBtn, &pageBtn[0], &pageBtn[1], &pageBtn[2],
                                                              &drumHalf[0], &drumHalf[1], &drumHalf[2] })
@@ -535,7 +538,9 @@ void EnginePage::loadPreset (const std::string& name, const std::vector<float>& 
 {
     const auto key = inst().pluginKey;
     if (builtinParams (key).empty() || values.empty()) return;
-    proc.history.instrument (proc.editorState.instrument, juce::String (inst().pluginName) + " PRESET: " + juce::String (name));
+    // (stepping through with < and >: one undo step for the run of them, back to the sound before the first)
+    if (browsingPresets) proc.history.instrument (proc.editorState.instrument, juce::String (inst().pluginName) + " PRESET", true);
+    else proc.history.instrument (proc.editorState.instrument, juce::String (inst().pluginName) + " PRESET: " + juce::String (name));
     proc.withLock ([&]
     {
         // (PF-011) one of yours saved since Beta 3: the whole settings block, as it was saved (its own tables too). A
@@ -548,6 +553,7 @@ void EnginePage::loadPreset (const std::string& name, const std::vector<float>& 
         }
     });
     sync();
+    shownPreset[proc.editorState.instrument] = { key, name, readBuiltinState (inst()) };
     resized();
     if (onStatus) onStatus (juce::String (inst().pluginName) + " PRESET: " + juce::String (name) + " - UNDO TO GO BACK");
     if (onChanged) onChanged();
@@ -560,7 +566,84 @@ void EnginePage::savePreset (const juce::String& name)
     bool had = false;
     for (const auto& p : synthpresets::mine (inst().pluginKey)) had |= p.name == nm.toStdString();
     synthpresets::save ({ nm.toStdString(), inst().pluginKey, readBuiltinState (inst()), inst().pluginState });
+    shownPreset[proc.editorState.instrument] = { inst().pluginKey, nm.toStdString(), readBuiltinState (inst()) };
+    resized();
     if (onStatus) onStatus ("SAVED AS MY PRESET " + nm + (had ? " (REPLACING THE OLD ONE)" : "") + " - IN PRESETS... FOR ANY " + juce::String (inst().pluginName) + " IN ANY SONG");
+}
+
+// ---- (Beta 3.1, PF-011) the preset control
+const Instrument& EnginePage::cinst() const { return proc.song.instruments[(size_t) juce::jlimit (0, kMaxInstruments - 1, proc.editorState.instrument)]; }
+std::vector<EnginePage::PresetEntry> EnginePage::presetList() const
+{
+    std::vector<PresetEntry> out;
+    const auto key = cinst().pluginKey;
+    for (const auto& p : synthpresets::factory (key)) out.push_back ({ p.name, p.values, {}, false });
+    for (const auto& p : synthpresets::mine (key)) out.push_back ({ p.name, p.values, p.state, true });
+    return out;
+}
+
+int EnginePage::currentPreset() const
+{
+    const auto list = presetList();
+    const auto it = shownPreset.find (proc.editorState.instrument);
+    if (it != shownPreset.end() && it->second.key == cinst().pluginKey)
+    {
+        // (yours first when a name is in both lists: that is the one a save made)
+        for (int pass = 0; pass < 2; ++pass)
+            for (int i = 0; i < (int) list.size(); ++i) if (list[(size_t) i].name == it->second.name && list[(size_t) i].mine == (pass == 0)) return i;
+    }
+    const auto now = readBuiltinState (cinst());   // (a song opened, or another session: by what the controls hold)
+    for (int i = 0; i < (int) list.size(); ++i) if (list[(size_t) i].values == now) return i;
+    return -1;
+}
+
+bool EnginePage::presetEdited() const
+{
+    const auto it = shownPreset.find (proc.editorState.instrument);
+    return it != shownPreset.end() && it->second.key == cinst().pluginKey && it->second.values != readBuiltinState (cinst());
+}
+
+juce::String EnginePage::presetLabel() const
+{
+    const auto list = presetList();
+    const int i = currentPreset();
+    if (i < 0) return "PRESETS...";
+    return (list[(size_t) i].mine ? "MY " : "") + juce::String (list[(size_t) i].name) + (presetEdited() ? " *" : "");
+}
+
+void EnginePage::stepPreset (int by)
+{
+    const auto list = presetList();
+    if (list.empty()) return;
+    const int n = (int) list.size(), cur = currentPreset();
+    const int next = cur < 0 ? (by > 0 ? 0 : n - 1) : ((cur + by) % n + n) % n;
+    const auto& p = list[(size_t) next];
+    browsingPresets = true;
+    loadPreset (p.name, p.values, p.state);
+    browsingPresets = false;
+    if (onStatus) onStatus (juce::String (inst().pluginName) + " PRESET " + juce::String (next + 1) + " OF " + juce::String (n) + ": " + (p.mine ? "MY " : "") + juce::String (p.name)
+                            + " - PLAY TO HEAR IT; < AND > FOR THE NEXT (UNDO GOES BACK TO WHERE YOU STARTED)");
+}
+
+void EnginePage::askPresetName()
+{
+    juce::Component::SafePointer<EnginePage> safe (this);
+    const auto list = presetList(); const int cur = currentPreset();
+    auto* w = new juce::AlertWindow ("Save preset", "A name for your " + juce::String (inst().pluginName) + " preset (the synth's patch; SAVE INSTRUMENT keeps the whole instrument)", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("name", (cur >= 0 ? juce::String (list[(size_t) cur].name) : juce::String (inst().name)).toUpperCase().substring (0, 24));
+    w->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int result)
+    {
+        if (result == 1 && safe != nullptr) safe->savePreset (w->getTextEditorContents ("name"));
+    }), true);
+}
+
+void EnginePage::savePresetHere()
+{
+    const auto list = presetList(); const int cur = currentPreset();
+    if (cur >= 0 && list[(size_t) cur].mine) savePreset (juce::String (list[(size_t) cur].name));   // (one of yours: saved over)
+    else askPresetName();                                                                          // (the synth's own can't be replaced: a name for yours)
 }
 
 void EnginePage::showPresets()
@@ -569,18 +652,12 @@ void EnginePage::showPresets()
     if (builtinParams (key).empty()) return;
     juce::Component::SafePointer<EnginePage> safe (this);
     std::vector<MenuItem> items;
-    items.push_back ({ "SAVE THESE SETTINGS AS MY PRESET...", [safe]
     {
-        if (safe == nullptr) return;
-        auto* w = new juce::AlertWindow ("Save preset", "A name for your " + juce::String (safe->inst().pluginName) + " preset", juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", juce::String (safe->inst().name).toUpperCase().substring (0, 24));
-        w->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int result)
-        {
-            if (result == 1 && safe != nullptr) safe->savePreset (w->getTextEditorContents ("name"));
-        }), true);
-    } });
+        const auto list = presetList(); const int cur = currentPreset();
+        const bool mineNow = cur >= 0 && list[(size_t) cur].mine;
+        items.push_back ({ mineNow ? "SAVE PRESET (OVER MY " + juce::String (list[(size_t) cur].name) + ")" : juce::String ("SAVE PRESET..."), [safe] { if (safe != nullptr) safe->savePresetHere(); } });
+        items.push_back ({ "SAVE PRESET AS...", [safe] { if (safe != nullptr) safe->askPresetName(); } });
+    }
     for (const auto& p : synthpresets::factory (key))
         items.push_back ({ juce::String (p.name), [safe, p] { if (safe != nullptr) safe->loadPreset (p.name, p.values); } });
     const auto my = synthpresets::mine (key);
@@ -1173,13 +1250,22 @@ void EnginePage::layoutOnce()
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
     // the title row: as much as fits on one line - the title goes first, then PRESETS... gets shorter; only when even
     // that won't fit do HOLD TO PLAY and OUTPUT & KNOBS go on a line of their own
-    const int buttons = charsW (5) + charsW (17) + charsW (14) + gap * 4;
+    const int arrowW = charsW (1);   // (Beta 3.1, PF-011: < and > each side of the preset's name)
+    const int buttons = charsW (5) + charsW (17) + charsW (14) + gap * 6 + arrowW * 2;
     const int title0 = charsW (12);
     const bool full = top.getWidth() >= buttons + charsW (10) + title0, noTitle = top.getWidth() >= buttons + charsW (10),
                shortPresets = top.getWidth() >= buttons + charsW (7);
-    presetsBtn.setButtonText (full || noTitle || ! shortPresets ? "PRESETS..." : "PRESETS");
-    closeBtn.setBounds (top.removeFromRight (charsW (5))); top.removeFromRight (gap);
-    presetsBtn.setBounds (top.removeFromRight (charsW (presetsBtn.getButtonText().length()))); top.removeFromRight (gap);
+    {
+        // the preset's name in the room PRESETS... had (10 characters, 7 when it is tight); the whole name is in the tip
+        const int room = full || noTitle || ! shortPresets ? 10 : 7;
+        const auto label = presetLabel();
+        presetsBtn.setButtonText (label == "PRESETS..." ? (room >= 10 ? label : juce::String ("PRESETS")) : label.substring (0, room));
+        setTip (&presetsBtn, "Preset: " + label + ". Click for the list (the synth's own, yours, save, files). < and > step through them. A preset is the synth's patch; SAVE INSTRUMENT (the instrument's MORE) keeps the whole instrument.");
+        closeBtn.setBounds (top.removeFromRight (charsW (5))); top.removeFromRight (gap);
+        nextPresetBtn.setBounds (top.removeFromRight (arrowW)); top.removeFromRight (gap);
+        presetsBtn.setBounds (top.removeFromRight (charsW (room))); top.removeFromRight (gap);
+        prevPresetBtn.setBounds (top.removeFromRight (arrowW)); top.removeFromRight (gap);
+    }
     if (full || noTitle || shortPresets)
     {
         optionsBtn.setBounds (top.removeFromRight (charsW (17))); top.removeFromRight (gap);

@@ -1,46 +1,46 @@
 Test project /home/claude/i2build
       Start  1: lab.smoke
- 1/18 Test  #1: lab.smoke ........................   Passed    0.25 sec
+ 1/18 Test  #1: lab.smoke ........................   Passed    0.00 sec
       Start  2: lab.calibrate
- 2/18 Test  #2: lab.calibrate ....................   Passed    5.39 sec
+ 2/18 Test  #2: lab.calibrate ....................   Passed    1.41 sec
       Start  3: lab.gate
- 3/18 Test  #3: lab.gate .........................   Passed   13.48 sec
+ 3/18 Test  #3: lab.gate .........................   Passed    9.11 sec
       Start  4: files.robustness
- 4/18 Test  #4: files.robustness .................   Passed   62.32 sec
+ 4/18 Test  #4: files.robustness .................   Passed   34.25 sec
       Start  5: app.processor
- 5/18 Test  #5: app.processor ....................   Passed   70.68 sec
+ 5/18 Test  #5: app.processor ....................   Passed   43.24 sec
       Start  6: app.pb002
- 6/18 Test  #6: app.pb002 ........................   Passed    0.19 sec
+ 6/18 Test  #6: app.pb002 ........................   Passed    0.10 sec
       Start  7: app.pb004
- 7/18 Test  #7: app.pb004 ........................   Passed    0.11 sec
+ 7/18 Test  #7: app.pb004 ........................   Passed    0.10 sec
       Start  8: app.new022
- 8/18 Test  #8: app.new022 .......................   Passed    0.03 sec
+ 8/18 Test  #8: app.new022 .......................   Passed    0.04 sec
       Start  9: instruments.integration
- 9/18 Test  #9: instruments.integration ..........   Passed   10.97 sec
+ 9/18 Test  #9: instruments.integration ..........   Passed    6.92 sec
       Start 10: beta.journeys
-10/18 Test #10: beta.journeys ....................   Passed  120.96 sec
+10/18 Test #10: beta.journeys ....................   Passed   76.16 sec
       Start 11: drums.rehit
-11/18 Test #11: drums.rehit ......................   Passed   40.36 sec
+11/18 Test #11: drums.rehit ......................   Passed   28.43 sec
       Start 12: heritage.baseline
-12/18 Test #12: heritage.baseline ................   Passed    4.38 sec
+12/18 Test #12: heritage.baseline ................   Passed    2.70 sec
       Start 13: engine.all
-13/18 Test #13: engine.all .......................   Passed  415.30 sec
+13/18 Test #13: engine.all .......................   Passed  308.37 sec
       Start 14: engine.helix
-14/18 Test #14: engine.helix .....................   Passed   61.83 sec
+14/18 Test #14: engine.helix .....................   Passed   57.36 sec
       Start 15: engine.tg101
-15/18 Test #15: engine.tg101 .....................   Passed    1.03 sec
+15/18 Test #15: engine.tg101 .....................   Passed    0.66 sec
       Start 16: engine.ring
-16/18 Test #16: engine.ring ......................   Passed  143.29 sec
+16/18 Test #16: engine.ring ......................   Passed  135.18 sec
       Start 17: engine.studio
-17/18 Test #17: engine.studio ....................   Passed   29.91 sec
+17/18 Test #17: engine.studio ....................   Passed   28.84 sec
       Start 18: engine.audit
-18/18 Test #18: engine.audit .....................   Passed    1.75 sec
+18/18 Test #18: engine.audit .....................   Passed    1.78 sec
 
 100% tests passed, 0 tests failed out of 18
 
 Label Time Summary:
-engine    = 725.29 sec*proc (10 tests)
-lab       =  19.13 sec*proc (3 tests)
-quick     = 440.32 sec*proc (14 tests)
+engine    = 500.32 sec*proc (10 tests)
+lab       =  10.52 sec*proc (3 tests)
+quick     = 348.72 sec*proc (14 tests)
 
-Total Test time (real) = 982.23 sec
+Total Test time (real) = 734.68 sec

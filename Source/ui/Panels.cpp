@@ -313,8 +313,11 @@ void PixList::mouseDown (const juce::MouseEvent& e)
     }
     if (getNumRows && row >= 0 && row < getNumRows())
     {
-        // decided before the click changes the selection: a drag from the grab column moves, else it highlights
-        const bool moves = (grabX < 0 || e.position.x - rowOrigin (row).x < grabX) && (! dragMoves || dragMoves (row));
+        // decided before the click changes the selection: does a drag from here move rows, or highlight a range?
+        // (Beta 3.1, grabSelects - the SEQUENCE list, as in the ARRANGER: a drag on a row MOVES it; a drag begun on its
+        // position number highlights a range. Otherwise as before: the grab column moves, the rest highlights.)
+        const bool onGrab = grabX < 0 || e.position.x - rowOrigin (row).x < grabX;
+        const bool moves = grabSelects ? ! onGrab && ! e.mods.isShiftDown() && ! e.mods.isPopupMenu() : onGrab && (! dragMoves || dragMoves (row));
         if (onClick) onClick (row, e);
         if (onMove && moves) dragRow = row;
         else if (onDragSelect && ! e.mods.isShiftDown()) { dragRow = row; rangeDragging = true; }
@@ -369,7 +372,8 @@ void PixList::mouseMove (const juce::MouseEvent& e)
     const int h = (row >= 0 && row < n && ! barArea().contains (e.position) && onTag (row, e.position.x)) ? row : -1;
     if (h != hoverTagRow) { hoverTagRow = h; repaint(); }
     // the grab column: a hand (a drag there moves the highlighted positions)
-    const bool grab = grabX >= 0 && hr >= 0 && e.position.x - rowOrigin (hr).x < grabX && onMove && (! dragMoves || dragMoves (hr));
+    const bool onGrabCol = grabX >= 0 && hr >= 0 && e.position.x - rowOrigin (hr).x < grabX;
+    const bool grab = grabSelects ? (hr >= 0 && ! onGrabCol && onMove != nullptr && ! onTag (hr, e.position.x)) : (onGrabCol && onMove && (! dragMoves || dragMoves (hr)));
     setMouseCursor (grab ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
     if (onHover) onHover (row >= 0 && row < n && ! barArea().contains (e.position) ? row : -1);
 }
@@ -444,8 +448,19 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             return;
         }
         if (e.mods.isShiftDown()) { ops.select (ops.anchor(), r); this->changed(); return; }
-        if (ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd() && e.position.x - list.rowOrigin (r).x < list.grabX) return;   // (a drag from the numbers moves the highlight)
+        // (Beta 3.1) inside the highlight: it stays while the mouse is down, so a drag moves all of it; let go without
+        // dragging and this position alone is picked (list.onRelease)
+        const bool onNumber = e.position.x - list.rowOrigin (r).x < list.grabX;
+        if (ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd() && ! onNumber) { pressedInRange = r; return; }
+        pressedInRange = -1;
         selectPosition (r);
+    };
+    list.grabSelects = true;
+    list.onRelease = [this]
+    {
+        const int r = pressedInRange;
+        pressedInRange = -1;
+        if (r >= 0 && ! list.dragged()) selectPosition (r);
     };
     list.isRowInRange = [this] (int r) { return ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd(); };
     list.dragMoves = [this] (int r) { return r >= ops.selStart() && r <= ops.selEnd(); };
@@ -509,7 +524,10 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     list.onMove = [this] (int from, int to)
     {
         // moves the highlighted range (or the one position) to where it was dropped
-        ops.moveTo (to > from ? to + 1 : to);
+        pressedInRange = -1;
+        const int at = to > from ? to + 1 : to;
+        if (at >= ops.selStart() && at <= ops.selEnd() + 1) return;   // (dropped on itself)
+        ops.moveTo (at);
     };
     addAndMakeVisible (list);
     upBtn.onClick = [this] { moveSelected (-1); };

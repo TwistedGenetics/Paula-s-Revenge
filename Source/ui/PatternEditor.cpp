@@ -790,8 +790,16 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         {
             // (PF-008: 8 tracks beside the side panels leave no room for a name: the track's number, in its colour, where its
             // lamp was - so a track can always be told from the next)
-            modern::paint::text (g, juce::String (tr + 1), { h.getX() + S (2), h.getY() + S (4), muteRect (s).getX() - h.getX() - S (4), S (26) },
-                                 nf, muted ? t.muted : col.brighter (0.25f), juce::Justification::centred);
+            // (Beta 3.1: tracks 10-16 showed only their first digit, "1" - two digits did not fit the type. They are set
+            // narrower so the whole number shows.)
+            const juce::Rectangle<float> numArea { h.getX() + S (1), h.getY() + S (4), muteRect (s).getX() - h.getX() - S (2), S (26) };
+            const auto num = juce::String (tr + 1);
+            auto numFont = nf;
+            const float nw = juce::GlyphArrangement::getStringWidth (numFont, num);
+            if (nw > numArea.getWidth() - S (1)) numFont = numFont.withHorizontalScale (std::max (0.5f, (numArea.getWidth() - S (1)) / nw));
+            g.setColour (muted ? t.muted : col.brighter (0.25f));
+            g.setFont (numFont);
+            g.drawText (num, numArea, juce::Justification::centred, false);
         }
         else
         {
@@ -2704,6 +2712,9 @@ int PatternEditor::noteForKey (const juce::KeyPress& k) const
 
 bool PatternEditor::keyPressed (const juce::KeyPress& k)
 {
+    // (PB-002, Beta 3.1 checkpoint 2) a second lock on the same door: while a side section has the keyboard, the pattern
+    // acts on NO key, however the key reached it. It goes back up to the window, which hands it to that section.
+    if (onlyTrack < 0 && st.focus != PaulaProcessor::FocusSection::Page) return false;
     const auto mods = k.getModifiers();
     const int code = k.getKeyCode();
     const bool cmd = mods.isCommandDown();

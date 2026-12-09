@@ -30,6 +30,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/CvPage.h"
 #include "ui/RadioPage.h"
 #include "ui/CommandPalette.h"
+#include "ui/NotesPanel.h"
 #include "ui/BreakPage.h"
 #include "ui/TablePage.h"
 #include "ui/LivePage.h"
@@ -276,7 +277,12 @@ private:
     prv::ui::PatternEditor pattern;
     prv::ui::ArrangeLane lane;
     prv::ui::TrackBankBar bankBar { proc, pattern };   // (Beta 3.1)
+    prv::ui::NotesPanel notes { proc };                 // (Beta 3.1: PF-021 / PF-022)
 public:
+    void openNotes (bool feedback);
+    prv::ui::NotesPanel& getNotes() { return notes; }
+    bool autosaveOn() const;                             // (PF-019)
+    void setAutosaveOn (bool);
     prv::ui::TrackBankBar& getBankBar() { return bankBar; }
 private:
     prv::ui::PadPanel pads;
@@ -375,6 +381,7 @@ private:
     PaulaProcessor::EditorState::View radioReturn = PaulaProcessor::EditorState::View::Pattern;
     PaulaProcessor::EditorState::View sampleReturn = PaulaProcessor::EditorState::View::Pattern;
     PaulaProcessor::EditorState::View fxReturn = PaulaProcessor::EditorState::View::Params;
+    PaulaProcessor::EditorState::View instrPageReturn = PaulaProcessor::EditorState::View::Pattern;   // (PF-018)
     int paramsForPlugin = -1;   // the plug-in instrument whose filter / envelopes the PARAMS page shows
     PaulaProcessor::EditorState::View chordsReturn = PaulaProcessor::EditorState::View::Pattern;
     PaulaProcessor::EditorState::View helpReturn = PaulaProcessor::EditorState::View::Pattern;

@@ -317,6 +317,19 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
 {
     const auto& t = md::live();
     auto S = [&] (float v) { return t.s (v); };
+    // (PG-014, Option A, approved) subtle vertical dividers between the transport's adjacent read-outs - BPM | SPD | OCT |
+    // STEP, and one each side of the group. Nothing moves; colours and type are as they were.
+    {
+        juce::Component* row[] = { &loopBtn, &tempoBox, &speedBox, &octBox, &stepBox, &mixerBtn };
+        g.setColour (t.muted.withAlpha (0.42f));
+        for (int i = 0; i + 1 < (int) std::size (row); ++i)
+        {
+            const auto a = row[i]->getBounds().toFloat(), b = row[i + 1]->getBounds().toFloat();
+            if (! row[i]->isVisible() || ! row[i + 1]->isVisible() || b.getX() <= a.getRight() || std::abs (a.getCentreY() - b.getCentreY()) > a.getHeight()) continue;
+            const float x = std::round ((a.getRight() + b.getX()) * 0.5f), h = b.getHeight() * 0.62f;
+            g.fillRect (x - S (0.75f), b.getCentreY() - h * 0.5f, std::max (1.0f, S (1.5f)), h);
+        }
+    }
     // the song, the amber dot while it has unsaved changes
     {
         const auto f = t.polar() ? t.label (25) : t.label (19);
@@ -326,6 +339,10 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
         if (proc.history.isDirty())
             md::paint::led (g, { mr.songBox.getCentreX() - S (9) + sw * 0.5f + S (6), mr.songBox.getCentreY() }, S (9), t, true, t.amber, 0.5f);
     }
+    // (PF-019) AUTOSAVE OFF, said beside the CPU read-out for as long as it is off
+    if (! autosaveOn())
+        md::paint::text (g, "AUTOSAVE OFF", juce::Rectangle<float> (mr.songBox.getRight() + S (16), mr.cpu.getY(), mr.cpu.getX() - mr.songBox.getRight() - S (28), mr.cpu.getHeight()),
+                         t.polar() ? t.label (21) : t.label (16), t.amber, juce::Justification::centredRight);
     // CPU (D2)
     {
         const int c = cpuPercent();

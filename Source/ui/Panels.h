@@ -28,6 +28,8 @@ public:
     std::function<void (int row)> onHover;           // the row under the mouse (-1 = none)
     std::function<juce::Colour (int)> getRowStripe;   // a coloured stripe at the row's left edge (transparent = none)
     std::function<void()> onRelease;                  // the mouse let go (after a click on a row)
+    bool grabSelects = false;                         // (Beta 3.1) a drag on a row moves it; one begun in the grab column highlights
+    bool dragged() const { return reordering; }       // (in onRelease: was that a drag?)
     std::function<void (int, float)> onDoubleClickAt; // a double-click and its x (if set, instead of onDoubleClick)
     float textX() const { return pxText() * 8.0f; } // where the rows' text starts
     // (UI-2) MUTATOR / POLAR on the main window: taller rows, larger text, a screen well (set by the panel's layout)
@@ -137,6 +139,7 @@ private:
     PixList list;
     PixButton insBtn { "ADD" }, newBtn { "NEW" }, delBtn { "DEL" };
     void insertPosition (bool newBlock);
+    int pressedInRange = -1;   // (Beta 3.1) a press inside the highlight, not yet a drag
     PixButton upBtn { juce::String::charToString ((juce::juce_wchar) 3) }, downBtn { juce::String::charToString ((juce::juce_wchar) 4) };
     PixButton cloneInPlaceBtn { "CLONE IN PLACE" }, arrangeBtn { "SONG VIEW" };
     NumberBox blockBox { "BLOCK", 0, 255, 0 };

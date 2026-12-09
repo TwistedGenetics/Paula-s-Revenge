@@ -511,8 +511,8 @@ struct Ui2Test
             // PF-001: select (click, shift-click, a section by its name), copy, paste, duplicate, cut - with their section names
             click (clip (3)); click (clip (5), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | shift));
             check (lane.seqOps().selStart() == 3 && lane.seqOps().selEnd() == 5, "click 3, shift-click 5: positions 3-5 highlighted" + sk);
-            click (head (3));
-            check (lane.seqOps().selStart() == 2 && lane.seqOps().selEnd() == 4, "a click on VERSE in the header: the whole section, 2-4 (" + juce::String (lane.seqOps().selStart()) + "-" + juce::String (lane.seqOps().selEnd()) + ")" + sk);
+            click (mark (2));
+            check (lane.seqOps().selStart() == 2 && lane.seqOps().selEnd() == 4, "a click on VERSE's name: the whole section, 2-4 (" + juce::String (lane.seqOps().selStart()) + "-" + juce::String (lane.seqOps().selEnd()) + ")" + sk);
             const int blocksBefore = (int) song.blocks.size();
             lane.keyPressed (K ('c', cmd, 0));
             lane.seqOps().select (7, 7);
@@ -578,7 +578,7 @@ struct Ui2Test
                 check (said.contains ("NOTHING TO PASTE") && song.blocks[2].at (0, 0).note == 32, "nothing copied: it says so and changes nothing" + sk);
                 prv::ui::menuHook() = saved;
                 reset(); ed.setLane (true); pump (5);
-                click (head (3)); lane.keyPressed (K ('c', cmd, 0)); lane.seqOps().select (7, 7); lane.keyPressed (K ('v', cmd, 0)); pump (2);
+                click (mark (2)); lane.keyPressed (K ('c', cmd, 0)); lane.seqOps().select (7, 7); lane.keyPressed (K ('v', cmd, 0)); pump (2);
                 lane.seqOps().select (0, 0); lane.keyPressed (K ('d', cmd, 0)); pump (2);   // (two undo steps, for the check below)
             }
             // undo, twice: the song as it was (and redo brings them back)
@@ -588,7 +588,7 @@ struct Ui2Test
             check (seqText() == "0 1 2 3 4 5 1 2 2 3 4", "redo: the paste is back (" + seqText() + ")" + sk);
             r.proc->history.undo(); ed.refreshAll(); pump (2);
             // duplicate, cut
-            click (head (5)); lane.keyPressed (K ('d', cmd, 0)); pump (2);
+            click (mark (5)); lane.keyPressed (K ('d', cmd, 0)); pump (2);
             check (seqText() == "0 1 2 3 4 5 1 2 5 1 2" && secText() == "0:INTRO 2:VERSE 5:CHORUS 8:CHORUS", "duplicate CHORUS (" + seqText() + " | " + secText() + ")" + sk);
             lane.keyPressed (K ('x', cmd, 0)); pump (2);
             check (seqText() == "0 1 2 3 4 5 1 2" && secText() == "0:INTRO 2:VERSE 5:CHORUS" && (int) song.blocks.size() == blocksBefore, "cut the copy: gone from the song, every block still there" + sk);
@@ -596,7 +596,7 @@ struct Ui2Test
             // PF-002: drag a highlighted section to a new place
             reset(); ed.setLane (true); pump (5);
             lane.scrollTo (0); pump (1);   // (Beta 3.1: the strip can now scroll one further, to the new-block cell)
-            click (head (5));
+            click (mark (5));
             {
                 const auto from = clip (6); const auto to = juce::Point<float> (lane.columnRect (2).getX() + 1.0f, from.y);
                 lane.mouseDown (ev (lane, from, left, from));
@@ -667,6 +667,80 @@ struct Ui2Test
             r.proc->history.undo(); ed.refreshAll();
             check (secText() == "0:INTRO 2:VERSE 5:CHORUS", "the rename is one undo step" + sk);
 
+            // ---- Beta 3.1 (owner: "dragging blocks to rearrange them does not work and selecting individual blocks is difficult")
+            {
+                auto dragTo = [&] (juce::Point<float> from, juce::Point<float> to)
+                {
+                    lane.mouseDown (ev (lane, from, left, from));
+                    lane.mouseDrag (ev (lane, to, left, from, 1, true));
+                    const int d = lane.dropPosition();
+                    lane.mouseUp (ev (lane, to, juce::ModifierKeys(), from, 1, true)); pump (2);
+                    return d;
+                };
+                auto before = [&] (int pos) { return juce::Point<float> (lane.columnRect (pos).getX() + 1.0f, clip (pos).y); };
+                reset(); ed.setLane (true); pump (5); lane.scrollTo (0); pump (1);
+                // one click on a clip: that position alone - also when a highlight was somewhere else, and inside one
+                click (mark (2));
+                click (clip (5));
+                check (lane.seqOps().selStart() == 5 && lane.seqOps().selEnd() == 5 && st.seqPos == 5, "a highlight on VERSE, then one click on the clip at 5: position 5 alone" + sk);
+                click (mark (2)); click (clip (3));
+                check (lane.seqOps().selStart() == 3 && lane.seqOps().selEnd() == 3 && st.seqPos == 3, "one click on a clip inside the highlight: that position alone" + sk);
+                click (head (4));
+                check (lane.seqOps().selStart() == 4 && lane.seqOps().selEnd() == 4, "one click on a position's number: that position alone (Beta 3: the whole section)" + sk);
+                // a clip that is NOT highlighted, pressed and dragged: it moves (Beta 3: a range was highlighted and nothing moved)
+                click (clip (0));
+                const int undo0 = r.proc->history.undoCount();
+                const int d1 = dragTo (clip (5), before (2));
+                check (d1 == 2 && seqText() == "0 1 5 2 3 4 1 2" && lane.seqOps().selStart() == 2 && lane.seqOps().selEnd() == 2 && r.proc->history.undoCount() == undo0 + 1,
+                       "the clip at 5 pressed and dragged to before 2, nothing highlighted first: it moves (" + seqText() + "), stays selected, one undo step" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (seqText() == "0 1 2 3 4 5 1 2" && secText() == "0:INTRO 2:VERSE 5:CHORUS", "... undo: as it was" + sk);
+                // the same block to the right, and to the end
+                const int d2 = dragTo (clip (1), before (4));
+                const bool right = d2 == 4 && seqText() == "0 2 3 1 4 5 1 2";
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (right, "the clip at 1 dragged to before 4: 0 2 3 1 4 5 1 2" + sk);
+                // dropped on itself: nothing moves, no undo step
+                const int undo1 = r.proc->history.undoCount();
+                dragTo (clip (3), juce::Point<float> (lane.columnRect (3).getRight() - 2.0f, clip (3).y));
+                check (seqText() == "0 1 2 3 4 5 1 2" && r.proc->history.undoCount() == undo1, "a clip dragged a little and let go on itself: nothing moves, no undo step" + sk);
+                // a range: drag along the position numbers; then the whole highlight moved by dragging one of its clips
+                lane.mouseDown (ev (lane, head (2), left, head (2)));
+                lane.mouseDrag (ev (lane, head (4), left, head (2), 1, true));
+                lane.mouseUp (ev (lane, head (4), juce::ModifierKeys(), head (2), 1, true)); pump (2);
+                check (lane.seqOps().selStart() == 2 && lane.seqOps().selEnd() == 4 && seqText() == "0 1 2 3 4 5 1 2", "a drag along the position numbers 2 to 4: positions 2-4 highlighted, nothing moved" + sk);
+                const int d3 = dragTo (clip (3), before (0));
+                check (d3 == 0 && seqText() == "2 3 4 0 1 5 1 2" && lane.seqOps().selStart() == 0 && lane.seqOps().selEnd() == 2,
+                       "one of the highlighted clips dragged to the start: all three move (" + seqText() + ") and stay highlighted" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                // shift-click still extends
+                click (clip (1)); click (clip (3), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | shift));
+                check (lane.seqOps().selStart() == 1 && lane.seqOps().selEnd() == 3, "click 1, shift-click 3: positions 1-3" + sk);
+                // the SEQUENCE list: the same
+                auto& sq = ed.sequence; auto& li = sq.list;
+                reset(); pump (3);
+                auto rowAt = [&] (int row, bool number) { const auto o = li.rowOrigin (row); return juce::Point<float> (o.x + (number ? li.grabX * 0.5f : li.grabX + 30.0f), o.y + li.rowHeight() * 0.5f); };
+                auto listDrag = [&] (juce::Point<float> from, juce::Point<float> to)
+                {
+                    li.mouseDown (ev (li, from, left, from));
+                    li.mouseDrag (ev (li, to, left, from, 1, true));
+                    li.mouseUp (ev (li, to, juce::ModifierKeys(), from, 1, true)); pump (2);
+                };
+                // (the modern skins' list shows three rows at this window size: the test stays on rows 0-2)
+                li.scrollBy (-1000); pump (1);
+                li.mouseDown (ev (li, rowAt (0, false), left, rowAt (0, false))); li.mouseUp (ev (li, rowAt (0, false), juce::ModifierKeys(), rowAt (0, false))); pump (2);
+                listDrag (rowAt (2, false), rowAt (0, false)); li.scrollBy (-1000);
+                check (seqText() == "2 0 1 3 4 5 1 2", "SEQUENCE list: row 2 pressed on its name and dragged up to row 0, not highlighted first: it moves (" + seqText() + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2); li.scrollBy (-1000);
+                listDrag (rowAt (0, true), rowAt (1, true)); li.scrollBy (-1000);
+                check (seqText() == "0 1 2 3 4 5 1 2" && sq.editor().selStart() == 0 && sq.editor().selEnd() == 1, "... a drag begun on the position numbers, 0 to 1: highlighted, nothing moved (" + juce::String (sq.editor().selStart()) + "-" + juce::String (sq.editor().selEnd()) + ")" + sk);
+                listDrag (rowAt (1, false), rowAt (2, false)); li.scrollBy (-1000);
+                check (seqText() == "2 0 1 3 4 5 1 2", "... the highlight dragged by one of its rows to below row 2: both move (" + seqText() + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2); li.scrollBy (-1000);
+                listDrag (rowAt (0, true), rowAt (1, true)); li.scrollBy (-1000);
+                li.mouseDown (ev (li, rowAt (1, false), left, rowAt (1, false))); li.mouseUp (ev (li, rowAt (1, false), juce::ModifierKeys(), rowAt (1, false))); pump (2);
+                check (sq.editor().selStart() == 1 && sq.editor().selEnd() == 1 && st.seqPos == 1, "... one click on a row inside the highlight: that position alone" + sk);
+            }
             // ---- Beta 3.1: markers, block names and new blocks made in the ARRANGER
             {
                 reset(); ed.setLane (true); pump (5);
@@ -1110,6 +1184,34 @@ struct Ui2Test
                 const auto valsNow = prv::readBuiltinState (song.instruments[5]);
                 check (! ed.enginePage.importPreset (junk) && prv::readBuiltinState (song.instruments[5]) == valsNow, "a file that isn't a preset: refused, nothing changed" + sk);
                 f.deleteFile(); junk.deleteFile();
+                // (Beta 3.1, PF-011) the preset control: the name shown, < and > through the synth's own and yours, save
+                {
+                    auto& ep = ed.enginePage;
+                    ep.savePreset ("ui2 test"); pump (1);
+                    ep.loadPreset (prv::helixPresetName (0), prv::helixPreset (0)); pump (2);
+                    const auto list = ep.presetList();
+                    int mineAt = -1; for (int i = 0; i < (int) list.size(); ++i) if (list[(size_t) i].mine && list[(size_t) i].name == "UI2 TEST") mineAt = i;
+                    check (ep.currentPreset() == 0 && ep.presetLabel() == juce::String (prv::helixPresetName (0)) && ! ep.presetEdited() && ep.prevPresetBtn.isVisible() && ep.nextPresetBtn.isVisible()
+                               && ep.prevPresetBtn.getRight() <= ep.presetsBtn.getX() && ep.presetsBtn.getRight() <= ep.nextPresetBtn.getX() && mineAt >= 2 && ! list[0].mine,
+                           "the preset control: < NAME > in the title row, showing " + ep.presetLabel() + "; the synth's own presets first, then yours" + sk);
+                    const int undoB = r.proc->history.undoCount();
+                    ep.nextPresetBtn.onClick(); pump (2);
+                    const bool second = ep.currentPreset() == 1 && prv::readBuiltinState (song.instruments[5]) == prv::readBuiltinState ([&] { prv::Instrument t; prv::makeBuiltin (t, prv::kHelixKey); prv::writeBuiltinState (t, prv::helixPreset (1)); return t; }());
+                    ep.nextPresetBtn.onClick(); pump (2);
+                    check (second && ep.currentPreset() == 2 && r.proc->history.undoCount() == undoB + 1, ">: the next preset, in the synth at once; > again: the one after - one undo step for the run (" + juce::String (r.proc->history.undoCount() - undoB) + ")" + sk);
+                    ep.prevPresetBtn.onClick(); ep.prevPresetBtn.onClick(); ep.prevPresetBtn.onClick(); pump (2);
+                    check (ep.currentPreset() == (int) list.size() - 1, "< three times from the third: round the start to the last of yours" + sk);
+                    // one of yours loaded and changed: the name is starred; SAVE PRESET writes over it
+                    ep.loadPreset (list[(size_t) mineAt].name, list[(size_t) mineAt].values, list[(size_t) mineAt].state); pump (2);
+                    auto v2 = prv::readBuiltinState (song.instruments[5]); v2[0] = prv::builtinParams (prv::kHelixKey)[0].toValue (0.91f);
+                    r.proc->withLock ([&] { prv::writeBuiltinState (song.instruments[5], v2); });
+                    const auto held = prv::readBuiltinState (song.instruments[5]);
+                    const bool starred = ep.presetEdited() && ep.presetLabel() == "MY UI2 TEST *";
+                    ep.savePresetHere(); pump (2);
+                    const auto mine2 = prv::ui::synthpresets::mine (prv::kHelixKey);
+                    bool wrote = false; for (auto& p : mine2) if (p.name == "UI2 TEST") wrote = p.values == held;
+                    check (starred && wrote && ! ep.presetEdited() && ep.presetLabel() == "MY UI2 TEST", "one of yours changed: MY UI2 TEST *; SAVE PRESET writes over it and the star goes" + sk);
+                }
                 prv::ui::synthpresets::store (before);   // (this computer's own presets as they were)
                 ed.setView (V::Pattern); pump (3);
             }
@@ -1284,6 +1386,54 @@ struct Ui2Test
                 check (refused, "while the song plays: refused (stop first), nothing changed" + sk);
                 ed.instruments.status = wasStatus;
                 prv::ui::menuHook() = saved;
+            }
+            // ---- Beta 3.1 Phase C: song notes (PF-021), feedback notes (PF-022), the autosave switch (PF-019)
+            {
+                auto& np = ed.getNotes();
+                const auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ui2_feedback_" + juce::String (skin));
+                tmp.deleteRecursively(); tmp.createDirectory();
+                prv::ui::NotesPanel::feedbackFileOverride() = tmp.getChildFile ("Feedback Notes.txt");
+                r.proc->withLock ([&] { song.notes.clear(); });
+                const int undo0 = r.proc->history.undoCount();
+                ed.openNotes (false); pump (3);
+                check (np.isOpen() && ! np.showingFeedback() && np.box.getText().isEmpty() && np.getBounds().getWidth() > 300 && np.box.getFont().getHeight() >= 15.0f,
+                       "SONG NOTES: opens over the page, empty for a song with none, in large text (" + juce::String (np.box.getFont().getHeight(), 1) + " px)" + sk);
+                np.box.insertTextAtCaret ("drop at bar 33\n"); pump (3);
+                np.box.insertTextAtCaret ("fix the hats"); pump (3);
+                check (song.notes == "drop at bar 33\nfix the hats" && r.proc->history.undoCount() == undo0 + 1, "typed: the notes are in the song, as one undo step" + sk);
+                {
+                    const auto mb = prv::writeSong (song); prv::Song back; juce::String err;
+                    check (prv::songFileVersion (mb.getData(), mb.getSize()) == 39 && prv::readSong (mb.getData(), mb.getSize(), back, err) && back.notes == song.notes,
+                           "saved and read back: the notes are there (file version 39)" + sk);
+                }
+                // the feedback notes: another place altogether
+                np.feedbackTab.onClick(); pump (3);
+                check (np.showingFeedback() && np.box.getText().isEmpty() && np.bugBtn.isVisible() && np.exportBtn.isVisible(), "FEEDBACK tab: its own notepad, empty at first" + sk);
+                np.addFeedbackEntry ("BUG"); np.box.insertTextAtCaret ("Delete in the block list removed a note"); pump (3);
+                const auto fb = prv::ui::NotesPanel::feedbackFile().loadFileAsString();
+                check (fb.contains ("[BUG]") && fb.contains ("Twisted Tracker") && fb.contains ("Delete in the block list removed a note") && song.notes == "drop at bar 33\nfix the hats",
+                       "+ BUG, typed: a dated entry in the feedback file; the song's notes untouched" + sk);
+                const auto exported = np.exportFeedback (tmp);
+                check (exported.existsAsFile() && exported.loadFileAsString() == fb && exported.getFileName().startsWith ("Twisted Tracker feedback"), "EXPORT: a copy to send (" + exported.getFileName() + ")" + sk);
+                np.copyBtn.onClick(); pump (1);
+                // another song: the song notes go with the song, the feedback stays
+                np.close(); pump (2);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (song.notes.empty(), "undo: the song has no notes again" + sk);
+                { const auto mb = prv::writeSong (song); check (prv::songFileVersion (mb.getData(), mb.getSize()) < 39, "... and is saved in the older format again" + sk); }
+                ed.openNotes (true); pump (3);
+                check (np.isOpen() && np.showingFeedback() && np.box.getText() == fb.removeCharacters ("\r"), "FEEDBACK NOTES opened again (as after any song): what was written is there (" + juce::String (np.box.getText().length()) + " / " + juce::String (fb.length()) + " fb=" + juce::String ((int) np.showingFeedback()) + ")" + sk);
+                np.keyPressed (K (K::escapeKey)); pump (2);
+                check (! np.isOpen(), "Esc closes it" + sk);
+                prv::ui::NotesPanel::feedbackFileOverride() = juce::File();
+                tmp.deleteRecursively();
+                // the autosave switch
+                const bool was = ed.autosaveOn();
+                ed.setAutosaveOn (false); pump (2);
+                const bool off = ! ed.autosaveOn() && ! prv::prefs().getBoolValue ("autosaveOn", true);
+                ed.setAutosaveOn (true); pump (2);
+                check (off && ed.autosaveOn() && prv::prefs().getBoolValue ("autosaveOn", false), "AUTOSAVE off, then on: the switch is kept with the app's settings" + sk);
+                ed.setAutosaveOn (was);
             }
             // PF-010: the name shown
             check (ed.blockPanel.isVisible(), "(window up)" + sk);

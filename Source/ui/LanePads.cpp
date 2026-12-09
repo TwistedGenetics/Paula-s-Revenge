@@ -220,11 +220,22 @@ void ArrangeLane::paint (juce::Graphics& g)
         }
     }
     // (PF-002) where the dragged highlight would go: a bar between two columns
-    if (dragging && ! selecting && dropAt >= 0)
+    if (dragging && ! selecting && dropAt >= 0 && ! (dropAt >= selA && dropAt <= selB + 1))
     {
-        const float x = juce::jlimit (0.0f, (float) getWidth() - px, (float) (dropAt - first) * cw - px * 0.5f);
-        g.setColour (sk.text);
-        g.fillRect (x, 0.0f, std::max (2.0f, px), (float) getHeight());
+        // (Beta 3.1) the destination: a bar in the highlight colour with an arrowhead at each end, a dark line each side of
+        // it so it shows on any clip colour
+        const float w = std::max (3.0f, px * 1.5f);
+        const float x = juce::jlimit (0.0f, (float) getWidth() - w, (float) (dropAt - first) * cw - w * 0.5f);
+        const float bottom = (float) getHeight() - scrollH();
+        g.setColour (sk.bg);
+        g.fillRect (x - 1.0f, 0.0f, w + 2.0f, bottom);
+        g.setColour (sk.hot);
+        g.fillRect (x, 0.0f, w, bottom);
+        juce::Path head;
+        const float a = px * 3.0f, cx = x + w * 0.5f;
+        head.addTriangle (cx - a, 0.0f, cx + a, 0.0f, cx, a * 1.2f);
+        head.addTriangle (cx - a, bottom, cx + a, bottom, cx, bottom - a * 1.2f);
+        g.fillPath (head);
     }
     // (Beta 3.1) after the last position: a cell that adds a new empty block there
     if (const auto nb = newBlockCell(); ! nb.isEmpty())
@@ -285,19 +296,33 @@ void ArrangeLane::mouseDown (const juce::MouseEvent& e)
         editMarker (ops.selStart(), ops.selEnd());
         return;
     }
-    if ((float) e.y < headerH() && ! e.mods.isShiftDown())
+    if (e.mods.isShiftDown()) { ops.select (ops.anchor(), pos); changed ({}); return; }   // (shift-click: from the last one clicked to here)
+    // (Beta 3.1, owner testing of Beta 3: "dragging blocks to rearrange them does not work and selecting individual blocks is
+    // difficult". Beta 3: a drag from a clip highlighted a range - it only moved a clip that was already highlighted - and a
+    // click in the header took the whole section.) Now, the same in the SEQUENCE list:
+    //   a clip            click: that position alone. Drag: it MOVES (inside a highlight: the whole highlight moves).
+    //   the number rows   click: that position alone. Drag: highlights a range.
+    //   a marker's name   click: its whole section.
+    if ((float) e.y < markerRowH() && markerNameAt ((float) e.x) >= 0)
     {
-        // (PF-001) the header: a click selects the whole section this position is in
-        ops.selectSection (pos);
-        dragFrom = pos; pressedInside = true;
+        ops.selectSection (markerNameAt ((float) e.x));
+        changed ({});
         return;
     }
-    if (e.mods.isShiftDown()) { ops.select (ops.anchor(), pos); changed ({}); return; }
-    if (ops.hasRange() && pos >= ops.selStart() && pos <= ops.selEnd()) { dragFrom = pos; pressedInside = true; return; }   // (drag the highlight to move it)
-    // a new position: go there (as before); dragging from here highlights a range
-    if (onPick) onPick (pos); else { ops.select (pos, pos); changed ({}); }
-    dragFrom = pos;
-    selecting = true;
+    const bool inside = ops.hasRange() && pos >= ops.selStart() && pos <= ops.selEnd();
+    if ((float) e.y < headerH())
+    {
+        ops.select (pos, pos);
+        if (onPick) onPick (pos);
+        changed ({});
+        dragFrom = pos; selecting = true;
+        return;
+    }
+    if (inside) { dragFrom = pos; pressedInside = true; return; }   // (the highlight: a drag moves all of it; a click picks this one)
+    ops.select (pos, pos);   // (any highlight elsewhere is dropped: this position alone)
+    if (onPick) onPick (pos);
+    changed ({});
+    dragFrom = pos;   // (a drag from here moves this position)
 }
 
 void ArrangeLane::mouseDrag (const juce::MouseEvent& e)
@@ -313,28 +338,51 @@ void ArrangeLane::mouseDrag (const juce::MouseEvent& e)
     if (dragFrom < 0) return;
     if (! dragging && e.getDistanceFromDragStart() < 6) return;
     dragging = true;
+    lastDragX = (float) e.x;
+    // (Beta 3.1) near or past an edge: the strip scrolls at a steady pace for as long as the pointer is held there (it used to
+    // move one column for each mouse movement, so it stopped whenever the hand did)
+    const float zone = colW() * 0.5f;
+    const float over = lastDragX < zone ? lastDragX - zone : (lastDragX > (float) getWidth() - zone ? lastDragX - ((float) getWidth() - zone) : 0.0f);
+    edgeScroll.onStep = [this] (int dir) { const int was = first; scrollTo (first + dir); if (first != was) placeDrag(); };
+    edgeScroll.update (over, colW() * 0.35f);
+    placeDrag();
+}
+
+// where the drag is now: the range being highlighted, or where the moved positions would go
+void ArrangeLane::placeDrag()
+{
     const int n = (int) proc.song.sequence.size();
-    const float x = juce::jlimit (0.0f, (float) getWidth() - 1.0f, (float) e.x);
-    // held past an edge: the strip moves along
-    if (e.x < 0 && first > 0) --first;
-    else if (e.x > getWidth() && first + visibleColumns() < n) ++first;
+    const float x = juce::jlimit (0.0f, (float) getWidth() - 1.0f, lastDragX);
     if (selecting)
     {
         const int pos = juce::jlimit (0, n - 1, first + (int) (x / colW()));
         if (pos != proc.editorState.seqPos || ! ops.hasRange()) { ops.select (dragFrom, pos); changed ({}); }
         return;
     }
-    dropAt = juce::jlimit (0, n, first + juce::roundToInt (x / colW()));
+    const int d = juce::jlimit (0, n, first + juce::roundToInt (x / colW()));
+    if (d != dropAt)
+    {
+        dropAt = d;
+        const int a = ops.selStart(), b = ops.selEnd();
+        const bool stays = d >= a && d <= b + 1;   // (dropped on itself: nothing moves)
+        const auto what = a == b ? "POSITION " + juce::String (a).paddedLeft ('0', 3) : "POSITIONS " + juce::String (a).paddedLeft ('0', 3) + "-" + juce::String (b).paddedLeft ('0', 3);
+        if (onChanged) onChanged (stays ? what + ": LET GO HERE TO LEAVE IT WHERE IT IS" : "MOVING " + what + (d >= n ? juce::String (" TO THE END OF THE SONG") : " TO BEFORE POSITION " + juce::String (d).paddedLeft ('0', 3)) + " - LET GO TO DROP");
+    }
     repaint();
 }
 
 void ArrangeLane::mouseUp (const juce::MouseEvent& e)
 {
+    edgeScroll.stop();
     if (scrollDrag) { scrollDrag = false; repaint(); return; }
     const bool wasDrag = dragging, wasSelecting = selecting;
     const int drop = dropAt, from = dragFrom;
     dragging = selecting = false; dragFrom = dropAt = -1;
-    if (wasDrag && ! wasSelecting && drop >= 0) { ops.moveTo (drop); repaint(); return; }
+    if (wasDrag && ! wasSelecting && drop >= 0)
+    {
+        if (drop >= ops.selStart() && drop <= ops.selEnd() + 1) { changed ("NOT MOVED"); pressedInside = false; return; }   // (dropped on itself)
+        ops.moveTo (drop); pressedInside = false; repaint(); return;
+    }
     // a plain click inside the highlight (no drag): that position alone
     if (! wasDrag && pressedInside && from >= 0 && (float) e.y >= headerH() && ! e.mods.isPopupMenu())
     {

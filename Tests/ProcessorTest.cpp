@@ -666,6 +666,25 @@ static int defectPb002()
     ed->getSequence().keyPressed (K (K::backspaceKey));
     report ("SEQUENCE list, Backspace: the same - a position, not a note", noteThere() && proc->song.sequence.size() == 2);
     proc->history.undo(); home(); ed->refreshAll();
+    // the pattern itself refuses every destructive key while a side section has the keyboard, however the key arrives
+    {
+        note(); home(); ed->refreshAll();
+        int touched = 0;
+        for (auto f : { F::Sequence, F::Block })
+        {
+            ed->setFocusSection (f);
+            const auto seqBefore = proc->song.sequence; const auto blocksBefore = proc->song.blocks.size();
+            for (const auto& key : { K (K::deleteKey), K (K::backspaceKey), K (K::deleteKey, juce::ModifierKeys::shiftModifier, 0), K ('x', juce::ModifierKeys::commandModifier, 0),
+                                     K ('v', juce::ModifierKeys::commandModifier, 0), K (K::insertKey), K ('q', juce::ModifierKeys(), 'q'), K ('1', juce::ModifierKeys(), '1') })
+            {
+                ed->getPattern().keyPressed (key);   // (straight at the pattern, past the window)
+                touched += noteThere() && proc->song.blocks[0].at (0, 0).instr == 1 && proc->song.blocks[0].at (1, 0).note == 0 ? 0 : 1;
+            }
+            touched += proc->song.sequence == seqBefore && proc->song.blocks.size() == blocksBefore ? 0 : 1;
+        }
+        report ("8 destructive keys sent straight to the pattern while SEQUENCE, then BLOCK, has the keyboard: the pattern, the song and the blocks are untouched", touched == 0);
+        home();
+    }
     ed->keyPressed (K (K::escapeKey));
     report ("Esc: the keyboard is the page's again", st.focus == F::Page);
     ed->keyPressed (K (K::deleteKey));
@@ -1353,6 +1372,15 @@ int main (int argc, char** argv)
         t += 200000.0;
         CHECK (! as.tick());
         as.hold = false;
+
+        // (Beta 3.1, PF-019) AUTOSAVE OFF: nothing is written however long it is; what was offered for recovery is still
+        // there; switched on again, the next tick writes
+        as.enabled = false;
+        proc->history.markChanged();
+        t += 500000.0;
+        CHECK (! as.tick());
+        CHECK (as.candidates().size() == offered.size() && dir.getChildFile ("running.flag").existsAsFile());
+        as.enabled = true;
 
         // every write fails (the temporary file refused): retried after 10, 30, 60 s, then each interval (120 s)
         prv::autosaveFaultHook() = [] (prv::AutosaveStep s) { return s == prv::AutosaveStep::WriteTemp; };

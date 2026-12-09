@@ -26,7 +26,7 @@ A. CONTROLS (MUTATOR, 1440 x 940)
   PASS  the spectrum shows the playing song (bands sum 37.90)
   PASS  L / R meters show its level
   PASS  the pattern's VU meters show the tracks
-  PASS  CPU read-out: 3%
+  PASS  CPU read-out: 2%
   PASS  the MUTATOR / POLAR tab keeps the skin (it opens the menu)
 A. CONTROLS (POLAR, 1440 x 940)
   PASS  the modern layout is the one in use
@@ -55,7 +55,7 @@ A. CONTROLS (POLAR, 1440 x 940)
   PASS  the spectrum shows the playing song (bands sum 37.90)
   PASS  L / R meters show its level
   PASS  the pattern's VU meters show the tracks
-  PASS  CPU read-out: 4%
+  PASS  CPU read-out: 3%
   PASS  the MUTATOR / POLAR tab keeps the skin (it opens the menu)
 B. RESIZING
   PASS  MUTATOR 1280 x 800: 55 controls, none outside or overlapping; pattern 16 rows x 8 tracks, sequence 2, instruments 2 rows, scale 0.90
@@ -206,7 +206,7 @@ A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 0
   PASS  block 1 picked: the next position after that playing it (6; now 6) (skin 0)
   PASS  a new block the song doesn't play: the position stays (6) (skin 0)
   PASS  click 3, shift-click 5: positions 3-5 highlighted (skin 0)
-  PASS  a click on VERSE in the header: the whole section, 2-4 (2-4) (skin 0)
+  PASS  a click on VERSE's name: the whole section, 2-4 (2-4) (skin 0)
   PASS  copy VERSE, paste after the end: the same blocks again, with its name (0 1 2 3 4 5 1 2 2 3 4 | 0:INTRO 2:VERSE 5:CHORUS 8:VERSE) (skin 0)
   PASS  PASTE TO BLOCK (Cmd+Shift+V): block 3 now holds block 1's notes, instruments and both effect columns (skin 0)
   PASS  ... block 3 keeps its name; no block made, no position added (0 1 2 3 4 5 1 2; 6 blocks) (skin 0)
@@ -238,6 +238,20 @@ A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 0
   PASS  typed "the drop": The Drop - each word's first letter capitalised (0:INTRO 2:The Drop 5:CHORUS) (skin 0)
   PASS  Esc: the name as it was (0:INTRO 2:The Drop 5:CHORUS) (skin 0)
   PASS  the rename is one undo step (skin 0)
+  PASS  a highlight on VERSE, then one click on the clip at 5: position 5 alone (skin 0)
+  PASS  one click on a clip inside the highlight: that position alone (skin 0)
+  PASS  one click on a position's number: that position alone (Beta 3: the whole section) (skin 0)
+  PASS  the clip at 5 pressed and dragged to before 2, nothing highlighted first: it moves (0 1 5 2 3 4 1 2), stays selected, one undo step (skin 0)
+  PASS  ... undo: as it was (skin 0)
+  PASS  the clip at 1 dragged to before 4: 0 2 3 1 4 5 1 2 (skin 0)
+  PASS  a clip dragged a little and let go on itself: nothing moves, no undo step (skin 0)
+  PASS  a drag along the position numbers 2 to 4: positions 2-4 highlighted, nothing moved (skin 0)
+  PASS  one of the highlighted clips dragged to the start: all three move (2 3 4 0 1 5 1 2) and stay highlighted (skin 0)
+  PASS  click 1, shift-click 3: positions 1-3 (skin 0)
+  PASS  SEQUENCE list: row 2 pressed on its name and dragged up to row 0, not highlighted first: it moves (2 0 1 3 4 5 1 2) (skin 0)
+  PASS  ... a drag begun on the position numbers, 0 to 1: highlighted, nothing moved (0-1) (skin 0)
+  PASS  ... the highlight dragged by one of its rows to below row 2: both move (2 0 1 3 4 5 1 2) (skin 0)
+  PASS  ... one click on a row inside the highlight: that position alone (skin 0)
   PASS  double-click the marker row at position 3 (inside VERSE, not on its name): an empty box there for a NEW marker (skin 0)
   PASS  typed t-h-e- -d-r-o-p: the box already shows The Drop (The Drop) (skin 0)
   PASS  ... a new marker at 3; VERSE keeps its name (0:INTRO 2:VERSE 3:The Drop 5:CHORUS) (skin 0)
@@ -282,7 +296,7 @@ A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 0
   PASS  block 1 picked: the next position after that playing it (6; now 6) (skin 21)
   PASS  a new block the song doesn't play: the position stays (6) (skin 21)
   PASS  click 3, shift-click 5: positions 3-5 highlighted (skin 21)
-  PASS  a click on VERSE in the header: the whole section, 2-4 (2-4) (skin 21)
+  PASS  a click on VERSE's name: the whole section, 2-4 (2-4) (skin 21)
   PASS  copy VERSE, paste after the end: the same blocks again, with its name (0 1 2 3 4 5 1 2 2 3 4 | 0:INTRO 2:VERSE 5:CHORUS 8:VERSE) (skin 21)
   PASS  PASTE TO BLOCK (Cmd+Shift+V): block 3 now holds block 1's notes, instruments and both effect columns (skin 21)
   PASS  ... block 3 keeps its name; no block made, no position added (0 1 2 3 4 5 1 2; 6 blocks) (skin 21)
@@ -314,6 +328,20 @@ A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 0
   PASS  typed "the drop": The Drop - each word's first letter capitalised (0:INTRO 2:The Drop 5:CHORUS) (skin 21)
   PASS  Esc: the name as it was (0:INTRO 2:The Drop 5:CHORUS) (skin 21)
   PASS  the rename is one undo step (skin 21)
+  PASS  a highlight on VERSE, then one click on the clip at 5: position 5 alone (skin 21)
+  PASS  one click on a clip inside the highlight: that position alone (skin 21)
+  PASS  one click on a position's number: that position alone (Beta 3: the whole section) (skin 21)
+  PASS  the clip at 5 pressed and dragged to before 2, nothing highlighted first: it moves (0 1 5 2 3 4 1 2), stays selected, one undo step (skin 21)
+  PASS  ... undo: as it was (skin 21)
+  PASS  the clip at 1 dragged to before 4: 0 2 3 1 4 5 1 2 (skin 21)
+  PASS  a clip dragged a little and let go on itself: nothing moves, no undo step (skin 21)
+  PASS  a drag along the position numbers 2 to 4: positions 2-4 highlighted, nothing moved (skin 21)
+  PASS  one of the highlighted clips dragged to the start: all three move (2 3 4 0 1 5 1 2) and stay highlighted (skin 21)
+  PASS  click 1, shift-click 3: positions 1-3 (skin 21)
+  PASS  SEQUENCE list: row 2 pressed on its name and dragged up to row 0, not highlighted first: it moves (2 0 1 3 4 5 1 2) (skin 21)
+  PASS  ... a drag begun on the position numbers, 0 to 1: highlighted, nothing moved (0-1) (skin 21)
+  PASS  ... the highlight dragged by one of its rows to below row 2: both move (2 0 1 3 4 5 1 2) (skin 21)
+  PASS  ... one click on a row inside the highlight: that position alone (skin 21)
   PASS  double-click the marker row at position 3 (inside VERSE, not on its name): an empty box there for a NEW marker (skin 21)
   PASS  typed t-h-e- -d-r-o-p: the box already shows The Drop (The Drop) (skin 21)
   PASS  ... a new marker at 3; VERSE keeps its name (0:INTRO 2:VERSE 3:The Drop 5:CHORUS) (skin 21)
@@ -358,7 +386,7 @@ A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 0
   PASS  block 1 picked: the next position after that playing it (6; now 6) (skin 22)
   PASS  a new block the song doesn't play: the position stays (6) (skin 22)
   PASS  click 3, shift-click 5: positions 3-5 highlighted (skin 22)
-  PASS  a click on VERSE in the header: the whole section, 2-4 (2-4) (skin 22)
+  PASS  a click on VERSE's name: the whole section, 2-4 (2-4) (skin 22)
   PASS  copy VERSE, paste after the end: the same blocks again, with its name (0 1 2 3 4 5 1 2 2 3 4 | 0:INTRO 2:VERSE 5:CHORUS 8:VERSE) (skin 22)
   PASS  PASTE TO BLOCK (Cmd+Shift+V): block 3 now holds block 1's notes, instruments and both effect columns (skin 22)
   PASS  ... block 3 keeps its name; no block made, no position added (0 1 2 3 4 5 1 2; 6 blocks) (skin 22)
@@ -390,6 +418,20 @@ A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 0
   PASS  typed "the drop": The Drop - each word's first letter capitalised (0:INTRO 2:The Drop 5:CHORUS) (skin 22)
   PASS  Esc: the name as it was (0:INTRO 2:The Drop 5:CHORUS) (skin 22)
   PASS  the rename is one undo step (skin 22)
+  PASS  a highlight on VERSE, then one click on the clip at 5: position 5 alone (skin 22)
+  PASS  one click on a clip inside the highlight: that position alone (skin 22)
+  PASS  one click on a position's number: that position alone (Beta 3: the whole section) (skin 22)
+  PASS  the clip at 5 pressed and dragged to before 2, nothing highlighted first: it moves (0 1 5 2 3 4 1 2), stays selected, one undo step (skin 22)
+  PASS  ... undo: as it was (skin 22)
+  PASS  the clip at 1 dragged to before 4: 0 2 3 1 4 5 1 2 (skin 22)
+  PASS  a clip dragged a little and let go on itself: nothing moves, no undo step (skin 22)
+  PASS  a drag along the position numbers 2 to 4: positions 2-4 highlighted, nothing moved (skin 22)
+  PASS  one of the highlighted clips dragged to the start: all three move (2 3 4 0 1 5 1 2) and stay highlighted (skin 22)
+  PASS  click 1, shift-click 3: positions 1-3 (skin 22)
+  PASS  SEQUENCE list: row 2 pressed on its name and dragged up to row 0, not highlighted first: it moves (2 0 1 3 4 5 1 2) (skin 22)
+  PASS  ... a drag begun on the position numbers, 0 to 1: highlighted, nothing moved (0-1) (skin 22)
+  PASS  ... the highlight dragged by one of its rows to below row 2: both move (2 0 1 3 4 5 1 2) (skin 22)
+  PASS  ... one click on a row inside the highlight: that position alone (skin 22)
   PASS  double-click the marker row at position 3 (inside VERSE, not on its name): an empty box there for a NEW marker (skin 22)
   PASS  typed t-h-e- -d-r-o-p: the box already shows The Drop (The Drop) (skin 22)
   PASS  ... a new marker at 3; VERSE keeps its name (0:INTRO 2:VERSE 3:The Drop 5:CHORUS) (skin 22)
@@ -544,6 +586,10 @@ I1. INSTRUMENT LOADING, SYNTH PRESETS, NAMES IN PLACE, PURGE UNUSED BLOCKS, THE 
   PASS  loading a preset is one undo step (skin 0)
   PASS  EXPORT to a preset file, IMPORT it: one of MY PRESETS again, loaded with every control and its table (skin 0)
   PASS  a file that isn't a preset: refused, nothing changed (skin 0)
+  PASS  the preset control: < NAME > in the title row, showing CLASSIC REESE; the synth's own presets first, then yours (skin 0)
+  PASS  >: the next preset, in the synth at once; > again: the one after - one undo step for the run (1) (skin 0)
+  PASS  < three times from the third: round the start to the last of yours (skin 0)
+  PASS  one of yours changed: MY UI2 TEST *; SAVE PRESET writes over it and the star goes (skin 0)
   PASS  double-click an instrument's name: a box in its row holding the name (skin 0)
   PASS  typed "deep sub": instrument 01 is Deep Sub (skin 0)
   PASS  one undo step (skin 0)
@@ -574,6 +620,17 @@ I1. INSTRUMENT LOADING, SYNTH PRESETS, NAMES IN PLACE, PURGE UNUSED BLOCKS, THE 
   PASS  redo: purged again (skin 0)
   PASS  nothing unused: it says so (NO UNUSED INSTRUMENTS: ALL 3 ARE PLAYED, AND THEIR NUMBERS HAVE NO GAPS) (skin 0)
   PASS  while the song plays: refused (stop first), nothing changed (skin 0)
+  PASS  SONG NOTES: opens over the page, empty for a song with none, in large text (27.0 px) (skin 0)
+  PASS  typed: the notes are in the song, as one undo step (skin 0)
+  PASS  saved and read back: the notes are there (file version 39) (skin 0)
+  PASS  FEEDBACK tab: its own notepad, empty at first (skin 0)
+  PASS  + BUG, typed: a dated entry in the feedback file; the song's notes untouched (skin 0)
+  PASS  EXPORT: a copy to send (Twisted Tracker feedback 2026-12-09.txt) (skin 0)
+  PASS  undo: the song has no notes again (skin 0)
+  PASS  ... and is saved in the older format again (skin 0)
+  PASS  FEEDBACK NOTES opened again (as after any song): what was written is there (131 / 132 fb=1) (skin 0)
+  PASS  Esc closes it (skin 0)
+  PASS  AUTOSAVE off, then on: the switch is kept with the app's settings (skin 0)
   PASS  (window up) (skin 0)
   PASS  LOAD: straight to the sample browser (skin 21)
   PASS  ... with its tabs on to SYNTHS and VST / AU (skin 21)
@@ -586,6 +643,10 @@ I1. INSTRUMENT LOADING, SYNTH PRESETS, NAMES IN PLACE, PURGE UNUSED BLOCKS, THE 
   PASS  loading a preset is one undo step (skin 21)
   PASS  EXPORT to a preset file, IMPORT it: one of MY PRESETS again, loaded with every control and its table (skin 21)
   PASS  a file that isn't a preset: refused, nothing changed (skin 21)
+  PASS  the preset control: < NAME > in the title row, showing CLASSIC REESE; the synth's own presets first, then yours (skin 21)
+  PASS  >: the next preset, in the synth at once; > again: the one after - one undo step for the run (1) (skin 21)
+  PASS  < three times from the third: round the start to the last of yours (skin 21)
+  PASS  one of yours changed: MY UI2 TEST *; SAVE PRESET writes over it and the star goes (skin 21)
   PASS  double-click an instrument's name: a box in its row holding the name (skin 21)
   PASS  typed "deep sub": instrument 01 is Deep Sub (skin 21)
   PASS  one undo step (skin 21)
@@ -616,6 +677,17 @@ I1. INSTRUMENT LOADING, SYNTH PRESETS, NAMES IN PLACE, PURGE UNUSED BLOCKS, THE 
   PASS  redo: purged again (skin 21)
   PASS  nothing unused: it says so (NO UNUSED INSTRUMENTS: ALL 3 ARE PLAYED, AND THEIR NUMBERS HAVE NO GAPS) (skin 21)
   PASS  while the song plays: refused (stop first), nothing changed (skin 21)
+  PASS  SONG NOTES: opens over the page, empty for a song with none, in large text (27.0 px) (skin 21)
+  PASS  typed: the notes are in the song, as one undo step (skin 21)
+  PASS  saved and read back: the notes are there (file version 39) (skin 21)
+  PASS  FEEDBACK tab: its own notepad, empty at first (skin 21)
+  PASS  + BUG, typed: a dated entry in the feedback file; the song's notes untouched (skin 21)
+  PASS  EXPORT: a copy to send (Twisted Tracker feedback 2026-12-09.txt) (skin 21)
+  PASS  undo: the song has no notes again (skin 21)
+  PASS  ... and is saved in the older format again (skin 21)
+  PASS  FEEDBACK NOTES opened again (as after any song): what was written is there (129 / 130 fb=1) (skin 21)
+  PASS  Esc closes it (skin 21)
+  PASS  AUTOSAVE off, then on: the switch is kept with the app's settings (skin 21)
   PASS  (window up) (skin 21)
 T1. TOOLTIPS: SAMPLE EDITOR AND MIXER STRIPS (on under MUTATOR / POLAR / HERITAGE, off under the retro skins)
   PASS  tooltips off (skin 0)
@@ -632,21 +704,21 @@ T1. TOOLTIPS: SAMPLE EDITOR AND MIXER STRIPS (on under MUTATOR / POLAR / HERITAG
   PASS  sample editor: 73 controls, 0 without a tooltip (skin 24)
   PASS  mixer strips: 195 controls, 0 without a tooltip (skin 24)
 E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)
-        1440 x 940  WORKBENCH   whole-window paint 4.4 ms   tick (incl. 2 audio blocks) 0.786 ms
-        1440 x 940  DARK        whole-window paint 3.8 ms   tick (incl. 2 audio blocks) 0.555 ms
-        1440 x 940  MUTATOR     whole-window paint 7.5 ms   tick (incl. 2 audio blocks) 0.630 ms
-        1440 x 940  POLAR       whole-window paint 6.8 ms   tick (incl. 2 audio blocks) 0.535 ms
-  PASS  1440 x 940: the modern paint within 3x the retro skins' (7.5 / 6.8 ms against 4.4 / 3.8 ms)
-        3840 x 2160  WORKBENCH   whole-window paint 14.1 ms   tick (incl. 2 audio blocks) 0.536 ms
-        3840 x 2160  DARK        whole-window paint 13.0 ms   tick (incl. 2 audio blocks) 0.697 ms
-        3840 x 2160  MUTATOR     whole-window paint 31.3 ms   tick (incl. 2 audio blocks) 0.592 ms
-        3840 x 2160  POLAR       whole-window paint 23.1 ms   tick (incl. 2 audio blocks) 0.542 ms
-  PASS  3840 x 2160: the modern paint within 3x the retro skins' (31.3 / 23.1 ms against 14.1 / 13.0 ms)
+        1440 x 940  WORKBENCH   whole-window paint 3.4 ms   tick (incl. 2 audio blocks) 0.548 ms
+        1440 x 940  DARK        whole-window paint 4.3 ms   tick (incl. 2 audio blocks) 0.593 ms
+        1440 x 940  MUTATOR     whole-window paint 7.5 ms   tick (incl. 2 audio blocks) 0.549 ms
+        1440 x 940  POLAR       whole-window paint 8.0 ms   tick (incl. 2 audio blocks) 0.573 ms
+  PASS  1440 x 940: the modern paint within 3x the retro skins' (7.5 / 8.0 ms against 3.4 / 4.3 ms)
+        3840 x 2160  WORKBENCH   whole-window paint 21.1 ms   tick (incl. 2 audio blocks) 0.565 ms
+        3840 x 2160  DARK        whole-window paint 19.4 ms   tick (incl. 2 audio blocks) 0.545 ms
+        3840 x 2160  MUTATOR     whole-window paint 35.2 ms   tick (incl. 2 audio blocks) 0.562 ms
+        3840 x 2160  POLAR       whole-window paint 26.6 ms   tick (incl. 2 audio blocks) 0.543 ms
+  PASS  3840 x 2160: the modern paint within 3x the retro skins' (35.2 / 26.6 ms against 21.1 / 19.4 ms)
 F. AUDIO THREAD SAFETY
-        WORKBENCH: 7049 audio blocks against 586 window frames; longest lock wait 0.000 ms, longest block 1.433 ms
+        WORKBENCH: 6733 audio blocks against 537 window frames; longest lock wait 0.000 ms, longest block 2.802 ms
   PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
-        MUTATOR  : 7322 audio blocks against 260 window frames; longest lock wait 0.000 ms, longest block 4.323 ms
+        MUTATOR  : 5688 audio blocks against 252 window frames; longest lock wait 0.000 ms, longest block 1.443 ms
   PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
-        CPU read-out: 3.7 ns to read, 11.2 us to draw; redrawn at most 7.5 times a second, only when the figure changes
+        CPU read-out: 3.5 ns to read, 11.2 us to draw; redrawn at most 7.5 times a second, only when the figure changes
   PASS  CPU read-out: under 2 us a read on the message thread, nothing added on the audio thread
-623 / 623 PASSED
+695 / 695 PASSED

@@ -52,7 +52,10 @@ enum CommandIDs
     cmdOpenShared    = 0x2031,
     cmdSaveShared    = 0x2032,
     cmdDiagnostics   = 0x2040,
-    cmdLogFolder     = 0x2041
+    cmdLogFolder     = 0x2041,
+    cmdSongNotes     = 0x2050,   // (Beta 3.1) PF-021
+    cmdFeedbackNotes = 0x2051,   // PF-022
+    cmdAutosave      = 0x2052    // PF-019
 };
 
 // the SKINs' commands
@@ -325,6 +328,8 @@ public:
             m.addCommandItem (&commands, cmdLoad);
             m.addCommandItem (&commands, cmdSave);
             m.addCommandItem (&commands, cmdSaveAs);
+            m.addCommandItem (&commands, cmdAutosave);
+            m.addCommandItem (&commands, cmdSongNotes);
             m.addSeparator();
             m.addCommandItem (&commands, cmdSaveMod);
             m.addCommandItem (&commands, cmdRenderWav);
@@ -344,6 +349,8 @@ public:
         }
         if (name == "Help")
         {
+            m.addCommandItem (&commands, cmdFeedbackNotes);
+            m.addSeparator();
             m.addCommandItem (&commands, cmdDiagnostics);
             m.addCommandItem (&commands, cmdLogFolder);
             return m;
@@ -388,7 +395,7 @@ public:
         JUCEApplication::getAllCommands (c);   // includes Quit (Cmd+Q)
         c.addArray ({ cmdAudioSettings, cmdFullScreen, cmdFollowOutput, cmdCapture, cmdSample,
                       cmdNew, cmdLoad, cmdSave, cmdSaveAs, cmdSaveMod, cmdRenderWav, cmdExportSamples, cmdNoteOffs, cmdFullVelocity, cmdFollowInstr, cmdSeparation, cmdFollowClock, cmdGrid, cmdAddTrack, cmdRemoveTrack,
-                      cmdSharedFolder, cmdOpenShared, cmdSaveShared, cmdDiagnostics, cmdLogFolder });
+                      cmdSharedFolder, cmdOpenShared, cmdSaveShared, cmdDiagnostics, cmdLogFolder, cmdSongNotes, cmdFeedbackNotes, cmdAutosave });
         c.addArray ({ cmdCrt, cmdScopes, cmdPalette, cmdLane, cmdPads });
         for (int i = 0; i < prv::ui::Theme::kSkins; ++i) c.add (skinCmd (i));
     }
@@ -497,6 +504,13 @@ public:
         else if (id == cmdSaveShared)   info.setInfo ("Save to Shared Folder", "Save the song into the shared folder, for your other computer", "File", 0);
         else if (id == cmdDiagnostics)  info.setInfo ("Save Diagnostics Report...", "A text file on the desktop: dropouts, the audio device, the log - to send in", "Help", 0);
         else if (id == cmdLogFolder)    info.setInfo ("Show the Log Folder", "Where the diagnostics log is kept", "Help", 0);
+        else if (id == cmdSongNotes)    info.setInfo ("Song Notes...", "Notes about this song, saved with it", "File", 0);
+        else if (id == cmdFeedbackNotes) info.setInfo ("Feedback Notes (Bugs, Requests)...", "Notes for the developers, kept for every song; copy or export them", "Help", 0);
+        else if (id == cmdAutosave)
+        {
+            info.setInfo ("Autosave", "A copy of the song every 2 minutes while it changes, offered back after a crash", "File", 0);
+            if (auto* ed = editor()) info.setTicked (ed->autosaveOn());
+        }
         else if (id == cmdAddTrack) info.setInfo ("Add a Track", "One more track (up to 16)", "View", 0);
         else if (id == cmdRemoveTrack) info.setInfo ("Take the Last Track Away", "One track fewer (its notes are kept)", "View", 0);
         else if (id == cmdGrid) info.setInfo ("Pattern Grid...", "A highlighted line every 2, 4, 8 or 16 lines (GRID)", "View", 0);
@@ -551,6 +565,9 @@ public:
                 case cmdSaveShared:    ed->saveToShared(); return true;
                 case cmdDiagnostics:   ed->saveDiagnostics(); return true;
                 case cmdLogFolder:     prv::Diagnostics::get().logFile().revealToUser(); return true;
+                case cmdSongNotes:     ed->openNotes (false); return true;
+                case cmdFeedbackNotes: ed->openNotes (true); return true;
+                case cmdAutosave:      ed->setAutosaveOn (! ed->autosaveOn()); commands.commandStatusChanged(); return true;
                 case cmdGrid:          ed->chooseGrid(); return true;
                 case cmdAddTrack:      ed->getPattern().setTrackCount (ed->paulaProcessor().song.numTracks + 1); return true;
                 case cmdRemoveTrack:   ed->getPattern().setTrackCount (ed->paulaProcessor().song.numTracks - 1); return true;

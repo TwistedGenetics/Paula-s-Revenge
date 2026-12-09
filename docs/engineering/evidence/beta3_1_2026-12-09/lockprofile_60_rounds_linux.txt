@@ -1,0 +1,40 @@
+  measured: RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock
+  measured:   proposed: song copied outside (the message thread is its only writer), options inside
+  measured: instrument replaced in place (in = Instrument {}): the old sample freed inside
+  measured:   proposed: the fresh instrument built outside, swapped in, the old one freed after
+  measured: Akai receive: in.data = received (copy, old freed) inside
+  measured:   proposed: copied outside, swapped in, the old freed after
+  measured: STRETCH off: stretch::restore (the stretched data freed by the move) inside
+  measured: STRETCH kept as the sample: stretch::bake (the source freed) inside
+  measured:   proposed: the parts to free swapped out inside, freed after
+  measured: replaceSong (open a song): its locked section (swap, mixer reset, effects in)
+  measured: undo of an instrument step (the 30 s sample swapped back)
+  measured: undo of a mixer step (the whole mixer swapped)
+  measured: updateMixerEffects after every track insert changed type
+  measured: a pattern cell typed (the baseline: what most edits are)
+
+60 rounds each; ms. 'hold' = inside the lock (* = the whole call, the hold not separable here); 'audio wait' = the longest
+wait of the audio thread for the lock in that round (DIAGNOSTICS, measured in processBlock)
+
+section                                                                                       hold p50  hold max    wait p50    wait max  where
+RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock                                    16.222    70.796       16.010      70.580  PluginEditor.cpp:2613, :2751, :3062
+  proposed: song copied outside (the message thread is its only writer), options inside         0.000     0.001        0.000       0.000  
+instrument replaced in place (in = Instrument {}): the old sample freed inside                  0.006     0.008        0.000       0.000  SynthPage.cpp:208, PluginEditor.cpp:1601, MidiOutPage.cpp:165
+  proposed: the fresh instrument built outside, swapped in, the old one freed after             0.004     0.020        0.000       0.000  
+Akai receive: in.data = received (copy, old freed) inside                                       0.742     1.504        0.000       1.224  AkaiPanel.cpp:235
+  proposed: copied outside, swapped in, the old freed after                                     0.001     0.001        0.000       0.000  
+STRETCH off: stretch::restore (the stretched data freed by the move) inside                     0.005     0.035        0.000       0.000  PluginProcessor.cpp:231 (refreshStretches)
+STRETCH kept as the sample: stretch::bake (the source freed) inside                             0.005     0.007        0.000       0.000  PluginProcessor.cpp:238 (refreshStretches)
+  proposed: the parts to free swapped out inside, freed after                                   0.001     0.001        0.000       0.000  
+replaceSong (open a song): its locked section (swap, mixer reset, effects in)                   5.035*    8.309*       0.000       0.000  PluginProcessor.cpp:277
+undo of an instrument step (the 30 s sample swapped back)                                       1.358*    2.007*       0.000       0.000  History.cpp:168
+undo of a mixer step (the whole mixer swapped)                                                  0.200*    1.355*       0.000       0.000  History.cpp:179
+updateMixerEffects after every track insert changed type                                        0.082*    0.583*       0.000       0.000  PluginProcessor.cpp:213
+a pattern cell typed (the baseline: what most edits are)                                        0.001     0.002        0.000       0.000  PatternEditor.cpp (cell entry)
+
+DIAGNOSTICS' long holders over the whole run (withLock > 0.5 ms, file:line, longest):
+  ProcessorTest.cpp:418  120x  70.80 ms
+  ProcessorTest.cpp:451  179x  2.26 ms
+  ProcessorTest.cpp:431  119x  1.59 ms
+  ProcessorTest.cpp:443  15x  1.40 ms
+  ProcessorTest.cpp:446  3x  0.54 ms

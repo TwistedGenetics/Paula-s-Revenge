@@ -62,6 +62,9 @@ private:
     int dragFrom = -1, dropAt = -1;
     bool dragging = false, selecting = false, pressedInside = false;
     bool scrollDrag = false; float scrollGrab = 0;
+    float lastDragX = 0;      // (Beta 3.1) where the drag is: the strip scrolls steadily while it is held at an edge
+    EdgeScroller edgeScroll;
+    void placeDrag();
     float colW() const;
     float headerH() const;
     int visibleColumns() const;

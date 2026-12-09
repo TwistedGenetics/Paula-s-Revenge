@@ -64,6 +64,7 @@ private:
         bool led = false;
         int trackPan[prv::kMaxTracks] {};
         std::array<std::string, prv::kMaxTracks> trackNames;   // (Beta 3)
+        std::string notes;                                      // (Beta 3.1)
         prv::ChordTable chords; bool chordsLegacy = false;   // (the song's chord table)
         prv::CvSource cvSources[prv::kCvSources]; float cvFullScale = 10.0f; int cvDelayMs = 0;   // (the CV SOURCES page)
         uint8_t grooveKind = 0; int grooveAmount = 50;
