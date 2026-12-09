@@ -5,6 +5,9 @@ set(PRV_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/../.. CACHE PATH "Paula's Revenge sou
 # JUCE_DIR: pass -DJUCE_DIR=<juce checkout>
 set(PRV_STEMS OFF CACHE BOOL "" FORCE)
 set(PRV_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+# (Beta 3.1) the tools drive the message loop themselves (MessageManager::runDispatchLoopUntil), which JUCE only provides
+# with modal loops allowed: for the tools and the JUCE code compiled with them (the app's own build is not affected)
+add_compile_definitions(JUCE_MODAL_LOOPS_PERMITTED=1)
 add_subdirectory(${PRV_SOURCE} prv)
 add_executable(gui_audit gui_audit.cpp)
 target_include_directories(gui_audit PRIVATE ${PRV_SOURCE}/Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)

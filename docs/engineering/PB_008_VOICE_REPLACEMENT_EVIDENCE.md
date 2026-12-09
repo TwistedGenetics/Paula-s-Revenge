@@ -253,3 +253,122 @@ Sample peak against the louder sound alone / level over the first 2 ms:
 Still not done: real drums, breaks and basses (none here may be used); an Ableton Simpler comparison; the owner's
 listening; DSP-Lab's review. The keyboard-audition and browser-audition paths are as section 5 describes (the browser path
 has no fade at all and needs its own design).
+
+## 10. Checkpoint 5 (9 December 2026): the clicks heard at the end of the listening files, natural ends, longer releases, overlap peaks
+
+Nothing in the app's sound changed. Everything below is measured through the real player or, where marked, simulated
+from its output. Evidence: `evidence/beta3_1_cp5_2026-12-09/`. Tools: `prv_voice_replace_study ends DIR` (new) and
+`prv_voice_replace_study half DIR`.
+
+### 10.1 The click at the end of each listening file: the files were at fault
+
+The owner heard a click at the end of each sample in the listening examples. Measured:
+- many of the files **ended while the sound was still playing**: the bass retriggers at +0.29 of full scale, the browser
+  "change" file at −0.64, the rolls at about +0.4;
+- the checkpoint 4 drum files ended with the drum still sounding (small) and **began** at +0.37.
+
+So whatever played them stopped (or started) on a step there. That is a fault in how the study wrote its listening files,
+not a measurement of the product, and not in any of the figures (re-run: identical). Also, the checkpoint 4 names said
+"cut at crest", but the tone *started* at its crest and was cut about 0.4 of a cycle later.
+
+Corrected:
+- every file now fades in over 10 ms and out over its last 50 ms, on a copy, after every measurement (64 of 64 files start
+  and end at silence);
+- the event under test is in the middle;
+- the tone's phase is chosen so the cut really is at the crest;
+- sub-bass pairs (41 and 55 Hz) are added.
+
+The old files are kept, marked superseded. **The owner's listening should be repeated with the new files**, because the
+earlier impression was dominated by the file edges.
+
+That does not mean the product has no end clicks: 10.2 measures the product's own.
+
+### 10.2 Natural termination: the product's own end click (today, measured)
+
+A one-shot sample that reaches its last frame stops there. Click excess at the end (as in section 9) and step / the
+sound's own, at the moment the sample runs out:
+
+| Sample ends at (of full scale) | CLEAN | A500 STEPPED 8-BIT | S950 |
+|---|---|---|---|
+| 110 Hz tone, at 0 | −5.5 dB, 1.00× | −11.4 dB, 0.95× | −13.6 dB, 0.75× |
+| 110 Hz tone, at 0.10 | **+20.6 dB, 4.4×** | −8.6 dB, 1.18× | −6.0 dB, 1.59× |
+| 110 Hz tone, at 0.30 | **+29.2 dB, 12.9×** | −0.1 dB, 3.45× | +1.1 dB, 4.20× |
+| 110 Hz tone, at 0.80 | **+40.5 dB, 34.7×** | +8.2 dB, 8.8× | +8.6 dB, 10.5× |
+| Chopped break (body + noise), at 0 / 0.10 / 0.30 | −17.7 / −13.1 / −4.1 dB | −16.2 / −18.5 / −13.0 dB | −16.5 / −17.7 / −10.5 dB |
+
+- **CLEAN ends a sample on a hard step** whenever the sample's data stops away from zero: +20 to +40 dB above the sound's
+  own edge.
+- The A500 and S950 output filters soften the same step to about +8 dB at 0.8.
+- A noisy sample (a chopped break) mostly masks its own end in every model.
+- On the heritage models this is how the machines behaved; nothing is proposed for them that isn't optional and off.
+
+Two ways a release could remove it in CLEAN, **simulated** (CLEAN, 110 Hz tone; excess at the end):
+
+| Release | Ends at 0.10 | at 0.30 | at 0.80 | Cost |
+|---|---|---|---|---|
+| Fade the sample's last 2 ms | +1.5 dB | +2.2 dB | +0.7 dB | the last 2 ms of the sample are quieter |
+| Fade the sample's last 5 ms | −1.3 dB | −1.1 dB | +0.1 dB | the last 5 ms |
+| Hold the last value, fade it over 2 ms after the end | +1.7 dB | −1.5 dB | −11.2 dB | 2 ms longer; leaves a corner when the sample ends mid-slope |
+| Hold and fade over 5 ms | +1.7 dB | −1.6 dB | −22.9 dB | 5 ms longer |
+
+No single method wins everywhere. Fading the end works at any level but shortens the sample. Holding works best when the
+sample ends near a peak, and worst when it ends mid-slope. For DSP-Lab.
+
+### 10.3 A note-off with nothing following: longer releases cost nothing in overlap
+
+Envelope OFF (the note is cut), no incoming note; the study tail through the player; 24 cut phases; worst / mean excess:
+
+| Tone | Today | 0.5 ms | 1 ms | 2 ms | **5 ms** | 10 ms | 20 ms |
+|---|---|---|---|---|---|---|---|
+| 41 Hz | +57.4 / +51.6 | +23.7 / +18.8 | +15.0 / +11.2 | +7.0 / +4.6 | **+0.6 / −0.4** | 0.0 / −0.9 | −0.1 / −0.4 |
+| 55 Hz | +51.9 / +46.8 | +18.0 / +14.2 | +9.4 / +7.0 | +2.2 / +1.2 | **−1.6 / −2.1** | −0.9 / −1.4 | −0.3 / −0.5 |
+| 110 Hz | +40.4 / +33.7 | +6.9 / +3.8 | −0.4 / −1.9 | −4.1 / −4.8 | **−3.8 / −4.1** | −1.8 / −1.9 | −0.5 / −0.6 |
+
+Identical to today before the note-off in every render. With nothing following, there is no overlap to pay for:
+**5 ms removes the edge even from a 41 Hz sub.** A release for a note-off can therefore be longer than one for a
+retrigger. Keyboard audition with the envelope OFF is this same case: its key release is a note-off.
+
+### 10.4 The overlap peaks (+5.5 dB), and a release that avoids them
+
+Worst cut phase for each case; CLEAN:
+
+| Case | Today (cut) | 0.5 ms tail after the cut | 1 ms tail after | **0.5 ms pre-roll** | **1 ms pre-roll** | 2 ms pre-roll |
+|---|---|---|---|---|---|---|
+| Hi-hat over a 110 Hz tone: peak / old sound's edge | −1.2 dB / +40.4 | **+5.5 dB** / +6.7 | **+5.5 dB** / −1.0 | **−1.2 dB / +6.3** | **−1.2 dB / −1.8** | −1.2 dB / −4.9 |
+| The same 1 kHz note retriggered in phase | −0.1 dB / −6.4 | +5.0 dB / −14.2 | +5.4 dB / −11.7 | −0.1 dB / −13.3 | −0.1 dB / −10.9 | −0.1 dB / −8.9 |
+| Kick over a 41 Hz sub | 0.0 dB / +56.5 | 0.0 dB / +23.3 | 0.0 dB / +14.9 | 0.0 dB / +22.1 | 0.0 dB / +12.8 | 0.0 dB / +3.9 |
+
+Peak = sample peak in the 10 ms from the cut against the louder sound alone; edge = the old sound's ending, as in section 9.
+
+- **Where the +5.5 dB comes from.** Any fade that begins at the cut still has the old sound at almost full level in its
+  first samples. A sound that peaks in its very first samples (a hi-hat, the same note retriggered in phase) adds to it
+  there. That is why the figure does not depend on the fade's length. Limiting or fading in the new note would hide it;
+  both are ruled out, and neither was tried.
+- **A pre-roll release** fades the old sound out over the N ms **before** the new note and is silent when it starts:
+  - **no overlap at all** (peak and level exactly today's);
+  - the same reduction of the edge as a tail of the same length, or 1–2 dB better (hi-hat 1 ms: −1.8 against −1.0 dB;
+    sub 1 ms: +12.8 against +14.9 dB);
+  - the incoming note untouched, its timing exact.
+
+  Its costs: the old note ends N ms early; the player must know N ms in advance that a note is coming. It does, for
+  notes from the pattern (they are on known lines and ticks), but not for a note played live, which still needs the
+  tail after the cut. **This is simulated** from the player's own output (old note × a fade ending at the cut, plus the
+  incoming note alone). Building it means the sequencer looking ahead, which is design work for DSP-Lab's and the
+  reviewer's opinion first.
+- **The in-phase retrigger is seamless today:** the sample restarts at the same point of its cycle, so the cut has no
+  edge. A tail after the cut only adds overlap there.
+
+### 10.5 Where this leaves the choice of length (no universal length is proposed)
+
+| Situation | What the measurements point to |
+|---|---|
+| A new note replaces a sounding one (sequencer) | 0.5 ms keeps drums intact but leaves sub-bass edges; 1–2 ms removes more at a cost in overlap. A **pre-roll** of 1–2 ms would remove the overlap cost; it needs look-ahead |
+| A note-off, ECx or STOP with nothing following | Longer is free: **5 ms** removes the edge even at 41 Hz |
+| A sample that runs out of data (CLEAN) | 2–5 ms, by fading its end or holding its last value; neither wins everywhere |
+| Keyboard audition release | The note-off case |
+| Sample browser stop / change / pause | Still no fade at all on that path; designed (section 5), not built |
+| Heritage models (Amiga, Akai) | Unchanged. Anything for them only optional and off by default |
+
+For DSP-Lab, which has its own consolidated instructions on these points: an independent measurement of 10.2–10.4; a
+view on pre-roll against a tail after the cut; whether a release length should follow the old sound's pitch; and
+listening with the corrected files.

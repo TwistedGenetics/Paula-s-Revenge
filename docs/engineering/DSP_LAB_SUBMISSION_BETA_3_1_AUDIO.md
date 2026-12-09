@@ -104,3 +104,31 @@ Asked of DSP-Lab, in addition to the earlier questions:
    (The first run's absolute measure was wrong at 440 Hz and 1 kHz, and is kept as evidence.)
 7. Is the sub-bass edge left at 0.5 ms acceptable? Or should the length follow the old sound's pitch?
 8. Is the +5.5 dB sample peak for sounds that peak at once a concern for clipping, given that it is present at every length?
+
+## Addendum, checkpoint 5 (9 December 2026)
+
+DSP-Lab has its own consolidated instructions from the owner on these points. This is the product side, for coordination:
+`PB_008_VOICE_REPLACEMENT_EVIDENCE.md` section 10. Evidence in `evidence/beta3_1_cp5_2026-12-09/`.
+
+```
+cmake --build build --target prv_voice_replace_study
+./build/prv_voice_replace_study ends out_dir    # natural ends, note-off releases 0.5-20 ms, overlap: tail vs pre-roll
+./build/prv_voice_replace_study half out_dir    # retrigger releases 0.25-3 ms, and the corrected listening files
+```
+
+- **The clicks the owner heard at the end of each listening file were the files':** they stopped while the sound
+  played. Corrected files are provided; the measurements did not change. Please listen with the corrected files.
+- **Natural termination, product today:**
+  - CLEAN ends a one-shot on a hard step when its data stops away from zero (+20 to +40 dB over the sound's own edge);
+  - A500 and S950 soften it to about +8 dB through their output filters;
+  - two release methods were simulated: fade the end, or hold and fade after it.
+- **A note-off with nothing following:** 5 ms removes the edge even at 41 Hz, with no overlap cost.
+- **The +5.5 dB overlap peaks:**
+  - they come from the first samples after the cut, at any fade length;
+  - a **pre-roll** release (fade out over the N ms before the new note) removed them entirely in simulation, with the
+    incoming note untouched;
+  - it needs the sequencer to look ahead, and cannot serve live playing.
+
+Asked of DSP-Lab, in addition: 9. independent measurement of the natural ends in each model; 10. pre-roll against a
+tail after the cut, and whether a mix of the two (pre-roll for sequenced notes, a tail for live ones) is sound; 11. the
+two natural-end methods.

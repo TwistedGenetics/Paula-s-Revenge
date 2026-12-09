@@ -135,3 +135,25 @@ Still to be designed before this could be proposed for the product, for the revi
 - the order of the editor's reads (the editor shows its own copy; the audio plays its own; they agree once the queue has
   drained);
 - a measurement on the owner's Mac with real-time priority.
+
+## 7. Checkpoint 5 (9 December 2026): the review's list, item by item
+
+Still a separate package. Nothing integrated; the try-lock stays rejected. Output:
+`evidence/beta3_1_cp5_2026-12-09/edit_queue_prototype.txt`. Edit queue (C), 20 s each, quiet / loaded machine:
+
+| Review item | What the prototype shows |
+|---|---|
+| Atomic application of complete user edits | A whole-block edit travels as one object: 813 / 816 of them, **none heard half-applied**. Single-cell edits sent as a stream are heard over several blocks (below), so one user action must be one object |
+| Undo and redo | 1 119 / 1 120 undos and 258 redos, mixed with edits. The audio's song equals the editor's at the end every time. Undo steps own their own copies and never point at what the audio holds |
+| Whole-block changes | As above. The audio copies 64 rows, a bounded piece of work |
+| Burst editing | 42 000 edits in bursts of 3 000: all arrive, in order; the longest burst took 48 / 49 blocks (≈ 140 ms) to be heard in full |
+| Queue saturation | The queue (1 024) filled 1 788 / 1 846 times during bursts. The **message thread** waited for room, at most 5.5 / 10.1 ms; the audio never did |
+| Object lifetime | Samples and block objects freed only when the audio has handed them back and no undo step can restore them: 0 read after free |
+| Audio-thread allocation | 0 |
+| Non-blocking audio | Longest wait at the start of a block 0.16 / 0.07 ms (today's lock in the same run: 3.6 / 25.3 ms) |
+| Edit application latency | An ordinary edit is heard in the next block: median 1, 99 % within 1, longest 1 block (2.9 ms) |
+| Song-state consistency | A single-threaded replay of the same edits at the same blocks reads the same values: 0 differences |
+
+Not yet designed (unchanged from section 6): the real song's structure and which parts are copied or swapped; structural
+edits while playing; a measurement on the owner's Mac with real-time priority. This needs an architecture document for
+independent review before any of it touches the product.

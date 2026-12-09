@@ -134,9 +134,117 @@ whole step).
 
 **Compatibility.** No song-file format change for the two commands. The marker that protects imported modules needs the
 next file version for songs that use it, by the established rule (older builds warn; a song without the commands is
-written as today). Older builds opening such a song would ignore the commands and play hard cuts — the song is not
-damaged, it just plays as it does now.
+written as today). ~~Older builds opening such a song would ignore the commands and play hard cuts.~~ **Corrected at
+checkpoint 5:** older builds do not open a song saved in a newer format at all ("This song was saved by a newer
+version."). See section 8.
 
 **Engineering's conclusion.** The mapping stands as proposed, with two additions it did not have: SAVE MOD must drop both
 commands, and the marker (or an import-time clean-up of E3x / EFx) is needed, not optional. It remains a proposal awaiting
 the owner's and the reviewer's decision.
+
+## 8. Final mapping specification, for independent review before implementation (checkpoint 5, 9 December 2026)
+
+This section supersedes sections 2 and 3 where they differ. It answers the Checkpoint 4 review's list. **Nothing is
+implemented, and nothing here is approved.**
+
+### 8.1 What the commands are, and what they are not
+
+- **Creative, per-step, written by the user.** They are visible in the pattern and saved in the song, and they act only
+  where written.
+- **Separate from automatic anti-click protection (PB-008).** That protection is a player setting with nothing written in
+  the pattern. The two share one mechanism (the release tail), and neither switches the other on.
+- **No effect on heritage playback unless written.** A song without them plays and renders exactly as now, in every
+  model, including the 152 reference renders.
+
+### 8.2 The two commands
+
+| Command | Name | Value | Length |
+|---|---|---|---|
+| **EFx** | FADE OUT (TIME) | x = 1…F | 0.5, 1, 2, 3, 5, 8, 12, 20, 30, 50, 75, 100, 150, 250, 400 ms; EF0 does nothing |
+| **E3x** | FADE OUT (TICKS) | x = 1…F; 0 = the rest of the step | x ticks. One tick is 2 500 / BPM ms (20 ms at 125 BPM, 14.4 ms at 174) |
+
+- **Millisecond fades (EFx)** have the same length at any tempo: for removing edges and for tight gates.
+- **Tempo fades (E3x)** follow the song. Their length is fixed when the fade starts, so a tempo change in the middle
+  doesn't stretch it (as ECx and EDx are fixed at their step).
+- **Either FX column.** If both columns hold a fade on one step, the shorter one wins.
+
+### 8.3 Conflicts with existing commands
+
+- This player implements E0–E2 and E4–EE. **E3 and EF have no meaning in it today** (checked in `Commands.cpp` and both
+  `case 0xE` switches in `Player.cpp`).
+- In ProTracker, **E3x is glissando control and EFx is invert loop**. Invert loop rewrites the sample's loop data as it
+  plays.
+- All twenty letter commands G–Z are in use, so there is no free letter.
+
+### 8.4 Imported modules and older songs: imported commands must never become fades
+
+The meaning of E3x / EFx depends on where the cell came from:
+
+| Source | What happens to E3x / EFx |
+|---|---|
+| A ProTracker MOD, at import | Removed, and the load note says how many and that they were not played before either ("N ProTracker E3 / EF commands (glissando / invert loop) were left out: Twisted Tracker never played them"). Nothing is removed silently |
+| A MED / OctaMED module | The importer never produces them, so nothing to do |
+| A Twisted Tracker song saved as v39 or earlier | Such a song can only hold E3x / EFx that came from an imported MOD (no build ever had fades). They are removed at load, with the same note |
+| A song saved as v40 or later | These are fades |
+
+So a fade can only exist because someone typed it in a build that has the commands. Alternatives considered:
+
+- *A per-song "fades in use" marker that keeps imported E3 / EF inert:* rejected. The first fade typed into an imported
+  song would activate every imported E3 / EF in it.
+- *Keeping imported E3 / EF in an inert stored form so a MOD round trip keeps them:* possible, but it needs a new command
+  code in the song format. It's only worth it if keeping glissando / invert loop through import → save MOD matters to the
+  owner. Today those two commands survive a round trip because nothing touches them; under this specification they do
+  not, and the load note says so.
+
+### 8.5 Song-format identification
+
+- A song with at least one fade is written as **v40**.
+- Any other song is written as now (v37, v38 or v39, by the established rule: the lowest version that can hold it).
+- When v40 is written, SAVE says so, as it does for song notes: "Uses fade commands: this song won't open in Beta 3.1 or
+  earlier."
+- Older builds refuse a v40 file ("saved by a newer version"). The file is not damaged, but it cannot be opened there.
+  **This is a real cost for the owner to accept or reject:** one fade command locks the song to new builds. The
+  alternative is no format change at all: E3 / EF stored as plain commands in a v39 file, which an older build would
+  open and play with hard cuts. That only works because of 8.4, so a v39 file could never be told apart from an old
+  imported one. Engineering's recommendation is v40.
+
+### 8.6 SAVE MOD
+
+- Fades are left out of the MOD in both columns, never written as E3x / EFx.
+- The export's note says so with a count, as it already does for G–Z and second-column effects: "N fade commands (E3 /
+  EF) were left out: ProTracker would play them as glissando / invert loop." Nothing is dropped without telling the user.
+
+### 8.7 The instrument envelope
+
+- The fade is a gain on the sound already sounding. It multiplies with the instrument's envelope and changes nothing in
+  it.
+- A note-off arriving during a fade: with the envelope ON, the release and the fade run together, and the sound ends
+  when either reaches silence. With the envelope OFF, the note-off would cut; under a fade it does not, and the fade
+  finishes.
+- A fade on a step whose note is still in its attack starts from the level the envelope has reached.
+
+### 8.8 Retriggers
+
+- **A note on the same step as a fade:** the fade acts on the note that was sounding. It moves to a release tail and
+  fades under the new note, which starts on time, at full level, untouched (as section 3).
+- **E9x (retrigger every x ticks) on a fading note:** the fade goes on across the retriggers (a fading ratchet); E9x
+  restarts the sample, not the fade.
+- **Another fade arriving while one runs:** the shorter remaining time wins.
+- **A third sound needing a tail while both tail slots are busy:** the older tail is taken over with a 1 ms fade, never
+  cut (as section 3).
+
+### 8.9 Backwards compatibility
+
+- Songs without fades: written and played exactly as now.
+- Imported MODs: E3 / EF left out, with a note.
+- Older TT songs: imported E3 / EF left out at load, with a note; a re-save writes the same version as before.
+- Heritage renders: unchanged (a test).
+
+### 8.10 Tests that come with it
+
+These are in addition to section 5:
+- a MOD containing E3x / EFx imports with them removed, and its note says so;
+- a v39 song containing them loads with them removed and the note;
+- SAVE MOD of a song with fades contains no E3 / EF, and its note gives the count;
+- a song with one fade saves as v40, with the warning; without fades it saves as before;
+- the envelope, note-off and E9x cases above, rendered and compared with references.

@@ -102,7 +102,7 @@ struct Result
     const char* name = "";
     int blocks = 0, notRun = 0, wrongRow = 0, deadReads = 0, replayDiffers = 0, queueFull = 0, tornBlocks = 0, blockEdits = 0, burstBlocks = 0, mostEditsInABlock = 0;
     long burstEdits = 0, blocksFreed = 0, blocksMade = 0;
-    double maxWorkMs = 0;
+    double maxWorkMs = 0, longestStallMs = 0, latP50 = 0, latP99 = 0, latMax = 0;   // (stall: the message thread waiting for queue room; latency: an ordinary edit, made to heard, in blocks)
     long edits = 0, undos = 0, redos = 0, allocations = 0, samplesMade = 0, samplesFreed = 0, freedWhileHeld = 0, keptByHistory = 0;
     double maxWaitMs = 0, p999WaitMs = 0, over1ms = 0, maxEditDelayBlocks = 0;
     bool endEqual = false;
@@ -130,6 +130,8 @@ Result run (int scheme, double seconds, int hogs)
     std::vector<Applied> applied; applied.reserve (2000000);
     std::vector<Edit> posted; posted.reserve (2000000);          // every edit in the order the message thread made it
     std::vector<int> postedAtBlock; postedAtBlock.reserve (2000000);
+    std::vector<char> inBurst; inBurst.reserve (2000000);   // (an edit made inside a burst)
+    bool bursting = false;
     std::vector<Sample*> graveyard;                              // let go of: marked dead, deleted at the very end (so a late read is seen, not a crash)
     std::atomic<bool> stop { false }, audioDone { false };
     std::atomic<int> blockNow { 0 };
@@ -227,7 +229,9 @@ Result run (int scheme, double seconds, int hogs)
         if (scheme == 2)
         {
             apply (shadow, e);
-            while (! edits->push (e)) { ++r.queueFull; freeReturned(); std::this_thread::sleep_for (std::chrono::microseconds (300)); }   // (the message thread waits; the audio never does)
+            const auto stall0 = Clock::now(); bool waited = false;
+            while (! edits->push (e)) { waited = true; ++r.queueFull; freeReturned(); std::this_thread::sleep_for (std::chrono::microseconds (300)); }   // (the message thread waits; the audio never does)
+            if (waited) r.longestStallMs = std::max (r.longestStallMs, msSince (stall0));
         }
         else
         {
@@ -240,7 +244,7 @@ Result run (int scheme, double seconds, int hogs)
             if (e.block != nullptr) { e.block->state = kDead; deadBlocks.push_back (e.block); ++r.blocksFreed; }
             sweep();
         }
-        posted.push_back (e); postedAtBlock.push_back (blockNow.load (std::memory_order_relaxed));
+        posted.push_back (e); postedAtBlock.push_back (blockNow.load (std::memory_order_relaxed)); inBurst.push_back (bursting ? 1 : 0);
     };
     auto fresh = [&] () -> Step
     {
@@ -261,8 +265,10 @@ Result run (int scheme, double seconds, int hogs)
         if (scheme == 2 && ++round % 400 == 0)
         {
             const int b0 = blockNow.load();
+            bursting = true;
             for (int i = 0; i < 3000; ++i) { Step st; st.e.type = Edit::SetRow; st.e.index = i % kRows; st.e.value = 1 + (i % 96); undoStack.push_back (inverse (st)); perform (st); }
             redoStack.clear(); r.burstEdits += 3000; r.edits += 3000;
+            bursting = false;
             while (edits->head.load() != edits->tail.load() && ! audioDone.load()) { freeReturned(); std::this_thread::sleep_for (std::chrono::microseconds (200)); }
             r.burstBlocks = std::max (r.burstBlocks, blockNow.load() - b0);
         }
@@ -327,8 +333,13 @@ Result run (int scheme, double seconds, int hogs)
             if (e.value != m.rows[row] || e.tempo != m.tempo || e.sampleId != m.sample->id) ++r.replayDiffers;
             row = (row + 1) % kRows;
         }
+        std::vector<int> lat;
         for (size_t i = 0; i < applied.size() && i < postedAtBlock.size(); ++i)
+        {
             r.maxEditDelayBlocks = std::max (r.maxEditDelayBlocks, (double) (applied[i].block - postedAtBlock[i]));
+            if (! inBurst[i]) lat.push_back (applied[i].block - postedAtBlock[i]);
+        }
+        if (! lat.empty()) { std::sort (lat.begin(), lat.end()); r.latP50 = lat[lat.size() / 2]; r.latP99 = lat[(size_t) ((double) lat.size() * 0.99)]; r.latMax = lat.back(); }
     }
     r.allocations = audioAllocations.exchange (0);
     for (auto* s : graveyard) delete s;
@@ -358,6 +369,8 @@ int main (int argc, char** argv)
             std::printf ("    allocations on the audio thread: %ld\n", r.allocations);
             std::printf ("    whole-block edits (a paste, its undo) %d: blocks heard half-applied %d; block objects made %ld, freed %ld\n", r.blockEdits, r.tornBlocks, r.blocksMade, r.blocksFreed);
             if (scheme == 2) std::printf ("    bursts of 3000 edits at once: %ld edits; the longest took %d audio blocks to arrive (at most %d applied in one block)\n", r.burstEdits, r.burstBlocks, r.mostEditsInABlock);
+            if (scheme == 2) std::printf ("    ordinary edits (not in a burst), made to heard: median %.0f blocks, 99%% within %.0f, longest %.0f (a block is 2.9 ms)\n", r.latP50, r.latP99, r.latMax);
+            if (scheme == 2) std::printf ("    queue full: the message thread's longest wait for room %.1f ms (the audio never waits)\n", r.longestStallMs);
             if (scheme == 2) std::printf ("    replay of the same edits differs in %d places; edit heard at most %.0f blocks after it was made; queue full %d times\n", r.replayDiffers, r.maxEditDelayBlocks, r.queueFull);
         }
     }

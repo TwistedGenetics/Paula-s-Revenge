@@ -1,0 +1,57 @@
+PR-AUD-001 PROTOTYPE (not production code). 2 processor threads here; 20 s per run; device buffer 128 samples at 44.1 kHz (2.9 ms).
+No thread here has real-time priority (this machine does not give it), so the waits are larger than a Mac's would be;
+the comparison between the schemes under the same load is the point.
+
+=== QUIET MACHINE
+A  LOCK (as today)
+    audio wait at the start of a block: longest 3.610 ms, 99.9% within 2.160 ms, over 1 ms in 436 of 6890 blocks
+    blocks where the sequencer did not run: 0    rows out of order (skipped or twice): 0
+    edits 3352, undo 1121, redo 260; the audio's song equals the message thread's at the end: yes
+    samples made 138, freed 28, still kept for undo / redo 111; read by the audio after being freed: 0
+    allocations on the audio thread: 0
+    whole-block edits (a paste, its undo) 759: blocks heard half-applied 0; block objects made 759, freed 759
+B  TRY-LOCK (REJECTED by the review of 9 Dec 2026: it skips the sequencer - kept as the comparison only)
+    audio wait at the start of a block: longest 0.034 ms, 99.9% within 0.001 ms, over 1 ms in 0 of 6890 blocks
+    blocks where the sequencer did not run: 1777    rows out of order (skipped or twice): 0
+    edits 3333, undo 1117, redo 258; the audio's song equals the message thread's at the end: yes
+    samples made 137, freed 28, still kept for undo / redo 110; read by the audio after being freed: 0
+    allocations on the audio thread: 0
+    whole-block edits (a paste, its undo) 757: blocks heard half-applied 0; block objects made 757, freed 757
+C  EDIT QUEUE
+    audio wait at the start of a block: longest 0.164 ms, 99.9% within 0.023 ms, over 1 ms in 0 of 6890 blocks
+    blocks where the sequencer did not run: 0    rows out of order (skipped or twice): 0
+    edits 45438, undo 1119, redo 258; the audio's song equals the message thread's at the end: yes
+    samples made 153, freed 36, still kept for undo / redo 118; read by the audio after being freed: 0
+    allocations on the audio thread: 0
+    whole-block edits (a paste, its undo) 813: blocks heard half-applied 0; block objects made 813, freed 813
+    bursts of 3000 edits at once: 42000 edits; the longest took 48 audio blocks to arrive (at most 64 applied in one block)
+    ordinary edits (not in a burst), made to heard: median 1 blocks, 99% within 1, longest 1 (a block is 2.9 ms)
+    queue full: the message thread's longest wait for room 5.5 ms (the audio never waits)
+    replay of the same edits differs in 0 places; edit heard at most 16 blocks after it was made; queue full 1788 times
+
+=== LOADED MACHINE (one busy thread per processor thread, as when other software is working)
+A  LOCK (as today)
+    audio wait at the start of a block: longest 25.310 ms, 99.9% within 20.217 ms, over 1 ms in 1245 of 6890 blocks
+    blocks where the sequencer did not run: 0    rows out of order (skipped or twice): 0
+    edits 2824, undo 927, redo 207; the audio's song equals the message thread's at the end: yes
+    samples made 117, freed 23, still kept for undo / redo 95; read by the audio after being freed: 0
+    allocations on the audio thread: 0
+    whole-block edits (a paste, its undo) 629: blocks heard half-applied 0; block objects made 629, freed 629
+B  TRY-LOCK (REJECTED by the review of 9 Dec 2026: it skips the sequencer - kept as the comparison only)
+    audio wait at the start of a block: longest 0.004 ms, 99.9% within 0.001 ms, over 1 ms in 0 of 6890 blocks
+    blocks where the sequencer did not run: 1550    rows out of order (skipped or twice): 0
+    edits 2884, undo 951, redo 212; the audio's song equals the message thread's at the end: yes
+    samples made 121, freed 24, still kept for undo / redo 98; read by the audio after being freed: 0
+    allocations on the audio thread: 0
+    whole-block edits (a paste, its undo) 652: blocks heard half-applied 0; block objects made 652, freed 652
+C  EDIT QUEUE
+    audio wait at the start of a block: longest 0.067 ms, 99.9% within 0.003 ms, over 1 ms in 0 of 6890 blocks
+    blocks where the sequencer did not run: 0    rows out of order (skipped or twice): 0
+    edits 45440, undo 1120, redo 258; the audio's song equals the message thread's at the end: yes
+    samples made 153, freed 36, still kept for undo / redo 118; read by the audio after being freed: 0
+    allocations on the audio thread: 0
+    whole-block edits (a paste, its undo) 816: blocks heard half-applied 0; block objects made 816, freed 816
+    bursts of 3000 edits at once: 42000 edits; the longest took 49 audio blocks to arrive (at most 64 applied in one block)
+    ordinary edits (not in a burst), made to heard: median 1 blocks, 99% within 1, longest 1 (a block is 2.9 ms)
+    queue full: the message thread's longest wait for room 10.1 ms (the audio never waits)
+    replay of the same edits differs in 0 places; edit heard at most 16 blocks after it was made; queue full 1846 times

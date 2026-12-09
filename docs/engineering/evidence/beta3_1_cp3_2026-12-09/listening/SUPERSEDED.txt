@@ -1,0 +1,1 @@
+SUPERSEDED (checkpoint 5): several of these files begin or end while the sound is still playing, so they click at the file edge - a fault in how the study wrote them, not in the product or in the measurements. Use beta3_1_cp5_2026-12-09/listening instead. Kept unchanged as evidence.

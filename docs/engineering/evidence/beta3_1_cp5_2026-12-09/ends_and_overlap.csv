@@ -1,0 +1,131 @@
+part,case,model,release,click excess dB,step x,peak vs louder dB,2 ms level dB,note
+A natural end,tone ends 0,CLEAN 16-bit,today,-5.46427,0.9995,,,
+A natural end,tone ends 0,CLEAN,0.5 ms fade end of sample (sim),3.9731,,,,shortens by 0.5 ms
+A natural end,tone ends 0,CLEAN,0.5 ms hold and fade (sim),-10.499,,,,lengthens by 0.5 ms
+A natural end,tone ends 0,CLEAN,1 ms fade end of sample (sim),3.68655,,,,shortens by 1 ms
+A natural end,tone ends 0,CLEAN,1 ms hold and fade (sim),-10.5024,,,,lengthens by 1 ms
+A natural end,tone ends 0,CLEAN,2 ms fade end of sample (sim),1.6058,,,,shortens by 2 ms
+A natural end,tone ends 0,CLEAN,2 ms hold and fade (sim),-10.5029,,,,lengthens by 2 ms
+A natural end,tone ends 0,CLEAN,5 ms fade end of sample (sim),-1.38545,,,,shortens by 5 ms
+A natural end,tone ends 0,CLEAN,5 ms hold and fade (sim),-10.503,,,,lengthens by 5 ms
+A natural end,tone ends 0,CLEAN,10 ms fade end of sample (sim),-0.336242,,,,shortens by 10 ms
+A natural end,tone ends 0,CLEAN,10 ms hold and fade (sim),-10.503,,,,lengthens by 10 ms
+A natural end,tone ends 0,A500 STEPPED 8-BIT (default),today,-11.4065,0.948848,,,
+A natural end,tone ends 0,S950,today,-13.5872,0.750216,,,
+A natural end,tone ends 0.1,CLEAN 16-bit,today,20.6135,4.34553,,,
+A natural end,tone ends 0.1,CLEAN,0.5 ms fade end of sample (sim),8.38707,,,,shortens by 0.5 ms
+A natural end,tone ends 0.1,CLEAN,0.5 ms hold and fade (sim),1.82853,,,,lengthens by 0.5 ms
+A natural end,tone ends 0.1,CLEAN,1 ms fade end of sample (sim),5.39303,,,,shortens by 1 ms
+A natural end,tone ends 0.1,CLEAN,1 ms hold and fade (sim),1.70793,,,,lengthens by 1 ms
+A natural end,tone ends 0.1,CLEAN,2 ms fade end of sample (sim),1.45255,,,,shortens by 2 ms
+A natural end,tone ends 0.1,CLEAN,2 ms hold and fade (sim),1.69222,,,,lengthens by 2 ms
+A natural end,tone ends 0.1,CLEAN,5 ms fade end of sample (sim),-1.29361,,,,shortens by 5 ms
+A natural end,tone ends 0.1,CLEAN,5 ms hold and fade (sim),1.69009,,,,lengthens by 5 ms
+A natural end,tone ends 0.1,CLEAN,10 ms fade end of sample (sim),-0.0647838,,,,shortens by 10 ms
+A natural end,tone ends 0.1,CLEAN,10 ms hold and fade (sim),1.68996,,,,lengthens by 10 ms
+A natural end,tone ends 0.1,A500 STEPPED 8-BIT (default),today,-8.59616,1.17804,,,
+A natural end,tone ends 0.1,S950,today,-5.96974,1.58555,,,
+A natural end,tone ends 0.3,CLEAN 16-bit,today,29.1869,12.9157,,,
+A natural end,tone ends 0.3,CLEAN,0.5 ms fade end of sample (sim),12.301,,,,shortens by 0.5 ms
+A natural end,tone ends 0.3,CLEAN,0.5 ms hold and fade (sim),0.184805,,,,lengthens by 0.5 ms
+A natural end,tone ends 0.3,CLEAN,1 ms fade end of sample (sim),7.33062,,,,shortens by 1 ms
+A natural end,tone ends 0.3,CLEAN,1 ms hold and fade (sim),-1.31116,,,,lengthens by 1 ms
+A natural end,tone ends 0.3,CLEAN,2 ms fade end of sample (sim),2.21458,,,,shortens by 2 ms
+A natural end,tone ends 0.3,CLEAN,2 ms hold and fade (sim),-1.54642,,,,lengthens by 2 ms
+A natural end,tone ends 0.3,CLEAN,5 ms fade end of sample (sim),-1.07866,,,,shortens by 5 ms
+A natural end,tone ends 0.3,CLEAN,5 ms hold and fade (sim),-1.57927,,,,lengthens by 5 ms
+A natural end,tone ends 0.3,CLEAN,10 ms fade end of sample (sim),0.19446,,,,shortens by 10 ms
+A natural end,tone ends 0.3,CLEAN,10 ms hold and fade (sim),-1.5814,,,,lengthens by 10 ms
+A natural end,tone ends 0.3,A500 STEPPED 8-BIT (default),today,-0.05708,3.44993,,,
+A natural end,tone ends 0.3,S950,today,1.14302,4.19964,,,
+A natural end,tone ends 0.8,CLEAN 16-bit,today,40.4677,34.7353,,,
+A natural end,tone ends 0.8,CLEAN,0.5 ms fade end of sample (sim),17.1049,,,,shortens by 0.5 ms
+A natural end,tone ends 0.8,CLEAN,0.5 ms hold and fade (sim),6.7091,,,,lengthens by 0.5 ms
+A natural end,tone ends 0.8,CLEAN,1 ms fade end of sample (sim),9.44539,,,,shortens by 1 ms
+A natural end,tone ends 0.8,CLEAN,1 ms hold and fade (sim),-2.21759,,,,lengthens by 1 ms
+A natural end,tone ends 0.8,CLEAN,2 ms fade end of sample (sim),0.715472,,,,shortens by 2 ms
+A natural end,tone ends 0.8,CLEAN,2 ms hold and fade (sim),-11.1883,,,,lengthens by 2 ms
+A natural end,tone ends 0.8,CLEAN,5 ms fade end of sample (sim),0.106323,,,,shortens by 5 ms
+A natural end,tone ends 0.8,CLEAN,5 ms hold and fade (sim),-22.9051,,,,lengthens by 5 ms
+A natural end,tone ends 0.8,CLEAN,10 ms fade end of sample (sim),0.480173,,,,shortens by 10 ms
+A natural end,tone ends 0.8,CLEAN,10 ms hold and fade (sim),-32.6104,,,,lengthens by 10 ms
+A natural end,tone ends 0.8,A500 STEPPED 8-BIT (default),today,8.22404,8.79594,,,
+A natural end,tone ends 0.8,S950,today,8.62307,10.5294,,,
+A natural end,break ends 0,CLEAN 16-bit,today,-17.6863,0.76498,,,
+A natural end,break ends 0,CLEAN,0.5 ms fade end of sample (sim),-12.5353,,,,shortens by 0.5 ms
+A natural end,break ends 0,CLEAN,0.5 ms hold and fade (sim),-16.5301,,,,lengthens by 0.5 ms
+A natural end,break ends 0,CLEAN,1 ms fade end of sample (sim),-5.66759,,,,shortens by 1 ms
+A natural end,break ends 0,CLEAN,1 ms hold and fade (sim),-16.522,,,,lengthens by 1 ms
+A natural end,break ends 0,CLEAN,2 ms fade end of sample (sim),-4.44365,,,,shortens by 2 ms
+A natural end,break ends 0,CLEAN,2 ms hold and fade (sim),-16.5198,,,,lengthens by 2 ms
+A natural end,break ends 0,CLEAN,5 ms fade end of sample (sim),-1.93829,,,,shortens by 5 ms
+A natural end,break ends 0,CLEAN,5 ms hold and fade (sim),-16.5192,,,,lengthens by 5 ms
+A natural end,break ends 0,CLEAN,10 ms fade end of sample (sim),0.276306,,,,shortens by 10 ms
+A natural end,break ends 0,CLEAN,10 ms hold and fade (sim),-16.5191,,,,lengthens by 10 ms
+A natural end,break ends 0,A500 STEPPED 8-BIT (default),today,-16.2086,0.72152,,,
+A natural end,break ends 0,S950,today,-16.4784,0.700828,,,
+A natural end,break ends 0.1,CLEAN 16-bit,today,-13.0598,0.924331,,,
+A natural end,break ends 0.1,CLEAN,0.5 ms fade end of sample (sim),-12.18,,,,shortens by 0.5 ms
+A natural end,break ends 0.1,CLEAN,0.5 ms hold and fade (sim),-25.2243,,,,lengthens by 0.5 ms
+A natural end,break ends 0.1,CLEAN,1 ms fade end of sample (sim),-8.03084,,,,shortens by 1 ms
+A natural end,break ends 0.1,CLEAN,1 ms hold and fade (sim),-25.2491,,,,lengthens by 1 ms
+A natural end,break ends 0.1,CLEAN,2 ms fade end of sample (sim),-5.50996,,,,shortens by 2 ms
+A natural end,break ends 0.1,CLEAN,2 ms hold and fade (sim),-25.2522,,,,lengthens by 2 ms
+A natural end,break ends 0.1,CLEAN,5 ms fade end of sample (sim),-2.12506,,,,shortens by 5 ms
+A natural end,break ends 0.1,CLEAN,5 ms hold and fade (sim),-25.2527,,,,lengthens by 5 ms
+A natural end,break ends 0.1,CLEAN,10 ms fade end of sample (sim),-0.791972,,,,shortens by 10 ms
+A natural end,break ends 0.1,CLEAN,10 ms hold and fade (sim),-25.2527,,,,lengthens by 10 ms
+A natural end,break ends 0.1,A500 STEPPED 8-BIT (default),today,-18.4736,0.338966,,,
+A natural end,break ends 0.1,S950,today,-17.7105,0.378437,,,
+A natural end,break ends 0.3,CLEAN 16-bit,today,-4.08646,2.33495,,,
+A natural end,break ends 0.3,CLEAN,0.5 ms fade end of sample (sim),-13.4,,,,shortens by 0.5 ms
+A natural end,break ends 0.3,CLEAN,0.5 ms hold and fade (sim),-21.8364,,,,lengthens by 0.5 ms
+A natural end,break ends 0.3,CLEAN,1 ms fade end of sample (sim),-9.4109,,,,shortens by 1 ms
+A natural end,break ends 0.3,CLEAN,1 ms hold and fade (sim),-21.9308,,,,lengthens by 1 ms
+A natural end,break ends 0.3,CLEAN,2 ms fade end of sample (sim),-6.53289,,,,shortens by 2 ms
+A natural end,break ends 0.3,CLEAN,2 ms hold and fade (sim),-21.943,,,,lengthens by 2 ms
+A natural end,break ends 0.3,CLEAN,5 ms fade end of sample (sim),-4.59802,,,,shortens by 5 ms
+A natural end,break ends 0.3,CLEAN,5 ms hold and fade (sim),-21.9447,,,,lengthens by 5 ms
+A natural end,break ends 0.3,CLEAN,10 ms fade end of sample (sim),-0.554536,,,,shortens by 10 ms
+A natural end,break ends 0.3,CLEAN,10 ms hold and fade (sim),-21.9448,,,,lengthens by 10 ms
+A natural end,break ends 0.3,A500 STEPPED 8-BIT (default),today,-12.9885,0.917497,,,
+A natural end,break ends 0.3,S950,today,-10.5421,0.888816,,,
+B note-off env off,41 Hz,CLEAN,0 ms,57.4023,,,,mean 51.611
+B note-off env off,41 Hz,CLEAN,0.5 ms,23.7305,,,,mean 18.8495
+B note-off env off,41 Hz,CLEAN,1 ms,15.0438,,,,mean 11.1706
+B note-off env off,41 Hz,CLEAN,2 ms,7.0411,,,,mean 4.61119
+B note-off env off,41 Hz,CLEAN,5 ms,0.64536,,,,mean -0.434643
+B note-off env off,41 Hz,CLEAN,10 ms,0.0306361,,,,mean -0.90572
+B note-off env off,41 Hz,CLEAN,20 ms,-0.0554311,,,,mean -0.359569
+B note-off env off,55 Hz,CLEAN,0 ms,51.878,,,,mean 46.7728
+B note-off env off,55 Hz,CLEAN,0.5 ms,18.0066,,,,mean 14.2288
+B note-off env off,55 Hz,CLEAN,1 ms,9.36857,,,,mean 6.95517
+B note-off env off,55 Hz,CLEAN,2 ms,2.19252,,,,mean 1.1964
+B note-off env off,55 Hz,CLEAN,5 ms,-1.56898,,,,mean -2.07319
+B note-off env off,55 Hz,CLEAN,10 ms,-0.888233,,,,mean -1.37202
+B note-off env off,55 Hz,CLEAN,20 ms,-0.284666,,,,mean -0.46048
+B note-off env off,110 Hz,CLEAN,0 ms,40.39,,,,mean 33.685
+B note-off env off,110 Hz,CLEAN,0.5 ms,6.94933,,,,mean 3.83273
+B note-off env off,110 Hz,CLEAN,1 ms,-0.399164,,,,mean -1.85013
+B note-off env off,110 Hz,CLEAN,2 ms,-4.1017,,,,mean -4.81441
+B note-off env off,110 Hz,CLEAN,5 ms,-3.7973,,,,mean -4.11726
+B note-off env off,110 Hz,CLEAN,10 ms,-1.76493,,,,mean -1.91802
+B note-off env off,110 Hz,CLEAN,20 ms,-0.512693,,,,mean -0.56671
+C overlap,hi-hat over a 110 Hz tone,CLEAN,today (cut),40.39,,-1.16699,-4.04418,
+C overlap,hi-hat over a 110 Hz tone,CLEAN,0.5 ms tail after the cut (player),6.72705,,5.45265,-2.84836,
+C overlap,hi-hat over a 110 Hz tone,CLEAN,1.0 ms tail after the cut (player),-0.969412,,5.45265,-2.04444,
+C overlap,hi-hat over a 110 Hz tone,CLEAN,0.5 ms pre-roll (simulated),6.26679,,-1.16699,-4.04418,
+C overlap,hi-hat over a 110 Hz tone,CLEAN,1.0 ms pre-roll (simulated),-1.7654,,-1.16699,-4.04418,
+C overlap,hi-hat over a 110 Hz tone,CLEAN,2.0 ms pre-roll (simulated),-4.92589,,-1.16699,-4.04418,
+C overlap,same 1 kHz note retriggered in phase,CLEAN,today (cut),-6.44737,,-0.0591928,-8.68853e-05,
+C overlap,same 1 kHz note retriggered in phase,CLEAN,0.5 ms tail after the cut (player),-14.2466,,4.94815,1.20765,
+C overlap,same 1 kHz note retriggered in phase,CLEAN,1.0 ms tail after the cut (player),-11.7413,,5.42207,2.19997,
+C overlap,same 1 kHz note retriggered in phase,CLEAN,0.5 ms pre-roll (simulated),-13.2867,,-0.0591928,-8.68853e-05,
+C overlap,same 1 kHz note retriggered in phase,CLEAN,1.0 ms pre-roll (simulated),-10.9411,,-0.0591928,-8.68853e-05,
+C overlap,same 1 kHz note retriggered in phase,CLEAN,2.0 ms pre-roll (simulated),-8.94639,,-0.0591928,-8.68853e-05,
+C overlap,kick over a 41 Hz sub,CLEAN,today (cut),56.4627,,0,0,
+C overlap,kick over a 41 Hz sub,CLEAN,0.5 ms tail after the cut (player),23.2734,,0,0.149949,
+C overlap,kick over a 41 Hz sub,CLEAN,1.0 ms tail after the cut (player),14.8866,,0,-0.248384,
+C overlap,kick over a 41 Hz sub,CLEAN,0.5 ms pre-roll (simulated),22.125,,0,0,
+C overlap,kick over a 41 Hz sub,CLEAN,1.0 ms pre-roll (simulated),12.8046,,0,0,
+C overlap,kick over a 41 Hz sub,CLEAN,2.0 ms pre-roll (simulated),3.85517,,0,0,

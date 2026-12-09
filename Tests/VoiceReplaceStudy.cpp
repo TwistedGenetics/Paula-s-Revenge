@@ -133,8 +133,17 @@ double clickDb (const std::vector<float>& v, int from, int to)
 float peak (const std::vector<float>& v, int from = 0, int to = 1 << 30) { float m = 0; for (int i = from; i < std::min ((int) v.size(), to); ++i) m = std::max (m, std::abs (v[(size_t) i])); return m; }
 double rms (const std::vector<float>& v, int from, int to) { double e = 0; for (int i = from; i < to; ++i) e += (double) v[(size_t) i] * v[(size_t) i]; return std::sqrt (e / std::max (1, to - from)); }
 
-void writeWav (const juce::File& f, const std::vector<float>& v)
+// (checkpoint 5) a listening file starts and ends cleanly, so the only event in it is the one under test: a 10 ms
+// raised-cosine fade-in at the file's first samples and a fade-out over its last 50 ms (15 % of a short file), on a COPY,
+// after every measurement has been taken. Before this, several files ended (or began) while the sound was playing, and
+// the player that opened them clicked there - which was heard as a click "at the end of each sample".
+void writeWav (const juce::File& f, const std::vector<float>& src)
 {
+    std::vector<float> v = src;
+    const int n = (int) v.size();
+    const int in = std::min (480, n / 8), out = std::min (2400, (int) (n * 0.15));
+    for (int i = 0; i < in; ++i) v[(size_t) i] *= (float) (0.5 - 0.5 * std::cos (kPi * (double) i / in));
+    for (int i = 0; i < out; ++i) v[(size_t) (n - 1 - i)] *= (float) (0.5 - 0.5 * std::cos (kPi * (double) i / out));
     f.deleteFile();
     juce::WavAudioFormat wav;
     std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (new juce::FileOutputStream (f), kOut, 1, 16, {}, 0));
@@ -255,19 +264,203 @@ static int halfMsEvaluation (const juce::File& dir)
     {
         dir.createDirectory();
         dir.getChildFile ("half_ms_evaluation.csv").replaceWithText (csv);
-        // listening: a 110 Hz tone cut at its crest under each drum - today, 0.5 ms, 1 ms
-        for (const char* inc : { "kick", "snare", "hat" })
-            for (double ms : { 0.0, 0.5, 1.0 })
+        // listening (checkpoint 5): the old tone's phase chosen so the cut lands on its crest (the worst case); the
+        // tone is 0.75 s long, the cut at 240 ms; today, 0.5, 1 and 2 ms. The file edges are faded (writeWav).
+        struct L { double hz; const char* inc; };
+        for (const L l : { L { 41, "kick" }, L { 41, "snare" }, L { 55, "kick" }, L { 110, "kick" }, L { 110, "snare" }, L { 110, "hat" } })
+        {
+            int bestPh = 0; float bestV = -1.0f; int ev = -1;
+            for (int ph = 0; ph < 96; ++ph)
             {
-                Case c { "eval", "tone/110/0.25", inc, false, 2 };
-                writeWav (dir.getChildFile (juce::String (inc) + "_over_110Hz_at_crest_" + (ms == 0.0 ? juce::String ("today") : juce::String (ms, 1).replace (".", "p") + "ms_cosine") + ".wav"), render (clean, c, { ms, true }, true, 256, 24000));
+                const auto nm = ("tone/" + juce::String (l.hz) + "/" + juce::String ((double) ph / 96.0, 5)).toStdString();
+                Case c { "eval", nm.c_str(), l.inc, false, 2 };
+                const auto oldAlone = render (clean, c, {}, false, 256, 16000);
+                if (ev < 0) { const auto base = render (clean, c, {}, true, 256, 16000); for (int i = 0; i < 16000; ++i) if (base[(size_t) i] != oldAlone[(size_t) i]) { ev = i; break; } }
+                if (ev > 0 && oldAlone[(size_t) ev - 1] > bestV) { bestV = oldAlone[(size_t) ev - 1]; bestPh = ph; }
             }
+            const auto nm = ("tone/" + juce::String (l.hz) + "/" + juce::String ((double) bestPh / 96.0, 5)).toStdString();
+            Case c { "eval", nm.c_str(), l.inc, false, 2 };
+            std::printf ("listening: %s over %.0f Hz - cut at sample %d, the old tone at %+.3f there (its crest)\n", l.inc, l.hz, ev, (double) bestV);
+            for (double ms : { 0.0, 0.5, 1.0, 2.0 })
+                writeWav (dir.getChildFile (juce::String (l.inc) + "_over_" + juce::String ((int) l.hz) + "Hz_cut_at_crest_" + (ms == 0.0 ? juce::String ("today") : juce::String (ms, 1).replace (".", "p") + "ms_cosine") + ".wav"),
+                          render (clean, c, { ms, true }, true, 256, 36000));
+        }
     }
+    return 0;
+}
+
+// ---- "ends" (checkpoint 5): what happens where NO incoming note follows, and the overlap peaks.
+//   A. natural termination: a one-shot sample that ends while it still has level - measured through the real player
+//      in CLEAN, A500 and S950, today. Then two ways a release could remove the edge, SIMULATED from the player's own
+//      output (nothing in the player changes): fading the sample's last N ms before it ends (shortens what is heard of
+//      the sample by N ms), or holding its last value and fading that over N ms after it ends (adds N ms).
+//   B. note-off with the envelope OFF (the note is cut, nothing follows): the study tail at 0.5 to 20 ms, through the player.
+//   C. the overlap peaks (+5.5 dB for a sound that peaks at once): today's cut, the post-cut tail (player), and a
+//      PRE-ROLL release that finishes exactly when the new note starts (simulated: the old note alone x a fade that ends
+//      at the cut, plus the incoming note alone - the incoming note is untouched by construction). The pre-roll needs the
+//      sequencer to know the note is coming N ms early; a note played live cannot have it.
+static int endsEvaluation (const juce::File& dir)
+{
+    juce::String csv = "part,case,model,release,click excess dB,step x,peak vs louder dB,2 ms level dB,note\n";
+    const int len = 28800;   // 0.6 s
+    auto oneShot = [] (int kind, double endValue) -> std::vector<int16_t>
+    {
+        // kind 0: a 110 Hz tone (in the sample's own time at C-3), cut short; kind 1: a "chopped break" - a 70 Hz body
+        // and noise under a decay, cut mid-decay. The length is chosen so the last value is as close as it gets to endValue.
+        juce::Random rnd (11);
+        std::vector<double> d;
+        for (int i = 0; i < 6000; ++i)
+        {
+            const double t = i / 8287.0;
+            d.push_back (kind == 0 ? 0.8 * std::sin (2 * kPi * 110.0 * t)
+                                   : (0.7 * std::sin (2 * kPi * 70.0 * t) + 0.3 * (rnd.nextDouble() * 2 - 1)) * std::exp (-t * 1.2));
+        }
+        int best = 3000; double bd = 9;
+        for (int n = 3000; n < 6000; ++n) if (std::abs (d[(size_t) n - 1] - endValue) < bd) { bd = std::abs (d[(size_t) n - 1] - endValue); best = n; }
+        std::vector<int16_t> o; for (int i = 0; i < best; ++i) o.push_back ((int16_t) std::lround (30000.0 * d[(size_t) i]));
+        return o;
+    };
+    auto renderOne = [&] (const Model& m, const std::vector<int16_t>& data, double fadeMs) -> std::vector<float>
+    {
+        Song s; s.numTracks = 8; s.tempo = 125; s.speed = 6;
+        auto& in = s.instruments[0];
+        in.data = data;
+        if (fadeMs > 0)   // (simulation A1: the sample's last fadeMs, in its own time at C-3, faded)
+        {
+            const int n = std::min ((int) in.data.size(), (int) std::lround (8287.0 * fadeMs / 1000.0));
+            for (int k = 0; k < n; ++k) { auto& x = in.data[in.data.size() - 1 - (size_t) k]; x = (int16_t) std::lround (x * (0.5 - 0.5 * std::cos (kPi * (double) k / n))); }
+        }
+        in.loopStart = 0; in.loopLength = 0; in.volume = 64;
+        s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
+        Player p; p.setSampleRate (kOut); p.setSong (&s);
+        p.options.model = m.model; p.options.zeroOrderHold = m.stepped; p.options.eightBit = m.eightBit; p.options.crunch8ch = false; p.options.stereoSep = 0.0f;
+        p.playBlock (0);
+        std::vector<float> L ((size_t) len), R ((size_t) len);
+        for (int at = 0; at < len; at += 256) p.render (L.data() + at, R.data() + at, std::min (256, len - at));
+        return L;
+    };
+    auto lastSounding = [] (const std::vector<float>& v) { int e = 0; for (int i = 0; i < (int) v.size(); ++i) if (std::abs (v[(size_t) i]) > 1e-6f) e = i; return e + 1; };
+    auto excessAt = [] (const std::vector<float>& v, int from) { return clickDb (v, from, from + 290) - clickDb (v, from - 290, from); };
+
+    std::printf ("A. NATURAL TERMINATION - a one-shot that ends while it still has level (nothing follows it)\n");
+    std::printf ("   click excess: the edge at the end over the sound's own edge in the 6 ms before (dB); step: largest step there / the sound's own\n");
+    for (int kind = 0; kind < 2; ++kind)
+        for (double ev : { 0.0, 0.1, 0.3, 0.8 })
+        {
+            if (kind == 1 && ev > 0.5) continue;
+            const auto data = oneShot (kind, ev);
+            std::printf ("  %-30s ends at %+.2f\n", kind == 0 ? "110 Hz tone, cut short" : "chopped break (body + noise)", (double) data.back() / 30000.0);
+            // (the moment the sample runs out, found in CLEAN - the same pitch in every model, so the same moment. The models
+            // with an output filter keep ringing after it, so "the last sound" is no measure there)
+            const int eClean = lastSounding (renderOne (kModels[0], data, 0));
+            for (const auto& m : kModels)
+            {
+                const auto out = renderOne (m, data, 0);
+                const int e = eClean;
+                const float run = std::max (1e-6f, maxStep (out, e - 960, e - 4));
+                std::printf ("      %-30s today      excess %+6.1f dB   step %6.2fx\n", m.name, excessAt (out, e - 2), (double) (maxStep (out, e - 4, e + 4) / run));
+                csv << "A natural end," << (kind ? "break" : "tone") << " ends " << ev << "," << m.name << ",today," << excessAt (out, e - 2) << "," << maxStep (out, e - 4, e + 4) / run << ",,,\n";
+                if (&m != &kModels[0]) continue;
+                for (double ms : { 0.5, 1.0, 2.0, 5.0, 10.0 })
+                {
+                    // A1: the sample's last ms faded (the player's own rendering of the faded data)
+                    const auto f1 = renderOne (m, data, ms);
+                    // A2: hold the last value and fade it over ms after the end (simulated on today's output)
+                    auto f2 = out; const int n = (int) std::lround (kOut * ms / 1000.0); const float lastV = out[(size_t) e - 1];
+                    for (int k = 0; k < n && e + k < len; ++k) f2[(size_t) (e + k)] = lastV * (float) (0.5 + 0.5 * std::cos (kPi * (double) (k + 1) / n));
+                    const int e1 = lastSounding (f1);
+                    std::printf ("      %-30s %4.1f ms    excess %+6.1f dB (fade the last %.1f ms of the sample)   %+6.1f dB (hold and fade after the end)\n", "", ms, excessAt (f1, e1 - (int) std::lround (kOut * ms / 1000.0) - 2), ms, excessAt (f2, e - 2));
+                    csv << "A natural end," << (kind ? "break" : "tone") << " ends " << ev << ",CLEAN," << ms << " ms fade end of sample (sim)," << excessAt (f1, e1 - (int) std::lround (kOut * ms / 1000.0) - 2) << ",,,,shortens by " << ms << " ms\n";
+                    csv << "A natural end," << (kind ? "break" : "tone") << " ends " << ev << ",CLEAN," << ms << " ms hold and fade (sim)," << excessAt (f2, e - 2) << ",,,,lengthens by " << ms << " ms\n";
+                }
+            }
+        }
+
+    std::printf ("\nB. NOTE-OFF, ENVELOPE OFF - the note is cut and nothing follows (the study tail, through the player). 24 cut phases.\n");
+    const Model clean = kModels[0];
+    for (double hz : { 41.0, 55.0, 110.0 })
+    {
+        std::printf ("  %.0f Hz tone\n", hz);
+        for (double ms : { 0.0, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0 })
+        {
+            double worst = -400, sum = 0; int n = 0; bool before = true;
+            for (int ph = 0; ph < 24; ++ph)
+            {
+                const auto nm = ("tone/" + juce::String (hz) + "/" + juce::String (ph / 24.0, 4)).toStdString();
+                Case c { "off", nm.c_str(), "", false, 2 };
+                const auto oldAlone = render (clean, c, {}, false, 256, 24000);
+                const auto with = render (clean, c, { ms, true }, true, 256, 24000);
+                const auto today = render (clean, c, {}, true, 256, 24000);
+                int ev = -1; for (int i = 0; i < 24000; ++i) if (today[(size_t) i] != oldAlone[(size_t) i]) { ev = i; break; }
+                if (ev < 0) continue;
+                for (int i = 0; i < ev; ++i) before = before && with[(size_t) i] == today[(size_t) i];
+                const double x = clickDb (with, ev - 2, ev + 288) - clickDb (oldAlone, ev - 2, ev + 288);
+                worst = std::max (worst, x); sum += x; ++n;
+            }
+            std::printf ("      %-16s worst excess %+6.1f dB   mean %+6.1f dB   %s\n", ms == 0.0 ? "today (cut)" : (juce::String (ms, 1) + " ms cosine").toRawUTF8(), worst, sum / std::max (1, n), before ? "identical before the note-off" : "DIFFERS BEFORE");
+            csv << "B note-off env off," << hz << " Hz,CLEAN," << ms << " ms," << worst << ",,,,mean " << sum / std::max (1, n) << "\n";
+        }
+    }
+
+    std::printf ("\nC. OVERLAP PEAKS - today's cut, the post-cut tail (player), and a pre-roll release that ends as the new note starts (simulated)\n");
+    std::printf ("   peak: sample peak in 10 ms from the cut / the louder sound alone; level: the same as RMS over 2 ms; excess: the old sound's ending as in A\n");
+    struct O { const char* name; double hz; const char* inc; double phase; };
+    for (const O o : { O { "hi-hat over a 110 Hz tone", 110, "hat", -1 }, O { "same 1 kHz note retriggered in phase", 1000, "", 0.0 }, O { "kick over a 41 Hz sub", 41, "kick", -1 } })
+    {
+        std::printf ("  %s\n", o.name);
+        // the worst cut phase for this case, by today's post-cut 0.5 ms peak (for the retrigger the phase is fixed by the pitch)
+        int bestPh = 0; double bestPk = -400;
+        const int phases = o.phase >= 0 ? 1 : 24;
+        auto caseFor = [&] (int ph, std::string& keep) { keep = ("tone/" + juce::String (o.hz) + "/" + juce::String (o.phase >= 0 ? o.phase : ph / 24.0, 4)).toStdString(); return Case { "ov", keep.c_str(), juce::String (o.inc).isEmpty() ? keep.c_str() : o.inc, false, 2 }; };
+        for (int ph = 0; ph < phases; ++ph)
+        {
+            std::string keep; const Case c = caseFor (ph, keep);
+            const auto oldAlone = render (clean, c, {}, false, 256, 16000), with = render (clean, c, { 0.5, true }, true, 256, 16000), newAlone = render (clean, c, {}, true, 256, 16000, nullptr, false, false);
+            int ev = -1; const auto today = render (clean, c, {}, true, 256, 16000); for (int i = 0; i < 16000; ++i) if (today[(size_t) i] != oldAlone[(size_t) i]) { ev = i; break; }
+            const double pk = 20 * std::log10 (peak (with, ev, ev + 480) / std::max (peak (oldAlone, ev - 480, ev), peak (newAlone, ev, ev + 480)));
+            if (pk > bestPk) { bestPk = pk; bestPh = ph; }
+        }
+        std::string keep; const Case c = caseFor (bestPh, keep);
+        const auto oldAlone = render (clean, c, {}, false, 256, 16000), newAlone = render (clean, c, {}, true, 256, 16000, nullptr, false, false), today = render (clean, c, {}, true, 256, 16000);
+        int ev = -1; for (int i = 0; i < 16000; ++i) if (today[(size_t) i] != oldAlone[(size_t) i]) { ev = i; break; }
+        const float louder = std::max (peak (oldAlone, ev - 480, ev), peak (newAlone, ev, ev + 480));
+        const double louderRms = std::max (rms (oldAlone, ev - 96, ev), rms (newAlone, ev, ev + 96));
+        auto report = [&] (const char* what, const std::vector<float>& out, const std::vector<float>& oldPart, int from)
+        {
+            const double pk = 20 * std::log10 (std::max (1e-9f, peak (out, ev, ev + 480)) / louder), lv = 20 * std::log10 (std::max (1e-12, rms (out, ev, ev + 96)) / louderRms);
+            const double ex = clickDb (oldPart, from, from + 290) - clickDb (oldAlone, from, from + 290);
+            std::printf ("      %-34s peak %+5.2f dB   2 ms level %+5.2f dB   old sound's ending: excess %+6.1f dB\n", what, pk, lv, ex);
+            csv << "C overlap," << o.name << ",CLEAN," << what << "," << ex << ",," << pk << "," << lv << ",\n";
+        };
+        {
+            std::vector<float> oldPart ((size_t) 16000); for (int i = 0; i < 16000; ++i) oldPart[(size_t) i] = today[(size_t) i] - newAlone[(size_t) i];
+            report ("today (cut)", today, oldPart, ev - 2);
+        }
+        for (double ms : { 0.5, 1.0 })
+        {
+            const auto with = render (clean, c, { ms, true }, true, 256, 16000);
+            std::vector<float> oldPart ((size_t) 16000); for (int i = 0; i < 16000; ++i) oldPart[(size_t) i] = with[(size_t) i] - newAlone[(size_t) i];
+            report ((juce::String (ms, 1) + " ms tail after the cut (player)").toRawUTF8(), with, oldPart, ev - 2);
+        }
+        for (double ms : { 0.5, 1.0, 2.0 })
+        {
+            const int n = (int) std::lround (kOut * ms / 1000.0);
+            std::vector<float> oldPart ((size_t) 16000), out ((size_t) 16000);
+            for (int i = 0; i < 16000; ++i)
+            {
+                const double g = i < ev - n ? 1.0 : i >= ev ? 0.0 : 0.5 + 0.5 * std::cos (kPi * (double) (i - (ev - n)) / n);
+                oldPart[(size_t) i] = (float) (oldAlone[(size_t) i] * g); out[(size_t) i] = newAlone[(size_t) i] + oldPart[(size_t) i];
+            }
+            report ((juce::String (ms, 1) + " ms pre-roll (simulated)").toRawUTF8(), out, oldPart, ev - n - 2);
+        }
+    }
+    if (dir != juce::File()) { dir.createDirectory(); dir.getChildFile ("ends_and_overlap.csv").replaceWithText (csv); }
     return 0;
 }
 
 int main (int argc, char** argv)
 {
+    if (argc > 1 && juce::String (argv[1]) == "ends") return endsEvaluation (argc > 2 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]) : juce::File());
     if (argc > 1 && juce::String (argv[1]) == "half") return halfMsEvaluation (argc > 2 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]) : juce::File());
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File dir = argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : juce::File();
