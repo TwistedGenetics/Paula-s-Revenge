@@ -202,6 +202,17 @@ void OutputMeter::paint (juce::Graphics& g)
         auto row = getLocalBounds().toFloat();
         const float half = (row.getWidth() - t.s (30)) / 2;
         const auto col = meters::vuChoice() == meters::count() - 1 ? t.accent : meters::vu (0);
+        if (stacked)
+        {
+            const float rowH = row.getHeight() / 2;
+            for (auto [v, hold, name] : { std::tuple<float, float, const char*> { l, holdL, "L" }, { r, holdR, "R" } })
+            {
+                auto line = row.removeFromTop (rowH);
+                modern::paint::text (g, name, line.removeFromLeft (t.s (22)), t.label (t.polar() ? 18 : 14.5f), t.fieldLabel, juce::Justification::centredLeft);
+                modern::paint::meter (g, line.withSizeKeepingCentre (line.getWidth(), std::min (t.s (12), rowH - t.s (5))), t, toFrac (v), toFrac (hold), col);
+            }
+            return;
+        }
         int i = 0;
         for (auto [v, hold, name] : { std::tuple<float, float, const char*> { l, holdL, "L" }, { r, holdR, "R" } })
         {

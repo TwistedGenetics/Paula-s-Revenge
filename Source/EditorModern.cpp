@@ -39,13 +39,20 @@ void PaulaEditor::initModern()
             &menuBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &fileMoreBtn, &viewMoreBtn, &trkBox })
         c->getProperties().set ("prvModern", true);
     for (auto* b : { &followBtn, &viewBtn, &panelsBtn, &skinBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &grooveBtn, &radioBtn, &liveBtn })
-        b->getProperties().set ("prvTab", true);
+{ b->getProperties().set ("prvTab", true); b->getProperties().set ("prvRect", true); }   // (prvRect: straight sides under POLAR, revision 2)
     loopBtn.getProperties().set ("prvKind", (int) md::KeyKind::Secondary);
     helpBtn.getProperties().set ("prvShort", "?");
     zoomOut.getProperties().set ("prvShort", juce::String::fromUTF8 ("A\xe2\x88\x92"));
     for (auto* b : { &fileMoreBtn, &viewMoreBtn }) b->getProperties().set ("prvShort", juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
 
-    menuBtn.onClick = [this] { showPalette(); };
+    menuBtn.onClick = [this] { if (polarR2) showAppMenu(); else showPalette(); };   // (POLAR revision 2: the grouped menu; Cmd+K is the list as before)
+    audioBtn.getProperties().set ("prvModern", true);
+    audioBtn.getProperties().set ("prvDropdown", true);
+    audioBtn.setWantsKeyboardFocus (false);
+    audioBtn.setMouseClickGrabsKeyboardFocus (false);
+    audioBtn.onClick = [this] { showAudioModelMenu(); };
+    addChildComponent (audioBtn);
+    addChildComponent (masterDial);
     saveModBtn.onClick = [this] { exportMod(); };
     renderWavBtn.onClick = [this] { exportWav(); };
     exportSamplesBtn.onClick = [this] { exportSamples(); };
@@ -125,6 +132,8 @@ void PaulaEditor::layoutModernChrome (juce::Rectangle<int>& main)
     const float scale = modernScaleFor (getWidth(), getHeight(), st.uiZoom);
     md::setLive (prv::ui::Theme::skin.ledTitles ? md::Look::Mutator : md::Look::Polar, scale);
     const auto& t = md::live();
+    if (t.polar() && polarR2Enabled) { layoutPolarR2 (main); return; }
+    leavePolarR2();
     auto S = [&] (float v) { return v * scale; };
     const float M = S (8), gap = S (7);
 
@@ -220,6 +229,20 @@ void PaulaEditor::layoutModernChrome (juce::Rectangle<int>& main)
     for (auto* c : std::initializer_list<juce::Component*> { &posLabel, &ledLabel, &volBox }) c->setVisible (false);
     setModernKeysBuffered (true);
     main = juce::Rectangle<float> (M, mainTop, W - 2 * M, mainBottom - mainTop).toNearestInt();
+}
+
+void PaulaEditor::leavePolarR2()
+{
+    if (! polarR2) return;
+    polarR2 = false;
+    for (auto* b : { &tempoBox, &speedBox, &octBox, &stepBox, &trkBox }) { b->noSteppers = false; b->resized(); }
+    outMeter.stacked = false;
+    bankBar.inlineRow = false;
+    bankBar.getProperties().remove ("prvModern");
+    statusLabel.modernLines = 1;
+    masterDial.setVisible (false);
+    audioBtn.setVisible (false);
+    for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &zoomOut, &zoomIn }) b->setVisible (true);
 }
 
 void PaulaEditor::setModernKeysBuffered (bool on)
@@ -339,8 +362,15 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
         if (proc.history.isDirty())
             md::paint::led (g, { mr.songBox.getCentreX() - S (9) + sw * 0.5f + S (6), mr.songBox.getCentreY() }, S (9), t, true, t.amber, 0.5f);
     }
+    if (polarR2)
+    {
+        // MASTER: its name and value either side of the dial; AUTOSAVE OFF left of the song (the status is on its right)
+        md::paint::text (g, "MASTER", mr.masterText, t.label (22), t.fieldLabel, juce::Justification::centredRight);
+        md::paint::text (g, juce::String (masterPercent()) + "%", mr.masterVal.withTrimmedLeft (S (6)), t.mono (20), t.text, juce::Justification::centredLeft);
+        if (! autosaveOn()) md::paint::text (g, "AUTOSAVE OFF", mr.autosaveNote, t.label (20), t.amber, juce::Justification::centredRight);
+    }
     // (PF-019) AUTOSAVE OFF, said beside the CPU read-out for as long as it is off
-    if (! autosaveOn())
+    else if (! autosaveOn())
         md::paint::text (g, "AUTOSAVE OFF", juce::Rectangle<float> (mr.songBox.getRight() + S (16), mr.cpu.getY(), mr.cpu.getX() - mr.songBox.getRight() - S (28), mr.cpu.getHeight()),
                          t.polar() ? t.label (21) : t.label (16), t.amber, juce::Justification::centredRight);
     // CPU (D2)
@@ -351,6 +381,7 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
                          juce::Justification::centredRight);
     }
     // SEP / VOL: names and values
+    if (! polarR2)
     {
         const auto lf = t.label (t.polar() ? 23 : 16.5f);
         md::paint::text (g, "SEP", mr.sepText, lf, t.fieldLabel, juce::Justification::centredLeft);
@@ -403,6 +434,14 @@ void PaulaEditor::tickModern()
         songShown = song;
         if (resize) resized();
         repaint (mr.title.toNearestInt());
+    }
+    if (polarR2)
+    {
+        // AUDIO shows the model in use
+        PixButton* keys[] = { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn };
+        juce::String now = "A500";
+        for (auto* k : keys) if (k->getToggleState()) now = k->getButtonText();
+        if (audioBtn.getButtonText() != "AUDIO   " + now) audioBtn.setButtonText ("AUDIO   " + now);
     }
     // TRK follows the cursor; its range the song's tracks
     trkBox.setRange (1, proc.song.numTracks);

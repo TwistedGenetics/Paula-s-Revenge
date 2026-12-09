@@ -1,0 +1,81 @@
+  PASS  (window up) (skin 21)
+  PASS  tooltips off (skin 0)
+  PASS  tooltips on (skin 21)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 21)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 21)
+  PASS  tooltips on (skin 22)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 22)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 22)
+  PASS  tooltips on (skin 23)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 23)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 23)
+  PASS  tooltips on (skin 24)
+  PASS  sample editor: 73 controls, 0 without a tooltip (skin 24)
+  PASS  mixer strips: 195 controls, 0 without a tooltip (skin 24)
+== POLAR Design A revision 2: one transport row with the banks in it, MASTER dial, AUDIO list, one bottom row, the grouped menu
+  PASS  POLAR uses revision 2
+  PASS  the pattern is the same height and in the same place with 8 or 16 tracks: the banks take no row (592 / 592 px)
+  PASS  (the checkpoint 3 layout comes back whole when revision 2 is off: - / + keys, model keys, A- / A+)
+  PASS  pattern height at 1440 x 940: 8 tracks 490 -> 592 px (+102), 16 tracks 457 -> 592 px (+135)
+  PASS  16 tracks, normal view: two banks (1-8, 9-16) in the transport row, between MIXER and TRK
+  PASS  ... nothing in the row overlaps or leaves the window
+  PASS  a click on 1-8 shows tracks 1-8, the cursor on the same place there
+  PASS  a click on 9-16 shows tracks 9-16
+  PASS  BIG VIEW: four banks (1-4, 5-8, 9-12, 13-16), the cursor's shown
+  PASS  BIG VIEW: a click on 5-8 shows tracks 5-8
+  PASS  12 tracks, BIG VIEW: three banks - a range the song doesn't have isn't shown
+  PASS  8 tracks, normal view: no banks (every track is on the page)
+  PASS  8 tracks, BIG VIEW: 1-4 and 5-8
+  PASS  BPM, SPD, OCT, STEP and TRK have no - / + keys
+  PASS  BPM: dragging its number up raises the tempo (120 -> 126)
+  PASS  BPM: the wheel over it raises the tempo
+  PASS  BPM keeps its range (32 to 255)
+  PASS  TRK still moves the cursor to a track (12)
+  PASS  MASTER dial and the L / R meters are in the command row; the VOL and SEP sliders are not shown
+  PASS  MASTER 140% sets the player's master gain to 1.40
+  PASS  MASTER keeps its range (0 to 200%)
+  PASS  the dial: 40 pixels up = +20%; with Shift +5% (fine) (120, 105)
+  PASS  AUDIO is shown; the six model keys are not
+  PASS  each model's own key still sets the model, and AUDIO shows it (A1200 A4000 CLEAN S950 S1000 A500)
+  PASS  stereo separation (now in the menu) still sets the player's separation
+  PASS  the fourteen approved keys are in one bottom row at 1440 x 940, none overlapping
+  PASS  GROOVE, RADIO and LIVE are in MORE (not removed)
+  PASS  the status read-out is in the title row (398 px wide, two lines)
+  PASS  ... and shows what the app says
+  PASS  the menu's six groups, in the approved order
+  PASS  every approved entry is there; Export MP3 is shown as not available; Recent Projects is a list
+  PASS  Song Notes in the menu opens the song's notes
+  PASS  CRT Effect in the menu switches it
+  PASS  a saved song is first in Recent Projects
+  PASS  choosing it there opens it (the tempo is the saved one again)
+  PASS  a file that no longer exists is not offered
+  PASS  view SCROLL: the pattern is above the bottom row (592 px)
+  PASS  view FULL: the pattern is above the bottom row (700 px)
+  PASS  view 1/2: the pattern is above the bottom row (592 px)
+  PASS  view 1/4: the pattern is above the bottom row (592 px)
+  PASS  view 1/8: the pattern is above the bottom row (592 px)
+  PASS  ARRANGER open: above the pattern; the banks stay in the transport row
+  PASS  SPECTRUM off gives its room to the pattern, on brings it back
+  PASS  1180 x 760 (asked for 1180 x 760), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is 70.5 wide at the layout's scale)
+  PASS  ... one bottom row; 14 of the fourteen keys shown, the rest in MORE
+  PASS  1280 x 800 (asked for 1280 x 800), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is 76.8889 wide at the layout's scale)
+  PASS  ... one bottom row; 14 of the fourteen keys shown, the rest in MORE
+  PASS  1100 x 940 (asked for 1100 x 940), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is 65.2222 wide at the layout's scale)
+  PASS  ... one bottom row; 13 of the fourteen keys shown, the rest in MORE
+  PASS  1920 x 1200 (asked for 1920 x 1200), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is 77.9458 wide at the layout's scale)
+  PASS  ... one bottom row; 14 of the fourteen keys shown, the rest in MORE
+  PASS  2560 x 1440 (asked for 2560 x 1440), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is 78.0764 wide at the layout's scale)
+  PASS  ... one bottom row; 14 of the fourteen keys shown, the rest in MORE
+  PASS  MUTATOR is not changed: - / + keys, model keys, the banks bar in its own row
+  PASS  ... and comes back whole after a visit to POLAR
+  PASS  WORKBENCH is not changed: - / + keys, model keys, the banks bar in its own row
+  PASS  ... and comes back whole after a visit to POLAR
+E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)
+  PASS  1440 x 940: the modern paint within 3x the retro skins' (7.3 / 6.4 ms against 3.1 / 3.1 ms)
+  PASS  3840 x 2160: the modern paint within 3x the retro skins' (33.1 / 31.9 ms against 16.1 / 22.1 ms)
+F. AUDIO THREAD SAFETY
+  PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
+  PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
+  PASS  CPU read-out: under 2 us a read on the message thread, nothing added on the audio thread
+760 / 760 PASSED
+760 / 760 PASSED

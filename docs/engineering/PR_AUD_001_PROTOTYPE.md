@@ -93,3 +93,45 @@ the undo history can bring it back. The app's real objects (samples, effects, pl
 
 Engineering's suggestion: 2 as an experiment in a native build with the owner's agreement, 3 as a proposal for the
 programme after Beta 3.1. Nothing is implemented.
+
+## 6. Checkpoint 4 (9 December 2026): try-lock rejected; the edit queue developed further, separately
+
+**Decision recorded:** the Checkpoint 3 Review rejected the try-lock architecture (scheme B) because it skips sequencer
+processing. It stays in the prototype only as the comparison it was. The edit queue (scheme C) is developed separately as
+architectural work for independent review. **Nothing is integrated into the product**; the prototype still uses nothing
+from `Source/`.
+
+Added to the prototype at this checkpoint:
+- **Whole-block edits** (a paste, a block undo). The message thread builds a 64-row block object outside any lock and hands
+  it over as one queue entry. The audio copies it in (a bounded copy) and sends the object back to be freed. Each block,
+  the audio thread adds up its rows and compares the total with the one the builder wrote: a half-applied block would not
+  add up.
+- **Undo steps that own what they restore.** A block edit's undo keeps its own copy of the rows. The history never points
+  at an object the audio thread holds.
+- **Bursts:** every 400th round, 3 000 single-row edits are made as fast as possible. That is more than the queue holds
+  (1 024) and far more than a block applies (64).
+
+Output: `evidence/beta3_1_cp4_2026-12-09/edit_queue_prototype.txt`. 20 s per scheme, 6 890 blocks each:
+
+| | A lock (today) | B try-lock (rejected) | C edit queue |
+|---|---|---|---|
+| Longest audio wait, quiet / loaded | 3.4 / **27.2 ms** | 0.02 / 0.02 ms | 0.13 / **0.02 ms** |
+| Blocks without the sequencer, loaded | 0 | **1 650** | 0 |
+| Whole-block edits heard half-applied | 0 of 628 | 0 of 650 | **0 of 809** |
+| Song equal after all edits, undo, redo | yes | yes | yes (45 421 edits) |
+| Replay of the same edits reads the same | — | — | 0 differences |
+| Read after free / audio allocations | 0 / 0 | 0 / 0 | 0 / 0 |
+| Bursts of 3 000 edits | — | — | 42 000 edits, all arrived, in order; the longest burst took **48 blocks (≈ 140 ms)** to be heard in full; the message thread waited for room 1 847 times, the audio never |
+
+What the burst result means for a real design: many small edits arrive over several blocks, so in between they are heard
+partly applied. Anything the user does as one action (a paste, a transpose of a selection, an undo of either) must travel
+as **one** object, as the block edit does here, and never as a stream of single-cell edits. The 64-a-block limit is what
+keeps the audio's work bounded (its longest wait above includes applying up to 64 edits).
+
+Still to be designed before this could be proposed for the product, for the reviewer:
+- the real song (many blocks, instruments with sample data, the mixer and plug-in state) and which parts are copied, which
+  are swapped as objects;
+- edits that change structure (track count, block length) while playing;
+- the order of the editor's reads (the editor shows its own copy; the audio plays its own; they agree once the queue has
+  drained);
+- a measurement on the owner's Mac with real-time priority.

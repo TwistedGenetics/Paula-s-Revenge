@@ -169,3 +169,87 @@ DSP-Lab is a separate repository that engineering may not change without authori
 folder are the submission. Requested: an independent check of sections 1 and 4 (in particular the subtraction method and
 the build-up figures), a view on raised cosine against linear, on 0.5 against 1 ms, and on whether the STEPPED models'
 tail is acceptable as an option or should not exist at all.
+
+## 9. Checkpoint 4 (9 December 2026): the 0.5 ms outgoing release, evaluated first
+
+The Checkpoint 3 review asked for the 0.5 ms raised-cosine release of the **outgoing** sound to be evaluated first and
+compared with 1 ms and the other lengths, preserving incoming drum transients and note timing. Still the study switch only:
+nothing in the app's sound changed.
+
+Tool: `prv_voice_replace_study half DIR`. CLEAN 16-bit, 48 kHz. The old sound is a sustained tone at 41, 55, 110, 220, 440
+or 1 000 Hz, **cut at 24 points of its cycle**, under a kick, a snare, a hi-hat, or its own retrigger: 576 renders for
+each length. Output: `evidence/beta3_1_cp4_2026-12-09/half_ms_evaluation.txt` and `.csv`; listening pairs in
+`listening_half_ms/`.
+
+### Measures, and a correction to the first run
+
+The first run of this tool used three measures that turned out to be wrong, found before anything was reported. Its output
+is kept (`half_ms_evaluation_first_run_flawed_metrics.txt`):
+- an "onset moved" check flagged 300 renders. It compared the first sample that differs from the old sound alone. A kick
+  or snare starts at zero, so with a fade the first sample equals the old sound's own value and the check moved, though
+  no sample of the incoming note had. It has been replaced by an exact test (below);
+- the click level was absolute, so at 440 Hz and 1 kHz it counted the tone's own high-frequency content during the fade
+  (longer fades looked worse). It is now the **excess** over the old sound's own edge in the same window;
+- "peak" compared against today's output after the cut, which is lower than the old sound when the incoming sound is
+  quieter (the hi-hat). It now compares against the **louder of the two sounds on their own**, and a 2 ms level is given
+  beside the sample peak.
+
+### Exact properties: hold in every one of the 4 032 renders, at every length
+
+- Identical to today, sample for sample, before the cut.
+- Identical to today (within 4e-7) once the fade is over.
+- In between, the output differs from today by **exactly the old sound times a gain that only falls, from 1 to 0**. So
+  every sample of the incoming note, and the sample it starts on, is today's: no fade-in, no timing change.
+
+### Click: the edge the ending adds, over the sound's own (dB; worst / median over the 24 phases)
+
+| Old sound | Today (cut) | 0.25 ms cos | **0.5 ms cos** | 0.5 ms lin | 1 ms cos | 2 ms cos | 3 ms cos |
+|---|---|---|---|---|---|---|---|
+| 41 Hz | +57.4 / +54.9 | +32.4 / +30.4 | **+23.7 / +21.2** | +29.7 / +27.2 | +15.0 / +12.8 | +7.0 / +5.2 | +3.3 / +2.1 |
+| 55 Hz | +51.9 / +49.5 | +26.8 / +25.2 | **+18.0 / +15.9** | +23.9 / +21.8 | +9.4 / +8.1 | +2.2 / +1.6 | −0.4 / −0.8 |
+| 110 Hz | +40.4 / +37.6 | +15.4 / +13.5 | **+6.9 / +4.8** | +12.1 / +10.0 | −0.4 / −1.6 | −4.1 / −4.7 | −4.4 / −4.9 |
+| 220 Hz | +28.0 / +25.3 | +3.6 / +2.1 | **−3.3 / −4.4** | −0.9 / −1.4 | −6.8 / −7.6 | −6.9 / −7.4 | −6.0 / −6.4 |
+| 440 Hz | +16.4 / +14.2 | −5.8 / −7.4 | **−9.4 / −10.4** | −9.0 / −10.3 | −9.5 / −10.4 | −8.0 / −8.3 | −6.6 / −7.0 |
+| 1 kHz | +2.2 / 0.0 | −13.6 / −14.2 | **−13.1 / −13.5** | −13.6 / −14.1 | −11.0 / −11.3 | −8.6 / −8.7 | −7.0 / −7.1 |
+
+Below 0 dB the ending adds no more edge than the sound already had. The lower the old sound, the longer a fade it needs: a
+fade shorter than a fraction of the old sound's cycle is still nearly a step. **0.5 ms removes the click above about 200 Hz
+and reduces it by 31–34 dB below that, but leaves a sub-bass (41–55 Hz) ending about 16–24 dB above the sound's own edge.**
+1 ms leaves 9–15 dB there; 2 ms 2–7 dB. Raised cosine beats linear by 2–6 dB at 0.5 ms at 220 Hz and below.
+
+### Incoming transients and level (worst over the six pitches)
+
+Sample peak against the louder sound alone / level over the first 2 ms:
+
+| Incoming | 0.25 ms cos | **0.5 ms cos** | 0.5 ms lin | 1 ms cos | 2 ms cos | 3 ms cos |
+|---|---|---|---|---|---|---|
+| Kick | 0.00 / +0.34 dB | **0.00 / +0.77** | 0.00 / +0.75 | +0.71 / +1.78 | +3.19 / +3.62 | +4.18 / +4.76 |
+| Snare | 0.00 / +0.61 | **0.00 / +1.18** | 0.00 / +1.15 | +2.89 / +3.00 | +4.65 / +4.92 | +5.05 / +5.51 |
+| Hi-hat | +5.45 / +0.92 | **+5.45 / +1.86** | +5.45 / +1.73 | +5.45 / +3.24 | +5.45 / +4.96 | +5.45 / +5.85 |
+| Same note, in phase | +5.62 / +1.95 | **+5.62 / +3.31** | +5.62 / +3.21 | +5.62 / +5.10 | +5.62 / +6.85 | +5.62 / +7.62 |
+
+- **Kick and snare transients are untouched at 0.5 ms**: their peak is not raised at all (0.00 dB), and the level over the
+  first 2 ms rises by under 1.2 dB. At 1 ms the snare's peak rises by 2.9 dB.
+- A hi-hat, or the same note retriggered in phase, peaks in its first samples, where any fade still carries the old sound
+  at almost full level: +5.5 dB of sample peak at **every** length, 0.25 ms included. That is the cost of not cutting, not
+  of the length chosen. What the length changes is how long the overlap lasts: +1.9 / +3.3 dB over 2 ms at 0.5 ms,
+  against +3.2 / +5.1 dB at 1 ms.
+- Retrigger limitation: old and new are the same sample, so their relative phase at the cut is set by the pitch and the
+  note's length (240 ms), not by the 24-phase sweep. 1 kHz lands exactly in phase (the worst case) and 41 Hz nearly so;
+  other relations are covered by the other pitches, not swept.
+
+### What this says about 0.5 ms against 1 ms
+
+- **0.5 ms raised cosine** is the length that keeps kick and snare peaks exactly as they are and adds the least overlap,
+  and it removes the click wherever the old sound is above about 200 Hz. It leaves an audible edge, reduced by about
+  34 dB, when a sub-bass is cut.
+- **1 ms** removes more of the sub-bass edge (a further 9 dB) at the cost of +0.7 dB on a kick's peak, +2.9 dB on a
+  snare's, and longer overlap.
+- Nothing here measures what is heard. Whether the sub-bass edge left at 0.5 ms is audible in a jungle mix (Reese and sub
+  basses cut by drums on the same track) is exactly what the owner's listening and DSP-Lab are for. A possibility for
+  DSP-Lab to consider, not built: a length that follows the old sound's pitch (0.5 ms above about 200 Hz, up to 2 ms for a
+  sub), which the player knows at the moment of the cut.
+
+Still not done: real drums, breaks and basses (none here may be used); an Ableton Simpler comparison; the owner's
+listening; DSP-Lab's review. The keyboard-audition and browser-audition paths are as section 5 describes (the browser path
+has no fade at all and needs its own design).

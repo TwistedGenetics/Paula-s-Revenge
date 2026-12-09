@@ -144,6 +144,13 @@ juce::Rectangle<float> TrackBankBar::bankRect (int i) const
 {
     const bool mod = modern::appliesTo (*this);
     const float px = Theme::px;
+    if (inlineRow)
+    {
+        const int n = std::max (1, banks());
+        const float gap = modern::live().s (6);
+        const float w = ((float) getWidth() - gap * (float) (n - 1)) / (float) n;
+        return { (float) i * (w + gap), 0.0f, w, (float) getHeight() };
+    }
     const float labelW = mod ? modern::live().s (96) : PixelFont::textWidth ("TRACKS ", px) + px * 2;
     const float w = mod ? modern::live().s (132) : PixelFont::textWidth ("00-00", px) + px * 6;
     const float gap = mod ? modern::live().s (8) : px * 2;
@@ -157,6 +164,22 @@ void TrackBankBar::paint (juce::Graphics& g)
     if (modern::appliesTo (*this))
     {
         const auto& t = modern::live();
+        if (inlineRow)
+        {
+            // the banks as keys of the transport row: the one shown lit in the skin's hot colour, the others as keys at rest
+            for (int i = 0; i < banks(); ++i)
+            {
+                const auto r = bankRect (i).reduced (t.s (1));
+                const float th = juce::jlimit (16.0f, 20.0f, r.getWidth() / t.scale * 0.25f);
+                if (i == cur)
+                {
+                    g.setColour (t.hot); g.fillRoundedRectangle (r, t.s (t.keyRadius));
+                    modern::paint::text (g, name (i), r, t.label (th), juce::Colours::white, juce::Justification::centred);
+                }
+                else modern::paint::key (g, r, t, name (i), false, modern::KeyKind::Normal, {}, th);
+            }
+            return;
+        }
         modern::paint::text (g, "TRACKS", juce::Rectangle<float> (t.s (10), 0, t.s (86), (float) getHeight()), t.polar() ? t.label (19) : t.label (15), t.muted, juce::Justification::centredLeft);
         for (int i = 0; i < banks(); ++i)
         {

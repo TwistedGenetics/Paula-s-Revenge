@@ -1334,6 +1334,7 @@ void PaulaEditor::resized()
     else
     {
     // (the modern layout's own keys away; what it may have put into MORE back)
+    leavePolarR2();
     for (auto* c : std::initializer_list<juce::Component*> { &menuBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &fileMoreBtn, &viewMoreBtn, &trkBox, &sepSlider, &volSlider })
         c->setVisible (false);
     for (auto* b : { &newBtn, &loadBtn, &saveBtn, &saveAsBtn, &undoBtn, &redoBtn, &fullVelBtn, &noteOffsBtn, &captureBtn, &followBtn, &viewBtn, &panelsBtn,
@@ -1550,8 +1551,11 @@ void PaulaEditor::resized()
     }
     // (Beta 3.1) the track banks, when the song has more tracks than a page
     if (notes.isOpen()) if (auto* page = pageComponent()) notes.setBounds (page->getBounds());
-    bankBar.setVisible (st.view == View::Pattern && bankBar.wanted());
-    if (bankBar.isVisible()) bankBar.setBounds (main.removeFromTop (bankBar.preferredHeight()));
+    if (! polarR2)   // (POLAR revision 2: the banks are keys in the transport row - no row here)
+    {
+        bankBar.setVisible (st.view == View::Pattern && bankBar.wanted());
+        if (bankBar.isVisible()) bankBar.setBounds (main.removeFromTop (bankBar.preferredHeight()));
+    }
     pattern.setBounds (main);
     // (PF-004, checkpoint 3 response) VIEW FULL: when the whole block doesn't fit the rows at a size that can be read, the
     // pattern takes the spectrum's room too (the spectrum comes back with any other view, or a taller window)
@@ -2265,6 +2269,7 @@ bool PaulaEditor::loadSongFrom (const juce::File& file)
     st2.currentFile = prv::fileToBindAfterOpen (file, proc.song);
     knownFileTime = file.getLastModificationTime();
     prv::Diagnostics::get().log ("LOADED " + file.getFullPathName() + " (" + juce::String (file.getSize() / 1048576.0, 1) + " MB)");
+    rememberRecent (file);   // (Recent Projects)
     setStatus ("LOADED " + file.getFileName() + (notes.isEmpty() ? juce::String() : "  -  " + notes.joinIntoString ("  ")));
     refreshAll();
     repaint();
@@ -2462,6 +2467,7 @@ void PaulaEditor::saveFinished (bool ok, const juce::File& file, uint64_t change
     knownFileTime = file.getLastModificationTime();
     prv::rememberFolder (st.lastFolder, "songFolder", file.getParentDirectory());
     proc.history.markSavedAt (changeId);
+    rememberRecent (file);   // (Recent Projects)
     if (proc.song.name != songNameFor (file).toStdString()) proc.withLock ([&] { proc.song.name = songNameFor (file).toStdString(); });
     const auto shared = sharedSongsFolder();
     setStatus ("SAVED " + file.getFileName() + (shared != juce::File() && file.isAChildOf (shared) ? " IN THE SHARED FOLDER" : " IN " + file.getParentDirectory().getFullPathName()) + newerFormatNote);

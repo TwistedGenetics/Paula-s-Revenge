@@ -198,6 +198,8 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     bool allowTyping = true;   // double-click the number to type one in
     float modernLabelW = -1;   // (UI-2) the modern layout's label width (-1: measured)
+    bool steppersShown() const { return minus.isVisible() && plus.isVisible(); }   // (tests)
+    bool noSteppers = false;   // (POLAR Design A R2) no - / + keys: the number is dragged, wheeled or typed (double-click)
 
     int preferredWidth (float px) const;
 
@@ -379,6 +381,7 @@ public:
     void paint (juce::Graphics& g) override;
     float textScale = 1.0f;
     juce::Colour colour { juce::Colours::transparentBlack };   // (none: the page's text colour)
+    int modernLines = 1;       // (POLAR Design A R2) the status read-out in the title row: up to this many lines
 private:
     juce::String text;
     bool centre;

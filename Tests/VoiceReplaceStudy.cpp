@@ -32,11 +32,17 @@ std::vector<int16_t> sig (const juce::String& name)
 {
     std::vector<int16_t> d;
     juce::Random rnd (7);
-    const int n = name == "kick" ? 6000 : name == "snare" ? 5000 : 24000;
+    const int n = name == "kick" ? 6000 : name == "snare" ? 5000 : name == "hat" ? 2500 : 24000;
     for (int i = 0; i < n; ++i)
     {
         double v = 0;
-        if (name == "sine")       v = 0.8 * std::sin (2 * kPi * i / 80.0);                       // ~104 Hz at C-3
+        if (name.startsWith ("tone/"))   // tone/<Hz at C-3>/<phase, 0..1>: a sustained tone that is at a chosen point of its cycle when it is cut
+        {
+            const auto t = juce::StringArray::fromTokens (name, "/", "");
+            v = 0.8 * std::sin (2 * kPi * ((double) i * t[1].getDoubleValue() / 8287.0 + t[2].getDoubleValue()));
+        }
+        else if (name == "hat")   v = (rnd.nextFloat() * 2.0f - 1.0f) * 0.7 * std::exp (-i / 350.0) * ((i & 1) ? 1.0 : -1.0);   // (bright: alternating sign pushes the noise up)
+        else if (name == "sine")  v = 0.8 * std::sin (2 * kPi * i / 80.0);                       // ~104 Hz at C-3
         else if (name == "bass")  v = 0.85 * std::sin (2 * kPi * i / 300.0);                     // ~28 Hz at C-3: a sub, slow to cross zero
         else if (name == "kick")  { const double t = i / 16574.0, tau = 0.012; v = 0.95 * std::sin (2 * kPi * (50.0 * t + 170.0 * tau * (1.0 - std::exp (-t / tau)))) * std::exp (-t / 0.09); }   // (220 Hz falling to 50, from zero)
         else if (name == "snare") v = (0.6 * (rnd.nextFloat() * 2.0f - 1.0f) + 0.4 * std::sin (2 * kPi * i / 45.0)) * std::exp (-i / 1200.0) * std::min (1.0, i / 8.0);
@@ -78,7 +84,7 @@ std::vector<float> render (const Model& m, const Case& c, Run run, bool withNew,
     auto set = [&] (int i, const char* what)
     {
         auto& in = s.instruments[(size_t) i];
-        in.data = sig (what); in.loopStart = 0; in.loopLength = juce::String (what) == "bass" || juce::String (what) == "sine" ? (int) in.data.size() : 0; in.volume = 64;
+        in.data = sig (what); in.loopStart = 0; in.loopLength = juce::String (what) == "bass" || juce::String (what) == "sine" || juce::String (what).startsWith ("tone/") ? (int) in.data.size() : 0; in.volume = 64;
         in.volEnv.on = c.envOn; in.volEnv.attack = 0.0f; in.volEnv.decay = 0.0f; in.volEnv.sustain = 1.0f; in.volEnv.release = 0.05f;
     };
     set (0, c.oldSig);
@@ -139,8 +145,130 @@ void writeWav (const juce::File& f, const std::vector<float>& v)
 }
 } // namespace
 
+// ---- "half": the evaluation DSP-Lab was asked to prioritise - a 0.5 ms raised-cosine release of the OUTGOING sound,
+// against 1 ms and the other lengths, with the old sound cut at 24 points of its cycle (so the figures are not those of
+// one lucky or unlucky phase), at six pitches, under a kick, a snare, a hi-hat and its own retrigger. For each: the click
+// the cut adds, the largest step, the peak against today's, and three things that must hold exactly - the output is
+// identical to today's before the event; identical again once the fade is over; and what is added in between is never
+// larger than the old sound's own continuation (so nothing of the incoming note is touched and no level is invented).
+static int halfMsEvaluation (const juce::File& dir)
+{
+    const Model clean = kModels[0];
+    const double freqs[] = { 41.0, 55.0, 110.0, 220.0, 440.0, 1000.0 };
+    const char* incoming[] = { "kick", "snare", "hat", "" /* its own retrigger */ };
+    const Run runs[] = { { 0.25, true }, { 0.5, true }, { 0.5, false }, { 1.0, true }, { 1.0, false }, { 2.0, true }, { 3.0, true } };
+    const int phases = 24, len = 16000;
+    juce::String csv = "old Hz,incoming,ms,shape,worst click excess dB,median click excess dB,today worst click excess dB,worst step x,today worst step x,worst peak build dB,worst 2 ms level dB,identical before,identical after fade,incoming untouched (old x falling gain)\n";
+    std::printf ("0.5 ms OUTGOING RELEASE - EVALUATION (CLEAN 16-bit, 48 kHz). %d cut phases x %d pitches x %d incoming sounds.\n", phases, (int) std::size (freqs), (int) std::size (incoming));
+    std::printf ("click excess: the old sound's ending, second-difference energy over 6 ms from the cut, MINUS the same measure of the old sound simply\n");
+    std::printf ("  carrying on (dB; > 0 = the ending adds edge the sound itself does not have; worst and median over the 24 phases). step: largest step at the cut / the sound's own.\n");
+    std::printf ("peak build: the output's sample peak in the 10 ms from the cut against the LOUDER of the two sounds on their own (old in the 10 ms before, incoming after).\n");
+    std::printf ("2 ms level: the same comparison as RMS over the first 2 ms (what is heard as a change of level, not a few samples).\n");
+    std::printf ("exact: identical to today before the cut and after the fade, and in between differs from today by exactly the old sound x a gain that only falls, 1 to 0\n");
+    std::printf ("  (so every sample of the incoming note, and its timing, is as today).\n\n");
+    struct Tot { double worstClick = -400, sumMedian = 0, worstPeak = -400, worstLevel = -400, worstStep = 0; int n = 0, exactFails = 0; };
+    std::vector<Tot> tot (std::size (runs)); Tot today;
+    for (const char* inc : incoming)
+    {
+        std::printf ("=== incoming: %s\n", juce::String (inc).isEmpty() ? "the same note again (retrigger)" : inc);
+        std::printf ("  %-8s %-18s %13s %12s %10s %11s %10s   %s\n", "old Hz", "release", "click excess", "median", "worst step", "peak build", "2 ms level", "exact");
+        for (double hz : freqs)
+        {
+            std::vector<double> todayClicks; double todayStep = 0;
+            std::vector<std::vector<double>> clicks (std::size (runs));
+            std::vector<double> steps (std::size (runs), 0.0), peaks (std::size (runs), -400.0), levels (std::size (runs), -400.0);
+            std::vector<int> fails (std::size (runs), 0);
+            for (int ph = 0; ph < phases; ++ph)
+            {
+                const juce::String oldName = "tone/" + juce::String (hz) + "/" + juce::String ((double) ph / phases, 4);
+                const std::string oldS = oldName.toStdString();
+                const bool retrig = juce::String (inc).isEmpty();
+                Case c { "eval", oldS.c_str(), retrig ? oldS.c_str() : inc, false, 2 };
+                const auto oldAlone = render (clean, c, {}, false, 256, len);
+                const auto base = render (clean, c, {}, true, 256, len);
+                int ev = -1; for (int i = 0; i < len; ++i) if (base[(size_t) i] != oldAlone[(size_t) i]) { ev = i; break; }
+                if (ev < 0) continue;
+                const float running = std::max (1e-6f, maxStep (oldAlone, ev - 2000, ev - 4));
+                const int w0 = ev - 2, ms1 = 48;
+                // (what the cut itself adds: today's output less the incoming note alone. The incoming note alone = today's less the old note up to the cut)
+                std::vector<float> cutOnly ((size_t) len);
+                {
+                    const auto newAlone = render (clean, c, {}, true, 256, len, nullptr, false, false);
+                    for (int i = 0; i < len; ++i) cutOnly[(size_t) i] = base[(size_t) i] - newAlone[(size_t) i];
+                    const double own = clickDb (oldAlone, w0, ev + 6 * ms1);   // (the old sound carrying on: its own edge in the same window)
+                    todayClicks.push_back (clickDb (cutOnly, w0, ev + 6 * ms1) - own);
+                    const float louder = std::max (peak (oldAlone, ev - 480, ev), peak (newAlone, ev, ev + 480));
+                    const double louderRms = std::max (rms (oldAlone, ev - 96, ev), rms (newAlone, ev, ev + 96));   // (2 ms: what is heard as level, not a few samples)
+                    todayStep = std::max (todayStep, (double) (maxStep (cutOnly, w0, ev + 4) / running));
+                    for (size_t k = 0; k < std::size (runs); ++k)
+                    {
+                        const auto with = render (clean, c, runs[k], true, 256, len);
+                        std::vector<float> oldEnd ((size_t) len);
+                        for (int i = 0; i < len; ++i) oldEnd[(size_t) i] = with[(size_t) i] - newAlone[(size_t) i];
+                        clicks[k].push_back (clickDb (oldEnd, w0, ev + 6 * ms1) - own);
+                        steps[k] = std::max (steps[k], (double) (maxStep (oldEnd, w0, ev + (int) (runs[k].ms * 48.0) + 4) / running));
+                        peaks[k] = std::max (peaks[k], 20.0 * std::log10 (std::max (1e-9f, peak (with, ev, ev + 480)) / std::max (1e-9f, louder)));
+                        levels[k] = std::max (levels[k], 20.0 * std::log10 (std::max (1e-12, rms (with, ev, ev + 96)) / std::max (1e-12, louderRms)));
+                        const int fadeEnd = ev + (int) std::ceil (runs[k].ms * 48.0) + 2;
+                        bool before = true, after = true, gainOk = true;
+                        for (int i = 0; i < ev; ++i) before = before && with[(size_t) i] == base[(size_t) i];
+                        for (int i = fadeEnd; i < len; ++i) after = after && std::abs (with[(size_t) i] - base[(size_t) i]) <= 4e-7f;
+                        // between: (with - today) / old must be a gain in [0, 1] that never rises (checked where the old sound is not near zero)
+                        float lastGain = 1.0f;
+                        for (int i = ev; i < fadeEnd; ++i)
+                        {
+                            const float o = oldAlone[(size_t) i], d = with[(size_t) i] - base[(size_t) i];
+                            if (std::abs (o) < 1e-3f) { gainOk = gainOk && std::abs (d) <= 1e-3f; continue; }
+                            const float gn = d / o;
+                            gainOk = gainOk && gn >= -2e-4f && gn <= 1.0f + 2e-4f && gn <= lastGain + 2e-4f;
+                            lastGain = std::min (lastGain, gn);
+                        }
+                        if (! (before && after && gainOk)) ++fails[k];
+                    }
+                }
+            }
+            auto worst = [] (const std::vector<double>& v) { double m = -400; for (double x : v) m = std::max (m, x); return m; };
+            auto median = [] (std::vector<double> v) { if (v.empty()) return -400.0; std::sort (v.begin(), v.end()); return v[v.size() / 2]; };
+            std::printf ("  %-8.0f %-18s %+10.1f dB %+9.1f dB %9.1fx %10s\n", hz, "today (cut)", worst (todayClicks), median (todayClicks), todayStep, "");
+            today.worstClick = std::max (today.worstClick, worst (todayClicks)); today.sumMedian += median (todayClicks); today.worstStep = std::max (today.worstStep, todayStep); ++today.n;
+            for (size_t k = 0; k < std::size (runs); ++k)
+            {
+                const juce::String nm = juce::String (runs[k].ms, 2) + " ms " + (runs[k].cos ? "cosine" : "linear");
+                std::printf ("  %-8s %-18s %+10.1f dB %+9.1f dB %9.2fx %+8.2f dB %+7.2f dB   %s\n", "", nm.toRawUTF8(), worst (clicks[k]), median (clicks[k]), steps[k], peaks[k], levels[k],
+                             fails[k] == 0 ? "holds, 24 of 24" : ("FAILS in " + juce::String (fails[k])).toRawUTF8());
+                csv << hz << "," << (juce::String (inc).isEmpty() ? "retrigger" : inc) << "," << runs[k].ms << "," << (runs[k].cos ? "cosine" : "linear") << "," << worst (clicks[k]) << "," << median (clicks[k]) << ","
+                    << worst (todayClicks) << "," << steps[k] << "," << todayStep << "," << peaks[k] << "," << levels[k] << "," << (fails[k] == 0 ? "yes" : "NO") << "," << (fails[k] == 0 ? "yes" : "NO") << "," << (fails[k] == 0 ? "yes" : "NO") << "\n";
+                auto& T = tot[k]; T.worstClick = std::max (T.worstClick, worst (clicks[k])); T.sumMedian += median (clicks[k]); T.worstPeak = std::max (T.worstPeak, peaks[k]); T.worstLevel = std::max (T.worstLevel, levels[k]); T.worstStep = std::max (T.worstStep, steps[k]); ++T.n; T.exactFails += fails[k];
+            }
+        }
+    }
+    std::printf ("\n=== SUMMARY over every pitch, incoming sound and cut phase (%d renders a length)\n", today.n * phases);
+    std::printf ("  %-18s %13s %15s %10s %13s %13s   %s\n", "release", "worst excess", "mean of medians", "worst step", "sample peak", "2 ms level", "exact properties");
+    std::printf ("  %-18s %+10.1f dB %+12.1f dB %9.1fx\n", "today (cut)", today.worstClick, today.sumMedian / std::max (1, today.n), today.worstStep);
+    for (size_t k = 0; k < std::size (runs); ++k)
+    {
+        const juce::String nm = juce::String (runs[k].ms, 2) + " ms " + (runs[k].cos ? "cosine" : "linear");
+        std::printf ("  %-18s %+10.1f dB %+12.1f dB %9.2fx %+10.2f dB %+10.2f dB   %s\n", nm.toRawUTF8(), tot[k].worstClick, tot[k].sumMedian / std::max (1, tot[k].n), tot[k].worstStep, tot[k].worstPeak, tot[k].worstLevel,
+                     tot[k].exactFails == 0 ? "hold in every render" : ("FAIL in " + juce::String (tot[k].exactFails)).toRawUTF8());
+    }
+    if (dir != juce::File())
+    {
+        dir.createDirectory();
+        dir.getChildFile ("half_ms_evaluation.csv").replaceWithText (csv);
+        // listening: a 110 Hz tone cut at its crest under each drum - today, 0.5 ms, 1 ms
+        for (const char* inc : { "kick", "snare", "hat" })
+            for (double ms : { 0.0, 0.5, 1.0 })
+            {
+                Case c { "eval", "tone/110/0.25", inc, false, 2 };
+                writeWav (dir.getChildFile (juce::String (inc) + "_over_110Hz_at_crest_" + (ms == 0.0 ? juce::String ("today") : juce::String (ms, 1).replace (".", "p") + "ms_cosine") + ".wav"), render (clean, c, { ms, true }, true, 256, 24000));
+            }
+    }
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
+    if (argc > 1 && juce::String (argv[1]) == "half") return halfMsEvaluation (argc > 2 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]) : juce::File());
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File dir = argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : juce::File();
     if (dir != juce::File()) dir.createDirectory();

@@ -52,6 +52,7 @@ public:
     void tick();
     void mouseDown (const juce::MouseEvent&) override;
     std::function<void()> onColourMenu;        // right-click: the meters' colour
+    bool stacked = false;                      // (POLAR Design A R2) L over R, compact, beside MASTER (same levels, same scale, same peak hold)
     void paint (juce::Graphics&) override;
 private:
     PaulaProcessor& proc;

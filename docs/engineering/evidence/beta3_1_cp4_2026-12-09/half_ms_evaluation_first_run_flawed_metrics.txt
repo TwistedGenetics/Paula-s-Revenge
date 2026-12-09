@@ -1,0 +1,215 @@
+0.5 ms OUTGOING RELEASE - EVALUATION (CLEAN 16-bit, 48 kHz). 24 cut phases x 6 pitches x 4 incoming sounds.
+click: second-difference energy at the cut, dB re full scale (worst and median over the phases); step: largest sample step at the cut over the old sound's own;
+peak: the output's peak in the 10 ms after the cut against today's (worst phase); exact: identical before / identical after the fade / never more than the old sound.
+
+=== incoming: kick
+  old Hz   release             worst click       median worst step       peak   exact
+  41       today (cut)            -30.4 dB     -32.8 dB      93.0x           
+           0.25 ms cosine         -55.3 dB     -57.3 dB     12.02x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -64.0 dB     -66.5 dB      6.07x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.0 dB     -60.5 dB      3.98x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -72.7 dB     -74.9 dB      3.07x    +0.71 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -64.2 dB     -66.4 dB      2.16x    +0.61 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -80.7 dB     -82.4 dB      1.62x    +3.19 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -84.4 dB     -85.6 dB      1.17x    +4.18 dB   holds, 24 of 24  ONSET MOVED
+  55       today (cut)            -30.4 dB     -32.4 dB      68.8x           
+           0.25 ms cosine         -55.3 dB     -58.0 dB      8.97x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -64.0 dB     -66.4 dB      4.55x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.1 dB     -60.5 dB      3.04x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -72.4 dB     -74.6 dB      2.33x    +0.67 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -64.4 dB     -66.7 dB      1.74x    +0.61 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -79.6 dB     -81.1 dB      1.27x    +3.18 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -82.4 dB     -83.3 dB      1.01x    +4.18 dB   holds, 24 of 24  ONSET MOVED
+  110      today (cut)            -30.3 dB     -33.2 dB      34.7x           
+           0.25 ms cosine         -55.2 dB     -57.5 dB      4.52x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -63.5 dB     -65.3 dB      2.31x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.4 dB     -60.1 dB      1.73x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -70.7 dB     -71.7 dB      1.27x    +0.71 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -65.7 dB     -66.5 dB      1.21x    +0.61 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -74.3 dB     -75.1 dB      1.00x    +3.18 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -74.6 dB     -75.5 dB      1.00x    +4.18 dB   holds, 24 of 24  ONSET MOVED
+  220      today (cut)            -30.3 dB     -33.1 dB      17.4x           
+           0.25 ms cosine         -54.7 dB     -56.4 dB      2.30x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -61.7 dB     -62.8 dB      1.28x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -59.3 dB     -60.1 dB      1.20x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -65.2 dB     -66.1 dB      1.00x    +0.70 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -62.9 dB     -64.5 dB      1.04x    +0.62 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -65.3 dB     -66.1 dB      1.00x    +3.18 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -64.4 dB     -65.0 dB      1.00x    +4.18 dB   holds, 24 of 24  ONSET MOVED
+  440      today (cut)            -30.4 dB     -32.9 dB       8.7x           
+           0.25 ms cosine         -52.8 dB     -54.1 dB      1.27x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -56.5 dB     -57.1 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -55.9 dB     -56.8 dB      1.02x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -56.5 dB     -56.9 dB      1.00x    +0.68 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -57.2 dB     -57.4 dB      1.00x    +0.60 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -54.7 dB     -55.0 dB      1.00x    +3.16 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -53.1 dB     -53.4 dB      1.00x    +4.17 dB   holds, 24 of 24  ONSET MOVED
+  1000     today (cut)            -30.4 dB     -32.6 dB       3.8x           
+           0.25 ms cosine         -46.2 dB     -46.9 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -45.7 dB     -46.2 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -46.2 dB     -46.7 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -43.6 dB     -43.9 dB      1.00x    +0.69 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -44.2 dB     -44.5 dB      1.00x    +0.54 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -41.2 dB     -41.4 dB      1.00x    +3.13 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -39.6 dB     -39.7 dB      1.00x    +4.16 dB   holds, 24 of 24  ONSET MOVED
+=== incoming: snare
+  old Hz   release             worst click       median worst step       peak   exact
+  41       today (cut)            -30.4 dB     -32.8 dB      93.0x           
+           0.25 ms cosine         -55.3 dB     -57.3 dB     12.02x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -64.0 dB     -66.5 dB      6.07x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.0 dB     -60.5 dB      3.98x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -72.7 dB     -74.9 dB      3.07x    +2.88 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -64.2 dB     -66.4 dB      2.16x    +2.88 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -80.7 dB     -82.4 dB      1.62x    +4.64 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -84.4 dB     -85.6 dB      1.17x    +5.03 dB   holds, 24 of 24  ONSET MOVED
+  55       today (cut)            -30.4 dB     -32.4 dB      68.8x           
+           0.25 ms cosine         -55.3 dB     -58.0 dB      8.97x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -64.0 dB     -66.4 dB      4.55x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.1 dB     -60.5 dB      3.04x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -72.4 dB     -74.6 dB      2.33x    +2.89 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -64.4 dB     -66.7 dB      1.74x    +2.89 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -79.6 dB     -81.1 dB      1.27x    +4.65 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -82.4 dB     -83.3 dB      1.01x    +5.05 dB   holds, 24 of 24  ONSET MOVED
+  110      today (cut)            -30.3 dB     -33.2 dB      34.7x           
+           0.25 ms cosine         -55.2 dB     -57.5 dB      4.52x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -63.5 dB     -65.3 dB      2.31x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.4 dB     -60.1 dB      1.73x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -70.7 dB     -71.7 dB      1.27x    +2.88 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -65.7 dB     -66.5 dB      1.21x    +2.88 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -74.3 dB     -75.1 dB      1.00x    +4.65 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -74.6 dB     -75.5 dB      1.00x    +5.04 dB   holds, 24 of 24  ONSET MOVED
+  220      today (cut)            -30.3 dB     -33.1 dB      17.4x           
+           0.25 ms cosine         -54.7 dB     -56.4 dB      2.30x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -61.7 dB     -62.8 dB      1.28x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -59.3 dB     -60.1 dB      1.20x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -65.2 dB     -66.1 dB      1.00x    +2.86 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -62.9 dB     -64.5 dB      1.04x    +2.86 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -65.3 dB     -66.1 dB      1.00x    +4.64 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -64.4 dB     -65.0 dB      1.00x    +5.03 dB   holds, 24 of 24  ONSET MOVED
+  440      today (cut)            -30.4 dB     -32.9 dB       8.7x           
+           0.25 ms cosine         -52.8 dB     -54.1 dB      1.27x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -56.5 dB     -57.1 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -55.9 dB     -56.8 dB      1.02x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -56.5 dB     -56.9 dB      1.00x    +2.86 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -57.2 dB     -57.4 dB      1.00x    +2.86 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -54.7 dB     -55.0 dB      1.00x    +4.60 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -53.1 dB     -53.4 dB      1.00x    +4.99 dB   holds, 24 of 24  ONSET MOVED
+  1000     today (cut)            -30.4 dB     -32.6 dB       3.8x           
+           0.25 ms cosine         -46.2 dB     -46.9 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -45.7 dB     -46.2 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -46.2 dB     -46.7 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -43.6 dB     -43.9 dB      1.00x    +2.75 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -44.2 dB     -44.5 dB      1.00x    +2.79 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -41.2 dB     -41.4 dB      1.00x    +4.53 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -39.6 dB     -39.7 dB      1.00x    +4.89 dB   holds, 24 of 24  ONSET MOVED
+=== incoming: hat
+  old Hz   release             worst click       median worst step       peak   exact
+  41       today (cut)            -30.4 dB     -32.8 dB      93.0x           
+           0.25 ms cosine         -55.3 dB     -57.3 dB     12.02x    +6.61 dB   holds, 24 of 24
+           0.50 ms cosine         -64.0 dB     -66.5 dB      6.07x    +6.61 dB   holds, 24 of 24
+           0.50 ms linear         -58.0 dB     -60.5 dB      3.98x    +6.61 dB   holds, 24 of 24
+           1.00 ms cosine         -72.7 dB     -74.9 dB      3.07x    +6.61 dB   holds, 24 of 24
+           1.00 ms linear         -64.2 dB     -66.4 dB      2.16x    +6.61 dB   holds, 24 of 24
+           2.00 ms cosine         -80.7 dB     -82.4 dB      1.62x    +6.61 dB   holds, 24 of 24
+           3.00 ms cosine         -84.4 dB     -85.6 dB      1.17x    +6.61 dB   holds, 24 of 24
+  55       today (cut)            -30.4 dB     -32.4 dB      68.8x           
+           0.25 ms cosine         -55.3 dB     -58.0 dB      8.97x    +6.59 dB   holds, 24 of 24
+           0.50 ms cosine         -64.0 dB     -66.4 dB      4.55x    +6.59 dB   holds, 24 of 24
+           0.50 ms linear         -58.1 dB     -60.5 dB      3.04x    +6.59 dB   holds, 24 of 24
+           1.00 ms cosine         -72.4 dB     -74.6 dB      2.33x    +6.59 dB   holds, 24 of 24
+           1.00 ms linear         -64.4 dB     -66.7 dB      1.74x    +6.59 dB   holds, 24 of 24
+           2.00 ms cosine         -79.6 dB     -81.1 dB      1.27x    +6.59 dB   holds, 24 of 24
+           3.00 ms cosine         -82.4 dB     -83.3 dB      1.01x    +6.59 dB   holds, 24 of 24
+  110      today (cut)            -30.3 dB     -33.2 dB      34.7x           
+           0.25 ms cosine         -55.2 dB     -57.5 dB      4.52x    +6.62 dB   holds, 24 of 24
+           0.50 ms cosine         -63.5 dB     -65.3 dB      2.31x    +6.62 dB   holds, 24 of 24
+           0.50 ms linear         -58.4 dB     -60.1 dB      1.73x    +6.62 dB   holds, 24 of 24
+           1.00 ms cosine         -70.7 dB     -71.7 dB      1.27x    +6.62 dB   holds, 24 of 24
+           1.00 ms linear         -65.7 dB     -66.5 dB      1.21x    +6.62 dB   holds, 24 of 24
+           2.00 ms cosine         -74.3 dB     -75.1 dB      1.00x    +6.62 dB   holds, 24 of 24
+           3.00 ms cosine         -74.6 dB     -75.5 dB      1.00x    +6.62 dB   holds, 24 of 24
+  220      today (cut)            -30.3 dB     -33.1 dB      17.4x           
+           0.25 ms cosine         -54.7 dB     -56.4 dB      2.30x    +6.60 dB   holds, 24 of 24
+           0.50 ms cosine         -61.7 dB     -62.8 dB      1.28x    +6.60 dB   holds, 24 of 24
+           0.50 ms linear         -59.3 dB     -60.1 dB      1.20x    +6.60 dB   holds, 24 of 24
+           1.00 ms cosine         -65.2 dB     -66.1 dB      1.00x    +6.60 dB   holds, 24 of 24
+           1.00 ms linear         -62.9 dB     -64.5 dB      1.04x    +6.60 dB   holds, 24 of 24
+           2.00 ms cosine         -65.3 dB     -66.1 dB      1.00x    +6.60 dB   holds, 24 of 24
+           3.00 ms cosine         -64.4 dB     -65.0 dB      1.00x    +6.60 dB   holds, 24 of 24
+  440      today (cut)            -30.4 dB     -32.9 dB       8.7x           
+           0.25 ms cosine         -52.8 dB     -54.1 dB      1.27x    +6.53 dB   holds, 24 of 24
+           0.50 ms cosine         -56.5 dB     -57.1 dB      1.00x    +6.53 dB   holds, 24 of 24
+           0.50 ms linear         -55.9 dB     -56.8 dB      1.02x    +6.53 dB   holds, 24 of 24
+           1.00 ms cosine         -56.5 dB     -56.9 dB      1.00x    +6.53 dB   holds, 24 of 24
+           1.00 ms linear         -57.2 dB     -57.4 dB      1.00x    +6.53 dB   holds, 24 of 24
+           2.00 ms cosine         -54.7 dB     -55.0 dB      1.00x    +6.53 dB   holds, 24 of 24
+           3.00 ms cosine         -53.1 dB     -53.4 dB      1.00x    +6.53 dB   holds, 24 of 24
+  1000     today (cut)            -30.4 dB     -32.6 dB       3.8x           
+           0.25 ms cosine         -46.2 dB     -46.9 dB      1.00x    +6.29 dB   holds, 24 of 24
+           0.50 ms cosine         -45.7 dB     -46.2 dB      1.00x    +6.29 dB   holds, 24 of 24
+           0.50 ms linear         -46.2 dB     -46.7 dB      1.00x    +6.29 dB   holds, 24 of 24
+           1.00 ms cosine         -43.6 dB     -43.9 dB      1.00x    +6.29 dB   holds, 24 of 24
+           1.00 ms linear         -44.2 dB     -44.5 dB      1.00x    +6.29 dB   holds, 24 of 24
+           2.00 ms cosine         -41.2 dB     -41.4 dB      1.00x    +6.29 dB   holds, 24 of 24
+           3.00 ms cosine         -39.6 dB     -39.7 dB      1.00x    +6.29 dB   holds, 24 of 24
+=== incoming: the same note again (retrigger)
+  old Hz   release             worst click       median worst step       peak   exact
+  41       today (cut)            -30.4 dB     -32.8 dB      93.0x           
+           0.25 ms cosine         -55.3 dB     -57.3 dB     12.02x    +0.54 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -64.0 dB     -66.5 dB      6.07x    +0.54 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.0 dB     -60.5 dB      3.98x    +0.54 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -72.7 dB     -74.9 dB      3.07x    +0.54 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -64.2 dB     -66.4 dB      2.16x    +0.54 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -80.7 dB     -82.4 dB      1.62x    +0.54 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -84.4 dB     -85.6 dB      1.17x    +0.54 dB   holds, 24 of 24  ONSET MOVED
+  55       today (cut)            -30.4 dB     -32.4 dB      68.8x           
+           0.25 ms cosine         -55.3 dB     -58.0 dB      8.97x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -64.0 dB     -66.4 dB      4.55x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.1 dB     -60.5 dB      3.04x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -72.4 dB     -74.6 dB      2.33x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -64.4 dB     -66.7 dB      1.74x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -79.6 dB     -81.1 dB      1.27x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -82.4 dB     -83.3 dB      1.01x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+  110      today (cut)            -30.3 dB     -33.2 dB      34.7x           
+           0.25 ms cosine         -55.2 dB     -57.5 dB      4.52x    +4.04 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -63.5 dB     -65.3 dB      2.31x    +4.05 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -58.4 dB     -60.1 dB      1.73x    +4.04 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -70.7 dB     -71.7 dB      1.27x    +4.07 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -65.7 dB     -66.5 dB      1.21x    +4.04 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -74.3 dB     -75.1 dB      1.00x    +4.09 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -74.6 dB     -75.5 dB      1.00x    +4.09 dB   holds, 24 of 24  ONSET MOVED
+  220      today (cut)            -30.3 dB     -33.1 dB      17.4x           
+           0.25 ms cosine         -54.7 dB     -56.4 dB      2.30x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -61.7 dB     -62.8 dB      1.28x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -59.3 dB     -60.1 dB      1.20x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -65.2 dB     -66.1 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -62.9 dB     -64.5 dB      1.04x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -65.3 dB     -66.1 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -64.4 dB     -65.0 dB      1.00x    +0.00 dB   holds, 24 of 24  ONSET MOVED
+  440      today (cut)            -30.4 dB     -32.9 dB       8.7x           
+           0.25 ms cosine         -52.8 dB     -54.1 dB      1.27x    +4.39 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -56.5 dB     -57.1 dB      1.00x    +4.39 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -55.9 dB     -56.8 dB      1.02x    +4.39 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -56.5 dB     -56.9 dB      1.00x    +4.39 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -57.2 dB     -57.4 dB      1.00x    +4.39 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -54.7 dB     -55.0 dB      1.00x    +4.39 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -53.1 dB     -53.4 dB      1.00x    +4.39 dB   holds, 24 of 24  ONSET MOVED
+  1000     today (cut)            -30.4 dB     -32.6 dB       3.8x           
+           0.25 ms cosine         -46.2 dB     -46.9 dB      1.00x    +5.62 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms cosine         -45.7 dB     -46.2 dB      1.00x    +5.62 dB   holds, 24 of 24  ONSET MOVED
+           0.50 ms linear         -46.2 dB     -46.7 dB      1.00x    +5.62 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms cosine         -43.6 dB     -43.9 dB      1.00x    +5.62 dB   holds, 24 of 24  ONSET MOVED
+           1.00 ms linear         -44.2 dB     -44.5 dB      1.00x    +5.62 dB   holds, 24 of 24  ONSET MOVED
+           2.00 ms cosine         -41.2 dB     -41.4 dB      1.00x    +5.64 dB   holds, 24 of 24  ONSET MOVED
+           3.00 ms cosine         -39.6 dB     -39.7 dB      1.00x    +5.65 dB   holds, 24 of 24  ONSET MOVED
+
+=== SUMMARY over every pitch, incoming sound and cut phase (576 renders a length)
+  release             worst click mean of medians worst step worst peak   exact properties / onset
+  today (cut)            -30.3 dB       -32.8 dB      93.0x
+  0.25 ms cosine         -46.2 dB       -55.0 dB     12.02x    +6.62 dB   hold in every render, onset moved in 300
+  0.50 ms cosine         -45.7 dB       -60.7 dB      6.07x    +6.62 dB   hold in every render, onset moved in 300
+  0.50 ms linear         -46.2 dB       -57.4 dB      3.98x    +6.62 dB   hold in every render, onset moved in 300
+  1.00 ms cosine         -43.6 dB       -64.7 dB      3.07x    +6.62 dB   hold in every render, onset moved in 300
+  1.00 ms linear         -44.2 dB       -61.0 dB      2.16x    +6.62 dB   hold in every render, onset moved in 300
+  2.00 ms cosine         -41.2 dB       -66.8 dB      1.62x    +6.62 dB   hold in every render, onset moved in 300
+  3.00 ms cosine         -39.6 dB       -67.1 dB      1.17x    +6.62 dB   hold in every render, onset moved in 300

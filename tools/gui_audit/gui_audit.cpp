@@ -99,6 +99,95 @@ int main (int argc, char** argv)
     };
     play (200);
     shot (*ed, "01_main.png");
+    if (std::getenv ("GA_POLAR") != nullptr)
+    {
+        // (POLAR Design A, revision 2) before / after at the same size: GA_POLAR=before keeps the checkpoint 3 layout.
+        // Prints what the pattern measures in each state, from the layout itself (window pixels, not screen pixels).
+        using F = PaulaProcessor::FocusSection;
+        using V = PaulaProcessor::EditorState::View;
+        const bool before = juce::String (std::getenv ("GA_POLAR")) == "before";
+        PaulaEditor::polarR2Enabled = ! before;
+        proc->withLock ([&] { proc->song.sections = { { 0, "INTRO" }, { 2, "VERSE" }, { 4, "DROP" } }; });
+        auto measure = [&] (const char* what)
+        {
+            const auto pb = ed->patternBoundsForTest();
+            const float rh = ed->patternRowHeightForTest(), area = ed->patternRowsAreaForTest();
+            std::printf ("MEASURE %s %s window %dx%d pattern_h %d rows_area %.1f row_h %.2f rows %.2f\n", before ? "before" : "after", what, ed->getWidth(), ed->getHeight(),
+                         pb.getHeight(), (double) area, (double) rh, (double) (area / std::max (1.0f, rh)));
+        };
+        auto state = [&] (int tracks, bool big, bool spectrum, int view, bool lane)
+        {
+            proc->withLock ([&] { proc->song.numTracks = tracks; });
+            st.fourTrackView = big; st.showSpectrum = spectrum; st.blockView = view; st.track = tracks > 8 ? (big ? 13 : 9) : 1; st.line = 19; st.view = V::Pattern;
+            ed->setLane (lane); ed->setFocusSection (F::Page); ed->refreshAll(); ed->resized(); ed->repaint(); pump (120);
+        };
+        state (8, false, true, 0, false);   measure ("normal_8_tracks_scroll_spectrum");     shot (*ed, "p01_normal_8.png");
+        state (16, false, true, 0, false);  measure ("normal_16_tracks_scroll_spectrum");    shot (*ed, "p02_normal_16_banks.png");
+        state (16, true, true, 0, false);   measure ("bigview_16_tracks_scroll_spectrum");   shot (*ed, "p03_bigview_16_banks.png");
+        state (16, true, false, 0, false);  measure ("bigview_16_tracks_scroll_no_spectrum"); shot (*ed, "p04_bigview_16_no_spectrum.png");
+        state (16, false, true, 0, true);   measure ("normal_16_tracks_arranger");           shot (*ed, "p05_arranger_16.png");
+        for (int d : { 1, 2, 4, 8 })
+        {
+            state (16, false, true, d, false);
+            measure ((juce::String ("normal_16_tracks_view_") + (d == 1 ? "full" : d == 2 ? "half" : d == 4 ? "quarter" : "eighth")).toRawUTF8());
+            shot (*ed, ("p06_view_" + std::to_string (d) + ".png").c_str());
+        }
+        state (12, true, true, 0, false);   measure ("bigview_12_tracks_scroll_spectrum");   shot (*ed, "p07_bigview_12_three_banks.png");
+        state (16, false, true, 0, false);
+        if (! before)
+        {
+            // the grouped menu: its entries drawn by the app's own menu drawing (the look-and-feel's item painter), top level
+            // and each submenu side by side. A pop-up window cannot open without a screen, so this is the list, not the window.
+            std::fflush (stdout);
+            {
+                auto& lf = juce::LookAndFeel::getDefaultLookAndFeel();
+                auto render = [&] (const juce::PopupMenu& menu, const juce::String& title) -> juce::Image
+                {
+                    struct Row { juce::PopupMenu::Item item; int w, h; };
+                    std::vector<Row> rows; int W = 200, H = 0;
+                    for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                    {
+                        const auto& i = it.getItem(); int w = 0, h = 0;
+                        lf.getIdealPopupMenuItemSize (i.text, i.isSeparator, 24, w, h);
+                        if (i.isSectionHeader) h += 6;
+                        rows.push_back ({ i, w, h }); W = std::max (W, w + 90); H += h;
+                        std::printf ("MENU %s | %s%s%s%s%s\n", title.toRawUTF8(), i.isSeparator ? "----" : i.text.toRawUTF8(), i.isSectionHeader ? "  [heading]" : "",
+                                     i.isSeparator || i.isSectionHeader || i.isEnabled ? "" : "  [not available]", i.isTicked ? "  [ticked]" : "", i.subMenu != nullptr ? "  [submenu]" : "");
+                    }
+                    juce::Image img (juce::Image::RGB, W * 2, std::max (2, H * 2 + 16), true);
+                    juce::Graphics g (img); g.addTransform (juce::AffineTransform::scale (2.0f));
+                    lf.drawPopupMenuBackground (g, W, H + 8);
+                    int y = 4;
+                    for (auto& r : rows)
+                    {
+                        const juce::Rectangle<int> area (0, y, W, r.h);
+                        if (r.item.isSectionHeader) lf.drawPopupMenuSectionHeader (g, area, r.item.text);
+                        else lf.drawPopupMenuItem (g, area, r.item.isSeparator, r.item.isEnabled, false, r.item.isTicked, r.item.subMenu != nullptr, r.item.text, r.item.shortcutKeyDescription, nullptr, nullptr);
+                        y += r.h;
+                    }
+                    return img;
+                };
+                const auto menu = ed->buildAppMenu();
+                std::vector<juce::Image> parts { render (menu, "MAIN") };
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                    if (it.getItem().subMenu != nullptr && ! it.getItem().text.startsWith ("Skin")) parts.push_back (render (*it.getItem().subMenu, it.getItem().text.upToFirstOccurrenceOf ("   ", false, false)));
+                int W = 0, H = 0; for (auto& im : parts) { W += im.getWidth() + 24; H = std::max (H, im.getHeight()); }
+                juce::Image all (juce::Image::RGB, W, H, true); juce::Graphics g (all); g.fillAll (juce::Colour (0xffe8e8e8));
+                int x = 0; for (auto& im : parts) { g.drawImageAt (im, x, 0); x += im.getWidth() + 24; }
+                auto f = outDir.getChildFile ("p08_menu.png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (all, os);
+                // AUDIO's list the same way, and the AUDIO key under it as the window draws it
+                const auto list = render (ed->buildAudioModelMenu(), "AUDIO");
+                const auto keyImg = ed->createComponentSnapshot (ed->audioKeyBoundsForTest().expanded (6), true, 2.0f);
+                juce::Image both (juce::Image::RGB, std::max (list.getWidth(), keyImg.getWidth()), list.getHeight() + keyImg.getHeight() + 12, true);
+                { juce::Graphics g2 (both); g2.fillAll (juce::Colour (0xffe8e8e8)); g2.drawImageAt (keyImg, 0, 0); g2.drawImageAt (list, 0, keyImg.getHeight() + 12); }
+                auto f2 = outDir.getChildFile ("p09_audio_dropdown.png"); f2.deleteFile(); juce::FileOutputStream os2 (f2); juce::PNGImageFormat().writeImageToStream (both, os2);
+            }
+            ed->setMasterPercent (140); pump (50); shot (*ed, "p10_master_140.png");
+            ed->setMasterPercent (100);
+            const bool was = ed->autosaveOn(); ed->setAutosaveOn (false); pump (50); shot (*ed, "p11_autosave_off.png"); ed->setAutosaveOn (was);
+        }
+        return 0;
+    }
     if (std::getenv ("GA_BETA31") != nullptr)
     {
         // (Beta 3.1) for looking at: the track banks bar, the focus outline, a drag's destination marker, the notes

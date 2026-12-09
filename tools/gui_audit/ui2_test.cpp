@@ -94,15 +94,33 @@ struct Ui2Test
             &ed.a500Btn, &ed.a1200Btn, &ed.a4000Btn, &ed.cleanBtn, &ed.s950Btn, &ed.s1000Btn, &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn,
             &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.grooveBtn, &ed.radioBtn, &ed.liveBtn,
             &ed.menuBtn, &ed.saveModBtn, &ed.renderWavBtn, &ed.exportSamplesBtn };
-        int bad = 0, inMenu = 0;
+        int bad = 0, inMenu = 0, inList = 0;
         for (auto* b : chrome)
         {
             const bool over = std::find (ed.fileOverflow.begin(), ed.fileOverflow.end(), b) != ed.fileOverflow.end()
                            || std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) != ed.viewOverflow.end();
             if (over) ++inMenu;
-            if (! prv::ui::modern::appliesTo (*b) || ! (b->onClick || b->getClickingTogglesState()) || ! (b->isVisible() || over)) { ++bad; line ("        " + b->getButtonText()); }
+            // (POLAR Design A revision 2) the six model keys are AUDIO's list; SAVE MOD, RENDER WAV, EXPORT SAMPLES, A- and A+ are
+            // in the grouped menu: the key itself is not shown, its command is still reached - checked against the real menu below
+            const bool moved = ed.isPolarR2() && (b == &ed.a500Btn || b == &ed.a1200Btn || b == &ed.a4000Btn || b == &ed.cleanBtn || b == &ed.s950Btn || b == &ed.s1000Btn
+                                                  || b == &ed.zoomOut || b == &ed.zoomIn || b == &ed.saveModBtn || b == &ed.renderWavBtn || b == &ed.exportSamplesBtn);
+            if (moved) ++inList;
+            if (! prv::ui::modern::appliesTo (*b) || ! (b->onClick || b->getClickingTogglesState()) || ! (b->isVisible() || over || moved)) { ++bad; line ("        " + b->getButtonText()); }
         }
-        check (bad == 0, "all " + juce::String ((int) chrome.size()) + " window keys are modern, wired and reachable (" + juce::String (inMenu) + " in MORE at this width)");
+        if (ed.isPolarR2())
+        {
+            juce::StringArray names;
+            const auto menu = ed.buildAppMenu();
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+            {
+                names.add (it.getItem().text);
+                if (it.getItem().subMenu != nullptr) for (juce::PopupMenu::MenuItemIterator j (*it.getItem().subMenu); j.next();) names.add (j.getItem().text);
+            }
+            for (auto* n : { "Save MOD...", "Render WAV...", "Export Samples...", "Larger (A+)" }) if (! names.contains (n)) { ++bad; line (juce::String ("        not in the menu: ") + n); }
+            if (! ed.audioBtn.isVisible() || ! ed.audioBtn.onClick) { ++bad; line ("        AUDIO"); }
+        }
+        check (bad == 0, "all " + juce::String ((int) chrome.size()) + " window keys are modern, wired and reachable (" + juce::String (inMenu) + " in MORE at this width"
+                         + (inList > 0 ? ", " + juce::String (inList) + " through AUDIO's list or the grouped menu" : juce::String()) + ")");
         // transport
         ed.playSongBtn.triggerClick(); pump (20);
         check (pl.isPlaying() && pl.getMode() == prv::Player::Mode::Song, "> SONG plays the song");
@@ -119,7 +137,9 @@ struct Ui2Test
         // SEP / VOL (D2)
         ed.sepSlider.setValue (0.5f, true); ed.volSlider.setValue (0.25f, true); pump (10);
         check (std::abs (pl.options.stereoSep - 0.5f) < 1e-4f && std::abs (pl.options.master - 0.5f) < 1e-4f, "SEP and VOL sliders set the separation and master volume");
-        check (ed.sepSlider.isVisible() && ed.volSlider.isVisible() && ! ed.volBox.isVisible(), "SEP and VOL shown (the VOL box is the retro layout's)");
+        if (ed.isPolarR2()) check (! ed.sepSlider.isVisible() && ! ed.volSlider.isVisible() && ! ed.volBox.isVisible() && ed.masterDial.isVisible() && ed.masterPercent() == 50,
+                                   "POLAR revision 2: VOL is the MASTER dial (showing the 50% just set); the SEP and VOL sliders are not shown (SEP is in the menu)");
+        else check (ed.sepSlider.isVisible() && ed.volSlider.isVisible() && ! ed.volBox.isVisible(), "SEP and VOL shown (the VOL box is the retro layout's)");
         // panels: the moved keys
         check (! ed.instruments.nameBtn.isVisible() && ! ed.instruments.clearBtn.isVisible() && ed.instruments.moreBtn.isVisible() && ed.instruments.nameBtn.onClick && ed.instruments.clearBtn.onClick,
                "NAME and CLEAR in the instrument panel's MORE menu (their commands kept)");
@@ -1466,6 +1486,231 @@ struct Ui2Test
         }
     }
 
+    // POLAR Design A, revision 2 (approved 9 Dec 2026): the layout's rules, and that every control still does what it did
+    static void polarRevision2()
+    {
+        line ("== POLAR Design A revision 2: one transport row with the banks in it, MASTER dial, AUDIO list, one bottom row, the grouped menu");
+        using V = PaulaProcessor::EditorState::View;
+        auto oneRow = [] (std::initializer_list<juce::Component*> cs)
+        {
+            int y = -1; bool ok = true;
+            for (auto* c : cs) { if (! c->isVisible()) { ok = false; continue; } if (y < 0) y = c->getBounds().getCentreY(); ok = ok && std::abs (c->getBounds().getCentreY() - y) <= 2; }
+            return ok;
+        };
+        auto noOverlap = [] (std::vector<juce::Component*> cs, int windowW)
+        {
+            std::sort (cs.begin(), cs.end(), [] (auto* a, auto* b) { return a->getX() < b->getX(); });
+            bool ok = true;
+            for (size_t i = 0; i < cs.size(); ++i)
+            {
+                ok = ok && cs[i]->getX() >= 0 && cs[i]->getRight() <= windowW && cs[i]->getWidth() > 8;
+                if (i + 1 < cs.size()) ok = ok && cs[i]->getRight() <= cs[i + 1]->getX() + 1;
+            }
+            return ok;
+        };
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& pat = ed.pattern;
+            auto show = [&] (int tracks, bool big, int track) { r.proc->withLock ([&] { song.numTracks = tracks; }); st.fourTrackView = big; st.track = track; st.view = V::Pattern; ed.refreshAll(); ed.resized(); pump (5); };
+            check (ed.isPolarR2(), "POLAR uses revision 2");
+            // ---- the height recovered: the same window with the checkpoint 3 layout
+            show (16, false, 9);
+            const int hAfter16 = pat.getHeight(), yAfter16 = pat.getY();
+            show (8, false, 1);
+            const int hAfter8 = pat.getHeight();
+            check (hAfter8 == hAfter16 && pat.getY() == yAfter16, "the pattern is the same height and in the same place with 8 or 16 tracks: the banks take no row (" + juce::String (hAfter8) + " / " + juce::String (hAfter16) + " px)");
+            PaulaEditor::polarR2Enabled = false; ed.resized(); pump (5);
+            const int hBefore8 = pat.getHeight();
+            show (16, false, 9);
+            const int hBefore16 = pat.getHeight();
+            check (! ed.isPolarR2() && ed.tempoBox.steppersShown() && ed.a500Btn.isVisible() && ed.zoomIn.isVisible() && ! ed.masterDial.isVisible() && ! ed.audioBtn.isVisible(),
+                   "(the checkpoint 3 layout comes back whole when revision 2 is off: - / + keys, model keys, A- / A+)");
+            PaulaEditor::polarR2Enabled = true; ed.resized(); pump (5);
+            check (ed.isPolarR2() && hAfter8 - hBefore8 >= 95 && hAfter16 - hBefore16 >= 125,
+                   "pattern height at 1440 x 940: 8 tracks " + juce::String (hBefore8) + " -> " + juce::String (hAfter8) + " px (+" + juce::String (hAfter8 - hBefore8) + "), 16 tracks "
+                   + juce::String (hBefore16) + " -> " + juce::String (hAfter16) + " px (+" + juce::String (hAfter16 - hBefore16) + ")");
+            // ---- the transport row
+            show (16, false, 9);
+            check (ed.bankBar.isVisible() && ed.bankBar.banks() == 2 && oneRow ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox })
+                   && ed.bankBar.getX() >= ed.mixerBtn.getRight() && ed.bankBar.getRight() <= ed.trkBox.getX(),
+                   "16 tracks, normal view: two banks (1-8, 9-16) in the transport row, between MIXER and TRK");
+            check (noOverlap ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox }, ed.getWidth()),
+                   "... nothing in the row overlaps or leaves the window");
+            ed.bankBar.mouseDown (mouseAt (ed.bankBar, ed.bankBar.bankRect (0).getCentre())); pump (3);
+            check (pat.firstTrack() == 0 && st.track == 1, "a click on 1-8 shows tracks 1-8, the cursor on the same place there");
+            ed.bankBar.mouseDown (mouseAt (ed.bankBar, ed.bankBar.bankRect (1).getCentre())); pump (3);
+            check (pat.firstTrack() == 8 && st.track == 9, "a click on 9-16 shows tracks 9-16");
+            show (16, true, 13);
+            check (ed.bankBar.isVisible() && ed.bankBar.banks() == 4 && pat.firstTrack() == 12, "BIG VIEW: four banks (1-4, 5-8, 9-12, 13-16), the cursor's shown");
+            ed.bankBar.mouseDown (mouseAt (ed.bankBar, ed.bankBar.bankRect (1).getCentre())); pump (3);
+            check (pat.firstTrack() == 4, "BIG VIEW: a click on 5-8 shows tracks 5-8");
+            show (12, true, 1);
+            check (ed.bankBar.banks() == 3, "12 tracks, BIG VIEW: three banks - a range the song doesn't have isn't shown");
+            show (8, false, 1);
+            check (! ed.bankBar.isVisible(), "8 tracks, normal view: no banks (every track is on the page)");
+            show (8, true, 1);
+            check (ed.bankBar.isVisible() && ed.bankBar.banks() == 2, "8 tracks, BIG VIEW: 1-4 and 5-8");
+            show (16, false, 9);
+            // ---- the value fields: no - / +; drag, wheel, the same ranges
+            check (! ed.tempoBox.steppersShown() && ! ed.speedBox.steppersShown() && ! ed.octBox.steppersShown() && ! ed.stepBox.steppersShown() && ! ed.trkBox.steppersShown(),
+                   "BPM, SPD, OCT, STEP and TRK have no - / + keys");
+            {
+                auto& b = ed.tempoBox;
+                b.setValue (120, true);
+                const juce::Point<float> at ((float) b.getWidth() - 12.0f, (float) b.getHeight() * 0.5f);
+                b.mouseDown (mouseAt (b, at));
+                auto src = juce::Desktop::getInstance().getMainMouseSource();
+                b.mouseDrag (juce::MouseEvent (src, at.translated (0, -80.0f), juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, &b, &b, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, true));
+                check (song.tempo > 120, "BPM: dragging its number up raises the tempo (120 -> " + juce::String (song.tempo) + ")");
+                juce::MouseWheelDetails w; w.deltaX = 0; w.deltaY = 0.5f; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
+                const int was = song.tempo;
+                b.mouseWheelMove (mouseAt (b, at), w);
+                check (song.tempo > was, "BPM: the wheel over it raises the tempo");
+                b.setValue (999, true); const int top = song.tempo; b.setValue (1, true);
+                check (top == 255 && song.tempo == 32, "BPM keeps its range (32 to 255)");
+                b.setValue (174, true);
+                ed.tickModern();   // (TRK's range follows the song's tracks on the window's tick)
+                ed.trkBox.setValue (12, true);
+                check (st.track == 11, "TRK still moves the cursor to a track (12)");
+            }
+            // ---- MASTER: the dial is the same volume, same range
+            {
+                check (ed.masterDial.isVisible() && ! ed.volSlider.isVisible() && ! ed.sepSlider.isVisible() && ed.outMeter.isVisible() && ed.outMeter.stacked
+                       && ed.outMeter.getBounds().getCentreY() < ed.playSongBtn.getY() && ed.masterDial.getRight() <= ed.outMeter.getX(),
+                       "MASTER dial and the L / R meters are in the command row; the VOL and SEP sliders are not shown");
+                ed.setMasterPercent (140);
+                check (std::abs (r.proc->player.options.master - 1.4f) < 0.001f && ed.masterPercent() == 140, "MASTER 140% sets the player's master gain to 1.40");
+                ed.setMasterPercent (500); const float top = r.proc->player.options.master; ed.setMasterPercent (-5);
+                check (std::abs (top - 2.0f) < 0.001f && r.proc->player.options.master < 0.001f, "MASTER keeps its range (0 to 200%)");
+                ed.setMasterPercent (100);
+                auto& d = ed.masterDial;
+                const juce::Point<float> at (10.0f, 10.0f);
+                auto src = juce::Desktop::getInstance().getMainMouseSource();
+                d.mouseDown (mouseAt (d, at));
+                d.mouseDrag (juce::MouseEvent (src, at.translated (0, -40.0f), juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, &d, &d, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, true));
+                const int coarse = ed.masterPercent();
+                ed.setMasterPercent (100);
+                d.mouseDown (mouseAt (d, at));
+                d.mouseDrag (juce::MouseEvent (src, at.translated (0, -40.0f), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier), 1.0f, 0, 0, 0, 0, &d, &d, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, true));
+                check (coarse == 120 && ed.masterPercent() == 105, "the dial: 40 pixels up = +20%; with Shift +5% (fine) (" + juce::String (coarse) + ", " + juce::String (ed.masterPercent()) + ")");
+                ed.setMasterPercent (100);
+            }
+            // ---- AUDIO: the six models, each through its own key
+            {
+                check (ed.audioBtn.isVisible() && ! ed.a500Btn.isVisible() && ! ed.s1000Btn.isVisible(), "AUDIO is shown; the six model keys are not");
+                bool all = true; juce::String names;
+                const std::pair<prv::ui::PixButton*, prv::PaulaOptions::Model> ms[] = { { &ed.a1200Btn, prv::PaulaOptions::Model::A1200 }, { &ed.a4000Btn, prv::PaulaOptions::Model::A4000 }, { &ed.cleanBtn, prv::PaulaOptions::Model::Clean },
+                                                                                       { &ed.s950Btn, prv::PaulaOptions::Model::S950 }, { &ed.s1000Btn, prv::PaulaOptions::Model::S1000 }, { &ed.a500Btn, prv::PaulaOptions::Model::A500 } };
+                for (auto& [key, model] : ms)
+                {
+                    key->onClick(); ed.tickModern(); pump (2);
+                    all = all && r.proc->player.options.model == model && ed.audioBtn.getButtonText().endsWith (key->getButtonText());
+                    names << ed.audioBtn.getButtonText().fromLastOccurrenceOf (" ", false, false) << " ";
+                }
+                check (all, "each model's own key still sets the model, and AUDIO shows it (" + names.trim() + ")");
+                ed.setSeparation (0.5f);
+                check (std::abs (r.proc->player.options.stereoSep - 0.5f) < 0.001f, "stereo separation (now in the menu) still sets the player's separation");
+                ed.setSeparation (0.2f);
+            }
+            // ---- the bottom row
+            {
+                std::vector<juce::Component*> row { &ed.audioBtn, &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.viewMoreBtn };
+                bool same = true; for (auto* c : row) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - row[0]->getBounds().getCentreY()) <= 2;
+                check (same && noOverlap (row, ed.getWidth()) && row[0]->getBottom() <= ed.getHeight(), "the fourteen approved keys are in one bottom row at 1440 x 940, none overlapping");
+                bool inMore = true; for (auto* b : { &ed.grooveBtn, &ed.radioBtn, &ed.liveBtn }) inMore = inMore && ! b->isVisible() && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) != ed.viewOverflow.end();
+                check (inMore, "GROOVE, RADIO and LIVE are in MORE (not removed)");
+                check (ed.statusLabel.isVisible() && ed.statusLabel.getBottom() <= ed.newBtn.getY() && ed.statusLabel.getWidth() > 200, "the status read-out is in the title row (" + juce::String (ed.statusLabel.getWidth()) + " px wide, two lines)");
+                ed.setStatus ("A TEST MESSAGE"); pump (2);
+                check (ed.statusLabel.getText() == "A TEST MESSAGE", "... and shows what the app says");
+            }
+            // ---- the grouped menu
+            {
+                const auto menu = ed.buildAppMenu();
+                juce::StringArray heads, names; bool mp3Off = false, recentSub = false; int enabled = 0;
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                {
+                    const auto& i = it.getItem();
+                    if (i.isSectionHeader) heads.add (i.text); else if (! i.isSeparator) { names.add (i.text); if (i.isEnabled) ++enabled; }
+                    if (i.text.startsWith ("Export MP3")) mp3Off = ! i.isEnabled;
+                    if (i.text == "Recent Projects") recentSub = i.subMenu != nullptr;
+                }
+                check (heads == juce::StringArray { "PROJECT", "IMPORT & EXPORT", "EDITING & RECORDING", "DISPLAY & APPEARANCE", "AUDIO & MIDI", "HELP & SUPPORT" }, "the menu's six groups, in the approved order");
+                bool has = true;
+                for (auto* n : { "New Project", "Save As...", "Song Notes", "Autosave", "Save MOD...", "Render WAV...", "Export Stems...", "Export Samples...", "Open Shared Project...", "Full Velocity", "Note-offs", "Capture",
+                                 "Sample Recording...", "Purge Unused Blocks...", "Purge Unused Instruments...", "Grid Settings...", "CRT Effect", "Follow External Clock", "Shared Folder...", "Feedback Notes",
+                                 "FX Command Reference...", "Diagnostics...", "Open Log Folder", "About Twisted Tracker", "All Commands..." })
+                    if (! names.contains (n)) { has = false; line (juce::String ("        missing: ") + n); }
+                check (has && mp3Off && recentSub, "every approved entry is there; Export MP3 is shown as not available; Recent Projects is a list");
+                // entries do what the keys do
+                const bool wasNotes = ed.getNotes().isOpen();
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();) if (it.getItem().text == "Song Notes" && it.getItem().action) it.getItem().action();
+                pump (5);
+                check (! wasNotes && ed.getNotes().isOpen(), "Song Notes in the menu opens the song's notes");
+                ed.getNotes().close(); pump (3);
+                const bool crtWas = ed.crtOn();
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();) if (it.getItem().text == "CRT Effect" && it.getItem().action) it.getItem().action();
+                check (ed.crtOn() != crtWas, "CRT Effect in the menu switches it");
+                ed.setCrt (crtWas);
+                // Recent Projects: a saved song is first in the list, and opens
+                const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ui2 recent test.prv"); f.deleteFile();
+                ed.writeSongTo (f, false); ed.waitForSave(); pump (20);
+                const auto rec = PaulaEditor::recentSongs();
+                check (f.existsAsFile() && rec.size() > 0 && rec[0] == f.getFullPathName(), "a saved song is first in Recent Projects");
+                r.proc->withLock ([&] { song.tempo = 99; });
+                bool opened = false;
+                { const auto m2 = ed.buildAppMenu(); for (juce::PopupMenu::MenuItemIterator it (m2); it.next();) if (it.getItem().text == "Recent Projects") for (juce::PopupMenu::MenuItemIterator j (*it.getItem().subMenu); j.next();) if (j.getItem().text.startsWith (f.getFileName()) && j.getItem().action) { j.getItem().action(); opened = true; } }
+                pump (5);
+                check (opened && song.tempo == 174, "choosing it there opens it (the tempo is the saved one again)");
+                f.deleteFile();
+                check (! PaulaEditor::recentSongs().contains (f.getFullPathName()), "a file that no longer exists is not offered");
+            }
+            // ---- the views it has to keep working with
+            for (int d : { 0, 1, 2, 4, 8 })
+            {
+                st.blockView = d; show (16, false, 9);
+                check (pat.isVisible() && pat.getHeight() > 300 && pat.getBottom() <= ed.audioBtn.getY(), juce::String ("view ") + (d == 0 ? "SCROLL" : d == 1 ? "FULL" : d == 2 ? "1/2" : d == 4 ? "1/4" : "1/8") + ": the pattern is above the bottom row (" + juce::String (pat.getHeight()) + " px)");
+            }
+            st.blockView = 0;
+            ed.setLane (true); show (16, false, 9);
+            check (ed.getLane().isVisible() && ed.getLane().getBottom() <= pat.getY() && ed.bankBar.getBounds().getCentreY() < ed.getLane().getY(), "ARRANGER open: above the pattern; the banks stay in the transport row");
+            ed.setLane (false);
+            st.showSpectrum = false; show (16, false, 9); const int noSpec = pat.getHeight();
+            st.showSpectrum = true; show (16, false, 9);
+            check (noSpec > pat.getHeight() && ed.spectrum.isVisible(), "SPECTRUM off gives its room to the pattern, on brings it back");
+        }
+        // ---- narrow and wide windows: still one transport row, one bottom row
+        for (auto [w, h] : { std::pair<int, int> { 1180, 760 }, { 1280, 800 }, { 1100, 940 }, { 1920, 1200 }, { 2560, 1440 } })
+        {
+            Rig r (22, w, h);
+            auto& ed = *r.ed; auto& st = r.proc->editorState;
+            r.proc->withLock ([&] { r.proc->song.numTracks = 16; }); st.fourTrackView = true; st.track = 13; ed.refreshAll(); ed.resized(); pump (5);
+            std::vector<juce::Component*> tr { &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox };
+            bool same = true; for (auto* c : tr) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - tr[0]->getBounds().getCentreY()) <= 2;
+            const float minBank = ed.bankBar.bankRect (0).getWidth() / prv::ui::modern::live().scale;
+            check (same && noOverlap (tr, ed.getWidth()) && ed.bankBar.banks() == 4 && minBank >= 44.0f,
+                   juce::String (ed.getWidth()) + " x " + juce::String (ed.getHeight()) + " (asked for " + juce::String (w) + " x " + juce::String (h) + "), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is " + juce::String (minBank, 0) + " wide at the layout's scale)");
+            std::vector<juce::Component*> bottom; for (auto* b : { &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn }) if (b->isVisible()) bottom.push_back (b);
+            bottom.push_back (&ed.audioBtn); bottom.push_back (&ed.viewMoreBtn);
+            bool sameB = true; for (auto* c : bottom) sameB = sameB && std::abs (c->getBounds().getCentreY() - ed.audioBtn.getBounds().getCentreY()) <= 2;
+            if (! (sameB && noOverlap (bottom, ed.getWidth()))) for (auto* c : bottom) line ("        " + c->getBounds().toString());
+            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && (int) bottom.size() + (int) ed.viewOverflow.size() - 3 == 14,
+                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the fourteen keys shown, the rest in MORE");
+        }
+        // ---- the other skins are as they were
+        for (int skin : { 21, 0 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed;
+            r.proc->withLock ([&] { r.proc->song.numTracks = 16; }); r.proc->editorState.track = 9; ed.refreshAll(); ed.resized(); pump (5);
+            check (! ed.isPolarR2() && ed.tempoBox.steppersShown() && ed.a500Btn.isVisible() && ! ed.masterDial.isVisible() && ! ed.audioBtn.isVisible() && ed.bankBar.isVisible() && ed.bankBar.getY() > ed.mixerBtn.getBottom(),
+                   juce::String (skin == 21 ? "MUTATOR" : "WORKBENCH") + " is not changed: - / + keys, model keys, the banks bar in its own row");
+            ed.setSkin (22); ed.resized(); pump (5);
+            const bool on = ed.isPolarR2() && ! ed.tempoBox.steppersShown();
+            ed.setSkin (skin); ed.resized(); pump (5);
+            check (on && ! ed.isPolarR2() && ed.tempoBox.steppersShown() && ed.a500Btn.isVisible() && ed.zoomIn.isVisible() && ! ed.masterDial.isVisible(), "... and comes back whole after a visit to POLAR");
+        }
+    }
+
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -1592,6 +1837,7 @@ int main (int argc, char** argv)
     Ui2Test::liveCommands();
     Ui2Test::instrumentsAndPurge();
     Ui2Test::editorTips();
+    Ui2Test::polarRevision2();
     Ui2Test::performance();
     Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

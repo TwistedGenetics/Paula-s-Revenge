@@ -78,3 +78,29 @@ cmake -B build -DPRV_DEV_FAST=ON && cmake --build build --target prv_voice_repla
 ./build/prv_amiga8_study out_dir
 ./build/prv_heritage_test check Tests/data/heritage_reference
 ```
+
+## Addendum, checkpoint 4 (9 December 2026): the 0.5 ms outgoing release, first
+
+As the Checkpoint 3 Review asked, DSP-Lab's first item is the **0.5 ms raised-cosine release of the outgoing sound**,
+compared with 1 ms and the other lengths, with incoming drum transients and note timing preserved. Engineering's
+evaluation is in `PB_008_VOICE_REPLACEMENT_EVIDENCE.md` section 9; output, CSV and listening pairs in
+`evidence/beta3_1_cp4_2026-12-09/` (`half_ms_evaluation.*`, `listening_half_ms/`).
+
+```
+cmake --build build --target prv_voice_replace_study
+./build/prv_voice_replace_study half out_dir
+```
+
+In short (engineering's own measurements, not verified):
+- Exact in all 4 032 renders: the incoming note's samples and timing are today's.
+- At 0.5 ms, kick and snare peaks are unchanged.
+- The click is removed above about 200 Hz.
+- A 41–55 Hz sub still ends 16–24 dB above its own edge (at 1 ms, 9–15 dB).
+- A sound that peaks in its first samples (hi-hat, an in-phase retrigger) gains +5.5 dB of sample peak at every length.
+
+Asked of DSP-Lab, in addition to the earlier questions:
+
+6. Independent measurement of the same cases. In particular, is the click excess over the sound's own edge a fair measure?
+   (The first run's absolute measure was wrong at 440 Hz and 1 kHz, and is kept as evidence.)
+7. Is the sub-bass edge left at 0.5 ms acceptable? Or should the length follow the old sound's pitch?
+8. Is the +5.5 dB sample peak for sounds that peak at once a concern for clipping, given that it is present at every length?

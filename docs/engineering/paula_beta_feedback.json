@@ -1517,7 +1517,7 @@
       "id": "PF-007",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Non-destructive sequencer sample fade-out and retrigger anti-click functionality. | Beta 3.1 Checkpoint 2 Engineering Review, 9 Dec 2026: 'Continue the per-step fade-out specification ... Submit the command mapping and behaviour for review before final implementation.' Keep it distinct from the automatic anti-click.",
-      "technical_description": "Specified, not implemented, not approved for implementation: PF_007_FADE_COMMAND_SPEC.md (checkpoint 3). Proposed mapping: EFx = FADE OUT in milliseconds (0.5 ms to 400 ms, 15 steps), E3x = FADE OUT in ticks (follows tempo); both extended commands are unused by this player and fit the existing bytes. Behaviour table: with no note (a gate), with a retrigger, with another instrument, with an instrument number alone, with note-off / ECx / EDx; never a fade-in, never a timing change; bounded; imported modules protected by a song marker. Shares the release-tail mechanism measured for PB-008 and nothing else. Six questions for the review are listed in the document. Earlier design context: ANTICLICK_DESIGN_PROPOSAL.md.",
+      "technical_description": "Specified, not implemented, not approved for implementation: PF_007_FADE_COMMAND_SPEC.md (checkpoint 3). Proposed mapping: EFx = FADE OUT in milliseconds (0.5 ms to 400 ms, 15 steps), E3x = FADE OUT in ticks (follows tempo); both extended commands are unused by this player and fit the existing bytes. Behaviour table: with no note (a gate), with a retrigger, with another instrument, with an instrument number alone, with note-off / ECx / EDx; never a fade-in, never a timing change; bounded; imported modules protected by a song marker. Shares the release-tail mechanism measured for PB-008 and nothing else. Six questions for the review are listed in the document. Earlier design context: ANTICLICK_DESIGN_PROPOSAL.md. | Checkpoint 4: mapping reviewed before implementation (PF_007_FADE_COMMAND_SPEC.md section 7). E3 and EF confirmed unused by this player. New finding: SAVE MOD would write the commands into the MOD, where ProTracker reads EFx as invert loop (it rewrites sample data) - the export must leave them out. The imported-module marker is required, not optional.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1555,6 +1555,11 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Checkpoint 3: command mapping and behaviour submitted for review (PF_007_FADE_COMMAND_SPEC.md). Still a registered request: not approved for implementation, nothing implemented."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Checkpoint 4: EFx / E3x mapping reviewed against the source as asked; two additions. Not approved for implementation; nothing implemented."
         }
       ]
     },
@@ -2227,7 +2232,7 @@
       "id": "PG-013",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Correct or improve the visibility of track banking controls on MUTATOR and POLAR. Normal view: TRACKS 1-8 / 9-16 switching. BIG VIEW: Direct access to 1-4, 5-8, 9-12 and 13-16.'",
-      "technical_description": "Implemented. On the modern skins the only bank control was a 12.5-point muted '1-8 / 16' under the block number, with no sign it could be clicked. Now, in every skin, when the song has more tracks than a page shows, a TRACKS bar sits over the pattern with a key for each page, the one shown lit: 1-8 / 9-16, or in BIG VIEW 1-4, 5-8, 9-12, 13-16. No bar with 8 tracks or fewer in the normal view. The retro skins' tall TRACKS tab in BIG VIEW is kept as it was. | Checkpoint 3 (found in the checkpoint 2 visual review): in POLAR the Block panel's title was cut by the SCROLL key ('BLOCK - 4 |'). The title is now drawn in the room actually left of the keys, shortened in steps if it cannot fit (name and bars; bars; name). Seen correct in POLAR at 1440x940 and 1920x1200 and MUTATOR at 1180x760 and 1440x940 (screens in evidence/beta3_1_cp3_2026-12-09/screens).",
+      "technical_description": "Implemented. On the modern skins the only bank control was a 12.5-point muted '1-8 / 16' under the block number, with no sign it could be clicked. Now, in every skin, when the song has more tracks than a page shows, a TRACKS bar sits over the pattern with a key for each page, the one shown lit: 1-8 / 9-16, or in BIG VIEW 1-4, 5-8, 9-12, 13-16. No bar with 8 tracks or fewer in the normal view. The retro skins' tall TRACKS tab in BIG VIEW is kept as it was. | Checkpoint 3 (found in the checkpoint 2 visual review): in POLAR the Block panel's title was cut by the SCROLL key ('BLOCK - 4 |'). The title is now drawn in the room actually left of the keys, shortened in steps if it cannot fit (name and bars; bars; name). Seen correct in POLAR at 1440x940 and 1920x1200 and MUTATOR at 1180x760 and 1440x940 (screens in evidence/beta3_1_cp3_2026-12-09/screens). | Checkpoint 4 (PG-015, POLAR only): the banks are now keys in the transport row between MIXER and TRK (1-8 / 9-16; BIG VIEW 1-4 ... 13-16), the separate row removed under POLAR. MUTATOR and the original skins keep the row.",
       "category": "GUI",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2275,6 +2280,11 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 3: POLAR Block title clipping corrected. Not verified; not confirmed by the owner; not run on macOS or Windows."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 4: under POLAR the banks moved into the transport row (PG-015). Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -2282,7 +2292,7 @@
       "id": "PB-008",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Clicking at the beginning of triggered samples.' (Phase B: 'Establish reproducible evidence before changing DSP. Distinguish unwanted clicks from intentional drum attacks and vintage playback characteristics. Do not automatically smooth or correct intentional Amiga, Akai or 8-bit characteristics.') | Beta 3.1 Checkpoint 2 Engineering Review, 9 Dec 2026 (owner findings, as given there): clicking when stopping or changing samples during auditioning; enabling the instrument envelope removes the audition termination click; clicking when samples overlap or retrigger on the same sequencer channel, even with the envelope enabled; not experienced in Ableton. 'Do not assume that the incoming sample attack is the cause.'",
-      "technical_description": "Root cause established from the source and reproduced by measurement (checkpoint 3; PB_008_VOICE_REPLACEMENT_EVIDENCE.md). NOTHING IN THE APP'S SOUND IS CHANGED. The click is the old sound ending, not the new one starting. (1) Sequencer: a track has one sample voice; a new note takes it over at once - the old sample stops where it is, with no release, and the amp envelope is restarted from zero, so the envelope cannot help (measured identical on and off: step 138x the sound's own, click -30.1 dB, CLEAN; A500 default 26.5x, -43.9 dB). (2) Note-off: envelope OFF cuts (138x); envelope ON releases (0.92x, clean). (3) Keyboard audition, key released: envelope OFF 20.4x, ON 1.00x - the owner's finding. (4) Sample browser / sample editor audition: a separate player with no fade anywhere: stop, another sample or pause 104x, -28.1 dB. Study prototype, off and unreachable in the app (Player::setTailStudy; heritage 152/152 unchanged with it off): the cut sound continues in a preallocated spare slot and fades. Raised cosine: 0.5 ms 9.0x / -63.9 dB, 1 ms 4.5x / -72.9 dB, 2 ms 2.3x / -81.8 dB, 5 ms 1.09x / -90.9 dB. Incoming note unchanged to 3e-8 and on the same sample. Peak build-up, worst in-phase case: 0 dB to 0.5 ms, +0.95 dB at 1 ms, +3.2 dB at 2 ms, +4.8 dB at 5 ms. No allocation; block size makes no difference. Earlier finding kept (checkpoint 1): a sample that starts at zero starts with no added step in any model; one that does not start at zero starts with its own step. Not done: real percussion, chopped breaks and the owner's samples (engineering has none it may use); an Ableton Simpler comparison (no Ableton here); any listening by the owner; DSP-Lab's review. Candidate for review: 1 ms raised cosine, CLEAN only, optional, off by default; 0.5 ms if no build-up at all is required. Audition smoothing proposed separately (section 5 of the document).",
+      "technical_description": "Root cause established from the source and reproduced by measurement (checkpoint 3; PB_008_VOICE_REPLACEMENT_EVIDENCE.md). NOTHING IN THE APP'S SOUND IS CHANGED. The click is the old sound ending, not the new one starting. (1) Sequencer: a track has one sample voice; a new note takes it over at once - the old sample stops where it is, with no release, and the amp envelope is restarted from zero, so the envelope cannot help (measured identical on and off: step 138x the sound's own, click -30.1 dB, CLEAN; A500 default 26.5x, -43.9 dB). (2) Note-off: envelope OFF cuts (138x); envelope ON releases (0.92x, clean). (3) Keyboard audition, key released: envelope OFF 20.4x, ON 1.00x - the owner's finding. (4) Sample browser / sample editor audition: a separate player with no fade anywhere: stop, another sample or pause 104x, -28.1 dB. Study prototype, off and unreachable in the app (Player::setTailStudy; heritage 152/152 unchanged with it off): the cut sound continues in a preallocated spare slot and fades. Raised cosine: 0.5 ms 9.0x / -63.9 dB, 1 ms 4.5x / -72.9 dB, 2 ms 2.3x / -81.8 dB, 5 ms 1.09x / -90.9 dB. Incoming note unchanged to 3e-8 and on the same sample. Peak build-up, worst in-phase case: 0 dB to 0.5 ms, +0.95 dB at 1 ms, +3.2 dB at 2 ms, +4.8 dB at 5 ms. No allocation; block size makes no difference. Earlier finding kept (checkpoint 1): a sample that starts at zero starts with no added step in any model; one that does not start at zero starts with its own step. Not done: real percussion, chopped breaks and the owner's samples (engineering has none it may use); an Ableton Simpler comparison (no Ableton here); any listening by the owner; DSP-Lab's review. Candidate for review: 1 ms raised cosine, CLEAN only, optional, off by default; 0.5 ms if no build-up at all is required. Audition smoothing proposed separately (section 5 of the document). | Checkpoint 4 (PB_008_VOICE_REPLACEMENT_EVIDENCE.md section 9): the 0.5 ms raised-cosine outgoing release evaluated first, against 0.25 / 1 / 2 / 3 ms and linear, over 6 pitches x 24 cut phases x 4 incoming sounds (4 032 renders). Exact in every render: identical before the cut and after the fade, and in between differs from today only by the old sound times a falling gain - the incoming note's samples and timing are today's. 0.5 ms: kick and snare peaks unchanged (0.00 dB), 2 ms level +0.8 / +1.2 dB; click removed above about 200 Hz, reduced by about 34 dB below, but a 41-55 Hz sub still ends 16-24 dB above its own edge (1 ms: 9-15 dB, at +0.7 / +2.9 dB on kick / snare peaks). Any fade adds +5.5 dB of sample peak for a sound that peaks in its first samples (hi-hat, a high note retriggered in phase), at every length. The first run's metrics were flawed (onset check, absolute click, peak reference) and were corrected before reporting; its output is kept. Production unchanged.",
       "category": "Bug",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2315,6 +2325,11 @@
           "date": "2026-12-09",
           "status": "Reproduced",
           "note": "Checkpoint 3: the owner's audio findings registered here (no duplicate entry). Reproduced by measurement with synthetic material - a forced voice replacement with no release, in the sequencer, at note-off with the envelope off, and in both audition paths. Not reproduced with the owner's own samples (not available). No DSP changed; evidence and listening files in evidence/beta3_1_cp3_2026-12-09 for DSP-Lab and the owner. Not a correction; nothing to verify as fixed."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduced",
+          "note": "Checkpoint 4: 0.5 ms outgoing release evaluated as asked (section 9). Still a study; DSP-Lab review, real material and owner listening outstanding. No DSP changed."
         }
       ]
     },
@@ -2367,7 +2382,7 @@
       "id": "PG-014",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Transport controls - Option A approved. Introduce subtle vertical dividers between BPM, SPD, OCT, STEP and equivalent adjacent controls. Retain existing colours, typography, control positions and overall layout. MUTATOR and POLAR remain the modern GUI references.'",
-      "technical_description": "Implemented on MUTATOR and POLAR (the skins the transport's run-together read-outs are in): a thin vertical line, in the skin's muted colour, between BPM | SPD | OCT | STEP and one each side of the group. Nothing moved; colours and type unchanged. The 21 original skins already box each read-out and are untouched. Looked at on MUTATOR and POLAR screenshots.",
+      "technical_description": "Implemented on MUTATOR and POLAR (the skins the transport's run-together read-outs are in): a thin vertical line, in the skin's muted colour, between BPM | SPD | OCT | STEP and one each side of the group. Nothing moved; colours and type unchanged. The 21 original skins already box each read-out and are untouched. Looked at on MUTATOR and POLAR screenshots. | Checkpoint 4 (PG-015): kept under POLAR revision 2 (the fields lost their - / + keys; the dividers stay between them).",
       "category": "GUI",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2415,6 +2430,51 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 4: dividers kept in POLAR revision 2. Not verified; not confirmed by the owner."
+        }
+      ]
+    },
+    {
+      "id": "PG-015",
+      "date_reported": "2026-12-09",
+      "owner_description": "Twisted Tracker - Checkpoint 3 Review and Next Development Instructions, 9 Dec 2026, with the package 'POLAR Design A Revision 2' (POLAR_DESIGN_SPEC.md, CLAUDE_HANDOVER.txt, reference images). Quoted: 'The attached POLAR Design A Revision 2 package supersedes the previous visual reference ... Implement the approved interface refinements using the current Checkpoint 3 application as the functional baseline ... Retain track mute, solo, automation, activity indicators, track meters, FX columns and all existing sequencer functionality. Integrate the track bank controls into the existing transport row without adding a dedicated row. Use the approved rectangular bottom buttons instead of the slanted buttons. Preserve the corrected POLAR Block title. Do not invent alternative layouts. Do not redesign the mixer or CHOPPAGE.' The specification: master volume as a rotary dial with stacked L/R meters in the command row; transport fields without +/-; track banks between MIXER and TRK; one bottom row with an AUDIO model dropdown; SEP to the Audio & MIDI menu; SAVE MOD / RENDER WAV / EXPORT SAMPLES / A-/A+ into a grouped hamburger menu (PROJECT, IMPORT & EXPORT, EDITING & RECORDING, DISPLAY & APPEARANCE, AUDIO & MIDI, HELP & SUPPORT); recovered height to the pattern; POLAR first, owner review before wider rollout.",
+      "technical_description": "Implemented on POLAR only (checkpoint 4): Source/EditorPolarR2.cpp and small changes in EditorModern, PluginEditor, Widgets, Spectrum, PatternEditor, Panels. Every control is the window's own, with its existing callback. Height recovered for the pattern, measured from the layout at the same window size: 1440 x 940 +102 px (8 tracks) / +135 px (9-16 tracks, the bank row gone), 17.5 -> 23.6 rows; 1280 x 800 +92 / +120; 1920 x 1200 +130 / +174. VIEW FULL now fits the 64-line block. New: Recent Projects (last ten, existing files only). Eight deviations from the reference listed for review in POLAR_DESIGN_A_R2_IMPLEMENTATION.md section 3, the main one: the status read-out moved into the title row (the reference has none; the specification asks to keep it). MUTATOR and the 21 original skins unchanged (tests; CHOPPAGE 25/25 pixel-identical). Linux headless renders only; not seen on a real screen.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3 (checkpoint 3 baseline)",
+      "os": "macOS (as far as stated)",
+      "component": "Main window under POLAR: command row, transport, bottom row, menu",
+      "reproduction": "unknown",
+      "expected": "POLAR_DESIGN_SPEC.md",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "PG-013 (track banks), PG-014 (transport dividers), PF-019 (AUTOSAVE OFF), PG-007 (modernisation of the other skins: separate)",
+      "target_release": "Beta 3.1",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3.1/checkpoint-4",
+      "regression_test": "ui2_test 'POLAR Design A revision 2' (57 checks); gui_audit GA_POLAR=before|after (screenshots and measurements)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (owner review of POLAR required before any wider rollout)",
+      "notes": "Beta 3.1. POLAR first; MUTATOR and PG-007 only as approved.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Checkpoint 3 Review with the POLAR Design A Revision 2 package."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "Design A approved by the owner; revision 2 adds rectangular bottom buttons, no separate bank row, all existing track controls kept."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Implemented on POLAR (checkpoint 4). Automated checks pass on Linux; not seen on macOS or Windows; not reviewed by the owner."
         }
       ]
     },
@@ -2570,6 +2630,11 @@
           "date": "2026-12-09",
           "status": "Blocked",
           "note": "Checkpoint 3: implementation specification written as instructed. Blocked on the owner's final approval to ship an LGPL component (and three smaller decisions listed in the specification). Nothing implemented."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Blocked",
+          "note": "Checkpoint 4: kept pending licensing approval as instructed; nothing implemented. The grouped menu shows Export MP3 disabled, marked planned."
         }
       ]
     },

@@ -271,6 +271,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/PluginUndo.cpp
     Source/PluginEditor.cpp
     Source/EditorModern.cpp
+    Source/EditorPolarR2.cpp
     Source/SongFile.cpp
     Source/ui/PixelFont.cpp
     Source/ui/Widgets.cpp

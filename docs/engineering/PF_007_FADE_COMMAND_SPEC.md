@@ -102,3 +102,41 @@ Rules that hold in every case (the requirements of the Checkpoint 2 review):
 4. The shape of long fades.
 5. Synth and plug-in instruments: ignore, or note-off?
 6. Should E3x have a longer range (for example through the second FX column) than 15 ticks?
+
+## 7. Engineering's review of the mapping before implementation (checkpoint 4, 9 December 2026)
+
+Asked for by the Checkpoint 3 review ("review EFx milliseconds and E3x ticks mapping, conflicts, resolution, semantics and
+compatibility before implementation. No approval implied"). Checked against the source; nothing implemented.
+
+**Are they free?** Yes. `Source/engine/Commands.cpp` lists E0, E1, E2, E4, E5, E6, E7, E8, E9, EA, EB, EC, ED, EE. E3 and
+EF have no entry, and the player's two `case 0xE` switches (`Player.cpp`) have no branch for them: both are ignored today.
+All twenty letter commands G–Z are taken.
+
+**Conflicts found.**
+
+| Where | What happens today | Consequence if E3x / EFx gain a meaning |
+|---|---|---|
+| ProTracker MOD **import** | E-commands are carried into the song unchanged | A module containing E3x (glissando) or EFx (invert loop) would start fading notes. Rare in practice, but real |
+| MED / OctaMED import | The importer writes only E0, E1, E2, E5, E6, E9, EA, EB, EC, ED, EE | No conflict |
+| **SAVE MOD (export)** | Commands 0–F are written to the MOD as they are | **New finding.** A song using the fade commands, saved as a MOD and opened in ProTracker or on an Amiga, would have its E3x read as glissando control and its **EFx read as invert loop — which rewrites the sample's loop data as it plays.** The export must leave both out (and say so in its existing "effects left out" note) |
+| Second FX column | Works for every E-command | The fade commands should work in either column; SAVE MOD already keeps one column only |
+| The command list and the FX double-click editor | Built from the same table | Two rows to add; the value names need a per-value text (the table has one line per command today) |
+
+**Resolution.** EFx: fifteen fixed lengths from 0.5 to 400 ms cover the anti-click range in the steps measured for PB-008
+(0.5, 1, 2, 3, 5 ms) and a usable gate range. E3x: 1–15 ticks. At SPD 6 that is up to two and a half steps; one tick is
+2 500 / BPM ms (14.4 ms at 174 BPM, 20 ms at 125). A fade longer than 15 ticks is not reachable; whether that matters is a
+musical question for the owner (the instrument envelope's release already does long fades).
+
+**Semantics still open** (unchanged from section 6, plus two from this review): whether the tick-based fade should be
+re-timed if SPD or BPM changes while it runs (proposal: no — its length is fixed when it starts, as ECx and EDx are fixed
+in ticks at the step); and what EF0 / E30 mean on a step that also has a note (proposal as written: EF0 nothing, E30 the
+whole step).
+
+**Compatibility.** No song-file format change for the two commands. The marker that protects imported modules needs the
+next file version for songs that use it, by the established rule (older builds warn; a song without the commands is
+written as today). Older builds opening such a song would ignore the commands and play hard cuts — the song is not
+damaged, it just plays as it does now.
+
+**Engineering's conclusion.** The mapping stands as proposed, with two additions it did not have: SAVE MOD must drop both
+commands, and the marker (or an import-time clean-up of E3x / EFx) is needed, not optional. It remains a proposal awaiting
+the owner's and the reviewer's decision.

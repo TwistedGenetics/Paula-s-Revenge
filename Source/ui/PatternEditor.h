@@ -33,6 +33,8 @@ public:
     void showPlayLine();
     int  playLineOffScreen() const;
     void showTracksFrom (int first);  // (Beta 3.1) that page of tracks, the cursor on the same place there
+    float rowHeightForTest() const { return rowH(); }        // (tools: the measured row height)
+    float rowsAreaForTest() const { return rowsArea(); }     // (tools: the height the rows have)
     void showOtherHalf();             // the next page of tracks: 5-8, 9-12... (BIG VIEW: 4 a page, else 8; the cursor goes to the same place there)
     void setTrackCount (int n);       // (v0.94) TRACKS: 1-16 (an undo step; a track taken away keeps its notes, hidden)
     void showTracksMenu();            // ADD A TRACK / TAKE ONE AWAY
@@ -353,6 +355,7 @@ class TrackBankBar : public juce::Component
 public:
     TrackBankBar (PaulaProcessor& p, PatternEditor& pe) : proc (p), pat (pe) { setWantsKeyboardFocus (false); setMouseClickGrabsKeyboardFocus (false); }
     bool wanted() const;                       // more tracks than a page
+    bool inlineRow = false;                    // (POLAR Design A R2) in the transport row: no name, no row of its own, the banks share its width
     int  preferredHeight() const;
     int  banks() const;
     juce::Rectangle<float> bankRect (int i) const;

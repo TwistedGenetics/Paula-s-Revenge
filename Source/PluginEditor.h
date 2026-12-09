@@ -248,7 +248,43 @@ private:
     PixButton menuBtn { juce::String::fromUTF8 ("\xe2\x98\xb0") }, saveModBtn { "SAVE MOD" }, renderWavBtn { "RENDER WAV" }, exportSamplesBtn { "EXPORT SAMPLES" };
     PixButton fileMoreBtn { "MORE" }, viewMoreBtn { "MORE" };
     NumberBox trkBox { "TRK", 1, 16, 1 };
-    struct ModernRects { juce::Rectangle<float> title, songBox, cpu, sepText, sepVal, volText, volVal, patternPlate; } mr;
+    struct ModernRects { juce::Rectangle<float> title, songBox, cpu, sepText, sepVal, volText, volVal, patternPlate, masterText, masterVal, autosaveNote; } mr;
+    // (POLAR Design A, revision 2 - approved 9 Dec 2026; POLAR only until the owner has reviewed it) the master volume as a
+    // dial beside its meters, the playback model as a dropdown, the grouped menu on the three-bar key
+    struct MasterDial : public juce::Component
+    {
+        explicit MasterDial (PaulaEditor& e) : ed (e) { setWantsKeyboardFocus (false); setMouseClickGrabsKeyboardFocus (false); }
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        PaulaEditor& ed;
+        float dragStart = 0, wheelAccum = 0;
+    } masterDial { *this };
+    PixButton audioBtn { "AUDIO  A500" };
+    bool polarR2 = false;                                 // (the last layout was POLAR's revision 2)
+    void layoutPolarR2 (juce::Rectangle<int>& main);
+    void leavePolarR2();                                  // (another skin: what revision 2 hid or changed, back)
+    void showAudioModelMenu (juce::Component* drawInside = nullptr);
+    void rememberRecent (const juce::File&);
+public:
+    void setMasterPercent (int percent, bool say = true);     // 0..200, as the VOL slider and box set it
+    int  masterPercent() const { return juce::roundToInt (volSlider.value * 200.0f); }
+    void showAppMenu (juce::Component* drawInside = nullptr); // the grouped menu (PROJECT, IMPORT & EXPORT ...); drawInside: tools, with no screen
+    juce::PopupMenu buildAppMenu();                           // (tests) the same menu, not shown
+    juce::PopupMenu buildAudioModelMenu();                    // (tests) AUDIO's list, not shown
+    static juce::StringArray recentSongs();                   // most recent first; only files that still exist
+    void showAbout();
+    void showAudioModelMenuForTest (juce::Component* drawInside) { showAudioModelMenu (drawInside); }
+    bool isPolarR2() const { return polarR2; }
+    // (tools and tests only) false: POLAR keeps the checkpoint 3 layout - for before / after screenshots and measurements
+    inline static bool polarR2Enabled = true;
+    float patternRowHeightForTest() const { return pattern.rowHeightForTest(); }
+    float patternRowsAreaForTest() const { return pattern.rowsAreaForTest(); }
+    juce::Rectangle<int> patternBoundsForTest() const { return pattern.getBounds(); }
+    juce::Rectangle<int> audioKeyBoundsForTest() const { return audioBtn.getBounds(); }
+private:
     std::vector<PixButton*> fileOverflow, viewOverflow;   // (the keys that went into MORE at this width)
     bool engineWide = false, inEngineWideCheck = false;
     juce::uint32 lastSongPress = 0;   // (PG-012: SONG twice quickly = from the beginning)   // (UI-4: a synth page that needs the window's width)

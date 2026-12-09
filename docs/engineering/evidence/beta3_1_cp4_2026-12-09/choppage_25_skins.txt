@@ -1,0 +1,26 @@
+chop_0: identical
+chop_1: identical
+chop_2: identical
+chop_3: identical
+chop_4: identical
+chop_5: identical
+chop_6: identical
+chop_7: identical
+chop_8: identical
+chop_9: identical
+chop_10: identical
+chop_11: identical
+chop_12: identical
+chop_13: identical
+chop_14: identical
+chop_15: identical
+chop_16: identical
+chop_17: identical
+chop_18: identical
+chop_19: identical
+chop_20: identical
+chop_21: identical (skin not in BEFORE: compared with its skin 0)
+chop_22: identical (skin not in BEFORE: compared with its skin 0)
+chop_23: identical (skin not in BEFORE: compared with its skin 0)
+chop_24: identical (skin not in BEFORE: compared with its skin 0)
+25 of 25 identical; reference 1200x825:8e018570faac7d2

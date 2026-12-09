@@ -1,0 +1,10 @@
+MEASURE after normal_8_tracks_scroll_spectrum window 1920x1200 pattern_h 755 rows_area 673.3 row_h 28.60 rows 23.55
+MEASURE after normal_16_tracks_scroll_spectrum window 1920x1200 pattern_h 755 rows_area 673.3 row_h 28.60 rows 23.55
+MEASURE after bigview_16_tracks_scroll_spectrum window 1920x1200 pattern_h 755 rows_area 673.3 row_h 28.60 rows 23.55
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1920x1200 pattern_h 893 rows_area 811.3 row_h 28.60 rows 28.37
+MEASURE after normal_16_tracks_arranger window 1920x1200 pattern_h 476 rows_area 394.3 row_h 28.60 rows 13.79
+MEASURE after normal_16_tracks_view_full window 1920x1200 pattern_h 893 rows_area 765.3 row_h 11.96 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1920x1200 pattern_h 755 rows_area 627.3 row_h 19.60 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1920x1200 pattern_h 755 rows_area 627.3 row_h 39.21 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1920x1200 pattern_h 755 rows_area 627.3 row_h 78.42 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1920x1200 pattern_h 755 rows_area 673.3 row_h 28.60 rows 23.55

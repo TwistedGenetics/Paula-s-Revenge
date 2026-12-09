@@ -1354,7 +1354,9 @@ void BlockPanel::resized()
         gridBtn.getProperties().set ("prvDropdown", true);
         gridBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (112), S (6), S (112), S (28)).toNearestInt());
         pageViewBtn.getProperties().set ("prvDropdown", true);
-        pageViewBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (112) - S (8) - S (124), S (6), S (124), S (28)).toNearestInt());
+        // (POLAR Design A revision 2 review: POLAR's wider capitals cut "VIEW FULL" to "VIEW FUL" - 14 more there, POLAR only)
+        const float viewW = modern::live().polar() ? 138.0f : 124.0f;
+        pageViewBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (112) - S (8) - S (viewW), S (6), S (viewW), S (28)).toNearestInt());
         const float rowH = std::min (S (34), (c.getHeight() - S (7)) / 2);
         auto row1 = c.removeFromTop (rowH); c.removeFromTop (S (7));
         current.modernLabelW = S (64);

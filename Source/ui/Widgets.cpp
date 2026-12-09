@@ -963,7 +963,9 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
         const auto b = getLocalBounds().toFloat().reduced (t.s (1));
         // (UI-4) a key that draws its own face (the drum pads): its decorate draws the modern face itself
         if (decorate && getProperties().contains ("prvOwnFace")) { decorate (g, b, Theme::palFor (*this)); return; }
-        if (getProperties().contains ("prvTab")) modern::paint::tab (g, b, t, text, getToggleState(), st);
+        // (POLAR Design A R2) "prvRect": the bottom row's keys with straight sides - the key's own lit face when on
+        if (getProperties().contains ("prvTab") && getProperties().contains ("prvRect") && t.polar()) modern::paint::key (g, b, t, text, getToggleState(), modern::KeyKind::Normal, st, th);
+        else if (getProperties().contains ("prvTab")) modern::paint::tab (g, b, t, text, getToggleState(), st);
         else modern::paint::key (g, b, t, text, getToggleState(), kind, st, th);
         return;
     }
@@ -1161,12 +1163,15 @@ void NumberBox::resized()
         const auto& t = modern::live();
         auto r = getLocalBounds().toFloat();
         r.removeFromLeft (modernLabelW >= 0 ? modernLabelW : juce::GlyphArrangement::getStringWidth (t.label (t.polar() ? 23 : 16.5f), t.caps (label.trim())) + t.s (12));
+        minus.setVisible (! noSteppers); plus.setVisible (! noSteppers);
+        if (noSteppers) { minus.setBounds ((int) r.getX(), 0, 0, 0); valueArea = r.reduced (0, t.s (1)); return; }
         const float bw = r.getHeight() * 0.86f;
         minus.setBounds (r.removeFromLeft (bw).toNearestInt());
         plus.setBounds (r.removeFromRight (bw).toNearestInt());
         valueArea = r.reduced (t.s (5), 0);
         return;
     }
+    minus.setVisible (true); plus.setVisible (true);
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     r.removeFromLeft (labelWidth (px));
@@ -1182,10 +1187,15 @@ void NumberBox::paint (juce::Graphics& g)
     {
         const auto& t = modern::live();
         auto r = getLocalBounds().toFloat();
-        const float lw = minus.getX();
+        const float lw = noSteppers ? valueArea.getX() : (float) minus.getX();
         modern::paint::text (g, t.caps (label.trim()), r.withWidth (lw), t.label (t.polar() ? 23 : 16.5f), isEnabled() ? t.fieldLabel : t.disabledText, juce::Justification::centredLeft);
         modern::paint::well (g, valueArea, t);
-        const float h = std::min (26.0f, valueArea.getHeight() / t.scale * 0.72f);
+        if (noSteppers)
+        {   // (POLAR revision 2) the number stands alone: a clear edge so it reads as a field that can be dragged or typed into
+            g.setColour (t.muted.withAlpha (0.55f));
+            g.drawRoundedRectangle (valueArea.reduced (0.5f), t.s (t.wellRadius), std::max (1.0f, t.s (1.2f)));
+        }
+        const float h = std::min (noSteppers ? 22.0f : 26.0f, valueArea.getHeight() / t.scale * 0.72f);
         if (t.polar()) modern::paint::text (g, format (value), valueArea.translated (0, t.s (0.5f)), t.mono (h), t.accent.withAlpha (0.3f), juce::Justification::centred);
         modern::paint::text (g, format (value), valueArea, t.mono (h), isEnabled() ? t.text : t.disabledText, juce::Justification::centred);
         return;
@@ -1765,8 +1775,16 @@ void PixLabel::paint (juce::Graphics& g)
         auto f = t.polar() ? t.label (21) : t.labelLight (16);
         const float minH = f.getHeight() * 0.72f;
         while (f.getHeight() > minH && juce::GlyphArrangement::getStringWidth (f, text) > (float) getWidth()) f = f.withHeight (f.getHeight() * 0.95f);
-        g.setFont (f);
         g.setColour (colour.isTransparent() ? t.muted : colour);
+        if (modernLines > 1)
+        {
+            // (POLAR Design A R2) in the title row: a long message takes a second line before it is made smaller or cut
+            f = (t.polar() ? t.label (19) : t.labelLight (15));
+            g.setFont (f);
+            g.drawFittedText (text, getLocalBounds(), juce::Justification::centredRight, modernLines, 0.85f);
+            return;
+        }
+        g.setFont (f);
         g.drawText (text, getLocalBounds(), centre ? juce::Justification::centred : juce::Justification::centredRight, true);
         return;
     }
