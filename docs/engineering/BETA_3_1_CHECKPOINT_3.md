@@ -20,7 +20,7 @@ correction is 3 ms. The held DSP changes stay off.
 | 7 | GUI | POLAR Block title corrected; three further faults found in the review and corrected or reported (section 4) |
 | 8 | PR-AUD-001 | Prototype, separate from the product: the lock reproduces 24 ms waits under load; an edit queue meets every listed requirement on the model. Open. PR_AUD_001_PROTOTYPE.md |
 | 9 | Intermittent heap growth | Not reproduced in 45 instrumented runs; **not classified**. The test and its threshold are unchanged. A different timing check failed once (section 6) |
-| 10 | Regression, native build | All automated regression passed on Linux. One consolidated macOS + Windows build started from this checkpoint (section 8) |
+| 10 | Regression, native build | All automated regression passed on Linux. The one consolidated macOS + Windows build was requested but **had not started** when this was written (section 8) |
 | 11 | Register | The owner's audio findings are under the existing PB-008 and PF-007 entries. 45 items, none added, none removed or renumbered |
 
 ## 2. PB-008 — in brief (the full account is in its own document)
@@ -141,9 +141,11 @@ Linux, branch `integration/beta-3.1`:
 | Processor test, 45 extra runs | 44 passed; 1 failed on the PR-AUD-018 timing check (section 6) |
 
 **Native build.** Checkpoints 1 to 3 had never been compiled on macOS or Windows. This checkpoint is the first judged
-suitable for owner testing (Phase A and C complete in automated terms, GUI corrections in, sound unchanged), so **one
-consolidated macOS + Windows build was started** by pushing `integration/beta-3.1`. Its outcome is recorded in section 10.
-The study tools are not part of that build.
+suitable for owner testing (Phase A and C complete in automated terms, GUI corrections in, sound unchanged), so `integration/beta-3.1` was pushed at commit 5239de1 (19:25 UTC), which is what starts the one consolidated macOS +
+Windows build. **No build run had appeared 12 minutes later** (checked four times; the last Build run listed is still Beta 3's,
+48192702517). The cause is not known from here. Engineering did not start it another way: the build can be started by the
+owner from Actions > Build > Run workflow on `integration/beta-3.1`, or it will be looked for again at the next session.
+**Native status: not built, not run on macOS or Windows.** The study tools are not part of that build.
 
 ## 9. Remaining limitations
 
@@ -163,7 +165,7 @@ The study tools are not part of that build.
 
 | Needed before a Beta 3.1 candidate | State |
 |---|---|
-| Native macOS + Windows build green | see below |
+| Native macOS + Windows build green | **not built yet** (section 8) |
 | PB-002 native keyboard test by the owner | outstanding |
 | Owner's acceptance of ARRANGER drag / selection, banking, naming, FX editor, Phase C features | outstanding |
 | Independent verification (ChatGPT) of checkpoints 1–3 | outstanding |
@@ -171,4 +173,3 @@ The study tools are not part of that build.
 | PF-020: approval, or deferral out of 3.1 | outstanding |
 | PF-007: review of the specification, or deferral | outstanding |
 
-Native build status: recorded after the run (end of this document).
