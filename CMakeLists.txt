@@ -498,10 +498,26 @@ if(PRV_BUILD_TESTS)
     target_link_libraries(prv_heritage_test PRIVATE PaulasRevenge prv_engine)
     add_test(NAME heritage.baseline COMMAND prv_heritage_test check ${CMAKE_CURRENT_SOURCE_DIR}/Tests/data/heritage_reference)
     # (Beta 3.1, Phase B) measurements for the owner's audio reports: what the sample engine does at a trigger. Not a test.
-    add_executable(prv_trigger_study Tests/TriggerClickStudy.cpp)
+    add_executable(prv_trigger_study EXCLUDE_FROM_ALL Tests/TriggerClickStudy.cpp)   # (built on request: cmake --build . --target prv_trigger_study)
     target_include_directories(prv_trigger_study PRIVATE Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)
     target_compile_definitions(prv_trigger_study PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
     target_link_libraries(prv_trigger_study PRIVATE PaulasRevenge prv_engine)
+    # (Beta 3.1, PB-008) what happens when a sounding sample is cut or replaced, and a study-only release tail. Not a test.
+    add_executable(prv_voice_replace_study EXCLUDE_FROM_ALL Tests/VoiceReplaceStudy.cpp)   # (built on request: cmake --build . --target prv_voice_replace_study)
+    target_include_directories(prv_voice_replace_study PRIVATE Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(prv_voice_replace_study PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
+    target_link_libraries(prv_voice_replace_study PRIVATE PaulasRevenge prv_engine)
+    # (Beta 3.1, PB-009) Amiga 8-bit playback across device rates, settings, live and offline. Not a test.
+    add_executable(prv_amiga8_study EXCLUDE_FROM_ALL Tests/Amiga8Study.cpp)   # (built on request: cmake --build . --target prv_amiga8_study)
+    target_include_directories(prv_amiga8_study PRIVATE Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(prv_amiga8_study PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
+    target_link_libraries(prv_amiga8_study PRIVATE PaulasRevenge prv_engine)
+    # (Beta 3.1, PR-AUD-001) a model of three ways for the audio to share the song with the editor. Stand-alone: nothing
+    # from Source/, not production code, not a test.
+    add_executable(prv_edit_queue_prototype EXCLUDE_FROM_ALL Tests/prototypes/EditQueuePrototype.cpp)   # (built on request: cmake --build . --target prv_edit_queue_prototype)
+    if (NOT MSVC)
+        target_compile_options(prv_edit_queue_prototype PRIVATE -Wno-mismatched-new-delete)
+    endif()
     set_tests_properties(heritage.baseline PROPERTIES LABELS "engine;quick")
     set_tests_properties(beta.journeys PROPERTIES LABELS "engine" TIMEOUT 1800)
     # (Private Beta 1) the real-time soak: prv_soak_test MINUTES [DIR] - not in ctest (it runs in real time)

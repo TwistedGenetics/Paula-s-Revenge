@@ -1,0 +1,104 @@
+# PF-007 — per-step sample fade-out: command mapping and behaviour, for review
+
+9 December 2026 (Beta 3.1, checkpoint 3). Written by engineering (Claude). **A specification submitted for review. Nothing
+is implemented**; PF-007 is not approved for implementation. The review asked for the mapping and behaviour "before final
+implementation".
+
+## 1. What it is, and what it is not
+
+- **PF-007 (this document):** a fade the user **writes on a step**. A musical choice, saved in the song, visible where it
+  acts, off unless written. Any playback model.
+- **Automatic anti-click (PB-008, separate):** a fixed, very short release applied by the player whenever a sample is cut
+  or replaced, with nothing written in the pattern. Proposed for CLEAN only, as a setting, off by default. See
+  PB_008_VOICE_REPLACEMENT_EVIDENCE.md.
+
+They share one mechanism (the preallocated release tail measured for PB-008) and nothing else. A song with no fade command
+plays and renders exactly as it does today, in every model: that is the acceptance test (the 152 heritage renders, plus a
+new render set with the command absent).
+
+## 2. Command allocation
+
+What is free: every letter command G–Z is in use. Of the extended commands, **E3x** and **EFx** are not implemented
+(in ProTracker they are glissando control and invert loop; this player has always ignored both).
+
+| Command | Name | Value | Unit | For |
+|---|---|---|---|---|
+| **EFx** | FADE OUT (TIME) | x = 1…F, table below | milliseconds — the same at any tempo | Anti-click and tight gating |
+| **E3x** | FADE OUT (TICKS) | x = 1…F ticks; 0 = the whole step | ticks — follows SPD and BPM | Creative fades that stay in time with the song |
+
+EFx table (x → ms): 1 = 0.5, 2 = 1, 3 = 2, 4 = 3, 5 = 5, 6 = 8, 7 = 12, 8 = 20, 9 = 30, A = 50, B = 75, C = 100, D = 150,
+E = 250, F = 400. EF0 does nothing. The first five are the lengths measured for PB-008.
+
+E3x at the default SPD 6, 125 BPM: one tick = 20 ms, so E31 = 20 ms … E3F = 300 ms, E30 = one step (120 ms).
+
+Both fit the existing command and parameter bytes: **no song-file format change for the commands themselves.**
+
+**Imported modules.** A ProTracker module may contain E3x or EFx with their original meanings, which this player ignores
+today. So that an imported song keeps sounding as it does now, the two commands act only in songs that carry a "fade
+commands" marker, set the first time the user enters one and never by an import. Following the established file-version
+strategy, a song with the marker is written as the next file version and a song without it is written as it is today;
+older builds opening the newer file get the existing "saved by a newer version" warning. This is the one format point for
+the reviewer: accept the marker, or accept that imported E3x/EFx begin to fade.
+
+Alternative mappings considered and not proposed: a new letter (none free); a single command with one unit (cannot serve
+both a 1 ms anti-click and a tempo-locked fade); the volume column (would collide with existing volume values).
+
+## 3. Behaviour
+
+The fade always acts on **the sample already sounding on that track** when the step is reached. It never touches the note
+written on the same step.
+
+| Step contains | What happens |
+|---|---|
+| Fade command, **no note** | The sounding sample fades to silence from the start of the step over the given length, then the voice is free. A gate with a shaped end. |
+| Fade command **and a note** (same instrument: a retrigger) | The old sound moves to a release tail and fades over the given length **under** the new note. The new note starts on time, at full level, with its attack untouched. |
+| Fade command and a note of **another instrument** | The same: the old instrument's sample fades in the tail with its own instrument settings; the new instrument starts normally. |
+| Fade command and an **instrument number without a note** | As "no note": the sounding sample fades; the instrument change then applies as today. |
+| Fade command and a **note-off** | The fade replaces the cut (envelope OFF) or runs together with the release (envelope ON): whichever reaches silence first ends the sound. |
+| Fade command and **ECx / C00** on the same step | The cut or the zero volume wins at its tick; the fade runs until then. |
+| Fade command with **EDx** (note delay) | The fade starts when the delayed note starts, so the old sound is not thinned out before the new one arrives. |
+| Nothing sounding on the track | Nothing. |
+| A synth or plug-in instrument sounding | Ignored in the first version: those have their own release. (Reviewer: or should it send them a note-off?) |
+
+Rules that hold in every case (the requirements of the Checkpoint 2 review):
+
+- **No fade-in, ever.** Nothing in PF-007 shapes the start of a note.
+- **No timing change.** The new note starts on the same sample as without the command.
+- **Bounded.** Longest fade 400 ms (EFF) or 15 ticks (E3F). Two tails per track are preallocated; a third fade starting
+  while both are busy takes over the older one with a 1 ms fade rather than cutting it. Nothing accumulates.
+- **No allocation and no lock** on the audio thread.
+- **Live and offline identical.** The fade is counted in samples from the step, so RENDER WAV, stems and playback agree.
+- **Shape.** Raised cosine for lengths up to 5 ms (measured: 6–11 dB less click than linear at the same length). For longer,
+  creative fades the shape is a question for review: raised cosine (smooth, sounds like a quick fader move) or a straight
+  line in decibels (sounds like a natural decay). Proposal: raised cosine throughout in the first version, one shape, no
+  setting.
+- **Level.** A tail adds to the new note. Measured worst case (old and new in phase at full level): 0 dB up to 0.5 ms,
+  +0.95 dB at 1 ms, +3.2 dB at 2 ms, +4.8 dB at 5 ms. With a written command this is the user's choice, as it is when two
+  tracks play the same note; it is stated in HELP.
+
+## 4. In the interface
+
+- The command list (double-click an FX cell, or EFFECT COMMANDS…) gains two entries with the names above and a value list
+  that shows the time: "EF2 — FADE OUT 1 MS", "E34 — FADE OUT 4 TICKS (80 MS AT THIS TEMPO)".
+- HELP and the manual: one paragraph each; the difference from ECx (cut) and from the instrument envelope.
+- No new setting, no change to any skin's layout.
+
+## 5. Tests that would come with it
+
+1. Heritage: 152 reference renders unchanged; every existing render test unchanged.
+2. Each row of the table in section 3, rendered and compared sample by sample with a reference built from the two notes
+   rendered separately (old × fade + new).
+3. Incoming note identical with and without the command (difference ≤ float rounding).
+4. Imported module containing E3x / EFx renders exactly as today.
+5. Block sizes 1…2048 give the same output; no allocation while rendering.
+6. Rapid retriggers with fades longer than the gap: bounded, no build-up beyond the sum of two tails.
+7. Song file: round trip; a song without the commands is written in today's version.
+
+## 6. Questions for the review
+
+1. EFx and E3x as allocated — or other commands?
+2. The EFx time table: are these the steps wanted?
+3. The marker for imported modules (section 2).
+4. The shape of long fades.
+5. Synth and plug-in instruments: ignore, or note-off?
+6. Should E3x have a longer range (for example through the second FX column) than 15 ticks?

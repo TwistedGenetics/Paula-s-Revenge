@@ -1313,12 +1313,17 @@ void BlockPanel::paint (juce::Graphics& g)
     {
         const auto& t = modern::live();
         const auto tf = t.label (t.polar() ? 24 : 17.5f);
-        const float room = (float) getWidth() - t.s (150) - t.s (136);   // (VIEW and GRID are at the right of the title row)
-        const auto fits = [&] (const juce::String& s) { return juce::GlyphArrangement::getStringWidth (tf, t.caps (s)) < room; };
+        // (Beta 3.1: on POLAR "BLOCK - 4 BARS" ran under the VIEW key. POLAR centres a panel's title across the whole plate,
+        // and this panel has two keys in its title row. The title is now set in the room there really is - from the plate's
+        // edge to the VIEW key - and only as much of it as fits there, its letter spacing allowed for.)
+        const auto row = juce::Rectangle<float> (t.s (18), t.s (8), (float) pageViewBtn.getX() - t.s (18) - t.s (12), t.s (t.polar() ? 30 : 24));
+        const auto fits = [&] (const juce::String& s) { return juce::GlyphArrangement::getStringWidth (tf, t.caps (s)) * (t.polar() ? 1.25f : 1.12f) + (t.polar() ? t.s (40) : t.s (28)) < row.getWidth(); };
         if (nm.isNotEmpty() && fits ("BLOCK: " + nm + "  -  " + bars)) title = "BLOCK: " + nm + "  -  " + bars;
         else if (fits ("BLOCK  -  " + bars)) title = "BLOCK  -  " + bars;
-        else if (nm.isNotEmpty() && juce::GlyphArrangement::getStringWidth (tf, "BLOCK: " + nm) < (float) getWidth() * 0.5f) title = "BLOCK: " + nm;
-        modern::paint::plate (g, getLocalBounds().toFloat().reduced (t.s (2)), t, title);
+        else if (nm.isNotEmpty() && fits ("BLOCK: " + nm)) title = "BLOCK: " + nm;
+        else if (fits (bars)) title = bars;
+        modern::paint::plate (g, getLocalBounds().toFloat().reduced (t.s (2)), t, {});
+        modern::paint::sectionTitle (g, row, t, title);
         // OF and the block count in a well (the retro count label is not shown)
         auto a = modernCountArea;
         modern::paint::text (g, t.caps ("OF"), a.removeFromLeft (t.s (34)), t.label (t.polar() ? 23 : 16.5f), t.fieldLabel, juce::Justification::centredLeft);

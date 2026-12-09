@@ -1148,6 +1148,32 @@ struct Ui2Test
                 check (savedOk && loadedOk && song.instruments[9].data == was.data && song.instruments[9].volume == was.volume, "SAVE INSTRUMENT, then LOAD INSTRUMENT into slot 0A: the same sample and settings" + sk);
                 prv::setInstrumentFolder ({}); dir.deleteRecursively();
             }
+            // PF-018 (checkpoint 3): BACK on the plug-in's page returns to the page it was opened from, and BACK on the
+            // EQ / FX page returns to the instrument page it was opened from
+            {
+                const int instrWas = st.instrument;
+                ed.setView (V::Mixer); pump (3);
+                ed.setView (V::Synth); pump (3);
+                const bool onSynth = st.view == V::Synth;
+                if (ed.synthPage.backBtn.onClick) ed.synthPage.backBtn.onClick(); pump (3);
+                check (onSynth && st.view == V::Mixer, "PF-018: BACK on the plug-in page, opened from the mixer, returns to the mixer" + sk);
+                ed.setView (V::SampleEdit); pump (3);
+                ed.setView (V::Synth); pump (2);
+                ed.setView (V::Params); pump (2);          // (moving between the instrument's own pages must not change where BACK goes)
+                ed.setView (V::Synth); pump (2);
+                if (ed.synthPage.backBtn.onClick) ed.synthPage.backBtn.onClick(); pump (3);
+                check (st.view == V::SampleEdit, "PF-018: ... opened from the sample page, through PARAMS and back: BACK returns to the sample page" + sk);
+                ed.setView (V::Synth); pump (2);
+                if (ed.synthPage.onOpenEqFx) ed.synthPage.onOpenEqFx(); pump (3);
+                const bool onFx = st.view == V::Mixer;
+                ed.mixer.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (3);   // (Esc is the page's BACK)
+                check (onFx && st.view == V::Synth, "PF-018: BACK on the EQ / FX page, opened from the plug-in page, returns to the plug-in page" + sk);
+                ed.setView (V::Params); pump (2);
+                if (ed.params.onOpenEqFx) ed.params.onOpenEqFx(); pump (3);
+                ed.mixer.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (3);   // (Esc is the page's BACK)
+                check (st.view == V::Params, "PF-018: ... opened from PARAMS, returns to PARAMS" + sk);
+                st.instrument = instrWas; ed.setView (V::Pattern); ed.refreshAll(); pump (3);
+            }
             // PF-011: a built-in synth's settings saved as MY PRESET come back whole (its own words too), and as a file
             {
                 const auto before = prv::ui::synthpresets::all();

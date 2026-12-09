@@ -1,0 +1,110 @@
+# PF-020 — MP3 export: implementation specification (separate LAME executable)
+
+9 December 2026 (Beta 3.1, checkpoint 3). Written by engineering (Claude). **A specification. Nothing is implemented**, and
+it will not be until the owner gives final approval to ship an LGPL component (PF_020_MP3_LICENSING_REVIEW.md, option A).
+The licensing notes are an engineer's reading, not legal advice.
+
+## 1. What the user gets
+
+- RENDER WAV becomes **RENDER…** with a format choice: **WAV** (as now), **MP3 320 KBPS** (constant bit rate), **MP3 HIGH
+  QUALITY VBR** (LAME `-V 0`, about 245 kbit/s on average).
+- MP3 is for the **full song only**. Stems, CV files, EXPORT SAMPLES and SAVE MOD stay WAV / as they are, unchanged.
+- Nothing to install or configure. If the encoder is missing or will not run, the MP3 choices are shown disabled with the
+  reason, and WAV works as always.
+- Text and controls follow the existing dialog in every skin; no layout change elsewhere.
+
+## 2. How it works
+
+1. The song is rendered exactly as RENDER WAV does today (same code, same sample rate choice) into a temporary WAV in the
+   system's temporary folder — 24-bit, so the encoder is not fed a 16-bit rounding.
+2. The app runs the bundled `lame` program on that file, as a child process, writing to a hidden temporary file beside the
+   destination: `.<name>.rendering.mp3`.
+3. When `lame` exits with success and the result has been checked (it exists, is not empty, opens as MP3, and its length
+   matches the render to within one MP3 frame), it is renamed over the destination in one step.
+4. The temporary WAV is removed.
+
+Encoder command lines (fixed; the user cannot inject options):
+
+| Choice | Arguments |
+|---|---|
+| 320 kbps CBR | `--cbr -b 320 -q 0 --noreplaygain --id3v2-only --tt <title> --ta <artist> --tc <comment> in.wav out.mp3` |
+| High-quality VBR | `-V 0 -q 0 --noreplaygain --id3v2-only --tt … in.wav out.mp3` |
+
+Arguments are passed as a list, never through a shell, so a song name cannot be read as a command. Sample rates MP3 cannot
+carry (88.2 / 96 kHz and above) are rendered at 44.1 or 48 kHz for the MP3 (the nearest family), and the dialog says so.
+
+**Metadata** (ID3v2): title = the song's name; artist = empty unless the owner wants a field for it (question 1); comment =
+"Made with Twisted Tracker <version>"; BPM = the song's starting tempo. No cover art in the first version.
+
+**Progress and cancel:** the existing render progress covers the render (first part) and the encode (second part; LAME
+reports progress on its error stream). CANCEL stops the render or kills the child process.
+
+## 3. Failure and cancellation — existing files are never damaged
+
+The same rule as every WAV the app writes today (NEW-025): the destination is replaced only by a finished, checked file,
+in one rename.
+
+| What goes wrong | Result |
+|---|---|
+| Cancelled during the render or the encode | Child process ended, both temporaries removed, destination as it was |
+| `lame` missing, blocked, or will not start | Message with the reason; nothing written; WAV still available |
+| `lame` exits with an error, or is killed | Temporaries removed; destination as it was; LAME's last message shown |
+| Disk full / cannot write | As above |
+| Result fails its check | As above; reported as a failed export, not delivered |
+| The app is closed or crashes mid-export | A hidden `.….rendering.mp3` may remain; it is removed at the next export to that folder, as the WAV temporaries are |
+
+The fault-injection hook that tests the WAV writer gains the encode steps (start, run, verify, replace).
+
+## 4. The encoder
+
+- **LAME 3.100** (the current release, 2017), built from source as the stand-alone `lame` program. No decoder front-ends,
+  no mpg123, no libsndfile: WAV in, MP3 out. Built with the same compilers as the app.
+- **Pinned and verified source:** the release archive `lame-3.100.tar.gz`, vendored into the repository under
+  `third_party/lame/` (about 1.5 MB) with its SHA-256 recorded in `third_party/lame/SOURCE.md`. CI checks the hash before
+  it builds. The checksum engineering has on record for that archive is
+  `ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e` — **recalled, not checked from here** (this
+  environment cannot reach SourceForge): it must be confirmed against an independent listing when the archive is added,
+  by the reviewer as well as by engineering.
+- Why vendored: the build can only fetch from GitHub and the package registries; a copy in the repository also *is* the
+  source offer.
+- Which files are compiled is listed in `SOURCE.md`, and checked against the per-file licence list (a few files in the
+  LAME tree have older wording; only the encoder library and the command-line front-end are built).
+
+| Platform | Binary | Where it lives | Signing |
+|---|---|---|---|
+| macOS Apple Silicon + Intel | one universal `lame` (arm64 + x86_64) | `Twisted Tracker.app/Contents/Resources/lame/lame` | Signed in the same step and the same way as the app: ad-hoc today; with the app's identity, hardened runtime and notarisation when those are configured (docs/SIGNING.md) |
+| Windows x64 | `lame.exe` | `lame\lame.exe` beside the application | Unsigned, as the application is today |
+
+Both builds happen in the existing macOS and Windows CI jobs: no new runner, no change to the owner's machines.
+
+## 5. LGPL arrangements
+
+- `LICENSES/LAME-LGPL-2.txt` (the licence text LAME ships as `COPYING`) and `LICENSES/LAME-README.txt` in the package and
+  in the app's resources.
+- A notice in ABOUT, the install notes and the manual: "MP3 export uses LAME (lame.sourceforge.io), a separate program
+  under the GNU LGPL. Its source is included with Twisted Tracker's source and available on request."
+- The exact source: `third_party/lame/` at the tagged commit of each release; for a build given to anyone without
+  repository access, the same archive on request, for three years.
+- The user may replace the program: it is a separate executable in a documented place, started by name. That is the
+  LGPL's "use a modified version" requirement met in the simplest way.
+- The app's own code does not link to LAME.
+
+## 6. Tests
+
+1. Round trip: render a test song to both MP3 choices; decode; length within one frame; level within 0.1 dB; correlation
+   with the WAV render above 0.99 below 16 kHz.
+2. CBR file is 320 kbit/s throughout; VBR file reports V0.
+3. Metadata reads back; a title with quotes, slashes, non-Latin characters.
+4. Every row of the failure table, with the fault hook; an existing destination file survives each.
+5. Cancel at 10 %, 50 %, 90 %.
+6. WAV render and stems byte-identical to before the change.
+7. Encoder missing: choices disabled, reason shown.
+8. **Native, by the owner:** the bundled program runs on the Mac (signing, quarantine after download) and on the PC
+   (antivirus). Engineering cannot test either.
+
+## 7. Decisions needed before implementation
+
+1. **Final approval to ship LAME** with these notices. (Blocking.)
+2. An artist field: none, or a setting / song field?
+3. VBR level: V0 as specified, or V2 (smaller, about 190 kbit/s)?
+4. Vendoring 1.5 MB of LAME source into the repository: accepted?

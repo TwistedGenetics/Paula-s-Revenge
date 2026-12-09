@@ -431,6 +431,8 @@ void Player::updateFilters()
 void Player::resetVoices()
 {
     for (auto& v : voices) v = Voice{};
+    for (auto& t : tails) t = Voice{};
+    for (auto& b : tailBlep) b.reset();
 }
 
 double Player::positionInBeats (int pos, int ln) const
@@ -806,6 +808,7 @@ void Player::setInstrument (Voice& v, int instrNumber)
 {
     if (instrNumber <= 0 || instrNumber > kMaxInstruments) return;
     const auto& in = song->instruments[(size_t) instrNumber - 1];
+    if (v.active) v.prevInstr = v.instr;   // (PB-008 study: what a release tail would carry on playing)
     v.instr = instrNumber - 1;
     v.volume = 64;   // note volume (Cxx etc.); the instrument's VOL scales it at the output
     v.finetune = in.finetune;
@@ -819,6 +822,33 @@ void Player::triggerNote (Voice& v, const Cell& cell, int ch)
     if (v.instr >= 0 && (v.active || v.synthNote >= 0) && ! (ch >= 0 && ch < kMaxTracks && phrase[ch].instr >= 0 && ! phraseTriggering))
         startTable (v, ch, tbl);
     else { v.tblInstr = -1; v.tblSemis = 0; v.tblVol = 64; v.tblPitch = 1.0; v.synthShift = 0; }
+}
+
+// (PB-008 study) The sound of v - about to be replaced by a new note, or cut - carries on in a tail voice and fades out.
+void Player::startTail (Voice& v, int ch)
+{
+    const int old = v.prevInstr >= 0 ? v.prevInstr : v.instr;
+    v.prevInstr = -1;
+    if (tailStudyMs <= 0.0 || ! v.active || v.fadeOut > 0 || song == nullptr || old < 0 || ch < 0 || ch >= kVoices) return;
+    const auto& in = song->instruments[(size_t) old];
+    if (in.isPlugin() || ! in.hasData()) return;
+    const int slot = ch * kTailsPerVoice + tailNext[ch];
+    tailNext[ch] = (tailNext[ch] + 1) % kTailsPerVoice;
+    Voice& t = tails[slot];
+    if (t.active) ++tailsStolen;
+    t = v;
+    t.instr = old;
+    t.fadeLen = t.fadeOut = std::max (1, (int) std::lround (sampleRate * tailStudyMs / 1000.0));
+    t.fadeShape = tailStudyCos ? 1 : 0;
+    t.jamNote = -1; t.microDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
+    t.cmd = t.cmd2 = 0; t.param = t.param2 = 0;
+    if (options.usesBlep() && ch < kVoices)
+    {
+        // the tail takes the track's band-limited-step channel with it - so the old sound carries on from the level it
+        // was at, with no step of its own - and the track's voice starts the new note on a fresh channel, from silence
+        tailBlep[slot].reset();
+        std::swap (tailBlep[slot], blepCh[ch]);
+    }
 }
 
 void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
@@ -847,7 +877,8 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
         if (v.active && v.fadeOut == 0) v.fadeLen = v.fadeOut = std::max (1, (int) (sampleRate * 0.005));
         return;
     }
-    v.fadeOut = 0;
+    startTail (v, ch >= 0 ? ch : (int) (&v - voices));   // (PB-008 study only: does nothing in the product)
+    v.fadeOut = 0; v.fadeShape = 0;
     if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) synthTrack[v.instr] = ch;   // (its inserts' output goes to this track; not a muted one)
     if (ch >= 0 && ch < kMaxTracks) cvTrig[ch] = true;   // (CV SOURCES: an ENV starts)
     if (ch >= 0 && ch < kMaxTracks) { mixerEngine.mods.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION; the UI's note flash)
@@ -1206,7 +1237,12 @@ void Player::releaseVoice (Voice& v)
     synthRelease (v);
     if (! v.active || v.instr < 0 || song == nullptr) { v.active = false; return; }
     const auto& in = song->instruments[(size_t) v.instr];
-    if (! in.volEnv.on) { v.active = false; return; }   // classic tracker: OFF cuts
+    if (! in.volEnv.on)
+    {
+        // classic tracker: OFF cuts. (PB-008 study only: the cut fades in a tail instead)
+        if (tailStudyMs > 0.0 && tailStudyOff && &v >= voices && &v < voices + kVoices) { v.prevInstr = -1; startTail (v, (int) (&v - voices)); }
+        v.active = false; return;
+    }
     const double sr = sampleRate;
     auto rel = [sr] (Voice::EnvState& e, float seconds)
     {
@@ -1306,7 +1342,8 @@ void Player::shapeVoice (Voice& v, float& l, float& r)
     }
 
     const FilterType type = v.fltType >= 0 ? (FilterType) v.fltType : in.filter;
-    if (usesMegaFilter (in, type))
+    const bool isTail = &v < voices || &v >= voices + kVoices;   // (PB-008 study: a tail has no Mega filter of its own yet)
+    if (usesMegaFilter (in, type) && ! isTail)
     {
         // (v0.96) a Mega Synth filter
         stepEnv (v.fltEnv.stage, v.fltEnv.level, v.fltEnv.relStep, in.filterEnv, sampleRate);
@@ -1387,6 +1424,7 @@ bool Player::fixedPan (int ch, float& pos) const
 void Player::processCell (int ch, const Cell& cell)
 {
     Voice& v = voices[ch];
+    v.prevInstr = -1;
     // Yxx: the next knob change on this track glides over xx ticks (this line or a later one)
     uint8_t yp = 0;
     const bool hasY = cell.has (C_Y, yp);
@@ -1834,10 +1872,10 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
         float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) v.tblVol / 64.0f;
         if (v.fadeOut > 0)
         {
-            g *= (float) v.fadeOut / (float) v.fadeLen;
+            g *= fadeGain (v);
             if (--v.fadeOut == 0) v.active = false;
         }
-        auto& bc = blepCh[ch];
+        auto& bc = blepBank != nullptr ? *blepBank : blepCh[ch];
         const double t0 = blepClock;
         bc.begin ((long long) t0 + 1);
         const bool snap = options.snapsVolume() && g * 64.0f < 63.5f;
@@ -1975,7 +2013,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) v.tblVol / 64.0f;
     if (v.fadeOut > 0)
     {
-        g *= (float) v.fadeOut / (float) v.fadeLen;
+        g *= fadeGain (v);
         if (--v.fadeOut == 0) v.active = false;
     }
     outL = L * g;
@@ -2280,6 +2318,37 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 valL[ch] = sl; valR[ch] = sr;
                 st[ch] = v.instr >= 0 && song->instruments[(size_t) v.instr].isStereo();
             }
+            // (PB-008 study) the release tails: each adds what is left of the sound it took over, to its own track
+            if (tailStudyMs > 0.0)
+                for (int k = 0; k < kVoices * kTailsPerVoice; ++k)
+                {
+                    Voice& t = tails[k];
+                    const int ch = k / kTailsPerVoice;
+                    float sl = 0, sr = 0;
+                    if (! t.active)
+                    {
+                        if (tailBlep[k].idle()) continue;
+                        tailBlep[k].begin ((long long) blepClock + 1);
+                        tailBlep[k].set (blepTable, blepClock, 0.0f, 0.0f);
+                        tailBlep[k].out (sl, sr);
+                        if (tailBlep[k].settled() && std::abs (sl) < 1e-7f && std::abs (sr) < 1e-7f) tailBlep[k].reset();
+                    }
+                    else
+                    {
+                        const auto& tin = song->instruments[(size_t) t.instr];
+                        const double inc = kPaulaClock / std::max (kMinPeriod, t.outPeriod) / sampleRate * rateFactor (tin) * t.pitchMul * t.tblPitch;
+                        blepBank = &tailBlep[k];
+                        renderVoice (t, inc, sl, sr, ch);
+                        blepBank = nullptr;
+                        if (t.active || sl != 0.0f || sr != 0.0f) shapeVoice (t, sl, sr);
+                        if (! tin.isStereo()) sr = sl;
+                    }
+                    if (ch < kMaxTracks && (mute[ch].load (std::memory_order_relaxed) || ch >= nt)) continue;
+                    if (st[ch]) { valL[ch] += sl; valR[ch] += sr; }
+                    else if (voices[ch].active || valL[ch] != 0.0f) valL[ch] += (sl + sr) * 0.5f;
+                    else { valL[ch] = sl; valR[ch] = sr; st[ch] = t.active && song->instruments[(size_t) t.instr].isStereo(); if (! st[ch]) valL[ch] = (sl + sr) * 0.5f; }
+                    if (ch < kMaxTracks) peaks[ch] = std::max ({ peaks[ch], std::abs (valL[ch]), std::abs (valR[ch]) });
+                }
         }
         blepClock += 1.0;
         {

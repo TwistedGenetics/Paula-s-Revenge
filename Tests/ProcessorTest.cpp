@@ -93,10 +93,30 @@ extern "C" void* __libc_malloc (size_t);
 extern "C" void* __libc_calloc (size_t, size_t);
 extern "C" void* __libc_realloc (void*, size_t);
 extern "C" void  __libc_free (void*);
-extern "C" void* malloc (size_t n)            { if (tracking) cAllocs.fetch_add (1); return __libc_malloc (n); }
-extern "C" void* calloc (size_t n, size_t m)  { if (tracking) cAllocs.fetch_add (1); return __libc_calloc (n, m); }
-extern "C" void* realloc (void* p, size_t n)  { if (tracking) cAllocs.fetch_add (1); return __libc_realloc (p, n); }
-extern "C" void  free (void* p)               { if (tracking && p != nullptr) cFrees.fetch_add (1); __libc_free (p); }
+// (Beta 3.1: the intermittent "heap grew 128 bytes" in the PR-AUD-009 check. The check is unchanged. While its window is
+// open, EVERY allocation in the process is noted - size, whether it was on the audited thread, and where from - so that
+// the next time the heap grows the output says who did it.)
+static std::atomic<bool> heapWindow { false };
+struct WindowAlloc { size_t size; bool audited; int depth; void* frames[14]; };
+static WindowAlloc windowAllocs[24]; static std::atomic<int> windowAllocCount { 0 }, windowFreesElsewhere { 0 };
+static thread_local bool noting = false;
+static void noteWindowAlloc (size_t n)
+{
+    if (! heapWindow.load (std::memory_order_relaxed) || noting) return;
+    noting = true;
+    if (const int k = windowAllocCount.fetch_add (1); k < 24)
+    {
+        windowAllocs[k].size = n; windowAllocs[k].audited = tracking;
+#if defined(__GLIBC__)
+        windowAllocs[k].depth = backtrace (windowAllocs[k].frames, 14);
+#endif
+    }
+    noting = false;
+}
+extern "C" void* malloc (size_t n)            { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n); return __libc_malloc (n); }
+extern "C" void* calloc (size_t n, size_t m)  { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n * m); return __libc_calloc (n, m); }
+extern "C" void* realloc (void* p, size_t n)  { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n); return __libc_realloc (p, n); }
+extern "C" void  free (void* p)               { if (tracking && p != nullptr) cFrees.fetch_add (1); if (p != nullptr && ! tracking && heapWindow.load (std::memory_order_relaxed)) windowFreesElsewhere.fetch_add (1); __libc_free (p); }
  #define PRV_COUNT_LOCKS 1
 #endif
 
@@ -890,7 +910,10 @@ int main (int argc, char** argv)
         syn.render (L.data(), R.data(), 512);   // (warm)
         // 1500 note-ons and their note-offs in one block: more than the queue holds
 #if defined(__GLIBC__)
+        windowAllocCount = 0; windowFreesElsewhere = 0;
+        const long cBefore = cAllocs.load();
         const auto heapBefore = mallinfo2().uordblks;
+        heapWindow = true;
 #endif
         tracking = true; const long before = allocations.load();
         for (int i = 0; i < 1500; ++i) syn.noteOn (24 + i % 72, 100, 10);
@@ -899,7 +922,22 @@ int main (int argc, char** argv)
         const long made = allocations.load() - before; tracking = false;
 #if defined(__GLIBC__)
         const long grew = (long) mallinfo2().uordblks - (long) heapBefore;
+        heapWindow = false;
         std::printf ("     heap grew %ld bytes\n", grew);
+        {
+            // who allocated while the window was open (the check itself is as it was)
+            const int n = std::min (24, windowAllocCount.load());
+            int onAudited = 0; for (int k = 0; k < n; ++k) onAudited += windowAllocs[k].audited ? 1 : 0;
+            std::printf ("     in the window: %d malloc-family calls in the whole process - %d on the audited (audio-path) thread, %d on other threads; %d frees on other threads; malloc calls counted on the audited thread: %ld\n",
+                         windowAllocCount.load(), onAudited, n - onAudited, windowFreesElsewhere.load(), cAllocs.load() - cBefore);
+            if (grew > 0 || n > 0)
+                for (int k = 0; k < n; ++k)
+                {
+                    std::printf ("       #%d  %zu bytes  %s\n", k, windowAllocs[k].size, windowAllocs[k].audited ? "AUDITED THREAD" : "another thread");
+                    std::fflush (stdout);
+                    backtrace_symbols_fd (windowAllocs[k].frames, windowAllocs[k].depth, 1);
+                }
+        }
         CHECK (grew <= 0);
 #endif
         CHECK (made == 0);

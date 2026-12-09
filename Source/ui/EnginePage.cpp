@@ -1256,8 +1256,14 @@ void EnginePage::layoutOnce()
     const bool full = top.getWidth() >= buttons + charsW (10) + title0, noTitle = top.getWidth() >= buttons + charsW (10),
                shortPresets = top.getWidth() >= buttons + charsW (7);
     {
-        // the preset's name in the room PRESETS... had (10 characters, 7 when it is tight); the whole name is in the tip
-        const int room = full || noTitle || ! shortPresets ? 10 : 7;
+        // the preset's name: as much room as the row has to spare, up to 20 characters (checkpoint 2 gave it a fixed 10 and
+        // cut names such as CLASSIC REESE); 7 when the row is tight. The whole name is in the tip.
+        const int perChar = std::max (1, (int) (px * 6));
+        int room = 10;
+        if (full) room = 10 + std::max (0, (top.getWidth() - (buttons + charsW (10) + title0)) / perChar);
+        else if (! noTitle && shortPresets) room = 7;
+        else if (! noTitle && ! shortPresets) room = (top.getWidth() - charsW (5) - arrowW * 2 - gap * 4 - title0) / perChar - 1;   // (the other keys are on their own line)
+        room = std::clamp (room, 7, 20);
         const auto label = presetLabel();
         presetsBtn.setButtonText (label == "PRESETS..." ? (room >= 10 ? label : juce::String ("PRESETS")) : label.substring (0, room));
         setTip (&presetsBtn, "Preset: " + label + ". Click for the list (the synth's own, yours, save, files). < and > step through them. A preset is the synth's patch; SAVE INSTRUMENT (the instrument's MORE) keeps the whole instrument.");

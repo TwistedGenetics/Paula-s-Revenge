@@ -315,6 +315,8 @@ private:
         bool   chordLine = false;                  // 0xy on this line made a chord (no arpeggio)
         // switched off while sounding: fades out
         int    fadeOut = 0, fadeLen = 1;
+        int    fadeShape = 0;       // (PB-008 study) 0: linear, as it always was. 1: raised cosine. Only a release tail has 1.
+        int    prevInstr = -1;      // (PB-008 study) the instrument that was sounding before this row changed it
         // (v0.99) TABLE: the instrument whose table runs with this note (-1 none), the row, ticks to the next,
         // what its rows have set (semitones from the note, level 0-64) and each row's loops left (-1 not started)
         int    tblInstr = -1, tblRow = 0, tblWait = 0;
@@ -472,6 +474,30 @@ private:
     Mode mode = Mode::Stopped;
 
     Voice voices[kVoices];
+
+    // ---- (PB-008, Beta 3.1) RELEASE-TAIL STUDY. NOT a product feature: nothing sets it but the study tool and its tests.
+    // With tailStudyMs == 0 (the default, and what the app runs) none of this code changes a single sample.
+    // When a sample voice is about to be replaced by a new note on its track - or cut by a note-off with the instrument's
+    // envelope off - its state is copied to a preallocated tail voice that carries on reading the old sample while it
+    // fades to nothing; the new note starts at once, at its own level, on the track's own voice. No allocation, no lock.
+    // Two tails a voice: a third interruption inside the fade time takes over the older one.
+public:
+    static constexpr int kTailsPerVoice = 2;
+    void setTailStudy (double ms, bool raisedCosine, bool onNoteOff = true) { tailStudyMs = ms; tailStudyCos = raisedCosine; tailStudyOff = onNoteOff; }
+    int  tailsActive() const { int n = 0; for (const auto& t : tails) n += t.active ? 1 : 0; return n; }
+    int  tailsStolen = 0;        // (study) a tail taken over before it had finished
+private:
+    double tailStudyMs = 0.0; bool tailStudyCos = false, tailStudyOff = true;
+    Voice tails[kVoices * kTailsPerVoice];
+    BlepChannel tailBlep[kVoices * kTailsPerVoice];
+    int tailNext[kVoices] = {};
+    BlepChannel* blepBank = nullptr;      // (while a tail renders: its own band-limited-step channel)
+    void startTail (Voice& v, int ch);    // v is about to be replaced or cut: its sound carries on in a tail
+    static float fadeGain (const Voice& v)
+    {
+        const float x = (float) v.fadeOut / (float) v.fadeLen;                     // (the linear fade, exactly as before)
+        return v.fadeShape == 0 ? x : 0.5f - 0.5f * std::cos (3.14159265f * x);
+    }
     int jamNext = 0;
 
     int seqPos = 0, block = 0, line = 0, tick = 0;

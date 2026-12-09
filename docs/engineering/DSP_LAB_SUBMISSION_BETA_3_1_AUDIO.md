@@ -46,3 +46,35 @@ git diff --stat a9ab385 HEAD -- Source/engine Source/dsp
 - Every render is the product's own engine measured by the product's own tools. None of it is an independent reference.
 - The owner's songs, samples and settings for the three reports were not available.
 - Linux only. The Beta 3 macOS and Windows builds pass the heritage check within −100 dBFS; the exact figure is not logged.
+
+## Addendum, checkpoint 3 (9 December 2026)
+
+The owner's listening findings (Checkpoint 2 review) moved the question from the start of a sample to the end of the one
+before it. New material for DSP-Lab, all on branch `b3.1/checkpoint-3`:
+
+| Subject | Document | Tool | Evidence |
+|---|---|---|---|
+| Voice replacement and cuts: root cause, a study-only release tail, 0.1–5 ms, linear and raised cosine | `PB_008_VOICE_REPLACEMENT_EVIDENCE.md` | `prv_voice_replace_study DIR` | `evidence/beta3_1_cp3_2026-12-09/voice_replace_study.txt`, `.csv`, `listening/` (22 WAV) |
+| Per-step fade command (PF-007): mapping and behaviour | `PF_007_FADE_COMMAND_SPEC.md` | — | — |
+| Amiga 8-bit: device rates, settings, live against offline | register entry PB-009 | `prv_amiga8_study DIR` | `amiga8_study.txt`, `.csv` |
+| 808 / 909: attack, termination, overlap, rapid retrigger | section 7 of the PB-008 document | `prv_drum_click_test study DIR` | as submitted before |
+
+Asked of DSP-Lab, in order of use to the owner's decision:
+
+1. Is the subtraction method sound (old note with and without the new one, so only the old sound's ending is measured)?
+2. The build-up figures: are the worst cases chosen fairly (in-phase bass under a kick; a roll with close pairs)?
+3. 0.5 ms against 1 ms; raised cosine against linear.
+4. Should a tail exist at all on the STEPPED models (it moves the band-limited-step state with it), or CLEAN only?
+5. An independent measurement of what Ableton Simpler does on a retrigger, if DSP-Lab has the means; engineering has not.
+
+The production player is unchanged. The study switch (`Player::setTailStudy`) is off, is not connected to anything in the
+app, and with it off the 152 heritage renders are unchanged. All material is synthetic; none of the owner's samples and no
+real drum recordings were available.
+
+```
+git checkout b3.1/checkpoint-3
+cmake -B build -DPRV_DEV_FAST=ON && cmake --build build --target prv_voice_replace_study prv_amiga8_study prv_edit_queue_prototype prv_heritage_test
+./build/prv_voice_replace_study out_dir
+./build/prv_amiga8_study out_dir
+./build/prv_heritage_test check Tests/data/heritage_reference
+```

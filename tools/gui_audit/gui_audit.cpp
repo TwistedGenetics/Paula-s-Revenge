@@ -82,6 +82,8 @@ int main (int argc, char** argv)
     proc->updateMixerEffects();
     auto ed = std::unique_ptr<PaulaEditor> (dynamic_cast<PaulaEditor*> (proc->createEditor()));
     ed->setSize (1440, 940);
+    // (Beta 3.1) GA_SIZE=WxH: the window at another size, for looking at the new controls at more than one
+    if (const char* sz = std::getenv ("GA_SIZE")) { const auto t = juce::StringArray::fromTokens (sz, "x", ""); if (t.size() == 2) ed->setSize (t[0].getIntValue(), t[1].getIntValue()); }
     ed->setSkin (skin);
     auto& st = proc->editorState;
     st.instrument = 0; st.line = 19; st.track = 1;
@@ -120,6 +122,17 @@ int main (int argc, char** argv)
             lane.mouseUp (ev (from, true));
         }
         ed->setLane (false); ed->setFocusSection (F::Page);
+        {
+            // the preset control on a built-in synth's page; AUTOSAVE OFF in the title
+            const bool was = ed->autosaveOn();
+            ed->setAutosaveOn (false);
+            proc->withLock ([&] { prv::makeBuiltin (proc->song.instruments[5], prv::kHelixKey); proc->song.instruments[5].name = "HELIX"; });
+            proc->updateMixerEffects();
+            st.instrument = 5; ed->setView (PaulaProcessor::EditorState::View::Engine); ed->refreshAll(); pump (150);
+            shot (*ed, "b31_preset_control_autosave_off.png");
+            ed->setAutosaveOn (was);
+            ed->setView (PaulaProcessor::EditorState::View::Pattern); st.instrument = 0; ed->refreshAll(); pump (100);
+        }
         ed->openNotes (true); pump (100);
         ed->getNotes().addFeedbackEntry ("BUG"); pump (50);
         shot (*ed, "b31_feedback_notes.png");

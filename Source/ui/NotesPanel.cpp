@@ -135,10 +135,11 @@ juce::File NotesPanel::exportFeedback (juce::File folder)
     return f;
 }
 
+// two lines, so neither is cut off (Beta 3.1 checkpoint 3: one long line was clipped at every window size)
 juce::String NotesPanel::hint() const
 {
-    return feedback ? "ONE FILE FOR EVERY SONG, ON THIS COMPUTER: " + feedbackFile().getFullPathName().toUpperCase()
-                    : juce::String ("SAVED IN THE SONG. A SONG WITH NOTES WON'T OPEN IN BETA 1, 2 OR 3 - ONE WITHOUT STILL DOES. ESC CLOSES.");
+    return feedback ? "ONE FILE FOR EVERY SONG, ON THIS COMPUTER:\n" + feedbackFile().getFullPathName().toUpperCase()
+                    : juce::String ("SAVED IN THE SONG. ESC CLOSES.\nWITH NOTES, IT WON'T OPEN IN BETA 1 TO 3.");
 }
 
 bool NotesPanel::keyPressed (const juce::KeyPress& k)
@@ -173,7 +174,7 @@ void NotesPanel::resized()
         key (copyBtn, 8);
         r.removeFromTop (gap);
     }
-    hintArea = r.removeFromBottom (mod ? u * 26 : px * 10).toNearestInt();
+    hintArea = r.removeFromBottom (mod ? u * 48 : px * 20).toNearestInt();
     box.setBounds (r.toNearestInt());
     // large, plain text in the skin's own colours
     const auto& sk = Theme::skin;
@@ -195,13 +196,22 @@ void NotesPanel::paint (juce::Graphics& g)
     g.fillAll (sk.bg);
     g.setColour (sk.rule);
     g.drawRect (getLocalBounds().toFloat(), std::max (1.0f, Theme::px * 0.5f));
-    if (modern::appliesTo (*this))
-        modern::paint::text (g, hint(), hintArea.toFloat(), modern::live().labelLight (14), modern::live().muted, juce::Justification::centredLeft);
-    else
+    const auto lines = juce::StringArray::fromLines (hint());
+    const bool mod = modern::appliesTo (*this);
+    const auto font = modern::live().labelLight (14);
+    auto area = hintArea.toFloat();
+    const float rowH = area.getHeight() / (float) std::max (1, lines.size());
+    for (int i = 0; i < lines.size(); ++i)
     {
-        juce::String t = hint();
-        while (t.length() > 4 && PixelFont::textWidth (t, Theme::px) > (float) hintArea.getWidth()) t = t.dropLastCharacters (1);
-        PixelFont::draw (g, t, (float) hintArea.getX(), (float) hintArea.getY() + Theme::px * 2, Theme::px, sk.dim);
+        // a line that still doesn't fit (a long folder name) loses its beginning, not its end: the file's name stays
+        juce::String t = lines[i];
+        auto width = [&] (const juce::String& x) { return mod ? juce::GlyphArrangement::getStringWidth (font, x) : PixelFont::textWidth (x, Theme::px); };
+        bool cut = false;
+        while (t.length() > 8 && width (cut ? "..." + t : t) > area.getWidth()) { t = t.substring (1); cut = true; }
+        if (cut) t = "..." + t;
+        const auto row = area.removeFromTop (rowH);
+        if (mod) modern::paint::text (g, t, row, font, modern::live().muted, juce::Justification::centredLeft);
+        else PixelFont::draw (g, t, row.getX(), row.getY() + Theme::px * 2, Theme::px, sk.dim);
     }
 }
 } // namespace prv::ui

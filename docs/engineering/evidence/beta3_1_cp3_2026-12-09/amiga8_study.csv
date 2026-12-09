@@ -1,0 +1,262 @@
+material,setup,rate,level dB,below 4k dB,4-10k dB,10-20k dB,8-bit residue dB
+drum hits (8-bit sample),A500 STEPPED 8-BIT (default),44100,-21.0882,-0.0252752,-22.5119,-37.1021,-278.912
+drum hits (8-bit sample),A500 STEPPED 8-BIT (default),48000,-21.0874,-0.0265368,-22.31,-36.6385,-278.913
+drum hits (8-bit sample),A500 STEPPED 8-BIT (default),88200,-21.0841,-0.0278336,-22.145,-35.4366,-278.916
+drum hits (8-bit sample),A500 STEPPED 8-BIT (default),96000,-21.0839,-0.0286929,-22.0126,-35.3201,-278.916
+drum hits (8-bit sample),A500 STEPPED 8-BIT (default),192000,-21.0826,-0.0293012,-21.9308,-35.0407,-278.917
+drum hits (8-bit sample),A500 STEPPED 8-BIT LED,44100,-21.1211,-0.002212,-32.9362,-62.2549,-278.879
+drum hits (8-bit sample),A500 STEPPED 8-BIT LED,48000,-21.1208,-0.00232884,-32.7137,-61.2102,-278.879
+drum hits (8-bit sample),A500 STEPPED 8-BIT LED,88200,-21.1192,-0.00251366,-32.3882,-57.916,-278.881
+drum hits (8-bit sample),A500 STEPPED 8-BIT LED,96000,-21.119,-0.00259132,-32.2563,-57.6846,-278.881
+drum hits (8-bit sample),A500 STEPPED 8-BIT LED,192000,-21.1182,-0.00266563,-32.1357,-56.8771,-278.882
+drum hits (8-bit sample),A500 smooth 8-BIT,44100,-21.0998,-0.0150461,-24.6541,-44.6754,-278.9
+drum hits (8-bit sample),A500 smooth 8-BIT,48000,-21.1,-0.0155793,-24.5046,-44.3848,-278.9
+drum hits (8-bit sample),A500 smooth 8-BIT,88200,-21.0974,-0.0161225,-24.3657,-43.3795,-278.903
+drum hits (8-bit sample),A500 smooth 8-BIT,96000,-21.0974,-0.016647,-24.2266,-43.2671,-278.903
+drum hits (8-bit sample),A500 smooth 8-BIT,192000,-21.0965,-0.0168682,-24.1717,-43.0331,-278.904
+drum hits (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,44100,-17.3812,-0.0207079,-23.7229,-32.8952,-33.5222
+drum hits (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,48000,-17.3789,-0.0209821,-23.8108,-31.7956,-33.587
+drum hits (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,88200,-17.3743,-0.0233772,-23.3862,-31.0631,-33.7922
+drum hits (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,96000,-17.375,-0.0232107,-23.5511,-30.3829,-33.7662
+drum hits (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,192000,-17.3738,-0.0238319,-23.4858,-30.0393,-33.6152
+drum hits (8-bit sample),A500 STEPPED 8-BIT volume 32,44100,-27.101,-0.0250214,-22.5721,-36.6954,-272.899
+drum hits (8-bit sample),A500 STEPPED 8-BIT volume 32,48000,-27.1016,-0.0265313,-22.3273,-36.2183,-272.898
+drum hits (8-bit sample),A500 STEPPED 8-BIT volume 32,88200,-27.0981,-0.0278236,-22.1737,-34.8956,-272.902
+drum hits (8-bit sample),A500 STEPPED 8-BIT volume 32,96000,-27.0969,-0.0284759,-22.0794,-34.6845,-272.903
+drum hits (8-bit sample),A500 STEPPED 8-BIT volume 32,192000,-27.0966,-0.029295,-21.9614,-34.4748,-272.903
+drum hits (8-bit sample),A500 STEPPED 8-BIT envelope,44100,-21.0906,-0.025275,-22.5119,-37.1022,-278.909
+drum hits (8-bit sample),A500 STEPPED 8-BIT envelope,48000,-21.0898,-0.0265364,-22.3101,-36.6386,-278.91
+drum hits (8-bit sample),A500 STEPPED 8-BIT envelope,88200,-21.0866,-0.0278334,-22.145,-35.4366,-278.913
+drum hits (8-bit sample),A500 STEPPED 8-BIT envelope,96000,-21.0864,-0.0286924,-22.0127,-35.3202,-278.914
+drum hits (8-bit sample),A500 STEPPED 8-BIT envelope,192000,-21.0851,-0.0293007,-21.9309,-35.0407,-278.915
+drum hits (8-bit sample),A1200 STEPPED 8-BIT,44100,-21.0295,-0.0755104,-18.0146,-28.4137,-278.971
+drum hits (8-bit sample),A1200 STEPPED 8-BIT,48000,-21.0286,-0.078319,-17.8604,-28.2234,-278.971
+drum hits (8-bit sample),A1200 STEPPED 8-BIT,88200,-21.0256,-0.0779112,-17.9087,-27.975,-278.974
+drum hits (8-bit sample),A1200 STEPPED 8-BIT,96000,-21.0256,-0.0801045,-17.7841,-27.9082,-278.974
+drum hits (8-bit sample),A1200 STEPPED 8-BIT,192000,-21.0241,-0.0806973,-17.7536,-27.8633,-278.976
+drum hits (8-bit sample),A4000 STEPPED 8-BIT,44100,-21.0837,-0.0283333,-22.037,-36.078,-278.916
+drum hits (8-bit sample),A4000 STEPPED 8-BIT,48000,-21.0829,-0.0297163,-21.8391,-35.6636,-278.917
+drum hits (8-bit sample),A4000 STEPPED 8-BIT,88200,-21.0796,-0.0310225,-21.6927,-34.6147,-278.92
+drum hits (8-bit sample),A4000 STEPPED 8-BIT,96000,-21.0794,-0.0319737,-21.561,-34.5052,-278.921
+drum hits (8-bit sample),A4000 STEPPED 8-BIT,192000,-21.078,-0.0326134,-21.4836,-34.2583,-278.922
+drum hits (8-bit sample),CLEAN STEPPED 8-BIT,44100,-20.8719,-0.0942955,-17.1979,-26.1717,-279.128
+drum hits (8-bit sample),CLEAN STEPPED 8-BIT,48000,-20.8717,-0.0969471,-17.0735,-26.0945,-279.128
+drum hits (8-bit sample),CLEAN STEPPED 8-BIT,88200,-20.8718,-0.0942037,-17.1964,-26.2208,-279.128
+drum hits (8-bit sample),CLEAN STEPPED 8-BIT,96000,-20.872,-0.0965149,-17.0841,-26.1827,-279.128
+drum hits (8-bit sample),CLEAN STEPPED 8-BIT,192000,-20.8717,-0.0966132,-17.0729,-26.2345,-279.128
+bass loop (8-bit sample),A500 STEPPED 8-BIT (default),44100,-13.9884,-4.28436e-05,-52.8572,-53.2923,-286.012
+bass loop (8-bit sample),A500 STEPPED 8-BIT (default),48000,-13.988,-5.08556e-05,-52.7954,-51.9002,-286.012
+bass loop (8-bit sample),A500 STEPPED 8-BIT (default),88200,-13.9866,-8.67868e-05,-52.5848,-48.3958,-286.013
+bass loop (8-bit sample),A500 STEPPED 8-BIT (default),96000,-13.9865,-8.8545e-05,-52.5776,-48.2786,-286.013
+bass loop (8-bit sample),A500 STEPPED 8-BIT (default),192000,-13.9857,-8.64125e-05,-52.516,-48.4484,-286.014
+bass loop (8-bit sample),A500 STEPPED 8-BIT LED,44100,-13.9895,-2.73883e-06,-62.0081,-90.6923,-286.011
+bass loop (8-bit sample),A500 STEPPED 8-BIT LED,48000,-13.9892,-2.80322e-06,-61.9122,-87.9062,-286.011
+bass loop (8-bit sample),A500 STEPPED 8-BIT LED,88200,-13.9878,-3.0883e-06,-61.5643,-78.6739,-286.012
+bass loop (8-bit sample),A500 STEPPED 8-BIT LED,96000,-13.9877,-3.10717e-06,-61.5465,-78.2269,-286.012
+bass loop (8-bit sample),A500 STEPPED 8-BIT LED,192000,-13.9869,-3.19566e-06,-61.4494,-77.0818,-286.013
+bass loop (8-bit sample),A500 smooth 8-BIT,44100,-13.9894,-1.52738e-05,-54.5742,-75.393,-286.011
+bass loop (8-bit sample),A500 smooth 8-BIT,48000,-13.9891,-1.54551e-05,-54.5254,-75.0559,-286.011
+bass loop (8-bit sample),A500 smooth 8-BIT,88200,-13.9877,-1.61316e-05,-54.351,-73.716,-286.012
+bass loop (8-bit sample),A500 smooth 8-BIT,96000,-13.9875,-1.61762e-05,-54.3398,-73.6379,-286.012
+bass loop (8-bit sample),A500 smooth 8-BIT,192000,-13.9868,-1.63563e-05,-54.295,-73.3246,-286.013
+bass loop (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,44100,-10.9555,-0.000137954,-46.1125,-51.3738,-42.1729
+bass loop (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,48000,-10.9554,-0.000137212,-46.3796,-50.6666,-42.368
+bass loop (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,88200,-10.954,-0.000130599,-47.5226,-49.0726,-43.8333
+bass loop (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,96000,-10.9538,-0.000131634,-47.4699,-49.0648,-43.9137
+bass loop (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,192000,-10.9527,-0.000123929,-47.7698,-49.2725,-44.4383
+bass loop (8-bit sample),A500 STEPPED 8-BIT volume 32,44100,-20.0128,-0.00010406,-47.4425,-52.2617,-279.987
+bass loop (8-bit sample),A500 STEPPED 8-BIT volume 32,48000,-20.0124,-0.000110724,-47.4502,-51.2454,-279.988
+bass loop (8-bit sample),A500 STEPPED 8-BIT volume 32,88200,-20.0111,-0.000144442,-47.2419,-48.4204,-279.989
+bass loop (8-bit sample),A500 STEPPED 8-BIT volume 32,96000,-20.0109,-0.0001473,-47.1677,-48.3211,-279.989
+bass loop (8-bit sample),A500 STEPPED 8-BIT volume 32,192000,-20.0101,-0.000147203,-47.1359,-48.3695,-279.99
+bass loop (8-bit sample),A500 STEPPED 8-BIT envelope,44100,-13.9889,-4.28436e-05,-52.8572,-53.2923,-286.011
+bass loop (8-bit sample),A500 STEPPED 8-BIT envelope,48000,-13.9886,-5.08556e-05,-52.7954,-51.9002,-286.011
+bass loop (8-bit sample),A500 STEPPED 8-BIT envelope,88200,-13.9872,-8.67868e-05,-52.5848,-48.3958,-286.013
+bass loop (8-bit sample),A500 STEPPED 8-BIT envelope,96000,-13.9871,-8.8545e-05,-52.5776,-48.2786,-286.013
+bass loop (8-bit sample),A500 STEPPED 8-BIT envelope,192000,-13.9863,-8.64125e-05,-52.516,-48.4484,-286.014
+bass loop (8-bit sample),A1200 STEPPED 8-BIT,44100,-13.98,-0.000562443,-48.9044,-39.3319,-286.02
+bass loop (8-bit sample),A1200 STEPPED 8-BIT,48000,-13.9797,-0.000589753,-48.8832,-39.1061,-286.02
+bass loop (8-bit sample),A1200 STEPPED 8-BIT,88200,-13.9782,-0.000682632,-48.8249,-38.4145,-286.022
+bass loop (8-bit sample),A1200 STEPPED 8-BIT,96000,-13.9781,-0.000680568,-48.828,-38.4286,-286.022
+bass loop (8-bit sample),A1200 STEPPED 8-BIT,192000,-13.9774,-0.00059197,-48.8044,-39.0964,-286.023
+bass loop (8-bit sample),A4000 STEPPED 8-BIT,44100,-13.9872,-6.21408e-05,-52.4346,-50.6552,-286.013
+bass loop (8-bit sample),A4000 STEPPED 8-BIT,48000,-13.9869,-7.11076e-05,-52.3763,-49.7522,-286.013
+bass loop (8-bit sample),A4000 STEPPED 8-BIT,88200,-13.9855,-0.000110688,-52.1785,-47.1151,-286.015
+bass loop (8-bit sample),A4000 STEPPED 8-BIT,96000,-13.9854,-0.000112425,-52.1722,-47.0285,-286.015
+bass loop (8-bit sample),A4000 STEPPED 8-BIT,192000,-13.9846,-0.000107428,-52.1138,-47.3073,-286.015
+bass loop (8-bit sample),CLEAN STEPPED 8-BIT,44100,-13.9689,-0.00125137,-48.0829,-35.6456,-286.031
+bass loop (8-bit sample),CLEAN STEPPED 8-BIT,48000,-13.9688,-0.00125796,-48.079,-35.6217,-286.031
+bass loop (8-bit sample),CLEAN STEPPED 8-BIT,88200,-13.9688,-0.00124986,-48.082,-35.6512,-286.031
+bass loop (8-bit sample),CLEAN STEPPED 8-BIT,96000,-13.9688,-0.00123452,-48.089,-35.7075,-286.031
+bass loop (8-bit sample),CLEAN STEPPED 8-BIT,192000,-13.9689,-0.00103075,-48.0798,-36.5413,-286.031
+quiet tone (8-bit sample),A500 STEPPED 8-BIT (default),44100,-38.8517,-0.00424098,-30.3957,-41.9978,-261.148
+quiet tone (8-bit sample),A500 STEPPED 8-BIT (default),48000,-38.8512,-0.00434903,-30.3169,-41.4708,-261.149
+quiet tone (8-bit sample),A500 STEPPED 8-BIT (default),88200,-38.8494,-0.00475219,-30.0473,-39.8099,-261.151
+quiet tone (8-bit sample),A500 STEPPED 8-BIT (default),96000,-38.8493,-0.00476883,-30.0375,-39.7446,-261.151
+quiet tone (8-bit sample),A500 STEPPED 8-BIT (default),192000,-38.8484,-0.0048657,-29.96,-39.5671,-261.152
+quiet tone (8-bit sample),A500 STEPPED 8-BIT LED,44100,-38.8599,-0.000303087,-41.5734,-67.4812,-261.14
+quiet tone (8-bit sample),A500 STEPPED 8-BIT LED,48000,-38.8596,-0.000313526,-41.4288,-66.496,-261.14
+quiet tone (8-bit sample),A500 STEPPED 8-BIT LED,88200,-38.8581,-0.000355065,-40.9011,-63.0844,-261.142
+quiet tone (8-bit sample),A500 STEPPED 8-BIT LED,96000,-38.8581,-0.000357481,-40.8727,-62.896,-261.142
+quiet tone (8-bit sample),A500 STEPPED 8-BIT LED,192000,-38.8572,-0.000369964,-40.7281,-62.087,-261.143
+quiet tone (8-bit sample),A500 smooth 8-BIT,44100,-38.8578,-0.00247988,-32.51,-50.0885,-261.142
+quiet tone (8-bit sample),A500 smooth 8-BIT,48000,-38.8575,-0.00252045,-32.4435,-49.7934,-261.143
+quiet tone (8-bit sample),A500 smooth 8-BIT,88200,-38.8559,-0.00266814,-32.2125,-48.7462,-261.144
+quiet tone (8-bit sample),A500 smooth 8-BIT,96000,-38.8558,-0.00267783,-32.1977,-48.6874,-261.144
+quiet tone (8-bit sample),A500 smooth 8-BIT,192000,-38.855,-0.00271716,-32.1386,-48.4445,-261.145
+quiet tone (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,44100,-35.5925,-0.0271131,-23.079,-28.8537,-14.8957
+quiet tone (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,48000,-35.5972,-0.0263333,-23.3893,-28.3478,-14.9165
+quiet tone (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,88200,-35.6121,-0.0293516,-23.37,-26.7098,-14.9954
+quiet tone (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,96000,-35.6103,-0.0283068,-23.6064,-26.6999,-14.9933
+quiet tone (8-bit sample),A500 STEPPED 8-BIT 8CH GRIT,192000,-35.6738,-0.0283276,-23.5213,-26.8688,-14.8191
+quiet tone (8-bit sample),A500 STEPPED 8-BIT volume 32,44100,-44.8859,-0.00471484,-29.8547,-42.9217,-255.114
+quiet tone (8-bit sample),A500 STEPPED 8-BIT volume 32,48000,-44.8854,-0.004827,-29.7785,-42.328,-255.115
+quiet tone (8-bit sample),A500 STEPPED 8-BIT volume 32,88200,-44.8836,-0.00524387,-29.5176,-40.494,-255.116
+quiet tone (8-bit sample),A500 STEPPED 8-BIT volume 32,96000,-44.8835,-0.00526097,-29.5081,-40.4226,-255.117
+quiet tone (8-bit sample),A500 STEPPED 8-BIT volume 32,192000,-44.8825,-0.00536329,-29.433,-40.2354,-255.117
+quiet tone (8-bit sample),A500 STEPPED 8-BIT envelope,44100,-38.852,-0.00424098,-30.3957,-41.9978,-261.148
+quiet tone (8-bit sample),A500 STEPPED 8-BIT envelope,48000,-38.8516,-0.00434903,-30.3169,-41.4708,-261.148
+quiet tone (8-bit sample),A500 STEPPED 8-BIT envelope,88200,-38.8497,-0.00475219,-30.0473,-39.8099,-261.15
+quiet tone (8-bit sample),A500 STEPPED 8-BIT envelope,96000,-38.8497,-0.00476883,-30.0375,-39.7446,-261.15
+quiet tone (8-bit sample),A500 STEPPED 8-BIT envelope,192000,-38.8487,-0.0048657,-29.96,-39.5671,-261.151
+quiet tone (8-bit sample),A1200 STEPPED 8-BIT,44100,-38.8249,-0.0136362,-25.9514,-32.2566,-261.175
+quiet tone (8-bit sample),A1200 STEPPED 8-BIT,48000,-38.8244,-0.0137939,-25.9259,-32.1041,-261.176
+quiet tone (8-bit sample),A1200 STEPPED 8-BIT,88200,-38.8225,-0.0142745,-25.8541,-31.651,-261.177
+quiet tone (8-bit sample),A1200 STEPPED 8-BIT,96000,-38.8225,-0.0142604,-25.8576,-31.6585,-261.178
+quiet tone (8-bit sample),A1200 STEPPED 8-BIT,192000,-38.8217,-0.0142112,-25.8293,-31.8419,-261.178
+quiet tone (8-bit sample),A4000 STEPPED 8-BIT,44100,-38.8489,-0.00478846,-29.9227,-40.7567,-261.151
+quiet tone (8-bit sample),A4000 STEPPED 8-BIT,48000,-38.8484,-0.00490372,-29.8487,-40.3142,-261.152
+quiet tone (8-bit sample),A4000 STEPPED 8-BIT,88200,-38.8465,-0.00533044,-29.5966,-38.8843,-261.154
+quiet tone (8-bit sample),A4000 STEPPED 8-BIT,96000,-38.8464,-0.00534691,-29.5879,-38.831,-261.154
+quiet tone (8-bit sample),A4000 STEPPED 8-BIT,192000,-38.8455,-0.00544419,-29.5148,-38.7103,-261.155
+quiet tone (8-bit sample),CLEAN STEPPED 8-BIT,44100,-38.8123,-0.0186959,-25.0138,-29.418,-261.188
+quiet tone (8-bit sample),CLEAN STEPPED 8-BIT,48000,-38.8122,-0.0187281,-25.0095,-29.402,-261.188
+quiet tone (8-bit sample),CLEAN STEPPED 8-BIT,88200,-38.8122,-0.0186859,-25.0118,-29.4321,-261.188
+quiet tone (8-bit sample),CLEAN STEPPED 8-BIT,96000,-38.8123,-0.0186171,-25.02,-29.4698,-261.188
+quiet tone (8-bit sample),CLEAN STEPPED 8-BIT,192000,-38.8125,-0.0182881,-25.0092,-29.8024,-261.187
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT (default),44100,-21.0892,-0.0253288,-22.5038,-37.0608,-39.521
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT (default),48000,-21.0884,-0.0266058,-22.2998,-36.5986,-39.5081
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT (default),88200,-21.0852,-0.0278936,-22.1369,-35.4006,-39.4628
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT (default),96000,-21.085,-0.0287679,-22.0025,-35.2843,-39.4617
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT (default),192000,-21.0837,-0.0293781,-21.9207,-35.0051,-39.4474
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT LED,44100,-21.1222,-0.00220784,-32.9444,-62.1971,-40.546
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT LED,48000,-21.1218,-0.00232624,-32.7187,-61.1538,-40.5436
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT LED,88200,-21.1202,-0.00251021,-32.3943,-57.8645,-40.5351
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT LED,96000,-21.1201,-0.00258944,-32.2597,-57.6335,-40.5354
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT LED,192000,-21.1192,-0.00266398,-32.1386,-56.8272,-40.5319
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 smooth 8-BIT,44100,-21.1008,-0.0150723,-24.6471,-44.6183,-39.8615
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 smooth 8-BIT,48000,-21.101,-0.0156184,-24.4942,-44.3272,-39.8548
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 smooth 8-BIT,88200,-21.0984,-0.0161511,-24.3586,-43.3257,-39.83
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 smooth 8-BIT,96000,-21.0984,-0.0166856,-24.2171,-43.213,-39.8283
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 smooth 8-BIT,192000,-21.0975,-0.0169069,-24.1623,-42.9804,-39.8217
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT 8CH GRIT,44100,-17.3741,-0.0207569,-23.7094,-32.912,-32.6654
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT 8CH GRIT,48000,-17.3739,-0.0210516,-23.7992,-31.7648,-32.684
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT 8CH GRIT,88200,-17.3692,-0.0231591,-23.4309,-31.0796,-32.8494
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT 8CH GRIT,96000,-17.3727,-0.0230756,-23.5913,-30.3369,-32.8679
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT 8CH GRIT,192000,-17.3691,-0.0238098,-23.4894,-30.0453,-32.753
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT volume 32,44100,-27.1017,-0.0250881,-22.5618,-36.6526,-39.5201
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT volume 32,48000,-27.1025,-0.0266065,-22.3164,-36.1716,-39.5078
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT volume 32,88200,-27.099,-0.0278916,-22.1648,-34.8543,-39.4598
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT volume 32,96000,-27.0976,-0.0285609,-22.0679,-34.6465,-39.4594
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT volume 32,192000,-27.0975,-0.029377,-21.951,-34.4326,-39.4478
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT envelope,44100,-21.0916,-0.0253286,-22.5039,-37.0608,-39.5187
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT envelope,48000,-21.0909,-0.0266054,-22.2999,-36.5987,-39.5058
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT envelope,88200,-21.0877,-0.0278934,-22.1369,-35.4006,-39.4604
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT envelope,96000,-21.0875,-0.0287674,-22.0026,-35.2844,-39.4593
+drum hits (16-bit sample: 8-BIT has bits to drop),A500 STEPPED 8-BIT envelope,192000,-21.0862,-0.0293775,-21.9208,-35.0052,-39.445
+drum hits (16-bit sample: 8-BIT has bits to drop),A1200 STEPPED 8-BIT,44100,-21.0307,-0.0756955,-18.0057,-28.3848,-38.2484
+drum hits (16-bit sample: 8-BIT has bits to drop),A1200 STEPPED 8-BIT,48000,-21.0298,-0.0785423,-17.8497,-28.1948,-38.2387
+drum hits (16-bit sample: 8-BIT has bits to drop),A1200 STEPPED 8-BIT,88200,-21.0269,-0.0781013,-17.8999,-27.9468,-38.2114
+drum hits (16-bit sample: 8-BIT has bits to drop),A1200 STEPPED 8-BIT,96000,-21.0268,-0.0803321,-17.7734,-27.8799,-38.213
+drum hits (16-bit sample: 8-BIT has bits to drop),A1200 STEPPED 8-BIT,192000,-21.0254,-0.0809275,-17.743,-27.8343,-38.2027
+drum hits (16-bit sample: 8-BIT has bits to drop),A4000 STEPPED 8-BIT,44100,-21.0848,-0.0283949,-22.0288,-36.0389,-39.4052
+drum hits (16-bit sample: 8-BIT has bits to drop),A4000 STEPPED 8-BIT,48000,-21.084,-0.0297948,-21.8288,-35.6257,-39.3922
+drum hits (16-bit sample: 8-BIT has bits to drop),A4000 STEPPED 8-BIT,88200,-21.0807,-0.0310907,-21.6845,-34.5798,-39.3466
+drum hits (16-bit sample: 8-BIT has bits to drop),A4000 STEPPED 8-BIT,96000,-21.0805,-0.0320585,-21.5507,-34.4704,-39.3456
+drum hits (16-bit sample: 8-BIT has bits to drop),A4000 STEPPED 8-BIT,192000,-21.0791,-0.0327002,-21.4733,-34.2236,-39.3312
+drum hits (16-bit sample: 8-BIT has bits to drop),CLEAN STEPPED 8-BIT,44100,-20.8751,-0.0945412,-17.1884,-26.147,-32.197
+drum hits (16-bit sample: 8-BIT has bits to drop),CLEAN STEPPED 8-BIT,48000,-20.8749,-0.0971209,-17.0673,-26.0748,-32.1968
+drum hits (16-bit sample: 8-BIT has bits to drop),CLEAN STEPPED 8-BIT,88200,-20.875,-0.094451,-17.187,-26.1949,-32.1974
+drum hits (16-bit sample: 8-BIT has bits to drop),CLEAN STEPPED 8-BIT,96000,-20.8752,-0.09669,-17.078,-26.1618,-32.1984
+drum hits (16-bit sample: 8-BIT has bits to drop),CLEAN STEPPED 8-BIT,192000,-20.8749,-0.0967907,-17.0667,-26.2124,-32.1976
+live vs offline,A500 STEPPED 8-BIT (default),44100,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT (default),44100,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT (default),44100,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT (default),48000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT (default),48000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT (default),48000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT (default),96000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT (default),96000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT (default),96000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,44100,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,44100,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,44100,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,48000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,48000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,48000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,96000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,96000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT LED,96000,1024,-400,,,
+live vs offline,A500 smooth 8-BIT,44100,64,-400,,,
+live vs offline,A500 smooth 8-BIT,44100,256,-400,,,
+live vs offline,A500 smooth 8-BIT,44100,1024,-400,,,
+live vs offline,A500 smooth 8-BIT,48000,64,-400,,,
+live vs offline,A500 smooth 8-BIT,48000,256,-400,,,
+live vs offline,A500 smooth 8-BIT,48000,1024,-400,,,
+live vs offline,A500 smooth 8-BIT,96000,64,-400,,,
+live vs offline,A500 smooth 8-BIT,96000,256,-400,,,
+live vs offline,A500 smooth 8-BIT,96000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,44100,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,44100,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,44100,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,48000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,48000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,48000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,96000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,96000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT 8CH GRIT,96000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,44100,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,44100,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,44100,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,48000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,48000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,48000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,96000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,96000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT volume 32,96000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,44100,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,44100,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,44100,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,48000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,48000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,48000,1024,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,96000,64,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,96000,256,-400,,,
+live vs offline,A500 STEPPED 8-BIT envelope,96000,1024,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,44100,64,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,44100,256,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,44100,1024,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,48000,64,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,48000,256,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,48000,1024,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,96000,64,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,96000,256,-400,,,
+live vs offline,A1200 STEPPED 8-BIT,96000,1024,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,44100,64,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,44100,256,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,44100,1024,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,48000,64,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,48000,256,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,48000,1024,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,96000,64,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,96000,256,-400,,,
+live vs offline,A4000 STEPPED 8-BIT,96000,1024,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,44100,64,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,44100,256,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,44100,1024,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,48000,64,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,48000,256,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,48000,1024,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,96000,64,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,96000,256,-400,,,
+live vs offline,CLEAN STEPPED 8-BIT,96000,1024,-400,,,

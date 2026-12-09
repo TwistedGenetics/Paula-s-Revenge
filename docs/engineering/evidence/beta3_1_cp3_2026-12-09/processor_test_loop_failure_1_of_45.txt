@@ -1,0 +1,158 @@
+== PR-AUD-002: a host block 8x longer than prepared
+ok   made == 0
+     heap in use grew by 0 bytes during the oversized block
+ok   grew <= 0
+ok   proc->oversizedBlocks.load() == before + 1
+     max |256-sample blocks - one 2048 block| = 0
+ok   maxd < 1.0e-6
+ok   e > 1.0
+== PR-AUD-016: saving the state doesn't wait for the audio lock (message thread)
+     state saved in 41 ms while the lock was held for 1500 ms (13580 bytes)
+ok   ms < 1400.0
+ok   mb.getSize() > 1000
+== PR-SW-005: the song copied without the lock while it plays and is edited (a race test: run under TSan)
+     40 edits, 40 copies (496418 bytes packed), 25210 audio blocks, 15937 bytes of state, in 600 ms
+ok   edits > 10 && blocks.load() > 10 && packed.load() > 0
+== PR-AUD-018: replacing the project doesn't keep the audio waiting while the undo history is freed
+     history of 200 steps: freed inside the lock (control) -> the audio waited up to 0.000 ms (action 132.1 ms);
+     replaceSong -> the audio waited up to 4.333 ms (load 1.0 ms); history after the load: 0 steps
+ok   proc->history.size() == 0
+FAIL /home/claude/wt-i2/Tests/ProcessorTest.cpp:899  wait < 2.0 && (controlWait < 1.0 || wait < controlWait * 0.2)
+== PR-AUD-009: a hosted plug-in instrument's MIDI: no allocation, no stuck notes
+     heap grew 0 bytes
+     in the window: 0 malloc-family calls in the whole process - 0 on the audited (audio-path) thread, 0 on other threads; 0 frees on other threads; malloc calls counted on the audited thread: 0
+ok   grew <= 0
+ok   made == 0
+     1024 events delivered, 1976 dropped, 0 notes left on
+ok   stuck == 0
+ok   syn.droppedMidi() > 0
+     a note queued at 600 arrived at block 1, sample 88
+ok   m2->firstOnAt == 1 * 100000 + 88
+== PR-AUD-020: hosted plug-ins get their main buses only
+     keyed compressor: sidechain on 0, out 0.250 / -0.250 (in 0.5 / -0.5)
+ok   ! m->getBus (true, 1)->isEnabled()
+ok   std::abs (L[100] - 0.25f) < 1e-6f && std::abs (R[100] + 0.25f) < 1e-6f
+     mono effect: 1 in, 1 out; out 1.000 / 1.000
+ok   m->getTotalNumInputChannels() == 1 && m->getTotalNumOutputChannels() == 1
+ok   std::abs (L[0] - 1.0f) < 1e-6f && std::abs (R[0] - 1.0f) < 1e-6f && std::abs (L[100]) < 1e-6f
+     multi-output instrument: 2 channels rendered, out 0.250 / -0.250
+ok   m->channelsRendered == 2
+ok   std::abs (L[10] - 0.25f) < 1e-6f && std::abs (R[10] + 0.25f) < 1e-6f
+== PR-AUD-021: a hosted instrument asked for more than it was prepared for
+     one 2048 call vs four 512s: largest difference 0; notes 3 of 3; samples left untouched 0
+ok   d == 0.0 && spikes == 3 && untouched == 0
+ok   one[100] > 4.0f && one[700] > 4.0f && one[1900] > 4.0f
+== PR-AUD-017: arming a 5-minute take holds the audio lock for a swap, not an allocation
+     making the room (outside the lock) up to 15.9 ms; under the lock: arm 0.002 ms, stop 0.000 ms, take 0.001 ms
+     the take: 25600 frames kept, capacity 25600 (it used to keep the whole 5-minute room)
+ok   worstArm < 1.0 && worstStop < 1.0 && worstTake < 1.0
+ok   kept == 25600 && cap == kept
+ok   proc->recorder.state() == prv::TakeRecorder::State::Idle
+== PR-SW-006: a radio directory fetch that outlives the directory
+     the fetch made 1 requests, 1 finished after the directory had gone
+ok   slow->calls.load() >= 1 && slow->finished.load() == slow->calls.load()
+ok   slow->calls.load() <= 2
+== PR-AUD-001 / PR-QA-002: the audio lock is measured - every wait, and who held it long
+     20 blocks counted in the wait histogram (short waits included)
+ok   waitsAfter - waitsBefore == 20
+     recorded: ProcessorTest.cpp:1076 held 3.10 ms
+ok   found
+== PR-AUD-019 / -022: the hosted plug-ins' play head reports the song's own position
+ok   pos.hasValue() && *pos->getPpqPosition() == 6.5 && *pos->getPpqPositionOfLastBarStart() == 4.0
+ok   pos->getIsPlaying() && *pos->getBpm() == 120.0 && *pos->getTimeInSamples() == 156000
+ok   ! ph.getPosition()->getIsPlaying()
+== RT-SWEEP: a full song through processBlock - every built-in synth, every built-in effect, live MIDI,
+   transport jumps, block sizes 1..2048, NaN / Inf input: no allocation, no free, no mutex, finite output
+     13 of 13 built-in synths running
+ok   loaded == kSynths
+     the C allocator on the audio thread: 0 allocations, 0 frees (operator new included)
+     8011 blocks, 224 with NaN / Inf input; from the first block: 0 allocations (first in block -1), 0 frees, 0 mutex locks, heap grew by 1472 bytes; 0 non-finite output samples; energy after the first NaN 2.05e+05
+     control: a planted mutex counted 1, a planted malloc counted 1
+ok   mutexLocks.load() - l0 == 1 && cAllocs.load() - c0 == 1
+ok   allocs == 0
+ok   freed == 0
+ok   locks == 0
+ok   cAllocated == 0 && cFreed == 0
+ok   nonFinite == 0
+ok   nanBlocks > 0 && afterNaN > 1.0
+== RT-003: a note-off placed past the end of an oversized block still ends the note
+     energy 0.21-0.32 s after the block: held 225; note-off at 2047 29.7, at 2048 29.6, at 5000 29.7
+ok   held > 1.0
+ok   inside < 0.3 * held
+ok   std::abs (past - inside) < 0.05 * inside && std::abs (farPast - inside) < 0.05 * inside
+== BETA-COEXIST: a labelled build's autosaves live in their own folder (Beta 1 / Beta 2 side by side)
+ok   b2.isAChildOf (base) && b2.getFileName() == "beta.2" && b2 != base
+ok   prv::Autosave::folderFor ("beta.3") != b2
+ok   prv::Autosave::folder() == prv::Autosave::folderFor (prv::buildLabel())
+ok   prv::writeAutosave (one, "one.prv", d1) && prv::writeAutosave (two, "two.prv", d2) && prv::writeAutosave (two, "two.prv", d2)
+ok   oneKept
+== COEXIST-RECOVERY: a crashed Beta 2 session is offered by Beta 2 only; Beta 1 running meanwhile leaves it alone
+ok   prv::writeAutosave (s1, "/songs/one.prv", base, "S-ONE", nullptr)
+ok   prv::writeAutosave (s2, "/songs/two.prv", b2, "S-TWO", nullptr)
+ok   ! offered && one.savesMade() == 1
+     Beta 1 started, autosaved and quit: offered nothing; Beta 2 then: crash found 1, 1 offered ("RECOVER TWO (AUTOSAVED 18:26, 09 DEC)"), loads 1
+ok   crashed && c.size() == 1 && c[0].from == "/songs/two.prv" && loads
+== NEW-011 / -013: autosave retries on a bounded schedule, says when it fails and recovers, waits for the
+   recovery question - and the audio thread, playing throughout, never allocates, frees or locks
+ok   prv::writeAutosave (old, "/songs/earlier.prv", dir, "2026-11-29T09:00:00", nullptr)
+     crash found 1; offered: "RECOVER EARLIER (AUTOSAVED 18:26, 09 DEC) - FROM AN EARLIER SESSION"
+ok   crashed && offered.size() == 1 && offered[0].earlierSession
+ok   dir.getChildFile ("running.flag").loadFileAsString().trim() == as.sessionStamp()
+ok   ! as.tick()
+ok   ! as.tick()
+ok   as.candidates().size() == offered.size() && dir.getChildFile ("running.flag").existsAsFile()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+ok   ! as.tick()
+ok   as.tick()
+     retry gaps (s): 10 30 60 120 120 120; failures in a row 7
+ok   gaps.size() == 6 && gaps[0] == 10 && gaps[1] == 30 && gaps[2] == 60 && gaps[3] == 120 && gaps[4] == 120 && gaps[5] == 120
+ok   prv::recoveryCandidates (dir, "x").size() == 1
+ok   as.tick()
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 30 S
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 60 S
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 120 S
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 120 S
+     status line: AUTOSAVE FAILED: COULDN'T WRITE THE FILE (DISK FULL?) - TRYING AGAIN IN 120 S
+     status line: AUTOSAVE WORKING AGAIN
+ok   said.size() >= 2 && said[0].startsWith ("AUTOSAVE FAILED: COULDN'T WRITE THE FILE") && said[said.size() - 1] == "AUTOSAVE WORKING AGAIN"
+ok   as.failuresInARow() == 0 && as.changesSafe() && as.savesFailed() == 7 && as.savesMade() == 1
+ok   after.size() == 2 && ! after[0].earlierSession && after[1].from == "/songs/earlier.prv"
+ok   ! dir.getChildFile ("running.flag").exists()
+     the audio thread meanwhile: 6 blocks, 0 allocations, 0 frees, 0 C allocator calls, 0 mutex locks
+ok   audioBlocks.load() > 0 && audioAllocs.load() == 0 && audioFrees.load() == 0 && audioC.load() == 0 && audioLocks.load() == 0
+== CHOP-TRANSPORT: CHOPPAGE in a playing song - starts, stops, jumps and tempo changes, from the song and the editor
+     CHOPPAGE loaded 1; 64 transport / tempo actions; finite 1, peak 0.747, energy 6506.8
+ok   loaded && finite && peak < 4.0f && energy > 1.0
+== LAT-HOST: plug-in delay compensation through the real plug-in host (reported, followed when it changes)
+     click alone at 1; with a 100-sample plug-in on track 1 the click on track 2 at 101; reported 100 (track 1 100); wrapper says 100
+ok   pe != nullptr && pe->latency() == 100
+ok   base >= 0 && fxAt - base == 100 && withFx.p->latencySamples() == 100 && withFx.p->mixer().trackLatency (0) == 100
+     latency changed to 300 while playing: reported 300; the click on track 2 now at 301
+ok   reported == 300 && again - base == 300
+     latency 16384: over-limit count 1, worst 16384
+ok   withFx.p->latencyOverLimit() >= 1 && withFx.p->latencyOverLimitWorst() == prv::MixerEngine::kMaxSlotDelay + 1
+ok   ! prv::latencyWarningText (withFx.p->latencyOverLimit(), withFx.p->latencyOverLimitWorst(), 48000).empty()
+     a 64-sample plug-in instrument loaded: the click at 65 (alone 1), the instrument's own note at 64; wrapper says 64
+ok   ps != nullptr && ps->latency() == 64
+ok   clickAt - base == 64 && synAt == clickAt - base
+== UNDO-PLUG: a plug-in instrument's own settings come back with UNDO / REDO
+ok   mockAt() != nullptr && mockAt()->value == 0.25f
+     a tweak 0.25 -> 0.80: undo 0.25, redo 0.80
+ok   u1 && afterUndo == 0.25f && r1 && afterRedo == 0.8f
+     replaced by another plug-in 1; undo -> 0.80; redo -> replaced again 1; undo -> 0.80
+ok   replaced && u2 && back == 0.8f && r2 && gone && u3 && backAgain == 0.8f
+     undo once more (the tweak) -> 0.25
+ok   u4 && first == 0.25f
+ok   saved == 0.4f
+
+1 FAILED

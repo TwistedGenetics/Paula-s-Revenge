@@ -1516,8 +1516,8 @@
     {
       "id": "PF-007",
       "date_reported": "2026-12-08",
-      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Non-destructive sequencer sample fade-out and retrigger anti-click functionality.",
-      "technical_description": "Design proposed, not implemented: ANTICLICK_DESIGN_PROPOSAL.md.",
+      "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Non-destructive sequencer sample fade-out and retrigger anti-click functionality. | Beta 3.1 Checkpoint 2 Engineering Review, 9 Dec 2026: 'Continue the per-step fade-out specification ... Submit the command mapping and behaviour for review before final implementation.' Keep it distinct from the automatic anti-click.",
+      "technical_description": "Specified, not implemented, not approved for implementation: PF_007_FADE_COMMAND_SPEC.md (checkpoint 3). Proposed mapping: EFx = FADE OUT in milliseconds (0.5 ms to 400 ms, 15 steps), E3x = FADE OUT in ticks (follows tempo); both extended commands are unused by this player and fit the existing bytes. Behaviour table: with no note (a gate), with a retrigger, with another instrument, with an instrument number alone, with note-off / ECx / EDx; never a fade-in, never a timing change; bounded; imported modules protected by a song marker. Shares the release-tail mechanism measured for PB-008 and nothing else. Six questions for the review are listed in the document. Earlier design context: ANTICLICK_DESIGN_PROPOSAL.md.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1550,6 +1550,11 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Design proposal written for review, nothing implemented (ANTICLICK_DESIGN_PROPOSAL.md): a per-step fade-out as a pattern command, with an optional CLEAN-only anti-click. Beta 3.1 Checkpoint 1 Engineering Response (9 Dec 2026): 'Do not introduce these DSP changes until the design and measurements have been independently reviewed.'"
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Checkpoint 3: command mapping and behaviour submitted for review (PF_007_FADE_COMMAND_SPEC.md). Still a registered request: not approved for implementation, nothing implemented."
         }
       ]
     },
@@ -1707,7 +1712,7 @@
       "id": "PF-011",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Introduce consistent user preset saving and loading for built-in synthesisers. Preserve complete sound-defining state and factory presets. Investigate interoperability with corresponding standalone AU/VST versions without assuming compatibility.",
-      "technical_description": "Implemented: user presets for the built-in synths existed (PRESETS... > SAVE THESE SETTINGS AS MY PRESET; kept on this computer for any song; factory presets listed first and untouched). Added: a user preset now holds the synth's whole settings block, not only its numbered controls - so HELIX's own tables come back with it (they were dropped before); and presets as files (EXPORT / IMPORT A PRESET FILE, .ttpreset: readable JSON with each control under its name, the values in order, and the settings block). Not covered by a preset: a sample the synth plays (GRANULAR, PAD) - SAVE INSTRUMENT keeps that. Interoperability with the stand-alone AU / VST synths: NOT assessed - their repositories are outside this session's permission to read; the file format is documented and self-describing so it can be assessed. No compatibility is claimed. Beta 3.1: the preset control on a built-in synth's page - < NAME > in the title row where PRESETS... was. The name of the preset loaded (MY ... for one of yours, * when changed since); a click opens the list (the synth's own, then yours, SAVE PRESET, SAVE PRESET AS, export / import a file); < and > step through them, loaded into the synth at once so the next note played is heard with it (one undo step for a run of them). SAVE PRESET writes over one of yours, or asks a name when the synth's own is loaded. A preset is the synth's patch; SAVE INSTRUMENT (the instrument's MORE) keeps the whole instrument, as before. Limits: the name shows 10 characters (7 when the row is tight; the tip has it whole); which preset is loaded is remembered for the session and otherwise found by comparing the controls - it is not stored in the song; SAVE / SAVE AS are in the list, not keys of their own (no room in the title row); hosted AU / VST plug-ins keep their own preset handling.",
+      "technical_description": "Implemented: user presets for the built-in synths existed (PRESETS... > SAVE THESE SETTINGS AS MY PRESET; kept on this computer for any song; factory presets listed first and untouched). Added: a user preset now holds the synth's whole settings block, not only its numbered controls - so HELIX's own tables come back with it (they were dropped before); and presets as files (EXPORT / IMPORT A PRESET FILE, .ttpreset: readable JSON with each control under its name, the values in order, and the settings block). Not covered by a preset: a sample the synth plays (GRANULAR, PAD) - SAVE INSTRUMENT keeps that. Interoperability with the stand-alone AU / VST synths: NOT assessed - their repositories are outside this session's permission to read; the file format is documented and self-describing so it can be assessed. No compatibility is claimed. Beta 3.1: the preset control on a built-in synth's page - < NAME > in the title row where PRESETS... was. The name of the preset loaded (MY ... for one of yours, * when changed since); a click opens the list (the synth's own, then yours, SAVE PRESET, SAVE PRESET AS, export / import a file); < and > step through them, loaded into the synth at once so the next note played is heard with it (one undo step for a run of them). SAVE PRESET writes over one of yours, or asks a name when the synth's own is loaded. A preset is the synth's patch; SAVE INSTRUMENT (the instrument's MORE) keeps the whole instrument, as before. Limits: the name shows 10 characters (7 when the row is tight; the tip has it whole); which preset is loaded is remembered for the session and otherwise found by comparing the controls - it is not stored in the song; SAVE / SAVE AS are in the list, not keys of their own (no room in the title row); hosted AU / VST plug-ins keep their own preset handling. | Checkpoint 3 visual review: the preset name's room now follows the spare width of its row (7 to 20 characters; it was fixed at 10). MUTATOR at 1180x760 now shows 'CLASSIC REESE' in full. In the original skins at the smallest window the row is full and a long name is still shortened (seen: 'CLASSIC RE' in skin 0 at 1180x760); the original skins' layout was not changed to make room.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1780,6 +1785,11 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 3 visual review: the preset name's room now follows the spare width of its row (7 to 20 characters; it was fixed at 10). MUTATOR at 1180x760 now shows 'CLASSIC REESE' in full. In the original skins at the smallest window the row is full and a long name is still shortened (seen: 'CLASSIC RE' in skin 0 at 1180x760); the original skins' layout was not changed to make room. Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -2217,7 +2227,7 @@
       "id": "PG-013",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Correct or improve the visibility of track banking controls on MUTATOR and POLAR. Normal view: TRACKS 1-8 / 9-16 switching. BIG VIEW: Direct access to 1-4, 5-8, 9-12 and 13-16.'",
-      "technical_description": "Implemented. On the modern skins the only bank control was a 12.5-point muted '1-8 / 16' under the block number, with no sign it could be clicked. Now, in every skin, when the song has more tracks than a page shows, a TRACKS bar sits over the pattern with a key for each page, the one shown lit: 1-8 / 9-16, or in BIG VIEW 1-4, 5-8, 9-12, 13-16. No bar with 8 tracks or fewer in the normal view. The retro skins' tall TRACKS tab in BIG VIEW is kept as it was.",
+      "technical_description": "Implemented. On the modern skins the only bank control was a 12.5-point muted '1-8 / 16' under the block number, with no sign it could be clicked. Now, in every skin, when the song has more tracks than a page shows, a TRACKS bar sits over the pattern with a key for each page, the one shown lit: 1-8 / 9-16, or in BIG VIEW 1-4, 5-8, 9-12, 13-16. No bar with 8 tracks or fewer in the normal view. The retro skins' tall TRACKS tab in BIG VIEW is kept as it was. | Checkpoint 3 (found in the checkpoint 2 visual review): in POLAR the Block panel's title was cut by the SCROLL key ('BLOCK - 4 |'). The title is now drawn in the room actually left of the keys, shortened in steps if it cannot fit (name and bars; bars; name). Seen correct in POLAR at 1440x940 and 1920x1200 and MUTATOR at 1180x760 and 1440x940 (screens in evidence/beta3_1_cp3_2026-12-09/screens).",
       "category": "GUI",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2260,18 +2270,23 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 3: POLAR Block title clipping corrected. Not verified; not confirmed by the owner; not run on macOS or Windows."
         }
       ]
     },
     {
       "id": "PB-008",
       "date_reported": "2026-12-09",
-      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Clicking at the beginning of triggered samples.' (Phase B: 'Establish reproducible evidence before changing DSP. Distinguish unwanted clicks from intentional drum attacks and vintage playback characteristics. Do not automatically smooth or correct intentional Amiga, Akai or 8-bit characteristics.')",
-      "technical_description": "Investigated, nothing changed. Measured through the real player (prv_trigger_study; PHASE_B_AUDIO_EVIDENCE.md section 1): a sample that starts at zero starts with no step larger than its own running steps in any model (0.87-1.22x) - the engine adds no click at a clean start. Two things do put a step at a trigger: (a) a sample that does not start at zero (cut mid-wave, or with a DC offset) starts with that step - it is in the sample, and the hardware played it the same; (b) a note triggered on a track whose previous note still sounds cuts the old note where it is - 9 to 45 times the running step - which is what Paula does, in every model here including CLEAN. Which of these the owner hears is not known: the song or sample and the playback model were not given. Whether CLEAN (not a heritage model) should have an optional short fade at a cut is a decision for the owner after DSP-Lab; the Amiga, Akai and 8-bit models are not to be smoothed.",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Clicking at the beginning of triggered samples.' (Phase B: 'Establish reproducible evidence before changing DSP. Distinguish unwanted clicks from intentional drum attacks and vintage playback characteristics. Do not automatically smooth or correct intentional Amiga, Akai or 8-bit characteristics.') | Beta 3.1 Checkpoint 2 Engineering Review, 9 Dec 2026 (owner findings, as given there): clicking when stopping or changing samples during auditioning; enabling the instrument envelope removes the audition termination click; clicking when samples overlap or retrigger on the same sequencer channel, even with the envelope enabled; not experienced in Ableton. 'Do not assume that the incoming sample attack is the cause.'",
+      "technical_description": "Root cause established from the source and reproduced by measurement (checkpoint 3; PB_008_VOICE_REPLACEMENT_EVIDENCE.md). NOTHING IN THE APP'S SOUND IS CHANGED. The click is the old sound ending, not the new one starting. (1) Sequencer: a track has one sample voice; a new note takes it over at once - the old sample stops where it is, with no release, and the amp envelope is restarted from zero, so the envelope cannot help (measured identical on and off: step 138x the sound's own, click -30.1 dB, CLEAN; A500 default 26.5x, -43.9 dB). (2) Note-off: envelope OFF cuts (138x); envelope ON releases (0.92x, clean). (3) Keyboard audition, key released: envelope OFF 20.4x, ON 1.00x - the owner's finding. (4) Sample browser / sample editor audition: a separate player with no fade anywhere: stop, another sample or pause 104x, -28.1 dB. Study prototype, off and unreachable in the app (Player::setTailStudy; heritage 152/152 unchanged with it off): the cut sound continues in a preallocated spare slot and fades. Raised cosine: 0.5 ms 9.0x / -63.9 dB, 1 ms 4.5x / -72.9 dB, 2 ms 2.3x / -81.8 dB, 5 ms 1.09x / -90.9 dB. Incoming note unchanged to 3e-8 and on the same sample. Peak build-up, worst in-phase case: 0 dB to 0.5 ms, +0.95 dB at 1 ms, +3.2 dB at 2 ms, +4.8 dB at 5 ms. No allocation; block size makes no difference. Earlier finding kept (checkpoint 1): a sample that starts at zero starts with no added step in any model; one that does not start at zero starts with its own step. Not done: real percussion, chopped breaks and the owner's samples (engineering has none it may use); an Ableton Simpler comparison (no Ableton here); any listening by the owner; DSP-Lab's review. Candidate for review: 1 ms raised cosine, CLEAN only, optional, off by default; 0.5 ms if no build-up at all is required. Audition smoothing proposed separately (section 5 of the document).",
       "category": "Bug",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
-      "component": "Player (sample voices)",
+      "component": "Player sample voices (Player.cpp: triggerNoteInner, releaseVoice, jamNoteOn); PaulaProcessor preview player (startPreview / stopPreview)",
       "reproduction": "unknown",
       "expected": "unknown",
       "actual": "unknown",
@@ -2279,9 +2294,9 @@
       "release_priority": "unknown",
       "related_finding": "PB-005, PB-006",
       "target_release": "Beta 3.1",
-      "status": "Reproduction pending",
+      "status": "Reproduced",
       "corrective_commit": "none",
-      "regression_test": "none (a measurement tool: prv_trigger_study)",
+      "regression_test": "none (measurement tools, not tests: prv_voice_replace_study, prv_trigger_study). heritage.baseline shows the study switch changes nothing when off.",
       "independent_verification": "Not started",
       "owner_confirmation": "Not started",
       "notes": "Beta 3.1.",
@@ -2295,6 +2310,11 @@
           "date": "2026-12-09",
           "status": "Reproduction pending",
           "note": "Phase B: evidence first; no DSP changed."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduced",
+          "note": "Checkpoint 3: the owner's audio findings registered here (no duplicate entry). Reproduced by measurement with synthetic material - a forced voice replacement with no release, in the sequencer, at note-off with the envelope off, and in both audition paths. Not reproduced with the owner's own samples (not available). No DSP changed; evidence and listening files in evidence/beta3_1_cp3_2026-12-09 for DSP-Lab and the owner. Not a correction; nothing to verify as fixed."
         }
       ]
     },
@@ -2302,7 +2322,7 @@
       "id": "PB-009",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Suspected deterioration in Amiga 8-bit playback.'",
-      "technical_description": "Investigated, not reproduced, nothing changed. (1) Source: between Private Beta 1 (a9ab385) and this branch, git diff over Source/engine and Source/dsp lists seven files - DrumSynth (the re-hit tails), Mixer (which effects are cleared when a song loads), Song.h (track names) and SongOps (editing). The player and every sample playback path are byte-identical to Beta 1. (2) Renders: the 152 heritage reference renders (A500 / A1200 / A4000 / CLEAN with STEPPED, 8-BIT, 8CH GRIT, LED; S950 / S1000), made on 1 Dec 2026, are unchanged to the last bit on Linux and within -100 dBFS on macOS and Windows in the Beta 3 build. So the engine plays 8-bit Amiga material as Beta 1 did. Not excluded, and not checkable from here: a setting that differs on the owner's machine (model, STEPPED, 8-BIT, 8CH GRIT, LED, the mixer or master effects in the song), the audio device's sample rate, or a comparison against a memory of an earlier build. Needed from the owner: the song, the settings shown on the bottom row, and if possible a RENDER WAV from Beta 3 and from the earlier beta that sounded right.",
+      "technical_description": "Investigated, not reproduced, nothing changed. (1) Source: between Private Beta 1 (a9ab385) and this branch, git diff over Source/engine and Source/dsp lists seven files - DrumSynth (the re-hit tails), Mixer (which effects are cleared when a song loads), Song.h (track names) and SongOps (editing). The player and every sample playback path are byte-identical to Beta 1. (2) Renders: the 152 heritage reference renders (A500 / A1200 / A4000 / CLEAN with STEPPED, 8-BIT, 8CH GRIT, LED; S950 / S1000), made on 1 Dec 2026, are unchanged to the last bit on Linux and within -100 dBFS on macOS and Windows in the Beta 3 build. So the engine plays 8-bit Amiga material as Beta 1 did. Not excluded, and not checkable from here: a setting that differs on the owner's machine (model, STEPPED, 8-BIT, 8CH GRIT, LED, the mixer or master effects in the song), the audio device's sample rate, or a comparison against a memory of an earlier build. Needed from the owner: the song, the settings shown on the bottom row, and if possible a RENDER WAV from Beta 3 and from the earlier beta that sounded right. | Checkpoint 3 (prv_amiga8_study; evidence/beta3_1_cp3_2026-12-09/amiga8_study.txt): still not reproduced. Nine setups (A500 / A1200 / A4000 / CLEAN; STEPPED, smooth, LED, 8CH GRIT, volume 32, envelope on) x four materials x device rates 44.1 / 48 / 88.2 / 96 / 192 kHz: level moves by at most 0.08 dB with the device rate; the 4-10 kHz share by at most 0.9 dB (1.7 dB with 8CH GRIT on a bass loop); the 8-bit residue by 0.3 dB or less (2.3 dB with 8CH GRIT on the bass loop, 0.2 dB of it between 44.1 and 48 kHz). Live (the app's audio callback, blocks of 64 / 256 / 1024) against offline (the player in one call): 81 comparisons, not one sample differs. So neither the device rate, the block size nor live against offline changes 8-bit playback beyond those figures. What the settings themselves do is large and intended (LED: -10 dB at 4-10 kHz; 8CH GRIT: a residue of -33 dB on drum hits). Still needed from the owner to go further: the song, the bottom-row settings, the device rate, and if possible a RENDER WAV from Beta 3 and from the build that sounded right.",
       "category": "Bug",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2335,6 +2355,11 @@
           "date": "2026-12-09",
           "status": "Not reproducible",
           "note": "Evidence in PHASE_B_AUDIO_EVIDENCE.md section 3; open to a specific example."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Not reproducible",
+          "note": "Checkpoint 3: investigated further as instructed (device rates, model and setting combinations, instrument settings, live against offline). Not reproduced. Kept open; no change made."
         }
       ]
     },
@@ -2397,7 +2422,7 @@
       "id": "PF-018",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Fit hosted AU/VST plugin interfaces within the available window space where supported by the plugin. Preserve aspect ratio and readability. Provide scrolling or appropriate fallback for fixed-size editors. Add a Back button to plugin and EQ windows that returns to the previous relevant page.'",
-      "technical_description": "Partly implemented. BACK: the plug-in page and the docked plug-in view have a BACK key beside CLOSE - BACK returns to the page the instrument's page was opened from (the mixer, the sample page ...), CLOSE to the pattern. The EQ / FX page already had BACK (it returns to the page it was opened from) - unchanged. Fitting: the docked view (CHOPPAGE) already scales its editor to the page keeping its shape. A hosted AU / VST opens in its own window at the size the plug-in gives; now, when that is larger than the screen, a plug-in that allows resizing is brought inside the screen and any other is placed with its title bar on the screen. NOT done: showing third-party plug-in editors inside the app's own window, scaled or scrolled. A hosted editor is a native view; scaling it from outside blurs it or moves its click targets, and a native view does not clip inside a scrolling area. That needs a prototype on the owner's Mac with real plug-ins, which engineering cannot run. None of the plug-in window code can be exercised on the Linux test machine (no plug-ins): untested.",
+      "technical_description": "Partly implemented. BACK: the plug-in page and the docked plug-in view have a BACK key beside CLOSE - BACK returns to the page the instrument's page was opened from (the mixer, the sample page ...), CLOSE to the pattern. The EQ / FX page already had BACK (it returns to the page it was opened from) - unchanged. Fitting: the docked view (CHOPPAGE) already scales its editor to the page keeping its shape. A hosted AU / VST opens in its own window at the size the plug-in gives; now, when that is larger than the screen, a plug-in that allows resizing is brought inside the screen and any other is placed with its title bar on the screen. NOT done: showing third-party plug-in editors inside the app's own window, scaled or scrolled. A hosted editor is a native view; scaling it from outside blurs it or moves its click targets, and a native view does not clip inside a scrolling area. That needs a prototype on the owner's Mac with real plug-ins, which engineering cannot run. None of the plug-in window code can be exercised on the Linux test machine (no plug-ins): untested. | Checkpoint 3: BACK from the plug-in page and from the EQ / FX page now has automated checks (above). Fitting third-party editors: no further change. The source position is unchanged - a hosted editor that reports itself resizable is resized natively (JUCE passes the size to the plug-in, which redraws at that size: no scaling); one that does not is left at its own size, placed so its title bar is reachable. Scaling a fixed-size native editor from outside is not supported by the AU / VST3 hosts and is not done. Whether particular plug-ins report resizing correctly can only be seen on the owner's Mac and PC.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2411,7 +2436,7 @@
       "target_release": "Beta 3.1",
       "status": "Awaiting owner confirmation",
       "corrective_commit": "none",
-      "regression_test": "none possible here for hosted plug-ins",
+      "regression_test": "none possible here for hosted plug-ins | checkpoint 3: ui2_test PF-018 (BACK on the plug-in page returns to the mixer / the sample page it was opened from, also after visiting PARAMS; BACK on the EQ / FX page returns to the plug-in page / PARAMS it was opened from), every skin.",
       "independent_verification": "Not started",
       "owner_confirmation": "Not started",
       "notes": "Beta 3.1.",
@@ -2440,6 +2465,11 @@
           "date": "2026-12-09",
           "status": "Awaiting owner confirmation",
           "note": "Needs a native check with real plug-ins; in-window fitting of third-party editors needs a decision (see technical description)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting owner confirmation",
+          "note": "Checkpoint 3: BACK verified by automated checks; fitting unchanged. Native testing with real plug-ins is still required and has not happened."
         }
       ]
     },
@@ -2502,7 +2532,7 @@
       "id": "PF-020",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add MP3 as an optional format for full-song export. Retain WAV and existing stem export behaviour. Review encoder dependencies and licensing before implementation.'",
-      "technical_description": "Reviewed, not implemented. Recommendation: bundle the lame program (LGPL) as a separate executable run by the app (JUCE's LAMEEncoderAudioFormat), with licence text and a source offer. See the review.",
+      "technical_description": "Reviewed and specified, not implemented. PF_020_MP3_LICENSING_REVIEW.md (option A: the lame program, LGPL, as a separate executable) and, at checkpoint 3, PF_020_MP3_IMPLEMENTATION_SPEC.md: full song only; 320 kbps CBR and V0 VBR; ID3v2 title / comment / BPM; LAME 3.100 built in CI from a vendored, hash-checked archive; macOS universal (arm64 + x86_64) inside the app bundle, Windows x64 beside the exe; LGPL text, notice and source arrangement; WAV and stems untouched; nothing for the user to install; a failed or cancelled export never touches an existing file (temporary + checked rename, as the WAV writer). The archive's checksum in the document is recalled, not checked from here - to be confirmed when the archive is added.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2535,6 +2565,11 @@
           "date": "2026-12-09",
           "status": "Blocked",
           "note": "Licensing review done (PF_020_MP3_LICENSING_REVIEW.md); not implemented. Needs the owner's agreement to ship LAME (LGPL) as a separate program with its notices, a source for a pinned LAME release that CI can reach, and a native test."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Blocked",
+          "note": "Checkpoint 3: implementation specification written as instructed. Blocked on the owner's final approval to ship an LGPL component (and three smaller decisions listed in the specification). Nothing implemented."
         }
       ]
     },
@@ -2542,7 +2577,7 @@
       "id": "PF-021",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add a notepad for recording notes about the current song or project. Notes must persist when the project is saved and reopened.'",
-      "technical_description": "Implemented: SONG NOTES (File menu, the command list): a notepad over the page, large text. Kept in the song (up to 20 000 characters), one undo step a visit. Song-file version 39, written only by a song that has notes: without notes a song is still version 37 (or 38 with track names) and opens in the earlier betas. The first note says the saved file won't open in Beta 1, 2 or 3; the SAVED message repeats it; a save that would replace an older-format file keeps the original beside it as '<name> (before notes).prv'.",
+      "technical_description": "Implemented: SONG NOTES (File menu, the command list): a notepad over the page, large text. Kept in the song (up to 20 000 characters), one undo step a visit. Song-file version 39, written only by a song that has notes: without notes a song is still version 37 (or 38 with track names) and opens in the earlier betas. The first note says the saved file won't open in Beta 1, 2 or 3; the SAVED message repeats it; a save that would replace an older-format file keeps the original beside it as '<name> (before notes).prv'. | Checkpoint 3 visual review: the panel's explanatory line was cut off at every window size; it is now two lines ('SAVED IN THE SONG. ESC CLOSES.' / 'WITH NOTES, IT WON'T OPEN IN BETA 1 TO 3.').",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2590,6 +2625,11 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 3 visual review: the panel's explanatory line was cut off at every window size; it is now two lines ('SAVED IN THE SONG. ESC CLOSES.' / 'WITH NOTES, IT WON'T OPEN IN BETA 1 TO 3.'). Not verified; not confirmed by the owner."
         }
       ]
     },
@@ -2597,7 +2637,7 @@
       "id": "PF-022",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add a separate application-wide area for recording bugs, feature requests and GUI suggestions. This must remain accessible across different songs and projects. Provide a straightforward way to copy or export feedback for engineering review.'",
-      "technical_description": "Implemented: FEEDBACK NOTES (Help menu, the command list; the second tab of the notes panel). One text file for the whole app in the app's data folder ('Feedback Notes.txt' beside the settings and logs), whatever song is open; nothing of it is in any song. + BUG / + FEATURE / + GUI start a dated entry stamped with the version, skin and song name. COPY ALL puts it on the clipboard; EXPORT TO DESKTOP writes a dated copy to send. Not yet reachable from a key on the main window - only the menu and the command list.",
+      "technical_description": "Implemented: FEEDBACK NOTES (Help menu, the command list; the second tab of the notes panel). One text file for the whole app in the app's data folder ('Feedback Notes.txt' beside the settings and logs), whatever song is open; nothing of it is in any song. + BUG / + FEATURE / + GUI start a dated entry stamped with the version, skin and song name. COPY ALL puts it on the clipboard; EXPORT TO DESKTOP writes a dated copy to send. Not yet reachable from a key on the main window - only the menu and the command list. | Checkpoint 3 visual review: the line naming the feedback file was cut off; it is now two lines, and a long folder name loses its beginning, not the file's name.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2645,6 +2685,11 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Checkpoint 3 visual review: the line naming the feedback file was cut off; it is now two lines, and a long folder name loses its beginning, not the file's name. Not verified; not confirmed by the owner."
         }
       ]
     }

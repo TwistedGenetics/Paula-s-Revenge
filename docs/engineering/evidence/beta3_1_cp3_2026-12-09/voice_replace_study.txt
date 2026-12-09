@@ -1,0 +1,341 @@
+VOICE REPLACEMENT STUDY (PB-008). 48 kHz, one track, C-3. Synthetic material only.
+  The incoming note rendered on its own is subtracted first, so step and click measure ONLY how the old sound ends.
+  step     the largest jump between two neighbouring samples within 6 ms of the event, as a multiple of the largest
+           while the old note simply runs (1.0 = no more than the sound's own)
+  click    energy of the second difference in that window, dB re full scale (smooth sound is near -100)
+  peak     change in the peak level after the event against today's hard cut, dB (overlap build-up)
+  incoming the largest difference between [with tail - as today] and [the old note alone x the fade]:
+           0 means the new note's samples are exactly what they are today, at the same time
+
+=== CLEAN 16-bit
+  bass retriggered on its track   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step 138.15x   click   -30.1 dB
+    tail 0.10 ms linear   step  27.66x   click   -44.1 dB ( -14.0)   peak +0.00 dB   incoming 0.0e+00
+    tail 0.25 ms linear   step  11.56x   click   -51.8 dB ( -21.6)   peak +0.00 dB   incoming 1.5e-08
+    tail 0.50 ms linear   step   5.81x   click   -57.8 dB ( -27.7)   peak +0.00 dB   incoming 1.5e-08
+    tail 1.00 ms linear   step   2.96x   click   -64.1 dB ( -34.0)   peak +0.00 dB   incoming 1.5e-08
+    tail 2.00 ms linear   step   1.58x   click   -70.9 dB ( -40.8)   peak +0.00 dB   incoming 3.0e-08
+    tail 3.00 ms linear   step   1.15x   click   -75.4 dB ( -45.3)   peak +0.00 dB   incoming 3.0e-08
+    tail 5.00 ms linear   step   0.87x   click   -80.4 dB ( -50.3)   peak +0.71 dB   incoming 3.0e-08
+    tail 0.10 ms cosine   step  42.67x   click   -44.5 dB ( -14.4)   peak +0.00 dB   incoming 3.7e-09
+    tail 0.25 ms cosine   step  17.87x   click   -55.1 dB ( -25.0)   peak +0.00 dB   incoming 1.5e-08
+    tail 0.50 ms cosine   step   9.02x   click   -63.9 dB ( -33.8)   peak +0.01 dB   incoming 1.5e-08
+    tail 1.00 ms cosine   step   4.52x   click   -72.9 dB ( -42.7)   peak +0.08 dB   incoming 1.5e-08
+    tail 2.00 ms cosine   step   2.30x   click   -81.8 dB ( -51.6)   peak +0.34 dB   incoming 3.0e-08
+    tail 3.00 ms cosine   step   1.58x   click   -86.6 dB ( -56.4)   peak +0.69 dB   incoming 3.0e-08
+    tail 5.00 ms cosine   step   1.09x   click   -90.9 dB ( -60.8)   peak +1.41 dB   incoming 3.0e-08
+  bass retriggered, envelope ON   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step 138.15x   click   -30.1 dB
+    tail 0.10 ms linear   step  27.66x   click   -44.1 dB ( -14.0)   peak +0.00 dB
+    tail 0.25 ms linear   step  11.56x   click   -51.8 dB ( -21.6)   peak +0.00 dB
+    tail 0.50 ms linear   step   5.81x   click   -57.8 dB ( -27.7)   peak +0.00 dB
+    tail 1.00 ms linear   step   2.96x   click   -64.1 dB ( -34.0)   peak +0.00 dB
+    tail 2.00 ms linear   step   1.58x   click   -70.9 dB ( -40.8)   peak +0.00 dB
+    tail 3.00 ms linear   step   1.15x   click   -75.4 dB ( -45.3)   peak +0.00 dB
+    tail 5.00 ms linear   step   0.87x   click   -80.4 dB ( -50.3)   peak +0.71 dB
+    tail 0.10 ms cosine   step  42.67x   click   -44.5 dB ( -14.4)   peak +0.00 dB
+    tail 0.25 ms cosine   step  17.87x   click   -55.1 dB ( -25.0)   peak +0.00 dB
+    tail 0.50 ms cosine   step   9.02x   click   -63.9 dB ( -33.8)   peak +0.00 dB
+    tail 1.00 ms cosine   step   4.52x   click   -72.9 dB ( -42.7)   peak +0.00 dB
+    tail 2.00 ms cosine   step   2.30x   click   -81.8 dB ( -51.6)   peak +0.09 dB
+    tail 3.00 ms cosine   step   1.58x   click   -86.6 dB ( -56.4)   peak +0.69 dB
+    tail 5.00 ms cosine   step   1.09x   click   -90.9 dB ( -60.8)   peak +1.41 dB
+  kick over a sounding bass (same track)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step 138.15x   click   -30.1 dB
+    tail 0.10 ms linear   step  27.66x   click   -44.1 dB ( -14.0)   peak +0.00 dB   incoming 7.5e-09
+    tail 0.25 ms linear   step  11.56x   click   -51.8 dB ( -21.6)   peak +0.00 dB   incoming 1.5e-08
+    tail 0.50 ms linear   step   5.81x   click   -57.8 dB ( -27.7)   peak +0.00 dB   incoming 3.0e-08
+    tail 1.00 ms linear   step   2.96x   click   -64.1 dB ( -34.0)   peak +0.69 dB   incoming 3.0e-08
+    tail 2.00 ms linear   step   1.58x   click   -70.9 dB ( -40.8)   peak +2.95 dB   incoming 3.0e-08
+    tail 3.00 ms linear   step   1.15x   click   -75.4 dB ( -45.3)   peak +3.72 dB   incoming 3.0e-08
+    tail 5.00 ms linear   step   0.87x   click   -80.4 dB ( -50.3)   peak +4.32 dB   incoming 3.0e-08
+    tail 0.10 ms cosine   step  42.67x   click   -44.5 dB ( -14.4)   peak +0.00 dB   incoming 3.7e-09
+    tail 0.25 ms cosine   step  17.87x   click   -55.1 dB ( -25.0)   peak +0.00 dB   incoming 1.5e-08
+    tail 0.50 ms cosine   step   9.02x   click   -63.9 dB ( -33.8)   peak +0.00 dB   incoming 1.5e-08
+    tail 1.00 ms cosine   step   4.52x   click   -72.9 dB ( -42.7)   peak +0.95 dB   incoming 3.0e-08
+    tail 2.00 ms cosine   step   2.30x   click   -81.8 dB ( -51.6)   peak +3.22 dB   incoming 3.0e-08
+    tail 3.00 ms cosine   step   1.58x   click   -86.6 dB ( -56.4)   peak +4.14 dB   incoming 3.0e-08
+    tail 5.00 ms cosine   step   1.09x   click   -90.9 dB ( -60.8)   peak +4.77 dB   incoming 3.0e-08
+  snare over a sounding sine (same track)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  35.97x   click   -30.9 dB
+    tail 0.10 ms linear   step   7.35x   click   -44.7 dB ( -13.9)   peak +0.00 dB   incoming 7.5e-09
+    tail 0.25 ms linear   step   3.08x   click   -52.3 dB ( -21.5)   peak +0.00 dB   incoming 0.0e+00
+    tail 0.50 ms linear   step   1.60x   click   -58.7 dB ( -27.8)   peak +0.00 dB   incoming 1.5e-08
+    tail 1.00 ms linear   step   0.93x   click   -66.2 dB ( -35.3)   peak +0.00 dB   incoming 1.5e-08
+    tail 2.00 ms linear   step   0.76x   click   -70.4 dB ( -39.5)   peak -0.16 dB   incoming 1.3e-08
+    tail 3.00 ms linear   step   0.76x   click   -72.3 dB ( -41.5)   peak -0.39 dB   incoming 1.5e-08
+    tail 5.00 ms linear   step   0.79x   click   -73.5 dB ( -42.7)   peak -0.09 dB   incoming 1.5e-08
+    tail 0.10 ms cosine   step  11.24x   click   -45.1 dB ( -14.2)   peak +0.00 dB   incoming 0.0e+00
+    tail 0.25 ms cosine   step   4.76x   click   -55.5 dB ( -24.6)   peak +0.00 dB   incoming 4.7e-10
+    tail 0.50 ms cosine   step   2.45x   click   -63.8 dB ( -33.0)   peak +0.00 dB   incoming 1.5e-08
+    tail 1.00 ms cosine   step   1.33x   click   -71.2 dB ( -40.3)   peak +0.00 dB   incoming 1.5e-08
+    tail 2.00 ms cosine   step   0.89x   click   -74.6 dB ( -43.8)   peak -0.01 dB   incoming 1.5e-08
+    tail 3.00 ms cosine   step   0.85x   click   -75.0 dB ( -44.1)   peak +0.17 dB   incoming 1.5e-08
+    tail 5.00 ms cosine   step   0.89x   click   -74.5 dB ( -43.7)   peak +0.27 dB   incoming 1.5e-08
+  note-off, envelope OFF (the note is cut)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step 138.15x   click   -30.1 dB
+    tail 0.10 ms linear   step  27.66x   click   -44.1 dB ( -14.0)   peak +0.00 dB   incoming 0.0e+00
+    tail 0.25 ms linear   step  11.56x   click   -51.8 dB ( -21.6)   peak +0.00 dB   incoming 0.0e+00
+    tail 0.50 ms linear   step   5.81x   click   -57.8 dB ( -27.7)   peak +0.00 dB   incoming 0.0e+00
+    tail 1.00 ms linear   step   2.96x   click   -64.1 dB ( -34.0)   peak +0.00 dB   incoming 0.0e+00
+    tail 2.00 ms linear   step   1.58x   click   -70.9 dB ( -40.8)   peak +0.00 dB   incoming 0.0e+00
+    tail 3.00 ms linear   step   1.15x   click   -75.4 dB ( -45.3)   peak +0.00 dB   incoming 0.0e+00
+    tail 5.00 ms linear   step   0.87x   click   -80.4 dB ( -50.3)   peak +0.00 dB   incoming 0.0e+00
+    tail 0.10 ms cosine   step  42.67x   click   -44.5 dB ( -14.4)   peak +0.00 dB   incoming 0.0e+00
+    tail 0.25 ms cosine   step  17.87x   click   -55.1 dB ( -25.0)   peak +0.00 dB   incoming 0.0e+00
+    tail 0.50 ms cosine   step   9.02x   click   -63.9 dB ( -33.8)   peak +0.00 dB   incoming 0.0e+00
+    tail 1.00 ms cosine   step   4.52x   click   -72.9 dB ( -42.7)   peak +0.00 dB   incoming 0.0e+00
+    tail 2.00 ms cosine   step   2.30x   click   -81.8 dB ( -51.6)   peak +0.00 dB   incoming 0.0e+00
+    tail 3.00 ms cosine   step   1.58x   click   -86.6 dB ( -56.4)   peak +0.00 dB   incoming 0.0e+00
+    tail 5.00 ms cosine   step   1.09x   click   -90.9 dB ( -60.8)   peak +0.00 dB   incoming 0.0e+00
+  note-off, envelope ON (its release)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step   0.92x   click   -93.5 dB
+    tail 0.10 ms linear   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 0.25 ms linear   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 0.50 ms linear   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 1.00 ms linear   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 2.00 ms linear   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 3.00 ms linear   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 5.00 ms linear   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 0.10 ms cosine   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 0.25 ms cosine   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 0.50 ms cosine   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 1.00 ms cosine   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 2.00 ms cosine   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 3.00 ms cosine   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+    tail 5.00 ms cosine   step   0.92x   click   -93.5 dB (  +0.0)   peak +0.00 dB
+
+=== A500 STEPPED 8-BIT (default)
+  bass retriggered on its track   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  26.52x   click   -43.9 dB
+    tail 0.10 ms linear   step  18.47x   click   -49.3 dB (  -5.4)   peak +0.01 dB
+    tail 0.25 ms linear   step   8.03x   click   -56.2 dB ( -12.3)   peak +0.02 dB
+    tail 0.50 ms linear   step   4.01x   click   -61.7 dB ( -17.9)   peak +0.05 dB
+    tail 1.00 ms linear   step   2.15x   click   -66.1 dB ( -22.2)   peak +0.09 dB
+    tail 2.00 ms linear   step   1.24x   click   -69.7 dB ( -25.8)   peak +0.17 dB
+    tail 3.00 ms linear   step   0.94x   click   -70.8 dB ( -26.9)   peak +0.24 dB
+    tail 5.00 ms linear   step   0.72x   click   -69.9 dB ( -26.0)   peak +0.33 dB
+    tail 0.10 ms cosine   step  19.80x   click   -48.0 dB (  -4.1)   peak +0.01 dB
+    tail 0.25 ms cosine   step  10.82x   click   -55.6 dB ( -11.7)   peak +0.02 dB
+    tail 0.50 ms cosine   step   5.90x   click   -61.8 dB ( -17.9)   peak +0.05 dB
+    tail 1.00 ms cosine   step   3.08x   click   -66.4 dB ( -22.6)   peak +0.09 dB
+    tail 2.00 ms cosine   step   1.64x   click   -69.5 dB ( -25.6)   peak +0.17 dB
+    tail 3.00 ms cosine   step   1.12x   click   -70.5 dB ( -26.6)   peak +0.24 dB
+    tail 5.00 ms cosine   step   0.87x   click   -69.8 dB ( -25.9)   peak +0.41 dB
+  bass retriggered, envelope ON   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  27.28x   click   -43.7 dB
+    tail 0.10 ms linear   step  18.47x   click   -49.3 dB (  -5.6)   peak +0.02 dB
+    tail 0.25 ms linear   step   8.03x   click   -56.2 dB ( -12.6)   peak +0.03 dB
+    tail 0.50 ms linear   step   4.01x   click   -61.7 dB ( -18.1)   peak +0.05 dB
+    tail 1.00 ms linear   step   2.15x   click   -66.1 dB ( -22.4)   peak +0.10 dB
+    tail 2.00 ms linear   step   1.24x   click   -69.7 dB ( -26.0)   peak +0.18 dB
+    tail 3.00 ms linear   step   0.94x   click   -70.8 dB ( -27.1)   peak +0.25 dB
+    tail 5.00 ms linear   step   0.72x   click   -69.9 dB ( -26.2)   peak +0.34 dB
+    tail 0.10 ms cosine   step  19.80x   click   -48.0 dB (  -4.3)   peak +0.02 dB
+    tail 0.25 ms cosine   step  10.82x   click   -55.6 dB ( -11.9)   peak +0.03 dB
+    tail 0.50 ms cosine   step   5.90x   click   -61.8 dB ( -18.1)   peak +0.05 dB
+    tail 1.00 ms cosine   step   3.08x   click   -66.4 dB ( -22.8)   peak +0.10 dB
+    tail 2.00 ms cosine   step   1.64x   click   -69.5 dB ( -25.8)   peak +0.18 dB
+    tail 3.00 ms cosine   step   1.12x   click   -70.5 dB ( -26.9)   peak +0.25 dB
+    tail 5.00 ms cosine   step   0.87x   click   -69.8 dB ( -26.1)   peak +0.42 dB
+  kick over a sounding bass (same track)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  26.52x   click   -43.9 dB
+    tail 0.10 ms linear   step  18.47x   click   -49.3 dB (  -5.4)   peak +0.02 dB
+    tail 0.25 ms linear   step   8.03x   click   -56.2 dB ( -12.3)   peak +0.03 dB
+    tail 0.50 ms linear   step   4.01x   click   -61.7 dB ( -17.9)   peak +0.06 dB
+    tail 1.00 ms linear   step   2.15x   click   -66.1 dB ( -22.2)   peak +0.37 dB
+    tail 2.00 ms linear   step   1.24x   click   -69.7 dB ( -25.8)   peak +2.67 dB
+    tail 3.00 ms linear   step   0.94x   click   -70.8 dB ( -26.9)   peak +3.39 dB
+    tail 5.00 ms linear   step   0.72x   click   -69.9 dB ( -26.0)   peak +3.97 dB
+    tail 0.10 ms cosine   step  19.80x   click   -48.0 dB (  -4.1)   peak +0.02 dB
+    tail 0.25 ms cosine   step  10.82x   click   -55.6 dB ( -11.7)   peak +0.03 dB
+    tail 0.50 ms cosine   step   5.90x   click   -61.8 dB ( -17.9)   peak +0.06 dB
+    tail 1.00 ms cosine   step   3.08x   click   -66.4 dB ( -22.6)   peak +0.68 dB
+    tail 2.00 ms cosine   step   1.64x   click   -69.5 dB ( -25.6)   peak +2.92 dB
+    tail 3.00 ms cosine   step   1.12x   click   -70.5 dB ( -26.6)   peak +3.86 dB
+    tail 5.00 ms cosine   step   0.87x   click   -69.8 dB ( -25.9)   peak +4.42 dB
+  snare over a sounding sine (same track)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step   8.69x   click   -44.4 dB
+    tail 0.10 ms linear   step   6.12x   click   -49.5 dB (  -5.1)   peak +0.01 dB
+    tail 0.25 ms linear   step   2.69x   click   -55.8 dB ( -11.4)   peak +0.03 dB
+    tail 0.50 ms linear   step   1.34x   click   -59.9 dB ( -15.5)   peak -0.01 dB
+    tail 1.00 ms linear   step   0.81x   click   -62.3 dB ( -17.9)   peak -0.85 dB
+    tail 2.00 ms linear   step   0.81x   click   -61.5 dB ( -17.0)   peak -0.65 dB
+    tail 3.00 ms linear   step   0.81x   click   -60.1 dB ( -15.6)   peak -0.30 dB
+    tail 5.00 ms linear   step   0.81x   click   -58.4 dB ( -13.9)   peak +0.02 dB
+    tail 0.10 ms cosine   step   6.56x   click   -48.4 dB (  -3.9)   peak +0.01 dB
+    tail 0.25 ms cosine   step   3.62x   click   -55.3 dB ( -10.9)   peak +0.03 dB
+    tail 0.50 ms cosine   step   1.96x   click   -59.8 dB ( -15.4)   peak +0.04 dB
+    tail 1.00 ms cosine   step   1.10x   click   -62.3 dB ( -17.9)   peak -0.51 dB
+    tail 2.00 ms cosine   step   0.81x   click   -61.6 dB ( -17.2)   peak +0.06 dB
+    tail 3.00 ms cosine   step   0.84x   click   -59.8 dB ( -15.4)   peak +0.29 dB
+    tail 5.00 ms cosine   step   0.86x   click   -57.9 dB ( -13.5)   peak +0.41 dB
+  note-off, envelope OFF (the note is cut)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  26.52x   click   -43.9 dB
+    tail 0.10 ms linear   step  18.47x   click   -49.3 dB (  -5.4)   peak +0.00 dB
+    tail 0.25 ms linear   step   8.03x   click   -56.2 dB ( -12.3)   peak +0.00 dB
+    tail 0.50 ms linear   step   4.01x   click   -61.7 dB ( -17.9)   peak +0.00 dB
+    tail 1.00 ms linear   step   2.15x   click   -66.1 dB ( -22.2)   peak +0.00 dB
+    tail 2.00 ms linear   step   1.24x   click   -69.7 dB ( -25.8)   peak +0.00 dB
+    tail 3.00 ms linear   step   0.94x   click   -70.8 dB ( -26.9)   peak +0.00 dB
+    tail 5.00 ms linear   step   0.72x   click   -69.9 dB ( -26.0)   peak +0.00 dB
+    tail 0.10 ms cosine   step  19.80x   click   -48.0 dB (  -4.1)   peak +0.00 dB
+    tail 0.25 ms cosine   step  10.82x   click   -55.6 dB ( -11.7)   peak +0.00 dB
+    tail 0.50 ms cosine   step   5.90x   click   -61.8 dB ( -17.9)   peak +0.00 dB
+    tail 1.00 ms cosine   step   3.08x   click   -66.4 dB ( -22.6)   peak +0.00 dB
+    tail 2.00 ms cosine   step   1.64x   click   -69.5 dB ( -25.6)   peak +0.00 dB
+    tail 3.00 ms cosine   step   1.12x   click   -70.5 dB ( -26.6)   peak +0.00 dB
+    tail 5.00 ms cosine   step   0.87x   click   -69.8 dB ( -25.9)   peak +0.00 dB
+  note-off, envelope ON (its release)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step   0.88x   click   -63.9 dB
+    tail 0.10 ms linear   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 0.25 ms linear   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 0.50 ms linear   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 1.00 ms linear   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 2.00 ms linear   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 3.00 ms linear   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 5.00 ms linear   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 0.10 ms cosine   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 0.25 ms cosine   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 0.50 ms cosine   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 1.00 ms cosine   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 2.00 ms cosine   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 3.00 ms cosine   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+    tail 5.00 ms cosine   step   0.88x   click   -63.9 dB (  +0.0)   peak +0.00 dB
+
+=== S950
+  bass retriggered on its track   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  42.71x   click   -34.2 dB
+    tail 0.10 ms linear   step  17.61x   click   -45.6 dB ( -11.4)   peak +0.01 dB
+    tail 0.25 ms linear   step   7.43x   click   -53.5 dB ( -19.3)   peak +0.03 dB
+    tail 0.50 ms linear   step   3.80x   click   -59.6 dB ( -25.3)   peak +0.06 dB
+    tail 1.00 ms linear   step   1.98x   click   -65.6 dB ( -31.3)   peak +0.12 dB
+    tail 2.00 ms linear   step   1.07x   click   -69.8 dB ( -35.5)   peak +0.23 dB
+    tail 3.00 ms linear   step   0.81x   click   -68.3 dB ( -34.1)   peak +0.33 dB
+    tail 5.00 ms linear   step   0.70x   click   -63.6 dB ( -29.4)   peak +0.47 dB
+    tail 0.10 ms cosine   step  24.05x   click   -44.6 dB ( -10.4)   peak +0.01 dB
+    tail 0.25 ms cosine   step  10.03x   click   -55.1 dB ( -20.9)   peak +0.03 dB
+    tail 0.50 ms cosine   step   5.06x   click   -63.9 dB ( -29.7)   peak +0.06 dB
+    tail 1.00 ms cosine   step   2.62x   click   -71.9 dB ( -37.7)   peak +0.12 dB
+    tail 2.00 ms cosine   step   1.41x   click   -72.8 dB ( -38.6)   peak +0.23 dB
+    tail 3.00 ms cosine   step   1.04x   click   -69.1 dB ( -34.9)   peak +0.33 dB
+    tail 5.00 ms cosine   step   0.84x   click   -63.7 dB ( -29.5)   peak +0.49 dB
+  bass retriggered, envelope ON   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  42.71x   click   -34.2 dB
+    tail 0.10 ms linear   step  17.61x   click   -45.6 dB ( -11.4)   peak +0.01 dB
+    tail 0.25 ms linear   step   7.43x   click   -53.5 dB ( -19.3)   peak +0.03 dB
+    tail 0.50 ms linear   step   3.80x   click   -59.6 dB ( -25.3)   peak +0.06 dB
+    tail 1.00 ms linear   step   1.98x   click   -65.6 dB ( -31.3)   peak +0.12 dB
+    tail 2.00 ms linear   step   1.07x   click   -69.8 dB ( -35.5)   peak +0.23 dB
+    tail 3.00 ms linear   step   0.81x   click   -68.3 dB ( -34.1)   peak +0.33 dB
+    tail 5.00 ms linear   step   0.70x   click   -63.6 dB ( -29.4)   peak +0.47 dB
+    tail 0.10 ms cosine   step  24.05x   click   -44.6 dB ( -10.4)   peak +0.01 dB
+    tail 0.25 ms cosine   step  10.03x   click   -55.1 dB ( -20.9)   peak +0.03 dB
+    tail 0.50 ms cosine   step   5.06x   click   -63.9 dB ( -29.7)   peak +0.06 dB
+    tail 1.00 ms cosine   step   2.62x   click   -71.9 dB ( -37.7)   peak +0.12 dB
+    tail 2.00 ms cosine   step   1.41x   click   -72.8 dB ( -38.6)   peak +0.23 dB
+    tail 3.00 ms cosine   step   1.04x   click   -69.1 dB ( -34.9)   peak +0.33 dB
+    tail 5.00 ms cosine   step   0.84x   click   -63.7 dB ( -29.5)   peak +0.49 dB
+  kick over a sounding bass (same track)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  42.71x   click   -34.2 dB
+    tail 0.10 ms linear   step  17.61x   click   -45.6 dB ( -11.4)   peak +0.03 dB
+    tail 0.25 ms linear   step   7.43x   click   -53.5 dB ( -19.3)   peak +0.06 dB
+    tail 0.50 ms linear   step   3.80x   click   -59.6 dB ( -25.3)   peak +0.11 dB
+    tail 1.00 ms linear   step   1.98x   click   -65.6 dB ( -31.3)   peak +0.22 dB
+    tail 2.00 ms linear   step   1.07x   click   -69.8 dB ( -35.5)   peak +1.74 dB
+    tail 3.00 ms linear   step   0.81x   click   -68.3 dB ( -34.1)   peak +2.51 dB
+    tail 5.00 ms linear   step   0.70x   click   -63.6 dB ( -29.4)   peak +3.13 dB
+    tail 0.10 ms cosine   step  24.05x   click   -44.6 dB ( -10.4)   peak +0.03 dB
+    tail 0.25 ms cosine   step  10.03x   click   -55.1 dB ( -20.9)   peak +0.06 dB
+    tail 0.50 ms cosine   step   5.06x   click   -63.9 dB ( -29.7)   peak +0.11 dB
+    tail 1.00 ms cosine   step   2.62x   click   -71.9 dB ( -37.7)   peak +0.22 dB
+    tail 2.00 ms cosine   step   1.41x   click   -72.8 dB ( -38.6)   peak +2.09 dB
+    tail 3.00 ms cosine   step   1.04x   click   -69.1 dB ( -34.9)   peak +2.98 dB
+    tail 5.00 ms cosine   step   0.84x   click   -63.7 dB ( -29.5)   peak +3.60 dB
+  snare over a sounding sine (same track)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  10.87x   click   -35.0 dB
+    tail 0.10 ms linear   step   4.59x   click   -45.7 dB ( -10.7)   peak -0.02 dB
+    tail 0.25 ms linear   step   1.95x   click   -51.6 dB ( -16.7)   peak -0.05 dB
+    tail 0.50 ms linear   step   1.00x   click   -54.2 dB ( -19.2)   peak -0.11 dB
+    tail 1.00 ms linear   step   0.63x   click   -54.9 dB ( -19.9)   peak -0.20 dB
+    tail 2.00 ms linear   step   0.63x   click   -53.0 dB ( -18.0)   peak -0.39 dB
+    tail 3.00 ms linear   step   0.65x   click   -51.2 dB ( -16.2)   peak -1.62 dB
+    tail 5.00 ms linear   step   0.74x   click   -49.2 dB ( -14.3)   peak -0.38 dB
+    tail 0.10 ms cosine   step   6.07x   click   -44.8 dB (  -9.8)   peak -0.02 dB
+    tail 0.25 ms cosine   step   2.63x   click   -52.5 dB ( -17.6)   peak -0.05 dB
+    tail 0.50 ms cosine   step   1.36x   click   -54.9 dB ( -20.0)   peak -0.11 dB
+    tail 1.00 ms cosine   step   0.82x   click   -55.1 dB ( -20.2)   peak -0.20 dB
+    tail 2.00 ms cosine   step   0.64x   click   -53.1 dB ( -18.1)   peak -0.33 dB
+    tail 3.00 ms cosine   step   0.75x   click   -50.9 dB ( -15.9)   peak -1.32 dB
+    tail 5.00 ms cosine   step   0.83x   click   -48.7 dB ( -13.8)   peak -0.70 dB
+  note-off, envelope OFF (the note is cut)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step  42.71x   click   -34.2 dB
+    tail 0.10 ms linear   step  17.61x   click   -45.6 dB ( -11.4)   peak +0.00 dB
+    tail 0.25 ms linear   step   7.43x   click   -53.5 dB ( -19.3)   peak +0.00 dB
+    tail 0.50 ms linear   step   3.80x   click   -59.6 dB ( -25.3)   peak +0.00 dB
+    tail 1.00 ms linear   step   1.98x   click   -65.6 dB ( -31.3)   peak +0.00 dB
+    tail 2.00 ms linear   step   1.07x   click   -69.8 dB ( -35.5)   peak +0.00 dB
+    tail 3.00 ms linear   step   0.81x   click   -68.3 dB ( -34.1)   peak +0.00 dB
+    tail 5.00 ms linear   step   0.70x   click   -63.6 dB ( -29.4)   peak +0.00 dB
+    tail 0.10 ms cosine   step  24.05x   click   -44.6 dB ( -10.4)   peak +0.00 dB
+    tail 0.25 ms cosine   step  10.03x   click   -55.1 dB ( -20.9)   peak +0.00 dB
+    tail 0.50 ms cosine   step   5.06x   click   -63.9 dB ( -29.7)   peak +0.00 dB
+    tail 1.00 ms cosine   step   2.62x   click   -71.9 dB ( -37.7)   peak +0.00 dB
+    tail 2.00 ms cosine   step   1.41x   click   -72.8 dB ( -38.6)   peak +0.00 dB
+    tail 3.00 ms cosine   step   1.04x   click   -69.1 dB ( -34.9)   peak +0.00 dB
+    tail 5.00 ms cosine   step   0.84x   click   -63.7 dB ( -29.5)   peak +0.00 dB
+  note-off, envelope ON (its release)   [event at sample 11519 = 239.98 ms]
+    as today (hard cut)    step   0.92x   click   -55.2 dB
+    tail 0.10 ms linear   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 0.25 ms linear   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 0.50 ms linear   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 1.00 ms linear   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 2.00 ms linear   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 3.00 ms linear   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 5.00 ms linear   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 0.10 ms cosine   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 0.25 ms cosine   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 0.50 ms cosine   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 1.00 ms cosine   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 2.00 ms cosine   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 3.00 ms cosine   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+    tail 5.00 ms cosine   step   0.92x   click   -55.2 dB (  +0.0)   peak +0.00 dB
+
+=== RAPID RETRIGGERS (CLEAN): the bass hit again on every line at speed 1, top tempo (about every 10 ms), with a second
+    hit a fraction of a millisecond before every fourth - level, and tails taken over before they had finished
+    as today (hard cut)    peak 0.389   rms 0.266
+    tail 0.10  ms linear   peak +0.00 dB   rms +0.00 dB   largest step 0.0360 (today 0.1817)   tails taken over early: 0
+    tail 0.25  ms linear   peak +0.00 dB   rms +0.01 dB   largest step 0.0164 (today 0.1817)   tails taken over early: 0
+    tail 0.50  ms linear   peak +0.00 dB   rms +0.02 dB   largest step 0.0095 (today 0.1817)   tails taken over early: 0
+    tail 1.00  ms linear   peak +0.00 dB   rms +0.04 dB   largest step 0.0073 (today 0.1817)   tails taken over early: 0
+    tail 2.00  ms linear   peak +0.00 dB   rms +0.11 dB   largest step 0.0058 (today 0.1817)   tails taken over early: 0
+    tail 3.00  ms linear   peak +1.38 dB   rms +0.22 dB   largest step 0.0065 (today 0.1817)   tails taken over early: 0
+    tail 5.00  ms linear   peak +4.24 dB   rms +0.53 dB   largest step 0.0071 (today 0.1817)   tails taken over early: 0
+    tail 30.00 ms linear   peak +7.28 dB   rms +1.50 dB   largest step 0.1558 (today 0.1817)   tails taken over early: 18
+    tail 0.10  ms cosine   peak +0.00 dB   rms +0.00 dB   largest step 0.0548 (today 0.1817)   tails taken over early: 0
+    tail 0.25  ms cosine   peak +0.00 dB   rms +0.01 dB   largest step 0.0210 (today 0.1817)   tails taken over early: 0
+    tail 0.50  ms cosine   peak +0.00 dB   rms +0.02 dB   largest step 0.0109 (today 0.1817)   tails taken over early: 0
+    tail 1.00  ms cosine   peak +0.00 dB   rms +0.04 dB   largest step 0.0074 (today 0.1817)   tails taken over early: 0
+    tail 2.00  ms cosine   peak +0.00 dB   rms +0.13 dB   largest step 0.0076 (today 0.1817)   tails taken over early: 0
+    tail 3.00  ms cosine   peak +1.44 dB   rms +0.25 dB   largest step 0.0078 (today 0.1817)   tails taken over early: 0
+    tail 5.00  ms cosine   peak +4.42 dB   rms +0.60 dB   largest step 0.0080 (today 0.1817)   tails taken over early: 0
+    tail 30.00 ms cosine   peak +7.28 dB   rms +1.38 dB   largest step 0.1651 (today 0.1817)   tails taken over early: 18
+
+=== AUDITION 1: an instrument played from the keys (the Player's jam voices), key let go after 100 ms. CLEAN.
+    envelope OFF  as today               step at the release   20.44x   click   -49.4 dB
+    envelope OFF  study tail 0.5 ms cosine step at the release    1.88x   click   -78.5 dB
+    envelope OFF  study tail 1.0 ms cosine step at the release    1.25x   click   -84.1 dB
+    envelope OFF  study tail 2.0 ms cosine step at the release    1.00x   click   -88.8 dB
+    envelope ON   as today               step at the release    1.00x   click   -96.5 dB
+    envelope ON   study tail 0.5 ms cosine step at the release    1.00x   click   -96.5 dB
+    envelope ON   study tail 1.0 ms cosine step at the release    1.00x   click   -96.5 dB
+    envelope ON   study tail 2.0 ms cosine step at the release    1.00x   click   -96.5 dB
+
+=== AUDITION 2: the sample browser / sample editor player (PaulaProcessor::startPreview). No study tail exists for it.
+    stopped while it sounds            step  103.89x   click   -28.1 dB   (value just before -0.479)
+    another sample started over it     step  103.89x   click   -28.1 dB   (value just before -0.479)
+    paused                             step  103.89x   click   -28.1 dB   (value just before -0.479)
+
+=== BLOCK SIZE AND MEMORY (tail 1 ms cosine, every case, every model)
+    blocks of 32 against blocks of 1024: 0 of 18 renders differ (0 = live and offline are the same)
+    tail voices: 2 per voice, a fixed array inside the Player; no allocation, no lock on this path (by construction)
