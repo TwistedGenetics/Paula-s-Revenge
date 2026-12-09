@@ -1,0 +1,70 @@
+ASIO SDK from https://www.steinberg.net/asiosdk
+ASIO SDK at D:/a/Paula-s-Revenge/Paula-s-Revenge/asio-dl/ASIOSDK
+ 1/10 Test  #4: files.robustness .................   Passed   42.27 sec
+ 2/10 Test  #5: app.processor ....................   Passed   34.56 sec
+ 3/10 Test  #6: app.pb002 ........................   Passed    0.10 sec
+ 4/10 Test  #7: app.pb004 ........................   Passed    0.10 sec
+ 5/10 Test  #8: app.new022 .......................   Passed    0.04 sec
+ 6/10 Test #11: instruments.integration ..........   Passed    6.53 sec
+ 7/10 Test #12: beta.journeys ....................   Passed  188.17 sec
+ 8/10 Test #13: drums.rehit ......................   Passed   19.97 sec
+ 9/10 Test #14: heritage.baseline ................   Passed    2.11 sec
+10/10 Test #15: engine.all .......................   Passed  169.95 sec
+100% tests passed out of 10
+9: Test command: D:\a\Paula-s-Revenge\Paula-s-Revenge\build\prv_processor_test.exe "lockprofile" "3"
+9: Working Directory: D:/a/Paula-s-Revenge/Paula-s-Revenge/build
+9: Test timeout computed to be: 900
+9:   measured: RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock
+9:   measured:   proposed: song copied outside (the message thread is its only writer), options inside
+9:   measured: instrument replaced in place (in = Instrument {}): the old sample freed inside
+9:   measured:   proposed: the fresh instrument built outside, swapped in, the old one freed after
+9:   measured: Akai receive: in.data = received (copy, old freed) inside
+9:   measured:   proposed: copied outside, swapped in, the old freed after
+9:   measured: STRETCH off: stretch::restore (the stretched data freed by the move) inside
+9:   measured: STRETCH kept as the sample: stretch::bake (the source freed) inside
+9:   measured:   proposed: the parts to free swapped out inside, freed after
+9:   measured: replaceSong (open a song): its locked section (swap, mixer reset, effects in)
+9:   measured: undo of an instrument step (the 30 s sample swapped back)
+9:   measured: undo of a mixer step (the whole mixer swapped)
+9:   measured: updateMixerEffects after every track insert changed type
+9:   measured: a pattern cell typed (the baseline: what most edits are)
+9: 
+9: 3 rounds each; ms. 'hold' = inside the lock (* = the whole call, the hold not separable here); 'audio wait' = the longest
+9: wait of the audio thread for the lock in that round (DIAGNOSTICS, measured in processBlock)
+9: 
+9: section                                                                                       hold p50  hold max    wait p50    wait max  where
+9: RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock                                    12.754    13.606       11.959      12.938  PluginEditor.cpp:2613, :2751, :3062
+9:   proposed: song copied outside (the message thread is its only writer), options inside         0.000     0.000        0.000       0.000  
+9: instrument replaced in place (in = Instrument {}): the old sample freed inside                  0.186     0.209        0.000       0.000  SynthPage.cpp:208, PluginEditor.cpp:1601, MidiOutPage.cpp:165
+9:   proposed: the fresh instrument built outside, swapped in, the old one freed after             0.003     0.003        0.000       0.000  
+9: Akai receive: in.data = received (copy, old freed) inside                                       0.632     0.664        0.000       0.000  AkaiPanel.cpp:235
+9:   proposed: copied outside, swapped in, the old freed after                                     0.000     0.000        0.000       0.000  
+9: STRETCH off: stretch::restore (the stretched data freed by the move) inside                     0.144     0.199        0.000       0.000  PluginProcessor.cpp:231 (refreshStretches)
+9: STRETCH kept as the sample: stretch::bake (the source freed) inside                             0.117     0.146        0.000       0.000  PluginProcessor.cpp:238 (refreshStretches)
+9:   proposed: the parts to free swapped out inside, freed after                                   0.001     0.001        0.000       0.000  
+9: replaceSong (open a song): its locked section (swap, mixer reset, effects in)                   4.727*    4.939*       0.000       0.000  PluginProcessor.cpp:277
+9: undo of an instrument step (the 30 s sample swapped back)                                       0.911*    1.083*       0.000       0.000  History.cpp:168
+9: undo of a mixer step (the whole mixer swapped)                                                  0.041*    0.056*       0.000       0.000  History.cpp:179
+9: updateMixerEffects after every track insert changed type                                        0.300*    0.301*       0.000       0.000  PluginProcessor.cpp:213
+9: a pattern cell typed (the baseline: what most edits are)                                        0.000     0.001        0.000       0.000  PatternEditor.cpp (cell entry)
+9: 
+9: DIAGNOSTICS' long holders over the whole run (withLock > 0.5 ms, file:line, longest):
+9:   ProcessorTest.cpp:418  6x  13.61 ms
+9:   ProcessorTest.cpp:431  5x  0.73 ms
+9:   ProcessorTest.cpp:451  1x  0.65 ms
+9:   ProcessorTest.cpp:446  2x  0.59 ms
+9:   ProcessorTest.cpp:443  2x  0.56 ms
+1/2 Test  #9: profile.lockholds ................   Passed    2.20 sec
+10: Test command: D:\a\Paula-s-Revenge\Paula-s-Revenge\build\prv_processor_test.exe "aud018-study" "100" "0"
+10: Working Directory: D:/a/Paula-s-Revenge/Paula-s-Revenge/build
+10: Test timeout computed to be: 900
+10: aud018-study: 100 rounds, 0 busy threads, 2 CPUs
+10:   replaceSong: mean 3.164 ms; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000); wait longer than the whole replaceSong in 0
+10:   control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+2/2 Test #10: profile.aud018 ...................   Passed    9.90 sec
+100% tests passed out of 2
+SHA256 digest of uploaded artifact zip is 9ba25dd81a7db10fc4a82167876dc127e9f53cd603c744f36a667bed845c202c
+Artifact engine-tests-windows has been successfully uploaded! Final size is 5499 bytes. Artifact ID is 16232909315
+No code-signing secrets: not signed
+SHA256 digest of uploaded artifact zip is e1534d4d696b1117a6cb5510d41626e9a35e86a6791372b8dfe2d287de8dd087
+Artifact TwistedTracker-Windows has been successfully uploaded! Final size is 22317418 bytes. Artifact ID is 16232709676
