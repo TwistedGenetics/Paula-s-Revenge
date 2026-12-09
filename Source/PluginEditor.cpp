@@ -348,6 +348,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     pattern.onResample = [this] { resampleChop(); };
     addChildComponent (lane);
+    addChildComponent (bankBar);
     addChildComponent (pads);
     lane.onPick = [this] (int pos) { sequence.selectPosition (pos); };
     // (Beta 3) the arranger edits the song: what it changes shows everywhere, and its keys follow the SEQUENCE list's rules
@@ -404,33 +405,18 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
         setView (in.isMidiOut() ? View::MidiOut : in.isCvOut() ? View::CvOut : in.isPlugin() ? View::Synth : View::Params);
     };
-    sequence.openArrange = [this] { setView (View::Arrange); };
-    sequence.openBlock = [this] { if (proc.editorState.view != View::Pattern) setView (View::Pattern); pattern.grabKeyboardFocus(); };
+    sequence.openArrange = [this] { setView (View::Pattern); setLane (true); };   // (Beta 3.1: the ARRANGER, not the SONG VIEW page)
+    sequence.openBlock = [this] { setFocusSection (PaulaProcessor::FocusSection::Page); if (proc.editorState.view != View::Pattern) setView (View::Pattern); pattern.grabKeyboardFocus(); };
+    blockPanel.toPage = lane.toPage = [this] { setFocusSection (PaulaProcessor::FocusSection::Page); };
+    addMouseListener (&focusClicks, true);   // (every click in the window: which section it was in)
+    focusClicks.ed = this;
     instruments.openLoadMenu = [this] { showLoadMenu(); };
     sequence.onStatus = [this] (const juce::String& m) { setStatus (m); };
     sequence.returnFocus = [this]
     {
-        switch (proc.editorState.view)
-        {
-            case View::SampleEdit: sampleEditor.grabKeyboardFocus(); break;
-            case View::Browser:    browser.grabKeyboardFocus(); break;
-            case View::Params:     params.grabKeyboardFocus(); break;
-            case View::Synth:      synthPage.grabKeyboardFocus(); break;
-            case View::MidiOut:    midiPage.grabKeyboardFocus(); break;
-            case View::Arrange:    arrange.grabKeyboardFocus(); break;
-            case View::Mixer:      mixer.grabKeyboardFocus(); break;
-            case View::Help:       help.grabKeyboardFocus(); break;
-            case View::Chords:     chords.grabKeyboardFocus(); break;
-            case View::Sample:     samplePage.grabKeyboardFocus(); break;
-            case View::CvOut:      cvPage.grabKeyboardFocus(); break;
-            case View::CvSources:  cvSources.grabKeyboardFocus(); break;
-            case View::Radio:      radioPage.grabKeyboardFocus(); break;
-            case View::Break:      breakPage.grabKeyboardFocus(); break;
-            case View::Table:      tablePage.grabKeyboardFocus(); break;
-            case View::Live:       livePage.grabKeyboardFocus(); break;
-            case View::Visuals:    visualsPage.grabKeyboardFocus(); break;
-            case View::Pattern:    pattern.grabKeyboardFocus(); break;
-        }
+        // (PB-002, Beta 3.1) a side section that was clicked keeps the keyboard until the page is clicked (or Return / Esc)
+        if (auto* sec = focusComponent()) { if (sec->isShowing() || sec->isVisible()) { sec->grabKeyboardFocus(); return; } }
+        if (auto* page = pageComponent()) page->grabKeyboardFocus();
     };
     // (PB-002) the side lists never keep Delete, and the instrument list never keeps the keyboard
     instruments.returnFocus = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
@@ -665,9 +651,97 @@ void PaulaEditor::touchedControl (int target, int param)
         setStatus ("AUTOMATION: " + automation.selectedName() + " (THE LAST CONTROL YOU MOVED)");
 }
 
+juce::Component* PaulaEditor::pageComponent()
+{
+    switch (proc.editorState.view)
+    {
+        case View::SampleEdit: return &sampleEditor;
+        case View::Browser: return &browser;
+        case View::Params: return &params;
+        case View::Synth: return &synthPage;
+        case View::MidiOut: return &midiPage;
+        case View::Arrange: return &arrange;
+        case View::Mixer: return &mixer;
+        case View::Help: return &help;
+        case View::Chords: return &chords;
+        case View::Sample: return &samplePage;
+        case View::CvOut: return &cvPage;
+        case View::CvSources: return &cvSources;
+        case View::Radio: return &radioPage;
+        case View::Break: return &breakPage;
+        case View::Table: return &tablePage;
+        case View::Live: return &livePage;
+        case View::Visuals: return &visualsPage;
+        case View::Pattern: return &pattern;
+    }
+    return &pattern;
+}
+
+// (PB-002, Beta 3.1) the section the keyboard edits
+juce::Component* PaulaEditor::focusComponent()
+{
+    switch (proc.editorState.focus)
+    {
+        case PaulaProcessor::FocusSection::Sequence: return &sequence;
+        case PaulaProcessor::FocusSection::Arranger: return &lane;
+        case PaulaProcessor::FocusSection::Block:    return &blockPanel;
+        case PaulaProcessor::FocusSection::Page:     break;
+    }
+    return nullptr;
+}
+
+void PaulaEditor::setFocusSection (PaulaProcessor::FocusSection f)
+{
+    auto& st = proc.editorState;
+    if (f == PaulaProcessor::FocusSection::Arranger && ! lane.isVisible()) f = PaulaProcessor::FocusSection::Page;
+    const bool was = st.focus != f;
+    st.focus = f;
+    if (auto* sec = focusComponent()) { if (! sec->hasKeyboardFocus (true)) sec->grabKeyboardFocus(); }
+    else if (was && sequence.returnFocus) sequence.returnFocus();
+    if (was)
+    {
+        repaint();
+        if (f == PaulaProcessor::FocusSection::Sequence) setStatus ("SEQUENCE LIST: DELETE TAKES THE POSITION OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY, PASTE AND THE ARROWS WORK HERE; RETURN GOES BACK TO THE PATTERN");
+        if (f == PaulaProcessor::FocusSection::Arranger) setStatus ("ARRANGER: DELETE TAKES THE POSITION OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY, PASTE AND THE ARROWS WORK HERE; RETURN GOES BACK TO THE PATTERN");
+        if (f == PaulaProcessor::FocusSection::Block)    setStatus ("BLOCK: DELETE ASKS BEFORE DELETING THE BLOCK ITSELF - COPY, CUT, PASTE AND THE ARROWS WORK ON BLOCKS HERE; RETURN GOES BACK TO THE PATTERN");
+    }
+}
+
+// a click anywhere in the window: in a side section, that section gets the keyboard; on the page (or the instrument list,
+// which only picks what the page plays), the page does. Clicks on menus, the transport and the title leave it as it is.
+void PaulaEditor::FocusClicks::mouseDown (const juce::MouseEvent& e)
+{
+    if (ed == nullptr || e.eventComponent == nullptr) return;
+    auto* c = e.eventComponent;
+    if (dynamic_cast<juce::TextEditor*> (c) != nullptr) return;   // (a name being typed keeps the keyboard)
+    auto in = [c] (juce::Component& s) { return c == &s || s.isParentOf (c); };
+    using F = PaulaProcessor::FocusSection;
+    if (in (ed->sequence))        ed->setFocusSection (F::Sequence);
+    else if (in (ed->lane))       ed->setFocusSection (F::Arranger);
+    else if (in (ed->blockPanel)) ed->setFocusSection (F::Block);
+    else if (in (ed->instruments) || in (ed->pattern)) ed->setFocusSection (F::Page);
+    else if (auto* page = ed->pageComponent(); page != nullptr && in (*page)) ed->setFocusSection (F::Page);
+}
+
+void PaulaEditor::paintOverChildren (juce::Graphics& g)
+{
+    // (PB-002, Beta 3.1) the section that has the keyboard, when it isn't the page: a thin line round it in the skin's own
+    // highlight colour. Nothing is drawn while the page has the keyboard, as before.
+    if (auto* sec = focusComponent())
+        if (sec->isVisible())
+        {
+            const float t = 2.0f;
+            g.setColour (prv::ui::Theme::skin.hot);
+            g.drawRect (sec->getBounds().toFloat(), t);
+        }
+}
+
 void PaulaEditor::setView (View v)
 {
     auto& st = proc.editorState;
+    // (Beta 3.1) the SONG VIEW page is consolidated into the ARRANGER: anything that still asks for it (a saved window
+    // state, an old shortcut) gets the pattern with the ARRANGER over it
+    if (v == View::Arrange) { v = View::Pattern; st.showLane = true; }
     if (v == View::Browser && st.view != View::Browser) returnView = st.view;
     if (st.view == View::SampleEdit && v != View::SampleEdit) sampleEditor.stop();
     if (st.view == View::Params && v != View::Params) proc.withLock ([&] { proc.player.jamAllOff(); });
@@ -680,6 +754,7 @@ void PaulaEditor::setView (View v)
     const bool layoutChange = wide (st.view) != wide (v)
                            || (modernUi && (st.view == View::Engine) != (v == View::Engine));   // (UI-4: the spectrum's room)
     st.view = v;
+    if (st.focus != PaulaProcessor::FocusSection::Page) { st.focus = PaulaProcessor::FocusSection::Page; repaint(); }   // (a page opened: the keyboard is the page's)
     if (layoutChange) resized();
     pattern.setVisible (v == View::Pattern);
     sampleEditor.setVisible (v == View::SampleEdit);
@@ -751,6 +826,8 @@ void PaulaEditor::refreshAll()
         static const int tabOfKind[5] = { 0, 2, 3, 4, 1 };
         if (loadTabsShown() != tabsLaidOut || (tabsLaidOut && ! loadTab[tabOfKind[loadTabShown()]].getToggleState())) resized();   // (LOAD's tabs came or went)
     }
+    if (bankBar.isVisible() != (st.view == View::Pattern && bankBar.wanted())) resized();   // (Beta 3.1: the track banks came or went)
+    else if (bankBar.isVisible()) bankBar.repaint();
     const auto& song = proc.song;
     st.block = song.safeBlock (st.block);
     st.line = juce::jlimit (0, song.blocks[(size_t) st.block].lines - 1, st.line);
@@ -1459,6 +1536,9 @@ void PaulaEditor::resized()
         lane.setBounds (main.removeFromTop (std::min (lane.preferredHeight(), (int) (main.getHeight() * 0.35f))));
         main.removeFromTop (gap);
     }
+    // (Beta 3.1) the track banks, when the song has more tracks than a page
+    bankBar.setVisible (st.view == View::Pattern && bankBar.wanted());
+    if (bankBar.isVisible()) bankBar.setBounds (main.removeFromTop (bankBar.preferredHeight()));
     pattern.setBounds (main);
     // (PF-004, checkpoint 3 response) VIEW FULL: when the whole block doesn't fit the rows at a size that can be read, the
     // pattern takes the spectrum's room too (the spectrum comes back with any other view, or a taller window)
@@ -2058,6 +2138,20 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         if (ch == '8') { openVisuals(); return true; }        // VISUALS (again to go back)
         if (ch == '9') { openTable(); return true; }          // (v0.99) the instrument's TABLE (again to go back)
         if (ch == 'r' && ! m.isShiftDown()) { captureNow(); return true; }
+    }
+    // (PB-002, Beta 3.1) a side section has the keyboard: what it didn't use stops here. It used to go on to the pattern,
+    // where Delete took the note under the cursor. Space / Return still play and stop.
+    if (auto* sec = focusComponent())
+    {
+        const int code = k.getKeyCode();
+        if (! m.isCommandDown() && ! m.isCtrlDown() && ! m.isAltDown() && proc.editorState.view == View::Pattern && code == juce::KeyPress::spaceKey)
+        { pattern.togglePlayStop (m.isShiftDown(), false); refreshAll(); return true; }
+        if (code == juce::KeyPress::escapeKey) { setFocusSection (PaulaProcessor::FocusSection::Page); return true; }
+        if (! sec->hasKeyboardFocus (true)) return sec->keyPressed (k) || true;   // (the key landed on the window: it is the section's)
+        if (! m.isCommandDown() && k.getTextCharacter() > 32)
+            setStatus ("THE KEYBOARD IS IN THE " + juce::String (proc.editorState.focus == PaulaProcessor::FocusSection::Block ? "BLOCK SECTION" : proc.editorState.focus == PaulaProcessor::FocusSection::Arranger ? "ARRANGER" : "SEQUENCE LIST")
+                       + " - CLICK THE PATTERN (OR PRESS RETURN / ESC) TO TYPE NOTES");
+        return true;
     }
     // keys that land on the window (e.g. after clicking a button) go to the active view
     switch (proc.editorState.view)
@@ -3047,8 +3141,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     walk (*this);
     // the pages
     using V = View;
-    const std::pair<const char*, V> pages[] = { { "PAGE: PATTERN", V::Pattern }, { "PAGE: MIXER", V::Mixer }, { "PAGE: SONG VIEW", V::Arrange },
-                                                { "PAGE: CHORDS", V::Chords }, { "PAGE: RADIO", V::Radio }, { "PAGE: INSTRUMENT PARAMS", V::Params },
+    const std::pair<const char*, V> pages[] = { { "PAGE: PATTERN", V::Pattern }, { "PAGE: MIXER", V::Mixer }, { "PAGE: CHORDS", V::Chords }, { "PAGE: RADIO", V::Radio }, { "PAGE: INSTRUMENT PARAMS", V::Params },
                                                 { "PAGE: SAMPLE EDITOR", V::SampleEdit }, { "PAGE: SAMPLE (RECORD)", V::Sample } };
     for (auto& [n, v] : pages) { const auto vv = v; out.push_back ({ n, {}, "PAGE", [safe, vv] { if (safe) safe->setView (vv); } }); }
     out.push_back ({ "PAGE: HELP", "F1", "PAGE", [safe] { if (safe) safe->toggleHelp(); } });

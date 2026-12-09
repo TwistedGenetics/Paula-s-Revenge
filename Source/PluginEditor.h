@@ -275,6 +275,10 @@ private:
 
     prv::ui::PatternEditor pattern;
     prv::ui::ArrangeLane lane;
+    prv::ui::TrackBankBar bankBar { proc, pattern };   // (Beta 3.1)
+public:
+    prv::ui::TrackBankBar& getBankBar() { return bankBar; }
+private:
     prv::ui::PadPanel pads;
     bool padsBeside = false;   // (the pads beside the pattern: no sidebar)
     prv::ui::SequencePanel sequence;
@@ -287,6 +291,14 @@ private:
     prv::ui::DragReadout dragReadout;   // the value beside whatever is being dragged
     prv::ui::CommandPalette palette;    // Cmd+K
     prv::ui::FoldBar seqFold { "SEQUENCE" }, blockFold { "BLOCK" }, instFold { "INSTRUMENTS" };
+    // (PB-002, Beta 3.1) section-specific keyboard focus
+    struct FocusClicks : juce::MouseListener { PaulaEditor* ed = nullptr; void mouseDown (const juce::MouseEvent&) override; } focusClicks;
+    juce::Component* focusComponent();
+    juce::Component* pageComponent();
+public:
+    void setFocusSection (PaulaProcessor::FocusSection);
+    void paintOverChildren (juce::Graphics&) override;
+private:
     struct TitleClicks : juce::MouseListener { PaulaEditor* ed = nullptr; void mouseDown (const juce::MouseEvent&) override; } titleClicks;
     void showSidebarMenu();
     int foldBeforeShowAll = 0;

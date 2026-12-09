@@ -1,0 +1,17 @@
+ok    the pattern has the keyboard: Delete clears the note under its cursor
+ok    Delete after choosing an instrument: the instrument keeps its sample
+ok    BLOCK section, Delete: the note in the pattern is NOT deleted
+ok    BLOCK section, Delete: it asks before deleting the block; nothing deleted yet
+ok    ... CANCEL: both blocks still there
+ok    BLOCK section, Backspace (the Mac's Delete key): the note is NOT deleted, and it asks
+ok    ... confirmed on block 1: that block is deleted, the song keeps its 3 positions, block 0 keeps its note
+ok    ... and UNDO brings the block back
+ok    BLOCK section, a note key: nothing is written into the pattern
+ok    SEQUENCE list, Delete: the note in the pattern is NOT deleted
+ok    SEQUENCE list, Delete: the position is taken out of the song (2 left); both blocks are kept
+ok    ... and UNDO puts the position back
+ok    ... and REDO takes it out again
+ok    SEQUENCE list, Backspace: the same - a position, not a note
+ok    Esc: the keyboard is the page's again
+ok    ... and Delete clears the note under the pattern's cursor again
+PB-002 not reproduced

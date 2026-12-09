@@ -55,18 +55,55 @@ inline void openInlineEdit (std::unique_ptr<juce::TextEditor>& slot, juce::Compo
     e->setJustification (juce::Justification::centredLeft);
     e->setMultiLine (false);
     e->setSelectAllWhenFocused (true);
-    e->setInputRestrictions (maxChars);
     e->setText (text, false);
     e->setBounds (area);
     e->getProperties().set ("prvInlineEdit", true);
     parent.addAndMakeVisible (e);
     juce::Component::SafePointer<juce::Component> safeParent (&parent);
     auto done = std::make_shared<bool> (false);
-    auto finish = [e, safeParent, done, commit, maxChars, &slot] (bool keep)
+    // (Beta 3.1) the capital goes in as you type, where you can see it: a small letter typed at the start of a word becomes
+    // a capital there and then. The override: Backspace straight after one of those capitals takes it out and leaves the
+    // rest of this name exactly as typed. (Beta 3 only capitalised when the name was kept, and only a name with no
+    // capitals in it at all - so adding a word to "KICK" never got one.)
+    struct Live : juce::TextEditor::InputFilter
+    {
+        int maxChars = 24, lastAuto = -1, len = 0; bool asTyped = false;
+        juce::String filterNewText (juce::TextEditor& ed, const juce::String& in) override
+        {
+            const auto sel = ed.getHighlightedRegion();
+            const int room = maxChars - (ed.getTotalNumChars() - sel.getLength());   // (the length limit, as setInputRestrictions had it)
+            if (in.isEmpty()) return in;   // (a deletion comes through here too: onTextChange looks at it)
+            juce::String t = in.removeCharacters ("\r\n").substring (0, std::max (0, room));
+            lastAuto = -1;
+            if (asTyped || t.length() != 1) return t;
+            const int at = sel.getStart();
+            const juce::juce_wchar ch = t[0], before = at >= 1 ? ed.getText()[at - 1] : (juce::juce_wchar) ' ';
+            const bool wordStart = juce::CharacterFunctions::isWhitespace (before) || before == '-' || before == '_' || before == '/' || before == '(';
+            if (wordStart && juce::CharacterFunctions::isLetter (ch) && juce::CharacterFunctions::isLowerCase (ch))
+            {
+                lastAuto = at;
+                return juce::String::charToString (juce::CharacterFunctions::toUpperCase (ch));
+            }
+            return t;
+        }
+    };
+    auto live = std::make_shared<Live>();
+    live->maxChars = maxChars;
+    live->len = text.length();
+    e->setInputFilter (live.get(), false);
+    e->onTextChange = [e, live]
+    {
+        const int n = e->getTotalNumChars();
+        // (the capital just put in was deleted - Backspace straight after it: the override, this name is kept as typed)
+        if (n == live->len - 1 && live->lastAuto >= 0 && e->getCaretPosition() == live->lastAuto) live->asTyped = true;
+        if (n < live->len) live->lastAuto = -1;
+        live->len = n;
+    };
+    auto finish = [e, safeParent, done, commit, maxChars, live, &slot] (bool keep)
     {
         if (*done) return;
         *done = true;
-        const auto typed = capitalisedName (e->getText(), maxChars);
+        const auto typed = live->asTyped ? e->getText().trim().substring (0, maxChars).trimEnd() : capitalisedName (e->getText(), maxChars);
         e->setVisible (false);
         if (keep && commit) commit (typed);
         // (the box can't be deleted from inside its own callback: once this event is over)

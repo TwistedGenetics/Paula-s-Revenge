@@ -589,43 +589,88 @@ static int defectPb004()
     return bad == 0 ? 0 : 1;
 }
 
-// `prv_processor_test defect-pb-002` (PB-002: wrong keyboard focus and deletion targeting): Delete or Backspace pressed
-// while a side list has the keyboard (after a click on an instrument, or on a song position) must clear what is under the
-// pattern's cursor - never the instrument, never a position of the song. Exit 1 while the defect is there.
+// `prv_processor_test defect-pb-002` (PB-002, reopened in Beta 3 owner testing: "When the owner selects the Block section
+// and presses Delete on macOS, notes elsewhere are deleted"). Beta 3 passed a plain Delete from the position list and the
+// arranger on to the pattern, and the BLOCK section never took the keyboard at all - so in all three the note under the
+// pattern's cursor went. The rule now: a section that was clicked has the keyboard; Delete acts inside it or not at all.
+// The instrument list is a picker for the page (notes typed after choosing an instrument go to the pattern), so there the
+// page keeps the keyboard and Delete is the pattern's - but never clears the instrument. Exit 1 while the defect is there.
 static int defectPb002()
 {
     juce::ScopedJuceInitialiser_GUI init;
     auto proc = std::make_unique<PaulaProcessor>();
     proc->prepareToPlay (48000, 256);
+    auto note = [&] { proc->withLock ([&] { proc->song.blocks[0].at (0, 0) = prv::Cell { 25, 1, 0, 0, 0, 0 }; }); };
     proc->withLock ([&] { auto& s = proc->song; s.blocks.assign (2, prv::Block {}); s.sequence = { 0, 1, 0 };
-                          auto& in = s.instruments[0]; in.name = "KICK"; in.data.assign (4000, 1000); in.volume = 64;
-                          s.blocks[0].at (0, 0) = prv::Cell { 25, 1, 0, 0, 0, 0 }; });
+                          auto& in = s.instruments[0]; in.name = "KICK"; in.data.assign (4000, 1000); in.volume = 64; });
+    note();
     auto ed = std::unique_ptr<PaulaEditor> (dynamic_cast<PaulaEditor*> (proc->createEditor()));
     ed->setSize (1440, 940);
     auto& st = proc->editorState;
     st.view = PaulaProcessor::EditorState::View::Pattern; st.block = 0; st.seqPos = 0; st.line = 0; st.track = 0; st.instrument = 0; st.editMode = true;
     ed->refreshAll();
     using K = juce::KeyPress;
+    using F = PaulaProcessor::FocusSection;
     int bad = 0;
     auto report = [&] (const char* what, bool ok) { std::printf ("%s  %s\n", ok ? "ok  " : "FAIL", what); bad += ok ? 0 : 1; };
-    // the instrument list has the keyboard (it was clicked); Delete is pressed to clear the note under the cursor
+    auto noteThere = [&] { return proc->song.blocks[0].at (0, 0).note == 25; };
+    auto home = [&] { st.line = 0; st.track = 0; st.seqPos = 0; st.block = 0; };
+    juce::StringArray asked; std::function<void (int)> answer;
+    auto savedHook = prv::ui::menuHook();
+    prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked = names; answer = f; };
+
+    // the page has the keyboard: Delete is the pattern's, as ever
+    ed->setFocusSection (F::Page);
+    ed->keyPressed (K (K::deleteKey));
+    report ("the pattern has the keyboard: Delete clears the note under its cursor", ! noteThere());
+    proc->history.undo(); note(); home();
+
+    // the instrument list (a picker): the instrument is never cleared
     ed->getInstruments().keyPressed (K (K::deleteKey));
-    report ("Delete with the instrument list focused: the instrument keeps its sample", proc->song.instruments[0].hasData());
-    report ("Delete with the instrument list focused: the note under the pattern's cursor is cleared", proc->song.blocks[0].at (0, 0).note == 0);
-    proc->withLock ([&] { proc->song.blocks[0].at (0, 0) = prv::Cell { 25, 1, 0, 0, 0, 0 }; });
-    st.line = 0; st.track = 0;
-    ed->getInstruments().keyPressed (K (K::backspaceKey));
-    report ("Backspace with the instrument list focused: the instrument keeps its sample", proc->song.instruments[0].hasData());
-    // the song's position list has the keyboard
-    proc->withLock ([&] { proc->song.blocks[0].at (0, 0) = prv::Cell { 25, 1, 0, 0, 0, 0 }; });
-    st.line = 0; st.track = 0; st.seqPos = 0; st.block = 0;
-    ed->getSequence().keyPressed (K (K::deleteKey));
-    report ("Delete with the position list focused: the song keeps its 3 positions", proc->song.sequence.size() == 3);
-    report ("Delete with the position list focused: the note under the pattern's cursor is cleared", proc->song.blocks[0].at (0, 0).note == 0);
-    ed->getSequence().keyPressed (K (K::backspaceKey, juce::ModifierKeys::commandModifier, 0));
-    report ("Cmd+Backspace with the position list focused: removes the position (the deliberate way)", proc->song.sequence.size() == 2);
+    report ("Delete after choosing an instrument: the instrument keeps its sample", proc->song.instruments[0].hasData());
+    note(); home();
+
+    // the BLOCK section was clicked (the owner's report)
+    ed->setFocusSection (F::Block);
+    ed->keyPressed (K (K::deleteKey));     // (as on a Mac's fn+Delete, landing on the window)
+    report ("BLOCK section, Delete: the note in the pattern is NOT deleted", noteThere());
+    report ("BLOCK section, Delete: it asks before deleting the block; nothing deleted yet", asked.size() == 2 && asked[0].startsWith ("DELETE THE BLOCK ITSELF") && proc->song.blocks.size() == 2);
+    if (answer) answer (1);
+    report ("... CANCEL: both blocks still there", proc->song.blocks.size() == 2 && noteThere());
+    asked.clear(); answer = nullptr;
+    ed->keyPressed (K (K::backspaceKey));  // (a Mac's Delete key)
+    report ("BLOCK section, Backspace (the Mac's Delete key): the note is NOT deleted, and it asks", noteThere() && asked.size() == 2);
+    st.block = 1; ed->refreshAll();
+    asked.clear(); answer = nullptr; ed->keyPressed (K (K::deleteKey));
+    if (answer) answer (0);
+    report ("... confirmed on block 1: that block is deleted, the song keeps its 3 positions, block 0 keeps its note", proc->song.blocks.size() == 1 && proc->song.sequence.size() == 3 && noteThere());
     proc->history.undo();
-    report ("... and UNDO brings it back", proc->song.sequence.size() == 3);
+    report ("... and UNDO brings the block back", proc->song.blocks.size() == 2 && proc->song.sequence == std::vector<int> ({ 0, 1, 0 }));
+    home(); ed->refreshAll();
+    ed->keyPressed (K ('q', juce::ModifierKeys(), 'q'));
+    report ("BLOCK section, a note key: nothing is written into the pattern", noteThere() && proc->song.blocks[0].at (0, 0).instr == 1);
+    ed->keyPressed (K ('x', juce::ModifierKeys::commandModifier, 0));
+    proc->history.undo();   // (Cmd+X here cuts the BLOCK - its own section's cut; put it back)
+    home(); note(); ed->refreshAll();
+
+    // the song's position list was clicked
+    ed->setFocusSection (F::Sequence);
+    ed->keyPressed (K (K::deleteKey));
+    report ("SEQUENCE list, Delete: the note in the pattern is NOT deleted", noteThere());
+    report ("SEQUENCE list, Delete: the position is taken out of the song (2 left); both blocks are kept", proc->song.sequence.size() == 2 && proc->song.blocks.size() == 2);
+    proc->history.undo();
+    report ("... and UNDO puts the position back", proc->song.sequence.size() == 3);
+    proc->history.redo();
+    report ("... and REDO takes it out again", proc->song.sequence.size() == 2);
+    proc->history.undo(); home(); ed->refreshAll();
+    ed->getSequence().keyPressed (K (K::backspaceKey));
+    report ("SEQUENCE list, Backspace: the same - a position, not a note", noteThere() && proc->song.sequence.size() == 2);
+    proc->history.undo(); home(); ed->refreshAll();
+    ed->keyPressed (K (K::escapeKey));
+    report ("Esc: the keyboard is the page's again", st.focus == F::Page);
+    ed->keyPressed (K (K::deleteKey));
+    report ("... and Delete clears the note under the pattern's cursor again", ! noteThere() && proc->song.sequence.size() == 3);
+    prv::ui::menuHook() = savedHook;
     ed.reset();
     std::printf (bad == 0 ? "PB-002 not reproduced\n" : "PB-002 REPRODUCED (%d checks)\n", bad);
     return bad == 0 ? 0 : 1;

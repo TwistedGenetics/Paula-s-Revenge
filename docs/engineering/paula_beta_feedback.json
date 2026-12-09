@@ -127,21 +127,21 @@
       "id": "PB-002",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Incorrect keyboard focus and deletion targeting.",
-      "technical_description": "A click on an instrument, or on a position of the song, moved the keyboard to that side list without any sign of it. Delete or Backspace pressed next - meant for the note under the pattern's cursor - cleared the whole instrument (sample and settings), or removed the position from the song. Correction: choosing an instrument no longer takes the keyboard; a plain Delete / Backspace in either list goes to the pattern; removing positions stays on DEL, the right-click, Cmd+X and Cmd+Backspace; clearing an instrument stays on the right-click's CLEAR.",
+      "technical_description": "Beta 3.1: section-specific keyboard focus. A click in the SEQUENCE list, the ARRANGER or the BLOCK section gives that section the keyboard (a thin line round it in the skin's highlight colour; nothing is drawn while the page has it). SEQUENCE / ARRANGER: Delete and Backspace take the highlighted position(s) out of the song - positions only, the blocks are kept - with cut, copy, paste, duplicate and the arrows as before. BLOCK: Delete asks before deleting the block itself (and says how many positions play it); copy, cut, paste and the arrows work on blocks. A key the focused section doesn't use stops at the window: nothing reaches the pattern (the window's own keys - play, undo, save - still work). Return or Esc, or a click in the pattern, gives the keyboard back to the page. Every removal is one undo step. DECISION TAKEN BY ENGINEERING, FOR THE OWNER TO CONFIRM: the INSTRUMENTS list stays a picker - choosing an instrument leaves the keyboard with the pattern, so notes can be typed straight after (Delete there is the pattern's and never clears the instrument, as in Beta 3).",
       "category": "Bug",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
-      "component": "Keyboard focus: PluginEditor key routing, PatternEditor, side panels (Panels.cpp), ArrangePage",
+      "component": "PaulaEditor (focus sections), SequencePanel, ArrangeLane, BlockPanel",
       "reproduction": "prv_processor_test defect-pb-002 (ctest app.pb002): before, 5 of 7 checks fail (docs/engineering/evidence/beta3_2026-12-08/pb002_before.txt).",
       "expected": "Delete clears what is under the pattern's cursor.",
       "actual": "The instrument was cleared / the song position removed (both could be undone).",
       "severity": "Major",
       "release_priority": "P1",
       "related_finding": "unknown",
-      "target_release": "Beta 3 (proposed; scope under review)",
+      "target_release": "Beta 3.1",
       "status": "Awaiting independent verification",
       "corrective_commit": "c3e86e2 (b3/a-reliability)",
-      "regression_test": "ctest app.pb002",
+      "regression_test": "prv_processor_test defect-pb-002 (ctest app.pb002), rewritten to the reopened definition: 16 checks; ui2_test (click-to-focus, key stops at the window, BLOCK asks)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Work package A. Which views, which key and what was deleted are not stated: needed to reproduce. Related open decision from Beta 2: keyboard focus traversal of the main window. Reproduced from the code and a test; whether this is everything the owner saw is for the owner to confirm (the original description was not passed on). No project corruption: both wrong deletions were undo steps.",
@@ -175,6 +175,31 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "REOPENED by owner testing of Beta 3. Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'This remains a critical issue. When the owner selects the Block section and presses Delete on macOS, notes elsewhere are deleted.'"
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduced",
+          "note": "By the code and by Beta 3's own test: Beta 3 passed a plain Delete / Backspace from the SEQUENCE list and the ARRANGER on to the pattern (its test asserted 'the note under the pattern's cursor is cleared'), and the BLOCK section never took the keyboard, so there too the key went to the pattern. The Beta 3 correction was the wrong rule, not a regression of it."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 1; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_1.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     },
@@ -355,6 +380,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 4: proposal written up for DSP-Lab (docs/engineering/DSP_LAB_SUBMISSION_DRUM_REHIT.md). Product unchanged (3 ms)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Owner report in Beta 3 testing: 'Remaining transients on the 808 and 909.' Not reproduced as a defect: which drum, single hits or repeats, and at what tempo were not given. Measurements gathered (PHASE_B_AUDIO_EVIDENCE.md section 2). No DSP changed; 3 ms kept."
         }
       ]
     },
@@ -425,6 +455,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 4: proposal written up for DSP-Lab (docs/engineering/DSP_LAB_SUBMISSION_DRUM_REHIT.md). Product unchanged (3 ms)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Owner report in Beta 3 testing: 'Remaining transients on the 808 and 909.' Not reproduced as a defect: which drum, single hits or repeats, and at what tempo were not given. Measurements gathered (PHASE_B_AUDIO_EVIDENCE.md section 2). No DSP changed; 3 ms kept."
         }
       ]
     },
@@ -487,7 +522,7 @@
       "id": "PG-002",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Inline block-name editing using double-click.",
-      "technical_description": "Implemented: a double-click on the Block Menu's title (or BLOCK NAME in its right-click menu) opens the name in a box where it stands; Return or a click elsewhere keeps it, Esc leaves it; one undo step. The double-click on a row of the SEQUENCE list / SONG VIEW still opens that block in the pattern (not taken away).",
+      "technical_description": "Implemented: a double-click on the Block Menu's title (or BLOCK NAME in its right-click menu) opens the name in a box where it stands; Return or a click elsewhere keeps it, Esc leaves it; one undo step. The double-click on a row of the SEQUENCE list / SONG VIEW still opens that block in the pattern (not taken away). Beta 3.1: a block's name is edited in place by a double-click on it in the SEQUENCE list (in its row) and in the ARRANGER (shown under the position number; a double-click there or on a clip), as well as in the BLOCK panel's title.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -498,12 +533,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "unknown",
-      "target_release": "Beta 3 (proposed; scope under review)",
+      "target_release": "Beta 3.1",
       "status": "Awaiting independent verification",
       "corrective_commit": "ad35de1 (integration/beta-3)",
       "regression_test": "ui2_test A1 (3 skins)",
       "independent_verification": "Pending",
-      "owner_confirmation": "unknown",
+      "owner_confirmation": "Pending",
       "notes": "Work package C. Shares an inline text editor with PG-003 and PG-006.",
       "history": [
         {
@@ -535,6 +570,31 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "REOPENED with PG-004: 'double-clicking block names does nothing'."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduced",
+          "note": "A double-click on a block's name in the SEQUENCE list only went to that block's pattern (nothing visible when already there), and in the ARRANGER a block's name was not shown at all; only the BLOCK panel's title could be edited in place."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 1; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_1.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     },
@@ -597,7 +657,7 @@
       "id": "PG-004",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Automatic capitalisation of names, preserving manual overrides where appropriate.",
-      "technical_description": "Implemented to the owner's checkpoint 4 rule: a name typed in lower case gets the first letter of each word capitalised (Title Case); a name typed with any capital letter in it is kept exactly as typed (the manual override). Covers block, section, instrument, track and song-name boxes. Shown as stored on MUTATOR; the 21 retro skins and POLAR show capitals only, as their typography always has - the stored name is not changed by that.",
+      "technical_description": "Implemented to the owner's checkpoint 4 rule: a name typed in lower case gets the first letter of each word capitalised (Title Case); a name typed with any capital letter in it is kept exactly as typed (the manual override). Covers block, section, instrument, track and song-name boxes. Shown as stored on MUTATOR; the 21 retro skins and POLAR show capitals only, as their typography always has - the stored name is not changed by that. Beta 3.1: the capital goes in as the letter is typed, at the start of each word, in every name box (block, marker, instrument, track, song) - also when a word is added to a name that already has capitals. The override: Backspace straight after an automatic capital takes it out and leaves the rest of that name exactly as typed. A name set without typing (pasted whole) follows the Beta 3 rule. Retro skins and POLAR still show capitals only.",
       "category": "GUI",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -608,12 +668,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "unknown",
-      "target_release": "Beta 3 (proposed; scope under review)",
+      "target_release": "Beta 3.1",
       "status": "Awaiting independent verification",
       "corrective_commit": "integration/beta-3, release-candidate commit (see PRIVATE_BETA_3.md)",
       "regression_test": "ui2_test A1, I1 (Title Case, override kept as typed, shown-name rule per skin)",
       "independent_verification": "Pending",
-      "owner_confirmation": "unknown",
+      "owner_confirmation": "Pending",
       "notes": "Work package C.",
       "history": [
         {
@@ -650,6 +710,31 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "REOPENED. Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'The owner reports that automatic capitalisation is not working and double-clicking block names does nothing. Correct these behaviours across all applicable naming fields. Preserve manual capitalisation overrides.'"
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduction pending",
+          "note": "Not reproduced as a failure of the Beta 3 rule (a name typed all in lower case was capitalised when kept). Two things about it were found that would look like 'not working': the capital only appeared after Return, never while typing; and a name that already had a capital in it (KICK, any older name) got none for added words."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 1; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_1.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     },
@@ -805,6 +890,11 @@
           "date": "2026-12-08",
           "status": "Triaged",
           "note": "Registered; registered request, not approved for implementation and not implemented."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Extended. Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Extend PG-007 so that all 21 original skins receive the approved modernisation and corresponding Heritage variants. MUTATOR and POLAR remain the reference designs. Do not redesign the mixer or CHOPPAGE. Do not delay the corrective Beta 3.1 build for the full skin modernisation programme.' Not started."
         }
       ]
     },
@@ -1655,6 +1745,11 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Extended (Phase C item 7, not started). Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Provide a consistent preset control for built-in synthesisers: current preset name, previous and next preset arrows, preset selection menu, factory and user presets, Save Preset and Save As, live auditioning while browsing. Save Preset saves the synthesiser patch. Save Instrument saves the complete instrument, including the patch, associated effects, hosted plugins and instrument settings.'"
         }
       ]
     },
@@ -1662,7 +1757,7 @@
       "id": "PF-012",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Real-time FX command editing. Reopening an existing FX command must display its current parameters. Changes must be audible on the next scheduled trigger while the block or song plays, without closing the command window or restarting playback. Support both FX columns, undo and safe parameter updates.",
-      "technical_description": "Implemented: the command window opened on a cell that already holds a command shows its value (it did) and now edits it in place: every change (a value, a digit, an example, another command) is written to the cell at once under the song lock, in either effect column, with the window open and playback running, so it is heard on the command's next trigger. One undo step for the visit; Return or a click outside keeps it; Esc puts back what the cell held. An empty cell is not written while the list is browsed (INSERT writes it). Chord commands keep their own list. 'Safe parameter updates': whole bytes written under the lock the player reads under.",
+      "technical_description": "Implemented: the command window opened on a cell that already holds a command shows its value (it did) and now edits it in place: every change (a value, a digit, an example, another command) is written to the cell at once under the song lock, in either effect column, with the window open and playback running, so it is heard on the command's next trigger. One undo step for the visit; Return or a click outside keeps it; Esc puts back what the cell held. An empty cell is not written while the list is browsed (INSERT writes it). Chord commands keep their own list. 'Safe parameter updates': whole bytes written under the lock the player reads under. Beta 3.1: a double-click on an FX command (either column) opens the editor on that command with the cell's value, edited in place and heard as before; on a chord cell it opens the chord list.",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1673,12 +1768,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "unknown",
-      "target_release": "Beta 3 (proposed; scope under review)",
+      "target_release": "Beta 3.1",
       "status": "Awaiting independent verification",
       "corrective_commit": "HEAD of integration/beta-3 (checkpoint 3)",
       "regression_test": "ui2_test F1 (2 skins): value shown, cell written with window open and block playing, peak before / after the next trigger, both columns, undo, Esc",
       "independent_verification": "Pending",
-      "owner_confirmation": "unknown",
+      "owner_confirmation": "Pending",
       "notes": "Work package E.",
       "history": [
         {
@@ -1710,6 +1805,31 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "ADDITION. Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Double-clicking an existing FX command must open its editor with that command already selected and its current value displayed. Retain real-time auditioning and editing during playback.'"
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduced",
+          "note": "PatternEditor::mouseDoubleClick returned at once for any click below the track headers: a double-click on a command did nothing (the editor was the right-click's)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 1; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_1.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
         }
       ]
     },
@@ -1930,6 +2050,451 @@
           "date": "2026-12-08",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        }
+      ]
+    },
+    {
+      "id": "PF-017",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'The owner has clarified that the separate SONG VIEW is not wanted. Consolidate its useful functionality into ARRANGER and the Block section before removing it.' (cut / copy / paste / rearrange; single and multiple selection; drag and drop; synchronised arrangement and block changes; new blocks in ARRANGER; markers made by highlighting and clicking the marker area; double-click block and marker names to rename inline; right-click menus instead of extra buttons) 'Correct the existing marker interaction, which jumps to the previous section name instead of creating a new marker. Improve Arranger scrolling and navigation.'",
+      "technical_description": "Implemented. SONG VIEW: its key is gone from the SEQUENCE panel and the command list; anything that still asks for the page gets the pattern with the ARRANGER (the page's source is still in the tree, unreachable; to be deleted once this is accepted). What it had and the ARRANGER lacked: nothing that isn't now there or in the SEQUENCE panel (its minimap -> the ARRANGER's scroll bar; SET -> the SEQUENCE panel's BLOCK box). ARRANGER: three header rows - marker, position number, block name (its number when unnamed). Markers: positions highlighted, then a click in the marker row over them -> a box for a NEW marker that covers the highlight (the marker it was inside carries on after it); a double-click on a marker's name edits it; a double-click elsewhere in the marker row makes a new marker AT THAT POSITION (reproduced defect: Beta 3 opened the name of the section the position was in - the previous marker). Block names: a double-click on the name, the number or a clip. New blocks: a + cell after the last position (and the right-click menu, as before). Scrolling: a scroll bar under the clips (drag, or click beside it for a page), Home / End / Page Up / Page Down, the wheel as before. SEQUENCE list: a marker's name is typed in its row (was a dialog). Selection, drag, cut / copy / paste / duplicate and the shared right-click menu are Beta 3's, unchanged.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "ArrangeLane, SequencePanel, PaulaEditor",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "PF-001, PF-002, PF-006, PG-003, PG-005, PG-009",
+      "target_release": "Beta 3.1",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "none",
+      "regression_test": "ui2_test (markers from a highlight, new marker where clicked, block rename in ARRANGER and SEQUENCE, + cell, Home / End, SONG VIEW redirect)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduced",
+          "note": "The marker defect: ArrangeLane::renameSectionAt edited the section enclosing the clicked position."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "The handover instructs it (Phase A)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 1; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_1.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        }
+      ]
+    },
+    {
+      "id": "PB-007",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'During page looping, prevent the view from resizing when moving the selection between tracks, notes and FX columns. Apply consistent behaviour to all skins.'",
+      "technical_description": "Reproduced and corrected. The command help strip is shown only while the cursor is on an FX column, and in a block view (FULL, 1/2, 1/4, 1/8) the rows share out the height left after it - so every row, and on the modern skins the text, changed size each time the cursor crossed between the note and FX columns. All skins. A block view now keeps the strip's room at all times; the scrolling view is unchanged.",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "PatternEditor",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "PF-004, PF-005",
+      "target_release": "Beta 3.1",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "none",
+      "regression_test": "ui2_test (rows and text the same size over 7 columns of 3 tracks, page loop on)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduced",
+          "note": "PatternEditor::helpHeight() depends on the cursor column and fed rowH(), viewFitsPage() and fontPx() in block views."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 1; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_1.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        }
+      ]
+    },
+    {
+      "id": "PG-013",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Correct or improve the visibility of track banking controls on MUTATOR and POLAR. Normal view: TRACKS 1-8 / 9-16 switching. BIG VIEW: Direct access to 1-4, 5-8, 9-12 and 13-16.'",
+      "technical_description": "Implemented. On the modern skins the only bank control was a 12.5-point muted '1-8 / 16' under the block number, with no sign it could be clicked. Now, in every skin, when the song has more tracks than a page shows, a TRACKS bar sits over the pattern with a key for each page, the one shown lit: 1-8 / 9-16, or in BIG VIEW 1-4, 5-8, 9-12, 13-16. No bar with 8 tracks or fewer in the normal view. The retro skins' tall TRACKS tab in BIG VIEW is kept as it was.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "TrackBankBar (new), PaulaEditor layout",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "PB-003, PF-008",
+      "target_release": "Beta 3.1",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "none",
+      "regression_test": "ui2_test (bar appears with 16 tracks, direct bank picks in both views)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "The handover instructs it (Phase A)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Correction implemented",
+          "note": "integration/beta-3.1 (checkpoint 1; not pushed for a build)."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Automated validation complete",
+          "note": "Linux: see BETA_3_1_CHECKPOINT_1.md."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Awaiting independent verification",
+          "note": "Not verified; not confirmed by the owner. Not run on macOS or Windows."
+        }
+      ]
+    },
+    {
+      "id": "PB-008",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Clicking at the beginning of triggered samples.' (Phase B: 'Establish reproducible evidence before changing DSP. Distinguish unwanted clicks from intentional drum attacks and vintage playback characteristics. Do not automatically smooth or correct intentional Amiga, Akai or 8-bit characteristics.')",
+      "technical_description": "Investigated, nothing changed. Measured through the real player (prv_trigger_study; PHASE_B_AUDIO_EVIDENCE.md section 1): a sample that starts at zero starts with no step larger than its own running steps in any model (0.87-1.22x) - the engine adds no click at a clean start. Two things do put a step at a trigger: (a) a sample that does not start at zero (cut mid-wave, or with a DC offset) starts with that step - it is in the sample, and the hardware played it the same; (b) a note triggered on a track whose previous note still sounds cuts the old note where it is - 9 to 45 times the running step - which is what Paula does, in every model here including CLEAN. Which of these the owner hears is not known: the song or sample and the playback model were not given. Whether CLEAN (not a heritage model) should have an optional short fade at a cut is a decision for the owner after DSP-Lab; the Amiga, Akai and 8-bit models are not to be smoothed.",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "Player (sample voices)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "PB-005, PB-006",
+      "target_release": "Beta 3.1",
+      "status": "Reproduction pending",
+      "corrective_commit": "none",
+      "regression_test": "none (a measurement tool: prv_trigger_study)",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduction pending",
+          "note": "Phase B: evidence first; no DSP changed."
+        }
+      ]
+    },
+    {
+      "id": "PB-009",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Suspected deterioration in Amiga 8-bit playback.'",
+      "technical_description": "Investigated, not reproduced, nothing changed. (1) Source: between Private Beta 1 (a9ab385) and this branch, git diff over Source/engine and Source/dsp lists seven files - DrumSynth (the re-hit tails), Mixer (which effects are cleared when a song loads), Song.h (track names) and SongOps (editing). The player and every sample playback path are byte-identical to Beta 1. (2) Renders: the 152 heritage reference renders (A500 / A1200 / A4000 / CLEAN with STEPPED, 8-BIT, 8CH GRIT, LED; S950 / S1000), made on 1 Dec 2026, are unchanged to the last bit on Linux and within -100 dBFS on macOS and Windows in the Beta 3 build. So the engine plays 8-bit Amiga material as Beta 1 did. Not excluded, and not checkable from here: a setting that differs on the owner's machine (model, STEPPED, 8-BIT, 8CH GRIT, LED, the mixer or master effects in the song), the audio device's sample rate, or a comparison against a memory of an earlier build. Needed from the owner: the song, the settings shown on the bottom row, and if possible a RENDER WAV from Beta 3 and from the earlier beta that sounded right.",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "Player (Paula models)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "HERITAGE_DSP_POLICY",
+      "target_release": "Beta 3.1",
+      "status": "Not reproducible",
+      "corrective_commit": "none",
+      "regression_test": "ctest heritage.baseline (existing)",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Reproduction pending",
+          "note": "Phase B: evidence first; no DSP changed."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Not reproducible",
+          "note": "Evidence in PHASE_B_AUDIO_EVIDENCE.md section 3; open to a specific example."
+        }
+      ]
+    },
+    {
+      "id": "PG-014",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Transport controls - Option A approved. Introduce subtle vertical dividers between BPM, SPD, OCT, STEP and equivalent adjacent controls. Retain existing colours, typography, control positions and overall layout. MUTATOR and POLAR remain the modern GUI references.'",
+      "technical_description": "Not started.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "Transport row",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1",
+      "status": "Triaged",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Approved for implementation",
+          "note": "The handover: 'Option A approved'."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        }
+      ]
+    },
+    {
+      "id": "PF-018",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Fit hosted AU/VST plugin interfaces within the available window space where supported by the plugin. Preserve aspect ratio and readability. Provide scrolling or appropriate fallback for fixed-size editors. Add a Back button to plugin and EQ windows that returns to the previous relevant page.'",
+      "technical_description": "Not started.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "SynthPage (hosted editors), EQ / FX page",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1",
+      "status": "Triaged",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        }
+      ]
+    },
+    {
+      "id": "PF-019",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Provide an accessible autosave enable/disable control and clearly indicate its current state. Preserve existing crash recovery functionality.'",
+      "technical_description": "Not started.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "Autosave, settings",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1",
+      "status": "Triaged",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        }
+      ]
+    },
+    {
+      "id": "PF-020",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add MP3 as an optional format for full-song export. Retain WAV and existing stem export behaviour. Review encoder dependencies and licensing before implementation.'",
+      "technical_description": "Not started. The licence and dependency review comes first, as instructed.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "Render / export",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1",
+      "status": "Triaged",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        }
+      ]
+    },
+    {
+      "id": "PF-021",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add a notepad for recording notes about the current song or project. Notes must persist when the project is saved and reopened.'",
+      "technical_description": "Not started. Needs a new song-file section (a format version step, as track names were: older betas would not open a song that has notes).",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "Song file, a new page or panel",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1",
+      "status": "Triaged",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
+        }
+      ]
+    },
+    {
+      "id": "PF-022",
+      "date_reported": "2026-12-09",
+      "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add a separate application-wide area for recording bugs, feature requests and GUI suggestions. This must remain accessible across different songs and projects. Provide a straightforward way to copy or export feedback for engineering review.'",
+      "technical_description": "Not started.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3",
+      "os": "macOS (as far as stated)",
+      "component": "Application settings / data folder",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1",
+      "status": "Triaged",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "status": "Reported",
+          "note": "Beta 3.1 Owner Testing Handover."
+        },
+        {
+          "date": "2026-12-09",
+          "status": "Triaged",
+          "note": "Phase C: registered, not started (the handover puts Phase A and the audio investigations first)."
         }
       ]
     }

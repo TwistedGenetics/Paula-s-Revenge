@@ -489,7 +489,10 @@ struct Ui2Test
 
             const float hh = lane.headerH();
             auto clip = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), hh + (c.getHeight() - hh) * 0.5f); };
-            auto head = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), hh * 0.3f); };
+            // (Beta 3.1: the header has three rows - the marker row, the position number, the block's name)
+            const float mh = lane.markerRowH();
+            auto head = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), mh + (hh - mh) * 0.3f); };
+            auto mark = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), mh * 0.5f); };
             auto click = [&] (juce::Point<float> at, juce::ModifierKeys mods = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier))
             { lane.mouseDown (ev (lane, at, mods, at)); lane.mouseUp (ev (lane, at, mods.withoutMouseButtons(), at)); pump (2); };
 
@@ -592,6 +595,7 @@ struct Ui2Test
 
             // PF-002: drag a highlighted section to a new place
             reset(); ed.setLane (true); pump (5);
+            lane.scrollTo (0); pump (1);   // (Beta 3.1: the strip can now scroll one further, to the new-block cell)
             click (head (5));
             {
                 const auto from = clip (6); const auto to = juce::Point<float> (lane.columnRect (2).getX() + 1.0f, from.y);
@@ -607,33 +611,172 @@ struct Ui2Test
             lane.keyPressed (K (K::rightKey, juce::ModifierKeys::altModifier, 0)); pump (2);
             check (seqText() == "0 1 2 5 1 2 3 4", "Alt+Right: the highlight one place later (" + seqText() + ")" + sk);
 
-            // an instance removed is not a block deleted; a plain Delete here is the pattern's (PB-002)
+            // an instance removed is not a block deleted. (PB-002, Beta 3.1) Delete here takes the position out - never a note
             reset(); ed.setLane (true); pump (5);
             click (clip (4));
             lane.keyPressed (K (K::backspaceKey, cmd, 0)); pump (2);
             check (seqText() == "0 1 2 3 5 1 2" && (int) song.blocks.size() == 6 && song.blocks[4].lines == 24, "Cmd+Backspace on position 4: out of the song; block 4 still exists" + sk);
-            st.editMode = true; st.line = 0; st.track = 0;
-            const int lenBefore = (int) song.sequence.size();
-            click (clip (2));
-            lane.keyPressed (K (K::deleteKey)); pump (2);
-            check ((int) song.sequence.size() == lenBefore, "a plain Delete with the arranger clicked: no position removed" + sk);
-            st.editMode = false;
+            {
+                st.editMode = true;
+                const int lenBefore = (int) song.sequence.size(), blocksBefore = (int) song.blocks.size();
+                click (clip (2));
+                const int b2 = song.sequence[2];
+                r.proc->withLock ([&] { song.blocks[(size_t) b2].at (0, 0).note = 30; song.blocks[(size_t) b2].at (0, 0).instr = 1; });
+                st.line = 0; st.track = 0; st.column = 0;
+                lane.keyPressed (K (K::deleteKey)); pump (2);
+                check ((int) song.sequence.size() == lenBefore - 1 && (int) song.blocks.size() == blocksBefore && song.blocks[(size_t) b2].at (0, 0).note == 30,
+                       "Delete with the arranger clicked: that position out of the song; every block kept; the note under the pattern's cursor untouched" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check ((int) song.sequence.size() == lenBefore, "... one undo step puts the position back" + sk);
+                // the real path: a click in a section gives it the keyboard, and the window's own key handler keeps the key there
+                const auto inWin = ed.getLocalPoint (&lane, clip (2));
+                ed.focusClicks.mouseDown (ev (lane, clip (2), left, clip (2)));
+                check (st.focus == PaulaProcessor::FocusSection::Arranger, "a click in the ARRANGER: it has the keyboard" + sk);
+                juce::ignoreUnused (inWin);
+                ed.keyPressed (K ('q', juce::ModifierKeys(), 'q')); pump (2);
+                check (song.blocks[(size_t) b2].at (0, 0).note == 30 && song.blocks[(size_t) b2].at (0, 0).instr == 1, "a note key with the ARRANGER focused: nothing written into the pattern" + sk);
+                auto& bp = ed.blockPanel;
+                const auto bpAt = juce::Point<float> (4.0f, (float) bp.getHeight() - 3.0f);
+                ed.focusClicks.mouseDown (ev (bp, bpAt, left, bpAt));
+                check (st.focus == PaulaProcessor::FocusSection::Block, "a click in the BLOCK section: it has the keyboard" + sk);
+                juce::StringArray asked; std::function<void (int)> answer;
+                auto savedHook = prv::ui::menuHook();
+                prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked = names; answer = f; };
+                ed.keyPressed (K (K::backspaceKey)); pump (2);
+                check (song.blocks[(size_t) b2].at (0, 0).note == 30 && asked.size() == 2 && (int) song.blocks.size() == blocksBefore, "BLOCK section, the Mac's Delete key: the note stays; it asks before deleting the block" + sk);
+                if (answer) answer (1);
+                prv::ui::menuHook() = savedHook;
+                ed.focusClicks.mouseDown (ev (ed.pattern, { 300.0f, 300.0f }, left, { 300.0f, 300.0f }));
+                check (st.focus == PaulaProcessor::FocusSection::Page, "a click in the pattern: the keyboard is the pattern's again" + sk);
+                r.proc->withLock ([&] { song.blocks[(size_t) b2].at (0, 0) = prv::Cell {}; });
+                st.editMode = false;
+            }
 
             // PG-003 / PG-004: a double-click on a section's name edits it there; capitals as typed; Esc leaves it
             reset(); ed.setLane (true); pump (5);
-            lane.mouseDoubleClick (ev (lane, head (3), left, head (3), 2));
+            lane.mouseDoubleClick (ev (lane, mark (2), left, mark (2), 2));
             auto* box = lane.nameBox();
             check (box != nullptr && box->isVisible() && box->getText() == "VERSE" && box->getParentComponent() == &lane && box->getX() >= (int) lane.columnRect (2).getX() - 1,
                    "double-click VERSE: its name in a box where it stands" + sk);
             if (box != nullptr) { box->setText ("the drop", true); pump (3); box->onReturnKey(); pump (2);
                                   check (secText() == "0:INTRO 2:The Drop 5:CHORUS", "typed \"the drop\": The Drop - each word's first letter capitalised (" + secText() + ")" + sk); }
-            lane.mouseDoubleClick (ev (lane, head (0), left, head (0), 2));
+            lane.mouseDoubleClick (ev (lane, mark (0), left, mark (0), 2));
             box = lane.nameBox();
             if (box != nullptr) { box->setText ("NOPE", true); box->onEscapeKey(); pump (2); }
             check (secText() == "0:INTRO 2:The Drop 5:CHORUS", "Esc: the name as it was (" + secText() + ")" + sk);
             r.proc->history.undo(); ed.refreshAll();
             check (secText() == "0:INTRO 2:VERSE 5:CHORUS", "the rename is one undo step" + sk);
 
+            // ---- Beta 3.1: markers, block names and new blocks made in the ARRANGER
+            {
+                reset(); ed.setLane (true); pump (5);
+                // a double-click in the marker row where no name stands: a NEW marker there (Beta 3 opened VERSE, the one before)
+                lane.mouseDoubleClick (ev (lane, mark (3), left, mark (3), 2));
+                auto* nb = lane.nameBox();
+                check (nb != nullptr && nb->isVisible() && nb->getText().isEmpty() && nb->getX() >= (int) lane.columnRect (3).getX() - 1,
+                       "double-click the marker row at position 3 (inside VERSE, not on its name): an empty box there for a NEW marker" + sk);
+                // typed a letter at a time: the capitals go in as they are typed
+                if (nb != nullptr) { for (auto ch : juce::String ("the drop")) { nb->insertTextAtCaret (juce::String::charToString (ch)); pump (1); }
+                                     check (nb->getText() == "The Drop", "typed t-h-e- -d-r-o-p: the box already shows The Drop (" + nb->getText() + ")" + sk);
+                                     nb->onReturnKey(); pump (2); }
+                check (secText() == "0:INTRO 2:VERSE 3:The Drop 5:CHORUS", "... a new marker at 3; VERSE keeps its name (" + secText() + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (secText() == "0:INTRO 2:VERSE 5:CHORUS", "... one undo step" + sk);
+                // highlight a position inside VERSE, click the marker row over it: a marker for just that; VERSE carries on after
+                click (clip (3));
+                lane.seqOps().select (3, 3); pump (1);
+                click (clip (3)); click (clip (3), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | shift));
+                lane.seqOps().select (3, 4); pump (1);
+                lane.mouseDown (ev (lane, mark (4), left, mark (4))); pump (2);
+                nb = lane.nameBox();
+                check (nb != nullptr && nb->isVisible() && nb->getText().isEmpty(), "positions 3-4 highlighted, a click in the marker row over them: a box for the new marker" + sk);
+                if (nb != nullptr) { nb->setText ("fill", true); nb->onReturnKey(); pump (2); }
+                check (secText() == "0:INTRO 2:VERSE 3:Fill 5:CHORUS", "... Fill covers 3-4 (CHORUS already starts at 5) (" + secText() + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                // inside a longer marker: the new one covers the highlight, and the marker it was in carries on after it
+                r.proc->withLock ([&] { song.sections = { { 0, "INTRO" }, { 2, "VERSE" } }; }); ed.refreshAll(); pump (2);
+                lane.seqOps().select (3, 4); pump (1);
+                lane.mouseDown (ev (lane, mark (3), left, mark (3))); pump (2);
+                nb = lane.nameBox();
+                if (nb != nullptr) { nb->setText ("stab", true); nb->onReturnKey(); pump (2); }
+                check (secText() == "0:INTRO 2:VERSE 3:Stab 5:VERSE", "positions 3-4 highlighted inside VERSE (2 to the end): Stab covers them and VERSE carries on at 5 (" + secText() + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                const bool undone = secText() == "0:INTRO 2:VERSE";
+                r.proc->withLock ([&] { song.sections = { { 0, "INTRO" }, { 2, "VERSE" }, { 5, "CHORUS" } }; }); ed.refreshAll(); pump (2);
+                check (undone, "... one undo step for both" + sk);
+                // the override: Backspace straight after an automatic capital - the name is then kept as typed
+                lane.mouseDoubleClick (ev (lane, mark (3), left, mark (3), 2));
+                nb = lane.nameBox();
+                if (nb != nullptr)
+                {
+                    nb->insertTextAtCaret ("i"); pump (2);
+                    const bool capped = nb->getText() == "I";
+                    nb->deleteBackwards (false); pump (2);
+                    for (auto ch : juce::String ("iPad mix")) { nb->insertTextAtCaret (juce::String::charToString (ch)); pump (1); }
+                    check (capped && nb->getText() == "iPad mix", "i becomes I; Backspace, then \"iPad mix\": kept exactly as typed (" + nb->getText() + ")" + sk);
+                    nb->onReturnKey(); pump (2);
+                    check (secText() == "0:INTRO 2:VERSE 3:iPad mix 5:CHORUS", "... and stored that way (" + secText() + ")" + sk);
+                    r.proc->history.undo(); ed.refreshAll(); pump (2);
+                }
+                // a word added to a name in capitals gets its capital too (Beta 3: not when the name already had capitals)
+                lane.mouseDoubleClick (ev (lane, mark (2), left, mark (2), 2));
+                nb = lane.nameBox();
+                if (nb != nullptr)
+                {
+                    nb->setCaretPosition (nb->getTotalNumChars());
+                    for (auto ch : juce::String (" two")) { nb->insertTextAtCaret (juce::String::charToString (ch)); pump (1); }
+                    check (nb->getText() == "VERSE Two", "VERSE, then \" two\" typed: VERSE Two (" + nb->getText() + ")" + sk);
+                    nb->onEscapeKey(); pump (2);
+                }
+                // a block's name: shown under the position number; a double-click on it (or on a clip) edits it there
+                lane.mouseDoubleClick (ev (lane, clip (3), left, clip (3), 2));
+                nb = lane.nameBox();
+                check (nb != nullptr && nb->isVisible() && nb->getText() == "B3" && nb->getParentComponent() == &lane, "double-click a clip at position 3: block 3's name in a box in the ARRANGER" + sk);
+                if (nb != nullptr) { nb->setText ("rollout", true); nb->onReturnKey(); pump (2); }
+                check (song.blocks[3].name == "Rollout", "typed \"rollout\": block 3 is Rollout (" + juce::String (song.blocks[3].name) + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (song.blocks[3].name == "B3", "... one undo step" + sk);
+                // a new block, made in the ARRANGER: the + cell after the last position
+                const int n0 = (int) song.sequence.size(), b0 = (int) song.blocks.size();
+                lane.scrollTo (1000); pump (2);
+                const auto cell = lane.newBlockCell();
+                check (! cell.isEmpty(), "after the last position: the + cell" + sk);
+                lane.mouseDown (ev (lane, cell.getCentre(), left, cell.getCentre())); lane.mouseUp (ev (lane, cell.getCentre(), juce::ModifierKeys(), cell.getCentre())); pump (2);
+                check ((int) song.sequence.size() == n0 + 1 && (int) song.blocks.size() == b0 + 1 && song.sequence.back() == b0 && st.seqPos == n0,
+                       "a click on it: a new empty block, played at the end of the song, selected" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check ((int) song.sequence.size() == n0 && (int) song.blocks.size() == b0, "... one undo step" + sk);
+                // Home / End
+                click (clip (lane.firstColumn()));
+                lane.keyPressed (K (K::endKey)); pump (2);
+                const bool atEnd = st.seqPos == n0 - 1;
+                lane.keyPressed (K (K::homeKey)); pump (2);
+                check (atEnd && st.seqPos == 0 && lane.firstColumn() == 0, "End: the last position; Home: the first" + sk);
+            }
+            // ---- Beta 3.1: the SEQUENCE list - a block's name and a marker's name edited in their row
+            {
+                reset(); pump (3);
+                auto& sq = ed.sequence;
+                const auto zone = sq.blockNameZone (3);
+                const auto local = juce::Point<float> ((float) zone.getCentreX() - (float) sq.list.getX(), (float) zone.getCentreY() - (float) sq.list.getY());
+                sq.list.mouseDoubleClick (ev (sq.list, local, left, local, 2)); pump (2);
+                auto* nb = sq.nameBox();
+                check (nb != nullptr && nb->isVisible() && nb->getText() == "B3" && nb->getParentComponent() == &sq, "SEQUENCE list: a double-click on a block's name - the name in a box in its row" + sk);
+                if (nb != nullptr) { nb->setText ("amen roll", true); nb->onReturnKey(); pump (2); }
+                check (song.blocks[3].name == "Amen Roll", "typed \"amen roll\": block 3 is Amen Roll (" + juce::String (song.blocks[3].name) + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                sq.renameMarkerAtRow (2); pump (2);
+                nb = sq.nameBox();
+                check (nb != nullptr && nb->isVisible() && nb->getText() == "VERSE", "a click on a marker in the list: its name in a box in the row (no dialog)" + sk);
+                if (nb != nullptr) { nb->setText ("bridge", true); nb->onReturnKey(); pump (2); }
+                check (secText() == "0:INTRO 2:Bridge 5:CHORUS", "typed \"bridge\": Bridge (" + secText() + ")" + sk);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                // SONG VIEW is gone: its key isn't shown, and anything that asks for the page gets the ARRANGER
+                ed.setLane (false); pump (2);
+                ed.setView (PaulaProcessor::EditorState::View::Arrange); ed.refreshAll(); pump (3);
+                check (! sq.arrangeBtn.isVisible() && st.view == PaulaProcessor::EditorState::View::Pattern && st.showLane && ! ed.arrange.isVisible(),
+                       "no SONG VIEW key; asking for that page shows the pattern with the ARRANGER" + sk);
+            }
             // PG-002: the block's name, a double-click on the Block Menu's title
             {
                 auto& bp = ed.blockPanel;
@@ -772,6 +915,42 @@ struct Ui2Test
             pl.stop();
             pat.setLoopOn (false); pump (2); pat.updateView (false);
             check (! st.pageLoop && ! st.loopOn, "LOOP off: the page loop is off" + sk);
+            // (Beta 3.1) a page view doesn't change size as the cursor goes between the note and the FX columns, or along the tracks
+            {
+                auto ev = [&] (juce::Component& c, juce::Point<float> at, juce::ModifierKeys mods, juce::Point<float> down, int clicks = 1, bool dragged = false)
+            { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods, 0, 0, 0, 0, 0, &c, &c, juce::Time::getCurrentTime(), down, juce::Time::getCurrentTime(), clicks, dragged); };
+                const auto left = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                setLines (64); pat.setBlockView (4); st.line = 20; st.track = 0; st.column = 0; ed.refreshAll(); pump (2); pat.updateView (false);
+                pat.setLoopOn (true); pump (2);
+                const float row0 = pat.rowH(), px0 = pat.fontPx(); const bool paged0 = pat.pagedView(); const int lines0 = pat.pageLines();
+                bool same = paged0;
+                for (int tr = 0; tr < 3; ++tr)
+                    for (int col = 0; col < 7; ++col)
+                    {
+                        st.track = tr; st.column = col; ed.refreshAll(); pump (1); pat.updateView (false);
+                        same = same && pat.rowH() == row0 && pat.fontPx() == px0 && pat.pagedView() && pat.pageLines() == lines0;
+                    }
+                check (same, "page loop on, the cursor moved over notes, instrument and FX columns of three tracks: the rows and the text never change size (row " + juce::String (row0, 2) + ")" + sk);
+                pat.setLoopOn (false); st.track = 0; st.column = 0; pump (2);
+                // the track banks: a bar over the pattern when there are more tracks than a page
+                auto& bar = ed.getBankBar();
+                const int ntWas = song.numTracks; const bool bigWas = st.fourTrackView;
+                st.fourTrackView = false;
+                r.proc->withLock ([&] { song.numTracks = 8; }); ed.refreshAll(); pump (2);
+                const bool hidden8 = ! bar.isVisible();
+                r.proc->withLock ([&] { song.numTracks = 16; }); st.track = 0; ed.refreshAll(); pump (2);
+                check (hidden8 && bar.isVisible() && bar.banks() == 2 && bar.getBottom() <= pat.getY() && bar.getHeight() >= 20, "8 tracks: no bank bar; 16 tracks: TRACKS 1-8 / 9-16 over the pattern" + sk);
+                bar.mouseDown (ev (bar, bar.bankRect (1).getCentre(), left, bar.bankRect (1).getCentre())); ed.refreshAll(); pump (2);
+                check (pat.firstTrack() == 8 && st.track == 8, "a click on 9-16: tracks 9-16 shown" + sk);
+                st.fourTrackView = true; ed.refreshAll(); pump (2);
+                const bool four = bar.banks() == 4;
+                bar.mouseDown (ev (bar, bar.bankRect (3).getCentre(), left, bar.bankRect (3).getCentre())); ed.refreshAll(); pump (2);
+                const bool at13 = pat.firstTrack() == 12;
+                bar.mouseDown (ev (bar, bar.bankRect (1).getCentre(), left, bar.bankRect (1).getCentre())); ed.refreshAll(); pump (2);
+                check (four && at13 && pat.firstTrack() == 4, "BIG VIEW: 1-4, 5-8, 9-12, 13-16 - 13-16 picked directly, then 5-8" + sk);
+                st.fourTrackView = bigWas; st.track = 0;
+                r.proc->withLock ([&] { song.numTracks = ntWas; }); ed.refreshAll(); pump (2);
+            }
             // back to SCROLL: the pattern is as it was
             pat.setBlockView (0); st.follow = false; ed.refreshAll(); pump (2); pat.updateView (false);
             check (pat.fontPx() == usualPx && pat.rowH() == usualRow && ! pat.pagedView(), "VIEW SCROLL: the usual text and row size again" + sk);
@@ -830,6 +1009,24 @@ struct Ui2Test
             check (! pk->live && song.blocks[0].at (3, 0).cmd == 0 && song.blocks[0].at (3, 0).param == 0, "an empty cell: browsing the list writes nothing until INSERT" + sk);
             pk->keyPressed (K (K::escapeKey)); pump (2);
             pl.stop();
+            // (Beta 3.1) a double-click on an existing FX command opens its editor on that command with its value
+            {
+                auto ev = [&] (juce::Component& c, juce::Point<float> at, juce::ModifierKeys mods, juce::Point<float> down, int clicks = 1, bool dragged = false)
+            { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods, 0, 0, 0, 0, 0, &c, &c, juce::Time::getCurrentTime(), down, juce::Time::getCurrentTime(), clicks, dragged); };
+                const auto left = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                r.proc->withLock ([&] { auto& c = song.blocks[0].at (0, 0); c.cmd = 12; c.param = 0x40; });
+                st.line = 0; st.track = 0; st.column = 0; ed.refreshAll(); pump (2); pat.updateView (false);
+                juce::Point<float> at; bool found = false;
+                for (float y = 0; y < (float) pat.getHeight() && ! found; y += 3.0f)
+                    for (float x = 0; x < (float) pat.getWidth() && ! found; x += 3.0f)
+                    { int l = 0, t = 0, c = 0; if (pat.cellAt ({ x, y }, l, t, c) && l == 0 && t == 0 && pat.groupOfColumn (c) == 1) { at = { x + 1.0f, y + 1.0f }; found = true; } }
+                pat.mouseDoubleClick (ev (pat, at, left, at, 2)); pump (2);
+                check (found && pk->isVisible() && pk->value() == 0x40 && pk->live, "double-click on C40 in the pattern: its editor opens on that command, showing 40, edited in place" + sk);
+                pk->setValue (0x18); pump (2);
+                const bool heard = song.blocks[0].at (0, 0).param == 0x18;
+                pk->keyPressed (K (K::escapeKey)); pump (2);
+                check (heard && song.blocks[0].at (0, 0).param == 0x40 && ! pk->isVisible(), "... a change is written as it is made; Esc puts C40 back" + sk);
+            }
         }
     }
 

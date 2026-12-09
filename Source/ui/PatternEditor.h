@@ -12,6 +12,7 @@ namespace prv::ui
 {
 class PatternEditor : public juce::Component
 {
+    friend class TrackBankBar;
     friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     explicit PatternEditor (PaulaProcessor&);
@@ -31,6 +32,7 @@ public:
     void scrollView (int lines);
     void showPlayLine();
     int  playLineOffScreen() const;
+    void showTracksFrom (int first);  // (Beta 3.1) that page of tracks, the cursor on the same place there
     void showOtherHalf();             // the next page of tracks: 5-8, 9-12... (BIG VIEW: 4 a page, else 8; the cursor goes to the same place there)
     void setTrackCount (int n);       // (v0.94) TRACKS: 1-16 (an undo step; a track taken away keeps its notes, hidden)
     void showTracksMenu();            // ADD A TRACK / TAKE ONE AWAY
@@ -309,6 +311,7 @@ private:
     int trackChars() const;
     int numColumns() const;
     float helpHeight() const;
+    float helpReserve() const;   // (Beta 3.1) the room kept for it: always, in a block view
     int firstTrack() const;
     float fontPx() const;
     void placeArrows();
@@ -340,5 +343,23 @@ private:
     void clearField();
     void changed();
     int  blockLines() const;
+};
+
+// (Beta 3.1) TRACK BANKS: a bar over the pattern when the song has more tracks than a page shows - a key for each page,
+// the one shown lit. Normal view: TRACKS 1-8 / 9-16. BIG VIEW: 1-4, 5-8, 9-12, 13-16. In every skin. (The modern skins had
+// only a small "1-8 / 16" under the block number, which gave no sign it could be clicked.)
+class TrackBankBar : public juce::Component
+{
+public:
+    TrackBankBar (PaulaProcessor& p, PatternEditor& pe) : proc (p), pat (pe) { setWantsKeyboardFocus (false); setMouseClickGrabsKeyboardFocus (false); }
+    bool wanted() const;                       // more tracks than a page
+    int  preferredHeight() const;
+    int  banks() const;
+    juce::Rectangle<float> bankRect (int i) const;
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+private:
+    PaulaProcessor& proc;
+    PatternEditor& pat;
 };
 } // namespace prv::ui

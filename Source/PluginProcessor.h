@@ -155,8 +155,12 @@ public:
     bool isRunningStandalone() const { return true; }   // v0.8: the app is standalone only
 
     // editor state that should survive closing the window / reloading the set
+    // (PB-002, Beta 3.1) which section the keyboard edits: the page (pattern, mixer ...), or a side section that was clicked.
+    // Delete, Backspace, cut, copy, paste and the arrows act inside that section and never reach another.
+    enum class FocusSection { Page, Sequence, Arranger, Block };
     struct EditorState
     {
+        FocusSection focus = FocusSection::Page;
         int instrument = 0;     // 0-based
         int octave = 3;
         int step = 1;

@@ -481,16 +481,18 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
         return juce::String (proc.song.sequence[(size_t) r]).paddedLeft ('0', 3);
     };
     // (v0.79) a double-click goes to that block - its pattern; BLOCK NAME... is the right-click's, or Cmd+R
-    list.onDoubleClick = [this] (int r)
+    // (Beta 3.1) a double-click on the block's NAME edits it there (Beta 3: it only went to the block, which on the pattern
+    // page looked like nothing happening); anywhere else on the row it goes to that block's pattern, as before
+    list.onDoubleClickAt = [this] (int r, float x)
     {
+        const auto zone = blockNameZone (r).toFloat();
+        const float lx = x + list.rowOrigin (r).x + (float) list.getX();
+        if (lx >= zone.getX() && lx < zone.getRight()) { renameBlockAtRow (r); return; }
         selectPosition (r);
         if (openBlock) openBlock();
     };
-    list.onTagClick = [this] (int r)
-    {
-        juce::Component::SafePointer<SequencePanel> safe (this);
-        editSectionDialog (proc, r, [safe] (const juce::String& m) { if (safe == nullptr) return; safe->changed(); if (safe->onStatus) safe->onStatus (m); });
-    };
+    // a marker's name (or + SECTION where there is none): typed in the row, not in a dialog
+    list.onTagClick = [this] (int r) { renameMarkerAtRow (r); };
     loopSelBtn.onClick = [this] { setLoopSelection (loopSelBtn.getToggleState()); };
     addAndMakeVisible (loopSelBtn);
     loopSectBtn.onClick = [this, &st]
@@ -514,7 +516,7 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     downBtn.onClick = [this] { moveSelected (1); };
     cloneInPlaceBtn.onClick = [this] { cloneInPlace(); };
     arrangeBtn.onClick = [this] { if (openArrange) openArrange(); };
-    addAndMakeVisible (arrangeBtn);
+    addChildComponent (arrangeBtn);   // (Beta 3.1: SONG VIEW is consolidated into the ARRANGER; the key is no longer shown)
     addAndMakeVisible (wholeBtn);
     addAndMakeVisible (arrangerBtn);
     wholeBtn.setClickingTogglesState (false);
@@ -600,14 +602,92 @@ bool SequencePanel::keyPressed (const juce::KeyPress& k)
         if (ch == 'a') { ops.select (0, (int) proc.song.sequence.size() - 1); changed(); return true; }
         if (ch == 'r') { nameBlockAt (proc.editorState.seqPos); return true; }   // (v0.79) Cmd+R: BLOCK NAME...
     }
-    // (PB-002) Cmd+Backspace / Cmd+Delete removes the position(s); a plain Delete or Backspace used to, so a note deleted
-    // after a click in this list took a position out of the song instead. It now goes to the page being edited.
+    // (PB-002, Beta 3.1) this list has the keyboard once it is clicked: Delete / Backspace take the highlighted position(s)
+    // out of the song - the positions only, never a block, and never a note in the pattern (Beta 3 passed the key on to the
+    // pattern, which deleted the note under its cursor). Return or Esc hands the keyboard back to the page.
     const bool del = code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey;
-    if (del && m.isCommandDown() && ! m.isShiftDown() && ! m.isAltDown()) { ops.remove(); return true; }
-    if (del && ! m.isAnyModifierKeyDown()) { if (returnFocus) returnFocus(); if (keyToPage) keyToPage (k); return true; }
-    // anything else (notes, space, undo ...) goes on to the pattern, which gets the keyboard back
-    if (returnFocus) returnFocus();
-    return false;
+    if (del && ! m.isShiftDown() && ! m.isAltDown())
+    {
+        const int before = (int) proc.song.sequence.size();
+        ops.remove();
+        const int gone = before - (int) proc.song.sequence.size();
+        if (onStatus && gone > 0) onStatus (juce::String (gone) + (gone == 1 ? " POSITION" : " POSITIONS") + " TAKEN OUT OF THE SONG - THE BLOCK ITSELF IS KEPT (UNDO PUTS IT BACK)");
+        return true;
+    }
+    if (! m.isAnyModifierKeyDown() && (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey)) { if (openBlock) openBlock(); return true; }
+    return false;   // (the window's own keys - play, undo, save - still work; nothing goes on to the pattern)
+}
+
+// (Beta 3.1) names edited in the list's own rows
+juce::Rectangle<int> SequencePanel::blockNameZone (int row) const
+{
+    const float px = list.pxText();
+    const auto o = list.rowOrigin (row);
+    const float listW = list.columns > 1 ? list.columnWidth() : list.columnWidth();
+    const float x0 = list.nameX >= 0 ? list.nameX : std::max (0.0f, list.tagZoneX);
+    const float x1 = list.nameX >= 0 && list.nameEndX > list.nameX ? list.nameEndX : listW * 0.62f;
+    return juce::Rectangle<float> (o.x + x0 - px, o.y, std::max (px * 30, x1 - x0 + px), list.rowHeight()).toNearestInt() + list.getPosition();
+}
+
+juce::Rectangle<int> SequencePanel::markerZone (int row) const
+{
+    const float px = list.pxText();
+    const auto o = list.rowOrigin (row);
+    const float listW = list.columns > 1 ? list.columnWidth() : list.columnWidth();
+    const float w = std::min (listW * 0.6f, PixelFont::textWidth ("0000000000000000", px) + px * 4);
+    return juce::Rectangle<float> (o.x + listW - w, o.y, w, list.rowHeight()).toNearestInt() + list.getPosition();
+}
+
+void SequencePanel::renameBlockAtRow (int row)
+{
+    if (row < 0 || row >= (int) proc.song.sequence.size()) return;
+    selectPosition (row);
+    const int blk = proc.song.safeBlock (proc.song.sequence[(size_t) row]);
+    juce::Component::SafePointer<SequencePanel> safe (this);
+    openInlineEdit (nameEdit, *this, blockNameZone (row), juce::String (proc.song.blocks[(size_t) blk].name).trim(), 24, [safe, blk] (const juce::String& typed)
+    {
+        if (safe == nullptr) return;
+        const juce::String was (safe->proc.song.blocks[(size_t) blk].name);
+        setBlockName (safe->proc, blk, typed);
+        const juce::String now (safe->proc.song.blocks[(size_t) blk].name);
+        safe->changed();
+        const auto num = juce::String (blk).paddedLeft ('0', 3);
+        if (safe->onStatus && now != was) safe->onStatus (now.isEmpty() ? "BLOCK " + num + ": NO NAME" : "BLOCK " + num + " IS \"" + now + "\"");
+        safe->grabKeyboardFocus();
+    });
+}
+
+void SequencePanel::renameMarkerAtRow (int row)
+{
+    if (row < 0 || row >= (int) proc.song.sequence.size()) return;
+    const int i = sectionAt (proc.song.sections, row);
+    juce::Component::SafePointer<SequencePanel> safe (this);
+    openInlineEdit (nameEdit, *this, markerZone (row), i >= 0 ? juce::String (proc.song.sections[(size_t) i].name) : juce::String(), 16, [safe, row] (const juce::String& typed)
+    {
+        if (safe == nullptr) return;
+        auto& proc = safe->proc;
+        auto secs = proc.song.sections;
+        const int k = sectionAt (secs, row);
+        juce::String msg;
+        if (typed.isEmpty())
+        {
+            if (k < 0) { safe->grabKeyboardFocus(); return; }
+            secs.erase (secs.begin() + k);
+            msg = "MARKER REMOVED AT POSITION " + juce::String (row).paddedLeft ('0', 3);
+        }
+        else
+        {
+            if (k >= 0 && juce::String (secs[(size_t) k].name) == typed) { safe->grabKeyboardFocus(); return; }
+            if (k >= 0) secs[(size_t) k].name = typed.toStdString(); else secs.push_back ({ row, typed.toStdString() });
+            msg = "MARKER \"" + typed + "\" STARTS AT POSITION " + juce::String (row).paddedLeft ('0', 3);
+        }
+        tidySections (secs, (int) proc.song.sequence.size());
+        proc.history.structure (k >= 0 ? "MARKER NAME" : "NEW MARKER");
+        proc.withLock ([&] { std::swap (proc.song.sections, secs); });
+        safe->changed();
+        if (safe->onStatus) safe->onStatus (msg);
+        safe->grabKeyboardFocus();
+    });
 }
 
 void SequencePanel::cloneInPlace()
@@ -742,7 +822,7 @@ void SequencePanel::resized()
         blockBox.modernLabelW = S (64);
         blockBox.setBounds (row1.removeFromLeft (S (262)).toNearestInt()); row1.removeFromLeft (S (7));
         for (auto* b : { &insBtn, &newBtn, &delBtn }) { b->setBounds (row1.removeFromLeft (S (84)).toNearestInt()); row1.removeFromLeft (S (7)); }
-        const std::pair<PixButton*, float> keys2[] = { { &upBtn, 46 }, { &downBtn, 46 }, { &cloneInPlaceBtn, 150 }, { &arrangeBtn, 104 }, { &loopSectBtn, 104 } };
+        const std::pair<PixButton*, float> keys2[] = { { &upBtn, 46 }, { &downBtn, 46 }, { &cloneInPlaceBtn, 150 }, { &loopSectBtn, 104 } };   // (Beta 3.1: no SONG VIEW key - the ARRANGER has what that page had)
         for (auto& [b, w] : keys2) { b->setBounds (row2.removeFromLeft (S (w)).toNearestInt()); row2.removeFromLeft (S (5)); }
         loopSectBtn.getProperties().set ("prvShort", "LOOP SECT");
         if (editMenuBtn.getParentComponent() == nullptr) addChildComponent (editMenuBtn);
@@ -811,7 +891,7 @@ void SequencePanel::resized()
             row.removeFromLeft (gap);
         }
     };
-    share (row2, { &cutBtn, &copyBtn, &pasteBtn, &arrangeBtn });
+    share (row2, { &cutBtn, &copyBtn, &pasteBtn });   // (Beta 3.1: the SONG VIEW key is gone; ARRANGER is in the title bar)
     share (row3, { &cloneInPlaceBtn, &dupBtn });
     share (row4, { &loopSelBtn, &loopSectBtn });
 
@@ -941,6 +1021,7 @@ void setBlockName (PaulaProcessor& proc, int block, const juce::String& name)
 BlockPanel::BlockPanel (PaulaProcessor& p, std::function<void()> c)
     : proc (p), changed (std::move (c))
 {
+    setWantsKeyboardFocus (true);   // (PB-002, Beta 3.1: a click here gives this section the keyboard)
     auto& st = proc.editorState;
     current.format = [] (int v) { return juce::String (v).paddedLeft ('0', 3); };
     current.onChange = [this, &st] (int v)
@@ -1119,6 +1200,52 @@ void BlockPanel::renameBlock()
                                             : "BLOCK " + juce::String (b).paddedLeft ('0', 3) + " IS NOW \"" + typed + "\"");
         if (safe->returnFocus) safe->returnFocus();
     });
+}
+
+// (PB-002, Beta 3.1) the BLOCK section with the keyboard: Delete asks before deleting the block itself (which is not the
+// same as taking a position out of the song - that is the SEQUENCE list's and the ARRANGER's Delete); copy, cut and paste
+// are the block's; the arrows step through the blocks. Nothing here reaches the pattern's notes.
+bool BlockPanel::keyPressed (const juce::KeyPress& k)
+{
+    const auto m = k.getModifiers();
+    const int code = k.getKeyCode();
+    auto& st = proc.editorState;
+    if (m.isCommandDown() && ! m.isAltDown())
+    {
+        const auto ch = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code);
+        if (ch == 'c' && ! m.isShiftDown()) { if (onCopyBlock) onCopyBlock (false); return true; }
+        if (ch == 'x' && ! m.isShiftDown()) { if (onCopyBlock) onCopyBlock (true); return true; }
+        if (ch == 'v') { if (onPasteBlock) onPasteBlock(); return true; }
+        if (ch == 'r' && ! m.isShiftDown()) { renameBlock(); return true; }
+        return false;
+    }
+    if (m.isAltDown() || m.isCtrlDown()) return false;
+    if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey) { askDeleteBlock(); return true; }
+    if (code == juce::KeyPress::upKey || code == juce::KeyPress::leftKey || code == juce::KeyPress::downKey || code == juce::KeyPress::rightKey)
+    {
+        const int d = (code == juce::KeyPress::upKey || code == juce::KeyPress::leftKey) ? -1 : 1;
+        const int nb = juce::jlimit (0, (int) proc.song.blocks.size() - 1, st.block + d);
+        if (nb != st.block) { st.block = nb; st.line = std::min (st.line, proc.song.blocks[(size_t) nb].lines - 1); changed(); }
+        return true;
+    }
+    if (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey) { if (toPage) toPage(); return true; }
+    return false;
+}
+
+void BlockPanel::askDeleteBlock()
+{
+    auto& st = proc.editorState;
+    if (proc.song.blocks.size() <= 1) { if (onStatus) onStatus ("CAN'T DELETE THE ONLY BLOCK"); return; }
+    const int b = proc.song.safeBlock (st.block);
+    int used = 0; for (int s : proc.song.sequence) used += s == b;
+    const auto& blk = proc.song.blocks[(size_t) b];
+    const juce::String what = "BLOCK " + juce::String (b).paddedLeft ('0', 3) + (blk.name.empty() ? juce::String() : " " + juce::String (blk.name).toUpperCase());
+    juce::Component::SafePointer<BlockPanel> safe (this);
+    std::vector<MenuItem> items;
+    items.push_back ({ "DELETE THE BLOCK ITSELF, WITH ITS NOTES (UNDO BRINGS IT BACK)", [safe] { if (safe != nullptr) safe->delBtn.onClick(); } });
+    items.push_back ({ "CANCEL (NOTHING DELETED)", [safe, what] { if (safe != nullptr && safe->onStatus) safe->onStatus (what + ": NOT DELETED"); } });
+    showMenu ("DELETE " + what + "? " + (used == 0 ? juce::String ("THE SONG DOESN'T PLAY IT.") : "THE SONG PLAYS IT AT " + juce::String (used) + (used == 1 ? " POSITION" : " POSITIONS") + ".")
+              + " (TO TAKE A POSITION OUT OF THE SONG AND KEEP THE BLOCK: DELETE IN THE SEQUENCE LIST OR THE ARRANGER)", std::move (items));
 }
 
 void BlockPanel::showBlockMenu()

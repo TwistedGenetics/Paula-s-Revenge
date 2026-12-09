@@ -119,6 +119,13 @@ public:
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
     SeqEditor& editor() { return ops; }
+    // (Beta 3.1) a block's name and a marker's name edited in the row (a double-click on the name; a click on the marker)
+    void renameBlockAtRow (int row);
+    void renameMarkerAtRow (int row);
+    juce::Rectangle<int> blockNameZone (int row) const;
+    juce::Rectangle<int> markerZone (int row) const;
+    juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
+    std::unique_ptr<juce::TextEditor> nameEdit;
     std::function<void()> returnFocus;   // hand the keyboard back (to the pattern)
     // (PB-002) a plain Delete / Backspace pressed here belongs to the page being edited, not to the song's positions: it is
     // handed on with the keyboard. (Removing positions: DEL, the right-click, Cmd+X, or Cmd+Backspace.)
@@ -216,6 +223,10 @@ public:
     juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
     std::function<void (const juce::String&)> onStatus;
     std::function<void()> returnFocus;
+    // (PB-002, Beta 3.1) the section's own keys; Return / Esc hand the keyboard back to the page (toPage)
+    bool keyPressed (const juce::KeyPress&) override;
+    void askDeleteBlock();
+    std::function<void()> toPage;
 private:
     std::unique_ptr<juce::TextEditor> nameEdit;
 public:

@@ -1,0 +1,52 @@
+Sample trigger study: the largest step between two output samples at the event, against the largest while the
+sample is simply running (50-200 ms). 48 kHz, one track, C-3, full volume. Ratio 1.0 = no more than the sample's own.
+
+model                                sample           case           peak      first       step    running   ratio
+A500 (STEPPED, 8-BIT: the default)   sine_from_zero   start        0.3748    0.00003    0.01138    0.01305    0.87
+A500 (STEPPED, 8-BIT: the default)   sine_from_zero   retrigger    0.3748   -0.34943    0.11398    0.01305    8.73
+A500 (STEPPED, 8-BIT: the default)   kick_from_zero   start        0.3566    0.00000    0.06278    0.01328    4.73
+A500 (STEPPED, 8-BIT: the default)   kick_from_zero   retrigger    0.4341    0.03468    0.06278    0.01328    4.73
+A500 (STEPPED, 8-BIT: the default)   sine_from_peak   start        0.3668    0.00029    0.11488    0.01305    8.81
+A500 (STEPPED, 8-BIT: the default)   sine_from_peak   retrigger    0.3724   -0.10792    0.14403    0.01305   11.04
+A500 (STEPPED, 8-BIT: the default)   dc_offset        start        0.2996    0.00007    0.02876    0.00806    3.57
+A500 (STEPPED, 8-BIT: the default)   dc_offset        retrigger    0.2996   -0.20995    0.06817    0.00806    8.46
+A1200 (STEPPED, 8-BIT)               sine_from_zero   start        0.3758    0.00011    0.02014    0.02173    0.93
+A1200 (STEPPED, 8-BIT)               sine_from_zero   retrigger    0.3759   -0.35319    0.19350    0.02173    8.91
+A1200 (STEPPED, 8-BIT)               kick_from_zero   start        0.3733    0.00000    0.08835    0.02199    4.02
+A1200 (STEPPED, 8-BIT)               kick_from_zero   retrigger    0.4526    0.03474    0.08828    0.02199    4.02
+A1200 (STEPPED, 8-BIT)               sine_from_peak   start        0.4067    0.00098    0.19426    0.02174    8.93
+A1200 (STEPPED, 8-BIT)               sine_from_peak   retrigger    0.4245   -0.09478    0.23857    0.02174   10.97
+A1200 (STEPPED, 8-BIT)               dc_offset        start        0.3006    0.00024    0.04811    0.01352    3.56
+A1200 (STEPPED, 8-BIT)               dc_offset        retrigger    0.3006   -0.21242    0.11562    0.01352    8.55
+A500 16-bit, interpolated            sine_from_zero   start        0.3735    0.00222    0.00964    0.00991    0.97
+A500 16-bit, interpolated            sine_from_zero   retrigger    0.3750   -0.27615    0.12539    0.00991   12.66
+A500 16-bit, interpolated            kick_from_zero   start        0.3507    0.01152    0.04984    0.01073    4.65
+A500 16-bit, interpolated            kick_from_zero   retrigger    0.4261    0.04523    0.04989    0.01073    4.65
+A500 16-bit, interpolated            sine_from_peak   start        0.3655    0.08211    0.12724    0.00991   12.84
+A500 16-bit, interpolated            sine_from_peak   retrigger    0.3732    0.01865    0.15976    0.00991   16.13
+A500 16-bit, interpolated            dc_offset        start        0.3020    0.02053    0.03317    0.00596    5.57
+A500 16-bit, interpolated            dc_offset        retrigger    0.3020   -0.16565    0.07523    0.00596   12.63
+CLEAN 16-bit, interpolated           sine_from_zero   start        0.3662    0.00992    0.00992    0.00992    1.00
+CLEAN 16-bit, interpolated           sine_from_zero   retrigger    0.3662    0.00000    0.35686    0.00992   35.97
+CLEAN 16-bit, interpolated           kick_from_zero   start        0.3641    0.05138    0.05183    0.01075    4.82
+CLEAN 16-bit, interpolated           kick_from_zero   retrigger    0.3641    0.00000    0.05183    0.01075    4.82
+CLEAN 16-bit, interpolated           sine_from_peak   start        0.3662    0.36621    0.36621    0.00992   36.91
+CLEAN 16-bit, interpolated           sine_from_peak   retrigger    0.3662    0.36621    0.44788    0.00992   45.14
+CLEAN 16-bit, interpolated           dc_offset        start        0.3113    0.09155    0.09155    0.00595   15.38
+CLEAN 16-bit, interpolated           dc_offset        retrigger    0.3113    0.09155    0.21411    0.00595   35.96
+S950                                 sine_from_zero   start        0.3825    0.00035    0.01664    0.01818    0.92
+S950                                 sine_from_zero   retrigger    0.3853   -0.31491    0.19783    0.01818   10.88
+S950                                 kick_from_zero   start        0.3856    0.00180    0.08114    0.01851    4.38
+S950                                 kick_from_zero   retrigger    0.4354    0.02882    0.08169    0.01851    4.41
+S950                                 sine_from_peak   start        0.4167    0.04255    0.20326    0.01810   11.23
+S950                                 sine_from_peak   retrigger    0.4537   -0.02237    0.25110    0.01810   13.87
+S950                                 dc_offset        start        0.2917    0.01064    0.05102    0.01093    4.67
+S950                                 dc_offset        retrigger    0.2917   -0.18900    0.11880    0.01093   10.87
+S1000                                sine_from_zero   start        0.3722    0.00213    0.01218    0.00995    1.22
+S1000                                sine_from_zero   retrigger    0.3735   -0.28172    0.23288    0.00995   23.41
+S1000                                kick_from_zero   start        0.3623    0.01102    0.06287    0.01078    5.83
+S1000                                kick_from_zero   retrigger    0.4354    0.04206    0.06041    0.01078    5.60
+S1000                                sine_from_peak   start        0.4491    0.07857    0.23676    0.00995   23.80
+S1000                                sine_from_peak   retrigger    0.4739    0.02141    0.29098    0.00995   29.26
+S1000                                dc_offset        start        0.3042    0.01964    0.06049    0.00598   10.12
+S1000                                dc_offset        retrigger    0.3042   -0.16881    0.13973    0.00598   23.37

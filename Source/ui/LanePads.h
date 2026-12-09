@@ -20,6 +20,7 @@ public:
     // (Beta 3: PF-001 / PF-002 / PG-003 / PG-005) the arranger edits the song too
     std::function<void (const juce::String& status)> onChanged;   // the selection or the song changed (status may be empty)
     std::function<void()> returnFocus;                              // hand the keyboard back (to the pattern)
+    std::function<void()> toPage;                                    // (Beta 3.1) Return / Esc: the keyboard goes back to the page
     std::function<void (const juce::KeyPress&)> keyToPage;          // (PB-002) a plain Delete belongs to the page being edited
     int  preferredHeight() const;                  // (header and a row per track shown)
     int  columnAt (float x) const;                 // the song position under x (-1 = none)
@@ -29,6 +30,15 @@ public:
     void tick();                                   // repaints when the playhead or position moved
     SeqEditor& seqOps() { return ops; }
     void renameSectionAt (int pos);                // (PG-003) its name in a box where it stands (no section there: a new one)
+    // (Beta 3.1) markers and block names edited where they stand; the scroll bar; the new-block cell
+    void editMarker (int start, int end);          // end >= start: made from a highlight (covers start..end)
+    void renameBlockAt (int pos);
+    int  markerNameAt (float x) const;
+    float markerRowH() const;
+    float scrollH() const;
+    juce::Rectangle<float> scrollThumb() const;    // (empty: the whole song fits)
+    juce::Rectangle<float> newBlockCell() const;   // (empty: not in view)
+    void scrollTo (int firstColumn);
     juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
     int  dropPosition() const { return dropAt; }   // (tests) where a drag would put the highlight (-1: no drag)
 
@@ -51,6 +61,7 @@ private:
     // a press on the highlight drags it to a new place; a press elsewhere drags out a new highlight
     int dragFrom = -1, dropAt = -1;
     bool dragging = false, selecting = false, pressedInside = false;
+    bool scrollDrag = false; float scrollGrab = 0;
     float colW() const;
     float headerH() const;
     int visibleColumns() const;

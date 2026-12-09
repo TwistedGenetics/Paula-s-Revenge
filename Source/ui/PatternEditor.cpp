@@ -72,7 +72,7 @@ PatternEditor::PatternEditor (PaulaProcessor& p, PaulaProcessor::EditorState& st
     };
 }
 
-float PatternEditor::rowsArea() const { return std::max (1.0f, (float) getHeight() - headerH() - helpHeight()); }
+float PatternEditor::rowsArea() const { return std::max (1.0f, (float) getHeight() - headerH() - helpReserve()); }
 int PatternEditor::fullRows() const   { return std::max (1, (int) std::floor (rowsArea() / rowH() + 0.01f)); }
 
 void PatternEditor::updateView (bool fromTick)
@@ -122,6 +122,70 @@ float PatternEditor::halfTabW() const
     if (! halfTabShown()) return 0.0f;
     const float left = (float) getWidth() - arrowsW() - (lineNumW() + trackW() * (float) visibleTracks()) - Theme::px * 2;
     return std::max (halfTabMinW(), std::min (left, Theme::px * (PixelFont::kCellW * 10)));
+}
+
+void PatternEditor::showTracksFrom (int from)
+{
+    const int nt = proc.song.numTracks, pg = pageTracks();
+    from = juce::jlimit (0, std::max (0, nt - 1), (from / pg) * pg);
+    const int first = firstTrack();
+    if (from == first) return;
+    st.track = std::min (nt - 1, from + (st.track - first));
+    const int f2 = firstTrack();
+    if (onStatus) onStatus ("TRACKS " + juce::String (f2 + 1) + "-" + juce::String (std::min (nt, f2 + pg)));
+    changed();
+}
+
+// ---- (Beta 3.1) the track banks bar
+bool TrackBankBar::wanted() const { return proc.song.numTracks > pat.pageTracks(); }
+int  TrackBankBar::banks() const { const int pg = pat.pageTracks(); return (proc.song.numTracks + pg - 1) / pg; }
+int  TrackBankBar::preferredHeight() const { return modern::appliesTo (*this) ? juce::roundToInt (modern::live().s (36)) : juce::roundToInt (Theme::px * 11); }
+juce::Rectangle<float> TrackBankBar::bankRect (int i) const
+{
+    const bool mod = modern::appliesTo (*this);
+    const float px = Theme::px;
+    const float labelW = mod ? modern::live().s (96) : PixelFont::textWidth ("TRACKS ", px) + px * 2;
+    const float w = mod ? modern::live().s (132) : PixelFont::textWidth ("00-00", px) + px * 6;
+    const float gap = mod ? modern::live().s (8) : px * 2;
+    const float pad = mod ? modern::live().s (4) : px;
+    return { labelW + (float) i * (w + gap), pad, w, (float) getHeight() - pad * 2 };
+}
+void TrackBankBar::paint (juce::Graphics& g)
+{
+    const int pg = pat.pageTracks(), nt = proc.song.numTracks, cur = pat.firstTrack() / pg;
+    auto name = [&] (int i) { return juce::String (i * pg + 1) + "-" + juce::String (std::min (nt, (i + 1) * pg)); };
+    if (modern::appliesTo (*this))
+    {
+        const auto& t = modern::live();
+        modern::paint::text (g, "TRACKS", juce::Rectangle<float> (t.s (10), 0, t.s (86), (float) getHeight()), t.polar() ? t.label (19) : t.label (15), t.muted, juce::Justification::centredLeft);
+        for (int i = 0; i < banks(); ++i)
+        {
+            const auto r = bankRect (i);
+            if (i == cur) { g.setColour (t.hot); g.fillRoundedRectangle (r, t.s (5)); }
+            else { g.setColour (t.muted.withAlpha (0.55f)); g.drawRoundedRectangle (r.reduced (0.5f), t.s (5), std::max (1.0f, t.s (1.2f))); }
+            modern::paint::text (g, name (i), r, t.mono (18), i == cur ? t.window : t.text, juce::Justification::centred);
+        }
+        return;
+    }
+    const auto& sk = Theme::skin;
+    const float px = Theme::px;
+    g.fillAll (sk.bg);
+    PixelFont::draw (g, "TRACKS", px * 2, ((float) getHeight() - PixelFont::textHeight (px)) * 0.5f, px, sk.dim);
+    for (int i = 0; i < banks(); ++i)
+    {
+        const auto r = bankRect (i);
+        g.setColour (i == cur ? sk.hot : sk.stripe);
+        g.fillRect (r);
+        g.setColour (i == cur ? sk.hot : sk.rule);
+        g.drawRect (r, std::max (1.0f, px * 0.5f));
+        const auto nm = name (i);
+        PixelFont::draw (g, nm, r.getCentreX() - (PixelFont::textWidth (nm, px) - px) * 0.5f, r.getCentreY() - PixelFont::textHeight (px) * 0.5f, px, i == cur ? sk.bg : sk.text);
+    }
+}
+void TrackBankBar::mouseDown (const juce::MouseEvent& e)
+{
+    for (int i = 0; i < banks(); ++i)
+        if (bankRect (i).contains (e.position)) { pat.showTracksFrom (i * pat.pageTracks()); repaint(); return; }
 }
 
 void PatternEditor::showOtherHalf()
@@ -394,7 +458,7 @@ float PatternEditor::fontPx() const
         // a page that still doesn't fit scrolls)
         // (the rows may close up from kCellH + 3 to kCellH + 1 when that is what lets the page fit)
         const float units = (float) pageLines() * (float) (PixelFont::kCellH + 1) + 24.0f + (scopesShown() ? 20.0f : 0.0f);
-        const float fit = std::floor (((float) getHeight() - helpHeight()) / units * 4.0f) / 4.0f;
+        const float fit = std::floor (((float) getHeight() - helpReserve()) / units * 4.0f) / 4.0f;
         if (fit >= std::min (px, 1.0f)) px = std::min (px, fit);   // (a page that can't fit even at the smallest: the usual size, scrolling)
     }
     return px;
@@ -418,13 +482,13 @@ bool PatternEditor::viewFitsPage() const
     if (blockView() <= 0) return false;
     if (isModern()) return viewRowTarget() >= modern::live().s (8.0f);
     const float units = (float) pageLines() * (float) (PixelFont::kCellH + 1) + 24.0f + (scopesShown() ? 20.0f : 0.0f);
-    return std::floor (((float) getHeight() - helpHeight()) / units * 4.0f) / 4.0f >= 1.0f;
+    return std::floor (((float) getHeight() - helpReserve()) / units * 4.0f) / 4.0f >= 1.0f;
 }
 
 float PatternEditor::viewRowTarget() const
 {
     // (modern skins: the header doesn't scale with the text, so the rows' area is known first)
-    return std::max (1.0f, (float) getHeight() - headerH() - helpHeight()) / (float) std::max (1, pageLines());
+    return std::max (1.0f, (float) getHeight() - headerH() - helpReserve()) / (float) std::max (1, pageLines());
 }
 
 void PatternEditor::setBlockView (int d)
@@ -536,6 +600,10 @@ void PatternEditor::paintOverChildren (juce::Graphics& g)
 }
 
 float PatternEditor::helpHeight() const { return st.column >= 3 ? (isModern() ? modern::live().s (36) : Theme::px * 12) : 0.0f; }
+// (Beta 3.1) a block view (FULL, 1/2, 1/4, 1/8) keeps the command help's room at all times: the rows were sized from what
+// was left after it, and it is only shown on the FX columns - so the whole page changed size each time the cursor crossed
+// between the note and the FX columns. The scrolling view is as it was.
+float PatternEditor::helpReserve() const { return blockView() > 0 ? (isModern() ? modern::live().s (36) : Theme::px * 12) : helpHeight(); }
 
 float PatternEditor::rowH() const
 {
@@ -545,7 +613,7 @@ float PatternEditor::rowH() const
         // (the rows of a page share out all of the area: a quarter or an eighth of the block uses the whole height)
         if (isModern()) return std::max (modern::live().s (8.0f), viewRowTarget());
         const float usual = fontPx() * (PixelFont::kCellH + 3), tight = fontPx() * (PixelFont::kCellH + 1);
-        const float area = std::max (1.0f, (float) getHeight() - (tabH() + scopeH()) - helpHeight());
+        const float area = std::max (1.0f, (float) getHeight() - (tabH() + scopeH()) - helpReserve());
         return std::max (tight, area / (float) std::max (1, pageLines()));
     }
     return isModern() ? std::max (modern::live().s (22.4f), fontPx() * 10.5f) : fontPx() * (PixelFont::kCellH + 3);
@@ -1862,7 +1930,7 @@ void PatternEditor::mouseDrag (const juce::MouseEvent& e)
         // where the notes would land: whole lines, whole tracks, kept inside the block
         auto p = e.position;
         p.x = juce::jlimit (lineNumW(), lineNumW() + trackW() * visibleTracks() - 1.0f, p.x);
-        p.y = juce::jlimit (headerH() + 1.0f, (float) getHeight() - helpHeight() - 1.0f, p.y);
+        p.y = juce::jlimit (headerH() + 1.0f, (float) getHeight() - helpReserve() - 1.0f, p.y);
         int line = 0, track = 0, column = 0;
         if (! cellAt (p, line, track, column)) return;
         const int gpt = groupsPerTrack();
@@ -1882,14 +1950,14 @@ void PatternEditor::mouseDrag (const juce::MouseEvent& e)
     lastDragPos = e.position;
     applyDrag (e.position);
     // held past the top or bottom: scroll at a steady pace (faster further out)
-    const float top = headerH() + rowH() * 0.5f, bottom = (float) getHeight() - helpHeight() - rowH() * 0.5f;
+    const float top = headerH() + rowH() * 0.5f, bottom = (float) getHeight() - helpReserve() - rowH() * 0.5f;
     const float over = e.position.y < top ? e.position.y - top : (e.position.y > bottom ? e.position.y - bottom : 0.0f);
     edgeScroll.update (over, rowH());
 }
 
 void PatternEditor::applyDrag (juce::Point<float> pos)
 {
-    const float top = headerH(), bottom = (float) getHeight() - helpHeight();
+    const float top = headerH(), bottom = (float) getHeight() - helpReserve();
     auto p = pos;
     p.y = juce::jlimit (top + 1.0f, bottom - 1.0f, p.y);
     if (loopDragFrom >= 0)
@@ -2178,7 +2246,20 @@ void PatternEditor::renameTrack (int track)
 
 void PatternEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.position.y >= headerH()) return;
+    if (e.position.y >= headerH())
+    {
+        // (Beta 3.1) a double-click on an FX command opens its editor on that command, with the value the cell holds
+        // (heard as it is changed, also while the song plays). Beta 3 did nothing here; the editor was the right-click's.
+        int line = 0, track = 0, column = 0;
+        if (e.mods.isPopupMenu() || e.position.x < trackLeft (0) || ! cellAt (e.position, line, track, column)) return;
+        const int g = groupOfColumn (column);
+        if (g <= 0) return;
+        const int group = g == 2 ? 2 : 1;
+        st.line = line; st.track = track; st.column = column;
+        changed();
+        if (isChordCell (line, track, group)) openChordMenu (line, track, group); else openCommandMenu (line, track, group);
+        return;
+    }
     for (int s = 0; s < visibleTracks(); ++s)
         if (trackNameRect (s).toFloat().contains (e.position) && ! (isModern() && (muteRect (s).contains (e.position) || soloRect (s).contains (e.position)))) { renameTrack (firstTrack() + s); return; }
     const int slot = (int) std::floor ((e.position.x - lineNumW() + fontPx() * PixelFont::kCellW * 0.5f) / trackW());
