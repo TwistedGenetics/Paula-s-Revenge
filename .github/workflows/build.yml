@@ -221,25 +221,25 @@ jobs:
       - name: Get the ASIO SDK
         run: |
           mkdir -p asio-dl && cd asio-dl
+          # (10 Dec 2026) Steinberg's newest SDK declares its interface with ASIOInt32 pointers, which JUCE 8.0.4's ASIO code
+          # (long *) does not compile with. Each SDK is unpacked and its iasiodrv.h looked at; one like that is skipped,
+          # so the newest SDK JUCE accepts is used
           for u in https://www.steinberg.net/asiosdk \
                    https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip \
                    https://download.steinberg.net/sdk_downloads/asiosdk_2.3.3_2019-06-14.zip; do
-            # (10 Dec 2026) an SDK whose interface takes ASIOInt32 pointers does not compile with JUCE 8.0.4 (it passes long *):
-            # skipped, so the newest one JUCE accepts is used
-            if curl -fsSL --retry 3 -o asiosdk.zip "$u" && unzip -tq asiosdk.zip > /dev/null 2>&1 \
-               && ! unzip -p asiosdk.zip '*iasiodrv.h' 2>/dev/null | grep -q 'ASIOInt32'; then echo "ASIO SDK from $u"; break; fi
-            [ -f asiosdk.zip ] && echo "::warning::ASIO SDK from $u skipped (missing, unreadable or not compatible with JUCE 8.0.4)"
-            rm -f asiosdk.zip
+            rm -rf try asiosdk.zip
+            curl -fsSL --retry 3 -o asiosdk.zip "$u" && unzip -tq asiosdk.zip > /dev/null 2>&1 || continue
+            mkdir try && unzip -q asiosdk.zip -d try
+            h=$(find try -name iasiodrv.h | head -1)
+            [ -n "$h" ] || { echo "::warning::ASIO SDK from $u has no iasiodrv.h - skipped"; continue; }
+            if grep -q 'ASIOInt32' "$h"; then echo "::warning::ASIO SDK from $u skipped: its interface (ASIOInt32) does not compile with JUCE 8.0.4"; grep -m1 -n 'getChannels' "$h" || true; continue; fi
+            echo "ASIO SDK from $u"
+            sdk=$(cd "$(dirname "$h")/.." && pwd -W)
+            echo "PRV_ASIO_SDK=$sdk" >> "$GITHUB_ENV"
+            echo "ASIO SDK at $sdk"
+            grep -m1 -n 'getChannels' "$h" || true
+            break
           done
-          if [ -f asiosdk.zip ]; then
-            unzip -q asiosdk.zip
-            h=$(find . -name iasiodrv.h | head -1)
-            if [ -n "$h" ]; then
-              sdk=$(cd "$(dirname "$h")/.." && pwd -W)
-              echo "PRV_ASIO_SDK=$sdk" >> "$GITHUB_ENV"
-              echo "ASIO SDK at $sdk"
-            fi
-          fi
           [ -n "$(grep PRV_ASIO_SDK "$GITHUB_ENV" || true)" ] || echo "::warning::No ASIO SDK - this build has no ASIO"
 
       - name: Configure
