@@ -85,3 +85,20 @@ Release notes, evidence, known issues: [PRIVATE_BETA_2.md](PRIVATE_BETA_2.md). A
 
 Integration of B and C happens on a separate candidate branch for review, never directly on `main` and never on a beta branch that has
 been given to the owner.
+
+## Beta 3.1 — standing instructions (Checkpoint 3 and 4 reviews)
+
+Recorded at the checkpoint 5 wrap (10 Dec 2026) so they carry over between chats. Summarised from the review documents,
+which are not in the repository; quoted where the wording is the review's. They stand until the reviewer or the owner
+lifts them.
+
+| Area | Instruction | From |
+|---|---|---|
+| Sound | "Do not change production DSP in the upcoming owner-testing build." Held DSP off; the 152 heritage renders unchanged; drum correction 3 ms; experimental protection test-only | Checkpoint 4 review |
+| PB-008 | No universal release length; incoming transients and timing preserved; "Do not conceal these increases through limiting or incoming fade-in"; any heritage anti-click optional and off by default; coordinated with DSP-Lab | Checkpoint 4 review |
+| Heritage | "Do not alter heritage algorithms based solely on secondary historical descriptions." PB-009 (8-BIT / 8CH GRIT) investigated with DSP-Lab | Checkpoint 4 review |
+| POLAR | Revision 2 provisionally accepted and retained as built; "Do not make further substantial POLAR layout changes before owner testing"; not applied to MUTATOR or other skins yet; mixer and CHOPPAGE unchanged | Checkpoint 3 and 4 reviews |
+| PF-007 | Specification for independent review before implementation; imported commands must never activate; no destructive export; nothing discarded silently | Checkpoint 4 review |
+| PF-020 | The disabled MP3 entry stays; no unapproved dependencies | Checkpoint 4 review |
+| PR-AUD-001 | Try-lock rejected; the edit queue developed separately, with no production integration without review | Checkpoint 3 and 4 reviews |
+| Findings | "Do not mark owner-reported issues resolved solely because automated tests pass." "Do not represent a registered request as implemented or an implemented correction as independently verified." | Reviews |

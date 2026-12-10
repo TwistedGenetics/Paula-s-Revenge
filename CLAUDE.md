@@ -31,3 +31,11 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   so push code commits first, on their own.
 - Another session may be working on the same branch: `git pull --rebase` before every push.
 - Keep replies short. Show diffs or targeted edits, never whole files.
+- Commits are made as `Jamie <noreply@anthropic.com>`.
+- Never merge to main, change another Twisted Genetics repo (DSP-Lab is read-only) or change repository visibility. Never add
+  self-hosted runners, workflows, repositories or infrastructure.
+- Never commit or bundle copyrighted samples (no Roland samples), and never use the name "SH-101".
+- Don't push to an `integration/**` branch while its build is running (the new push cancels it). Create a new integration
+  branch with a commit no other branch has, or no build starts.
+- The proxy refuses tag pushes, GitHub write calls (including starting a build by hand) and artifact downloads. Don't route around it.
+- Keep credits and Actions minutes low: no subagents and no repeat builds.
