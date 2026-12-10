@@ -28,7 +28,29 @@ restating these rules.
 | 10 Dec 2026 | **POLAR-first.** POLAR is the reference interface for all further GUI and feature development: new GUI features, layouts and corrections in POLAR only; POLAR for owner GUI testing, screenshots and documentation. Supersedes the instructions requiring simultaneous development across several skins. | Owner (via Checkpoint 8 review §4) | Applies to interface work only, not to shared functionality, DSP, security, reliability or compatibility, which stay reusable across skins. Other skins stay operational; no regressions; existing MUTATOR work kept. Every POLAR-only change goes into [INTERFACE_ALIGNMENT_REGISTER.md](INTERFACE_ALIGNMENT_REGISTER.md) for a consolidated pre-release alignment that keeps each skin's look. CHOPPAGE unchanged unless authorised. MUTATOR M1 / M2 and retro PAN decisions deferred to that programme. |
 | 10 Dec 2026 | **Incremental owner testing.** Each owner-testing build carries a concise checklist of new and changed features, corrected owner-reported bugs, directly affected workflows and specific outstanding manual tests, with build-specific What's New and expected results. Accepted functionality keeps its acceptance unless affected later. | Owner (via Checkpoint 8 review §7) | Full manual acceptance only at justified major milestones and release candidates. Claude keeps comprehensive automated regression (never reduced); DSP-Lab validates DSP; ChatGPT reviews independently. |
 | 10 Dec 2026 | **Test Build 2 accepted within its tested scope** (`1.01.0-beta.3.1-test.2`, run 48530277931): PG-016, PG-017, PG-018 / PG-019 (POLAR), track banks and BIG VIEW, mixer panning, keyboard sample triggering, general playback: PASS (7 passed, 0 failed). MUTATOR track headers not tested. | Owner (testing), accepted by ChatGPT's Checkpoint 8 review §3 | Untested MUTATOR functionality is not accepted; its testing is deferred to the interface alignment programme. The owner-testing dependency for Test Build 3 is met within the tested scope. **PB-002 stays open:** the review lists "PB-002 Keyboard sample triggering: PASS", but the owner confirmed (10 Dec, asked at checkpoint 9) that he tested playing samples from the keyboard, not PB-002's Delete-key targeting; its native macOS test goes on Test Build 3's checklist. |
+| 10 Dec 2026 | **Seven permanent owner policies** confirmed (naming, POLAR-first, incremental owner testing, the interface alignment register, the manual programme on the roadmap, heritage protection, unfinished work preserved). | Owner (checkpoint 9 wrap) | "Permanent owner policies" below; the same list in CLAUDE.md. |
 | 10 Dec 2026 | **No in-app Experimental DSP diagnostics block** (checkpoint 8's recommendation agreed). Measurement tools, evidence and saturation / deadline counters stay for engineering; no unused diagnostic controls in POLAR; experimental DSP is never activated to make diagnostics visible. | Checkpoint 8 review §21 | A separate listening mechanism for owner evaluation only if needed and separately approved. |
+
+## Permanent owner policies (owner, 10 December 2026; confirmed at the checkpoint 9 wrap)
+
+These stand for every later task, review and chat until the owner changes them. CLAUDE.md carries the same list.
+
+1. **Naming.** Paula's Revenge is the engineering project name. Twisted Tracker remains the commercial application branding.
+   This project is kept distinct from the Twisted-PolyEnd-Tracker firmware development.
+2. **POLAR-first.** POLAR is the sole interface for new GUI development until the consolidated pre-release interface alignment
+   programme. Other skins keep working; nothing is removed.
+3. **Incremental owner testing.** Previously accepted functionality is not manually tested again unless a later change
+   directly affects it or a regression is suspected. Each owner build carries a checklist of only what is new, changed,
+   corrected or directly affected. Automated regression coverage is not reduced.
+4. **The deferred interface alignment register** ([INTERFACE_ALIGNMENT_REGISTER.md](INTERFACE_ALIGNMENT_REGISTER.md)) is
+   preserved. Every POLAR-only change is logged there and no entry is deleted; an entry is marked done only when the alignment
+   programme carries it out.
+5. **The integrated illustrated manual and documentation automation programme** (PF-024; DOCUMENTATION_AUTOMATION_SPEC.md)
+   stays on the roadmap ([ROADMAP.md](ROADMAP.md)).
+6. **Heritage DSP protection.** All existing heritage DSP behaviour and the reference renders (152 today) are protected
+   ([HERITAGE_DSP_POLICY.md](HERITAGE_DSP_POLICY.md)). No change without the owner's approval.
+7. **Unfinished work is preserved.** All unfinished engineering work stays in the registers, the roadmap and STATUS.md, even
+   when it is outside the immediate development scope. Nothing is dropped, closed or deferred silently.
 
 ## Public repository: conditions (owner decision of 1 December 2026)
 

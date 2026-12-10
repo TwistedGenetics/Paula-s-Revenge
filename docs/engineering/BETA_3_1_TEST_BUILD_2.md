@@ -145,3 +145,21 @@ in Test Build 1's checklist still applies (PB-002 native keyboard testing is man
 
 **D. Sound** — unchanged from build 1: listen for regressions only. Windows: the NEW-026 check (open a song while
 another plays) as in build 1.
+
+## 8. Owner results (10 December 2026)
+
+Relayed in ChatGPT's Checkpoint 8 review (§3) and clarified by the owner at the start of checkpoint 9. Seven passed, none
+failed, one not tested. Accepted within this tested scope (review §3); the registers record each item
+(PAULA_BETA_FEEDBACK_REGISTER.md).
+
+| Test | Result | Recorded as |
+|---|---|---|
+| PG-016 RADIO button (POLAR) | PASS | PG-016 closed |
+| PG-017 Arranger scrolling | PASS | PG-017 closed |
+| PG-018 / PG-019 track headers (POLAR) | PASS | PG-018, PG-019 closed for POLAR only |
+| Track banks and BIG VIEW | PASS | PG-013, PF-008, PB-003 closed (the mapping is engineering's, for review) |
+| Mixer panning | PASS | part of PG-018 (panning stays complete in the mixer) |
+| **Keyboard sample triggering** (playing samples from the computer keyboard) | **PASS** | **A separate successful owner test.** It is not PB-002, and no register item is closed by it |
+| General playback | PASS | no register item |
+| MUTATOR track headers | NOT TESTED | deferred to the interface alignment programme (IA-008); MUTATOR not accepted |
+| **PB-002** Delete-key targeting (BLOCK / SEQUENCE / ARRANGER on macOS) | **Not tested** | **PB-002 stays open**; its native test is on Test Build 3's checklist (CHECKPOINT_9 §19) |

@@ -15,19 +15,28 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   specifications or promoting unapproved experimental algorithms.
 - Outstanding instructions, owner approvals, restrictions, acceptance criteria and unresolved findings carry over through every wrap and restart.
 
-## Naming, interface and owner-testing policies (Checkpoint 8 review, 10 Dec 2026; GOVERNANCE.md)
+## Permanent owner policies (owner, 10 Dec 2026; GOVERNANCE.md "Permanent owner policies")
 - **Naming.** Engineering name: **Paula's Revenge** (reports, tasks, STATUS, roadmap, registers, DSP-Lab submissions).
   App branding: **Twisted Tracker**, unchanged (logo, title graphics, executable, install identity, bundle IDs, project
-  compatibility). Never confuse it with Twisted-PolyEnd-Tracker (separate firmware). Fix misleading headings only in
+  compatibility). Keep this project distinct from Twisted-PolyEnd-Tracker (separate firmware). Fix misleading headings only in
   documents being updated anyway; never rewrite history just for naming.
-- **POLAR-first.** New GUI features, layouts and interface corrections go into POLAR only; POLAR is the owner-testing,
+- **POLAR-first.** POLAR is the sole interface for new GUI development until the consolidated pre-release interface
+  alignment programme: new GUI features, layouts and interface corrections go into POLAR only; POLAR is the owner-testing,
   screenshot and documentation skin. Shared functionality, DSP, security, reliability and compatibility stay
   skin-independent and reusable. Other skins keep working: nothing removed, no regressions, existing MUTATOR work kept.
   Log every POLAR-only change in docs/engineering/INTERFACE_ALIGNMENT_REGISTER.md. CHOPPAGE unchanged unless authorised.
   Don't ask the owner about deferred skin-specific design matters (MUTATOR M1 / M2, retro PAN) while POLAR is in development.
 - **Incremental owner testing.** Each owner-testing build carries a short checklist of only what is new, changed,
-  corrected or directly affected, with What's New and an expected result per test. Accepted items keep their acceptance
-  unless affected. Full manual acceptance only at major milestones and release candidates. Automated coverage never shrinks.
+  corrected or directly affected, with What's New and an expected result per test. Previously accepted functionality is not
+  manually tested again unless a later change directly affects it or a regression is suspected. Full manual acceptance only
+  at major milestones and release candidates. Automated coverage never shrinks.
+- **Interface alignment register.** Preserve docs/engineering/INTERFACE_ALIGNMENT_REGISTER.md: never delete an entry; mark
+  one done only when the alignment programme carries it out.
+- **Manual programme.** The integrated illustrated manual and documentation automation (PF-024,
+  DOCUMENTATION_AUTOMATION_SPEC.md) stays on docs/engineering/ROADMAP.md.
+- **Heritage.** Protect all existing heritage DSP behaviour and the reference renders (the Heritage DSP Protection rule below).
+- **Unfinished work is preserved.** Every unfinished engineering item stays in the registers, the roadmap and STATUS.md even
+  when it is outside the immediate scope; nothing is dropped, closed or deferred silently.
 
 ## Reading budget (docs/engineering holds 11,000+ lines)
 - Never read a register whole. Search it for the ID you need (`grep -n "PB-008" docs/engineering/*.md`):
