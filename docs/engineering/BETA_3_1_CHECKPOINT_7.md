@@ -373,7 +373,7 @@ and new sounds never overlap.
 - the quarter-length cap (checkpoint 6's, the default);
 - DSP-Lab's "no guard on notes under 4 G".
 
-The native figures in s5 show the trade-off on very short samples. The cap removes 34–52 dB of the end click on a 1 ms sample
+The native figures in s5 show the trade-off on very short samples. The cap removes 52, 41 and 30 dB of the end click on a 1 ms sample
 at C-1 to C-3 but takes about 1.5 dB of its energy. The 4 G rule leaves such samples exactly as they are, clicks included.
 
 Listening decides, with G at 1 or 2 ms. The provisional thresholds are not acceptance criteria. Kept as required:
