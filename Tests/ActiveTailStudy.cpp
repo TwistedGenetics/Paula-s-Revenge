@@ -1,6 +1,7 @@
 // Twisted Tracker - active-tail study (Beta 3.1 checkpoint 6, PB-008 / PF-007). Measurements, not a test.
 //
 //   prv_active_tail_study matrix [s]   Test Build 3's native matrix only (section M; s seconds a row, default 5)
+//   prv_active_tail_study properties   section P only (DSP-Lab R16 part 2, properties (a)-(d), every study on)
 //   prv_active_tail_study      all parts; exit 1 only if an invariant fails (determinism, take-overs never cut by the
 //                              sequencer alone, no allocation while rendering)
 //
@@ -28,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <new>
 
 using namespace prv;
@@ -46,6 +48,36 @@ void operator delete (void* p) noexcept { std::free (p); }
 void operator delete[] (void* p) noexcept { std::free (p); }
 void operator delete (void* p, std::size_t) noexcept { std::free (p); }
 void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
+
+// ---- (section P, DSP-Lab R16 part 2 property (d)) every mutex taken on the rendering thread while tLockCount is on. Counted
+// where the C library lets a program stand in for pthread_mutex_lock (glibc); elsewhere only allocations are counted.
+static thread_local bool tLockCount = false;
+static std::atomic<long> gLocks { 0 };
+#if defined(__GLIBC__)
+ #include <dlfcn.h>
+ #include <pthread.h>
+using MutexFn = int (*) (pthread_mutex_t*);
+static std::atomic<MutexFn> gRealLock { nullptr }, gRealTryLock { nullptr };   // (constant-initialised: no guard, no recursion)
+static MutexFn realMutexFn (std::atomic<MutexFn>& slot, const char* name)
+{
+    MutexFn f = slot.load (std::memory_order_acquire);
+    if (f == nullptr) { f = (MutexFn) dlsym (RTLD_NEXT, name); slot.store (f, std::memory_order_release); }
+    return f;
+}
+extern "C" int pthread_mutex_lock (pthread_mutex_t* m)
+{
+    if (tLockCount) gLocks.fetch_add (1, std::memory_order_relaxed);
+    return realMutexFn (gRealLock, "pthread_mutex_lock") (m);
+}
+extern "C" int pthread_mutex_trylock (pthread_mutex_t* m)
+{
+    if (tLockCount) gLocks.fetch_add (1, std::memory_order_relaxed);
+    return realMutexFn (gRealTryLock, "pthread_mutex_trylock") (m);
+}
+static constexpr bool kLocksCounted = true;
+#else
+static constexpr bool kLocksCounted = false;
+#endif
 
 namespace
 {
@@ -351,9 +383,132 @@ int matrix (double seconds)
 }
 } // namespace
 
+// ---- P. (checkpoint 10; DSP-Lab round 16 part 2, properties (a)-(d) for the product's suite) with EVERY Player study on -
+// the take-over at 2 ms with skipUnsounded and stopAtOnset, the end guard (regions too, rule 0), the STOP release, the
+// limiter reset - all on the CLEAN model:
+//   (a) the incoming note is independent of the take-over: what it adds is that note rendered alone, within 1e-6. Its part
+//       is isolated by rendering it with its sample and with the sample negated: (out(+B) - out(-B)) / 2.
+//   (b) the change is zero outside its window: against every study off, the output differs only from the take-over (T, the
+//       sample where the study-off engine cuts the outgoing note) to the end of the 2 ms take-over fade
+//   (c) live = offline: a song rendered as the offline bounce renders (Bounce.cpp: blocks of 1024) and live in blocks of 1,
+//       64, 512, 4096 and varying ones, bit for bit
+//   (d) no allocation and no lock in render: allocations on every platform, mutexes where the C library allows them to be
+//       counted (glibc; the native macOS / Windows run reports allocations only)
+// Test-only: the studies are set here, by this tool; the app sets none of them.
+static void propertiesR16()
+{
+    constexpr double tailMs = 2.0;
+    std::printf ("\nP  (DSP-Lab R16 part 2) properties (a)-(d), every study on (take-over %.0f ms + skipUnsounded + stopAtOnset, end guard\n"
+                 "   2 ms with regions and rule 0, STOP release 3 ms, limiter reset), CLEAN, 48 kHz. Locks counted here: %s\n",
+                 tailMs, kLocksCounted ? "yes (glibc)" : "no (this platform: allocations only)");
+    auto everyStudy = [&] (Player& p)
+    {
+        p.setTailStudy (tailMs, true); p.setTailStudyOptions (true, true);
+        p.setEndGuardStudy (2.0, true); p.setEndGuardStudyOptions (true, 0);
+        p.setStopReleaseStudy (3.0, true);
+        p.setLimiterResetStudy (true);
+    };
+    struct Out { std::vector<float> L; long allocs = 0, locks = 0; };
+    auto render = [&] (const Song& s, bool studies, int len, std::vector<int> blocks)
+    {
+        auto p = std::make_unique<Player>();
+        p->setSampleRate (kOut); p->setSong (&s);
+        p->options.model = PaulaOptions::Model::Clean; p->options.zeroOrderHold = false; p->options.eightBit = false;
+        p->options.crunch8ch = false; p->options.stereoSep = 0.0f;
+        if (studies) everyStudy (*p);
+        p->playBlock (0);
+        Out o; o.L.assign ((size_t) len, 0.0f);
+        std::vector<float> R ((size_t) len, 0.0f);
+        gAllocs = 0; gLocks = 0; gCount = true; tLockCount = true;
+        for (int at = 0, k = 0; at < len; ++k)
+        {
+            const int n = std::min (blocks[(size_t) k % blocks.size()], len - at);
+            p->render (o.L.data() + at, R.data() + at, n);
+            at += n;
+        }
+        tLockCount = false; gCount = false;
+        o.allocs = gAllocs.load(); o.locks = gLocks.load();
+        return o;
+    };
+    long allocs = 0, locks = 0;
+    auto tally = [&] (const Out& o) { allocs += o.allocs; locks += o.locks; };
+
+    // (a) and (b): a looped sub on track 1 (line 0), taken over on line 4 by a kick (another instrument); quiet enough that the
+    // limiter never acts, so the mix is linear
+    auto pair = [] (bool withA, bool withB, bool negB)
+    {
+        auto s = std::make_unique<Song>();
+        s->numTracks = 4; s->tempo = 255; s->speed = 1;
+        auto& a = s->instruments[0]; a.data = sig ("sub"); a.loopStart = 0; a.loopLength = (int) a.data.size(); a.volume = 24; a.volEnv.on = false;
+        auto& b = s->instruments[1]; b.data = sig ("kick"); b.volume = 24; b.volEnv.on = false;
+        if (negB) for (auto& x : b.data) x = (int16_t) -x;
+        if (withA) s->blocks[0].at (0, 0) = { 37, 1, 0, 0 };
+        if (withB) s->blocks[0].at (4, 0) = { 37, 2, 0, 0 };
+        return s;
+    };
+    const int len = 24000;
+    const auto both = pair (true, true, false), bothNeg = pair (true, true, true), aOnly = pair (true, false, false), bOnly = pair (false, true, false);
+    const auto plus = render (*both, true, len, { 256 }), minus = render (*bothNeg, true, len, { 256 }), alone = render (*bOnly, true, len, { 256 });
+    tally (plus); tally (minus); tally (alone);
+    {
+        double worst = 0; int at = 0;
+        for (int i = 0; i < len; ++i)
+        {
+            const double d = std::abs (0.5 * ((double) plus.L[(size_t) i] - minus.L[(size_t) i]) - alone.L[(size_t) i]);
+            if (d > worst) { worst = d; at = i; }
+        }
+        std::printf ("   (a) incoming note: (out(+B) - out(-B)) / 2 against B alone: largest difference %.3g (%.1f dB) at sample %d; peak %.3f\n",
+                     worst, db (worst), at, (double) peak (plus.L));
+        check (peak (plus.L) < 0.7f, "the material stays below the limiter (P a: a linear mix)");
+        check (worst < 1.0e-6, "the incoming note is independent of the take-over, within 1e-6 (R16 part 2 a)");
+    }
+    {
+        const auto offBoth = render (*both, false, len, { 256 }), offA = render (*aOnly, false, len, { 256 });
+        int T = -1; for (int i = 0; i < len && T < 0; ++i) if (offBoth.L[(size_t) i] != offA.L[(size_t) i]) T = i;
+        int first = -1, last = -1;
+        for (int i = 0; i < len; ++i) if (plus.L[(size_t) i] != offBoth.L[(size_t) i]) { if (first < 0) first = i; last = i; }
+        const int window = (int) std::ceil (tailMs * kOut / 1000.0);
+        std::printf ("   (b) against every study off: T (the take-over) at sample %d; outputs differ from %d to %d (%d samples; the fade is %d)\n",
+                     T, first, last, last < 0 ? 0 : last - first + 1, window);
+        check (T > 0 && first >= T && last >= 0 && last < T + window, "the change is zero outside the take-over window (R16 part 2 b)");
+    }
+
+    // (c): 8 tracks retriggering every line (take-overs throughout) and a sustained note on 4 more, every study on
+    {
+        auto s = makeSong (12, true, "sub", 8);
+        for (int t = 8; t < 12; ++t) for (int l = 1; l < 64; ++l) s->blocks[0].at (l, t) = {};   // (tracks 9-12: one note each, sustained)
+        const int n = 48000;
+        const auto offline = render (*s, true, n, { 1024 });
+        tally (offline);
+        bool all = true;
+        for (const auto& b : std::vector<std::pair<const char*, std::vector<int>>> {
+                 { "1", { 1 } }, { "64", { 64 } }, { "512", { 512 } }, { "4096", { 4096 } }, { "varying (1 / 37 / 512 / 3 / 4096 / 128 / 900)", { 1, 37, 512, 3, 4096, 128, 900 } } })
+        {
+            const auto live = render (*s, true, n, b.second);
+            tally (live);
+            const bool eq = live.L == offline.L;
+            all = all && eq;
+            std::printf ("   (c) live in blocks of %s: %s\n", b.first, eq ? "bit-identical to the offline render (1024)" : "DIFFERENT from the offline render");
+        }
+        check (all, "live = offline at 1 / 64 / 512 / 4096 and varying blocks, every study on (R16 part 2 c)");
+    }
+
+    // (d): everything rendered above, every study on (the study-off renders are counted too)
+    {
+        long seen = 0;
+        { std::mutex m; gLocks = 0; tLockCount = true; { std::lock_guard<std::mutex> g (m); } tLockCount = false; seen = gLocks.load(); }
+        std::printf ("   (d) in render, everything above: %ld allocations, %s; the lock counter sees a std::mutex: %s\n", allocs,
+                     kLocksCounted ? (juce::String (locks) + " locks").toRawUTF8() : "locks not counted on this platform",
+                     kLocksCounted ? (seen > 0 ? "yes" : "NO") : "n/a");
+        check (allocs == 0, "no allocation in render, every study on (R16 part 2 d)");
+        if (kLocksCounted) check (seen > 0 && locks == 0, "no lock in render, every study on (R16 part 2 d)");
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;   // (not needed by the engine; keeps JUCE's leak checks quiet)
+    if (argc > 1 && juce::String (argv[1]) == "properties") { propertiesR16(); std::printf ("\n%s\n", failures == 0 ? "All invariants hold." : "INVARIANTS FAILED."); return failures == 0 ? 0 : 1; }
     if (argc > 1 && juce::String (argv[1]) == "matrix")
         return matrix (argc > 2 ? std::max (0.5, std::atof (argv[2])) : 5.0);
     std::printf ("Twisted Tracker active-tail study (DSP-Lab round 13 candidate + round 15 changes, test-only). Take-over slots: %d, tails a voice: %d, voices: %d\n\n",
@@ -650,6 +805,8 @@ int main (int argc, char** argv)
             check (t.stolen == 0 && t.cut == 0 && t.quickPeak == 0 && t.tailPeak == 0 && p->tailsActive() == 0, "studies off: no tails, counters zero (H5)");
         }
     }
+    // ---- P. (checkpoint 10) DSP-Lab round 16 part 2's properties, every study on
+    propertiesR16();
     std::printf ("\n%s\n", failures == 0 ? "All invariants hold." : "INVARIANTS FAILED.");
     return failures == 0 ? 0 : 1;
 }

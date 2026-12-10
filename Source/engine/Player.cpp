@@ -865,10 +865,12 @@ void Player::setInstrument (Voice& v, int instrNumber)
     v.finetune = in.finetune;
 }
 
-void Player::triggerNote (Voice& v, const Cell& cell, int ch)
+void Player::triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable)
 {
     // (v0.99) TABLE: whose table this note plays with - then the note - then the table, from its first row
-    const int tbl = v.instr >= 0 ? tableSource (v, cell) : -1;
+    const int tbl = v.instr < 0 ? -1
+                  : ownTable ? (song->instruments[(size_t) v.instr].table.used() ? v.instr : -1)   // (the TABLE page: on or not)
+                  : tableSource (v, cell);
     triggerNoteInner (v, cell, ch);
     if (v.instr >= 0 && (v.active || v.synthNote >= 0) && ! (ch >= 0 && ch < kMaxTracks && phrase[ch].instr >= 0 && ! phraseTriggering))
         startTable (v, ch, tbl);
@@ -1235,11 +1237,7 @@ void Player::previewTable (int instrIndex, int note)
     Cell c; c.note = (uint8_t) std::clamp (note, 1, (int) kNoteMax); c.instr = (uint8_t) (instrIndex + 1);
     setInstrument (v, c.instr);
     v.volume = 64;
-    const auto& in = song->instruments[(size_t) instrIndex];
-    const bool was = in.table.on;
-    const_cast<Instrument&> (in).table.on = true;   // (the page plays its table, on or not)
-    triggerNote (v, c, kPreviewRun);
-    const_cast<Instrument&> (in).table.on = was;
+    triggerNote (v, c, kPreviewRun, true);   // (the page plays its table, on or not - without touching the song: PR-AUD-001)
     tblFreeRemain = samplesPerTick();
 }
 

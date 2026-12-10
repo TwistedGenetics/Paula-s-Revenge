@@ -29,7 +29,11 @@ juce::MemoryBlock writeInstrument (const Song& song, int index);
 bool readInstrument (const void* data, size_t size, InstrumentFile& out, juce::String& error);
 bool saveInstrumentFile (const Song& song, int index, const juce::File& file, juce::String& error);
 bool loadInstrumentFile (const juce::File& file, InstrumentFile& out, juce::String& error);
-void placeInstrument (Song& song, int index, InstrumentFile&& in);   // (into a slot: its own references follow it)
+// (NEW-030) into a slot, in two steps: prepareInstrument before the audio lock (its own references follow it to `index`),
+// then placeInstrument inside it, which swaps - `in` comes back holding the old instrument and slots, for the caller to free
+// after the lock
+void prepareInstrument (InstrumentFile& in, int index);
+void placeInstrument (Song& song, int index, InstrumentFile& in);
 // MY INSTRUMENTS: Documents/Paula's Revenge/Instruments (made when first used); tests can point it elsewhere
 juce::File instrumentFolder();
 void setInstrumentFolder (const juce::File&);

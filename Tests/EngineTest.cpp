@@ -265,6 +265,20 @@ static void testTables()
         CHECK (p.previewTableRow() >= 3);
         p.stopTablePreview();
         CHECK (p.previewTableRow() == -1);
+        // (PR-AUD-001 stage 2 prerequisite) the preview sounds the same whether the table is switched on or not, and the
+        // song's switch is never touched
+        auto preview = [&] (bool on)
+        {
+            t.on = on;
+            Player q; q.setSampleRate (48000); q.setSong (&s); q.options.model = PaulaOptions::Model::Clean;
+            q.previewTable (0, 37);
+            const bool unchanged = s.instruments[0].table.on == on;
+            std::vector<float> l ((size_t) tickLen * 6), r ((size_t) tickLen * 6);
+            q.render (l.data(), r.data(), tickLen * 6);
+            CHECK (unchanged);
+            return l;
+        };
+        CHECK (preview (false) == preview (true));
     }
 }
 

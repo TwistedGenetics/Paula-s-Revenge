@@ -414,7 +414,9 @@ private:
     void doTick();
     void processRow();
     void processCell (int ch, const Cell& cell);
-    void triggerNote (Voice& v, const Cell& cell, int ch);
+    // ownTable: the note plays its own instrument's TABLE whether the table is switched on or not (the TABLE page's
+    // preview) - in place of switching the song's table on and back around the call (PR-AUD-001: the player never writes the song)
+    void triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable = false);
     void triggerNoteInner (Voice& v, const Cell& cell, int ch);
     // (v0.99) TABLE
     int  tableSource (const Voice& v, const Cell& cell) const;   // whose table a note plays with (-1 none)
@@ -562,6 +564,9 @@ private:
     int quickPeak = 0, tailPeak = 0;
     std::atomic<int> pubStolen { 0 }, pubCut { 0 }, pubShortened { 0 }, pubGuards { 0 }, pubStops { 0 }, pubQuickPeak { 0 }, pubTailPeak { 0 };
     std::atomic<bool> resetStatsPending { false };
+    // (DSP-Lab R16 part 2, request 1) the audio thread publishes through these: they must never fall back to a lock
+    static_assert (std::atomic<int>::is_always_lock_free && std::atomic<bool>::is_always_lock_free,
+                   "the published study counters must be lock-free atomics (no lock on the audio thread)");
     void publishTailStats();
     bool stopReleaseApplies() const { return stopReleaseMs > 0.0 && (options.model == PaulaOptions::Model::Clean || stopReleaseHeritage); }
     void releaseSounding (int count);     // (STOP study) the first count track voices end over stopReleaseMs

@@ -675,15 +675,23 @@ bool loadInstrumentFile (const juce::File& file, InstrumentFile& out, juce::Stri
     return readInstrument (mb.getData(), mb.getSize(), out, error);
 }
 
-void placeInstrument (Song& song, int index, InstrumentFile&& f)
+void prepareInstrument (InstrumentFile& f, int index)
 {
     if (index < 0 || index >= kMaxInstruments) return;
     moveOwnSampleSlot (f.instrument, 0, index);
-    song.instruments[(size_t) index] = std::move (f.instrument);
+}
+
+void placeInstrument (Song& song, int index, InstrumentFile& f)
+{
+    // (NEW-030) swaps, never assigns: the song's old instrument and slots go into `f` and are freed by the caller after the
+    // audio lock, so nothing is allocated or freed here (the song ends up exactly as an assignment would leave it)
+    if (index < 0 || index >= kMaxInstruments) return;
+    using std::swap;
+    swap (song.instruments[(size_t) index], f.instrument);
     if (index < kMixInstruments)
     {
-        for (int k = 0; k < kInserts; ++k) song.mixer.inst[index][k] = f.fx[k];
-        for (int k = 0; k < kInstMacros; ++k) song.mixer.instMacro[index][k] = f.macros[k];
+        for (int k = 0; k < kInserts; ++k) swap (song.mixer.inst[index][k], f.fx[k]);
+        for (int k = 0; k < kInstMacros; ++k) swap (song.mixer.instMacro[index][k], f.macros[k]);
     }
 }
 

@@ -461,6 +461,7 @@ if(PRV_BUILD_TESTS)
     add_test(NAME app.pb002 COMMAND prv_processor_test defect-pb-002)     # (PB-002: Delete in a side list never clears an instrument or a position)
     add_test(NAME app.pb004 COMMAND prv_processor_test defect-pb-004)     # (PB-004: UNDO / REDO never stop playback)
     add_test(NAME app.new022 COMMAND prv_processor_test defect-new-022)   # (NEW-022: undo brings a plug-in back as it was)
+    add_test(NAME app.new030 COMMAND prv_processor_test defect-new-030)   # (NEW-030: LOAD INSTRUMENT frees and allocates nothing inside the audio lock)
     add_test(NAME study.pb008sr COMMAND prv_processor_test pb008-song-replacement)   # (checkpoint 8, DSP-Lab R16 s5: PB008-SR-01..05, study path only)
     add_test(NAME study.new029 COMMAND prv_processor_test new029-limiter)          # (checkpoint 9, NEW-029: the limiter across a song load, retained / reset study / cold)
     # (Beta 2, PR-AUD-001 / PR-AUD-018) measurements, not pass / fail: the audio lock's longest holds on this machine (incl. the
@@ -479,8 +480,9 @@ if(PRV_BUILD_TESTS)
     # section E loads plus 2 / 3 ms releases and STOP. Measurements only; in the existing "profile" run, no build of its own.
     add_test(NAME profile.matrix COMMAND prv_active_tail_study matrix 3)
     set_tests_properties(profile.matrix PROPERTIES LABELS "profile" TIMEOUT 1800)
-    set_tests_properties(app.new022 app.pb004 app.pb002 PROPERTIES LABELS "engine;quick" TIMEOUT 120)
+    set_tests_properties(app.new022 app.new030 app.pb004 app.pb002 PROPERTIES LABELS "engine;quick" TIMEOUT 120)
     set_tests_properties(study.pb008sr PROPERTIES LABELS "engine" TIMEOUT 300)
+    set_tests_properties(study.new029 PROPERTIES LABELS "profile" TIMEOUT 300)   # (checkpoint 10: it had no label, so neither CI run ran it; Test Build 3 runs it natively in the profile run)
     set_tests_properties(app.processor PROPERTIES LABELS "engine;quick" TIMEOUT 300)
 
     # (Engineering integration, Dec 2026) the built-in instruments' integration checks: CRAFTY and CHOPPAGE as Paula runs

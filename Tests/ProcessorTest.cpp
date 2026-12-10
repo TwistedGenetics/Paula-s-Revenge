@@ -921,6 +921,102 @@ static int new029Limiter()
         bool finite = true; float peak = 0; for (auto v : a) { finite = finite && std::isfinite (v); peak = std::max (peak, std::abs (v)); }
         expect (finite && peak <= 1.0f && a == b, "five loads 5 ms apart, study on: finite, peak " + juce::String (peak, 3) + " (within full scale), the same twice");
     }
+    // ---- (checkpoint 10, owner-approved further validation; still test-only: nothing in the app switches the study on)
+    std::printf ("  further validation (checkpoint 10):\n");
+    auto biggest = [] (const std::vector<float>& x, const std::vector<float>& y)
+    {
+        double m = 0; for (size_t i = 0; i < std::min (x.size(), y.size()); ++i) m = std::max (m, (double) std::abs (x[i] - y[i])); return m;
+    };
+    // what an offline render starts from: a fresh processor that has only ever had B, loaded and played the same way
+    // (tails: with the PB-008 take-over study on, as the load it is compared with)
+    auto freshB = [&] (bool tails)
+    {
+        auto fresh = std::make_unique<PaulaProcessor>();
+        fresh->prepareToPlay (48000, 256);
+        fresh->withLock ([&]
+        {
+            auto& o = fresh->player.options;
+            o.model = prv::PaulaOptions::Model::Clean; o.zeroOrderHold = false; o.eightBit = false; o.crunch8ch = false; o.stereoSep = 0.0f;
+            if (tails) { fresh->player.setTailStudy (2.0, true); fresh->player.setTailStudyOptions (true, true); }
+        });
+        fresh->replaceSong (songB()); run (*fresh, 480);
+        fresh->withLock ([&] { fresh->player.playSong(); });
+        std::vector<float> out; run (*fresh, 24000, &out);
+        return out;
+    };
+    {
+        const auto out = freshB (false);
+        const double d = biggest (reset.out, out), dr = biggest (retained.out, out);
+        std::printf ("  reset study against a fresh processor (an offline render's start): largest sample difference %.6g; retained %.4f\n", d, dr);
+        expect (d < 0.001, "reset study: B's live start after a load matches a processor that never played A (within -60 dB sample for sample)");
+    }
+    {
+        // the same load in blocks of 512 rather than 48: the reset happens at the load, not at a block boundary
+        Result r512; auto p = make (true);
+        run (*p, 24000, nullptr, 512);
+        p->replaceSong (songB());
+        r512.gap = run (*p, 480, nullptr, 512);
+        p->withLock ([&] { p->player.playSong(); });
+        run (*p, 24000, &r512.out, 512);
+        const double d = biggest (reset.out, r512.out);
+        std::printf ("  reset study, blocks of 512 against 48: largest sample difference %.6g\n", d);
+        expect (r512.gap == 0.0f && d < 1.0e-6, "reset study: the same at blocks of 512 as at 48, and silent between load and PLAY");
+    }
+    {
+        // a load while A plays with the PB-008 take-over study on (2 ms, skipUnsounded, stopAtOnset): A's tails go at the load
+        // (SR-01) whether or not the limiter is reset; with the reset, B starts as with the take-over study off
+        auto withTails = [&] (bool resetStudy)
+        {
+            Result r; auto p = make (resetStudy);
+            p->withLock ([&] { p->player.setTailStudy (2.0, true); p->player.setTailStudyOptions (true, true); });
+            run (*p, 24000);
+            p->replaceSong (songB());
+            const int tailsAfter = p->player.tailsActive();
+            r.gainAtLoad = p->player.limiterGain();
+            r.gap = run (*p, 480);
+            p->withLock ([&] { p->player.playSong(); });
+            run (*p, 24000, &r.out);
+            return std::make_pair (r, tailsAfter);
+        };
+        const auto [tr, tailsR] = withTails (false);
+        const auto [tz, tailsZ] = withTails (true);
+        bool finite = true; for (auto v : tz.out) finite = finite && std::isfinite (v);
+        // (the reference has the take-over study on too: B's own kicks retrigger through 2 ms tails, so B with the study off
+        //  is a different render - checkpoint 10's first run compared with that one and failed for that reason alone)
+        const auto ref = freshB (true);
+        const double d = biggest (tz.out, ref), dr = biggest (tr.out, ref);
+        std::printf ("  with the take-over study on: tails sounding after the load %d (retained) / %d (reset); limiter at the load %.3f / %.6f;"
+                     " against a fresh processor with the same study: reset %.6g, retained %.4f\n", tailsR, tailsZ, (double) tr.gainAtLoad, (double) tz.gainAtLoad, d, dr);
+        expect (tailsR == 0 && tailsZ == 0 && tr.gap == 0.0f && tz.gap == 0.0f, "a load cuts A's tails, retained or reset, and is silent until PLAY (SR-01)");
+        expect (finite && tz.gainAtLoad == 1.0f && d < 1.0e-6, "reset study with the take-over study on: B starts as on a processor that never played A, sample for sample (nothing of A carries over)");
+    }
+    {
+        // undo and redo of a whole-song step (exchangeSong both ways): the same project, never a reset
+        auto p = make (true); run (*p, 24000);
+        const float before = p->player.limiterGain();
+        prv::Song other = songA(); p->exchangeSong (other); const float afterUndo = p->player.limiterGain();
+        p->exchangeSong (other); const float afterRedo = p->player.limiterGain();
+        expect (afterUndo == before && afterRedo == before, "whole-song undo then redo keep the limiter as it was, study on (" + juce::String (afterRedo, 3) + ")");
+    }
+    {
+        // the master settings: B with its master raised 12 dB drives the limiter itself. The reset touches only the gain and
+        // hold, so B behaves as from a cold load - its own limiting, at its own master level, is unchanged
+        auto loudB = [&] { auto s = songB(); s.mixer.master.volumeDb = 12.0f; return s; };
+        auto go = [&] (bool resetStudy, bool cold)
+        {
+            std::vector<float> out; auto p = make (resetStudy); run (*p, 24000);
+            if (cold) { p->withLock ([&] { p->player.stop(); }); run (*p, 96000); }
+            p->replaceSong (loudB()); run (*p, 480);
+            p->withLock ([&] { p->player.playSong(); });
+            run (*p, 24000, &out);
+            return std::make_pair (out, p->player.limiterGain());
+        };
+        const auto [zOut, zGain] = go (true, false);
+        const auto [cOut, cGain] = go (false, true);
+        const double d = biggest (zOut, cOut);
+        std::printf ("  B at +12 dB master: limiter gain after 500 ms reset %.3f, cold %.3f; largest sample difference %.6g\n", (double) zGain, (double) cGain, d);
+        expect (zGain < 0.99f && d < 0.001, "with B's master at +12 dB, B limits itself exactly as from a cold load (the reset leaves the master settings alone)");
+    }
     std::printf ("new029-limiter: %s\n", failed == 0 ? "all pass" : "FAILURES");
     return failed == 0 ? 0 : 1;
 }
@@ -1072,9 +1168,75 @@ static int defectPb002()
     return bad == 0 ? 0 : 1;
 }
 
+// `prv_processor_test defect-new-030` (NEW-030; DSP-Lab R16 part 2, request 3): LOAD INSTRUMENT's step inside the audio lock
+// (InstrumentPanel::loadInstrument, statement for statement) allocates and frees nothing - the slot's old instrument (its
+// sample data, its inserts' plug-in state, its macros) comes back to the caller and is freed after the lock - and the song
+// ends up byte for byte as the old assignment left it. The assignment is measured too, so the counter is shown to see the
+// defect. Exit 1 while the defect is there.
+static int defectNew030()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    const int r = 3;
+    // the slot's occupant: 10 s stereo at 48 kHz, an insert with plug-in state, a named macro route (all on the heap)
+    proc->withLock ([&]
+    {
+        auto& in = proc->song.instruments[(size_t) r];
+        in.name = "THE OLD INSTRUMENT, NAMED LONG ENOUGH FOR THE HEAP"; in.volume = 64;
+        in.data.assign (480000, (int16_t) 1000); in.dataR.assign (480000, (int16_t) -1000); in.slices = { 0, 120000, 240000 };
+        auto& fx = proc->song.mixer.inst[r][0]; fx.type = prv::FxType::Delay; fx.pluginName = "AN OLD INSERT WITH A LONG NAME"; fx.pluginState.assign (4096, 7);
+        proc->song.mixer.instMacro[r][0].value = 0.25f; proc->song.mixer.instMacro[r][0].route[0].name = "AN OLD MACRO ROUTE, LONG NAMED";
+    });
+    // what loadInstrumentFile hands over: a different instrument with its own insert and macro
+    prv::InstrumentFile loaded;
+    loaded.instrument.name = "THE LOADED INSTRUMENT, ALSO NAMED LONG"; loaded.instrument.volume = 50;
+    loaded.instrument.data.assign (24000, (int16_t) 2000);
+    loaded.fx[1].type = prv::FxType::Reverb; loaded.fx[1].pluginState.assign (100, 3);
+    loaded.macros[2].value = 0.75f; loaded.macros[2].route[1].name = "THE LOADED MACRO ROUTE, LONG NAMED";
+
+    // the reference: the old placement (prepare + assignment), on a copy, with its frees counted
+    prv::Song reference = proc->song;
+    long refFrees = 0;
+    {
+        auto f = loaded;
+        prv::prepareInstrument (f, r);
+        frees = 0; tracking = true;
+        reference.instruments[(size_t) r] = std::move (f.instrument);
+        for (int k = 0; k < prv::kInserts; ++k) reference.mixer.inst[r][k] = f.fx[k];
+        for (int k = 0; k < prv::kInstMacros; ++k) reference.mixer.instMacro[r][k] = f.macros[k];
+        tracking = false; refFrees = frees.load();
+    }
+
+    // the corrected path, exactly as InstrumentPanel::loadInstrument runs it
+    auto inf = loaded;
+    prv::prepareInstrument (inf, r);
+    long inAllocs = 0, inFrees = 0;
+    proc->withLock ([&]
+    {
+        proc->player.jamAllOff();
+        allocations = 0; frees = 0; tracking = true;
+        prv::placeInstrument (proc->song, r, inf);
+        tracking = false; inAllocs = allocations.load(); inFrees = frees.load();
+    });
+    const bool oldBack = inf.instrument.data.size() == 480000 && inf.instrument.dataR.size() == 480000
+                      && inf.fx[0].pluginState.size() == 4096 && inf.macros[0].route[0].name == "AN OLD MACRO ROUTE, LONG NAMED";
+    inf = prv::InstrumentFile {};   // (freed here, after the lock)
+
+    const auto a = prv::writeInstrument (proc->song, r), b = prv::writeInstrument (reference, r);
+    const bool same = a == b && prv::writeSong (proc->song) == prv::writeSong (reference);
+    std::printf ("the old assignment (reference): %ld frees while it ran (what the lock used to hold through)\n", refFrees);
+    std::printf ("inside the lock now: %ld allocations, %ld frees; the old instrument came back to the caller: %s; "
+                 "the song is byte for byte the reference: %s\n", inAllocs, inFrees, oldBack ? "yes" : "NO", same ? "yes" : "NO");
+    const bool ok = refFrees > 0 && inAllocs == 0 && inFrees == 0 && oldBack && same;
+    std::printf (ok ? "NEW-030: not reproduced (corrected)\n" : "NEW-030: REPRODUCED\n");
+    return ok ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
+    if (argc > 1 && std::string (argv[1]) == "defect-new-030") return defectNew030();
     if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();
     if (argc > 1 && std::string (argv[1]) == "pb008-song-replacement") return pb008SongReplacement();
     if (argc > 1 && std::string (argv[1]) == "new029-limiter") return new029Limiter();

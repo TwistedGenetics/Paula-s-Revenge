@@ -1989,11 +1989,13 @@ bool InstrumentPanel::loadInstrument (int r, const juce::File& f)
     juce::String err;
     if (! loadInstrumentFile (f, inf, err)) { status ("COULDN'T LOAD " + f.getFileNameWithoutExtension().toUpperCase() + ": " + err); return false; }
     proc.history.instrument (r, "LOAD INSTRUMENT " + f.getFileNameWithoutExtension().toUpperCase());
+    prepareInstrument (inf, r);
     proc.withLock ([&]
     {
         proc.player.jamAllOff();
-        placeInstrument (proc.song, r, std::move (inf));
+        placeInstrument (proc.song, r, inf);   // (NEW-030: a swap; the old instrument is freed with `inf`, after the lock)
     });
+    inf = InstrumentFile {};
     proc.updateMixerEffects();   // (a VST / AU instrument: its plug-in loads)
     proc.editorState.instrument = r;
     changed();
