@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **29**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **30**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 78 |
+| CONFIRMED | 79 |
 | CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
@@ -18,7 +18,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **29**.
 | FIXED | 66 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 80 |
+| OPEN | 81 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -176,6 +176,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-027](#new-027) | Reverse playback outside the band-limited-step path reads the nearest frame (no interpolation), while forward playback there interpolates (CLEAN linear included) | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-028](#new-028) | STOP cuts every sounding sequencer voice dead at once (a hard cut, a possible click); running release tails carry on | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-029](#new-029) | The output stage's safety limiter keeps its gain reduction across a song load or exchange: a new song played within about 150 ms of replacing a loud one starts quieter | L | CONFIRMED-MEASURE | G2 | OPEN |
+| [NEW-030](#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | G2 | OPEN |
 
 ## PR-AUD-001
 
@@ -1446,3 +1447,11 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp outputStage (limGain / limHold, "instant down, back up over ~150 ms"); PluginProcessor replaceSong / exchangeSong (stop, keys off, setSong: the limiter is not reset)`
 - **Evidence:** Checkpoint 8, Tests/ProcessorTest.cpp pb008-song-replacement SR-03 through the processor: song A (four looped subs at full level, over the limiter's 0.9 knee) playing, replaceSong, the new song played 10 ms later, against the same load made 2 s after a stop. First difference at the new song's first sample, largest 0.18 with every study off (0.16 with the 400 ms tail study): not a tail. With song A at volume 8 (the limiter never acts) both renders are bit-identical, with and without the tail study. The same holds for exchangeSong by code reading (the same stop / setSong sequence).
 - **Plan:** For review only; nothing changed. Whether a load or exchange should reset the limiter's recovery is a product decision (it changes the first ~150 ms of a song started immediately after a loud one; the limiter is not one of the protected heritage engines, but no production DSP change is made without review and the owner's approval). The test keeps song A below the limiter so that SR-03 isolates the tails.
+
+## NEW-030
+
+**LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/SongFile.cpp placeInstrument (song.instruments[index] = std::move (f.instrument); the mixer slots assigned) called inside proc.withLock at Source/ui/Panels.cpp InstrumentPanel::loadInstrument`
+- **Evidence:** Checkpoint 9, by reading: placeInstrument move-assigns the loaded instrument over the old one inside the caller's withLock, so the old instrument's sample vectors (and its inserts' plug-in state) are freed while the audio thread may be waiting for the lock. The other load paths swap and free outside the lock (PR-AUD-001 rank 1, Beta 2). Size of the hold: proportional to the old sample's memory (not measured yet).
+- **Plan:** Proposed, not applied (for review): swap the instrument and its slots into the caller's InstrumentFile, so they are freed when it goes out of scope after the lock (the song's result is identical); a ProcessorTest case through the lock profile. PR-AUD-001's area: no change without review.

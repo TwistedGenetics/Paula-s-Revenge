@@ -237,3 +237,56 @@ checkpoint 8 report).
 
 Recommendation for review: the design meets the ten points in the model; the next decisions are the reviewer's and the
 owner's (s5's questions, and whether stage 2 may start). Nothing here is a reason to begin the production migration.
+
+## 8. Checkpoint 9: stage 1's per-category count, the `previewTable` alternative (Checkpoint 8 review s16)
+
+Stage 0 is **not** fully accepted (review s16: the one-block adoption target was missed under contention); its native
+validation rides Test Build 3. Nothing here migrates production code.
+
+### 8.1 Stage 1: the 297 `withLock` sites by category
+
+`tools/lock_categories.py` (new, read-only) puts every `withLock` body in Source/ in the categories the versions are built
+from, by the data it names. The working sheet, one row per site:
+`evidence/beta3_1_cp9_2026-12-10/pr_aud_001_stage1_withlock_categories.md`.
+
+| Category | Sites (primary) | Sites naming it | What a version needs |
+|---|---|---|---|
+| Pattern (blocks, cells, lines) | 56 | 57 | a new block part per edit; undo holds the old block |
+| Instrument (settings, tables, built-in synth state) | 56 | 76 | a new instrument part; the largest group with sample data |
+| Mixer (strips, inserts, sends, EQ, track pan, the vintage stage) | 40 | 48 | a new mixer part; EQ edits are frequent and small (drags merge) |
+| Structure (sequence, sections, tempo, chords, phrases, CV settings) | 29 | 40 | a new song-level part |
+| Sample (sample data, loops, slices, stretch) | 25 | 25 | shared sample buffers: only the changed instrument's buffer is new |
+| Automation (lanes, points, curves) | 8 | 11 | a new lane part |
+| Player only (notes, play / stop, queueing; no song data) | 79 | 103 | not a song edit: a command to the audio thread (a queue), not a version |
+| Devices (MIDI / CV out, hosted plug-ins) | 3 | 10 | not a song edit: stays a message-thread call, outside any version |
+| Read-only (a save, an export, a copy taken under the lock) | 1 | 2 | reads the current version: no lock needed under versions |
+| Whole-song replacement | 0 | 0 | not a `withLock` site: `replaceSong` / `exchangeSong`'s ScopedLock swap (PluginProcessor.cpp:277, :303) |
+
+How it was checked: a random 20 of the 297 read by hand, 20 placed correctly. It is mechanical (names, not proven
+writes), so a site naming several kinds of data counts once, under the first category in the table's order. Findings for
+the design:
+
+- **Player-only sites are the largest group (79).** They don't change the song, so they don't need versions. They need
+  a bounded command queue from the message thread to the audio thread, as MIDI input already has (`midiFifo`). That is
+  an addition to stage 2's scope, for review. It is not a change to the design's ten points.
+- **62 sites name more than one category.** The commonest pairs are an instrument with its sample data (17), an
+  instrument with the player told to stop its notes (9), and an instrument with its MIDI / CV device (6). One user action must still publish one version (s7.3, "deterministic transactions"), so
+  such a site builds its parts together and publishes once.
+- **No site writes song data from the audio thread** (confirmed again: every site is a message-thread lambda).
+
+### 8.2 `Player::previewTable`: the alternative, prepared (not applied)
+
+Today the TABLE page's preview switches the instrument's `table.on` on, triggers the note and switches it back (the two
+`const_cast<Instrument&>` lines, message thread, under the lock). Under versions that would write into an immutable
+published song. The alternative gives the note itself the information: `triggerNote` gains `bool ownTable = false`, and the
+preview passes `true`. The note then plays its own instrument's table whenever the table has rows, whether the switch is on or
+not, which is exactly what the switched-on `tableSource` returned for the preview's plain cell. The song is never written. Every other caller
+passes nothing and is unchanged.
+
+`proposals/PR_AUD_001_previewTable.patch` (Player.h, Player.cpp, and a test in EngineTest.cpp: the preview renders
+identically with the table switched on or off, and the switch is untouched). At checkpoint 9 it was applied to the working
+copy, built and tested, then taken out again:
+- the engine suite passes, including the new check;
+- the 152 heritage renders are unchanged (0 changed, largest difference 0).
+
+**Not applied to the branch:** it goes to the reviewer first, and lands before stage 2.

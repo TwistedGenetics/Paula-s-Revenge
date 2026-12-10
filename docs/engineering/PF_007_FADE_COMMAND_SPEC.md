@@ -345,3 +345,37 @@ author's intent, but Twisted Tracker never played them. If the answer is no, the
   at the fade's end, with no step.
 - Creative fades stay separate from the automatic anti-click protection (8.1). They share only the tail mechanism.
 - The 152 heritage renders stay unchanged.
+
+## 10. Unknown-command encoding: the arpeggio risk (Checkpoint 8 review s18; checkpoint 9, 10 December 2026; for review)
+
+**The risk (confirmed at checkpoint 7):** command 0 is arpeggio. Two of the product's three cell loaders turn a command they
+don't know into 0 but **keep its parameter**: `SongFile.cpp`, the block cells at about lines 803–804 and the second reader at
+1344–1345. A cell holding a command its loader doesn't know would therefore play as an arpeggio with that parameter. The third
+loader, the TABLE rows at about line 1409, clears both.
+
+**What already limits it:** a song file newer than the build refuses to open ("This song was saved by a newer version",
+`SongFile.cpp` line 781). A Beta 1–3.1 build therefore never reads a v40 file. As long as every new command is written only in
+the gated format (s9.3: v40, after the pre-save warning and the backup), an older build cannot misread one. The risk is left
+for:
+- a damaged or hand-edited file at a known version;
+- any later format that adds a command without moving the version;
+- data reaching the cell readers by another route (the instrument file `.prvi`'s TABLE, phrases, the clipboard, MOD import).
+
+**Specified (to be implemented with PF-007 and its format increment, not before; no production change now):**
+1. Every cell reader clears the parameter together with an unknown command (`cmd = 0, param = 0`; the same for `cmd2 /
+   param2`), as the TABLE reader already does. An unknown command becomes "no command", never an arpeggio. This applies to the
+   block cells, the second cell reader, the TABLE rows, phrases and anything else built on them. It is one helper used by all
+   of them, so the paths can't drift apart again.
+2. A fade command never relies on a loader's fallback. Legacy `E3x` / `EFx` keep their own command numbers and are read
+   format-gated (s9.3). New fade commands exist only at v40 or later.
+3. **MOD import** maps only the commands it knows. An unmapped MOD effect is reported in the import warnings and stored as no
+   command, never as 0 with its parameter. **MOD export** reports a fade it cannot write (s8.6). A round trip keeps legacy
+   `E3x` / `EFx` byte-identical (fixtures PF007-C01..C03).
+4. **Tests that come with it:**
+   - a file at the current version with an out-of-range command in each cell reader loads as "no command" with parameter 0;
+   - the same through the `.prvi` TABLE and phrases;
+   - a v40 file in a pre-v40 build is refused (the existing version check, asserted);
+   - MOD import of an unmapped effect is reported and inert;
+   - the round trip in point 3.
+5. **Existing songs:** a song saved by the product never holds an out-of-range command, so this changes nothing in how any
+   existing song plays. The heritage renders and the engine suite confirm it when it is implemented.

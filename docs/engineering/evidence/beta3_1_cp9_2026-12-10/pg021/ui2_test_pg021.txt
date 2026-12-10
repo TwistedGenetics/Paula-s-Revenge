@@ -27,4 +27,4 @@ U. EQ AND FX IN THE WINDOW (PG-021): under POLAR an instrument's EQ / FX page an
   PASS  MUTATOR: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
   PASS  MUTATOR HERITAGE: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
   PASS  WORKBENCH: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
-ui2 rc=0
+(whole suite, a67d409, Linux headless: 822 / 822 PASSED)

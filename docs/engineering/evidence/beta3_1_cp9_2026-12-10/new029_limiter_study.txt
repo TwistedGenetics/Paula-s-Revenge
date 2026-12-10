@@ -1,0 +1,16 @@
+  limiter gain while A plays: 0.259 (-11.7 dB)
+  limiter gain at the load:   retained 0.259 (-11.7 dB), reset study 1.000000, cold 0.999785
+  B's first 150 ms: -20.31 dB RMS, 150-500 ms: -15.77 dB RMS (retained)
+  B's first 150 ms: -14.80 dB RMS, 150-500 ms: -14.79 dB RMS (reset)
+  B's first 150 ms: -14.81 dB RMS, 150-500 ms: -14.79 dB RMS (cold)
+  ok   song A drives the limiter (gain 0.259)
+  retained against cold: first 150 ms -5.50 dB, largest sample difference 0.1908
+  ok   NEW-029 reproduced: with the gain reduction kept, B's start differs from the same load made long after A stopped
+  reset against cold: largest sample difference 0.000055 (-85.2 dB) at 1.8 ms after PLAY; after 50 ms 0.000055; first 150 ms +0.002 dB
+  ok   reset study: B starts as from a cold load (within -60 dB sample for sample, level within 0.05 dB): it inherits A's gain reduction no longer
+  ok   between the load and PLAY both are exactly silent (peaks 0, 0): a reset at the load cannot make a step
+  largest sample-to-sample step in B's first 5 ms: retained 0.0012, reset 0.0047, cold 0.0047
+  ok   STOP / PLAY of the same song keeps the gain reduction with the study on or off (0.259, 0.259)
+  ok   a whole-song undo step (exchangeSong) keeps the limiter as it was, study on (0.259)
+  ok   five loads 5 ms apart, study on: finite, peak 0.900 (within full scale), the same twice
+new029-limiter: all pass
