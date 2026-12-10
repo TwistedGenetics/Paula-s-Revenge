@@ -67,7 +67,8 @@ being updated anyway: STATUS, CLAUDE.md, this report, the DSP-Lab note.
 | PG-018 / 019 Track headers, POLAR: PASS; mixer panning: PASS | PG-018, PG-019 | **Closed for POLAR only.** MUTATOR's built implementation is not accepted (IA-003 / IA-004) |
 | MUTATOR track headers: NOT TESTED | — | Deferred to the interface alignment programme (IA-008) |
 | Track banks and BIG VIEW: PASS | PG-013, PF-008, PB-003 | **Closed** on that result. Mapping the test to these three IDs is engineering's: **for the reviewer to confirm** |
-| "PB-002 Keyboard sample triggering: PASS" | PB-002 | **Stays open.** Asked at the start of this checkpoint, the owner said he tested playing samples from the keyboard, not PB-002's Delete-key targeting. Its native macOS test is on Test Build 3's checklist (s19) |
+| Keyboard sample triggering (listed in the review as "PB-002 Keyboard sample triggering: PASS") | — | **A separate successful owner test** (playing samples from the computer keyboard). No register item is closed by it; it is recorded in BETA_3_1_TEST_BUILD_2.md s8 |
+| PB-002 Delete-key targeting | PB-002 | **Not tested; stays open.** The owner confirmed (start of this checkpoint) that the PASS above was keyboard sample triggering. The native macOS Delete test is on Test Build 3's checklist (s19) |
 | General playback: PASS | — | Noted; no register item |
 
 Every closure records the owner's wording and ChatGPT's acceptance (review s3) as the independent verification. The
