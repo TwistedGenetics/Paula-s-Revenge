@@ -140,3 +140,35 @@ Measurements at each step:
 3. Whether undo steps should keep whole versions (simplest) or only the parts they change (less memory with many large
    samples).
 4. Where the prototype's scheme D should be measured before step 2, and on which machines.
+
+## 6. Staged migration specification and acceptance criteria (checkpoint 7 review s17; for independent review)
+
+Nothing here is approved, and nothing in `Source/` changes for it. The try-lock stays rejected. A stage starts only after the
+design (sections 2–5) and that stage are approved. Every stage ends with the **standing gates**: the 152 heritage renders
+bit-identical; the engine, processor, journey and GUI suites passing on macOS ARM64 and Windows x64; the lock profile and the
+aud018 study no worse than the stage before (same runner image, three runs, medians compared).
+
+**Rules that hold at every stage** (they make the review's concerns measurable):
+- **Reference counting.** Only the message thread changes a count or destroys a version, a block or a `SampleData`. The audio
+  thread holds `const` raw pointers to the version it adopted, never a `shared_ptr`. Debug builds count destructor calls per
+  thread: an audio-thread destruction fails the build's soak test.
+- **No hidden allocation on the audio thread.** The test builds' allocation hook (as in the edit-queue prototype) counts
+  `new` / `malloc` on the audio thread: 0 is the criterion, over every soak.
+- **No unbounded retry loops.** The audio thread's part is one atomic exchange (adopt) and one push into a ring that always has
+  room (hand-back): no compare-and-swap loop, no wait. The message thread may wait for room in the ring; the audio never does.
+- **No partial song state.** A version is published whole or not at all; a failed load or edit publishes nothing.
+
+| Stage | Scope | Acceptance criteria (each measured, natively where marked) |
+|---|---|---|
+| 0. Measure the design | The edit-queue prototype gains scheme D (versions); no product code | Prototype, macOS ARM64 and Windows x64: longest audio wait 0 ms (no lock); half-applied edits 0 of 10 000 bursts; reads after free 0 (AddressSanitizer); audio-thread allocations 0; an edit heard within one block (2.9 ms at 128 samples, 44.1 kHz) |
+| 1. Audit | Every audio-thread write to song data (recording, automation write, live edits) listed with file and line, each assigned a FIFO message; the 294 `withLock` sites counted per writer category | The list is complete (reviewed against a scan of `Player` and the mixer engine for non-const song access); no code change, so the standing gates hold trivially |
+| 2. Versions inside the lock | Version types, publication slot, 64-entry hand-back ring; the audio still reads inside today's lock | Output bit-identical in every suite; audio-thread allocations 0 and destructions 0 over a 10-minute playback soak with editing; steady-state memory overhead at most one version beyond today (RSS measured on the 2 GB reference project; delta reported) |
+| 3. Readers move | `Player`, the mixer engine and automation read the adopted version | As stage 2, plus: song replaced every 100 ms for 10 minutes while playing, under AddressSanitizer: 0 reads after free; ThreadSanitizer clean on adoption and hand-back; worst-case callback time (p99 and maximum, native, 48 kHz / 128 samples) within 5 % of stage 2 |
+| 4. Writers move, one category at a time | Pattern and block edits; instrument parameters; sample data; mixer; automation; structure (tracks, block length, sequence); song replacement | Per category: 10 000 randomized edits during playback, each rendered output equal to "all before" or "all after" (0 partial); undo then redo bit-identical to the edit; memory per typed note at most one block copy (24 KB) plus bookkeeping, and the undo history's memory reported; **project loading during playback**: no audio wait over 1 ms and no driver dropouts at 128 samples / 48 kHz on the native runners (NEW-026's paced study) |
+| 5. Lock leaves the audio path | The audio callback takes no lock | Lock audit (PR-QA-002): 0 audio-thread acquisitions; queue saturation: 10 000 versions published in 1 s while playing, audio never waits, ring occupancy logged, the message thread's hold-back counted; **shutdown**: audio stopped first, then every version freed, LeakSanitizer clean over 1 000 open / close cycles; worst-case processing latency (maximum callback time, native, 44.1 to 192 kHz, 32 to 512 samples) no worse than today; the owner's Mac with real-time priority: no dropouts in a 30-minute session with editing |
+
+**Regression compatibility.** Song files, undo behaviour as the user sees it, and the sound of every song are unchanged at every
+stage; the file format does not change for this work.
+
+**Order with other work.** NEW-026's diagnostics stay in the builds until the stage 4 song-replacement criteria are met
+natively; PF-007 and PF-023 do not depend on this work and are not held by it.
