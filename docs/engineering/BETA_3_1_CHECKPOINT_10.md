@@ -17,7 +17,7 @@ validation of NEW-030 and of the table-preview correction; no experimental DSP i
 | 3 | DSP-Lab R16 part 2, properties (a)–(d) | **In the study tool** (section P); all hold on Linux; in the native profile run |
 | 4 | R16 part 2, request 1 (`static_assert`) | **In** `Player.h`; changes no sample |
 | 5 | NEW-029 further validation | **Five more checks**, all pass (test-only); `study.new029` now runs natively |
-| 6 | Local regressions | ctest 20 / 20 (every non-profile test), heritage 152 / 152 unchanged; ui2_test: s5 |
+| 6 | Local regressions | ctest 20 / 20 (every non-profile test), heritage 152 / 152 unchanged, ui2_test 822 / 822 |
 | 7 | Pre-build conditions | All met except **the independent review of checkpoint 9** (s5) |
 
 ## 1. NEW-030 (DSP-Lab R16 part 2, request 3)
@@ -120,13 +120,13 @@ the reviewer's and the owner's (CHECKPOINT_9 s21.2).
 | **The independent review of checkpoint 9** | **Not in the repository** (`docs/tasks/` ends at the CP8 review); asked of the owner |
 | Scope approved | Owner, 10 Dec (TASK.md) |
 | Running or queued jobs checked | None (the only recent run was main's scheduled "Instrument updates") |
-| Local regressions | ctest 20 / 20; ui2_test: see the line below |
+| Local regressions | ctest 20 / 20; ui2_test 822 / 822 |
 | 152 heritage renders | 152 cases, 0 changed, largest difference 0 |
 | Studies off in the app | No application source calls a study setter (`setTailStudy`, `setEndGuardStudy`, `setStopReleaseStudy`, `setLimiterResetStudy`, `setAuditionReleaseStudy`, `setRehitStudy`) |
 | Test Builds 1 and 2 kept | Their runs and artifacts stay (until 9 and 10 March 2027) |
 | Approved patches only | The table preview and NEW-030 approved; ASIO excluded |
 
-ui2_test: _filled in when the local GUI build finishes_.
+ui2_test (both modern skins, Linux, at `b93777f`): **822 / 822 passed**.
 
 ## 6. Incremental owner checklist, Test Build 3 (POLAR only)
 
