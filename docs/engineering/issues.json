@@ -13,7 +13,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-4 (S950/S1000 receive, in-place instrument replacement) proposed, not changed. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks)."
+   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-4 (S950/S1000 receive, in-place instrument replacement) proposed, not changed. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). Checkpoint 8 review s16: stage 0 encouraging but not fully accepted (one-block adoption missed under contention); stage 1 per-category audit of the withLock sites and the Player::previewTable const_cast before stage 2; no migration without review and owner approval; try-lock stays rejected."
   },
   {
    "id": "PR-AUD-002",
@@ -2057,7 +2057,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "Found in the Beta 3.1 native results (checkpoint 5, 10 Dec 2026). Not seen on macOS or Linux. Owner testing on Windows: watch for a pause or a click when opening a song while another plays."
+   "class_note": "Found in the Beta 3.1 native results (checkpoint 5, 10 Dec 2026). Not seen on macOS or Linux. Owner testing on Windows: watch for a pause or a click when opening a song while another plays. Checkpoint 8 review s17: stays open; deterministic functional tests kept separate from environment-sensitive measurements; thresholds not weakened, failing evidence kept; no separate build."
   },
   {
    "id": "NEW-027",
@@ -2085,7 +2085,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "INVESTIGATE",
-   "class_note": "Checkpoint 7 review s14: a short outgoing release on STOP, investigated separately from production (DSP-Lab round 15 study candidate, off by default)."
+   "class_note": "Checkpoint 7 review s14: a short outgoing release on STOP, investigated separately from production (DSP-Lab round 15 study candidate, off by default). Checkpoint 8 review s11: the study's shortening of longer fades at STOP provisionally supported for further validation; experimental; no production STOP release before listening and approval."
   },
   {
    "id": "NEW-029",
@@ -2099,7 +2099,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "INVESTIGATE",
-   "class_note": "Checkpoint 8 (PB008-SR-03): the safety limiter's gain reduction carries over a song load; recorded for review, no change."
+   "class_note": "Checkpoint 8 (PB008-SR-03): the safety limiter's gain reduction carries over a song load. Checkpoint 8 review s15: open; retained vs reset limiter state compared (song ownership of the envelope, STOP / PLAY vs replacement, rapid loads, loading during playback, undo, offline determinism, discontinuities, master settings). Preferred direction: unrelated songs do not inherit gain reduction, if a reset adds no audible or reliability problem. No production change before review and approval; thresholds and heritage untouched."
   }
  ]
 }
