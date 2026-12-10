@@ -188,6 +188,17 @@ int main (int argc, char** argv)
             ed->setMasterPercent (140); pump (50); shot (*ed, "p10_master_140.png");
             ed->setMasterPercent (100);
             const bool was = ed->autosaveOn(); ed->setAutosaveOn (false); pump (50); shot (*ed, "p11_autosave_off.png"); ed->setAutosaveOn (was);
+            // (PG-019) track names in the header: short, long (16 letters, the most a name takes), none (TRACK n), one muted;
+            // the normal view and BIG VIEW
+            proc->withLock ([&]
+            {
+                const char* names[] = { "AMEN", "LONG BASS RESAMP", "", "PAD WIDE STRINGS", "HATS", "", "VOX CHOP", "FX RISER" };
+                for (int t = 0; t < 8; ++t) proc->song.trackNames[(size_t) t] = names[t];
+            });
+            proc->player.mute[4] = true;
+            state (8, false, true, 0, false); shot (*ed, "p12_track_names.png");
+            state (8, true, true, 0, false);  shot (*ed, "p13_track_names_bigview.png");
+            proc->player.mute[4] = false;
         }
         return 0;
     }

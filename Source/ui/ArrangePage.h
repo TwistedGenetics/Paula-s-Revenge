@@ -66,7 +66,7 @@ private:
     int cursorPos() const { return proc.editorState.seqPos; }
     int dragFrom = -1, dropAt = -1;
     bool dragging = false;
-    WheelSteps wheel;
+    ScrollSteps wheel;
     EdgeScroller edgeScroll;
     float lastDragY = 0;
 

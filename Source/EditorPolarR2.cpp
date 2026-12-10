@@ -274,7 +274,7 @@ void PaulaEditor::showAppMenu (juce::Component* drawInside)
 namespace
 {
     struct Item { prv::ui::PixButton* key; float width; int priority; };
-    // alwaysMore: MORE is part of the row whether or not anything went into it (the bottom row: GROOVE, RADIO, LIVE live there)
+    // alwaysMore: MORE is part of the row whether or not anything went into it (the bottom row: GROOVE and LIVE live there)
     void placeKeys (const std::vector<Item>& items, juce::Rectangle<float> area, float scale, float gap, float moreW,
                     prv::ui::PixButton& more, std::vector<prv::ui::PixButton*>& overflow, bool alwaysMore)
     {
@@ -389,16 +389,17 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         audioBtn.setVisible (true);
         std::vector<Item> items = { { &audioBtn, 178, 100 }, { &steppedBtn, 104, 96 }, { &eightBitBtn, 74, 96 }, { &crunchBtn, 100, 96 }, { &ledBtn, 58, 96 },
                                     { &followBtn, 92, 95 }, { &viewBtn, 98, 80 }, { &panelsBtn, 90, 70 }, { &skinBtn, 84, 90 }, { &specBtn, 108, 85 }, { &fx2Btn, 56, 60 },
-                                    { &autoBtn, 130, 75 }, { &recAutoBtn, 102, 50 } };
+                                    { &autoBtn, 130, 75 }, { &recAutoBtn, 102, 50 },
+                                    { &radioBtn, 80, 100 } };   // (PG-016) RADIO: a permanent key again, never put into MORE
         float keys = 78;   // MORE
         for (auto& it : items) keys += it.width;
-        // the approved fourteen at the approved proportions; a narrower window narrows them all a little before any goes into MORE
+        // the approved keys at the approved proportions; a narrower window narrows them all a little before any goes into MORE
         // (the gaps between them do not shrink, so they are taken off the row first)
         const float k = juce::jlimit (0.86f, 1.12f, (row.getWidth() / scale - 6.0f * (float) items.size() - 2.0f) / keys);
         for (auto& it : items) it.width *= k;
-        for (auto* b : { &grooveBtn, &radioBtn, &liveBtn }) b->setVisible (false);
+        for (auto* b : { &grooveBtn, &liveBtn }) b->setVisible (false);
         placeKeys (items, row, scale, S (6), 78 * k, viewMoreBtn, viewOverflow, true);
-        for (auto* b : { &grooveBtn, &radioBtn, &liveBtn }) viewOverflow.push_back (b);   // (as in UI-2 at this width: in MORE)
+        for (auto* b : { &grooveBtn, &liveBtn }) viewOverflow.push_back (b);   // (as in UI-2 at this width: in MORE)
     }
     for (auto* c : std::initializer_list<juce::Component*> { &posLabel, &ledLabel, &volBox }) c->setVisible (false);
     setModernKeysBuffered (true);

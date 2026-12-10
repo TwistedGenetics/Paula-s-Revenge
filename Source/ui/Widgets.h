@@ -329,6 +329,7 @@ private:
 
 // Turns mouse-wheel / trackpad scrolling into whole steps at a calm rate:
 // one step per wheel notch, and a gentle trackpad swipe moves a few steps.
+// (the value controls - NumberBox, PixSlider - use this; scrolling views use ScrollSteps below)
 struct WheelSteps
 {
     float accum = 0;
@@ -347,6 +348,53 @@ struct WheelSteps
         accum -= (float) steps;
         return steps;
     }
+};
+
+// (PG-017, Beta 3.1) Scrolling a view (the ARRANGER, the BLOCK's lines, the SEQUENCE and other lists) in whole steps,
+// controlled on every device:
+// - a mouse wheel: one step per notch. macOS's wheel acceleration is ignored. Windows and Linux count a notch by its size,
+//   so the small events of precision touchpads and high-resolution wheels add up to a notch (each used to be a whole one).
+// - a trackpad or Magic Mouse: steps in proportion to the distance the fingers move.
+// - the momentum after the fingers lift (inertial events) moves nothing: the view stops when the fingers stop.
+// - a gesture keeps the axis it started on, so a slightly diagonal swipe does not wander onto the other axis.
+// - no single event moves more than maxPerEvent steps.
+struct ScrollSteps
+{
+    float accum = 0;
+    float stepsPerUnit = 10.0f;   // trackpad: steps per unit of scroll (JUCE: a unit is 512 points of a Mac trackpad)
+    int maxPerEvent = 3;
+    int operator() (const juce::MouseWheelDetails& w) { return step (w, juce::Time::getMillisecondCounter()); }
+    int step (const juce::MouseWheelDetails& w, juce::uint32 nowMs)   // (tests give the time)
+    {
+        if (w.isInertial) return 0;
+        const float ax = std::abs (w.deltaX), ay = std::abs (w.deltaY);
+        if (ax == 0.0f && ay == 0.0f) return 0;
+        if (nowMs - lastMs > 200 || axis == 0) { axis = ay >= ax ? 1 : 2; accum = 0; }   // (a new gesture: a pause of 0.2 s)
+        lastMs = nowMs;
+        const float d = axis == 1 ? w.deltaY : w.deltaX;
+        if (d == 0.0f) return 0;   // (only the other axis moved)
+        float units;
+        if (! w.isSmooth)
+        {
+           #if JUCE_MAC
+            units = 1.0f;                               // a notch, however fast the wheel turned
+           #elif JUCE_WINDOWS
+            units = std::abs (d) / (60.0f / 256.0f);    // a notch (WHEEL_DELTA, 120) reaches JUCE as 0.5 * 120 / 256
+           #else
+            units = std::abs (d) / (50.0f / 256.0f);    // X11: a notch is 50 / 256
+           #endif
+        }
+        else units = std::abs (d) * stepsPerUnit;
+        const float dir = d > 0 ? -1.0f : 1.0f;
+        if (accum * dir < 0) accum = 0;   // (turned back: start again from here)
+        accum += dir * units;
+        const int steps = juce::jlimit (-maxPerEvent, maxPerEvent, (int) (accum + dir * 0.001f));   // (0.999 of a notch is a notch)
+        accum = (std::abs ((float) steps) >= (float) maxPerEvent) ? 0.0f : accum - (float) steps;
+        return steps;
+    }
+private:
+    juce::uint32 lastMs = 0;
+    int axis = 0;   // the gesture's axis: 1 vertical, 2 horizontal
 };
 
 // Scrolls at a steady rate while a drag is held past an edge (timer driven).

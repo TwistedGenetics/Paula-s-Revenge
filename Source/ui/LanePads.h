@@ -64,6 +64,7 @@ private:
     bool scrollDrag = false; float scrollGrab = 0;
     float lastDragX = 0;      // (Beta 3.1) where the drag is: the strip scrolls steadily while it is held at an edge
     EdgeScroller edgeScroll;
+    ScrollSteps wheel;         // (PG-017) the wheel and trackpad, a column at a time at a controlled rate
     void placeDrag();
     float colW() const;
     float headerH() const;

@@ -91,7 +91,7 @@ public:
 
 private:
     int scroll = 0;
-    WheelSteps wheel;
+    ScrollSteps wheel;
     EdgeScroller edgeScroll;
     juce::Point<float> lastDragPos;
     int hoverTagRow = -1;

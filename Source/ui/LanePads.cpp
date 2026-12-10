@@ -9,6 +9,7 @@ namespace prv::ui
 // ============================================================================ THE ARRANGER (was THE LANE)
 ArrangeLane::ArrangeLane (PaulaProcessor& p) : proc (p)
 {
+    wheel.maxPerEvent = 2;   // (PG-017; its rate is set from the column's width at each event: a column per column's width moved)
     setOpaque (true);
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (true);
@@ -344,7 +345,7 @@ void ArrangeLane::mouseDrag (const juce::MouseEvent& e)
     const float zone = colW() * 0.5f;
     const float over = lastDragX < zone ? lastDragX - zone : (lastDragX > (float) getWidth() - zone ? lastDragX - ((float) getWidth() - zone) : 0.0f);
     edgeScroll.onStep = [this] (int dir) { const int was = first; scrollTo (first + dir); if (first != was) placeDrag(); };
-    edgeScroll.update (over, colW() * 0.35f);
+    edgeScroll.update (over, colW() * 0.6f);   // (PG-017: full speed further out than before - 3.6 columns, was 2.1 - so it builds up gently)
     placeDrag();
 }
 
@@ -565,9 +566,12 @@ bool ArrangeLane::keyPressed (const juce::KeyPress& k)
 
 void ArrangeLane::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    const float d = std::abs (w.deltaX) > std::abs (w.deltaY) ? -w.deltaX : -w.deltaY;
-    const int step = d > 0 ? 1 : d < 0 ? -1 : 0;
-    scrollTo (first + step * 2);
+    // (PG-017) It moved two columns for every wheel event, whatever its size: a trackpad or Magic Mouse sends dozens a
+    // swipe (and more as it coasts), so the song flew past. Now: a column per wheel notch; a trackpad, a column per
+    // finger movement of about a column's width; no coasting; at most two columns for any one event. Up / down and
+    // left / right both move along the song, one gesture on one axis.
+    wheel.stepsPerUnit = juce::jlimit (2.0f, 8.0f, 512.0f / std::max (1.0f, colW()));   // (a unit: 512 points; the strip follows the fingers)
+    if (const int n = wheel (w); n != 0) scrollTo (first + n);
 }
 
 // ============================================================================ THE PADS

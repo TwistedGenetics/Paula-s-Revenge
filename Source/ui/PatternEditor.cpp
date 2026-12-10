@@ -781,6 +781,7 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
 {
     // (UI-2) as approved in UI-1: each track a key with an LED in its colour, its name, M and S, AUTO / pan and its bar,
     // a lit line at its foot; BLK and the block number in the corner, the page of tracks under it
+    // (PG-018 / PG-019, Beta 3.1) no pan bar; in the normal view the lower row shows the name, the top row the number
     const auto& t = modern::live();
     auto S = [&] (float v) { return t.s (v); };
     const int nVis = visibleTracks(), first = firstTrack();
@@ -807,7 +808,21 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         auto nameArea = juce::Rectangle<float> (h.getX() + S (28), h.getY() + S (4), muteRect (s).getX() - h.getX() - S (32), S (26));
         const auto own = juce::String (proc.song.trackNames[(size_t) tr]);   // (Beta 3: its own name, when it has one)
         juce::String name = muted ? t.caps ("Muted") : t.caps (own.isNotEmpty() ? own : "Track " + juce::String (tr + 1));
-        while (! muted && own.isNotEmpty() && name.length() > 3 && juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth()) name = name.dropLastCharacters (1);
+        if (nameRow())
+        {
+            // (PG-019) the normal view: the name has the row PAN had (PG-018), the whole width of the key; the top row keeps
+            // the lamp and the track's number (or the number alone where the lamp does not fit, as before)
+            auto nr = nameRowRect (s);
+            const auto rf = t.polar() ? t.label (18) : t.label (14.5f);
+            juce::String full = t.caps (own.isNotEmpty() ? own : "Track " + juce::String (tr + 1));
+            auto fit = rf;
+            if (const float w = juce::GlyphArrangement::getStringWidth (fit, full); w > nr.getWidth())
+                fit = fit.withHorizontalScale (std::max (0.82f, nr.getWidth() / w));   // (a little narrower first)
+            while (full.length() > 1 && juce::GlyphArrangement::getStringWidth (fit, full) > nr.getWidth()) full = full.dropLastCharacters (1);
+            modern::paint::text (g, full, nr, fit, muted ? t.muted : t.text, juce::Justification::centredLeft);
+            name = juce::String (tr + 1);
+        }
+        while (! nameRow() && ! muted && own.isNotEmpty() && name.length() > 3 && juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth()) name = name.dropLastCharacters (1);
         if (juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth()) name = (muted ? "M" : "T") + juce::String (tr + 1);
         if (juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth())
         {
@@ -833,22 +848,7 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         const float kh = t.polar() ? 15 : 12;
         modern::paint::key (g, muteRect (s), t, "M", muted, modern::KeyKind::Record, {}, kh);
         modern::paint::key (g, soloRect (s), t, "S", solo, modern::KeyKind::Secondary, {}, kh);
-        // pan: its value (AUTO: the Amiga's own hard left / right) and a bar from the centre
-        const int pan = proc.song.trackPan[tr];
-        auto pr = panRect (s);
-        modern::paint::text (g, panText (pan), juce::Rectangle<float> (h.getX() + S (12), pr.getY(), S (52), S (18)), t.polar() ? t.label (15) : t.label (11.5f),
-                             t.muted, juce::Justification::centredLeft);
-        auto bar = pr.withSizeKeepingCentre (pr.getWidth(), S (4)).withY (h.getY() + S (38));
-        g.setColour (t.track); g.fillRoundedRectangle (bar, S (2));
-        juce::Path ap;
-        if (pan < 0) ap.addRoundedRectangle (bar.withSizeKeepingCentre (S (6), bar.getHeight()), S (2));
-        else
-        {
-            const float mid = bar.getCentreX(), x = bar.getX() + bar.getWidth() * (float) pan / 255.0f;
-            ap.addRoundedRectangle (juce::Rectangle<float> (std::min (mid, x) - S (1), bar.getY(), std::abs (x - mid) + S (2), bar.getHeight()), S (2));
-        }
-        modern::paint::glowFill (g, ap, pan < 0 ? t.dim : col, S (2), 0.4f);
-        g.setColour (pan < 0 ? t.dim : col); g.fillPath (ap);
+        // (PG-018) no PAN here any more: panning (AUTO included) is the mixer's, and songs, commands and automation keep theirs
     }
     // BLK, the block number, the page of tracks (a click shows the next page)
     auto cr = cornerRect();
@@ -1797,9 +1797,10 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
     const int slot = slotAt (e.position.x);
     if (e.position.y < hh)
     {
-        if (slot >= 0 && slot < nVis && e.position.y > headerRect (slot).getCentreY() && e.position.y < tabH())
+        if (! isModern() && slot >= 0 && slot < nVis && e.position.y > headerRect (slot).getCentreY() && e.position.y < tabH())
         {
             // pan row (the scopes under it mute / solo, like the name): drag to pan, double-click for automatic (Amiga) panning
+            // (PG-018: the retro skins only - MUTATOR and POLAR pan in the mixer; a click there selects the track, like the name)
             panDragTrack = first + slot;
             setPanFromX (panDragTrack, e.position.x);
             return;
@@ -2243,9 +2244,17 @@ void PatternEditor::syncLoop()
 }
 
 // (PG-006, Beta 3) a track's name, typed in its header. An empty name: "TRACK n" again.
+bool PatternEditor::nameRow() const { return isModern() && ! st.fourTrackView; }   // (BIG VIEW: the name stays in the top row, as before)
+juce::Rectangle<float> PatternEditor::nameRowRect (int slot) const
+{
+    const auto& t = modern::live(); auto h = headerRect (slot);
+    return { h.getX() + t.s (10), h.getY() + t.s (29), std::max (t.s (8), h.getWidth() - t.s (18)), t.s (20) };
+}
+
 juce::Rectangle<int> PatternEditor::trackNameRect (int slot) const
 {
     auto h = headerRect (slot);
+    if (nameRow()) return nameRowRect (slot).expanded (0, modern::live().s (2)).toNearestInt();   // (PG-019: the box opens where the name is)
     if (isModern()) return juce::Rectangle<float> (h.getX() + modern::live().s (2), h.getY() + modern::live().s (3), std::max (modern::live().s (14), muteRect (slot).getX() - h.getX() - modern::live().s (4)), modern::live().s (28)).toNearestInt();
     return h.withHeight (h.getHeight() * 0.5f).toNearestInt();
 }
@@ -2292,9 +2301,10 @@ void PatternEditor::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     }
     for (int s = 0; s < visibleTracks(); ++s)
-        if (trackNameRect (s).toFloat().contains (e.position) && ! (isModern() && (muteRect (s).contains (e.position) || soloRect (s).contains (e.position)))) { renameTrack (firstTrack() + s); return; }
+        if ((trackNameRect (s).toFloat().contains (e.position) || (isModern() && headerRect (s).contains (e.position)))   // (PG-019: anywhere on the key but M / S)
+            && ! (isModern() && (muteRect (s).contains (e.position) || soloRect (s).contains (e.position)))) { renameTrack (firstTrack() + s); return; }
     const int slot = (int) std::floor ((e.position.x - lineNumW() + fontPx() * PixelFont::kCellW * 0.5f) / trackW());
-    if (slot >= 0 && slot < visibleTracks() && e.position.y > headerRect (slot).getCentreY() && e.position.y < tabH())
+    if (! isModern() && slot >= 0 && slot < visibleTracks() && e.position.y > headerRect (slot).getCentreY() && e.position.y < tabH())   // (PG-018)
     {
         const int t = firstTrack() + slot;
         proc.history.settings ("TRACK " + juce::String (t + 1) + " PAN AUTO");

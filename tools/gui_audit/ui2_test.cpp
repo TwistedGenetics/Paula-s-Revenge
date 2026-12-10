@@ -169,9 +169,29 @@ struct Ui2Test
         check (pe.firstTrack() != f0, "the page read-out under BLK shows the next page (tracks " + juce::String (pe.firstTrack() + 1) + "-)");
         r.proc->withLock ([&] { r.proc->song.numTracks = 8; });
         st.track = 0; pe.resized();
-        // pan: dragging the bar
-        pe.mouseDown (mouseAt (pe, { pe.panRect (0).getRight() - 1, pe.panRect (0).getCentreY() })); pe.mouseUp (mouseAt (pe, pe.panRect (0).getCentre()));
-        check (r.proc->song.trackPan[(size_t) pe.firstTrack()] > 200, "the AUTO / pan bar pans");
+        // (PG-018 / PG-019) no pan in the header: its row shows the track's name, a click there selects the track and leaves the
+        // pan alone; a double-click names the track; panning stays the mixer's
+        {
+            const int t0 = pe.firstTrack() + 1;
+            const auto panWas = r.proc->song.trackPan[(size_t) t0];
+            const auto nr = pe.nameRowRect (1);
+            st.track = pe.firstTrack();
+            pe.mouseDown (mouseAt (pe, { nr.getRight() - 2, nr.getCentreY() })); pe.mouseUp (mouseAt (pe, { nr.getRight() - 2, nr.getCentreY() }));
+            check (pe.nameRow() && r.proc->song.trackPan[(size_t) t0] == panWas && st.track == t0 && pe.panDragTrack < 0,
+                   "the header's lower row (PAN's, before) shows the name: a click there selects track " + juce::String (t0 + 1) + " and pans nothing");
+            const auto hdr = pe.headerRect (1);
+            check (nr.getY() > pe.muteRect (1).getBottom() - 1 && nr.getBottom() <= hdr.getBottom() && pe.headerH() == pe.tabH() + pe.scopeH(),
+                   "... below M and S, inside the same header (no taller: " + juce::String (pe.tabH(), 1) + " px)");
+            pe.mouseDoubleClick (mouseAt (pe, nr.getCentre())); pump (2);
+            const bool box = pe.trackNameEdit != nullptr && pe.trackNameEdit->isVisible() && pe.trackNameEdit->getBounds().getCentreY() >= juce::roundToInt (nr.getY());
+            if (pe.trackNameEdit != nullptr) { pe.trackNameEdit->setText ("LONG BASS RESAMP", false); pe.trackNameEdit->onReturnKey(); }
+            pump (2);
+            check (box && juce::String (r.proc->song.trackNames[(size_t) t0]) == "LONG BASS RESAMP", "a double-click on it names the track, the box where the name is shown");
+            r.proc->withLock ([&] { r.proc->song.trackNames[(size_t) t0].clear(); });
+            st.fourTrackView = true; pe.resized(); pump (2);
+            check (! pe.nameRow(), "BIG VIEW keeps its header as it was (the name in the top row)");
+            st.fourTrackView = false; pe.resized(); pump (2);
+        }
         // a cell: a click puts the cursor there
         const float y = pe.headerH() + pe.rowH() * 5.5f;
         pe.mouseDown (mouseAt (pe, { pe.colX (0, 0) + 2, y })); pe.mouseUp (mouseAt (pe, { pe.colX (0, 0) + 2, y }));
@@ -1614,11 +1634,21 @@ struct Ui2Test
             }
             // ---- the bottom row
             {
-                std::vector<juce::Component*> row { &ed.audioBtn, &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.viewMoreBtn };
+                std::vector<juce::Component*> row { &ed.audioBtn, &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn };
                 bool same = true; for (auto* c : row) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - row[0]->getBounds().getCentreY()) <= 2;
-                check (same && noOverlap (row, ed.getWidth()) && row[0]->getBottom() <= ed.getHeight(), "the fourteen approved keys are in one bottom row at 1440 x 940, none overlapping");
-                bool inMore = true; for (auto* b : { &ed.grooveBtn, &ed.radioBtn, &ed.liveBtn }) inMore = inMore && ! b->isVisible() && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) != ed.viewOverflow.end();
-                check (inMore, "GROOVE, RADIO and LIVE are in MORE (not removed)");
+                check (same && noOverlap (row, ed.getWidth()) && row[0]->getBottom() <= ed.getHeight(), "the fourteen approved keys and RADIO (PG-016) are in one bottom row at 1440 x 940, none overlapping");
+                bool inMore = true; for (auto* b : { &ed.grooveBtn, &ed.liveBtn }) inMore = inMore && ! b->isVisible() && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) != ed.viewOverflow.end();
+                check (inMore && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), &ed.radioBtn) == ed.viewOverflow.end(), "GROOVE and LIVE are in MORE (not removed); RADIO is not (PG-016)");
+                {
+                    // (PG-016) RADIO is the same key it was, with its own callback (pressed on the radio page it goes back;
+                    // opening the page is not done here: it would start the station directory's network fetch)
+                    const auto was = st.view;
+                    st.view = V::Radio;
+                    ed.radioBtn.onClick(); ed.tickModern(); pump (2);
+                    check (st.view != V::Radio && ed.radioBtn.isVisible() && ed.radioBtn.onClick != nullptr && ed.radioBtn.getWidth() > ed.radioBtn.getHeight(),
+                           "RADIO (bottom row): its own callback (on the radio page it goes back); a rectangular key (" + ed.radioBtn.getBounds().toString() + ")");
+                    st.view = was; ed.refreshAll(); ed.resized(); pump (2);
+                }
                 check (ed.statusLabel.isVisible() && ed.statusLabel.getBottom() <= ed.newBtn.getY() && ed.statusLabel.getWidth() > 200, "the status read-out is in the title row (" + juce::String (ed.statusLabel.getWidth()) + " px wide, two lines)");
                 ed.setStatus ("A TEST MESSAGE"); pump (2);
                 check (ed.statusLabel.getText() == "A TEST MESSAGE", "... and shows what the app says");
@@ -1690,11 +1720,12 @@ struct Ui2Test
             check (same && noOverlap (tr, ed.getWidth()) && ed.bankBar.banks() == 4 && minBank >= 44.0f,
                    juce::String (ed.getWidth()) + " x " + juce::String (ed.getHeight()) + " (asked for " + juce::String (w) + " x " + juce::String (h) + "), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is " + juce::String (minBank, 0) + " wide at the layout's scale)");
             std::vector<juce::Component*> bottom; for (auto* b : { &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn }) if (b->isVisible()) bottom.push_back (b);
-            bottom.push_back (&ed.audioBtn); bottom.push_back (&ed.viewMoreBtn);
-            bool sameB = true; for (auto* c : bottom) sameB = sameB && std::abs (c->getBounds().getCentreY() - ed.audioBtn.getBounds().getCentreY()) <= 2;
+            bottom.push_back (&ed.audioBtn); bottom.push_back (&ed.radioBtn); bottom.push_back (&ed.viewMoreBtn);   // (PG-016: RADIO is always in the row)
+            bool sameB = true; for (auto* c : bottom) sameB = sameB && c->isVisible() && std::abs (c->getBounds().getCentreY() - ed.audioBtn.getBounds().getCentreY()) <= 2;
             if (! (sameB && noOverlap (bottom, ed.getWidth()))) for (auto* c : bottom) line ("        " + c->getBounds().toString());
-            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && (int) bottom.size() + (int) ed.viewOverflow.size() - 3 == 14,
-                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the fourteen keys shown, the rest in MORE");
+            const bool radioOut = std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), &ed.radioBtn) == ed.viewOverflow.end();
+            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && radioOut && (int) bottom.size() + (int) ed.viewOverflow.size() - 2 == 15,
+                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the fifteen keys shown (RADIO among them), the rest in MORE");
         }
         // ---- the other skins are as they were
         for (int skin : { 21, 0 })
@@ -1709,6 +1740,78 @@ struct Ui2Test
             ed.setSkin (skin); ed.resized(); pump (5);
             check (on && ! ed.isPolarR2() && ed.tempoBox.steppersShown() && ed.a500Btn.isVisible() && ed.zoomIn.isVisible() && ! ed.masterDial.isVisible(), "... and comes back whole after a visit to POLAR");
         }
+    }
+
+    // ---- Beta 3.1 Test Build 2: PG-017, controlled scrolling (the ARRANGER, BLOCK and SEQUENCE)
+    static void scrolling()
+    {
+        line ("S. SCROLLING (PG-017): wheel notches, trackpad / Magic Mouse swipes, momentum, one axis per gesture");
+        auto wd = [] (float dx, float dy, bool smooth, bool inertial = false)
+        {
+            juce::MouseWheelDetails w; w.deltaX = dx; w.deltaY = dy; w.isReversed = false; w.isSmooth = smooth; w.isInertial = inertial; return w;
+        };
+       #if JUCE_MAC
+        const float notch = 10.0f / 256.0f;   // (macOS: a slow notch)
+       #elif JUCE_WINDOWS
+        const float notch = 60.0f / 256.0f;
+       #else
+        const float notch = 50.0f / 256.0f;
+       #endif
+        {
+            prv::ui::ScrollSteps ws; juce::uint32 t = 1000;
+            check (ws.step (wd (0, -notch, false), t) == 1 && ws.step (wd (0, notch, false), t + 300) == -1, "a wheel notch: one step, either way");
+           #if ! JUCE_MAC
+            int sum = 0; for (int i = 0; i < 10; ++i) sum += ws.step (wd (0, -notch / 10.0f, false), t + 600 + (juce::uint32) i * 10);
+            check (sum == 1, "ten tenths of a notch (a precision touchpad, a high-resolution wheel): one step, not ten (" + juce::String (sum) + ")");
+           #endif
+            int swipe = 0; for (int i = 0; i < 40; ++i) swipe += ws.step (wd (0, -0.01f, true), t + 2000 + (juce::uint32) i * 8);
+            int coast = 0; for (int i = 0; i < 100; ++i) coast += ws.step (wd (0, -0.01f, true, true), t + 2400 + (juce::uint32) i * 8);
+            check (swipe == 4 && coast == 0, "a trackpad swipe moves in proportion (" + juce::String (swipe) + " steps); its momentum moves nothing (" + juce::String (coast) + ")");
+            check (ws.step (wd (0, -3.0f, true), t + 5000) == 3, "one huge event moves no more than three steps");
+            int side = ws.step (wd (0, -0.2f, true), t + 6000);
+            for (int i = 1; i < 10; ++i) side += 100 * ws.step (wd (-0.2f, -0.01f, true), t + 6000 + (juce::uint32) i * 8);
+            check (side == 2, "a gesture keeps its axis: a vertical swipe that drifts sideways stays vertical (" + juce::String (side) + ")");
+            check (ws.step (wd (-0.2f, 0, true), t + 7000) == 2, "... and after a pause a sideways swipe is its own");
+        }
+        Rig r (22);
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+        r.proc->withLock ([&] { song.sequence.assign (64, 0); });
+        st.seqPos = 0; ed.setLane (true); ed.refreshAll(); ed.resized(); pump (10);
+        auto& lane = ed.lane;
+        const auto mid = lane.getLocalBounds().getCentre().toFloat();
+        auto laneWheel = [&] (const juce::MouseWheelDetails& w) { lane.mouseWheelMove (mouseAt (lane, mid), w); };
+        lane.scrollTo (0); pump (250);
+        for (int i = 0; i < 60; ++i) laneWheel (wd (-0.01f, 0, true));           // a sideways swipe of about 300 points
+        for (int i = 0; i < 150; ++i) laneWheel (wd (-0.01f, 0, true, true));    // and its coasting
+        const int afterSwipe = lane.firstColumn();
+        check (afterSwipe >= 2 && afterSwipe <= 4, "ARRANGER: a sideways trackpad swipe of about 300 points moves " + juce::String (afterSwipe)
+               + " columns (" + juce::String (lane.colW(), 0) + " points each); Beta 3.1 build 1 moved two for every event: 120 and more");
+        lane.scrollTo (10); pump (250);
+        laneWheel (wd (0, -notch, false));
+        const int down = lane.firstColumn(); pump (250);
+        laneWheel (wd (0, notch, false));
+        check (down == 11 && lane.firstColumn() == 10, "ARRANGER: a wheel notch, up or down, moves one column along the song (was two)");
+        lane.scrollTo (10); pump (250);
+        for (int i = 0; i < 60; ++i) laneWheel (wd (0, -0.01f, true));
+        check (lane.firstColumn() > 10 && lane.firstColumn() <= 14, "ARRANGER: an up / down swipe moves along the song at the same calm rate (" + juce::String (lane.firstColumn() - 10) + ")");
+        // BLOCK: lines
+        ed.setLane (false); ed.resized(); pump (250);
+        auto& pe = ed.pattern;
+        st.line = 0; pe.resized();
+        for (int i = 0; i < 40; ++i) pe.mouseWheelMove (mouseAt (pe, pe.getLocalBounds().getCentre().toFloat()), wd (0, -0.01f, true));
+        const int lines = st.line;
+        for (int i = 0; i < 150; ++i) pe.mouseWheelMove (mouseAt (pe, pe.getLocalBounds().getCentre().toFloat()), wd (0, -0.01f, true, true));
+        pump (250);
+        pe.mouseWheelMove (mouseAt (pe, pe.getLocalBounds().getCentre().toFloat()), wd (0, -notch, false));
+        check (lines == 4 && st.line == lines + 1, "BLOCK: a swipe moves " + juce::String (lines) + " lines and its coasting none; a notch is still one line");
+        pump (250);
+        // SEQUENCE: rows
+        auto& list = ed.sequence.list;
+        r.proc->withLock ([&] { song.sequence.assign (64, 0); }); ed.refreshAll(); ed.resized(); pump (250);
+        const float y0 = list.rowY (0);
+        list.mouseWheelMove (mouseAt (list, list.getLocalBounds().getCentre().toFloat()), wd (0, -notch, false));
+        const float rows = (y0 - list.rowY (0)) / list.rowHeight();
+        check (std::abs (rows - 1.0f) < 0.01f, "SEQUENCE: a notch moves one row (" + juce::String (rows, 2) + ")");
     }
 
     static void performance()
@@ -1833,6 +1936,7 @@ int main (int argc, char** argv)
     Ui2Test::dialogKeys();
     Ui2Test::sequencer();
     Ui2Test::arranger();
+    Ui2Test::scrolling();
     Ui2Test::pagedViews();
     Ui2Test::liveCommands();
     Ui2Test::instrumentsAndPurge();
