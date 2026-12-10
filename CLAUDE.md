@@ -68,3 +68,8 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Never claim a build artifact or download was opened or verified unless it actually was.
 - Anti-click work never touches the incoming note (attack, timing, pitch, level), and no limiting or gain reduction hides
   overlap peaks.
+- Keep deterministic functional tests separate from environment-sensitive timing measurements. Never weaken a threshold or
+  remove a failing test to get a pass; keep the failing evidence.
+- Reconcile DSP-Lab's findings with the current source: no blind patches, no repeated research.
+- Never move saved slice points; manual slicing and CHOPPAGE stay as they are.
+- No unused experimental or diagnostic controls in the app, and never activate experimental DSP just to make diagnostics visible.
