@@ -2777,7 +2777,7 @@
       "id": "PG-016",
       "date_reported": "2026-12-10",
       "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Move RADIO out of MORE and restore it as a permanently visible bottom toolbar button.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
-      "technical_description": "Under POLAR revision 2 (PG-015) the bottom row puts GROOVE, RADIO and LIVE into MORE (Source/EditorPolarR2.cpp). RADIO to become a permanent button in the bottom row again, with its existing callback; MORE keeps the rest. Not started.",
+      "technical_description": "Under POLAR revision 2 (PG-015) the bottom row puts GROOVE, RADIO and LIVE into MORE (Source/EditorPolarR2.cpp). RADIO to become a permanent button in the bottom row again, with its existing callback; MORE keeps the rest. **Implemented (Test Build 2):** RADIO is a bottom-row key under POLAR revision 2 at priority 100 (never put into MORE), rectangular like the others, after REC AUTO; GROOVE and LIVE stay in MORE; no new row. All fifteen keys fit at 1280 x 800 (the minimum) and up; below the minimum (tests only) the least-needed keys go to MORE first, RADIO stays. MUTATOR and the retro skins unchanged.",
       "category": "GUI",
       "app_version": "1.01.0-beta.3.1-test.1",
       "os": "unknown",
@@ -2788,12 +2788,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "none",
-      "target_release": "Beta 3.1 (next scheduled update)",
-      "status": "Approved for implementation",
-      "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "target_release": "Beta 3.1 Test Build 2",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3.1/checkpoint-7 882c49e (Test Build 2: b341dba, run 48530277931)",
+      "regression_test": "ui2_test 'POLAR revision 2': bottom row (15 keys at 1440 x 940, 5 sizes), GROOVE / LIVE in MORE, RADIO's callback",
+      "independent_verification": "Not yet (native GUI checks in Test Build 2; ChatGPT review)",
+      "owner_confirmation": "Pending (owner testing of Test Build 2)",
       "notes": "Beta 3.1. Related: PG-015. POLAR revision 2 is frozen while the owner evaluates it (Checkpoint 5 review s3); this is that evaluation's outcome, the owner's decision. Flagged for ChatGPT's review.",
       "history": [
         {
@@ -2805,6 +2805,11 @@
           "date": "2026-12-10",
           "status": "Approved for implementation",
           "note": "Owner: 'Include the GUI corrections in the next scheduled Beta 3.1 update.' Not started; no build for the registration."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Implemented",
+          "note": "b3.1/checkpoint-7 882c49e; in Test Build 2: b341dba, run 48530277931. Not resolved until the owner confirms it natively."
         }
       ]
     },
@@ -2812,7 +2817,7 @@
       "id": "PG-017",
       "date_reported": "2026-12-10",
       "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Reduce both horizontal and vertical scrolling speeds in the ARRANGER window.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
-      "technical_description": "ArrangePage::mouseWheelMove (Source/ui/ArrangePage.cpp) scrolls both directions; the step to be reduced, horizontally and vertically, without changing what the arranger shows or edits. How much: to be proposed and confirmed by the owner. Not started.",
+      "technical_description": "ArrangePage::mouseWheelMove (Source/ui/ArrangePage.cpp) scrolls both directions; the step to be reduced, horizontally and vertically, without changing what the arranger shows or edits. How much: to be proposed and confirmed by the owner. **Implemented (Test Build 2):** cause: ArrangeLane::mouseWheelMove moved 2 columns for every wheel event of any size, and a trackpad / Magic Mouse sends dozens a swipe plus its momentum. New ScrollSteps (Widgets.h) for the ARRANGER strip, the BLOCK's lines, the SEQUENCE and other lists and the full ARRANGE page: a wheel notch = 1 step (macOS acceleration ignored; Windows / Linux add up fractions of a notch, so precision touchpads and high-resolution wheels no longer count each tiny event as a notch); trackpad / Magic Mouse in proportion to finger travel (ARRANGER: a column per column's width, 126 points at 1440 x 940); momentum (inertial) events ignored; one axis per gesture; at most 3 steps an event (ARRANGER 2). Drag edge-scroll in the ARRANGER builds up over 3.6 columns (was 2.1), same 12-30 columns a second. No settings added. Value controls (BPM, sliders) unchanged. The rate is engineering's proposal; the owner's native trial decides.",
       "category": "GUI",
       "app_version": "1.01.0-beta.3.1-test.1",
       "os": "unknown",
@@ -2823,12 +2828,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "none",
-      "target_release": "Beta 3.1 (next scheduled update)",
-      "status": "Approved for implementation",
-      "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "target_release": "Beta 3.1 Test Build 2",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3.1/checkpoint-7 882c49e (Test Build 2: b341dba, run 48530277931)",
+      "regression_test": "ui2_test 'S. SCROLLING (PG-017)' (11 checks)",
+      "independent_verification": "Not yet (native GUI checks in Test Build 2; ChatGPT review)",
+      "owner_confirmation": "Pending (owner testing of Test Build 2)",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2840,6 +2845,11 @@
           "date": "2026-12-10",
           "status": "Approved for implementation",
           "note": "Owner: 'Include the GUI corrections in the next scheduled Beta 3.1 update.' Not started; no build for the registration."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Implemented",
+          "note": "b3.1/checkpoint-7 882c49e; in Test Build 2: b341dba, run 48530277931. Not resolved until the owner confirms it natively."
         }
       ]
     },
@@ -2847,7 +2857,7 @@
       "id": "PG-018",
       "date_reported": "2026-12-10",
       "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Remove PAN from the sequencer track headers, retaining full panning functionality in the mixer.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
-      "technical_description": "The PAN control leaves the PatternEditor track header; panning stays complete in the mixer (MixerPage) and wherever else it is set today (commands, automation, songs: unchanged). Not started.",
+      "technical_description": "The PAN control leaves the PatternEditor track header; panning stays complete in the mixer (MixerPage) and wherever else it is set today (commands, automation, songs: unchanged). **Implemented (Test Build 2) in MUTATOR and POLAR:** the pan value and bar are no longer drawn, and a click or drag in that row no longer pans (it selects the track); double-click there names the track (no longer AUTO). The mixer keeps PAN and AUTO; song pan values, automation and commands untouched. M, S, activity flash, meters and automation unchanged. The 21 retro skins keep their header (and its pan) as it was: flagged for the owner.",
       "category": "GUI",
       "app_version": "1.01.0-beta.3.1-test.1",
       "os": "unknown",
@@ -2858,12 +2868,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "none",
-      "target_release": "Beta 3.1 (next scheduled update)",
-      "status": "Approved for implementation",
-      "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "target_release": "Beta 3.1 Test Build 2",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3.1/checkpoint-7 882c49e (Test Build 2: b341dba, run 48530277931)",
+      "regression_test": "ui2_test 'A. CONTROLS' (MUTATOR, POLAR): a click in the old pan row pans nothing",
+      "independent_verification": "Not yet (native GUI checks in Test Build 2; ChatGPT review)",
+      "owner_confirmation": "Pending (owner testing of Test Build 2)",
       "notes": "Beta 3.1. Related: PG-019, PG-015. The Checkpoint 5 review's freeze lists 'all existing track controls'; the owner keeps the function in the mixer. POLAR revision 2 is frozen while the owner evaluates it (Checkpoint 5 review s3); this is that evaluation's outcome, the owner's decision. Flagged for ChatGPT's review.",
       "history": [
         {
@@ -2875,6 +2885,11 @@
           "date": "2026-12-10",
           "status": "Approved for implementation",
           "note": "Owner: 'Include the GUI corrections in the next scheduled Beta 3.1 update.' Not started; no build for the registration."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Implemented",
+          "note": "b3.1/checkpoint-7 882c49e; in Test Build 2: b341dba, run 48530277931. Not resolved until the owner confirms it natively."
         }
       ]
     },
@@ -2882,7 +2897,7 @@
       "id": "PG-019",
       "date_reported": "2026-12-10",
       "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Use the recovered PAN control space to display track names in normal 8-track view.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
-      "technical_description": "In the normal 8-track view, the track header shows the track's name where PAN was (PG-018). Not started.",
+      "technical_description": "In the normal 8-track view, the track header shows the track's name where PAN was (PG-018). **Implemented (Test Build 2), MUTATOR and POLAR:** normal view: the lower row shows the name (own name, else TRACK n) across the key's width, narrowed to 82% then shortened when too long (about 11 letters of a 16-letter name at 1440 x 940); muted tracks' names dim; the top row keeps the lamp / number, M and S. Double-click anywhere on the key but M / S renames it, the box where the name is. BIG VIEW unchanged (name in the top row). Header height and the pattern's rows unchanged (every POLAR measurement identical).",
       "category": "GUI",
       "app_version": "1.01.0-beta.3.1-test.1",
       "os": "unknown",
@@ -2893,12 +2908,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "none",
-      "target_release": "Beta 3.1 (next scheduled update)",
-      "status": "Approved for implementation",
-      "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "target_release": "Beta 3.1 Test Build 2",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "b3.1/checkpoint-7 882c49e (Test Build 2: b341dba, run 48530277931)",
+      "regression_test": "ui2_test 'A. CONTROLS': name row, rename, BIG VIEW kept; gui_audit p12 / p13",
+      "independent_verification": "Not yet (native GUI checks in Test Build 2; ChatGPT review)",
+      "owner_confirmation": "Pending (owner testing of Test Build 2)",
       "notes": "Beta 3.1. Depends on PG-018. POLAR revision 2 is frozen while the owner evaluates it (Checkpoint 5 review s3); this is that evaluation's outcome, the owner's decision. Flagged for ChatGPT's review.",
       "history": [
         {
@@ -2910,6 +2925,51 @@
           "date": "2026-12-10",
           "status": "Approved for implementation",
           "note": "Owner: 'Include the GUI corrections in the next scheduled Beta 3.1 update.' Not started; no build for the registration."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Implemented",
+          "note": "b3.1/checkpoint-7 882c49e; in Test Build 2: b341dba, run 48530277931. Not resolved until the owner confirms it natively."
+        }
+      ]
+    },
+    {
+      "id": "PG-020",
+      "date_reported": "2026-12-10",
+      "owner_description": "Twisted Tracker - Checkpoint 7 Engineering Review and Next Development Programme, 10 Dec 2026, section 3 (owner feedback relayed by ChatGPT). Quoted: 'The owner has identified that the following controls remain on the main bottom toolbar: STEPPED, 8-BIT, 8CH GRIT, LED. These must be moved into the existing AUDIO dropdown.' Also quoted: 'Separate the AUDIO dropdown into logical groups.' 'This is a GUI-only correction. Do not modify DSP behaviour while relocating these controls.' 'Apply this design to the modernised skins.'",
+      "technical_description": "POLAR revision 2's AUDIO dropdown (PG-015) listed only the six playback models; STEPPED, 8-BIT, 8CH GRIT and LED stayed keys of the bottom row. MUTATOR showed the six model keys and the four option keys in its output row, with no AUDIO dropdown. **Implemented (local, b3.1/checkpoint-7 a4f7d90):** AUDIO's list has two groups, PLAYBACK MODEL (A500, A1200, A4000, S950, S1000, CLEAN; one ticked) and PLAYBACK OPTIONS (STEPPED, 8-BIT, 8CH GRIT, LED; each ticked as set, greyed where the model fixes it: S950 STEPPED on, S1000 STEPPED off, 8-BIT / LED off on both Akai models, 8CH GRIT only on the Amiga models). Each entry presses the window's own (now hidden) key, so the callbacks, LED's undo entry, the saved settings and the restrictions are the ones the keys had; the list is built from the keys' state each time it opens (refreshAll sets it from the player and the song, so a loaded project or restored settings show). POLAR: the four keys leave the bottom row (AUDIO, the view keys, RADIO, MORE; GROOVE and LIVE stay in MORE; no row added, the freed width left empty; the keys stretch to the row's existing 1.12 limit). MUTATOR: the output row becomes AUDIO and the L / R meter (SEP / VOL and the view row unchanged). The 21 retro skins keep their keys; POLAR's checkpoint 3 reference layout (tools only) unchanged. Room in the models' table for OctaMED Standard / HQ (PF-023) once approved. GUI only: no engine, DSP, default or file-format change.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.2",
+      "os": "unknown",
+      "component": "Main window under POLAR (bottom row) and MUTATOR (output row): the AUDIO dropdown (EditorPolarR2.cpp, EditorModern.cpp)",
+      "reproduction": "Open Test Build 2 under POLAR: STEPPED, 8-BIT, 8CH GRIT and LED are keys of the bottom row beside AUDIO.",
+      "expected": "The four options in AUDIO's list with the models, grouped, with checkmarks; no keys of their own.",
+      "actual": "Four separate keys in the bottom row (POLAR); ten keys in the output row (MUTATOR).",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 Test Build 3 (consolidated; no separate build)",
+      "status": "Automated validation complete",
+      "corrective_commit": "b3.1/checkpoint-7 a4f7d90",
+      "regression_test": "ui2_test 'T. THE AUDIO DROPDOWN (PG-020)' (16 checks, POLAR and MUTATOR: list and order, models, options, restrictions, project load and settings restore, retro skins) and the updated 'POLAR revision 2' bottom-row checks; Linux 794 / 794. gui_audit p09 / p14 (the list under A500 and S950); evidence/beta3_1_cp7_2026-12-10/pg020/",
+      "independent_verification": "Not yet (ChatGPT review; native GUI checks in Test Build 3)",
+      "owner_confirmation": "Pending (owner testing of Test Build 3)",
+      "notes": "Beta 3.1. Related: PG-015 (the AUDIO dropdown), PG-016 (RADIO stays a permanent key), PF-023 (OctaMED models to join the list). Applying the design to MUTATOR replaced its ten model / option keys with AUDIO: flagged for review. The options' state is no longer visible without opening the list (LED's lit key showed the filter switching during playback): flagged for the owner. Linux headless renders only; not seen on a real screen.",
+      "history": [
+        {
+          "date": "2026-12-10",
+          "status": "Reported",
+          "note": "Owner feedback relayed in ChatGPT's Checkpoint 7 review, section 3."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Approved for implementation",
+          "note": "Checkpoint 7 review s3: 'approved for implementation'; no separate build (s23)."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Automated validation complete",
+          "note": "b3.1/checkpoint-7 a4f7d90; ui2_test 794 / 794 on Linux. Not resolved until the owner confirms it natively."
         }
       ]
     },

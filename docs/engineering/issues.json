@@ -2058,6 +2058,34 @@
    "fix": "",
    "class": "OUTSTANDING",
    "class_note": "Found in the Beta 3.1 native results (checkpoint 5, 10 Dec 2026). Not seen on macOS or Linux. Owner testing on Windows: watch for a pause or a click when opening a song while another plays."
+  },
+  {
+   "id": "NEW-027",
+   "title": "Reverse playback outside the band-limited-step path reads the nearest frame (no interpolation), while forward playback there interpolates (CLEAN linear included)",
+   "priority": "M",
+   "location": "Source/engine/Player.cpp renderVoice: the reverse branch after the band-limited-step path (also ping-pong's return leg)",
+   "disposition": "CONFIRMED-MEASURE",
+   "evidence": "Read at b3.1/checkpoint-7 a4f7d90. renderVoice's reverse branch takes d[floor(pos)] (dr for the right channel) and steps pos down by inc; the forward branch, with STEPPED off, interpolates linearly (a + (b - a) * frac) and with STEPPED on integrates the stepped waveform. The branch is reached by every voice not on the band-limited-step path (usesBlep(): not Akai and STEPPED on), so CLEAN with STEPPED off, the Amiga models with STEPPED off, S950 and S1000. The band-limited-step path has its own reverse branch (a sample-and-hold level, as forward). Noticed by checkpoint 6's end-guard study (BETA_3_1_CHECKPOINT_6.md section 4): it raises the corners of reverse material. Not measured yet.",
+   "plan": "A separate investigation (checkpoint 7 review s12): forward and reverse behaviour per model; whether nearest-frame reverse is intended (S950's sample-and-hold character) or an omission (CLEAN, S1000, STEPPED off); audible effect (aliasing / zipper at non-unity pitch, measured in DSP-Lab terms); cost; project compatibility (songs with reversed samples would change sound); regression coverage (forward / reverse renders per model, the 152 heritage renders unchanged). No change to reverse playback until independently reviewed and approved.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Checkpoint 7 review s12: a separate investigation (intended or an omission, audible effect, cost, compatibility, tests). No change to reverse playback until reviewed and approved."
+  },
+  {
+   "id": "NEW-028",
+   "title": "STOP cuts every sounding sequencer voice dead at once (a hard cut, a possible click); running release tails carry on",
+   "priority": "M",
+   "location": "Source/engine/Player.cpp Player::stop(): voices[i].active = false for every track voice in one step",
+   "disposition": "CONFIRMED-MEASURE",
+   "evidence": "DSP-Lab round 14 (TWISTED_TRACKER_HANDOVER_R14.md section 5), confirmed by reading Player::stop() at b3.1/checkpoint-7 a4f7d90: the sequencer voices are set inactive together, so a voice sounding at STOP ends on whatever sample it was at; tails (test-only studies) keep running. Today's behaviour, and the heritage behaviour. DSP-Lab round 15 built a test-only candidate (setStopReleaseStudy, round15_candidate.diff): release first, then resetSwitches; delayed notes never start; running creative fades finish within the release; off by default.",
+   "plan": "Investigation separate from production (checkpoint 7 review s14): a short outgoing release (at most the approved anti-click length) on STOP, transport stopping at once, no further notes, effects tails as today, no added latency, heritage unchanged unless approved. Evaluate STOP during sustained bass, breakbeats and long creative fades, repeated STOP, rapid STOP / PLAY, song replacement (tails cannot outlive their song: a replacement still cuts), and audition playback. Integration plan: BETA_3_1_CHECKPOINT_7.md section 4.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Checkpoint 7 review s14: a short outgoing release on STOP, investigated separately from production (DSP-Lab round 15 study candidate, off by default)."
   }
  ]
 }

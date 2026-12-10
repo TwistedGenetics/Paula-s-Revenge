@@ -2,14 +2,15 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **25**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **28**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
 | CONFIRMED | 78 |
-| CONFIRMED-MEASURE | 49 |
+| CONFIRMED-MEASURE | 51 |
 | NOT-REPRODUCED | 4 |
+| OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 
 | Status | Count |
@@ -17,7 +18,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **25**.
 | FIXED | 66 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 76 |
+| OPEN | 79 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -172,6 +173,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-024](#new-024) | A loop of exactly 4 frames ending at END is not looped by the voice: it plays once | L | CONFIRMED | G2 | OPEN |
 | [NEW-025](#new-025) | RENDER WAV, stems, CV files and sample export reported a failed write (disk full, removed drive) as done, and deleted the file being replaced before writing | H | CONFIRMED | G2 | FIXED |
 | [NEW-026](#new-026) | Windows: opening a song (replaceSong) took 0.06-10 s, and the audio waited up to 110 ms, in the PR-AUD-018 lock profile of both Beta 3.1 builds (Beta 3: 3 ms, no waits) | H | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | G2 | OPEN |
+| [NEW-027](#new-027) | Reverse playback outside the band-limited-step path reads the nearest frame (no interpolation), while forward playback there interpolates (CLEAN linear included) | M | CONFIRMED-MEASURE | G2 | OPEN |
+| [NEW-028](#new-028) | STOP cuts every sounding sequencer voice dead at once (a hard cut, a possible click); running release tails carry on | M | CONFIRMED-MEASURE | G2 | OPEN |
 
 ## PR-AUD-001
 
@@ -179,7 +182,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 - **Location (verified):** `Source/PluginProcessor.cpp:479 processBlock (juce::SpinLock held for the whole render)`
 - **Evidence:** processBlock takes `lock` (SpinLock) before rendering and holds it to the end of the block; every GUI edit (withLock) and replaceSong/getStateInformation take the same lock, so a long message-thread hold spins the audio thread. Diagnostics already times the wait (lockAsked/lockGot) but only reports waits above its threshold (see QA-002).
-- **Plan:** PROGRESS (batch 6): measurement in place (PR-QA-002); the long holders found by a scan of all ~300 withLock bodies were moved out: copying every instrument for sample export, copying blocks for chord conversion, running transient detection for AUTO SLICE, copying the sample for STRETCH, and freeing the old sample (SAMPLE BROWSER into GRANULAR / PAD, BOUNCE, RESAMPLE) - all now outside the lock (copies/compute before, frees after, swaps inside). Remaining: field data from the new hold report. Step 1 (G2): measure - lock-wait histogram in the lab's stress mode. Step 2: move the long holders off the lock (AUD-016 serialization, AUD-018 replacement, AUD-017 recorder). Step 3: try-lock in processBlock with a defined fallback (render silence-safe continuation of the last state is NOT acceptable for a tracker; instead keep the lock but bound every holder to O(edit)). A full immutable-snapshot architecture is the long-term option (PERF-016 prerequisite), not attempted in one change.
+- **Plan:** PROGRESS (batch 6): measurement in place (PR-QA-002); the long holders found by a scan of all ~300 withLock bodies were moved out: copying every instrument for sample export, copying blocks for chord conversion, running transient detection for AUTO SLICE, copying the sample for STRETCH, and freeing the old sample (SAMPLE BROWSER into GRANULAR / PAD, BOUNCE, RESAMPLE) - all now outside the lock (copies/compute before, frees after, swaps inside). Remaining: field data from the new hold report. Step 1 (G2): measure - lock-wait histogram in the lab's stress mode. Step 2: move the long holders off the lock (AUD-016 serialization, AUD-018 replacement, AUD-017 recorder). Step 3: try-lock in processBlock with a defined fallback (render silence-safe continuation of the last state is NOT acceptable for a tracker; instead keep the lock but bound every holder to O(edit)). A full immutable-snapshot architecture is the long-term option (PERF-016 prerequisite), not attempted in one change. | Beta 3.1 checkpoint 4 (9 Dec 2026): the owner REJECTED the try-lock architecture that skips sequencer processing (Checkpoint 3 Review). The edit-queue design is being developed separately as architectural work for independent review, with no production integration without review: PR_AUD_001_PROTOTYPE.md (Tests/prototypes/EditQueuePrototype.cpp, stand-alone).
 
 ## PR-AUD-002
 
@@ -1418,3 +1421,19 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/PluginProcessor.cpp replaceSong / processBlock (juce::SpinLock); measured by Tests/ProcessorTest.cpp aud018-study (ctest profile.aud018)`
 - **Evidence:** Native CI lock profile (measurements, not a pass/fail gate), Windows Server 2025 runner, 2 CPUs, the same image (windows-2025-vs2026, 20261111.635) in all three runs. Beta 3 (run 48192702517, e638d0b): replaceSong mean 3.164 ms, audio waits >= 2 ms in 0 of 100 rounds, the whole profile 9.9 s. Beta 3.1 test build 1 (run 48410084649, 151d434): mean 740.4 ms, waits >= 2 ms in 2 rounds (worst 110.4 ms, in a round where replaceSong took 6.4 s), 86 s. Beta 3.1 verification run (48424432447, e72dbb9): mean 998.0 ms, waits in 7 rounds (worst 47.4 ms; slowest round 9.99 s), 114.5 s. macOS in the same runs: 2.1 / 2.9 / 2.3 ms, no waits. Linux (this workspace, 2 CPUs): 0.54 ms, no waits. The study and replaceSong are unchanged since Beta 3; the engine changes since Beta 3 are the PB-008 release-tail study code in Player (inactive: tailStudyMs is 0 in the app) and song notes. The control (nothing holding the lock) stays at 0 waits. In the separate lock-hold profile the locked section of replaceSong held the lock for a median of 9.3 ms and once 124 ms on build 1 (7.4 / 7.8 ms on the verification run; Beta 3 4.7 / 4.9 ms). The other lock-hold measurements on the same runner were about 1.5-2x Beta 3's, so the runner was slower in general, which does not explain a factor of 250. In the study the audio thread calls processBlock back to back with no pause (a real audio device leaves most of each period idle), and processBlock takes the SpinLock for every block, so one possibility is the message thread failing to catch the lock free; another is freeing the undo history. Neither is shown yet. Checkpoint 6 (Linux, 2 shared CPUs, aud018-study 20 rounds): quiet machine, empty withLock 0.013 ms, replaceSong 0.72 ms; with the study's 2 busy threads, empty withLock mean 276 ms (worst 660 ms) and replaceSong mean 243 ms with audio waits >= 2 ms in 11 rounds; loaded by other work, empty withLock mean 131 ms (worst 847 ms). With the audio thread paced like a device (128 samples every 2.67 ms), the same runs give empty withLock 0.001 ms and replaceSong 0.54-0.70 ms with no audio waits; freeing the history 0.025-0.028 ms throughout (evidence/beta3_1_cp6_2026-12-10/new026_paced_linux_*.txt). The Windows signature is reproduced on Linux under contention: the message thread failing to catch the spin lock that an unpaced audio thread retakes block after block; not the freeing.
 - **Plan:** Test-only diagnostic added to the study (checkpoint 5, b3.1/checkpoint-5): each round also times an empty withLock while the audio thread runs, and freeing the same undo history with no audio. It runs in the next native build; it is not a fix and changes no production code. If the empty withLock is what takes seconds, the finding belongs to PR-AUD-001 (the lock's fairness between a busy audio thread and edits), which the edit-queue work is meant to remove; then check whether a real device callback at 128-512 frames can reproduce it on Windows. No production change without independent review. Checkpoint 6: realistic callback pacing added to aud018-study (test code only), so the next scheduled native build measures the paced case on Windows; no separate build. Not a CI artefact until the paced Windows figures show it; an audio thread whose callback uses most of its period approaches the unpaced case, so the finding stays with PR-AUD-001 (PR_AUD_001_ARCHITECTURE.md, section 3).
+
+## NEW-027
+
+**Reverse playback outside the band-limited-step path reads the nearest frame (no interpolation), while forward playback there interpolates (CLEAN linear included)** · priority M · CONFIRMED-MEASURE · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp renderVoice: the reverse branch after the band-limited-step path (also ping-pong's return leg)`
+- **Evidence:** Read at b3.1/checkpoint-7 a4f7d90. renderVoice's reverse branch takes d[floor(pos)] (dr for the right channel) and steps pos down by inc; the forward branch, with STEPPED off, interpolates linearly (a + (b - a) * frac) and with STEPPED on integrates the stepped waveform. The branch is reached by every voice not on the band-limited-step path (usesBlep(): not Akai and STEPPED on), so CLEAN with STEPPED off, the Amiga models with STEPPED off, S950 and S1000. The band-limited-step path has its own reverse branch (a sample-and-hold level, as forward). Noticed by checkpoint 6's end-guard study (BETA_3_1_CHECKPOINT_6.md section 4): it raises the corners of reverse material. Not measured yet.
+- **Plan:** A separate investigation (checkpoint 7 review s12): forward and reverse behaviour per model; whether nearest-frame reverse is intended (S950's sample-and-hold character) or an omission (CLEAN, S1000, STEPPED off); audible effect (aliasing / zipper at non-unity pitch, measured in DSP-Lab terms); cost; project compatibility (songs with reversed samples would change sound); regression coverage (forward / reverse renders per model, the 152 heritage renders unchanged). No change to reverse playback until independently reviewed and approved.
+
+## NEW-028
+
+**STOP cuts every sounding sequencer voice dead at once (a hard cut, a possible click); running release tails carry on** · priority M · CONFIRMED-MEASURE · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp Player::stop(): voices[i].active = false for every track voice in one step`
+- **Evidence:** DSP-Lab round 14 (TWISTED_TRACKER_HANDOVER_R14.md section 5), confirmed by reading Player::stop() at b3.1/checkpoint-7 a4f7d90: the sequencer voices are set inactive together, so a voice sounding at STOP ends on whatever sample it was at; tails (test-only studies) keep running. Today's behaviour, and the heritage behaviour. DSP-Lab round 15 built a test-only candidate (setStopReleaseStudy, round15_candidate.diff): release first, then resetSwitches; delayed notes never start; running creative fades finish within the release; off by default.
+- **Plan:** Investigation separate from production (checkpoint 7 review s14): a short outgoing release (at most the approved anti-click length) on STOP, transport stopping at once, no further notes, effects tails as today, no added latency, heritage unchanged unless approved. Evaluate STOP during sustained bass, breakbeats and long creative fades, repeated STOP, rapid STOP / PLAY, song replacement (tails cannot outlive their song: a replacement still cuts), and audition playback. Integration plan: BETA_3_1_CHECKPOINT_7.md section 4.
