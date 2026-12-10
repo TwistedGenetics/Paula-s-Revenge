@@ -5,7 +5,7 @@ and Development Instructions" (kept word for word in `TASK.md` until the wrap, t
 Engineering does not certify its own work: ChatGPT's independent review and the owner's acceptance remain mandatory. Nothing an
 owner reported is called resolved because a test passes.
 
-Branch `b3.1/checkpoint-7`, continuing from checkpoint 7 (`e54f3c7`). Commits: `6fe0d7a` and `154adb2` (code, test-only), and
+Branch `b3.1/checkpoint-7`, continuing from checkpoint 7 (`e54f3c7`). Commits: `6fe0d7a`, `154adb2` and `a2faf92` (code, test-only), and
 the documents with this report.
 - **No build was started.** Pushes to `b3.1/**` build nothing. Test Builds 1 and 2 stay available as they are.
 - **The app's sound is unchanged.** Every engine change is on a study path that only a study tool switches on. The 152 heritage
