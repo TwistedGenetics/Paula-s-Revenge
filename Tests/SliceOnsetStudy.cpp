@@ -301,7 +301,7 @@ int main (int argc, char** argv)
     std::FILE* csv = outDir.empty() ? nullptr : std::fopen ((outDir + "/slice_onsets.csv").c_str(), "w");
     if (csv != nullptr) std::fprintf (csv, "break,sensitivity,hit,truth,detect,refine,detect_err_ms,refine_err_ms,detect_lost_pct,refine_lost_pct,detect_pre_ms,refine_pre_ms,detect_pre_db,refine_pre_db\n");
     std::printf ("Slice onset study: detectSlices alone against detectSlices + refineSliceOnsets (DSP-Lab round 15; not used by the app).\n");
-    std::printf ("Six synthetic two-bar breaks at 170 BPM, 44.1 kHz; every true onset known. Errors in ms (+ = the point is inside the hit).\n\n");
+    std::printf ("Seven synthetic two-bar breaks at 170 BPM, 44.1 kHz; every true onset known. Errors in ms (+ = the point is inside the hit).\n\n");
     for (float sens : { 0.5f, 0.8f })
     {
         std::printf ("Sensitivity %.1f%s\n", sens, sens == 0.5f ? " (the BREAK page's and slice tools' default)" : " (high, as for ghost notes)");

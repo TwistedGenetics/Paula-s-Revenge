@@ -437,12 +437,13 @@ static int lockProfile (int rounds)
     };
     auto held = [&] (std::function<void()> fn) { double h = 0; proc->withLock ([&] { const auto a = C::now(); fn(); h = ms (a, C::now()); }); return h; };
 
-    // 1. RENDER WAV / BOUNCE / RESAMPLE take their copy of the song inside the lock
+    // 1. RENDER WAV / BOUNCE / RESAMPLE: the copy of the song. (Checkpoint 8: the app has copied it OUTSIDE the lock since
+    // Beta 2 - PluginEditor.cpp, the three "PR-AUD-001 rank 1" lines; the first row is the old way, kept as the control)
     {
         prv::PaulaOptions opts;
-        measure ("RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock", "PluginEditor.cpp:2613, :2751, :3062",
+        measure ("CONTROL (Beta 1, not the app): song copied inside the lock", "",
                  [&] { prv::Song copy; const double h = held ([&] { copy = proc->song; opts = proc->player.options; }); return h; });
-        measure ("  proposed: song copied outside (the message thread is its only writer), options inside", "",
+        measure ("  RENDER WAV / BOUNCE / RESAMPLE as the app does it: song copied outside, options inside", "PluginEditor.cpp (rank 1)",
                  [&] { prv::Song copy = proc->song; return held ([&] { opts = proc->player.options; }); });
     }
     // 2. an instrument replaced by a fresh one (choose a plug-in instrument, CHOPPAGE, MIDI out): its sample freed inside
