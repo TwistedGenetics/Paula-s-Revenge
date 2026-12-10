@@ -45,3 +45,6 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Never mark an owner-reported issue resolved solely because automated tests pass. Owner confirmation remains mandatory.
 - Include new diagnostics in the next scheduled native build. Do not trigger separate builds for individual investigations
   unless a compelling engineering reason exists.
+- Before triggering a native build, check for queued or running jobs (`gh run list`).
+- GUI changes come with actual before-and-after screenshots: `tools/gui_audit` locally, plus the native GUI step's images.
+- Keep the previous owner-testing build available as a fallback whenever a new one is made.
