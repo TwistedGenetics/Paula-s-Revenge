@@ -1,0 +1,30 @@
+U. EQ AND FX IN THE WINDOW (PG-021): under POLAR an instrument's EQ / FX page and its inserts' pages sit beside the panels like EDIT and PARAMS; the other skins unchanged
+  PASS  POLAR 1280 x 800: EQ/FX in PARAMS' place 541 142 732 602 (PARAMS 541 142 732 505) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
+  PASS  POLAR 1280 x 800: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
+  PASS  POLAR 1440 x 940: EQ/FX in PARAMS' place 601 158 831 720 (PARAMS 601 158 831 612) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
+  PASS  POLAR 1440 x 940: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
+  PASS  POLAR 1920 x 1080: EQ/FX in PARAMS' place 690 182 1221 827 (PARAMS 690 182 1221 703) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
+  PASS  POLAR 1920 x 1080: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
+  PASS  POLAR 2560 x 1440: EQ/FX in PARAMS' place 920 242 1627 1103 (PARAMS 920 242 1627 938) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
+  PASS  POLAR 2560 x 1440: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
+  PASS  POLAR 3840 x 2160: EQ/FX in PARAMS' place 1381 363 2440 1654 (PARAMS 1381 363 2440 1405) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
+  PASS  POLAR 3840 x 2160: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
+  PASS  POLAR 1920 x 1080 A+: EQ/FX in PARAMS' place 732 192 1179 812 (PARAMS 732 192 1179 680) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
+  PASS  POLAR 1920 x 1080 A+: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
+  PASS  POLAR 1280 x 800 A+: EQ/FX in PARAMS' place 548 151 725 590 (PARAMS 548 151 725 487) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
+  PASS  POLAR 1280 x 800 A+: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
+  PASS  POLAR: Tab from EDIT gives EQ/FX beside the panels, then PARAMS; Shift+Tab back to EQ/FX
+  PASS  POLAR: from EQ/FX the panel's PARAMS and EDIT keys open their pages (the navigation that replaces CLOSE / BACK)
+  PASS  POLAR: Esc on an insert's page goes back to the EQ / FX page; Esc there goes back to PARAMS, where it was opened
+  PASS  POLAR: MIXER on the EQ / FX page opens the MIXER itself (full width, the panels away, CLOSE, MIXER lit), as before
+  PASS  POLAR: MIXER again closes it (the pattern)
+  PASS  POLAR: picking another instrument in the panel takes the page to it (its EQ / FX, or the same insert); Esc then goes to that instrument's EQ / FX
+  PASS  POLAR: the EQ point's GAIN moved on the page while the song plays (playing on, the song changed at once); UNDO puts +4.5 dB back, REDO -3 dB, still playing, the page still beside the panels
+  PASS  POLAR: an effect control grabbed on the inset page is the one AUTOMATION follows; AUTOMATE opens its envelope under the pattern
+  PASS  POLAR HERITAGE 1440 x 940: EQ/FX in PARAMS' place 601 158 831 720 (PARAMS 601 158 831 612) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
+  PASS  POLAR HERITAGE 1440 x 940: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
+  PASS  POLAR: the song renders bit-identically after going through EQ/FX, each insert's page, PARAMS and EDIT (288000 samples, peak 0.707)
+  PASS  MUTATOR: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
+  PASS  MUTATOR HERITAGE: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
+  PASS  WORKBENCH: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
+ui2 rc=0

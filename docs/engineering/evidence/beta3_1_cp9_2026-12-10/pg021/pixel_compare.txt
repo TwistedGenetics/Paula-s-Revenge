@@ -1,0 +1,62 @@
+PG-021 before / after pixel comparison (tools/gui_audit GA_PG021, GA_STILL=1; Linux headless renders at 1x; checkpoint 9, 10 Dec 2026)
+before = b3.1/checkpoint-7 735d876 source; after = the PG-021 change. POLAR = skin 22, MUTATOR = 21, DARK = 1 (a retro skin).
+POLAR    edit_1280x800.png        identical
+POLAR    edit_1440x940.png        identical
+POLAR    edit_1920x1080.png       identical
+POLAR    edit_2560x1440.png       identical
+POLAR    eq_1280x800.png          changed, region (7, 98, 1270, 744)
+POLAR    eq_1440x940.png          changed, region (8, 109, 1428, 878)
+POLAR    eq_1920x1080.png         changed, region (9, 125, 1906, 1009)
+POLAR    eq_2560x1440.png         changed, region (12, 167, 2541, 1345)
+POLAR    fx_1280x800.png          changed, region (7, 98, 1270, 744)
+POLAR    fx_1440x940.png          changed, region (8, 109, 1428, 878)
+POLAR    fx_1920x1080.png         changed, region (9, 125, 1905, 1009)
+POLAR    fx_2560x1440.png         changed, region (12, 167, 2541, 1345)
+POLAR    mixer_1280x800.png       identical
+POLAR    mixer_1440x940.png       identical
+POLAR    mixer_1920x1080.png      identical
+POLAR    mixer_2560x1440.png      identical
+POLAR    params_1280x800.png      identical
+POLAR    params_1440x940.png      identical
+POLAR    params_1920x1080.png     identical
+POLAR    params_2560x1440.png     identical
+MUTATOR  edit_1280x800.png        identical
+MUTATOR  edit_1440x940.png        identical
+MUTATOR  edit_1920x1080.png       identical
+MUTATOR  edit_2560x1440.png       identical
+MUTATOR  eq_1280x800.png          identical
+MUTATOR  eq_1440x940.png          identical
+MUTATOR  eq_1920x1080.png         identical
+MUTATOR  eq_2560x1440.png         identical
+MUTATOR  fx_1280x800.png          identical
+MUTATOR  fx_1440x940.png          identical
+MUTATOR  fx_1920x1080.png         identical
+MUTATOR  fx_2560x1440.png         identical
+MUTATOR  mixer_1280x800.png       identical
+MUTATOR  mixer_1440x940.png       identical
+MUTATOR  mixer_1920x1080.png      identical
+MUTATOR  mixer_2560x1440.png      identical
+MUTATOR  params_1280x800.png      identical
+MUTATOR  params_1440x940.png      identical
+MUTATOR  params_1920x1080.png     identical
+MUTATOR  params_2560x1440.png     identical
+DARK     edit_1280x800.png        identical
+DARK     edit_1440x940.png        identical
+DARK     edit_1920x1080.png       identical
+DARK     edit_2560x1440.png       identical
+DARK     eq_1280x800.png          identical
+DARK     eq_1440x940.png          identical
+DARK     eq_1920x1080.png         identical
+DARK     eq_2560x1440.png         identical
+DARK     fx_1280x800.png          identical
+DARK     fx_1440x940.png          identical
+DARK     fx_1920x1080.png         identical
+DARK     fx_2560x1440.png         identical
+DARK     mixer_1280x800.png       identical
+DARK     mixer_1440x940.png       identical
+DARK     mixer_1920x1080.png      identical
+DARK     mixer_2560x1440.png      identical
+DARK     params_1280x800.png      identical
+DARK     params_1440x940.png      identical
+DARK     params_1920x1080.png     identical
+DARK     params_2560x1440.png     identical

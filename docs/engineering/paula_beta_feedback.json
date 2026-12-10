@@ -3092,7 +3092,7 @@
       "id": "PG-021",
       "date_reported": "2026-12-10",
       "owner_description": "Paula's Revenge - Checkpoint 8 Engineering Review, Owner Acceptance and Combined Development Instructions, 10 Dec 2026, section 5 (owner request relayed by ChatGPT; the owner's own wording was not passed on to engineering). Quoted: 'The EQ and FX pages must fit within the application window in the same manner as the existing PARAMS and EDIT pages.' 'The owner must be able to see the surrounding application while adjusting EQ and effects.' 'Remove redundant CLOSE and BACK buttons.' 'Implement this in POLAR only.' 'This is a GUI and workflow correction. Do not redesign the underlying EQ or effects algorithms.'",
-      "technical_description": "An instrument's EQ/FX (the instruments panel's EQ/FX key, or Tab from EDIT) opens the MIXER view on that instrument's own channel page (its EQ and three inserts; an insert opens the effect page). The MIXER is a 'wide' view (PluginEditor::resized / setView): the SEQUENCE, BLOCK and INSTRUMENTS panels are hidden and the page takes the whole width, with CLOSE and BACK keys in its header - unlike EDIT and PARAMS, which sit in the page area beside the panels. Requested: under POLAR, the instrument's EQ and effect pages sit in the page area like EDIT and PARAMS (panels shown), with no redundant CLOSE / BACK (navigation by the existing EDIT / EQ/FX / PARAMS keys and Tab), live adjustment, automation, undo / redo, selection and project compatibility kept, readable at every window size, scaling and full screen. The mixer's own track channel pages and the other skins unchanged.",
+      "technical_description": "An instrument's EQ/FX (the instruments panel's EQ/FX key, or Tab from EDIT) opens the MIXER view on that instrument's own channel page (its EQ and three inserts; an insert opens the effect page). The MIXER is a 'wide' view (PluginEditor::resized / setView): the SEQUENCE, BLOCK and INSTRUMENTS panels are hidden and the page takes the whole width, with CLOSE and BACK keys in its header - unlike EDIT and PARAMS, which sit in the page area beside the panels. Requested: under POLAR, the instrument's EQ and effect pages sit in the page area like EDIT and PARAMS (panels shown), with no redundant CLOSE / BACK (navigation by the existing EDIT / EQ/FX / PARAMS keys and Tab), live adjustment, automation, undo / redo, selection and project compatibility kept, readable at every window size, scaling and full screen. The mixer's own track channel pages and the other skins unchanged. **Implemented (local, b3.1/checkpoint-7 a67d409; POLAR and POLAR HERITAGE, which has POLAR's window):** the instrument's EQ / FX page and its inserts' effect pages go in PARAMS' place beside the SEQUENCE, BLOCK and INSTRUMENTS panels (same left, top and width; they also take the spectrum strip's height, since EQ has its own SPECTRUM and an insert its INSTRUMENT ONLY analyser). No CLOSE / BACK there: the instruments panel's EDIT, EQ/FX and PARAMS keys, Tab / Shift+Tab and Esc go between the pages (Esc on an insert: its EQ / FX page; on EQ / FX: the page it was opened from); < > kept. MIXER on these pages opens the MIXER itself, full width as before, and is lit only for it. Picking another instrument in the panel takes the page to that instrument (its EQ / FX, or the same insert). Narrower page: keys keep their height and type, only spare width is trimmed (0.72 of the usual character allowance); EQ FLAT and SPECTRUM get their own row when they don't fit beside the point's keys; the right column (inserts, order, macros) at least 26 trimmed characters wide. The insert page's title names the instrument ('INSTRUMENT 01 AMEN BREAK - INSERT 1'). EQ graph frequency labels that would run into one another are left out (100, 1K, 10K kept first) and one past the edge is drawn against it - identical wherever they fit. MUTATOR, MUTATOR HERITAGE and the retro skins unchanged (pixel-identical). No change to EQ or effect processing, the song format or the sound.",
       "category": "GUI",
       "app_version": "1.01.0-beta.3.1-test.2",
       "os": "unknown",
@@ -3104,12 +3104,12 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 3 (consolidated; if complete and validated)",
-      "status": "Approved for implementation",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "Not yet",
+      "status": "Automated validation complete",
+      "corrective_commit": "b3.1/checkpoint-7 a67d409",
+      "regression_test": "ui2_test 'U. EQ AND FX IN THE WINDOW (PG-021)' (28 checks: POLAR at 1280 x 800, 1440 x 940, 1920 x 1080, 2560 x 1440, 3840 x 2160 and A+ at two sizes, POLAR HERITAGE; Tab, panel keys, Esc, MIXER; instrument selection; GAIN changed while playing, undo / redo; automation follow and AUTOMATE; bit-identical render after visiting the pages; MUTATOR, MUTATOR HERITAGE, WORKBENCH unchanged); Linux 822 / 822. gui_audit GA_PG021 before / after shots: evidence/beta3_1_cp9_2026-12-10/pg021/ (pixel_compare.txt: EDIT, PARAMS, MIXER and all of MUTATOR / DARK identical)",
+      "independent_verification": "Not yet (ChatGPT review; native GUI checks in Test Build 3)",
       "owner_confirmation": "Pending (owner testing of Test Build 3)",
-      "notes": "Beta 3.1. POLAR only (POLAR-first policy); the other skins' equivalent is deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006. No change to EQ or effect algorithms, song format or sound. Scope as engineering reads it: the instrument's own EQ / FX pages (the pages that sit beside EDIT and PARAMS in the Tab cycle); the MIXER page itself stays full-width - flagged for review.",
+      "notes": "Beta 3.1. POLAR only (POLAR-first policy); the other skins' equivalent is deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006. No change to EQ or effect algorithms, song format or sound. Scope as engineering reads it: the instrument's own EQ / FX pages (the pages that sit beside EDIT and PARAMS in the Tab cycle); the MIXER page itself stays full-width - flagged for review. Linux headless renders only; not yet seen on a real screen or natively.",
       "history": [
         {
           "date": "2026-12-10",
@@ -3120,6 +3120,11 @@
           "date": "2026-12-10",
           "status": "Approved for implementation",
           "note": "Checkpoint 8 review s5: implement in POLAR only; include in Test Build 3 if complete and adequately validated."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Automated validation complete",
+          "note": "b3.1/checkpoint-7 a67d409; ui2_test 822 / 822 on Linux. Not resolved until the owner confirms it natively (Test Build 3)."
         }
       ]
     },
