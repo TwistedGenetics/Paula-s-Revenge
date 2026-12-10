@@ -1,0 +1,11 @@
+Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_processor_test "aud018-study" "100" "0"
+Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+Test timeout computed to be: 900
+aud018-study: 100 rounds, 0 busy threads, 5 CPUs
+  replaceSong: mean 2.528 ms; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000); wait longer than the whole replaceSong in 0
+  control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+  (NEW-026) an empty withLock while the audio thread runs: mean 0.028 ms, worst 0.559, over 100 ms in 0 rounds
+  (NEW-026) freeing the same undo history with no audio running: mean 1.781 ms, worst 6.159
+  (NEW-026, paced audio: 128 samples every 2.67 ms asked; achieved mean 18.19 ms, worst 40.15 ms)
+  (NEW-026, paced) replaceSong: mean 2.426 ms, worst 7.360; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000)
+  (NEW-026, paced) an empty withLock: mean 0.037 ms, worst 0.252

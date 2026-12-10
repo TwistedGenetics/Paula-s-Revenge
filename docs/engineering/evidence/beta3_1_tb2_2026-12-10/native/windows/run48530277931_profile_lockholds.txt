@@ -1,0 +1,43 @@
+Test command: D:\a\Paula-s-Revenge\Paula-s-Revenge\build\prv_processor_test.exe "lockprofile" "3"
+Working Directory: D:/a/Paula-s-Revenge/Paula-s-Revenge/build
+Test timeout computed to be: 900
+  measured: RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock
+  measured:   proposed: song copied outside (the message thread is its only writer), options inside
+  measured: instrument replaced in place (in = Instrument {}): the old sample freed inside
+  measured:   proposed: the fresh instrument built outside, swapped in, the old one freed after
+  measured: Akai receive: in.data = received (copy, old freed) inside
+  measured:   proposed: copied outside, swapped in, the old freed after
+  measured: STRETCH off: stretch::restore (the stretched data freed by the move) inside
+  measured: STRETCH kept as the sample: stretch::bake (the source freed) inside
+  measured:   proposed: the parts to free swapped out inside, freed after
+  measured: replaceSong (open a song): its locked section (swap, mixer reset, effects in)
+  measured: undo of an instrument step (the 30 s sample swapped back)
+  measured: undo of a mixer step (the whole mixer swapped)
+  measured: updateMixerEffects after every track insert changed type
+  measured: a pattern cell typed (the baseline: what most edits are)
+
+3 rounds each; ms. 'hold' = inside the lock (* = the whole call, the hold not separable here); 'audio wait' = the longest
+wait of the audio thread for the lock in that round (DIAGNOSTICS, measured in processBlock)
+
+section                                                                                       hold p50  hold max    wait p50    wait max  where
+RENDER WAV / BOUNCE / RESAMPLE: song copied inside the lock                                    16.136    18.793       14.518      17.573  PluginEditor.cpp:2613, :2751, :3062
+  proposed: song copied outside (the message thread is its only writer), options inside         0.000     0.001        0.000       0.000  
+instrument replaced in place (in = Instrument {}): the old sample freed inside                  0.214     0.220        0.000       0.000  SynthPage.cpp:208, PluginEditor.cpp:1601, MidiOutPage.cpp:165
+  proposed: the fresh instrument built outside, swapped in, the old one freed after             0.004     0.005        0.000       0.000  
+Akai receive: in.data = received (copy, old freed) inside                                       0.737     0.773        0.000       0.000  AkaiPanel.cpp:235
+  proposed: copied outside, swapped in, the old freed after                                     0.000     0.000        0.000       0.000  
+STRETCH off: stretch::restore (the stretched data freed by the move) inside                     0.158     0.209        0.000       0.000  PluginProcessor.cpp:231 (refreshStretches)
+STRETCH kept as the sample: stretch::bake (the source freed) inside                             0.149     0.227        0.000       0.000  PluginProcessor.cpp:238 (refreshStretches)
+  proposed: the parts to free swapped out inside, freed after                                   0.001     0.002        0.000       0.000  
+replaceSong (open a song): its locked section (swap, mixer reset, effects in)                   6.844*    8.174*       0.000       0.000  PluginProcessor.cpp:277
+undo of an instrument step (the 30 s sample swapped back)                                       1.253*    1.256*       0.000       0.000  History.cpp:168
+undo of a mixer step (the whole mixer swapped)                                                  0.073*    0.075*       0.000       0.000  History.cpp:179
+updateMixerEffects after every track insert changed type                                        0.051*    0.054*       0.000       0.000  PluginProcessor.cpp:213
+a pattern cell typed (the baseline: what most edits are)                                        0.001     0.001        0.000       0.000  PatternEditor.cpp (cell entry)
+
+DIAGNOSTICS' long holders over the whole run (withLock > 0.5 ms, file:line, longest):
+  ProcessorTest.cpp:438  6x  18.79 ms
+  ProcessorTest.cpp:451  5x  1.08 ms
+  ProcessorTest.cpp:466  3x  0.79 ms
+  ProcessorTest.cpp:471  9x  0.77 ms
+  ProcessorTest.cpp:463  3x  0.67 ms

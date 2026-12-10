@@ -1,0 +1,33 @@
+Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_audition_study
+Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+Test timeout computed to be: 900
+Twisted Tracker audition study (test-only release). Today = 0 ms, then 3 ms and 5 ms raised cosine.
+
+1  tone 110 Hz cut at about 250 ms: the worst of 12 cut points 1.3 ms apart. The ending's largest corner
+   (second difference) re the sound's level, dB: a hard step shows near 0 dB
+   stop                                     | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+   pause                                    | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+   switch to another sample                 | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+   restart the sample                       | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+   move the position (to 0.6 s)             | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+   MIDI note to the browser (restarts it)   | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+
+1  tone 41 Hz cut at about 250 ms: the worst of 12 cut points 1.3 ms apart. The ending's largest corner
+   (second difference) re the sound's level, dB: a hard step shows near 0 dB
+   stop                                     | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+   pause                                    | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+   switch to another sample                 | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+   restart the sample                       | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+   move the position (to 0.6 s)             | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+   MIDI note to the browser (restarts it)   | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+
+2  rapid navigation: a new tone every s ms for 1 s (each one handed back). Largest corner in the output re the
+   level (a new tone starting from zero has a corner of its own, about -30 dB); fades started; fades cut short
+   every   1.0 ms | today   +0.0 dB, fades    0, cut   0 | 3 ms  -11.9 dB, fades 1000, cut 998 | 5 ms   -4.3 dB, fades 1000, cut 998
+   every   2.0 ms | today   +0.1 dB, fades    0, cut   0 | 3 ms  -30.5 dB, fades  500, cut   0 | 5 ms  -19.0 dB, fades  500, cut 498
+   every   5.0 ms | today   -0.4 dB, fades    0, cut   0 | 3 ms  -30.4 dB, fades  200, cut   0 | 5 ms  -30.4 dB, fades  200, cut   0
+   every  10.0 ms | today   -0.2 dB, fades    0, cut   0 | 3 ms  -30.4 dB, fades  100, cut   0 | 5 ms  -30.4 dB, fades  100, cut   0
+   every  33.0 ms | today   -2.7 dB, fades    0, cut   0 | 3 ms  -30.3 dB, fades   31, cut   0 | 5 ms  -30.3 dB, fades   31, cut   0
+   every 100.0 ms | today  -30.4 dB, fades    0, cut   0 | 3 ms  -30.4 dB, fades   10, cut   0 | 5 ms  -30.4 dB, fades   10, cut   0
+
+All invariants hold.

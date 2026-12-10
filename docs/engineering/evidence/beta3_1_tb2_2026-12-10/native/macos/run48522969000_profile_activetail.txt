@@ -1,0 +1,132 @@
+Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_active_tail_study
+Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+Test timeout computed to be: 900
+Twisted Tracker active-tail study (DSP-Lab round 13 candidate, test-only). Take-over slots: 24, tails a voice: 2, voices: 20
+
+A  deterministic order (8 tracks a line every 9.8 ms + 40 keys, 100 ms tails; 828 take-overs, 0 cut)
+   block    1: bit-identical to block 512
+   block    7: bit-identical to block 512
+   block   64: bit-identical to block 512
+   block  256: bit-identical to block 512
+   block 2048: bit-identical to block 512
+   study off, block 7 against 512: bit-identical
+
+B  sequencer take-over, 4 tracks, a note every line (9.8 ms), 1 s, after the first line:
+   largest step (first difference) and corner (second difference: a step shows at its size, a 1 ms fade
+   of full scale at about 0.002). DSP-Lab's figures are on other material and are not comparable directly.
+   sub   no study (hard cut): step 0.2327  corner 0.2391
+   sub   fade   2 ms: step 0.0134  corner 0.0067   take-overs    0  cut 0  busy at most 4
+   sub   fade  30 ms: step 0.0164  corner 0.0115   take-overs  400  cut 0  busy at most 12
+   sub   fade 100 ms: step 0.0293  corner 0.0081   take-overs  400  cut 0  busy at most 12
+   sub   fade 400 ms: step 0.0306  corner 0.0078   take-overs  400  cut 0  busy at most 12
+   kick  no study (hard cut): step 0.6043  corner 0.6138
+   kick  fade   2 ms: step 0.0264  corner 0.0277   take-overs    0  cut 0  busy at most 4
+   kick  fade  30 ms: step 0.0206  corner 0.0174   take-overs  400  cut 0  busy at most 12
+   kick  fade 100 ms: step 0.0212  corner 0.0166   take-overs  400  cut 0  busy at most 12
+   kick  fade 400 ms: step 0.0213  corner 0.0182   take-overs  400  cut 0  busy at most 12
+
+C  key-voice take-over (looped sub, 5 keys on 4 key voices; DSP-Lab: today 0.0098, candidate 0.0030)
+   no study: step at the take-over 0.0837  corner 0.0835
+   2 ms tails: step at the take-over 0.0025  corner 0.0019
+   3 ms tails: step at the take-over 0.0019  corner 0.0019
+
+D1 key burst: N keys at ONE sample (a chord preview, a host sending a chord), one key sounding before.
+   Peak of the 5 ms after the burst re ONE key pressed alone (4 key voices: +12 dB is four in phase).
+   DSP-Lab's candidate as given, then with 'a note replaced before it sounded leaves no tail'.
+   kick   2 ms  N   4: no study +12.0 dB | candidate +12.2 dB, take-overs   0, cut   0, busy  1 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+   kick   2 ms  N   8: no study +12.0 dB | candidate +15.6 dB, take-overs   0, cut   0, busy  5 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+   kick   2 ms  N  16: no study +12.0 dB | candidate +18.6 dB, take-overs   5, cut   0, busy  8 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+   kick   2 ms  N  32: no study +12.0 dB | candidate +21.9 dB, take-overs  21, cut   0, busy  8 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+   kick   2 ms  N  64: no study +12.0 dB | candidate +22.6 dB, take-overs  53, cut  29, busy  8 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+   kick   2 ms  N 128: no study +12.0 dB | candidate +22.6 dB, take-overs 117, cut  93, busy  8 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+   kick 400 ms  N   4: no study +12.0 dB | candidate +12.4 dB, take-overs   0, cut   0, busy  1 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+   kick 400 ms  N   8: no study +12.0 dB | candidate +18.3 dB, take-overs   0, cut   0, busy  5 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+   kick 400 ms  N  16: no study +12.0 dB | candidate +21.6 dB, take-overs   5, cut   0, busy  8 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+   kick 400 ms  N  32: no study +12.0 dB | candidate +23.0 dB, take-overs  21, cut   0, busy  8 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+   kick 400 ms  N  64: no study +12.0 dB | candidate +23.6 dB, take-overs  53, cut  29, busy  8 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+   kick 400 ms  N 128: no study +12.0 dB | candidate +23.6 dB, take-overs 117, cut  93, busy  8 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+   sub    2 ms  N   4: no study +12.0 dB | candidate +12.0 dB, take-overs   0, cut   0, busy  1 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+   sub    2 ms  N   8: no study +12.0 dB | candidate +12.0 dB, take-overs   0, cut   0, busy  5 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+   sub    2 ms  N  16: no study +12.0 dB | candidate +12.0 dB, take-overs   5, cut   0, busy  8 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+   sub    2 ms  N  32: no study +12.0 dB | candidate +12.0 dB, take-overs  21, cut   0, busy  8 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+   sub    2 ms  N  64: no study +12.0 dB | candidate +12.0 dB, take-overs  53, cut  29, busy  8 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+   sub    2 ms  N 128: no study +12.0 dB | candidate +12.0 dB, take-overs 117, cut  93, busy  8 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+   sub  400 ms  N   4: no study +12.0 dB | candidate  +9.6 dB, take-overs   0, cut   0, busy  1 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+   sub  400 ms  N   8: no study +12.0 dB | candidate +16.9 dB, take-overs   0, cut   0, busy  5 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+   sub  400 ms  N  16: no study +12.0 dB | candidate +21.6 dB, take-overs   5, cut   0, busy  8 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+   sub  400 ms  N  32: no study +12.0 dB | candidate +21.6 dB, take-overs  21, cut   0, busy  8 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+   sub  400 ms  N  64: no study +12.0 dB | candidate +21.6 dB, take-overs  53, cut  29, busy  8 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+   sub  400 ms  N 128: no study +12.0 dB | candidate +21.6 dB, take-overs 117, cut  93, busy  8 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+
+D2 key burst spread over time: 64 keys, s ms apart, 400 ms tails, volume 8. From the burst on: largest step,
+   corner, take-overs, cuts (candidate as given | no tail if unheard)
+   sub  every 0.02 ms: no study step 0.0065 corner 0.0065 | step 0.0120 corner 0.0121 take-overs 53 cut 29 busy 32 | step 0.0120 corner 0.0121 cut 29
+   sub  every 0.05 ms: no study step 0.0075 corner 0.0070 | step 0.0038 corner 0.0003 take-overs 53 cut  0 busy 24 | step 0.0038 corner 0.0003 cut 0
+   sub  every 0.10 ms: no study step 0.0091 corner 0.0086 | step 0.0034 corner 0.0003 take-overs 53 cut  0 busy 15 | step 0.0034 corner 0.0003 cut 0
+   sub  every 0.25 ms: no study step 0.0143 corner 0.0138 | step 0.0033 corner 0.0003 take-overs 53 cut  0 busy 12 | step 0.0033 corner 0.0003 cut 0
+   sub  every 0.50 ms: no study step 0.0218 corner 0.0218 | step 0.0024 corner 0.0003 take-overs 53 cut  0 busy 10 | step 0.0024 corner 0.0003 cut 0
+   sub  every 1.00 ms: no study step 0.0329 corner 0.0337 | step 0.0015 corner 0.0003 take-overs 53 cut  0 busy  9 | step 0.0015 corner 0.0003 cut 0
+   kick every 0.02 ms: no study step 0.0044 corner 0.0076 | step 0.0208 corner 0.0339 take-overs 53 cut 29 busy 32 | step 0.0208 corner 0.0339 cut 29
+   kick every 0.05 ms: no study step 0.0064 corner 0.0108 | step 0.0129 corner 0.0011 take-overs 53 cut  0 busy 24 | step 0.0129 corner 0.0011 cut 0
+   kick every 0.10 ms: no study step 0.0164 corner 0.0205 | step 0.0101 corner 0.0011 take-overs 53 cut  0 busy 15 | step 0.0101 corner 0.0011 cut 0
+   kick every 0.25 ms: no study step 0.0340 corner 0.0374 | step 0.0061 corner 0.0011 take-overs 53 cut  0 busy 12 | step 0.0061 corner 0.0011 cut 0
+   kick every 0.50 ms: no study step 0.0194 corner 0.0212 | step 0.0026 corner 0.0011 take-overs 53 cut  0 busy 10 | step 0.0026 corner 0.0011 cut 0
+   kick every 1.00 ms: no study step 0.0347 corner 0.0358 | step 0.0015 corner 0.0011 take-overs 53 cut  0 busy  9 | step 0.0015 corner 0.0011 cut 0
+
+D3 sequencer and keys at one sample: 16 tracks retrigger on every line (400 ms tails, every tail busy)
+   and the four key voices are re-pressed on the same samples: 20 take-overs at once at most
+   take-overs 1236  cut 0  busy at most 60 (of 40 tails and 24 take-over slots)
+
+E  cost per block (median and worst of the timed blocks, 10 s at 48 kHz) against the block's real time.
+   The worst block includes the shared machine's scheduling; the median is the figure to compare.
+   block 512 (10667 us):
+     16 tracks + 4 keys sounding, study off                         median  206.5 us ( 1.9 %)  worst   274.2 us (  2.6 %)  busy at most  0  cut 0
+     the same, study on, no tail sounding (idle cost)               median  206.7 us ( 1.9 %)  worst   642.5 us (  6.0 %)  busy at most  0  cut 0
+     16 tracks a line every 9.8 ms, study off (hard cuts)           median  229.2 us ( 2.1 %)  worst   307.8 us (  2.9 %)  busy at most  0  cut 0
+     the same, 400 ms tails (every tail busy)                       median  682.5 us ( 6.4 %)  worst  1919.6 us ( 18.0 %)  busy at most 48  cut 0
+     the same + 16-key bursts every 1 ms (take-over slots full)     median 1219.2 us (11.4 %)  worst  1432.6 us ( 13.4 %)  busy at most 64  cut 16120
+   block 128 (2667 us):
+     16 tracks + 4 keys sounding, study off                         median   52.0 us ( 2.0 %)  worst   119.6 us (  4.5 %)  busy at most  0  cut 0
+     the same, study on, no tail sounding (idle cost)               median   52.3 us ( 2.0 %)  worst   139.1 us (  5.2 %)  busy at most  0  cut 0
+     16 tracks a line every 9.8 ms, study off (hard cuts)           median   53.0 us ( 2.0 %)  worst   142.8 us (  5.4 %)  busy at most  0  cut 0
+     the same, 400 ms tails (every tail busy)                       median  164.3 us ( 6.2 %)  worst   535.5 us ( 20.1 %)  busy at most 48  cut 0
+     the same + 16-key bursts every 1 ms (take-over slots full)     median  302.1 us (11.3 %)  worst   440.9 us ( 16.5 %)  busy at most 64  cut 16120
+   block 32 (667 us):
+     16 tracks + 4 keys sounding, study off                         median   13.5 us ( 2.0 %)  worst    82.7 us ( 12.4 %)  busy at most  0  cut 0
+     the same, study on, no tail sounding (idle cost)               median   13.5 us ( 2.0 %)  worst    74.3 us ( 11.1 %)  busy at most  0  cut 0
+     16 tracks a line every 9.8 ms, study off (hard cuts)           median   13.5 us ( 2.0 %)  worst    73.8 us ( 11.1 %)  busy at most  0  cut 0
+     the same, 400 ms tails (every tail busy)                       median   39.8 us ( 6.0 %)  worst   109.8 us ( 16.5 %)  busy at most 48  cut 0
+     the same + 16-key bursts every 1 ms (take-over slots full)     median   80.2 us (12.0 %)  worst   282.0 us ( 42.3 %)  busy at most 64  cut 16120
+   Bound: 20 voices + 40 tails + 24 take-over fades = 84 voice renders a sample at most.
+
+F  rapid MIDI: 2000 keys, one every s ms, kick (peaks at once) at volume 8. Largest step and corner, peak re
+   one key, cost
+   no study     every 0.25 ms: step 0.0385  corner 0.0413  peak +12.0 dB  take-overs    0  cut    0  busy at most  0  render  2.2 % of real time
+   no study     every 0.50 ms: step 0.0365  corner 0.0395  peak +11.7 dB  take-overs    0  cut    0  busy at most  0  render  1.6 % of real time
+   no study     every 1.00 ms: step 0.0338  corner 0.0365  peak +11.5 dB  take-overs    0  cut    0  busy at most  0  render  1.1 % of real time
+   no study     every 2.00 ms: step 0.0347  corner 0.0381  peak +10.6 dB  take-overs    0  cut    0  busy at most  0  render  0.8 % of real time
+   2 ms tails   every 0.25 ms: step 0.0113  corner 0.0037  peak +17.0 dB  take-overs    0  cut    0  busy at most  8  render  2.9 % of real time
+   2 ms tails   every 0.50 ms: step 0.0096  corner 0.0039  peak +14.0 dB  take-overs    0  cut    0  busy at most  4  render  1.8 % of real time
+   2 ms tails   every 1.00 ms: step 0.0054  corner 0.0043  peak +12.0 dB  take-overs    0  cut    0  busy at most  2  render  1.2 % of real time
+   2 ms tails   every 2.00 ms: step 0.0050  corner 0.0041  peak +11.6 dB  take-overs    0  cut    0  busy at most  1  render  0.9 % of real time
+   400 ms tails every 0.25 ms: step 0.0101  corner 0.0037  peak +17.6 dB  take-overs 1988  cut    0  busy at most 12  render  3.4 % of real time
+   400 ms tails every 0.50 ms: step 0.0101  corner 0.0038  peak +14.6 dB  take-overs 1988  cut    0  busy at most 10  render  2.5 % of real time
+   400 ms tails every 1.00 ms: step 0.0076  corner 0.0044  peak +15.3 dB  take-overs 1988  cut    0  busy at most  9  render  1.9 % of real time
+   400 ms tails every 2.00 ms: step 0.0063  corner 0.0041  peak +14.1 dB  take-overs 1988  cut    0  busy at most  9  render  1.7 % of real time
+
+G  the flam at break slice points (a chopped break on one track, a note every line, CLEAN)
+   G1 synthetic break, cuts exactly on the old voice's next hit
+     0.5 ms                       cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -3.0 dB, worst   -0.2 dB  | any tail re the new hit: median   -3.0, worst   -0.2 dB  | releases shortened 0  | largest corner in a tail 0.2398
+     2 ms                         cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -1.5 dB, worst   +1.7 dB  | any tail re the new hit: median   -1.5, worst   +1.7 dB  | releases shortened 0  | largest corner in a tail 0.2960
+     3 ms                         cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -1.1 dB, worst   +4.3 dB  | any tail re the new hit: median   -1.1, worst   +4.3 dB  | releases shortened 0  | largest corner in a tail 0.3046
+     2 ms, ends before an onset   cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -3.0 dB, worst   +0.1 dB  | any tail re the new hit: median   -2.9, worst   +0.1 dB  | releases shortened 16  | largest corner in a tail 0.2398
+     3 ms, ends before an onset   cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -3.0 dB, worst   +0.1 dB  | any tail re the new hit: median   -2.9, worst   +0.1 dB  | releases shortened 16  | largest corner in a tail 0.2398
+   G2 break170.wav, chopped at the 9xx step at or before each sixteenth
+     0.5 ms                       cuts 31  flams  0 (tail rises > 6 dB inside the release)  flam re the new hit: median -999.0 dB, worst -999.0 dB  | any tail re the new hit: median  -19.8, worst   +2.5 dB  | releases shortened 0  | largest corner in a tail 0.0508
+     2 ms                         cuts 31  flams  1 (tail rises > 6 dB inside the release)  flam re the new hit: median  -15.8 dB, worst  -15.8 dB  | any tail re the new hit: median  -19.7, worst   +2.5 dB  | releases shortened 0  | largest corner in a tail 0.0629
+     3 ms                         cuts 31  flams  1 (tail rises > 6 dB inside the release)  flam re the new hit: median   -9.9 dB, worst   -9.9 dB  | any tail re the new hit: median  -19.7, worst   +2.5 dB  | releases shortened 0  | largest corner in a tail 0.1275
+     2 ms, ends before an onset   cuts 31  flams  0 (tail rises > 6 dB inside the release)  flam re the new hit: median -999.0 dB, worst -999.0 dB  | any tail re the new hit: median  -19.7, worst   +2.5 dB  | releases shortened 1  | largest corner in a tail 0.0629
+     3 ms, ends before an onset   cuts 31  flams  0 (tail rises > 6 dB inside the release)  flam re the new hit: median -999.0 dB, worst -999.0 dB  | any tail re the new hit: median  -19.7, worst   +2.5 dB  | releases shortened 3  | largest corner in a tail 0.1275
+   (no study: a hard cut, no tail, no flam; the clicks a hard cut leaves at these points are DSP-Lab's product test 07)
+
+All invariants hold.
