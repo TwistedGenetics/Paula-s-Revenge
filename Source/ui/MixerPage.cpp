@@ -1315,6 +1315,39 @@ void MixerPage::openInstrument (int ins)
 
 bool MixerPage::showsInstrument() const { return currentPage == Page::Channel && chInstrument >= 0; }
 
+bool MixerPage::showsInstrumentPage() const
+{
+    return showsInstrument() || (currentPage == Page::Effect && isInstrumentSlot (fxSlot));
+}
+
+void MixerPage::followInstrument (int ins)
+{
+    ins = juce::jlimit (0, kMaxInstruments - 1, ins);
+    if (showsInstrument()) { if (chInstrument != ins) openInstrument (ins); }
+    else if (currentPage == Page::Effect && isInstrumentSlot (fxSlot) && (fxSlot - kMixerSlots) / kInserts != ins)
+    {
+        chInstrument = ins;   // (BACK / Esc from the insert: this instrument's EQ / FX page)
+        openEffect (instrumentSlot (ins, fxSlot % kInserts));
+    }
+}
+
+void MixerPage::setIntegratedInstrumentPages (bool on)
+{
+    // (called by the window's layout: no callback from here, the window is laying out already)
+    if (integratedPages == on) return;
+    integratedPages = on;
+    showHeaderKeys();
+    resized();
+    repaint();
+}
+
+void MixerPage::showHeaderKeys()
+{
+    const bool inset = insetInWindow();
+    closeBtn.setVisible (! inset);
+    backBtn.setVisible (currentPage != Page::Strips && ! inset);
+}
+
 void MixerPage::openChannel (int track)
 {
     chInstrument = -1;
@@ -1354,7 +1387,6 @@ void MixerPage::openEffect (int slot)
 void MixerPage::updateVisibility()
 {
     const bool strip = currentPage == Page::Strips, ch = currentPage == Page::Channel, fx = currentPage == Page::Effect, mods = currentPage == Page::Mods;
-    closeBtn.setVisible (true);
     resetAllBtn.setVisible (strip);
     modsBtn.setVisible (strip);
     duckBtn.setVisible (strip);
@@ -1367,7 +1399,7 @@ void MixerPage::updateVisibility()
     for (auto* c : std::initializer_list<juce::Component*> { &duckDepth, &duckRelease, &duckOthersBtn, &duckClearBtn }) c->setVisible (strip && duckOn);
     modPage->setVisible (mods);
     modulateBtn.setVisible (false);
-    backBtn.setVisible (! strip);
+    showHeaderKeys();   // CLOSE; BACK off the strips (neither on an instrument's own page in the page area: PG-021)
     const bool insPage = ch && chInstrument >= 0;   // (an instrument's own EQ / FX: no sends, fader or knobs)
     prevBtn.setVisible (! strip && ! insPage && ! mods);
     nextBtn.setVisible (! strip && ! insPage && ! mods);
@@ -1398,6 +1430,12 @@ void MixerPage::updateVisibility()
     for (int i = 0; i < kFxParams; ++i) { param[i]->setVisible (false); paramToggle[i]->setVisible (false); }
     resized();
     repaint();
+    // (PG-021) the window lays out again when an instrument's own page comes up or goes (beside the panels or not)
+    if (const bool insPage = showsInstrumentPage(); insPage != lastInstrumentPage)
+    {
+        lastInstrumentPage = insPage;
+        if (onInstrumentPageChanged) onInstrumentPageChanged();
+    }
 }
 
 void MixerPage::refresh()
@@ -1860,7 +1898,15 @@ juce::String MixerPage::pageTitle() const
                 return "INSTRUMENT " + juce::String::toHexString (chInstrument + 1).toUpperCase().paddedLeft ('0', 2) + " "
                      + juce::String (proc.song.instruments[(size_t) chInstrument].name).toUpperCase() + " - EQ AND EFFECTS";
             return "MIXER - TRACK " + juce::String (chTrack + 1) + " CHANNEL";
-        case Page::Effect:  return "MIXER - " + slotOwner (fxSlot) + " INSERT " + juce::String (fxSlot % kInserts + 1);
+        case Page::Effect:
+            if (insetInWindow())   // (PG-021: one of the instrument's own pages, not the MIXER's)
+            {
+                const int ins = (fxSlot - kMixerSlots) / kInserts;
+                return "INSTRUMENT " + juce::String::toHexString (ins + 1).toUpperCase().paddedLeft ('0', 2) + " "
+                     + juce::String (proc.song.instruments[(size_t) juce::jlimit (0, kMaxInstruments - 1, ins)].name).toUpperCase()
+                     + " - INSERT " + juce::String (fxSlot % kInserts + 1);
+            }
+            return "MIXER - " + slotOwner (fxSlot) + " INSERT " + juce::String (fxSlot % kInserts + 1);
         case Page::Mods:    return "MIXER - MODULATION";
         default:
         {
@@ -2182,7 +2228,8 @@ void MixerPage::resized()
     auto r = getLocalBounds().reduced (gap);
 
     auto head = r.removeFromTop (rowH);
-    closeBtn.setBounds (head.removeFromRight (charsW (5))); head.removeFromRight (gap);
+    const bool inset = insetInWindow();   // (PG-021: no CLOSE / BACK; the title has the row)
+    if (! inset) { closeBtn.setBounds (head.removeFromRight (charsW (5))); head.removeFromRight (gap); }
     if (currentPage == Page::Strips)
     {
         resetAllBtn.setBounds (head.removeFromRight (charsW (11))); head.removeFromRight (gap);
@@ -2193,7 +2240,7 @@ void MixerPage::resized()
     }
     else
     {
-        backBtn.setBounds (head.removeFromRight (charsW (4))); head.removeFromRight (gap * 3);
+        if (! inset) { backBtn.setBounds (head.removeFromRight (charsW (4))); head.removeFromRight (gap * 3); }
         nextBtn.setBounds (head.removeFromRight (charsW (1) + gap)); head.removeFromRight (gap);
         prevBtn.setBounds (head.removeFromRight (charsW (1) + gap)); head.removeFromRight (gap);
     }
@@ -2417,10 +2464,14 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
     const int rowH = (int) (px * 11);
     const int gap = (int) std::max (2.0f, px * 1.5f);
     const int titleH = (int) (px * 10);
-    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
+    // (PG-021) beside the panels the page is narrower: the keys keep their height and type, only their spare width goes
+    const bool inset = insetInWindow();
+    const float cw = inset ? 0.72f : 1.0f;
+    auto charsW = [px, cw] (int chars) { return (int) (px * 6 * chars * cw + px * 4); };
 
     // right column: inserts, sends, fader
-    auto right = r.removeFromRight (std::min (charsW (30), r.getWidth() / 3));
+    auto right = r.removeFromRight (inset ? std::min (charsW (30), std::max (r.getWidth() / 3, charsW (26)))
+                                          : std::min (charsW (30), r.getWidth() / 3));
     r.removeFromRight (gap * 2);
     chInsertsBox = right.removeFromTop (titleH + (rowH + gap) * kInserts + gap * 2).toFloat();
     {
@@ -2474,7 +2525,10 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
     }
 
     // left: the graph on top, the selected point's controls under it
-    const int bandsH = titleH + (rowH + gap) * 2 + gap * 3;
+    // (PG-021: where the point's keys and the whole EQ's keys don't fit in one row, EQ FLAT and SPECTRUM get a row of their own)
+    const int pointKeysW = charsW (10) + charsW (3) + charsW (12) + gap * 2, eqKeysW = charsW (8) + charsW (7) + gap;
+    const bool splitKeys = inset && r.getWidth() - gap * 2 < pointKeysW + eqKeysW + gap * 3;
+    const int bandsH = titleH + (rowH + gap) * (splitKeys ? 3 : 2) + gap * (splitKeys ? 4 : 3);
     auto graph = r.removeFromTop (std::max (rowH * 3, r.getHeight() - bandsH - gap * 2));
     eqGraph.setBounds (graph);
     r.removeFromTop (gap * 2);
@@ -2487,8 +2541,11 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
         ptType.setBounds (row.removeFromLeft (charsW (10))); row.removeFromLeft (gap);
         ptOn.setBounds (row.removeFromLeft (charsW (3))); row.removeFromLeft (gap);
         ptRemove.setBounds (row.removeFromLeft (charsW (12)));
-        eqSpecBtn.setBounds (row.removeFromRight (charsW (8))); row.removeFromRight (gap);
-        eqFlatBtn.setBounds (row.removeFromRight (charsW (7)));
+        if (! splitKeys)
+        {
+            eqSpecBtn.setBounds (row.removeFromRight (charsW (8))); row.removeFromRight (gap);
+            eqFlatBtn.setBounds (row.removeFromRight (charsW (7)));
+        }
         ptInfoArea = {};
     }
     {
@@ -2498,6 +2555,13 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
         ptGain.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap * 2);
         ptQ.setBounds (row);
     }
+    if (splitKeys)
+    {
+        in.removeFromTop (gap * 2);
+        auto row = in.removeFromTop (rowH);
+        eqFlatBtn.setBounds (row.removeFromLeft (charsW (7))); row.removeFromLeft (gap);
+        eqSpecBtn.setBounds (row.removeFromLeft (charsW (8)));
+    }
 }
 
 void MixerPage::layoutEffect (juce::Rectangle<int> r)
@@ -2506,7 +2570,8 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
     const int rowH = (int) (px * 11);
     const int bigH = (int) (px * 15);
     const int gap = (int) std::max (2.0f, px * 1.5f);
-    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
+    const float cw = insetInWindow() ? 0.72f : 1.0f;   // (PG-021: beside the panels, as on the EQ / FX page)
+    auto charsW = [px, cw] (int chars) { return (int) (px * 6 * chars * cw + px * 4); };
 
     auto types = r.removeFromTop (rowH);
     effectBtn.setBounds (types.removeFromLeft (std::min (charsW (28), types.getWidth() - charsW (22) - gap * 4))); types.removeFromLeft (gap * 2);

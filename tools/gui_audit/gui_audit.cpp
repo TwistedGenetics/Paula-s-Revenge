@@ -101,6 +101,37 @@ int main (int argc, char** argv)
         for (int i = 0; i < blocks; ++i) { b.clear(); proc->processBlock (b, m); if (i % 4 == 3) { ed->refreshMeters(); pump (1); } }
     };
     play (200);
+    if (const char* pg = std::getenv ("GA_PG021"))
+    {
+        // (PG-021, checkpoint 9) an instrument's EQ and FX pages beside EDIT and PARAMS, at the usual size, the minimum and two
+        // full-screen sizes. GA_PG021=<file prefix>: the same run on the code before and after gives the before / after pairs.
+        using V = PaulaProcessor::EditorState::View;
+        const juce::String pre (pg);
+        proc->withLock ([&]
+        {
+            auto& m = proc->song.mixer;
+            prv::initFxSlot (m.slot (prv::instrumentSlot (0, 0)), prv::FxType::Delay);
+            prv::initFxSlot (m.slot (prv::instrumentSlot (0, 1)), prv::FxType::Reverb);
+            auto& b = proc->song.instruments[0].eq.band[0];
+            b.used = b.on = true; b.type = prv::EqType::Bell; b.freq = 2400.0f; b.gain = 4.5f; b.q = 1.2f;
+        });
+        proc->updateMixerEffects();
+        const int dims[][2] = { { 1440, 940 }, { 1280, 800 }, { 1920, 1080 }, { 2560, 1440 } };
+        for (auto& d : dims)
+        {
+            ed->setSize (d[0], d[1]); pump (200);
+            const juce::String sz = "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png";
+            st.instrument = 0; ed->refreshAll();
+            auto& ip = ed->getInstruments();
+            ip.openSampleEditor(); pump (200); shot (*ed, pre + "_edit" + sz, 1.0f);
+            ip.openParams(); pump (200);       shot (*ed, pre + "_params" + sz, 1.0f);
+            ip.openEqFx(); pump (200); play (20); shot (*ed, pre + "_eq" + sz, 1.0f);   // (the EQ/FX key)
+            ed->getMixer().openEffect (prv::instrumentSlot (0, 0)); pump (200); shot (*ed, pre + "_fx" + sz, 1.0f);   // (its first insert)
+            ed->setView (V::Mixer); pump (200); shot (*ed, pre + "_mixer" + sz, 1.0f);   // (the MIXER itself, for comparison)
+            ed->setView (V::Pattern); pump (100);
+        }
+        return 0;
+    }
     shot (*ed, "01_main.png");
     if (std::getenv ("GA_POLAR") != nullptr)
     {

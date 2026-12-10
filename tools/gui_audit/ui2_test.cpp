@@ -1749,6 +1749,180 @@ struct Ui2Test
         }
     }
 
+    // ---- Beta 3.1 checkpoint 9: PG-021, an instrument's EQ and FX pages beside the panels under POLAR, as EDIT and PARAMS are
+    static void integratedEqFx()
+    {
+        line ("U. EQ AND FX IN THE WINDOW (PG-021): under POLAR an instrument's EQ / FX page and its inserts' pages sit beside the panels like EDIT and PARAMS; the other skins unchanged");
+        using V = PaulaProcessor::EditorState::View;
+        auto keyShown = [] (juce::Component& page, const juce::String& text)
+        {
+            for (auto* c : page.getChildren())
+                if (auto* b = dynamic_cast<juce::Button*> (c)) if (b->isVisible() && b->getButtonText() == text) return true;
+            return false;
+        };
+        auto clean = [] (juce::Component& page, juce::String& what)
+        {
+            std::vector<juce::Component*> kids;
+            for (auto* c : page.getChildren()) if (c->isVisible() && ! c->getBounds().isEmpty()) kids.push_back (c);
+            int bad = 0;
+            for (size_t i = 0; i < kids.size(); ++i)
+            {
+                const auto b = kids[i]->getBounds();
+                if (! page.getLocalBounds().contains (b)) { ++bad; what << " out:" << b.toString(); }
+                for (size_t j = i + 1; j < kids.size(); ++j)
+                    if (b.intersects (kids[j]->getBounds())) { ++bad; what << " [" << b.toString() << " x " << kids[j]->getBounds().toString() << "]"; }
+            }
+            return bad == 0;
+        };
+        auto setUp = [] (Rig& r)   // (effects in instrument 1's first two inserts and instrument 4's first; a point on instrument 1's EQ)
+        {
+            r.proc->withLock ([&]
+            {
+                auto& m = r.proc->song.mixer;
+                prv::initFxSlot (m.slot (prv::instrumentSlot (0, 0)), prv::FxType::Delay);
+                prv::initFxSlot (m.slot (prv::instrumentSlot (0, 1)), prv::FxType::Reverb);
+                prv::initFxSlot (m.slot (prv::instrumentSlot (3, 0)), prv::FxType::Chorus);
+                auto& b = r.proc->song.instruments[0].eq.band[0];
+                b.used = b.on = true; b.type = prv::EqType::Bell; b.freq = 2400.0f; b.gain = 4.5f; b.q = 1.2f;
+            });
+            r.proc->updateMixerEffects();
+        };
+        auto render = [] (Rig& r)   // (the song from the start, 300 blocks of 480)
+        {
+            r.proc->withLock ([&] { r.proc->player.stop(); r.proc->player.playSong (0); });
+            std::vector<float> out; juce::AudioBuffer<float> b (2, 480); juce::MidiBuffer m;
+            for (int i = 0; i < 300; ++i) { b.clear(); r.proc->processBlock (b, m); for (int c = 0; c < 2; ++c) out.insert (out.end(), b.getReadPointer (c), b.getReadPointer (c) + 480); }
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+            return out;
+        };
+        // ---- POLAR (and POLAR HERITAGE, which has POLAR's window): every size, and A+
+        for (int skin : { 22, 24 })
+        {
+            const juce::String sk = skin == 22 ? "POLAR " : "POLAR HERITAGE ";
+            Rig r (skin); setUp (r);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer(); auto& ip = ed.getInstruments();
+            const int dims[][3] = { { 1280, 800, 0 }, { 1440, 940, 0 }, { 1920, 1080, 0 }, { 2560, 1440, 0 }, { 3840, 2160, 0 }, { 1920, 1080, 1 }, { 1280, 800, 1 } };
+            for (auto& d : dims)
+            {
+                if (skin == 24 && d[0] != 1440) continue;
+                ed.setSize (d[0], d[1]); pump (5);
+                if (d[2] == 1 && st.uiZoom == 0) { ed.zoomIn.triggerClick(); pump (5); }
+                const juce::String sz = sk + juce::String (d[0]) + " x " + juce::String (d[1]) + (d[2] ? " A+" : "") + ": ";
+                st.instrument = 0; ed.refreshAll();
+                ip.openParams(); ed.resized(); pump (5);   // (PARAMS laid out afresh: its page area)
+                const auto paramsArea = ed.params.getBounds();
+                // PARAMS' place: the same left, top and width; down to the spectrum strip's bottom too (EQ / FX have their own analysers)
+                auto inPlace = [&] { const auto b = mx.getBounds(); return b.getX() == paramsArea.getX() && b.getY() == paramsArea.getY() && b.getWidth() == paramsArea.getWidth()
+                                                                           && b.getBottom() >= paramsArea.getBottom() && b.getBottom() <= ed.getHeight(); };
+                ip.openEqFx(); pump (5);
+                juce::String what;
+                const bool beside = st.view == V::Mixer && mx.insetInWindow() && inPlace()
+                                 && ed.sequence.isVisible() && ed.blockPanel.isVisible() && ed.instruments.isVisible();
+                const bool keys = ! keyShown (mx, "CLOSE") && ! keyShown (mx, "BACK") && ! ed.mixerBtn.getToggleState() && ! ed.spectrum.isVisible();
+                if (! (beside && keys))
+                    what << " (view " << (int) st.view << " inset " << (int) mx.insetInWindow() << " params " << paramsArea.toString() << " panels " << (int) ed.sequence.isVisible()
+                         << (int) ed.blockPanel.isVisible() << (int) ed.instruments.isVisible() << " CLOSE " << (int) keyShown (mx, "CLOSE") << " BACK " << (int) keyShown (mx, "BACK")
+                         << " MIXER " << (int) ed.mixerBtn.getToggleState() << " spectrum " << (int) ed.spectrum.isVisible() << ")";
+                check (beside && keys && clean (mx, what), sz + "EQ/FX in PARAMS' place " + mx.getBounds().toString() + " (PARAMS " + paramsArea.toString() + ")"
+                       + " beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside" + what);
+                mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);   // (as a click on its insert 1)
+                what.clear();
+                const bool fx = mx.insetInWindow() && inPlace() && ed.instruments.isVisible()
+                             && ! keyShown (mx, "CLOSE") && ! keyShown (mx, "BACK") && keyShown (mx, "<") && keyShown (mx, ">");
+                check (fx && clean (mx, what), sz + "its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside" + what);
+                if (d[2] == 1) { ed.zoomOut.triggerClick(); pump (5); }
+            }
+            if (skin == 24) continue;
+            ed.setSize (1440, 940); pump (5);
+            // ---- navigation: Tab, the instruments panel's keys, Esc, MIXER
+            ip.openSampleEditor(); pump (5);
+            ed.cycleInstrumentPages (1); pump (5);
+            const bool tab1 = st.view == V::Mixer && mx.insetInWindow() && ed.instruments.isVisible();
+            ed.cycleInstrumentPages (1); pump (5);
+            const bool tab2 = st.view == V::Params && ed.instruments.isVisible();
+            ed.cycleInstrumentPages (-1); pump (5);
+            const bool tab3 = st.view == V::Mixer && mx.insetInWindow();
+            check (tab1 && tab2 && tab3, "POLAR: Tab from EDIT gives EQ/FX beside the panels, then PARAMS; Shift+Tab back to EQ/FX");
+            ip.openParams(); pump (5);
+            const bool toParams = st.view == V::Params;
+            ip.openEqFx(); pump (5);
+            ip.openSampleEditor(); pump (5);
+            check (toParams && st.view == V::SampleEdit && ed.instruments.isVisible(), "POLAR: from EQ/FX the panel's PARAMS and EDIT keys open their pages (the navigation that replaces CLOSE / BACK)");
+            ip.openParams(); pump (5); ip.openEqFx(); pump (5);
+            mx.openEffect (prv::instrumentSlot (0, 1)); pump (5);
+            mx.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (5);
+            const bool escFx = st.view == V::Mixer && mx.showsInstrument() && mx.insetInWindow();
+            mx.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (5);
+            check (escFx && st.view == V::Params, "POLAR: Esc on an insert's page goes back to the EQ / FX page; Esc there goes back to PARAMS, where it was opened");
+            ip.openEqFx(); pump (5);
+            ed.mixerBtn.onClick(); pump (5);
+            const bool mixerFull = st.view == V::Mixer && mx.page() == prv::ui::MixerPage::Page::Strips && ! mx.insetInWindow()
+                                && ! ed.instruments.isVisible() && keyShown (mx, "CLOSE") && ed.mixerBtn.getToggleState();
+            check (mixerFull, "POLAR: MIXER on the EQ / FX page opens the MIXER itself (full width, the panels away, CLOSE, MIXER lit), as before");
+            ed.mixerBtn.onClick(); pump (5);
+            check (st.view == V::Pattern, "POLAR: MIXER again closes it (the pattern)");
+            // ---- the selection: another instrument picked in the panel (now in view)
+            ip.openEqFx(); pump (5);
+            st.instrument = 3; ed.refreshAll(); pump (5);
+            const bool followEq = mx.showsInstrument() && mx.channelInstrument() == 3;
+            mx.openEffect (prv::instrumentSlot (3, 0)); pump (5);
+            st.instrument = 0; ed.refreshAll(); pump (5);
+            const bool followFx = mx.effectSlot() == prv::instrumentSlot (0, 0) && mx.insetInWindow();
+            mx.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (5);
+            check (followEq && followFx && mx.showsInstrument() && mx.channelInstrument() == 0,
+                   "POLAR: picking another instrument in the panel takes the page to it (its EQ / FX, or the same insert); Esc then goes to that instrument's EQ / FX");
+            // ---- live adjustment during playback; one undo step; redo
+            r.proc->withLock ([&] { r.proc->player.playSong (0); });
+            r.play (20);
+            mx.eqGraph.selected = 0; mx.refresh(); pump (5);
+            mx.ptGain.setValue (prv::ui::mixmap::gainToSlider (-3.0f), true);
+            r.play (20);
+            const auto& band = r.proc->song.instruments[0].eq.band[0];
+            const bool live = r.proc->player.isPlaying() && std::abs (band.gain + 3.0f) < 0.1f;
+            ed.undoBtn.onClick(); pump (5);
+            const bool undone = std::abs (band.gain - 4.5f) < 0.01f && r.proc->player.isPlaying();
+            ed.redoBtn.onClick(); pump (5);
+            const bool redone = std::abs (band.gain + 3.0f) < 0.1f && r.proc->player.isPlaying() && st.view == V::Mixer && mx.insetInWindow();
+            check (live && undone && redone, "POLAR: the EQ point's GAIN moved on the page while the song plays (playing on, the song changed at once); UNDO puts +4.5 dB back, REDO -3 dB, still playing, the page still beside the panels");
+            // ---- automation from the page
+            mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);
+            ed.lastTouched = { -1, -1 };
+            mx.param[0]->onDragStart();
+            const bool touched = ed.lastTouched == std::pair<int, int> { prv::instrumentSlot (0, 0), 0 };
+            mx.onAutomate (prv::instrumentSlot (0, 0), 0); pump (5);
+            check (touched && st.showAutomation && st.view == V::Pattern && ed.automation.isVisible(),
+                   "POLAR: an effect control grabbed on the inset page is the one AUTOMATION follows; AUTOMATE opens its envelope under the pattern");
+            st.showAutomation = false; ed.refreshAll(); ed.resized();
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+        }
+        // ---- the sound: visiting the pages changes nothing (two rigs, the same song, one of them through every page)
+        {
+            Rig a (22), b (22); setUp (a); setUp (b);
+            auto& ip = b.ed->getInstruments();
+            for (int k = 0; k < 3; ++k)
+            {
+                ip.openEqFx(); pump (5); b.ed->getMixer().openEffect (prv::instrumentSlot (0, k)); pump (5);
+                ip.openParams(); pump (5); ip.openSampleEditor(); pump (5);
+            }
+            b.ed->setView (PaulaProcessor::EditorState::View::Pattern); pump (5);
+            const auto ra = render (a), rb = render (b);
+            float peak = 0; for (auto v : ra) peak = std::max (peak, std::abs (v));
+            check (ra == rb && peak > 0.001f, "POLAR: the song renders bit-identically after going through EQ/FX, each insert's page, PARAMS and EDIT (" + juce::String ((int) ra.size()) + " samples, peak " + juce::String (peak, 3) + ")");
+        }
+        // ---- the other skins: unchanged (the MIXER's full-width page with CLOSE and BACK)
+        for (int skin : { 21, 23, 0 })
+        {
+            const juce::String sk = skin == 21 ? "MUTATOR" : skin == 23 ? "MUTATOR HERITAGE" : "WORKBENCH";
+            Rig r (skin); setUp (r);
+            auto& ed = *r.ed; auto& mx = ed.getMixer(); auto& ip = ed.getInstruments();
+            ip.openEqFx(); pump (5);
+            const bool eq = ed.proc.editorState.view == V::Mixer && mx.showsInstrument() && ! mx.insetInWindow() && ! ed.instruments.isVisible() && keyShown (mx, "CLOSE") && keyShown (mx, "BACK");
+            mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);
+            const bool fx = ! mx.insetInWindow() && ! ed.instruments.isVisible() && keyShown (mx, "CLOSE") && keyShown (mx, "BACK");
+            check (eq && fx, sk + ": EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)");
+        }
+    }
+
     // ---- Beta 3.1: PG-020, STEPPED / 8-BIT / 8CH GRIT / LED in AUDIO's list under MUTATOR and POLAR (the retro skins keep their keys)
     static void audioDropdown()
     {
@@ -2064,6 +2238,7 @@ int main (int argc, char** argv)
     Ui2Test::arranger();
     Ui2Test::scrolling();
     Ui2Test::audioDropdown();
+    Ui2Test::integratedEqFx();
     Ui2Test::pagedViews();
     Ui2Test::liveCommands();
     Ui2Test::instrumentsAndPurge();

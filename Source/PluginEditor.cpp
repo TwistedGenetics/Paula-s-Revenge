@@ -139,6 +139,13 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     params.onFitStretch = [this] (int lines) { setView (View::SampleEdit); sampleEditor.openFit (lines); };
     synthPage.onOpenFx = openInstrumentFx;
     mixer.onBackFromInstrument = [this] { setView (fxReturn == View::Mixer ? View::Params : fxReturn); };
+    // (PG-021, POLAR) an instrument's own EQ / FX page beside the panels, like EDIT and PARAMS: lay out again when one comes
+    // up or goes; MIXER is lit only for the MIXER itself
+    mixer.onInstrumentPageChanged = [this]
+    {
+        mixerBtn.setToggleState (proc.editorState.view == View::Mixer && ! mixer.insetInWindow(), juce::dontSendNotification);
+        if (polarR2 && proc.editorState.view == View::Mixer) { resized(); repaint(); }
+    };
     instruments.openSample = [this] { openSample(); };
     pattern.onEditChords = [this] (int slot) { openChords (slot); };
     for (auto& a : recSeenTrack) for (auto& v : a) v = -1.0f;
@@ -437,7 +444,12 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     mixer.onPlayStop = [this] (bool song) { pattern.togglePlayStop (song, true); refreshAll(); };
     mixer.onOctave = [this] { refreshAll(); mixer.repaint(); };
     addChildComponent (mixer);
-    mixerBtn.onClick = [this] { setView (proc.editorState.view == View::Mixer ? View::Pattern : View::Mixer); };
+    mixerBtn.onClick = [this]
+    {
+        // (PG-021) on an instrument's own EQ / FX page in the page area, MIXER opens the MIXER itself
+        if (proc.editorState.view == View::Mixer && mixer.insetInWindow()) { mixer.showStrips(); return; }
+        setView (proc.editorState.view == View::Mixer ? View::Pattern : View::Mixer);
+    };
     // (PG-009) ARRANGER: straight from the main window. From another page it comes back to the pattern with the arranger open.
     sequence.arrangerBtn.setClickingTogglesState (false);
     sequence.arrangerBtn.onClick = [this]
@@ -791,7 +803,7 @@ void PaulaEditor::setView (View v)
     liveBtn.setToggleState (v == View::Live, juce::dontSendNotification);
     radioBtn.setToggleState (v == View::Radio || proc.radio.state() != prv::RadioPlayer::State::Stopped, juce::dontSendNotification);
     helpBtn.setToggleState (v == View::Help, juce::dontSendNotification);
-    mixerBtn.setToggleState (v == View::Mixer, juce::dontSendNotification);
+    mixerBtn.setToggleState (v == View::Mixer && ! mixer.insetInWindow(), juce::dontSendNotification);
     sequence.arrangerBtn.setToggleState (proc.editorState.showLane && v == View::Pattern, juce::dontSendNotification);
     if (v == View::Params) { params.refresh(); params.grabKeyboardFocus(); }
     else if (v == View::Synth) synthPage.opened (false);
@@ -922,6 +934,8 @@ void PaulaEditor::refreshAll()
     recAutoBtn.setToggleState (st.recAuto, juce::dontSendNotification);
     grooveBtn.setToggleState (proc.song.grooveKind != 0, juce::dontSendNotification);
     if (! st.showFx2) st.column = std::min (st.column, 5);
+    // (PG-021) an instrument's own EQ / FX page beside the panels follows the instrument picked there, as PARAMS does
+    if (st.view == View::Mixer && mixer.insetInWindow()) mixer.followInstrument (st.instrument);
 
     proc.jamInstrument = st.instrument;
     sequence.refresh();
@@ -1441,7 +1455,10 @@ void PaulaEditor::resized()
     }
     // the mixer uses the whole width
     // the mixer and HELP use the whole width
-    if (st.view == View::Mixer) mixer.setBounds (main);
+    // (PG-021, POLAR) an instrument's own EQ / FX page goes in the page area beside the panels, as PARAMS does (below)
+    mixer.setIntegratedInstrumentPages (polarR2);
+    const bool mixerInset = st.view == View::Mixer && mixer.insetInWindow();
+    if (st.view == View::Mixer && ! mixerInset) mixer.setBounds (main);
     help.setBounds (main);
     chords.setBounds (main);
     cvSources.setBounds (main);
@@ -1450,7 +1467,7 @@ void PaulaEditor::resized()
     tablePage.setBounds (main);
     livePage.setBounds (main);
     visualsPage.setBounds (getLocalBounds());   // (VISUALS: the whole window)
-    const bool wideView = st.view == View::Mixer || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
+    const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
                        || (engineWide && st.view == View::Engine);   // (UI-4: a synth page that doesn't fit beside the panels)
     const bool panels = showPanels && ! wideView;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
@@ -1524,7 +1541,8 @@ void PaulaEditor::resized()
     const bool autoShown = st.showAutomation && st.view == View::Pattern;
     automation.setVisible (autoShown);
     // (UI-4) under MUTATOR / POLAR a built-in synth's page takes the spectrum strip's room too: 13 synth panels need the height
-    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside) && ! (modernUi && st.view == View::Engine));
+    // (PG-021) an instrument's EQ / FX page beside the panels has its own analyser (the EQ's SPECTRUM, the insert's INSTRUMENT ONLY)
+    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside) && ! (modernUi && st.view == View::Engine) && ! mixerInset);
     if (autoShown)
     {
         const int h = juce::jlimit ((int) (px * 60), std::max ((int) (px * 60), main.getHeight() - (int) (px * 80)), st.autoHeight > 0 ? st.autoHeight : (int) (main.getHeight() * 0.42f));
@@ -1568,6 +1586,7 @@ void PaulaEditor::resized()
     }
     sampleEditor.setBounds (main);
     params.setBounds (main);
+    if (mixerInset) mixer.setBounds (main);   // (PG-021: where PARAMS is)
     enginePage.setBounds (main);
     {
         // LOAD's tabs over the sample browser, the plug-in list and the MIDI outputs: SAMPLES, VST / AU, MIDI OUT, CV OUT

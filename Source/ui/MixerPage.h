@@ -76,6 +76,7 @@ class ModPage;
 
 class MixerPage : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     explicit MixerPage (PaulaProcessor&);
     ~MixerPage() override;
@@ -114,6 +115,14 @@ public:
     void openChannel (int track);
     void openInstrument (int ins);   // an instrument's own EQ and its 3 insert effects (BACK: its page)
     bool showsInstrument() const;    // (v0.79: that page is up - Tab goes on to PARAMS)
+    // (PG-021, POLAR) an instrument's own pages - its EQ and effects, or one of its inserts' effect page - sit in the page
+    // area beside the side panels, as EDIT and PARAMS do, with no CLOSE / BACK keys (the instruments panel's EDIT, EQ/FX
+    // and PARAMS keys, Tab and Esc go between them). The window says which skins do this; the others are unchanged.
+    void setIntegratedInstrumentPages (bool on);
+    bool showsInstrumentPage() const;   // its EQ / FX page or one of its inserts' effect page
+    bool insetInWindow() const { return integratedPages && showsInstrumentPage(); }   // (laid out in the page area)
+    void followInstrument (int ins);   // another instrument picked: the same page of that instrument (its EQ / FX, or the same insert)
+    std::function<void()> onInstrumentPageChanged;   // an instrument's own page came up or went (the window lays out again)
     int  channelInstrument() const { return chInstrument; }   // (-1: a mixer track)
     void openEffect (int slot);
     int  stepMixerSlot (int slot, int dir) const;   // < > on an effect page: the next of the mixer's slots
@@ -146,6 +155,8 @@ private:
     PaulaProcessor& proc;
     std::map<int, int> heldKeys;   // key code -> note being played (the computer keyboard plays the instrument)
     Page currentPage = Page::Strips, effectReturn = Page::Strips;
+    bool integratedPages = false, lastInstrumentPage = false;   // (PG-021)
+    void showHeaderKeys();   // CLOSE / BACK: not on an instrument's own page in the page area (PG-021)
     int chTrack = 0, fxSlot = 0, chInstrument = -1;
     ChannelEq& curEq();
 

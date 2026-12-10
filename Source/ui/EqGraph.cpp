@@ -414,9 +414,29 @@ void EqGraph::paint (juce::Graphics& g)
     // labels over the grid: Hz along the bottom, dB at the right
     g.setColour (sk.dim);
     g.fillRect (in.getX(), dbToY (0.0), in.getWidth(), std::max (1.0f, px * 0.5f));
-    for (auto [hz, t] : { std::pair<double, const char*> { 50.0, "50" }, { 100.0, "100" }, { 200.0, "200" }, { 500.0, "500" },
-                          { 1000.0, "1K" }, { 2000.0, "2K" }, { 5000.0, "5K" }, { 10000.0, "10K" } })
-        PixelFont::draw (g, t, hzToX (hz) + px * 2, in.getBottom() - px * 8, px, sk.dim);
+    {
+        // (PG-021) a label that would run into another is left out (a narrow graph: 500, 50, 200, 5K go first)
+        struct L { double hz; const char* t; };
+        static const L all[] = { { 50.0, "50" }, { 100.0, "100" }, { 200.0, "200" }, { 500.0, "500" }, { 1000.0, "1K" }, { 2000.0, "2K" }, { 5000.0, "5K" }, { 10000.0, "10K" } };
+        static const int keep[] = { 1, 4, 7, 3, 5, 0, 2, 6 };   // (in order of importance)
+        bool shown[8] {};
+        // (where a label would run past the graph's right edge it is drawn up against the edge instead)
+        auto left = [&] (int i) { const float w = PixelFont::textWidth (all[i].t, px); return std::min (hzToX (all[i].hz) + px * 2, in.getRight() - w - px); };
+        auto fits = [&] (int i)
+        {
+            const float x0 = left (i), x1 = x0 + PixelFont::textWidth (all[i].t, px);
+            for (int j = 0; j < 8; ++j)
+                if (shown[j])
+                {
+                    const float y0 = left (j), y1 = y0 + PixelFont::textWidth (all[j].t, px);
+                    if (x0 < y1 + px && y0 < x1 + px) return false;
+                }
+            return true;
+        };
+        for (int i : keep) if (fits (i)) shown[i] = true;
+        for (int i = 0; i < 8; ++i)
+            if (shown[i]) PixelFont::draw (g, all[i].t, left (i), in.getBottom() - px * 8, px, sk.dim);
+    }
     for (auto [d, t] : { std::pair<double, const char*> { 12.0, "+12" }, { 6.0, "+6" }, { -6.0, "-6" }, { -12.0, "-12" } })
         PixelFont::draw (g, t, in.getRight() - PixelFont::textWidth (t, px) - px, dbToY (d) - px * 8.0f, px, sk.dim);
 
