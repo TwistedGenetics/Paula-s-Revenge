@@ -224,7 +224,11 @@ jobs:
           for u in https://www.steinberg.net/asiosdk \
                    https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip \
                    https://download.steinberg.net/sdk_downloads/asiosdk_2.3.3_2019-06-14.zip; do
-            if curl -fsSL --retry 3 -o asiosdk.zip "$u" && unzip -tq asiosdk.zip > /dev/null 2>&1; then echo "ASIO SDK from $u"; break; fi
+            # (10 Dec 2026) an SDK whose interface takes ASIOInt32 pointers does not compile with JUCE 8.0.4 (it passes long *):
+            # skipped, so the newest one JUCE accepts is used
+            if curl -fsSL --retry 3 -o asiosdk.zip "$u" && unzip -tq asiosdk.zip > /dev/null 2>&1 \
+               && ! unzip -p asiosdk.zip '*iasiodrv.h' 2>/dev/null | grep -q 'ASIOInt32'; then echo "ASIO SDK from $u"; break; fi
+            [ -f asiosdk.zip ] && echo "::warning::ASIO SDK from $u skipped (missing, unreadable or not compatible with JUCE 8.0.4)"
             rm -f asiosdk.zip
           done
           if [ -f asiosdk.zip ]; then
