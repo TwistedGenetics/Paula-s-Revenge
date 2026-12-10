@@ -10,9 +10,11 @@
 #include "../Source/AutosaveFile.h"
 #include "../Source/engine/BuiltinSynths.h"
 #include "../Source/engine/Player.h"
+#include "../Source/engine/ModuleIO.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 using namespace prv;
 
@@ -99,6 +101,143 @@ static Song goldenSong()
     return s;
 }
 static juce::File goldenFile() { return juce::File (__FILE__).getParentDirectory().getChildFile ("data/golden_v37.prv"); }
+
+// ---- (PF-007 compatibility fixtures, checkpoint 8; review s8) TODAY's behaviour, frozen, so that the creative-fade work
+// changes it only on purpose. Fixtures in Tests/data/pf007/, made by this program with PRV_WRITE_PF007_FIXTURES=1 and then
+// kept as they are (a later writer change must not alter them). Characterisation, not a specification:
+//   PF007-C01  a song file whose cells carry commands this loader does not know (42..63, both columns, tracks 0-7 and
+//              8-15): the cell loaders set the command to 0 and KEEP the parameter - command 0 is arpeggio, so the
+//              parameter is heard as one (the risk DSP-Lab round 15 found). Table rows clear both. When PF-007 changes the
+//              loaders, these checks are meant to change with it, in the same commit, with the reason.
+//   PF007-C02  a 4-channel MOD with legacy E3x (glissando control) and EFx (invert loop): imported as E3x / EFx unchanged,
+//              and SAVE MOD writes the same four bytes back for every such cell (round trip)
+//   PF007-C03  today's player ignores E3x and EFx: the imported song renders bit-identically with them removed - an old
+//              file must still do so after PF-007 (the format gate)
+static juce::File pf007Dir() { return juce::File (__FILE__).getParentDirectory().getChildFile ("data/pf007"); }
+
+static Song pf007UnknownCommands()
+{
+    Song s;
+    s.name = "PF007 C01";
+    s.numTracks = 16;
+    auto& in = s.instruments[0];
+    in.name = "TONE";
+    in.data.resize (8000);
+    for (int i = 0; i < 8000; ++i) in.data[(size_t) i] = (int16_t) std::lround (20000.0 * std::sin (2.0 * 3.14159265358979 * i / 40.0));
+    in.loopStart = 0; in.loopLength = 8000;
+    auto& b = s.blocks[0];
+    b.at (0, 0) = { 25, 1, 42, 0x37 };                     // (a cell: note C-2, instrument 1, unknown command 42, parameter 37)
+    b.at (0, 1) = { 25, 1, 0, 0 }; b.at (0, 1).cmd2 = 63; b.at (0, 1).param2 = 0x25;
+    b.at (0, 9) = { 25, 1, 50, 0x47 };                     // (track 10: the second cell loader)
+    in.table.rows[0].cmd = 42; in.table.rows[0].param = 0x11;
+    return s;
+}
+
+static std::vector<uint8_t> pf007Mod()
+{
+    // a minimal 4-channel ProTracker module: one sample (a looped sine), one pattern, legacy E3x and EFx among neighbours
+    std::vector<uint8_t> m (1084 + 1024, 0);
+    std::memcpy (m.data(), "PF007 C02", 9);
+    const int sampleWords = 512;
+    uint8_t* sh = m.data() + 20;                           // sample 1 header
+    std::memcpy (sh, "SINE", 4);
+    sh[22] = (uint8_t) (sampleWords >> 8); sh[23] = (uint8_t) (sampleWords & 255); sh[24] = 0; sh[25] = 64;
+    sh[26] = 0; sh[27] = 0; sh[28] = (uint8_t) (sampleWords >> 8); sh[29] = (uint8_t) (sampleWords & 255);
+    m[950] = 1; m[951] = 127; m[952] = 0;                  // song length 1, pattern 0
+    std::memcpy (m.data() + 1080, "M.K.", 4);
+    auto cell = [&] (int row, int ch, int period, int sample, int cmd, int param)
+    {
+        uint8_t* c = m.data() + 1084 + row * 16 + ch * 4;
+        c[0] = (uint8_t) ((sample & 0xF0) | ((period >> 8) & 0x0F)); c[1] = (uint8_t) (period & 255);
+        c[2] = (uint8_t) (((sample & 0x0F) << 4) | (cmd & 0x0F)); c[3] = (uint8_t) param;
+    };
+    cell (0, 0, 428, 1, 0xE, 0x31);   // E31 glissando on
+    cell (4, 0, 0, 0, 0xE, 0xF5);     // EF5 invert loop, speed 5
+    cell (0, 1, 340, 1, 0xE, 0x30);   // E30
+    cell (8, 1, 0, 0, 0xE, 0xFF);     // EFF
+    cell (12, 1, 0, 0, 0xE, 0x12);    // E12 fine slide down (a neighbour that does act)
+    cell (16, 0, 0, 0, 0xE, 0x3F);    // E3F
+    std::vector<uint8_t> pat (m.begin() + 1084, m.begin() + 2108);
+    (void) pat;
+    std::vector<uint8_t> smp ((size_t) sampleWords * 2);
+    for (size_t i = 0; i < smp.size(); ++i) smp[i] = (uint8_t) (int8_t) std::lround (100.0 * std::sin (2.0 * 3.14159265358979 * (double) i / 32.0));
+    m.insert (m.end(), smp.begin(), smp.end());
+    return m;
+}
+
+static std::vector<float> pf007Render (const Song& s, int blocks)
+{
+    Player p; p.setSampleRate (48000); p.setSong (&s); p.playSong();
+    std::vector<float> out; float L[512], R[512];
+    for (int b = 0; b < blocks; ++b) { p.render (L, R, 512); out.insert (out.end(), L, L + 512); out.insert (out.end(), R, R + 512); }
+    return out;
+}
+
+static void pf007Fixtures()
+{
+    std::printf ("== PF-007 compatibility fixtures (today's behaviour, frozen)\n");
+    const auto dir = pf007Dir();
+    const auto prvFile = dir.getChildFile ("pf007_c01_unknown_commands.prv"), modFile = dir.getChildFile ("pf007_c02_legacy_e3x_efx.mod");
+    if (juce::SystemStats::getEnvironmentVariable ("PRV_WRITE_PF007_FIXTURES", {}) == "1")
+    {
+        dir.createDirectory();
+        const auto packed = writeSong (pf007UnknownCommands());
+        prvFile.replaceWithData (packed.getData(), packed.getSize());
+        const auto mod = pf007Mod();
+        modFile.replaceWithData (mod.data(), mod.size());
+        std::printf ("     (fixtures written to %s)\n", dir.getFullPathName().toRawUTF8());
+    }
+    // C01
+    {
+        juce::MemoryBlock mb;
+        CHECK (prvFile.loadFileAsData (mb));
+        Song s; juce::String err;
+        CHECK (readSong (mb.getData(), mb.getSize(), s, err));
+        const auto& b = s.blocks[0];
+        std::printf ("     C01 file version %d; track 1: cmd %d param %02X; track 2 column 2: cmd %d param %02X; track 10: cmd %d param %02X; table row 1: cmd %d param %02X\n",
+                     songFileVersion (mb.getData(), mb.getSize()), b.at (0, 0).cmd, b.at (0, 0).param, b.at (0, 1).cmd2, b.at (0, 1).param2,
+                     b.at (0, 9).cmd, b.at (0, 9).param, s.instruments[0].table.rows[0].cmd, s.instruments[0].table.rows[0].param);
+        CHECK (b.at (0, 0).cmd == 0 && b.at (0, 0).param == 0x37);       // (PF007-C01: the parameter is kept...)
+        CHECK (b.at (0, 1).cmd2 == 0 && b.at (0, 1).param2 == 0x25);
+        CHECK (b.at (0, 9).cmd == 0 && b.at (0, 9).param == 0x47);
+        CHECK (s.instruments[0].table.rows[0].cmd == 0 && s.instruments[0].table.rows[0].param == 0);   // (...a table row clears both)
+        Song quiet = s;
+        quiet.blocks[0].at (0, 0).param = 0; quiet.blocks[0].at (0, 1).param2 = 0; quiet.blocks[0].at (0, 9).param = 0;
+        const bool arpeggio = pf007Render (s, 40) != pf007Render (quiet, 40);
+        std::printf ("     C01 the kept parameters are heard (as arpeggio): %s - the hazard PF-007's loaders must remove\n", arpeggio ? "yes" : "no");
+        CHECK (arpeggio);
+    }
+    // C02, C03
+    {
+        juce::MemoryBlock mb;
+        CHECK (modFile.loadFileAsData (mb));
+        const std::vector<uint8_t> bytes ((const uint8_t*) mb.getData(), (const uint8_t*) mb.getData() + mb.getSize());
+        Song s;
+        const auto r = loadModule (bytes, s);
+        CHECK (r.ok);
+        struct Want { int row, ch, param; };
+        const Want want[] = { { 0, 0, 0x31 }, { 4, 0, 0xF5 }, { 0, 1, 0x30 }, { 8, 1, 0xFF }, { 16, 0, 0x3F } };
+        int kept = 0;
+        for (const auto& w : want) { const auto& c = s.blocks[0].at (w.row, w.ch); kept += (c.cmd == 0xE && c.param == w.param) ? 1 : 0; }
+        std::printf ("     C02 legacy E3x / EFx imported unchanged: %d of 5\n", kept);
+        CHECK (kept == 5);
+        std::vector<uint8_t> saved;
+        CHECK (saveMOD (s, saved).ok);
+        int same = 0;
+        for (const auto& w : want)
+        {
+            const size_t at = 1084 + (size_t) (w.row * 16 + w.ch * 4);
+            same += (saved.size() > at + 3 && (saved[at + 2] & 0x0F) == 0xE && saved[at + 3] == w.param) ? 1 : 0;
+        }
+        std::printf ("     C02 SAVE MOD writes them back: %d of 5\n", same);
+        CHECK (same == 5);
+        Song none = s;
+        for (const auto& w : want) { auto& c = none.blocks[0].at (w.row, w.ch); c.cmd = 0; c.param = 0; }
+        const bool identical = pf007Render (s, 60) == pf007Render (none, 60);
+        std::printf ("     C03 today's player ignores E3x and EFx (bit-identical without them): %s\n", identical ? "yes" : "NO");
+        CHECK (identical);
+    }
+}
 
 int main()
 {
@@ -754,6 +893,8 @@ int main()
         CHECK (nonFinite == 0);
         CHECK (slowest < 2.0);
     }
+
+    pf007Fixtures();
 
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;

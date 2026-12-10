@@ -260,8 +260,21 @@ public:
     // (PB-008 audition study, checkpoint 6) TEST-ONLY: 0 = off, the default and what the app runs (the audition stops dead,
     // as it always has). Above 0, the outgoing sound fades over this many ms on stop, pause, switching sample, restarting
     // and moving the position, while the new one starts at once. Set only by the study tool.
-    void setAuditionReleaseStudy (double ms) { auditionReleaseMs = ms; }
+    // (checkpoint 8) DSP-Lab's improved design (BROWSER_RELEASE_DESIGN_R14, handover R15): with both release tails busy the
+    // one nearest its end is TAKEN OVER - it carries on in one of two quick slots from the gain it has and ends over 1 ms -
+    // instead of being cut; takeover = false keeps checkpoint 6's behaviour (that fade is cut) for comparison. Buffers a
+    // fade still reads are kept in a retire list (5 entries: 2 tails + 2 quick + 1) and freed on the message thread once
+    // no fade reads them: nothing is ever allocated or freed on the audio thread, and no slot owns a buffer.
+    void setAuditionReleaseStudy (double ms, bool takeover = true) { auditionReleaseMs = ms; auditionTakeover = takeover; }
     std::atomic<int> auditionReleases { 0 }, auditionReleasesCut { 0 };   // (study) fades started; fades cut short (slots full)
+    std::atomic<int> auditionTakeovers { 0 };          // (study, checkpoint 8) tails moved into a quick slot (1 ms)
+    std::atomic<int> auditionRetirePeak { 0 };         // (study, checkpoint 8) the most buffers kept at once
+    std::atomic<int> auditionRetireFallbacks { 0 };    // (study, checkpoint 8) the list was full: the fades reading a buffer were cut instead
+    // (study, checkpoint 8; message thread) frees the kept buffers no fade reads any more; returns how many. start / stop /
+    // pause / restart do it too. The browser's UI timer would call it once the design is approved - not wired: the app
+    // never arms the study.
+    int reclaimPreviewBuffers();
+    int previewBuffersKept();   // (study; message thread) retire-list entries in use
 
     // mono copy of the output for the spectrum display (message thread reads)
     int readScope (float* dest, int maxSamples);
@@ -289,23 +302,28 @@ private:
     int prevStart = 0, prevEnd = 0;
     bool prevLoop = false, prevPlaying = false;
     void renderPreview (float* l, float* r, int n);
-    // (PB-008 audition study) a fading outgoing audition reads its own buffer, which stays alive in its slot until the fade
-    // has ended and the message thread has collected it: nothing is freed on the audio thread or while it is being read
+    // (PB-008 audition study) a fading outgoing audition reads a buffer owned by 'preview' or, once that has moved on, by
+    // the retire list (checkpoint 8): a slot never owns one, so moving a fade between slots frees nothing. Every change to
+    // these happens under 'lock' (the audio thread renders under it), so the message thread sees which fades still read
+    // a buffer. (Without the lock - PR-AUD-001 - each entry would need reader flags the audio thread clears.)
     struct PreviewRelease
     {
-        std::unique_ptr<PreviewAudio> owned;   // the buffer, once it is no longer 'preview'
         const PreviewAudio* audio = nullptr;   // what the fade reads
         double pos = 0, pitch = 1.0;
         int start = 0, end = 0, left = 0, len = 1;
+        float from = 1.0f;                     // (take-over) the gain the fade had when it was taken over
         bool loop = false;
     };
-    static constexpr int kPreviewReleases = 2;
-    PreviewRelease prevRel[kPreviewReleases];
+    static constexpr int kPreviewReleases = 2, kPreviewQuick = 2, kPreviewRetire = kPreviewReleases + kPreviewQuick + 1;
+    PreviewRelease prevRel[kPreviewReleases], prevQuick[kPreviewQuick];
+    std::unique_ptr<PreviewAudio> prevRetire[kPreviewRetire];
     double auditionReleaseMs = 0.0;
-    using PreviewBin = std::unique_ptr<PreviewAudio>[kPreviewReleases + 1];
-    void collectPreviewReleases (PreviewBin& bin);             // (message thread, under the lock) finished fades' buffers
-    void releasePreviewNow (PreviewBin* bin);                  // (under the lock; bin null on the audio thread)
-    void adoptPreviewBuffer (std::unique_ptr<PreviewAudio>& old);   // a fade still reading 'old' keeps it alive
+    bool auditionTakeover = true;
+    using PreviewBin = std::unique_ptr<PreviewAudio>[kPreviewRetire];
+    bool previewBufferRead (const PreviewAudio* a) const;          // a fade (tail or quick) still reads it
+    void collectPreviewReleases (PreviewBin& bin);                 // (message thread, under the lock) kept buffers no fade reads
+    void releasePreviewNow();                                      // (under the lock; either thread: frees nothing)
+    void adoptPreviewBuffer (std::unique_ptr<PreviewAudio>& old);  // a fade still reading 'old' keeps it (the retire list)
     void renderPreviewReleases (float* l, float* r, int n);
     juce::AbstractFifo scopeFifo { 8192 };
     juce::AbstractFifo sysexFifo { 1 << 22 };   // (4 MB: an S950 sample dump comes as one message)
