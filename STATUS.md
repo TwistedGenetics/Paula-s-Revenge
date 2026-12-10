@@ -2,8 +2,8 @@
 _The front door for every chat. Under 40 lines. Updated by /wrap; the detail lives in docs/engineering/. Engineering name Paula's Revenge; app branding Twisted Tracker (unchanged); not the Twisted-PolyEnd-Tracker firmware._
 
 ## Now
-- Programme: **Beta 3.1** · latest work on `b3.1/checkpoint-7` (builds nothing) · `integration/beta-3.1` = Test Build 2's source `b341dba` · no current task (the Checkpoint 8 review is docs/tasks/BETA_3_1_CP8_REVIEW.md)
-- Latest documented checkpoint: docs/engineering/BETA_3_1_CHECKPOINT_9.md (10 Dec; code `a67d409` `6fa313f`, docs `d1067b2` `7968807`; its §19–21: Test Build 3 scope, checklist, owner decisions); the build itself: BETA_3_1_TEST_BUILD_2.md
+- Programme: **Beta 3.1** · latest work on `b3.1/checkpoint-7` (builds nothing) · `integration/beta-3.1` = Test Build 2's source `b341dba` · task: TASK.md (owner, 10 Dec: Test Build 3 scope approved, one packaging run once every pre-build check passes; NEW-029 validation, NEW-030, table preview approved)
+- Latest documented checkpoint: docs/engineering/BETA_3_1_CHECKPOINT_10.md (10 Dec; code `b93777f`: NEW-030 fix, table preview, R16 part 2 (a)–(d) + static_assert, NEW-029 validation; s5: pre-build conditions, all met except the checkpoint 9 review; s6: Test Build 3 checklist) · before it: docs/engineering/BETA_3_1_CHECKPOINT_9.md (10 Dec; code `a67d409` `6fa313f`, docs `d1067b2` `7968807`; its §19–21: Test Build 3 scope, checklist, owner decisions); the build itself: BETA_3_1_TEST_BUILD_2.md
 - Owner-testing build 2: `1.01.0-beta.3.1-test.2`, run 48530277931 (downloads §2) · build 1 kept as fallback: run 48410084649 · Test Build 3: not made, scope and incremental checklist proposed (CHECKPOINT_9 §19, replacing CHECKPOINT_8 §14)
 
 ## Implemented, awaiting review

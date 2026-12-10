@@ -15,10 +15,10 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **30**.
 
 | Status | Count |
 |---|---|
-| FIXED | 66 |
+| FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 81 |
+| OPEN | 80 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -176,7 +176,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-027](#new-027) | Reverse playback outside the band-limited-step path reads the nearest frame (no interpolation), while forward playback there interpolates (CLEAN linear included) | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-028](#new-028) | STOP cuts every sounding sequencer voice dead at once (a hard cut, a possible click); running release tails carry on | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-029](#new-029) | The output stage's safety limiter keeps its gain reduction across a song load or exchange: a new song played within about 150 ms of replacing a loud one starts quieter | L | CONFIRMED-MEASURE | G2 | OPEN |
-| [NEW-030](#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | G2 | OPEN |
+| [NEW-030](#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | G2 | FIXED |
 
 ## PR-AUD-001
 
@@ -1450,8 +1450,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-030
 
-**LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock** · priority M · CONFIRMED · gate G2 · **OPEN**
+**LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock** · priority M · CONFIRMED · gate G2 · **FIXED**
 
 - **Location (verified):** `Source/SongFile.cpp placeInstrument (song.instruments[index] = std::move (f.instrument); the mixer slots assigned) called inside proc.withLock at Source/ui/Panels.cpp InstrumentPanel::loadInstrument`
 - **Evidence:** Checkpoint 9, by reading: placeInstrument move-assigns the loaded instrument over the old one inside the caller's withLock, so the old instrument's sample vectors (and its inserts' plug-in state) are freed while the audio thread may be waiting for the lock. The other load paths swap and free outside the lock (PR-AUD-001 rank 1, Beta 2). Size of the hold: proportional to the old sample's memory (not measured yet).
 - **Plan:** Proposed, not applied (for review): swap the instrument and its slots into the caller's InstrumentFile, so they are freed when it goes out of scope after the lock (the song's result is identical); a ProcessorTest case through the lock profile. PR-AUD-001's area: no change without review.
+- **Fix:** SongFile.cpp prepareInstrument (outside the lock: the instrument's own references follow it) and placeInstrument, which swaps the instrument, its inserts and its macros into the caller's InstrumentFile; Panels.cpp InstrumentPanel::loadInstrument frees them after the lock. app.new030 (Linux, checkpoint 10): inside the lock 0 allocations and 0 frees (the old assignment: 3 frees), the old instrument back with the caller, the song byte for byte as the assignment left it. Applied on the owner's approval (10 Dec 2026); for the independent review; native at Test Build 3.
