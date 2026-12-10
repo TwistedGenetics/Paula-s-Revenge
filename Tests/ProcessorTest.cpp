@@ -775,6 +775,156 @@ static int pb008SongReplacement()
     return failed == 0 ? 0 : 1;
 }
 
+// `prv_processor_test new029-limiter` (checkpoint 9, NEW-029, Checkpoint 8 review s15; test-only): the output stage's
+// safety limiter across a song load. A loud song A pulls the limiter's gain down; B, an unrelated moderate song, is loaded
+// 10 ms after A was last playing and started 10 ms later. Compared, sample for sample, from the load on:
+//   retained  - today's app: B starts under A's gain reduction
+//   reset     - the NEW-029 study (Player::setLimiterResetStudy): replaceSong starts B with the limiter at rest
+//   cold      - the same load long after A stopped (the limiter long recovered; what a fresh player, as an offline
+//               render uses, starts with)
+// and: the silence between load and play (no step can come from a reset), STOP / PLAY of the same song (the study does
+// nothing there), whole-song undo (exchangeSong: no reset), five loads 5 ms apart, determinism. Reports levels in dB.
+// Exit 1 if a check fails; the comparison itself is a measurement for review, not a pass / fail of either behaviour.
+static int new029Limiter()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    int failed = 0;
+    auto expect = [&] (bool ok, const juce::String& what) { std::printf ("  %s %s\n", ok ? "ok  " : "FAIL", what.toRawUTF8()); failed += ok ? 0 : 1; };
+    auto sine = [] (int n, double period, double amp)
+    {
+        std::vector<int16_t> d ((size_t) n);
+        for (int i = 0; i < n; ++i) d[(size_t) i] = (int16_t) std::lround (30000.0 * amp * std::sin (2.0 * 3.14159265358979 * i / period));
+        return d;
+    };
+    auto songA = [&]   // loud: a full-scale looped sub on 8 tracks at once
+    {
+        prv::Song s; s.numTracks = 8; s.tempo = 125; s.speed = 6;
+        auto& in = s.instruments[0]; in.name = "LOUD SUB"; in.data = sine (48000, 300.0, 0.95); in.loopStart = 0; in.loopLength = 48000; in.volEnv.on = false;
+        for (int t = 0; t < 8; ++t) s.blocks[0].at (0, t) = { 37, 1, 0, 0 };
+        return s;
+    };
+    auto songB = [&]   // unrelated, moderate: a kick on every beat of one track
+    {
+        prv::Song s; s.numTracks = 4; s.tempo = 125; s.speed = 6;
+        s.instruments[0].name = "KICK"; s.instruments[0].data = sine (9000, 120.0, 0.9); s.instruments[0].volume = 40;
+        for (int l = 0; l < 64; l += 4) s.blocks[0].at (l, 0) = { 37, 1, 0, 0 };
+        return s;
+    };
+    auto make = [&] (bool resetStudy)
+    {
+        auto proc = std::make_unique<PaulaProcessor>();
+        proc->prepareToPlay (48000, 256);
+        proc->withLock ([&]
+        {
+            proc->song = songA(); proc->player.setSong (&proc->song);
+            auto& o = proc->player.options;
+            o.model = prv::PaulaOptions::Model::Clean; o.zeroOrderHold = false; o.eightBit = false; o.crunch8ch = false; o.stereoSep = 0.0f;
+            proc->player.setLimiterResetStudy (resetStudy);
+            proc->player.playSong();
+        });
+        return proc;
+    };
+    auto run = [] (PaulaProcessor& p, int n, std::vector<float>* out = nullptr, int block = 48)
+    {
+        float m = 0.0f; juce::MidiBuffer midi;
+        for (int done = 0; done < n;)
+        {
+            const int k = std::min (block, n - done);
+            juce::AudioBuffer<float> b (2, k); b.clear(); p.processBlock (b, midi);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < k; ++i) m = std::max (m, std::abs (b.getSample (c, i)));
+            if (out != nullptr) for (int i = 0; i < k; ++i) { out->push_back (b.getSample (0, i)); out->push_back (b.getSample (1, i)); }
+            done += k;
+        }
+        return m;
+    };
+    auto db = [] (double v) { return 20.0 * std::log10 (std::max (1.0e-12, v)); };
+    auto rms = [] (const std::vector<float>& v, size_t from, size_t to)
+    {
+        double a = 0; to = std::min (to, v.size()); for (size_t i = from; i < to; ++i) a += (double) v[i] * v[i];
+        return std::sqrt (a / (double) std::max<size_t> (1, to - from));
+    };
+    struct Result { std::vector<float> out; float gainAtLoad = 0, gainLoud = 0; float gap = 0; };
+    // A for 500 ms (cold: then stopped for 2 s), load B, 10 ms stopped, play B for 500 ms (stereo interleaved)
+    auto scenario = [&] (bool reset, bool cold)
+    {
+        Result r; auto p = make (reset);
+        run (*p, 24000);
+        r.gainLoud = p->player.limiterGain();
+        if (cold) { p->withLock ([&] { p->player.stop(); }); run (*p, 96000); }
+        p->replaceSong (songB());
+        r.gainAtLoad = p->player.limiterGain();
+        r.gap = run (*p, 480);
+        p->withLock ([&] { p->player.playSong(); });
+        run (*p, 24000, &r.out);
+        return r;
+    };
+    const auto retained = scenario (false, false), reset = scenario (true, false), cold = scenario (false, true);
+    const size_t n150 = 2 * 7200, n500 = retained.out.size();
+    std::printf ("  limiter gain while A plays: %.3f (%.1f dB)\n", (double) retained.gainLoud, db (retained.gainLoud));
+    std::printf ("  limiter gain at the load:   retained %.3f (%.1f dB), reset study %.6f, cold %.6f\n",
+                 (double) retained.gainAtLoad, db (retained.gainAtLoad), (double) reset.gainAtLoad, (double) cold.gainAtLoad);
+    for (auto* x : { &retained, &reset, &cold })
+        std::printf ("  B's first 150 ms: %6.2f dB RMS, 150-500 ms: %6.2f dB RMS (%s)\n", db (rms (x->out, 0, n150)), db (rms (x->out, n150, n500)),
+                     x == &retained ? "retained" : x == &reset ? "reset" : "cold");
+    expect (retained.gainLoud < 0.9f, "song A drives the limiter (gain " + juce::String (retained.gainLoud, 3) + ")");
+    {
+        double most = 0; for (size_t i = 0; i < n500; ++i) most = std::max (most, (double) std::abs (retained.out[i] - cold.out[i]));
+        std::printf ("  retained against cold: first 150 ms %+.2f dB, largest sample difference %.4f\n", db (rms (retained.out, 0, n150)) - db (rms (cold.out, 0, n150)), most);
+        expect (retained.out != cold.out, "NEW-029 reproduced: with the gain reduction kept, B's start differs from the same load made long after A stopped");
+    }
+    {
+        // (the cold load's limiter is still recovering exponentially after 2 s - a hair under 1 - while the reset puts it at
+        //  exactly 1, as a fresh player has it: so they differ by that hair, sample for sample)
+        double most = 0; size_t at = 0;
+        for (size_t i = 0; i < n500; ++i) if (std::abs (reset.out[i] - cold.out[i]) > most) { most = std::abs (reset.out[i] - cold.out[i]); at = i / 2; }
+        double after = 0; for (size_t i = 2 * 2400; i < n500; ++i) after = std::max (after, (double) std::abs (reset.out[i] - cold.out[i]));
+        std::printf ("  reset against cold: largest sample difference %.6f (%.1f dB) at %.1f ms after PLAY; after 50 ms %.6f; first 150 ms %+.3f dB\n",
+                     most, db (most), at / 48.0, after, db (rms (reset.out, 0, n150)) - db (rms (cold.out, 0, n150)));
+        expect (most < 0.001 && std::abs (db (rms (reset.out, 0, n150)) - db (rms (cold.out, 0, n150))) < 0.05,
+                "reset study: B starts as from a cold load (within -60 dB sample for sample, level within 0.05 dB): it inherits A's gain reduction no longer");
+    }
+    expect (retained.gap == 0.0f && reset.gap == 0.0f, "between the load and PLAY both are exactly silent (peaks " + juce::String (retained.gap) + ", " + juce::String (reset.gap)
+                                                       + "): a reset at the load cannot make a step");
+    {
+        auto step = [] (const std::vector<float>& v) { float m = 0; for (size_t i = 2; i < 2 * 240; ++i) m = std::max (m, std::abs (v[i] - v[i - 2])); return m; };   // (B's first 5 ms)
+        std::printf ("  largest sample-to-sample step in B's first 5 ms: retained %.4f, reset %.4f, cold %.4f\n", (double) step (retained.out), (double) step (reset.out), (double) step (cold.out));
+    }
+    {
+        // STOP / PLAY of the same song: the study does nothing (only a load resets)
+        float g[2] {};
+        for (bool st : { false, true })
+        {
+            auto p = make (st); run (*p, 24000);
+            p->withLock ([&] { p->player.stop(); }); run (*p, 480);
+            p->withLock ([&] { p->player.playSong(); });
+            g[st ? 1 : 0] = p->player.limiterGain();
+        }
+        expect (g[0] == g[1] && g[0] < 0.95f, "STOP / PLAY of the same song keeps the gain reduction with the study on or off (" + juce::String (g[0], 3) + ", " + juce::String (g[1], 3) + ")");
+    }
+    {
+        // whole-song undo (exchangeSong): the same project, no reset
+        auto p = make (true); run (*p, 24000);
+        const float before = p->player.limiterGain();
+        prv::Song other = songA(); p->exchangeSong (other);
+        expect (p->player.limiterGain() == before, "a whole-song undo step (exchangeSong) keeps the limiter as it was, study on (" + juce::String (before, 3) + ")");
+    }
+    {
+        // five loads 5 ms apart while playing, study on: finite, within full scale, deterministic
+        auto storm = [&]
+        {
+            std::vector<float> o; auto p = make (true); run (*p, 24000);
+            for (int k = 0; k < 5; ++k) { p->replaceSong (k % 2 ? songA() : songB()); p->withLock ([&] { p->player.playSong(); }); run (*p, 240, &o); }
+            run (*p, 24000, &o);
+            return o;
+        };
+        const auto a = storm(), b = storm();
+        bool finite = true; float peak = 0; for (auto v : a) { finite = finite && std::isfinite (v); peak = std::max (peak, std::abs (v)); }
+        expect (finite && peak <= 1.0f && a == b, "five loads 5 ms apart, study on: finite, peak " + juce::String (peak, 3) + " (within full scale), the same twice");
+    }
+    std::printf ("new029-limiter: %s\n", failed == 0 ? "all pass" : "FAILURES");
+    return failed == 0 ? 0 : 1;
+}
+
 // `prv_processor_test defect-pb-004` (PB-004: UNDO unexpectedly stops playback): with the song playing, each kind of undo
 // step is made, undone and redone; playback must carry on and the song must be as it was. Exit 1 while the defect is there.
 static int defectPb004()
@@ -927,6 +1077,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
     if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();
     if (argc > 1 && std::string (argv[1]) == "pb008-song-replacement") return pb008SongReplacement();
+    if (argc > 1 && std::string (argv[1]) == "new029-limiter") return new029Limiter();
     if (argc > 1 && std::string (argv[1]) == "defect-pb-002") return defectPb002();
     if (argc > 1 && std::string (argv[1]) == "aud018-study") return aud018Study (argc > 2 ? std::max (1, std::atoi (argv[2])) : 200, argc > 3 ? std::atoi (argv[3]) : 0);
     if (argc > 1 && std::string (argv[1]) == "lockprofile") return lockProfile (argc > 2 ? std::max (1, std::atoi (argv[2])) : 7);

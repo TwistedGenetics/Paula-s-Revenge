@@ -287,6 +287,7 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
         player.resetSwitches();
         player.mixer().apply (changes, oldEffects);
         player.synths().apply (synthChanges, oldSynths);
+        player.songReplaced();   // (NEW-029 study only: nothing unless a study tool switched it on)
     }
     // (PR-AUD-018) the undo history is the message thread's alone (the audio never reads it): freeing it - possibly a
     // lot of memory - no longer happens while the audio waits for the lock

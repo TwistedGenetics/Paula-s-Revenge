@@ -531,6 +531,12 @@ public:
     // Heritage models (every model but CLEAN) only with heritageToo.
     void setStopReleaseStudy (double ms, bool heritageToo = false) { stopReleaseMs = ms; stopReleaseHeritage = heritageToo; }
     int  stopReleases = 0;       // (study) voices that STOP or a restart ended over the release instead of cutting
+    // (checkpoint 9, NEW-029 study) the safety limiter on a song load. NOT a product feature: nothing sets it but the study
+    // tool and its tests. Off (the default, and what the app runs) a load keeps the limiter's gain reduction, as it always
+    // has; on, the processor's load / exchange starts the new song with the limiter at rest (gain 1, no hold).
+    void setLimiterResetStudy (bool on) { limiterResetStudy = on; }
+    void songReplaced() { if (limiterResetStudy) { limGain = 1.0f; limHold = 0; } }   // (the processor, under its lock)
+    float limiterGain() const { return limGain; }   // (study tools: the gain reduction now)
     // (DSP-Lab round 15) the study counters, published once a block for the message thread (Diagnostics): relaxed atomics,
     // no lock. Peaks are the most quick slots / tails busy at once since the last resetTailStats().
     struct TailStats { int stolen = 0, cut = 0, shortened = 0, guards = 0, stops = 0, quickPeak = 0, tailPeak = 0; };
@@ -616,6 +622,7 @@ private:
     FirstOrder lpL, lpR;     // the model's fixed output filter (measured response where there is one)
     OnePole hpL, hpR;
     float limGain = 1.0f, limRelease = 0.0002f;   // the safety limiter
+    bool limiterResetStudy = false;               // (NEW-029 study: off)
     bool holdKeys = false;
     std::array<bool, 256> latched {};
     int limHold = 0, limHoldLen = 2400;           // (it holds its gain 50 ms before letting go: a low note's cycle isn't bent)

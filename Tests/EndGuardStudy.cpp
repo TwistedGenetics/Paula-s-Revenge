@@ -29,6 +29,7 @@ namespace
 constexpr double kOut = 48000.0, kRate = 16574.0;   // (the samples are made at the C-3 rate, so C-3 plays them as written)
 using prv::kPi;
 int failures = 0;
+int gShortRule = 0;   // (R16 s3.6: 0 = checkpoint 6's quarter-length cap, 1 = round 14's 'no guard under 4 G')
 void check (bool ok, const char* what) { if (! ok) { ++failures; std::printf ("  ** INVARIANT FAILED: %s\n", what); } }
 double db (double x) { return 20.0 * std::log10 (std::max (1e-12, x)); }
 
@@ -99,6 +100,7 @@ std::vector<float> render (const Material& mat, const Model& m, const Play& pl, 
     p->options.model = m.model; p->options.zeroOrderHold = m.stepped; p->options.eightBit = m.eightBit;
     p->options.crunch8ch = false; p->options.stereoSep = 0.0f;
     p->setEndGuardStudy (guardMs, heritageToo);
+    p->setEndGuardStudyOptions (false, gShortRule);
     p->playBlock (0);
     std::vector<float> L ((size_t) len), R ((size_t) len);
     for (int at = 0; at < len; at += 256) p->render (L.data() + at, R.data() + at, std::min (256, len - at));
@@ -215,6 +217,47 @@ int main()
                          db (endCorner (on, e) / floor), on == off ? " (unchanged)" : "", db (endCorner (her, e) / floor));
             if (m.heritage) check (on == off, "a heritage model is untouched unless heritageToo");
         }
+    }
+
+    // ---- 5. (checkpoint 9, DSP-Lab R16 s3.6) the short-note rule: shortRule 0 (the guard at most a quarter of the note) against
+    //         1 (no guard on a note shorter than 4 G), on very short percussion and high pitches, where the two differ
+    {
+        std::printf ("\n5  R16 s3.6: shortRule 0 (quarter cap) against 1 (no guard under 4 G), CLEAN linear, forward\n");
+        std::vector<Material> shorts;
+        {
+            std::vector<int16_t> d; uint32_t r = 5;   // (a 6 ms noise hat, cut off at full level)
+            for (int i = 0; i < (int) (0.006 * kRate); ++i) { r = r * 1664525u + 1013904223u; d.push_back ((int16_t) ((int) (r >> 17) - 16384)); }
+            shorts.push_back ({ "hat 6 ms, cut off (noise)", d, false, false });
+        }
+        shorts.push_back ({ "blip 20 ms, 1 kHz ending at a crest", tone (1000.0, 0.020, 0.25), false, false });
+        shorts.push_back (mats[0]);
+        for (const auto& mat : shorts)
+        {
+            std::printf ("   %-36s\n", mat.name);
+            for (int note : { 37, 49, 61 })
+            {
+                Play pl; pl.note = note;
+                gShortRule = 0;
+                const auto off = render (mat, kModels[0], pl, 0.0, false, len);
+                const int e = lastSound (off);
+                const float floor = contentCorner (off, e);
+                std::printf ("     C-%d (%5.1f ms)  none %+6.1f", (note - 1) / 12, 1000.0 * e / kOut, db (endCorner (off, e) / floor));
+                for (double g : { 1.0, 2.0 })
+                    for (int rule : { 0, 1 })
+                    {
+                        gShortRule = rule; int armed = 0;
+                        const auto on = render (mat, kModels[0], pl, g, false, len, &armed);
+                        std::printf (" | %.0f ms r%d %+6.1f %+5.1f dB%s", g, rule, db (endCorner (on, e) / floor),
+                                     10.0 * std::log10 (std::max (1e-30, energy (on)) / std::max (1e-30, energy (off))), armed ? "" : " (off)");
+                        if (e > (int) (0.010 * kOut)) check (attackSame (on, off, e), "the attack is untouched (shortRule)");   // (a note under 10 ms is all attack)
+                    }
+                std::printf ("\n");
+            }
+        }
+        gShortRule = 0;
+        std::printf ("   (columns: guard length, rule, end corner against the note's own, energy against no guard; '(off)': not armed)\n");
+        std::printf ("   Round 14's end-guard table (DSP-Lab product test 08 s3) and round 13's 1e-5 check are DSP-Lab's reference runs:\n");
+        std::printf ("   not reproduced here (their definitions are not in the handovers the product holds; asked of DSP-Lab).\n");
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All invariants hold." : "INVARIANTS FAILED.");

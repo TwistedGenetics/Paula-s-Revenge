@@ -462,6 +462,7 @@ if(PRV_BUILD_TESTS)
     add_test(NAME app.pb004 COMMAND prv_processor_test defect-pb-004)     # (PB-004: UNDO / REDO never stop playback)
     add_test(NAME app.new022 COMMAND prv_processor_test defect-new-022)   # (NEW-022: undo brings a plug-in back as it was)
     add_test(NAME study.pb008sr COMMAND prv_processor_test pb008-song-replacement)   # (checkpoint 8, DSP-Lab R16 s5: PB008-SR-01..05, study path only)
+    add_test(NAME study.new029 COMMAND prv_processor_test new029-limiter)          # (checkpoint 9, NEW-029: the limiter across a song load, retained / reset study / cold)
     # (Beta 2, PR-AUD-001 / PR-AUD-018) measurements, not pass / fail: the audio lock's longest holds on this machine (incl. the
     # rank-1 render copy, inside the lock and outside it) and the PR-AUD-018 wait study. CI runs them on macOS and Windows at
     # integration checkpoints (label "profile"; not in the "engine" run) and keeps the output.
