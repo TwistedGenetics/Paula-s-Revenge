@@ -457,6 +457,7 @@ void Player::sendClock (int kind, int offset)
 void Player::playSong (int pos, int startLine)
 {
     if (song == nullptr || song->sequence.empty()) return;
+    if (stopReleaseApplies()) releaseSounding (kMaxTracks);   // (DSP-Lab round 15 STOP study: a restart over sounding voices)
     if (mode != Mode::Stopped) sendClock (2, chunkPos);
     synthAllOff();
     resetSwitches();
@@ -482,6 +483,7 @@ void Player::playSong (int pos, int startLine)
 void Player::playBlock (int b, int startLine)
 {
     if (song == nullptr || song->blocks.empty()) return;
+    if (stopReleaseApplies()) releaseSounding (kMaxTracks);   // (DSP-Lab round 15 STOP study: a restart over sounding voices)
     if (mode != Mode::Stopped) sendClock (2, chunkPos);
     synthAllOff();
     resetSwitches();
@@ -535,6 +537,9 @@ bool Player::cueBlock (int b)
 
 void Player::stop()
 {
+    // (DSP-Lab round 15 STOP study; off: nothing happens) first, while each track's band-limited channel still holds the
+    // level it is at: resetSwitches below starts the channels again from silence
+    if (stopReleaseApplies()) releaseSounding (kMaxTracks);
     if (mode != Mode::Stopped && ! clockStartPending) sendClock (2, chunkPos);
     clockStartPending = false;
     synthAllOff();
@@ -548,6 +553,44 @@ void Player::stop()
     for (int i = 0; i < kMaxTracks; ++i) { chopPad[i] = -1; chopPadLines[i] = 0; }   // (synthAllOff let the pads go)
     if (feedbackRidden && song != nullptr) { mixerEngine.setFeedbackRide (song->mixer, -1.0f); feedbackRidden = false; }
     for (int i = 0; i < kMaxTracks; ++i) { voices[i].active = false; voices[i].microDelay = -1; }
+}
+
+// (DSP-Lab round 15, PB-008 STOP study) Each sounding track voice carries on in a tail and ends over stopReleaseMs. Only a
+// voice that has rendered sound: a delayed note that has not started never starts.
+void Player::releaseSounding (int count)
+{
+    // a tail already running (an anti-click release, or a long creative fade) finishes within the release too, from the
+    // gain it has: the fade keeps its position x = fadeOut / fadeLen and covers the rest in n samples (no step)
+    const int n = std::max (1, (int) std::lround (sampleRate * stopReleaseMs / 1000.0));
+    for (uint64_t m = tailBusy; m != 0; m &= m - 1)
+    {
+        Voice& t = tails[std::countr_zero (m)];
+        if (t.active && t.fadeOut > n)
+        {
+            const double x = (double) t.fadeOut / (double) t.fadeLen;
+            t.fadeLen = std::max (n, (int) std::lround (n / x)); t.fadeOut = n;
+        }
+    }
+    for (int i = 0; i < count && i < kVoices; ++i)
+        if (voices[i].active && voices[i].sounded) startTail (voices[i], i, stopReleaseMs);
+}
+
+// A new song: tails and take-over fades index its instruments, so they would play the next song's data. They go at once
+// (with no tails, as in the app, this changes nothing).
+void Player::dropTails()
+{
+    for (uint64_t m = tailBusy; m != 0; m &= m - 1) { const int k = std::countr_zero (m); tails[k].active = false; tailBlep[k].reset(); }
+    for (uint32_t m = quickBusy; m != 0; m &= m - 1) { const int q = std::countr_zero (m); quick[q].active = false; quickBlep[q].reset(); }
+    tailBusy = 0; quickBusy = 0;
+}
+
+void Player::publishTailStats()
+{
+    if (resetStatsPending.exchange (false, std::memory_order_relaxed)) { tailsStolen = tailsCut = tailsShortened = endGuardsArmed = stopReleases = 0; quickPeak = tailPeak = 0; }
+    pubStolen.store (tailsStolen, std::memory_order_relaxed); pubCut.store (tailsCut, std::memory_order_relaxed);
+    pubShortened.store (tailsShortened, std::memory_order_relaxed); pubGuards.store (endGuardsArmed, std::memory_order_relaxed);
+    pubStops.store (stopReleases, std::memory_order_relaxed); pubQuickPeak.store (quickPeak, std::memory_order_relaxed);
+    pubTailPeak.store (tailPeak, std::memory_order_relaxed);
 }
 
 // ---------------------------------------------------------------------------
@@ -830,12 +873,14 @@ void Player::triggerNote (Voice& v, const Cell& cell, int ch)
 }
 
 // (PB-008 study) The sound of v - about to be replaced by a new note, or cut - carries on in a tail voice and fades out.
-void Player::startTail (Voice& v, int ch)
+void Player::startTail (Voice& v, int ch, double ms)
 {
     const int old = v.prevInstr >= 0 ? v.prevInstr : v.instr;
     v.prevInstr = -1;
-    if (tailStudyMs <= 0.0 || ! v.active || v.fadeOut > 0 || song == nullptr || old < 0 || ch < 0 || ch >= kVoices) return;
-    if (tailStudySkipUnsounded && ! v.sounded) return;   // (checkpoint 6 option: never heard, nothing to release)
+    const bool stopping = ms >= 0.0;        // (DSP-Lab round 15 STOP study: the release length is given)
+    const double relMs = stopping ? ms : tailStudyMs;
+    if (relMs <= 0.0 || ! v.active || (v.fadeOut > 0 && ! stopping) || song == nullptr || old < 0 || ch < 0 || ch >= kVoices) return;
+    if ((tailStudySkipUnsounded || stopping) && ! v.sounded) return;   // (checkpoint 6 option: never heard, nothing to release)
     const auto& in = song->instruments[(size_t) old];
     if (in.isPlugin() || ! in.hasData()) return;
     const int slot = ch * kTailsPerVoice + tailNext[ch];
@@ -845,7 +890,7 @@ void Player::startTail (Voice& v, int ch)
     {
         // (candidate) the tail being taken over fades out over 1 ms in a quick slot instead of being cut dead
         ++tailsStolen;
-        int q = quickBusy == ((1u << kQuickTails) - 1u) ? -1 : std::countr_one (quickBusy);
+        int q = quickBusy == kQuickFull ? -1 : std::countr_one (quickBusy);
         if (q < 0)
         {
             q = 0;
@@ -856,14 +901,21 @@ void Player::startTail (Voice& v, int ch)
         quickLen[q] = quickLeft[q] = std::max (1, (int) std::lround (sampleRate * 0.001));
         quickBlep[q].reset(); std::swap (quickBlep[q], tailBlep[slot]);
         quickBusy |= 1u << q;
+        quickPeak = std::max (quickPeak, std::popcount (quickBusy));
     }
     tailBusy |= (uint64_t) 1 << slot;
+    tailPeak = std::max (tailPeak, std::popcount (tailBusy));
+    const bool fading = v.fadeOut > 0;      // (STOP study: a voice already fading keeps its own, shorter, fade)
     t = v;
     t.instr = old;
-    t.fadeLen = t.fadeOut = std::max (1, (int) std::lround (sampleRate * tailStudyMs / 1000.0));
-    if (tailStudyOnset)
-        if (const int n = onsetLimitedFade (t, t.fadeLen); n < t.fadeLen) { t.fadeLen = t.fadeOut = n; ++tailsShortened; }
-    t.fadeShape = tailStudyCos ? 1 : 0;
+    if (! fading)
+    {
+        t.fadeLen = t.fadeOut = std::max (1, (int) std::lround (sampleRate * relMs / 1000.0));
+        if (tailStudyOnset)
+            if (const int n = onsetLimitedFade (t, t.fadeLen); n < t.fadeLen) { t.fadeLen = t.fadeOut = n; ++tailsShortened; }
+        t.fadeShape = stopping ? 1 : (tailStudyCos ? 1 : 0);
+    }
+    if (stopping) ++stopReleases;
     t.jamNote = -1; t.microDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
     t.cmd = t.cmd2 = 0; t.param = t.param2 = 0;
     if (options.usesBlep() && ch < kVoices)
@@ -1867,6 +1919,7 @@ float Player::endGuardGain (Voice& v, const Instrument& in, double p0, double in
     {
         v.endGuard = 0; v.endGuardGain = 1.0f;
         if (looped || inc <= 0.0 || (options.model != PaulaOptions::Model::Clean && ! endGuardHeritage)) return 1.0f;
+        if (v.regionStart >= 0 && v.regionEnd > v.regionStart && ! endGuardRegions) return 1.0f;   // (round 15: region ends only when switched on)
         const int last = (int) in.data.size() - 1;
         if (last < 1) return 1.0f;
         const int e  = v.reverse ? std::clamp ((int) std::floor (begin), 0, last) : std::clamp ((int) std::ceil (end) - 1, 0, last);
@@ -1878,7 +1931,9 @@ float Player::endGuardGain (Voice& v, const Instrument& in, double p0, double in
         };
         if (! edge (in.data) && ! (in.isStereo() && edge (in.dataR))) return 1.0f;
         const double toEnd = std::max (1.0, (v.reverse ? p0 - begin : end - p0) / inc);   // the note's played length, in output samples
-        v.endGuardLen = std::max (1, (int) std::lround (std::min (sampleRate * endGuardMs / 1000.0, 0.25 * toEnd)));
+        const double G = sampleRate * endGuardMs / 1000.0;
+        if (endGuardShortRule == 1 && toEnd < 4.0 * G) return 1.0f;   // (round 14's rule: a note under 4 G is left as it is)
+        v.endGuardLen = std::max (1, (int) std::lround (endGuardShortRule == 1 ? G : std::min (G, 0.25 * toEnd)));
         v.endGuard = 1;
         ++endGuardsArmed;
     }
@@ -2136,6 +2191,7 @@ void Player::render (float* left, float* right, int numSamples)
         live.process (left + done, right + done, n, (double) uiTempo.load());   // (LIVE MODE's held effects: a pass-through when none)
         done += n;
     }
+    publishTailStats();   // (DSP-Lab round 15: seven relaxed stores a block, for Diagnostics)
 }
 
 void Player::outputStage (float& L, float& R, bool led)
@@ -2425,7 +2481,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             }
             // (PB-008 study) the release tails: each adds what is left of the sound it took over, to its own track
             // (candidate: only the busy ones, in the same order; then the 1 ms take-over fades)
-            if (tailStudyMs > 0.0 && (tailBusy | quickBusy) != 0)
+            if ((tailBusy | quickBusy) != 0)
             {
                 auto one = [&] (Voice& t, BlepChannel& tb, int ch, float ramp) -> bool   // false: nothing left
                 {

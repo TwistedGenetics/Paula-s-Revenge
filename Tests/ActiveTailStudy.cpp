@@ -271,7 +271,7 @@ void flamStudy()
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;   // (not needed by the engine; keeps JUCE's leak checks quiet)
-    std::printf ("Twisted Tracker active-tail study (DSP-Lab round 13 candidate, test-only). Take-over slots: %d, tails a voice: %d, voices: %d\n\n",
+    std::printf ("Twisted Tracker active-tail study (DSP-Lab round 13 candidate + round 15 changes, test-only). Take-over slots: %d, tails a voice: %d, voices: %d\n\n",
                  Player::kQuickTails, Player::kTailsPerVoice, Player::kVoices);
 
     // ---- A. deterministic order: 8 tracks retriggering every line, 100 ms tails, key presses at fixed samples
@@ -450,6 +450,81 @@ int main()
 
     // ---- G. the "flam" at break slice points (checkpoint 5 review, section 4)
     flamStudy();
+
+    // ---- H. (checkpoint 7, DSP-Lab round 15) a song replaced while tails sound; the STOP release study; the published counters
+    {
+        std::printf ("\nH  (DSP-Lab round 15) song replacement, STOP and the counters (sub sustaining on 4 tracks, CLEAN, 400 ms tails)\n");
+        auto render = [] (Player& p, std::vector<float>& L, int n)
+        {
+            std::vector<float> R ((size_t) n, 0.0f); L.assign ((size_t) n, 0.0f);
+            for (int at = 0; at < n; at += 256) p.render (L.data() + at, R.data() + at, std::min (256, n - at));
+        };
+        auto setUp = [] (Player& p, const Song& s, double tailMs)
+        {
+            p.setSampleRate (kOut); p.setSong (&s);
+            p.options.model = PaulaOptions::Model::Clean; p.options.zeroOrderHold = false; p.options.eightBit = false;
+            p.options.crunch8ch = false; p.options.stereoSep = 0.0f;
+            p.setTailStudy (tailMs, true);
+        };
+        // H1: replaceSong's order (stop, then the new song). Song B has a loud kick as instrument 1 and no notes: after the
+        // switch nothing may sound. Before round 15's fix the 400 ms tails went on reading B's instrument 1.
+        {
+            auto a = makeSong (4, true, "sub");
+            auto b = makeSong (4, false, "kick");
+            for (double ms : { 400.0, 2.0 })
+            {
+                auto p = std::make_unique<Player>(); setUp (*p, *a, ms);
+                p->playBlock (0);
+                std::vector<float> L; render (*p, L, 24000);
+                p->stop(); p->setSong (b.get());
+                const int left = p->tailsActive();
+                render (*p, L, 24000);
+                std::printf ("   H1 %3.0f ms tails, song replaced while they sound: tails left %d, peak after %+6.1f dB re full scale\n", ms, left, db (peak (L)));
+                check (left == 0 && db (peak (L)) < -60.0, "a replaced song leaves no tail: nothing reads the new song's data (H1)");
+            }
+        }
+        // H2: STOP over a sustaining sub; today (hard cut) against the round 15 study's release (2 and 3 ms); and heritage
+        {
+            auto s = makeSong (4, false, "sub", 64, true);
+            for (double rel : { 0.0, 2.0, 3.0 })
+                for (bool heritage : { false, true })
+                {
+                    if (rel <= 0.0 && heritage) continue;
+                    auto p = std::make_unique<Player>(); setUp (*p, *s, 0.0);
+                    if (heritage) { p->options.model = PaulaOptions::Model::A500; p->options.zeroOrderHold = true; }
+                    p->setStopReleaseStudy (rel);
+                    p->playBlock (0);
+                    std::vector<float> L1, L2; render (*p, L1, 12000);
+                    p->stop();
+                    render (*p, L2, 4800);
+                    std::vector<float> both (L1.end() - 4, L1.end()); both.insert (both.end(), L2.begin(), L2.end());
+                    const int relLen = (int) std::lround (kOut * rel / 1000.0);
+                    const float after = peak (L2, relLen + 48);   // (1 ms after the release: the output stage may ring for a moment)
+                    std::printf ("   H2 STOP, %s%s: largest step %.4f, corner %.4f; peak 1 ms after the release %+6.1f dB; STOP releases %d\n",
+                                 rel <= 0.0 ? "today (hard cut)  " : rel < 2.5 ? "2 ms release      " : "3 ms release      ", heritage ? " A500 (heritage: off unless asked)" : " CLEAN",
+                                 maxStep (both), maxCorner (both), db (after), p->stopReleases);
+                    check (heritage || db (after) < -60.0, "STOP is prompt: below -60 dB 1 ms after the release (H2)");
+                    check (heritage || rel <= 0.0 || p->stopReleases > 0, "the release acts on CLEAN when switched on (H2)");
+                    check (! heritage || p->stopReleases == 0, "heritage models keep the hard cut unless heritageToo (H2)");
+                }
+        }
+        // H3: the counters published once a block (relaxed atomics) agree with the engine's own; reset clears them
+        {
+            auto s = makeSong (16, true, "sub", 8);
+            auto p = std::make_unique<Player>(); setUp (*p, *s, 400.0);
+            p->playBlock (0);
+            std::vector<float> L; render (*p, L, 9600);
+            for (int j = 0; j < 64; ++j) p->jamNoteOn (37, 0, 127);
+            render (*p, L, 4800);
+            const auto t = p->tailStats();
+            std::printf ("   H3 counters: stolen %d (engine %d), cut %d (engine %d), peak quick slots %d of %d, peak tails %d\n",
+                         t.stolen, p->tailsStolen, t.cut, p->tailsCut, t.quickPeak, Player::kQuickTails, t.tailPeak);
+            check (t.stolen == p->tailsStolen && t.cut == p->tailsCut && t.quickPeak <= Player::kQuickTails, "published counters equal the engine's (H3)");
+            p->resetTailStats(); render (*p, L, 256);
+            const auto z = p->tailStats();
+            check (z.stolen == 0 && z.cut == 0, "resetTailStats clears them at the next block (H3)");
+        }
+    }
     std::printf ("\n%s\n", failures == 0 ? "All invariants hold." : "INVARIANTS FAILED.");
     return failures == 0 ? 0 : 1;
 }

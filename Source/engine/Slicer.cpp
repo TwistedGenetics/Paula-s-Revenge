@@ -74,4 +74,36 @@ std::vector<int> detectSlices (const std::vector<int16_t>& L, const std::vector<
     }
     return out;
 }
+void refineSliceOnsets (const std::vector<int16_t>& L, const std::vector<int16_t>& R, double sampleRate, std::vector<int>& pts)
+{
+    const int n = (int) L.size();
+    const bool stereo = R.size() == L.size();
+    const int blk = std::max (1, (int) std::lround (sampleRate * 0.00025));
+    const int back = (int) std::lround (sampleRate * 0.020), ahead = (int) std::lround (sampleRate * 0.010), gap = (int) std::lround (sampleRate * 0.0025);
+    auto blockDb = [&] (int a)
+    {
+        double e = 0;
+        for (int i = a; i < a + blk; ++i)
+        {
+            const double x = L[(size_t) i] / 32768.0, y = stereo ? R[(size_t) i] / 32768.0 : x;
+            e += stereo ? 0.5 * (x * x + y * y) : x * x;
+        }
+        return 10.0 * std::log10 (e / blk + 1e-12);
+    };
+    for (size_t k = 1; k < pts.size(); ++k)
+    {
+        const int p = pts[k], prev = pts[k - 1];
+        const int lo = std::max ({ p - back, prev + gap, 0 });
+        if (p - lo < blk || p + ahead > n) continue;
+        double pk = -1e9;
+        for (int a = p; a + blk <= p + ahead; a += blk) pk = std::max (pk, blockDb (a));
+        int q = -1;
+        const int nb = (p - lo) / blk;
+        for (int b = nb - 1; b >= 0; --b) if (blockDb (lo + b * blk) < pk - 20.0) { q = lo + (b + 1) * blk; break; }
+        if (q < 0 || q >= p) continue;
+        for (int i = q; i > std::max (q - gap, prev + 1); --i)
+            if ((L[(size_t) i - 1] <= 0) != (L[(size_t) i] <= 0)) { q = i; break; }
+        pts[k] = std::min (q, p);
+    }
+}
 } // namespace prv
