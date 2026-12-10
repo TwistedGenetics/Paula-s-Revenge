@@ -461,6 +461,7 @@ if(PRV_BUILD_TESTS)
     add_test(NAME app.pb002 COMMAND prv_processor_test defect-pb-002)     # (PB-002: Delete in a side list never clears an instrument or a position)
     add_test(NAME app.pb004 COMMAND prv_processor_test defect-pb-004)     # (PB-004: UNDO / REDO never stop playback)
     add_test(NAME app.new022 COMMAND prv_processor_test defect-new-022)   # (NEW-022: undo brings a plug-in back as it was)
+    add_test(NAME study.pb008sr COMMAND prv_processor_test pb008-song-replacement)   # (checkpoint 8, DSP-Lab R16 s5: PB008-SR-01..05, study path only)
     # (Beta 2, PR-AUD-001 / PR-AUD-018) measurements, not pass / fail: the audio lock's longest holds on this machine (incl. the
     # rank-1 render copy, inside the lock and outside it) and the PR-AUD-018 wait study. CI runs them on macOS and Windows at
     # integration checkpoints (label "profile"; not in the "engine" run) and keeps the output.
@@ -473,7 +474,12 @@ if(PRV_BUILD_TESTS)
     add_test(NAME profile.endguard COMMAND prv_end_guard_study)
     add_test(NAME profile.audition COMMAND prv_audition_study)
     set_tests_properties(profile.activetail profile.endguard profile.audition PROPERTIES LABELS "profile" TIMEOUT 900)
+    # (checkpoint 8; DSP-Lab handover R16 s3) Test Build 3's native matrix: 44.1 / 48 / 96 / 192 kHz, blocks 32-512, the
+    # section E loads plus 2 / 3 ms releases and STOP. Measurements only; in the existing "profile" run, no build of its own.
+    add_test(NAME profile.matrix COMMAND prv_active_tail_study matrix 3)
+    set_tests_properties(profile.matrix PROPERTIES LABELS "profile" TIMEOUT 1800)
     set_tests_properties(app.new022 app.pb004 app.pb002 PROPERTIES LABELS "engine;quick" TIMEOUT 120)
+    set_tests_properties(study.pb008sr PROPERTIES LABELS "engine" TIMEOUT 300)
     set_tests_properties(app.processor PROPERTIES LABELS "engine;quick" TIMEOUT 300)
 
     # (Engineering integration, Dec 2026) the built-in instruments' integration checks: CRAFTY and CHOPPAGE as Paula runs
@@ -504,6 +510,9 @@ if(PRV_BUILD_TESTS)
     target_compile_definitions(prv_heritage_test PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
     target_link_libraries(prv_heritage_test PRIVATE PaulasRevenge prv_engine)
     add_test(NAME heritage.baseline COMMAND prv_heritage_test check ${CMAKE_CURRENT_SOURCE_DIR}/Tests/data/heritage_reference)
+    # (checkpoint 8, review s5) automatic slice points against refineSliceOnsets on synthetic breaks with known onsets. Not a test.
+    add_executable(prv_slice_onset_study EXCLUDE_FROM_ALL Tests/SliceOnsetStudy.cpp)   # (built on request)
+    target_link_libraries(prv_slice_onset_study PRIVATE prv_engine)
     # (Beta 3.1, Phase B) measurements for the owner's audio reports: what the sample engine does at a trigger. Not a test.
     add_executable(prv_trigger_study EXCLUDE_FROM_ALL Tests/TriggerClickStudy.cpp)   # (built on request: cmake --build . --target prv_trigger_study)
     target_include_directories(prv_trigger_study PRIVATE Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)

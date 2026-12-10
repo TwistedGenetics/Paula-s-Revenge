@@ -544,6 +544,7 @@ public:
     void resetTailStats() { resetStatsPending.store (true, std::memory_order_relaxed); }   // (applied on the audio thread)
     int  endGuardsArmed = 0;     // (study) notes whose end met the edge rule
     int  tailsActive() const { int n = 0; for (const auto& t : tails) n += t.active ? 1 : 0; for (const auto& t : quick) n += t.active ? 1 : 0; return n; }
+    int  voicesSounding() const { int n = 0; for (const auto& v : voices) n += v.active ? 1 : 0; return n; }   // (study tools, on the render thread)
     int  tailsStolen = 0;        // (study) a tail taken over before it had finished (candidate: faded over 1 ms)
     int  tailsCut = 0;           // (candidate) a take-over fade itself taken over before its end: cut
 private:
@@ -575,6 +576,14 @@ private:
     {
         const float x = (float) v.fadeOut / (float) v.fadeLen;                     // (the linear fade, exactly as before)
         return v.fadeShape == 0 ? x : 0.5f - 0.5f * std::cos (3.14159265f * x);
+    }
+    // (STOP study) a fade with more than n samples left ends within n: it keeps its position x = fadeOut / fadeLen, so its
+    // gain carries on from where it is (no step), and covers the rest in n samples
+    static void shortenFade (Voice& t, int n)
+    {
+        if (t.fadeOut <= n) return;
+        const double x = (double) t.fadeOut / (double) t.fadeLen;
+        t.fadeLen = std::max (n, (int) std::lround (n / x)); t.fadeOut = n;
     }
     int jamNext = 0;
 

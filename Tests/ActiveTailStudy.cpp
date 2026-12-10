@@ -1,5 +1,6 @@
 // Twisted Tracker - active-tail study (Beta 3.1 checkpoint 6, PB-008 / PF-007). Measurements, not a test.
 //
+//   prv_active_tail_study matrix [s]   Test Build 3's native matrix only (section M; s seconds a row, default 5)
 //   prv_active_tail_study      all parts; exit 1 only if an invariant fails (determinism, take-overs never cut by the
 //                              sequencer alone, no allocation while rendering)
 //
@@ -25,6 +26,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <new>
 
@@ -268,9 +270,92 @@ void flamStudy()
 }
 } // namespace
 
-int main()
+// ---- M. (checkpoint 8; DSP-Lab handover R16 s3) the native measurement matrix for Test Build 3: every rate, every block
+// size and the same loads as Test Build 2's section E plus 2 / 3 ms releases and STOP, so that 24 and 32 slots compare row
+// for row. Per row: mean, p99 and worst block against its real time, missed deadlines (blocks over their real time),
+// the most tails and the most voices at once, and the published counters. Run as "prv_active_tail_study matrix [seconds]".
+namespace
+{
+struct Load { const char* name; double tailMs; bool every, burst, stops; };
+
+int matrix (double seconds)
+{
+    const Load loads[] = {
+        { "study off",        0.0,   false, false, false },
+        { "idle (study on)",  400.0, false, false, false },
+        { "hard cuts",        0.0,   true,  false, false },
+        { "2 ms release",     2.0,   true,  false, false },
+        { "3 ms release",     3.0,   true,  false, false },
+        { "400 ms tails",     400.0, true,  false, false },
+        { "flood",            400.0, true,  true,  false },
+        { "STOP (2 ms)",      2.0,   true,  false, true  },
+    };
+    std::printf ("M  native matrix (handover R16 s3). Candidate: DSP-Lab round 15, take-over slots %d, tails a voice %d. %.1f s a row.\n",
+                 Player::kQuickTails, Player::kTailsPerVoice, seconds);
+    std::printf ("   Loads: 16 tracks of a looped sub (volume 8) + %d key voices; 'every line' = a note every 9.8 ms; flood = 16 keys a ms;\n"
+                 "   STOP = the STOP study (2 ms) with a stop and restart every 50 ms. Times include key handling, as the processor runs it.\n",
+                 Player::kJamVoices);
+    std::printf ("   %-6s %-5s %-16s %9s %9s %9s %7s %6s %5s %6s %6s %5s %5s %5s\n", "rate", "block", "load", "mean us", "p99 us", "worst us",
+                 "worst%", "missed", "tails", "voices", "stolen", "cut", "stops", "qpeak");
+    for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        for (int block : { 32, 128, 256, 512 })
+            for (const auto& ld : loads)
+            {
+                auto s = makeSong (16, ld.every, "sub", 8, ! ld.every);
+                auto p = std::make_unique<Player>();
+                p->setSampleRate (rate); p->setSong (s.get());
+                p->options.model = PaulaOptions::Model::Clean; p->options.zeroOrderHold = false; p->options.eightBit = false;
+                p->options.crunch8ch = false; p->options.stereoSep = 0.0f;
+                p->setTailStudy (ld.tailMs, true);
+                if (ld.stops) p->setStopReleaseStudy (2.0);
+                p->playBlock (0);
+                const int len = (int) (rate * seconds), msS = (int) std::lround (rate / 1000.0), stopEvery = (int) std::lround (rate * 0.05);
+                std::vector<float> L ((size_t) block), R ((size_t) block);
+                std::vector<double> times; times.reserve ((size_t) (len / block + 2));
+                for (int j = 0; j < Player::kJamVoices; ++j) p->jamNoteOn (37, 0, 127);
+                int maxTails = 0, maxVoices = 0, nextBurst = msS, nextStop = stopEvery;
+                gAllocs = 0; gCount = true;
+                for (int at = 0; at < len; at += block)
+                {
+                    const int end = std::min (len, at + block);
+                    const auto t0 = std::chrono::steady_clock::now();
+                    for (int pos = at; pos < end;)
+                    {
+                        int n = end - pos;
+                        if (ld.burst) n = std::min (n, nextBurst - pos);
+                        if (ld.stops) n = std::min (n, nextStop - pos);
+                        if (n > 0) { p->render (L.data(), R.data(), n); pos += n; }
+                        if (ld.burst && pos == nextBurst) { for (int j = 0; j < 16; ++j) p->jamNoteOn (37, 0, 127); nextBurst += msS; }
+                        if (ld.stops && pos == nextStop) { p->stop(); p->playBlock (0); nextStop += stopEvery; }
+                    }
+                    times.push_back (std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count());
+                    maxTails = std::max (maxTails, p->tailsActive());
+                    maxVoices = std::max (maxVoices, p->voicesSounding() + p->tailsActive());
+                }
+                gCount = false;
+                check (gAllocs.load() == 0, "no allocation while rendering (M)");
+                const double budget = 1e6 * block / rate;
+                double sum = 0; int missed = 0;
+                for (double t : times) { sum += t; missed += t > budget ? 1 : 0; }
+                std::sort (times.begin(), times.end());
+                const double p99 = times[std::min (times.size() - 1, (size_t) std::ceil (0.99 * (double) times.size()) - 1)];
+                const auto st = p->tailStats();
+                std::printf ("   %-6.0f %-5d %-16s %9.1f %9.1f %9.1f %6.1f%% %6d %5d %6d %6d %5d %5d %5d\n", rate, block, ld.name,
+                             sum / (double) times.size(), p99, times.back(), 100.0 * times.back() / budget, missed, maxTails, maxVoices,
+                             st.stolen, st.cut, st.stops, st.quickPeak);
+                std::fflush (stdout);
+            }
+    std::printf ("   Missed: blocks that took longer than their own real time (a hosted runner's scheduling counts too; a driver's\n"
+                 "   dropouts are not visible here). The worst block is one sample of the machine; p99 is the figure to compare.\n");
+    return failures == 0 ? 0 : 1;
+}
+} // namespace
+
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;   // (not needed by the engine; keeps JUCE's leak checks quiet)
+    if (argc > 1 && juce::String (argv[1]) == "matrix")
+        return matrix (argc > 2 ? std::max (0.5, std::atof (argv[2])) : 5.0);
     std::printf ("Twisted Tracker active-tail study (DSP-Lab round 13 candidate + round 15 changes, test-only). Take-over slots: %d, tails a voice: %d, voices: %d\n\n",
                  Player::kQuickTails, Player::kTailsPerVoice, Player::kVoices);
 
@@ -523,6 +608,46 @@ int main()
             p->resetTailStats(); render (*p, L, 256);
             const auto z = p->tailStats();
             check (z.stolen == 0 && z.cut == 0, "resetTailStats clears them at the next block (H3)");
+        }
+        // H4 (checkpoint 8, DSP-Lab round 15 point 1) STOP over voices already fading for longer than the release: a track
+        // voice in its 5 ms switch-off fade, and 400 ms anti-click tails. Before checkpoint 8 the track voice kept its own
+        // fade (up to 5 ms) past a 0.5 or 2 ms release. Everything must end within the release, from the gain it had.
+        {
+            auto held = makeSong (4, false, "sub", 64, true);   // (sustaining: switched off, its voices fade over 5 ms)
+            auto lines = makeSong (4, true, "sub");             // (a note every line: 400 ms tails pile up)
+            for (double rel : { 0.5, 2.0 })
+                for (bool longTails : { false, true })
+                {
+                    auto p = std::make_unique<Player>(); setUp (*p, longTails ? *lines : *held, longTails ? 400.0 : 0.0);
+                    p->setStopReleaseStudy (rel);
+                    p->playBlock (0);
+                    std::vector<float> L1, L2, L3; render (*p, L1, 12000);
+                    if (! longTails) p->setInstrumentOn (0, 0);   // (then 1 ms into its 5 ms fade)
+                    render (*p, L2, 48);
+                    p->stop();
+                    render (*p, L3, 4800);
+                    std::vector<float> both (L2.end() - 4, L2.end()); both.insert (both.end(), L3.begin(), L3.end());
+                    const int relLen = (int) std::lround (kOut * rel / 1000.0);
+                    const float after = peak (L3, relLen + 48);
+                    std::printf ("   H4 STOP %.1f ms release over %s: largest step %.4f; peak 1 ms after the release %+6.1f dB\n",
+                                 rel, longTails ? "400 ms tails        " : "a 5 ms switch-off fade", maxStep (both), db (after));
+                    check (db (after) < -60.0, "a fade longer than the STOP release ends within it (H4)");
+                }
+        }
+        // H5 (checkpoint 8) with every study off - the app - the counters stay at zero and nothing is published; a reset
+        // still applies
+        {
+            auto s = makeSong (16, true, "sub", 8);
+            auto p = std::make_unique<Player>(); setUp (*p, *s, 0.0);
+            p->playBlock (0);
+            std::vector<float> L; render (*p, L, 9600);
+            for (int j = 0; j < 64; ++j) p->jamNoteOn (37, 0, 127);
+            render (*p, L, 4800);
+            const auto t = p->tailStats();
+            p->resetTailStats(); render (*p, L, 256);
+            const auto z = p->tailStats();
+            std::printf ("   H5 every study off: published stolen %d cut %d peaks %d / %d; after a reset %d\n", t.stolen, t.cut, t.quickPeak, t.tailPeak, z.stolen);
+            check (t.stolen == 0 && t.cut == 0 && t.quickPeak == 0 && t.tailPeak == 0 && p->tailsActive() == 0, "studies off: no tails, counters zero (H5)");
         }
     }
     std::printf ("\n%s\n", failures == 0 ? "All invariants hold." : "INVARIANTS FAILED.");

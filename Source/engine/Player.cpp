@@ -565,11 +565,7 @@ void Player::releaseSounding (int count)
     for (uint64_t m = tailBusy; m != 0; m &= m - 1)
     {
         Voice& t = tails[std::countr_zero (m)];
-        if (t.active && t.fadeOut > n)
-        {
-            const double x = (double) t.fadeOut / (double) t.fadeLen;
-            t.fadeLen = std::max (n, (int) std::lround (n / x)); t.fadeOut = n;
-        }
+        if (t.active) shortenFade (t, n);
     }
     for (int i = 0; i < count && i < kVoices; ++i)
         if (voices[i].active && voices[i].sounded) startTail (voices[i], i, stopReleaseMs);
@@ -584,9 +580,16 @@ void Player::dropTails()
     tailBusy = 0; quickBusy = 0;
 }
 
+// (checkpoint 8, review of round 15) the published counters must never take a lock on the audio thread
+static_assert (std::atomic<int>::is_always_lock_free && std::atomic<bool>::is_always_lock_free, "tail counters need lock-free atomics");
+
 void Player::publishTailStats()
 {
-    if (resetStatsPending.exchange (false, std::memory_order_relaxed)) { tailsStolen = tailsCut = tailsShortened = endGuardsArmed = stopReleases = 0; quickPeak = tailPeak = 0; }
+    // (checkpoint 8) with every study off and no tail or take-over fade running (the app) the counters cannot change: the
+    // block costs one relaxed load and nothing is written. A reset still applies (and publishes zeros) whenever it is asked.
+    const bool reset = resetStatsPending.load (std::memory_order_relaxed) && resetStatsPending.exchange (false, std::memory_order_relaxed);
+    if (reset) { tailsStolen = tailsCut = tailsShortened = endGuardsArmed = stopReleases = 0; quickPeak = tailPeak = 0; }
+    else if (tailStudyMs <= 0.0 && endGuardMs <= 0.0 && stopReleaseMs <= 0.0 && tailBusy == 0 && quickBusy == 0) return;
     pubStolen.store (tailsStolen, std::memory_order_relaxed); pubCut.store (tailsCut, std::memory_order_relaxed);
     pubShortened.store (tailsShortened, std::memory_order_relaxed); pubGuards.store (endGuardsArmed, std::memory_order_relaxed);
     pubStops.store (stopReleases, std::memory_order_relaxed); pubQuickPeak.store (quickPeak, std::memory_order_relaxed);
@@ -905,16 +908,19 @@ void Player::startTail (Voice& v, int ch, double ms)
     }
     tailBusy |= (uint64_t) 1 << slot;
     tailPeak = std::max (tailPeak, std::popcount (tailBusy));
-    const bool fading = v.fadeOut > 0;      // (STOP study: a voice already fading keeps its own, shorter, fade)
+    const bool fading = v.fadeOut > 0;      // (STOP study: a voice already fading keeps its own fade)
     t = v;
     t.instr = old;
+    const int relLen = std::max (1, (int) std::lround (sampleRate * relMs / 1000.0));
     if (! fading)
     {
-        t.fadeLen = t.fadeOut = std::max (1, (int) std::lround (sampleRate * relMs / 1000.0));
+        t.fadeLen = t.fadeOut = relLen;
         if (tailStudyOnset)
             if (const int n = onsetLimitedFade (t, t.fadeLen); n < t.fadeLen) { t.fadeLen = t.fadeOut = n; ++tailsShortened; }
         t.fadeShape = stopping ? 1 : (tailStudyCos ? 1 : 0);
     }
+    else if (stopping)
+        shortenFade (t, relLen);   // (checkpoint 8, DSP-Lab round 15 point 1) ... but ends within the release if it is longer
     if (stopping) ++stopReleases;
     t.jamNote = -1; t.microDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
     t.cmd = t.cmd2 = 0; t.param = t.param2 = 0;

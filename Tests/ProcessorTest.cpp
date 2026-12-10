@@ -547,7 +547,10 @@ static int aud018Study (int rounds, int hogs)
                 buf.clear(); proc->processBlock (buf, midi);
                 if (! paced) continue;
                 next += period;
-                std::this_thread::sleep_until (next);
+                // (checkpoint 8; DSP-Lab handover R16 s3.5) a timer sleep can overshoot by milliseconds - macOS runners slept
+                // 18-19 ms for a 2.67 ms period, so Test Build 2's paced rows were not paced - so the period is held by
+                // yielding until it is due (the achieved period is still recorded, and the rows are marked if it misses)
+                while (Clock::now() < next) std::this_thread::yield();
                 const auto now = Clock::now();
                 const double p = std::chrono::duration<double, std::milli> (now - last).count();
                 last = now; pacedPeriodSumMs += p; ++pacedPeriods; pacedPeriodWorstMs = std::max (pacedPeriodWorstMs, p);
@@ -617,12 +620,158 @@ static int aud018Study (int rounds, int hogs)
     std::printf ("  (NEW-026) an empty withLock while the audio thread runs: mean %.3f ms, worst %.3f, over 100 ms in %d rounds\n",
                  sumLockOnly / rounds, worstLockOnly, lockOnlyOver100);
     std::printf ("  (NEW-026) freeing the same undo history with no audio running: mean %.3f ms, worst %.3f\n", sumClear / rounds, worstClear);
-    std::printf ("  (NEW-026, paced audio: 128 samples every %.2f ms asked; achieved mean %.2f ms, worst %.2f ms)\n",
-                 1000.0 * 128.0 / 48000.0, pacedPeriodSumMs / std::max (1L, pacedPeriods), pacedPeriodWorstMs);
+    const double askedMs = 1000.0 * 128.0 / 48000.0, achievedMs = pacedPeriodSumMs / std::max (1L, pacedPeriods);
+    const bool pacedValid = achievedMs <= 1.25 * askedMs;
+    std::printf ("  (NEW-026, paced audio: 128 samples every %.2f ms asked; achieved mean %.2f ms, worst %.2f ms)%s\n",
+                 askedMs, achievedMs, pacedPeriodWorstMs, pacedValid ? "" : "  ** PACED ROWS INVALID: the period was not held **");
     std::printf ("  (NEW-026, paced) replaceSong: mean %.3f ms, worst %.3f; recorded audio wait >= 2.0 ms in %d rounds (worst %.3f)\n",
                  sumPacedAction / rounds, worstPacedAction, pacedWaitOver2, worstPacedWait);
     std::printf ("  (NEW-026, paced) an empty withLock: mean %.3f ms, worst %.3f\n", sumPacedLockOnly / rounds, worstPacedLockOnly);
     return 0;
+}
+
+// `prv_processor_test pb008-song-replacement` (checkpoint 8; DSP-Lab handover R16 s5, test-only): a song loaded or
+// exchanged while PB-008 study tails sound. Through the processor's own replaceSong / exchangeSong (stop, keys off,
+// setSong), with the tail study on (400 ms; 2 ms with skipUnsounded), CLEAN:
+//   SR-01 a note retriggered, then replaceSong 1 ms later with: another sample, an empty project, the used instrument
+//         missing, a sample shorter than the tail's position, more instruments -> exactly 0.0 from the load on
+//   SR-02 three replaceSong calls within 64 samples; and STOP (with the STOP study) 1 ms before replaceSong -> exactly 0.0
+//   SR-03 the new song played 10 ms after the load, against the same load made with the old song stopped long before ->
+//         bit-identical from the load on
+//   SR-04 SR-01 and SR-02 with every study off -> exactly 0.0 (today's hard cut; identity with the app's engine is
+//         heritage.baseline's and the engine suite's)
+//   SR-05 SR-01 through exchangeSong (whole-song undo)
+// Exit 1 if any fails.
+static int pb008SongReplacement()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    int failed = 0;
+    auto expect = [&] (bool ok, const juce::String& what) { std::printf ("  %s %s\n", ok ? "ok  " : "FAIL", what.toRawUTF8()); failed += ok ? 0 : 1; };
+    auto sample = [] (int n, double period, double amp)
+    {
+        std::vector<int16_t> d ((size_t) n);
+        for (int i = 0; i < n; ++i) d[(size_t) i] = (int16_t) std::lround (30000.0 * amp * std::sin (2.0 * 3.14159265358979 * i / period));
+        return d;
+    };
+    // song A: a looped sub retriggered on every line of 4 tracks (a line every 9.8 ms), so that tails sound
+    auto songA = [&]
+    {
+        prv::Song s; s.numTracks = 4; s.tempo = 255; s.speed = 1;
+        auto& in = s.instruments[0]; in.name = "SUB"; in.data = sample (24000, 300.0, 0.85); in.loopStart = 0; in.loopLength = 24000; in.volEnv.on = false;
+        for (int t = 0; t < 4; ++t) for (int l = 0; l < 64; ++l) s.blocks[0].at (l, t) = { 37, 1, 0, 0 };
+        return s;
+    };
+    struct Variant { const char* name; std::function<prv::Song()> make; };
+    const Variant variants[] = {
+        { "another sample",            [&] { prv::Song s; s.instruments[0].name = "KICK"; s.instruments[0].data = sample (9000, 120.0, 0.95); return s; } },
+        { "an empty project",          [&] { return prv::Song {}; } },
+        { "the used instrument missing", [&] { prv::Song s = songA(); s.instruments[0].clear(); return s; } },
+        { "a sample shorter than the tail's position", [&] { prv::Song s = songA(); s.instruments[0].data.resize (100); s.instruments[0].loopLength = 0; return s; } },
+        { "more instruments",          [&] { prv::Song s; for (int i = 0; i < 12; ++i) { s.instruments[(size_t) i].name = "I"; s.instruments[(size_t) i].data = sample (9000, 80.0 + i, 0.9); } return s; } },
+    };
+    auto make = [&] (double tailMs, bool skip, bool stopStudy)
+    {
+        auto proc = std::make_unique<PaulaProcessor>();
+        proc->prepareToPlay (48000, 256);
+        proc->withLock ([&]
+        {
+            proc->song = songA(); proc->player.setSong (&proc->song);
+            auto& o = proc->player.options;
+            o.model = prv::PaulaOptions::Model::Clean; o.zeroOrderHold = false; o.eightBit = false; o.crunch8ch = false; o.stereoSep = 0.0f;
+            proc->player.setTailStudy (tailMs, true); proc->player.setTailStudyOptions (skip, false);
+            if (stopStudy) proc->player.setStopReleaseStudy (2.0);
+            proc->player.playSong();
+        });
+        return proc;
+    };
+    // n samples in blocks of up to 'block'; returns the largest absolute sample of both channels
+    auto run = [] (PaulaProcessor& p, int n, int block = 48, std::vector<float>* out = nullptr)
+    {
+        float m = 0.0f; juce::MidiBuffer midi;
+        for (int done = 0; done < n;)
+        {
+            const int k = std::min (block, n - done);
+            juce::AudioBuffer<float> b (2, k); b.clear(); p.processBlock (b, midi);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < k; ++i) m = std::max (m, std::abs (b.getSample (c, i)));
+            if (out != nullptr) for (int i = 0; i < k; ++i) out->push_back (b.getSample (0, i));
+            done += k;
+        }
+        return m;
+    };
+    // 250 ms of song A, then on in 16-sample steps until a tail sounds (a note has just been retriggered; with 2 ms tails
+    // that is within 2 ms of a retrigger). With every study off there are no tails: 250 ms + 1 ms.
+    auto warm = [&] (PaulaProcessor& p) { run (p, 12000); run (p, 48); for (int k = 0; k < 64 && p.player.tailsActive() == 0; ++k) run (p, 16, 16); };
+    struct Study { const char* name; double tailMs; bool skip; };
+    const Study studies[] = { { "400 ms tails", 400.0, false }, { "2 ms + skipUnsounded", 2.0, true }, { "every study off", 0.0, false } };
+    for (const auto& st : studies)
+    {
+        const char* id = st.tailMs > 0.0 ? "SR-01" : "SR-04";
+        for (const auto& v : variants)
+            for (bool exchange : { false, true })
+            {
+                if (exchange && st.tailMs <= 0.0) continue;
+                auto p = make (st.tailMs, st.skip, false);
+                warm (*p);
+                const int tails = p->player.tailsActive();
+                prv::Song next = v.make();
+                if (exchange) p->exchangeSong (next); else p->replaceSong (std::move (next));
+                const float after = run (*p, 24000);
+                expect (after == 0.0f && (st.tailMs <= 0.0 || tails > 0),
+                        juce::String (exchange ? "SR-05" : id) + " " + st.name + ", " + v.name + (exchange ? " (exchangeSong)" : "")
+                        + ": " + juce::String (tails) + " tails at the load; peak after it " + juce::String (after, 9));
+            }
+        // SR-02: three loads within 64 samples; and STOP (with the STOP study) 1 ms before a load
+        {
+            auto p = make (st.tailMs, st.skip, false);
+            warm (*p);
+            p->replaceSong (variants[0].make()); const float a1 = run (*p, 32, 32);
+            p->replaceSong (variants[4].make()); const float a2 = run (*p, 32, 32);
+            p->replaceSong (variants[1].make()); const float a3 = run (*p, 24000);
+            expect (a1 == 0.0f && a2 == 0.0f && a3 == 0.0f, juce::String (st.tailMs > 0.0 ? "SR-02 " : "SR-04 ") + st.name + ": three loads within 64 samples, peak after the first "
+                    + juce::String (std::max ({ a1, a2, a3 }), 9));
+        }
+        {
+            auto p = make (st.tailMs, st.skip, true);
+            warm (*p);
+            p->withLock ([&] { p->player.stop(); });
+            run (*p, 48);
+            p->replaceSong (variants[0].make());
+            const float after = run (*p, 24000);
+            expect (after == 0.0f, juce::String (st.tailMs > 0.0 ? "SR-02 " : "SR-04 ") + st.name + ": STOP study 1 ms before the load, peak after it " + juce::String (after, 9));
+        }
+    }
+    // SR-03: the new song played 10 ms after the load, against the same load made long after the old song stopped
+    for (double sr03Tail : { 400.0, 0.0 })
+    {
+        auto songB = [&] { prv::Song s; s.numTracks = 4; s.tempo = 125; s.speed = 6; s.instruments[0].name = "KICK"; s.instruments[0].data = sample (9000, 120.0, 0.95);
+                           for (int l = 0; l < 64; l += 4) s.blocks[0].at (l, 0) = { 37, 1, 0, 0 }; return s; };
+        std::vector<float> outLive, outCold;
+        for (bool live : { true, false })
+        {
+            auto p = make (sr03Tail, false, false);
+            p->withLock ([&] { p->song.instruments[0].volume = 8; });   // (quiet: the output stage's limiter never acts)
+            warm (*p);
+            if (! live) { p->withLock ([&] { p->player.stop(); }); run (*p, 96000, 256); }   // (2 s: every tail long finished)
+            p->replaceSong (songB());
+            auto& out = live ? outLive : outCold;
+            run (*p, 480, 48, &out);
+            p->withLock ([&] { p->player.playSong(); });
+            run (*p, 48000, 48, &out);
+        }
+        auto firstSound = [] (const std::vector<float>& v) { for (size_t i = 0; i < v.size(); ++i) if (v[i] != 0.0f) return (int) i; return -1; };
+        std::printf ("  (SR-03 %s: first non-zero sample after the load: live %d, long after a stop %d)\n", sr03Tail > 0.0 ? "400 ms" : "off", firstSound (outLive), firstSound (outCold));
+        int firstDiff = -1; float most = 0.0f;
+        for (size_t i = 0; i < std::min (outLive.size(), outCold.size()); ++i)
+        {
+            if (outLive[i] != outCold[i] && firstDiff < 0) firstDiff = (int) i;
+            most = std::max (most, std::abs (outLive[i] - outCold[i]));
+        }
+        expect (outLive.size() == outCold.size() && firstDiff < 0, juce::String ("SR-03 ") + (sr03Tail > 0.0 ? "400 ms tails" : "every study off")
+                + ": the new song 10 ms after the load is bit-identical to the same load long after a stop"
+                + (firstDiff >= 0 ? juce::String (" (first difference at sample ") + juce::String (firstDiff) + ", largest " + juce::String (most, 9) + ")" : juce::String()));
+    }
+    std::printf ("pb008-song-replacement: %s\n", failed == 0 ? "all pass" : "FAILURES");
+    return failed == 0 ? 0 : 1;
 }
 
 // `prv_processor_test defect-pb-004` (PB-004: UNDO unexpectedly stops playback): with the song playing, each kind of undo
@@ -776,6 +925,7 @@ int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
     if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();
+    if (argc > 1 && std::string (argv[1]) == "pb008-song-replacement") return pb008SongReplacement();
     if (argc > 1 && std::string (argv[1]) == "defect-pb-002") return defectPb002();
     if (argc > 1 && std::string (argv[1]) == "aud018-study") return aud018Study (argc > 2 ? std::max (1, std::atoi (argv[2])) : 200, argc > 3 ? std::atoi (argv[3]) : 0);
     if (argc > 1 && std::string (argv[1]) == "lockprofile") return lockProfile (argc > 2 ? std::max (1, std::atoi (argv[2])) : 7);
