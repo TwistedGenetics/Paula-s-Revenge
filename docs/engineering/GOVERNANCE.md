@@ -102,3 +102,22 @@ lifts them.
 | PF-020 | The disabled MP3 entry stays; no unapproved dependencies | Checkpoint 4 review |
 | PR-AUD-001 | Try-lock rejected; the edit queue developed separately, with no production integration without review | Checkpoint 3 and 4 reviews |
 | Findings | "Do not mark owner-reported issues resolved solely because automated tests pass." "Do not represent a registered request as implemented or an implemented correction as independently verified." | Reviews |
+
+### Added by the Checkpoint 5 review (recorded at checkpoint 6, 10 December 2026; the review is `TASK.md` on `b3.1/checkpoint-6`)
+
+| Area | Instruction |
+|---|---|
+| Owner testing | Keep build 1 (`1.01.0-beta.3.1-test.1`, run 48410084649, `151d434`) available; no further application build unless necessary; owner feedback goes into the existing feedback register; PB-002 native keyboard testing stays mandatory |
+| POLAR | Frozen while the owner evaluates it: rotary master volume, compact stereo meters, integrated track banking, rectangular bottom buttons, categorised hamburger menu, audio model dropdown, all track controls, the recovered sequencer space, Recent Projects, existing shortcuts. The delayed TRK display is investigated only if it occurs in owner testing, with no assumption about its cause. No roll-out to MUTATOR or other skins before approval; mixer and CHOPPAGE unchanged |
+| PB-008 | A fixed raised-cosine outgoing release stays the preferred experimental approach; 0.5, 2 and 3 ms kept for comparison, 2 ms the primary candidate, 3 ms the alternative; **no production default yet**; incoming attack and exact timing preserved |
+| Active tails | Test-only integration; no allocation or blocking locks on the audio path; not declared solved until saturation is validated; **no production activation** |
+| Natural termination | Original sample data preserved; clean endings and valid loops untouched; drum transients preserved; heritage protection off by default; the quarter-length cap reviewed against short-sample energy |
+| Audition | Test-only protection, separate from intentional heritage sequencer behaviour; safe buffer lifetime |
+| Pre-roll | Investigated separately; no added latency; incoming timing untouched; never a replacement for live MIDI and key protection; the fixed outgoing release stays primary |
+| OctaMED | A500 and 8CH GRIT unchanged; a separate authentic option only after historical verification, listening and owner approval; existing projects and heritage renders untouched |
+| PF-007 | v40 provisionally supported by the reviewer, owner approval outstanding; EFx table from 1 ms proposed; E3x kept; EF0 and E30 defined; the compatibility list of review section 10; creative fades separate from automatic anti-click |
+| NEW-026 | Keep the diagnostic; include it in the next scheduled native build; no separate expensive build without a compelling reason; not dismissed as a CI artefact without evidence |
+| PR-AUD-001 | Architecture for the real song structure prepared for review; no blocking locks or allocation on the audio thread; no skipped sequencer processing; kept separate from the owner-testing build |
+| 808 / 909 | The 3 ms correction stays; completed investigations are not repeated without a new engineering reason |
+| Roadmap | The approved packages (MUTATOR modernisation, 21 skins and Heritage variants, PF-007, PF-020, reverb throw and delay, MUTATOR shared core, audio reliability, documentation and release) are prepared for after Beta 3.1 acceptance; **not** blanket approval; no wider skin modernisation before POLAR acceptance |
+| Efficiency | Reuse the existing workflow and infrastructure; batch changes; avoid redundant builds; coordinate DSP-Lab's native verification with the next required build; Music Production Protection; nothing that interferes with the owner's workstation |

@@ -1,0 +1,22 @@
+# prv_processor_test aud018-study 20 0 - Linux x64, 2 shared CPUs, run while a 1-job build and a study tool were also running (machine loaded). Checkpoint 6 working tree.
+Thu Dec 10 01:43:03 UTC 2026
+     round 4: an empty withLock took 211.958 ms with the audio running; freeing the history alone 0.025 ms
+     round 5: an empty withLock took 163.999 ms with the audio running; freeing the history alone 0.017 ms
+     round 6: an empty withLock took 181.982 ms with the audio running; freeing the history alone 0.023 ms
+     round 7: an empty withLock took 103.973 ms with the audio running; freeing the history alone 0.091 ms
+     round 8: an empty withLock took 175.986 ms with the audio running; freeing the history alone 0.018 ms
+     round 9: an empty withLock took 171.998 ms with the audio running; freeing the history alone 0.033 ms
+     round 10: an empty withLock took 226.386 ms with the audio running; freeing the history alone 0.019 ms
+     round 12: an empty withLock took 341.891 ms with the audio running; freeing the history alone 0.020 ms
+     round 13: replaceSong took 0.529 ms, the audio thread's recorded wait 2.853 ms
+     round 14: an empty withLock took 846.506 ms with the audio running; freeing the history alone 0.024 ms
+     round 14: replaceSong took 0.545 ms, the audio thread's recorded wait 2.886 ms
+     round 15: an empty withLock took 134.455 ms with the audio running; freeing the history alone 0.021 ms
+aud018-study: 20 rounds, 0 busy threads, 2 CPUs
+  replaceSong: mean 19.382 ms; recorded audio wait >= 2.0 ms in 2 rounds (worst 2.886); wait longer than the whole replaceSong in 2
+  control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+  (NEW-026) an empty withLock while the audio thread runs: mean 130.952 ms, worst 846.506, over 100 ms in 10 rounds
+  (NEW-026) freeing the same undo history with no audio running: mean 0.028 ms, worst 0.091
+  (NEW-026, paced audio: 128 samples every 2.67 ms asked; achieved mean 2.67 ms, worst 6.35 ms)
+  (NEW-026, paced) replaceSong: mean 0.541 ms, worst 0.749; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000)
+  (NEW-026, paced) an empty withLock: mean 0.001 ms, worst 0.002

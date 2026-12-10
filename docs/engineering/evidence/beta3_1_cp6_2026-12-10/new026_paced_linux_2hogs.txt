@@ -1,0 +1,32 @@
+# prv_processor_test aud018-study 20 2 - Linux x64, 2 shared CPUs, the study's own 2 busy threads competing (machine otherwise quiet). Checkpoint 6 working tree.
+Thu Dec 10 02:00:43 UTC 2026
+     round 0: an empty withLock took 643.997 ms with the audio running; freeing the history alone 0.022 ms
+     round 0: replaceSong took 124.807 ms, the audio thread's recorded wait 3.985 ms
+     round 1: an empty withLock took 507.790 ms with the audio running; freeing the history alone 0.020 ms
+     round 1: replaceSong took 4.454 ms, the audio thread's recorded wait 3.983 ms
+     round 2: replaceSong took 103.087 ms, the audio thread's recorded wait 3.995 ms
+     round 3: an empty withLock took 395.840 ms with the audio running; freeing the history alone 0.025 ms
+     round 3: replaceSong took 55.321 ms, the audio thread's recorded wait 4.002 ms
+     round 5: replaceSong took 176.265 ms, the audio thread's recorded wait 4.019 ms
+     round 6: an empty withLock took 371.853 ms with the audio running; freeing the history alone 0.023 ms
+     round 7: an empty withLock took 454.157 ms with the audio running; freeing the history alone 0.032 ms
+     round 8: an empty withLock took 642.025 ms with the audio running; freeing the history alone 0.059 ms
+     round 8: replaceSong took 838.277 ms, the audio thread's recorded wait 3.980 ms
+     round 9: an empty withLock took 251.829 ms with the audio running; freeing the history alone 0.018 ms
+     round 9: replaceSong took 284.099 ms, the audio thread's recorded wait 3.986 ms
+     round 10: an empty withLock took 356.016 ms with the audio running; freeing the history alone 0.024 ms
+     round 10: replaceSong took 312.503 ms, the audio thread's recorded wait 3.829 ms
+     round 11: an empty withLock took 247.991 ms with the audio running; freeing the history alone 0.025 ms
+     round 11: replaceSong took 76.523 ms, the audio thread's recorded wait 3.989 ms
+     round 12: an empty withLock took 439.995 ms with the audio running; freeing the history alone 0.021 ms
+     round 12: replaceSong took 500.043 ms, the audio thread's recorded wait 3.981 ms
+     round 14: an empty withLock took 659.832 ms with the audio running; freeing the history alone 0.024 ms
+     round 16: replaceSong took 902.989 ms, the audio thread's recorded wait 3.998 ms
+aud018-study: 20 rounds, 2 busy threads, 2 CPUs
+  replaceSong: mean 242.570 ms; recorded audio wait >= 2.0 ms in 11 rounds (worst 4.019); wait longer than the whole replaceSong in 0
+  control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+  (NEW-026) an empty withLock while the audio thread runs: mean 276.133 ms, worst 659.832, over 100 ms in 11 rounds
+  (NEW-026) freeing the same undo history with no audio running: mean 0.025 ms, worst 0.059
+  (NEW-026, paced audio: 128 samples every 2.67 ms asked; achieved mean 2.67 ms, worst 6.59 ms)
+  (NEW-026, paced) replaceSong: mean 0.696 ms, worst 2.661; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000)
+  (NEW-026, paced) an empty withLock: mean 0.001 ms, worst 0.002

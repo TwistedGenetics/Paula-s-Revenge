@@ -248,3 +248,100 @@ These are in addition to section 5:
 - SAVE MOD of a song with fades contains no E3 / EF, and its note gives the count;
 - a song with one fade saves as v40, with the warning; without fades it saves as before;
 - the envelope, note-off and E9x cases above, rendered and compared with references.
+
+## 9. Compatibility review against DSP-Lab round 13 (checkpoint 6, 10 December 2026)
+
+Answers the Checkpoint 5 review, section 10. The reviewer provisionally supports v40 for songs with fades; **the owner's
+approval is still outstanding, and nothing is implemented.** DSP-Lab's review: `docs/product/PF_007_REVIEW_R13.md` in
+DSP-Lab, round 13 (read only). Where this section differs from section 8, it is a **proposed revision for review**.
+
+### 9.1 The EFx table: from 1 ms (DSP-Lab's recommendation, the review's table)
+
+| x | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ms | 1 | 2 | 3 | 4 | 5 | 8 | 12 | 20 | 30 | 50 | 75 | 100 | 150 | 250 | 400 |
+
+- Against section 8.2: 0.5 ms is dropped and 4 ms is added. Everything from 8 ms up is unchanged.
+- The reason is DSP-Lab's measurement: at 0.5 ms a sub-bass cut keeps about 22 dB more energy above 5 kHz than at 2 ms
+  (note-off medians -50 against -72 dB re the note). The first five entries cover the anti-click lengths measured in
+  rounds 12 and 13.
+- Engineering agrees. 0.5 ms remains one of PB-008's comparison lengths; that is the automatic protection, not this
+  command.
+
+### 9.2 EF0 and E30, defined
+
+- **EF0: no operation.** It starts no fade and does not cancel or shorten one that is running. It is shown dimmed in the
+  pattern, like other parameter-less no-ops, and HELP says "EF0 does nothing". A zero-length fade would be a hard cut,
+  which a note-off or C00 already writes.
+- **E30: fade over the rest of the step.** The fade starts at the step's first tick (or at the EDx delay tick, if the
+  step has one) and ends exactly where the next step starts. Its length is fixed when it starts: (speed - delay tick) ticks
+  at the tempo of that moment, including the repeats an EEx pattern delay adds to the step. Two edge cases:
+  - EDx at or beyond the step's last tick: there is no note to fade, so E30 does nothing.
+  - A step cut short by a pattern break or a jump: the fade ends where playback leaves the step. The following note
+    then takes over the tail as in 8.8, with a 1 ms take-over fade and never a cut.
+- E3x with x = 1…F stays as in 8.2: x ticks, fixed when the fade starts.
+
+### 9.3 Legacy E3x / EFx: format-gated interpretation instead of removal at load (proposed revision of 8.4)
+
+The review asks whether interpreting legacy effects by format is better than removing them when loading. Section 8.4
+removes them at import and at load. That deletes legacy data and loses a MOD round trip, which the review's
+requirements ("avoid unnecessarily deleting or rewriting legacy effect data", "preserve the original imported files") now
+argue against. **Engineering recommends a format gate:**
+
+| Situation | Stored as | Played as |
+|---|---|---|
+| A MOD imported, or a song from a v39 or earlier file | E3x / EFx unchanged, in the song's existing format | **Nothing, exactly as today** (the song's fade gate is shut) |
+| Such a song saved again, with no fade typed | Its existing format (v37–v39), the cells unchanged | Older builds open it and play it as before |
+| A song from a v40 file, or one in which the user typed a fade | v40 | E3x / EFx are fades (the gate is open) |
+| **The first fade typed into a song that holds legacy E3 / EF** | The legacy cells are re-coded to a new inert command, *PT legacy* (code 42, shown as `~E3x` / `~EFx`), before the gate opens | Nothing. The user is told once: "N imported ProTracker E3 / EF commands are kept as inert legacy marks" |
+| SAVE MOD | Fades left out and counted (8.6). Legacy E3 / EF, raw or re-coded, are written back as the E3x / EFx they were imported as | ProTracker plays them with their original meaning. The export note lists both counts |
+
+Why this is better than removal:
+- No legacy data is deleted or rewritten unless a fade is introduced into that song. Even then they are re-coded, not
+  removed, and only because the song is becoming v40 anyway, so the new code costs no further compatibility.
+- Old songs open, play and save exactly as now, in their existing format.
+- A MOD's E3 / EF survive import, editing and SAVE MOD. Section 8.4 lost them.
+- The objection in 8.4 to a per-song marker (the first fade would activate every imported E3 / EF) no longer applies,
+  because the legacy cells are re-coded before the gate opens.
+
+Its costs are one new command code (42), the gate flag in memory, and a re-code step in the editor. The re-code step
+must also run on paste: E3 / EF pasted from a gated song into an open one are re-coded too.
+
+**Question for the reviewer and the owner:** should SAVE MOD write the legacy E3 / EF back? It restores the original
+author's intent, but Twisted Tracker never played them. If the answer is no, they are left out and counted, like fades.
+
+### 9.4 Saving in the newer format: warn first, keep a backup
+
+- **Warn before, not after.** The first time a song becomes v40, SAVE asks before writing:
+  "This song uses fade commands and will be saved in a format that Beta 3.1 and earlier cannot open. Save anyway?"
+  Section 8.5 only told the user afterwards.
+- **Backup.** If the file being overwritten is v39 or earlier, it is first copied beside itself as
+  `<name> (v39 backup).prv`, so a version that older builds can open always remains. Never more than one such copy a
+  song; it is never written again once it exists.
+- Songs without fades keep their lowest compatible version (unchanged from 8.5).
+- **Imported files are never written to.** An imported MOD or MED stays as it is on disk. Saving makes a new song file;
+  SAVE MOD writes the file the user names.
+
+### 9.5 Long fades and tail saturation (to be validated before implementation approval)
+
+- Long fades use the release tails of the PB-008 study. DSP-Lab's active-tail candidate is integrated **test-only** at
+  this checkpoint (busy masks, a 1 ms take-over fade in 24 shared slots, key-voice take-over). It now does what 8.8
+  promises ("taken over with a 1 ms fade, never cut"), except when the slots are full (below).
+- Measured with `prv_active_tail_study` (parts B and D; checkpoint 6 report section 3):
+  - with 30, 100 and 400 ms fades on four tracks and a note every 9.8 ms, the sequencer **never** cuts a take-over
+    (400 take-overs);
+  - with 16 tracks and the four key voices retriggering on the same sample, 1 236 take-overs at up to 20 at once,
+    nothing is cut either;
+  - the take-over slots fill only when more than 24 take-overs fall inside 1 ms: about 50 keys a millisecond in these
+    tests. There, the fallback cuts a sounding tail.
+- Two points remain before implementation approval:
+  - long fades under the owner's listening;
+  - the cost of many simultaneous long fades on the owner's machines (part E's bound: at most 84 voice renders a sample).
+
+### 9.6 Unchanged from section 8
+
+- E3x for tempo-relative fades.
+- The envelope rules (8.7) and retriggers (8.8). DSP-Lab adds a test: a release still running when a fade ends must stop
+  at the fade's end, with no step.
+- Creative fades stay separate from the automatic anti-click protection (8.1). They share only the tail mechanism.
+- The 152 heritage renders stay unchanged.

@@ -1,0 +1,14 @@
+# prv_voice_replace_study (main, half, ends): checkpoint 6 against checkpoint 5's build (b3.1/checkpoint-5 source). diff old new:
+## vrs_main
+314c314
+<     tail 30.00 ms linear   peak +7.28 dB   rms +1.50 dB   largest step 0.1558 (today 0.1817)   tails taken over early: 18
+---
+>     tail 30.00 ms linear   peak +7.28 dB   rms +1.53 dB   largest step 0.0105 (today 0.1817)   tails taken over early: 18
+322c322
+<     tail 30.00 ms cosine   peak +7.28 dB   rms +1.38 dB   largest step 0.1651 (today 0.1817)   tails taken over early: 18
+---
+>     tail 30.00 ms cosine   peak +7.28 dB   rms +1.41 dB   largest step 0.0102 (today 0.1817)   tails taken over early: 18
+## vrs_half
+(identical)
+## vrs_ends
+(identical)

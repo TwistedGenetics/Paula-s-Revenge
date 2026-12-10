@@ -1,0 +1,10 @@
+# prv_processor_test aud018-study 20 0 - Linux x64, 2 shared CPUs, quiet machine (nothing else running). Checkpoint 6 working tree.
+Thu Dec 10 02:00:38 UTC 2026
+aud018-study: 20 rounds, 0 busy threads, 2 CPUs
+  replaceSong: mean 0.716 ms; recorded audio wait >= 2.0 ms in 0 rounds (worst 1.003); wait longer than the whole replaceSong in 0
+  control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+  (NEW-026) an empty withLock while the audio thread runs: mean 0.013 ms, worst 0.045, over 100 ms in 0 rounds
+  (NEW-026) freeing the same undo history with no audio running: mean 0.026 ms, worst 0.073
+  (NEW-026, paced audio: 128 samples every 2.67 ms asked; achieved mean 2.68 ms, worst 4.30 ms)
+  (NEW-026, paced) replaceSong: mean 0.635 ms, worst 0.983; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000)
+  (NEW-026, paced) an empty withLock: mean 0.001 ms, worst 0.001

@@ -167,3 +167,10 @@ renders block after block, it is the lock's fairness - the problem this prototyp
 takes a lock there and the message thread only waits for queue room. That would add a requirement to the architecture
 document: loading a whole song while playing, which the prototype does not yet cover. Not acted on until the cause is
 known.
+
+## 8. Checkpoint 6 (10 December 2026): the architecture for the real song
+
+The review's section 12 list is answered by a design for review, `PR_AUD_001_ARCHITECTURE.md`: published song versions
+(copy on write) instead of per-edit application on the audio thread, a hand-back queue, and a five-step migration.
+Nothing is integrated. NEW-026 was reproduced on Linux under CPU contention as lock starvation of the message thread by
+an unpaced audio thread (checkpoint 6 report, section 9), which that design removes.
