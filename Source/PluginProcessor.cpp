@@ -360,9 +360,12 @@ std::unique_ptr<PaulaProcessor::PreviewAudio> PaulaProcessor::startPreview (std:
     start = juce::jlimit (0, len - 1, start);
     end = (end < 0 || end > len) ? len : end;
     if (end <= start) end = len;
+    PreviewBin bin;   // (PB-008 audition study: finished fades' buffers, freed here after the lock, on this thread)
     {
         const juce::SpinLock::ScopedLockType sl (lock);
+        if (auditionReleaseMs > 0.0) { collectPreviewReleases (bin); releasePreviewNow (&bin); }
         std::swap (preview, audio);
+        if (auditionReleaseMs > 0.0) adoptPreviewBuffer (audio);
         prevPos = start; prevStart = start; prevEnd = end; prevLoop = loop; prevPlaying = playNow;
         prevPitch = juce::jlimit (0.01, 64.0, pitch);
     }
@@ -372,9 +375,11 @@ std::unique_ptr<PaulaProcessor::PreviewAudio> PaulaProcessor::startPreview (std:
 
 void PaulaProcessor::restartPreview (int start, double pitch)
 {
+    PreviewBin bin;
     {
         const juce::SpinLock::ScopedLockType sl (lock);
         if (preview == nullptr) return;
+        if (auditionReleaseMs > 0.0) { collectPreviewReleases (bin); releasePreviewNow (&bin); }
         const int len = (int) preview->left.size();
         prevStart = juce::jlimit (0, std::max (0, len - 1), start);
         prevPos = prevStart; prevEnd = len; prevLoop = false; prevPlaying = true;
@@ -385,8 +390,10 @@ void PaulaProcessor::restartPreview (int start, double pitch)
 
 void PaulaProcessor::pausePreview()
 {
+    PreviewBin bin;
     {
         const juce::SpinLock::ScopedLockType sl (lock);
+        if (auditionReleaseMs > 0.0) { collectPreviewReleases (bin); releasePreviewNow (&bin); }
         prevPlaying = false;
     }
     previewPos = -1;
@@ -395,17 +402,102 @@ void PaulaProcessor::pausePreview()
 std::unique_ptr<PaulaProcessor::PreviewAudio> PaulaProcessor::stopPreview()
 {
     std::unique_ptr<PreviewAudio> old;
+    PreviewBin bin;
     {
         const juce::SpinLock::ScopedLockType sl (lock);
+        if (auditionReleaseMs > 0.0) { collectPreviewReleases (bin); releasePreviewNow (&bin); }
         std::swap (preview, old);
+        if (auditionReleaseMs > 0.0) adoptPreviewBuffer (old);
         prevPlaying = false;
     }
     previewPos = -1;
     return old;
 }
 
+// ---- (PB-008 audition study, checkpoint 6: none of this runs unless auditionReleaseMs > 0, which only the study tool sets)
+void PaulaProcessor::collectPreviewReleases (PreviewBin& bin)
+{
+    int b = 0;
+    for (auto& r : prevRel)
+    {
+        if (r.left > 0 || r.owned == nullptr) continue;
+        // a finished fade's buffer goes to the bin - unless another fade is still reading it, which then keeps it
+        PreviewRelease* reader = nullptr;
+        for (auto& o : prevRel) if (&o != &r && o.left > 0 && o.audio == r.owned.get()) reader = &o;
+        if (reader != nullptr) reader->owned = std::move (r.owned);
+        else if (b <= kPreviewReleases) bin[b++] = std::move (r.owned);
+        r.audio = nullptr;
+    }
+}
+
+void PaulaProcessor::releasePreviewNow (PreviewBin* bin)
+{
+    if (! prevPlaying || preview == nullptr || prevPos >= prevEnd) return;
+    // a free slot; if none, the fade nearest its end is cut short (counted). On the audio thread (bin null) a slot that
+    // owns a buffer is never taken: that would free it here.
+    int s = -1;
+    for (int k = 0; k < kPreviewReleases && s < 0; ++k) if (prevRel[k].left == 0 && prevRel[k].owned == nullptr) s = k;
+    if (s < 0)
+    {
+        for (int k = 0; k < kPreviewReleases; ++k)
+            if ((bin != nullptr || prevRel[k].owned == nullptr) && (s < 0 || prevRel[k].left < prevRel[s].left)) s = k;
+        if (s < 0) { ++auditionReleasesCut; return; }   // (nothing can be taken: today's hard stop)
+        if (prevRel[s].left > 0) ++auditionReleasesCut;
+        if (prevRel[s].owned != nullptr)
+        {
+            // (it may still be read by the other slot: that one keeps it)
+            PreviewRelease* reader = nullptr;
+            for (auto& o : prevRel) if (&o != &prevRel[s] && o.left > 0 && o.audio == prevRel[s].owned.get()) reader = &o;
+            if (reader != nullptr) reader->owned = std::move (prevRel[s].owned);
+            else (*bin)[kPreviewReleases] = std::move (prevRel[s].owned);
+        }
+    }
+    auto& r = prevRel[s];
+    r.audio = preview.get(); r.pos = prevPos; r.pitch = prevPitch; r.start = prevStart; r.end = prevEnd; r.loop = prevLoop;
+    r.len = r.left = std::max (1, (int) std::lround (currentRate * auditionReleaseMs / 1000.0));
+    ++auditionReleases;
+}
+
+void PaulaProcessor::adoptPreviewBuffer (std::unique_ptr<PreviewAudio>& old)
+{
+    if (old == nullptr) return;
+    for (auto& r : prevRel) if (r.left > 0 && r.owned == nullptr && r.audio == old.get()) { r.owned = std::move (old); return; }
+}
+
+void PaulaProcessor::renderPreviewReleases (float* l, float* r, int n)
+{
+    const float g = previewGain.load();
+    for (auto& rel : prevRel)
+    {
+        if (rel.left <= 0 || rel.audio == nullptr) continue;
+        const auto& a = *rel.audio;
+        const bool stereo = ! a.right.empty();
+        const double inc = a.rate * rel.pitch / std::max (1.0, currentRate);
+        for (int i = 0; i < n && rel.left > 0; ++i)
+        {
+            if (rel.pos >= rel.end)
+            {
+                if (rel.loop) rel.pos = rel.start + std::fmod (rel.pos - rel.start, (double) std::max (1, rel.end - rel.start));
+                else { rel.left = 0; break; }   // (the sample itself ended inside the fade)
+            }
+            const int k = (int) rel.pos;
+            const float f = (float) (rel.pos - k);
+            const int k2 = std::min (k + 1, (int) a.left.size() - 1);
+            const float sl = a.left[(size_t) k] + (a.left[(size_t) k2] - a.left[(size_t) k]) * f;
+            const float sr = stereo ? a.right[(size_t) k] + (a.right[(size_t) k2] - a.right[(size_t) k]) * f : sl;
+            const float x = (float) rel.left / (float) rel.len;
+            const float w = g * (0.5f - 0.5f * std::cos (3.14159265f * x));
+            l[i] += sl * w;
+            r[i] += sr * w;
+            rel.pos += inc;
+            --rel.left;
+        }
+    }
+}
+
 void PaulaProcessor::renderPreview (float* l, float* r, int n)
 {
+    if (auditionReleaseMs > 0.0) renderPreviewReleases (l, r, n);
     if (! prevPlaying || preview == nullptr) return;
     const auto& a = *preview;
     const bool stereo = ! a.right.empty();
@@ -585,6 +677,7 @@ void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiB
         if (msg.isNoteOn() && midiToPreview.load() && preview != nullptr)
         {
             // sample browser: play the highlighted file at this note's pitch
+            if (auditionReleaseMs > 0.0) releasePreviewNow (nullptr);   // (PB-008 audition study; audio thread: frees nothing)
             prevStart = 0; prevPos = 0; prevEnd = (int) preview->left.size(); prevLoop = false; prevPlaying = true;
             prevPitch = std::pow (2.0, (msg.getNoteNumber() - 60) / 12.0);
             previewPos = 0;

@@ -529,10 +529,31 @@ static int aud018Study (int rounds, int hogs)
     std::atomic<bool> hogStop { false };
     std::vector<std::thread> hogThreads;
     for (int h = 0; h < hogs; ++h) hogThreads.emplace_back ([&] { volatile double x = 1; while (! hogStop.load (std::memory_order_relaxed)) x = x * 1.0000001 + 1e-9; });
-    auto window = [&] (std::function<void()> action, double& actionMs)
+    // (NEW-026, checkpoint 6) paced = true: the audio thread runs like a real device - one 128-sample block, then idle until
+    // the next period (2.67 ms at 48 kHz) - instead of block after block with no pause. The achieved periods are recorded,
+    // because a system timer can sleep longer than asked (Windows' default granularity is about 15.6 ms).
+    double pacedPeriodSumMs = 0; long pacedPeriods = 0; double pacedPeriodWorstMs = 0;
+    auto window = [&] (std::function<void()> action, double& actionMs, bool paced = false)
     {
         std::atomic<bool> stop { false };
-        std::thread audio ([&] { juce::AudioBuffer<float> buf (2, 128); juce::MidiBuffer midi; while (! stop.load()) { buf.clear(); proc->processBlock (buf, midi); } });
+        std::thread audio ([&]
+        {
+            juce::AudioBuffer<float> buf (2, 128); juce::MidiBuffer midi;
+            using Clock = std::chrono::steady_clock;
+            const auto period = std::chrono::duration_cast<Clock::duration> (std::chrono::duration<double> (128.0 / 48000.0));
+            auto next = Clock::now(), last = next;
+            while (! stop.load())
+            {
+                buf.clear(); proc->processBlock (buf, midi);
+                if (! paced) continue;
+                next += period;
+                std::this_thread::sleep_until (next);
+                const auto now = Clock::now();
+                const double p = std::chrono::duration<double, std::milli> (now - last).count();
+                last = now; pacedPeriodSumMs += p; ++pacedPeriods; pacedPeriodWorstMs = std::max (pacedPeriodWorstMs, p);
+                if (now > next + 4 * period) next = now;   // (fell behind: carry on from now, as a device would after an underrun)
+            }
+        });
         std::this_thread::sleep_for (std::chrono::milliseconds (20));
         prv::Diagnostics::get().resetCounts();
         const auto t0 = std::chrono::steady_clock::now();
@@ -549,6 +570,8 @@ static int aud018Study (int rounds, int hogs)
     // thread runs block after block - an empty withLock - and freeing the same undo history with no audio running at all.)
     double sumLockOnly = 0, worstLockOnly = 0, sumClear = 0, worstClear = 0;
     int lockOnlyOver100 = 0;
+    double sumPacedAction = 0, worstPacedAction = 0, worstPacedWait = 0, sumPacedLockOnly = 0, worstPacedLockOnly = 0;
+    int pacedWaitOver2 = 0;
     for (int r = 0; r < rounds; ++r)
     {
         proc->withLock ([&] { auto& in = proc->song.instruments[2]; in.clear(); in.name = "BIG"; in.data.assign (1500000, 100); });
@@ -565,6 +588,16 @@ static int aud018Study (int rounds, int hogs)
         proc->history.clear();                                                                                    // (freeing, no audio)
         const double clearMs = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - c0).count();
         proc->withLock ([&] { proc->song.instruments[2].clear(); });
+        // (NEW-026, checkpoint 6) the same replaceSong and empty withLock with the audio thread paced like a real device
+        proc->withLock ([&] { auto& in = proc->song.instruments[2]; in.clear(); in.name = "BIG"; in.data.assign (1500000, 100); });
+        for (int i = 0; i < 20; ++i) { proc->history.instrument (2, "BIG"); proc->history.block (0, "B"); }
+        double pacedActionMs = 0, pacedLockOnlyMs = 0;
+        const double pacedWait = window ([&] { prv::Song fresh; proc->replaceSong (std::move (fresh)); }, pacedActionMs, true);
+        window ([&] { proc->withLock ([] {}); }, pacedLockOnlyMs, true);
+        sumPacedAction += pacedActionMs; worstPacedAction = std::max (worstPacedAction, pacedActionMs);
+        worstPacedWait = std::max (worstPacedWait, pacedWait); pacedWaitOver2 += pacedWait >= 2.0 ? 1 : 0;
+        sumPacedLockOnly += pacedLockOnlyMs; worstPacedLockOnly = std::max (worstPacedLockOnly, pacedLockOnlyMs);
+        if (pacedActionMs > 100.0 || pacedWait >= 2.0) std::printf ("     round %d (paced): replaceSong took %.3f ms, the audio thread's recorded wait %.3f ms\n", r, pacedActionMs, pacedWait);
         sumLockOnly += lockOnlyMs; worstLockOnly = std::max (worstLockOnly, lockOnlyMs); lockOnlyOver100 += lockOnlyMs > 100.0 ? 1 : 0;
         sumClear += clearMs; worstClear = std::max (worstClear, clearMs);
         if (lockOnlyMs > 100.0 || clearMs > 100.0) std::printf ("     round %d: an empty withLock took %.3f ms with the audio running; freeing the history alone %.3f ms\n", r, lockOnlyMs, clearMs);
@@ -584,6 +617,11 @@ static int aud018Study (int rounds, int hogs)
     std::printf ("  (NEW-026) an empty withLock while the audio thread runs: mean %.3f ms, worst %.3f, over 100 ms in %d rounds\n",
                  sumLockOnly / rounds, worstLockOnly, lockOnlyOver100);
     std::printf ("  (NEW-026) freeing the same undo history with no audio running: mean %.3f ms, worst %.3f\n", sumClear / rounds, worstClear);
+    std::printf ("  (NEW-026, paced audio: 128 samples every %.2f ms asked; achieved mean %.2f ms, worst %.2f ms)\n",
+                 1000.0 * 128.0 / 48000.0, pacedPeriodSumMs / std::max (1L, pacedPeriods), pacedPeriodWorstMs);
+    std::printf ("  (NEW-026, paced) replaceSong: mean %.3f ms, worst %.3f; recorded audio wait >= 2.0 ms in %d rounds (worst %.3f)\n",
+                 sumPacedAction / rounds, worstPacedAction, pacedWaitOver2, worstPacedWait);
+    std::printf ("  (NEW-026, paced) an empty withLock: mean %.3f ms, worst %.3f\n", sumPacedLockOnly / rounds, worstPacedLockOnly);
     return 0;
 }
 

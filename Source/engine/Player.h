@@ -317,6 +317,12 @@ private:
         int    fadeOut = 0, fadeLen = 1;
         int    fadeShape = 0;       // (PB-008 study) 0: linear, as it always was. 1: raised cosine. Only a release tail has 1.
         int    prevInstr = -1;      // (PB-008 study) the instrument that was sounding before this row changed it
+        // (PB-008 studies, checkpoint 6) whether the note has rendered a sample yet (a note replaced before it was ever
+        // heard leaves no tail); the natural-termination guard's decision (-1 not yet, 0 no, 1 yes), length and gain
+        bool   sounded = false;
+        int8_t endGuard = -1;
+        int    endGuardLen = 0;
+        float  endGuardGain = 1.0f;
         // (v0.99) TABLE: the instrument whose table runs with this note (-1 none), the row, ticks to the next,
         // what its rows have set (semitones from the note, level 0-64) and each row's loops left (-1 not started)
         int    tblInstr = -1, tblRow = 0, tblWait = 0;
@@ -481,15 +487,50 @@ private:
     // envelope off - its state is copied to a preallocated tail voice that carries on reading the old sample while it
     // fades to nothing; the new note starts at once, at its own level, on the track's own voice. No allocation, no lock.
     // Two tails a voice: a third interruption inside the fade time takes over the older one.
+    // (Checkpoint 6) DSP-Lab's round 13 active-tail candidate is integrated here, still study-only: busy masks, 1 ms
+    // take-over fades, key-voice take-over. Release lengths kept for comparison (checkpoint 5 review): 0.5, 2 and 3 ms
+    // raised cosine; 2 ms the primary experimental candidate, 3 ms the alternative. No production default is chosen.
 public:
-    static constexpr int kTailsPerVoice = 2;
+    static constexpr double kReleaseCandidateMs = 2.0, kReleaseAlternativeMs = 3.0, kReleaseShortMs = 0.5;
+#ifndef PRV_TAILS_PER_VOICE
+#define PRV_TAILS_PER_VOICE 2
+#endif
+    static constexpr int kTailsPerVoice = PRV_TAILS_PER_VOICE;
+    // (DSP-Lab candidate, round 13) the busy tails - sounding, or their band-limited step still settling - are kept
+    // in a bit mask, so the render visits only those: with none busy the study costs one test per sample. A tail
+    // taken over is no longer cut dead: it moves to one of kQuickTails slots and fades out over 1 ms from where it
+    // is (raised cosine); only if every quick slot is busy too is the one nearest its end cut (tailsCut). kQuickTails
+    // >= kVoices, so every voice can hand over at the same sample. Fixed storage: no allocation, no lock.
+    static constexpr int kTailPool = kVoices * kTailsPerVoice, kQuickTails = 24;
+    static_assert (kTailPool <= 64 && kQuickTails >= kVoices && kQuickTails <= 32, "the busy masks are 64 and 32 bits");
     void setTailStudy (double ms, bool raisedCosine, bool onNoteOff = true) { tailStudyMs = ms; tailStudyCos = raisedCosine; tailStudyOff = onNoteOff; }
-    int  tailsActive() const { int n = 0; for (const auto& t : tails) n += t.active ? 1 : 0; return n; }
-    int  tailsStolen = 0;        // (study) a tail taken over before it had finished
+    // (checkpoint 6, study options) skipUnsounded: a note replaced before it rendered a single sample leaves no tail (it
+    // was never heard, so it cannot click; without this a burst of keys at one sample stacks every replaced attack).
+    // stopAtOnset: the release ends before a sharp onset that the outgoing sample's own data shows coming inside it (the
+    // "flam" at break slice points), never shorter than 0.5 ms
+    void setTailStudyOptions (bool skipUnsounded, bool stopAtOnset) { tailStudySkipUnsounded = skipUnsounded; tailStudyOnset = stopAtOnset; }
+    int  tailsShortened = 0;     // (study) releases ended early at an onset
+    // (checkpoint 6) NATURAL-TERMINATION GUARD STUDY: a one-shot that stops while its data is away from zero fades over
+    // its last ms of OUTPUT time (DSP-Lab round 13's 'edge' rule). 0 = off: the default, and what the app runs.
+    // Heritage models (every model but CLEAN) only with heritageToo.
+    void setEndGuardStudy (double ms, bool heritageToo = false) { endGuardMs = ms; endGuardHeritage = heritageToo; }
+    int  endGuardsArmed = 0;     // (study) notes whose end met the edge rule
+    int  tailsActive() const { int n = 0; for (const auto& t : tails) n += t.active ? 1 : 0; for (const auto& t : quick) n += t.active ? 1 : 0; return n; }
+    int  tailsStolen = 0;        // (study) a tail taken over before it had finished (candidate: faded over 1 ms)
+    int  tailsCut = 0;           // (candidate) a take-over fade itself taken over before its end: cut
 private:
     double tailStudyMs = 0.0; bool tailStudyCos = false, tailStudyOff = true;
-    Voice tails[kVoices * kTailsPerVoice];
-    BlepChannel tailBlep[kVoices * kTailsPerVoice];
+    bool tailStudySkipUnsounded = false, tailStudyOnset = false;
+    double endGuardMs = 0.0; bool endGuardHeritage = false;
+    float endGuardGain (Voice& v, const Instrument& in, double p0, double inc, double begin, double end, bool looped);
+    int onsetLimitedFade (const Voice& v, int fadeLen) const;   // (stopAtOnset) the release length, in output samples
+    Voice tails[kTailPool];
+    BlepChannel tailBlep[kTailPool];
+    uint64_t tailBusy = 0;
+    Voice quick[kQuickTails];
+    BlepChannel quickBlep[kQuickTails];
+    int quickCh[kQuickTails] = {}, quickLeft[kQuickTails] = {}, quickLen[kQuickTails] = {};
+    uint32_t quickBusy = 0;
     int tailNext[kVoices] = {};
     BlepChannel* blepBank = nullptr;      // (while a tail renders: its own band-limited-step channel)
     void startTail (Voice& v, int ch);    // v is about to be replaced or cut: its sound carries on in a tail

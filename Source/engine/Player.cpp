@@ -1,6 +1,7 @@
 // Paula's Revenge - replayer and Paula-style output stage
 #include "Player.h"
 #include "Groove.h"
+#include <bit>      // (PB-008 active-tail study: std::countr_zero / countr_one over the busy masks)
 
 namespace prv
 {
@@ -433,6 +434,9 @@ void Player::resetVoices()
     for (auto& v : voices) v = Voice{};
     for (auto& t : tails) t = Voice{};
     for (auto& b : tailBlep) b.reset();
+    for (auto& t : quick) t = Voice{};
+    for (auto& b : quickBlep) b.reset();
+    tailBusy = 0; quickBusy = 0;
 }
 
 double Player::positionInBeats (int pos, int ln) const
@@ -582,6 +586,7 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
     const int slot = jamNext;
     Voice& v = voices[kMaxTracks + slot];
     jamNext = (jamNext + 1) % kJamVoices;
+    if (tailStudyMs > 0.0 && v.active) { v.prevInstr = -1; startTail (v, kMaxTracks + slot); }   // (candidate: key-voice take-over)
     v = Voice{};
     v.instr = instrIndex;
     v.finetune = in.finetune;
@@ -830,15 +835,34 @@ void Player::startTail (Voice& v, int ch)
     const int old = v.prevInstr >= 0 ? v.prevInstr : v.instr;
     v.prevInstr = -1;
     if (tailStudyMs <= 0.0 || ! v.active || v.fadeOut > 0 || song == nullptr || old < 0 || ch < 0 || ch >= kVoices) return;
+    if (tailStudySkipUnsounded && ! v.sounded) return;   // (checkpoint 6 option: never heard, nothing to release)
     const auto& in = song->instruments[(size_t) old];
     if (in.isPlugin() || ! in.hasData()) return;
     const int slot = ch * kTailsPerVoice + tailNext[ch];
     tailNext[ch] = (tailNext[ch] + 1) % kTailsPerVoice;
     Voice& t = tails[slot];
-    if (t.active) ++tailsStolen;
+    if (t.active)
+    {
+        // (candidate) the tail being taken over fades out over 1 ms in a quick slot instead of being cut dead
+        ++tailsStolen;
+        int q = quickBusy == ((1u << kQuickTails) - 1u) ? -1 : std::countr_one (quickBusy);
+        if (q < 0)
+        {
+            q = 0;
+            for (int k = 1; k < kQuickTails; ++k) if (quickLeft[k] < quickLeft[q]) q = k;
+            ++tailsCut;
+        }
+        quick[q] = t; quickCh[q] = ch;
+        quickLen[q] = quickLeft[q] = std::max (1, (int) std::lround (sampleRate * 0.001));
+        quickBlep[q].reset(); std::swap (quickBlep[q], tailBlep[slot]);
+        quickBusy |= 1u << q;
+    }
+    tailBusy |= (uint64_t) 1 << slot;
     t = v;
     t.instr = old;
     t.fadeLen = t.fadeOut = std::max (1, (int) std::lround (sampleRate * tailStudyMs / 1000.0));
+    if (tailStudyOnset)
+        if (const int n = onsetLimitedFade (t, t.fadeLen); n < t.fadeLen) { t.fadeLen = t.fadeOut = n; ++tailsShortened; }
     t.fadeShape = tailStudyCos ? 1 : 0;
     t.jamNote = -1; t.microDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
     t.cmd = t.cmd2 = 0; t.param = t.param2 = 0;
@@ -989,6 +1013,7 @@ double Player::rateFactor (const Instrument& in) const
 
 void Player::startShaping (Voice& v)
 {
+    v.sounded = false; v.endGuard = -1; v.endGuardGain = 1.0f;   // (PB-008 studies: a new note)
     v.ampEnv = {}; v.fltEnv = {};
     v.ampEnv.stage = 1; v.fltEnv.stage = 1;
     v.svf = {};
@@ -1690,7 +1715,7 @@ void Player::tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int
         case 0xA: volSlide(); break;
         case 0xE:
             if (x == 0x9 && y > 0 && tick % y == 0 && v.synthNote >= 0) synthRetrigger (v, 0);
-            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && song->instruments[(size_t) v.instr].hasData()) { v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; }
+            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && song->instruments[(size_t) v.instr].hasData()) { v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
             if (x == 0xC && tick == y) { v.volume = 0; synthRelease (v); }
             break;
         default: break;
@@ -1829,6 +1854,80 @@ void Player::advanceLine()
 }
 
 // ---------------------------------------------------------------------------
+// ---- (PB-008, checkpoint 6) NATURAL-TERMINATION GUARD - a study, off unless a study tool sets it (setEndGuardStudy).
+// A one-shot that stops while its data is away from zero ends on a step. DSP-Lab round 13 (product test 07 section 3):
+// a raised-cosine gain over the last G ms of OUTPUT time (source frames shrink as the pitch rises: -11 dB left at C-5,
+// against -38 dB in output time), armed at the note's first sample only when the end's value or slope is above the
+// 'edge' thresholds (-60 dBFS value, or a -40 dBFS step a sample), at most a quarter of the note's played length, never
+// on a loop. A voice gain after the sample's quantisation, like Paula's volume: the sample data is never touched.
+// Forward ends at END (or a slice's end), reverse at START. Heritage models (all but CLEAN) only if asked.
+float Player::endGuardGain (Voice& v, const Instrument& in, double p0, double inc, double begin, double end, bool looped)
+{
+    if (v.endGuard < 0)
+    {
+        v.endGuard = 0; v.endGuardGain = 1.0f;
+        if (looped || inc <= 0.0 || (options.model != PaulaOptions::Model::Clean && ! endGuardHeritage)) return 1.0f;
+        const int last = (int) in.data.size() - 1;
+        if (last < 1) return 1.0f;
+        const int e  = v.reverse ? std::clamp ((int) std::floor (begin), 0, last) : std::clamp ((int) std::ceil (end) - 1, 0, last);
+        const int e2 = v.reverse ? std::min (e + 1, last) : std::max (e - 1, 0);
+        auto edge = [&] (const std::vector<int16_t>& x)
+        {
+            if ((int) x.size() <= std::max (e, e2)) return false;
+            return std::abs ((int) x[(size_t) e]) > 33 || std::abs ((int) x[(size_t) e] - (int) x[(size_t) e2]) > 328;   // (-60 dBFS, -40 dBFS)
+        };
+        if (! edge (in.data) && ! (in.isStereo() && edge (in.dataR))) return 1.0f;
+        const double toEnd = std::max (1.0, (v.reverse ? p0 - begin : end - p0) / inc);   // the note's played length, in output samples
+        v.endGuardLen = std::max (1, (int) std::lround (std::min (sampleRate * endGuardMs / 1000.0, 0.25 * toEnd)));
+        v.endGuard = 1;
+        ++endGuardsArmed;
+    }
+    if (v.endGuard != 1) return 1.0f;
+    const double left = (v.reverse ? p0 - begin : end - p0) / inc;   // output samples to the end, at the pitch of now
+    if (left < (double) v.endGuardLen)
+    {
+        const float x = (float) std::max (0.0, left / (double) v.endGuardLen);
+        // (never back up: a pitch that falls inside the guard does not raise it again)
+        v.endGuardGain = std::min (v.endGuardGain, 0.5f - 0.5f * std::cos (3.14159265f * x));
+    }
+    return v.endGuardGain;
+}
+
+// ---- (PB-008, checkpoint 6) the "flam" at break slice points - a study option (setTailStudyOptions). A release that
+// starts at a slice point carries the first milliseconds of the outgoing sample's NEXT hit. The outgoing sample's data
+// is known, so the release can end just before a sharp onset that it would otherwise play: a rise to 4 times the level
+// of the millisecond before the cut and at least -30 dBFS. Never shorter than 0.5 ms; nothing is looked at past 5 ms.
+// No latency: it reads data that is already there.
+int Player::onsetLimitedFade (const Voice& v, int fadeLen) const
+{
+    if (song == nullptr || v.instr < 0) return fadeLen;
+    const auto& in = song->instruments[(size_t) v.instr];
+    const auto& d = in.data;
+    const int last = (int) d.size() - 1;
+    if (last < 1) return fadeLen;
+    const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateFactor (in) * v.pitchMul * v.tblPitch;
+    const double dir = v.reverse ? -1.0 : 1.0;
+    const int ms = std::max (1, (int) std::lround (sampleRate * 0.001));
+    auto at = [&] (double p) -> int
+    {
+        const int i = std::clamp ((int) std::floor (p), 0, last);
+        int a = std::abs ((int) d[(size_t) i]);
+        if (in.isStereo() && (int) in.dataR.size() > i) a = std::max (a, std::abs ((int) in.dataR[(size_t) i]));
+        return a;
+    };
+    int pre = 0;
+    for (int k = 1; k <= ms; ++k) pre = std::max (pre, at (v.pos - dir * inc * k));
+    const int threshold = std::max (4 * pre, 983);   // (-30 dBFS)
+    const int scan = std::min (fadeLen, 5 * ms), shortest = std::max (1, ms / 2);
+    for (int k = 0; k < scan; ++k)
+    {
+        const double p = v.pos + dir * inc * k;
+        if (p < 0.0 || p > (double) last) break;
+        if (at (p) > threshold) return std::min (fadeLen, std::max (shortest, k));
+    }
+    return fadeLen;
+}
+
 void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch)
 {
     outL = outR = 0.0f;
@@ -1857,6 +1956,10 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     }
     const double loopLen = end - loopStart;
     const bool ping = looped && in.pingPong && v.regionStart < 0 && loopLen >= 2.0;
+    // (PB-008 natural-termination guard study: with endGuardMs 0, the default and what the app runs, guardG stays 1 and
+    // is never applied)
+    const float guardG = endGuardMs > 0.0 ? endGuardGain (v, in, v.pos, inc, begin, end, looped) : 1.0f;
+    v.sounded = true;
 
     auto conv = [drop] (int s) -> float
     {
@@ -1870,6 +1973,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
         // Paula's staircase as band-limited steps: each change of level at its exact time
         // (on the 55.4 kHz grid below volume 64, as a real Paula does), nothing folding back
         float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) v.tblVol / 64.0f;
+        if (guardG != 1.0f) g *= guardG;
         if (v.fadeOut > 0)
         {
             g *= fadeGain (v);
@@ -2011,6 +2115,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     }
     // note volume (Cxx, slides, tremolo) times the instrument's level
     float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) v.tblVol / 64.0f;
+    if (guardG != 1.0f) g *= guardG;
     if (v.fadeOut > 0)
     {
         g *= fadeGain (v);
@@ -2319,36 +2424,59 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 st[ch] = v.instr >= 0 && song->instruments[(size_t) v.instr].isStereo();
             }
             // (PB-008 study) the release tails: each adds what is left of the sound it took over, to its own track
-            if (tailStudyMs > 0.0)
-                for (int k = 0; k < kVoices * kTailsPerVoice; ++k)
+            // (candidate: only the busy ones, in the same order; then the 1 ms take-over fades)
+            if (tailStudyMs > 0.0 && (tailBusy | quickBusy) != 0)
+            {
+                auto one = [&] (Voice& t, BlepChannel& tb, int ch, float ramp) -> bool   // false: nothing left
                 {
-                    Voice& t = tails[k];
-                    const int ch = k / kTailsPerVoice;
+                    if (! t.active && tb.idle()) return false;
                     float sl = 0, sr = 0;
                     if (! t.active)
                     {
-                        if (tailBlep[k].idle()) continue;
-                        tailBlep[k].begin ((long long) blepClock + 1);
-                        tailBlep[k].set (blepTable, blepClock, 0.0f, 0.0f);
-                        tailBlep[k].out (sl, sr);
-                        if (tailBlep[k].settled() && std::abs (sl) < 1e-7f && std::abs (sr) < 1e-7f) tailBlep[k].reset();
+                        tb.begin ((long long) blepClock + 1);
+                        tb.set (blepTable, blepClock, 0.0f, 0.0f);
+                        tb.out (sl, sr);
+                        if (tb.settled() && std::abs (sl) < 1e-7f && std::abs (sr) < 1e-7f) tb.reset();
                     }
                     else
                     {
                         const auto& tin = song->instruments[(size_t) t.instr];
                         const double inc = kPaulaClock / std::max (kMinPeriod, t.outPeriod) / sampleRate * rateFactor (tin) * t.pitchMul * t.tblPitch;
-                        blepBank = &tailBlep[k];
+                        blepBank = &tb;
                         renderVoice (t, inc, sl, sr, ch);
                         blepBank = nullptr;
                         if (t.active || sl != 0.0f || sr != 0.0f) shapeVoice (t, sl, sr);
                         if (! tin.isStereo()) sr = sl;
+                        if (ramp != 1.0f) { sl *= ramp; sr *= ramp; }
                     }
-                    if (ch < kMaxTracks && (mute[ch].load (std::memory_order_relaxed) || ch >= nt)) continue;
-                    if (st[ch]) { valL[ch] += sl; valR[ch] += sr; }
-                    else if (voices[ch].active || valL[ch] != 0.0f) valL[ch] += (sl + sr) * 0.5f;
-                    else { valL[ch] = sl; valR[ch] = sr; st[ch] = t.active && song->instruments[(size_t) t.instr].isStereo(); if (! st[ch]) valL[ch] = (sl + sr) * 0.5f; }
-                    if (ch < kMaxTracks) peaks[ch] = std::max ({ peaks[ch], std::abs (valL[ch]), std::abs (valR[ch]) });
+                    if (! (ch < kMaxTracks && (mute[ch].load (std::memory_order_relaxed) || ch >= nt)))
+                    {
+                        if (st[ch]) { valL[ch] += sl; valR[ch] += sr; }
+                        else if (voices[ch].active || valL[ch] != 0.0f) valL[ch] += (sl + sr) * 0.5f;
+                        else { valL[ch] = sl; valR[ch] = sr; st[ch] = t.active && song->instruments[(size_t) t.instr].isStereo(); if (! st[ch]) valL[ch] = (sl + sr) * 0.5f; }
+                        if (ch < kMaxTracks) peaks[ch] = std::max ({ peaks[ch], std::abs (valL[ch]), std::abs (valR[ch]) });
+                    }
+                    return t.active || ! tb.idle();
+                };
+                for (uint64_t m = tailBusy; m != 0; m &= m - 1)
+                {
+                    const int k = std::countr_zero (m);
+                    if (! one (tails[k], tailBlep[k], k / kTailsPerVoice, 1.0f)) tailBusy &= ~((uint64_t) 1 << k);
                 }
+                for (uint32_t m = quickBusy; m != 0; m &= m - 1)
+                {
+                    const int q = std::countr_zero (m);
+                    const float x = (float) quickLeft[q] / (float) quickLen[q];
+                    const bool alive = one (quick[q], quickBlep[q], quickCh[q], 0.5f - 0.5f * std::cos (3.14159265f * x));
+                    if (--quickLeft[q] <= 0 || ! alive)
+                    {
+                        // the fade has reached (almost) nothing: drop the voice AND its band-limited step channel, whose
+                        // pending level change was never faded (letting it settle would put back what the fade removed)
+                        quick[q].active = false; quickBlep[q].reset();
+                        quickBusy &= ~(1u << q);
+                    }
+                }
+            }
         }
         blepClock += 1.0;
         {

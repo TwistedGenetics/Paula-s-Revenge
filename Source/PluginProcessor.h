@@ -257,6 +257,11 @@ public:
     std::atomic<bool> midiToPreview { false };
     std::atomic<int>  previewPos { -1 };    // current position, -1 when silent
     std::atomic<float> previewGain { 0.8f };
+    // (PB-008 audition study, checkpoint 6) TEST-ONLY: 0 = off, the default and what the app runs (the audition stops dead,
+    // as it always has). Above 0, the outgoing sound fades over this many ms on stop, pause, switching sample, restarting
+    // and moving the position, while the new one starts at once. Set only by the study tool.
+    void setAuditionReleaseStudy (double ms) { auditionReleaseMs = ms; }
+    std::atomic<int> auditionReleases { 0 }, auditionReleasesCut { 0 };   // (study) fades started; fades cut short (slots full)
 
     // mono copy of the output for the spectrum display (message thread reads)
     int readScope (float* dest, int maxSamples);
@@ -284,6 +289,24 @@ private:
     int prevStart = 0, prevEnd = 0;
     bool prevLoop = false, prevPlaying = false;
     void renderPreview (float* l, float* r, int n);
+    // (PB-008 audition study) a fading outgoing audition reads its own buffer, which stays alive in its slot until the fade
+    // has ended and the message thread has collected it: nothing is freed on the audio thread or while it is being read
+    struct PreviewRelease
+    {
+        std::unique_ptr<PreviewAudio> owned;   // the buffer, once it is no longer 'preview'
+        const PreviewAudio* audio = nullptr;   // what the fade reads
+        double pos = 0, pitch = 1.0;
+        int start = 0, end = 0, left = 0, len = 1;
+        bool loop = false;
+    };
+    static constexpr int kPreviewReleases = 2;
+    PreviewRelease prevRel[kPreviewReleases];
+    double auditionReleaseMs = 0.0;
+    using PreviewBin = std::unique_ptr<PreviewAudio>[kPreviewReleases + 1];
+    void collectPreviewReleases (PreviewBin& bin);             // (message thread, under the lock) finished fades' buffers
+    void releasePreviewNow (PreviewBin* bin);                  // (under the lock; bin null on the audio thread)
+    void adoptPreviewBuffer (std::unique_ptr<PreviewAudio>& old);   // a fade still reading 'old' keeps it alive
+    void renderPreviewReleases (float* l, float* r, int n);
     juce::AbstractFifo scopeFifo { 8192 };
     juce::AbstractFifo sysexFifo { 1 << 22 };   // (4 MB: an S950 sample dump comes as one message)
     std::vector<uint8_t> sysexBuf = std::vector<uint8_t> (1 << 22);
