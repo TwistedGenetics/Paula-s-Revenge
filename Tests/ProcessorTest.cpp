@@ -29,6 +29,23 @@
  #include <malloc.h>   // (mallinfo2: catches malloc-based allocations too - juce::HeapBlock - which an operator new hook misses)
 #endif
 
+// (Checkpoint 10 independent review) a sanitizer build (ASan / TSan) keeps the sanitizer's own malloc, free and pthread
+// interceptors: the interposers below are left out, so the lock and C-allocation counts are not taken (as on macOS and Windows)
+// and a TSan build keeps TSan's own operator new / delete too, so it counts no allocations (its runs check races, not counts)
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+ #define PRV_SANITIZED 1
+#elif defined(__has_feature)
+ #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+  #define PRV_SANITIZED 1
+ #endif
+#endif
+#if defined(__SANITIZE_THREAD__)
+ #define PRV_TSAN 1
+#elif defined(__has_feature)
+ #if __has_feature(thread_sanitizer)
+  #define PRV_TSAN 1
+ #endif
+#endif
 // allocations on threads that have `tracking` on
 static thread_local bool tracking = false;
 static std::atomic<long> allocations { 0 };
@@ -39,6 +56,8 @@ static std::atomic<long> allocations { 0 };
 #endif
 static void* allocTrace[8][24]; static int allocTraceDepth[8]; static std::atomic<int> allocTraces { 0 };
 static bool traceAllocs = std::getenv ("PRV_TRACE_ALLOC") != nullptr;
+static std::atomic<long> frees { 0 };
+#if ! defined(PRV_TSAN)
 void* operator new (std::size_t n)
 {
     if (tracking)
@@ -52,11 +71,11 @@ void* operator new (std::size_t n)
     throw std::bad_alloc();
 }
 void* operator new[] (std::size_t n) { return operator new (n); }
-static std::atomic<long> frees { 0 };
 void operator delete (void* p) noexcept { if (tracking && p != nullptr) frees.fetch_add (1); std::free (p); }
 void operator delete[] (void* p) noexcept { operator delete (p); }
 void operator delete (void* p, std::size_t) noexcept { operator delete (p); }
 void operator delete[] (void* p, std::size_t) noexcept { operator delete (p); }
+#endif
 
 // (RT sweep) blocking locks taken on a tracked thread: pthread mutexes and read/write locks (std::mutex, juce::CriticalSection,
 // std::shared_mutex all end up here). The executable's definitions interpose libc's; the real ones come from RTLD_NEXT.
@@ -67,6 +86,7 @@ void operator delete[] (void* p, std::size_t) noexcept { operator delete (p); }
 static std::atomic<long> mutexLocks { 0 };
 using MutexFn = int (*) (pthread_mutex_t*);
 using RwFn = int (*) (pthread_rwlock_t*);
+#if ! defined(PRV_SANITIZED)
 // (resolved on first use: libraries lock mutexes before this file's static constructors run)
 extern "C" int pthread_mutex_lock (pthread_mutex_t* m)
 {
@@ -86,6 +106,7 @@ extern "C" int pthread_rwlock_wrlock (pthread_rwlock_t* l)
     if (tracking) mutexLocks.fetch_add (1);
     return real (l);
 }
+#endif
 // and the C allocator itself on a tracked thread (juce::HeapBlock, strdup, C libraries): mallinfo2 is process-wide, so a
 // worker thread's allocation would show there too; these count the tracked thread's own
 static std::atomic<long> cAllocs { 0 }, cFrees { 0 };
@@ -100,7 +121,7 @@ static std::atomic<bool> heapWindow { false };
 struct WindowAlloc { size_t size; bool audited; int depth; void* frames[14]; };
 static WindowAlloc windowAllocs[24]; static std::atomic<int> windowAllocCount { 0 }, windowFreesElsewhere { 0 };
 static thread_local bool noting = false;
-static void noteWindowAlloc (size_t n)
+[[maybe_unused]] static void noteWindowAlloc (size_t n)
 {
     if (! heapWindow.load (std::memory_order_relaxed) || noting) return;
     noting = true;
@@ -113,11 +134,13 @@ static void noteWindowAlloc (size_t n)
     }
     noting = false;
 }
+#if ! defined(PRV_SANITIZED)
 extern "C" void* malloc (size_t n)            { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n); return __libc_malloc (n); }
 extern "C" void* calloc (size_t n, size_t m)  { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n * m); return __libc_calloc (n, m); }
 extern "C" void* realloc (void* p, size_t n)  { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n); return __libc_realloc (p, n); }
 extern "C" void  free (void* p)               { if (tracking && p != nullptr) cFrees.fetch_add (1); if (p != nullptr && ! tracking && heapWindow.load (std::memory_order_relaxed)) windowFreesElsewhere.fetch_add (1); __libc_free (p); }
  #define PRV_COUNT_LOCKS 1
+#endif
 #endif
 
 
@@ -1233,10 +1256,319 @@ static int defectNew030()
     return ok ? 0 : 1;
 }
 
+#if defined(PRV_SANITIZED)
+static const char* kSanitizer = "a sanitizer build (ASan or TSan)";
+#else
+static const char* kSanitizer = "a plain build (no sanitizer)";
+#endif
+
+// a song for the stress tests: instrument `r` (1-based r + 1) retriggers on track 0 every 2 lines, instrument 0 holds on track 1
+static void stressSong (PaulaProcessor& proc, int r)
+{
+    proc.withLock ([&]
+    {
+        auto& s = proc.song;
+        auto& h = s.instruments[0]; h.clear(); h.name = "HELD"; h.volume = 48; h.data.assign (96000, 0);
+        for (size_t i = 0; i < h.data.size(); ++i) h.data[i] = (int16_t) (6000 * std::sin ((double) i * 0.031));
+        auto& b = s.blocks[0];
+        for (int line = 0; line < 64; ++line) { b.at (line, 0) = {}; b.at (line, 1) = {}; }
+        for (int line = 0; line < 64; line += 2) b.at (line, 0) = { (uint8_t) (25 + line % 12), (uint8_t) (r + 1), 0, 0 };
+        b.at (0, 1) = { 37, 1, 0, 0 };
+        proc.player.playSong (0, 0);
+    });
+}
+
+// `prv_processor_test new030-lifetime` (NEW-030, Checkpoint 10 independent review: object lifetime and concurrency).
+// LOAD INSTRUMENT through the real InstrumentPanel::loadInstrument, again and again, into a slot the song is playing - track
+// notes retrigger it every 2 lines and MIDI jam notes play it - while the audio thread renders without pause; UNDO and REDO
+// of the load in between. Under ASan any read of a freed instrument (sample data, insert state, macros) is reported; under
+// TSan any unsynchronised access. Functional checks only (no timing): every load lands, the slot holds what was loaded (or
+// undone / redone), the audio thread kept rendering, the output is finite and the loaded instrument sounds. Exit 1 on a failure.
+static int new030Lifetime (int loads)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::printf ("NEW-030 lifetime and concurrency: %s, %d loads\n", kSanitizer, loads);
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    const int r = 3;
+    int bad = 0;
+    auto report = [&] (const char* what, bool ok) { std::printf ("  %s  %s\n", ok ? "ok  " : "FAIL", what); bad += ok ? 0 : 1; };
+
+    // the two instruments loaded in turn, saved as LOAD INSTRUMENT reads them: A 10 s stereo with an insert (plug-in state)
+    // and a named macro route; B a short mono hit with no insert
+    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-new030-" + juce::String (juce::Time::currentTimeMillis()));
+    dir.createDirectory();
+    const auto fileA = dir.getChildFile ("LONG"), fileB = dir.getChildFile ("SHORT");
+    {
+        auto scratch = std::make_unique<prv::Song>();
+        auto& a = scratch->instruments[0]; a.name = "LONG"; a.volume = 64;
+        a.data.resize (480000); a.dataR.resize (480000);
+        for (size_t i = 0; i < a.data.size(); ++i) { a.data[i] = (int16_t) (9000 * std::sin ((double) i * 0.013)); a.dataR[i] = (int16_t) -a.data[i]; }
+        auto& fx = scratch->mixer.inst[0][0]; fx.type = prv::FxType::Delay; fx.pluginName = "AN INSERT WITH A LONG NAME"; fx.pluginState.assign (4096, 7);
+        scratch->mixer.instMacro[0][0].value = 0.25f; scratch->mixer.instMacro[0][0].route[0].name = "A MACRO ROUTE, LONG NAMED";
+        auto& s2 = scratch->instruments[1]; s2.name = "SHORT"; s2.volume = 64; s2.data.resize (6000);
+        for (size_t i = 0; i < s2.data.size(); ++i) s2.data[i] = (int16_t) (12000 * std::sin ((double) i * 0.07) * (1.0 - (double) i / 6000.0));
+        juce::String err;
+        report ("the two instrument files are written", prv::saveInstrumentFile (*scratch, 0, fileA, err) && prv::saveInstrumentFile (*scratch, 1, fileB, err));
+    }
+    auto ed = std::unique_ptr<PaulaEditor> (dynamic_cast<PaulaEditor*> (proc->createEditor()));
+    ed->setSize (1440, 940);
+    // the slot starts with A (loaded the same way), then the song plays it
+    report ("the first load lands", ed->getInstruments().loadInstrument (r, fileA));
+    stressSong (*proc, r);
+
+    std::atomic<bool> stop { false };
+    std::atomic<long> blocks { 0 };
+    std::atomic<long> nonFinite { 0 };
+    std::atomic<float> lastPeak { 0.0f };
+    std::thread audio ([&]
+    {
+        juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi;
+        while (! stop.load())
+        {
+            buf.clear(); midi.clear();
+            const long k = blocks.load();
+            if (k % 8 == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 48 + (int) (k % 24), (juce::uint8) 100), 5);   // (jam notes: the selected instrument)
+            if (k % 8 == 4) midi.addEvent (juce::MidiMessage::allNotesOff (1), 0);
+            proc->processBlock (buf, midi);
+            float peak = 0.0f;
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 256; ++i) { const float x = buf.getSample (c, i); if (! std::isfinite (x)) ++nonFinite; peak = std::max (peak, std::abs (x)); }
+            lastPeak = peak;
+            ++blocks;
+        }
+    });
+    // waits for the audio thread to render `n` more blocks (it never pauses; 20 s allows for a slow sanitizer build)
+    auto rendered = [&] (long n)
+    {
+        const long until = blocks.load() + n;
+        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds (20);
+        while (blocks.load() < until && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for (std::chrono::microseconds (200));
+        return blocks.load() >= until;
+    };
+    const auto slotSize = [&] { return proc->song.instruments[(size_t) r].data.size(); };   // (the message thread: the song's one writer)
+    int loaded = 0, landed = 0, undone = 0, redone = 0, stalls = 0;
+    // (the control: PRV_PLANT_UAF=1 keeps a pointer to the slot's sample data across a load and reads it afterwards, as a
+    // voice holding on to the old instrument would - ASan must report a heap-use-after-free)
+    if (std::getenv ("PRV_PLANT_UAF") != nullptr)
+    {
+        const int16_t* stale = proc->song.instruments[(size_t) r].data.data();
+        ed->getInstruments().loadInstrument (r, fileB);
+        std::printf ("  (planted) reading the old instrument after the load: %d\n", (int) stale[100]);
+    }
+    for (int i = 0; i < loads; ++i)
+    {
+        const bool longOne = i % 2 == 1;
+        const size_t want = longOne ? 480000 : 6000;
+        ++loaded;
+        landed += ed->getInstruments().loadInstrument (r, longOne ? fileA : fileB) && slotSize() == want ? 1 : 0;
+        stalls += rendered (3) ? 0 : 1;   // (the new instrument is played by the track and the jam notes)
+        if (i % 4 == 3)
+        {
+            proc->history.undo();
+            undone += slotSize() == (longOne ? 6000u : 480000u) ? 1 : 0;
+            stalls += rendered (2) ? 0 : 1;
+            proc->history.redo();
+            redone += slotSize() == want ? 1 : 0;
+            stalls += rendered (2) ? 0 : 1;
+        }
+    }
+    // the last load (A, a 10 s sample) sounds: the next blocks are not silent
+    stalls += rendered (8) ? 0 : 1;
+    const float endPeak = lastPeak.load();
+    const int track0 = proc->player.uiTrackInstr[0].load();
+    stop = true; audio.join();
+
+    std::printf ("  %d loads, %d landed with the slot holding what was loaded; %d undos and %d redos restored the slot; %ld blocks rendered\n",
+                 loaded, landed, undone, redone, blocks.load());
+    report ("every LOAD INSTRUMENT landed and the slot held the loaded instrument", landed == loaded);
+    report ("every UNDO brought the previous instrument back and every REDO the loaded one", undone == loads / 4 && redone == loads / 4);
+    report ("the audio thread never stalled (it rendered after every step)", stalls == 0);
+    report ("every rendered sample is finite", nonFinite.load() == 0);
+    report ("the loaded instrument sounds after the last load (track 0 plays the slot; the output is not silent)", track0 == r && endPeak > 1.0e-4f);
+    // (measurement, not a check) withLock records holds over 0.5 ms with their call site
+    for (const auto& h : prv::Diagnostics::get().holders())
+        std::printf ("  (holds over %.1f ms) %s:%d  x%lld  longest %.3f ms\n", prv::Diagnostics::kHoldReportMs,
+                     juce::File (h.file).getFileName().toRawUTF8(), h.line, (long long) h.count, h.maxMs);
+    ed.reset();
+    dir.deleteRecursively();
+    std::printf (bad == 0 ? "NEW-030 lifetime and concurrency: PASS\n" : "NEW-030 lifetime and concurrency: FAIL (%d)\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
+// `prv_processor_test new030-holds [reps]` (NEW-030, Checkpoint 10 independent review: lock duration). Measurement only, in
+// the "profile" run: how long the audio lock is held for LOAD INSTRUMENT's step, the old assignment (frees the slot's old
+// instrument inside the lock) against the swap (frees it after), for an old instrument of 1, 10 and 60 s stereo; with the
+// audio thread rendering all the while, the longest block it saw in each case. The step is InstrumentPanel::loadInstrument's,
+// statement for statement (jamAllOff, then the placement); each repetition puts a fresh old instrument in the slot first.
+static int new030Holds (int reps)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::printf ("NEW-030 lock holds: %s, %d repetitions per case\n", kSanitizer, reps);
+#if defined(__GLIBC__) && ! defined(PRV_SANITIZED)
+    // glibc raises its mmap threshold after the first large free, so later large blocks come from the heap and free almost
+    // for nothing - unlike macOS and Windows, which hand large blocks back to the system as they are freed. Fixed at the
+    // default 128 KB, every sample buffer here is mapped and unmapped, as there
+    mallopt (M_MMAP_THRESHOLD, 128 * 1024);
+    std::printf ("  (glibc: large blocks mapped and unmapped, as on macOS and Windows)\n");
+#endif
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    const int r = 3;
+    stressSong (*proc, r);
+    std::atomic<bool> stop { false };
+    std::atomic<int> phase { -1 };
+    std::atomic<double> worstBlock[2] { 0.0, 0.0 };
+    std::thread audio ([&]
+    {
+        juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi;
+        while (! stop.load())
+        {
+            const int ph = phase.load();
+            const auto t0 = std::chrono::steady_clock::now();
+            buf.clear(); proc->processBlock (buf, midi);
+            const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+            if (ph >= 0 && ph == phase.load() && ms > worstBlock[ph].load()) worstBlock[ph] = ms;
+        }
+    });
+    auto stat = [] (std::vector<double> v, double q) { std::sort (v.begin(), v.end()); return v.empty() ? 0.0 : v[(size_t) std::min ((double) v.size() - 1, q * (double) (v.size() - 1) + 0.5)]; };
+    std::printf ("  old instrument | placement  | hold median | hold p90 | hold max | freed after the lock (median) | longest audio block\n");
+    for (const int seconds : { 1, 10, 60 })
+    {
+        for (int mode = 0; mode < 2; ++mode)   // 0: the assignment (before), 1: the swap (now)
+        {
+            std::vector<double> holds, after;
+            worstBlock[mode] = 0.0;
+            for (int k = 0; k < reps; ++k)
+            {
+                // a fresh old instrument in the slot (its own placement is not measured)
+                prv::InstrumentFile old;
+                old.instrument.name = "OLD"; old.instrument.volume = 64;
+                old.instrument.data.assign ((size_t) seconds * 48000, (int16_t) 1000); old.instrument.dataR.assign ((size_t) seconds * 48000, (int16_t) -1000);
+                old.fx[0].type = prv::FxType::Delay; old.fx[0].pluginState.assign (4096, 7);
+                old.macros[0].route[0].name = "AN OLD MACRO ROUTE, LONG NAMED";
+                proc->withLock ([&] { prv::placeInstrument (proc->song, r, old); });
+                old = prv::InstrumentFile {};
+                // what loadInstrumentFile hands over (a short instrument), prepared before the lock as loadInstrument does
+                prv::InstrumentFile f;
+                f.instrument.name = "LOADED"; f.instrument.volume = 50; f.instrument.data.assign (24000, (int16_t) 2000);
+                prv::prepareInstrument (f, r);
+                phase = mode;
+                double held = 0;
+                proc->withLock ([&]
+                {
+                    const auto t0 = std::chrono::steady_clock::now();
+                    proc->player.jamAllOff();
+                    if (mode == 0)
+                    {
+                        proc->song.instruments[(size_t) r] = std::move (f.instrument);
+                        for (int i = 0; i < prv::kInserts; ++i) proc->song.mixer.inst[r][i] = f.fx[i];
+                        for (int i = 0; i < prv::kInstMacros; ++i) proc->song.mixer.instMacro[r][i] = f.macros[i];
+                    }
+                    else prv::placeInstrument (proc->song, r, f);
+                    held = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+                });
+                const auto t1 = std::chrono::steady_clock::now();
+                f = prv::InstrumentFile {};   // (the swap: the old instrument; the assignment: what is left of the loaded one)
+                after.push_back (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t1).count());
+                holds.push_back (held);
+                std::this_thread::sleep_for (std::chrono::milliseconds (3));   // (a few blocks in between)
+                phase = -1;
+            }
+            std::printf ("  %3d s stereo   | %-10s | %8.4f ms | %6.4f ms | %6.4f ms | %8.4f ms                   | %7.3f ms\n",
+                         seconds, mode == 0 ? "assignment" : "swap", stat (holds, 0.5), stat (holds, 0.9), stat (holds, 1.0),
+                         stat (after, 0.5), worstBlock[mode].load());
+        }
+    }
+    stop = true; audio.join();
+    std::printf ("  (a block lasts %.3f ms at 256 samples, 48 kHz; the longest audio block includes any wait for the lock)\n", 256 * 1000.0 / 48000.0);
+    return 0;
+}
+
+// `prv_processor_test table-preview` (PR-AUD-001 table-preview correction, Checkpoint 10 independent review: lifetime,
+// concurrency, regression). The TABLE page's HOLD TO PLAY, as TablePage::play calls it (under the lock), again and again
+// while the song plays and the message thread switches the instrument's TABLE on and off and edits its rows. Checks: the
+// player never writes the song's switch (it reads as the message thread left it after every preview), a preview runs the
+// table whether the switch is on or off, STOP ends it, and the output is finite. Under TSan: no race on the changed path.
+static int tablePreviewStress (int rounds)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::printf ("table preview (PR-AUD-001): %s, %d previews\n", kSanitizer, rounds);
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    int bad = 0;
+    auto report = [&] (const char* what, bool ok) { std::printf ("  %s  %s\n", ok ? "ok  " : "FAIL", what); bad += ok ? 0 : 1; };
+    const int ti = 2;   // the TABLE page's instrument
+    proc->withLock ([&]
+    {
+        auto& in = proc->song.instruments[(size_t) ti]; in.clear(); in.name = "TABLED"; in.volume = 64; in.data.assign (24000, 0);
+        for (size_t i = 0; i < in.data.size(); ++i) in.data[i] = (int16_t) (8000 * std::sin ((double) i * 0.04));
+        auto& t = in.table; t.on = false; t.speed = 1;
+        t.rows[0].note = 0; t.rows[1].note = 3; t.rows[2].note = 7; t.rows[3].cmd = prv::kCmdHop; t.rows[3].param = 0x00;
+    });
+    stressSong (*proc, ti);   // (the song plays the same instrument on track 0)
+    std::atomic<bool> stop { false };
+    std::atomic<long> blocks { 0 }, nonFinite { 0 };
+    std::thread audio ([&]
+    {
+        juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi;
+        while (! stop.load())
+        {
+            buf.clear(); proc->processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 256; ++i) if (! std::isfinite (buf.getSample (c, i))) ++nonFinite;
+            ++blocks;
+        }
+    });
+    auto rendered = [&] (long n)
+    {
+        const long until = blocks.load() + n;
+        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds (20);
+        while (blocks.load() < until && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for (std::chrono::microseconds (200));
+        return blocks.load() >= until;
+    };
+    int switchKept = 0, ranOn = 0, ranOff = 0, offRounds = 0, onRounds = 0, stopped = 0, stalls = 0;
+    // (the control: PRV_PLANT_RACE=1 switches the TABLE without the lock while the song plays it - TSan must report a race)
+    const bool plantRace = std::getenv ("PRV_PLANT_RACE") != nullptr;
+    for (int i = 0; i < rounds; ++i)
+    {
+        const bool on = i % 3 == 0;
+        if (plantRace) { proc->song.instruments[(size_t) ti].table.on = on; rendered (2); }
+        proc->withLock ([&]   // (the TABLE page's own edits: the switch and a row)
+        {
+            auto& t = proc->song.instruments[(size_t) ti].table;
+            t.on = on;
+            t.rows[1].note = 3 + i % 5;
+        });
+        proc->withLock ([&] { proc->player.previewTable (ti, 37 + i % 12); });   // (HOLD TO PLAY, as TablePage::play)
+        switchKept += proc->song.instruments[(size_t) ti].table.on == on ? 1 : 0;
+        stalls += rendered (2) ? 0 : 1;
+        int row = -1;
+        proc->withLock ([&] { row = proc->player.previewTableRow(); });
+        (on ? onRounds : offRounds) += 1;
+        (on ? ranOn : ranOff) += row >= 0 ? 1 : 0;
+        switchKept += proc->song.instruments[(size_t) ti].table.on == on ? 1 : 0;
+        proc->withLock ([&] { proc->player.stopTablePreview(); row = proc->player.previewTableRow(); });   // (let go)
+        stopped += row == -1 ? 1 : 0;
+    }
+    stop = true; audio.join();
+    std::printf ("  %d previews (%d with the switch on, %d off); %ld blocks rendered\n", rounds, onRounds, offRounds, blocks.load());
+    report ("the player never wrote the song's TABLE switch (as the page left it, after every preview and render)", switchKept == 2 * rounds);
+    report ("the preview ran the table with the switch on, every time", ranOn == onRounds);
+    report ("the preview ran the table with the switch off, every time (the page plays its table, on or not)", ranOff == offRounds);
+    report ("letting go ended the preview every time", stopped == rounds);
+    report ("the audio thread never stalled", stalls == 0);
+    report ("every rendered sample is finite", nonFinite.load() == 0);
+    std::printf (bad == 0 ? "table preview: PASS\n" : "table preview: FAIL (%d)\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
     if (argc > 1 && std::string (argv[1]) == "defect-new-030") return defectNew030();
+    if (argc > 1 && std::string (argv[1]) == "new030-lifetime") return new030Lifetime (argc > 2 ? std::max (4, std::atoi (argv[2])) : 24);
+    if (argc > 1 && std::string (argv[1]) == "new030-holds") return new030Holds (argc > 2 ? std::max (3, std::atoi (argv[2])) : 30);
+    if (argc > 1 && std::string (argv[1]) == "table-preview") return tablePreviewStress (argc > 2 ? std::max (6, std::atoi (argv[2])) : 120);
     if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();
     if (argc > 1 && std::string (argv[1]) == "pb008-song-replacement") return pb008SongReplacement();
     if (argc > 1 && std::string (argv[1]) == "new029-limiter") return new029Limiter();
