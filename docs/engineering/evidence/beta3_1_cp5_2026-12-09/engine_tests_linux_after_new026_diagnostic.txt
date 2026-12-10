@@ -1,0 +1,30 @@
+Test project /home/claude/i2build
+      Start 15: engine.all
+      Start 12: beta.journeys
+ 1/10 Test #12: beta.journeys ....................   Passed   78.67 sec
+      Start  5: app.processor
+ 2/10 Test  #5: app.processor ....................   Passed   45.74 sec
+      Start 13: drums.rehit
+ 3/10 Test #13: drums.rehit ......................   Passed   24.12 sec
+      Start  4: files.robustness
+ 4/10 Test  #4: files.robustness .................   Passed   32.14 sec
+      Start 11: instruments.integration
+ 5/10 Test #11: instruments.integration ..........   Passed    7.32 sec
+      Start 14: heritage.baseline
+ 6/10 Test #14: heritage.baseline ................   Passed    1.95 sec
+      Start  6: app.pb002
+ 7/10 Test  #6: app.pb002 ........................   Passed    0.10 sec
+      Start  7: app.pb004
+ 8/10 Test  #7: app.pb004 ........................   Passed    0.10 sec
+      Start  8: app.new022
+ 9/10 Test  #8: app.new022 .......................   Passed    0.03 sec
+10/10 Test #15: engine.all .......................   Passed  295.25 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Label Time Summary:
+engine    = 485.43 sec*proc (10 tests)
+quick     = 111.51 sec*proc (8 tests)
+
+Total Test time (real) = 295.25 sec
+EXIT 0

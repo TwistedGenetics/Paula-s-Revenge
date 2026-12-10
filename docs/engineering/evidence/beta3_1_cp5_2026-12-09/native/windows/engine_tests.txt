@@ -1,0 +1,14 @@
+ 1/10 Test  #4: files.robustness .................   Passed   64.29 sec
+ 2/10 Test  #5: app.processor ....................   Passed   50.06 sec
+ 3/10 Test  #6: app.pb002 ........................   Passed    0.20 sec
+ 4/10 Test  #7: app.pb004 ........................   Passed    0.17 sec
+ 5/10 Test  #8: app.new022 .......................   Passed    0.06 sec
+ 6/10 Test #11: instruments.integration ..........   Passed   10.92 sec
+ 7/10 Test #12: beta.journeys ....................   Passed  273.75 sec
+ 8/10 Test #13: drums.rehit ......................   Passed   35.47 sec
+ 9/10 Test #14: heritage.baseline ................   Passed    3.40 sec
+10/10 Test #15: engine.all .......................   Passed  287.03 sec
+100% tests passed out of 10
+1/2 Test  #9: profile.lockholds ................   Passed    2.42 sec
+2/2 Test #10: profile.aud018 ...................   Passed  114.51 sec
+100% tests passed out of 2

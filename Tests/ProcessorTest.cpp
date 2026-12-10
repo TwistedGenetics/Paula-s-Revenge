@@ -544,6 +544,11 @@ static int aud018Study (int rounds, int hogs)
     };
     int over2 = 0, overAction = 0, ctrlOver1 = 0, ctrlOver2 = 0;
     double worst = 0, worstCtrl = 0, sumAction = 0;
+    // (Beta 3.1, NEW-026: on the Windows CI runner replaceSong took up to 10 s in this study, against 3 ms in Beta 3. Two
+    // more measurements a round tell the possible causes apart: the message thread merely GETTING the lock while the audio
+    // thread runs block after block - an empty withLock - and freeing the same undo history with no audio running at all.)
+    double sumLockOnly = 0, worstLockOnly = 0, sumClear = 0, worstClear = 0;
+    int lockOnlyOver100 = 0;
     for (int r = 0; r < rounds; ++r)
     {
         proc->withLock ([&] { auto& in = proc->song.instruments[2]; in.clear(); in.name = "BIG"; in.data.assign (1500000, 100); });
@@ -552,6 +557,17 @@ static int aud018Study (int rounds, int hogs)
         const double wait = window ([&] { prv::Song fresh; proc->replaceSong (std::move (fresh)); }, actionMs);
         double idleMs = 0;
         const double ctrl = window ([&] { std::this_thread::sleep_for (std::chrono::milliseconds (1)); }, idleMs);   // (no holder)
+        double lockOnlyMs = 0;
+        window ([&] { proc->withLock ([] {}); }, lockOnlyMs);                                                  // (getting the lock, nothing else)
+        proc->withLock ([&] { auto& in = proc->song.instruments[2]; in.clear(); in.name = "BIG"; in.data.assign (1500000, 100); });
+        for (int i = 0; i < 20; ++i) { proc->history.instrument (2, "BIG"); proc->history.block (0, "B"); }
+        const auto c0 = std::chrono::steady_clock::now();
+        proc->history.clear();                                                                                    // (freeing, no audio)
+        const double clearMs = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - c0).count();
+        proc->withLock ([&] { proc->song.instruments[2].clear(); });
+        sumLockOnly += lockOnlyMs; worstLockOnly = std::max (worstLockOnly, lockOnlyMs); lockOnlyOver100 += lockOnlyMs > 100.0 ? 1 : 0;
+        sumClear += clearMs; worstClear = std::max (worstClear, clearMs);
+        if (lockOnlyMs > 100.0 || clearMs > 100.0) std::printf ("     round %d: an empty withLock took %.3f ms with the audio running; freeing the history alone %.3f ms\n", r, lockOnlyMs, clearMs);
         sumAction += actionMs;
         worst = std::max (worst, wait); worstCtrl = std::max (worstCtrl, ctrl);
         if (wait >= 2.0) ++over2;
@@ -565,6 +581,9 @@ static int aud018Study (int rounds, int hogs)
     std::printf ("  replaceSong: mean %.3f ms; recorded audio wait >= 2.0 ms in %d rounds (worst %.3f); wait longer than the whole replaceSong in %d\n",
                  sumAction / rounds, over2, worst, overAction);
     std::printf ("  control, nothing holding the lock: recorded wait > 1.0 ms in %d rounds, >= 2.0 ms in %d (worst %.3f)\n", ctrlOver1, ctrlOver2, worstCtrl);
+    std::printf ("  (NEW-026) an empty withLock while the audio thread runs: mean %.3f ms, worst %.3f, over 100 ms in %d rounds\n",
+                 sumLockOnly / rounds, worstLockOnly, lockOnlyOver100);
+    std::printf ("  (NEW-026) freeing the same undo history with no audio running: mean %.3f ms, worst %.3f\n", sumClear / rounds, worstClear);
     return 0;
 }
 

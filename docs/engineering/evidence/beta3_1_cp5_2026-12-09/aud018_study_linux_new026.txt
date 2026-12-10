@@ -1,0 +1,5 @@
+aud018-study: 20 rounds, 0 busy threads, 2 CPUs
+  replaceSong: mean 0.539 ms; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000); wait longer than the whole replaceSong in 0
+  control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+  (NEW-026) an empty withLock while the audio thread runs: mean 0.010 ms, worst 0.017, over 100 ms in 0 rounds
+  (NEW-026) freeing the same undo history with no audio running: mean 0.014 ms, worst 0.022

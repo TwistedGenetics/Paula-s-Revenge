@@ -157,3 +157,13 @@ Still a separate package. Nothing integrated; the try-lock stays rejected. Outpu
 Not yet designed (unchanged from section 6): the real song's structure and which parts are copied or swapped; structural
 edits while playing; a measurement on the owner's Mac with real-time priority. This needs an architecture document for
 independent review before any of it touches the product.
+
+### Related native finding (checkpoint 5): NEW-026
+
+The Windows lock profile of both Beta 3.1 builds showed opening a song taking 0.74-1.0 s on average (Beta 3: 3 ms) and the
+audio waiting up to 110 ms in a few rounds; macOS and Linux unaffected; cause not established (ISSUE_REGISTER.md NEW-026).
+If the test-only diagnostic shows the time is the message thread failing to catch the lock free while the audio thread
+renders block after block, it is the lock's fairness - the problem this prototype's queue removes, since the audio never
+takes a lock there and the message thread only waits for queue room. That would add a requirement to the architecture
+document: loading a whole song while playing, which the prototype does not yet cover. Not acted on until the cause is
+known.
