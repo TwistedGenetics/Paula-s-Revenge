@@ -1,0 +1,32 @@
+Test project /home/claude/build
+      Start  4: files.robustness
+ 1/11 Test  #4: files.robustness .................   Passed   28.51 sec
+      Start  5: app.processor
+ 2/11 Test  #5: app.processor ....................   Passed   40.22 sec
+      Start  6: app.pb002
+ 3/11 Test  #6: app.pb002 ........................   Passed    0.11 sec
+      Start  7: app.pb004
+ 4/11 Test  #7: app.pb004 ........................   Passed    0.10 sec
+      Start  8: app.new022
+ 5/11 Test  #8: app.new022 .......................   Passed    0.04 sec
+      Start  9: study.pb008sr
+ 6/11 Test  #9: study.pb008sr ....................   Passed    0.75 sec
+      Start 16: instruments.integration
+ 7/11 Test #16: instruments.integration ..........   Passed    6.12 sec
+      Start 17: beta.journeys
+ 8/11 Test #17: beta.journeys ....................   Passed   71.35 sec
+      Start 18: drums.rehit
+ 9/11 Test #18: drums.rehit ......................   Passed   22.91 sec
+      Start 19: heritage.baseline
+10/11 Test #19: heritage.baseline ................   Passed    1.76 sec
+      Start 20: engine.all
+11/11 Test #20: engine.all .......................   Passed  276.42 sec
+
+100% tests passed, 0 tests failed out of 11
+
+Label Time Summary:
+engine    = 448.29 sec*proc (11 tests)
+quick     =  99.77 sec*proc (8 tests)
+
+Total Test time (real) = 448.30 sec
+ctest exit 0

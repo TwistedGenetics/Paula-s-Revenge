@@ -2,13 +2,13 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **28**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **29**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
 | CONFIRMED | 78 |
-| CONFIRMED-MEASURE | 51 |
+| CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
@@ -18,7 +18,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **28**.
 | FIXED | 66 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 79 |
+| OPEN | 80 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -175,6 +175,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-026](#new-026) | Windows: opening a song (replaceSong) took 0.06-10 s, and the audio waited up to 110 ms, in the PR-AUD-018 lock profile of both Beta 3.1 builds (Beta 3: 3 ms, no waits) | H | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | G2 | OPEN |
 | [NEW-027](#new-027) | Reverse playback outside the band-limited-step path reads the nearest frame (no interpolation), while forward playback there interpolates (CLEAN linear included) | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-028](#new-028) | STOP cuts every sounding sequencer voice dead at once (a hard cut, a possible click); running release tails carry on | M | CONFIRMED-MEASURE | G2 | OPEN |
+| [NEW-029](#new-029) | The output stage's safety limiter keeps its gain reduction across a song load or exchange: a new song played within about 150 ms of replacing a loud one starts quieter | L | CONFIRMED-MEASURE | G2 | OPEN |
 
 ## PR-AUD-001
 
@@ -1437,3 +1438,11 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp Player::stop(): voices[i].active = false for every track voice in one step`
 - **Evidence:** DSP-Lab round 14 (TWISTED_TRACKER_HANDOVER_R14.md section 5), confirmed by reading Player::stop() at b3.1/checkpoint-7 a4f7d90: the sequencer voices are set inactive together, so a voice sounding at STOP ends on whatever sample it was at; tails (test-only studies) keep running. Today's behaviour, and the heritage behaviour. DSP-Lab round 15 built a test-only candidate (setStopReleaseStudy, round15_candidate.diff): release first, then resetSwitches; delayed notes never start; running creative fades finish within the release; off by default.
 - **Plan:** Investigation separate from production (checkpoint 7 review s14): a short outgoing release (at most the approved anti-click length) on STOP, transport stopping at once, no further notes, effects tails as today, no added latency, heritage unchanged unless approved. Evaluate STOP during sustained bass, breakbeats and long creative fades, repeated STOP, rapid STOP / PLAY, song replacement (tails cannot outlive their song: a replacement still cuts), and audition playback. Integration plan: BETA_3_1_CHECKPOINT_7.md section 4.
+
+## NEW-029
+
+**The output stage's safety limiter keeps its gain reduction across a song load or exchange: a new song played within about 150 ms of replacing a loud one starts quieter** · priority L · CONFIRMED-MEASURE · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp outputStage (limGain / limHold, "instant down, back up over ~150 ms"); PluginProcessor replaceSong / exchangeSong (stop, keys off, setSong: the limiter is not reset)`
+- **Evidence:** Checkpoint 8, Tests/ProcessorTest.cpp pb008-song-replacement SR-03 through the processor: song A (four looped subs at full level, over the limiter's 0.9 knee) playing, replaceSong, the new song played 10 ms later, against the same load made 2 s after a stop. First difference at the new song's first sample, largest 0.18 with every study off (0.16 with the 400 ms tail study): not a tail. With song A at volume 8 (the limiter never acts) both renders are bit-identical, with and without the tail study. The same holds for exchangeSong by code reading (the same stop / setSong sequence).
+- **Plan:** For review only; nothing changed. Whether a load or exchange should reset the limiter's recovery is a product decision (it changes the first ~150 ms of a song started immediately after a loud one; the limiter is not one of the protected heritage engines, but no production DSP change is made without review and the owner's approval). The test keeps song A below the limiter so that SR-03 isolates the tails.

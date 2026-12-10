@@ -2086,6 +2086,20 @@
    "fix": "",
    "class": "INVESTIGATE",
    "class_note": "Checkpoint 7 review s14: a short outgoing release on STOP, investigated separately from production (DSP-Lab round 15 study candidate, off by default)."
+  },
+  {
+   "id": "NEW-029",
+   "title": "The output stage's safety limiter keeps its gain reduction across a song load or exchange: a new song played within about 150 ms of replacing a loud one starts quieter",
+   "priority": "L",
+   "location": "Source/engine/Player.cpp outputStage (limGain / limHold, \"instant down, back up over ~150 ms\"); PluginProcessor replaceSong / exchangeSong (stop, keys off, setSong: the limiter is not reset)",
+   "disposition": "CONFIRMED-MEASURE",
+   "evidence": "Checkpoint 8, Tests/ProcessorTest.cpp pb008-song-replacement SR-03 through the processor: song A (four looped subs at full level, over the limiter's 0.9 knee) playing, replaceSong, the new song played 10 ms later, against the same load made 2 s after a stop. First difference at the new song's first sample, largest 0.18 with every study off (0.16 with the 400 ms tail study): not a tail. With song A at volume 8 (the limiter never acts) both renders are bit-identical, with and without the tail study. The same holds for exchangeSong by code reading (the same stop / setSong sequence).",
+   "plan": "For review only; nothing changed. Whether a load or exchange should reset the limiter's recovery is a product decision (it changes the first ~150 ms of a song started immediately after a loud one; the limiter is not one of the protected heritage engines, but no production DSP change is made without review and the owner's approval). The test keeps song A below the limiter so that SR-03 isolates the tails.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Checkpoint 8 (PB008-SR-03): the safety limiter's gain reduction carries over a song load; recorded for review, no change."
   }
  ]
 }

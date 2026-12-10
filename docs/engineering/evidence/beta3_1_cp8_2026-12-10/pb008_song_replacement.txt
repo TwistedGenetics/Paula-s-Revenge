@@ -1,0 +1,36 @@
+  ok   SR-01 400 ms tails, another sample: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, another sample (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-01 400 ms tails, an empty project: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, an empty project (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-01 400 ms tails, the used instrument missing: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, the used instrument missing (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-01 400 ms tails, a sample shorter than the tail's position: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, a sample shorter than the tail's position (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-01 400 ms tails, more instruments: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, more instruments (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-02 400 ms tails: three loads within 64 samples, peak after the first 0.000000000
+  ok   SR-02 400 ms tails: STOP study 1 ms before the load, peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsounded, another sample: 4 tails at the load; peak after it 0.000000000
+  ok   SR-05 2 ms + skipUnsounded, another sample (exchangeSong): 4 tails at the load; peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsounded, an empty project: 4 tails at the load; peak after it 0.000000000
+  ok   SR-05 2 ms + skipUnsounded, an empty project (exchangeSong): 4 tails at the load; peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsounded, the used instrument missing: 4 tails at the load; peak after it 0.000000000
+  ok   SR-05 2 ms + skipUnsounded, the used instrument missing (exchangeSong): 4 tails at the load; peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsounded, a sample shorter than the tail's position: 4 tails at the load; peak after it 0.000000000
+  ok   SR-05 2 ms + skipUnsounded, a sample shorter than the tail's position (exchangeSong): 4 tails at the load; peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsounded, more instruments: 4 tails at the load; peak after it 0.000000000
+  ok   SR-05 2 ms + skipUnsounded, more instruments (exchangeSong): 4 tails at the load; peak after it 0.000000000
+  ok   SR-02 2 ms + skipUnsounded: three loads within 64 samples, peak after the first 0.000000000
+  ok   SR-02 2 ms + skipUnsounded: STOP study 1 ms before the load, peak after it 0.000000000
+  ok   SR-04 every study off, another sample: 0 tails at the load; peak after it 0.000000000
+  ok   SR-04 every study off, an empty project: 0 tails at the load; peak after it 0.000000000
+  ok   SR-04 every study off, the used instrument missing: 0 tails at the load; peak after it 0.000000000
+  ok   SR-04 every study off, a sample shorter than the tail's position: 0 tails at the load; peak after it 0.000000000
+  ok   SR-04 every study off, more instruments: 0 tails at the load; peak after it 0.000000000
+  ok   SR-04 every study off: three loads within 64 samples, peak after the first 0.000000000
+  ok   SR-04 every study off: STOP study 1 ms before the load, peak after it 0.000000000
+  (SR-03 400 ms: first non-zero sample after the load: live 481, long after a stop 481)
+  ok   SR-03 400 ms tails: the new song 10 ms after the load is bit-identical to the same load long after a stop
+  (SR-03 off: first non-zero sample after the load: live 481, long after a stop 481)
+  ok   SR-03 every study off: the new song 10 ms after the load is bit-identical to the same load long after a stop
+pb008-song-replacement: all pass

@@ -1,0 +1,10 @@
+PR-AUD-001 stage 0, scheme D (published song versions): 6 s, 2 busy threads, 2 processors, blocks of 128 at 44.1 kHz.
+  audio blocks 2085; versions published 38805, adopted 1672, replaced in the slot before the audio took them 37133
+  transactions 38805 (multi-block pastes 6458, undos 1706, redos 1516, song replacements 112)
+  audio's adoption (exchange + push): worst 76.6 us; it never waits (no lock, no retry loop)
+  edit heard after publication: worst 1.35 blocks; adoptions later than one block 21 (preemption of the audio thread itself)
+  partially applied (torn) 0; reads after free 0; ring full on the audio's push 0
+  audio-thread allocations 0, destructions 0
+  memory: at most 3 versions, 616 blocks (288 bytes each), 8 samples alive at once; after shutdown 0 / 0 / 0
+  the audio's final song equals the message thread's: yes
+All stage 0 checks hold.

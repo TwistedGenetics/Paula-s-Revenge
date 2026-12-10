@@ -1565,6 +1565,11 @@
           "date": "2026-12-09",
           "status": "Triaged",
           "note": "Checkpoint 5: final mapping specification submitted for independent review. Not approved; nothing implemented."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Triaged",
+          "note": "Checkpoint 8: compatibility fixtures PF007-C01..C03 frozen in Tests/data/pf007 and checked by prv_file_test: unknown commands keep their parameter in cells (heard as arpeggio; table rows clear both), legacy E3x / EFx survive MOD import and SAVE MOD, and today's player ignores them. Nothing implemented; no format change."
         }
       ]
     },
@@ -2340,6 +2345,11 @@
           "date": "2026-12-09",
           "status": "Reproduced",
           "note": "Checkpoint 5: the owner's end-of-file clicks traced to the listening files themselves (corrected); the product's natural-end clicks measured separately; longer note-off releases and pre-roll evaluated. Study only; no DSP changed; DSP-Lab coordination continues."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Reproduced",
+          "note": "Checkpoint 8 (b3.1/checkpoint-7, test-only): the STOP study now ends a fade longer than the release within it (DSP-Lab round 15 point 1; study H4 fails without it); publishTailStats writes nothing while every study is off; the browser audition study takes DSP-Lab's improved design (1 ms take-over into two quick slots, a 5-entry retire list, nothing freed on the audio thread: 0 fades cut at 1 ms switching, AddressSanitizer clean); DSP-Lab R16's song-replacement tests PB008-SR-01..05 pass through the processor; Test Build 3's native matrix (44.1-192 kHz, blocks 32-512) prepared as ctest profile.matrix. No production DSP, default or heritage change; not resolved until the owner confirms."
         }
       ]
     },
@@ -3005,6 +3015,11 @@
           "date": "2026-12-10",
           "status": "Blocked",
           "note": "Owner wants it, conditional on DSP-Lab validation and approval; blocked on that and on the historical verification in OCTAMED_AUTHENTIC_PLAYBACK_REVIEW.md s3. Not authorised for implementation yet."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Blocked",
+          "note": "Checkpoint 8: no new DSP-Lab material since round 15 (round 16 part 1 does not cover it); both volume candidates and PAL kept as given; nothing integrated."
         }
       ]
     }

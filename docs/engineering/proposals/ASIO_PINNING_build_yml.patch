@@ -1,0 +1,75 @@
+diff --git .github/workflows/build.yml .github/workflows/build.yml
+index 8da6318..b1711a6 100644
+--- .github/workflows/build.yml
++++ .github/workflows/build.yml
+@@ -216,37 +216,47 @@ jobs:
+         with:
+           arch: x64
+ 
+-      # ASIO (v0.89): Steinberg's SDK, fetched from Steinberg at build time under their ASIO licence agreement (it isn't
+-      # kept in this repository). The newest first; if Steinberg moves it, the build carries on without ASIO
+-      - name: Get the ASIO SDK
++      # ASIO (v0.89; pinned at checkpoint 8): Steinberg's ASIO SDK 2.3.4 (15 Oct 2025), fetched from Steinberg's own download
++      # server over HTTPS at build time under their ASIO licence agreement (it isn't kept in this repository). One archive,
++      # checked against a recorded SHA-256; its version and hash go in the log and the job summary. A build this workflow
++      # makes for distribution (main, integration/**, release/**, tags) FAILS if ASIO cannot be built in: never an ASIO-less
++      # Windows package. A pull request may build without it (a warning). A newer SDK is adopted only by a deliberate change,
++      # together with a JUCE that supports it (no JUCE upgrade for this alone).
++      - name: Get the ASIO SDK (pinned)
++        env:
++          ASIO_URL: https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip
++          ASIO_VERSION: "2.3.4 (2025-10-15)"
++          # Recorded from the first authorised build's log after this change is approved (it cannot be fetched from the
++          # development session). Empty: the hash is printed and the build carries on (first use). Set: a mismatch fails.
++          ASIO_SHA256: ""
++          ASIO_REQUIRED: ${{ github.event_name != 'pull_request' }}
+         run: |
++          set -euo pipefail
++          fail() { if [ "$ASIO_REQUIRED" = "true" ]; then echo "::error::$1"; exit 1; else echo "::warning::$1 - this build has no ASIO"; exit 0; fi; }
+           mkdir -p asio-dl && cd asio-dl
+-          # (10 Dec 2026) Steinberg's newest SDK declares its interface with ASIOInt32 pointers, which JUCE 8.0.4's ASIO code
+-          # (long *) does not compile with. Each SDK is unpacked and its iasiodrv.h looked at; one like that is skipped,
+-          # so the newest SDK JUCE accepts is used
+-          for u in https://www.steinberg.net/asiosdk \
+-                   https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip \
+-                   https://download.steinberg.net/sdk_downloads/asiosdk_2.3.3_2019-06-14.zip; do
+-            rm -rf try asiosdk.zip
+-            curl -fsSL --retry 3 -o asiosdk.zip "$u" && unzip -tq asiosdk.zip > /dev/null 2>&1 || continue
+-            mkdir try && unzip -q asiosdk.zip -d try
+-            h=$(find try -name iasiodrv.h | head -1)
+-            [ -n "$h" ] || { echo "::warning::ASIO SDK from $u has no iasiodrv.h - skipped"; continue; }
+-            if grep -q 'ASIOInt32' "$h"; then echo "::warning::ASIO SDK from $u skipped: its interface (ASIOInt32) does not compile with JUCE 8.0.4"; grep -m1 -n 'getChannels' "$h" || true; continue; fi
+-            echo "ASIO SDK from $u"
+-            sdk=$(cd "$(dirname "$h")/.." && pwd -W)
+-            echo "PRV_ASIO_SDK=$sdk" >> "$GITHUB_ENV"
+-            echo "ASIO SDK at $sdk"
+-            grep -m1 -n 'getChannels' "$h" || true
+-            break
+-          done
+-          [ -n "$(grep PRV_ASIO_SDK "$GITHUB_ENV" || true)" ] || echo "::warning::No ASIO SDK - this build has no ASIO"
++          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' --tlsv1.2 -o asiosdk.zip "$ASIO_URL" \
++            || fail "ASIO SDK $ASIO_VERSION could not be downloaded from $ASIO_URL"
++          got=$(sha256sum asiosdk.zip | cut -d' ' -f1)
++          echo "ASIO SDK $ASIO_VERSION from $ASIO_URL, SHA-256 $got"
++          if [ -n "$ASIO_SHA256" ] && [ "$got" != "$ASIO_SHA256" ]; then fail "ASIO SDK archive SHA-256 $got is not the recorded $ASIO_SHA256"; fi
++          [ -n "$ASIO_SHA256" ] || echo "::warning::ASIO SDK hash not yet recorded: put $got in build.yml (ASIO_SHA256) once reviewed"
++          unzip -tq asiosdk.zip > /dev/null || fail "the ASIO SDK archive is damaged"
++          mkdir sdk && unzip -q asiosdk.zip -d sdk
++          h=$(find sdk -name iasiodrv.h | head -1)
++          [ -n "$h" ] || fail "ASIO SDK $ASIO_VERSION has no iasiodrv.h"
++          if grep -q 'ASIOInt32' "$h"; then fail "ASIO SDK $ASIO_VERSION declares ASIOInt32, which JUCE 8.0.4 does not compile"; fi
++          echo "PRV_ASIO_SDK=$(cd "$(dirname "$h")/.." && pwd -W)" >> "$GITHUB_ENV"
++          { echo "### ASIO"; echo "SDK $ASIO_VERSION, SHA-256 \`$got\`${ASIO_SHA256:+ (matches the recorded value)}"; } >> "$GITHUB_STEP_SUMMARY"
++          # (information only, never used for the build) where Steinberg's "latest" link points today
++          curl -fsSIL --max-time 20 https://www.steinberg.net/asiosdk 2>/dev/null | grep -i '^location:' | tail -1 || true
+ 
+       - name: Configure
+         # the C++ runtime built in (MultiThreaded): no Visual C++ redistributable needed on the PC
+         run: |
+           set -o pipefail
+           cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ${PRV_ASIO_SDK:+-DPRV_ASIO_SDK="$PRV_ASIO_SDK"} 2>&1 | tee configure.log
++          # (checkpoint 8, pinned ASIO) an SDK was found but CMake did not build ASIO in: a distribution build stops here
++          if [ -n "${PRV_ASIO_SDK:-}" ] && ! grep -q "ASIO: on" configure.log; then echo "::error::the ASIO SDK is there but ASIO is not built in"; exit 1; fi
+ 
+       - name: Build
+         run: |

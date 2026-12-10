@@ -1,0 +1,30 @@
+Slice onset study: detectSlices alone against detectSlices + refineSliceOnsets (DSP-Lab round 15; not used by the app).
+Seven synthetic two-bar breaks at 170 BPM, 44.1 kHz; every true onset known. Errors in ms (+ = the point is inside the hit).
+
+Sensitivity 0.5 (the BREAK page's and slice tools' default)
+                          | detectSlices alone                     | detectSlices + refineSliceOnsets       |             
+  break        hits found | in lost(pk) median latest >5e earliest | in lost(pk) median latest >5e earliest | moved   most
+  amen-style     22    12 |  0  0( 0)  -3.38  +0.00  3   -9.02     |  0  0( 0)  -6.67  +0.00  8  -15.80     |     8   6.78
+  ghosts         28    18 |  2  2( 0)  -4.04  +4.72  6  -17.76     |  0  0( 0)  -4.40  +0.00  6  -16.42     |    25  11.00
+  close          22     8 |  0  0( 0)  -3.76  +0.00  1  -23.65     |  0  0( 0)  -3.81  +0.00  1   -5.06     |    18   8.96
+  quiet          38    18 |  2  0( 0)  -3.42  +2.22  4  -17.76     |  2  2( 2)  -3.47 +18.14  5  -16.42     |    19   8.96
+  layered        18     6 |  0  0( 0)  -2.47  +0.00  1   -5.56     |  0  0( 0)  -3.04  +0.00  3   -6.17     |     3   3.08
+  high-energy    22     5 |  0  0( 0)  -2.47  +0.00  1   -6.85     |  0  0( 0)  -2.47  +0.00  1   -6.85     |     0   0.00
+  vintage        22     9 |  5  0( 0)  +0.63  +1.59  1   -5.28     |  2  0( 0)  -3.79  +1.52  1  -13.20     |    15   8.28
+
+Sensitivity 0.8 (high, as for ghost notes)
+                          | detectSlices alone                     | detectSlices + refineSliceOnsets       |             
+  break        hits found | in lost(pk) median latest >5e earliest | in lost(pk) median latest >5e earliest | moved   most
+  amen-style     22    10 |  4  4( 3)  +0.00 +16.19  0   -4.35     |  3  3( 3)  -2.79 +19.05  3  -15.24     |     6  19.00
+  ghosts         28    14 |  2  2( 0)  -3.72  +3.76  2  -20.27     |  0  0( 0)  -3.81  +0.00  2   -7.91     |    25  11.68
+  close          22     7 |  2  2( 0)  -3.11  +3.76  0   -4.97     |  1  1( 0)  -4.42  +3.74  2   -7.91     |    18  11.68
+  quiet          38    17 |  4  3( 1)  -1.59  +4.13  1  -20.27     |  3  3( 3)  -3.45 +21.20  4   -7.91     |    21  11.70
+  layered        18    10 |  0  0( 0)  -2.47  +0.00  1   -5.56     |  0  0( 0)  -3.04  +0.00  3   -6.17     |     3   3.08
+  high-energy    22    11 |  1  1( 0)  -4.01  +2.20  4   -8.91     |  1  1( 0)  -4.01  +2.20  4   -8.91     |     0   0.00
+  vintage        22    15 | 11  6( 4)  +2.54 +16.21  1  -22.74     | 11  2( 1)  +3.17 +10.00  0   -4.40     |    22  11.27
+
+Columns: hits = true onsets; found = hits matched one-to-one by a point within 25 ms (refine never adds or removes
+a point); in = points more than 0.5 ms after their onset (inside the hit); lost = hits losing more than 10% of their first
+10 ms of energy, (pk) = of those, the kept part peaks 3 dB or more lower; median, latest, earliest = point minus onset (ms);
+>5e = points more than 5 ms early (the hit then sounds that late on the grid, after the previous hit's tail);
+moved = points refine moved; most = its furthest move (ms, always earlier).

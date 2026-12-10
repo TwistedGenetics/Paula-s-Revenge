@@ -172,3 +172,68 @@ stage; the file format does not change for this work.
 
 **Order with other work.** NEW-026's diagnostics stay in the builds until the stage 4 song-replacement criteria are met
 natively; PF-007 and PF-023 do not depend on this work and are not held by it.
+
+## 7. Checkpoint 8: stage 0 measured, stage 1 first pass, the stages against the review's ten points (checkpoint 7 review s7)
+
+Isolated prototyping and source auditing only (review s7). No production code changed for it, and no stage beyond 0 and 1
+has started. NEW-026 stays open.
+
+### 7.1 Stage 0: scheme D measured (`Tests/prototypes/VersionPrototype.cpp`, stand-alone)
+
+Evidence: `evidence/beta3_1_cp8_2026-12-10/version_prototype_{linux,asan,tsan}.txt`. The design of section 2 as a model: immutable versions; copy on write per block; sample data shared until replaced;
+reference counts that only the message thread touches; publication by one exchange into a one-entry slot; a fixed
+64-entry hand-back ring; undo / redo steps that hold the parts they restore; song replacement built on the message thread.
+The load: random transactions, of which 15 % are three-block pastes, with bursts of 3 000 back to back and song
+replacements; one busy thread per processor; an audio thread paced at 128 samples / 44.1 kHz.
+
+| Check (s6 stage 0) | Linux, 2 CPUs, 8 s | AddressSanitizer, 6 s | ThreadSanitizer, 6 s |
+|---|---|---|---|
+| Versions published / adopted (the rest replaced in the slot, coalesced) | 46 118 / 2 276 | 38 805 / 1 672 | 35 014 / 1 449 |
+| Longest audio adoption (exchange + push); waits | 14.0 µs (0.5 µs in an earlier run: the figure includes the thread being pre-empted inside the timed window); none (no lock, no retry loop) | 76.6 µs (instrumented) | 32.9 µs (instrumented); no data race reported |
+| Partially applied transactions heard (three-block pastes: 9 655 / 6 458 / 6 332) | 0 | 0 | 0 |
+| Reads after free | 0 | 0 (no ASan report) | — |
+| Audio-thread allocations / destructions | 0 / 0 | 0 / 0 | 0 / 0 |
+| Ring full on the audio's push | 0 | 0 | 0 |
+| The audio's final song equals the message thread's after undo, redo and 165 replacements | yes | yes | yes |
+| Objects alive after shutdown (audio stopped first) | 0 | 0 | 0 |
+| Edit heard within one block | worst 1.33 blocks: 30 of 2 276 adoptions later than one block, all from the audio thread itself being pre-empted (no real-time priority here, every processor busy) | worst 1.35 | worst 1.39 |
+
+Not done: the native runs (macOS ARM64, Windows x64) that s6 asks for. The prototype is not in ctest and nothing builds it
+on CI; running it natively needs a build whose scope is approved (proposed for Test Build 3's profile run, s17 of the
+checkpoint 8 report).
+
+### 7.2 Stage 1: audit, first pass (read at checkpoint 8)
+
+- **Audio-thread writes to song data: none found.** `Player` holds `const Song*`. `processChunk` reads `cvSources`,
+  `instruments` and `cvDelayMs` and calls `songPositionAt` (reads). Recording goes to the recorder's own buffers and
+  reaches the song on the message thread. REC AUTO is the editor's timer (`PaulaEditor::recordAutomation`). MIDI input
+  reaches the pattern through `midiFifo`.
+- **One write through the player's read-only view, on the message thread:** `Player::previewTable` (Player.cpp, the two
+  `const_cast<Instrument&>` lines) switches the instrument's `table.on` on and back around `triggerNote`, called under the
+  lock from `TablePage.cpp:159`. Under versions it would write into a published, immutable version. It must become a
+  per-voice flag before stage 2.
+- **`withLock` call sites: 297 in 30 files** (299 occurrences, less the declaration and one comment). Checkpoint 7 counted
+  294 in 28. Per file: PatternEditor 46, PluginEditor 37, Panels 29, BreakPage 18, MixerPage 17, EnginePage 14,
+  PluginProcessor 14, SampleEditor 13, SynthPage 11, MidiOutPage 11, AutomationPanel 11, ParamsPage 8, LivePage 8,
+  CvPage 8, ChordsPage 8, EqGraph 7, PhraseView 6, SamplePage 5, History 5, SampleBrowser 4, SeqEditor 3, ModPage 3,
+  UtilityStrip.h 2, TablePage 2, AkaiPanel 2, and one each in RadioPage, NotesPanel, LanePads, InstrumentFx.h and
+  ArrangePage. The per-category count (pattern, instrument, sample, mixer, automation, structure, replacement) still needs
+  each site read: it is the rest of stage 1.
+
+### 7.3 Stages 0–5 against the review's ten points
+
+| Point (review s7) | Where the design meets it | Stage that proves it | Open |
+|---|---|---|---|
+| Immutable published song states | s2.1: every part of a version immutable once published; audio-private state stays in `Player` | 0 (prototype), 2–3 | `previewTable`'s write (7.2) |
+| Atomic publication | One exchange into a one-entry slot; a displaced version is retired by the message thread | 0, 5 (10 000 versions in 1 s) | — |
+| Safe object ownership | Only the message thread changes counts or destroys; the audio holds `const` raw pointers | 0 (0 audio destructions), 2 (debug destructor count) | — |
+| Bounded memory usage | Versions alive: current + slot + ring (≤ 66); parts shared; undo steps hold parts, not copies | 0 (at most 3 versions alive), 2 (RSS delta on the 2 GB project) | an undo history limit for large samples (s5 question 3) |
+| Deterministic editing transactions | One user action = one version; heard whole or not at all | 0 (0 torn of 9 650 pastes), 4 (10 000 randomized edits a category) | — |
+| Undo and redo | History steps hold the parts they restore; undo publishes them again | 0 (final song equal), 4 (undo + redo bit-identical) | — |
+| Safe project replacement | Built outside any lock; old song and history freed on the message thread | 0 (165 replacements), 3 (every 100 ms for 10 minutes, ASan), 4 (no wait over 1 ms natively) | NEW-026's cause still to be shown |
+| Deferred reclamation | Hand-back at adoption; the message thread drains and frees | 0, 3 (ASan, TSan) | — |
+| No audio-thread destruction | As ownership; counted per thread | 0 (0), every stage's soak | — |
+| No unbounded retries | The audio's part is one exchange and one push into a ring that always has room; only the message thread may wait | 0 (ring never full), 5 (saturation) | — |
+
+Recommendation for review: the design meets the ten points in the model; the next decisions are the reviewer's and the
+owner's (s5's questions, and whether stage 2 may start). Nothing here is a reason to begin the production migration.
