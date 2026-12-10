@@ -48,3 +48,9 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Before triggering a native build, check for queued or running jobs (`gh run list`).
 - GUI changes come with actual before-and-after screenshots: `tools/gui_audit` locally, plus the native GUI step's images.
 - Keep the previous owner-testing build available as a fallback whenever a new one is made.
+- Registers are generated: edit `paula_beta_feedback.json` or `register_data.py` and regenerate. Never hand-edit
+  `PAULA_BETA_FEEDBACK_REGISTER.md`, `issues.json` or `ISSUE_REGISTER.md`.
+- Native builds are consolidated: get the build's scope approved first; never a build for a single correction.
+- Never claim a build artifact or download was opened or verified unless it actually was.
+- Anti-click work never touches the incoming note (attack, timing, pitch, level), and no limiting or gain reduction hides
+  overlap peaks.
