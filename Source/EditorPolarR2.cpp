@@ -7,8 +7,9 @@
 //     L / R meters stacked. SAVE MOD, RENDER WAV, EXPORT SAMPLES and A- / A+ are in the menu.
 //   - transport: the play keys, BPM / SPD / OCT / STEP without - / + (drag, wheel, double-click to type), MIXER, the track
 //     banks as keys (no row of their own), TRK.
-//   - one bottom row: AUDIO (the playback model, a dropdown), STEPPED, 8-BIT, 8CH GRIT, LED, FOLLOW, BIG VIEW, PANELS, the
-//     skin, SPECTRUM, FX2, AUTOMATION, REC AUTO, MORE - straight-sided keys. SEP is in the menu (AUDIO & MIDI).
+//   - one bottom row: AUDIO (a dropdown: the playback model and, since PG-020, STEPPED, 8-BIT, 8CH GRIT and LED), FOLLOW,
+//     BIG VIEW, PANELS, the skin, SPECTRUM, FX2, AUTOMATION, REC AUTO, RADIO (PG-016), MORE - straight-sided keys. SEP is in
+//     the menu (AUDIO & MIDI).
 //   - the status read-out: in the title row, right of the song (two lines). REPORTED DEVIATION: the reference has no status
 //     region; the specification says to keep it "through existing status region or accessible context".
 // The height the two removed rows and the bank row took goes to the pattern.
@@ -74,14 +75,45 @@ void PaulaEditor::MasterDial::mouseDoubleClick (const juce::MouseEvent&)
 }
 
 // ------------------------------------------------------------------------------------------------ the AUDIO dropdown
+// (PG-020) two groups: the playback models (one at a time) and the playback options STEPPED, 8-BIT, 8CH GRIT and LED (each
+// its own switch), which were keys of the bottom row. Every entry presses the window's own key, so the callbacks, the undo
+// history, the saved settings and each model's restrictions are the ones they always were: the ticks and the greyed entries
+// are the keys' own state (refreshAll() sets it from the player and the song), read each time the list opens. OctaMED
+// Standard / HQ (PF-023), once approved, are two more entries in the models' table; nothing else here changes.
+namespace { constexpr int kAudioModelId = 1, kAudioModels = 6, kAudioOptionId = 101, kAudioOptions = 4; }
+
+PaulaEditor::PixButton* PaulaEditor::audioMenuKey (int id)
+{
+    PixButton* models[kAudioModels]   = { &a500Btn, &a1200Btn, &a4000Btn, &s950Btn, &s1000Btn, &cleanBtn };
+    PixButton* options[kAudioOptions] = { &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn };
+    if (id >= kAudioModelId && id < kAudioModelId + kAudioModels) return models[id - kAudioModelId];
+    if (id >= kAudioOptionId && id < kAudioOptionId + kAudioOptions) return options[id - kAudioOptionId];
+    return nullptr;
+}
+
 juce::PopupMenu PaulaEditor::buildAudioModelMenu()
 {
-    // the six playback models (ticked: the one in use); choosing one presses that model's own key
     juce::PopupMenu m;
     m.addSectionHeader ("PLAYBACK MODEL");
-    PixButton* keys[] = { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn };
-    for (int i = 0; i < 6; ++i) m.addItem (i + 1, keys[i]->getButtonText(), true, keys[i]->getToggleState());
+    for (int id = kAudioModelId; id < kAudioModelId + kAudioModels; ++id)
+        if (auto* k = audioMenuKey (id)) m.addItem (id, k->getButtonText(), true, k->getToggleState());
+    m.addSectionHeader ("PLAYBACK OPTIONS");
+    for (int id = kAudioOptionId; id < kAudioOptionId + kAudioOptions; ++id)
+        if (auto* k = audioMenuKey (id)) m.addItem (id, k->getButtonText(), k->isEnabled(), k->getToggleState());
     return m;
+}
+
+void PaulaEditor::audioMenuChosen (int id)
+{
+    if (auto* k = audioMenuKey (id)) if (k->isEnabled()) k->triggerClick();
+}
+
+void PaulaEditor::updateAudioKeyText()
+{
+    PixButton* keys[] = { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn };
+    juce::String now = "A500";
+    for (auto* k : keys) if (k->getToggleState()) now = k->getButtonText();
+    if (audioBtn.getButtonText() != "AUDIO   " + now) audioBtn.setButtonText ("AUDIO   " + now);
 }
 
 void PaulaEditor::showAudioModelMenu (juce::Component* drawInside)
@@ -92,9 +124,7 @@ void PaulaEditor::showAudioModelMenu (juce::Component* drawInside)
     if (drawInside != nullptr) opts = opts.withParentComponent (drawInside);
     m.showMenuAsync (opts, [safe] (int r)
     {
-        if (safe == nullptr || r <= 0) return;
-        PixButton* ks[] = { &safe->a500Btn, &safe->a1200Btn, &safe->a4000Btn, &safe->cleanBtn, &safe->s950Btn, &safe->s1000Btn };
-        ks[r - 1]->triggerClick();
+        if (safe != nullptr && r > 0) safe->audioMenuChosen (r);
     });
 }
 
@@ -375,19 +405,15 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         bankBar.setVisible (banksWanted);
         if (banksWanted) bankBar.setBounds (row.removeFromRight (std::min (row.getWidth(), K (banksW))).toNearestInt());
     }
-    // ---- the bottom row: AUDIO, the model's options, the view keys, MORE
+    // ---- the bottom row: AUDIO (models and options), the view keys, RADIO, MORE
     {
         auto row = bottomRow;
-        for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn }) b->setVisible (false);   // (in AUDIO's list)
+        for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn })
+            b->setVisible (false);   // (in AUDIO's list; the options since PG-020)
         for (auto* sl : { &sepSlider, &volSlider }) sl->setVisible (false);
-        {
-            PixButton* keys[] = { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn };
-            juce::String now = "A500";
-            for (auto* kx : keys) if (kx->getToggleState()) now = kx->getButtonText();
-            audioBtn.setButtonText ("AUDIO   " + now);
-        }
+        updateAudioKeyText();
         audioBtn.setVisible (true);
-        std::vector<Item> items = { { &audioBtn, 178, 100 }, { &steppedBtn, 104, 96 }, { &eightBitBtn, 74, 96 }, { &crunchBtn, 100, 96 }, { &ledBtn, 58, 96 },
+        std::vector<Item> items = { { &audioBtn, 178, 100 },
                                     { &followBtn, 92, 95 }, { &viewBtn, 98, 80 }, { &panelsBtn, 90, 70 }, { &skinBtn, 84, 90 }, { &specBtn, 108, 85 }, { &fx2Btn, 56, 60 },
                                     { &autoBtn, 130, 75 }, { &recAutoBtn, 102, 50 },
                                     { &radioBtn, 80, 100 } };   // (PG-016) RADIO: a permanent key again, never put into MORE

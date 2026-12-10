@@ -184,6 +184,11 @@ int main (int argc, char** argv)
                 juce::Image both (juce::Image::RGB, std::max (list.getWidth(), keyImg.getWidth()), list.getHeight() + keyImg.getHeight() + 12, true);
                 { juce::Graphics g2 (both); g2.fillAll (juce::Colour (0xffe8e8e8)); g2.drawImageAt (keyImg, 0, 0); g2.drawImageAt (list, 0, keyImg.getHeight() + 12); }
                 auto f2 = outDir.getChildFile ("p09_audio_dropdown.png"); f2.deleteFile(); juce::FileOutputStream os2 (f2); juce::PNGImageFormat().writeImageToStream (both, os2);
+                // (PG-020) the same list under S950: the options that model fixes, greyed (STEPPED on, 8-BIT / 8CH GRIT / LED off)
+                ed->audioMenuChosen (4); pump (60); ed->refreshAll(); pump (20);
+                const auto akai = render (ed->buildAudioModelMenu(), "AUDIO_S950");
+                auto f3 = outDir.getChildFile ("p14_audio_dropdown_s950.png"); f3.deleteFile(); juce::FileOutputStream os3 (f3); juce::PNGImageFormat().writeImageToStream (akai, os3);
+                ed->audioMenuChosen (1); pump (60); ed->refreshAll(); pump (20);
             }
             ed->setMasterPercent (140); pump (50); shot (*ed, "p10_master_140.png");
             ed->setMasterPercent (100);

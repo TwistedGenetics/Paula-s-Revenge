@@ -186,15 +186,29 @@ void PaulaEditor::layoutModernChrome (juce::Rectangle<int>& main)
             b->setBounds (row.removeFromLeft (S (w) * k).toNearestInt()); row.removeFromLeft (S (10) * k);
         }
     }
-    // ---- output row: machines and options, then L / R
+    // ---- output row: machines and options, then L / R. (PG-020) MUTATOR: the machines and options are AUDIO's list, as
+    // under POLAR; the keys row of POLAR's checkpoint 3 layout (tools only: before / after measurements) is kept as it was
     {
         auto row = outRow;
-        const std::pair<PixButton*, float> keys[] = { { &a500Btn, 82 }, { &a1200Btn, 98 }, { &a4000Btn, 98 }, { &cleanBtn, 98 }, { &s950Btn, 80 }, { &s1000Btn, 92 },
-                                                      { nullptr, 14 }, { &steppedBtn, 122 }, { &eightBitBtn, 92 }, { &crunchBtn, 118 }, { &ledBtn, 70 } };
-        for (auto& [b, w] : keys)
+        PixButton* const audioKeys[] = { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn };
+        if (! t.polar())
         {
-            if (b != nullptr) b->setBounds (row.removeFromLeft (S (w)).toNearestInt()); else row.removeFromLeft (S (w));
-            row.removeFromLeft (S (6));
+            for (auto* b : audioKeys) b->setVisible (false);
+            updateAudioKeyText();
+            audioBtn.setVisible (true);
+            audioBtn.setBounds (row.removeFromLeft (S (210)).toNearestInt());
+        }
+        else
+        {
+            audioBtn.setVisible (false);
+            for (auto* b : audioKeys) b->setVisible (true);
+            const std::pair<PixButton*, float> keys[] = { { &a500Btn, 82 }, { &a1200Btn, 98 }, { &a4000Btn, 98 }, { &cleanBtn, 98 }, { &s950Btn, 80 }, { &s1000Btn, 92 },
+                                                          { nullptr, 14 }, { &steppedBtn, 122 }, { &eightBitBtn, 92 }, { &crunchBtn, 118 }, { &ledBtn, 70 } };
+            for (auto& [b, w] : keys)
+            {
+                if (b != nullptr) b->setBounds (row.removeFromLeft (S (w)).toNearestInt()); else row.removeFromLeft (S (w));
+                row.removeFromLeft (S (6));
+            }
         }
         row.removeFromLeft (S (16));
         outMeter.setBounds (row.toNearestInt());
@@ -435,14 +449,7 @@ void PaulaEditor::tickModern()
         if (resize) resized();
         repaint (mr.title.toNearestInt());
     }
-    if (polarR2)
-    {
-        // AUDIO shows the model in use
-        PixButton* keys[] = { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn };
-        juce::String now = "A500";
-        for (auto* k : keys) if (k->getToggleState()) now = k->getButtonText();
-        if (audioBtn.getButtonText() != "AUDIO   " + now) audioBtn.setButtonText ("AUDIO   " + now);
-    }
+    if (audioBtn.isVisible()) updateAudioKeyText();   // (POLAR revision 2; MUTATOR since PG-020)
     // TRK follows the cursor; its range the song's tracks
     trkBox.setRange (1, proc.song.numTracks);
     trkBox.setValue (proc.editorState.track + 1);

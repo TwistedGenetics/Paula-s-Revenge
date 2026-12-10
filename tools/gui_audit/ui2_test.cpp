@@ -102,8 +102,11 @@ struct Ui2Test
             if (over) ++inMenu;
             // (POLAR Design A revision 2) the six model keys are AUDIO's list; SAVE MOD, RENDER WAV, EXPORT SAMPLES, A- and A+ are
             // in the grouped menu: the key itself is not shown, its command is still reached - checked against the real menu below
-            const bool moved = ed.isPolarR2() && (b == &ed.a500Btn || b == &ed.a1200Btn || b == &ed.a4000Btn || b == &ed.cleanBtn || b == &ed.s950Btn || b == &ed.s1000Btn
-                                                  || b == &ed.zoomOut || b == &ed.zoomIn || b == &ed.saveModBtn || b == &ed.renderWavBtn || b == &ed.exportSamplesBtn);
+            // (PG-020) under MUTATOR and POLAR the six models and the four options are AUDIO's list: each of its entries presses one
+            bool inAudio = false;
+            for (int id : { 1, 2, 3, 4, 5, 6, 101, 102, 103, 104 }) inAudio = inAudio || ed.audioMenuKey (id) == b;
+            const bool moved = (ed.audioBtn.isVisible() && inAudio)
+                            || (ed.isPolarR2() && (b == &ed.zoomOut || b == &ed.zoomIn || b == &ed.saveModBtn || b == &ed.renderWavBtn || b == &ed.exportSamplesBtn));
             if (moved) ++inList;
             if (! prv::ui::modern::appliesTo (*b) || ! (b->onClick || b->getClickingTogglesState()) || ! (b->isVisible() || over || moved)) { ++bad; line ("        " + b->getButtonText()); }
         }
@@ -1617,7 +1620,8 @@ struct Ui2Test
             }
             // ---- AUDIO: the six models, each through its own key
             {
-                check (ed.audioBtn.isVisible() && ! ed.a500Btn.isVisible() && ! ed.s1000Btn.isVisible(), "AUDIO is shown; the six model keys are not");
+                check (ed.audioBtn.isVisible() && ! ed.a500Btn.isVisible() && ! ed.s1000Btn.isVisible() && ! ed.steppedBtn.isVisible() && ! ed.ledBtn.isVisible(),
+                       "AUDIO is shown; the six model keys and (PG-020) the four option keys are not");
                 bool all = true; juce::String names;
                 const std::pair<prv::ui::PixButton*, prv::PaulaOptions::Model> ms[] = { { &ed.a1200Btn, prv::PaulaOptions::Model::A1200 }, { &ed.a4000Btn, prv::PaulaOptions::Model::A4000 }, { &ed.cleanBtn, prv::PaulaOptions::Model::Clean },
                                                                                        { &ed.s950Btn, prv::PaulaOptions::Model::S950 }, { &ed.s1000Btn, prv::PaulaOptions::Model::S1000 }, { &ed.a500Btn, prv::PaulaOptions::Model::A500 } };
@@ -1634,9 +1638,9 @@ struct Ui2Test
             }
             // ---- the bottom row
             {
-                std::vector<juce::Component*> row { &ed.audioBtn, &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn };
+                std::vector<juce::Component*> row { &ed.audioBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn };
                 bool same = true; for (auto* c : row) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - row[0]->getBounds().getCentreY()) <= 2;
-                check (same && noOverlap (row, ed.getWidth()) && row[0]->getBottom() <= ed.getHeight(), "the fourteen approved keys and RADIO (PG-016) are in one bottom row at 1440 x 940, none overlapping");
+                check (same && noOverlap (row, ed.getWidth()) && row[0]->getBottom() <= ed.getHeight(), "AUDIO, the view keys, RADIO (PG-016) and MORE are in one bottom row at 1440 x 940, none overlapping (PG-020: the four options in AUDIO)");
                 bool inMore = true; for (auto* b : { &ed.grooveBtn, &ed.liveBtn }) inMore = inMore && ! b->isVisible() && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) != ed.viewOverflow.end();
                 check (inMore && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), &ed.radioBtn) == ed.viewOverflow.end(), "GROOVE and LIVE are in MORE (not removed); RADIO is not (PG-016)");
                 {
@@ -1719,13 +1723,13 @@ struct Ui2Test
             const float minBank = ed.bankBar.bankRect (0).getWidth() / prv::ui::modern::live().scale;
             check (same && noOverlap (tr, ed.getWidth()) && ed.bankBar.banks() == 4 && minBank >= 44.0f,
                    juce::String (ed.getWidth()) + " x " + juce::String (ed.getHeight()) + " (asked for " + juce::String (w) + " x " + juce::String (h) + "), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is " + juce::String (minBank, 0) + " wide at the layout's scale)");
-            std::vector<juce::Component*> bottom; for (auto* b : { &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn }) if (b->isVisible()) bottom.push_back (b);
+            std::vector<juce::Component*> bottom; for (auto* b : { &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn }) if (b->isVisible()) bottom.push_back (b);
             bottom.push_back (&ed.audioBtn); bottom.push_back (&ed.radioBtn); bottom.push_back (&ed.viewMoreBtn);   // (PG-016: RADIO is always in the row)
             bool sameB = true; for (auto* c : bottom) sameB = sameB && c->isVisible() && std::abs (c->getBounds().getCentreY() - ed.audioBtn.getBounds().getCentreY()) <= 2;
             if (! (sameB && noOverlap (bottom, ed.getWidth()))) for (auto* c : bottom) line ("        " + c->getBounds().toString());
             const bool radioOut = std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), &ed.radioBtn) == ed.viewOverflow.end();
-            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && radioOut && (int) bottom.size() + (int) ed.viewOverflow.size() - 2 == 15,
-                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the fifteen keys shown (RADIO among them), the rest in MORE");
+            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && radioOut && (int) bottom.size() + (int) ed.viewOverflow.size() - 2 == 11,
+                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the eleven keys shown (RADIO among them), the rest in MORE");
         }
         // ---- the other skins are as they were
         for (int skin : { 21, 0 })
@@ -1733,12 +1737,134 @@ struct Ui2Test
             Rig r (skin);
             auto& ed = *r.ed;
             r.proc->withLock ([&] { r.proc->song.numTracks = 16; }); r.proc->editorState.track = 9; ed.refreshAll(); ed.resized(); pump (5);
-            check (! ed.isPolarR2() && ed.tempoBox.steppersShown() && ed.a500Btn.isVisible() && ! ed.masterDial.isVisible() && ! ed.audioBtn.isVisible() && ed.bankBar.isVisible() && ed.bankBar.getY() > ed.mixerBtn.getBottom(),
-                   juce::String (skin == 21 ? "MUTATOR" : "WORKBENCH") + " is not changed: - / + keys, model keys, the banks bar in its own row");
+            // (PG-020) MUTATOR: the models and options are AUDIO's list there too; the retro skins keep the keys
+            const bool audioOk = skin == 21 ? (ed.audioBtn.isVisible() && ! ed.a500Btn.isVisible()) : (ed.a500Btn.isVisible() && ! ed.audioBtn.isVisible());
+            check (! ed.isPolarR2() && ed.tempoBox.steppersShown() && audioOk && ! ed.masterDial.isVisible() && ed.bankBar.isVisible() && ed.bankBar.getY() > ed.mixerBtn.getBottom(),
+                   juce::String (skin == 21 ? "MUTATOR" : "WORKBENCH") + " is not changed by revision 2: - / + keys, " + (skin == 21 ? "AUDIO (PG-020)" : "model keys") + ", the banks bar in its own row");
             ed.setSkin (22); ed.resized(); pump (5);
             const bool on = ed.isPolarR2() && ! ed.tempoBox.steppersShown();
             ed.setSkin (skin); ed.resized(); pump (5);
-            check (on && ! ed.isPolarR2() && ed.tempoBox.steppersShown() && ed.a500Btn.isVisible() && ed.zoomIn.isVisible() && ! ed.masterDial.isVisible(), "... and comes back whole after a visit to POLAR");
+            const bool audioBack = skin == 21 ? (ed.audioBtn.isVisible() && ! ed.a500Btn.isVisible()) : (ed.a500Btn.isVisible() && ! ed.audioBtn.isVisible());
+            check (on && ! ed.isPolarR2() && ed.tempoBox.steppersShown() && audioBack && ed.zoomIn.isVisible() && ! ed.masterDial.isVisible(), "... and comes back whole after a visit to POLAR");
+        }
+    }
+
+    // ---- Beta 3.1: PG-020, STEPPED / 8-BIT / 8CH GRIT / LED in AUDIO's list under MUTATOR and POLAR (the retro skins keep their keys)
+    static void audioDropdown()
+    {
+        line ("T. THE AUDIO DROPDOWN (PG-020): the playback models and the playback options in one list, no keys of their own");
+        using M = prv::PaulaOptions::Model;
+        for (int skin : { 22, 21 })
+        {
+            const juce::String sk = skin == 22 ? "POLAR: " : "MUTATOR: ";
+            Rig r (skin);
+            auto& ed = *r.ed; auto& o = r.proc->player.options; auto& song = r.proc->song;
+            struct Entry { int id; juce::String text; bool on, enabled; };
+            juce::StringArray heads;
+            auto entries = [&]
+            {
+                std::vector<Entry> es; heads.clear();
+                const auto menu = ed.buildAudioModelMenu();
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                {
+                    const auto& i = it.getItem();
+                    if (i.isSectionHeader) heads.add (i.text); else if (! i.isSeparator) es.push_back ({ i.itemID, i.text, i.isTicked, i.isEnabled });
+                }
+                return es;
+            };
+            auto entry = [&] (const juce::String& text) { for (auto& e : entries()) if (e.text == text) return e; return Entry { 0, {}, false, false }; };
+            auto choose = [&] (const juce::String& text) { ed.audioMenuChosen (entry (text).id); pump (10); ed.tickModern(); };
+            // ---- the toolbar
+            bool hidden = true, notInMore = true;
+            for (auto* b : { &ed.a500Btn, &ed.a1200Btn, &ed.a4000Btn, &ed.cleanBtn, &ed.s950Btn, &ed.s1000Btn, &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn })
+            {
+                hidden = hidden && ! b->isVisible();
+                notInMore = notInMore && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) == ed.viewOverflow.end()
+                                      && std::find (ed.fileOverflow.begin(), ed.fileOverflow.end(), b) == ed.fileOverflow.end();
+            }
+            check (ed.audioBtn.isVisible() && hidden && notInMore, sk + "AUDIO is shown; STEPPED, 8-BIT, 8CH GRIT, LED and the six model keys are not (and are not in MORE)");
+            // ---- the list: two groups, in the approved order
+            juce::StringArray names; for (auto& e : entries()) names.add (e.text);
+            check (heads == juce::StringArray { "PLAYBACK MODEL", "PLAYBACK OPTIONS" }
+                   && names == juce::StringArray { "A500", "A1200", "A4000", "S950", "S1000", "CLEAN", "STEPPED", "8-BIT", "8CH GRIT", "LED" },
+                   sk + "AUDIO's list: PLAYBACK MODEL (A500, A1200, A4000, S950, S1000, CLEAN), PLAYBACK OPTIONS (STEPPED, 8-BIT, 8CH GRIT, LED) (" + names.joinIntoString (", ") + ")");
+            // ---- the models: one at a time, through the list
+            {
+                bool all = true; juce::String seen;
+                const std::pair<const char*, M> ms[] = { { "A1200", M::A1200 }, { "A4000", M::A4000 }, { "S950", M::S950 }, { "S1000", M::S1000 }, { "CLEAN", M::Clean }, { "A500", M::A500 } };
+                for (auto& [n, m] : ms)
+                {
+                    choose (n);
+                    int ticked = 0; for (auto& e : entries()) if (e.id < 100 && e.on) ++ticked;
+                    all = all && o.model == m && entry (n).on && ticked == 1 && ed.audioBtn.getButtonText().endsWith (n);
+                    seen << ed.audioBtn.getButtonText().fromLastOccurrenceOf (" ", false, false) << " ";
+                }
+                check (all, sk + "each model chosen in the list sets the player's model, is the one ticked, and AUDIO shows it (" + seen.trim() + ")");
+            }
+            // ---- the options under A500: each its own switch, ticked as it is
+            {
+                const bool z0 = o.zeroOrderHold, e0 = o.eightBit, c0 = o.crunch8ch, l0 = song.ledFilterAtStart;
+                choose ("STEPPED");  const bool z1 = o.zeroOrderHold != z0 && entry ("STEPPED").on == o.zeroOrderHold;
+                choose ("8-BIT");    const bool e1 = o.eightBit != e0 && entry ("8-BIT").on == o.eightBit;
+                choose ("8CH GRIT"); const bool c1 = o.crunch8ch != c0 && entry ("8CH GRIT").on == o.crunch8ch;
+                choose ("LED");      const bool l1 = song.ledFilterAtStart != l0 && entry ("LED").on == song.ledFilterAtStart && r.proc->history.canUndo();
+                const bool others = o.model == M::A500 && o.zeroOrderHold != z0 && o.eightBit != e0 && o.crunch8ch != c0;   // (one switch does not move another)
+                check (z1 && e1 && c1 && l1 && others, sk + "A500: STEPPED, 8-BIT, 8CH GRIT and LED each switch their own setting, ticked as set; LED is undoable as before; the model stays");
+                for (auto* n : { "STEPPED", "8-BIT", "8CH GRIT", "LED" }) choose (n);
+                check (o.zeroOrderHold == z0 && o.eightBit == e0 && o.crunch8ch == c0 && song.ledFilterAtStart == l0, sk + "... and chosen again, each is back as it was");
+            }
+            // ---- each model's restrictions, as the keys had them
+            {
+                choose ("A500");
+                const bool zA = o.zeroOrderHold, eA = o.eightBit, cA = o.crunch8ch;
+                choose ("S950");
+                const auto s950 = std::vector<Entry> { entry ("STEPPED"), entry ("8-BIT"), entry ("8CH GRIT"), entry ("LED") };
+                const bool s950ok = s950[0].on && ! s950[0].enabled && ! s950[1].on && ! s950[1].enabled && ! s950[2].enabled && ! s950[3].enabled;
+                ed.audioMenuChosen (entry ("8-BIT").id); pump (10);
+                const bool inert = o.model == M::S950 && o.eightBit == eA;
+                choose ("S1000");
+                const bool s1000ok = ! entry ("STEPPED").on && ! entry ("STEPPED").enabled && ! entry ("8-BIT").enabled && ! entry ("8CH GRIT").enabled && ! entry ("LED").enabled;
+                choose ("CLEAN");
+                const bool cleanOk = entry ("STEPPED").enabled && entry ("8-BIT").enabled && ! entry ("8CH GRIT").enabled && ! entry ("8CH GRIT").on && entry ("LED").enabled;
+                choose ("A500");
+                const bool kept = o.zeroOrderHold == zA && o.eightBit == eA && o.crunch8ch == cA && entry ("8CH GRIT").enabled;
+                check (s950ok && inert && s1000ok && cleanOk && kept,
+                       sk + "the models' restrictions: S950 STEPPED on and fixed, 8-BIT / 8CH GRIT / LED greyed (choosing one does nothing); S1000 STEPPED off and fixed; "
+                            "CLEAN without 8CH GRIT; back on A500 the options are as they were");
+            }
+            // ---- a project and saved settings loaded: the list shows what is in use
+            {
+                const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ui2 pg020 led.prv"); f.deleteFile();
+                if (! song.ledFilterAtStart) choose ("LED");
+                ed.writeSongTo (f, false); ed.finishSaving(); pump (20);
+                choose ("LED");
+                const bool offNow = ! entry ("LED").on;
+                ed.loadSongFrom (f); pump (20); ed.refreshAll();
+                const bool ledLoaded = song.ledFilterAtStart && entry ("LED").on;
+                f.deleteFile();
+                PaulaProcessor other; other.prepareToPlay (48000, 480);
+                other.player.options.model = M::A1200; other.player.options.zeroOrderHold = false; other.player.options.eightBit = true; other.player.options.crunch8ch = false;
+                juce::MemoryBlock mb; other.getStateInformation (mb);
+                r.proc->setStateInformation (mb.getData(), (int) mb.getSize()); pump (20); ed.refreshAll(); ed.tickModern();
+                const bool stateLoaded = entry ("A1200").on && ! entry ("STEPPED").on && entry ("8-BIT").on && ! entry ("8CH GRIT").on && ed.audioBtn.getButtonText().endsWith ("A1200");
+                check (offNow && ledLoaded && stateLoaded, sk + "a project loaded (LED on in the song) and saved settings restored (A1200, STEPPED off, 8-BIT on, 8CH GRIT off): the list ticks what is in use");
+            }
+        }
+        // ---- the retro skins keep their keys, and come back whole after MUTATOR / POLAR
+        {
+            Rig r (0);
+            auto& ed = *r.ed;
+            bool shown = true; for (auto* b : { &ed.a500Btn, &ed.s1000Btn, &ed.steppedBtn, &ed.eightBitBtn, &ed.crunchBtn, &ed.ledBtn }) shown = shown && b->isVisible();
+            check (shown && ! ed.audioBtn.isVisible(), "WORKBENCH (a retro skin): the model keys and STEPPED, 8-BIT, 8CH GRIT, LED are keys as before; no AUDIO");
+            bool back = true;
+            for (int via : { 21, 22 })
+            {
+                ed.setSkin (via); ed.resized(); pump (5);
+                const bool there = ed.audioBtn.isVisible() && ! ed.ledBtn.isVisible();
+                ed.setSkin (0); ed.resized(); pump (5);
+                back = back && there && ed.ledBtn.isVisible() && ed.steppedBtn.isVisible() && ed.a500Btn.isVisible() && ! ed.audioBtn.isVisible();
+            }
+            check (back, "... and after MUTATOR and POLAR the keys are back and AUDIO is gone");
         }
     }
 
@@ -1937,6 +2063,7 @@ int main (int argc, char** argv)
     Ui2Test::sequencer();
     Ui2Test::arranger();
     Ui2Test::scrolling();
+    Ui2Test::audioDropdown();
     Ui2Test::pagedViews();
     Ui2Test::liveCommands();
     Ui2Test::instrumentsAndPurge();

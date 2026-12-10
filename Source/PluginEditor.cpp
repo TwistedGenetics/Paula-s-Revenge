@@ -1335,10 +1335,11 @@ void PaulaEditor::resized()
     {
     // (the modern layout's own keys away; what it may have put into MORE back)
     leavePolarR2();
-    for (auto* c : std::initializer_list<juce::Component*> { &menuBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &fileMoreBtn, &viewMoreBtn, &trkBox, &sepSlider, &volSlider })
+    for (auto* c : std::initializer_list<juce::Component*> { &menuBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &fileMoreBtn, &viewMoreBtn, &trkBox, &sepSlider, &volSlider, &audioBtn })
         c->setVisible (false);
     for (auto* b : { &newBtn, &loadBtn, &saveBtn, &saveAsBtn, &undoBtn, &redoBtn, &fullVelBtn, &noteOffsBtn, &captureBtn, &followBtn, &viewBtn, &panelsBtn,
-                     &skinBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &grooveBtn, &radioBtn, &liveBtn })
+                     &skinBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &grooveBtn, &radioBtn, &liveBtn,
+                     &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn })   // (PG-020: AUDIO's list under MUTATOR / POLAR)
         b->setVisible (true);
     volBox.setVisible (true);
     mr.patternPlate = {};

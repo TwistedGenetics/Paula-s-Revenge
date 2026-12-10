@@ -267,13 +267,16 @@ private:
     void layoutPolarR2 (juce::Rectangle<int>& main);
     void leavePolarR2();                                  // (another skin: what revision 2 hid or changed, back)
     void showAudioModelMenu (juce::Component* drawInside = nullptr);
+    PixButton* audioMenuKey (int id);                     // (PG-020) the key an AUDIO entry presses: 1-6 models, 101-104 options
+    void updateAudioKeyText();                            // AUDIO shows the model in use
     void rememberRecent (const juce::File&);
 public:
     void setMasterPercent (int percent, bool say = true);     // 0..200, as the VOL slider and box set it
     int  masterPercent() const { return juce::roundToInt (volSlider.value * 200.0f); }
     void showAppMenu (juce::Component* drawInside = nullptr); // the grouped menu (PROJECT, IMPORT & EXPORT ...); drawInside: tools, with no screen
     juce::PopupMenu buildAppMenu();                           // (tests) the same menu, not shown
-    juce::PopupMenu buildAudioModelMenu();                    // (tests) AUDIO's list, not shown
+    juce::PopupMenu buildAudioModelMenu();                    // (tests) AUDIO's list, not shown: PLAYBACK MODEL, PLAYBACK OPTIONS
+    void audioMenuChosen (int id);                            // an entry of that list chosen (as the shown menu does it)
     static juce::StringArray recentSongs();                   // most recent first; only files that still exist
     void showAbout();
     void showAudioModelMenuForTest (juce::Component* drawInside) { showAudioModelMenu (drawInside); }
