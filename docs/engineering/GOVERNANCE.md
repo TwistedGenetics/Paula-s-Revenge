@@ -20,6 +20,9 @@ restating these rules.
 | 1 Dec 2026 | Owner feedback arrives through ChatGPT as *Paula Bug / Feature / GUI / Performance*; it is recorded in [PAULA_BETA_FEEDBACK_REGISTER.md](PAULA_BETA_FEEDBACK_REGISTER.md). | Owner | Feedback IDs PB- / PF- / PG- / PP-; audit IDs unchanged. |
 | 1 Dec 2026 | **Heritage DSP protection policy** (mandatory): the 8-bit and Akai-style playback engines, and vintage emulations / character processors, are protected; profile-specific validation; no intentional characteristic removed without owner approval. | Owner | [HERITAGE_DSP_POLICY.md](HERITAGE_DSP_POLICY.md); ctest `heritage.baseline` |
 | 1 Dec 2026 | Next major beta: **Private Beta 2 — GUI Edition** (provisionally 1.01.0-beta.2), after the GUI programme. Proposed sequence: Beta 2 GUI → Beta 3 Feedback → Beta 4 DSP → Release Candidate → release; names and scopes may change. | Owner | [PRIVATE_BETA_2_RELEASE_PLAN.md](PRIVATE_BETA_2_RELEASE_PLAN.md) |
+| 10 Dec 2026 | **Three standing rules moved into CLAUDE.md** (study code off unless a study tool activates it, the 152 heritage renders preserved, no production DSP activation or default change without ChatGPT's review and the owner's approval; owner-reported issues never resolved on automated tests alone; new diagnostics ride the next scheduled native build). | Owner (checkpoint 6 wrap) | CLAUDE.md "Standing rules". |
+| 10 Dec 2026 | Beta 3.1 owner feedback: **PG-016** RADIO back as a permanent bottom-row button, **PG-017** slower ARRANGER scrolling (both directions), **PG-018** PAN off the sequencer track headers (full panning stays in the mixer), **PG-019** track names in the freed space in the normal 8-track view; **in the next scheduled Beta 3.1 update**, preserving existing functionality, sequencer space and heritage compatibility. No build for the registration. | Owner | Approved for implementation; changes the POLAR revision 2 freeze for these items (for ChatGPT's review). |
+| 10 Dec 2026 | **PF-023**: OctaMED Standard and HQ playback models in the AUDIO dropdown, **after DSP-Lab validation and approval**. | Owner | Answers checkpoint 6 decision 5: pursued as two separate models; A500 and 8CH GRIT unchanged; blocked until validated. |
 
 ## Public repository: conditions (owner decision of 1 December 2026)
 
@@ -103,7 +106,7 @@ lifts them.
 | PR-AUD-001 | Try-lock rejected; the edit queue developed separately, with no production integration without review | Checkpoint 3 and 4 reviews |
 | Findings | "Do not mark owner-reported issues resolved solely because automated tests pass." "Do not represent a registered request as implemented or an implemented correction as independently verified." | Reviews |
 
-### Added by the Checkpoint 5 review (recorded at checkpoint 6, 10 December 2026; the review is `TASK.md` on `b3.1/checkpoint-6`)
+### Added by the Checkpoint 5 review (recorded at checkpoint 6, 10 December 2026; the review is `docs/tasks/BETA_3_1_CP5_REVIEW.md`)
 
 | Area | Instruction |
 |---|---|

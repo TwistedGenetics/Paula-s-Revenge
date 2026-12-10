@@ -1,7 +1,7 @@
 # Twisted Tracker — Beta 3.1, checkpoint 6: anti-click studies integrated test-only; design packages
 
 10 December 2026. Written by engineering (Claude) in answer to "Twisted Tracker — Checkpoint 5 Engineering Review and
-Next Development Instructions" (kept word for word as `TASK.md`). Engineering does not certify its own work. ChatGPT's
+Next Development Instructions" (kept word for word in `docs/tasks/BETA_3_1_CP5_REVIEW.md`). Engineering does not certify its own work. ChatGPT's
 independent review and the owner's acceptance remain mandatory. Nothing an owner reported is called resolved because a
 test passes.
 

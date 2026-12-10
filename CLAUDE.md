@@ -39,3 +39,9 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   branch with a commit no other branch has, or no build starts.
 - The proxy refuses tag pushes, GitHub write calls (including starting a build by hand) and artifact downloads. Don't route around it.
 - Keep credits and Actions minutes low: no subagents and no repeat builds.
+- Experimental and study code must remain disabled unless explicitly activated by a study tool. Preserve all 152 heritage
+  reference renders. No production DSP activation or default changes without ChatGPT's independent engineering review and
+  Jamie's approval.
+- Never mark an owner-reported issue resolved solely because automated tests pass. Owner confirmation remains mandatory.
+- Include new diagnostics in the next scheduled native build. Do not trigger separate builds for individual investigations
+  unless a compelling engineering reason exists.

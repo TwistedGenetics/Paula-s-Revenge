@@ -2772,6 +2772,181 @@
           "note": "Checkpoint 3 visual review: the line naming the feedback file was cut off; it is now two lines, and a long folder name loses its beginning, not the file's name. Not verified; not confirmed by the owner."
         }
       ]
+    },
+    {
+      "id": "PG-016",
+      "date_reported": "2026-12-10",
+      "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Move RADIO out of MORE and restore it as a permanently visible bottom toolbar button.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
+      "technical_description": "Under POLAR revision 2 (PG-015) the bottom row puts GROOVE, RADIO and LIVE into MORE (Source/EditorPolarR2.cpp). RADIO to become a permanent button in the bottom row again, with its existing callback; MORE keeps the rest. Not started.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.1",
+      "os": "unknown",
+      "component": "Main window under POLAR: bottom row, MORE (EditorPolarR2.cpp)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 (next scheduled update)",
+      "status": "Approved for implementation",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1. Related: PG-015. POLAR revision 2 is frozen while the owner evaluates it (Checkpoint 5 review s3); this is that evaluation's outcome, the owner's decision. Flagged for ChatGPT's review.",
+      "history": [
+        {
+          "date": "2026-12-10",
+          "status": "Reported",
+          "note": "Owner feedback from testing build 1, given at the checkpoint 6 wrap."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Approved for implementation",
+          "note": "Owner: 'Include the GUI corrections in the next scheduled Beta 3.1 update.' Not started; no build for the registration."
+        }
+      ]
+    },
+    {
+      "id": "PG-017",
+      "date_reported": "2026-12-10",
+      "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Reduce both horizontal and vertical scrolling speeds in the ARRANGER window.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
+      "technical_description": "ArrangePage::mouseWheelMove (Source/ui/ArrangePage.cpp) scrolls both directions; the step to be reduced, horizontally and vertically, without changing what the arranger shows or edits. How much: to be proposed and confirmed by the owner. Not started.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.1",
+      "os": "unknown",
+      "component": "ArrangePage",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 (next scheduled update)",
+      "status": "Approved for implementation",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1.",
+      "history": [
+        {
+          "date": "2026-12-10",
+          "status": "Reported",
+          "note": "Owner feedback from testing build 1, given at the checkpoint 6 wrap."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Approved for implementation",
+          "note": "Owner: 'Include the GUI corrections in the next scheduled Beta 3.1 update.' Not started; no build for the registration."
+        }
+      ]
+    },
+    {
+      "id": "PG-018",
+      "date_reported": "2026-12-10",
+      "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Remove PAN from the sequencer track headers, retaining full panning functionality in the mixer.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
+      "technical_description": "The PAN control leaves the PatternEditor track header; panning stays complete in the mixer (MixerPage) and wherever else it is set today (commands, automation, songs: unchanged). Not started.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.1",
+      "os": "unknown",
+      "component": "PatternEditor track header; MixerPage keeps panning",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 (next scheduled update)",
+      "status": "Approved for implementation",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1. Related: PG-019, PG-015. The Checkpoint 5 review's freeze lists 'all existing track controls'; the owner keeps the function in the mixer. POLAR revision 2 is frozen while the owner evaluates it (Checkpoint 5 review s3); this is that evaluation's outcome, the owner's decision. Flagged for ChatGPT's review.",
+      "history": [
+        {
+          "date": "2026-12-10",
+          "status": "Reported",
+          "note": "Owner feedback from testing build 1, given at the checkpoint 6 wrap."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Approved for implementation",
+          "note": "Owner: 'Include the GUI corrections in the next scheduled Beta 3.1 update.' Not started; no build for the registration."
+        }
+      ]
+    },
+    {
+      "id": "PG-019",
+      "date_reported": "2026-12-10",
+      "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Use the recovered PAN control space to display track names in normal 8-track view.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
+      "technical_description": "In the normal 8-track view, the track header shows the track's name where PAN was (PG-018). Not started.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.1",
+      "os": "unknown",
+      "component": "PatternEditor track header, 8-track view",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 (next scheduled update)",
+      "status": "Approved for implementation",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Beta 3.1. Depends on PG-018. POLAR revision 2 is frozen while the owner evaluates it (Checkpoint 5 review s3); this is that evaluation's outcome, the owner's decision. Flagged for ChatGPT's review.",
+      "history": [
+        {
+          "date": "2026-12-10",
+          "status": "Reported",
+          "note": "Owner feedback from testing build 1, given at the checkpoint 6 wrap."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Approved for implementation",
+          "note": "Owner: 'Include the GUI corrections in the next scheduled Beta 3.1 update.' Not started; no build for the registration."
+        }
+      ]
+    },
+    {
+      "id": "PF-023",
+      "date_reported": "2026-12-10",
+      "owner_description": "Owner, 10 Dec 2026, Beta 3.1 owner testing (build 1), given directly to engineering at the checkpoint 6 wrap. Quoted: 'Add the proposed OctaMED Standard and HQ playback models to the AUDIO dropdown following DSP-Lab validation and approval.' Quoted, for all five: 'Preserve existing functionality, sequencer space and heritage compatibility. Include the GUI corrections in the next scheduled Beta 3.1 update.'",
+      "technical_description": "Two new models in the AUDIO dropdown, OCTAMED (standard mixing rate) and OCTAMED HQ, from DSP-Lab's round 13 split-channel model; separate from A500 and 8CH GRIT, which stay unchanged, as do existing projects and the heritage renders. Prerequisites: OCTAMED_AUTHENTIC_PLAYBACK_REVIEW.md section 3 (historical verification: the Soundstudio mixing page in full, PAL / NTSC rates, the mixer's rounding; the shared per-pair volume decision) and DSP-Lab's validation. A new model saved in songs needs a song-format version (with PF-007's v40). Not started.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-test.1",
+      "os": "unknown",
+      "component": "Player (Paula models), AUDIO dropdown",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "unknown (after DSP-Lab validation and approval)",
+      "status": "Blocked",
+      "corrective_commit": "none",
+      "regression_test": "none yet",
+      "independent_verification": "Not started",
+      "owner_confirmation": "Not started",
+      "notes": "Answers checkpoint 6 decision 5 (pursue an OctaMED-authentic option): yes, as two AUDIO models, conditional on validation. The heritage policy applies.",
+      "history": [
+        {
+          "date": "2026-12-10",
+          "status": "Reported",
+          "note": "Owner feedback from testing build 1, given at the checkpoint 6 wrap."
+        },
+        {
+          "date": "2026-12-10",
+          "status": "Blocked",
+          "note": "Owner wants it, conditional on DSP-Lab validation and approval; blocked on that and on the historical verification in OCTAMED_AUTHENTIC_PLAYBACK_REVIEW.md s3. Not authorised for implementation yet."
+        }
+      ]
     }
   ]
 }
