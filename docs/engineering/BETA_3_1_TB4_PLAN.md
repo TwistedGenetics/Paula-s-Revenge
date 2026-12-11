@@ -74,7 +74,14 @@ song (no audio-thread allocation; names and categories never read by the audio t
 - PB-010 (WP2): corrected (`AutomationPanel::keyPressed`: Up / Down / Page Up / Page Down / Home / End move the list; Delete
   with no point, Left / Right, Tab, Insert stop there; a click in the AUTOMATION strip gives the page the keyboard).
   `e1d1b98`; `ui2_test` K section (three skins): 843 / 843 on Linux, 15 of the new checks fail without the correction
-  (evidence/tb4_2026-12-11/). The application-wide audit matrix follows.
+  (evidence/tb4_2026-12-11/). Audit done (PB_010_FOCUS_AUDIT.md): plug-in window, NOTES and name-box Tab routes
+  corrected (`d4278da`; 6 checks, all failing before). PB-010 complete pending the native build and the owner.
+- PG-023 part 1 (WP9): the TABLE key on POLAR's bottom row (`d0863d2`; IA-009; ui2_test T section). Still to do: the
+  INSTRUMENT TABLE / TABLE BANK views and the ? help panel (draft text: docs/design/table-help/).
+- Workflow option B applied (`.github/workflows/build.yml`).
+- Linux totals now: ui2_test 864 / 864. No `Source/engine` change yet: heritage and ctest not affected (rerun at integration).
+- **Next, in order:** WP6 TABLE BANK engine and v40 (code 44, `&`), with WP9's views and help on top; WP1 automation
+  (bypass in v40, stars, menu, recorded gestures); WP3 / WP5 / WP4 EQ and FX pages; WP7; WP8.
 
 ## 6. Findings from the Test Build 4 work (by reading; to register in the issue register with reproductions)
 
