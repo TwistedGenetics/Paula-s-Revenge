@@ -2130,6 +2130,48 @@
    "class_note": "Test Build 3 native results (11 Dec 2026): Windows ui2_test stopped before its summary; macOS 821 / 821. Cause not established. Checkpoint 11: the stop is placed in a 4096-character window (rest of ARRANGER, SCROLLING, start of the AUDIO DROPDOWN; PG-021 not reached) and was not an ordinary exit; Linux ASan + UBSan 822 / 822 clean; run guard and unbuffered output in the next scheduled native build; workflow change proposed for approval. PG-020 / PG-021 not validated on Windows; the Windows package is not for distribution. Priority issue (TB3 review). Owner, 11 Dec 2026 (TB4 brief s1): Test Build 3 accepted on macOS 11 / 11; NEW-031 remains open. Owner, 11 Dec 2026: the workflow change approved, option B, and applied on b3.1/checkpoint-7 (FAILED / INCOMPLETE turn the run red); first used by the consolidated Test Build 4 build."
   },
   {
+   "id": "NEW-033",
+   "title": "TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12)",
+   "priority": "L",
+   "location": "Source/ui/TablePage.cpp typeKey, NOTE column",
+   "disposition": "CONFIRMED",
+   "evidence": "Reproduced: NOTE +05, type - 1 2: '-' flipped the value to -05 but did not keep the sign for the digits, '1' wrote +01, '2' made +12. ui2_test TB (NEW-033 check) failed before the change.",
+   "plan": "Correction (Test Build 4): '-' over a value flips it and keeps the sign for the number typed next. ui2_test TB check: -12 over +05 is -12; -7 into an empty cell is -7.",
+   "gate": "G1",
+   "status": "CORRECTED",
+   "fix": "Test Build 4 (b3.1/checkpoint-7)",
+   "class": "CORRECTED",
+   "class_note": "Test Build 4 (11 Dec 2026): found writing the TABLE help, reproduced by a ui2_test check, corrected; owner confirmation at Test Build 4."
+  },
+  {
+   "id": "NEW-034",
+   "title": "TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again",
+   "priority": "M",
+   "location": "Source/engine/Player.cpp ~738 (stepTable on every voice with a table), ~1153 tableRetrigger, ~1313-1326",
+   "disposition": "SUSPECTED",
+   "evidence": "By reading (TB4 help work): OFF releases the note but the voice's table keeps stepping; a retrigger row plays the sample again. To reproduce with a render before anything changes.",
+   "plan": "Reproduce (render: a table with E90 rows, OFF two lines in). Playback behaviour: no change without the owner's decision (heritage and playback rules). Help documents what happens today.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Test Build 4 (11 Dec 2026): by reading; to reproduce by render; no playback change without the owner."
+  },
+  {
+   "id": "NEW-035",
+   "title": "TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act",
+   "priority": "L",
+   "location": "Source/ui/TablePage.cpp helpFor / tableAllows",
+   "disposition": "CONFIRMED",
+   "evidence": "By reading (TB4 help work); the ? help explains the table meanings (section 7 'DIFFERENT FROM THE PATTERN').",
+   "plan": "Correction for review: table-specific wording in helpFor, and a 'NOT USED IN A TABLE' note for the other E commands. Not applied: wording / validation change, low severity.",
+   "gate": "G1",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OUTSTANDING",
+   "class_note": "Test Build 4 (11 Dec 2026): confirmed by reading; the ? help covers the table meanings; wording correction proposed."
+  },
+  {
    "id": "NEW-032",
    "title": "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)",
    "priority": "L",

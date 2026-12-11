@@ -2,24 +2,26 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **32**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **35**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 80 |
+| CONFIRMED | 82 |
 | CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 1 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
+| SUSPECTED | 1 |
 
 | Status | Count |
 |---|---|
+| CORRECTED | 1 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 82 |
+| OPEN | 84 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -179,6 +181,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-029](#new-029) | The output stage's safety limiter keeps its gain reduction across a song load or exchange: a new song played within about 150 ms of replacing a loud one starts quieter | L | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-030](#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | G2 | FIXED |
 | [NEW-031](#new-031) | Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3 | M | OBSERVED | G2 | OPEN |
+| [NEW-033](#new-033) | TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12) | L | CONFIRMED | G1 | CORRECTED |
+| [NEW-034](#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | SUSPECTED | G2 | OPEN |
+| [NEW-035](#new-035) | TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act | L | CONFIRMED | G1 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | OPEN |
 
 ## PR-AUD-001
@@ -1467,6 +1472,31 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp, run by build.yml's Windows "Native GUI checks" step (ui2_test.exe ... || true)`
 - **Evidence:** Test Build 3 (run 48665048347, 411fc73, windows-2025-vs2026, MSVC 14.52.37025: the same image and compiler as Test Build 2): ui2_test.exe printed no summary, and its buffered output ends mid-line inside the ARRANGER section (skin 22, ui2_test.cpp:781). So the program stopped before writing its report, and the step's || true kept the build green. Test Build 2's Windows run: 778 / 778 PASSED. macOS this run: 821 / 821 PASSED; Linux at b93777f: 822 / 822. Not established: where it stopped (the output was buffered), or whether the cause is in the app or in the test harness. Suspects by position and by change since Test Build 2: the rest of ARRANGER, scrolling, the AUDIO dropdown (PG-020) or EQ / FX in the window (PG-021). The Windows engine tests (14 / 14, heritage, NEW-030, the table preview) and ASIO are unaffected.
 - **Plan:** ui2_test's stdout is now unbuffered (checkpoint-7, after Test Build 3), so the next scheduled native build's log shows the last check reached. No separate build for it (owner's rule) unless the owner or the reviewer asks. Until then PG-020 and PG-021 are not validated on Windows, and the Windows package of Test Build 3 is flagged. | Checkpoint 11 (11 Dec 2026, TB3 independent review; BETA_3_1_CHECKPOINT_11.md s1): (1) the cut-off log ends at character 36 863 of the same text on Linux, 9 x 4096 (MSVC's stdio buffer) to one character: the stop lies in the next 4096 characters (the rest of ARRANGER skin 22, SCROLLING, or the start of THE AUDIO DROPDOWN up to its first check; PG-021's section was not reached), and the lost buffer means the process did not end by exit() or a return (crash, abort, fail-fast or external termination); cause not established. (2) Linux ASan + UBSan run of the same tests: 822 / 822, no report (after the test's own signed-overflow hash was made unsigned). (3) Run guard in ui2_test (test tool only): on Windows an abnormal end prints its exception code and stack (ui2_test.pdb), every section prints memory and GDI / USER / handle counts; compile-checked for Windows with MinGW, not yet run on Windows. (4) The step's || true and continue-on-error reviewed: a minimal workflow change (PASSED / FAILED / INCOMPLETE verdict, explicit error, results kept, a planted control, the crash's event-log record, native PG-021 shots) is proposed for approval (NEW_031_WORKFLOW_PROPOSAL.diff), not applied. All of it in the next scheduled native build; no separate build.
+
+## NEW-033
+
+**TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12)** · priority L · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/TablePage.cpp typeKey, NOTE column`
+- **Evidence:** Reproduced: NOTE +05, type - 1 2: '-' flipped the value to -05 but did not keep the sign for the digits, '1' wrote +01, '2' made +12. ui2_test TB (NEW-033 check) failed before the change.
+- **Plan:** Correction (Test Build 4): '-' over a value flips it and keeps the sign for the number typed next. ui2_test TB check: -12 over +05 is -12; -7 into an empty cell is -7.
+- **Fix:** Test Build 4 (b3.1/checkpoint-7)
+
+## NEW-034
+
+**TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again** · priority M · SUSPECTED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp ~738 (stepTable on every voice with a table), ~1153 tableRetrigger, ~1313-1326`
+- **Evidence:** By reading (TB4 help work): OFF releases the note but the voice's table keeps stepping; a retrigger row plays the sample again. To reproduce with a render before anything changes.
+- **Plan:** Reproduce (render: a table with E90 rows, OFF two lines in). Playback behaviour: no change without the owner's decision (heritage and playback rules). Help documents what happens today.
+
+## NEW-035
+
+**TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act** · priority L · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `Source/ui/TablePage.cpp helpFor / tableAllows`
+- **Evidence:** By reading (TB4 help work); the ? help explains the table meanings (section 7 'DIFFERENT FROM THE PATTERN').
+- **Plan:** Correction for review: table-specific wording in helpFor, and a 'NOT USED IN A TABLE' note for the other E commands. Not applied: wording / validation change, low severity.
 
 ## NEW-032
 

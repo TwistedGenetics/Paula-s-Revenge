@@ -3199,9 +3199,9 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 4",
-      "status": "Approved for implementation",
-      "corrective_commit": "none yet",
-      "regression_test": "none yet",
+      "status": "Automated validation complete",
+      "corrective_commit": "13ee3fc, cc8001f",
+      "regression_test": "ui2_test TB1 (POLAR and WORKBENCH): cyan / grey stars only in the AUTOMATION list, BYPASS / ENABLE undoable, AUTOMATED ONLY lists bypassed, list / mixer / instrument-page right-click EDIT / BYPASS or ENABLE / CLEAR, Cmd+Alt+A, saved bypassed (v40), CLEAR + UNDO; EngineTest: bypassed envelopes play exactly as none (difference 0); FileTest COMPAT-004 (bypassed lane v40)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending (Test Build 4)",
       "notes": "Test Build 4 WP1. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
@@ -3215,6 +3215,11 @@
           "date": "2026-12-11",
           "status": "Approved for implementation",
           "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP1): in the consolidated Test Build 4, subject to validation; no separate build."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Automated validation complete",
+          "note": "Linux, b3.1/checkpoint-7 (13ee3fc, cc8001f): lane BYPASS / ENABLE, stars, right-click menus, Cmd+Alt+A host-owned fallback (IA-011). ui2_test 982 / 982, ctest 20 / 20. Native: the right-click on a plug-in's own interface and Cmd+Alt+A there - on the Test Build 4 checklist."
         }
       ]
     },
@@ -3234,9 +3239,9 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 4",
-      "status": "Approved for implementation",
-      "corrective_commit": "none yet",
-      "regression_test": "none yet",
+      "status": "Automated validation complete",
+      "corrective_commit": "13ee3fc",
+      "regression_test": "ui2_test TB1: REC AUTO writes points in the block playing (one undo step a pass), a knob-learned control is never written as an envelope too, nothing when stopped",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending (Test Build 4)",
       "notes": "Test Build 4 WP1. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
@@ -3250,6 +3255,11 @@
           "date": "2026-12-11",
           "status": "Approved for implementation",
           "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP1): in the consolidated Test Build 4, subject to validation; no separate build."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Automated validation complete",
+          "note": "Linux, 13ee3fc: PluginHost::ParamWatch (message-thread moves only, never the player's own), the AUTOMATION list follows, REC AUTO + EDIT + playing writes envelope points. Native AU / VST3 reporting to be confirmed on the owner's Mac (checklist)."
         }
       ]
     },
@@ -3314,9 +3324,9 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 4",
-      "status": "Approved for implementation",
-      "corrective_commit": "none yet",
-      "regression_test": "none yet",
+      "status": "Automated validation complete",
+      "corrective_commit": "63124f8",
+      "regression_test": "ui2_test TB2 (POLAR 1024 x 700, 1440 x 940, 2560 x 1440; skins 21 and 0): key order and fit, EQ full width with SEQUENCE / BLOCK / INSTRUMENTS in place, FX slots / first occupied picked, knobs inside and apart, MACROs, SIGNAL PATH folding, knob drag + UNDO, empty slot chooser, EQ from FX; other skins keep EQ/FX",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending (Test Build 4)",
       "notes": "Test Build 4 WP3 / WP4 / WP5. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
@@ -3330,6 +3340,11 @@
           "date": "2026-12-11",
           "status": "Approved for implementation",
           "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP3 / WP4 / WP5): in the consolidated Test Build 4, subject to validation; no separate build."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Automated validation complete",
+          "note": "Linux, 63124f8: EQ and FX pages, rotary built-in controls, plug-in editor in the page with DETACH / ATTACH (IA-012, IA-013). Screenshots evidence/tb4_2026-12-11/wp3_wp5_wp4/. Native: embedding, DETACH / ATTACH, resizing and DPI of real AU / VST3 editors only on macOS / Windows (checklist)."
         }
       ]
     },
@@ -3349,9 +3364,9 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 4",
-      "status": "Approved for implementation",
-      "corrective_commit": "none yet",
-      "regression_test": "none yet",
+      "status": "Automated validation complete",
+      "corrective_commit": "841e490, 0d87b66",
+      "regression_test": "EngineTest testTableBank (& per note, & over $, empty / missing slots, nothing written, retrigger, HOP / SPEED, own table ON kept, audition, helpers, purge); FileTest COMPAT-004 (v40 gated, round trip, bytes unchanged without it, 42 / 43 dropped, & in a v39 file ignored, v41 refused, long names cut); ui2_test TB",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending (Test Build 4)",
       "notes": "Test Build 4 WP6. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
@@ -3365,6 +3380,11 @@
           "date": "2026-12-11",
           "status": "Approved for implementation",
           "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP6): in the consolidated Test Build 4, subject to validation; no separate build."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Automated validation complete",
+          "note": "Linux, 841e490 / 0d87b66: TABLE BANK, &xx (code 44), song format v40 gated (owner-approved), bank undo, .ttable / .ttbank. ctest 20 / 20 (heritage unchanged), ui2_test 959 / 959."
         }
       ]
     },
@@ -3384,9 +3404,9 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 4",
-      "status": "In development",
-      "corrective_commit": "none yet",
-      "regression_test": "ui2_test T. TABLE KEY (POLAR at 1440 x 940, 1280 x 800 minimum, 2560 x 1440; skins 0 and 21; POLAR -> retro -> POLAR): in the row, no overlap, AUDIO / RADIO / MORE kept, one click opens and lights, again goes back, instrument and song unchanged, keyboard the page's, Cmd+9 kept, no key outside POLAR. gui_audit before / after: evidence/tb4_2026-12-11/pg023_bottom_row_before_after_*.png",
+      "status": "Automated validation complete",
+      "corrective_commit": "d0863d2, 841e490, 0d87b66, 13ee3fc",
+      "regression_test": "ui2_test T (key) and TB (views, bank, keys incl. PB-002 / PB-010, help: registry lines, scrolling, Esc, tooltip / accessible name; skins 0 and 21)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending (Test Build 4)",
       "notes": "Test Build 4 WP9. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
@@ -3405,6 +3425,11 @@
           "date": "2026-12-11",
           "status": "In development",
           "note": "Part 1 of 3, the bottom-row TABLE key (POLAR; IA-009), b3.1/checkpoint-7; ui2_test 858 / 858 on Linux. Still to do: the INSTRUMENT TABLE / TABLE BANK views (with PF-027) and the ? help panel."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Automated validation complete",
+          "note": "Parts 2 and 3 done on Linux: INSTRUMENT TABLE / TABLE BANK views and the ? help (TABLE_HELP.txt built in; IA-010). ui2_test 959 / 959."
         }
       ]
     }
