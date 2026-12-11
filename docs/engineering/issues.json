@@ -2172,6 +2172,20 @@
    "class_note": "Test Build 4 (11 Dec 2026): table meanings in the cell help and status line; unused E commands flagged; ui2_test check; owner confirmation at Test Build 4."
   },
   {
+   "id": "NEW-036",
+   "title": "macOS: the autosave thread overflows its 512 KB stack - two Songs (~265 KB each with the TABLE BANK) on it; app.processor stopped with a bus error",
+   "priority": "H",
+   "location": "Source/AutosaveFile.h:93 readsAsSong (Song s) -> Source/SongFile.cpp:823 readSongLimited (Song s), on the std::thread in Source/Autosave.h:95; also every Song local in Source (SongFile, Bounce, ModuleIO, PluginProcessor, PluginEditor, Panels, ChordsPage)",
+   "disposition": "CONFIRMED",
+   "evidence": "TB4 native run 48865063311: macOS app.processor 'Bus error' in COEXIST-RECOVERY (Autosave tick + waitForIt), every other engine test passed; the job stopped there, so no macOS package and no native GUI run. Reproduced on Linux with a preload shim giving new threads macOS's 512 KB default: SIGSEGV in readSongLimited <- readsAsSong <- writeAutosave <- Autosave::tick's worker. Cause: the TABLE BANK (255 x 264 bytes inline) took sizeof (Song) from ~198 KB to 265,400 bytes; the autosave read-back holds one Song and readSong another (530 KB > 512 KB). Linux (8 MB) and Windows (1 MB) threads hide it. In the app, the first autosave on macOS would have crashed.",
+   "plan": "Corrected (Test Build 4, after the native run): every Song local in Source is held on the heap (std::make_unique; behaviour unchanged), so no thread's stack holds a Song. app.stack512 (ProcessorTest stack-512: autosave with read-back, load, read, instrument file work with a full bank on a juce::Thread with a 512 KB stack) passes; it fails (SIGSEGV) on the code before the correction; planted control PRV_PLANT_STACK=1 (two Songs on that stack) crashes. Full deterministic ctest 22 / 22, and 22 / 22 again with every new thread given 512 KB (preload shim). Windows' files.robustness stop: the test program's own main frame (many Songs) on the 1 MB main stack - prv_file_test links with /STACK 8 MB on MSVC, as prv_engine_test (16 MB).",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "Test Build 4 (b3.1/checkpoint-7), after run 48865063311",
+   "class": "CORRECTED",
+   "class_note": "Test Build 4 native run 48865063311 (11 Dec 2026): macOS engine tests stopped (bus error, autosave thread stack); reproduced on Linux with 512 KB thread stacks; Songs moved off the stack; app.stack512 with a planted control; native confirmation at the replacement packaging run."
+  },
+  {
    "id": "NEW-032",
    "title": "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)",
    "priority": "L",

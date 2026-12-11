@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **35**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **36**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 83 |
+| CONFIRMED | 84 |
 | CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 1 |
@@ -16,7 +16,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **35**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 4 |
+| CORRECTED | 5 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
@@ -183,6 +183,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-033](#new-033) | TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12) | L | CONFIRMED | G1 | CORRECTED |
 | [NEW-034](#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-035](#new-035) | TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act | L | CONFIRMED | G1 | CORRECTED |
+| [NEW-036](#new-036) | macOS: the autosave thread overflows its 512 KB stack - two Songs (~265 KB each with the TABLE BANK) on it; app.processor stopped with a bus error | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1498,6 +1499,15 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** By reading (TB4 help work); the ? help explains the table meanings (section 7 'DIFFERENT FROM THE PATTERN').
 - **Plan:** Corrected (Test Build 4): the cell help and the status line give the table meaning of E9Y / ECY / 9XX / 1XX / 2XX, and the E commands a table doesn't use say NOT USED IN A TABLE (tableAllows checks the sub-command). ui2_test TB check at three sizes.
 - **Fix:** Test Build 4 (b3.1/checkpoint-7)
+
+## NEW-036
+
+**macOS: the autosave thread overflows its 512 KB stack - two Songs (~265 KB each with the TABLE BANK) on it; app.processor stopped with a bus error** · priority H · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/AutosaveFile.h:93 readsAsSong (Song s) -> Source/SongFile.cpp:823 readSongLimited (Song s), on the std::thread in Source/Autosave.h:95; also every Song local in Source (SongFile, Bounce, ModuleIO, PluginProcessor, PluginEditor, Panels, ChordsPage)`
+- **Evidence:** TB4 native run 48865063311: macOS app.processor 'Bus error' in COEXIST-RECOVERY (Autosave tick + waitForIt), every other engine test passed; the job stopped there, so no macOS package and no native GUI run. Reproduced on Linux with a preload shim giving new threads macOS's 512 KB default: SIGSEGV in readSongLimited <- readsAsSong <- writeAutosave <- Autosave::tick's worker. Cause: the TABLE BANK (255 x 264 bytes inline) took sizeof (Song) from ~198 KB to 265,400 bytes; the autosave read-back holds one Song and readSong another (530 KB > 512 KB). Linux (8 MB) and Windows (1 MB) threads hide it. In the app, the first autosave on macOS would have crashed.
+- **Plan:** Corrected (Test Build 4, after the native run): every Song local in Source is held on the heap (std::make_unique; behaviour unchanged), so no thread's stack holds a Song. app.stack512 (ProcessorTest stack-512: autosave with read-back, load, read, instrument file work with a full bank on a juce::Thread with a 512 KB stack) passes; it fails (SIGSEGV) on the code before the correction; planted control PRV_PLANT_STACK=1 (two Songs on that stack) crashes. Full deterministic ctest 22 / 22, and 22 / 22 again with every new thread given 512 KB (preload shim). Windows' files.robustness stop: the test program's own main frame (many Songs) on the 1 MB main stack - prv_file_test links with /STACK 8 MB on MSVC, as prv_engine_test (16 MB).
+- **Fix:** Test Build 4 (b3.1/checkpoint-7), after run 48865063311
 
 ## NEW-032
 

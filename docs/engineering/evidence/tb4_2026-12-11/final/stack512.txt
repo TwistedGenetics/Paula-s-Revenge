@@ -1,0 +1,9 @@
+song file work on a 512 KB thread (TB4 macOS bus error): sizeof (Song) 265400 bytes
+  autosave 1 (step 0), load 1, read 1, instrument 1, bank read back 1
+  reached stage 4 of 4 (autosave with read-back, load, read, instrument)
+song file work on a 512 KB thread: PASS
+exit 0
+--- planted control (PRV_PLANT_STACK=1)
+/bin/bash: line 1: 11584 Segmentation fault      PRV_PLANT_STACK=1 /home/claude/bmain/prv_processor_test stack-512 2>&1
+exit 139
+--- the same test on the code before the correction (6d32ff2's Source): SIGSEGV, exit 139 (run 11 Dec, this VM)
