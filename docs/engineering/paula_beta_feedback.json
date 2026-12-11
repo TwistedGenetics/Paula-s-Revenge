@@ -3379,9 +3379,9 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 4",
-      "status": "Approved for implementation",
+      "status": "In development",
       "corrective_commit": "none yet",
-      "regression_test": "none yet",
+      "regression_test": "ui2_test T. TABLE KEY (POLAR at 1440 x 940, 1280 x 800 minimum, 2560 x 1440; skins 0 and 21; POLAR -> retro -> POLAR): in the row, no overlap, AUDIO / RADIO / MORE kept, one click opens and lights, again goes back, instrument and song unchanged, keyboard the page's, Cmd+9 kept, no key outside POLAR. gui_audit before / after: evidence/tb4_2026-12-11/pg023_bottom_row_before_after_*.png",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending (Test Build 4)",
       "notes": "Test Build 4 WP9. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
@@ -3395,6 +3395,11 @@
           "date": "2026-12-11",
           "status": "Approved for implementation",
           "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP9): in the consolidated Test Build 4, subject to validation; no separate build."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "In development",
+          "note": "Part 1 of 3, the bottom-row TABLE key (POLAR; IA-009), b3.1/checkpoint-7; ui2_test 858 / 858 on Linux. Still to do: the INSTRUMENT TABLE / TABLE BANK views (with PF-027) and the ? help panel."
         }
       ]
     }
