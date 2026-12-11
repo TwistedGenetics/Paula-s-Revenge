@@ -91,8 +91,10 @@ the editor before it is deleted (`onEmbedGone`) and when it hides.
 
 - After: tb4_2026-12-11/wp6_wp9/tb4_table_instrument_polar.png, tb4_table_bank_polar.png, tb4_table_help_polar.png;
   tb4_2026-12-11/wp3_wp5_wp4/tb4_eq_page_polar.png, tb4_fx_page_polar.png.
-- Before: docs/design/polar-fx/current/ (the owner's references of the combined EQ / FX page, insert slots, sliders,
-  AUTOMATION list). A gui_audit "before" of the TABLE page at `4be0b9d` is outstanding (s6).
+- Before (`4be0b9d`, the commit before this session, same rig: POLAR 1440 x 940, built locally from a throwaway worktree
+  whose ui2_test only took these shots): tb4_2026-12-11/before_4be0b9d/before_table_page_polar.png,
+  before_eqfx_page_polar.png (the combined EQ / FX page, EQ/FX key), before_fx_insert_page_polar.png (slider controls).
+  Also docs/design/polar-fx/current/ (the owner's references, incl. the AUTOMATION list).
 - Approved-design comparison (docs/design/polar-fx/approved/): the FX page follows 02's structure (slots across, editor,
   macros, signal path). Differences, by the README's precedence rule (written requirements win): the instrument keys stay
   under INSTRUMENTS (the image draws them over the page); the slot's BYPASS / LEARN / MODULATE row is the existing effect
@@ -119,7 +121,7 @@ the editor before it is deleted (`onEmbedGone`) and when it hides.
    Xvfb: **1014 / 1014 PASSED, no sanitizer report**; planted control (`UI2_PLANT_END=access`): ASan reports the SEGV at the
    planted line, exit 1 (evidence wp3_wp5_wp4/ui2_test_asan_ubsan_summary.txt, asan_planted_control.txt). The plug-in
    editor's embed / detach lifetime cannot run without a real AU / VST3 on Linux: native check at the build.
-2. gui_audit before images of the TABLE page and the instrument row at `4be0b9d`.
+2. **Before images: done** (s4).
 3. Native-only checks (the build): AU / VST3 editor embedding, DETACH / ATTACH, resizing, DPI and focus; Cmd+Alt+A and the
    right-click in plug-in windows; recorded automation from real AU / VST3; Windows ui2_test summary (NEW-031).
 
