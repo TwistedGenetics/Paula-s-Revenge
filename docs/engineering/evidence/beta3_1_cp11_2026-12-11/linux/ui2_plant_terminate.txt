@@ -1,0 +1,5 @@
+        [run guard] planted control: resident 40.2 MB (peak 40.2 MB)
+
+ui2_test: ABNORMAL END - std::terminate
+ui2_test: in section: planted control
+ui2_test: checks completed: 0; the last one printed: (none)

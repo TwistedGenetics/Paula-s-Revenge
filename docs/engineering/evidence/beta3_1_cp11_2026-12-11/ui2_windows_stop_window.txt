@@ -1,0 +1,69 @@
+NEW-031: where Test Build 3's Windows ui2_test can have stopped (checkpoint 11, 11 Dec 2026)
+Method: Test Build 3's ui2_test wrote to a file through stdio's buffer (MSVC: 4096 characters a flush). Its Windows log ends
+mid-line at '... both move (2' (skin 22). The same text in the Linux run of the same tests (ASan + UBSan, 822 / 822,
+run-guard lines removed) is used to place that point and the 4096 characters after it.
+
+characters written before the cut (Linux text): 36863 (9 x 4096 = 36864: the cut falls on the 9th flush, to 1 character)
+the window that was never flushed: at most 4095 characters after the cut
+  S. SCROLLING             starts 2954 characters after the cut -> inside the window
+  T. THE AUDIO DROPDOWN    starts 3949 characters after the cut -> inside the window
+  U. EQ AND FX             starts 6356 characters after the cut -> beyond it
+
+The window's text (where the run can have stopped; Windows text may differ by a few characters):
+  |  0 1 3 4 5 1 2) (skin 22)
+  |   PASS  ... one click on a row inside the highlight: that position alone (skin 22)
+  |   PASS  double-click the marker row at position 3 (inside VERSE, not on its name): an empty box there for a NEW marker (skin 22)
+  |   PASS  typed t-h-e- -d-r-o-p: the box already shows The Drop (The Drop) (skin 22)
+  |   PASS  ... a new marker at 3; VERSE keeps its name (0:INTRO 2:VERSE 3:The Drop 5:CHORUS) (skin 22)
+  |   PASS  ... one undo step (skin 22)
+  |   PASS  positions 3-4 highlighted, a click in the marker row over them: a box for the new marker (skin 22)
+  |   PASS  ... Fill covers 3-4 (CHORUS already starts at 5) (0:INTRO 2:VERSE 3:Fill 5:CHORUS) (skin 22)
+  |   PASS  positions 3-4 highlighted inside VERSE (2 to the end): Stab covers them and VERSE carries on at 5 (0:INTRO 2:VERSE 3:Stab 5:VERSE) (
+  |   PASS  ... one undo step for both (skin 22)
+  |   PASS  i becomes I; Backspace, then "iPad mix": kept exactly as typed (iPad mix) (skin 22)
+  |   PASS  ... and stored that way (0:INTRO 2:VERSE 3:iPad mix 5:CHORUS) (skin 22)
+  |   PASS  VERSE, then " two" typed: VERSE Two (VERSE Two) (skin 22)
+  |   PASS  double-click a clip at position 3: block 3's name in a box in the ARRANGER (skin 22)
+  |   PASS  typed "rollout": block 3 is Rollout (Rollout) (skin 22)
+  |   PASS  ... one undo step (skin 22)
+  |   PASS  after the last position: the + cell (skin 22)
+  |   PASS  a click on it: a new empty block, played at the end of the song, selected (skin 22)
+  |   PASS  ... one undo step (skin 22)
+  |   PASS  End: the last position; Home: the first (skin 22)
+  |   PASS  SEQUENCE list: a double-click on a block's name - the name in a box in its row (skin 22)
+  |   PASS  typed "amen roll": block 3 is Amen Roll (Amen Roll) (skin 22)
+  |   PASS  a click on a marker in the list: its name in a box in the row (no dialog) (skin 22)
+  |   PASS  typed "bridge": Bridge (0:INTRO 2:Bridge 5:CHORUS) (skin 22)
+  |   PASS  no SONG VIEW key; asking for that page shows the pattern with the ARRANGER (skin 22)
+  |   PASS  double-click the Block Menu's title: block 3's name in a box there (skin 22)
+  |   PASS  typed "bass drop": block 3 is Bass Drop (Bass Drop) (skin 22)
+  |   PASS  typed "DnB INTRO v2": kept exactly as typed (DnB INTRO v2) (skin 22)
+  |   PASS  the rule: first letters of words; your own capitals kept; cut to the length (skin 22)
+  |   PASS  shown: the original skins and POLAR in capitals, MUTATOR as stored (BASS DROP) (skin 22)
+  |   PASS  the block's rename is one undo step (skin 22)
+  |   PASS  a 24-line block is 1.5 BARS, a 64-line block 4 BARS (skin 22)
+  |   PASS  right-click: 14 lines, the same in all three; the title gives the block's bars (POSITION 004: BLOCK 004 B4  (1.5 BARS)) (skin 22)
+  |   PASS  SONG VIEW, NEW BLOCK: a new empty block played after position 2 (0 1 2 6 3 4 5 1 2 | 0:INTRO 2:VERSE 6:CHORUS) (skin 22)
+  |   PASS  SONG VIEW, PASTE TO BLOCK: block 2 holds block 1's contents, still B2; nothing added (0 1 2 6 3 4 5 1 2) (skin 22)
+  |   PASS  SONG VIEW has NEW BLOCK and PASTE TO BLOCK keys (skin 22)
+  | S. SCROLLING (PG-017): wheel notches, trackpad / Magic Mouse swipes, momentum, one axis per gesture
+  |   PASS  a wheel notch: one step, either way
+  |   PASS  ten tenths of a notch (a precision touchpad, a high-resolution wheel): one step, not ten (1)
+  |   PASS  a trackpad swipe moves in proportion (4 steps); its momentum moves nothing (0)
+  |   PASS  one huge event moves no more than three steps
+  |   PASS  a gesture keeps its axis: a vertical swipe that drifts sideways stays vertical (2)
+  |   PASS  ... and after a pause a sideways swipe is its own
+  |   PASS  ARRANGER: a sideways trackpad swipe of about 300 points moves 2 columns (126 points each); Beta 3.1 build 1 moved two for every even
+  |   PASS  ARRANGER: a wheel notch, up or down, moves one column along the song (was two)
+  |   PASS  ARRANGER: an up / down swipe moves along the song at the same calm rate (2)
+  |   PASS  BLOCK: a swipe moves 4 lines and its coasting none; a notch is still one line
+  |   PASS  SEQUENCE: a notch moves one row (1.00)
+  | T. THE AUDIO DROPDOWN (PG-020): the playback models and the playback options in one list, no keys of their own
+  |   PASS  POLAR: AUDIO is shown; STEPP
+
+So the stop came after that ARRANGER check and before the 10th flush, which falls inside section T's first check:
+the rest of ARRANGER (skin 22), SCROLLING, or the start of THE AUDIO DROPDOWN (PG-020) up to its first check.
+Not reached: EQ AND FX IN THE WINDOW (PG-021) and every later section. An ordinary exit() or return from main
+flushes stdio; the lost window therefore also says the process did not end that way (a crash, abort, a fail-fast
+or an external termination). Which one, and where in the window, is for the next native run (unbuffered output,
+run guard).

@@ -1,0 +1,2 @@
+# stderr of the same run (ASan + UBSan reports would be here)
+exit status 0 after 70 s

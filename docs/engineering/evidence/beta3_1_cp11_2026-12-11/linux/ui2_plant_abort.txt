@@ -1,0 +1,2 @@
+        [run guard] planted control: resident 39.4 MB (peak 39.4 MB)
+Aborted

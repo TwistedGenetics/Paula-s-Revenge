@@ -1,0 +1,14 @@
+        [run guard] planted control: resident 39.0 MB (peak 39.0 MB)
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==4450==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000000 (pc 0x55d337aec872 bp 0x7ffd576599e0 sp 0x7ffd576598e0 T0)
+==4450==The signal is caused by a WRITE memory access.
+==4450==Hint: address points to the zero page.
+    #0 0x55d337aec872 in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2219:72
+    #1 0x7f85c7c2a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #2 0x7f85c7c2a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #3 0x55d337a10e84 in _start (/home/claude/gb-asan/ui2_test+0xe90e84) (BuildId: e0f2bf4a08f7f0a53a2af19422d08491cdaf526d)
+
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2219:72 in main
+==4450==ABORTING
