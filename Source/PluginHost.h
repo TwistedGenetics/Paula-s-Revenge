@@ -111,6 +111,26 @@ public:
     PluginHost();
     ~PluginHost();
 
+    // (Test Build 4, issue #4) a hosted plug-in's own controls moved in its window: kept on the message thread for the
+    // editor (the AUTOMATION list follows, and REC AUTO writes them as envelope points). Changes made on any other thread
+    // are not kept - among them the player's own envelopes and knob commands (the audio thread), so playback is never
+    // recorded back as if a hand had moved the control. Only the address is kept: it is compared, never followed.
+    struct ParamEvent { const juce::AudioProcessor* plugin = nullptr; int index = -1; float value = 0; int kind = 0; };   // kind 0 value, 1 grab, 2 let go
+    struct ParamWatch : public juce::AudioProcessorListener
+    {
+        std::vector<ParamEvent> events;
+        void audioProcessorParameterChanged (juce::AudioProcessor* p, int index, float v) override { add ({ p, index, v, 0 }); }
+        void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor* p, int index) override { add ({ p, index, 0.0f, 1 }); }
+        void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor* p, int index) override { add ({ p, index, 0.0f, 2 }); }
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+        void add (const ParamEvent& e)
+        {
+            if (! juce::MessageManager::existsAndIsCurrentThread() || events.size() >= 4096) return;
+            events.push_back (e);
+        }
+    } paramWatch;
+    std::vector<ParamEvent> takeParamEvents() { std::vector<ParamEvent> out; out.swap (paramWatch.events); return out; }
+
     juce::AudioPluginFormatManager formats;
     juce::KnownPluginList known;
     HostPlayHead playHead;

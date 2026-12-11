@@ -4,6 +4,7 @@
 
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
+#include "ChoiceBox.h"
 #include "../engine/BuiltinSynths.h"
 #include "../engine/ReeseSynth.h"
 #include "../engine/RaveSynth.h"
@@ -28,6 +29,8 @@ public:
     std::function<void (const juce::String&)> onStatus;
     std::function<void (int target, int param)> onTouched;    // (v0.92) a control was moved: the AUTOMATION list picks it
     std::function<void (int target, int param)> onAutomate;   // (v0.86) right-click a control: AUTOMATE - its envelope
+    // (Test Build 4, issue #3) a control's automation in the block on screen: EDIT / BYPASS or ENABLE / CLEAR (empty: none)
+    std::function<std::vector<MenuItem> (int target, int param)> automationItems;
 
     void refresh();                      // the current instrument's values into the controls (rebuilt for another synth)
     void tick();

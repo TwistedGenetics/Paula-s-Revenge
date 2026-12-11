@@ -8,6 +8,7 @@
 #include "../PluginProcessor.h"
 #include "Widgets.h"
 #include "Panels.h"
+#include "ChoiceBox.h"
 
 struct Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 
@@ -45,6 +46,25 @@ public:
     void copyLane();
     void pasteLane();
     void clearLane();
+    // (Test Build 4, PF-025 / issue #3) a lane BYPASSED is kept and saved but not played (a grey star; active: a cyan star).
+    // These act on a control's lane in the block on screen, whichever control the list has picked; each is an undo step.
+    bool setLaneBypass (int target, int param, bool bypass);
+    bool clearLaneFor (int target, int param);
+    bool laneBypassed (int target, int param) const;
+    // the lane's actions for a control's right-click (its EDIT / BYPASS or ENABLE / CLEAR), empty when the block has no
+    // envelope for it; goTo shows its envelope (the editor opens the AUTOMATION panel on it)
+    std::vector<MenuItem> laneMenuItems (int target, int param, std::function<void()> goTo);
+    void showRowMenu (int row);
+    // (Test Build 4, issue #4) REC AUTO with a plug-in's own control: a point at the play position of the block playing, in
+    // that control's envelope (made if needed, named `name`). A pass (REC AUTO on, EDIT on, playing) is one undo step per
+    // block it writes into; what it passes over is replaced - the hand's take wins. endRecordPass: REC AUTO / playback ended.
+    bool recordPoint (int target, int param, float value, const juce::String& name);
+    void endRecordPass();
+    // a control whose moves are recorded as a pattern command (a track's V / J knob, a plug-in instrument's L / Q / H / W):
+    // never written as an envelope too (issue #4: no automation applied twice)
+    bool recordedAsCommand (int target, int param) const;
+    static juce::Colour activeStar() { return juce::Colour (0xff22d3ee); }    // cyan
+    static juce::Colour bypassedStar() { return juce::Colour (0xff8a9099); }  // grey
     const AutoLane* lane() const;   // the selected target's envelope in this block (null = none)
     // the graph's coordinates (tests): a position and value as a point on the graph, and back
     juce::Point<float> toScreen (double pos, float value) const;
@@ -89,6 +109,9 @@ private:
     double paintLastPos = -1; float paintLastValue = 0;   // DRAW: where the last mouse move painted
     juce::String readoutText;
     static std::vector<AutoPoint> clip;   // COPY / PASTE (between blocks and controls)
+    std::vector<int> recBlocks;           // (REC AUTO) the blocks this pass has an undo step for
+    struct RecLast { int block, target, param; float pos, value; };
+    std::vector<RecLast> recLast;         // (REC AUTO) each control's last point this pass
 
     void rebuildList();
     juce::String valueText (float v) const;

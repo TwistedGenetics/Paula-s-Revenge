@@ -47,6 +47,10 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     automation.onStatus = [this] (const juce::String& t) { setStatus (t); };
     enginePage.onAutomate = [this] (int target, int param) { automateControl (target, param); };
     mixer.onAutomate      = [this] (int target, int param) { automateControl (target, param); };
+    // (Test Build 4, issue #3) a control's right-click also offers its automation's EDIT / BYPASS or ENABLE / CLEAR
+    auto laneItems = [this] (int target, int param) { return automation.laneMenuItems (target, param, [this, target, param] { automateControl (target, param); }); };
+    mixer.automationItems = laneItems;
+    enginePage.automationItems = laneItems;
     enginePage.onTouched  = [this] (int target, int param) { touchedControl (target, param); };
     pattern.onTracksChanged = [this] { refreshAll(); resized(); };
     mixer.onTouched       = [this] (int target, int param) { touchedControl (target, param); };
@@ -1079,6 +1083,7 @@ void PaulaEditor::timerCallback()
         else if (view == View::CvOut && ! cur.isCvOut()) setView (View::Params);
     }
     recordAutomation();
+    recordPluginAutomation();
     if (arrange.isVisible()) arrange.tick();
     if (mixer.isVisible()) mixer.tick();
     if (autosave != nullptr)
@@ -2087,8 +2092,53 @@ void PaulaEditor::setHoldKeys (bool on)
                   : "HOLD KEYS OFF (NOTES STOP WHEN THEIR KEYS COME UP)");
 }
 
+// (Test Build 4, issue #4) a hosted plug-in's own controls, moved in its window (the host hears them on the message thread
+// only, so the player's envelopes and commands are never taken for a hand): the AUTOMATION list follows the control; with REC
+// AUTO, EDIT and the song playing, each move is a point in that control's envelope, in the block playing. A control learned
+// as a knob (V / J / L / Q / H / W) is recorded as its command by recordAutomation and is never written twice.
+void PaulaEditor::recordPluginAutomation()
+{
+    const auto& st = proc.editorState;
+    const bool on = st.recAuto && st.editMode && proc.player.isPlaying();
+    const auto events = proc.pluginHost.takeParamEvents();
+    for (const auto& e : events)
+    {
+        if (e.kind != 0 || e.index < 0) continue;
+        int target = -1;
+        for (int sl = 0; sl < prv::kTotalSlots && target < 0; ++sl)
+            if (auto* fx = proc.pluginAt (sl)) if (&fx->instance() == e.plugin) target = sl;
+        for (int i = 0; i < prv::kMaxInstruments && target < 0; ++i)
+            if (auto* sy = proc.synthAt (i)) if (&sy->instance() == e.plugin) target = prv::kAutoInstrumentBase + i;
+        if (target < 0) continue;
+        touchedControl (target, e.index);
+        if (! on) continue;
+        juce::String name;
+        if (target >= prv::kAutoInstrumentBase) { if (auto* sy = proc.synthAt (target - prv::kAutoInstrumentBase)) name = juce::String (proc.song.instruments[(size_t) (target - prv::kAutoInstrumentBase)].pluginName) + ": " + prv::PluginHost::parameterName (sy->instance(), e.index); }
+        else if (auto* fx = proc.pluginAt (target)) name = "SLOT " + juce::String (target) + ": " + prv::PluginHost::parameterName (fx->instance(), e.index);
+        automation.recordPoint (target, e.index, e.value, name.toUpperCase());
+    }
+    if (! on) automation.endRecordPass();
+}
+
+void PaulaEditor::showTouchedAutomationMenu()
+{
+    const int target = lastTouched.first, param = lastTouched.second;
+    if (target < 0) { setStatus ("MOVE A CONTROL FIRST (ON A PAGE, OR IN A PLUG-IN'S WINDOW) - CMD+ALT+A THEN OFFERS ITS AUTOMATION"); return; }
+    std::vector<prv::ui::MenuItem> items { { "AUTOMATE IT (DRAW ITS ENVELOPE)", [this, target, param] { automateControl (target, param); } } };
+    for (auto& m : automation.laneMenuItems (target, param, [this, target, param] { automateControl (target, param); })) items.push_back (std::move (m));
+    prv::ui::showMenu ("AUTOMATION: THE LAST CONTROL MOVED", std::move (items));
+}
+
 bool PaulaEditor::keyPressed (const juce::KeyPress& k)
 {
+    // (Test Build 4, issue #3) Cmd+Alt+A: the last control moved - its automation's menu. The host's own fallback where a
+    // plug-in's window keeps the right-click for itself (the host hears a plug-in window's keys first)
+    if (k.getModifiers().isCommandDown() && k.getModifiers().isAltDown() && ! k.getModifiers().isShiftDown()
+        && (k.getKeyCode() == 'A' || k.getKeyCode() == 'a'))
+    {
+        showTouchedAutomationMenu();
+        return true;
+    }
     // F2: FILL (held - the timer watches it); Shift+F2 latches it
     if (k.getKeyCode() == juce::KeyPress::F2Key)
     {

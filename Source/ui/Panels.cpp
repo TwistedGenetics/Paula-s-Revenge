@@ -111,6 +111,16 @@ void PixList::paint (juce::Graphics& g)
                 g.fillRect (rr.getX() + px * 0.5f, rr.getY() + 1.0f, px * 4.0f, rh - 2.0f);
             }
         const float ty = std::round (rr.getY() + (rh - 7 * px) * 0.5f);
+        if (getRowStar)
+            if (auto c = getRowStar (row); ! c.isTransparent())
+            {
+                // (Test Build 4, issue #3) a five-pointed star, drawn (not a character), so its colour reads in every skin
+                juce::Path star;
+                const float r = std::min (px * 3.2f, rh * 0.36f);
+                star.addStar ({ rr.getX() + px * 4.0f, rr.getCentreY() }, 5, r * 0.45f, r, 0.0f);
+                g.setColour (c);
+                g.fillPath (star);
+            }
         if (row == playing) PixelFont::addText (text, juce::String::charToString ((juce::juce_wchar) 1), px * 1.0f, ty, px);
         PixelFont::addText (isRowDim (row) ? dim : text, getRowText (row), px * 8.0f, ty, px);
         if (paintRowPicture && rowPictureW > 0)

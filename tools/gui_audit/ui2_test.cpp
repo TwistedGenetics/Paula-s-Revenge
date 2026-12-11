@@ -2446,6 +2446,88 @@ struct Ui2Test
             check (a == 0 && helpOk && ! tp.bankView(), "skin " + juce::String (skin) + ": both views and the help work on the shared page");
         }
     }
+    // ---- Beta 3.1 Test Build 4: issues #3 / #4 (PF-025, PF-026), automation management and recorded automation
+    static void automationManagement()
+    {
+        line ("TB1. AUTOMATION MANAGEMENT AND RECORDING (issues #3, #4): stars, BYPASS / ENABLE, right-click menus, Cmd+Alt+A, REC AUTO points");
+        for (int skin : { 22, 0 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& au = ed.automation;
+            const juce::String sk = skin == 22 ? " (POLAR)" : " (WORKBENCH)";
+            st.block = song.sequence.empty() ? 0 : song.sequence[0]; st.showAutomation = true; ed.refreshAll(); ed.resized(); pump (3);
+            au.refresh();
+            if (au.targets().empty()) { check (false, "the AUTOMATION list has controls for this track" + sk); continue; }
+            const auto tg = au.targets()[0];
+            au.selectTarget (0);
+            // an envelope for it in this block
+            {
+                prv::AutoLane l; l.target = tg.target; l.param = tg.param; l.name = tg.name.toStdString(); l.points = { { 0.0f, 0.2f, 0.0f }, { 8.0f, 0.8f, 0.0f } };
+                r.proc->withLock ([&] { song.blocks[(size_t) st.block].lanes.push_back (l); });
+                au.refresh();
+            }
+            auto star = [&] { return au.targetList.getRowStar ? au.targetList.getRowStar (0) : juce::Colours::transparentBlack; };
+            const auto none = au.targetList.getRowStar ? au.targetList.getRowStar (std::min (1, (int) au.targets().size() - 1)) : juce::Colours::red;
+            check (star() == prv::ui::AutomationPanel::activeStar() && (au.targets().size() < 2 || none.isTransparent()), "a cyan star on the automated control only" + sk);
+            const auto undo0 = r.proc->history.undoCount();
+            check (au.setLaneBypass (tg.target, tg.param, true) && au.laneBypassed (tg.target, tg.param) && star() == prv::ui::AutomationPanel::bypassedStar()
+                   && r.proc->history.undoCount() == undo0 + 1, "BYPASS: kept, a grey star, one undo step" + sk);
+            au.setAutomatedOnly (true);
+            const bool listed = ! au.targets().empty() && au.targets()[0].target == tg.target;
+            au.setAutomatedOnly (false);
+            check (listed, "AUTOMATED ONLY lists the bypassed envelope too" + sk);
+            auto names = [] (const std::vector<prv::ui::MenuItem>& v) { juce::StringArray a; for (auto& m : v) a.add (m.name); return a; };
+            const auto off = names (au.laneMenuItems (tg.target, tg.param, [] {}));
+            r.proc->history.undo();
+            const auto on = names (au.laneMenuItems (tg.target, tg.param, [] {}));
+            check (! au.laneBypassed (tg.target, tg.param) && star() == prv::ui::AutomationPanel::activeStar(), "UNDO: enabled again, a cyan star" + sk);
+            check (off.joinIntoString ("|").contains ("ENABLE") && on.joinIntoString ("|").contains ("BYPASS") && on.joinIntoString ("|").contains ("CLEAR") && on.joinIntoString ("|").contains ("EDIT"),
+                   "the menu: EDIT, BYPASS (ENABLE when bypassed), CLEAR" + sk);
+            check (ed.mixer.automationItems && ed.enginePage.automationItems && ed.mixer.automationItems (tg.target, tg.param).size() == 3, "the mixer's and the instrument page's controls offer the same three on their right-click" + sk);
+            // the list's right-click, and Cmd+Alt+A: the host's own menu (a plug-in's window may keep the right-click)
+            juce::String title; juce::StringArray got;
+            auto keepHook = prv::ui::menuHook();
+            prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& n, std::function<void (int)>) { title = t; got = n; };
+            au.showRowMenu (0);
+            const bool rowMenu = got.joinIntoString ("|").contains ("BYPASS");
+            ed.lastTouched = { tg.target, tg.param };
+            title = {}; got.clear();
+            ed.keyPressed (juce::KeyPress ('A', juce::ModifierKeys::commandModifier | juce::ModifierKeys::altModifier, 'a'));
+            prv::ui::menuHook() = keepHook;
+            check (rowMenu && title.contains ("LAST CONTROL") && got.size() == 4 && got[0].contains ("AUTOMATE"), "right-click in the list, and Cmd+Alt+A for the last control moved: the same actions" + sk);
+            // persistence: a bypassed envelope comes back bypassed (v40)
+            au.setLaneBypass (tg.target, tg.param, true);
+            const auto bytes = prv::writeSong (song);
+            prv::Song back; juce::String err;
+            const bool read = prv::readSong (bytes.getData(), bytes.getSize(), back, err);
+            const auto* bl = read ? back.blocks[(size_t) st.block].lane (tg.target, tg.param) : nullptr;
+            check (bl != nullptr && bl->bypass && bl->points.size() == 2, "saved and opened again: still bypassed, its points as they were" + sk);
+            // CLEAR from the menu's action
+            check (au.clearLaneFor (tg.target, tg.param) && au.lane() == nullptr && star().isTransparent(), "CLEAR: the envelope goes, and its star" + sk);
+            r.proc->history.undo();
+            check (au.lane() != nullptr, "UNDO brings it back" + sk);
+            // REC AUTO: points at the play position of the block playing, one undo step a pass; a control learned as a knob is not written
+            if (skin == 22)
+            {
+                const int t2 = au.targets().size() > 1 ? 1 : 0;
+                const auto rt = au.targets()[(size_t) t2];
+                r.proc->withLock ([&] { auto& v = song.blocks[(size_t) st.block].lanes; v.erase (std::remove_if (v.begin(), v.end(), [&] (const prv::AutoLane& x) { return x.target == rt.target && x.param == rt.param; }), v.end()); });
+                r.proc->withLock ([&] { r.proc->player.playBlock (st.block); }); r.play (4);
+                const auto undoRec = r.proc->history.undoCount();
+                int wrote = 0;
+                for (int k = 0; k < 6; ++k) { wrote += au.recordPoint (rt.target, rt.param, 0.1f + 0.15f * (float) k, "TEST CONTROL") ? 1 : 0; r.play (20); }
+                const int playing = r.proc->player.uiEnvBlock.load();
+                const auto* rl = playing >= 0 ? song.blocks[(size_t) playing].lane (rt.target, rt.param) : nullptr;
+                check (wrote == 6 && rl != nullptr && rl->points.size() >= 5 && r.proc->history.undoCount() == undoRec + 1, "REC AUTO: each move a point in the block playing's envelope; one undo step for the pass" + sk);
+                au.endRecordPass();
+                song.mixer.trackAuto[0][0].target = rt.target; song.mixer.trackAuto[0][0].param = rt.param;
+                check (au.recordedAsCommand (rt.target, rt.param) && ! au.recordPoint (rt.target, rt.param, 0.5f, "TEST CONTROL"), "a control learned as a knob (recorded as V / J) is never written as an envelope too" + sk);
+                song.mixer.trackAuto[0][0] = prv::AutoTarget {};
+                r.proc->withLock ([&] { r.proc->player.stop(); }); r.play (2);
+                check (! au.recordPoint (rt.target, rt.param, 0.5f, "TEST CONTROL"), "stopped: nothing is recorded" + sk);
+            }
+        }
+    }
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -2597,6 +2679,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("focusAudit"); Ui2Test::focusAudit();
     prv_test::runGuardSection ("tableNav"); Ui2Test::tableNav();
     prv_test::runGuardSection ("tableBank"); Ui2Test::tableBank (out);
+    prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

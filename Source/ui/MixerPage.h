@@ -85,6 +85,8 @@ public:
     std::function<void (const juce::String&)> onStatus;
     std::function<void (int target, int param)> onTouched;    // (v0.92) a slider was grabbed: the AUTOMATION list picks it
     std::function<void (int target, int param)> onAutomate;   // (v0.86) right-click a slider: AUTOMATE - its envelope
+    // (Test Build 4, issue #3) a control's automation in the block on screen: EDIT / BYPASS or ENABLE / CLEAR (empty: none)
+    std::function<std::vector<MenuItem> (int target, int param)> automationItems;
     std::function<void (bool song)> onPlayStop;
     std::function<void()> onMeterColourMenu;   // right-click a meter
     std::function<void()> onBackFromInstrument;   // BACK on an instrument's own insert: its page

@@ -131,6 +131,8 @@ public:
     void chooseGrid();                                  // (v0.92) GRID's menu: every 2 / 4 / 8 / 16 lines
     PaulaProcessor& paulaProcessor() { return proc; }
     void touchedControl (int target, int param);       // (v0.92) a control moved: the automation list picks it
+    void recordPluginAutomation();   // (Test Build 4, issue #4) a plug-in's own controls moved in its window: follow / REC AUTO
+    void showTouchedAutomationMenu();   // (Test Build 4, issue #3) Cmd+Alt+A: the last control touched - its automation's menu
     std::pair<int, int> lastTouched { -1, -1 };
     void chooseCaptureQuantise();                      // CAPTURE QUANTISE: as played (Mxx) or every 1/2/4/8 lines
     void setCaptureQuantise (int lines);

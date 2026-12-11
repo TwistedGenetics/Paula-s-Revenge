@@ -27,6 +27,7 @@ public:
     std::function<void (int row)> onDragSelect;
     std::function<void (int row)> onHover;           // the row under the mouse (-1 = none)
     std::function<juce::Colour (int)> getRowStripe;   // a coloured stripe at the row's left edge (transparent = none)
+    std::function<juce::Colour (int)> getRowStar;     // (Test Build 4) a star in the row's left gutter in this colour (transparent = none)
     std::function<void()> onRelease;                  // the mouse let go (after a click on a row)
     bool grabSelects = false;                         // (Beta 3.1) a drag on a row moves it; one begun in the grab column highlights
     bool dragged() const { return reordering; }       // (in onRelease: was that a drag?)

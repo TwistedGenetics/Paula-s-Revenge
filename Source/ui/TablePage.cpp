@@ -149,7 +149,7 @@ struct TablePage::HelpPanel : public juce::Component
             int indent = 0;
             while (indent < raw.length() && raw[indent] == ' ') ++indent;
             if (raw.substring (indent).startsWith ("- ")) indent += 2;
-            if (PixelFont::textWidth (raw, p) <= w) { add (raw, p, title || sub); continue; }   // (fits: kept exactly, columns and all)
+            if (PixelFont::labelWidth (raw, p) <= w) { add (raw, p, title || sub); continue; }   // (fits: kept exactly, columns and all)
             const juce::String pad = juce::String::repeatedString (" ", indent);
             int lead = 0;
             while (lead < raw.length() && raw[lead] == ' ') ++lead;
@@ -158,7 +158,7 @@ struct TablePage::HelpPanel : public juce::Component
             {
                 if (word.isEmpty()) continue;
                 const auto trial = lineText.trim().isEmpty() ? lineText + word : lineText + " " + word;
-                if (lineText.trim().isNotEmpty() && PixelFont::textWidth (trial, p) > w)
+                if (lineText.trim().isNotEmpty() && PixelFont::labelWidth (trial, p) > w)   // (drawn as a label: its own width, not the pixel cells')
                 {
                     add (lineText, p, title || sub);
                     lineText = pad + word;
@@ -1105,7 +1105,11 @@ void TablePage::resized()
         auto sRow = left.removeFromTop (rH);
         searchLabel = sRow.removeFromLeft (charsW (6)).toFloat();
         search.setBounds (sRow);
-        search.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), std::max (12.0f, (float) rH * 0.62f), juce::Font::bold));
+        // big, high-contrast text (the owner's request for screens): POLAR's own face where it applies
+        search.setFont (modern::appliesTo (*this) ? modern::live().mono ((float) rH / modern::live().scale * 0.62f)
+                                                  : juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), std::max (13.0f, (float) rH * 0.78f), juce::Font::bold)));
+        search.setTextToShowWhenEmpty ("SEARCH NAME, CATEGORY OR NUMBER", Theme::skin.text.withAlpha (0.62f));
+        search.applyFontToAllText (search.getFont());
         search.setColour (juce::TextEditor::backgroundColourId, Theme::skin.bg);
         search.setColour (juce::TextEditor::textColourId, Theme::skin.text);
         search.setColour (juce::TextEditor::outlineColourId, Theme::skin.dim);

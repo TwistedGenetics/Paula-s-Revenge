@@ -41,10 +41,12 @@ PluginEffect::PluginEffect (PluginHost& h, std::unique_ptr<juce::AudioPluginInst
     // stereo in and out where the plug-in allows it, main buses only (PR-AUD-020)
     mainBusesOnly (*plugin, true);
     plugin->setPlayHead (playHead);
+    plugin->addListener (&host.paramWatch);   // (Test Build 4, issue #4: its controls moved in its window)
 }
 
 PluginEffect::~PluginEffect()
 {
+    plugin->removeListener (&host.paramWatch);
     host.closeEditor (*plugin);   // the window goes before the plug-in
     plugin->releaseResources();
 }
@@ -98,10 +100,12 @@ PluginSynthImpl::PluginSynthImpl (PluginHost& h, std::unique_ptr<juce::AudioPlug
     mainBusesOnly (*plugin, false);   // (PR-AUD-020) its main output, stereo where it allows; no extra outputs
     plugin->setPlayHead (playHead);
     midi.ensureSize ((size_t) RawQueue::kCapacity * 16);   // (a full queue fits: 4 + 2 + 3 bytes an event)
+    plugin->addListener (&host.paramWatch);   // (Test Build 4, issue #4)
 }
 
 PluginSynthImpl::~PluginSynthImpl()
 {
+    plugin->removeListener (&host.paramWatch);
     host.closeEditor (*plugin);
     plugin->releaseResources();
 }

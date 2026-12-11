@@ -884,7 +884,9 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         {
             if (chTrack < 0 || chTrack >= kMixTracks) return;
             const int tr = chTrack;
-            showMenu (juce::String ("SEND ") + (char) ('A' + s), { { "AUTOMATE (DRAW ITS ENVELOPE)", [this, tr, s] { if (onAutomate) onAutomate (kModStripBase + tr, 1 + s); } } });
+            std::vector<MenuItem> items { { "AUTOMATE (DRAW ITS ENVELOPE)", [this, tr, s] { if (onAutomate) onAutomate (kModStripBase + tr, 1 + s); } } };
+            if (automationItems) for (auto& m : automationItems (kModStripBase + tr, 1 + s)) items.push_back (std::move (m));
+            showMenu (juce::String ("SEND ") + (char) ('A' + s), std::move (items));
         };
         chPre[s].onClick = [this, s]
         {
@@ -904,7 +906,9 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     {
         if (chTrack < 0 || chTrack >= kMixTracks) return;
         const int tr = chTrack;
-        showMenu ("FADER", { { "AUTOMATE ITS VOLUME (DRAW THE ENVELOPE)", [this, tr] { if (onAutomate) onAutomate (kModStripBase + tr, 0); } } });
+        std::vector<MenuItem> items { { "AUTOMATE ITS VOLUME (DRAW THE ENVELOPE)", [this, tr] { if (onAutomate) onAutomate (kModStripBase + tr, 0); } } };
+        if (automationItems) for (auto& m : automationItems (kModStripBase + tr, 0)) items.push_back (std::move (m));
+        showMenu ("FADER", std::move (items));
     };
     chFader.onChange = [this] (float v)
     {
@@ -1029,7 +1033,9 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
             const auto& ps = fxParams (s.type);
             if (i >= (int) ps.size()) return;
             const int slot = fxSlot;
-            showMenu (juce::String (ps[(size_t) i].name), { { "AUTOMATE (DRAW ITS ENVELOPE)", [this, slot, i] { if (onAutomate) onAutomate (slot, i); } } });
+            std::vector<MenuItem> items { { "AUTOMATE (DRAW ITS ENVELOPE)", [this, slot, i] { if (onAutomate) onAutomate (slot, i); } } };
+            if (automationItems) for (auto& m : automationItems (slot, i)) items.push_back (std::move (m));
+            showMenu (juce::String (ps[(size_t) i].name), std::move (items));
         };
         addChildComponent (*param[i]);
         addChildComponent (*paramToggle[i]);

@@ -91,9 +91,23 @@ AutomationPanel::AutomationPanel (PaulaProcessor& p) : proc (p)
         if (r < 0 || r >= (int) list.size()) return juce::String();
         const auto* b = block() >= 0 ? &proc.song.blocks[(size_t) block()] : nullptr;
         const auto* l = b ? b->lane (list[(size_t) r].target, list[(size_t) r].param) : nullptr;
-        return (l != nullptr && ! l->points.empty() ? "* " : "  ") + list[(size_t) r].shortName;
+        juce::ignoreUnused (l);
+        return "  " + list[(size_t) r].shortName;   // (Test Build 4: the star is drawn in the gutter, cyan or grey: getRowStar)
     };
-    targetList.onClick = [this] (int r, const juce::MouseEvent&) { selectTarget (r); grabKeyboardFocus(); };
+    // (Test Build 4, issue #3) stars only here, in the AUTOMATION list: cyan an envelope that plays, grey one bypassed
+    targetList.getRowStar = [this] (int r)
+    {
+        if (r < 0 || r >= (int) list.size() || block() < 0) return juce::Colours::transparentBlack;
+        const auto* l = proc.song.blocks[(size_t) block()].lane (list[(size_t) r].target, list[(size_t) r].param);
+        if (l == nullptr || l->points.empty()) return juce::Colours::transparentBlack;
+        return l->bypass ? bypassedStar() : activeStar();
+    };
+    targetList.onClick = [this] (int r, const juce::MouseEvent& e)
+    {
+        selectTarget (r);
+        grabKeyboardFocus();
+        if (e.mods.isPopupMenu()) showRowMenu (r);
+    };
     addAndMakeVisible (targetList);
     onlyBtn.onClick = [this] { setAutomatedOnly (onlyBtn.getToggleState()); };
     for (int i = 0; i < 3; ++i)
@@ -328,6 +342,110 @@ void AutomationPanel::pasteLane()
     if (onStatus) onStatus ("PASTED ON " + list[(size_t) selRow].name);
     refresh();
 }
+
+bool AutomationPanel::laneBypassed (int target, int param) const
+{
+    const auto* l = block() >= 0 ? proc.song.blocks[(size_t) block()].lane (target, param) : nullptr;
+    return l != nullptr && l->bypass;
+}
+
+bool AutomationPanel::setLaneBypass (int target, int param, bool bypass)
+{
+    if (block() < 0) return false;
+    auto* l = proc.song.blocks[(size_t) block()].lane (target, param);
+    if (l == nullptr || l->points.empty() || l->bypass == bypass) return false;
+    proc.history.block (block(), bypass ? "AUTOMATION BYPASS" : "AUTOMATION ENABLE", false);
+    proc.withLock ([&] { l->bypass = bypass; });   // (the player skips it from its next block; the control goes back to its own setting)
+    if (onStatus) onStatus (juce::String (l->name).toUpperCase() + (bypass ? ": AUTOMATION BYPASSED - KEPT, NOT PLAYED (A GREY STAR)" : ": AUTOMATION ENABLED - PLAYED AGAIN (A CYAN STAR)"));
+    targetList.repaint();
+    repaint();
+    return true;
+}
+
+bool AutomationPanel::clearLaneFor (int target, int param)
+{
+    if (block() < 0 || proc.song.blocks[(size_t) block()].lane (target, param) == nullptr) return false;
+    proc.history.block (block(), "AUTOMATION CLEAR", false);
+    std::vector<AutoLane> gone;   // (freed after the lock)
+    proc.withLock ([&]
+    {
+        auto& v = proc.song.blocks[(size_t) block()].lanes;
+        for (auto it = v.begin(); it != v.end();)
+            if (it->target == target && it->param == param) { gone.push_back (std::move (*it)); it = v.erase (it); } else ++it;
+    });
+    selPoint = -1;
+    refresh();
+    if (onStatus) onStatus ("AUTOMATION CLEARED (UNDO BRINGS IT BACK)");
+    return true;
+}
+
+std::vector<MenuItem> AutomationPanel::laneMenuItems (int target, int param, std::function<void()> goTo)
+{
+    std::vector<MenuItem> items;
+    const auto* l = block() >= 0 ? proc.song.blocks[(size_t) block()].lane (target, param) : nullptr;
+    if (l == nullptr || l->points.empty()) return items;
+    if (goTo) items.push_back ({ "EDIT ITS AUTOMATION (THIS BLOCK)", goTo });
+    if (l->bypass) items.push_back ({ "ENABLE ITS AUTOMATION (PLAY IT AGAIN)", [this, target, param] { setLaneBypass (target, param, false); } });
+    else items.push_back ({ "BYPASS ITS AUTOMATION (KEEP IT, DON'T PLAY IT)", [this, target, param] { setLaneBypass (target, param, true); } });
+    items.push_back ({ "CLEAR ITS AUTOMATION (THIS BLOCK)", [this, target, param] { clearLaneFor (target, param); } });
+    return items;
+}
+
+void AutomationPanel::showRowMenu (int r)
+{
+    if (r < 0 || r >= (int) list.size()) return;
+    const auto tg = list[(size_t) r];
+    auto items = laneMenuItems (tg.target, tg.param, [this] { grabKeyboardFocus(); if (onStatus) onStatus ("AUTOMATION: " + selectedName() + " - DOUBLE-CLICK THE GRAPH TO ADD POINTS, OR DRAW"); });
+    if (items.empty())
+        items.push_back ({ "DRAW AN ENVELOPE FOR IT (DOUBLE-CLICK THE GRAPH, OR DRAW)", [this] { grabKeyboardFocus(); } });
+    showMenu (tg.name, std::move (items));
+}
+
+bool AutomationPanel::recordedAsCommand (int target, int param) const
+{
+    for (int t = 0; t < kMixTracks; ++t)
+        for (int k = 0; k < kTrackKnobs; ++k)
+            if (proc.song.mixer.trackAuto[t][k].target == target && proc.song.mixer.trackAuto[t][k].param == param) return true;
+    if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments)
+        for (const auto& kn : proc.song.instruments[(size_t) (target - kAutoInstrumentBase)].knobs)
+            if (kn.target == target && kn.param == param) return true;
+    return false;
+}
+
+bool AutomationPanel::recordPoint (int target, int param, float value, const juce::String& name)
+{
+    const int b = proc.player.uiEnvBlock.load (std::memory_order_relaxed);
+    const float pos = proc.player.uiEnvPos.load (std::memory_order_relaxed);
+    if (b < 0 || b >= (int) proc.song.blocks.size() || pos < 0 || target < 0 || param < 0 || recordedAsCommand (target, param)) return false;
+    value = juce::jlimit (0.0f, 1.0f, value);
+    if (std::find (recBlocks.begin(), recBlocks.end(), b) == recBlocks.end()) { proc.history.block (b, "RECORD AUTOMATION", false); recBlocks.push_back (b); }
+    RecLast* last = nullptr;
+    for (auto& r : recLast) if (r.block == b && r.target == target && r.param == param) last = &r;
+    // (thinned: a point when the value moved, or a quarter of a line on)
+    if (last != nullptr && last->pos <= pos && std::abs (last->value - value) < 0.004f && pos - last->pos < 0.25f) return true;
+    auto& blk = proc.song.blocks[(size_t) b];
+    proc.withLock ([&]
+    {
+        auto* l = blk.lane (target, param);
+        if (l == nullptr)
+        {
+            AutoLane nl; nl.target = target; nl.param = param; nl.shape = AutoShape::Lines; nl.name = name.toStdString();
+            blk.lanes.push_back (std::move (nl));
+            l = &blk.lanes.back();
+        }
+        // what this pass moves over is replaced: the points after the last one it wrote, up to here
+        const float from = last != nullptr && last->pos <= pos ? last->pos : pos - 0.001f;
+        l->points.erase (std::remove_if (l->points.begin(), l->points.end(), [&] (const AutoPoint& p) { return p.pos > from && p.pos <= pos; }), l->points.end());
+        l->points.push_back ({ pos, value, 0.0f });
+        l->sort();
+    });
+    if (last != nullptr) { last->pos = pos; last->value = value; }
+    else recLast.push_back ({ b, target, param, pos, value });
+    if (b == block()) { targetList.repaint(); repaint(); }
+    return true;
+}
+
+void AutomationPanel::endRecordPass() { recBlocks.clear(); recLast.clear(); }
 
 void AutomationPanel::clearLane()
 {
@@ -675,8 +793,10 @@ void AutomationPanel::paint (juce::Graphics& g)
             const auto pt = toScreen (pos, l->valueAt (pos));
             if (i == 0) path.startNewSubPath (pt); else path.lineTo (pt);
         }
-        g.setColour (accent);
+        g.setColour (l->bypass ? bypassedStar() : accent);
         g.strokePath (path, juce::PathStrokeType (px * 1.5f));
+        if (l->bypass)
+            words ("BYPASSED - KEPT, NOT PLAYED (RIGHT-CLICK ITS NAME > ENABLE)", in.reduced (px * 4, px * 2).withHeight (px * 10), bypassedStar(), juce::Justification::centredLeft);
         for (int i = 0; i < (int) l->points.size(); ++i)
         {
             const auto pt = toScreen (l->points[(size_t) i].pos, l->points[(size_t) i].value);
