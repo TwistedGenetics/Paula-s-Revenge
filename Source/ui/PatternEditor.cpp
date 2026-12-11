@@ -1449,6 +1449,13 @@ void PatternEditor::openCommandMenu (int line, int track, int group)
             for (int i = 1; i < kChordSlots; ++i) if (! proc.song.chords[(size_t) i].empty()) v.push_back ((uint8_t) i);
             if (! v.empty()) return v;
         }
+        if (ci.cmd == kCmdBank)
+        {
+            // (Test Build 4) the TABLE BANK's tables, by name: click one to put it in
+            std::vector<uint8_t> v;
+            for (int i = 0; i < kBankSlots; ++i) if (proc.song.tableBank[(size_t) i].present()) v.push_back ((uint8_t) (i + 1));
+            if (! v.empty()) return v;
+        }
         return commandExamples (ci, chop, pad);
     };
     liveEditing = false;
@@ -1514,6 +1521,15 @@ juce::String PatternEditor::contextDescribe (int line, int track, uint8_t cmd, u
 {
     const juce::String head = juce::String::charToString ((juce::juce_wchar) commandChar (cmd)) + juce::String::toHexString ((int) param).toUpperCase().paddedLeft ('0', 2) + ": ";
     const int pct = juce::roundToInt (param / 255.0 * 100.0);
+    if (cmd == kCmdBank && param > 0)
+    {
+        // (Test Build 4) the bank table by name, or that the slot is empty (the note plays as if there were no &)
+        const auto& b = proc.song.tableBank[(size_t) param - 1];
+        if (! b.table.used())
+            return head + (b.present() ? "BANK TABLE " + juce::String (b.name).toUpperCase() + " HAS NO ROWS YET: NO EFFECT" : juce::String ("BANK SLOT ") + juce::String::toHexString ((int) param).toUpperCase().paddedLeft ('0', 2) + " IS EMPTY: NO EFFECT");
+        return head + "BANK TABLE " + (b.name.empty() ? juce::String ("(NO NAME)") : juce::String (b.name).toUpperCase())
+                    + (b.category.empty() ? juce::String() : " - " + juce::String (b.category).toUpperCase()) + ", THIS NOTE ONLY";
+    }
     const int ins = instrumentAt (line, track);
     const bool plug = ins >= 0 && proc.song.instruments[(size_t) ins].isPlugin();
     if (ins >= 0 && proc.song.instruments[(size_t) ins].isChoppage() && ! choppageCommandName (cmd).empty())

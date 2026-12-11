@@ -48,6 +48,7 @@ std::string commandName (int c)
         case '!': return "DUB THROW";
         case '$': return "TABLE";
         case '>': return "HOP";
+        case '&': return "TABLE BANK";
         default: return "UNUSED";
     }
 }
@@ -98,6 +99,7 @@ std::string describeCommand (int c, uint8_t p)
     {
         case '@': return head + (p ? fmt ("PLAY THE INSTRUMENT'S PHRASE %02X", (int) p) : std::string ("PLAY THE SAMPLE, NOT A PHRASE"));
         case '$': return head + (p ? fmt ("PLAY WITH INSTRUMENT %02X'S TABLE", (int) p) : std::string ("NO TABLE FOR THIS NOTE"));
+        case '&': return head + (p ? fmt ("PLAY WITH TABLE BANK TABLE %02X, THIS NOTE ONLY", (int) p) : std::string ("NO EFFECT (&01-&FF PICK A BANK TABLE)"));
         case '>': return head + (x ? fmt ("TABLE: BACK TO ROW %X, %d MORE TIME%s", y, x, x == 1 ? "" : "S") : fmt ("TABLE: BACK TO ROW %X, FOR EVER", y));
         case '!':
             if (x == 0) return head + (y ? fmt ("DUB ECHO FEEDBACK UP TO %d/15 (!00 PUTS IT BACK)", y) : std::string ("DUB ECHO FEEDBACK BACK TO ITS OWN SETTING"));
@@ -271,6 +273,7 @@ std::vector<CommandPart> commandParts (const CommandInfo& c, bool chop, int pad)
         default: break;
     }
     if (L == kCmdChord) return { whole ("XY - WHICH CHORD (ENTER, OR CLICK # CHORD, FOR THE CHORD LIST)", {}, false) };
+    if (L == kCmdBank) return { whole ("XX - TABLE BANK SLOT (01-FF; 00 NO EFFECT) - THE EXAMPLES ARE THE BANK'S TABLES BY NAME", {}, true) };
     if (L == kCmdDub) return { digit ("X - HOW MUCH (0 = RIDE THE FEEDBACK)", true), digit ("Y - LINES (0 = TO THE NEXT NOTE)", false) };
     if (L == kCmdCond)
         return { digit ("X - WHICH PASS (0 = A SPECIAL ONE)", true),
@@ -333,6 +336,7 @@ std::vector<uint8_t> commandExamples (const CommandInfo& c, bool chop, int pad)
     if (L == kCmdDub)   return { 0xC0, 0x84, 0x02 };
     if (L == kCmdCond)  return { 0x12, 0x44, 0x01 };
     if (L == kCmdChord) return { 0x01, 0x02 };
+    if (L == kCmdBank)  return { 0x01, 0x02, 0x03 };
     if (is ('R')) return { 0x30, 0x24, 0x6A };
     if (is ('K')) return { 0x80, 0x40, 0xC0 };
     if (is ('U')) return { 0x01, 0x00 };
@@ -350,6 +354,7 @@ const std::vector<CommandInfo>& commandList()
         { kCmdChord, 0x01, false, "#", "CHORD",        "PLAYS CHORD XY FROM THE SONG'S CHORD TABLE, HELD - PLUG-IN / MIDI-OUT INSTRUMENTS; ON A SAMPLE, JUST THE NOTE" },
         { kCmdPhrase, 0x01, false, "@", "PHRASE",      "THIS NOTE PLAYS THE INSTRUMENT'S PHRASE XX (@01-@10); @00 PLAYS ITS SAMPLE, NOT A PHRASE" },
         { kCmdTable, 0x01, false, "$", "TABLE",       "THIS NOTE PLAYS WITH INSTRUMENT XX'S TABLE (ITS ARPS, RATCHETS, STEPS); $00: NO TABLE" },
+        { kCmdBank, 0x01, false, "&", "TABLE BANK",   "THIS NOTE PLAYS WITH TABLE BANK TABLE XX (&01-&FF), FOR THIS NOTE ONLY; IT WINS OVER $ AND THE INSTRUMENT'S OWN TABLE; &00 OR AN EMPTY SLOT: NO EFFECT" },
         { kCmdDub, 0xC0, false, "!", "DUB THROW",     "THROWS THIS HIT INTO THE DUB ECHO (SEND B): X HOW MUCH (1-F), Y FOR HOW MANY LINES (0 = TO THE NEXT NOTE); !0Y RIDES THE ECHO'S FEEDBACK UP" },
         { kCmdCond, 0x12, false, "?", "CONDITION",    "PLAYS ON PASS X OF EVERY Y (?12 1ST OF 2, ?44 4TH OF 4); ?01 ONLY IN A FILL, ?02 NOT IN ONE, ?03 FIRST TIME ONLY, ?04 NOT THE FIRST" },
         { 0x0, 0x37, false, "0",  "ARPEGGIO",          "NOTE, +X, +Y SEMITONES IN TURN EACH TICK" },

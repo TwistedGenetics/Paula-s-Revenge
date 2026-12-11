@@ -169,8 +169,12 @@ public:
     void previewPhrase (int instrIndex, int phraseIndex, int note = 37);
     // (v0.99) TABLE: play an instrument's note with its table from its page (on the phrase preview voice), and stop it
     void previewTable (int instrIndex, int note = 37);
+    // (Test Build 4) the TABLE BANK's audition: instrument instrIndex's note with bank slot `slot` (0-254)'s table
+    void previewBankTable (int slot, int instrIndex, int note = 37);
     void stopTablePreview();
-    // (tests) a track's table: the row it's on (-1 none), and the semitones / level its rows have set
+    int previewTableSource() const   { return tableInstrument (kMaxTracks + kJamVoices - 1); }   // (whose table the preview plays)
+    // (tests) a track's table: the row it's on (-1 none), its source (0-62 an instrument, kTableSourceBank + n a bank slot),
+    // and the semitones / level its rows have set
     int tableRow (int track) const   { return track >= 0 && track < kVoices && voices[track].tblInstr >= 0 ? voices[track].tblRow : -1; }
     int tableInstrument (int track) const { return track >= 0 && track < kVoices ? voices[track].tblInstr : -1; }
     int tableSemis (int track) const { return track >= 0 && track < kVoices ? voices[track].tblSemis : 0; }
@@ -416,7 +420,8 @@ private:
     void processCell (int ch, const Cell& cell);
     // ownTable: the note plays its own instrument's TABLE whether the table is switched on or not (the TABLE page's
     // preview) - in place of switching the song's table on and back around the call (PR-AUD-001: the player never writes the song)
-    void triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable = false);
+    // forceSource: (the TABLE BANK's audition) a table source to play the note with, whatever the cell says
+    void triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable = false, int forceSource = -1);
     void triggerNoteInner (Voice& v, const Cell& cell, int ch);
     // (v0.99) TABLE
     int  tableSource (const Voice& v, const Cell& cell) const;   // whose table a note plays with (-1 none)

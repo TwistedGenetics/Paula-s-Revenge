@@ -399,6 +399,9 @@ InstrumentPurgePlan planInstrumentPurge (const Song& songIn)
                 if (c.cmd == kCmdTable) mark (c.param);
                 if (c.cmd2 == kCmdTable) mark (c.param2);
             }
+    // (Test Build 4) a TABLE BANK table's rows: the bank is the song's, so what they name is used
+    for (const auto& bt : songIn.tableBank)
+        for (const auto& r : bt.table.rows) { if (r.cmd == kCmdTable) mark (r.param); if (r.cmd2 == kCmdTable) mark (r.param2); }
     for (int i = 0; i < kMaxInstruments; ++i)
         if (songIn.instruments[(size_t) i].layerFrom >= 0 && instrumentHoldsSomething (songIn.instruments[(size_t) i])) used[(size_t) i] = true;
     eachTarget (song, [&] (int& target, int owner) { const int i = targetInstrument (target); if (i >= 0 && i != owner) used[(size_t) i] = true; });
@@ -446,6 +449,8 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)
                 if (c.cmd == kCmdTable) c.param = moved (c.param);
                 if (c.cmd2 == kCmdTable) c.param2 = moved (c.param2);
             }
+    for (auto& bt : song.tableBank)   // (Test Build 4: the TABLE BANK's rows too)
+        for (auto& r : bt.table.rows) { if (r.cmd == kCmdTable) r.param = moved (r.param); if (r.cmd2 == kCmdTable) r.param2 = moved (r.param2); }
     // 5: GRANULAR's SAMPLE (before the instruments move: found by their old places)
     for (int i = 0; i < kMaxInstruments; ++i)
     {
@@ -608,5 +613,37 @@ int convertChordFlags (Song& song)
     }
     for (auto& in : song.instruments) in.chord = false;
     return (int) hits.size();
+}
+// ---- (Beta 3.1 Test Build 4, PF-027) the TABLE BANK
+int firstFreeBankSlot (const Song& song)
+{
+    for (int i = 0; i < kBankSlots; ++i) if (! song.tableBank[(size_t) i].present()) return i;
+    return -1;
+}
+
+int bankUses (const Song& song, int slot)
+{
+    if (slot < 0 || slot >= kBankSlots) return 0;
+    const auto p = (uint8_t) (slot + 1);
+    int n = 0;
+    for (const auto& b : song.blocks)
+        for (const auto& row : b.rows)
+            for (const auto& c : row) { if (c.cmd == kCmdBank && c.param == p) ++n; if (c.cmd2 == kCmdBank && c.param2 == p) ++n; }
+    return n;
+}
+
+std::vector<int> emptyBankReferences (const Song& song)
+{
+    std::vector<bool> named ((size_t) kBankSlots, false);
+    for (const auto& b : song.blocks)
+        for (const auto& row : b.rows)
+            for (const auto& c : row)
+            {
+                if (c.cmd == kCmdBank && c.param > 0) named[(size_t) c.param - 1] = true;
+                if (c.cmd2 == kCmdBank && c.param2 > 0) named[(size_t) c.param2 - 1] = true;
+            }
+    std::vector<int> out;
+    for (int i = 0; i < kBankSlots; ++i) if (named[(size_t) i] && ! song.tableBank[(size_t) i].table.used()) out.push_back (i);
+    return out;
 }
 } // namespace prv

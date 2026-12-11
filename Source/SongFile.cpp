@@ -18,7 +18,7 @@ namespace
 {
     constexpr uint32_t kMagic = 0x50525631; // "PRV1"
     constexpr int kMaxSampleFrames = 1 << 27;   // (NEW-021) a sample's length as read: 134 M frames (11.6 minutes at 192 kHz)
-    constexpr int kVersion = 39;   // (v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
+    constexpr int kVersion = 40;   // (v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
                                   // v2: stereo samples, v3: shaping + track pans, v4: 2nd effect column + sample rates,
                                   // v5: ping-pong loops + slices, v6: song sections, v7: mixer, v8: plug-in effects,
                                   // v9: automation + plug-in instruments, v10: instruments switched off,
@@ -150,8 +150,10 @@ juce::MemoryBlock writeSong (const Song& songIn)
     const Song& song = unstretched != nullptr ? *unstretched : songIn;
     juce::MemoryOutputStream raw;
     raw.writeIntBigEndian ((int) kMagic);
-    // (the lowest version that holds what this song has: a song with no notes and no track names is still v37)
-    raw.writeIntBigEndian (song.hasNotes() ? 39 : song.hasTrackNames() ? 38 : 37);
+    // (the lowest version that holds what this song has: a song with no notes and no track names is still v37; only a song
+    // with a TABLE BANK, an & command or a bypassed AUTOMATION lane is v40 - Test Build 4, owner, 11 Dec 2026)
+    const int fileVersion = song.needsV40() ? 40 : song.hasNotes() ? 39 : song.hasTrackNames() ? 38 : 37;
+    raw.writeIntBigEndian (fileVersion);
     writeStr (raw, song.name);
     raw.writeByte ((char) song.numTracks);
     raw.writeShortBigEndian ((short) song.tempo);
@@ -592,15 +594,45 @@ juce::MemoryBlock writeSong (const Song& songIn)
             raw.writeByte ((char) r.cmd2); raw.writeByte ((char) r.param2);
         }
     }
-    // v38: the tracks' names (only in a song that has any - see kVersion)
-    if (song.hasTrackNames() || song.hasNotes())
+    // v38: the tracks' names (only in a song that has any - see kVersion - or a later section)
+    if (fileVersion >= 38)
         for (const auto& n : song.trackNames) writeStr (raw, n.substr (0, 16));
-    // v39: the song's notes (only in a song that has any)
-    if (song.hasNotes())
+    // v39: the song's notes (only in a song that has any, or a later section: then it may be none)
+    if (fileVersion >= 39)
     {
         const auto n = (int) std::min<size_t> (song.notes.size(), 20000);
         raw.writeIntBigEndian (n);
-        raw.write (song.notes.data(), (size_t) n);
+        if (n > 0) raw.write (song.notes.data(), (size_t) n);
+    }
+    // v40 (Test Build 4): the TABLE BANK - how many slots are filled, then each one's slot (0-254), name, category, SPEED
+    // and 16 rows as a TABLE's - then the bypassed AUTOMATION lanes - how many, then each one's block, target and parameter
+    if (fileVersion >= 40)
+    {
+        int filled = 0;
+        for (const auto& b : song.tableBank) if (b.present()) ++filled;
+        raw.writeShortBigEndian ((short) filled);
+        for (int i = 0; i < kBankSlots; ++i)
+        {
+            const auto& b = song.tableBank[(size_t) i];
+            if (! b.present()) continue;
+            raw.writeByte ((char) i);
+            writeStr (raw, b.name.substr (0, kBankNameMax));
+            writeStr (raw, b.category.substr (0, kBankCategoryMax));
+            raw.writeByte ((char) std::clamp (b.table.speed, 0, 64));
+            for (const auto& r : b.table.rows)
+            {
+                raw.writeByte ((char) (r.note == kTableNoNote ? -128 : std::clamp (r.note, -48, 48)));
+                raw.writeByte ((char) (r.vol == kTableNoVol ? 255 : std::clamp (r.vol, 0, 64)));
+                raw.writeByte ((char) r.cmd); raw.writeByte ((char) r.param);
+                raw.writeByte ((char) r.cmd2); raw.writeByte ((char) r.param2);
+            }
+        }
+        int bypassed = 0;
+        for (const auto& b : song.blocks) for (const auto& l : b.lanes) if (l.bypass) ++bypassed;
+        raw.writeIntBigEndian (bypassed);
+        for (int i = 0; i < (int) song.blocks.size(); ++i)
+            for (const auto& l : song.blocks[(size_t) i].lanes)
+                if (l.bypass) { raw.writeIntBigEndian (i); raw.writeIntBigEndian (l.target); raw.writeIntBigEndian (l.param); }
     }
 
     juce::MemoryOutputStream packed;
@@ -808,8 +840,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 c.note = (uint8_t) in.readByte(); c.instr = (uint8_t) in.readByte();
                 c.cmd = (uint8_t) in.readByte(); c.param = (uint8_t) in.readByte();
                 if (version >= 4) { c.cmd2 = (uint8_t) in.readByte(); c.param2 = (uint8_t) in.readByte(); }
-                if (c.cmd >= kNumCommands) c.cmd = 0;
-                if (c.cmd2 >= kNumCommands) c.cmd2 = 0;
+                if (! commandKnown (c.cmd) || (c.cmd == kCmdBank && version < 40)) c.cmd = 0;     // (& only from v40: older files as before)
+                if (! commandKnown (c.cmd2) || (c.cmd2 == kCmdBank && version < 40)) c.cmd2 = 0;
                 if (c.instr > kMaxInstruments) c.instr = 0;
                 if (c.note > kNoteMax && c.note != kNoteOff) c.note = 0;
             }
@@ -1349,8 +1381,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                     c.note = (uint8_t) in.readByte(); c.instr = (uint8_t) in.readByte();
                     c.cmd = (uint8_t) in.readByte(); c.param = (uint8_t) in.readByte();
                     c.cmd2 = (uint8_t) in.readByte(); c.param2 = (uint8_t) in.readByte();
-                    if (c.cmd >= kNumCommands) c.cmd = 0;
-                    if (c.cmd2 >= kNumCommands) c.cmd2 = 0;
+                    if (! commandKnown (c.cmd) || (c.cmd == kCmdBank && version < 40)) c.cmd = 0;
+                    if (! commandKnown (c.cmd2) || (c.cmd2 == kCmdBank && version < 40)) c.cmd2 = 0;
                     if (c.instr > kMaxInstruments) c.instr = 0;
                     if (c.note > kNoteMax && c.note != kNoteOff) c.note = 0;
                 }
@@ -1414,8 +1446,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 r.vol = vo == 255 ? kTableNoVol : std::clamp (vo, 0, 64);
                 r.cmd = (uint8_t) in.readByte(); r.param = (uint8_t) in.readByte();
                 r.cmd2 = (uint8_t) in.readByte(); r.param2 = (uint8_t) in.readByte();
-                if (r.cmd >= kNumCommands) { r.cmd = 0; r.param = 0; }
-                if (r.cmd2 >= kNumCommands) { r.cmd2 = 0; r.param2 = 0; }
+                if (! commandKnown (r.cmd) || (r.cmd == kCmdBank && version < 40)) { r.cmd = 0; r.param = 0; }
+                if (! commandKnown (r.cmd2) || (r.cmd2 == kCmdBank && version < 40)) { r.cmd2 = 0; r.param2 = 0; }
             }
         }
     if (version >= 38 && ! in.isExhausted())
@@ -1424,8 +1456,40 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     {
         const int n = std::clamp (in.readIntBigEndian(), 0, 20000);
         s.notes.assign ((size_t) n, ' ');
-        const int got = in.read (s.notes.data(), n);
+        const int got = n > 0 ? in.read (s.notes.data(), n) : 0;
         s.notes.resize ((size_t) std::max (0, got));
+    }
+    if (version >= 40 && ! in.isExhausted())
+    {
+        // (Test Build 4) the TABLE BANK, then the bypassed AUTOMATION lanes
+        const int filled = std::clamp ((int) (uint16_t) in.readShortBigEndian(), 0, kBankSlots);
+        for (int k = 0; k < filled && ! in.isExhausted(); ++k)
+        {
+            const int slot = (int) (uint8_t) in.readByte();
+            BankTable b;
+            b.name = readStr (in).substr (0, kBankNameMax);
+            b.category = readStr (in).substr (0, kBankCategoryMax);
+            b.table.speed = std::clamp ((int) (uint8_t) in.readByte(), 0, 64);
+            for (auto& r : b.table.rows)
+            {
+                const int n = (int) (int8_t) in.readByte();
+                r.note = n == -128 ? kTableNoNote : std::clamp (n, -48, 48);
+                const int vo = (int) (uint8_t) in.readByte();
+                r.vol = vo == 255 ? kTableNoVol : std::clamp (vo, 0, 64);
+                r.cmd = (uint8_t) in.readByte(); r.param = (uint8_t) in.readByte();
+                r.cmd2 = (uint8_t) in.readByte(); r.param2 = (uint8_t) in.readByte();
+                if (! commandKnown (r.cmd)) { r.cmd = 0; r.param = 0; }
+                if (! commandKnown (r.cmd2)) { r.cmd2 = 0; r.param2 = 0; }
+            }
+            if (slot < kBankSlots) s.tableBank[(size_t) slot] = std::move (b);
+        }
+        const int bypassed = in.isExhausted() ? 0 : std::clamp (in.readIntBigEndian(), 0, 1 << 20);
+        for (int k = 0; k < bypassed && ! in.isExhausted(); ++k)
+        {
+            const int bi = in.readIntBigEndian(), target = in.readIntBigEndian(), param = in.readIntBigEndian();
+            if (bi >= 0 && bi < (int) s.blocks.size())
+                if (auto* l = s.blocks[(size_t) bi].lane (target, param)) l->bypass = true;
+        }
     }
     if (version < 13)
     {

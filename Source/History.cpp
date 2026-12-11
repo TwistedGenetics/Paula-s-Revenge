@@ -67,6 +67,12 @@ History::Entry History::capture (Kind kind, int index) const
             e.bytes = bytes;
             break;
         }
+        case Kind::Bank:
+            e.index = juce::jlimit (-1, prv::kBankSlots - 1, index);
+            e.bankTables = e.index < 0 ? std::make_shared<std::vector<prv::BankTable>> (song.tableBank.begin(), song.tableBank.end())
+                                       : std::make_shared<std::vector<prv::BankTable>> (1, song.tableBank[(size_t) e.index]);
+            e.bytes = sizeof (prv::BankTable) * e.bankTables->size();
+            break;
         case Kind::Settings:
         {
             auto s = std::make_shared<Settings>();
@@ -115,6 +121,7 @@ void History::structure (const juce::String& label)                      { recor
 void History::instrument (int i, const juce::String& label, bool merge)  { record (Kind::Instrument, i, label, merge); }
 void History::settings (const juce::String& label, bool merge)           { record (Kind::Settings, 0, label, merge); }
 void History::mixer (const juce::String& label, bool merge)              { record (Kind::Mixer, 0, label, merge); }
+void History::bank (int slot, const juce::String& label, bool merge)     { record (Kind::Bank, slot, label, merge); }
 void History::wholeSong (const juce::String& label)                      { record (Kind::WholeSong, 0, label, false); }
 
 void History::pluginState (bool fx, int index, std::vector<uint8_t> before, const juce::String& label)
@@ -200,6 +207,16 @@ void History::apply (Entry& e)
         case Kind::Mixer:
             proc.withLock ([&] { std::swap (song.mixer, *e.mix); });
             proc.updateMixerEffects();
+            break;
+        case Kind::Bank:
+            // (Test Build 4) the TABLE BANK: swapped under the lock (no allocation there: the strings and rows trade places)
+            if (e.bankTables == nullptr) break;
+            proc.withLock ([&]
+            {
+                if (e.index < 0) { for (size_t i = 0; i < song.tableBank.size() && i < e.bankTables->size(); ++i) std::swap (song.tableBank[i], (*e.bankTables)[i]); }
+                else if (! e.bankTables->empty()) std::swap (song.tableBank[(size_t) e.index], e.bankTables->front());
+            });
+            if (e.index >= 0) st.bankSlot = e.index;
             break;
         case Kind::WholeSong:
             if (e.whole != nullptr)

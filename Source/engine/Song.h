@@ -43,7 +43,12 @@ constexpr uint8_t kCmdPhrase = 38;  // @xx: the note plays the instrument's phra
 constexpr uint8_t kCmdDub   = 39;   // !xy: DUB THROW - x (1-F) this track into the dub echo (SEND B), y lines (0 = to the next note); !0y: the echo's feedback ride
 constexpr uint8_t kCmdTable = 40;   // (v0.99) $xx: the note plays with instrument xx's TABLE ($00: no table)
 constexpr uint8_t kCmdHop   = 41;   // (v0.99) >xy in a TABLE: go to row y - x more times (x 0: for ever)
-inline char commandChar (int c) { return c == kCmdChord ? '#' : c == kCmdCond ? '?' : c == kCmdPhrase ? '@' : c == kCmdDub ? '!' : c == kCmdTable ? '$' : c == kCmdHop ? '>' : c < 10 ? (char) ('0' + c) : (char) ('A' + c - 10); }
+// (Beta 3.1 Test Build 4, PF-027) &xx: this note plays with TABLE BANK slot xx (&00: no effect). Internal code 44, clear of
+// two unapproved proposals' reservations (PF-007: 42 / `~`; PF-013: 43). Codes 42 and 43 are not commands: commandKnown().
+// A song that uses it is saved as v40 (SongFile.cpp); a v39 reader would have turned it into 0, so v40 refuses it there.
+constexpr uint8_t kCmdBank  = 44;
+inline bool commandKnown (int c) { return (c >= 0 && c < kNumCommands) || c == kCmdBank; }
+inline char commandChar (int c) { return c == kCmdChord ? '#' : c == kCmdCond ? '?' : c == kCmdPhrase ? '@' : c == kCmdDub ? '!' : c == kCmdTable ? '$' : c == kCmdHop ? '>' : c == kCmdBank ? '&' : c < 10 ? (char) ('0' + c) : (char) ('A' + c - 10); }
 // ?xy: does the step play on this pass of its block (1 = the first time it plays), with FILL held or not
 inline bool conditionPlays (uint8_t p, int passNo, bool fill)
 {
@@ -61,6 +66,7 @@ inline int  commandFromChar (char ch)
     if (ch == '!') return kCmdDub;
     if (ch == '$') return kCmdTable;
     if (ch == '>') return kCmdHop;
+    if (ch == '&') return kCmdBank;
     if (ch >= '0' && ch <= '9') return ch - '0';
     if (ch >= 'a' && ch <= 'z') ch = (char) (ch - 'a' + 'A');
     if (ch >= 'A' && ch <= 'Z') return ch - 'A' + 10;
@@ -72,7 +78,7 @@ struct Cell
 {
     uint8_t note   = 0;   // 0 none, 1..96, kNoteOff
     uint8_t instr  = 0;   // 0 none, 1..63
-    uint8_t cmd    = 0;   // 0..36 (0-F ProTracker, G-Z extended, # chord)
+    uint8_t cmd    = 0;   // 0..41 (0-F ProTracker, G-Z extended, # ? @ ! $ >) or 44 (& TABLE BANK): commandKnown()
     uint8_t param  = 0;   // 0x00 .. 0xFF
     uint8_t cmd2   = 0;   // second effect column
     uint8_t param2 = 0;
@@ -108,8 +114,9 @@ struct AutoLane
     AutoShape shape = AutoShape::Lines;
     std::vector<AutoPoint> points;      // in order of pos
     std::string name;                   // "TRACK 1 TAPE ECHO: FEEDBACK"
+    bool bypass = false;                // (Test Build 4, PF-025) kept but not played (a grey star); a song with one is saved as v40
     bool valid() const { return target >= 0 && param >= 0; }
-    bool operator== (const AutoLane& o) const { return target == o.target && param == o.param && shape == o.shape && points == o.points && name == o.name; }
+    bool operator== (const AutoLane& o) const { return target == o.target && param == o.param && shape == o.shape && points == o.points && name == o.name && bypass == o.bypass; }
     // the value at a position (before the first point: the first's; after the last: the last's)
     float valueAt (double pos) const
     {
@@ -197,6 +204,21 @@ struct InstrumentTable
         return true;
     }
 };
+// (Beta 3.1 Test Build 4, PF-027) the TABLE BANK: 255 tables the whole song shares, slots 01-FF, picked for a note by &xx.
+// A bank table is an instrument TABLE's SPEED and 16 rows (its ON is not used: & is the switch, for that note only) with a
+// name and a category. The slots are part of the song (no allocation when a note picks one; the audio thread never reads
+// the names). A slot's index never changes by itself: ADD fills the first empty one, DELETE empties a slot in place.
+constexpr int kBankSlots = 255;
+constexpr int kBankNameMax = 24, kBankCategoryMax = 16;   // (characters kept: names and categories as typed, cut to these)
+constexpr int kTableSourceBank = kMaxInstruments;   // (a voice's table source: 0-62 an instrument's TABLE, 63 + n: bank slot n)
+struct BankTable
+{
+    std::string name, category;
+    InstrumentTable table;
+    bool present() const { return ! name.empty() || ! category.empty() || table.used() || table.speed != 1; }
+    bool operator== (const BankTable& o) const { return name == o.name && category == o.category && table == o.table; }
+};
+
 struct Phrase
 {
     int  block = -1, track = 0;
@@ -459,6 +481,27 @@ struct Song
     int   grooveAmount = 50;           // 0..100 %
     std::array<Instrument, kMaxInstruments> instruments;
     ChordTable chords;                 // 0xy on a CHORD instrument's note plays slot xy; saved in the song
+    std::array<BankTable, kBankSlots> tableBank;   // (Test Build 4, PF-027) the TABLE BANK, &01-&FF (a song with any: v40)
+    bool bankUsed() const { for (const auto& b : tableBank) if (b.present()) return true; return false; }
+    // (Test Build 4) what needs song format v40 (BETA_3_1_TB4_PLAN.md s3.1): the bank, the & command anywhere (cells, an
+    // instrument's or a bank's TABLE rows) or a bypassed AUTOMATION lane. Every other song is saved as it was (v37-v39).
+    bool usesBankCommand() const
+    {
+        for (const auto& b : blocks) for (const auto& r : b.rows) for (const auto& c : r) if (c.cmd == kCmdBank || c.cmd2 == kCmdBank) return true;
+        auto rowsUse = [] (const InstrumentTable& t) { for (const auto& r : t.rows) if (r.cmd == kCmdBank || r.cmd2 == kCmdBank) return true; return false; };
+        for (const auto& in : instruments) if (rowsUse (in.table)) return true;
+        for (const auto& bt : tableBank) if (rowsUse (bt.table)) return true;
+        return false;
+    }
+    bool hasBypassedLane() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (l.bypass) return true; return false; }
+    bool needsV40() const { return bankUsed() || usesBankCommand() || hasBypassedLane(); }
+    // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
+    const InstrumentTable* tableAt (int src) const
+    {
+        if (src >= 0 && src < kMaxInstruments) return &instruments[(size_t) src].table;
+        if (src >= kTableSourceBank && src < kTableSourceBank + kBankSlots) return &tableBank[(size_t) (src - kTableSourceBank)].table;
+        return nullptr;
+    }
     bool chordsLegacy = false;         // (a v0.11 song: 0xy = two intervals, x and y semitones up)
     bool chordsSaved = true;           // (loading: false when the file had no chord table - it gets the global set)
     bool incompleteFile = false;       // (NEW-020, loading only, never saved) the file ended before its packed data did: cut off,
@@ -483,6 +526,7 @@ struct Song
         grooveKind = 0; grooveAmount = 50;
         for (auto& i : instruments) i.clear();
         chords = defaultChordTable();
+        for (auto& b : tableBank) b = BankTable {};
         chordsLegacy = false;
         chordsSaved = true;
         incompleteFile = false;

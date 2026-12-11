@@ -629,6 +629,7 @@ Same numbering as ProTracker, so MOD files load straight in.
 | `?xy` | **Condition**: the step plays only on pass `x` of every `y` times its block plays (`?12` the 1st of every 2, `?44` the 4th of every 4). `?01` only in a FILL (hold **F2**), `?02` not in a FILL, `?03` only the first time, `?04` every time but the first. Highlight notes and right-click → **CONDITION...** for the usual ones |
 | `@xx` | **Phrase**: the note plays the instrument's phrase `xx` (`@01`–`@10`); `@00` plays its sample, not a phrase. See Phrases |
 | `$xx` | **Table**: the note plays with instrument `xx`'s TABLE (`$00`: none). See Tables |
+| `&xx` | **Table bank**: the note plays with TABLE BANK table `xx` (`&01`–`&FF`), this note only; it wins over `$xx` and the instrument's own table. `&00`, or a slot with no rows: no effect. Type `&` with Shift+7. See Tables |
 | `!xy` | **Dub throw**: throws this track into the dub echo on SEND B - `x` how much (`1`–`F`), `y` for how many lines (`0` = until the track's next note). `!0y` rides the echo's feedback up (`!0F` nearly endless, `!00` back to its own setting). Type `!` with Shift+1. See Dub throws |
 | `0xy` | Arpeggio (+x, +y semitones) |
 | `1xx` / `2xx` | Slide pitch up / down |
@@ -815,7 +816,7 @@ Envelopes belong to their block: a block played twice plays its envelopes twice,
 
 A **TABLE** is the M8's trick: 16 rows that step along **with every note** an instrument plays, so one note can arpeggiate, ratchet, flam, pan or open its filter in steps — without writing any of it in the pattern. Every instrument has one (samples and synths alike).
 
-**Right-click an instrument → TABLE...**, `Cmd+9`, or Cmd+K → PAGE: TABLE opens its page; again (or **CLOSE**, or Esc) goes back.
+**Right-click an instrument → TABLE...**, `Cmd+9`, the **TABLE** key on POLAR's bottom row, or Cmd+K → PAGE: TABLE opens its page; again (or **CLOSE**, or Esc) goes back. The page has two views, picked at its top — **INSTRUMENT TABLE** (the selected instrument's table, below) and **TABLE BANK** (the song's shared tables, further down) — and a **?** button at its top right that opens the full TABLE help (offline, scrollable; Esc closes it).
 
 * **The rows** (`00`–`0F`): each has
   * **NOTE** — semitones from the note played (`+07` a fifth up, `-12` an octave down). Empty (`---`): the pitch stays as the last row left it.
@@ -830,6 +831,19 @@ A **TABLE** is the M8's trick: 16 rows that step along **with every note** an in
 * **PRESETS...**: MINOR ARP, MAJOR ARP, OCTAVE TRILL, POWER CHORD ARP, FLAM, RATCHET x4, BUZZ ROLL, STUTTER x3 THEN ON, 808 ZAP (PITCH DROP), FILTER PLUCK, PAN SWEEP, GATE (ON, OFF), FADE OUT, OCTAVE BOUNCE. **COPY** / **PASTE** a whole table between instruments; **CLEAR** empties it.
 * On a **synth**, NOTE bends the pitch within its BEND range (smooth, like the M8); further than that it plays the note again, moved. VOL sets how hard the notes the table plays are struck.
 * A table can't hear the note's OFF: it runs on until its rows end (or for ever with `>0y`), so a held synth note's release still comes from its own envelope.
+* **TO BANK** copies the instrument's table into the TABLE BANK (the first empty slot, named after the instrument).
+
+### The TABLE BANK
+
+Up to **255 tables the whole song shares**, numbered `01`–`FF`, each with a **name** and a **category**, saved in the song. Any note of any instrument can play one with **`&xx`** in the pattern — for that note only. A bank table has no ON of its own, and `&` never changes an instrument's TABLE ON.
+
+* **The list** (left): number, name, category. **SEARCH** finds a name, category or number; **SHOW** picks one category; **EMPTY SLOTS** lists all 255 (to fill one by its number). ↑ / ↓ pick a table; **Tab**, → or **EDIT** go to its table editor (the same 16-row editor as an instrument's, every change undoable); Esc comes back to the list. The Delete key never deletes a table in the list.
+* **ADD** makes a table in the first empty slot; **CLONE** copies the one picked into the first empty slot; **RENAME**; **CATEGORY** (one the bank uses, a new one, or none); **DELETE** empties the slot after a question that says how many notes use it (they then play without it; undo brings it back). A slot's number never moves, so `&xx` keeps meaning the same table.
+* **PRESETS...** puts a factory table in the slot; **COPY** / **PASTE** work across both views; **TO INSTRUMENT** copies the bank table into the instrument shown at the top (its ON stays as it was).
+* **HOLD TO PLAY** (or Space) plays the instrument shown at the top through the bank table picked.
+* **IMPORT...** / **EXPORT...**: one table (`.ttable`) or the whole bank (`.ttbank`, every table with its number) as plain-text JSON. Importing a bank either **adds** to the song's (each table in its own number when that slot is free, else the first free one) or **replaces** it. One undo step.
+* **`&xx`** in the pattern: type `&` (Shift+7) in an FX column, or right-click an FX cell → **& TABLE BANK**, whose examples are the bank's tables by name. `&` and `$` on one note: `&` wins. `&00`, or a slot with no rows: the note plays as if there were no `&`. SPEED, HOP, OFF and a note taken over by another work as for an instrument's table.
+* A song with bank tables, `&` commands or a bypassed AUTOMATION lane is saved in song format **v40**; Test Build 3 and earlier refuse it ("saved by a newer version"). Every other song is saved exactly as before. A .MOD export leaves `&xx` out.
 
 ## Phrases
 

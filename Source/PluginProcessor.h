@@ -182,6 +182,10 @@ public:
         bool showLane = false;        // THE ARRANGER (was THE LANE): the song as a strip of coloured clips over the pattern
         bool showPads = false;        // PADS: sixteen instrument pads beside the pattern
         int  padBank = 0;             // the pads' bank: 0 = instruments 1-16, 1 = 17-32, 2 = 33-48, 3 = 49-63
+        // (Test Build 4, PG-023 / PF-027) the TABLE page: which view (INSTRUMENT TABLE or TABLE BANK) and the bank slot
+        // being edited (0-254). The view never changes the instrument's TABLE ON, the song or what plays.
+        bool tableBankView = false;
+        int  bankSlot = 0;
         enum class View { Pattern, SampleEdit, Browser, Params, Arrange, Mixer, Synth, MidiOut, Help, Chords, Sample, CvOut, CvSources, Radio, Break, Engine, Live, Visuals, Table } view = View::Pattern;
         bool recAuto = false;         // REC AUTO: moving a learned control while EDIT + playing writes its command
         bool recNoteOffs = false;     // step entry (stopped): a released key writes OFF too (playing: always, for plug-ins)

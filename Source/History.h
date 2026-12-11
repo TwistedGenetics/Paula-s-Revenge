@@ -24,6 +24,8 @@ public:
     void instrument (int index, const juce::String& label, bool merge = false);
     void settings (const juce::String& label, bool merge = false);
     void mixer (const juce::String& label, bool merge = false);
+    // (Test Build 4, PF-027) the TABLE BANK: one slot (0-254) before an edit to it, or the whole bank (-1: IMPORT BANK)
+    void bank (int slot, const juce::String& label, bool merge = false);
     // (PF-015) the whole song as it is now (a copy, the plug-ins' own settings taken first): for an edit that renumbers
     // instruments, which touches every block, the mixer and the plug-ins at once. Undo puts the whole song back.
     void wholeSong (const juce::String& label);
@@ -56,7 +58,7 @@ public:
     static constexpr size_t kMaxBytes = (size_t) 384 << 20;
 
 private:
-    enum class Kind { Block, Structure, Instrument, Settings, Mixer, Plugin, WholeSong };
+    enum class Kind { Block, Structure, Instrument, Settings, Mixer, Plugin, WholeSong, Bank };
     struct Settings
     {
         std::string name;
@@ -89,6 +91,7 @@ private:
         std::shared_ptr<Settings> settings;
         std::shared_ptr<prv::MixerSettings> mix;
         std::shared_ptr<prv::Song> whole;             // WholeSong
+        std::shared_ptr<std::vector<prv::BankTable>> bankTables;   // Bank: one slot (index) or all 255 (index -1)
         std::shared_ptr<std::vector<uint8_t>> plug;   // Plugin: the plug-in's own settings (index: instrument, or 100000 + insert slot)
         size_t bytes = 0;
     };

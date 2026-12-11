@@ -145,4 +145,10 @@ int convertLegacyChords (Song& song);
 // this turns those cells into #xy (0xy is an arpeggio again) and clears the CHORD flags.
 // Returns the number of cells changed.
 int convertChordFlags (Song& song);
+// (Beta 3.1 Test Build 4, PF-027) the TABLE BANK: the first empty slot (-1: all 255 filled); how many pattern notes use &xx
+// for a slot (0-254); the slots the pattern names with & that have no rows (those notes play as if there were no &)
+int firstFreeBankSlot (const Song& song);
+int bankUses (const Song& song, int slot);
+std::vector<int> emptyBankReferences (const Song& song);
 } // namespace prv
+

@@ -273,6 +273,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/EditorModern.cpp
     Source/EditorPolarR2.cpp
     Source/SongFile.cpp
+    Source/TableBankFile.cpp
     Source/ui/PixelFont.cpp
     Source/ui/Widgets.cpp
     Source/ui/modern/ModernTheme.cpp
@@ -387,7 +388,7 @@ endif()
 # the README and the PDF manual, built in (the HELP page)
 juce_add_binary_data(PaulasRevengeDocs
     NAMESPACE PrvDocs
-    SOURCES README.md "docs/manual/Paulas Revenge Manual.pdf")
+    SOURCES README.md "docs/manual/Paulas Revenge Manual.pdf" docs/design/table-help/TABLE_HELP.txt)   # (+ Test Build 4: the TABLE page's ? help)
 
 # the smooth-type skins' typefaces (all SIL Open Font License: Resources/fonts)
 juce_add_binary_data(PaulasRevengeFonts

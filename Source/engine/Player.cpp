@@ -316,7 +316,7 @@ bool Player::applyEnvelopes()
         uiEnvPos.store ((float) pos, std::memory_order_relaxed);
         for (const auto& l : b.lanes)
         {
-            if (! l.valid() || l.points.empty() || count >= kMaxEnvTargets) continue;
+            if (! l.valid() || l.bypass || l.points.empty() || count >= kMaxEnvTargets) continue;   // (Test Build 4, PF-025: a bypassed lane is kept, not played)
             const float v = l.valueAt (pos);
             if (l.target < kTotalSlots)
             {
@@ -865,10 +865,12 @@ void Player::setInstrument (Voice& v, int instrNumber)
     v.finetune = in.finetune;
 }
 
-void Player::triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable)
+void Player::triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable, int forceSource)
 {
     // (v0.99) TABLE: whose table this note plays with - then the note - then the table, from its first row
+    const auto* forced = forceSource >= 0 ? song->tableAt (forceSource) : nullptr;
     const int tbl = v.instr < 0 ? -1
+                  : forced != nullptr ? (forced->used() ? forceSource : -1)                         // (the TABLE BANK's audition)
                   : ownTable ? (song->instruments[(size_t) v.instr].table.used() ? v.instr : -1)   // (the TABLE page: on or not)
                   : tableSource (v, cell);
     triggerNoteInner (v, cell, ch);
@@ -1084,6 +1086,12 @@ void Player::startShaping (Voice& v)
 // (v0.99) TABLES
 int Player::tableSource (const Voice& v, const Cell& cell) const
 {
+    // (Test Build 4, PF-027) &xx: TABLE BANK slot xx, for this note only. It wins over $xx and the instrument's own table;
+    // &00, or a slot with no rows: as if there were no & (the validator lists the empty slot). Nothing is written: the
+    // instrument's TABLE ON stays as it is, and the next note picks its table again.
+    uint8_t b = 0;
+    if (cell.has (kCmdBank, b) && b > 0 && b <= kBankSlots && song->tableBank[(size_t) b - 1].table.used())
+        return kTableSourceBank + (int) b - 1;
     // $xx: instrument xx's table ($00: none); otherwise the instrument's own, when it's on
     uint8_t p = 0;
     if (cell.has (kCmdTable, p))
@@ -1099,8 +1107,8 @@ void Player::startTable (Voice& v, int ch, int instr)
 {
     v.tblSemis = 0; v.tblVol = 64; v.tblPitch = 1.0; v.synthShift = 0;
     v.tblBaseVel = v.synthVel;
-    v.tblInstr = instr;
-    if (instr < 0 || instr >= kMaxInstruments) { v.tblInstr = -1; return; }
+    v.tblInstr = instr;   // (a table source: an instrument, or kTableSourceBank + a bank slot)
+    if (song == nullptr || song->tableAt (instr) == nullptr) { v.tblInstr = -1; return; }
     for (auto& h : v.tblHops) h = -1;
     v.tblRow = 0;
     applyTableRow (v, ch);   // (row 0 sounds with the note)
@@ -1156,7 +1164,9 @@ void Player::tableRetrigger (Voice& v, double pos)
 
 void Player::applyTableRow (Voice& v, int ch)
 {
-    const auto& t = song->instruments[(size_t) v.tblInstr].table;
+    const auto* tp = song->tableAt (v.tblInstr);
+    if (tp == nullptr) { v.tblInstr = -1; return; }
+    const auto& t = *tp;
     const int row = std::clamp (v.tblRow, 0, kTableRows - 1);
     const TableRow& r = t.rows[row];
     int next = row + 1;
@@ -1238,6 +1248,20 @@ void Player::previewTable (int instrIndex, int note)
     setInstrument (v, c.instr);
     v.volume = 64;
     triggerNote (v, c, kPreviewRun, true);   // (the page plays its table, on or not - without touching the song: PR-AUD-001)
+    tblFreeRemain = samplesPerTick();
+}
+
+void Player::previewBankTable (int slot, int instrIndex, int note)
+{
+    // (Test Build 4) the TABLE BANK's audition: instrument instrIndex's note with bank slot `slot`'s table, on the same
+    // preview voice as previewTable - nothing in the song is written (PR-AUD-001)
+    if (song == nullptr || slot < 0 || slot >= kBankSlots || instrIndex < 0 || instrIndex >= kMaxInstruments) return;
+    Voice& v = phraseVoice (kPreviewRun);
+    if (v.active || v.synthNote >= 0) releaseVoice (v);
+    Cell c; c.note = (uint8_t) std::clamp (note, 1, (int) kNoteMax); c.instr = (uint8_t) (instrIndex + 1);
+    setInstrument (v, c.instr);
+    v.volume = 64;
+    triggerNote (v, c, kPreviewRun, false, kTableSourceBank + slot);
     tblFreeRemain = samplesPerTick();
 }
 

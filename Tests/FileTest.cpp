@@ -789,6 +789,78 @@ int main()
         Song old; CHECK (readSong (a.getData(), a.getSize(), old, err) && ! old.hasNotes());
         Song old38; CHECK (readSong (n.getData(), n.getSize(), old38, err) && ! old38.hasNotes() && old38.trackNames[2] == "Bass");
     }
+    std::printf ("== COMPAT-004 (Test Build 4): the TABLE BANK, & and a bypassed AUTOMATION lane - file version 40 only for a song that uses one\n");
+    {
+        juce::String err;
+        Song plain = goldenSong();
+        const auto a = writeSong (plain);
+        CHECK (songFileVersion (a.getData(), a.getSize()) == 37);                 // (none of them: still v37, opens in Test Build 3)
+        // the bank: a table in slot 07 (&07) and a name-only slot FF, kept in their own numbers
+        Song banked = goldenSong();
+        auto& f = banked.tableBank[6];
+        f.name = "Flam Roll"; f.category = "DRUMS"; f.table.speed = 2;
+        f.table.rows[0].vol = 0x18; f.table.rows[1].vol = 0x40; f.table.rows[1].cmd = 0xE; f.table.rows[1].param = 0x90;
+        f.table.rows[2].note = -12; f.table.rows[2].cmd2 = kCmdHop; f.table.rows[2].param2 = 0x10;
+        banked.tableBank[254].name = "Last";
+        CHECK (banked.bankUsed() && banked.needsV40() && ! plain.needsV40());
+        const auto b = writeSong (banked);
+        CHECK (songFileVersion (b.getData(), b.getSize()) == 40);
+        Song back; CHECK (readSong (b.getData(), b.getSize(), back, err));
+        CHECK (back.tableBank == banked.tableBank && back.tableBank[6].table.rows[2].note == -12 && back.tableBank[254].name == "Last" && ! back.tableBank[5].present());
+        CHECK (back.trackNames == banked.trackNames && back.notes == banked.notes && back.blocks.size() == banked.blocks.size());
+        // the bank taken away again: the bytes are the plain song's (nothing else moved)
+        for (auto& t : back.tableBank) t = BankTable {};
+        CHECK (unpack (writeSong (back)) == unpack (a));
+        // & alone (no bank tables) is v40 and kept - with track names and notes it carries their sections too
+        Song amp = goldenSong();
+        amp.blocks[0].at (3, 1).cmd2 = kCmdBank; amp.blocks[0].at (3, 1).param2 = 0x07;
+        amp.instruments[0].table.rows[5].cmd = kCmdBank; amp.instruments[0].table.rows[5].param = 0x02;   // (in a table row: kept, does nothing)
+        amp.trackNames[1] = "Snare"; amp.notes = "bank test";
+        const auto c = writeSong (amp);
+        CHECK (songFileVersion (c.getData(), c.getSize()) == 40);
+        Song back2; CHECK (readSong (c.getData(), c.getSize(), back2, err));
+        CHECK (back2.blocks[0].at (3, 1).cmd2 == kCmdBank && back2.blocks[0].at (3, 1).param2 == 0x07 && back2.instruments[0].table.rows[5].cmd == kCmdBank);
+        CHECK (back2.trackNames[1] == "Snare" && back2.notes == "bank test" && ! back2.bankUsed());
+        // & with no names and no notes: the v38 and v39 sections are written empty and read back empty
+        Song ampOnly = goldenSong(); ampOnly.blocks[0].at (0, 0).cmd = kCmdBank; ampOnly.blocks[0].at (0, 0).param = 0xFF;
+        const auto c2 = writeSong (ampOnly);
+        Song back2b; CHECK (songFileVersion (c2.getData(), c2.getSize()) == 40 && readSong (c2.getData(), c2.getSize(), back2b, err));
+        CHECK (back2b.blocks[0].at (0, 0).cmd == kCmdBank && back2b.blocks[0].at (0, 0).param == 0xFF && ! back2b.hasNotes() && ! back2b.hasTrackNames());
+        // a bypassed lane (PF-025) is v40 and comes back bypassed; the lane's points and the others as they were
+        Song by = goldenSong();
+        CHECK (by.blocks[1].lanes.size() == 1);
+        by.blocks[1].lanes[0].bypass = true;
+        const auto d = writeSong (by);
+        CHECK (songFileVersion (d.getData(), d.getSize()) == 40);
+        Song back3; CHECK (readSong (d.getData(), d.getSize(), back3, err));
+        CHECK (back3.blocks[1].lanes.size() == 1 && back3.blocks[1].lanes[0].bypass && back3.blocks[1].lanes[0].points == by.blocks[1].lanes[0].points);
+        back3.blocks[1].lanes[0].bypass = false;
+        CHECK (unpack (writeSong (back3)) == unpack (a));
+        // codes 42 and 43 (reserved by unapproved proposals) are not commands: a reader drops them, as before
+        CHECK (! commandKnown (42) && ! commandKnown (43) && commandKnown (kCmdBank) && commandKnown (kCmdHop) && commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank);
+        Song odd = goldenSong(); odd.blocks[0].at (1, 0).cmd = 42; odd.blocks[0].at (1, 0).param = 0x11; odd.blocks[0].at (1, 0).cmd2 = 43;
+        const auto e = writeSong (odd);
+        Song back4; CHECK (songFileVersion (e.getData(), e.getSize()) == 37 && readSong (e.getData(), e.getSize(), back4, err));
+        CHECK (back4.blocks[0].at (1, 0).cmd == 0 && back4.blocks[0].at (1, 0).cmd2 == 0);
+        // an & in a file that says v39 (a damaged or hand-made one) reads as nothing, as a v39 reader always did; the v40 data after
+        // the v39 sections is not read
+        {
+            juce::MemoryBlock raw = unpack (c); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 39;
+            juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
+            Song v39; CHECK (readSong (packed.getData(), packed.getDataSize(), v39, err));
+            CHECK (v39.blocks[0].at (3, 1).cmd2 == 0 && v39.instruments[0].table.rows[5].cmd == 0 && v39.notes == "bank test" && ! v39.bankUsed());
+        }
+        // a file newer than v40 is refused with the message (as Test Build 3 refuses a v40 file)
+        {
+            juce::MemoryBlock raw = unpack (b); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 41;
+            juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
+            Song no; CHECK (! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version"));
+        }
+        // long names and categories are cut, never refused
+        Song longNames = goldenSong(); longNames.tableBank[0].name = std::string (60, 'N'); longNames.tableBank[0].category = std::string (40, 'C');
+        const auto g = writeSong (longNames);
+        Song back5; CHECK (readSong (g.getData(), g.getSize(), back5, err) && back5.tableBank[0].name.size() == (size_t) kBankNameMax && back5.tableBank[0].category.size() == (size_t) kBankCategoryMax);
+    }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {
         const auto made = writeSong (goldenSong());

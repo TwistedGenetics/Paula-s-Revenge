@@ -168,6 +168,148 @@ static int zeroCrossings (const std::vector<float>& v)
     return n;
 }
 
+// (Beta 3.1 Test Build 4, PF-027) the TABLE BANK and &xx: per-note bank tables, & over $, empty / missing slots as without &,
+// nothing written (an instrument's TABLE ON, the bank), several voices at once, retriggers, HOP, the helpers
+static void testTableBank()
+{
+    std::printf ("\n== TABLE BANK (&xx)\n");
+    const int tickLen = (int) (48000 * 2.5 / 125);
+    auto mk = [] (Song& s)
+    {
+        s = makeSong();
+        s.blocks[0].clear(); s.blocks[0].lines = 16; s.sequence = { 0 };
+        s.instruments[1] = s.instruments[0];   // (two sample instruments, their tables empty and off)
+        s.instruments[0].table = InstrumentTable {}; s.instruments[1].table = InstrumentTable {};
+        // bank slot 05 (&05): +7 on row 1; slot 0A (&0A): VOL 20 on row 1; instrument 2's table: +12 on row 1
+        s.tableBank[4].name = "FIFTH"; s.tableBank[4].table.speed = 1; s.tableBank[4].table.rows[1].note = 7;
+        s.tableBank[9].name = "HALF"; s.tableBank[9].table.speed = 1; s.tableBank[9].table.rows[1].vol = 0x20;
+        s.tableBank[5].name = "NAME ONLY";   // (&06: a slot with a name and no rows)
+        s.instruments[1].table.speed = 1; s.instruments[1].table.rows[1].note = 12;
+    };
+    CHECK (commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank && commandKnown (kCmdBank) && ! commandKnown (42) && ! commandKnown (43));
+    CHECK (commandName (kCmdBank) == "TABLE BANK" && describeCommand (kCmdBank, 0x07).find ("TABLE BANK TABLE 07") != std::string::npos);
+    CHECK (! isProTrackerCommand (kCmdBank));
+    bool inList = false; for (const auto& c : commandList()) if (c.cmd == kCmdBank && std::string (c.code) == "&") inList = true;
+    CHECK (inList);
+    // one note with &05, its instrument's table off: it plays bank table 05; & over $; an empty slot and &00: as without &
+    {
+        Song s; mk (s);
+        s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x05 };                  // track 1: &05 -> +7
+        s.blocks[0].at (0, 1) = Cell { 37, 1, kCmdBank, 0x05, kCmdTable, 0x02 }; // track 2: &05 and $02 -> & wins, +7
+        s.blocks[0].at (0, 2) = Cell { 37, 1, kCmdBank, 0x06, kCmdTable, 0x02 }; // track 3: &06 has no rows -> $02, +12
+        s.blocks[0].at (0, 3) = Cell { 37, 1, kCmdBank, 0x00 };                  // track 4: &00 -> no table (1's is off)
+        s.blocks[0].at (0, 4) = Cell { 37, 2, kCmdBank, 0x0A };                  // track 5: another instrument, &0A -> level 20
+        s.blocks[0].at (0, 5) = Cell { 37, 1, kCmdBank, 0x7F };                  // track 6: &7F, a slot never filled -> no table
+        const auto bankBefore = s.tableBank;
+        const auto tableBefore = s.instruments[0].table;
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        p.playBlock (0);
+        std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
+        p.render (L.data(), R.data(), tickLen); p.render (L.data(), R.data(), tickLen);
+        std::printf ("&05: %d semitones (source %d); &05+$02: %d; &06(no rows)+$02: %d; &00: row %d; &0A on instrument 2: level %d; &7F: row %d\n",
+                     p.tableSemis (0), p.tableInstrument (0), p.tableSemis (1), p.tableSemis (2), p.tableRow (3), p.tableVol (4), p.tableRow (5));
+        CHECK (p.tableSemis (0) == 7 && p.tableInstrument (0) == kTableSourceBank + 4);
+        CHECK (p.tableSemis (1) == 7 && p.tableInstrument (1) == kTableSourceBank + 4);
+        CHECK (p.tableSemis (2) == 12 && p.tableInstrument (2) == 1);
+        CHECK (p.tableRow (3) == -1 && p.tableInstrument (3) == -1);
+        CHECK (p.tableVol (4) == 0x20 && p.tableInstrument (4) == kTableSourceBank + 9);
+        CHECK (p.tableRow (5) == -1);
+        // nothing written: the instrument's TABLE ON, its table, the bank
+        CHECK (s.instruments[0].table == tableBefore && ! s.instruments[0].table.on && s.tableBank == bankBefore);
+    }
+    // the next note on the track picks its table again (no & carried on); a retrigger with & starts the table from row 0
+    {
+        Song s; mk (s);
+        s.tableBank[4].table.rows[2].note = 3; s.tableBank[4].table.rows[3].note = 5;
+        s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x05 };
+        s.blocks[0].at (1, 0) = Cell { 37, 1, 0, 0 };                // plain: its own table (off) -> none
+        s.blocks[0].at (2, 0) = Cell { 37, 1, kCmdBank, 0x05 };      // again: from row 0
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        p.playBlock (0);
+        std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
+        p.render (L.data(), R.data(), tickLen - 1);
+        int src[18] {}, row[18] {};
+        for (int k = 0; k < 18; ++k) { src[k] = p.tableInstrument (0); row[k] = p.tableRow (0); p.render (L.data(), R.data(), tickLen); }
+        std::printf ("line 0 source %d, line 1 source %d, line 2 source %d row %d\n", src[0], src[6], src[12], row[12]);
+        CHECK (src[0] == kTableSourceBank + 4 && src[6] == -1 && src[12] == kTableSourceBank + 4 && row[12] == 1);
+    }
+    // HOP and SPEED in a bank table: +0 +4 +7, back to the top for ever, a row every 2 ticks
+    {
+        Song s; mk (s);
+        auto& t = s.tableBank[19].table;   // &14
+        s.tableBank[19].name = "MAJOR";
+        t.speed = 2; t.rows[0].note = 0; t.rows[1].note = 4; t.rows[2].note = 7; t.rows[3].cmd = kCmdHop; t.rows[3].param = 0x00;
+        s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x14 };
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        p.playBlock (0);
+        std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
+        p.render (L.data(), R.data(), tickLen - 1);
+        int got[12] {};
+        for (int k = 0; k < 12; ++k) { got[k] = p.tableSemis (0); p.render (L.data(), R.data(), tickLen); }
+        std::printf ("bank arp by tick: %d %d %d %d %d %d %d %d %d %d\n", got[0], got[1], got[2], got[3], got[4], got[5], got[6], got[7], got[8], got[9]);
+        CHECK (got[0] == 0 && got[2] == 4 && got[4] == 7 && got[8] == 0 && got[10] == 4);
+    }
+    // an instrument with its own table ON: & borrows a bank table for one note, the next plain note has its own again
+    {
+        Song s; mk (s);
+        s.instruments[0].table.on = true; s.instruments[0].table.speed = 1; s.instruments[0].table.rows[1].note = -5;
+        s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x05 };
+        s.blocks[0].at (1, 0) = Cell { 37, 1, 0, 0 };
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        p.playBlock (0);
+        std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
+        p.render (L.data(), R.data(), tickLen); p.render (L.data(), R.data(), tickLen);
+        const int first = p.tableSemis (0);
+        for (int k = 0; k < 6; ++k) p.render (L.data(), R.data(), tickLen);
+        const int second = p.tableSemis (0);
+        std::printf ("own table ON: &05 note %d semitones, the next note %d; TABLE ON still %d\n", first, second, (int) s.instruments[0].table.on);
+        CHECK (first == 7 && second == -5 && s.instruments[0].table.on);
+    }
+    // the bank audition (the TABLE BANK page's HOLD TO PLAY): the preview voice plays bank slot 05 with instrument 1
+    {
+        Song s; mk (s);
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        p.previewBankTable (4, 0, 37);
+        std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
+        p.render (L.data(), R.data(), tickLen); p.render (L.data(), R.data(), tickLen);
+        std::printf ("audition: source %d, row %d\n", p.previewTableSource(), p.previewTableRow());
+        CHECK (p.previewTableSource() == kTableSourceBank + 4 && p.previewTableRow() >= 1);
+        p.stopTablePreview();
+        CHECK (p.previewTableRow() == -1);
+        p.previewBankTable (5, 0, 37);   // (a slot with no rows: the plain note, no table)
+        p.render (L.data(), R.data(), tickLen);
+        CHECK (p.previewTableSource() == -1);
+        p.previewBankTable (-1, 0, 37); p.previewBankTable (kBankSlots, 0, 37); p.previewBankTable (0, kMaxInstruments, 37);   // (out of range: nothing)
+    }
+    // the helpers: first free slot, how many notes use a slot, & pointing at an empty slot
+    {
+        Song s; mk (s);
+        CHECK (firstFreeBankSlot (s) == 0);
+        s.tableBank[0].name = "A";
+        CHECK (firstFreeBankSlot (s) == 1);
+        s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x05 };
+        s.blocks[0].at (4, 2) = Cell { 37, 1, 0, 0, kCmdBank, 0x05 };
+        s.blocks[0].at (5, 2) = Cell { 37, 1, kCmdBank, 0x30 };
+        CHECK (bankUses (s, 4) == 2 && bankUses (s, 0x2F) == 1 && bankUses (s, 0) == 0 && bankUses (s, -1) == 0);
+        const auto empty = emptyBankReferences (s);
+        CHECK (empty.size() == 1 && empty[0] == 0x2F);
+        CHECK (s.usesBankCommand() && s.needsV40());
+        Song none; CHECK (! none.needsV40() && ! none.bankUsed() && none.tableAt (kTableSourceBank) == &none.tableBank[0].table && none.tableAt (-1) == nullptr && none.tableAt (kTableSourceBank + kBankSlots) == nullptr);
+        for (int i = 0; i < kBankSlots; ++i) s.tableBank[(size_t) i].name = "X";
+        CHECK (firstFreeBankSlot (s) == -1);
+    }
+    // a MOD export leaves & out, like every non-ProTracker command (isProTrackerCommand above); an instrument purge keeps an
+    // instrument only a bank table's $xx names, and renumbers it there
+    {
+        Song s; mk (s);
+        s.instruments[2] = s.instruments[0]; s.instruments[2].name = "THIRD";
+        s.tableBank[0].name = "USES 03"; s.tableBank[0].table.rows[0].cmd = kCmdTable; s.tableBank[0].table.rows[0].param = 0x03;
+        s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        const auto plan = planInstrumentPurge (s);
+        CHECK (plan.newIndex[2] >= 0);
+    }
+}
+
 static void testTables()
 {
     std::printf ("\n== TABLES\n");
@@ -9191,6 +9333,7 @@ int main()
     testMegaFilters();
     testSidechainDuck();
     testTables();
+    testTableBank();
     testPhatCrusher();
     testLayer();
     testModRoundTrip();

@@ -2265,6 +2265,187 @@ struct Ui2Test
             check (gone && r.ed->tableNavBtn.isVisible(), "POLAR to a retro skin and back: the key goes and comes back with POLAR");
         }
     }
+    // ---- Beta 3.1 Test Build 4: PG-023 / PF-027 / PF-026, the TABLE page's two views (INSTRUMENT TABLE, TABLE BANK) and its ? help
+    static void tableBank (const juce::File& out)
+    {
+        line ("TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, undo, files, audition, keys, help");
+        using V = PaulaProcessor::EditorState::View;
+        for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2560, 1440 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& tp = ed.tablePage;
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            st.instrument = 0; ed.refreshAll();
+            ed.tableNavBtn.onClick(); pump (5);
+            check (st.view == V::Table && ! tp.bankView() && tp.isVisible(), "TABLE opens on INSTRUMENT TABLE" + sz);
+            // every button of both views inside the page and overlapping no other
+            auto layoutOk = [&] (const juce::String& what)
+            {
+                std::vector<juce::Component*> shown;
+                for (auto* c : tp.getChildren()) if (c->isVisible() && c != tp.helpPanel()) shown.push_back (c);
+                bool inside = true, apart = true;
+                for (size_t i = 0; i < shown.size(); ++i)
+                {
+                    inside = inside && tp.getLocalBounds().contains (shown[i]->getBounds()) && shown[i]->getWidth() > 0;
+                    for (size_t j = i + 1; j < shown.size(); ++j) apart = apart && ! shown[i]->getBounds().intersects (shown[j]->getBounds());
+                }
+                check (inside && apart && tp.cellRect (15, 3).getBottom() <= (float) tp.getHeight(), what + ": every control inside the page, none overlapping, all 16 rows shown" + sz);
+            };
+            layoutOk ("INSTRUMENT TABLE");
+            // the views: switching changes nothing in the song, no TABLE ON, nothing playing
+            song.instruments[0].table.on = true; song.instruments[0].table.rows[0].note = 3;
+            const auto instBefore = song.instruments[0].table;
+            const auto undoBefore = r.proc->history.undoCount();
+            // (the song started without the PLAY key, which goes to the pattern by design: the page stays open)
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); }); r.play (4);
+            const bool playing = r.proc->player.isPlaying();
+            tp.setBankView (true); pump (3); r.play (2);
+            check (playing && tp.bankView() && st.tableBankView && st.view == V::Table && song.instruments[0].table == instBefore && r.proc->history.undoCount() == undoBefore && r.proc->player.isPlaying(),
+                   "TABLE BANK: the view changes; the instrument's table, its ON, the history and playback as they were" + sz);
+            layoutOk ("TABLE BANK");
+            r.proc->withLock ([&] { r.proc->player.stop(); }); r.play (2);
+            if (size.x == 1440 && out != juce::File())
+            {
+                auto shot = [&] (const juce::String& name) { auto img = tp.createComponentSnapshot (tp.getLocalBounds()); juce::FileOutputStream os (out.getChildFile (name)); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); };
+                song.tableBank[0].name = "Flam Roll"; song.tableBank[0].category = "DRUMS"; song.tableBank[0].table.rows[0].vol = 0x18; song.tableBank[0].table.rows[1].cmd = 0xE; song.tableBank[0].table.rows[1].param = 0x90;
+                song.tableBank[3].name = "Minor Arp"; song.tableBank[3].category = "ARPS"; song.tableBank[3].table.rows[1].note = 3; song.tableBank[3].table.rows[2].note = 7;
+                tp.refilter(); tp.selectBankSlot (0); tp.repaint(); pump (3);
+                shot ("tb4_table_bank_polar.png");
+                tp.setBankView (false); pump (3); shot ("tb4_table_instrument_polar.png");
+                tp.showHelp (true); pump (3); shot ("tb4_table_help_polar.png"); tp.showHelp (false);
+                tp.setBankView (true); pump (3);
+                for (auto& b : song.tableBank) b = prv::BankTable {};
+                tp.refilter();
+            }
+            // ADD, edit, CLONE, RENAME, CATEGORY, DELETE - each an undo step; slot numbers never move
+            const int a = tp.addBankTable();
+            check (a == 0 && song.tableBank[0].present() && song.tableBank[0].name == "TABLE 01" && tp.bankSlot() == 0 && ! tp.listFocus, "ADD: slot 01, named TABLE 01, picked, the editor has the keys" + sz);
+            tp.setNote (1, 7); tp.setFx (2, 0, 0xE, 0x90);
+            check (song.tableBank[0].table.rows[1].note == 7 && song.tableBank[0].table.rows[2].cmd == 0xE && ! song.tableBank[0].table.on && song.instruments[0].table == instBefore,
+                   "typing into the bank's editor writes bank table 01 only (no ON; the instrument's table untouched)" + sz);
+            const int c = tp.cloneBankTable();
+            check (c == 1 && song.tableBank[1].table == song.tableBank[0].table && song.tableBank[1].name == "TABLE 01 2" && tp.bankSlot() == 1, "CLONE: a copy in slot 02" + sz);
+            tp.selectBankSlot (0); tp.renameBankTable ("flam roll"); tp.setBankCategory ("drums");
+            check (song.tableBank[0].name == "Flam Roll" && song.tableBank[0].category == "DRUMS" && tp.bankCategories().contains ("DRUMS"), "RENAME (capitals as names get them) and CATEGORY" + sz);
+            tp.setSearch ("flam"); const auto found = tp.listedSlots();
+            tp.setSearch ("02"); const bool byNumber = std::find (tp.listedSlots().begin(), tp.listedSlots().end(), 1) != tp.listedSlots().end();
+            tp.setSearch ({}); tp.setCategoryFilter ("DRUMS"); const auto drums = tp.listedSlots(); tp.setCategoryFilter ({});
+            check (found == std::vector<int> { 0 } && byNumber && drums == std::vector<int> { 0 } && tp.listedSlots().size() == 2, "SEARCH by name and number, SHOW by category" + sz);
+            tp.selectBankSlot (1);
+            const auto before = r.proc->history.undoCount();
+            check (tp.deleteBankTable() && ! song.tableBank[1].present() && song.tableBank[0].present(), "DELETE empties slot 02 only (01 keeps its number)" + sz);
+            r.proc->history.undo();
+            check (song.tableBank[1].present() && song.tableBank[1].name == "TABLE 01 2" && r.proc->history.undoCount() == before, "UNDO brings slot 02 back" + sz);
+            r.proc->history.redo();
+            check (! song.tableBank[1].present(), "REDO deletes it again" + sz);
+            // bank <-> instrument: TO INSTRUMENT keeps its ON; TO BANK names the slot after it; COPY / PASTE across the views
+            st.instrument = 0; tp.selectBankSlot (0);
+            tp.copyBankToInstrument();
+            check (song.instruments[0].table.rows[1].note == 7 && song.instruments[0].table.on, "TO INSTRUMENT: the bank table's rows in instrument 01's table, its ON as it was" + sz);
+            song.instruments[0].table.on = false;
+            tp.setBankView (false); tp.setNote (0, 12);
+            const int tb = tp.copyInstrumentToBank();
+            check (tb == 1 && song.tableBank[1].table.rows[0].note == 12 && ! song.tableBank[1].table.on && ! song.instruments[0].table.on, "TO BANK: the first empty slot (02), the instrument's ON untouched" + sz);
+            tp.setBankView (true); tp.selectBankSlot (0); tp.copyBtn.triggerClick(); pump (1);
+            tp.setBankView (false); st.instrument = 2; song.instruments[2].table.on = true; tp.pasteBtn.triggerClick(); pump (1);
+            check (song.instruments[2].table.rows[1].note == 7 && song.instruments[2].table.on, "COPY a bank table, PASTE into instrument 03: rows in, its ON kept" + sz);
+            st.instrument = 0;
+            // files: a table and the whole bank out and back in
+            auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_tb4_bank");
+            dir.deleteRecursively(); dir.createDirectory();
+            tp.setBankView (true); tp.selectBankSlot (0);
+            const auto keep0 = song.tableBank[0], keep1 = song.tableBank[1];
+            check (tp.exportBankTable (dir.getChildFile ("one.ttable")) && tp.exportWholeBank (dir.getChildFile ("all.ttbank")), "EXPORT a table and the bank" + sz);
+            tp.selectBankSlot (9); juce::String err;
+            check (tp.importBankTable (dir.getChildFile ("one.ttable"), err) && song.tableBank[9].table == keep0.table && song.tableBank[9].name == keep0.name, "IMPORT a table into slot 0A" + sz);
+            for (auto& b : song.tableBank) b = prv::BankTable {};
+            song.tableBank[0].name = "MINE";
+            check (tp.importWholeBank (dir.getChildFile ("all.ttbank"), false, err) && song.tableBank[0].name == "MINE" && song.tableBank[1] == keep1
+                   && song.tableBank[2].table == keep0.table, "IMPORT BANK - ADD: mine kept, 02 in its own number, 01 (taken) into the first free slot" + sz);
+            const auto undoImport = r.proc->history.undoCount();
+            check (tp.importWholeBank (dir.getChildFile ("all.ttbank"), true, err) && song.tableBank[0] == keep0 && song.tableBank[1] == keep1 && ! song.tableBank[2].present()
+                   && r.proc->history.undoCount() == undoImport + 1, "IMPORT BANK - REPLACE: the file's bank, each in its own number, one undo step" + sz);
+            r.proc->history.undo();
+            check (song.tableBank[0].name == "MINE" && song.tableBank[2].present(), "UNDO puts the bank back as it was" + sz);
+            check (! tp.importWholeBank (dir.getChildFile ("missing.ttbank"), true, err) && err.isNotEmpty(), "a file that isn't there: refused with a message" + sz);
+            dir.deleteRecursively();
+            // the audition: HOLD TO PLAY in the bank plays its table with the instrument at the top; nothing written
+            tp.selectBankSlot (1);
+            const auto bankNow = song.tableBank;
+            tp.play (true); r.play (6);
+            const int src = r.proc->player.previewTableSource();
+            tp.play (false); r.play (2);
+            check (src == prv::kTableSourceBank + 1 && r.proc->player.previewTableRow() == -1 && song.tableBank == bankNow, "HOLD TO PLAY: bank table 02 heard, stopped on release, nothing written" + sz);
+            // keys: the list (Delete deletes nothing: PB-002), Tab into the editor, Esc back, Esc closes
+            tp.listFocus = true; tp.grabKeyboardFocus(); pump (2);
+            tp.setSearch ({}); tp.selectBankSlot (tp.listedSlots().front());
+            const int first = tp.bankSlot();
+            tp.keyPressed (juce::KeyPress (juce::KeyPress::downKey)); const int second = tp.bankSlot();
+            tp.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+            check (second != first && song.tableBank[(size_t) second].present() && tp.listFocus, "the list: DOWN picks the next table; DELETE deletes nothing (PB-002)" + sz);
+            const auto seqLen = song.sequence.size(); const int lineNow = st.line;
+            for (auto ch : { 'a', 'z', '1' }) tp.keyPressed (juce::KeyPress (ch, 0, ch));
+            check (song.sequence.size() == seqLen && st.line == lineNow && st.view == V::Table, "letters in the list stop there: the SEQUENCE and the pattern unchanged (PB-010)" + sz);
+            tp.keyPressed (juce::KeyPress (juce::KeyPress::tabKey));
+            const bool inEditor = ! tp.listFocus;
+            tp.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+            const bool backToList = tp.listFocus && st.view == V::Table;
+            tp.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (3);
+            check (inEditor && backToList && st.view != V::Table, "TAB: the editor; ESC: back to the list; ESC again: the page closes" + sz);
+            // the ? help: offline text, the registry's commands, readable, scrollable, Esc closes it and the page has the keys again
+            ed.tableNavBtn.onClick(); pump (5);
+            const auto undoHelp = r.proc->history.undoCount();
+            const auto songBefore = song.tableBank;
+            tp.helpButton().triggerClick(); pump (3);
+            auto* hp = tp.helpPanel();
+            const auto text = tp.helpText();
+            bool allCmds = true;
+            for (const auto& name : { "HOP - BACK TO ROW Y", "AGAIN (RETRIGGER)", "BIT CRUSH", "AUTO B" }) allCmds = allCmds && text.contains (name);
+            check (tp.helpShowing() && hp != nullptr && hp->isVisible() && tp.getLocalBounds().contains (hp->getBounds()) && hp->getWantsKeyboardFocus(),
+                   "? opens the help inside the page, taking the keyboard" + sz);
+            check (allCmds && text.contains ("&XX  TABLE BANK - ") && ! text.contains ("{{") && ! text.contains ("DRAFT") && ! text.contains ("TO FINALISE")
+                   && text.contains ("5. GLOBAL TABLE BANK") && text.contains ("7. KEYBOARD SHORTCUTS"), "the help: sections 1-7, the bank section final, the command lines from the registry" + sz);
+            check (tp.helpButton().getTooltip().isNotEmpty() && tp.helpButton().getTitle().isNotEmpty(), "the ? button has a tooltip and an accessible name" + sz);
+            auto* vp = dynamic_cast<juce::Viewport*> (hp->getChildComponent (1));
+            const int y0 = vp != nullptr ? vp->getViewPositionY() : -1;
+            hp->keyPressed (juce::KeyPress (juce::KeyPress::pageDownKey));
+            const int y1 = vp != nullptr ? vp->getViewPositionY() : -1;
+            const bool keysToHelp = tp.keyPressed (juce::KeyPress ('a', 0, 'a')) && tp.row == 0;   // (a key while the help shows goes to the help, never the table)
+            tp.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (3);
+            check (y1 > y0 && keysToHelp, "the help scrolls (PAGE DOWN); keys go to the help while it shows" + sz);
+            check (! tp.helpShowing() && st.view == V::Table && r.proc->history.undoCount() == undoHelp && song.tableBank == songBefore,
+                   "ESC closes the help, back on the TABLE page; nothing in the song changed" + sz);
+            // the right-click command list: & TABLE BANK, its examples the bank's tables by name
+            song.tableBank[4].name = "Stutter"; song.tableBank[4].table.rows[1].cmd = 0xE; song.tableBank[4].table.rows[1].param = 0x90;
+            st.view = V::Pattern; ed.refreshAll(); pump (3);
+            auto& pat = ed.pattern;
+            pat.openCommandMenu (0, 0, 1); pump (2);
+            int bankRow = -1;
+            for (int i = 0; i < (int) prv::commandList().size(); ++i) if (prv::commandList()[(size_t) i].cmd == prv::kCmdBank) bankRow = i;
+            std::vector<uint8_t> ex;
+            juce::String said;
+            if (pat.picker != nullptr && bankRow >= 0)
+            {
+                ex = pat.picker->examplesFor (prv::commandList()[(size_t) bankRow]);
+                said = pat.picker->describe (prv::kCmdBank, 0x05);
+            }
+            check (bankRow >= 0 && std::find (ex.begin(), ex.end(), (uint8_t) 0x05) != ex.end() && said.contains ("STUTTER"), "right-click > & TABLE BANK: the bank's tables by name (&05 STUTTER)" + sz);
+            pat.closeCommandMenu(); pump (2);
+        }
+        for (int skin : { 0, 21 })
+        {
+            // the other skins keep the page working (the shared page; no skin-specific design yet: IA-010)
+            Rig r (skin);
+            auto& tp = r.ed->tablePage;
+            r.ed->keyPressed (juce::KeyPress ('9', juce::ModifierKeys::commandModifier, 0)); pump (5);
+            tp.setBankView (true); pump (2);
+            const int a = tp.addBankTable();
+            tp.showHelp (true); pump (2);
+            const bool helpOk = tp.helpShowing();
+            tp.showHelp (false); tp.setBankView (false); pump (2);
+            check (a == 0 && helpOk && ! tp.bankView(), "skin " + juce::String (skin) + ": both views and the help work on the shared page");
+        }
+    }
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -2415,6 +2596,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("polarRevision2"); Ui2Test::polarRevision2();
     prv_test::runGuardSection ("focusAudit"); Ui2Test::focusAudit();
     prv_test::runGuardSection ("tableNav"); Ui2Test::tableNav();
+    prv_test::runGuardSection ("tableBank"); Ui2Test::tableBank (out);
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
