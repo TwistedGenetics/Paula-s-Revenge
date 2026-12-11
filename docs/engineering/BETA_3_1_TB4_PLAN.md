@@ -85,8 +85,42 @@ song (no audio-thread allocation; names and categories never read by the audio t
   INSTRUMENT TABLE / TABLE BANK views and the ? help panel (draft text: docs/design/table-help/).
 - Workflow option B applied (`.github/workflows/build.yml`).
 - Linux totals now: ui2_test 864 / 864. No `Source/engine` change yet: heritage and ctest not affected (rerun at integration).
-- **Next, in order:** WP6 TABLE BANK engine and v40 (code 44, `&`), with WP9's views and help on top; WP1 automation
-  (bypass in v40, stars, menu, recorded gestures); WP3 / WP5 / WP4 EQ and FX pages; WP7; WP8.
+- **WP6 TABLE BANK, done (Linux)** (`841e490`): `Song::tableBank` (255 `BankTable`: name <= 24, category <= 16, SPEED + 16
+  rows; preallocated, names never read by the audio thread); `&xx` = code 44 (`commandKnown()`: 42 / 43 stay non-commands);
+  `Player::tableSource`: `&01`-`&FF` wins over `$` and the own table, `&00` / a slot with no rows = as without `&`; voice
+  table source `kTableSourceBank + n`; `previewBankTable` (audition); nothing written (TABLE ON, bank). Song format **v40**
+  gated by `Song::needsV40()` (bank, `&` anywhere, a bypassed lane): v38 / v39 sections written (possibly empty) when v40;
+  every other song byte-identical (COMPAT-001 golden file and COMPAT-002 / 003 pass). Bank undo (`History::bank`, one slot
+  or the whole bank), purge keeps instruments named by a bank row's `$`. `.ttable` / `.ttbank` JSON files
+  (`TableBankFile.cpp`). Command registry: `& TABLE BANK` (picker examples = the bank's tables by name; status line
+  names the table). Tests: EngineTest `testTableBank`, FileTest COMPAT-004, ui2_test TB section.
+- **WP9 views and help, done (Linux)** (`841e490`, `0d87b66`): INSTRUMENT TABLE / TABLE BANK views (switching changes
+  nothing); bank list with SEARCH, SHOW (category), EMPTY SLOTS, ADD / EDIT / CLONE / RENAME / CATEGORY / DELETE (with a
+  question naming the notes that use it; the Delete key never deletes: PB-002), IMPORT / EXPORT, PRESETS, COPY / PASTE
+  across views, TO BANK / TO INSTRUMENT (ON kept), HOLD TO PLAY / Space audition; keys: list Up / Down, Tab / Right into the
+  editor, Esc back, letters stop in the list (PB-010). ? help: `docs/design/table-help/TABLE_HELP.txt` built in
+  (`PrvDocs::TABLE_HELP_txt`), `{{TABLE_COMMANDS}}` / `{{BANK_COMMAND}}` filled from the registry, sections 1-7, bank
+  section final; scrollable, CLOSE HELP / Esc, tooltip + accessible name. README Tables section updated. IA-010.
+  Screenshots: evidence/tb4_2026-12-11/wp6_wp9/. Linux: ctest 20 / 20 (heritage 152 / 152 inside `heritage.baseline`),
+  ui2_test 959 / 959.
+- **WP1 automation, done (Linux)** (`13ee3fc`; ui2_test TB1 23 checks, total 982 / 982; EngineTest: bypassed envelopes play
+  exactly as no envelopes): lane BYPASS (v40, the player
+  skips it; undoable), cyan / grey stars drawn in the AUTOMATION list only (`PixList::getRowStar`), right-click a list row
+  or a mixer / instrument-page control: EDIT / BYPASS or ENABLE / CLEAR; Cmd+Alt+A (also in a plug-in's window, whose keys
+  the host hears first): the same for the last control moved - the host-owned fallback; recorded automation (issue #4):
+  `PluginHost::ParamWatch` keeps a hosted plug-in's own control moves made on the message thread (never the player's own
+  envelopes / commands, which run on the audio thread); the AUTOMATION list follows them; REC AUTO + EDIT + playing writes
+  them as envelope points in the block playing (one undo step a pass, the pass's span replaced, thinned); a control learned
+  as a V / J / L / Q / H / W knob is recorded as its command only (no automation twice). IA-011. ui2_test TB1 section.
+- Native-only for WP1: the right-click on a hosted plug-in's own interface (Cmd+Alt+A is the fallback; to check on the
+  owner's Mac), and whether each AU / VST3 reports its own control moves on the message thread (JUCE's AU / VST3 hosting
+  does for edits in their windows; a plug-in that reports from another thread is followed and recorded by its knob
+  commands only) - both on the TB4 checklist.
+- Parallel work: the owner allows up to two subagents for TB4, but starting one was refused by this environment's
+  permission check (11 Dec); the work packages ran in the primary session, in order. Not routed around.
+- **Next, in order:** WP3 / WP5 / WP4 EQ and FX pages (approved images
+  docs/design/polar-fx/approved/); WP7; WP8 (before / after screenshots for every GUI change, sanitizers, one consolidated
+  checkpoint report, the TB4 checklist, then the one native build).
 
 ## 6. Findings from the Test Build 4 work (by reading; to register in the issue register with reproductions)
 
