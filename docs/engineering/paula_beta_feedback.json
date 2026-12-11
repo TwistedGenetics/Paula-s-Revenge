@@ -139,12 +139,12 @@
       "release_priority": "P1",
       "related_finding": "unknown",
       "target_release": "Beta 3.1",
-      "status": "Awaiting independent verification",
+      "status": "Closed",
       "corrective_commit": "c3e86e2 (b3/a-reliability)",
       "regression_test": "prv_processor_test defect-pb-002 (ctest app.pb002), rewritten to the reopened definition: 16 checks; ui2_test (click-to-focus, key stops at the window, BLOCK asks)",
-      "independent_verification": "Pending",
-      "owner_confirmation": "Pending: the Delete-key targeting has not been tested natively (Test Build 2's 'keyboard sample triggering' PASS was a different test, owner, 10 Dec 2026). Native macOS test on Test Build 3's checklist.",
-      "notes": "Work package A. Which views, which key and what was deleted are not stated: needed to reproduce. Related open decision from Beta 2: keyboard focus traversal of the main window. Reproduced from the code and a test; whether this is everything the owner saw is for the owner to confirm (the original description was not passed on). No project corruption: both wrong deletions were undo steps.",
+      "independent_verification": "ChatGPT's Test Build 3 independent review (11 Dec 2026, BETA_3_1_TB3_INDEPENDENT_REVIEW.md): Test Build 3 provisionally accepted for macOS owner testing; macOS GUI 821 / 821.",
+      "owner_confirmation": "macOS (POLAR) confirmed, 11 Dec 2026, Test Build 3 (1.01.0-beta.3.1-test.3, run 48665048347): 11 PASS / 0 FAIL / 0 SKIP; row 8, 'PB-002 Delete-key targeting': PASS (TB4 brief s1, TASK.md). Not validated on Windows: NEW-031 (the Windows GUI run stopped before its summary); the Windows package is not distributed.",
+      "notes": "Work package A. Which views, which key and what was deleted are not stated: needed to reproduce. Related open decision from Beta 2: keyboard focus traversal of the main window. Reproduced from the code and a test; whether this is everything the owner saw is for the owner to confirm (the original description was not passed on). No project corruption: both wrong deletions were undo steps. Closed for macOS / POLAR on the owner's Test Build 3 acceptance (11 Dec 2026); Windows validation tracked under NEW-031 (next scheduled native build). Kept unless a later change directly affects it. Issue #5 (Test Build 4's keyboard-focus audit) must preserve this acceptance (TB4 brief s3).",
       "history": [
         {
           "date": "2026-12-08",
@@ -210,6 +210,11 @@
           "date": "2026-12-10",
           "status": "Awaiting independent verification",
           "note": "Test Build 2: ChatGPT's Checkpoint 8 review lists 'PB-002 Keyboard sample triggering: PASS', but the owner confirmed to engineering (10 Dec, checkpoint 9) that he tested playing samples from the keyboard, not the Delete-key targeting this item is about. NOT accepted; stays open. The native macOS Delete test (BLOCK / SEQUENCE / ARRANGER) goes on Test Build 3's incremental checklist."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Closed",
+          "note": "Owner, Test Build 3 (1.01.0-beta.3.1-test.3, run 48665048347), macOS: row 8, 'PB-002 Delete-key targeting': PASS (11 / 11; TB4 brief s1). Closed for macOS / POLAR; Windows not validated (NEW-031 open). Issue #5 (Test Build 4's keyboard-focus audit) must preserve this acceptance (TB4 brief s3)."
         }
       ]
     },
@@ -3019,12 +3024,12 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 3 (consolidated; no separate build)",
-      "status": "Automated validation complete",
+      "status": "Closed",
       "corrective_commit": "b3.1/checkpoint-7 a4f7d90",
       "regression_test": "ui2_test 'T. THE AUDIO DROPDOWN (PG-020)' (16 checks, POLAR and MUTATOR: list and order, models, options, restrictions, project load and settings restore, retro skins) and the updated 'POLAR revision 2' bottom-row checks; Linux 794 / 794. gui_audit p09 / p14 (the list under A500 and S950); evidence/beta3_1_cp7_2026-12-10/pg020/",
-      "independent_verification": "Not yet (ChatGPT review; native GUI checks in Test Build 3)",
-      "owner_confirmation": "Pending (owner testing of Test Build 3)",
-      "notes": "Beta 3.1. Related: PG-015 (the AUDIO dropdown), PG-016 (RADIO stays a permanent key), PF-023 (OctaMED models to join the list). Applying the design to MUTATOR replaced its ten model / option keys with AUDIO: flagged for review. The options' state is no longer visible without opening the list (LED's lit key showed the filter switching during playback): flagged for the owner. Linux headless renders only; not seen on a real screen.",
+      "independent_verification": "ChatGPT's Test Build 3 independent review (11 Dec 2026, BETA_3_1_TB3_INDEPENDENT_REVIEW.md): Test Build 3 provisionally accepted for macOS owner testing; macOS GUI 821 / 821.",
+      "owner_confirmation": "macOS (POLAR) confirmed, 11 Dec 2026, Test Build 3 (1.01.0-beta.3.1-test.3, run 48665048347): 11 PASS / 0 FAIL / 0 SKIP; row 7, 'AUDIO dropdown': PASS (TB4 brief s1, TASK.md). Not validated on Windows: NEW-031 (the Windows GUI run stopped before its summary); the Windows package is not distributed.",
+      "notes": "Beta 3.1. Related: PG-015 (the AUDIO dropdown), PG-016 (RADIO stays a permanent key), PF-023 (OctaMED models to join the list). Applying the design to MUTATOR replaced its ten model / option keys with AUDIO: flagged for review. The options' state is no longer visible without opening the list (LED's lit key showed the filter switching during playback): flagged for the owner. Linux headless renders only; not seen on a real screen. Closed for macOS / POLAR on the owner's Test Build 3 acceptance (11 Dec 2026); Windows validation tracked under NEW-031 (next scheduled native build). Kept unless a later change directly affects it.",
       "history": [
         {
           "date": "2026-12-10",
@@ -3045,6 +3050,11 @@
           "date": "2026-12-10",
           "status": "Automated validation complete",
           "note": "Checkpoint 8 review s6: the relocation retained (STEPPED, 8-BIT, 8CH GRIT, LED inside AUDIO; RADIO permanent; GROOVE and LIVE in MORE; no new row; no options indicator without owner approval). POLAR-first from now on; the existing MUTATOR implementation may remain, further MUTATOR redesign deferred (IA-005)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Closed",
+          "note": "Owner, Test Build 3 (1.01.0-beta.3.1-test.3, run 48665048347), macOS: row 7, 'AUDIO dropdown': PASS (11 / 11; TB4 brief s1). Closed for macOS / POLAR; Windows not validated (NEW-031 open)."
         }
       ]
     },
@@ -3109,12 +3119,12 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 3 (consolidated; if complete and validated)",
-      "status": "Automated validation complete",
+      "status": "Closed",
       "corrective_commit": "b3.1/checkpoint-7 a67d409",
       "regression_test": "ui2_test 'U. EQ AND FX IN THE WINDOW (PG-021)' (28 checks: POLAR at 1280 x 800, 1440 x 940, 1920 x 1080, 2560 x 1440, 3840 x 2160 and A+ at two sizes, POLAR HERITAGE; Tab, panel keys, Esc, MIXER; instrument selection; GAIN changed while playing, undo / redo; automation follow and AUTOMATE; bit-identical render after visiting the pages; MUTATOR, MUTATOR HERITAGE, WORKBENCH unchanged); Linux 822 / 822. gui_audit GA_PG021 before / after shots: evidence/beta3_1_cp9_2026-12-10/pg021/ (pixel_compare.txt: EDIT, PARAMS, MIXER and all of MUTATOR / DARK identical)",
-      "independent_verification": "Not yet (ChatGPT review; native GUI checks in Test Build 3)",
-      "owner_confirmation": "Pending (owner testing of Test Build 3)",
-      "notes": "Beta 3.1. POLAR only (POLAR-first policy); the other skins' equivalent is deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006. No change to EQ or effect algorithms, song format or sound. Scope as engineering reads it: the instrument's own EQ / FX pages (the pages that sit beside EDIT and PARAMS in the Tab cycle); the MIXER page itself stays full-width - flagged for review. Linux headless renders only; not yet seen on a real screen or natively.",
+      "independent_verification": "ChatGPT's Test Build 3 independent review (11 Dec 2026, BETA_3_1_TB3_INDEPENDENT_REVIEW.md): Test Build 3 provisionally accepted for macOS owner testing; macOS GUI 821 / 821.",
+      "owner_confirmation": "macOS (POLAR) confirmed, 11 Dec 2026, Test Build 3 (1.01.0-beta.3.1-test.3, run 48665048347): 11 PASS / 0 FAIL / 0 SKIP; rows 1-6, 'integrated EQ layout', 'live EQ adjustment and undo', 'integrated FX layout', 'navigation', 'instrument selection', 'window resizing': PASS (TB4 brief s1, TASK.md). Not validated on Windows: NEW-031 (the Windows GUI run stopped before its summary); the Windows package is not distributed.",
+      "notes": "Beta 3.1. POLAR only (POLAR-first policy); the other skins' equivalent is deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006. No change to EQ or effect algorithms, song format or sound. Scope as engineering reads it: the instrument's own EQ / FX pages (the pages that sit beside EDIT and PARAMS in the Tab cycle); the MIXER page itself stays full-width - flagged for review. Linux headless renders only; not yet seen on a real screen or natively. Closed for macOS / POLAR on the owner's Test Build 3 acceptance (11 Dec 2026); Windows validation tracked under NEW-031 (next scheduled native build). Kept unless a later change directly affects it. The layout is superseded for Test Build 4 by issue #6 (separate EQ and FX pages, docs/design/polar-fx/): this acceptance covers Test Build 3's layout; TB4's EQ / FX pages are new work and go on TB4's checklist.",
       "history": [
         {
           "date": "2026-12-10",
@@ -3130,6 +3140,11 @@
           "date": "2026-12-10",
           "status": "Automated validation complete",
           "note": "b3.1/checkpoint-7 a67d409; ui2_test 822 / 822 on Linux. Not resolved until the owner confirms it natively (Test Build 3)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Closed",
+          "note": "Owner, Test Build 3 (1.01.0-beta.3.1-test.3, run 48665048347), macOS: rows 1-6, 'integrated EQ layout', 'live EQ adjustment and undo', 'integrated FX layout', 'navigation', 'instrument selection', 'window resizing': PASS (11 / 11; TB4 brief s1). Closed for macOS / POLAR; Windows not validated (NEW-031 open). The layout is superseded for Test Build 4 by issue #6 (separate EQ and FX pages, docs/design/polar-fx/): this acceptance covers Test Build 3's layout; TB4's EQ / FX pages are new work and go on TB4's checklist."
         }
       ]
     },
