@@ -1307,6 +1307,50 @@ juce::StringArray PixSlider::knobLines (const juce::String& label, float width, 
 
 void PixSlider::paint (juce::Graphics& g)
 {
+    if (rotary && modern::appliesTo (*this))
+    {
+        namespace M = modern;
+        const auto& T = M::live();
+        const float px = Theme::px;
+        auto a = getLocalBounds().toFloat();
+        const float nameH = std::min (a.getHeight() * 0.17f, px * 9.0f);
+        M::paint::text (g, label, a.removeFromTop (nameH), T.mono (nameH * 0.78f), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
+        auto valBox = a.removeFromBottom (nameH * 1.15f).reduced (a.getWidth() * 0.14f, 0);
+        M::paint::well (g, valBox, T);
+        M::paint::text (g, format (value), valBox, T.mono (nameH * 0.74f), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
+        a.removeFromBottom (px * 1.5f);
+        const float d = std::max (8.0f, std::min (a.getWidth(), a.getHeight()) * 0.9f);
+        const auto knobR = juce::Rectangle<float> (d, d).withCentre (a.getCentre());
+        const float pi = juce::MathConstants<float>::pi, start = pi * 0.75f, span = pi * 1.5f;
+        const float ang = -start + span * juce::jlimit (0.0f, 1.0f, value);
+        const float arcR = d * 0.5f - px * 0.6f, th = std::max (2.0f, d * 0.085f);
+        const juce::PathStrokeType stroke (th, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        juce::Path track; track.addCentredArc (knobR.getCentreX(), knobR.getCentreY(), arcR, arcR, 0, -start, -start + span, true);
+        g.setColour (juce::Colour (0xff15171b)); g.strokePath (track, stroke);
+        const float from = bipolar ? 0.0f : -start;
+        const auto magenta = juce::Colour (0xffe8268f);
+        if (std::abs (ang - from) > 0.001f)
+        {
+            juce::Path arc; arc.addCentredArc (knobR.getCentreX(), knobR.getCentreY(), arcR, arcR, 0, std::min (from, ang), std::max (from, ang), true);
+            g.setColour (isEnabled() ? magenta : magenta.withAlpha (0.35f)); g.strokePath (arc, stroke);
+        }
+        if (modDepth > 0.0f)
+        {
+            const float mr = d * 0.5f + px * 0.8f;
+            juce::Path mod; mod.addCentredArc (knobR.getCentreX(), knobR.getCentreY(), mr, mr, 0, ang, std::min (-start + span, ang + span * modDepth), true);
+            g.setColour (T.accent); g.strokePath (mod, juce::PathStrokeType (std::max (1.5f, px * 0.6f)));
+        }
+        const auto body = knobR.reduced (th * 1.6f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3b3f47), body.getCentreX(), body.getY(), juce::Colour (0xff1c1e23), body.getCentreX(), body.getBottom(), false));
+        g.fillEllipse (body);
+        g.setColour (juce::Colour (0xff0d0e10)); g.drawEllipse (body, std::max (1.0f, px * 0.4f));
+        const float pr = body.getWidth() * 0.42f;
+        const auto c = body.getCentre();
+        const auto tip = c + juce::Point<float> (std::sin (ang) * pr, -std::cos (ang) * pr);
+        g.setColour (juce::Colours::white.withAlpha (isEnabled() ? 0.92f : 0.4f));
+        g.drawLine (juce::Line<float> (c + (tip - c) * 0.45f, tip), std::max (1.5f, px * 0.7f));
+        return;
+    }
     if (! knob && ! fader && modern::appliesTo (*this))
     {
         modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();

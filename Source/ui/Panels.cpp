@@ -1627,6 +1627,12 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
     editBtn.onClick = [this] { if (openSampleEditor) openSampleEditor(); };
     paramsBtn.onClick = [this] { if (openParams) openParams(); };
     fxBtn.onClick = [this] { if (openEqFx) openEqFx(); };
+    eqOnlyBtn.onClick = [this] { if (openEq) openEq(); else if (openEqFx) openEqFx(); };
+    fxOnlyBtn.onClick = [this] { if (openFx) openFx(); else if (openEqFx) openEqFx(); };
+    eqOnlyBtn.setTooltip ("THE INSTRUMENT'S EQ, FULL WIDTH");
+    fxOnlyBtn.setTooltip ("THE INSTRUMENT'S THREE EFFECT SLOTS, THEIR EDITORS AND ITS MACROS");
+    addChildComponent (eqOnlyBtn);
+    addChildComponent (fxOnlyBtn);
     clearBtn.onClick = [this] { clearInstrument(); };
     setWantsKeyboardFocus (true);
     setupRest();
@@ -1789,12 +1795,24 @@ void InstrumentPanel::resized()
         auto r2 = c.removeFromBottom (S (32)); c.removeFromBottom (S (6));
         auto r1 = c.removeFromBottom (S (32)); c.removeFromBottom (S (8));
         loopStart.setVisible (false); loopLen.setVisible (false);
-        const std::pair<PixButton*, float> keys1[] = { { &loadBtn, 76 }, { &editBtn, 70 }, { &paramsBtn, 92 }, { &fxBtn, 80 }, { &loopBtn, 80 } };
-        for (auto& [b, w] : keys1) { b->setBounds (r1.removeFromLeft (S (w)).toNearestInt()); r1.removeFromLeft (S (6)); }
+        // (Test Build 4, PG-022) POLAR: EQ and FX in EQ/FX's place - LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE; MUTATOR keeps EQ/FX
+        const bool split = t.polar();
+        fxBtn.setVisible (! split); eqOnlyBtn.setVisible (split); fxOnlyBtn.setVisible (split);
+        if (split)
+        {
+            const std::pair<PixButton*, float> keys1[] = { { &loadBtn, 66 }, { &editBtn, 60 }, { &paramsBtn, 82 }, { &eqOnlyBtn, 48 }, { &fxOnlyBtn, 48 }, { &loopBtn, 66 } };
+            const float want = 66 + 60 + 82 + 48 + 48 + 66 + 84 + 6 * 6, sc = std::min (1.0f, r1.getWidth() / S (want));
+            for (auto& [b, w] : keys1) { b->setBounds (r1.removeFromLeft (S (w) * sc).toNearestInt()); r1.removeFromLeft (S (6) * sc); }
+        }
+        else
+        {
+            const std::pair<PixButton*, float> keys1[] = { { &loadBtn, 76 }, { &editBtn, 70 }, { &paramsBtn, 92 }, { &fxBtn, 80 }, { &loopBtn, 80 } };
+            for (auto& [b, w] : keys1) { b->setBounds (r1.removeFromLeft (S (w)).toNearestInt()); r1.removeFromLeft (S (6)); }
+        }
         loopBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
         editBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);   // (the sample editor, not record)
         if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
-        modernKey (moreBtn, r1.removeFromLeft (S (96)), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
+        modernKey (moreBtn, r1.removeFromLeft (std::min (S (split ? 84 : 96), r1.getWidth())), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
         moreBtn.onClick = [this]
         {
             popupOf (moreBtn, moreItems());
@@ -1810,6 +1828,7 @@ void InstrumentPanel::resized()
         return;
     }
     wave.setVisible (true);
+    eqOnlyBtn.setVisible (false); fxOnlyBtn.setVisible (false); fxBtn.setVisible (true);
     list.modernRowH = -1;
     loopBtn.getProperties().remove ("prvKind");
     editBtn.getProperties().remove ("prvKind");

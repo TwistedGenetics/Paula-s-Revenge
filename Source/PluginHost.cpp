@@ -603,11 +603,29 @@ void PluginHost::openEditor (juce::AudioPluginInstance& fx, const juce::String& 
     windows[&fx] = std::make_unique<Window> (*this, fx, title, ed);
 }
 
+juce::AudioProcessorEditor* PluginHost::embedEditor (juce::AudioPluginInstance& fx)
+{
+    if (auto it = windows.find (&fx); it != windows.end())
+    {
+        auto w = std::move (it->second);
+        windows.erase (it);
+        if (auto* c = w->getContentComponent()) c->removeKeyListener (&w->keys);
+        w->clearContentComponent();   // (the window's editor goes first: one editor at a time)
+    }
+    return dockedEditor (fx);
+}
+
+void PluginHost::releaseEmbedded (juce::AudioPluginInstance& fx)
+{
+    if (auto d = docked.find (&fx); d != docked.end()) docked.erase (d);
+}
+
 void PluginHost::closeEditor (juce::AudioPluginInstance& fx)
 {
     if (auto d = docked.find (&fx); d != docked.end())
     {
         if (onDockGone) onDockGone (fx);   // (the page lets go of it first)
+        if (onEmbedGone) onEmbedGone (fx);
         docked.erase (d);
     }
     auto it = windows.find (&fx);

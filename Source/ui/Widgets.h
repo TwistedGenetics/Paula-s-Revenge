@@ -244,6 +244,11 @@ public:
     // (v1.01) a knob: the dial, its value under it and the name under that (up to two lines); drag up / down
     bool knob = false;
     float dialPx = 19.0f;   // the dial's size, in font pixels
+    // (Test Build 4, PG-022 / WP5, the approved rotary style; POLAR) its name over a charcoal knob with a magenta arc, the value
+    // and unit under it; dragged up / down as a knob (set knob too); bipolar: the arc from the top. modDepth: a modulator's
+    // reach on it, a thin outer arc (0: none)
+    bool rotary = false, bipolar = false;
+    float modDepth = 0.0f;
     static int knobHeight (float px, int labelLines, float dial = 19.0f) { return (int) (px * (dial + 2 + 9 + 9.5f * (float) labelLines)); }
     static juce::StringArray knobLines (const juce::String& label, float width, float px);
     std::function<void()> onDoubleClick;   // replaces the reset-to-default when set

@@ -1040,12 +1040,33 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         addChildComponent (*param[i]);
         addChildComponent (*paramToggle[i]);
     }
+    // (Test Build 4, PG-022) the FX page: its three slots, DETACH / ATTACH, SIGNAL PATH, the plug-in's editor in the page
+    for (int k = 0; k < kInserts; ++k)
+    {
+        fxTabBtn[k].setClickingTogglesState (false);
+        fxTabBtn[k].onClick = [this, k] { if (chInstrument >= 0) openInstrumentFx (chInstrument, k); };
+        addChildComponent (fxTabBtn[k]);
+    }
+    detachBtn.onClick = [this] { setDetached (! slotDetached (fxSlot)); };
+    detachBtn.setTooltip ("THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
+    sigPathBtn.onClick = [this] { setSignalPathOpen (! sigOpen); };
+    addChildComponent (detachBtn);
+    addChildComponent (sigPathBtn);
+    addChildComponent (embedHost);
+    proc.pluginHost.onEmbedGone = [this] (juce::AudioPluginInstance& fx)
+    {
+        if (&fx != embeddedFx) return;
+        if (embedded != nullptr) embedHost.removeChildComponent (embedded);
+        embedded = nullptr; embeddedFx = nullptr;
+    };
 
     showStrips();
 }
 
 MixerPage::~MixerPage()
 {
+    releaseEmbed();
+    proc.pluginHost.onEmbedGone = nullptr;
     proc.pluginHost.onScanFinished = nullptr;   // (the processor outlives this window)
 }
 
@@ -1298,6 +1319,8 @@ void MixerPage::opened()
 
 void MixerPage::showStrips()
 {
+    if (integratedPages && insView != InsView::Combined) { /* (an instrument's EQ / FX page is left: the mixer's own pages) */ }
+    insView = InsView::Combined;
     currentPage = Page::Strips;
     effectReturn = Page::Strips;
     updateVisibility();
@@ -1313,6 +1336,7 @@ ChannelEq& MixerPage::curEq()
 void MixerPage::openInstrument (int ins)
 {
     chInstrument = juce::jlimit (0, kMaxInstruments - 1, ins);
+    if (integratedPages && insView != InsView::Eq) insView = InsView::Eq;   // (POLAR: the combined page is the EQ page now)
     currentPage = Page::Channel;
     effectReturn = Page::Strips;
     updateVisibility();
@@ -1320,6 +1344,160 @@ void MixerPage::openInstrument (int ins)
 }
 
 bool MixerPage::showsInstrument() const { return currentPage == Page::Channel && chInstrument >= 0; }
+
+void MixerPage::openInstrumentEq (int ins)
+{
+    insView = integratedPages ? InsView::Eq : InsView::Combined;
+    openInstrument (ins);
+}
+
+void MixerPage::openInstrumentFx (int ins, int insert)
+{
+    ins = juce::jlimit (0, kMaxInstruments - 1, ins);
+    if (! integratedPages) { insView = InsView::Combined; openInstrument (ins); return; }
+    if (insert < 0)
+    {
+        insert = 0;
+        for (int k = 0; k < kInserts; ++k) if (proc.song.mixer.inst[ins][k].type != FxType::None) { insert = k; break; }
+    }
+    chInstrument = ins;
+    insView = InsView::Fx;
+    openEffect (instrumentSlot (ins, juce::jlimit (0, kInserts - 1, insert)));
+    effectReturn = Page::Channel;
+}
+
+bool MixerPage::eqView() const { return integratedPages && insView == InsView::Eq && currentPage == Page::Channel && chInstrument >= 0; }
+bool MixerPage::fxView() const { return integratedPages && insView == InsView::Fx && currentPage == Page::Effect && isInstrumentSlot (fxSlot); }
+
+void MixerPage::setSignalPathOpen (bool open) { sigOpen = open; resized(); repaint(); }
+
+void MixerPage::setDetached (bool detach)
+{
+    const auto& sl = proc.song.mixer.slot (fxSlot);
+    auto* pe = sl.type == FxType::Plugin ? proc.pluginAt (fxSlot) : nullptr;
+    if (pe == nullptr) return;
+    if (detach)
+    {
+        detachedSlots.insert (fxSlot);
+        releaseEmbed();
+        proc.pluginHost.openEditor (pe->instance(), juce::String (sl.pluginName.empty() ? "PLUG-IN" : sl.pluginName));
+    }
+    else { detachedSlots.erase (fxSlot); updateEmbed(); }
+    detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
+    resized(); repaint();
+}
+
+void MixerPage::releaseEmbed()
+{
+    if (embeddedFx == nullptr) return;
+    if (embedded != nullptr) embedHost.removeChildComponent (embedded);
+    auto* fx = embeddedFx;
+    embedded = nullptr; embeddedFx = nullptr;
+    proc.pluginHost.releaseEmbedded (*fx);   // (the editor goes; the plug-in, its settings and its sound stay)
+}
+
+void MixerPage::updateEmbed()
+{
+    juce::AudioPluginInstance* want = nullptr;
+    if (fxView() && isShowing() && proc.song.mixer.slot (fxSlot).type == FxType::Plugin && ! slotDetached (fxSlot))
+        if (auto* pe = proc.pluginAt (fxSlot)) want = &pe->instance();
+    if (want != embeddedFx) releaseEmbed();
+    if (want != nullptr && embedded == nullptr)
+    {
+        embedded = proc.pluginHost.embedEditor (*want);   // (its window, if open, closes first: one editor at a time)
+        embeddedFx = want;
+        if (embedded != nullptr) { embedNatural = { embedded->getWidth(), embedded->getHeight() }; embedHost.addAndMakeVisible (embedded); }
+    }
+    embedHost.setVisible (embedded != nullptr);
+    layoutEmbed();
+}
+
+void MixerPage::layoutFxChrome (juce::Rectangle<int>& r)
+{
+    // the FX page: its three slots across the top; DETACH under them on the right (a plug-in); the four MACROs and the
+    // SIGNAL PATH (folded to its key, or open) along the bottom
+    const float px = Theme::px;
+    const int rowH = (int) (px * 11), gap = (int) std::max (2.0f, px * 1.5f);
+    auto tabs = r.removeFromTop (rowH + (int) (px * 3));
+    const int tw = (tabs.getWidth() - gap * 2 * (kInserts - 1)) / kInserts;
+    for (int k = 0; k < kInserts; ++k) { fxTabBtn[k].setBounds (tabs.removeFromLeft (tw)); tabs.removeFromLeft (gap * 2); }
+    r.removeFromTop (gap * 2);
+    if (detachBtn.isVisible())
+    {
+        auto row = r.removeFromTop (rowH);
+        detachBtn.setBounds (row.removeFromRight ((int) (px * 6 * 9 + px * 4)));
+        r.removeFromTop (gap * 2);
+    }
+    auto sig = r.removeFromBottom (sigOpen ? rowH * 2 + gap : rowH);
+    sigPathBtn.setBounds (sig.removeFromLeft ((int) (px * 6 * 13 + px * 4)).withHeight (rowH));
+    sigPathBtn.setButtonText (juce::String::fromUTF8 (sigOpen ? "SIGNAL PATH \xe2\x96\xbe" : "SIGNAL PATH \xe2\x96\xb8"));
+    sigPathArea = sigOpen ? sig.toFloat().withTrimmedLeft ((float) gap * 2) : juce::Rectangle<float>();
+    r.removeFromBottom (gap * 2);
+    chMacroBox = r.removeFromBottom (rowH + gap * 2).toFloat();
+    {
+        auto in = chMacroBox.toNearestInt();
+        const int w = (in.getWidth() - gap * 3 * (kInstMacros - 1)) / kInstMacros;
+        for (int k = 0; k < kInstMacros; ++k)
+        {
+            auto cell = in.removeFromLeft (w).withSizeKeepingCentre (w, rowH); in.removeFromLeft (gap * 3);
+            macroBtn[k]->setBounds (cell.removeFromLeft (std::min (cell.getWidth() * 2 / 5, (int) (px * 6 * 9 + px * 4)))); cell.removeFromLeft (gap);
+            macroBar[k]->setBounds (cell);   // (its name, MACRO n, and value on the bar where they fit)
+        }
+    }
+    r.removeFromBottom (gap * 2);
+}
+
+void MixerPage::paintSignalPath (juce::Graphics& g)
+{
+    // the instrument's sound in order, one key each: lit when that stage does something
+    if (sigPathArea.isEmpty() || chInstrument < 0) return;
+    namespace M = modern;
+    const auto& T = M::live();
+    const auto& in = proc.song.instruments[(size_t) chInstrument];
+    struct Stage { juce::String name; bool on; };
+    std::vector<Stage> st { { in.isPlugin() ? "PLUG-IN" : "SAMPLE", true }, { "FILTER", in.volEnv.on || in.filter != FilterType::Off },
+                            { "UTILITY", in.hasUtility() }, { "EQ", in.hasEq() } };
+    for (int k = 0; k < kInserts; ++k) { const auto& sl = proc.song.mixer.inst[chInstrument][k]; st.push_back ({ "FX " + juce::String (k + 1), sl.active() }); }
+    st.push_back ({ "MIXER", true });
+    const float px = Theme::px, arrowW = px * 8;
+    const float w = (sigPathArea.getWidth() - arrowW * (float) (st.size() - 1)) / (float) st.size();
+    auto r = sigPathArea.withSizeKeepingCentre (sigPathArea.getWidth(), std::min (sigPathArea.getHeight(), px * 11));
+    // (the words as big as fit every key: the longest one decides)
+    float fh = std::min (r.getHeight() * 0.56f, px * 6.5f);
+    for (const auto& x : st)
+        while (fh > px * 3.0f && juce::GlyphArrangement::getStringWidth (T.mono (fh), x.name) > w - px * 2) fh -= px * 0.25f;
+    const auto f = T.mono (fh);
+    for (size_t i = 0; i < st.size(); ++i)
+    {
+        auto key = r.removeFromLeft (w);
+        g.setColour (st[i].on ? T.accent.withAlpha (0.20f) : juce::Colours::transparentBlack); g.fillRoundedRectangle (key, px);
+        g.setColour (st[i].on ? T.accent : T.muted); g.drawRoundedRectangle (key.reduced (0.5f), px, std::max (1.0f, px * 0.4f));
+        M::paint::text (g, st[i].name, key, f, st[i].on ? T.text : T.muted, juce::Justification::centred);
+        if (i + 1 < st.size()) M::paint::text (g, juce::String::fromUTF8 ("\xe2\x86\x92"), r.removeFromLeft (arrowW), f, T.muted, juce::Justification::centred);
+    }
+}
+
+void MixerPage::layoutEmbed()
+{
+    if (embedded == nullptr || embedHost.getWidth() <= 0) return;
+    // the editor's own shape kept: as it is when it fits, else made smaller as a whole (resized by the plug-in when it
+    // allows that, else scaled), centred
+    const float nw = (float) std::max (1, embedNatural.x), nh = (float) std::max (1, embedNatural.y);
+    const float sc = std::min (1.0f, std::min ((float) embedHost.getWidth() / nw, (float) embedHost.getHeight() / nh));
+    embedded->setTransform ({});
+    if (sc < 1.0f && embedded->isResizable())
+    {
+        embedded->setSize (juce::roundToInt (nw * sc), juce::roundToInt (nh * sc));
+        embedded->setCentrePosition (embedHost.getLocalBounds().getCentre());
+    }
+    else
+    {
+        if (embedded->getWidth() != (int) nw || embedded->getHeight() != (int) nh) embedded->setSize ((int) nw, (int) nh);
+        const float x = ((float) embedHost.getWidth() - nw * sc) * 0.5f, y = ((float) embedHost.getHeight() - nh * sc) * 0.5f;
+        embedded->setTopLeftPosition (0, 0);
+        embedded->setTransform (juce::AffineTransform::scale (sc).translated (x, y));
+    }
+}
 
 bool MixerPage::showsInstrumentPage() const
 {
@@ -1357,6 +1535,7 @@ void MixerPage::showHeaderKeys()
 void MixerPage::openChannel (int track)
 {
     chInstrument = -1;
+    insView = InsView::Combined;
     chTrack = juce::jlimit (0, std::max (0, proc.song.numTracks - 1), track);
     currentPage = Page::Channel;
     updateVisibility();
@@ -1385,6 +1564,7 @@ void MixerPage::openEffect (int slot)
     // skip the inserts of tracks the song doesn't have (to the first send's)
     if (isTrackSlot (fxSlot) && trackOfSlot (fxSlot) >= proc.song.numTracks) fxSlot = returnSlot (0, 0);
     effectReturn = currentPage == Page::Channel ? Page::Channel : (currentPage == Page::Effect ? effectReturn : Page::Strips);
+    if (! isInstrumentSlot (fxSlot)) insView = InsView::Combined;   // (a mixer track's or a send's effect: the mixer's own page)
     currentPage = Page::Effect;
     updateVisibility();
     refresh();
@@ -1420,12 +1600,28 @@ void MixerPage::updateVisibility()
     if (! fx) { instSpectrum.setVisible (false); instSpectrum.setInstrument (-1); }
     for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &eqSpecBtn, &ptFreq, &ptGain, &ptQ, &eqFlatBtn })
         c->setVisible (ch);
-    for (auto& b : chInsert) b.setVisible (ch);
+    for (auto& b : chInsert) b.setVisible (ch && ! eqView());
     for (auto& s : chSend) s.setVisible (ch && ! insPage);
     for (auto& b : chPre) b.setVisible (ch && ! insPage);
     chFader.setVisible (ch && ! insPage);
     chClearA.setVisible (ch && ! insPage); chClearB.setVisible (ch && ! insPage);
-    for (int k = 0; k < kInstMacros; ++k) { macroBar[k]->setVisible (insPage); macroBtn[k]->setVisible (insPage); }
+    const bool fxPage = fxView();
+    if (fxPage) chInstrument = (fxSlot - kMixerSlots) / kInserts;   // (the MACROs are this instrument's)
+    for (int k = 0; k < kInstMacros; ++k) { macroBar[k]->setVisible ((insPage && ! eqView()) || fxPage); macroBtn[k]->setVisible ((insPage && ! eqView()) || fxPage); }
+    for (int k = 0; k < kInserts; ++k)
+    {
+        fxTabBtn[k].setVisible (fxPage);
+        if (fxPage)
+        {
+            const auto& sl = proc.song.mixer.inst[chInstrument][k];
+            fxTabBtn[k].setButtonText (juce::String (k + 1) + ": " + (sl.type == FxType::None ? juce::String ("EMPTY") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase() : juce::String (fxName (sl.type))));
+            fxTabBtn[k].setToggleState (k == fxTab(), juce::dontSendNotification);
+            fxTabBtn[k].onAccent = k == fxTab() ? Theme::skin.accentSel : juce::Colours::transparentBlack;
+        }
+    }
+    sigPathBtn.setVisible (fxPage);
+    detachBtn.setVisible (fxPage && proc.song.mixer.slot (fxSlot).type == FxType::Plugin);
+    detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
     learner.cancel();
     effectBtn.setVisible (fx); presetBtn.setVisible (fx);
     for (auto* c : std::initializer_list<juce::Component*> { &pluginBtn, &rescanBtn, &editPluginBtn, &listCloseBtn, &pluginList,
@@ -1435,6 +1631,7 @@ void MixerPage::updateVisibility()
     defaultsBtn.setVisible (fx);
     for (int i = 0; i < kFxParams; ++i) { param[i]->setVisible (false); paramToggle[i]->setVisible (false); }
     resized();
+    updateEmbed();
     repaint();
     // (PG-021) the window lays out again when an instrument's own page comes up or goes (beside the panels or not)
     if (const bool insPage = showsInstrumentPage(); insPage != lastInstrumentPage)
@@ -2144,6 +2341,7 @@ void MixerPage::paintModern (juce::Graphics& g)
             const int b = eqGraph.selected;
             box (bandBox, b >= 0 && q.band[b].used ? "EQ POINT " + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ"));
         }
+        if (eqView()) return;   // (the EQ page: the EQ only)
         box (chInsertsBox, chInstrument >= 0 ? "BUILT-IN EFFECTS" : "INSERTS");
         if (chInstrument >= 0)
         {
@@ -2175,6 +2373,7 @@ void MixerPage::paintModern (juce::Graphics& g)
         return;
     }
     if (currentPage == Page::Mods) return;   // (the MODULATION page draws itself)
+    if (fxView()) { if (! chMacroBox.isEmpty()) box (chMacroBox, {}); paintSignalPath (g); }
     const auto& s = proc.song.mixer.slot (fxSlot);
     M::paint::well (g, fxInfoArea, T, true);
     {
@@ -2475,6 +2674,10 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
     const float cw = inset ? 0.72f : 1.0f;
     auto charsW = [px, cw] (int chars) { return (int) (px * 6 * chars * cw + px * 4); };
 
+    // (Test Build 4, PG-022) the EQ page: the EQ and its spectrum use the whole page - nothing beside them
+    if (eqView()) { chInsertsBox = {}; chSendsBox = {}; chMacroBox = {}; chAutoBox = {}; }
+    else
+    {
     // right column: inserts, sends, fader
     auto right = r.removeFromRight (inset ? std::min (charsW (30), std::max (r.getWidth() / 3, charsW (26)))
                                           : std::min (charsW (30), r.getWidth() / 3));
@@ -2529,6 +2732,7 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
         auto rb = in.removeFromTop (rowH);
         chClearB.setBounds (rb.removeFromRight (charsW (5))); chAutoB = rb.toFloat();
     }
+    }
 
     // left: the graph on top, the selected point's controls under it
     // (PG-021: where the point's keys and the whole EQ's keys don't fit in one row, EQ FLAT and SPECTRUM get a row of their own)
@@ -2579,6 +2783,7 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
     const float cw = insetInWindow() ? 0.72f : 1.0f;   // (PG-021: beside the panels, as on the EQ / FX page)
     auto charsW = [px, cw] (int chars) { return (int) (px * 6 * chars * cw + px * 4); };
 
+    if (fxView()) layoutFxChrome (r);
     auto types = r.removeFromTop (rowH);
     effectBtn.setBounds (types.removeFromLeft (std::min (charsW (28), types.getWidth() - charsW (22) - gap * 4))); types.removeFromLeft (gap * 2);
     presetBtn.setBounds (types.removeFromLeft (charsW (10))); types.removeFromLeft (gap * 2);
@@ -2620,6 +2825,15 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         r.removeFromBottom (gap * 2);
     }
     const auto& s = proc.song.mixer.slot (fxSlot);
+    if (s.type == FxType::Plugin && fxView())
+    {
+        // (Test Build 4, PG-022) the plug-in's own editor here (ATTACH), or a note that it is in its window (DETACH)
+        editPluginBtn.setBounds ({});
+        embedHost.setBounds (r);
+        pluginInfoArea = slotDetached (fxSlot) ? r.removeFromTop ((int) (px * 11) * 3).toFloat() : juce::Rectangle<float>();
+        layoutEmbed();
+        return;
+    }
     if (s.type == FxType::Plugin)
     {
         editPluginBtn.setBounds (r.removeFromTop (bigH).withWidth (charsW (20)));
@@ -2629,6 +2843,26 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
     }
     const auto& ps = fxParams (s.type);
     const int n = std::min ((int) ps.size(), kFxParams);
+    if (modern::appliesTo (*this) && modern::live().polar())
+    {
+        // (Test Build 4, PG-022 / WP5, the approved rotary style) POLAR: each control a knob in a grid, its name over it and its
+        // value and unit under it; on / off controls lit keys in the grid. Ranges, defaults and what they do: as before
+        const int knobW = std::max ((int) (px * 30), (int) (px * 46 * cw));
+        const int cols = juce::jlimit (1, 6, std::min (n, std::max (1, r.getWidth() / knobW)));
+        const int rows = (n + cols - 1) / std::max (1, cols);
+        const int cellW = r.getWidth() / std::max (1, cols);
+        const int cellH = std::min ((int) (cellW * 1.15f), (r.getHeight() - gap * 2 * (rows - 1)) / std::max (1, rows));
+        for (int i = 0; i < n; ++i)
+        {
+            const int c = i % cols, k = i / cols;
+            auto cell = juce::Rectangle<int> (r.getX() + c * cellW, r.getY() + k * (cellH + gap * 2), cellW, cellH).reduced (gap);
+            param[i]->rotary = true; param[i]->knob = true;   // (dragged up / down, as a knob)
+            if (ps[(size_t) i].toggle) paramToggle[i]->setBounds (cell.withSizeKeepingCentre (std::min (cell.getWidth(), charsW (12)), rowH + (int) px * 4));
+            else param[i]->setBounds (cell);
+        }
+        return;
+    }
+    for (int i = 0; i < n; ++i) { param[i]->rotary = false; param[i]->knob = false; }
     // up to 6 in one column; more in two side by side
     const int cols = n > 6 ? 2 : 1, perCol = (n + cols - 1) / std::max (1, cols);
     auto area = r.withWidth (std::min (r.getWidth(), cols == 1 ? charsW (72) : charsW (140)));

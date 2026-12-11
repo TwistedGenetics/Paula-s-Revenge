@@ -2,6 +2,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <set>
 #include "../PluginProcessor.h"
 #include "Widgets.h"
 #include "Learn.h"
@@ -116,6 +117,22 @@ public:
     void updateLowEnd();     // (tick, every half second; tests)
     void openChannel (int track);
     void openInstrument (int ins);   // an instrument's own EQ and its 3 insert effects (BACK: its page)
+    // (Test Build 4, PG-022 / issue #6) under POLAR's integrated pages an instrument has two pages: EQ (the EQ and its
+    // spectrum, full width, nothing beside them) and FX (its three insert slots side by side, the slot's editor - a
+    // built-in effect's knobs, or a plug-in's own editor in the page or DETACHed to its window - its four MACROs and a
+    // compact SIGNAL PATH). Other skins keep the combined EQ / FX page.
+    enum class InsView { Combined, Eq, Fx };
+    void openInstrumentEq (int ins);
+    void openInstrumentFx (int ins, int insert = -1);   // -1: the first slot holding an effect, else slot 1
+    InsView instrumentView() const { return insView; }
+    bool eqView() const;
+    bool fxView() const;
+    int  fxTab() const { return isInstrumentSlot (fxSlot) ? (fxSlot - kMixerSlots) % kInserts : -1; }
+    void setSignalPathOpen (bool open);
+    bool signalPathOpen() const { return sigOpen; }
+    void setDetached (bool detach);        // the selected plug-in's editor: its own window (true) or in the page
+    bool editorEmbedded() const { return embedded != nullptr; }
+    bool slotDetached (int slot) const { return detachedSlots.count (slot) > 0; }
     bool showsInstrument() const;    // (v0.79: that page is up - Tab goes on to PARAMS)
     // (PG-021, POLAR) an instrument's own pages - its EQ and effects, or one of its inserts' effect page - sit in the page
     // area beside the side panels, as EDIT and PARAMS do, with no CLOSE / BACK keys (the instruments panel's EDIT, EQ/FX
@@ -140,7 +157,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool) override;              // note keys released
     void focusLost (FocusChangeType) override { releaseNotes(); }
-    void visibilityChanged() override { if (! isVisible()) releaseNotes(); }
+    void visibilityChanged() override { if (! isVisible()) { releaseNotes(); releaseEmbed(); } else updateEmbed(); }   // (the page's plug-in editor goes when the page does)
     void mouseDown (const juce::MouseEvent&) override { grabKeyboardFocus(); }
     void releaseNotes();
 
@@ -193,6 +210,22 @@ public:
     void addMacroTarget (int knob, int slot, int param);   // (tests: as picked in its menu)
 private:
     PixButton prevBtn { "<" }, nextBtn { ">" };
+    // (Test Build 4) the FX page
+    InsView insView = InsView::Combined;
+    bool sigOpen = true;
+    PixButton fxTabBtn[kInserts] { PixButton ("1", true), PixButton ("2", true), PixButton ("3", true) };
+    PixButton detachBtn { "DETACH" }, sigPathBtn { "SIGNAL PATH" };
+    juce::Component embedHost;                         // the plug-in's own editor sits in here
+    juce::AudioProcessorEditor* embedded = nullptr;    // (owned by the PluginHost; let go before it goes: onEmbedGone)
+    juce::AudioPluginInstance* embeddedFx = nullptr;
+    juce::Point<int> embedNatural;                     // the editor's own size when it came in
+    std::set<int> detachedSlots;
+    juce::Rectangle<float> sigPathArea;
+    void updateEmbed();
+    void releaseEmbed();
+    void layoutEmbed();
+    void layoutFxChrome (juce::Rectangle<int>& r);
+    void paintSignalPath (juce::Graphics&);
 
     // strips page
     std::vector<std::unique_ptr<MixStrip>> strips;   // 8 tracks, 2 returns, master

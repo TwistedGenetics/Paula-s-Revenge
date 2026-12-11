@@ -134,6 +134,9 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     params.onOpenEqFx = openEqFx;
     instruments.openEqFx = openEqFx;   // (EQ/FX on the instruments panel)
+    // (Test Build 4, PG-022, POLAR) EQ and FX: the instrument's two pages in the page area
+    instruments.openEq = [this] { fxReturn = proc.editorState.view; setView (View::Mixer); mixer.openInstrumentEq (proc.editorState.instrument); };
+    instruments.openFx = [this] { fxReturn = proc.editorState.view; setView (View::Mixer); mixer.openInstrumentFx (proc.editorState.instrument); };
     instruments.openPhrase = [this] (int k) { setView (View::Params); params.showPhrases (true); params.phraseView().select (k); };
     breakPage.onOpenPhrase = [this] (int k) { setView (View::Params); params.showPhrases (true); params.phraseView().select (k); };
     synthPage.onOpenEqFx = openEqFx;

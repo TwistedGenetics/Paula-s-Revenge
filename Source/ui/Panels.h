@@ -279,6 +279,7 @@ public:
     std::function<void()> openLoadMenu;   // (v0.79) LOAD: what kind of instrument - a sample, a built-in synth, a plug-in...
 
     std::function<void()> openEqFx;    // EQ/FX: the instrument's own EQ and effects
+    std::function<void()> openEq, openFx;   // (Test Build 4, PG-022, POLAR) EQ and FX: the two pages that replace EQ/FX there
     bool keyPressed (const juce::KeyPress&) override;   // up / down: the next instrument; Delete / Backspace go to the page (PB-002)
     void clearInstrument();            // (the right-click's CLEAR, the Delete key; tests)
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back
@@ -302,6 +303,7 @@ private:
     std::function<void (const juce::String&)> status;
     PixList list;
     PixButton loadBtn { "LOAD" }, editBtn { "EDIT" }, fxBtn { "EQ/FX" }, paramsBtn { "PARAMS" };
+    PixButton eqOnlyBtn { "EQ" }, fxOnlyBtn { "FX" };   // (Test Build 4, POLAR: LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE)
     PixButton clearBtn { "CLEAR" }, nameBtn { "NAME" };   // (not on the panel: the right-click's CLEAR and RENAME (Cmd+R); a double-click opens the instrument)
     int shownInstrument = -1;
     PixButton loopBtn { "LOOP", true };

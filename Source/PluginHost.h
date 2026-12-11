@@ -174,6 +174,11 @@ public:
     // once and kept here; onDockGone tells the page to let go of it just before it's deleted (the plug-in is going)
     static bool docks (juce::AudioPluginInstance&);
     juce::AudioProcessorEditor* dockedEditor (juce::AudioPluginInstance&);
+    // (Test Build 4, PG-022) a plug-in's own editor in the FX page: its window (if open) closes first, so there is only ever
+    // one editor; the plug-in itself is never made again. releaseEmbedded: that editor goes (the page has let it go).
+    juce::AudioProcessorEditor* embedEditor (juce::AudioPluginInstance&);
+    void releaseEmbedded (juce::AudioPluginInstance&);
+    std::function<void (juce::AudioPluginInstance&)> onEmbedGone;   // (the FX page lets go of it before it is deleted)
     std::function<void (juce::AudioPluginInstance&)> onDockGone;
     std::function<void()> onShowDocked;   // its window asked for (EDIT, OPEN PLUG-IN WINDOW): show the page instead
 

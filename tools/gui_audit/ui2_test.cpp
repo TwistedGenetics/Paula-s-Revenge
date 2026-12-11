@@ -2528,6 +2528,85 @@ struct Ui2Test
             }
         }
     }
+    // ---- Beta 3.1 Test Build 4: PG-022 (issue #6), POLAR's separate EQ and FX pages and rotary built-in effect controls
+    static void eqFxPages (const juce::File& out)
+    {
+        line ("TB2. EQ AND FX PAGES (PG-022, issue #6): LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE; EQ full width; FX slots, macros, signal path; rotary knobs");
+        using V = PaulaProcessor::EditorState::View;
+        for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2560, 1440 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& ip = ed.instruments; auto& mx = ed.mixer;
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            st.instrument = 0; ed.refreshAll(); ed.resized(); pump (3);
+            std::vector<juce::Component*> keys { &ip.loadBtn, &ip.editBtn, &ip.paramsBtn, &ip.eqOnlyBtn, &ip.fxOnlyBtn, &ip.loopBtn, &ip.moreBtn };
+            bool order = true, inside = true, apart = true;
+            for (size_t i = 0; i < keys.size(); ++i)
+            {
+                inside = inside && keys[i]->isVisible() && ip.getLocalBounds().contains (keys[i]->getBounds()) && keys[i]->getWidth() > 0;
+                if (i > 0) order = order && keys[i]->getX() > keys[i - 1]->getX() && keys[i]->getY() == keys[0]->getY();
+                for (size_t j = i + 1; j < keys.size(); ++j) apart = apart && ! keys[i]->getBounds().intersects (keys[j]->getBounds());
+            }
+            check (order && inside && apart && ! ip.fxBtn.isVisible(), "the instrument keys: LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE in one row, inside the panel, none overlapping; no EQ/FX" + sz);
+            const auto seqBounds = ed.sequence.getBounds();
+            ip.eqOnlyBtn.onClick(); pump (4);
+            check (st.view == V::Mixer && mx.eqView() && mx.eqGraph.isVisible() && ! mx.chInsert[0].isVisible() && ! mx.macroBar[0]->isVisible()
+                   && mx.eqGraph.getWidth() >= mx.getWidth() * 85 / 100 && ed.sequence.getBounds() == seqBounds && ed.instruments.isVisible(),
+                   "EQ: the EQ and its spectrum full width, no effects or routing beside them; SEQUENCE, BLOCK and INSTRUMENTS where they were" + sz);
+            if (size.x == 1440 && out != juce::File()) { auto img = ed.createComponentSnapshot (ed.getLocalBounds()); juce::FileOutputStream os (out.getChildFile ("tb4_eq_page_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
+            // a built-in effect in slot 2: the FX page opens on it (the first slot holding one), its controls as knobs
+            r.proc->withLock ([&] { song.mixer.inst[0][1].type = prv::FxType::Delay; });
+            r.proc->updateMixerEffects();
+            ip.fxOnlyBtn.onClick(); pump (4);
+            bool tabs = true;
+            for (int k = 0; k < prv::kInserts; ++k) tabs = tabs && mx.fxTabBtn[k].isVisible() && mx.getLocalBounds().contains (mx.fxTabBtn[k].getBounds());
+            check (st.view == V::Mixer && mx.fxView() && mx.fxTab() == 1 && tabs && mx.fxTabBtn[1].getToggleState() && mx.fxTabBtn[0].getButtonText().contains ("EMPTY"),
+                   "FX: three slots across the top, the first one holding an effect picked (2: DELAY)" + sz);
+            int knobs = 0; bool knobsOk = true;
+            for (int i = 0; i < prv::kFxParams; ++i)
+                if (mx.param[i]->isVisible())
+                {
+                    ++knobs;
+                    const auto b = mx.param[i]->getBounds();
+                    knobsOk = knobsOk && mx.param[i]->rotary && b.getWidth() <= b.getHeight() * 2 && mx.getLocalBounds().contains (b);
+                    for (int j = i + 1; j < prv::kFxParams; ++j) if (mx.param[j]->isVisible()) knobsOk = knobsOk && ! b.intersects (mx.param[j]->getBounds());
+                }
+            check (knobs >= 2 && knobsOk, "the built-in effect's controls are knobs (" + juce::String (knobs) + "), inside the page, none overlapping" + sz);
+            bool macros = true;
+            for (int k = 0; k < prv::kInstMacros; ++k) macros = macros && mx.macroBar[k]->isVisible() && mx.macroBtn[k]->isVisible() && mx.getLocalBounds().contains (mx.macroBar[k]->getBounds());
+            check (macros && mx.sigPathBtn.isVisible() && ! mx.detachBtn.isVisible(), "the four MACROs and SIGNAL PATH along the bottom; no DETACH for a built-in effect" + sz);
+            const int knobH = mx.param[0]->getHeight();
+            mx.setSignalPathOpen (false); pump (2);
+            const bool folded = mx.sigPathArea.isEmpty() && mx.param[0]->getHeight() >= knobH;
+            mx.setSignalPathOpen (true); pump (2);
+            check (folded && ! mx.sigPathArea.isEmpty(), "SIGNAL PATH folds to its key and opens again" + sz);
+            if (size.x == 1440 && out != juce::File()) { auto img = ed.createComponentSnapshot (ed.getLocalBounds()); juce::FileOutputStream os (out.getChildFile ("tb4_fx_page_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
+            // a knob keeps its range, value and undo: a drag changes the effect's parameter by the same function as the bar did
+            std::vector<float> before (std::begin (song.mixer.inst[0][1].p), std::end (song.mixer.inst[0][1].p));
+            auto nowP = [&] { return std::vector<float> (std::begin (song.mixer.inst[0][1].p), std::end (song.mixer.inst[0][1].p)); };
+            const auto undo0 = r.proc->history.undoCount();
+            auto* k0 = mx.param[0].get();
+            k0->mouseDown (mouseAt (*k0, k0->getLocalBounds().getCentre().toFloat()));
+            k0->mouseDrag (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), k0->getLocalBounds().getCentre().toFloat().translated (0, -40), juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, k0, k0, juce::Time::getCurrentTime(), k0->getLocalBounds().getCentre().toFloat(), juce::Time::getCurrentTime(), 1, false));
+            k0->mouseUp (mouseAt (*k0, k0->getLocalBounds().getCentre().toFloat()));
+            pump (2);
+            const bool moved = nowP() != before && r.proc->history.undoCount() > undo0;
+            r.proc->history.undo(); pump (2);
+            check (moved && nowP() == before, "a knob drag changes the effect (an undo step); UNDO puts it back" + sz);
+            // another slot: picked by its key; an empty one shows the effect chooser
+            mx.fxTabBtn[2].onClick(); pump (2);
+            check (mx.fxView() && mx.fxTab() == 2 && mx.effectBtn.isVisible(), "slot 3 (empty): picked by its key; the effect chooser there" + sz);
+            // EQ again from FX: the EQ page
+            ip.eqOnlyBtn.onClick(); pump (3);
+            check (mx.eqView() && ! mx.fxTabBtn[0].isVisible() && ! mx.sigPathBtn.isVisible(), "EQ from the FX page: the EQ page, the FX page's keys gone" + sz);
+        }
+        for (int skin : { 21, 0 })
+        {
+            Rig r (skin);
+            auto& ip = r.ed->instruments;
+            check (ip.fxBtn.isVisible() && ! ip.eqOnlyBtn.isVisible() && ! ip.fxOnlyBtn.isVisible(), "skin " + juce::String (skin) + ": EQ/FX as before (POLAR-first; IA-012)");
+        }
+    }
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -2680,6 +2759,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("tableNav"); Ui2Test::tableNav();
     prv_test::runGuardSection ("tableBank"); Ui2Test::tableBank (out);
     prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
+    prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
