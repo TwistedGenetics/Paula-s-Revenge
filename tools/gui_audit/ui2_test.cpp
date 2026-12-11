@@ -2202,6 +2202,10 @@ struct Ui2Test
 
 int main (int argc, char** argv)
 {
+    // (Test Build 3, NEW-031) every line reaches the log at once: on Windows the run stopped early and its buffered output
+    // was cut off mid-line, so the last check before the stop could not be seen. Unbuffered, the log ends at the last line
+    // actually reached
+    std::setvbuf (stdout, nullptr, _IONBF, 0);
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File out (argc > 1 ? argv[1] : "/tmp/ui2_test");
     out.createDirectory();
