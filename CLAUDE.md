@@ -62,6 +62,10 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   branch with a commit no other branch has, or no build starts.
 - The proxy refuses tag pushes, GitHub write calls (including starting a build by hand) and artifact downloads. Don't route around it.
 - Keep credits and Actions minutes low: no subagents and no repeat builds.
+  *Temporary exception, Test Build 4 only (owner, 11 Dec 2026; ends at the Test Build 4 wrap, not a permanent change):* at most
+  two concurrent subagents, only for independent work packages with a clear efficiency benefit; tightly coupled work stays in
+  the primary session; no duplicated repository analysis, overlapping source changes, redundant compilation or excess tokens;
+  still one consolidated Test Build 4, no intermediate owner testing or extra packaging runs.
 - Experimental and study code must remain disabled unless explicitly activated by a study tool. Preserve all 152 heritage
   reference renders. No production DSP activation or default changes without ChatGPT's independent engineering review and
   Jamie's approval.
@@ -85,7 +89,8 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Allocation and free counts never stand in for lock-duration measurements or object-lifetime validation: measure the hold,
   and run ASan / TSan with a planted control that shows the check can fail.
 - When reading a native build, confirm `ui2_test` printed its `N / N PASSED` summary on each platform: a missing summary is a
-  finding, not a pass (the step's `|| true` keeps the job green). A test run that stopped early, or whose failures were
+  finding, not a pass (until the owner-approved workflow change of 11 Dec 2026, option B, the step's `|| true` kept the job
+  green; since then FAILED / INCOMPLETE turn the run red). A test run that stopped early, or whose failures were
   suppressed, is never reported as a pass; don't infer a root cause from the last buffered output.
 - Present any change to `.github/workflows/` as a diff for Jamie's approval before applying it.
 - Save each native build's full profile output (timings and deadline misses) under docs/engineering/evidence/: CI logs and

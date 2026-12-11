@@ -2127,7 +2127,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "INVESTIGATE",
-   "class_note": "Test Build 3 native results (11 Dec 2026): Windows ui2_test stopped before its summary; macOS 821 / 821. Cause not established. Checkpoint 11: the stop is placed in a 4096-character window (rest of ARRANGER, SCROLLING, start of the AUDIO DROPDOWN; PG-021 not reached) and was not an ordinary exit; Linux ASan + UBSan 822 / 822 clean; run guard and unbuffered output in the next scheduled native build; workflow change proposed for approval. PG-020 / PG-021 not validated on Windows; the Windows package is not for distribution. Priority issue (TB3 review). Owner, 11 Dec 2026 (TB4 brief s1): Test Build 3 accepted on macOS 11 / 11; NEW-031 remains open."
+   "class_note": "Test Build 3 native results (11 Dec 2026): Windows ui2_test stopped before its summary; macOS 821 / 821. Cause not established. Checkpoint 11: the stop is placed in a 4096-character window (rest of ARRANGER, SCROLLING, start of the AUDIO DROPDOWN; PG-021 not reached) and was not an ordinary exit; Linux ASan + UBSan 822 / 822 clean; run guard and unbuffered output in the next scheduled native build; workflow change proposed for approval. PG-020 / PG-021 not validated on Windows; the Windows package is not for distribution. Priority issue (TB3 review). Owner, 11 Dec 2026 (TB4 brief s1): Test Build 3 accepted on macOS 11 / 11; NEW-031 remains open. Owner, 11 Dec 2026: the workflow change approved, option B, and applied on b3.1/checkpoint-7 (FAILED / INCOMPLETE turn the run red); first used by the consolidated Test Build 4 build."
   },
   {
    "id": "NEW-032",

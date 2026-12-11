@@ -19,8 +19,8 @@ preview confirmed on macOS; NEW-031 open).
 
 ## 2. Work packages: order and file ownership
 
-One session, one package at a time (CLAUDE.md: no subagents; the brief keeps every CLAUDE.md rule). Each package owns its
-files; a shared file is changed by its owner package only, the others go through the interface named here.
+Owner, 11 Dec 2026: at most two concurrent subagents for independent packages (a temporary Test Build 4 exception in
+CLAUDE.md); coupled packages stay in the primary session. Each package owns its files; a shared file is changed by its owner package only, the others go through the interface named here.
 
 | Order | WP | Owns | Shared interface |
 |---|---|---|---|
@@ -34,7 +34,7 @@ files; a shared file is changed by its owner package only, the others go through
 | 8 | WP7 existing work | as the registers and STATUS.md list it | — |
 | 9 | WP8 integration | `ui2_test`, `gui_audit`, heritage, ctest, sanitizers, the report | — |
 
-## 3. Compatibility gates (owner approval needed)
+## 3. Compatibility gates (owner, 11 Dec 2026: v40 approved as proposed; `&xx` approved)
 
 **3.1 A song-format increment.** The format is one versioned stream (`SongFile.cpp`, `kVersion` 39); a reader rejects a
 newer version ("This song was saved by a newer version"). Two Test Build 4 features have nowhere to go in v39:
@@ -47,8 +47,7 @@ Proposed: **v40, written only by a song that uses one of these** (a bank entry, 
 gate as v38 / v39. Every other song is saved as today and still opens in Test Build 3; a v40 song is refused by Test Build 3
 with the existing message, never silently cut. Backups and autosaves as today. A .MOD export drops the command like every
 other non-ProTracker command. PF-007's pending v40 / format gate is separate and nothing of it is implemented: if both are
-approved, PF-007 takes the next number. Until approved, both features are built and tested with saving off (the session
-keeps them; a save writes v39 without them and says what was not saved).
+approved, PF-007 takes the next number.
 
 **3.2 The bank command.** Audit of the registry (`Song.h`, `Commands.cpp`): 0–F (ProTracker), G–Z (16–35), `#` 36 CHORD,
 `?` 37 CONDITION, `@` 38 PHRASE, `!` 39 DUB THROW, `$` 40 TABLE, `>` 41 HOP (tables only): all taken. `$xx` beyond 3F is
@@ -65,7 +64,7 @@ song (no audio-thread allocation; names and categories never read by the audio t
 - Native AU / VST3 embedding, detaching, DPI and the host-owned right-click fallback can only be shown on macOS / Windows
   (the consolidated native build and the owner's Mac); Linux checks cover layout, lifetime and the editor-only recreation.
 - NEW-031 (Windows GUI run) is evidence for the same consolidated build; no build for it alone.
-- Workflow change (`NEW_031_WORKFLOW_PROPOSAL.diff`, option A / B): not applied until Jamie approves.
+- Workflow change: approved (option B, 11 Dec 2026) and applied: a FAILED or INCOMPLETE GUI run turns the run red.
 
 ## 5. Progress
 
