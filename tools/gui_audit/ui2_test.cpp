@@ -2176,6 +2176,56 @@ struct Ui2Test
             st.editMode = false; st.showAutomation = false; ed.refreshAll(); ed.resized();
         }
     }
+    // ---------------------------------------------------------------- T: the TABLE key (PG-023, Test Build 4, issue #7)
+    static void tableNav()
+    {
+        line ("T. TABLE KEY ON POLAR'S BOTTOM ROW (PG-023, issue #7): one click to the TABLE page, lit while open; Cmd+9 and the other skins kept");
+        using V = PaulaProcessor::EditorState::View;
+        using F = PaulaProcessor::FocusSection;
+        for (auto size : { juce::Point<int> (1440, 940), juce::Point<int> (1280, 800), juce::Point<int> (2560, 1440) })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState;
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            auto& key = ed.tableNavBtn;
+            const auto kb = key.getBounds();
+            bool apart = true, sameRow = true;
+            for (auto* other : std::initializer_list<juce::Component*> { &ed.audioBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn,
+                                                                         &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn })
+            {
+                if (! other->isVisible()) continue;
+                apart = apart && ! other->getBounds().intersects (kb);
+                sameRow = sameRow && other->getY() == kb.getY() && other->getHeight() == kb.getHeight();
+            }
+            const bool radioShown = ed.radioBtn.isVisible() && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible();
+            check (key.isVisible() && ed.getLocalBounds().contains (kb) && kb.getWidth() > 0 && apart && sameRow && radioShown,
+                   "TABLE is a key of the bottom row: inside the window, overlapping nothing, the row's height; AUDIO, RADIO and MORE still shown" + sz);
+            // the SEQUENCE list had the keyboard: the page takes it when TABLE opens, so no key edits the SEQUENCE or the pattern
+            ed.focusClicks.mouseDown (mouseAt (ed.sequence, { 10.0f, 10.0f }));
+            st.instrument = 1; ed.refreshAll(); pump (2);
+            const auto lenBefore = r.proc->song.sequence.size();
+            key.onClick(); pump (5);
+            check (st.view == V::Table && key.getToggleState() && ed.tablePage.isVisible() && st.instrument == 1 && st.focus == F::Page,
+                   "one click: the TABLE page, the key lit, the instrument picked kept (02), the keyboard the page's" + sz);
+            key.onClick(); pump (5);
+            check (st.view == V::Pattern && ! key.getToggleState() && r.proc->song.sequence.size() == lenBefore, "a second click goes back to the pattern; the key goes out; the song unchanged" + sz);
+            ed.keyPressed (juce::KeyPress ('9', juce::ModifierKeys::commandModifier, 0)); pump (5);
+            const bool cmd9 = st.view == V::Table && key.getToggleState();
+            ed.keyPressed (juce::KeyPress ('9', juce::ModifierKeys::commandModifier, 0)); pump (5);
+            check (cmd9 && st.view == V::Pattern, "Cmd+9 still opens and closes the TABLE page, and lights the key" + sz);
+        }
+        for (int skin : { 0, 21 })
+        {
+            Rig r (skin);
+            check (! r.ed->tableNavBtn.isVisible(), "skin " + juce::String (skin) + ": no TABLE key (POLAR-first; Cmd+9 and the instrument's right-click as before)");
+        }
+        {
+            Rig r (22); r.ed->setSkin (0); r.ed->resized(); pump (5);
+            const bool gone = ! r.ed->tableNavBtn.isVisible();
+            r.ed->setSkin (22); r.ed->resized(); pump (5);
+            check (gone && r.ed->tableNavBtn.isVisible(), "POLAR to a retro skin and back: the key goes and comes back with POLAR");
+        }
+    }
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -2325,6 +2375,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("editorTips"); Ui2Test::editorTips();
     prv_test::runGuardSection ("polarRevision2"); Ui2Test::polarRevision2();
     prv_test::runGuardSection ("focusAudit"); Ui2Test::focusAudit();
+    prv_test::runGuardSection ("tableNav"); Ui2Test::tableNav();
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

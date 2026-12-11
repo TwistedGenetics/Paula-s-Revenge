@@ -242,6 +242,7 @@ private:
     PixButton mixerBtn { "MIXER", true };
     int syncedBlock = -1, syncedPos = -1;   // (PF-003) the block and song position as last shown
     PixButton skinBtn { "DARK", true }, specBtn { "SPECTRUM", true }, fx2Btn { "FX2", true }, recAutoBtn { "REC AUTO", true }, grooveBtn { "GROOVE", true }, radioBtn { "RADIO", true }, autoBtn { "AUTOMATION", true }, liveBtn { "LIVE", true };
+    PixButton tableNavBtn { "TABLE", true };   // (PG-023, Test Build 4) POLAR's bottom row: the TABLE page, a permanent key
     PixLabel  statusLabel;
     // (UI-2) MUTATOR / POLAR: the approved modern layout of this window (docs/gui/accepted/ui1). The keys below are its
     // own: the command palette, the File menu's exports, the overflow menus and the cursor's track

@@ -48,6 +48,8 @@ void PaulaEditor::initModern()
     menuBtn.onClick = [this] { if (polarR2) showAppMenu(); else showPalette(); };   // (POLAR revision 2: the grouped menu; Cmd+K is the list as before)
     audioBtn.getProperties().set ("prvModern", true);
     audioBtn.getProperties().set ("prvDropdown", true);
+    // (PG-023) TABLE: POLAR's bottom row, drawn as its neighbours (a tab, straight sides)
+    for (auto* p : { "prvModern", "prvTab", "prvRect" }) tableNavBtn.getProperties().set (p, true);
     audioBtn.setWantsKeyboardFocus (false);
     audioBtn.setMouseClickGrabsKeyboardFocus (false);
     audioBtn.onClick = [this] { showAudioModelMenu(); };
@@ -256,6 +258,7 @@ void PaulaEditor::leavePolarR2()
     statusLabel.modernLines = 1;
     masterDial.setVisible (false);
     audioBtn.setVisible (false);
+    tableNavBtn.setVisible (false);   // (PG-023: POLAR only)
     for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &zoomOut, &zoomIn }) b->setVisible (true);
 }
 

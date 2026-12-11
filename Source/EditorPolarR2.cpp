@@ -8,7 +8,7 @@
 //   - transport: the play keys, BPM / SPD / OCT / STEP without - / + (drag, wheel, double-click to type), MIXER, the track
 //     banks as keys (no row of their own), TRK.
 //   - one bottom row: AUDIO (a dropdown: the playback model and, since PG-020, STEPPED, 8-BIT, 8CH GRIT and LED), FOLLOW,
-//     BIG VIEW, PANELS, the skin, SPECTRUM, FX2, AUTOMATION, REC AUTO, RADIO (PG-016), MORE - straight-sided keys. SEP is in
+//     BIG VIEW, PANELS, the skin, SPECTRUM, FX2, AUTOMATION, REC AUTO, TABLE (PG-023), RADIO (PG-016), MORE - straight-sided keys. SEP is in
 //     the menu (AUDIO & MIDI).
 //   - the status read-out: in the title row, right of the song (two lines). REPORTED DEVIATION: the reference has no status
 //     region; the specification says to keep it "through existing status region or accessible context".
@@ -405,7 +405,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         bankBar.setVisible (banksWanted);
         if (banksWanted) bankBar.setBounds (row.removeFromRight (std::min (row.getWidth(), K (banksW))).toNearestInt());
     }
-    // ---- the bottom row: AUDIO (models and options), the view keys, RADIO, MORE
+    // ---- the bottom row: AUDIO (models and options), the view keys, TABLE (PG-023), RADIO, MORE
     {
         auto row = bottomRow;
         for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn })
@@ -416,6 +416,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         std::vector<Item> items = { { &audioBtn, 178, 100 },
                                     { &followBtn, 92, 95 }, { &viewBtn, 98, 80 }, { &panelsBtn, 90, 70 }, { &skinBtn, 84, 90 }, { &specBtn, 108, 85 }, { &fx2Btn, 56, 60 },
                                     { &autoBtn, 130, 75 }, { &recAutoBtn, 102, 50 },
+                                    { &tableNavBtn, 76, 100 },   // (PG-023) TABLE: a permanent key, never put into MORE
                                     { &radioBtn, 80, 100 } };   // (PG-016) RADIO: a permanent key again, never put into MORE
         float keys = 78;   // MORE
         for (auto& it : items) keys += it.width;

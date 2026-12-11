@@ -160,6 +160,14 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         radioReturn = proc.editorState.view;
         setView (View::Radio);
     };
+    // (PG-023, Test Build 4) TABLE: a permanent key of POLAR's bottom row, as Cmd+9 (again goes back); lit while the page is
+    // open. The other skins keep Cmd+9 and the instrument's right-click (POLAR-first: INTERFACE_ALIGNMENT_REGISTER.md)
+    tableNavBtn.setClickingTogglesState (false);
+    tableNavBtn.onClick = [this] { openTable(); };
+    tableNavBtn.setTitle ("TABLE");
+    tableNavBtn.setDescription ("Opens the TABLE page (CMD+9); press again to go back");
+    tableNavBtn.getProperties().set ("prvViewBar", true);
+    addChildComponent (tableNavBtn);
     radioPage.onClose = [this] { setView (radioReturn == View::Radio ? View::Pattern : radioReturn); };
     radioPage.onStatus = [this] (const juce::String& m) { setStatus (m); };
     radioPage.onGrabbed = [this] (int) { refreshAll(); setView (View::SampleEdit); };
@@ -804,6 +812,7 @@ void PaulaEditor::setView (View v)
     visualsPage.setVisible (v == View::Visuals);
     if (v == View::Visuals) visualsPage.toFront (false);
     liveBtn.setToggleState (v == View::Live, juce::dontSendNotification);
+    tableNavBtn.setToggleState (v == View::Table, juce::dontSendNotification);
     radioBtn.setToggleState (v == View::Radio || proc.radio.state() != prv::RadioPlayer::State::Stopped, juce::dontSendNotification);
     helpBtn.setToggleState (v == View::Help, juce::dontSendNotification);
     mixerBtn.setToggleState (v == View::Mixer && ! mixer.insetInWindow(), juce::dontSendNotification);
