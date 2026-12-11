@@ -19,6 +19,7 @@
 #include "ui/InlineEdit.h"
 #include "SongFile.h"
 #include "ui/modern/ModernTheme.h"
+#include "run_guard.h"
 #include <cstdio>
 #include <cmath>
 #include <thread>
@@ -28,7 +29,7 @@ static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoop
 static juce::String report;
 static int failures = 0, checks = 0;
 static void line (const juce::String& s) { report << s << "\n"; std::printf ("%s\n", s.toRawUTF8()); }
-static void check (bool ok, const juce::String& what) { ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); }
+static void check (bool ok, const juce::String& what) { ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); prv_test::runGuardProgress (what.toRawUTF8(), checks); }
 
 static prv::Song song()
 {
@@ -300,9 +301,9 @@ struct Ui2Test
           << " block " << st.block << " seq " << st.seqPos << " view " << (int) st.view << " ins " << st.instrument << " step " << st.step
           << " play " << (int) r.proc->player.isPlaying() << " follow " << (int) st.follow << " fx2 " << (int) st.showFx2 << " big " << (int) st.fourTrackView
           << " pal " << (int) r.ed->palette.isVisible();
-        int64_t h = 0;
-        for (auto& b : r.proc->song.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < 8; ++t) { auto c = b.at (l, t); h = h * 31 + c.note * 7 + c.instr * 3 + c.cmd + c.param; }
-        s << " cells " << juce::String::toHexString (h);
+        uint64_t h = 0;   // (checkpoint 11: unsigned, so it wraps by definition - signed, it overflowed: undefined behaviour, UBSan)
+        for (auto& b : r.proc->song.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < 8; ++t) { auto c = b.at (l, t); h = h * 31u + (uint64_t) (c.note * 7 + c.instr * 3 + c.cmd + c.param); }
+        s << " cells " << juce::String::toHexString ((juce::int64) h);
         return s;
     }
     static void keyboard()
@@ -2206,6 +2207,20 @@ int main (int argc, char** argv)
     // was cut off mid-line, so the last check before the stop could not be seen. Unbuffered, the log ends at the last line
     // actually reached
     std::setvbuf (stdout, nullptr, _IONBF, 0);
+    // (NEW-031, after the Test Build 3 review) an abnormal end says so in this log: the exception or signal, where in the run, and
+    // on Windows the stack; and each section starts with a line of the process's memory and handles. Test tool only
+    prv_test::installRunGuard ("ui2_test");
+    if (const char* plant = std::getenv ("UI2_PLANT_END"))
+    {
+        // the run guard's planted control: UI2_PLANT_END=access | abort | terminate ends the program on purpose here, so a run
+        // can show that each kind of end is reported. Never set by the workflow's real run
+        prv_test::runGuardSection ("planted control");
+        const juce::String kind (plant);
+        if (kind == "access") { volatile int* volatile p = nullptr; *p = 1; }
+        if (kind == "abort") std::abort();
+        if (kind == "terminate") std::terminate();
+        return 2;
+    }
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File out (argc > 1 ? argv[1] : "/tmp/ui2_test");
     out.createDirectory();
@@ -2232,25 +2247,26 @@ int main (int argc, char** argv)
         return 0;
     }
     line ("TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
-    Ui2Test::controls (21);
-    Ui2Test::controls (22);
-    Ui2Test::resizing();
-    Ui2Test::dpi (out);
-    Ui2Test::keyboard();
-    Ui2Test::dialogKeys();
-    Ui2Test::sequencer();
-    Ui2Test::arranger();
-    Ui2Test::scrolling();
-    Ui2Test::audioDropdown();
-    Ui2Test::integratedEqFx();
-    Ui2Test::pagedViews();
-    Ui2Test::liveCommands();
-    Ui2Test::instrumentsAndPurge();
-    Ui2Test::editorTips();
-    Ui2Test::polarRevision2();
-    Ui2Test::performance();
-    Ui2Test::audioThread();
+    prv_test::runGuardSection ("controls (21)"); Ui2Test::controls (21);
+    prv_test::runGuardSection ("controls (22)"); Ui2Test::controls (22);
+    prv_test::runGuardSection ("resizing"); Ui2Test::resizing();
+    prv_test::runGuardSection ("dpi"); Ui2Test::dpi (out);
+    prv_test::runGuardSection ("keyboard"); Ui2Test::keyboard();
+    prv_test::runGuardSection ("dialogKeys"); Ui2Test::dialogKeys();
+    prv_test::runGuardSection ("sequencer"); Ui2Test::sequencer();
+    prv_test::runGuardSection ("arranger"); Ui2Test::arranger();
+    prv_test::runGuardSection ("scrolling"); Ui2Test::scrolling();
+    prv_test::runGuardSection ("audioDropdown"); Ui2Test::audioDropdown();
+    prv_test::runGuardSection ("integratedEqFx"); Ui2Test::integratedEqFx();
+    prv_test::runGuardSection ("pagedViews"); Ui2Test::pagedViews();
+    prv_test::runGuardSection ("liveCommands"); Ui2Test::liveCommands();
+    prv_test::runGuardSection ("instrumentsAndPurge"); Ui2Test::instrumentsAndPurge();
+    prv_test::runGuardSection ("editorTips"); Ui2Test::editorTips();
+    prv_test::runGuardSection ("polarRevision2"); Ui2Test::polarRevision2();
+    prv_test::runGuardSection ("performance"); Ui2Test::performance();
+    prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
+    prv_test::runGuardSection ("end");
     out.getChildFile ("ui2_test.txt").replaceWithText (report);
     return failures == 0 ? 0 : 1;
 }

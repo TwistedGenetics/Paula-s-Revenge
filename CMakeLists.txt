@@ -479,6 +479,8 @@ if(PRV_BUILD_TESTS)
     add_test(NAME profile.endguard COMMAND prv_end_guard_study)
     add_test(NAME profile.audition COMMAND prv_audition_study)
     set_tests_properties(profile.activetail profile.endguard profile.audition PROPERTIES LABELS "profile" TIMEOUT 900)
+    add_test(NAME profile.new027 COMMAND prv_reverse_study)   # (checkpoint 11, NEW-027: reverse vs forward per model; measurements, natively in the next scheduled build)
+    set_tests_properties(profile.new027 PROPERTIES LABELS "profile" TIMEOUT 600)
     # (checkpoint 8; DSP-Lab handover R16 s3) Test Build 3's native matrix: 44.1 / 48 / 96 / 192 kHz, blocks 32-512, the
     # section E loads plus 2 / 3 ms releases and STOP. Measurements only; in the existing "profile" run, no build of its own.
     add_test(NAME profile.matrix COMMAND prv_active_tail_study matrix 3)
@@ -539,7 +541,8 @@ if(PRV_BUILD_TESTS)
     target_compile_definitions(prv_active_tail_study PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
     target_link_libraries(prv_active_tail_study PRIVATE PaulasRevenge prv_engine)
     # (Beta 3.1 checkpoint 6, PB-008) the natural-termination guard and the audition release, test-only. Not tests.
-    foreach(t prv_end_guard_study:EndGuardStudy prv_audition_study:AuditionStudy)
+    # (checkpoint 11, NEW-027) reverse against forward playback per model: measurements only, nothing switched
+    foreach(t prv_end_guard_study:EndGuardStudy prv_audition_study:AuditionStudy prv_reverse_study:ReverseStudy)
         string(REPLACE ":" ";" tp ${t})
         list(GET tp 0 tname)
         list(GET tp 1 tsrc)

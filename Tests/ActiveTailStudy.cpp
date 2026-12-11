@@ -304,7 +304,7 @@ void flamStudy()
 
 // ---- M. (checkpoint 8; DSP-Lab handover R16 s3) the native measurement matrix for Test Build 3: every rate, every block
 // size and the same loads as Test Build 2's section E plus 2 / 3 ms releases and STOP, so that 24 and 32 slots compare row
-// for row. Per row: mean, p99 and worst block against its real time, missed deadlines (blocks over their real time),
+// for row. Per row: mean, p99 and worst block against its real time (median and p95 at the end of the row, checkpoint 11), missed deadlines (blocks over their real time),
 // the most tails and the most voices at once, and the published counters. Run as "prv_active_tail_study matrix [seconds]".
 namespace
 {
@@ -327,8 +327,10 @@ int matrix (double seconds)
     std::printf ("   Loads: 16 tracks of a looped sub (volume 8) + %d key voices; 'every line' = a note every 9.8 ms; flood = 16 keys a ms;\n"
                  "   STOP = the STOP study (2 ms) with a stop and restart every 50 ms. Times include key handling, as the processor runs it.\n",
                  Player::kJamVoices);
-    std::printf ("   %-6s %-5s %-16s %9s %9s %9s %7s %6s %5s %6s %6s %5s %5s %5s\n", "rate", "block", "load", "mean us", "p99 us", "worst us",
-                 "worst%", "missed", "tails", "voices", "stolen", "cut", "stops", "qpeak");
+    // (checkpoint 11, DSP-Lab's TB3 readiness request P-1) median and p95 added at the END of each row, so the columns before
+    // them stay where Test Build 3's output had them
+    std::printf ("   %-6s %-5s %-16s %9s %9s %9s %7s %6s %5s %6s %6s %5s %5s %5s %9s %9s\n", "rate", "block", "load", "mean us", "p99 us", "worst us",
+                 "worst%", "missed", "tails", "voices", "stolen", "cut", "stops", "qpeak", "median us", "p95 us");
     for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
         for (int block : { 32, 128, 256, 512 })
             for (const auto& ld : loads)
@@ -370,11 +372,12 @@ int matrix (double seconds)
                 double sum = 0; int missed = 0;
                 for (double t : times) { sum += t; missed += t > budget ? 1 : 0; }
                 std::sort (times.begin(), times.end());
-                const double p99 = times[std::min (times.size() - 1, (size_t) std::ceil (0.99 * (double) times.size()) - 1)];
+                auto pct = [&] (double q) { return times[std::min (times.size() - 1, (size_t) std::max (1.0, std::ceil (q * (double) times.size())) - 1)]; };
+                const double p99 = pct (0.99), p95 = pct (0.95), median = pct (0.50);
                 const auto st = p->tailStats();
-                std::printf ("   %-6.0f %-5d %-16s %9.1f %9.1f %9.1f %6.1f%% %6d %5d %6d %6d %5d %5d %5d\n", rate, block, ld.name,
+                std::printf ("   %-6.0f %-5d %-16s %9.1f %9.1f %9.1f %6.1f%% %6d %5d %6d %6d %5d %5d %5d %9.1f %9.1f\n", rate, block, ld.name,
                              sum / (double) times.size(), p99, times.back(), 100.0 * times.back() / budget, missed, maxTails, maxVoices,
-                             st.stolen, st.cut, st.stops, st.quickPeak);
+                             st.stolen, st.cut, st.stops, st.quickPeak, median, p95);
                 std::fflush (stdout);
             }
     std::printf ("   Missed: blocks that took longer than their own real time (a hosted runner's scheduling counts too; a driver's\n"

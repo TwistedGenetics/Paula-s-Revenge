@@ -235,6 +235,23 @@ int main (int argc, char** argv)
             state (8, false, true, 0, false); shot (*ed, "p12_track_names.png");
             state (8, true, true, 0, false);  shot (*ed, "p13_track_names_bigview.png");
             proc->player.mute[4] = false;
+            // (checkpoint 11; Test Build 3 independent review: native EQ and FX screenshots in the next scheduled native build)
+            // PG-021, an instrument's EQ and FX pages in the window, made by the run the native GUI step already makes. Last in
+            // the run, so that nothing here can cost another shot. The same set-up as GA_PG021's
+            proc->withLock ([&]
+            {
+                auto& m = proc->song.mixer;
+                prv::initFxSlot (m.slot (prv::instrumentSlot (0, 0)), prv::FxType::Delay);
+                prv::initFxSlot (m.slot (prv::instrumentSlot (0, 1)), prv::FxType::Reverb);
+                auto& b = proc->song.instruments[0].eq.band[0];
+                b.used = b.on = true; b.type = prv::EqType::Bell; b.freq = 2400.0f; b.gain = 4.5f; b.q = 1.2f;
+            });
+            proc->updateMixerEffects();
+            st.instrument = 0; ed->setView (PaulaProcessor::EditorState::View::Pattern); ed->refreshAll(); pump (100);
+            auto& ip = ed->getInstruments();
+            ip.openEqFx(); pump (200); play (20); shot (*ed, "p15_pg021_eq.png");
+            ed->getMixer().openEffect (prv::instrumentSlot (0, 0)); pump (200); shot (*ed, "p16_pg021_fx.png");
+            ed->setView (PaulaProcessor::EditorState::View::Pattern); pump (100);
         }
         return 0;
     }
