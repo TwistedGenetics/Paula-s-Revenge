@@ -1,0 +1,52 @@
+# ASan + UBSan build (clang 18, -O1 -fsanitize=address,undefined), ASAN_OPTIONS=detect_leaks=0:halt_on_error=1
+$ prv_processor_test defect-new-030
+the old assignment (reference): 3 frees while it ran (what the lock used to hold through)
+inside the lock now: 0 allocations, 0 frees; the old instrument came back to the caller: yes; the song is byte for byte the reference: yes
+NEW-030: not reproduced (corrected)
+exit 0
+$ prv_processor_test new030-lifetime 24
+NEW-030 lifetime and concurrency: a sanitizer build (ASan or TSan), 24 loads
+  ok    the two instrument files are written
+  ok    the first load lands
+  24 loads, 24 landed with the slot holding what was loaded; 6 undos and 6 redos restored the slot; 29764 blocks rendered
+  ok    every LOAD INSTRUMENT landed and the slot held the loaded instrument
+  ok    every UNDO brought the previous instrument back and every REDO the loaded one
+  ok    the audio thread never stalled (it rendered after every step)
+  ok    every rendered sample is finite
+  ok    the loaded instrument sounds after the last load (track 0 plays the slot; the output is not silent)
+  (holds over 0.5 ms) ProcessorTest.cpp:1268  x1  longest 1.165 ms
+NEW-030 lifetime and concurrency: PASS
+exit 0
+$ prv_processor_test table-preview 120
+table preview (PR-AUD-001): a sanitizer build (ASan or TSan), 120 previews
+  120 previews (40 with the switch on, 80 off); 12288 blocks rendered
+  ok    the player never wrote the song's TABLE switch (as the page left it, after every preview and render)
+  ok    the preview ran the table with the switch on, every time
+  ok    the preview ran the table with the switch off, every time (the page plays its table, on or not)
+  ok    letting go ended the preview every time
+  ok    the audio thread never stalled
+  ok    every rendered sample is finite
+table preview: PASS
+exit 0
+
+# control: PRV_PLANT_UAF=1 (a pointer to the slot's sample data kept across a load, read after it)
+$ PRV_PLANT_UAF=1 prv_processor_test new030-lifetime 4
+=================================================================
+==7002==ERROR: AddressSanitizer: heap-use-after-free on address 0x7f9b03d7d8c8 at pc 0x564e1a4344c2 bp 0x7ffdce247170 sp 0x7ffdce247168
+READ of size 2 at 0x7f9b03d7d8c8 thread T0
+    #0 0x564e1a4344c1 in new030Lifetime(int) /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:1357:91
+freed by thread T0 here:
+    #0 0x564e1a3e36ba in free (/home/claude/builds/asan/prv_processor_test+0x12386ba) (BuildId: d72b4f7daf2dec9b81797e7e8b7450304c40e511)
+    #10 0x564e1a4a917b in prv::Instrument::operator=(prv::Instrument&&) /home/claude/paula-s-revenge/Tests/../Source/engine/Song.h:215:8
+    #11 0x564e1a4ae20b in prv::InstrumentFile::operator=(prv::InstrumentFile&&) /home/claude/paula-s-revenge/Tests/../Source/SongFile.h:22:8
+    #12 0x564e1a8cd00b in prv::ui::InstrumentPanel::loadInstrument(int, juce::File const&) /home/claude/paula-s-revenge/Source/ui/Panels.cpp:1998:9
+    #13 0x564e1a42b797 in new030Lifetime(int) /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:1356:30
+    #14 0x564e1a42b797 in main /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:1569:72
+    #0 0x564e1a3e3953 in malloc (/home/claude/builds/asan/prv_processor_test+0x1238953) (BuildId: d72b4f7daf2dec9b81797e7e8b7450304c40e511)
+    #10 0x564e1a6d9688 in prv::loadInstrumentFile(juce::File const&, prv::InstrumentFile&, juce::String&) /home/claude/paula-s-revenge/Source/SongFile.cpp:675:12
+    #11 0x564e1a8cc546 in prv::ui::InstrumentPanel::loadInstrument(int, juce::File const&) /home/claude/paula-s-revenge/Source/ui/Panels.cpp:1990:11
+    #12 0x564e1a42b35b in new030Lifetime(int) /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:1317:58
+    #13 0x564e1a42b35b in main /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:1569:72
+    #14 0x7f9b0c42a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+SUMMARY: AddressSanitizer: heap-use-after-free /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:1357:91 in new030Lifetime(int)
+==7002==ABORTING

@@ -1,0 +1,19 @@
+# ASan + UBSan build: the whole engine suite (prv_engine_test), ASAN_OPTIONS=detect_leaks=0:halt_on_error=1, source 411fc73
+ASan / UBSan reports: 0
+555:== TABLES
+556-arp by tick: 0 3 7 7 0 3 7 7
+557-level by tick: 64 64 32 32 32 32 64 64 32 32 32 32 16
+558-$01 on instrument 2: 12 semitones; instrument 1 with its table off: row -1
+559-zero crossings: as played 124, table +12 248; after 6 ticks the row is 6 (speed 1), 1 (speed 0 = a line)
+560-the TABLE page's note, stopped: row 4
+561-
+562-== PHAT CRUSHER
+563-clean 0.212 (hf 0.029), tube 0.310 (hf 0.044), mech 0.379 (hf 0.128), dark 3k 0.0036; squash loud 0.153 quiet 0.122
+564-layer on track 4: notes 37 49 (lines 0, 4), sounding at line 2: 1, after the OFF (line 10): 0
+565-fuzz: 2332/3000 loaded without crashing
+566-
+567-== reliability: sample playback boundaries, every playback model
+...
+S1000           energy 55631.6; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
+ALL PASSED
+exit 0

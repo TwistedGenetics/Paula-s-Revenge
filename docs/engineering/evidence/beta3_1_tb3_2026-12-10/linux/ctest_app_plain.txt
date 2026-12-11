@@ -1,0 +1,14 @@
+    Start  9: app.new030
+5/7 Test  #9: app.new030 .......................   Passed    0.03 sec
+    Start 10: app.new030lifetime
+6/7 Test #10: app.new030lifetime ...............   Passed   12.80 sec
+    Start 11: app.tablepreview
+7/7 Test #11: app.tablepreview .................   Passed    7.45 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Label Time Summary:
+engine    =  57.05 sec*proc (7 tests)
+quick     =  57.05 sec*proc (7 tests)
+
+Total Test time (real) =  57.05 sec

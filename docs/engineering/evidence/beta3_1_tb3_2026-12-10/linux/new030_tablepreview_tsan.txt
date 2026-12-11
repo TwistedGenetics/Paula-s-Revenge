@@ -1,0 +1,33 @@
+# TSan build (clang 18, -O1 -fsanitize=thread), TSAN_OPTIONS=halt_on_error=0; count of 'WARNING: ThreadSanitizer' after each run
+$ prv_processor_test new030-lifetime 16
+NEW-030 lifetime and concurrency: a sanitizer build (ASan or TSan), 16 loads
+  ok    the two instrument files are written
+  ok    the first load lands
+  16 loads, 16 landed with the slot holding what was loaded; 4 undos and 4 redos restored the slot; 7661 blocks rendered
+  ok    every LOAD INSTRUMENT landed and the slot held the loaded instrument
+  ok    every UNDO brought the previous instrument back and every REDO the loaded one
+  ok    the audio thread never stalled (it rendered after every step)
+  ok    every rendered sample is finite
+  ok    the loaded instrument sounds after the last load (track 0 plays the slot; the output is not silent)
+  (holds over 0.5 ms) ProcessorTest.cpp:1268  x1  longest 1.948 ms
+NEW-030 lifetime and concurrency: PASS
+exit 0; ThreadSanitizer warnings: 0
+$ prv_processor_test table-preview 60
+table preview (PR-AUD-001): a sanitizer build (ASan or TSan), 60 previews
+  60 previews (20 with the switch on, 40 off); 4597 blocks rendered
+  ok    the player never wrote the song's TABLE switch (as the page left it, after every preview and render)
+  ok    the preview ran the table with the switch on, every time
+  ok    the preview ran the table with the switch off, every time (the page plays its table, on or not)
+  ok    letting go ended the preview every time
+  ok    the audio thread never stalled
+  ok    every rendered sample is finite
+table preview: PASS
+exit 0; ThreadSanitizer warnings: 0
+
+# control: PRV_PLANT_RACE=1 (the TABLE switched without the lock while the song plays it)
+$ PRV_PLANT_RACE=1 prv_processor_test table-preview 12
+WARNING: ThreadSanitizer: data race (pid=7036)
+  Read of size 1 at 0x7fc125d45d4c by thread T2:
+    #0 prv::Player::tableSource(prv::Player::Voice const&, prv::Cell const&) const /home/claude/paula-s-revenge/Source/engine/Player.cpp:1095:14 (prv_processor_test+0xf6e761) (BuildId: cbca044b34c717c
+    #1 prv::Player::triggerNote(prv::Player::Voice&, prv::Cell const&, int, bool) /home/claude/paula-s-revenge/Source/engine/Player.cpp:873:21 (prv_processor_test+0xf6e31f) (BuildId: cbca044b34c717c8e
+exit 66; ThreadSanitizer warnings: 1

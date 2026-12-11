@@ -1,0 +1,30 @@
+# plain build (clang 18, -O2, PRV_DEV_FAST), source 411fc73, Linux 2 CPUs
+$ prv_processor_test defect-new-030
+the old assignment (reference): 3 frees while it ran (what the lock used to hold through)
+inside the lock now: 0 allocations, 0 frees; the old instrument came back to the caller: yes; the song is byte for byte the reference: yes
+NEW-030: not reproduced (corrected)
+exit 0
+$ prv_processor_test new030-lifetime
+NEW-030 lifetime and concurrency: a plain build (no sanitizer), 24 loads
+  ok    the two instrument files are written
+  ok    the first load lands
+  24 loads, 24 landed with the slot holding what was loaded; 6 undos and 6 redos restored the slot; 33005 blocks rendered
+  ok    every LOAD INSTRUMENT landed and the slot held the loaded instrument
+  ok    every UNDO brought the previous instrument back and every REDO the loaded one
+  ok    the audio thread never stalled (it rendered after every step)
+  ok    every rendered sample is finite
+  ok    the loaded instrument sounds after the last load (track 0 plays the slot; the output is not silent)
+  (holds over 0.5 ms) ProcessorTest.cpp:1268  x1  longest 0.839 ms
+NEW-030 lifetime and concurrency: PASS
+exit 0
+$ prv_processor_test table-preview
+table preview (PR-AUD-001): a plain build (no sanitizer), 120 previews
+  120 previews (40 with the switch on, 80 off); 15350 blocks rendered
+  ok    the player never wrote the song's TABLE switch (as the page left it, after every preview and render)
+  ok    the preview ran the table with the switch on, every time
+  ok    the preview ran the table with the switch off, every time (the page plays its table, on or not)
+  ok    letting go ended the preview every time
+  ok    the audio thread never stalled
+  ok    every rendered sample is finite
+table preview: PASS
+exit 0

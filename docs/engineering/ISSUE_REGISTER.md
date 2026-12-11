@@ -2,7 +2,7 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **30**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **31**.
 
 | Disposition | Count |
 |---|---|
@@ -10,6 +10,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **30**.
 | CONFIRMED | 79 |
 | CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
+| OBSERVED | 1 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 
@@ -18,7 +19,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **30**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 80 |
+| OPEN | 81 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -177,6 +178,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-028](#new-028) | STOP cuts every sounding sequencer voice dead at once (a hard cut, a possible click); running release tails carry on | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-029](#new-029) | The output stage's safety limiter keeps its gain reduction across a song load or exchange: a new song played within about 150 ms of replacing a loud one starts quieter | L | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-030](#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | G2 | FIXED |
+| [NEW-031](#new-031) | Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3 | M | OBSERVED | G2 | OPEN |
 
 ## PR-AUD-001
 
@@ -1455,4 +1457,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/SongFile.cpp placeInstrument (song.instruments[index] = std::move (f.instrument); the mixer slots assigned) called inside proc.withLock at Source/ui/Panels.cpp InstrumentPanel::loadInstrument`
 - **Evidence:** Checkpoint 9, by reading: placeInstrument move-assigns the loaded instrument over the old one inside the caller's withLock, so the old instrument's sample vectors (and its inserts' plug-in state) are freed while the audio thread may be waiting for the lock. The other load paths swap and free outside the lock (PR-AUD-001 rank 1, Beta 2). Size of the hold: proportional to the old sample's memory (not measured yet).
 - **Plan:** Proposed, not applied (for review): swap the instrument and its slots into the caller's InstrumentFile, so they are freed when it goes out of scope after the lock (the song's result is identical); a ProcessorTest case through the lock profile. PR-AUD-001's area: no change without review.
-- **Fix:** SongFile.cpp prepareInstrument (outside the lock: the instrument's own references follow it) and placeInstrument, which swaps the instrument, its inserts and its macros into the caller's InstrumentFile; Panels.cpp InstrumentPanel::loadInstrument frees them after the lock. app.new030 (Linux, checkpoint 10): inside the lock 0 allocations and 0 frees (the old assignment: 3 frees), the old instrument back with the caller, the song byte for byte as the assignment left it. Applied on the owner's approval (10 Dec 2026); for the independent review; native at Test Build 3.
+- **Fix:** SongFile.cpp prepareInstrument (outside the lock: the instrument's own references follow it) and placeInstrument, which swaps the instrument, its inserts and its macros into the caller's InstrumentFile; Panels.cpp InstrumentPanel::loadInstrument frees them after the lock. app.new030 (Linux, checkpoint 10): inside the lock 0 allocations and 0 frees (the old assignment: 3 frees), the old instrument back with the caller, the song byte for byte as the assignment left it. Applied on the owner's approval (10 Dec 2026); for the independent review; native at Test Build 3. Test Build 3 pre-build validation (CP10 independent review; 411fc73, test-only; BETA_3_1_TEST_BUILD_3.md s3): lock hold measured (profile.new030holds, Linux, old instrument mapped as on macOS / Windows; median) - assignment 0.059 ms (10 s stereo) and 0.223 ms (60 s), swap 0.002 ms at every size, the free moved after the lock; lifetime and concurrency through the real LOAD INSTRUMENT with UNDO / REDO while the slot plays (app.new030lifetime): ASan + UBSan and TSan clean, a planted stale read reported by ASan as freed at Panels.cpp after the lock. Included in Test Build 3.
+
+## NEW-031
+
+**Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3** · priority M · OBSERVED · gate G2 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp, run by build.yml's Windows "Native GUI checks" step (ui2_test.exe ... || true)`
+- **Evidence:** Test Build 3 (run 48665048347, 411fc73, windows-2025-vs2026, MSVC 14.52.37025: the same image and compiler as Test Build 2): ui2_test.exe printed no summary, and its buffered output ends mid-line inside the ARRANGER section (skin 22, ui2_test.cpp:781). So the program stopped before writing its report, and the step's || true kept the build green. Test Build 2's Windows run: 778 / 778 PASSED. macOS this run: 821 / 821 PASSED; Linux at b93777f: 822 / 822. Not established: where it stopped (the output was buffered), or whether the cause is in the app or in the test harness. Suspects by position and by change since Test Build 2: the rest of ARRANGER, scrolling, the AUDIO dropdown (PG-020) or EQ / FX in the window (PG-021). The Windows engine tests (14 / 14, heritage, NEW-030, the table preview) and ASIO are unaffected.
+- **Plan:** ui2_test's stdout is now unbuffered (checkpoint-7, after Test Build 3), so the next scheduled native build's log shows the last check reached. No separate build for it (owner's rule) unless the owner or the reviewer asks. Until then PG-020 and PG-021 are not validated on Windows, and the Windows package of Test Build 3 is flagged.
