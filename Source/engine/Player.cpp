@@ -64,6 +64,7 @@ namespace
 
 Player::Player()
 {
+    for (int i = 0; i < kVoices; ++i) { uiTblSource[i].store (-1, std::memory_order_relaxed); uiTblRow[i].store (-1, std::memory_order_relaxed); }   // (NEW-032)
     megaVoice = std::make_unique<MegaFilter[]> ((size_t) kVoices);
     megaShape = std::make_unique<MegaFilter[]> ((size_t) kMaxInstruments);
     resetVoices();
@@ -1108,6 +1109,7 @@ void Player::startTable (Voice& v, int ch, int instr)
     v.tblSemis = 0; v.tblVol = 64; v.tblPitch = 1.0; v.synthShift = 0;
     v.tblBaseVel = v.synthVel;
     v.tblInstr = instr;   // (a table source: an instrument, or kTableSourceBank + a bank slot)
+    v.tblReleased = false;
     if (song == nullptr || song->tableAt (instr) == nullptr) { v.tblInstr = -1; return; }
     for (auto& h : v.tblHops) h = -1;
     v.tblRow = 0;
@@ -1150,7 +1152,9 @@ void Player::setTableSemis (Voice& v, int semis)
 
 void Player::tableRetrigger (Voice& v, double pos)
 {
-    // the note again (RET), from pos (samples; -1: where it started)
+    // the note again (RET), from pos (samples; -1: where it started). (NEW-034, approved at the Checkpoint 12 review) never
+    // after the note was ended on purpose - OFF in the pattern, N, a live key let go, the page's preview let go
+    if (v.tblReleased) return;
     if (v.synthNote >= 0) { synthRetrigger (v, 0); return; }
     if (v.instr < 0 || ! song->instruments[(size_t) v.instr].hasData()) return;
     const auto& in = song->instruments[(size_t) v.instr];
@@ -1215,7 +1219,10 @@ void Player::applyTableRow (Voice& v, int ch)
                 if (x == 0xC) { v.volume = 0; v.outVolume = 0; synthRelease (v); return; }             // ECx: cut
                 if (x == 0x1 || x == 0x2 || x == 0x8 || x == 0xA || x == 0xB) break;
                 return;
-            case 0x8: case 0xC: case C_H: case C_L: case C_W: case C_Q: case C_N: case C_O: case C_Z: case C_T: case C_R: case C_U: case C_X:
+            case C_R:
+                if (v.tblReleased) return;   // (NEW-034: a ROLL would start the ended note again too)
+                break;
+            case 0x8: case 0xC: case C_H: case C_L: case C_W: case C_Q: case C_N: case C_O: case C_Z: case C_T: case C_U: case C_X:
                 break;
             case C_V: case C_J:
                 if (track < 0) return;
@@ -1336,6 +1343,7 @@ void Player::stepPhrase (int ch)
 
 void Player::releaseVoice (Voice& v)
 {
+    v.tblReleased = true;   // (NEW-034: from here its table's rows still step, but none of them starts the note again)
     if (! phraseTriggering)
         for (int ch = 0; ch < kMaxTracks; ++ch) if (&voices[ch] == &v) phrase[ch].instr = -1;   // (OFF ends a phrase)
     if (&v >= voices && &v < voices + kMaxTracks) cvRel[&v - voices] = true;   // (CV SOURCES: an ENV's release)
@@ -2220,6 +2228,13 @@ void Player::render (float* left, float* right, int numSamples)
         done += n;
     }
     publishTailStats();   // (DSP-Lab round 15: seven relaxed stores a block, for Diagnostics)
+    // (NEW-032, approved at the Checkpoint 12 review) each voice's table source and row for the TABLE page, as relaxed atomics:
+    // the page reads these, never the voices
+    for (int i = 0; i < kVoices; ++i)
+    {
+        uiTblSource[i].store (voices[i].tblInstr, std::memory_order_relaxed);
+        uiTblRow[i].store (voices[i].tblInstr >= 0 ? voices[i].tblRow : -1, std::memory_order_relaxed);
+    }
 }
 
 void Player::outputStage (float& L, float& R, bool led)

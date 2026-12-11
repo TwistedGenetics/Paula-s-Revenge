@@ -2262,29 +2262,104 @@ static double rmsOf (const std::vector<float>& v, int a, int b)
     return std::sqrt (e / std::max (1, b - a));
 }
 
-// (Test Build 4, NEW-034) characterisation, not a correction: what a table does after a note OFF. A sample note with its TABLE
-// on (a row a line), OFF on line 1, an E90 (again) row on line 3. Records today's behaviour for the owner's decision; the
-// CHECK only asserts that the measurement ran (no playback change is made or implied).
+// (Test Build 4, NEW-034, correction approved in principle at the Checkpoint 12 review) a note ended on purpose - OFF in the
+// pattern, a live key let go, the TABLE page's preview let go - is never started again by a later table row (E9 / 9 / P / S /
+// R). Its table's other rows still step (pitch, level, filters) through a release. Before the correction the E90 row on line
+// 3 played the note again at full level (rms 0.2745, Checkpoint 12).
 static void testTableAfterOff()
 {
-    std::printf ("\n== NEW-034: a TABLE after note OFF (characterisation)\n");
-    Song s = makeSong();
-    s.blocks[0].clear(); s.blocks[0].lines = 16; s.sequence = { 0 };
-    auto& t = s.instruments[0].table;
-    t.on = true; t.speed = 0;   // (a row a line)
-    t.rows[3].cmd = 0xE; t.rows[3].param = 0x90;
-    s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
-    s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
-    p.playBlock (0);
+    std::printf ("\n== NEW-034: a TABLE after note OFF\n");
     const int lineLen = (int) (48000 * 2.5 / 125 * 6);
-    std::vector<float> L ((size_t) lineLen * 6), R (L.size());
-    for (int k = 0; k < 6; ++k) p.render (L.data() + (size_t) k * lineLen, R.data() + (size_t) k * lineLen, lineLen);
-    const double l0 = rmsOf (L, 0, lineLen), l2 = rmsOf (L, lineLen * 2, lineLen * 3), l3 = rmsOf (L, lineLen * 3, lineLen * 4);
-    const bool reproduced = l2 < l0 * 0.05 && l3 > l0 * 0.25;
-    std::printf ("rms line 0 (the note) %.4f, line 2 (after OFF) %.4f, line 3 (the E90 row) %.4f: %s\n", l0, l2, l3,
-                 reproduced ? "REPRODUCED - the table's E90 row plays the note again after OFF" : "not reproduced as described");
-    CHECK (l0 > 0.01);
+    auto mk = [] (Song& s)
+    {
+        s = makeSong();
+        s.blocks[0].clear(); s.blocks[0].lines = 16; s.sequence = { 0 };
+        auto& t = s.instruments[0].table;
+        t.on = true; t.speed = 0;   // (a row a line)
+        t.rows[3].cmd = 0xE; t.rows[3].param = 0x90;   // E90 on row 3
+        t.rows[4].cmd = cmdLetter ('R'); t.rows[4].param = 0x30;   // ROLL on row 4
+        t.rows[5].cmd = kCmdHop; t.rows[5].param = 0x03;          // back to row 3, for ever
+    };
+    auto run = [&] (Song& s, int lines, std::vector<float>& L)
+    {
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        p.playBlock (0);
+        L.assign ((size_t) lineLen * (size_t) lines, 0.0f); std::vector<float> R (L.size());
+        for (int k = 0; k < lines; ++k) p.render (L.data() + (size_t) k * lineLen, R.data() + (size_t) k * lineLen, lineLen);
+        for (size_t i = 0; i < L.size(); ++i) L[i] += R[i];   // (both sides: tracks sit left or right)
+    };
+    // the instrument's own table: track 1 ended by OFF on line 1, track 2 never ended
+    {
+        Song s; mk (s);
+        s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
+        std::vector<float> L; run (s, 8, L);
+        const double l0 = rmsOf (L, 0, lineLen), l2 = rmsOf (L, lineLen * 2, lineLen * 3), l3 = rmsOf (L, lineLen * 3, lineLen * 8);
+        std::printf ("OFF then E90 / ROLL / HOP: rms line 0 %.4f, line 2 %.4f, lines 3-7 %.6f\n", l0, l2, l3);
+        CHECK (l0 > 0.01 && l2 < 1e-6 && l3 < 1e-6);
+        Song on; mk (on);
+        on.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> L2; run (on, 8, L2);
+        const double k3 = rmsOf (L2, lineLen * 3, lineLen * 4);
+        std::printf ("no OFF: the E90 row on line 3 plays again, rms %.4f\n", k3);
+        CHECK (k3 > 0.25 * l0);   // (a table still retriggers a note that wasn't ended)
+    }
+    // two voices at once: OFF ends only its own track's note
+    {
+        Song s; mk (s);
+        s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
+        s.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };
+        std::vector<float> L; run (s, 5, L);
+        Song solo; mk (solo); solo.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };
+        std::vector<float> L1; run (solo, 5, L1);
+        const double both = rmsOf (L, lineLen * 2, lineLen * 5), alone = rmsOf (L1, lineLen * 2, lineLen * 5);
+        std::printf ("two tracks, OFF on one: lines 2-4 rms %.4f; the other track alone %.4f\n", both, alone);
+        CHECK (alone > 0.01 && std::abs (both - alone) < 0.01 * alone);   // (the other track's table still retriggers it)
+    }
+    // a TABLE BANK table (&01) the same
+    {
+        Song s; mk (s);
+        s.tableBank[0].name = "AGAIN"; s.tableBank[0].table = s.instruments[0].table; s.tableBank[0].table.on = false;
+        s.instruments[0].table = InstrumentTable {};
+        s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x01 };
+        s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
+        std::vector<float> L; run (s, 6, L);
+        CHECK (rmsOf (L, 0, lineLen) > 0.01 && rmsOf (L, lineLen * 3, lineLen * 6) < 1e-6);
+    }
+    // a release (VOL envelope on): the table's other rows still step through it; its E90 doesn't start the note again
+    {
+        Song s; mk (s);
+        auto& in = s.instruments[0]; in.volEnv.on = true;
+        in.table.rows[2].note = 7;
+        s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        p.playBlock (0);
+        std::vector<float> L ((size_t) lineLen), R ((size_t) lineLen);
+        for (int k = 0; k < 3; ++k) p.render (L.data(), R.data(), lineLen);
+        std::printf ("released note: the table's row 2 still set %d semitones\n", p.tableSemis (0));
+        CHECK (p.tableSemis (0) == 7);
+    }
+    // a live key let go, and the TABLE page's preview let go: the same
+    {
+        Song s; mk (s); s.instruments[0].table.speed = 1;   // (a row a tick: E90 on row 3)
+        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        const int tick = (int) (48000 * 2.5 / 125);
+        std::vector<float> L ((size_t) tick * 8), R (L.size());
+        p.jamNoteOn (37, 0);
+        p.render (L.data(), R.data(), tick);
+        p.jamNoteOff (37);
+        p.render (L.data(), R.data(), tick * 8);
+        const double liveAfter = rmsOf (L, tick * 2, tick * 8);
+        p.previewTable (0, 37);
+        p.render (L.data(), R.data(), tick);
+        p.stopTablePreview();
+        p.render (L.data(), R.data(), tick * 8);
+        const double prevAfter = rmsOf (L, tick * 2, tick * 8);
+        std::printf ("live key let go: rms after %.6f; preview let go: rms after %.6f\n", liveAfter, prevAfter);
+        CHECK (liveAfter < 1e-6 && prevAfter < 1e-6);
+    }
 }
 
 

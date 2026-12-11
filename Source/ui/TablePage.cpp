@@ -470,11 +470,12 @@ void TablePage::showViewButtons()
 int TablePage::playingRow() const
 {
     // the page's own note, else a track playing this table
+    // (NEW-032) from what the player published at the end of its last block - never the voices themselves (the audio thread's)
     const int src = bankView() ? kTableSourceBank + bankSlot() : instrument();
-    const int pr = proc.player.previewTableRow();
-    if (pr >= 0 && proc.player.previewTableSource() == src) return pr;
+    const int pr = proc.player.uiPreviewTableRow();
+    if (pr >= 0 && proc.player.uiPreviewTableSource() == src) return pr;
     for (int t = 0; t < kMaxTracks; ++t)
-        if (proc.player.tableInstrument (t) == src) return proc.player.tableRow (t);
+        if (proc.player.uiTableSource (t) == src) return proc.player.uiTableRow (t);
     return -1;
 }
 
@@ -1292,7 +1293,7 @@ bool TablePage::keyPressed (const juce::KeyPress& k)
         if (code == juce::KeyPress::homeKey) { if (! listed.empty()) selectBankSlot (listed.front()); return true; }
         if (code == juce::KeyPress::endKey) { if (! listed.empty()) selectBankSlot (listed.back()); return true; }
         if (code == juce::KeyPress::tabKey || code == juce::KeyPress::rightKey) { listFocus = false; repaint(); return true; }
-        if (code == juce::KeyPress::spaceKey) { play (proc.player.previewTableRow() < 0); return true; }
+        if (code == juce::KeyPress::spaceKey) { play (proc.player.uiPreviewTableRow() < 0); return true; }
         if (k.getModifiers().isCommandDown()) return false;
         if (code == juce::KeyPress::returnKey) return false;   // (RETURN: play / stop, as on every page)
         return true;   // (PB-010: a key the list doesn't use stops here - it never reaches the pattern or the SEQUENCE)
@@ -1323,7 +1324,7 @@ bool TablePage::keyPressed (const juce::KeyPress& k)
     }
     if (code == juce::KeyPress::rightKey || code == juce::KeyPress::tabKey) { moveCursor (0, k.getModifiers().isShiftDown() ? -1 : 1); return true; }
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey) { clearCell (row, col); digit = 0; moveCursor (1, 0); return true; }
-    if (code == juce::KeyPress::spaceKey) { play (proc.player.previewTableRow() < 0); return true; }
+    if (code == juce::KeyPress::spaceKey) { play (proc.player.uiPreviewTableRow() < 0); return true; }
     if (k.getModifiers().isCommandDown()) return false;
     if (k.getTextCharacter() == '?') { showHelp (true); return true; }
     return typeKey (k.getTextCharacter());

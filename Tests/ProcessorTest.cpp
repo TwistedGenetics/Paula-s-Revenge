@@ -1562,12 +1562,68 @@ static int tablePreviewStress (int rounds)
     return bad == 0 ? 0 : 1;
 }
 
+// `prv_processor_test table-publish` (NEW-032, approved at the Checkpoint 12 review): the TABLE page's playing-row light reads
+// what the player publishes as relaxed atomics at the end of each block, never the voices. The audio thread renders a song
+// whose tables step while the message thread reads as the page does (no lock). Checks: the published row moves, its values
+// are in range, the output is finite. Under TSan: no report. Control: PRV_PLANT_RACE=1 reads the voices' own fields (the old
+// way, tableRow / tableInstrument) without the lock - TSan must report a race there.
+static int tablePublishStress (int reads)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::printf ("table row publication (NEW-032): %s, %d reads\n", kSanitizer, reads);
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    int bad = 0;
+    auto report = [&] (const char* what, bool ok) { std::printf ("  %s  %s\n", ok ? "ok  " : "FAIL", what); bad += ok ? 0 : 1; };
+    const int ti = 2;
+    proc->withLock ([&]
+    {
+        auto& in = proc->song.instruments[(size_t) ti]; in.clear(); in.name = "TABLED"; in.volume = 64; in.data.assign (24000, 0);
+        for (size_t i = 0; i < in.data.size(); ++i) in.data[i] = (int16_t) (8000 * std::sin ((double) i * 0.04));
+        auto& t = in.table; t.on = true; t.speed = 1;
+        t.rows[0].note = 0; t.rows[1].note = 3; t.rows[2].note = 7; t.rows[3].cmd = prv::kCmdHop; t.rows[3].param = 0x00;
+    });
+    stressSong (*proc, ti);
+    std::atomic<bool> stop { false };
+    std::atomic<long> blocks { 0 }, nonFinite { 0 };
+    std::thread audio ([&]
+    {
+        juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi;
+        while (! stop.load())
+        {
+            buf.clear(); proc->processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 256; ++i) if (! std::isfinite (buf.getSample (c, i))) ++nonFinite;
+            ++blocks;
+        }
+    });
+    const bool plantRace = std::getenv ("PRV_PLANT_RACE") != nullptr;
+    int inRange = 0, rowsSeen = 0, distinct = 0, last = -2;
+    for (int i = 0; i < reads; ++i)
+    {
+        int row = -1, src = -1;
+        if (plantRace) { row = proc->player.tableRow (0); src = proc->player.tableInstrument (0); }   // (the control: the voices themselves)
+        else { row = proc->player.uiTableRow (0); src = proc->player.uiTableSource (0); }
+        inRange += (row >= -1 && row <= prv::kTableRows && src >= -1 && src < prv::kTableSourceBank + prv::kBankSlots) ? 1 : 0;
+        if (row >= 0) ++rowsSeen;
+        if (row != last) { ++distinct; last = row; }
+        std::this_thread::sleep_for (std::chrono::microseconds (300));
+    }
+    stop = true; audio.join();
+    std::printf ("  %d reads, %ld blocks rendered, %d with a row, %d changes\n", reads, blocks.load(), rowsSeen, distinct);
+    report ("every published value read was in range", inRange == reads);
+    report ("the published row moved while the song played (the light follows)", rowsSeen > 0 && distinct > 2);
+    report ("every rendered sample is finite", nonFinite.load() == 0);
+    std::printf (bad == 0 ? "table row publication: PASS\n" : "table row publication: FAIL (%d)\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
     if (argc > 1 && std::string (argv[1]) == "defect-new-030") return defectNew030();
     if (argc > 1 && std::string (argv[1]) == "new030-lifetime") return new030Lifetime (argc > 2 ? std::max (4, std::atoi (argv[2])) : 24);
     if (argc > 1 && std::string (argv[1]) == "new030-holds") return new030Holds (argc > 2 ? std::max (3, std::atoi (argv[2])) : 30);
+    if (argc > 1 && std::string (argv[1]) == "table-publish") return tablePublishStress (argc > 2 ? std::max (50, std::atoi (argv[2])) : 1500);
     if (argc > 1 && std::string (argv[1]) == "table-preview") return tablePreviewStress (argc > 2 ? std::max (6, std::atoi (argv[2])) : 120);
     if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();
     if (argc > 1 && std::string (argv[1]) == "pb008-song-replacement") return pb008SongReplacement();

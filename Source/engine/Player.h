@@ -122,6 +122,7 @@ public:
     int  playingBlock() const { return block; }
     // where playback is heard (the block, and the line with the part of it done) - for the AUTOMATION panel
     std::atomic<int> uiEnvBlock { -1 };
+    std::atomic<int> uiTblSource[kVoices], uiTblRow[kVoices];   // (NEW-032; set in the constructor)
     std::atomic<float> uiEnvPos { -1.0f };
     void stop();
     Mode getMode() const { return mode; }
@@ -173,6 +174,12 @@ public:
     void previewBankTable (int slot, int instrIndex, int note = 37);
     void stopTablePreview();
     int previewTableSource() const   { return tableInstrument (kMaxTracks + kJamVoices - 1); }   // (whose table the preview plays)
+    // (NEW-032) the same for the message thread: published at the end of each render block as relaxed atomics (the TABLE
+    // page's playing-row light reads only these). The plain accessors above are for the audio thread and the tests.
+    int uiTableRow (int voice) const    { return voice >= 0 && voice < kVoices ? uiTblRow[voice].load (std::memory_order_relaxed) : -1; }
+    int uiTableSource (int voice) const { return voice >= 0 && voice < kVoices ? uiTblSource[voice].load (std::memory_order_relaxed) : -1; }
+    int uiPreviewTableRow() const       { return uiTableRow (kMaxTracks + kJamVoices - 1); }
+    int uiPreviewTableSource() const    { return uiTableSource (kMaxTracks + kJamVoices - 1); }
     // (tests) a track's table: the row it's on (-1 none), its source (0-62 an instrument, kTableSourceBank + n a bank slot),
     // and the semitones / level its rows have set
     int tableRow (int track) const   { return track >= 0 && track < kVoices && voices[track].tblInstr >= 0 ? voices[track].tblRow : -1; }
@@ -331,6 +338,7 @@ private:
         // what its rows have set (semitones from the note, level 0-64) and each row's loops left (-1 not started)
         int    tblInstr = -1, tblRow = 0, tblWait = 0;
         bool   tblFresh = false;
+        bool   tblReleased = false;   // (NEW-034) the note was ended on purpose: its table may not start it again
         int    tblSemis = 0, tblVol = 64, tblBaseVel = 100;
         double tblPitch = 1.0;
         int    tblHops[kTableRows] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
