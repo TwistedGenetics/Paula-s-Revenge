@@ -5405,6 +5405,22 @@ static void testEnvelopes()
         p.stop();
         p.render (L.data(), R.data(), 512);
         CHECK (p.uiEnvBlock.load() == -1);
+        // (Test Build 4, PF-025) the same envelopes BYPASSED: kept, not played - the tracks stay at their own level to the end
+        for (auto& v : s.blocks[0].lanes) v.bypass = true;
+        Player q; q.setSampleRate (48000); q.setSong (&s);
+        q.playBlock (0);
+        std::vector<float> L2 (L.size()), R2 (L.size());
+        for (int k = 0; k < 40; ++k) q.render (L2.data() + (size_t) k * lineLen, R2.data() + (size_t) k * lineLen, lineLen);
+        // ... exactly as the song with no envelopes at all plays
+        Song none = s; for (auto& b : none.blocks) b.lanes.clear();
+        Player n; n.setSampleRate (48000); n.setSong (&none);
+        n.playBlock (0);
+        std::vector<float> L3 (L.size()), R3 (L.size());
+        for (int k = 0; k < 40; ++k) n.render (L3.data() + (size_t) k * lineLen, R3.data() + (size_t) k * lineLen, lineLen);
+        float diff = 0; for (size_t i = 0; i < L2.size(); ++i) diff = std::max (diff, std::max (std::abs (L2[i] - L3[i]), std::abs (R2[i] - R3[i])));
+        const double early2 = rmsOf (L2, lineLen * 1, lineLen * 6);
+        std::printf ("bypassed: rms %.4f early; largest difference from the song with no envelopes %.3g\n", early2, (double) diff);
+        CHECK (early2 > 0.02 && diff < 1e-6f && s.blocks[0].lanes.size() == (size_t) s.numTracks && s.blocks[0].lanes[0].points.size() == 2);
     }
 }
 
