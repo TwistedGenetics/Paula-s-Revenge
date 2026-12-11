@@ -1,0 +1,8 @@
+# PB-010 audit routes, ui2_test BEFORE the corrections (Linux, xvfb)
+  FAIL  a plug-in's window in front: Backspace with the SEQUENCE list last clicked takes no position out; Right with BLOCK picks no other block (skin 0)
+  FAIL  NOTES has the keyboard: Delete, Tab, Down and a note key stay there; the note under the pattern's cursor, the cursor and the song unchanged (skin 0)
+  FAIL  the song's name being typed: Tab stays in the box; the pattern's cursor stays on its track (skin 0)
+  FAIL  a plug-in's window in front: Backspace with the SEQUENCE list last clicked takes no position out; Right with BLOCK picks no other block (skin 22)
+  FAIL  NOTES has the keyboard: Delete, Tab, Down and a note key stay there; the note under the pattern's cursor, the cursor and the song unchanged (skin 22)
+  FAIL  the song's name being typed: Tab stays in the box; the pattern's cursor stays on its track (skin 22)
+858 / 864 PASSED - 6 FAILED
