@@ -1,0 +1,7 @@
+bypassed: rms 0.2706 early; largest difference from the song with no envelopes 0
+== TABLE BANK (&xx)
+&05: 7 semitones (source 67); &05+$02: 7; &06(no rows)+$02: 12; &00: row -1; &0A on instrument 2: level 32; &7F: row -1
+bank arp by tick: 0 0 4 4 7 7 7 7 0 0
+own table ON: &05 note 7 semitones, the next note -5; TABLE ON still 1
+audition: source 67, row 2
+ALL PASSED
