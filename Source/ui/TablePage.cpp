@@ -1222,7 +1222,9 @@ bool TablePage::typeKey (juce::juce_wchar ch)
     {
         if (ch == '-' || ch == '+')
         {
-            if (rw.note != kTableNoNote && digit == 0) setNote (row, ch == '-' ? -std::abs (rw.note) : std::abs (rw.note));
+            // (NEW-033, Test Build 4) over a value: its sign flips at once, and a number typed next keeps that sign
+            // (-12 typed over +05 used to give +12: the minus was lost at the first digit)
+            if (rw.note != kTableNoNote && digit == 0) { setNote (row, ch == '-' ? -std::abs (rw.note) : std::abs (rw.note)); negPending = ch == '-'; }
             else { negPending = ch == '-'; digit = 0; }
             return true;
         }

@@ -2323,6 +2323,14 @@ struct Ui2Test
             tp.setNote (1, 7); tp.setFx (2, 0, 0xE, 0x90);
             check (song.tableBank[0].table.rows[1].note == 7 && song.tableBank[0].table.rows[2].cmd == 0xE && ! song.tableBank[0].table.on && song.instruments[0].table == instBefore,
                    "typing into the bank's editor writes bank table 01 only (no ON; the instrument's table untouched)" + sz);
+            // (NEW-033) -12 typed over a NOTE that holds +05 gives -12 (it gave +12); -7 into an empty cell as before
+            tp.setNote (3, 5); tp.row = 3; tp.col = 0; tp.digit = 0; tp.negPending = false;
+            for (auto ch : { '-', '1', '2' }) tp.typeKey (ch);
+            const int over = song.tableBank[0].table.rows[3].note;
+            tp.setNote (4, prv::kTableNoNote); tp.row = 4; tp.col = 0; tp.digit = 0; tp.negPending = false;
+            for (auto ch : { '-', '7' }) tp.typeKey (ch);
+            check (over == -12 && song.tableBank[0].table.rows[4].note == -7, "NEW-033: -12 typed over +05 is -12; -7 into an empty NOTE is -7" + sz);
+            tp.setNote (3, prv::kTableNoNote); tp.setNote (4, prv::kTableNoNote);
             const int c = tp.cloneBankTable();
             check (c == 1 && song.tableBank[1].table == song.tableBank[0].table && song.tableBank[1].name == "TABLE 01 2" && tp.bankSlot() == 1, "CLONE: a copy in slot 02" + sz);
             tp.selectBankSlot (0); tp.renameBankTable ("flam roll"); tp.setBankCategory ("drums");
