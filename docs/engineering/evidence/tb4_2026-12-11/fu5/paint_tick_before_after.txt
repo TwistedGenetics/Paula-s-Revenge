@@ -1,0 +1,20 @@
+Whole-window paint and 60 Hz tick (ui2_test E, this cloud VM, software rendering; noisy - compare columns within a run)
+Before Feature Update 5 (run of 11 Dec, ~16:50):
+        1440 x 940  WORKBENCH   whole-window paint 5.3 ms   tick (incl. 2 audio blocks) 0.844 ms
+        1440 x 940  DARK        whole-window paint 4.6 ms   tick (incl. 2 audio blocks) 0.917 ms
+        1440 x 940  MUTATOR     whole-window paint 9.6 ms   tick (incl. 2 audio blocks) 0.802 ms
+        1440 x 940  POLAR       whole-window paint 8.6 ms   tick (incl. 2 audio blocks) 0.764 ms
+        3840 x 2160  WORKBENCH   whole-window paint 17.2 ms   tick (incl. 2 audio blocks) 0.898 ms
+        3840 x 2160  DARK        whole-window paint 17.1 ms   tick (incl. 2 audio blocks) 0.838 ms
+        3840 x 2160  MUTATOR     whole-window paint 33.3 ms   tick (incl. 2 audio blocks) 0.792 ms
+        3840 x 2160  POLAR       whole-window paint 26.7 ms   tick (incl. 2 audio blocks) 0.779 ms
+After Feature Update 5 (run of 11 Dec, ~18:30):
+        1440 x 940  WORKBENCH   whole-window paint 7.3 ms   tick (incl. 2 audio blocks) 0.986 ms
+        1440 x 940  DARK        whole-window paint 4.7 ms   tick (incl. 2 audio blocks) 0.927 ms
+        1440 x 940  MUTATOR     whole-window paint 11.5 ms   tick (incl. 2 audio blocks) 0.974 ms
+        1440 x 940  POLAR       whole-window paint 9.5 ms   tick (incl. 2 audio blocks) 0.882 ms
+        3840 x 2160  WORKBENCH   whole-window paint 24.0 ms   tick (incl. 2 audio blocks) 1.047 ms
+        3840 x 2160  DARK        whole-window paint 28.4 ms   tick (incl. 2 audio blocks) 1.210 ms
+        3840 x 2160  MUTATOR     whole-window paint 59.0 ms   tick (incl. 2 audio blocks) 1.171 ms
+        3840 x 2160  POLAR       whole-window paint 33.0 ms   tick (incl. 2 audio blocks) 0.812 ms
+POLAR / mean(WORKBENCH, DARK) paint: before 1.74 (1440) 1.56 (4K); after 1.88 (1440) 1.37 (4K). Retro skins' own code is unchanged and moved 1.5-2x between the runs: VM variance. The tick (incl. 2 audio blocks) stays ~0.8-1.3 ms for every skin.

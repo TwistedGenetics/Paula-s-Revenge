@@ -1,0 +1,16 @@
+TB3. POLAR ILLUMINATED KEYS AND SECTION BORDERS (Feature Update 5): states, contrast, focus apart from selection, outlined actions, screenshots
+  PASS  POLAR's tokens: selected cyan #00D6FF, REC red #FF3B3B
+  PASS  label contrast: normal 9.0:1, selected 9.8:1 (both >= 7), disabled 2.0:1 (muted, still legible)
+  PASS  SELECTED has the cyan outline; NORMAL and DISABLED don't
+  PASS  SELECTED glows outside its edge; DISABLED has no glow (as the empty slot beside it)
+  PASS  HOVER: a lighter outline than NORMAL, a weaker glow than SELECTED
+  PASS  FOCUS: an ice-white ring outside the key, apart from the cyan selection
+  PASS  REC keeps its red outline
+  PASS  DETACH: a cyan outline, no selected face
+  PASS  PRESSED is darker than NORMAL
+  PASS  EQ lit while the EQ page is up (FX not)
+  PASS  FX lit while the FX page is up (EQ not)
+  PASS  a lit key keeps its place and size (hit area unchanged)
+  PASS  skin 21: not POLAR - its own keys, untouched by Feature Update 5
+  PASS  skin 1: not POLAR - its own keys, untouched by Feature Update 5
+1028 / 1028 PASSED

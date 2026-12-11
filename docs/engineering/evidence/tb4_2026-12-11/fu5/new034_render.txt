@@ -1,0 +1,2 @@
+== NEW-034: a TABLE after note OFF (characterisation)
+rms line 0 (the note) 0.2744, line 2 (after OFF) 0.0000, line 3 (the E90 row) 0.2745: REPRODUCED - the table's E90 row plays the note again after OFF

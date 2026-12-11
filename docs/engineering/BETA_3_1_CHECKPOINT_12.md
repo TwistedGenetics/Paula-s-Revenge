@@ -16,6 +16,7 @@ made**: the brief's release gate (s8) puts packaging after this review and the p
 | WP1 automation management (PF-025, issue #3) | Implemented, automated validation complete | `13ee3fc`, `cc8001f` | ui2_test TB1, EngineTest (bypass), FileTest COMPAT-004 |
 | WP1 recorded automation (PF-026, issue #4) | Implemented, automated validation complete; native reporting unconfirmed | `13ee3fc` | ui2_test TB1 |
 | WP3 / WP5 / WP4 EQ and FX redesign (PG-022, issue #6) | Implemented; native editors unverifiable on Linux | `63124f8` | ui2_test TB2 |
+| **Feature Update 5 (PG-024)**: POLAR illuminated keys and modular section borders (owner, 11 Dec 17:38) | Implemented throughout POLAR, automated validation complete | `f504a65` | ui2_test TB3 + every earlier section |
 | NEW-033 negative NOTE entry (found writing the help) | Corrected | this checkpoint's code commit | ui2_test TB |
 | WP7 existing work | See s5: most items wait on decisions or DSP-Lab; none progressed this session | — | — |
 | WP8 integration | Linux regression complete (s3); sanitizers, before images and the native build outstanding (s6) | — | — |
@@ -66,28 +67,54 @@ the page (`PluginHost::embedEditor`: its window closes first, so one editor at a
 DETACH / ATTACH to its own resizable window; aspect kept (resized when the plug-in allows, else scaled); the page lets go of
 the editor before it is deleted (`onEmbedGone`) and when it hides.
 
+**Feature Update 5 (PG-024; docs/design/polar-fx/button-glow/, the pack's README is the addendum to issue #6).** Done in
+the shared POLAR painters, so it reaches every POLAR key, list and section (navigation incl. TABLE, slots, toggles,
+transport, selected SEQUENCE / BLOCK / INSTRUMENTS / list rows, the mixer, TABLE page, AUTOMATION): POLAR tokens (slate
+#2E3A47 keys with a muted outline; selected dark blue-teal with cyan #00D6FF; ON a step quieter; REC red #FF3B3B; corners
+5-6 px); `polarKey` (normal, hover: lighter outline + weaker glow, pressed: darker + inset, selected / ON: 1.75 px cyan
+outline + a halo sized to the key so dense rows glow less, keyboard focus: an ice-white ring outside the key, disabled:
+muted, no glow, `KeyKind::Outline` for DETACH / ATTACH: a thin cyan outline, never a selected face); selected list rows
+in the restrained selected treatment; `plate` (every POLAR module: a quiet cyan section border with a faint halo; the
+instrument's EQ / FX page framed as a module too); EQ / FX keys lit from the mixer's real page state. Glows are stroked
+layers (no blur, no animation), painted only when a component repaints. Unchanged: positions, sizes, labels, hit areas,
+states, keyboard routing, magenta knob arcs, automation stars, other skins (their tokens and painters), CHOPPAGE, hosted
+native editors, DSP, audio thread, file format. Linking the addendum from issue #6 needs a GitHub write, which this
+environment refuses: left for Jamie / ChatGPT (recorded in the plan and PG-024).
+
 ## 2. Corrections and findings
 
 - NEW-033 (corrected): a negative NOTE typed over a value lost its minus (-12 over +05 gave +12) - traced in the code; its
   ui2_test check (3 sizes) passes with the correction and was not run against the old code.
-- NEW-034 (open, reproduce first): note OFF does not end a table on a sample (a later retrigger row starts the sound again).
-  No playback change without the owner (heritage and playback rules).
-- NEW-035 (open): the TABLE cell help shows the pattern meaning of E9Y / ECY / 9 / 1 / 2; `tableAllows` accepts all E
-  commands. The ? help explains the table meanings.
+- NEW-034 (**reproduced**, open for the owner): after note OFF a table's E90 row plays the sample again at full level (render:
+  rms 0.2744 on the note, 0.0000 after OFF, 0.2745 on the E90 row; EngineTest `testTableAfterOff`, a characterisation that
+  asserts no outcome). No playback change without the owner (heritage and playback rules).
+- NEW-035 (**corrected**): the cell help and status line now give the table meaning of E9Y / ECY / 9XX / 1XX / 2XX, and the
+  E commands a table doesn't use say NOT USED IN A TABLE (`tableAllows` checks the sub-command); ui2_test TB check.
 - Plan s6 also notes: SPEED 0-16 on the page vs 0-64 in the engine / file (documented as the page shows it); presets with a
   separate HOP row hold the last step one row longer (asserted by EngineTest; documented).
 
 ## 3. Regression (Linux, this cloud VM, PRV_DEV_FAST)
 
+- ctest on the final code (Feature Update 5, NEW-034 / NEW-035): **20 / 20** (heritage.baseline unchanged).
 - ctest (deterministic set, `-E "profile\.|study\.|lab\.calibrate"`): **20 / 20** after WP1 (`13ee3fc`) and again **20 / 20**
   after WP3 / WP4 / WP5 (`63124f8` + NEW-033); evidence tb4_2026-12-11/wp6_wp9/ctest_linux.txt, wp3_wp5_wp4/ctest_linux.txt. Includes `heritage.baseline` (the 152 reference renders, unchanged), `files.robustness`
   (COMPAT-001..004), `engine.all` (table bank, bypass), `app.*` (NEW-030 lifetime, table preview).
-- ui2_test: **1014 / 1014 PASSED** with NEW-033 (1011 / 1011 after WP3 / WP4 / WP5 (TB 81 lines, TB1 23 checks, TB2 29 checks); evidence
+- ui2_test: **1031 / 1031 PASSED** on the final code (with the NEW-035 check); 1028 / 1028 with Feature Update 5 (TB3: 14 checks - state sheet read back, label contrast 9.0:1 /
+  9.8:1, focus apart from selection, outlined DETACH, lit page keys, hit areas unchanged, other skins untouched); 1014 / 1014 with NEW-033 (1011 / 1011 after WP3 / WP4 / WP5 (TB 81 lines, TB1 23 checks, TB2 29 checks); evidence
   tb4_2026-12-11/wp6_wp9/ and wp3_wp5_wp4/). The E section (paint / tick timing) passed on this VM; native timing at the build.
 - No `Source/engine` DSP change: the player reads a different table source and skips bypassed lanes; no heritage path,
   default or experimental switch changed. DSP-Lab: nothing new submitted (no DSP change to measure).
 
 ## 4. Screenshots (POLAR, Linux, 1440 x 940)
+
+- Feature Update 5 (tb4_2026-12-11/fu5/): `tb4_fu5_button_states_polar.png` (normal, hover, pressed, selected, ON, REC,
+  disabled, focus, DETACH outline, empty slot - drawn by the app's own painter in a module), `tb4_fu5_main_polar.png`
+  (pattern, navigation, AUTOMATION, side modules), `tb4_fu5_eq_polar.png`, `tb4_fu5_fx_polar.png` (built-in rotary),
+  `tb4_fu5_table_bank_polar.png`, `tb4_fu5_table_help_polar.png`, `tb4_fu5_mixer_polar.png`, `hidpi_3x_polar.png` (3x).
+  The embedded native editor can't be shown on Linux (no AU / VST3): native step. Minimum window (1024 x 700) and 2560 x
+  1440: the TB / TB2 layout checks (inside, no overlap). Paint / tick cost: fu5/paint_tick_before_after.txt (this VM is
+  noisy; POLAR's ratio to the retro skins moved 1.74 -> 1.88 at 1440 and 1.56 -> 1.37 at 4K, within its variance; the
+  60 Hz tick is unchanged at about 1 ms).
 
 - After: tb4_2026-12-11/wp6_wp9/tb4_table_instrument_polar.png, tb4_table_bank_polar.png, tb4_table_help_polar.png;
   tb4_2026-12-11/wp3_wp5_wp4/tb4_eq_page_polar.png, tb4_fx_page_polar.png.
@@ -122,7 +149,7 @@ the editor before it is deleted (`onEmbedGone`) and when it hides.
    planted line, exit 1 (evidence wp3_wp5_wp4/ui2_test_asan_ubsan_summary.txt, asan_planted_control.txt). The plug-in
    editor's embed / detach lifetime cannot run without a real AU / VST3 on Linux: native check at the build.
 2. **Before images: done** (s4).
-3. Native-only checks (the build): AU / VST3 editor embedding, DETACH / ATTACH, resizing, DPI and focus; Cmd+Alt+A and the
+3. Native-only checks (the build): Feature Update 5 at Retina / Windows DPI and over real plug-in editors; AU / VST3 editor embedding, DETACH / ATTACH, resizing, DPI and focus; Cmd+Alt+A and the
    right-click in plug-in windows; recorded automation from real AU / VST3; Windows ui2_test summary (NEW-031).
 
 ## 7. Proposed Test Build 4 packaging scope (for approval after this review)
@@ -133,8 +160,11 @@ s2. No merge to main; no experimental DSP; song format v40 as approved.
 
 ## 8. Decisions for the owner
 
+- Linking Feature Update 5's addendum (docs/design/polar-fx/button-glow/README.md) from issue #6: a GitHub write this
+  environment refuses.
+
 - PF-013's REVERB THROW needs a symbol other than `&` (not blocking).
-- NEW-034: whether note OFF should end a table on a sample (after a reproduction).
+- NEW-034 (reproduced): whether note OFF should end a table on a sample.
 - Packaging approval after the review (s7).
 
 ## 9. Test Build 4 owner checklist (draft; final with the build's downloads)
@@ -162,3 +192,6 @@ recorded plug-in moves, separate EQ and FX pages with knobs and an in-page plug-
     effect opens; built-in effects as knobs (same sound and ranges); MACROs; SIGNAL PATH folds.
 14. A plug-in in an FX slot: its editor in the page; DETACH (own window, resizable), ATTACH (back); its settings kept throughout.
 15. Keyboard (PB-010): AUTOMATION list arrows; nothing leaks to the SEQUENCE list.
+16. Feature Update 5 (POLAR): selected keys and rows glow cyan, hover is lighter, pressed darker, disabled flat; REC stays
+    red; DETACH is an outline; each section has a quiet border; EQ / FX lit for their page. Expected: easy to see what is
+    selected, nothing else lit, every key where it was. Other skins look as before.

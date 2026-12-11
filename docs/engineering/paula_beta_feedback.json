@@ -3432,6 +3432,51 @@
           "note": "Parts 2 and 3 done on Linux: INSTRUMENT TABLE / TABLE BANK views and the ? help (TABLE_HELP.txt built in; IA-010). ui2_test 959 / 959."
         }
       ]
+    },
+    {
+      "id": "PG-024",
+      "date_reported": "2026-12-11",
+      "owner_description": "Feature Update 5 - POLAR illuminated button styling and modular section borders (owner, 11 Dec 2026): POLAR-Button-Glow-TB4-Claude-Pack.zip, kept as docs/design/polar-fx/button-glow/ (README = the addendum to issue #6 / PG-022; references 01-04; SHA256SUMS verified). The owner's message of 11 Dec 17:38 adds modular section borders throughout POLAR.",
+      "technical_description": "Throughout POLAR's host UI: keys and selected list rows in the guide's states (normal slate with a muted outline; selected / ON dark blue-teal with a crisp cyan #00D6FF outline and a restrained halo; hover lighter outline and weaker glow; pressed darker / inset; keyboard focus distinct from selection; disabled muted, no glow; outlined actions such as DETACH a thin cyan outline, never selected; REC red kept) and modular section borders on every POLAR plate. Shared painters only; positions, sizes, labels, hit areas, states and functionality unchanged; no DSP, audio-thread, format, keyboard routing, other skins or CHOPPAGE change; hosted native editors not redrawn.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.3",
+      "os": "macOS (owner); Windows to follow",
+      "component": "Source/ui/modern/ModernTheme.cpp (POLAR tokens, polarKey, plate), Widgets.cpp (PixButton focus), Panels.cpp (selected rows; EQ / FX keys lit), MixerPage.cpp (DETACH outlined)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 Test Build 4",
+      "status": "Automated validation complete",
+      "corrective_commit": "f504a65",
+      "regression_test": "ui2_test TB3 (state sheet read back: selected cyan outline and halo, hover lighter and weaker, focus ice ring, REC red, DETACH outline no face, pressed darker, disabled no glow; label contrast; EQ / FX keys lit by page; hit areas unchanged; screenshots); the whole ui2_test and ctest unchanged in what they check",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (Test Build 4)",
+      "notes": "Test Build 4 addendum (no separate build). POLAR-first; IA-014. Linking the addendum from issue #6 needs a GitHub write, which this environment refuses: for Jamie / ChatGPT.",
+      "history": [
+        {
+          "date": "2026-12-11",
+          "status": "Reported",
+          "note": "Owner, 11 Dec 2026 (17:38): Feature Update 5 pack and message."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Approved for implementation",
+          "note": "Owner-approved for the consolidated Test Build 4 (pack README: addendum to issue #6 / PG-022)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "In development",
+          "note": "Shared POLAR painters restyled on b3.1/checkpoint-7; tests TB3."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Automated validation complete",
+          "note": "Linux: ui2_test 1031 / 1031 (TB3: state sheet, contrast, focus, outline, lit page keys, hit areas, other skins), ctest 20 / 20 (heritage unchanged); screenshots evidence/tb4_2026-12-11/fu5/. Native DPI and real plug-in pages at the build."
+        }
+      ]
     }
   ]
 }

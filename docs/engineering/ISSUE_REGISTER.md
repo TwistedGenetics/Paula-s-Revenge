@@ -7,21 +7,20 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **35**.
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 82 |
+| CONFIRMED | 83 |
 | CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 1 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
-| SUSPECTED | 1 |
 
 | Status | Count |
 |---|---|
-| CORRECTED | 1 |
+| CORRECTED | 2 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 84 |
+| OPEN | 83 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -182,8 +181,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-030](#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | G2 | FIXED |
 | [NEW-031](#new-031) | Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3 | M | OBSERVED | G2 | OPEN |
 | [NEW-033](#new-033) | TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12) | L | CONFIRMED | G1 | CORRECTED |
-| [NEW-034](#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | SUSPECTED | G2 | OPEN |
-| [NEW-035](#new-035) | TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act | L | CONFIRMED | G1 | OPEN |
+| [NEW-034](#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | CONFIRMED | G2 | OPEN |
+| [NEW-035](#new-035) | TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act | L | CONFIRMED | G1 | CORRECTED |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | OPEN |
 
 ## PR-AUD-001
@@ -1484,19 +1483,20 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-034
 
-**TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again** · priority M · SUSPECTED · gate G2 · **OPEN**
+**TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again** · priority M · CONFIRMED · gate G2 · **OPEN**
 
 - **Location (verified):** `Source/engine/Player.cpp ~738 (stepTable on every voice with a table), ~1153 tableRetrigger, ~1313-1326`
-- **Evidence:** By reading (TB4 help work): OFF releases the note but the voice's table keeps stepping; a retrigger row plays the sample again. To reproduce with a render before anything changes.
-- **Plan:** Reproduce (render: a table with E90 rows, OFF two lines in). Playback behaviour: no change without the owner's decision (heritage and playback rules). Help documents what happens today.
+- **Evidence:** By reading (TB4 help work), then reproduced by render (EngineTest testTableAfterOff, Linux, 11 Dec 2026): a sample note with its TABLE on (a row a line), OFF on line 1, E90 on row 3 - rms line 0 0.2744, line 2 (after OFF) 0.0000, line 3 0.2745: the E90 row plays the note again at full level after OFF.
+- **Plan:** Reproduced (the render above stays as a characterisation test; it asserts nothing about the outcome). Playback behaviour: no change without the owner's decision (heritage and playback rules). Help documents what happens today.
 
 ## NEW-035
 
-**TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act** · priority L · CONFIRMED · gate G1 · **OPEN**
+**TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act** · priority L · CONFIRMED · gate G1 · **CORRECTED**
 
 - **Location (verified):** `Source/ui/TablePage.cpp helpFor / tableAllows`
 - **Evidence:** By reading (TB4 help work); the ? help explains the table meanings (section 7 'DIFFERENT FROM THE PATTERN').
-- **Plan:** Correction for review: table-specific wording in helpFor, and a 'NOT USED IN A TABLE' note for the other E commands. Not applied: wording / validation change, low severity.
+- **Plan:** Corrected (Test Build 4): the cell help and the status line give the table meaning of E9Y / ECY / 9XX / 1XX / 2XX, and the E commands a table doesn't use say NOT USED IN A TABLE (tableAllows checks the sub-command). ui2_test TB check at three sizes.
+- **Fix:** Test Build 4 (b3.1/checkpoint-7)
 
 ## NEW-032
 

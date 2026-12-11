@@ -121,7 +121,11 @@ song (no audio-thread allocation; names and categories never read by the audio t
 - **WP3 / WP5 / WP4 EQ and FX, done (Linux)** (`63124f8`; ui2_test TB2, total 1011 / 1011): POLAR keys LOAD | EDIT | PARAMS
   | EQ | FX | LOOP | MORE; EQ page full width; FX page (three slots, editor, MACROs, SIGNAL PATH); rotary built-in controls
   (`PixSlider::rotary`); plug-in editor in the page with DETACH / ATTACH (`PluginHost::embedEditor`). IA-012, IA-013.
-- **NEW-033** corrected (negative NOTE entry); NEW-034 / NEW-035 registered. Registers regenerated.
+- **NEW-033** and **NEW-035** corrected; **NEW-034** reproduced by render (owner's decision). Registers regenerated.
+- Final Linux validation (with Feature Update 5): ctest 20 / 20, ui2_test 1031 / 1031.
+- **Feature Update 5 (PG-024, owner 11 Dec 17:38; addendum to issue #6):** POLAR illuminated keys and modular section
+  borders throughout POLAR - docs/design/polar-fx/button-glow/ (README = the addendum; references 01-04). Shared painters
+  (`ModernTheme.cpp`); IA-014; tests ui2_test TB3. Linking it from issue #6 needs a GitHub write (refused here): for Jamie.
 - **Consolidated report: BETA_3_1_CHECKPOINT_12.md** (for ChatGPT's review; packaging scope s7; checklist draft s9).
 - **Next, in order:** CHECKPOINT_12 s6 (ctest after `63124f8`, ASan + UBSan ui2_test, gui_audit before images at `4be0b9d`,
   NEW-032 with TSan if approved); the review; packaging approval; the one native build; the final checklist.

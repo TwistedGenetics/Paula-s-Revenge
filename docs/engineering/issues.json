@@ -2148,14 +2148,14 @@
    "title": "TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again",
    "priority": "M",
    "location": "Source/engine/Player.cpp ~738 (stepTable on every voice with a table), ~1153 tableRetrigger, ~1313-1326",
-   "disposition": "SUSPECTED",
-   "evidence": "By reading (TB4 help work): OFF releases the note but the voice's table keeps stepping; a retrigger row plays the sample again. To reproduce with a render before anything changes.",
-   "plan": "Reproduce (render: a table with E90 rows, OFF two lines in). Playback behaviour: no change without the owner's decision (heritage and playback rules). Help documents what happens today.",
+   "disposition": "CONFIRMED",
+   "evidence": "By reading (TB4 help work), then reproduced by render (EngineTest testTableAfterOff, Linux, 11 Dec 2026): a sample note with its TABLE on (a row a line), OFF on line 1, E90 on row 3 - rms line 0 0.2744, line 2 (after OFF) 0.0000, line 3 0.2745: the E90 row plays the note again at full level after OFF.",
+   "plan": "Reproduced (the render above stays as a characterisation test; it asserts nothing about the outcome). Playback behaviour: no change without the owner's decision (heritage and playback rules). Help documents what happens today.",
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "INVESTIGATE",
-   "class_note": "Test Build 4 (11 Dec 2026): by reading; to reproduce by render; no playback change without the owner."
+   "class": "OUTSTANDING",
+   "class_note": "Test Build 4 (11 Dec 2026): reproduced by render (E90 after OFF plays the note again at full level); no playback change without the owner's decision."
   },
   {
    "id": "NEW-035",
@@ -2164,12 +2164,12 @@
    "location": "Source/ui/TablePage.cpp helpFor / tableAllows",
    "disposition": "CONFIRMED",
    "evidence": "By reading (TB4 help work); the ? help explains the table meanings (section 7 'DIFFERENT FROM THE PATTERN').",
-   "plan": "Correction for review: table-specific wording in helpFor, and a 'NOT USED IN A TABLE' note for the other E commands. Not applied: wording / validation change, low severity.",
+   "plan": "Corrected (Test Build 4): the cell help and the status line give the table meaning of E9Y / ECY / 9XX / 1XX / 2XX, and the E commands a table doesn't use say NOT USED IN A TABLE (tableAllows checks the sub-command). ui2_test TB check at three sizes.",
    "gate": "G1",
-   "status": "OPEN",
-   "fix": "",
-   "class": "OUTSTANDING",
-   "class_note": "Test Build 4 (11 Dec 2026): confirmed by reading; the ? help covers the table meanings; wording correction proposed."
+   "status": "CORRECTED",
+   "fix": "Test Build 4 (b3.1/checkpoint-7)",
+   "class": "CORRECTED",
+   "class_note": "Test Build 4 (11 Dec 2026): table meanings in the cell help and status line; unused E commands flagged; ui2_test check; owner confirmation at Test Build 4."
   },
   {
    "id": "NEW-032",
