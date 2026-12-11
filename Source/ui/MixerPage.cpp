@@ -1048,6 +1048,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         addChildComponent (fxTabBtn[k]);
     }
     detachBtn.onClick = [this] { setDetached (! slotDetached (fxSlot)); };
+    detachBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Outline);   // (Feature Update 5: an outlined action, never "selected")
     detachBtn.setTooltip ("THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
     sigPathBtn.onClick = [this] { setSignalPathOpen (! sigOpen); };
     addChildComponent (detachBtn);
@@ -2302,6 +2303,8 @@ void MixerPage::paintModern (juce::Graphics& g)
     const auto& T = M::live();
     const float px = Theme::px;
     M::paint::window (g, getLocalBounds().toFloat(), T);
+    // (Test Build 4, Feature Update 5) POLAR: an instrument's EQ / FX page in the page area is a module of its own, as the side panels are
+    if (T.polar() && insetInWindow()) M::paint::plate (g, getLocalBounds().toFloat().reduced (T.s (2)), T);
     const auto f = T.label (px * 7.0f);
     const auto body = T.labelLight (px * 7.0f);
     auto fits = [&] (juce::String t, float w, const juce::Font& font)

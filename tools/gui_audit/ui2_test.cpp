@@ -2331,6 +2331,13 @@ struct Ui2Test
             for (auto ch : { '-', '7' }) tp.typeKey (ch);
             check (over == -12 && song.tableBank[0].table.rows[4].note == -7, "NEW-033: -12 typed over +05 is -12; -7 into an empty NOTE is -7" + sz);
             tp.setNote (3, prv::kTableNoNote); tp.setNote (4, prv::kTableNoNote);
+            // (NEW-035) the cell help gives the TABLE meaning: E93 once on its row, E40 not used in a table
+            tp.setFx (5, 0, 0xE, 0x93); tp.row = 5; tp.col = 2;
+            const auto e9 = tp.helpFor();
+            tp.setFx (5, 0, 0xE, 0x40);
+            const auto e4 = tp.helpFor();
+            tp.setFx (5, 0, 0, 0);
+            check (e9.contains ("ONCE, ON THIS ROW") && ! e9.contains ("EVERY") && e4.contains ("NOT USED IN A TABLE"), "NEW-035: the cell help gives the TABLE meaning (E93 once; E40 not used in a table)" + sz);
             const int c = tp.cloneBankTable();
             check (c == 1 && song.tableBank[1].table == song.tableBank[0].table && song.tableBank[1].name == "TABLE 01 2" && tp.bankSlot() == 1, "CLONE: a copy in slot 02" + sz);
             tp.selectBankSlot (0); tp.renameBankTable ("flam roll"); tp.setBankCategory ("drums");
@@ -2615,6 +2622,92 @@ struct Ui2Test
             check (ip.fxBtn.isVisible() && ! ip.eqOnlyBtn.isVisible() && ! ip.fxOnlyBtn.isVisible(), "skin " + juce::String (skin) + ": EQ/FX as before (POLAR-first; IA-012)");
         }
     }
+    // ---- Beta 3.1 Test Build 4: Feature Update 5 (PG-022b), POLAR illuminated keys and modular section borders
+    static void polarGlow (const juce::File& out)
+    {
+        line ("TB3. POLAR ILLUMINATED KEYS AND SECTION BORDERS (Feature Update 5): states, contrast, focus apart from selection, outlined actions, screenshots");
+        namespace M = prv::ui::modern;
+        auto lum = [] (juce::Colour c) { auto f = [] (float v) { return v <= 0.03928f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); };
+                                         return 0.2126f * f (c.getFloatRed()) + 0.7152f * f (c.getFloatGreen()) + 0.0722f * f (c.getFloatBlue()); };
+        auto contrast = [&] (juce::Colour a, juce::Colour b) { const float x = lum (a), y = lum (b); return (std::max (x, y) + 0.05f) / (std::min (x, y) + 0.05f); };
+        for (int skin : { 22 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed;
+            const auto& t = M::live();
+            check (t.polar() && t.onRim == juce::Colour (0xff00d6ff) && t.recRim == juce::Colour (0xffff3b3b), "POLAR's tokens: selected cyan #00D6FF, REC red #FF3B3B");
+            const auto onMid = t.onTop.interpolatedWith (t.onFoot, 0.5f);
+            check (contrast (t.text, t.keyMid) >= 7.0f && contrast (juce::Colour (0xffe6f4ff), onMid) >= 7.0f && contrast (t.disabledText, t.keyMid) >= 1.8f,
+                   "label contrast: normal " + juce::String (contrast (t.text, t.keyMid), 1) + ":1, selected " + juce::String (contrast (juce::Colour (0xffe6f4ff), onMid), 1)
+                   + ":1 (both >= 7), disabled " + juce::String (contrast (t.disabledText, t.keyMid), 1) + ":1 (muted, still legible)");
+            // the state sheet: each state drawn by the app's own key painter, in a module, then read back
+            const float sc = t.scale;
+            const int kw = (int) (150 * sc), kh = (int) (40 * sc), pad = (int) (24 * sc);
+            struct S { const char* name; bool on; M::KeyKind kind; M::State st; };
+            M::State normal; M::State hover; hover.hover = true; M::State pressed; pressed.pressed = true; M::State off; off.enabled = false; M::State focus; focus.focus = true;
+            const std::vector<S> states { { "NORMAL", false, M::KeyKind::Normal, normal }, { "HOVER", false, M::KeyKind::Normal, hover },
+                { "PRESSED", false, M::KeyKind::Normal, pressed }, { "SELECTED", true, M::KeyKind::Normal, normal }, { "ENABLED", true, M::KeyKind::Secondary, normal },
+                { "REC", true, M::KeyKind::Record, normal }, { "DISABLED", false, M::KeyKind::Normal, off }, { "FOCUS", false, M::KeyKind::Normal, focus },
+                { "DETACH", false, M::KeyKind::Outline, normal }, { "2: EMPTY", false, M::KeyKind::Normal, normal } };
+            const int cols = 5, rows = 2;
+            juce::Image img (juce::Image::ARGB, pad * 2 + cols * (kw + pad), pad * 3 + rows * (kh + pad) + (int) (30 * sc), true);
+            std::vector<juce::Rectangle<float>> where;
+            {
+                juce::Graphics g (img);
+                M::paint::window (g, img.getBounds().toFloat(), t);
+                const auto inner = M::paint::plate (g, img.getBounds().toFloat().reduced ((float) pad * 0.5f), t, "BUTTON STATES");
+                for (size_t i = 0; i < states.size(); ++i)
+                {
+                    const int c = (int) i % cols, rr = (int) i / cols;
+                    const juce::Rectangle<float> b (inner.getX() + (float) (c * (kw + pad)), inner.getY() + (float) (rr * (kh + pad)) + pad * 0.5f, (float) kw, (float) kh);
+                    M::paint::key (g, b, t, states[i].name, states[i].on, states[i].kind, states[i].st);
+                    where.push_back (b);
+                }
+            }
+            if (out != juce::File()) { juce::FileOutputStream os (out.getChildFile ("tb4_fu5_button_states_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
+            // read back: the outline at each key's left edge, middle height (1 px inside the edge)
+            // (the outline is drawn over the shape's edge: its pixel is the one just left of the key's x)
+            auto edgeAt = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt ((int) b.getX() - 1, (int) b.getCentreY()); };
+            auto haloAt = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt ((int) b.getX() - (int) (5 * sc), (int) b.getCentreY()); };
+            auto cyanish = [] (juce::Colour c) { return c.getBlue() > 150 && c.getGreen() > 120 && c.getRed() < 120; };
+            const auto bg = haloAt (0);   // (NORMAL, same row as SELECTED: no glow there)
+            check (cyanish (edgeAt (3)) && ! cyanish (edgeAt (0)) && ! cyanish (edgeAt (6)), "SELECTED has the cyan outline; NORMAL and DISABLED don't");
+            check (haloAt (3).getBlue() > bg.getBlue() + 8 && std::abs ((int) haloAt (6).getBlue() - (int) haloAt (9).getBlue()) <= 3, "SELECTED glows outside its edge; DISABLED has no glow (as the empty slot beside it)");
+            check (edgeAt (1).getBlue() > edgeAt (0).getBlue() + 15 && ! (haloAt (1).getBlue() > haloAt (3).getBlue()), "HOVER: a lighter outline than NORMAL, a weaker glow than SELECTED");
+            const auto ring = img.getPixelAt ((int) where[7].getX() - (int) std::ceil (2.5f * sc), (int) where[7].getCentreY());
+            check (ring.getRed() > 150 && ring.getGreen() > 150 && ring.getBlue() > 150, "FOCUS: an ice-white ring outside the key, apart from the cyan selection");
+            check (edgeAt (5).getRed() > 180 && edgeAt (5).getBlue() < 120, "REC keeps its red outline");
+            const auto mid = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt ((int) b.getCentreX(), (int) (b.getY() + b.getHeight() * 0.2f)); };
+            check (cyanish (edgeAt (8)) && mid (8).getBlue() < mid (3).getBlue(), "DETACH: a cyan outline, no selected face");
+            check (mid (2).getBrightness() < mid (0).getBrightness(), "PRESSED is darker than NORMAL");
+            // real screens: the main window, a selected list row, the TABLE BANK, the AUTOMATION panel and the mixer
+            auto shot = [&] (const juce::String& n) { if (out == juce::File()) return; auto im = ed.createComponentSnapshot (ed.getLocalBounds()); juce::FileOutputStream os (out.getChildFile (n)); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (im, os); };
+            auto& st = r.proc->editorState;
+            st.showAutomation = true; ed.refreshAll(); ed.resized(); pump (4);
+            shot ("tb4_fu5_main_polar.png");
+            ed.instruments.eqOnlyBtn.onClick(); pump (4);
+            ed.timerCallback(); pump (2);
+            check (ed.instruments.eqOnlyBtn.getToggleState() && ! ed.instruments.fxOnlyBtn.getToggleState(), "EQ lit while the EQ page is up (FX not)");
+            shot ("tb4_fu5_eq_polar.png");
+            r.proc->withLock ([&] { r.proc->song.mixer.inst[0][0].type = prv::FxType::Reverb; }); r.proc->updateMixerEffects();
+            ed.instruments.fxOnlyBtn.onClick(); pump (4); ed.timerCallback(); pump (2);
+            check (ed.instruments.fxOnlyBtn.getToggleState() && ! ed.instruments.eqOnlyBtn.getToggleState(), "FX lit while the FX page is up (EQ not)");
+            shot ("tb4_fu5_fx_polar.png");
+            ed.tableNavBtn.onClick(); pump (4); ed.tablePage.setBankView (true); ed.tablePage.addBankTable(); pump (3);
+            shot ("tb4_fu5_table_bank_polar.png");
+            ed.tablePage.showHelp (true); pump (3); shot ("tb4_fu5_table_help_polar.png"); ed.tablePage.showHelp (false);
+            ed.mixerBtn.triggerClick(); pump (4); shot ("tb4_fu5_mixer_polar.png");
+            const auto keyB = ed.instruments.eqOnlyBtn.getBounds();
+            ed.instruments.eqOnlyBtn.setToggleState (true, juce::dontSendNotification); ed.instruments.resized();
+            check (ed.instruments.eqOnlyBtn.getBounds() == keyB, "a lit key keeps its place and size (hit area unchanged)");
+        }
+        for (int skin : { 21, 1 })
+        {
+            Rig r (skin);
+            const auto& t = M::live();
+            check (! t.polar() || skin == 22, "skin " + juce::String (skin) + ": not POLAR - its own keys, untouched by Feature Update 5");
+        }
+    }
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -2768,6 +2861,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("tableBank"); Ui2Test::tableBank (out);
     prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
     prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
+    prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

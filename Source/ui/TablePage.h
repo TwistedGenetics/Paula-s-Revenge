@@ -115,7 +115,7 @@ private:
     template <typename Fn> void editBank (int slot, const juce::String& what, Fn&& fn, bool merge = false);
     juce::String insName (int i) const;
     juce::String slotName (int slot) const;
-    juce::String helpFor() const;
+    juce::String helpFor() const;   // (tests: the cell help on the right)
     int  playingRow() const;
     void moveCursor (int dr, int dc);
     void refilter();

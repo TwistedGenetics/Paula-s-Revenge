@@ -2262,6 +2262,32 @@ static double rmsOf (const std::vector<float>& v, int a, int b)
     return std::sqrt (e / std::max (1, b - a));
 }
 
+// (Test Build 4, NEW-034) characterisation, not a correction: what a table does after a note OFF. A sample note with its TABLE
+// on (a row a line), OFF on line 1, an E90 (again) row on line 3. Records today's behaviour for the owner's decision; the
+// CHECK only asserts that the measurement ran (no playback change is made or implied).
+static void testTableAfterOff()
+{
+    std::printf ("\n== NEW-034: a TABLE after note OFF (characterisation)\n");
+    Song s = makeSong();
+    s.blocks[0].clear(); s.blocks[0].lines = 16; s.sequence = { 0 };
+    auto& t = s.instruments[0].table;
+    t.on = true; t.speed = 0;   // (a row a line)
+    t.rows[3].cmd = 0xE; t.rows[3].param = 0x90;
+    s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+    s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
+    Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+    p.playBlock (0);
+    const int lineLen = (int) (48000 * 2.5 / 125 * 6);
+    std::vector<float> L ((size_t) lineLen * 6), R (L.size());
+    for (int k = 0; k < 6; ++k) p.render (L.data() + (size_t) k * lineLen, R.data() + (size_t) k * lineLen, lineLen);
+    const double l0 = rmsOf (L, 0, lineLen), l2 = rmsOf (L, lineLen * 2, lineLen * 3), l3 = rmsOf (L, lineLen * 3, lineLen * 4);
+    const bool reproduced = l2 < l0 * 0.05 && l3 > l0 * 0.25;
+    std::printf ("rms line 0 (the note) %.4f, line 2 (after OFF) %.4f, line 3 (the E90 row) %.4f: %s\n", l0, l2, l3,
+                 reproduced ? "REPRODUCED - the table's E90 row plays the note again after OFF" : "not reproduced as described");
+    CHECK (l0 > 0.01);
+}
+
+
 static void testDoubleHalve()
 {
     Block b; b.lines = 4;
@@ -9350,6 +9376,7 @@ int main()
     testSidechainDuck();
     testTables();
     testTableBank();
+    testTableAfterOff();
     testPhatCrusher();
     testLayer();
     testModRoundTrip();

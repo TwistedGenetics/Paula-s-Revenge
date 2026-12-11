@@ -1072,6 +1072,8 @@ void PaulaEditor::timerCallback()
     if (radioPage.isVisible()) radioPage.tick();
     if (breakPage.isVisible()) breakPage.tick();
     if (tablePage.isVisible()) tablePage.tick();
+    // (Feature Update 5) the instrument's EQ / FX key lit while its page is up (changed only when it changes)
+    instruments.showPageKeys (proc.editorState.view == View::Mixer && mixer.eqView(), proc.editorState.view == View::Mixer && mixer.fxView());
     if (livePage.isVisible()) livePage.tick();
     if (stemsPanel.isVisible()) stemsPanel.repaint();
     radioBtn.setToggleState (proc.editorState.view == View::Radio || proc.radio.state() != prv::RadioPlayer::State::Stopped, juce::dontSendNotification);

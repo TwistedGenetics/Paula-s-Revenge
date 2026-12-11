@@ -946,6 +946,7 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
         // (UI-2) MUTATOR / POLAR on the main window: the modern key (or the angled view tab)
         const auto& t = modern::live();
         modern::State st; st.enabled = isEnabled(); st.hover = over; st.pressed = down;
+        st.focus = hasKeyboardFocus (false);   // (Feature Update 5: drawn apart from selection)
         const auto u = getButtonText().toUpperCase();
         auto kind = modern::KeyKind::Normal;
         if (getProperties().contains ("prvKind")) kind = (modern::KeyKind) (int) getProperties()["prvKind"];

@@ -280,6 +280,7 @@ public:
 
     std::function<void()> openEqFx;    // EQ/FX: the instrument's own EQ and effects
     std::function<void()> openEq, openFx;   // (Test Build 4, PG-022, POLAR) EQ and FX: the two pages that replace EQ/FX there
+    void showPageKeys (bool eq, bool fx);   // (Feature Update 5) EQ / FX lit while their page is up
     bool keyPressed (const juce::KeyPress&) override;   // up / down: the next instrument; Delete / Backspace go to the page (PB-002)
     void clearInstrument();            // (the right-click's CLEAR, the Delete key; tests)
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back

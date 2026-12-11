@@ -44,10 +44,24 @@ namespace
         };
         return list;
     }
-    bool tableAllows (uint8_t cmd)
+    bool tableAllows (uint8_t cmd, uint8_t param = 0x90)
     {
+        // (NEW-035, Test Build 4) of the E commands only E1 / E2 / E8 / E9 / EA / EB / EC do anything in a table (Player.cpp)
+        if (cmd == 0xE) { const int x = param >> 4; return x == 0x1 || x == 0x2 || x == 0x8 || x == 0x9 || x == 0xA || x == 0xB || x == 0xC; }
         for (const auto& t : tableCommands()) if (t.cmd == cmd) return true;
-        return cmd == 0xE;
+        return false;
+    }
+    // (NEW-035) what a command does in a TABLE row, where that differs from the pattern (the describeCommand text otherwise)
+    juce::String tableMeaning (uint8_t c, uint8_t p)
+    {
+        const juce::String head = juce::String::charToString ((juce::juce_wchar) commandChar (c)) + hx (p) + ": ";
+        if (c == 0xE && (p >> 4) == 0x9) return head + "IN A TABLE: PLAYS THE NOTE AGAIN FROM ITS START, ONCE, ON THIS ROW (Y IS NOT USED)";
+        if (c == 0xE && (p >> 4) == 0xC) return head + "IN A TABLE: CUTS THE NOTE ON THIS ROW (Y IS NOT USED)";
+        if (c == 0x9) return head + "IN A TABLE: PLAYS THE NOTE AGAIN, " + juce::String (p * 256) + " SAMPLES IN";
+        if (c == 0x1) return head + "IN A TABLE: PITCH UP BY " + hx (p) + ", ONCE, ON THIS ROW";
+        if (c == 0x2) return head + "IN A TABLE: PITCH DOWN BY " + hx (p) + ", ONCE, ON THIS ROW";
+        if (! tableAllows (c, p)) return juce::String (describeCommand (c, p)) + " - NOT USED IN A TABLE";
+        return juce::String (describeCommand (c, p));
     }
 
     // the factory tables: a name, SPEED, and its rows as { note, vol, fx1 cmd, param }
@@ -520,7 +534,7 @@ void TablePage::setFx (int r, int which, uint8_t cmd, uint8_t param)
         else { t.rows[r].cmd2 = cmd; t.rows[r].param2 = param; }
     }, true);
     if (onStatus && ! (cmd == 0 && param == 0))
-        onStatus (juce::String (describeCommand (cmd, param)) + (tableAllows (cmd) ? juce::String() : juce::String (" - NOT USED IN A TABLE")));
+        onStatus (tableMeaning (cmd, param));
 }
 
 void TablePage::clearCell (int r, int c)
@@ -902,7 +916,7 @@ juce::String TablePage::helpFor() const
         {
             const uint8_t c = col == 2 ? rw.cmd : rw.cmd2, p = col == 2 ? rw.param : rw.param2;
             if (c == 0 && p == 0) return "COMMAND: TYPE ITS LETTER THEN TWO HEX DIGITS, OR RIGHT-CLICK FOR THE LIST. >XY LOOPS BACK TO ROW Y (X MORE TIMES; 0 FOR EVER).";
-            return juce::String (describeCommand (c, p));
+            return tableMeaning (c, p);   // (NEW-035: the table's meaning, not the pattern's)
         }
     }
 }

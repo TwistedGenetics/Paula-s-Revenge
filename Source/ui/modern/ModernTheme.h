@@ -19,7 +19,9 @@ struct State
 };
 
 // what a key means when it is on (its colour family)
-enum class KeyKind { Normal = 0, Secondary, Record };
+// (Test Build 4, Feature Update 5 / PG-022b) Outline: a secondary action drawn as a thin cyan outline (DETACH / ATTACH) - never a
+// selected face, even when "on"
+enum class KeyKind { Normal = 0, Secondary, Record, Outline };
 
 struct Tokens
 {

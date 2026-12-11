@@ -66,7 +66,9 @@ void PixList::paint (juce::Graphics& g)
         {
             // (UI-2) as approved in UI-1: MUTATOR colour A fading to B, POLAR a raised key face; a glowing bar at the left
             const auto& t = modern::live();
-            if (t.polar()) modern::paint::key (g, rr.reduced (0, t.s (1)), t, {}, false, modern::KeyKind::Normal, {});
+            // (Test Build 4, Feature Update 5) POLAR: the selected row in the selected key's treatment, restrained (the halo
+            // follows the row's height)
+            if (t.polar()) modern::paint::key (g, rr.reduced (t.s (1), t.s (1)), t, {}, true, modern::KeyKind::Normal, {});
             else
             {
                 g.setGradientFill (juce::ColourGradient (t.accent.withAlpha (0.22f), rr.getX(), 0, t.second.withAlpha (0.10f), rr.getRight(), 0, false));
@@ -1629,6 +1631,7 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
     fxBtn.onClick = [this] { if (openEqFx) openEqFx(); };
     eqOnlyBtn.onClick = [this] { if (openEq) openEq(); else if (openEqFx) openEqFx(); };
     fxOnlyBtn.onClick = [this] { if (openFx) openFx(); else if (openEqFx) openEqFx(); };
+    eqOnlyBtn.setClickingTogglesState (false); fxOnlyBtn.setClickingTogglesState (false);
     eqOnlyBtn.setTooltip ("THE INSTRUMENT'S EQ, FULL WIDTH");
     fxOnlyBtn.setTooltip ("THE INSTRUMENT'S THREE EFFECT SLOTS, THEIR EDITORS AND ITS MACROS");
     addChildComponent (eqOnlyBtn);
@@ -2241,5 +2244,10 @@ int InstrumentPanel::chopToPattern (int r)
                        : juce::String ("NOTHING TO CHOP"));
     changed();
     return placed;
+}
+void InstrumentPanel::showPageKeys (bool eq, bool fx)
+{
+    if (eqOnlyBtn.getToggleState() != eq) eqOnlyBtn.setToggleState (eq, juce::dontSendNotification);
+    if (fxOnlyBtn.getToggleState() != fx) fxOnlyBtn.setToggleState (fx, juce::dontSendNotification);
 }
 } // namespace prv::ui

@@ -61,20 +61,23 @@ Tokens Tokens::make (Look look, float scale)
     {
         t.window = c (0xff12161d); t.windowLift = c (0xff1a2029);
         t.plate = c (0xff252b36); t.plateTop = c (0xff2c323e); t.plateFoot = c (0xff20252f); t.plateRim = c (0xff0b0e13); t.edge = c (0xff0b0e13);
-        t.keyTop = c (0xff3a4250); t.keyMid = c (0xff2d3440); t.keyFoot = c (0xff262c37); t.keyEdge = c (0xff0d1015);
+        // (Test Build 4, Feature Update 5: docs/design/polar-fx/button-glow/) slate keys with a muted outline
+        t.keyTop = c (0xff35424f); t.keyMid = c (0xff2e3a47); t.keyFoot = c (0xff232c37); t.keyEdge = c (0xff46566a);
         t.text = c (0xffdce4ee); t.muted = c (0xff9aa6b7); t.dim = c (0xff5c6879); t.disabledText = c (0xff5b6574); t.fieldLabel = c (0xffaeb9c8);
         t.screen = c (0xff171b23); t.screenTop = c (0xff191d25); t.well = c (0xff191d25); t.wellEdge = c (0xff0a0c10);
         t.dropdown = c (0xff1e232c); t.grid = c (0xff20262f); t.track = c (0xff0e1117); t.bezel = c (0xff0b0e13);
         t.accent = c (0xff2fc8ff); t.accentDeep = c (0xff0f6fb0); t.second = c (0xff1a64b8); t.mod = c (0xffb08dff);
         t.hot = c (0xffff5c7a); t.amber = c (0xffffbf4a); t.rim = c (0xff61d4ff); t.ice = c (0xff9fe9ff);
-        t.onTop = c (0xff2f8fe0); t.onFoot = c (0xff14508f); t.onRim = c (0xff2fc8ff);
-        t.onBTop = c (0xff2f8fe0); t.onBFoot = c (0xff14508f); t.onBRim = c (0xff61d4ff);
-        t.recTop = c (0xffe2506d); t.recFoot = c (0xffa8304a); t.recRim = c (0xffff5c7a);
+        // (Feature Update 5) selected / active: a dark blue-teal face, a crisp cyan outline and a restrained halo; ON (secondary)
+        // the same family a step quieter; REC keeps its red
+        t.onTop = c (0xff10566e); t.onFoot = c (0xff0a2d3d); t.onRim = c (0xff00d6ff);
+        t.onBTop = c (0xff0e4859); t.onBFoot = c (0xff0a2834); t.onBRim = c (0xff22bfe6);
+        t.recTop = c (0xff6a1f27); t.recFoot = c (0xff3e1218); t.recRim = c (0xffff3b3b);
         t.sliderFrom = c (0xff1a7fd6); t.sliderTo = c (0xff36d0ff);
         t.specFrom = c (0xff1a6fc4); t.specTo = c (0xff36d0ff);
         const juce::uint32 tc[8] = { 0xff2fd0ff, 0xff6a9bff, 0xff35e3bd, 0xffb08dff, 0xff9fe9ff, 0xff46e08f, 0xffff6fb8, 0xffffc04a };
         for (int i = 0; i < 8; ++i) t.trackColour[i] = c (tc[i]);
-        t.plateRadius = 4; t.keyRadius = 3; t.wellRadius = 3;
+        t.plateRadius = 6; t.keyRadius = 5; t.wellRadius = 3;   // (Feature Update 5: 4-6 px corners where the geometry allows)
         t.letterSpacing = 0.04f; t.uppercaseLabels = true;
     }
     return t;
@@ -222,6 +225,15 @@ juce::Rectangle<float> plate (juce::Graphics& g, juce::Rectangle<float> r, const
     }
     g.setColour (t.plateRim);
     g.drawRoundedRectangle (r.reduced (t.s (0.5f)), rad, t.s (1));
+    if (t.polar())
+    {
+        // (Test Build 4, Feature Update 5) a modular section border: a thin, quiet cyan line inside the dark rim with a faint
+        // halo - each section reads as its own module without lighting it up as selected
+        juce::Path edge; edge.addRoundedRectangle (r.reduced (t.s (1.5f)), std::max (1.0f, rad - t.s (1)));
+        glowStroke (g, edge, t.onRim, t.s (1), t.s (4), 0.10f);
+        g.setColour (t.onRim.withAlpha (0.32f));
+        g.strokePath (edge, juce::PathStrokeType (t.s (1.1f)));
+    }
     auto inner = r.reduced (t.s (16), t.s (6));
     if (title.isNotEmpty())
     {
@@ -272,10 +284,18 @@ static juce::Path keyShape (juce::Rectangle<float> r, float rad, bool angled, fl
     return p.createPathWithRoundedCorners (rad);
 }
 
+// (Test Build 4, Feature Update 5) POLAR's illuminated key: normal slate with a muted outline; selected / ON a dark blue-teal
+// face, a crisp cyan outline (1.5-2 px) and a soft halo sized to the key (dense keys get less); hover a lighter outline and a
+// weaker glow; pressed darker and inset; keyboard focus an ice-white ring outside (not cyan: never read as selected);
+// disabled muted, no glow; Outline a thin cyan outline at lower intensity, never a selected face. REC keeps red.
+static void polarKey (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& label, bool on, KeyKind kind,
+                      State st, float textHeight, const juce::Path& shape, float rad, bool angled);
+
 void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& label, bool on, KeyKind kind, State st,
           float textHeight, bool angled)
 {
     const float rad = t.s (t.keyRadius);
+    if (t.polar()) { polarKey (g, r, t, label, on, kind, st, textHeight, keyShape (r, rad, angled, t.s (10)), rad, angled); return; }
     const auto shape = keyShape (r, rad, angled, t.s (10));
     const bool lit = on && st.enabled;
     juce::Colour top = t.keyTop, mid = t.keyMid, foot = t.keyFoot, rim = t.keyEdge, ink = t.text;
@@ -341,6 +361,85 @@ void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
         return;
     }
     text (g, lbl, tr, f, ink, juce::Justification::centred);
+}
+
+static void keyLabel (juce::Graphics& g, juce::Rectangle<float> tr, const Tokens& t, const juce::String& lbl, juce::Font f, juce::Colour ink)
+{
+    if (lbl.startsWithChar ((juce::juce_wchar) 0x25cf))
+    {
+        const auto rest = lbl.substring (1);
+        const auto df = f.withHeight (f.getHeight() * 0.72f);
+        const float dw = juce::GlyphArrangement::getStringWidth (df, lbl.substring (0, 1)), rw = juce::GlyphArrangement::getStringWidth (f, rest);
+        const float x0 = tr.getCentreX() - (dw + rw) * 0.5f;
+        paint::text (g, lbl.substring (0, 1), juce::Rectangle<float> (x0, tr.getY(), dw, tr.getHeight()).translated (0, -t.s (0.5f)), df, ink, juce::Justification::centred);
+        paint::text (g, rest, juce::Rectangle<float> (x0 + dw, tr.getY(), rw + t.s (2), tr.getHeight()), f, ink, juce::Justification::centredLeft);
+        return;
+    }
+    paint::text (g, lbl, tr, f, ink, juce::Justification::centred);
+}
+
+static void polarKey (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& label, bool on, KeyKind kind,
+                      State st, float textHeight, const juce::Path& shape, float rad, bool angled)
+{
+    const bool outline = kind == KeyKind::Outline;
+    const bool lit = on && st.enabled && ! outline;
+    const bool rec = kind == KeyKind::Record;
+    juce::Colour top = t.keyTop, mid = t.keyMid, foot = t.keyFoot, rim = t.keyEdge, ink = t.text;
+    if (lit)
+    {
+        if (rec) { top = t.recTop; foot = t.recFoot; rim = t.recRim; }
+        else if (kind == KeyKind::Secondary) { top = t.onBTop; foot = t.onBFoot; rim = t.onBRim; }
+        else { top = t.onTop; foot = t.onFoot; rim = t.onRim; }
+        mid = top.interpolatedWith (foot, 0.5f);
+        ink = juce::Colour (0xffe6f4ff);
+    }
+    if (outline) { top = t.keyTop.darker (0.25f); mid = t.keyMid.darker (0.25f); foot = t.keyFoot.darker (0.25f); rim = t.onRim.withAlpha (st.enabled ? 0.75f : 0.3f); }
+    if (! st.enabled) { ink = t.disabledText; rim = t.keyEdge.withAlpha (0.5f); }
+    // the halo: sized to the key so a dense key (a list row, a small value key) glows less than a big one
+    const float halo = juce::jlimit (t.s (3), t.s (12), std::min (r.getWidth(), r.getHeight()) * 0.32f);
+    g.setColour (juce::Colours::black.withAlpha (0.40f));
+    g.fillPath (shape, juce::AffineTransform::translation (0, t.s (1.5f)));
+    if (lit) glowStroke (g, shape, rim, t.s (1), halo, kind == KeyKind::Secondary ? 0.38f : 0.55f);
+    else if (st.enabled && outline) glowStroke (g, shape, rim, t.s (1), halo * 0.6f, 0.18f);
+    else if (st.enabled && st.hover && ! st.pressed) glowStroke (g, shape, t.onRim, t.s (1), halo * 0.6f, 0.16f);
+    {
+        juce::ColourGradient gr (top, 0, r.getY(), foot, 0, r.getBottom(), false);
+        gr.addColour (0.5, mid);
+        g.setGradientFill (gr); g.fillPath (shape);
+    }
+    if (st.pressed && st.enabled)
+    {
+        // pressed: darker, with an inset shadow along the top
+        g.setColour (juce::Colours::black.withAlpha (0.30f)); g.fillPath (shape);
+        g.saveState(); g.reduceClipRegion (shape);
+        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (r.withHeight (t.s (2)));
+        g.restoreState();
+    }
+    else
+    {
+        g.saveState(); g.reduceClipRegion (shape);
+        g.setColour (juce::Colours::white.withAlpha (lit ? 0.12f : 0.07f));
+        g.fillRect (r.withHeight (t.s (1)).translated (0, t.s (1)));
+        g.restoreState();
+    }
+    // the outline: crisp when lit (1.75 px), lighter on hover, muted at rest
+    juce::Colour edge = rim;
+    float w = t.s (lit ? 1.75f : outline ? 1.25f : 1.0f);
+    if (! lit && ! outline && st.hover && st.enabled) { edge = t.onRim.withAlpha (0.55f); w = t.s (1.25f); }
+    g.setColour (edge);
+    g.strokePath (shape, juce::PathStrokeType (w));
+    if (st.focus && st.enabled)
+    {
+        // keyboard focus: an ice-white ring outside the key, apart from any cyan selection
+        g.setColour (juce::Colour (0xffe6f4ff).withAlpha (0.85f));
+        g.strokePath (keyShape (r.expanded (t.s (2.5f)), rad + t.s (2), angled, t.s (10)), juce::PathStrokeType (t.s (1.0f), juce::PathStrokeType::mitered, juce::PathStrokeType::square));
+    }
+    const float th = textHeight > 0 ? textHeight : 22.0f;
+    const auto f = t.label (th);
+    const auto lbl = t.caps (label);
+    if (lbl.isEmpty()) return;
+    if (lit && ! rec) paint::text (g, lbl, r.translated (0, t.s (0.5f)), f, t.onRim.withAlpha (0.30f), juce::Justification::centred);
+    keyLabel (g, st.pressed ? r.translated (0, t.s (1)) : r, t, lbl, f, outline && st.enabled ? juce::Colour (0xffe6f4ff) : ink);
 }
 
 void led (juce::Graphics& g, juce::Point<float> c0, float d, const Tokens& t, bool on, juce::Colour colour, float glow)
