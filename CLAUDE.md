@@ -96,3 +96,9 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Save each native build's full profile output (timings and deadline misses) under docs/engineering/evidence/: CI logs and
   artifacts expire.
 - An optional correction without enough evidence is left out of an owner-testing build rather than delaying it.
+- Before proposing a new command code, symbol or format version, search the design docs and registers for reservations
+  made by unapproved proposals (e.g. PF-007's code 42 / `~`, PF-013's proposed `&` / 43), not only the implemented registry.
+- New song data uses the gated version: only a song that uses the new data is written at the new version; every other
+  song is saved as before and still opens in the earlier builds.
+- Help and documentation describe only what is implemented, with command text taken from the command registry; never
+  document a command that does not exist yet.
