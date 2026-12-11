@@ -1,3 +1,5 @@
+(Superseded for the app by TABLE_HELP.txt, Test Build 4: this is the reviewed draft, kept with its SOURCES CHECKED and UNCERTAIN notes.)
+
 TABLE HELP - TWISTED TRACKER
 
 1. WHAT IS A TABLE?
