@@ -587,6 +587,9 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     proc.pluginHost.onWindowKey = [this] (const juce::KeyPress& k)
     {
         if (k.getKeyCode() == juce::KeyPress::escapeKey || k.getKeyCode() == juce::KeyPress::tabKey) return false;
+        // (PB-010, Test Build 4) as with the page: a side section (SEQUENCE / ARRANGER / BLOCK) that was last clicked never
+        // takes a key typed in a plug-in's window (Backspace there took a song position out)
+        const juce::ScopedValueSetter<bool> fromPlugin (keyFromPluginWindow, true);
         return keyPressed (k);
     };
     proc.pluginHost.onWindowKeyState = [this] (bool down) { keyStateFromElsewhere (down); };
@@ -748,6 +751,7 @@ void PaulaEditor::FocusClicks::mouseDown (const juce::MouseEvent& e)
     // (PB-010, Test Build 4) the AUTOMATION strip under the pattern: the keyboard is the page's (it was left with the SEQUENCE
     // list, BLOCK or ARRANGER if one had it, and the keys the strip didn't use went there)
     else if (in (ed->automation)) ed->setFocusSection (F::Page);
+    else if (in (ed->notes)) ed->setFocusSection (F::Page);   // (PB-010) NOTES over the page: the page's keyboard
     else if (auto* page = ed->pageComponent(); page != nullptr && in (*page)) ed->setFocusSection (F::Page);
 }
 
@@ -2190,7 +2194,7 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
     }
     // (PB-002, Beta 3.1) a side section has the keyboard: what it didn't use stops here. It used to go on to the pattern,
     // where Delete took the note under the cursor. Space / Return still play and stop.
-    if (auto* sec = focusComponent())
+    if (auto* sec = keyFromPluginWindow ? nullptr : focusComponent())
     {
         const int code = k.getKeyCode();
         if (! m.isCommandDown() && ! m.isCtrlDown() && ! m.isAltDown() && proc.editorState.view == View::Pattern && code == juce::KeyPress::spaceKey)

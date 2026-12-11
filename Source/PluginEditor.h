@@ -320,6 +320,7 @@ private:
     prv::ui::NotesPanel notes { proc };                 // (Beta 3.1: PF-021 / PF-022)
 public:
     void openNotes (bool feedback);
+    bool keyFromPluginWindow = false;   // (PB-010) a key from a plug-in's window is being handled: no side section takes it
     prv::ui::NotesPanel& getNotes() { return notes; }
     bool autosaveOn() const;                             // (PF-019)
     void setAutosaveOn (bool);

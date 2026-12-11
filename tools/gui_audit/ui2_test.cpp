@@ -2175,6 +2175,45 @@ struct Ui2Test
             check (st.focus == F::Page && st.line == lineBefore + 1, "a click in the pattern: Down moves the pattern's cursor again" + sk);
             st.editMode = false; st.showAutomation = false; ed.refreshAll(); ed.resized();
         }
+        // (PB-010 audit, confirmed routes) keys from a plug-in's window, the NOTES panel and a name box's Tab
+        for (int skin : { 0, 22 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            st.seqPos = 2; st.block = song.sequence[2]; st.line = 0; st.track = 0; st.column = 0; st.editMode = true;
+            ed.refreshAll(); pump (5);
+            const auto lenBefore = song.sequence.size();
+            const int blockBefore = st.block;
+            // a plug-in's window in front, the SEQUENCE list (then BLOCK) last clicked: its keys never edit the section
+            ed.focusClicks.mouseDown (mouseAt (ed.sequence, { 10.0f, 10.0f }));
+            if (r.proc->pluginHost.onWindowKey) r.proc->pluginHost.onWindowKey (K (K::backspaceKey));
+            pump (2);
+            const bool seqKept = song.sequence.size() == lenBefore;
+            ed.focusClicks.mouseDown (mouseAt (ed.blockPanel, { 4.0f, 4.0f }));
+            if (r.proc->pluginHost.onWindowKey) r.proc->pluginHost.onWindowKey (K (K::rightKey));
+            pump (2);
+            check (r.proc->pluginHost.onWindowKey != nullptr && seqKept && st.block == blockBefore,
+                   "a plug-in's window in front: Backspace with the SEQUENCE list last clicked takes no position out; Right with BLOCK picks no other block" + sk);
+            ed.focusClicks.mouseDown (mouseAt (ed.pattern, { 300.0f, 300.0f }));
+            // NOTES open over the pattern, the keyboard in the panel: Delete, Tab, an arrow and a note key change nothing behind it
+            const auto noteHere = [&] { return (int) song.blocks[(size_t) st.block].at (0, 0).note; };
+            const int noteBefore = noteHere(), lineBefore = st.line, trackBefore = st.track;
+            ed.openNotes (false); pump (5);
+            ed.focusClicks.mouseDown (mouseAt (ed.notes, { 2.0f, 2.0f }));
+            bool notesUsed = true;
+            for (auto key : { K (K::deleteKey), K (K::tabKey), K (K::downKey), K ('q', juce::ModifierKeys(), 'q') }) notesUsed = route (ed.notes, key) && notesUsed;
+            check (ed.notes.isVisible() && notesUsed && noteHere() == noteBefore && st.line == lineBefore && st.track == trackBefore && song.sequence.size() == lenBefore,
+                   "NOTES has the keyboard: Delete, Tab, Down and a note key stay there; the note under the pattern's cursor, the cursor and the song unchanged" + sk);
+            route (ed.notes, K (K::escapeKey)); pump (5);
+            // a name being typed (the song's name in place): Tab stays in the box
+            ed.renameSongInPlace(); pump (5);
+            const bool boxOpen = ed.songNameEdit != nullptr && ed.songNameEdit->isVisible();
+            const bool tabUsed = boxOpen && route (*ed.songNameEdit, K (K::tabKey));
+            check (boxOpen && tabUsed && st.track == trackBefore && st.line == lineBefore, "the song's name being typed: Tab stays in the box; the pattern's cursor stays on its track" + sk);
+            ed.songNameEdit.reset();
+            st.editMode = false; ed.refreshAll();
+        }
     }
     // ---------------------------------------------------------------- T: the TABLE key (PG-023, Test Build 4, issue #7)
     static void tableNav()

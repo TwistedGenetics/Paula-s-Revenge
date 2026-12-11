@@ -145,7 +145,12 @@ juce::String NotesPanel::hint() const
 bool NotesPanel::keyPressed (const juce::KeyPress& k)
 {
     if (k.getKeyCode() == juce::KeyPress::escapeKey) { close(); return true; }
-    return false;
+    // (PB-010, Test Build 4) the rest stays here (Tab from the text, Delete, the arrows, note keys): it used to reach the pattern
+    // behind the panel or the side section last clicked. The window's shortcuts (Cmd / Ctrl, the function keys) still go on
+    const auto m = k.getModifiers();
+    const int code = k.getKeyCode();
+    if (m.isCommandDown() || m.isCtrlDown() || (code >= juce::KeyPress::F1Key && code <= juce::KeyPress::F12Key)) return false;
+    return true;
 }
 
 void NotesPanel::resized()

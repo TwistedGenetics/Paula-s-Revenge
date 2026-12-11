@@ -36,7 +36,12 @@ inline void openInlineEdit (std::unique_ptr<juce::TextEditor>& slot, juce::Compo
                             int maxChars, std::function<void (const juce::String&)> commit)
 {
     slot.reset();
-    auto ed = std::make_unique<juce::TextEditor>();
+    // (PB-010, Test Build 4) Tab stays in the box: it used to go on to the pattern (the next track) or the next instrument page
+    struct NameBox : juce::TextEditor
+    {
+        bool keyPressed (const juce::KeyPress& k) override { return k.getKeyCode() == juce::KeyPress::tabKey || juce::TextEditor::keyPressed (k); }
+    };
+    auto ed = std::make_unique<NameBox>();
     auto* e = ed.get();
     const bool modernSkin = modern::appliesTo (parent);
     const auto& sk = Theme::skin;
