@@ -85,5 +85,9 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Allocation and free counts never stand in for lock-duration measurements or object-lifetime validation: measure the hold,
   and run ASan / TSan with a planted control that shows the check can fail.
 - When reading a native build, confirm `ui2_test` printed its `N / N PASSED` summary on each platform: a missing summary is a
-  finding, not a pass (the step's `|| true` keeps the job green).
+  finding, not a pass (the step's `|| true` keeps the job green). A test run that stopped early, or whose failures were
+  suppressed, is never reported as a pass; don't infer a root cause from the last buffered output.
+- Present any change to `.github/workflows/` as a diff for Jamie's approval before applying it.
+- Save each native build's full profile output (timings and deadline misses) under docs/engineering/evidence/: CI logs and
+  artifacts expire.
 - An optional correction without enough evidence is left out of an owner-testing build rather than delaying it.
