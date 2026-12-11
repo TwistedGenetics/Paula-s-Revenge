@@ -6,8 +6,8 @@ Original audit items: **121**. Found while checking: **35** (NEW-001..NEW-017). 
 
 | Class | Meaning | Items |
 |---|---|---|
-| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 69 |
-| **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 12 |
+| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 71 |
+| **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 10 |
 | **Further investigation** | Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is. | 19 |
 | **Needs independent DSP-Lab measurement** | Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No change on this branch until then; the three HELD changes wait on engineering/dsp-held. | 45 |
 | **Intentional DSP character to preserve** | Behaviour that is the instrument's sound or design: documented, not to be 'fixed'. | 9 |
@@ -22,7 +22,7 @@ Original audit items: **121**. Found while checking: **35** (NEW-001..NEW-017). 
 - **CHOPPAGE**: its slice playback, distortion and interpolation (PR-DSP-032/033) wait for DSP-Lab; nothing changed here.
 - **The vintage effects' character**: DUB feedback above unity, BBD model, Akaizer integer maths, MULTITAP mono input (class below).
 
-## Confirmed and corrected (69)
+## Confirmed and corrected (71)
 
 Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner.
 
@@ -96,9 +96,11 @@ Fixed on engineering-audit with a regression test and evidence (the Fix line of 
 | [NEW-025](ISSUE_REGISTER.md#new-025) | RENDER WAV, stems, CV files and sample export reported a failed write (disk full, removed drive) as done, and deleted the file being replaced before writing | H | CONFIRMED |  |
 | [NEW-030](ISSUE_REGISTER.md#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | 7: LOAD INSTRUMENT freed the old instrument inside the audio lock (DSP-Lab R16 part 2, request 3; confirmed in the source at checkpoint 9). Checkpoint 10, on the owner's approval (10 Dec 2026): the swap is applied and app.new030 tests it (Linux). For the independent review; native at Test Build 3. Not accepted by engineering's own test alone. Checkpoint 10 review (10 Dec): lock-duration and lifetime evidence required before packaging; supplied (BETA_3_1_TEST_BUILD_3.md s3); in Test Build 3 (row 10). Owner, 11 Dec 2026 (Test Build 3, macOS; TB4 brief s1): row 10 'NEW-030 instrument loading' PASS - confirmed on macOS; Windows engine tests passed, Windows GUI not validated (NEW-031). |
 | [NEW-033](ISSUE_REGISTER.md#new-033) | TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12) | L | CONFIRMED | Test Build 4 (11 Dec 2026): found writing the TABLE help, reproduced by a ui2_test check, corrected; owner confirmation at Test Build 4. |
+| [NEW-034](ISSUE_REGISTER.md#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | CONFIRMED | Test Build 4 (11 Dec 2026): reproduced by render; correction approved in principle at the Checkpoint 12 independent review and applied (an ended note's table no longer starts it again); engine tests and heritage 152 / 152; owner confirmation at Test Build 4. |
 | [NEW-035](ISSUE_REGISTER.md#new-035) | TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act | L | CONFIRMED | Test Build 4 (11 Dec 2026): table meanings in the cell help and status line; unused E commands flagged; ui2_test check; owner confirmation at Test Build 4. |
+| [NEW-032](ISSUE_REGISTER.md#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | Checkpoint 11 (11 Dec 2026): confirmed by reading. Test Build 4: minimal atomic publication approved at the Checkpoint 12 review and applied; TSan clean, planted control caught (exit 66); owner confirmation at Test Build 4. |
 
-## Confirmed but outstanding (12)
+## Confirmed but outstanding (10)
 
 True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given.
 
@@ -114,8 +116,6 @@ True of the code, no DSP sound change needed, not yet fixed: candidates for auth
 | [PR-PERF-017](ISSUE_REGISTER.md#pr-perf-017) | Helix/Crafty parameter scans | M | CONFIRMED | 6 (optimisation): as PERF-003. |
 | [PR-PERF-018](ISSUE_REGISTER.md#pr-perf-018) | Tremolo invariant denominator | L | CONFIRMED | 6 (optimisation): as PERF-003. |
 | [NEW-026](ISSUE_REGISTER.md#new-026) | Windows: opening a song (replaceSong) took 0.06-10 s, and the audio waited up to 110 ms, in the PR-AUD-018 lock profile of both Beta 3.1 builds (Beta 3: 3 ms, no waits) | H | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | Found in the Beta 3.1 native results (checkpoint 5, 10 Dec 2026). Not seen on macOS or Linux. Owner testing on Windows: watch for a pause or a click when opening a song while another plays. Checkpoint 8 review s17: stays open; deterministic functional tests kept separate from environment-sensitive measurements; thresholds not weakened, failing evidence kept; no separate build. |
-| [NEW-034](ISSUE_REGISTER.md#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | CONFIRMED | Test Build 4 (11 Dec 2026): reproduced by render (E90 after OFF plays the note again at full level); no playback change without the owner's decision. |
-| [NEW-032](ISSUE_REGISTER.md#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | Checkpoint 11 (11 Dec 2026), on the Test Build 3 review's instruction: confirmed by reading; display only; correction proposed for review, nothing changed. |
 
 ## Further investigation (19)
 

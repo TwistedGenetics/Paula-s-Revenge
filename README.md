@@ -830,7 +830,7 @@ A **TABLE** is the M8's trick: 16 rows that step along **with every note** an in
 * **HOLD TO PLAY** (or Space) plays the instrument's note through its table (at the octave you're on), with the song stopped or playing; the row playing lights up, from the song too.
 * **PRESETS...**: MINOR ARP, MAJOR ARP, OCTAVE TRILL, POWER CHORD ARP, FLAM, RATCHET x4, BUZZ ROLL, STUTTER x3 THEN ON, 808 ZAP (PITCH DROP), FILTER PLUCK, PAN SWEEP, GATE (ON, OFF), FADE OUT, OCTAVE BOUNCE. **COPY** / **PASTE** a whole table between instruments; **CLEAR** empties it.
 * On a **synth**, NOTE bends the pitch within its BEND range (smooth, like the M8); further than that it plays the note again, moved. VOL sets how hard the notes the table plays are struck.
-* A table can't hear the note's OFF: it runs on until its rows end (or for ever with `>0y`), so a held synth note's release still comes from its own envelope.
+* After the note's OFF (or N, a live key let go, HOLD TO PLAY let go) a table runs on until its rows end (or for ever with `>0y`), so it keeps shaping the release, but no row starts the note again: E9 / 9 / P / S / R after the OFF do nothing (Test Build 4; earlier builds played the sound again). A held synth note's release still comes from its own envelope.
 * **TO BANK** copies the instrument's table into the TABLE BANK (the first empty slot, named after the instrument).
 
 ### The TABLE BANK

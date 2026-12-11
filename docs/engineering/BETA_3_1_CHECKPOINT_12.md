@@ -85,9 +85,15 @@ environment refuses: left for Jamie / ChatGPT (recorded in the plan and PG-024).
 
 - NEW-033 (corrected): a negative NOTE typed over a value lost its minus (-12 over +05 gave +12) - traced in the code; its
   ui2_test check (3 sizes) passes with the correction and was not run against the old code.
-- NEW-034 (**reproduced**, open for the owner): after note OFF a table's E90 row plays the sample again at full level (render:
-  rms 0.2744 on the note, 0.0000 after OFF, 0.2745 on the E90 row; EngineTest `testTableAfterOff`, a characterisation that
-  asserts no outcome). No playback change without the owner (heritage and playback rules).
+- NEW-034 (reproduced, then **corrected** on the Checkpoint 12 review's approval in principle, `6d32ff2`): after note OFF a
+  table's E90 row played the sample again at full level (rms 0.2744 / 0.0000 / 0.2745). Now a voice ended on purpose (OFF,
+  Nxx, a live key or HOLD TO PLAY let go, the table preview stopped) keeps stepping its table, but no E9 / 9 / P / S or R row
+  starts it again. `testTableAfterOff` asserts: OFF then E90 / ROLL / HOP silent (0.0000); no OFF still retriggers (0.4575);
+  two tracks, the other unchanged; a bank table (`&01`) the same; a released note's table still steps (7 semitones); live
+  key and preview let go silent. Heritage 152 / 152 unchanged (no table in them). Help and README say so.
+- NEW-032 (**corrected**, the review's minimal publication, `6d32ff2`): the player publishes each voice's table row / source
+  as relaxed atomics at the end of the block; the TABLE page reads only those. `app.tablepublish`; TSan clean, planted
+  control caught (s6).
 - NEW-035 (**corrected**): the cell help and status line now give the table meaning of E9Y / ECY / 9XX / 1XX / 2XX, and the
   E commands a table doesn't use say NOT USED IN A TABLE (`tableAllows` checks the sub-command); ui2_test TB check.
 - Plan s6 also notes: SPEED 0-16 on the page vs 0-64 in the engine / file (documented as the page shows it); presets with a
@@ -95,7 +101,11 @@ environment refuses: left for Jamie / ChatGPT (recorded in the plan and PG-024).
 
 ## 3. Regression (Linux, this cloud VM, PRV_DEV_FAST)
 
-- ctest on the final code (Feature Update 5, NEW-034 / NEW-035): **20 / 20** (heritage.baseline unchanged).
+- **Final candidate (`6d32ff2`, after the review): ctest 21 / 21** (`app.tablepublish` added; heritage.baseline 152 / 152
+  unchanged; files.robustness COMPAT-001..004 incl. v40 gating; engine.all incl. NEW-034, TABLE BANK, bypass), **ui2_test
+  1031 / 1031** (other skins and CHOPPAGE checks included), **ASan + UBSan ui2_test 1031 / 1031, no report**, **TSan
+  app.tablepublish clean**; evidence tb4_2026-12-11/final/.
+- ctest on the Feature Update 5 code (NEW-034 characterised, NEW-035): **20 / 20** (heritage.baseline unchanged).
 - ctest (deterministic set, `-E "profile\.|study\.|lab\.calibrate"`): **20 / 20** after WP1 (`13ee3fc`) and again **20 / 20**
   after WP3 / WP4 / WP5 (`63124f8` + NEW-033); evidence tb4_2026-12-11/wp6_wp9/ctest_linux.txt, wp3_wp5_wp4/ctest_linux.txt. Includes `heritage.baseline` (the 152 reference renders, unchanged), `files.robustness`
   (COMPAT-001..004), `engine.all` (table bank, bypass), `app.*` (NEW-030 lifetime, table preview).
@@ -144,7 +154,11 @@ environment refuses: left for Jamie / ChatGPT (recorded in the plan and PG-024).
 
 ## 6. Outstanding before packaging (WP8)
 
-1. **ASan + UBSan: done.** ui2_test built with clang 18 (`-fsanitize=address,undefined`, `-O1 -g`, errors stop the run) under
+0. **Final candidate `6d32ff2`:** ASan + UBSan ui2_test **1031 / 1031, no report** (planted control in final/); TSan
+   (clang 18, `-fsanitize=thread`) `prv_processor_test table-publish`: 1,500 reads against the rendering audio thread, **no
+   report, exit 0**; planted control `PRV_PLANT_RACE=1` (the voices read directly): **TSan reports the data race** at
+   Player.cpp `startTable` against the read, exit 66.
+1. **ASan + UBSan (at 1014): done.** ui2_test built with clang 18 (`-fsanitize=address,undefined`, `-O1 -g`, errors stop the run) under
    Xvfb: **1014 / 1014 PASSED, no sanitizer report**; planted control (`UI2_PLANT_END=access`): ASan reports the SEGV at the
    planted line, exit 1 (evidence wp3_wp5_wp4/ui2_test_asan_ubsan_summary.txt, asan_planted_control.txt). The plug-in
    editor's embed / detach lifetime cannot run without a real AU / VST3 on Linux: native check at the build.
@@ -163,9 +177,9 @@ s2. No merge to main; no experimental DSP; song format v40 as approved.
 - Linking Feature Update 5's addendum (docs/design/polar-fx/button-glow/README.md) from issue #6: a GitHub write this
   environment refuses.
 
-- PF-013's REVERB THROW needs a symbol other than `&` (not blocking).
-- NEW-034 (reproduced): whether note OFF should end a table on a sample.
-- Packaging approval after the review (s7).
+- Settled by the Checkpoint 12 independent review (11 Dec 19:05): PF-013 - `&xx` stays the bank's, REVERB THROW's symbol
+  deferred (not asked again); NEW-034 corrected (s2); NEW-032 corrected (s2); one packaging run authorised on successful
+  final validation (s7); issue #6 updated by ChatGPT.
 
 ## 9. Test Build 4 owner checklist (draft; final with the build's downloads)
 
@@ -195,3 +209,6 @@ recorded plug-in moves, separate EQ and FX pages with knobs and an in-page plug-
 16. Feature Update 5 (POLAR): selected keys and rows glow cyan, hover is lighter, pressed darker, disabled flat; REC stays
     red; DETACH is an outline; each section has a quiet border; EQ / FX lit for their page. Expected: easy to see what is
     selected, nothing else lit, every key where it was. Other skins look as before.
+17. NEW-034: a sample with its TABLE on and an E90 (or R) row, OFF in the pattern before that row. Expected: silent after
+    the OFF (Test Build 3 played it again); without the OFF the row still retriggers; a synth's release still steps.
+18. NEW-032: TABLE page while the song plays. Expected: the playing-row light follows as before.

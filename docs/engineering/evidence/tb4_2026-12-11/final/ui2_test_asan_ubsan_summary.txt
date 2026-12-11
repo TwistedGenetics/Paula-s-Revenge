@@ -1,0 +1,6 @@
+        [run guard] polarGlow: resident 880.4 MB (peak 928.2 MB)
+        [run guard] performance: resident 863.7 MB (peak 1014.0 MB)
+        [run guard] audioThread: resident 912.2 MB (peak 1109.5 MB)
+1031 / 1031 PASSED
+        [run guard] end: resident 978.3 MB (peak 1109.5 MB)
+stderr sanitizer reports: 0

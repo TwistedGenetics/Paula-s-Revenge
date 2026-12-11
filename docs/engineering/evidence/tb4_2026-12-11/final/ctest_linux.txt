@@ -1,0 +1,52 @@
+Test project /home/claude/bmain
+      Start  1: lab.smoke
+ 1/21 Test  #1: lab.smoke ........................   Passed    0.00 sec
+      Start  2: lab.gate
+ 2/21 Test  #2: lab.gate .........................   Passed   13.38 sec
+      Start  3: files.robustness
+ 3/21 Test  #3: files.robustness .................   Passed   38.11 sec
+      Start  4: app.processor
+ 4/21 Test  #4: app.processor ....................   Passed   53.34 sec
+      Start  5: app.pb002
+ 5/21 Test  #5: app.pb002 ........................   Passed    0.17 sec
+      Start  6: app.pb004
+ 6/21 Test  #6: app.pb004 ........................   Passed    0.15 sec
+      Start  7: app.new022
+ 7/21 Test  #7: app.new022 .......................   Passed    0.04 sec
+      Start  8: app.new030
+ 8/21 Test  #8: app.new030 .......................   Passed    0.05 sec
+      Start  9: app.new030lifetime
+ 9/21 Test  #9: app.new030lifetime ...............   Passed    0.63 sec
+      Start 10: app.tablepreview
+10/21 Test #10: app.tablepreview .................   Passed    0.09 sec
+      Start 11: app.tablepublish
+11/21 Test #11: app.tablepublish .................   Passed    0.65 sec
+      Start 12: instruments.integration
+12/21 Test #12: instruments.integration ..........   Passed    9.07 sec
+      Start 13: beta.journeys
+13/21 Test #13: beta.journeys ....................   Passed  103.71 sec
+      Start 14: drums.rehit
+14/21 Test #14: drums.rehit ......................   Passed   38.88 sec
+      Start 15: heritage.baseline
+15/21 Test #15: heritage.baseline ................   Passed    2.92 sec
+      Start 16: engine.all
+16/21 Test #16: engine.all .......................   Passed  451.89 sec
+      Start 17: engine.helix
+17/21 Test #17: engine.helix .....................   Passed   81.96 sec
+      Start 18: engine.tg101
+18/21 Test #18: engine.tg101 .....................   Passed    1.00 sec
+      Start 19: engine.ring
+19/21 Test #19: engine.ring ......................   Passed  185.53 sec
+      Start 20: engine.studio
+20/21 Test #20: engine.studio ....................   Passed   39.29 sec
+      Start 21: engine.audit
+21/21 Test #21: engine.audit .....................   Passed    2.37 sec
+
+100% tests passed, 0 tests failed out of 21
+
+Label Time Summary:
+engine    = 699.05 sec*proc (13 tests)
+lab       =  13.39 sec*proc (2 tests)
+quick     = 466.99 sec*proc (17 tests)
+
+Total Test time (real) = 1023.26 sec

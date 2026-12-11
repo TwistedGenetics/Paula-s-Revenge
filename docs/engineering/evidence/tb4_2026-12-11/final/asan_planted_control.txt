@@ -1,0 +1,6 @@
+UI2_PLANT_END=access, the same ASan + UBSan ui2_test binary as the 1031 / 1031 run (final candidate 6d32ff2): exit 134 (abort_on_error=1)
+        [run guard] planted control: resident 38.0 MB (peak 38.0 MB)
+AddressSanitizer:DEADLYSIGNAL
+==5020==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000000 (pc 0x55cc81e80212 bp 0x7ffec6ece620 sp 0x7ffec6ece520 T0)
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV /home/claude/basan/../paula-s-revenge/tools/gui_audit/ui2_test.cpp:2812:72 in main

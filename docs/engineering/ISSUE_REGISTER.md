@@ -16,11 +16,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **35**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 2 |
+| CORRECTED | 4 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 83 |
+| OPEN | 81 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -181,9 +181,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-030](#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | G2 | FIXED |
 | [NEW-031](#new-031) | Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3 | M | OBSERVED | G2 | OPEN |
 | [NEW-033](#new-033) | TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12) | L | CONFIRMED | G1 | CORRECTED |
-| [NEW-034](#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | CONFIRMED | G2 | OPEN |
+| [NEW-034](#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-035](#new-035) | TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act | L | CONFIRMED | G1 | CORRECTED |
-| [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | OPEN |
+| [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
 
@@ -1483,11 +1483,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-034
 
-**TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again** · priority M · CONFIRMED · gate G2 · **OPEN**
+**TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again** · priority M · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `Source/engine/Player.cpp ~738 (stepTable on every voice with a table), ~1153 tableRetrigger, ~1313-1326`
 - **Evidence:** By reading (TB4 help work), then reproduced by render (EngineTest testTableAfterOff, Linux, 11 Dec 2026): a sample note with its TABLE on (a row a line), OFF on line 1, E90 on row 3 - rms line 0 0.2744, line 2 (after OFF) 0.0000, line 3 0.2745: the E90 row plays the note again at full level after OFF.
-- **Plan:** Reproduced (the render above stays as a characterisation test; it asserts nothing about the outcome). Playback behaviour: no change without the owner's decision (heritage and playback rules). Help documents what happens today.
+- **Plan:** Corrected (Test Build 4, approved in principle at the Checkpoint 12 independent review): a voice remembers it was ended on purpose - OFF, Nxx, a live key or HOLD TO PLAY let go, the table preview stopped - and from then on its table's rows still step (pitch, volume, filter, pan shape the release) but no row starts the note again: E9 / 9 / P / S retrigger and R roll do nothing; the flag clears when a new note starts a table. A note taken over by the track's next note is unaffected (a new note). Heritage renders (no tables) unchanged: heritage.baseline 152 / 152. EngineTest testTableAfterOff now asserts: OFF then E90 / ROLL / HOP silent (line 2 and lines 3-7 rms 0.0000); no OFF still retriggers (0.4575); two tracks, OFF on one, the other unchanged (0.4575 / 0.4575); a TABLE BANK table (&01) silent after OFF; with a volume envelope the released note's table still steps (row 2 sets 7 semitones); live key and preview let go silent. Offline (Player render) and live (jam / preview) paths both covered. Songs that relied on the restart sound different after OFF: help and README say so; owner confirmation at Test Build 4.
+- **Fix:** Test Build 4 (b3.1/checkpoint-7)
 
 ## NEW-035
 
@@ -1500,8 +1501,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-032
 
-**TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)** · priority L · CONFIRMED · gate G2 · **OPEN**
+**TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)** · priority L · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `Source/ui/TablePage.cpp:141 playingRow (from tick at 60 Hz, PluginEditor.cpp:1051, and paint) -> Source/engine/Player.h:174-178 tableRow / tableInstrument / previewTableRow`
 - **Evidence:** Checkpoint 11, by reading: the message thread reads voices[t].tblInstr and voices[t].tblRow (plain int members, Player.h:328) for every track and the preview voice, with no lock and no atomics, while the audio thread writes them inside processBlock under the processor's SpinLock (PluginProcessor.cpp:673; Player.cpp:1102-1247). Unsynchronised read and write of the same non-atomic object: a data race, undefined behaviour in the C++ memory model. Consequence as the code stands: display only. The values are compared, never used as an index (tableRow checks tblInstr >= 0; paint compares r == playing; tick compares and repaints), so a stale or mixed pair can at worst light the wrong row for a frame or none; no memory is read out of bounds. Not in Test Build 3's changes: present before the table-preview correction (TEST_BUILD_3 s3.2). Not covered by app.tablepreview's TSan run, which drives the processor without the editor.
-- **Plan:** Proposed, not applied (for review): the player publishes each voice's table row and instrument for display at the end of the block, as relaxed std::atomic<int> beside the existing tailStats (lock-free, static_assert already there), and TablePage reads only those; or the read moves into PR-AUD-001 stage 2's player-to-GUI snapshot. A TSan test (the editor's playingRow against a playing table, with a planted control) before the change. The same pattern may exist in other display reads (voiceNote / voiceActive): to be counted with PR-AUD-001 stage 1's tool, not assumed. No change to playback.
+- **Plan:** Corrected (Test Build 4, the minimal publication approved at the Checkpoint 12 independent review; no wider migration): at the end of each block the player stores each voice's table row and source in relaxed std::atomic<int> (uiTableRow / uiTableSource, the preview voice likewise), beside the tail stats; TablePage's playing-row light and its Space key read only those. app.tablepublish (ProcessorTest table-publish: the message thread reads 1,500 times while the audio thread renders a stepping table) passes in the plain build; under TSan (clang 18, -fsanitize=thread, Linux) 1,500 reads with no report, exit 0; planted control (PRV_PLANT_RACE=1, the voices read directly as before) - TSan reports the data race at Player.cpp startTable (write) against the read, exit 66: the check can fail. Display only; owner confirmation at Test Build 4.
+- **Fix:** Test Build 4 (b3.1/checkpoint-7)

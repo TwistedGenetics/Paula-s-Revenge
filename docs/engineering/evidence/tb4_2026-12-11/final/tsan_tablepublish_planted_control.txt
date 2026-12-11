@@ -1,0 +1,46 @@
+==================
+WARNING: ThreadSanitizer: data race (pid=4979)
+  Write of size 4 at 0x7fa90aa1f6a8 by thread T2:
+    #0 prv::Player::startTable(prv::Player::Voice&, int, int) /home/claude/btsan/../paula-s-revenge/Source/engine/Player.cpp:1111:16 (prv_processor_test+0xfab1e5) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #1 prv::Player::triggerNote(prv::Player::Voice&, prv::Cell const&, int, bool, int) /home/claude/btsan/../paula-s-revenge/Source/engine/Player.cpp:879:9 (prv_processor_test+0xfab1e5)
+    #2 prv::Player::processCell(int, prv::Cell const&) /home/claude/btsan/../paula-s-revenge/Source/engine/Player.cpp:1601:18 (prv_processor_test+0xfaa99c) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #3 prv::Player::processRow() /home/claude/btsan/../paula-s-revenge/Source/engine/Player.cpp:830:13 (prv_processor_test+0xfa842b) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #4 prv::Player::doTick() /home/claude/btsan/../paula-s-revenge/Source/engine/Player.cpp:731:9 (prv_processor_test+0xfa7666) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #5 prv::Player::renderChunk(float*, float*, int) /home/claude/btsan/../paula-s-revenge/Source/engine/Player.cpp:2441:17 (prv_processor_test+0xfb863f) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #6 prv::Player::render(float*, float*, int) /home/claude/btsan/../paula-s-revenge/Source/engine/Player.cpp:2226:9 (prv_processor_test+0xfb6fc6) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #7 PaulaProcessor::processChunk(juce::AudioBuffer<float>&, juce::MidiBuffer&)::$_0::operator()(int) const /home/claude/btsan/../paula-s-revenge/Source/PluginProcessor.cpp:696:20 (prv_processor_test+0x2963ac) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #8 PaulaProcessor::processChunk(juce::AudioBuffer<float>&, juce::MidiBuffer&) /home/claude/btsan/../paula-s-revenge/Source/PluginProcessor.cpp:763:5 (prv_processor_test+0x2963ac)
+    #9 PaulaProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) /home/claude/btsan/../paula-s-revenge/Source/PluginProcessor.cpp:600:53 (prv_processor_test+0x294ce4) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #10 tablePublishStress(int)::$_1::operator()() const /home/claude/btsan/../paula-s-revenge/Tests/ProcessorTest.cpp:1594:32 (prv_processor_test+0x25e21f) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #11 void std::__invoke_impl<void, tablePublishStress(int)::$_1>(std::__invoke_other, tablePublishStress(int)::$_1&&) /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/invoke.h:61:14 (prv_processor_test+0x25e21f)
+    #12 std::__invoke_result<tablePublishStress(int)::$_1>::type std::__invoke<tablePublishStress(int)::$_1>(tablePublishStress(int)::$_1&&) /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/invoke.h:96:14 (prv_processor_test+0x25e21f)
+    #13 void std::thread::_Invoker<std::tuple<tablePublishStress(int)::$_1>>::_M_invoke<0ul>(std::_Index_tuple<0ul>) /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/std_thread.h:292:13 (prv_processor_test+0x25e21f)
+    #14 std::thread::_Invoker<std::tuple<tablePublishStress(int)::$_1>>::operator()() /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/std_thread.h:299:11 (prv_processor_test+0x25e21f)
+    #15 std::thread::_State_impl<std::thread::_Invoker<std::tuple<tablePublishStress(int)::$_1>>>::_M_run() /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/std_thread.h:244:13 (prv_processor_test+0x25e21f)
+    #16 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous read of size 4 at 0x7fa90aa1f6a8 by main thread:
+    #0 prv::Player::tableRow(int) const /home/claude/btsan/../paula-s-revenge/Tests/../Source/engine/Player.h:185:94 (prv_processor_test+0x23fa89) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #1 tablePublishStress(int) /home/claude/btsan/../paula-s-revenge/Tests/ProcessorTest.cpp:1604:45 (prv_processor_test+0x23fa89)
+    #2 main /home/claude/btsan/../paula-s-revenge/Tests/ProcessorTest.cpp:1626:70 (prv_processor_test+0x23fa89)
+
+  Location is heap block of size 1397464 at 0x7fa90a91c000 allocated by main thread:
+    #0 operator new(unsigned long) <null> (prv_processor_test+0x237bab) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #1 std::__detail::_MakeUniq<PaulaProcessor>::__single_object std::make_unique<PaulaProcessor>() /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/unique_ptr.h:1070:30 (prv_processor_test+0x23f348) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #2 tablePublishStress(int) /home/claude/btsan/../paula-s-revenge/Tests/ProcessorTest.cpp:1574:17 (prv_processor_test+0x23f348)
+    #3 main /home/claude/btsan/../paula-s-revenge/Tests/ProcessorTest.cpp:1626:70 (prv_processor_test+0x23f348)
+
+  Thread T2 (tid=4982, running) created by main thread at:
+    #0 pthread_create <null> (prv_processor_test+0x1b862f) (BuildId: 849172eda329f59ee942a2b2908650a9278d748c)
+    #1 std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State>>, void (*)()) <null> (libstdc++.so.6+0xeceb0) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16 (libc.so.6+0x2a1c9) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)
+
+SUMMARY: ThreadSanitizer: data race /home/claude/btsan/../paula-s-revenge/Source/engine/Player.cpp:1111:16 in prv::Player::startTable(prv::Player::Voice&, int, int)
+==================
+table row publication (NEW-032): a sanitizer build (ASan or TSan), 300 reads
+  300 reads, 150 blocks rendered, 298 with a row, 41 changes
+  ok    every published value read was in range
+  ok    the published row moved while the song played (the light follows)
+  ok    every rendered sample is finite
+table row publication: PASS
+ThreadSanitizer: reported 1 warnings

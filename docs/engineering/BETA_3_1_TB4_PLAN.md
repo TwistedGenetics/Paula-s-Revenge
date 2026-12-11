@@ -127,15 +127,20 @@ song (no audio-thread allocation; names and categories never read by the audio t
   borders throughout POLAR - docs/design/polar-fx/button-glow/ (README = the addendum; references 01-04). Shared painters
   (`ModernTheme.cpp`); IA-014; tests ui2_test TB3. Linking it from issue #6 needs a GitHub write (refused here): for Jamie.
 - **Consolidated report: BETA_3_1_CHECKPOINT_12.md** (for ChatGPT's review; packaging scope s7; checklist draft s9).
-- **Next, in order:** CHECKPOINT_12 s6 (ctest after `63124f8`, ASan + UBSan ui2_test, gui_audit before images at `4be0b9d`,
-  NEW-032 with TSan if approved); the review; packaging approval; the one native build; the final checklist.
+- **Checkpoint 11-12 independent review (11 Dec 19:05; docs/tasks/BETA_3_1_CP12_INDEPENDENT_REVIEW.md):** provisional
+  acceptance; FU5 kept; issue #6 updated by ChatGPT; PF-013 not a blocker (`&xx` the bank's, REVERB THROW deferred).
+  NEW-034 corrected (`6d32ff2`: an ended note's table steps on but no row restarts it; instrument and bank tables, two
+  tracks, release, live and preview asserted; heritage 152 / 152). NEW-032 corrected (`6d32ff2`: published atomics;
+  `app.tablepublish`; TSan clean, planted control caught). Final validation of `6d32ff2`: ctest 21 / 21, ui2_test 1031 /
+  1031, ASan + UBSan 1031 / 1031 (planted SEGV caught), evidence tb4_2026-12-11/final/. Then the one authorised packaging
+  run: `integration/beta-3.1-test-4`, label `beta.3.1-test.4`; results in BETA_3_1_TEST_BUILD_4.md.
 
 ## 6. Findings from the Test Build 4 work (by reading; to register in the issue register with reproductions)
 
 From writing the TABLE help against the source (`docs/design/table-help/TABLE_HELP_DRAFT.txt`, its SOURCES CHECKED and
 UNCERTAIN sections):
 - **Note OFF does not end a table on a sample:** a later E9 / 9 / P / S row starts the cut sound again (Player.cpp
-  ~738, ~1153, ~1313–1326). Probably a defect; not changed (heritage and playback rules: reproduce, then the owner).
+  ~738, ~1153, ~1313–1326). Registered NEW-034; corrected after the Checkpoint 12 review's approval (s5).
 - **TABLE cell help shows the pattern meaning:** E9Y / ECY ignore Y in a table, 9, 1 and 2 act differently there, and
   `tableAllows()` accepts every E command though only E1 / 2 / 8 / 9 / A / B / C do anything (no "not used" warning).
 - **Negative NOTE entry:** typing -12 over a NOTE cell that has a value gives +12 (TablePage.cpp ~452–461).

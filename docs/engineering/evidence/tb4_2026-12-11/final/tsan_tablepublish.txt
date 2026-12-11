@@ -1,0 +1,6 @@
+table row publication (NEW-032): a sanitizer build (ASan or TSan), 1500 reads
+  1500 reads, 532 blocks rendered, 1495 with a row, 142 changes
+  ok    every published value read was in range
+  ok    the published row moved while the song played (the light follows)
+  ok    every rendered sample is finite
+table row publication: PASS
