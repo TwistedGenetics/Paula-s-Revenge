@@ -51,7 +51,10 @@ approved, PF-007 takes the next number.
 
 **3.2 The bank command.** Audit of the registry (`Song.h`, `Commands.cpp`): 0–F (ProTracker), G–Z (16–35), `#` 36 CHORD,
 `?` 37 CONDITION, `@` 38 PHRASE, `!` 39 DUB THROW, `$` 40 TABLE, `>` 41 HOP (tables only): all taken. `$xx` beyond 3F is
-not usable (instruments stop at 3F) and would change `$`. Proposed: **`&xx`, command 42** (`kNumCommands` 42 → 43):
+not usable (instruments stop at 3F) and would change `$`. **Correction (11 Dec, after the owner's approval):** this audit
+missed two unapproved proposals: PF-007 reserves code 42 and `~`, and PF-013's design (CHECKPOINT_11 s7, for review)
+proposes `&xy` REVERB THROW as code 43. The owner approved `&xx` for the bank; so the bank takes **code 44** (clear of
+both reservations; the code is internal), and PF-013 needs another symbol at its review (flagged to Jamie). Proposed: **`&xx`**:
 Shift+7 on both UK and US layouts with no dead key (`#` needs a Shift+3 special case on a UK Mac); not bound in the
 pattern editor or the window. `&01`–`&FF`: that bank slot's table for this note's voice only; `&00`: no effect.
 Rules proposed for review: `&` and `$` on the same note: `&` wins; a missing or empty slot: the note plays as it would
@@ -72,3 +75,17 @@ song (no audio-thread allocation; names and categories never read by the audio t
   with no point, Left / Right, Tab, Insert stop there; a click in the AUTOMATION strip gives the page the keyboard).
   `e1d1b98`; `ui2_test` K section (three skins): 843 / 843 on Linux, 15 of the new checks fail without the correction
   (evidence/tb4_2026-12-11/). The application-wide audit matrix follows.
+
+## 6. Findings from the Test Build 4 work (by reading; to register in the issue register with reproductions)
+
+From writing the TABLE help against the source (`docs/design/table-help/TABLE_HELP_DRAFT.txt`, its SOURCES CHECKED and
+UNCERTAIN sections):
+- **Note OFF does not end a table on a sample:** a later E9 / 9 / P / S row starts the cut sound again (Player.cpp
+  ~738, ~1153, ~1313–1326). Probably a defect; not changed (heritage and playback rules: reproduce, then the owner).
+- **TABLE cell help shows the pattern meaning:** E9Y / ECY ignore Y in a table, 9, 1 and 2 act differently there, and
+  `tableAllows()` accepts every E command though only E1 / 2 / 8 / 9 / A / B / C do anything (no "not used" warning).
+- **Negative NOTE entry:** typing -12 over a NOTE cell that has a value gives +12 (TablePage.cpp ~452–461).
+- **HELP's text pipeline** (`HelpPage.cpp` `helpText()`) turns `$` into S, `@` into AT: the TABLE help must not go
+  through it (WP9 design note).
+- **SPEED** is 0–16 on the page, 0–64 in the engine and the file (documented as the page shows it).
+- Presets with a separate HOP row hold the last step one row longer (EngineTest.cpp asserts it): documented, not changed.
