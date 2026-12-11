@@ -82,3 +82,8 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Reconcile DSP-Lab's findings with the current source: no blind patches, no repeated research.
 - Never move saved slice points; manual slicing and CHOPPAGE stay as they are.
 - No unused experimental or diagnostic controls in the app, and never activate experimental DSP just to make diagnostics visible.
+- Allocation and free counts never stand in for lock-duration measurements or object-lifetime validation: measure the hold,
+  and run ASan / TSan with a planted control that shows the check can fail.
+- When reading a native build, confirm `ui2_test` printed its `N / N PASSED` summary on each platform: a missing summary is a
+  finding, not a pass (the step's `|| true` keeps the job green).
+- An optional correction without enough evidence is left out of an owner-testing build rather than delaying it.
