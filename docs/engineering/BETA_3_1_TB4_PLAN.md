@@ -118,9 +118,13 @@ song (no audio-thread allocation; names and categories never read by the audio t
   commands only) - both on the TB4 checklist.
 - Parallel work: the owner allows up to two subagents for TB4, but starting one was refused by this environment's
   permission check (11 Dec); the work packages ran in the primary session, in order. Not routed around.
-- **Next, in order:** WP3 / WP5 / WP4 EQ and FX pages (approved images
-  docs/design/polar-fx/approved/); WP7; WP8 (before / after screenshots for every GUI change, sanitizers, one consolidated
-  checkpoint report, the TB4 checklist, then the one native build).
+- **WP3 / WP5 / WP4 EQ and FX, done (Linux)** (`63124f8`; ui2_test TB2, total 1011 / 1011): POLAR keys LOAD | EDIT | PARAMS
+  | EQ | FX | LOOP | MORE; EQ page full width; FX page (three slots, editor, MACROs, SIGNAL PATH); rotary built-in controls
+  (`PixSlider::rotary`); plug-in editor in the page with DETACH / ATTACH (`PluginHost::embedEditor`). IA-012, IA-013.
+- **NEW-033** corrected (negative NOTE entry); NEW-034 / NEW-035 registered. Registers regenerated.
+- **Consolidated report: BETA_3_1_CHECKPOINT_12.md** (for ChatGPT's review; packaging scope s7; checklist draft s9).
+- **Next, in order:** CHECKPOINT_12 s6 (ctest after `63124f8`, ASan + UBSan ui2_test, gui_audit before images at `4be0b9d`,
+  NEW-032 with TSan if approved); the review; packaging approval; the one native build; the final checklist.
 
 ## 6. Findings from the Test Build 4 work (by reading; to register in the issue register with reproductions)
 

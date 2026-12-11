@@ -1478,7 +1478,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 **TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12)** · priority L · CONFIRMED · gate G1 · **CORRECTED**
 
 - **Location (verified):** `Source/ui/TablePage.cpp typeKey, NOTE column`
-- **Evidence:** Reproduced: NOTE +05, type - 1 2: '-' flipped the value to -05 but did not keep the sign for the digits, '1' wrote +01, '2' made +12. ui2_test TB (NEW-033 check) failed before the change.
+- **Evidence:** Reproduced: NOTE +05, type - 1 2: '-' flipped the value to -05 but did not keep the sign for the digits, '1' wrote +01, '2' made +12. Traced in the code (typeKey's '-' branch did not set negPending); the ui2_test check was added with the correction and was not run against the old code.
 - **Plan:** Correction (Test Build 4): '-' over a value flips it and keeps the sign for the number typed next. ui2_test TB check: -12 over +05 is -12; -7 into an empty cell is -7.
 - **Fix:** Test Build 4 (b3.1/checkpoint-7)
 

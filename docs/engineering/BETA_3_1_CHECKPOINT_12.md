@@ -68,7 +68,8 @@ the editor before it is deleted (`onEmbedGone`) and when it hides.
 
 ## 2. Corrections and findings
 
-- NEW-033 (corrected): a negative NOTE typed over a value lost its minus (-12 over +05 gave +12).
+- NEW-033 (corrected): a negative NOTE typed over a value lost its minus (-12 over +05 gave +12) - traced in the code; its
+  ui2_test check (3 sizes) passes with the correction and was not run against the old code.
 - NEW-034 (open, reproduce first): note OFF does not end a table on a sample (a later retrigger row starts the sound again).
   No playback change without the owner (heritage and playback rules).
 - NEW-035 (open): the TABLE cell help shows the pattern meaning of E9Y / ECY / 9 / 1 / 2; `tableAllows` accepts all E
@@ -78,12 +79,11 @@ the editor before it is deleted (`onEmbedGone`) and when it hides.
 
 ## 3. Regression (Linux, this cloud VM, PRV_DEV_FAST)
 
-- ctest (deterministic set, `-E "profile\.|study\.|lab\.calibrate"`): **20 / 20** after WP1 (`13ee3fc`); evidence
-  tb4_2026-12-11/wp6_wp9/ctest_linux.txt. Includes `heritage.baseline` (the 152 reference renders, unchanged), `files.robustness`
-  (COMPAT-001..004), `engine.all` (table bank, bypass), `app.*` (NEW-030 lifetime, table preview). The run after WP3 / WP4 / WP5
-  is in s6.
-- ui2_test: **1011 / 1011 PASSED** after WP3 / WP4 / WP5 (TB 81 lines, TB1 23 checks, TB2 29 checks); evidence
-  tb4_2026-12-11/wp6_wp9/ and wp3_wp5_wp4/. The E section (paint / tick timing) passed on this VM; native timing at the build.
+- ctest (deterministic set, `-E "profile\.|study\.|lab\.calibrate"`): **20 / 20** after WP1 (`13ee3fc`) and again **20 / 20**
+  after WP3 / WP4 / WP5 (`63124f8` + NEW-033); evidence tb4_2026-12-11/wp6_wp9/ctest_linux.txt, wp3_wp5_wp4/ctest_linux.txt. Includes `heritage.baseline` (the 152 reference renders, unchanged), `files.robustness`
+  (COMPAT-001..004), `engine.all` (table bank, bypass), `app.*` (NEW-030 lifetime, table preview).
+- ui2_test: **1014 / 1014 PASSED** with NEW-033 (1011 / 1011 after WP3 / WP4 / WP5 (TB 81 lines, TB1 23 checks, TB2 29 checks); evidence
+  tb4_2026-12-11/wp6_wp9/ and wp3_wp5_wp4/). The E section (paint / tick timing) passed on this VM; native timing at the build.
 - No `Source/engine` DSP change: the player reads a different table source and skips bypassed lanes; no heritage path,
   default or experimental switch changed. DSP-Lab: nothing new submitted (no DSP change to measure).
 
@@ -115,11 +115,10 @@ the editor before it is deleted (`onEmbedGone`) and when it hides.
 
 ## 6. Outstanding before packaging (WP8)
 
-1. The main-tree ctest after `63124f8` and this checkpoint's code commit (s3); the ui2_test run with the NEW-033 check.
-2. TSan / ASan: the embed / detach lifetime cannot run without a real plug-in on Linux; ASan + UBSan of ui2_test for the new
+1. TSan / ASan: the embed / detach lifetime cannot run without a real plug-in on Linux; ASan + UBSan of ui2_test for the new
    pages (as CHECKPOINT_11 did) - outstanding.
-3. gui_audit before images of the TABLE page and the instrument row at `4be0b9d`.
-4. Native-only checks (the build): AU / VST3 editor embedding, DETACH / ATTACH, resizing, DPI and focus; Cmd+Alt+A and the
+2. gui_audit before images of the TABLE page and the instrument row at `4be0b9d`.
+3. Native-only checks (the build): AU / VST3 editor embedding, DETACH / ATTACH, resizing, DPI and focus; Cmd+Alt+A and the
    right-click in plug-in windows; recorded automation from real AU / VST3; Windows ui2_test summary (NEW-031).
 
 ## 7. Proposed Test Build 4 packaging scope (for approval after this review)
