@@ -3182,6 +3182,221 @@
           "note": "Specification now; manual rewrite and integrated HELP after POLAR is substantially final (roadmap Beta 6)."
         }
       ]
+    },
+    {
+      "id": "PF-025",
+      "date_reported": "2026-12-11",
+      "owner_description": "GitHub issue #3, 'Feature Update 1 - Hosted plug-in automation context menu and status indicators' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md).",
+      "technical_description": "Right-click on an automatable control of a hosted AU / VST3 (and built-in where applicable): EDIT AUTOMATION (AUTOMATION opened on that instance and parameter), BYPASS / ENABLE AUTOMATION (points kept, not applied), CLEAR AUTOMATION (that lane only, one undo step). Stars only in the AUTOMATION parameter list: POLAR accent active, grey bypassed, none without data; AUTOMATED ONLY includes bypassed. Host-owned fallback where a native editor takes the right-click. Engineering reading (11 Dec): AutoLane (Song.h) has no bypass field, so saving a bypassed lane needs a song-format increment (owner approval; TB4 plan s3).",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-test.3",
+      "os": "macOS (owner); Windows to follow",
+      "component": "AutomationPanel, Song.h AutoLane, SongFile.cpp, MixerPage (plug-in controls), PluginHost",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 Test Build 4",
+      "status": "Approved for implementation",
+      "corrective_commit": "none yet",
+      "regression_test": "none yet",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (Test Build 4)",
+      "notes": "Test Build 4 WP1. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
+      "history": [
+        {
+          "date": "2026-12-11",
+          "status": "Reported",
+          "note": "GitHub issue #3 (owner, 11 Dec 2026)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Approved for implementation",
+          "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP1): in the consolidated Test Build 4, subject to validation; no separate build."
+        }
+      ]
+    },
+    {
+      "id": "PF-026",
+      "date_reported": "2026-12-11",
+      "owner_description": "GitHub issue #4, 'Feature Update 2 - Recorded plug-in automation visible and editable in AUTOMATION' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md).",
+      "technical_description": "Recorded AU / VST3 gestures shown and editable in AUTOMATION beside drawn envelopes, with the right block / track / instrument / instance / parameter; no double application of a command and an envelope; existing tracker-command playback kept. Issue's source reading: REC AUTO + EDIT learned gestures write V / J or L / Q / H / W tracker commands, not envelopes; the route of the owner's FEEDBACK dial to be reproduced before any change; no silent conversion of commands and no format change without approval.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-test.3",
+      "os": "macOS (owner); Windows to follow",
+      "component": "AutomationPanel, Player (V / J / L / Q / H / W), learn / REC AUTO, PluginHost",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 Test Build 4",
+      "status": "Approved for implementation",
+      "corrective_commit": "none yet",
+      "regression_test": "none yet",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (Test Build 4)",
+      "notes": "Test Build 4 WP1. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
+      "history": [
+        {
+          "date": "2026-12-11",
+          "status": "Reported",
+          "note": "GitHub issue #4 (owner, 11 Dec 2026)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Approved for implementation",
+          "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP1): in the consolidated Test Build 4, subject to validation; no separate build."
+        }
+      ]
+    },
+    {
+      "id": "PB-010",
+      "date_reported": "2026-12-11",
+      "owner_description": "GitHub issue #5, 'Bug - Automation list arrow keys leak to sequencer; application-wide keyboard focus audit' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md).",
+      "technical_description": "AUTOMATION list (the strip under the pattern): Up / Down moved the SEQUENCE list. Confirmed by reading (b3.1/checkpoint-7): AutomationPanel::keyPressed had no arrow branch and returned false; a click in the strip did not change the window's focus section (PaulaEditor::FocusClicks maps only SEQUENCE, ARRANGER, BLOCK, INSTRUMENTS, the pattern and the page), so with the SEQUENCE list focused before, the window gave the key to it (PaulaEditor::keyPressed: 'the key landed on the window: it is the section's'). Related, same route: Delete with no point picked would take a SEQUENCE position out (undoable), and with the page focused it would reach the pattern. Application-wide audit to follow (audit matrix in the Test Build 4 report).",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-test.3",
+      "os": "macOS (owner); Windows to follow",
+      "component": "AutomationPanel::keyPressed, PaulaEditor::FocusClicks",
+      "reproduction": "Click the SEQUENCE list, then a row of the AUTOMATION list; press Up / Down.",
+      "expected": "Up / Down move the AUTOMATION list's selection; nothing else moves.",
+      "actual": "The SEQUENCE list's position moved.",
+      "severity": "Major",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 Test Build 4",
+      "status": "Automated validation complete",
+      "corrective_commit": "b3.1/checkpoint-7 e1d1b98",
+      "regression_test": "ui2_test K. KEYBOARD FOCUS (skins 0, 21, 22): the SEQUENCE-then-AUTOMATION click route, Down / Up / Home / End / Page Up, Delete / Left / Right / Tab stopping in the strip, the empty AUTOMATED ONLY list, the pattern getting its keys back; keys sent the way the peer sends them (the component, then its parents). 15 of the 21 checks fail without the correction (evidence/tb4_2026-12-11/pb010_before.txt, pb010_after.txt)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (Test Build 4)",
+      "notes": "Test Build 4 WP2. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
+      "history": [
+        {
+          "date": "2026-12-11",
+          "status": "Reported",
+          "note": "GitHub issue #5 (owner, 11 Dec 2026)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Approved for implementation",
+          "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP2): in the consolidated Test Build 4, subject to validation; no separate build."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Automated validation complete",
+          "note": "b3.1/checkpoint-7 e1d1b98; ui2_test 843 / 843 on Linux (15 fail before the correction). Native route on macOS / Windows in Test Build 4; not resolved until the owner confirms it. The application-wide audit matrix (issue #5) is still to come."
+        }
+      ]
+    },
+    {
+      "id": "PG-022",
+      "date_reported": "2026-12-11",
+      "owner_description": "GitHub issue #6, 'Feature Update 3 - Embedded native plug-in editor with detachable floating window (with the owner-approved EQ / FX redesign and rotary built-in FX)' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md).",
+      "technical_description": "Under INSTRUMENTS: LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE (EQ/FX split). EQ page: EQ and spectrum full width, no FX / routing sidebar. FX page: three slots across the top, the selected slot's native AU / VST3 editor embedded (opens on selection, native aspect kept, letterbox / scroll / detach fallback), DETACH / ATTACH (same instance; editor only recreated, never the processor), four macros with TARGETS, collapsible SIGNAL PATH strip (informational). Built-in POLAR effect editors: sliders become shared rotary controls (charcoal knob, magenta arc, values and units, blue on / off, dropdowns for discrete values), every parameter, range, default and mapping kept. Visual authority: docs/design/polar-fx/ (approved images). Supersedes PG-021's combined layout for Test Build 4.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.3",
+      "os": "macOS (owner); Windows to follow",
+      "component": "EditorPolarR2.cpp, MixerPage, Panels (instrument row), PluginHost editor ownership, shared rotary component",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 Test Build 4",
+      "status": "Approved for implementation",
+      "corrective_commit": "none yet",
+      "regression_test": "none yet",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (Test Build 4)",
+      "notes": "Test Build 4 WP3 / WP4 / WP5. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
+      "history": [
+        {
+          "date": "2026-12-11",
+          "status": "Reported",
+          "note": "GitHub issue #6 (owner, 11 Dec 2026)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Approved for implementation",
+          "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP3 / WP4 / WP5): in the consolidated Test Build 4, subject to validation; no separate build."
+        }
+      ]
+    },
+    {
+      "id": "PF-027",
+      "date_reported": "2026-12-11",
+      "owner_description": "GitHub issue #7, 'Feature Update 4 - Global indexed TABLE BANK and per-note table selection' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md).",
+      "technical_description": "Song-global TABLE BANK, slots 01-FF, named and categorised, searchable; the existing 16-row editor, presets and engine reused; add / edit / clone / rename / delete, import / export of a table or a bank, copy between instrument and bank, undo / redo; stable indexes. A distinct new FX command selects a bank table for one note (the voice only; TABLE ON untouched; later notes unaffected); $xx and $00 unchanged. Engineering audit (11 Dec, TB4 plan s3): every 0-F, G-Z and #?@!$> code is taken; proposed &xx (command 42; kNumCommands 42 -> 43); saving the bank needs a song-format increment (owner approval before activation).",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-test.3",
+      "os": "macOS (owner); Windows to follow",
+      "component": "Song.h (bank, command 42), Player (table selection), SongFile.cpp, SongOps.cpp, TablePage, CommandPicker, Commands.cpp",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 Test Build 4",
+      "status": "Approved for implementation",
+      "corrective_commit": "none yet",
+      "regression_test": "none yet",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (Test Build 4)",
+      "notes": "Test Build 4 WP6. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
+      "history": [
+        {
+          "date": "2026-12-11",
+          "status": "Reported",
+          "note": "GitHub issue #7 (owner, 11 Dec 2026)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Approved for implementation",
+          "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP6): in the consolidated Test Build 4, subject to validation; no separate build."
+        }
+      ]
+    },
+    {
+      "id": "PG-023",
+      "date_reported": "2026-12-11",
+      "owner_description": "GitHub issue #7, 'Owner navigation and contextual help requirement (issue #7 addition, 11 Dec 2026)' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md).",
+      "technical_description": "A permanent TABLE key on the main bottom navigation bar (not the instrument row): opens the TABLE page, lit while it is open; Cmd+9 and the instrument right-click access kept. The TABLE page has two views, INSTRUMENT TABLE (today's editor, every control kept) and TABLE BANK (PF-027). A ? key at the page's top right opens offline, scrollable help (seven sections, TB4 brief s3 4B), CLOSE and Esc return focus to where it was; command text derived from the command registry; the bank command documented only as implemented.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.3",
+      "os": "macOS (owner); Windows to follow",
+      "component": "EditorPolarR2.cpp (bottom row), TablePage, HelpPage / help content, Commands.cpp",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "none",
+      "target_release": "Beta 3.1 Test Build 4",
+      "status": "Approved for implementation",
+      "corrective_commit": "none yet",
+      "regression_test": "none yet",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (Test Build 4)",
+      "notes": "Test Build 4 WP9. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
+      "history": [
+        {
+          "date": "2026-12-11",
+          "status": "Reported",
+          "note": "GitHub issue #7 (owner, 11 Dec 2026)."
+        },
+        {
+          "date": "2026-12-11",
+          "status": "Approved for implementation",
+          "note": "Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP9): in the consolidated Test Build 4, subject to validation; no separate build."
+        }
+      ]
     }
   ]
 }
