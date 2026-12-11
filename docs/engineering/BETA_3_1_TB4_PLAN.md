@@ -71,6 +71,11 @@ song (no audio-thread allocation; names and categories never read by the audio t
 
 ## 5. Progress
 
+- **Owner, 11 Dec 14:07: continuous development** (docs/tasks/BETA_3_1_TB4_OWNER_INSTRUCTION_CONTINUOUS.md): carry on
+  through every work package without stopping or asking; owner interrupted only for a genuine blocking decision
+  (compatibility, security, data loss, significant architecture, spending beyond budget); next delivery: the integrated
+  Test Build 4 candidate. Progress is recorded here.
+
 - PB-010 (WP2): corrected (`AutomationPanel::keyPressed`: Up / Down / Page Up / Page Down / Home / End move the list; Delete
   with no point, Left / Right, Tab, Insert stop there; a click in the AUTOMATION strip gives the page the keyboard).
   `e1d1b98`; `ui2_test` K section (three skins): 843 / 843 on Linux, 15 of the new checks fail without the correction
