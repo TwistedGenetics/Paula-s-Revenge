@@ -580,6 +580,38 @@ bool AutomationPanel::keyPressed (const juce::KeyPress& k)
     }
     if (k.isKeyCode (juce::KeyPress::backspaceKey)) { if (query.isNotEmpty()) setQuery (query.dropLastCharacters (1)); return true; }
     if (k.isKeyCode (juce::KeyPress::escapeKey)) { if (query.isNotEmpty()) setQuery ({}); else if (auto* p = getParentComponent()) p->grabKeyboardFocus(); return true; }
+    // (PB-010, Test Build 4) the list's own keys: Up / Down a row, Page Up / Down a page, Home / End; the graph follows the
+    // selection and the list scrolls to it. They used to go on to the window, which gave them to the SEQUENCE list (or the
+    // pattern). The other editing and navigation keys stop here too (Delete with no point picked, Left / Right, Tab, Insert),
+    // so nothing outside AUTOMATION moves or changes; Return and the Cmd / Ctrl / Alt shortcuts still reach the window (Space
+    // types into the search, as before)
+    const auto m = k.getModifiers();
+    if (! m.isCommandDown() && ! m.isCtrlDown() && ! m.isAltDown())
+    {
+        const int code = k.getKeyCode(), n = (int) list.size();
+        const int page = juce::jmax (1, targetList.shownRows() - 1);
+        int to = -2;
+        if (code == juce::KeyPress::upKey)           to = selRow < 0 ? n - 1 : selRow - 1;
+        else if (code == juce::KeyPress::downKey)    to = selRow < 0 ? 0 : selRow + 1;
+        else if (code == juce::KeyPress::pageUpKey)  to = selRow - page;
+        else if (code == juce::KeyPress::pageDownKey) to = selRow < 0 ? page - 1 : selRow + page;
+        else if (code == juce::KeyPress::homeKey)    to = 0;
+        else if (code == juce::KeyPress::endKey)     to = n - 1;
+        if (to != -2)
+        {
+            if (n > 0)
+            {
+                to = juce::jlimit (0, n - 1, to);
+                if (to != selRow) selectTarget (to);
+                targetList.ensureVisible (to);
+                repaint();
+            }
+            return true;
+        }
+        if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey
+            || code == juce::KeyPress::tabKey || code == juce::KeyPress::insertKey)
+            return true;
+    }
     const auto c = k.getTextCharacter();
     if (c >= ' ' && c < 127 && ! k.getModifiers().isCommandDown()) { setQuery (query + juce::String::charToString (c)); return true; }
     return false;

@@ -9,10 +9,13 @@
 #include "Widgets.h"
 #include "Panels.h"
 
+struct Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
+
 namespace prv::ui
 {
 class AutomationPanel : public juce::Component
 {
+    friend struct ::Ui2Test;
 public:
     explicit AutomationPanel (PaulaProcessor&);
 

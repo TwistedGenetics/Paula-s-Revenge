@@ -2115,6 +2115,67 @@ struct Ui2Test
         check (std::abs (rows - 1.0f) < 0.01f, "SEQUENCE: a notch moves one row (" + juce::String (rows, 2) + ")");
     }
 
+    // ---------------------------------------------------------------- K: keyboard focus (PB-010, Test Build 4, issue #5)
+    // A key goes the way the window's peer sends it (JUCE ComponentPeer::handleKeyPress): to the component that has the
+    // keyboard, then up through its parents until one uses it. Headless nothing has the keyboard, so the route starts at the
+    // component the click gives it to. (The native route is checked on the owner's Mac in Test Build 4.)
+    static bool route (juce::Component& from, const juce::KeyPress& k)
+    {
+        for (auto* c = &from; c != nullptr; c = c->getParentComponent())
+            if (c->keyPressed (k)) return true;
+        return false;
+    }
+    static void focusAudit()
+    {
+        line ("K. KEYBOARD FOCUS (PB-010, issue #5): the AUTOMATION list's own arrows; nothing leaks to the SEQUENCE list or the pattern");
+        using K = juce::KeyPress;
+        using F = PaulaProcessor::FocusSection;
+        for (int skin : { 0, 21, 22 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& au = ed.automation; auto& tl = au.targetList;
+            const juce::String sk = " (skin " + juce::String (skin) + ")";
+            st.showAutomation = true; st.seqPos = 2; st.block = song.sequence[2]; st.line = 0; st.track = 0; st.column = 0; st.editMode = true;
+            ed.refreshAll(); ed.resized(); pump (10);
+            const int n = (int) au.targets().size();
+            check (au.isVisible() && n >= 4, "AUTOMATION under the pattern, its list " + juce::String (n) + " rows" + sk);
+            // the owner's route: the SEQUENCE list clicked first (it has the keyboard), then a row of the AUTOMATION list
+            ed.focusClicks.mouseDown (mouseAt (ed.sequence, { 10.0f, 10.0f }));
+            const bool seqHad = st.focus == F::Sequence;
+            ed.focusClicks.mouseDown (mouseAt (tl, { 10.0f, 10.0f }));
+            tl.onClick (1, mouseAt (tl, { 10.0f, 10.0f })); pump (2);
+            check (seqHad && st.focus == F::Page && au.selectedTarget() == 1, "SEQUENCE clicked, then the AUTOMATION list's row 2: the SEQUENCE list no longer has the keyboard; row 2 selected" + sk);
+            const int seqBefore = st.seqPos, lenBefore = (int) song.sequence.size(), lineBefore = st.line, trackBefore = st.track, colBefore = st.column;
+            const auto noteHere = [&] { return (int) song.blocks[(size_t) st.block].at (0, 0).note; };
+            const int noteBefore = noteHere();
+            const auto unchanged = [&] { return st.seqPos == seqBefore && (int) song.sequence.size() == lenBefore && st.line == lineBefore && st.track == trackBefore && st.column == colBefore && noteHere() == noteBefore; };
+            const bool used = route (au, K (K::downKey)); const int d1 = au.selectedTarget();
+            route (au, K (K::downKey)); const int d2 = au.selectedTarget();
+            route (au, K (K::upKey));
+            check (used && d1 == 2 && d2 == 3 && au.selectedTarget() == 2 && unchanged(),
+                   "Down, Down, Up: rows 3, 4, 3 of the list; the SEQUENCE position, the song and the pattern's cursor unchanged" + sk);
+            route (au, K (K::homeKey)); const int home = au.selectedTarget();
+            route (au, K (K::upKey));   const int top = au.selectedTarget();
+            route (au, K (K::endKey));  const int end = au.selectedTarget();
+            route (au, K (K::downKey)); const int bottom = au.selectedTarget();
+            route (au, K (K::pageUpKey)); const int pageUp = au.selectedTarget();
+            check (home == 0 && top == 0 && end == n - 1 && bottom == n - 1 && pageUp >= 0 && pageUp < n - 1 && unchanged(),
+                   "Home, Up at the top, End, Down at the bottom, Page Up: the list stops at its ends and pages; nothing else moves" + sk);
+            bool allUsed = true;
+            for (int code : { K::deleteKey, K::leftKey, K::rightKey, K::tabKey }) allUsed = route (au, K (code)) && allUsed;
+            check (allUsed && unchanged(), "Delete (no point picked), Left, Right, Tab in AUTOMATION: no SEQUENCE position taken out, the note under the pattern's cursor kept, nothing moved" + sk);
+            au.setAutomatedOnly (true); pump (2);
+            const bool empty = au.targets().empty();
+            const bool emptyUsed = route (au, K (K::downKey)) && route (au, K (K::upKey));
+            check (empty && emptyUsed && unchanged(), "AUTOMATED ONLY with nothing automated: an empty list; Down / Up stay in it and move nothing else" + sk);
+            au.setAutomatedOnly (false); pump (2);
+            // explicit navigation gives the pattern its keys back
+            ed.focusClicks.mouseDown (mouseAt (ed.pattern, { 300.0f, 300.0f }));
+            route (ed.pattern, K (K::downKey));
+            check (st.focus == F::Page && st.line == lineBefore + 1, "a click in the pattern: Down moves the pattern's cursor again" + sk);
+            st.editMode = false; st.showAutomation = false; ed.refreshAll(); ed.resized();
+        }
+    }
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -2263,6 +2324,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("instrumentsAndPurge"); Ui2Test::instrumentsAndPurge();
     prv_test::runGuardSection ("editorTips"); Ui2Test::editorTips();
     prv_test::runGuardSection ("polarRevision2"); Ui2Test::polarRevision2();
+    prv_test::runGuardSection ("focusAudit"); Ui2Test::focusAudit();
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

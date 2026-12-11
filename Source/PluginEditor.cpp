@@ -737,6 +737,9 @@ void PaulaEditor::FocusClicks::mouseDown (const juce::MouseEvent& e)
     else if (in (ed->lane))       ed->setFocusSection (F::Arranger);
     else if (in (ed->blockPanel)) ed->setFocusSection (F::Block);
     else if (in (ed->instruments) || in (ed->pattern)) ed->setFocusSection (F::Page);
+    // (PB-010, Test Build 4) the AUTOMATION strip under the pattern: the keyboard is the page's (it was left with the SEQUENCE
+    // list, BLOCK or ARRANGER if one had it, and the keys the strip didn't use went there)
+    else if (in (ed->automation)) ed->setFocusSection (F::Page);
     else if (auto* page = ed->pageComponent(); page != nullptr && in (*page)) ed->setFocusSection (F::Page);
 }
 
