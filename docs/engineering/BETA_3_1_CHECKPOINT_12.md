@@ -115,8 +115,10 @@ the editor before it is deleted (`onEmbedGone`) and when it hides.
 
 ## 6. Outstanding before packaging (WP8)
 
-1. TSan / ASan: the embed / detach lifetime cannot run without a real plug-in on Linux; ASan + UBSan of ui2_test for the new
-   pages (as CHECKPOINT_11 did) - outstanding.
+1. **ASan + UBSan: done.** ui2_test built with clang 18 (`-fsanitize=address,undefined`, `-O1 -g`, errors stop the run) under
+   Xvfb: **1014 / 1014 PASSED, no sanitizer report**; planted control (`UI2_PLANT_END=access`): ASan reports the SEGV at the
+   planted line, exit 1 (evidence wp3_wp5_wp4/ui2_test_asan_ubsan_summary.txt, asan_planted_control.txt). The plug-in
+   editor's embed / detach lifetime cannot run without a real AU / VST3 on Linux: native check at the build.
 2. gui_audit before images of the TABLE page and the instrument row at `4be0b9d`.
 3. Native-only checks (the build): AU / VST3 editor embedding, DETACH / ATTACH, resizing, DPI and focus; Cmd+Alt+A and the
    right-click in plug-in windows; recorded automation from real AU / VST3; Windows ui2_test summary (NEW-031).

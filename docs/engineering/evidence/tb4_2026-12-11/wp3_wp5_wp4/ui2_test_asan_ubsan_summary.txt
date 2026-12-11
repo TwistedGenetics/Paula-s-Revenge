@@ -1,0 +1,2 @@
+1014 / 1014 PASSED
+stderr bytes: 0 (no sanitizer report)
