@@ -934,7 +934,7 @@ void PaulaProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     if (auto* mb = st["song"].getBinaryData())
     {
-        prv::Song s;
+        auto sHeld = std::make_unique<prv::Song>(); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
         juce::String err;
         if (prv::readSong (mb->getData(), mb->getSize(), s, err))
             replaceSong (std::move (s));

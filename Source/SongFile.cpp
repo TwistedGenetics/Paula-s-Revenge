@@ -667,7 +667,7 @@ void setInstrumentFolder (const juce::File& f) { instrumentFolderOverride() = f;
 
 juce::MemoryBlock writeInstrument (const Song& song, int index)
 {
-    Song t;
+    auto tHeld = std::make_unique<Song>(); auto& t = *tHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     index = juce::jlimit (0, kMaxInstruments - 1, index);
     t.name = "INSTRUMENT";
     t.instruments[0] = song.instruments[(size_t) index];
@@ -682,7 +682,7 @@ juce::MemoryBlock writeInstrument (const Song& song, int index)
 
 bool readInstrument (const void* data, size_t size, InstrumentFile& out, juce::String& error)
 {
-    Song t;
+    auto tHeld = std::make_unique<Song>(); auto& t = *tHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     if (! readSong (data, size, t, error)) return false;
     const auto& in = t.instruments[0];
     if (! in.hasData() && ! in.isPlugin() && in.name.empty()) { error = "THERE'S NO INSTRUMENT IN IT"; return false; }
@@ -820,7 +820,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     const int version = in.readIntBigEndian();
     if (version > kVersion) { error = "This song was saved by a newer version."; return false; }
 
-    Song s;
+    auto sHeld = std::make_unique<Song>(); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     s.name = readStr (in);
     in.readByte();               // (the number of tracks: 8 before v33; v33's section at the end says how many)
     s.numTracks = kLegacyTracks;
@@ -1519,7 +1519,7 @@ bool loadSongFile (const juce::File& file, Song& out, juce::String& error, juce:
     const bool gzipHeader = mb.getSize() > 2 && b[0] == 0x1F && b[1] == 0x8B;
     if (zlibHeader || gzipHeader || file.hasFileExtension ("prv"))
     {
-        Song s;
+        auto sHeld = std::make_unique<Song>(); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
         juce::String err;
         if (readSong (mb.getData(), mb.getSize(), s, err))
         {

@@ -1562,6 +1562,65 @@ static int tablePreviewStress (int rounds)
     return bad == 0 ? 0 : 1;
 }
 
+// `prv_processor_test stack-512` (Test Build 4 native finding: macOS's app.processor stopped with a bus error in
+// COEXIST-RECOVERY - the autosave thread's read-back put two Songs (~265 KB each with the TABLE BANK) on a 512 KB stack).
+// The file work the app does off the message thread, run on a thread with macOS's default 512 KB stack: autosave with its
+// read-back check (a full bank, tables, a bypassed lane), loading the file back, reading it, writing an instrument. Pass:
+// it all completes and the song reads back. Control: PRV_PLANT_STACK=1 puts two Songs on that thread's stack first (as the
+// read-back did before the correction) - the run must not complete (a stack overflow stops the process).
+// (the control's frame, kept out of the test's own: the old read-back held a Song here, then readSong held another)
+[[gnu::noinline]] static void plantedSongsOnStack()
+{
+    prv::Song held; held.name = "PLANTED"; juce::String e;
+    const auto mb = prv::writeSong (held);
+    prv::Song again;
+    prv::readSong (mb.getData(), mb.getSize(), again, e);
+    std::printf ("  planted: %s read back\n", again.name.c_str());
+}
+static int stack512()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::printf ("song file work on a 512 KB thread (TB4 macOS bus error): sizeof (Song) %zu bytes\n", sizeof (prv::Song));
+    auto songHeld = std::make_unique<prv::Song>(); auto& song = *songHeld;
+    song.name = "STACK TEST";
+    for (int b = 0; b < prv::kBankSlots; ++b)
+    {
+        auto& bt = song.tableBank[(size_t) b]; bt.name = "BANK " + std::to_string (b); bt.category = "TEST"; bt.table.speed = 2;
+        bt.table.rows[0].note = 3; bt.table.rows[1].cmd = prv::kCmdHop; bt.table.rows[1].param = 0x00;
+    }
+    song.blocks[0].at (0, 0) = prv::Cell { 37, 1, prv::kCmdBank, 0x05 };
+    song.instruments[0].name = "STACK"; song.instruments[0].data.assign (4800, 1000);
+    const auto dir = juce::File::createTempFile ("stack512"); dir.createDirectory();
+    std::atomic<int> stage { 0 }; std::atomic<bool> ok { false };
+    struct Worker : juce::Thread
+    {
+        std::function<void()> fn;
+        Worker() : juce::Thread ("stack512", 512 * 1024) {}
+        void run() override { fn(); }
+    } w;
+    w.fn = [&]
+    {
+        if (std::getenv ("PRV_PLANT_STACK") != nullptr) plantedSongsOnStack();
+        prv::AutosaveStep step = prv::AutosaveStep::None;
+        const bool saved = prv::writeAutosave (song, "/songs/stack.prv", dir, "S-STACK", &step); stage = 1;
+        auto backHeld = std::make_unique<prv::Song>(); juce::String e; juce::StringArray n;
+        const bool loads = prv::loadSongFile (dir.getChildFile ("autosave.prv"), *backHeld, e, n); stage = 2;
+        const auto mb = prv::writeSong (song);
+        auto readHeld = std::make_unique<prv::Song>();
+        const bool reads = prv::readSong (mb.getData(), mb.getSize(), *readHeld, e); stage = 3;
+        const auto inst = prv::writeInstrument (song, 0);
+        prv::InstrumentFile f; const bool instOk = prv::readInstrument (inst.getData(), inst.getSize(), f, e); stage = 4;
+        const bool same = backHeld->tableBank[200].name == "BANK 200" && readHeld->tableBank[5].present();
+        std::printf ("  autosave %d (step %d), load %d, read %d, instrument %d, bank read back %d\n", (int) saved, (int) step, (int) loads, (int) reads, (int) instOk, (int) same);
+        ok = saved && loads && reads && instOk && same;
+    };
+    w.startThread(); w.waitForThreadToExit (120000);
+    dir.deleteRecursively();
+    std::printf ("  reached stage %d of 4 (autosave with read-back, load, read, instrument)\n", stage.load());
+    std::printf (ok ? "song file work on a 512 KB thread: PASS\n" : "song file work on a 512 KB thread: FAIL\n");
+    return ok ? 0 : 1;
+}
+
 // `prv_processor_test table-publish` (NEW-032, approved at the Checkpoint 12 review): the TABLE page's playing-row light reads
 // what the player publishes as relaxed atomics at the end of each block, never the voices. The audio thread renders a song
 // whose tables step while the message thread reads as the page does (no lock). Checks: the published row moves, its values
@@ -1623,6 +1682,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "defect-new-030") return defectNew030();
     if (argc > 1 && std::string (argv[1]) == "new030-lifetime") return new030Lifetime (argc > 2 ? std::max (4, std::atoi (argv[2])) : 24);
     if (argc > 1 && std::string (argv[1]) == "new030-holds") return new030Holds (argc > 2 ? std::max (3, std::atoi (argv[2])) : 30);
+    if (argc > 1 && std::string (argv[1]) == "stack-512") return stack512();
     if (argc > 1 && std::string (argv[1]) == "table-publish") return tablePublishStress (argc > 2 ? std::max (50, std::atoi (argv[2])) : 1500);
     if (argc > 1 && std::string (argv[1]) == "table-preview") return tablePreviewStress (argc > 2 ? std::max (6, std::atoi (argv[2])) : 120);
     if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();

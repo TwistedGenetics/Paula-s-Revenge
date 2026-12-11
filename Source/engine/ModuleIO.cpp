@@ -104,7 +104,7 @@ IOResult loadMOD (const std::vector<uint8_t>& bytes, Song& out)
     if (channels < 1 || channels > 32) { res.error = "Unsupported channel count."; return res; }
     if (channels > kMaxTracks) res.warnings.push_back ("Module has " + std::to_string (channels) + " channels - only the first 16 are kept.");
 
-    Song s;
+    auto sHeld = std::make_unique<Song>(); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     s.name = r.str (0, 20);
     if (s.name.empty()) s.name = "UNTITLED";
     s.numTracks = std::clamp (channels, kLegacyTracks, kMaxTracks);   // (8 tracks at least; a 4-channel MOD fills tracks 1-4)
@@ -204,7 +204,7 @@ IOResult loadMED (const std::vector<uint8_t>& bytes, Song& out)
     const uint32_t expData  = r.u32 (32);
     if (r.bad || ! r.has (songPtr, 788)) { res.error = "MED song header is damaged."; return res; }
 
-    Song s;
+    auto sHeld = std::make_unique<Song>(); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     s.name = "UNTITLED";
 
     // --- song structure

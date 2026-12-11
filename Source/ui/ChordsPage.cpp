@@ -317,7 +317,7 @@ void ChordsPage::useGlobal()
 void ChordsPage::convertLegacy()
 {
     if (! proc.song.chordsLegacy) return;
-    Song copy;
+    auto copyHeld = std::make_unique<Song>(); auto& copy = *copyHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     copy.blocks = proc.song.blocks; copy.sequence = proc.song.sequence;   // (PR-AUD-001: a read on the message thread needs no audio lock)
     copy.instruments = proc.song.instruments;
     copy.chords = proc.song.chords;

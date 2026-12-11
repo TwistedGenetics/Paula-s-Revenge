@@ -80,7 +80,7 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
     }
 
     // a song of just those lines: one block, then an empty one for the tail
-    Song s = song;
+    auto sHeld = std::make_unique<Song> (song); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     const auto& src = song.blocks[(size_t) r.block];
     Block part;
     part.lines = r.line1 - r.line0 + 1;
