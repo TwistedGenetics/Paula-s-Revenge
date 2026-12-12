@@ -16,11 +16,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **39**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 7 |
+| CORRECTED | 8 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 82 |
+| OPEN | 81 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -186,7 +186,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-036](#new-036) | macOS: the autosave thread overflows its 512 KB stack - two Songs (~265 KB each with the TABLE BANK) on it; app.processor stopped with a bus error | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-037](#new-037) | FX page: a plug-in's native editor did not appear when the plug-in was loaded or picked - only after leaving the FX page and coming back | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-038](#new-038) | FX page: after DETACH the plug-in's editor disappeared and did not come back | H | CONFIRMED | G1 | CORRECTED |
-| [NEW-039](#new-039) | The Mac: an AUv3 plug-in instrument can't be loaded - instruments are created synchronously only, and JUCE refuses an AUv3 there (effects have a background path) | M | CONFIRMED | G1 | OPEN |
+| [NEW-039](#new-039) | The Mac: an AUv3 plug-in instrument couldn't be loaded - instruments were created synchronously only, and JUCE refuses an AUv3 there (effects had a background path) | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1532,11 +1532,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-039
 
-**The Mac: an AUv3 plug-in instrument can't be loaded - instruments are created synchronously only, and JUCE refuses an AUv3 there (effects have a background path)** · priority M · CONFIRMED · gate G1 · **OPEN**
+**The Mac: an AUv3 plug-in instrument couldn't be loaded - instruments were created synchronously only, and JUCE refuses an AUv3 there (effects had a background path)** · priority M · CONFIRMED · gate G1 · **CORRECTED**
 
 - **Location (verified):** `Source/PluginHost.cpp createSynth (formats.createPluginInstance on the message thread); JUCE AudioUnitPluginFormat::requiresUnblockedMessageThreadDuringCreation (true for AUv3)`
-- **Evidence:** By reading (Checkpoint 13): PluginHost::create (effects) falls back to createPluginInstanceAsync and reloads the slot when it finishes; createSynth has no such path, so an AUv3 instrument fails with JUCE's 'This plug-in cannot be instantiated synchronously' (the instrument page says COULDN'T LOAD). Not reproduced: needs a Mac with an AUv3 instrument installed. Whether the scan lists AUv3 instruments at all was not checked.
-- **Plan:** Not changed (outside the TB4 owner-feedback brief). A fix would mirror the effects' background load for instruments (a pending instrument, a generation number, the instrument reloaded on completion; the shared editor area already follows such a reload). For the owner's priority.
+- **Evidence:** By reading (Checkpoint 13): PluginHost::create (effects) fell back to createPluginInstanceAsync and reloaded the slot when it finished; createSynth had no such path, so an AUv3 instrument failed with JUCE's 'This plug-in cannot be instantiated synchronously' (the instrument page said COULDN'T LOAD). Reproduced on Linux with an in-process test instrument that loads only in the background, as an AUv3 (ui2_test TB8). Whether the Mac's scan lists AUv3 instruments was not checked.
+- **Plan:** Corrected (Checkpoint 13 review asked for it, reusing the effects' path; no architecture change): PluginHost::instanceFor is the one background-load path for effects (id = the slot) and instruments (id = 2^20 + the instrument): made now if it can be, else started in the background with a generation number; when it finishes the instrument is reloaded (onAsyncSynthReady -> reloadInstrumentPlugin -> the synth rack's own invalidate / plan) and takes it, its settings from the song as before (processor ownership, MIDI routing, knob mappings unchanged). A completion nobody takes any more (replaced, emptied, another song) is let go at once and counted stale - for effects too, which kept such a plug-in until the host went; a failure is shown and not retried; renders' own copies never load in the background; shutdown drops pending loads (the host's alive flag). ui2_test TB8 7 / 7 on Linux (load, settings and knob mapping, notes, replacement, cancellation, failure, another song, shutdown). Native: an AUv3 instrument on the owner's Mac.
+- **Fix:** Checkpoint 14 (b3.1/checkpoint-7), 16bcf47; native validation pending
 
 ## NEW-032
 

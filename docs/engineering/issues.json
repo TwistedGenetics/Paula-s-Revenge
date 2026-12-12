@@ -2197,7 +2197,7 @@
    "status": "CORRECTED",
    "fix": "TB4 owner feedback (b3.1/checkpoint-7), 97deb8b; native validation pending",
    "class": "CORRECTED",
-   "class_note": "TB4 owner feedback (12 Dec 2026): reproduced on Linux (ui2_test TB5), corrected by the shared editor host; Linux TB5 / TB6 pass; native AU / VST3 (TB7) at the next scheduled build; owner confirmation."
+   "class_note": "TB4 owner feedback (12 Dec 2026): reproduced on Linux (ui2_test TB5), corrected by the shared editor host; Linux TB5 / TB6 pass; provisionally accepted at the Checkpoint 13 review (12 Dec); native AU / VST3 (TB7) at Test Build 5; owner confirmation."
   },
   {
    "id": "NEW-038",
@@ -2215,17 +2215,17 @@
   },
   {
    "id": "NEW-039",
-   "title": "The Mac: an AUv3 plug-in instrument can't be loaded - instruments are created synchronously only, and JUCE refuses an AUv3 there (effects have a background path)",
+   "title": "The Mac: an AUv3 plug-in instrument couldn't be loaded - instruments were created synchronously only, and JUCE refuses an AUv3 there (effects had a background path)",
    "priority": "M",
    "location": "Source/PluginHost.cpp createSynth (formats.createPluginInstance on the message thread); JUCE AudioUnitPluginFormat::requiresUnblockedMessageThreadDuringCreation (true for AUv3)",
    "disposition": "CONFIRMED",
-   "evidence": "By reading (Checkpoint 13): PluginHost::create (effects) falls back to createPluginInstanceAsync and reloads the slot when it finishes; createSynth has no such path, so an AUv3 instrument fails with JUCE's 'This plug-in cannot be instantiated synchronously' (the instrument page says COULDN'T LOAD). Not reproduced: needs a Mac with an AUv3 instrument installed. Whether the scan lists AUv3 instruments at all was not checked.",
-   "plan": "Not changed (outside the TB4 owner-feedback brief). A fix would mirror the effects' background load for instruments (a pending instrument, a generation number, the instrument reloaded on completion; the shared editor area already follows such a reload). For the owner's priority.",
+   "evidence": "By reading (Checkpoint 13): PluginHost::create (effects) fell back to createPluginInstanceAsync and reloaded the slot when it finished; createSynth had no such path, so an AUv3 instrument failed with JUCE's 'This plug-in cannot be instantiated synchronously' (the instrument page said COULDN'T LOAD). Reproduced on Linux with an in-process test instrument that loads only in the background, as an AUv3 (ui2_test TB8). Whether the Mac's scan lists AUv3 instruments was not checked.",
+   "plan": "Corrected (Checkpoint 13 review asked for it, reusing the effects' path; no architecture change): PluginHost::instanceFor is the one background-load path for effects (id = the slot) and instruments (id = 2^20 + the instrument): made now if it can be, else started in the background with a generation number; when it finishes the instrument is reloaded (onAsyncSynthReady -> reloadInstrumentPlugin -> the synth rack's own invalidate / plan) and takes it, its settings from the song as before (processor ownership, MIDI routing, knob mappings unchanged). A completion nobody takes any more (replaced, emptied, another song) is let go at once and counted stale - for effects too, which kept such a plug-in until the host went; a failure is shown and not retried; renders' own copies never load in the background; shutdown drops pending loads (the host's alive flag). ui2_test TB8 7 / 7 on Linux (load, settings and knob mapping, notes, replacement, cancellation, failure, another song, shutdown). Native: an AUv3 instrument on the owner's Mac.",
    "gate": "G1",
-   "status": "OPEN",
-   "fix": "",
-   "class": "INVESTIGATE",
-   "class_note": "Checkpoint 13 (12 Dec 2026): found by reading; not reproduced (a Mac with an AUv3 instrument); not changed - for the owner's priority."
+   "status": "CORRECTED",
+   "fix": "Checkpoint 14 (b3.1/checkpoint-7), 16bcf47; native validation pending",
+   "class": "CORRECTED",
+   "class_note": "Checkpoint 13 (12 Dec 2026): found by reading. Checkpoint 14 (the CP13 review asked for it): reproduced on Linux with a background-only test instrument and corrected through the effects' own background-load path; TB8 7 / 7; native (an AUv3 instrument) and owner confirmation pending."
   },
   {
    "id": "NEW-032",

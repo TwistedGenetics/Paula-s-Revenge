@@ -3324,7 +3324,7 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 4",
-      "status": "In development",
+      "status": "Automated validation complete",
       "corrective_commit": "63124f8",
       "regression_test": "ui2_test TB2 (POLAR 1024 x 700, 1440 x 940, 2560 x 1440; skins 21 and 0): key order and fit, EQ full width with SEQUENCE / BLOCK / INSTRUMENTS in place, FX slots / first occupied picked, knobs inside and apart, MACROs, SIGNAL PATH folding, knob drag + UNDO, empty slot chooser, EQ from FX; other skins keep EQ/FX",
       "independent_verification": "Pending",
@@ -3350,6 +3350,11 @@
           "date": "2026-12-12",
           "status": "In development",
           "note": "Owner, 12 Dec 2026 (Test Build 4 macOS testing, TASK.md 'Test Build 4 - Owner Feedback: Native Plugin Editor Corrections and Instrument Plugin Integration'): two defects - the FX editor appeared only after leaving and re-entering the FX page (NEW-037), and DETACH made the editor disappear (NEW-038); both registered in the engineering register, reproduced on Linux and corrected by a shared editor host for effects and instruments (Source/ui/PluginEditorArea, 97deb8b). The instrument plug-in page gains the same embedded editor (PG-025). Native validation at the next consolidated build; owner confirmation required."
+        },
+        {
+          "date": "2026-12-12",
+          "status": "Automated validation complete",
+          "note": "Checkpoint 13 independent review (12 Dec 2026, docs/tasks/BETA_3_1_CP13_INDEPENDENT_REVIEW.md): provisional engineering acceptance of NEW-037, NEW-038 and PG-025 and of the shared editor host, subject to native validation and owner confirmation; KNOBS AND AUTO, EDIT opening the instrument page, the shared host, the real VST3 / AU tests and in-front windows retained. Checkpoint 14: the expanded editor view (PG-026), NEW-039, window behaviour checks; for Test Build 5."
         }
       ]
     },
@@ -3520,6 +3525,51 @@
           "date": "2026-12-12",
           "status": "Automated validation complete",
           "note": "Linux, 97deb8b: ui2_test TB6 36 / 36 (instrument rows included); whole ui2_test 1074 / 1074. Native AU / VST3 at the next consolidated build."
+        },
+        {
+          "date": "2026-12-12",
+          "status": "Automated validation complete",
+          "note": "Checkpoint 13 independent review (12 Dec 2026, docs/tasks/BETA_3_1_CP13_INDEPENDENT_REVIEW.md): provisional engineering acceptance of NEW-037, NEW-038 and PG-025 and of the shared editor host, subject to native validation and owner confirmation; KNOBS AND AUTO, EDIT opening the instrument page, the shared host, the real VST3 / AU tests and in-front windows retained. Checkpoint 14: the expanded editor view (PG-026), NEW-039, window behaviour checks; for Test Build 5."
+        }
+      ]
+    },
+    {
+      "id": "PG-026",
+      "date_reported": "2026-12-12",
+      "owner_description": "Checkpoint 13 independent review (12 Dec 2026): 'The current FX editor area of approximately 823 x 256 at 1440 x 940 is likely too restrictive for many commercial plugins. Improve the usable native editor workspace within the existing POLAR pages. Investigate collapsible nonessential controls and a reversible expanded plugin-editor view. Preserve access to all existing controls, including macros, LEARN, modulation and signal-path information. Maintain the approved visual design and existing normal page layout. Never stretch or crop native third-party plugin interfaces. Do not introduce a wider interface redesign.' Linked to PG-022 / PG-025 / issue #6.",
+      "technical_description": "An EXPAND key (illuminated toggle) on the POLAR FX page (beside DETACH, in that row's free room) and the POLAR instrument plug-in page (in the title row's free room). FX expanded: the EFFECT / PRESETS / PLUG-IN, BYPASS / DEFAULTS, LEARN / MODULATE rows and the instrument spectrum fold away; BYPASS moves into the DETACH row; slots, DETACH, MACROs and SIGNAL PATH stay; editor area 823 x 256 -> 823 x 457 at 1440 x 940. Instrument expanded: the info lines, OUTPUT / BEND, FILTER AND ENVELOPES, UTILITY, its FX row and BACK TO A SAMPLE / CHORDS fold away; ON beside EXPAND; KNOBS AND AUTO still shows its rows; 823 x 263 -> 823 x 526. EXPAND again restores the page exactly (every control's place and visibility); the setting is kept while the app runs (not saved in songs). Hosted editors are still never stretched, cropped or scaled.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.4",
+      "os": "macOS (owner); Windows to follow",
+      "component": "Source/ui/MixerPage (setEditorExpanded, hideForExpanded, layoutFxChrome / layoutEffect), Source/ui/SynthPage (setEditorExpanded, layoutKnobRows)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "PG-022, PG-025",
+      "target_release": "Beta 3.1 Test Build 5",
+      "status": "Automated validation complete",
+      "corrective_commit": "ccc9ed8",
+      "regression_test": "ui2_test TB9 (10 checks): EXPAND present and off; FX and instrument areas grow (457 / 526 high); kept controls inside, none over the editor; folded controls hidden; an editor too big for the normal page fits expanded at its own size; BYPASS and ON work from their new places; the view stays across slots and leaving the page; EXPAND off restores every control's place and visibility exactly; EXPAND does not take room from CHANGE PLUG-IN / KNOBS AND AUTO / DETACH",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (Test Build 5)",
+      "notes": "POLAR-first: IA-016. Screenshots evidence/tb5_2026-12-12/shots/tb9_*.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "status": "Reported",
+          "note": "Checkpoint 13 independent review: improve the usable editor workspace."
+        },
+        {
+          "date": "2026-12-12",
+          "status": "Approved for implementation",
+          "note": "The same review (run continuously; no separate build)."
+        },
+        {
+          "date": "2026-12-12",
+          "status": "Automated validation complete",
+          "note": "Linux, ccc9ed8: ui2_test TB9 10 / 10."
         }
       ]
     }
