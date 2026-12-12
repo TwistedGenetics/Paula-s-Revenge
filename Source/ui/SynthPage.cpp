@@ -112,6 +112,10 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     addChildComponent (detachBtn);
     addChildComponent (knobsBtn);
     addChildComponent (editorArea);
+    expandBtn.setClickingTogglesState (false);
+    expandBtn.setTooltip ("MORE ROOM FOR THE PLUG-IN'S EDITOR: THE ROWS UNDER IT FOLD AWAY (ON MOVES BESIDE THIS KEY) - AGAIN: THE PAGE AS IT WAS");
+    expandBtn.onClick = [this] { setEditorExpanded (! expanded); };
+    addChildComponent (expandBtn);
     editorArea.currentPlace = [this] { return editorPage() ? proc.editorState.instrument : -1; };
     editorArea.instanceAt = [this] (int i) -> juce::AudioPluginInstance*
     {
@@ -371,6 +375,11 @@ void SynthPage::refresh()
     detachBtn.setVisible (loadedHere);
     detachBtn.setButtonText (editorArea.isDetached (proc.editorState.instrument) ? "ATTACH" : "DETACH");
     knobsBtn.setVisible (ep);
+    expandBtn.setVisible (ep);
+    expandBtn.setToggleState (expanded, juce::dontSendNotification);
+    if (expandedNow())
+        for (auto* c : std::initializer_list<juce::Component*> { &outBox, &bendBox, &shapeBtn, &utility, &fxRow, &sampleBtn, &chordsBtn })
+            c->setVisible (false);   // (folded away; ON stays, in the key row)
     knobsBtn.setToggleState (knobsShown, juce::dontSendNotification);
     knobsBtn.setButtonText (knobsShown ? "KNOBS AND AUTO: HIDE" : "KNOBS AND AUTO");
     editorArea.setVisible (ep && ! knobsShown);
@@ -417,6 +426,13 @@ void SynthPage::setDetached (bool detach)
     if (! editorPage() || ! proc.pluginLoadedInstrument (i)) return;
     if (! detach && knobsShown) knobsShown = false;   // (ATTACH: the editor in the page, so the rows fold away)
     editorArea.setDetached (i, detach);
+    refresh();
+}
+
+void SynthPage::setEditorExpanded (bool on)
+{
+    if (on == expanded) return;
+    expanded = on;
     refresh();
 }
 
@@ -565,8 +581,9 @@ void SynthPage::paint (juce::Graphics& g)
     const juce::String title = "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2)
                              + (browsing ? juce::String (": PICK A VST3 / AU INSTRUMENT") : inst().isBuiltin() ? juce::String (": BUILT-IN SYNTH - OUTPUT AND KNOBS") : juce::String (": PLUG-IN INSTRUMENT"));
     auto fit = [px] (juce::String t, float w) { const int n = std::max (4, (int) (w / (px * PixelFont::kCellW))); return t.length() > n ? t.substring (0, n - 2) + ".." : t; };
-    PixelFont::drawLeft (g, PixelFont::textWidth (title, px) > titleArea.getWidth() && browsing
-                              ? "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + ": PICK A PLUG-IN" : title,
+    PixelFont::drawLeft (g, PixelFont::textWidth (title, px) > titleArea.getWidth()
+                              ? "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + (browsing ? ": PICK A PLUG-IN" : "")   // (POLAR: EXPAND shares the row)
+                              : title,
                          titleArea, px, Theme::palFor (*this).ink);
     if (utility.isVisible()) PixelFont::drawLeft (g, "UTILITY", utilLabel, px, Theme::palFor (*this).ink);
     if (shapeBtn.isVisible())
@@ -604,7 +621,8 @@ void SynthPage::paint (juce::Graphics& g)
                       : proc.pluginHost.lastError (in.pluginKey) == "LOADING..." ? juce::String ("LOADING IN THE BACKGROUND - IT PLAYS AS SOON AS IT IS IN; SETTINGS KEPT")   // (NEW-039)
                       : "MISSING: " + proc.pluginHost.lastError (in.pluginKey) + " - SILENT, SETTINGS KEPT");
     auto r = infoArea;
-    for (auto& l : lines) { auto row = r.removeFromTop (px * 11); PixelFont::drawLeft (g, fit (l, row.getWidth()), row, px, Theme::palFor (*this).ink); }
+    if (! infoArea.isEmpty())   // (folded in the expanded view)
+        for (auto& l : lines) { auto row = r.removeFromTop (px * 11); PixelFont::drawLeft (g, fit (l, row.getWidth()), row, px, Theme::palFor (*this).ink); }
 
     if (! editorNote.isEmpty() && editorArea.editor() == nullptr && loaded)
     {
@@ -643,6 +661,13 @@ void SynthPage::resized()
     auto head = r.removeFromTop (rowH);
     closeBtn.setBounds (head.removeFromRight (charsW (5))); head.removeFromRight (gap);
     backBtn.setBounds (head.removeFromRight (charsW (4))); head.removeFromRight (gap);
+    if (editorPage())
+    {
+        // (Checkpoint 13 review) EXPAND in the title row's free room (the rows below keep their places); expanded, ON beside it
+        head.removeFromRight (gap * 2);
+        expandBtn.setBounds (head.removeFromRight (charsW (7))); head.removeFromRight (gap);
+        if (expandedNow()) { onBtn.setBounds (head.removeFromRight (charsW (4))); head.removeFromRight (gap); }
+    }
     titleArea = head.toFloat();
     r.removeFromTop (gap);
 
@@ -658,9 +683,9 @@ void SynthPage::resized()
         list.setBounds (r);
         return;
     }
-    infoArea = r.removeFromTop (rowH * 2).toFloat();
-    r.removeFromTop (gap);
     const bool ep = editorPage();
+    if (expandedNow()) infoArea = {};   // (Checkpoint 13 review: the expanded view folds the info lines too)
+    else { infoArea = r.removeFromTop (rowH * 2).toFloat(); r.removeFromTop (gap); }
     {
         auto row = r.removeFromTop (rowH);
         if (ep)
@@ -676,6 +701,21 @@ void SynthPage::resized()
             windowBtn.setBounds (row.removeFromLeft (charsW (19))); row.removeFromLeft (gap);
             changeBtn.setBounds (row.removeFromLeft (charsW (17)));
         }
+    }
+    if (expandedNow())
+    {
+        // (Checkpoint 13 review) the expanded editor view: everything under the key row is the editor's (or the knob rows')
+        r.removeFromTop (gap * 2);
+        utilLabel = {}; shapeInfo = {};
+        if (knobsShown) layoutKnobRows (r);
+        else
+        {
+            editorArea.setBounds (r);
+            editorNote = r.toFloat().withHeight ((float) rowH * 2);
+            for (auto& a : knobArea) a = {};
+            trackArea = {};
+        }
+        return;
     }
     {
         // the bottom row: back to a sample, and the chord table (for CHORD)
@@ -715,6 +755,15 @@ void SynthPage::resized()
         trackArea = {};
         return;
     }
+    layoutKnobRows (r);
+}
+
+void SynthPage::layoutKnobRows (juce::Rectangle<int> r)
+{
+    const float px = Theme::px;
+    const int rowH = (int) (px * 11);
+    const int gap = (int) std::max (2.0f, px * 1.5f);
+    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
     editorArea.setBounds ({});
     editorNote = {};
     for (int k = 0; k < kInstrumentKnobs; ++k)

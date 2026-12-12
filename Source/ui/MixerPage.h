@@ -132,6 +132,12 @@ public:
     void setSignalPathOpen (bool open);
     bool signalPathOpen() const { return sigOpen; }
     void setDetached (bool detach);        // the selected plug-in's editor: its own window (true) or in the page
+    // (Checkpoint 13 review) the expanded editor view: EXPAND (beside DETACH) folds the slot's chooser row, BYPASS / DEFAULTS
+    // row, LEARN / MODULATE row and the instrument spectrum away to give the plug-in's editor their room; BYPASS moves into
+    // the DETACH row; the slots, MACROs and SIGNAL PATH stay. EXPAND again: the page exactly as it was. Kept while the app runs
+    void setEditorExpanded (bool on);
+    bool editorExpanded() const { return expanded; }
+    bool expandedNow() const;              // expanded, and a plug-in slot of the FX page is shown (not while picking one)
     bool editorEmbedded() const { return editorArea.editor() != nullptr; }
     bool slotDetached (int slot) const { return editorArea.isDetached (slot); }
     PluginEditorArea& pluginEditorArea() { return editorArea; }   // (tests)
@@ -217,6 +223,9 @@ private:
     bool sigOpen = true;
     PixButton fxTabBtn[kInserts] { PixButton ("1", true), PixButton ("2", true), PixButton ("3", true) };
     PixButton detachBtn { "DETACH" }, sigPathBtn { "SIGNAL PATH" };
+    PixButton expandBtn { "EXPAND", true };   // (Checkpoint 13 review: the expanded editor view; lit while on)
+    bool expanded = false;
+    void hideForExpanded();                   // (the expanded view's folded controls)
     // (TB4 owner feedback, NEW-037 / NEW-038) the plug-in's own editor: the shared editor area (ui/PluginEditorArea), also
     // the instrument plug-in page's - the place is the FX slot; its DETACH is remembered per slot while the page is left
     PluginEditorArea editorArea { proc.pluginHost };

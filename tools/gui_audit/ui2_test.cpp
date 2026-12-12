@@ -3129,6 +3129,102 @@ struct Ui2Test
         }
         check (TestPluginCounters::instancesAlive.load() == instances0, "shut down while an instrument loads: nothing left, no crash (and at the end no test plug-in alive)");
     }
+    // ---- (Checkpoint 13 review) the expanded editor view on the FX and instrument plug-in pages: more room for a hosted
+    // editor, every control still reachable, the normal page exactly as it was when it is turned off
+    static std::vector<std::pair<bool, juce::Rectangle<int>>> layoutOf (juce::Component& page)
+    {
+        std::vector<std::pair<bool, juce::Rectangle<int>>> v;
+        for (auto* c : page.getChildren()) v.push_back ({ c->isVisible(), c->isVisible() ? c->getBounds() : juce::Rectangle<int>() });
+        return v;
+    }
+    static void expandedEditorView (const juce::File& out)
+    {
+        line ("TB9. THE EXPANDED EDITOR VIEW (Checkpoint 13 review): more room for a plug-in's editor; every control reachable; the normal page unchanged");
+        using namespace prv_test;
+        using V = PaulaProcessor::EditorState::View;
+        Rig r (22, 1440, 940);
+        r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (40);
+        addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV FX MID", false, 760, 400, false, juce::Colour (0xff505030) },
+                                              { "PRV SYNTH MID", true, 760, 440, false, juce::Colour (0xff305050) } });
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& ip = ed.instruments; auto& mx = ed.mixer; auto& sp = ed.synthPage;
+        auto& song = r.proc->song;
+        auto inside = [] (juce::Component& c, juce::Component& page) { return c.isVisible() && page.getLocalBounds().contains (c.getBounds()); };
+        // ---- FX
+        st.instrument = 0; ed.refreshAll(); ip.fxOnlyBtn.onClick(); pump (4);
+        chooseTestEffect (mx, "PRV FX MID"); pump (4);
+        const int slot = mx.effectSlot();
+        auto& area = mx.pluginEditorArea();
+        const auto normalArea = area.getBounds();
+        const auto normalLayout = layoutOf (mx);
+        const bool bigNormally = area.editor() == nullptr && area.tooBig();
+        if (auto* w = pluginWindowFor (&r.proc->pluginAt (slot)->instance())) { w->closeButtonPressed(); pump (3); }   // (it opened in its window: just loaded)
+        check (bigNormally && mx.expandBtn.isVisible() && ! mx.expandBtn.getToggleState(), "FX: a 760 x 400 editor doesn't fit the normal page (" + juce::String (normalArea.getWidth()) + " x "
+               + juce::String (normalArea.getHeight()) + "); EXPAND beside DETACH, off");
+        mx.expandBtn.onClick(); pump (4);
+        const auto bigArea = area.getBounds();
+        bool kept = true;
+        for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.fxTabBtn[1], &mx.fxTabBtn[2], &mx.detachBtn, &mx.expandBtn, &mx.bypassBtn, &mx.sigPathBtn })
+            kept = kept && inside (*c, mx);
+        for (int k = 0; k < prv::kInstMacros; ++k) kept = kept && inside (*mx.macroBar[k], mx) && inside (*mx.macroBtn[k], mx);
+        bool folded = true;
+        for (auto* c : std::initializer_list<juce::Component*> { &mx.effectBtn, &mx.presetBtn, &mx.pluginBtn, &mx.defaultsBtn, &mx.learnABtn, &mx.learnBBtn, &mx.modulateBtn, &mx.instSpectrum })
+            folded = folded && ! c->isVisible();
+        bool apart = true;
+        for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.detachBtn, &mx.expandBtn, &mx.bypassBtn, &mx.sigPathBtn, mx.macroBar[0].get() })
+            apart = apart && ! c->getBounds().intersects (bigArea);
+        check (mx.expandBtn.getToggleState() && bigArea.getHeight() >= normalArea.getHeight() * 3 / 2 && kept && folded && apart,
+               "FX EXPAND: the editor area " + juce::String (bigArea.getWidth()) + " x " + juce::String (bigArea.getHeight()) + " (from " + juce::String (normalArea.getHeight())
+               + " high); slots, DETACH, EXPAND, BYPASS, the four MACROs and SIGNAL PATH stay, none over it; EFFECT / PRESETS / PLUG-IN, DEFAULTS, LEARN, MODULATE, spectrum folded");
+        auto* e = area.editor();
+        check (e != nullptr && e->getWidth() == 760 && e->getHeight() == 400 && area.getLocalBounds().contains (e->getBoundsInParent()),
+               "FX EXPAND: the 760 x 400 editor now in the page at its own size, not stretched or cropped");
+        snap (mx, ed, out, "tb9_fx_expanded_polar.png");
+        const bool b0 = song.mixer.slot (slot).bypass;
+        mx.bypassBtn.onClick(); pump (2);
+        const bool bypassWorks = song.mixer.slot (slot).bypass != b0;
+        mx.bypassBtn.onClick(); pump (2);
+        mx.fxTabBtn[1].onClick(); pump (2);
+        const bool keptOnSwitch = mx.expandBtn.getToggleState();
+        ed.setView (V::Pattern); pump (2); ip.fxOnlyBtn.onClick(); pump (3); mx.fxTabBtn[0].onClick(); pump (3);
+        check (bypassWorks && keptOnSwitch && mx.editorExpanded() && area.editor() != nullptr, "FX EXPAND: BYPASS works from its new place; the view stays expanded across slots and leaving the page");
+        mx.expandBtn.onClick(); pump (6);
+        check (layoutOf (mx) == normalLayout && area.getBounds() == normalArea, "FX: EXPAND off - every control of the page exactly where it was, shown as it was (normal layout unchanged)");
+        check (area.editor() == nullptr && area.tooBig() && pluginWindowFor (&r.proc->pluginAt (slot)->instance()) == nullptr,
+               "FX: ... and the editor that only fits expanded: the page says so again (no window opened unasked, nothing cropped)");
+        // ---- the instrument page
+        st.instrument = 2; ed.refreshAll(); ed.setView (V::Synth); pump (3);
+        chooseTestInstrument (sp, "PRV SYNTH MID");
+        ed.setView (V::Synth); pump (4);
+        auto& ia = sp.pluginEditorArea();
+        if (auto* w = pluginWindowFor (r.proc->synthAt (2) != nullptr ? &r.proc->synthAt (2)->instance() : nullptr)) { w->closeButtonPressed(); pump (3); }
+        const auto normalI = ia.getBounds();
+        const auto normalLayoutI = layoutOf (sp);
+        // (EXPAND added in the title row's free room: every other key where Checkpoint 13 had it, none overlapping)
+        bool spaced = inside (sp.expandBtn, sp) && sp.knobsBtn.getWidth() >= sp.changeBtn.getWidth();
+        for (auto* c : std::initializer_list<juce::Component*> { &sp.backBtn, &sp.closeBtn, &sp.changeBtn, &sp.knobsBtn, &sp.detachBtn, &sp.onBtn })
+            spaced = spaced && ! c->getBounds().intersects (sp.expandBtn.getBounds());
+        check (spaced, "INSTRUMENT: EXPAND in the title row beside BACK; CHANGE PLUG-IN, KNOBS AND AUTO and DETACH keep their room");
+        const bool bigI = ia.editor() == nullptr && ia.tooBig();
+        sp.expandBtn.onClick(); pump (4);
+        const auto bigI2 = ia.getBounds();
+        bool keptI = inside (sp.changeBtn, sp) && inside (sp.knobsBtn, sp) && inside (sp.onBtn, sp) && inside (sp.expandBtn, sp) && inside (sp.detachBtn, sp) && inside (sp.closeBtn, sp);
+        bool foldedI = ! sp.outBox.isVisible() && ! sp.shapeBtn.isVisible() && ! sp.utility.isVisible() && ! sp.fxRow.isVisible() && ! sp.sampleBtn.isVisible();
+        check (bigI && sp.editorExpanded() && bigI2.getHeight() >= normalI.getHeight() * 3 / 2 && keptI && foldedI && ia.editor() != nullptr && ia.editor()->getWidth() == 760,
+               "INSTRUMENT EXPAND: the editor area " + juce::String (bigI2.getWidth()) + " x " + juce::String (bigI2.getHeight()) + " (from " + juce::String (normalI.getHeight())
+               + " high): the 760 x 440 editor at its own size; CHANGE PLUG-IN, KNOBS AND AUTO, ON, EXPAND, DETACH, CLOSE stay; the rows under them folded");
+        snap (mx, ed, out, "tb9_instrument_expanded_polar.png");
+        const bool on0 = r.proc->player.instrumentIsOn (2);
+        sp.onBtn.onClick(); pump (2);
+        const bool onWorks = r.proc->player.instrumentIsOn (2) != on0;
+        sp.onBtn.onClick(); pump (2);
+        sp.knobsBtn.onClick(); pump (2);
+        const bool rows = sp.learnK[0].isVisible() && inside (sp.learnK[3], sp) && inside (sp.learnB, sp);
+        sp.knobsBtn.onClick(); pump (2);
+        check (onWorks && rows && ia.editor() != nullptr, "INSTRUMENT EXPAND: ON works from beside EXPAND; KNOBS AND AUTO still shows every knob and TRACK AUTO row");
+        sp.expandBtn.onClick(); pump (6);
+        check (layoutOf (sp) == normalLayoutI && ia.getBounds() == normalI && ia.editor() == nullptr,
+               "INSTRUMENT: EXPAND off - the page exactly as it was; the editor that only fits expanded is out of the page again");
+    }
     // ---- (TB4 owner feedback, native validation) real hosted plug-ins through the app's own PluginHost: the VST3 test
     // plug-ins built with this tool, and on the Mac Apple's own Audio Units (AUDelay, DLSMusicDevice). Their editors are native
     // views; the checks read them as the platform has them (the Mac: the NSView in the app's window, the DETACHed window's
@@ -3485,6 +3581,7 @@ int main (int argc, char** argv)
         if (s == "editorPresentation") Ui2Test::editorPresentation (out);
         if (s == "nativeEditors") Ui2Test::nativeEditors (out);
         if (s == "instrumentBackgroundLoad") Ui2Test::instrumentBackgroundLoad();
+        if (s == "expandedEditorView") Ui2Test::expandedEditorView (out);
         if (s == "eqFxPages") Ui2Test::eqFxPages (out);
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
@@ -3515,6 +3612,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("editorPresentation"); Ui2Test::editorPresentation (out);
     prv_test::runGuardSection ("nativeEditors"); Ui2Test::nativeEditors (out);
     prv_test::runGuardSection ("instrumentBackgroundLoad"); Ui2Test::instrumentBackgroundLoad();
+    prv_test::runGuardSection ("expandedEditorView"); Ui2Test::expandedEditorView (out);
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

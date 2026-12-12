@@ -46,6 +46,11 @@ public:
     void setDetached (bool detach); // DETACH / ATTACH
     void setKnobsOpen (bool open);
     bool knobsOpen() const { return knobsShown; }
+    // (Checkpoint 13 review) the expanded editor view: EXPAND folds the info lines, OUTPUT / BEND, FILTER AND ENVELOPES,
+    // UTILITY, its FX row and BACK TO A SAMPLE / CHORDS away to give the editor their room (EXPAND is in the title row; ON moves
+    // beside it); EXPAND again: the page exactly as it was. Kept while the app runs
+    void setEditorExpanded (bool on);
+    bool editorExpanded() const { return expanded; }
     // (v1.01 II) CHOPPAGE: its own panel docked here, filling the page (no window); PLUG-IN PAGE... shows this page
     void updateDock();
     bool dockShown() const;
@@ -76,8 +81,11 @@ private:
     std::unique_ptr<juce::Component> dockView;
     PluginEditorArea editorArea { proc.pluginHost };   // (TB4 owner feedback, PG-025) after proc: it uses its host
     PixButton detachBtn { "DETACH" }, knobsBtn { "KNOBS AND AUTO", true };
-    bool embedEditor = false, knobsShown = false;
+    PixButton expandBtn { "EXPAND", true };   // (Checkpoint 13 review; lit while on)
+    bool embedEditor = false, knobsShown = false, expanded = false;
+    bool expandedNow() const { return expanded && editorPage(); }
     juce::Rectangle<float> editorNote;   // where its editor would be: what is there instead (in its window, too big)
+    void layoutKnobRows (juce::Rectangle<int> r);   // its knob and TRACK AUTO rows, from the top of r
     InstrumentFxRow fxRow { proc };   // the instrument's own effects (after proc: it uses it)
     UtilityStrip utility { proc };   // WIDTH, MONO BELOW, VOL (= the instrument's VOL)
     juce::Rectangle<float> utilLabel;

@@ -1053,6 +1053,10 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     sigPathBtn.onClick = [this] { setSignalPathOpen (! sigOpen); };
     addChildComponent (detachBtn);
     addChildComponent (sigPathBtn);
+    expandBtn.setClickingTogglesState (false);
+    expandBtn.setTooltip ("MORE ROOM FOR THE PLUG-IN'S EDITOR: THE EFFECT, DEFAULTS, LEARN AND SPECTRUM ROWS FOLD AWAY (BYPASS MOVES UP) - AGAIN: THE PAGE AS IT WAS");
+    expandBtn.onClick = [this] { setEditorExpanded (! expanded); };
+    addChildComponent (expandBtn);
     // (TB4 owner feedback, NEW-037 / NEW-038) the plug-in's own editor: the shared editor area. Its place is the FX slot
     // shown (none while picking a plug-in); it comes up by itself when the slot's plug-in is loaded, replaced or reloaded
     addChildComponent (editorArea);
@@ -1399,6 +1403,29 @@ void MixerPage::updateEditorArea()
     editorArea.refresh();
 }
 
+bool MixerPage::expandedNow() const
+{
+    return expanded && fxView() && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin;
+}
+
+void MixerPage::setEditorExpanded (bool on)
+{
+    if (on == expanded) return;
+    expanded = on;
+    updateVisibility();   // (every control shown as the page would show it, then the expanded view's fold; laid out; the editor follows)
+    refresh();
+}
+
+void MixerPage::hideForExpanded()
+{
+    expandBtn.setToggleState (expanded, juce::dontSendNotification);
+    if (! expandedNow()) return;
+    for (auto* c : std::initializer_list<juce::Component*> { &effectBtn, &presetBtn, &pluginBtn, &defaultsBtn, &learnTrackBox, &learnABtn,
+                                                             &learnBBtn, &modulateBtn, &instSpectrum, &editPluginBtn })
+        c->setVisible (false);
+    bypassBtn.setVisible (true);   // (in the DETACH row)
+}
+
 void MixerPage::refreshFxChrome()
 {
     // (TB4 owner feedback, NEW-037) the three slots' names and DETACH, kept up to date as effects are loaded, replaced or
@@ -1414,6 +1441,8 @@ void MixerPage::refreshFxChrome()
         }
     detachBtn.setVisible (fxPage && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin);
     detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
+    expandBtn.setVisible (detachBtn.isVisible());
+    hideForExpanded();
 }
 
 void MixerPage::layoutFxChrome (juce::Rectangle<int>& r)
@@ -1429,7 +1458,9 @@ void MixerPage::layoutFxChrome (juce::Rectangle<int>& r)
     if (detachBtn.isVisible())
     {
         auto row = r.removeFromTop (rowH);
-        detachBtn.setBounds (row.removeFromRight ((int) (px * 6 * 9 + px * 4)));
+        detachBtn.setBounds (row.removeFromRight ((int) (px * 6 * 9 + px * 4))); row.removeFromRight (gap);
+        expandBtn.setBounds (row.removeFromRight ((int) (px * 6 * 8 + px * 4)));   // (Checkpoint 13 review: in the row's free room)
+        if (expandedNow()) bypassBtn.setBounds (row.removeFromLeft ((int) (px * 6 * 8 + px * 4)));   // (expanded: BYPASS up here)
         r.removeFromTop (gap * 2);
     }
     auto sig = r.removeFromBottom (sigOpen ? rowH * 2 + gap : rowH);
@@ -1742,6 +1773,7 @@ void MixerPage::refreshEffect()
         paramToggle[i]->setAlpha (s.bypass ? 0.5f : 1.0f);
     }
     if (layoutChanged) resized();
+    if (expandedNow()) { hideForExpanded(); resized(); }   // (Checkpoint 13 review: the expanded view's fold, laid out)
     updateEditorArea();   // (NEW-037: a plug-in just loaded, replaced or picked: its editor at once)
     repaint();
 }
@@ -2770,6 +2802,16 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
     auto charsW = [px, cw] (int chars) { return (int) (px * 6 * chars * cw + px * 4); };
 
     if (fxView()) layoutFxChrome (r);
+    if (expandedNow())
+    {
+        // (Checkpoint 13 review) the expanded editor view: the rows under DETACH fold away - the editor has their room
+        fxInfoArea = {}; learnInfoArea = {};
+        editPluginBtn.setBounds ({});
+        const bool note = slotDetached (fxSlot) || editorArea.tooBig() || proc.pluginAt (fxSlot) == nullptr;
+        editorArea.setBounds (r);
+        pluginInfoArea = note ? r.removeFromTop (rowH * 4).toFloat() : juce::Rectangle<float>();
+        return;
+    }
     auto types = r.removeFromTop (rowH);
     effectBtn.setBounds (types.removeFromLeft (std::min (charsW (28), types.getWidth() - charsW (22) - gap * 4))); types.removeFromLeft (gap * 2);
     presetBtn.setBounds (types.removeFromLeft (charsW (10))); types.removeFromLeft (gap * 2);
