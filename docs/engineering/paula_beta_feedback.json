@@ -3324,12 +3324,12 @@
       "release_priority": "unknown",
       "related_finding": "none",
       "target_release": "Beta 3.1 Test Build 4",
-      "status": "Automated validation complete",
+      "status": "In development",
       "corrective_commit": "63124f8",
       "regression_test": "ui2_test TB2 (POLAR 1024 x 700, 1440 x 940, 2560 x 1440; skins 21 and 0): key order and fit, EQ full width with SEQUENCE / BLOCK / INSTRUMENTS in place, FX slots / first occupied picked, knobs inside and apart, MACROs, SIGNAL PATH folding, knob drag + UNDO, empty slot chooser, EQ from FX; other skins keep EQ/FX",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending (Test Build 4)",
-      "notes": "Test Build 4 WP3 / WP4 / WP5. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.",
+      "notes": "Test Build 4 WP3 / WP4 / WP5. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change. TB4 owner feedback (12 Dec 2026): NEW-037, NEW-038 corrected; PG-025 extends the embedded editor to plug-in instruments (same shared mechanism).",
       "history": [
         {
           "date": "2026-12-11",
@@ -3345,6 +3345,11 @@
           "date": "2026-12-11",
           "status": "Automated validation complete",
           "note": "Linux, 63124f8: EQ and FX pages, rotary built-in controls, plug-in editor in the page with DETACH / ATTACH (IA-012, IA-013). Screenshots evidence/tb4_2026-12-11/wp3_wp5_wp4/. Native: embedding, DETACH / ATTACH, resizing and DPI of real AU / VST3 editors only on macOS / Windows (checklist)."
+        },
+        {
+          "date": "2026-12-12",
+          "status": "In development",
+          "note": "Owner, 12 Dec 2026 (Test Build 4 macOS testing, TASK.md 'Test Build 4 - Owner Feedback: Native Plugin Editor Corrections and Instrument Plugin Integration'): two defects - the FX editor appeared only after leaving and re-entering the FX page (NEW-037), and DETACH made the editor disappear (NEW-038); both registered in the engineering register, reproduced on Linux and corrected by a shared editor host for effects and instruments (Source/ui/PluginEditorArea, 97deb8b). The instrument plug-in page gains the same embedded editor (PG-025). Native validation at the next consolidated build; owner confirmation required."
         }
       ]
     },
@@ -3475,6 +3480,46 @@
           "date": "2026-12-11",
           "status": "Automated validation complete",
           "note": "Linux: ui2_test 1031 / 1031 (TB3: state sheet, contrast, focus, outline, lit page keys, hit areas, other skins), ctest 20 / 20 (heritage unchanged); screenshots evidence/tb4_2026-12-11/fu5/. Native DPI and real plug-in pages at the build."
+        }
+      ]
+    },
+    {
+      "id": "PG-025",
+      "date_reported": "2026-12-12",
+      "owner_description": "Test Build 4 owner feedback s3 (TASK.md, 12 Dec 2026): 'The owner wants the same native plugin editor functionality available for AU/VST3 instrument plugins as for AU/VST3 effects plugins. Extend the existing POLAR instrument plugin page to support native embedded editors.' Linked to PG-022 / GitHub issue #6.",
+      "technical_description": "POLAR plug-in instrument page (SynthPage): the instrument's native editor embedded in the page when the instrument is loaded or selected, the right one when switching instruments; DETACH / ATTACH as on the FX page (outlined cyan, right of the CHANGE PLUG-IN row); its own floating window, in front of the app; the editor's own size and proportions, resized by a resizable plug-in, too big for the page -> its own window (never stretched or cropped); MIDI, notes, automation and modulation unchanged; audio uninterrupted. Same shared mechanism as the FX page (Source/ui/PluginEditorArea, PluginHost::Presenter). To make room, the page's KNOBS L Q H W and TRACK AUTO A / B rows fold behind a KNOBS AND AUTO key and are shown in place of the editor when opened (LEARN there shows the plug-in in its window). EDIT on a plug-in instrument (POLAR) opens this page. The page is drawn as a POLAR module with the editor in a recessed panel. Other skins, built-in synths and CHOPPAGE unchanged.",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.4",
+      "os": "macOS (owner); Windows to follow",
+      "component": "Source/ui/SynthPage, Source/ui/PluginEditorArea (shared with the FX page), PluginHost (Presenter, windows), PluginEditor (EDIT on a plug-in instrument)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "PG-022 (issue #6), NEW-037, NEW-038",
+      "target_release": "Beta 3.1, the next consolidated owner-feedback build",
+      "status": "Automated validation complete",
+      "corrective_commit": "97deb8b",
+      "regression_test": "ui2_test TB6 (in-process test instruments: editor at once, switching instruments, DETACH / ATTACH x10 with the same processor and settings, notes embedded and detached, KNOBS AND AUTO with LEARN, FX and instrument editors together, window sizes, a song loaded while detached, shutdown); TB7 natively (Apple DLSMusicDevice AU and the VST3 test instrument: native view in the page, detached window in front)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending (next consolidated build)",
+      "notes": "Owner-approved feature (TB4 owner feedback brief s3 and s9). POLAR-first: IA-015. The KNOBS AND AUTO fold is a layout decision made to give the editor room at every window size (the page's rows scale with the window, so with all rows shown there is no room for an editor); for review.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "status": "Reported",
+          "note": "Owner, 12 Dec 2026: TB4 owner feedback brief s3."
+        },
+        {
+          "date": "2026-12-12",
+          "status": "Approved for implementation",
+          "note": "The brief s9: the owner authorises implementation of all its requirements; included in the next consolidated owner-feedback build."
+        },
+        {
+          "date": "2026-12-12",
+          "status": "Automated validation complete",
+          "note": "Linux, 97deb8b: ui2_test TB6 36 / 36 (instrument rows included); whole ui2_test 1074 / 1074. Native AU / VST3 at the next consolidated build."
         }
       ]
     }

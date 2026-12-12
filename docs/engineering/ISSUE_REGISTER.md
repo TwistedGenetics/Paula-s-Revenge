@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **36**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **39**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 84 |
+| CONFIRMED | 87 |
 | CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 1 |
@@ -16,11 +16,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **36**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 5 |
+| CORRECTED | 7 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 81 |
+| OPEN | 82 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -184,6 +184,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-034](#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-035](#new-035) | TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act | L | CONFIRMED | G1 | CORRECTED |
 | [NEW-036](#new-036) | macOS: the autosave thread overflows its 512 KB stack - two Songs (~265 KB each with the TABLE BANK) on it; app.processor stopped with a bus error | H | CONFIRMED | G2 | CORRECTED |
+| [NEW-037](#new-037) | FX page: a plug-in's native editor did not appear when the plug-in was loaded or picked - only after leaving the FX page and coming back | H | CONFIRMED | G1 | CORRECTED |
+| [NEW-038](#new-038) | FX page: after DETACH the plug-in's editor disappeared and did not come back | H | CONFIRMED | G1 | CORRECTED |
+| [NEW-039](#new-039) | The Mac: an AUv3 plug-in instrument can't be loaded - instruments are created synchronously only, and JUCE refuses an AUv3 there (effects have a background path) | M | CONFIRMED | G1 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1508,6 +1511,32 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** TB4 native run 48865063311: macOS app.processor 'Bus error' in COEXIST-RECOVERY (Autosave tick + waitForIt), every other engine test passed; the job stopped there, so no macOS package and no native GUI run. Reproduced on Linux with a preload shim giving new threads macOS's 512 KB default: SIGSEGV in readSongLimited <- readsAsSong <- writeAutosave <- Autosave::tick's worker. Cause: the TABLE BANK (255 x 264 bytes inline) took sizeof (Song) from ~198 KB to 265,400 bytes; the autosave read-back holds one Song and readSong another (530 KB > 512 KB). Linux (8 MB) and Windows (1 MB) threads hide it. In the app, the first autosave on macOS would have crashed.
 - **Plan:** Corrected (Test Build 4, after the native run): every Song local in Source is held on the heap (std::make_unique; behaviour unchanged), so no thread's stack holds a Song. app.stack512 (ProcessorTest stack-512: autosave with read-back, load, read, instrument file work with a full bank on a juce::Thread with a 512 KB stack) passes; it fails (SIGSEGV) on the code before the correction; planted control PRV_PLANT_STACK=1 (two Songs on that stack) crashes. Full deterministic ctest 22 / 22, and 22 / 22 again with every new thread given 512 KB (preload shim). Windows' files.robustness stop: the test program's own main frame (many Songs) on the 1 MB main stack - prv_file_test links with /STACK 8 MB on MSVC, as prv_engine_test (16 MB).
 - **Fix:** Test Build 4 (b3.1/checkpoint-7), after run 48865063311
+
+## NEW-037
+
+**FX page: a plug-in's native editor did not appear when the plug-in was loaded or picked - only after leaving the FX page and coming back** · priority H · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/MixerPage.cpp choosePlugin / refreshEffect (no updateEmbed), PaulaProcessor::reloadMixerSlot (background load completion, DEFAULTS), History undo of a plug-in; updateEmbed ran only from updateVisibility, setDetached and visibilityChanged`
+- **Evidence:** Owner, 12 Dec 2026 (Test Build 4, macOS): loading or selecting an AU / VST3 on the FX page showed no editor until the page was left and entered again. Cause by reading and reproduction: the editor was put in the page only by updateEmbed, called when the page was laid out for a slot or shown; loading a plug-in (choosePlugin -> edit -> refresh -> refreshEffect), a background (AUv3) load finishing (onAsyncReady -> reloadMixerSlot), DEFAULTS and UNDO (a new processor) never called it, so nothing appeared until visibilityChanged ran on re-entry. The slot's key (still '1: EMPTY') and DETACH (not shown) had the same cause. Reproduced on Linux with the window on the screen (ui2_test TB5, in-process test plug-ins, the async one loading only in the background as an AUv3): FAIL on the unchanged code, the owner's leave-and-return PASS (evidence/tb4_editors_2026-12-12/ui2_reproduction_before_fix.txt). No earlier test put the window on the desktop or hosted a plug-in, so none could see it.
+- **Plan:** Corrected (12 Dec 2026, owner-authorised brief): the shared editor host (Source/ui/PluginEditorArea, PluginHost::Presenter). The processor tells the host whenever plug-in instances are made, replaced or removed (updateMixerEffects, replaceSong, exchangeSong - after the old ones have gone) and the area looks again; the area also follows its own on-screen state through any parent (a ComponentMovementWatcher) - no polling, no delays, no repainting. The slot keys and DETACH follow every load. Editors keep their own shape (own size if it fits; resized in proportion by a resizable plug-in; one too big for the page that can't be resized opens in its own window when just loaded, else the page says so and DETACH opens it - never cropped or transform-scaled). ui2_test TB5 7 / 7 and TB6 36 / 36 on Linux; real AU / VST3 checks (TB7) natively at the next scheduled build. Owner confirmation required.
+- **Fix:** TB4 owner feedback (b3.1/checkpoint-7), 97deb8b; native validation pending
+
+## NEW-038
+
+**FX page: after DETACH the plug-in's editor disappeared and did not come back** · priority H · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/PluginHost.cpp Window (placement, z-order, closeButtonPressed -> callAsync closeEditor (*plugin pointer)), MixerPage::setDetached / detachedSlots`
+- **Evidence:** Owner, 12 Dec 2026 (Test Build 4, macOS): pressing DETACH made the editor disappear and it did not reappear. Found by reading and reproduction: (1) closing the floating window left the slot marked detached with the editor nowhere - no window, nothing in the page, and leaving / re-entering did not bring it back (only ATTACH did); (2) the window's close was posted with the plug-in's address and handled later by closeEditor (plug-in), which also deleted any editor of that plug-in embedded since - an ATTACH just after a close lost its new editor (and the address could belong to a new plug-in); (3) the window was centred on the main screen with no relation to the app's window and nothing kept it in front of it (on a second display, or behind the app, it is out of sight). (1) and (2) reproduced on Linux (ui2_test TB5: FAIL on the unchanged code); (3) is macOS / display-dependent and is checked natively (TB7: the window's level, order, space and occlusion as the window server reports them). Which of these the owner saw is not established from Linux.
+- **Plan:** Corrected (12 Dec 2026): one window class for every plug-in window: placed over the app's window, kept in front of it (the Mac: a floating window of the app, hidden when the app is, allowed over its full-screen window and shown on the space in use; Windows: owned by the app's window); a window's close is found by the window itself (SafePointer; a stale one is counted and dropped); closing the window puts the editor back in the page; a detached plug-in that is replaced gets its window again; editor presentation never makes, resets or changes the processor (ten DETACH / ATTACH cycles: the same processor, its state and parameters, audio processed throughout). ui2_test TB6 (DETACH / ATTACH, close / reopen, late close, replace / remove while detached, a song loaded while detached, shutdown); TB7 natively. Owner confirmation required.
+- **Fix:** TB4 owner feedback (b3.1/checkpoint-7), 97deb8b; native validation pending
+
+## NEW-039
+
+**The Mac: an AUv3 plug-in instrument can't be loaded - instruments are created synchronously only, and JUCE refuses an AUv3 there (effects have a background path)** · priority M · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `Source/PluginHost.cpp createSynth (formats.createPluginInstance on the message thread); JUCE AudioUnitPluginFormat::requiresUnblockedMessageThreadDuringCreation (true for AUv3)`
+- **Evidence:** By reading (Checkpoint 13): PluginHost::create (effects) falls back to createPluginInstanceAsync and reloads the slot when it finishes; createSynth has no such path, so an AUv3 instrument fails with JUCE's 'This plug-in cannot be instantiated synchronously' (the instrument page says COULDN'T LOAD). Not reproduced: needs a Mac with an AUv3 instrument installed. Whether the scan lists AUv3 instruments at all was not checked.
+- **Plan:** Not changed (outside the TB4 owner-feedback brief). A fix would mirror the effects' background load for instruments (a pending instrument, a generation number, the instrument reloaded on completion; the shared editor area already follows such a reload). For the owner's priority.
 
 ## NEW-032
 

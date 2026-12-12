@@ -147,6 +147,11 @@ the test program only, not the app.
 
 ## 6. Test Build 4 owner checklist (one checklist; the Mac DMG from run 48912515205)
 
+> **Owner feedback, 12 Dec 2026:** rows 20-21 found two defects - the FX editor appeared only after leaving and re-entering
+> the page (NEW-037) and DETACH made it disappear (NEW-038). Both are corrected on `b3.1/checkpoint-7` with a shared editor host
+> that also gives plug-in instruments their editor in their page (PG-025): BETA_3_1_CHECKPOINT_13.md, whose s9 checklist
+> replaces rows 20-21 in the next consolidated owner-feedback build. The rest of this checklist stands.
+
 What's new since Test Build 3: section 5. Test on the Mac with POLAR. Previously accepted Test Build 3 items are not
 repeated unless a change touches them (incremental owner testing). Each row: what to do, then what you should see.
 
@@ -195,6 +200,7 @@ Windows: no Windows testing for Test Build 4 (its gates failed, section 4.3).
   without approval.
 - **No automated native test embeds a real AU / VST3 editor.** DETACH / ATTACH, editor resizing and lifetime, plug-in
   automation recording and the Cmd+Alt+A fallback are checked by ui2_test's layout checks and by the owner (rows 16-21).
+  (Since then: ui2_test TB7 hosts real AU / VST3 editors natively - CHECKPOINT_13 s6; first native run at the next build.)
 - Retina: ui2_test's section C draws the window at 1x, 1.5x, 2x and 3x natively; the runner's screen is not Retina, so the look on a
   Retina display is the owner's row 20 / 23.
 - The Mac app is ad-hoc signed and not notarised (no Developer ID), as before.

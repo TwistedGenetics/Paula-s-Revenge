@@ -1,0 +1,17 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+TB7. REAL AU / VST3 PLUG-INS: NATIVE EDITORS EMBEDDED AND DETACHED (TB4 owner feedback, NEW-037 / NEW-038 / PG-025)
+  PASS  VST3 PRV Test FX (FX): loaded - its native editor in the page at once: X11 460 x 200 in the app's window, shown
+        (captured tb7_vst3_fx_embedded.png)
+  PASS  VST3 PRV Test FX: DETACH - its native editor in a window of its own, in front of the app's window: 
+        (captured tb7_vst3_fx_detached_window.png)
+        (captured tb7_vst3_fx_detached_page.png)
+  PASS  VST3 PRV Test FX: ATTACH - back in the page: X11 460 x 200 in the app's window, shown
+  PASS  VST3 PRV Test FX: its window closed - the native editor back in the page: X11 460 x 200 in the app's window, shown
+  PASS  VST3 PRV Test SYNTH (INSTRUMENT): loaded - its native editor in the page at once: X11 543 x 263 in the app's window, shown
+        (captured tb7_vst3_instrument_embedded.png)
+  PASS  VST3 PRV Test SYNTH: DETACH - its native editor in a window of its own, in front of the app's window: 
+        (captured tb7_vst3_instrument_detached_window.png)
+        (captured tb7_vst3_instrument_detached_page.png)
+  PASS  VST3 PRV Test SYNTH: ATTACH - back in the page: X11 543 x 263 in the app's window, shown
+  PASS  VST3 PRV Test SYNTH: its window closed - the native editor back in the page: X11 543 x 263 in the app's window, shown
+8 / 8 PASSED (UI2_ONLY=nativeEditors)

@@ -2186,6 +2186,48 @@
    "class_note": "Test Build 4 native run 48865063311 (11 Dec 2026): macOS engine tests stopped (bus error, autosave thread stack); reproduced on Linux with 512 KB thread stacks; Songs moved off the stack; app.stack512 with a planted control. Replacement run 48912515205 (12 Dec): macOS 16 / 16 incl. app.processor and app.stack512, ui2_test 1030 / 1030 - confirmed natively on macOS; owner confirmation (autosave, checklist row 25). Windows files.robustness (the test program's own frame) stopped again even with /STACK 8 MB; its tests now run on a 64 MB juce::Thread (Linux 1 MB main stack: passes); natively unconfirmed."
   },
   {
+   "id": "NEW-037",
+   "title": "FX page: a plug-in's native editor did not appear when the plug-in was loaded or picked - only after leaving the FX page and coming back",
+   "priority": "H",
+   "location": "Source/ui/MixerPage.cpp choosePlugin / refreshEffect (no updateEmbed), PaulaProcessor::reloadMixerSlot (background load completion, DEFAULTS), History undo of a plug-in; updateEmbed ran only from updateVisibility, setDetached and visibilityChanged",
+   "disposition": "CONFIRMED",
+   "evidence": "Owner, 12 Dec 2026 (Test Build 4, macOS): loading or selecting an AU / VST3 on the FX page showed no editor until the page was left and entered again. Cause by reading and reproduction: the editor was put in the page only by updateEmbed, called when the page was laid out for a slot or shown; loading a plug-in (choosePlugin -> edit -> refresh -> refreshEffect), a background (AUv3) load finishing (onAsyncReady -> reloadMixerSlot), DEFAULTS and UNDO (a new processor) never called it, so nothing appeared until visibilityChanged ran on re-entry. The slot's key (still '1: EMPTY') and DETACH (not shown) had the same cause. Reproduced on Linux with the window on the screen (ui2_test TB5, in-process test plug-ins, the async one loading only in the background as an AUv3): FAIL on the unchanged code, the owner's leave-and-return PASS (evidence/tb4_editors_2026-12-12/ui2_reproduction_before_fix.txt). No earlier test put the window on the desktop or hosted a plug-in, so none could see it.",
+   "plan": "Corrected (12 Dec 2026, owner-authorised brief): the shared editor host (Source/ui/PluginEditorArea, PluginHost::Presenter). The processor tells the host whenever plug-in instances are made, replaced or removed (updateMixerEffects, replaceSong, exchangeSong - after the old ones have gone) and the area looks again; the area also follows its own on-screen state through any parent (a ComponentMovementWatcher) - no polling, no delays, no repainting. The slot keys and DETACH follow every load. Editors keep their own shape (own size if it fits; resized in proportion by a resizable plug-in; one too big for the page that can't be resized opens in its own window when just loaded, else the page says so and DETACH opens it - never cropped or transform-scaled). ui2_test TB5 7 / 7 and TB6 36 / 36 on Linux; real AU / VST3 checks (TB7) natively at the next scheduled build. Owner confirmation required.",
+   "gate": "G1",
+   "status": "CORRECTED",
+   "fix": "TB4 owner feedback (b3.1/checkpoint-7), 97deb8b; native validation pending",
+   "class": "CORRECTED",
+   "class_note": "TB4 owner feedback (12 Dec 2026): reproduced on Linux (ui2_test TB5), corrected by the shared editor host; Linux TB5 / TB6 pass; native AU / VST3 (TB7) at the next scheduled build; owner confirmation."
+  },
+  {
+   "id": "NEW-038",
+   "title": "FX page: after DETACH the plug-in's editor disappeared and did not come back",
+   "priority": "H",
+   "location": "Source/PluginHost.cpp Window (placement, z-order, closeButtonPressed -> callAsync closeEditor (*plugin pointer)), MixerPage::setDetached / detachedSlots",
+   "disposition": "CONFIRMED",
+   "evidence": "Owner, 12 Dec 2026 (Test Build 4, macOS): pressing DETACH made the editor disappear and it did not reappear. Found by reading and reproduction: (1) closing the floating window left the slot marked detached with the editor nowhere - no window, nothing in the page, and leaving / re-entering did not bring it back (only ATTACH did); (2) the window's close was posted with the plug-in's address and handled later by closeEditor (plug-in), which also deleted any editor of that plug-in embedded since - an ATTACH just after a close lost its new editor (and the address could belong to a new plug-in); (3) the window was centred on the main screen with no relation to the app's window and nothing kept it in front of it (on a second display, or behind the app, it is out of sight). (1) and (2) reproduced on Linux (ui2_test TB5: FAIL on the unchanged code); (3) is macOS / display-dependent and is checked natively (TB7: the window's level, order, space and occlusion as the window server reports them). Which of these the owner saw is not established from Linux.",
+   "plan": "Corrected (12 Dec 2026): one window class for every plug-in window: placed over the app's window, kept in front of it (the Mac: a floating window of the app, hidden when the app is, allowed over its full-screen window and shown on the space in use; Windows: owned by the app's window); a window's close is found by the window itself (SafePointer; a stale one is counted and dropped); closing the window puts the editor back in the page; a detached plug-in that is replaced gets its window again; editor presentation never makes, resets or changes the processor (ten DETACH / ATTACH cycles: the same processor, its state and parameters, audio processed throughout). ui2_test TB6 (DETACH / ATTACH, close / reopen, late close, replace / remove while detached, a song loaded while detached, shutdown); TB7 natively. Owner confirmation required.",
+   "gate": "G1",
+   "status": "CORRECTED",
+   "fix": "TB4 owner feedback (b3.1/checkpoint-7), 97deb8b; native validation pending",
+   "class": "CORRECTED",
+   "class_note": "TB4 owner feedback (12 Dec 2026): the close / stale-close parts reproduced on Linux and corrected; the window's placement and order corrected and checked natively (TB7) at the next scheduled build; owner confirmation."
+  },
+  {
+   "id": "NEW-039",
+   "title": "The Mac: an AUv3 plug-in instrument can't be loaded - instruments are created synchronously only, and JUCE refuses an AUv3 there (effects have a background path)",
+   "priority": "M",
+   "location": "Source/PluginHost.cpp createSynth (formats.createPluginInstance on the message thread); JUCE AudioUnitPluginFormat::requiresUnblockedMessageThreadDuringCreation (true for AUv3)",
+   "disposition": "CONFIRMED",
+   "evidence": "By reading (Checkpoint 13): PluginHost::create (effects) falls back to createPluginInstanceAsync and reloads the slot when it finishes; createSynth has no such path, so an AUv3 instrument fails with JUCE's 'This plug-in cannot be instantiated synchronously' (the instrument page says COULDN'T LOAD). Not reproduced: needs a Mac with an AUv3 instrument installed. Whether the scan lists AUv3 instruments at all was not checked.",
+   "plan": "Not changed (outside the TB4 owner-feedback brief). A fix would mirror the effects' background load for instruments (a pending instrument, a generation number, the instrument reloaded on completion; the shared editor area already follows such a reload). For the owner's priority.",
+   "gate": "G1",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Checkpoint 13 (12 Dec 2026): found by reading; not reproduced (a Mac with an AUv3 instrument); not changed - for the owner's priority."
+  },
+  {
    "id": "NEW-032",
    "title": "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)",
    "priority": "L",
