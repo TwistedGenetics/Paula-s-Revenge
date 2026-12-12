@@ -3,7 +3,7 @@
 12 Dec 2026 · branch `b3.1/checkpoint-7` · task: TASK.md ("Test Build 4 — Owner Feedback: Native Plugin Editor Corrections and
 Instrument Plugin Integration", owner-authorised, run continuously, s9) · for ChatGPT's independent engineering review.
 **Not accepted by Claude** (Claude never accepts its own work). **No native build has been made**: everything here goes into
-the next consolidated owner-feedback build, whose scope is approved first (s9). Both FX defects and the instrument editor stay
+the next consolidated owner-feedback build, whose scope is approved first (s8a). Both FX defects and the instrument editor stay
 subject to native validation and the owner's acceptance.
 
 ## Summary
@@ -11,11 +11,11 @@ subject to native validation and the owner's acceptance.
 | Item | What | Status (Linux) | Commits | Tests |
 |---|---|---|---|---|
 | **NEW-037** (owner, H) | FX editor appeared only after leaving the FX page and coming back | Reproduced (TB5: FAIL on the unchanged code), root cause found, corrected | `97deb8b` | ui2_test TB5, TB6 |
-| **NEW-038** (owner, H) | DETACH: the editor disappeared and did not come back | Two causes reproduced and corrected; the window's placement / order corrected, checked natively at the build (TB7) | `97deb8b`, `fc9ed3e` | TB5, TB6, TB7 |
+| **NEW-038** (owner, H) | DETACH: the editor disappeared and did not come back | Two causes reproduced and corrected; the window's placement / order corrected, checked natively at the build (TB7) | `97deb8b`, `ed79700` (the Mac) | TB5, TB6, TB7 |
 | **PG-025** (owner-approved feature, linked to PG-022 / issue #6) | The instrument plug-in page embeds the plug-in's native editor with DETACH / ATTACH | Implemented, automated validation complete on Linux | `97deb8b` | TB6, TB7 |
 | Shared mechanism (brief s4) | One editor host for effects and instruments: `PluginHost::Presenter` + `Source/ui/PluginEditorArea` | Implemented | `97deb8b` | TB6 (s6 list), TB7 |
-| Native tests (brief s6) | Real hosted AU / VST3: two VST3 test plug-ins built with ui2_test; Apple AUs on the Mac | Linux: 8 / 8 with the VST3s (X11 views); Mac / Windows at the build | `fc9ed3e` | TB7 |
-| Regression (Linux) | ctest deterministic set; whole ui2_test; ASan + UBSan | ctest **22 / 22**; ui2_test see s6; sanitizers s6 | | |
+| Native tests (brief s6) | Real hosted AU / VST3: two VST3 test plug-ins built with ui2_test; Apple AUs on the Mac | Linux: 8 / 8 with the VST3s (X11 views); Mac / Windows at the build | `fc9ed3e`, `b3bed20` | TB7 |
+| Regression (Linux) | ctest deterministic set; whole ui2_test; ASan + UBSan | ctest **22 / 22**; ui2_test **1082 / 1082**; ASan + UBSan **1082 / 1082, no report**, planted controls caught | | s6 |
 
 ## 1. The owner's report and the root causes
 
