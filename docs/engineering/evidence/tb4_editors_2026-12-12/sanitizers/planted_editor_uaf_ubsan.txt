@@ -1,0 +1,15 @@
+TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner feedback, NEW-037 / NEW-038 / PG-025), the s6 list
+  PASS  FX: a plug-in loaded - its own editor in the page at once, inside the editor area; the slot's key names it, DETACH shown (s6.3)
+  PASS  FX: an editor that fits is shown at its own size (480 x 220), centred - not stretched (area 4 259 823 256)
+/home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2744:41: runtime error: member call on address 0x5130001f5b80 which does not point to an object of type 'juce::Component'
+0x5130001f5b80: note: object has invalid vptr
+ 00 00 00 00  85 fa 00 00 00 00 00 00  50 14 e7 0f 43 56 00 00  50 14 e7 0f 43 56 00 00  50 14 e7 0f
+              ^~~~~~~~~~~~~~~~~~~~~~~
+              invalid vptr
+    #0 0x56430cd339db in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2744:41
+    #1 0x56430cd29d1a in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3383:40
+    #2 0x7f705262a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #3 0x7f705262a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #4 0x56430cc4d174 in _start (/home/claude/build-asan/ui2_test+0x1226174) (BuildId: 2d2bb89118700e1ab4d42c7a5bd4dd3436a59192)
+
+SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2744:41 

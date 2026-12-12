@@ -160,12 +160,20 @@ Evidence: `docs/engineering/evidence/tb4_editors_2026-12-12/`.
   `screencapture -l` (if the runner allows it, else it says so). **Not yet run natively.**
 - **ctest (deterministic set, `-E "profile\.|study\.|lab\.calibrate"`): 22 / 22** (`ctest_linux.txt`), heritage.baseline
   152 / 152 unchanged, app.* (NEW-030 lifetime, table preview, stack512, table publish) included.
-- **ui2_test whole run:** (filled below, s6.1).
-- **ASan + UBSan:** (filled below, s6.1).
+- **ui2_test whole run (Release): 1082 / 1082** (`ui2_test_linux_full.txt`): the 1031 earlier checks unchanged (other skins,
+  CHOPPAGE, EQ / FX pages, Feature Update 5 included) + TB5 7 + TB6 36 + TB7 8.
+- **ASan + UBSan** (clang 18, `-O1 -g`; `sanitizers/README.txt`): TB5 7 / 7, TB6 36 / 36, TB7 8 / 8 (the real VST3s, loaded
+  from the normal build: a VST3 module can't link the sanitizer runtime) - **no sanitizer report**. Planted controls:
+  `UI2_PLANT_EDITOR_UAF=1` (an editor read after DETACH deleted it) - UBSan's vptr check stops it, and with UBSan not halting
+  ASan reports the heap-use-after-free freed in `PluginEditorArea::releaseEditor` ← `PluginHost::openWindow` (exit 1);
+  `UI2_PLANT_END=access` - ASan's SEGV report (exit 1). The whole ui2_test under the sanitizers: s6.1.
+- TSan: not run for this change - presentation runs on the message thread only and shares no new state with the audio
+  thread (the processor's notice runs after its existing swap, outside the lock; a notice from another thread is posted).
 
-### 6.1 Final Linux results
+### 6.1 The whole ui2_test under the sanitizers
 
-(see the end of this report)
+**1082 / 1082 PASSED under ASan + UBSan, no sanitizer report, exit 0** (`sanitizers/ui2_test_asan_ubsan_full.txt`; every
+section, TB7 with the real VST3s). Linux only: the native GUI step at the next build runs the Release ui2_test on the Mac.
 
 ## 7. The brief's restrictions (s7)
 

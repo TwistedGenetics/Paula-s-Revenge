@@ -1,0 +1,10 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+TB5. FX PLUG-IN EDITOR DEFECTS (TB4 owner feedback, NEW-037 / NEW-038): reproduced with the window on the screen
+  PASS  the FX page of instrument 01 is on the screen
+  PASS  NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back
+  PASS  NEW-037: (the owner's way round it: leave the page and come back - the editor is there)
+  PASS  NEW-037: a plug-in that loads in the background (as an AUv3) - its editor in the page once it has loaded
+  PASS  NEW-038: DETACH - the editor in a window of its own, on the screen
+  PASS  NEW-038: its window closed - the editor back in the page (it is in neither: it has disappeared)
+  PASS  NEW-038: a window closing late never takes away the editor ATTACH has just put in the page
+7 / 7 PASSED (UI2_ONLY=editorReproduction)

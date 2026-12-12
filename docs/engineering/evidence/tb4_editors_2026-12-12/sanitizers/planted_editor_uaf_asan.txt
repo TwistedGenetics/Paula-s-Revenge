@@ -1,0 +1,59 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner feedback, NEW-037 / NEW-038 / PG-025), the s6 list
+  PASS  FX: a plug-in loaded - its own editor in the page at once, inside the editor area; the slot's key names it, DETACH shown (s6.3)
+  PASS  FX: an editor that fits is shown at its own size (480 x 220), centred - not stretched (area 4 259 823 256)
+/home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2744:41: runtime error: member call on address 0x513000222740 which does not point to an object of type 'juce::Component'
+0x513000222740: note: object has invalid vptr
+ 00 00 00 00  b6 05 01 00 00 00 00 00  50 04 c2 a6 4c 56 00 00  50 04 c2 a6 4c 56 00 00  50 04 c2 a6
+              ^~~~~~~~~~~~~~~~~~~~~~~
+              invalid vptr
+    #0 0x564ca3ae29db in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2744:41
+    #1 0x564ca3ad8d1a in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3383:40
+    #2 0x7f331982a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #3 0x7f331982a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #4 0x564ca39fc174 in _start (/home/claude/build-asan/ui2_test+0x1226174) (BuildId: 2d2bb89118700e1ab4d42c7a5bd4dd3436a59192)
+
+SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2744:41 
+/home/claude/JUCE/modules/juce_gui_basics/components/juce_Component.h:280:70: runtime error: member access within address 0x513000222740 which does not point to an object of type 'const juce::Component'
+0x513000222740: note: object has invalid vptr
+ 00 00 00 00  b6 05 01 00 00 00 00 00  50 04 c2 a6 4c 56 00 00  50 04 c2 a6 4c 56 00 00  50 04 c2 a6
+              ^~~~~~~~~~~~~~~~~~~~~~~
+              invalid vptr
+    #0 0x564ca3ae2369 in juce::Component::getWidth() const /home/claude/JUCE/modules/juce_gui_basics/components/juce_Component.h:280:70
+    #1 0x564ca3ae2369 in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2744:41
+    #2 0x564ca3ad8d1a in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3383:40
+    #3 0x7f331982a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #4 0x7f331982a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #5 0x564ca39fc174 in _start (/home/claude/build-asan/ui2_test+0x1226174) (BuildId: 2d2bb89118700e1ab4d42c7a5bd4dd3436a59192)
+
+SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /home/claude/JUCE/modules/juce_gui_basics/components/juce_Component.h:280:70 
+=================================================================
+==13296==ERROR: AddressSanitizer: heap-use-after-free on address 0x513000222780 at pc 0x564ca3ae1c7a bp 0x7ffdf19222b0 sp 0x7ffdf19222a8
+READ of size 4 at 0x513000222780 thread T0
+    #0 0x564ca3ae1c79 in juce::Rectangle<int>::getWidth() const /home/claude/JUCE/modules/juce_graphics/geometry/juce_Rectangle.h:142:78
+    #1 0x564ca3ae1c79 in juce::Component::getWidth() const /home/claude/JUCE/modules/juce_gui_basics/components/juce_Component.h:280:93
+    #2 0x564ca3ae1c79 in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2744:41
+    #3 0x564ca3ad8d1a in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3383:40
+    #4 0x7f331982a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #5 0x7f331982a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #6 0x564ca39fc174 in _start (/home/claude/build-asan/ui2_test+0x1226174) (BuildId: 2d2bb89118700e1ab4d42c7a5bd4dd3436a59192)
+
+0x513000222780 is located 64 bytes inside of 368-byte region [0x513000222740,0x5130002228b0)
+freed by thread T0 here:
+    #0 0x564ca3ad5e61 in operator delete(void*) (/home/claude/build-asan/ui2_test+0x12ffe61) (BuildId: 2d2bb89118700e1ab4d42c7a5bd4dd3436a59192)
+    #1 0x564ca47aa1f7 in std::default_delete<juce::AudioProcessorEditor>::operator()(juce::AudioProcessorEditor*) const /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/unique_ptr.h:99:2
+    #2 0x564ca47aa1f7 in std::__uniq_ptr_impl<juce::AudioProcessorEditor, std::default_delete<juce::AudioProcessorEditor>>::reset(juce::AudioProcessorEditor*) /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/unique_ptr.h:211:4
+    #3 0x564ca47aa1f7 in std::unique_ptr<juce::AudioProcessorEditor, std::default_delete<juce::AudioProcessorEditor>>::reset(juce::AudioProcessorEditor*) /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/unique_ptr.h:509:7
+    #4 0x564ca47aa1f7 in prv::ui::PluginEditorArea::releaseEditor() /home/claude/paula-s-revenge/Source/ui/PluginEditorArea.cpp:181:7
+    #5 0x564ca478246f in prv::PluginHost::openWindow(juce::AudioPluginInstance&, juce::String const&, prv::PluginHost::Presenter*, int) /home/claude/paula-s-revenge/Source/PluginHost.cpp:670:57
+    #6 0x564ca47ae541 in prv::ui::PluginEditorArea::openWindowFor(int, juce::AudioPluginInstance&) /home/claude/paula-s-revenge/Source/ui/PluginEditorArea.cpp:141:10
+    #7 0x564ca47b28bd in prv::ui::PluginEditorArea::setDetached(int, bool) /home/claude/paula-s-revenge/Source/ui/PluginEditorArea.cpp:126:28
+    #8 0x564ca4364e47 in prv::ui::MixerPage::setDetached(bool) /home/claude/paula-s-revenge/Source/ui/MixerPage.cpp:1389:16
+    #9 0x564ca3ae0602 in std::function<void ()>::operator()() const /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/std_function.h:591:9
+    #10 0x564ca3ae0602 in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2743:17
+    #11 0x564ca3ad8d1a in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3383:40
+    #12 0x7f331982a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #13 0x7f331982a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #14 0x564ca39fc174 in _start (/home/claude/build-asan/ui2_test+0x1226174) (BuildId: 2d2bb89118700e1ab4d42c7a5bd4dd3436a59192)
+
+previously allocated by thread T0 here:
