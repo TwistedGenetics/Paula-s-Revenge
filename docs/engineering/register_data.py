@@ -424,6 +424,26 @@ I('NEW-043', "Windows: four ui2_test checks fail natively - TB5 NEW-037 (an FX p
   "Read the native-gui-windows artifact's ui2_test.txt (the owner can download it); then reproduce, classify (test timing or a Windows defect) and correct; no change without evidence. Windows withheld until every Windows gate passes (ASIO included). No separate build for it.",
   'G2', status='OPEN', fix='')
 
+# (Test Build 6 Phase 1, 12 Dec 2026; BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md) findings of the TABLE command and built-in FX audits
+I('NEW-044', "TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound", 'M',
+  'Source/ui/TablePage.cpp typeKey (commandFromChar: any command) and tableMeaning ("NOT USED IN A TABLE"); Source/engine/Player.cpp applyTableRow::run (whitelist, default: return)',
+  'CONFIRMED',
+  "Test Build 6 Phase 1, by reading: the TABLE editor accepts every command character; the player runs only the A set (BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s1) and returns on the rest, so a table holding e.g. 4xy or Axy plays today as if the column were empty. TASK.md WP3: previously saved songs and tables must keep sounding as intended; no silent reinterpretation.",
+  "Owner decision D1 (Phase 1 s9): recommended - a song keeps today's TABLE behaviour unless it opts in; songs whose tables hold none of the newly executed commands opt in on load (they cannot change); the others open with them inert and offer USE NEW TABLE COMMANDS (undoable); the opt-in is gated v41 data. No class B / C command executes in a table before the decision.",
+  'G2', status='OPEN', fix='')
+I('NEW-045', "Built-in FX: FILTER, DRIVE, COMPRESSOR, DELAY, REVERB and CHORUS read their parameters once a block with no smoothing - automation and modulation of them step at the block rate (zipper risk); smoothing them changes existing songs that move these parameters", 'M',
+  'Source/engine/Effects.cpp FilterFx / DriveFx / CompressorFx / DelayFx / ReverbFx / ChorusFx::process (coefficients from params once a call); the studio effects use FxKit Smooth',
+  'CONFIRMED-MEASURE',
+  "Test Build 6 Phase 1, by reading: none of the six classic effects uses FxKit's Smooth; the 19 studio effects do. ModEngine and the automation lanes already move these parameters once a mixer block. Not measured yet (DSP-Lab / Phase 5: step size and audibility at 44.1-192 kHz and the app's block sizes).",
+  "Owner decision D3 (Phase 1 s9): recommended - per-sample smoothing of moving parameters, static settings bit-identical (null test plus the 152 heritage renders); alternative - smoothing only when a Test Build 6 modulator drives the parameter. No change before the decision.",
+  'G2', status='OPEN', fix='')
+I('NEW-046', "DRIVE: RATE holds every Nth sample (N from the knob), so the same setting crushes less at 96 / 192 kHz than at 44.1 / 48 kHz", 'L',
+  'Source/engine/Effects.cpp DriveFx::process (every = 1 + 31 x RATE, in samples)',
+  'CONFIRMED-MEASURE',
+  "Test Build 6 Phase 1, by reading: the hold length is a sample count, not a time or a target rate; a song moved between sample rates sounds different. Possibly intended (a sampler-style hold); not the protected 8-bit / Amiga / Akai engines.",
+  "Measure in Phase 5 (DSP-Lab coordination); report only - no change without the owner (Heritage DSP Protection spirit: vintage character is not 'fixed' silently). Relevant to WP7.4 crusher modulation ranges.",
+  'G2', status='OPEN', fix='')
+
 # (Checkpoint 11, 11 Dec 2026) NEW-032: the Test Build 3 independent review asked for the TablePage::playingRow read noted in
 # BETA_3_1_TEST_BUILD_3.md s3.2 to be investigated and registered if source inspection confirms a thread-safety issue
 I('NEW-032', "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)", 'L',
@@ -558,6 +578,9 @@ CLASS_OVERRIDE = {
   "NEW-037":    ("CORRECTED", "TB4 owner feedback (12 Dec 2026): reproduced on Linux (ui2_test TB5), corrected by the shared editor host; Linux TB5 / TB6 pass; provisionally accepted at the Checkpoint 13 review (12 Dec); native AU / VST3 (TB7) at Test Build 5; owner confirmation."),
  "NEW-038":    ("CORRECTED", "TB4 owner feedback (12 Dec 2026): the close / stale-close parts reproduced on Linux and corrected; the window's placement and order corrected and checked natively (TB7) at the next scheduled build; owner confirmation."),
  "NEW-039":    ("CORRECTED", "Checkpoint 13 (12 Dec 2026): found by reading. Checkpoint 14 (the CP13 review asked for it): reproduced on Linux with a background-only test instrument and corrected through the effects' own background-load path; TB8 7 / 7; native (an AUv3 instrument) and owner confirmation pending."),
+ "NEW-044":    ("DECISION", "Test Build 6 Phase 1 (12 Dec 2026): TABLE command compatibility - owner decision D1; no class B / C command executes in a table before it."),
+ "NEW-045":    ("DECISION", "Test Build 6 Phase 1 (12 Dec 2026): smoothing of the six classic effects changes automated songs - owner decision D3; measured in Phase 5."),
+ "NEW-046":    ("DSP-LAB", "Test Build 6 Phase 1 (12 Dec 2026): sample-rate dependence of DRIVE's RATE - measured in Phase 5; report only."),
  "NEW-043":    ("INVESTIGATE", "Test Build 5 replacement run (12 Dec 2026): found natively on Windows (the first run to reach these checks there); cause not established; Windows withheld."),
  "NEW-040":    ("CORRECTED", "Test Build 5 native run (12 Dec 2026): found by TB7 with Apple's DLSMusicDevice. Test Build 5 review: option B - one shared rule (page, expanded view, window); corrected (1093d1d), Linux TB9 reproduces the case; native and owner confirmation pending."),
  "NEW-041":    ("CORRECTED", "Test Build 5 native run (12 Dec 2026): TB7 and the implementation disagreed on ATTACH of a too-big editor. Test Build 5 review: decided (keep the window, say why; expanded view first); corrected (1093d1d) and enforced by TB6 / TB7 / TB9; native and owner confirmation pending."),

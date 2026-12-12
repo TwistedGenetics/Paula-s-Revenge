@@ -2,13 +2,13 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **43**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **46**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 89 |
-| CONFIRMED-MEASURE | 52 |
+| CONFIRMED | 90 |
+| CONFIRMED-MEASURE | 54 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 2 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **43**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 81 |
+| OPEN | 84 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -192,6 +192,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-041](#new-041) | ATTACH on a plug-in editor too big for the page: the window closes and the page says it is too big - ui2_test TB7 expected it to stay in its window; which is intended is undecided | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-042](#new-042) | ui2_test: 'COPY a bank table, PASTE into instrument 03: rows in, its ON kept' failed once natively on macOS at 2560 x 1440 (passed at the other sizes and in Test Build 4) | L | UNVERIFIED | G2 | CORRECTED |
 | [NEW-043](#new-043) | Windows: four ui2_test checks fail natively - TB5 NEW-037 (an FX plug-in's editor in the page at once; and after leaving and coming back), TB5 NEW-038 (DETACH: the window on the screen), TB7 VST3 ATTACH (the app's window has the keyboard again) | M | OBSERVED | G2 | OPEN |
+| [NEW-044](#new-044) | TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound | M | CONFIRMED | G2 | OPEN |
+| [NEW-045](#new-045) | Built-in FX: FILTER, DRIVE, COMPRESSOR, DELAY, REVERB and CHORUS read their parameters once a block with no smoothing - automation and modulation of them step at the block rate (zipper risk); smoothing them changes existing songs that move these parameters | M | CONFIRMED-MEASURE | G2 | OPEN |
+| [NEW-046](#new-046) | DRIVE: RATE holds every Nth sample (N from the knob), so the same setting crushes less at 96 / 192 kHz than at 44.1 / 48 kHz | L | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1579,6 +1582,30 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp editorReproduction (TB5) and nativeEditors (TB7, the keyboard after ATTACH); Source/ui/PluginEditorArea.cpp, Source/PluginHost.cpp (the plug-in window, focus) on Windows`
 - **Evidence:** Test Build 5 replacement run 49026099317 (windows-2025, MSVC; 12 Dec): ui2_test 1103 / 1107 with its summary - the first Windows run to reach these sections (Test Builds 3-5 stopped earlier: NEW-031). FAIL lines: 'NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back', 'NEW-037: (the owner's way round it: leave the page and come back - the editor is there)', 'NEW-038: DETACH - the editor in a window of its own, on the screen', 'VST3 PRV Test FX: ATTACH - the app's window has the keyboard again'. The same checks pass on macOS (1117 / 1117, same run) and Linux (1107 / 1107). In the same section a background-loading plug-in's editor (waited 40 ms) passed. Cause not established: the per-check detail is in the native-gui-windows artifact (not downloaded: refused here). Noted, not concluded: the failing TB5 checks wait 3-5 ms (pump) where Windows' millisecond clock is coarse (the class of NEW-042); the keyboard check may meet Windows' rules on which process may take the foreground.
 - **Plan:** Read the native-gui-windows artifact's ui2_test.txt (the owner can download it); then reproduce, classify (test timing or a Windows defect) and correct; no change without evidence. Windows withheld until every Windows gate passes (ASIO included). No separate build for it.
+
+## NEW-044
+
+**TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/ui/TablePage.cpp typeKey (commandFromChar: any command) and tableMeaning ("NOT USED IN A TABLE"); Source/engine/Player.cpp applyTableRow::run (whitelist, default: return)`
+- **Evidence:** Test Build 6 Phase 1, by reading: the TABLE editor accepts every command character; the player runs only the A set (BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s1) and returns on the rest, so a table holding e.g. 4xy or Axy plays today as if the column were empty. TASK.md WP3: previously saved songs and tables must keep sounding as intended; no silent reinterpretation.
+- **Plan:** Owner decision D1 (Phase 1 s9): recommended - a song keeps today's TABLE behaviour unless it opts in; songs whose tables hold none of the newly executed commands opt in on load (they cannot change); the others open with them inert and offer USE NEW TABLE COMMANDS (undoable); the opt-in is gated v41 data. No class B / C command executes in a table before the decision.
+
+## NEW-045
+
+**Built-in FX: FILTER, DRIVE, COMPRESSOR, DELAY, REVERB and CHORUS read their parameters once a block with no smoothing - automation and modulation of them step at the block rate (zipper risk); smoothing them changes existing songs that move these parameters** · priority M · CONFIRMED-MEASURE · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Effects.cpp FilterFx / DriveFx / CompressorFx / DelayFx / ReverbFx / ChorusFx::process (coefficients from params once a call); the studio effects use FxKit Smooth`
+- **Evidence:** Test Build 6 Phase 1, by reading: none of the six classic effects uses FxKit's Smooth; the 19 studio effects do. ModEngine and the automation lanes already move these parameters once a mixer block. Not measured yet (DSP-Lab / Phase 5: step size and audibility at 44.1-192 kHz and the app's block sizes).
+- **Plan:** Owner decision D3 (Phase 1 s9): recommended - per-sample smoothing of moving parameters, static settings bit-identical (null test plus the 152 heritage renders); alternative - smoothing only when a Test Build 6 modulator drives the parameter. No change before the decision.
+
+## NEW-046
+
+**DRIVE: RATE holds every Nth sample (N from the knob), so the same setting crushes less at 96 / 192 kHz than at 44.1 / 48 kHz** · priority L · CONFIRMED-MEASURE · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Effects.cpp DriveFx::process (every = 1 + 31 x RATE, in samples)`
+- **Evidence:** Test Build 6 Phase 1, by reading: the hold length is a sample count, not a time or a target rate; a song moved between sample rates sounds different. Possibly intended (a sampler-style hold); not the protected 8-bit / Amiga / Akai engines.
+- **Plan:** Measure in Phase 5 (DSP-Lab coordination); report only - no change without the owner (Heritage DSP Protection spirit: vintage character is not 'fixed' silently). Relevant to WP7.4 crusher modulation ranges.
 
 ## NEW-032
 

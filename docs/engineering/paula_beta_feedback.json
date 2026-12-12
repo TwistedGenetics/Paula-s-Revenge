@@ -3572,6 +3572,81 @@
           "note": "Linux, ccc9ed8: ui2_test TB9 10 / 10."
         }
       ]
+    },
+    {
+      "id": "PG-027",
+      "date_reported": "2026-12-12",
+      "owner_description": "TABLE & FX modernisation brief (TASK.md WP4, 12 Dec 2026): 'The built-in FX interfaces currently have inconsistent knob sizes and layouts between effects. Some devices use excessively large rotary controls. The owner dislikes this oversized appearance and requires a compact, consistent professional interface. The owner particularly likes the coloured modular borders used throughout the POLAR synthesizer interface.'",
+      "technical_description": "Root cause (Phase 1 s5): MixerPage::layoutEffect's POLAR branch divides the page width by the parameter count (max 6 columns) and PixSlider::paint draws the dial at 0.9 x the cell's smaller side, so the dial size follows the number of parameters. Planned: one shared POLAR FX device component - one dial size from the UI unit only (19 units = the POLAR synth dial, or the brief's 36 px = 12 units: owner decision D4 from screenshots), fixed header, wrapping rows, restrained per-type accent borders (D5); other skins unchanged (IA register).",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-test.5",
+      "os": "macOS (owner); Windows to follow",
+      "component": "Source/ui/MixerPage.cpp layoutEffect (POLAR branch); Source/ui/Widgets.cpp PixSlider::paint (rotary)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "PG-022, PF-028",
+      "target_release": "Beta 3.1 Test Build 6",
+      "status": "Triaged",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s5, s9 D4 / D5.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "status": "Reported",
+          "note": "TB6 brief WP4"
+        },
+        {
+          "date": "2026-12-12",
+          "status": "Triaged",
+          "note": "Phase 1: root cause by reading; design standard s5"
+        }
+      ]
+    },
+    {
+      "id": "PF-028",
+      "date_reported": "2026-12-12",
+      "owner_description": "Beta 3.1 Test Build 6 - TABLE & FX modernisation programme (TASK.md, WP1-WP15, 12 Dec 2026): unified TABLE / sequencer command entry, expanded TABLE commands, standardised compact POLAR FX devices with coloured borders, editable LFOs / envelopes / followers / step modulation for compatible effects, effect upgrades, 512 factory TABLE presets, 512 factory FX presets, preset browsing, TABLE-FX-modulation integration, help, DSP-Lab validation, regression; heritage and song compatibility preserved; one consolidated Test Build 6.",
+      "technical_description": "Phase 1 (inventory and specifications) done: BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md - command matrix (A 29 / B 2 / C 13 / D 14; no new command code), execution order, FX audit (25 effects, 116 factory presets), modulation built on the existing ModEngine (no second framework), POLAR device standard, risks, decisions D1-D7. Findings NEW-044 / NEW-045 / NEW-046.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-test.5",
+      "os": "macOS (owner); Windows to follow",
+      "component": "Source/engine (Commands, Player, Modulation, Effects, StudioFx*), Source/ui (TablePage, MixerPage, CommandPicker, Widgets)",
+      "reproduction": "unknown",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "unknown",
+      "related_finding": "NEW-044, NEW-045, NEW-046, PG-027, PF-013, PF-027",
+      "target_release": "Beta 3.1 Test Build 6",
+      "status": "In development",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Decisions D1-D7 outstanding (Phase 1 s9). Test Build 5 kept as fallback.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "status": "Reported",
+          "note": "TB6 brief"
+        },
+        {
+          "date": "2026-12-12",
+          "status": "Approved for implementation",
+          "note": "Owner brief (TASK.md, Governance): 'The owner authorises investigation and implementation within the approved scope and existing engineering restrictions.'"
+        },
+        {
+          "date": "2026-12-12",
+          "status": "In development",
+          "note": "Phase 1 complete (docs only)"
+        }
+      ]
     }
   ]
 }
