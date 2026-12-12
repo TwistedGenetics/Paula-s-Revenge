@@ -2,17 +2,18 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **39**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **42**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 87 |
+| CONFIRMED | 89 |
 | CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 1 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
+| UNVERIFIED | 1 |
 
 | Status | Count |
 |---|---|
@@ -20,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **39**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 81 |
+| OPEN | 84 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -187,6 +188,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-037](#new-037) | FX page: a plug-in's native editor did not appear when the plug-in was loaded or picked - only after leaving the FX page and coming back | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-038](#new-038) | FX page: after DETACH the plug-in's editor disappeared and did not come back | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-039](#new-039) | The Mac: an AUv3 plug-in instrument couldn't be loaded - instruments were created synchronously only, and JUCE refuses an AUv3 there (effects had a background path) | M | CONFIRMED | G1 | CORRECTED |
+| [NEW-040](#new-040) | Instrument page: a plug-in instrument just loaded whose editor is too big for the page is not opened in its own window (the page says it is too big; the FX page opens the window) | L | CONFIRMED | G2 | OPEN |
+| [NEW-041](#new-041) | ATTACH on a plug-in editor too big for the page: the window closes and the page says it is too big - ui2_test TB7 expected it to stay in its window; which is intended is undecided | L | CONFIRMED | G2 | OPEN |
+| [NEW-042](#new-042) | ui2_test: 'COPY a bank table, PASTE into instrument 03: rows in, its ON kept' failed once natively on macOS at 2560 x 1440 (passed at the other sizes and in Test Build 4) | L | UNVERIFIED | G2 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1538,6 +1542,30 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** By reading (Checkpoint 13): PluginHost::create (effects) fell back to createPluginInstanceAsync and reloaded the slot when it finished; createSynth had no such path, so an AUv3 instrument failed with JUCE's 'This plug-in cannot be instantiated synchronously' (the instrument page said COULDN'T LOAD). Reproduced on Linux with an in-process test instrument that loads only in the background, as an AUv3 (ui2_test TB8). Whether the Mac's scan lists AUv3 instruments was not checked.
 - **Plan:** Corrected (Checkpoint 13 review asked for it, reusing the effects' path; no architecture change): PluginHost::instanceFor is the one background-load path for effects (id = the slot) and instruments (id = 2^20 + the instrument): made now if it can be, else started in the background with a generation number; when it finishes the instrument is reloaded (onAsyncSynthReady -> reloadInstrumentPlugin -> the synth rack's own invalidate / plan) and takes it, its settings from the song as before (processor ownership, MIDI routing, knob mappings unchanged). A completion nobody takes any more (replaced, emptied, another song) is let go at once and counted stale - for effects too, which kept such a plug-in until the host went; a failure is shown and not retried; renders' own copies never load in the background; shutdown drops pending loads (the host's alive flag). ui2_test TB8 7 / 7 on Linux (load, settings and knob mapping, notes, replacement, cancellation, failure, another song, shutdown). Native: an AUv3 instrument on the owner's Mac.
 - **Fix:** Checkpoint 14 (b3.1/checkpoint-7), 16bcf47; native validation pending
+
+## NEW-040
+
+**Instrument page: a plug-in instrument just loaded whose editor is too big for the page is not opened in its own window (the page says it is too big; the FX page opens the window)** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/ui/PluginEditorArea.cpp instancesChanged (freshFx only when place == seenPlace) / refresh (seenPlace kept only while currentPlace >= 0); Source/ui/SynthPage.cpp currentPlace = editorPage() ? instrument : -1`
+- **Evidence:** Test Build 5 native run 48991934233 (macOS, 1440 x 940): ui2_test TB7 'AU DLSMusicDevice (INSTRUMENT): loaded - its native editor in the page at once: too big for the page, in its own window' FAILED - too big, and no window. By reading: the instrument page has an editor place only once the instrument holds a hosted plug-in (SynthPage::editorPage), so before the load refresh() never recorded the place (seenPlace) and instancesChanged() did not mark the new plug-in as just loaded (freshFx); refresh() then took the 'not just loaded' branch (leaveTooBig: the page says it is too big, DETACH opens the window). The FX page has its place while a slot is empty, so a too-big effect opens in its window (AUDelay's load check passed). Not reproduced on Linux (the VST3 test instrument fits the page). Display only: the processor and sound are not affected.
+- **Plan:** Proposed, not applied (no change after the authorised packaging run without the owner's decision; BETA_3_1_TEST_BUILD_5.md s7): in instancesChanged, a plug-in in the place shown that the page had not seen there (place != seenPlace, or another plug-in) is treated as just loaded, as on the FX page; a ui2_test check with a too-big test editor on Linux (a planted size) as well as TB7 natively. Owner confirmation.
+
+## NEW-041
+
+**ATTACH on a plug-in editor too big for the page: the window closes and the page says it is too big - ui2_test TB7 expected it to stay in its window; which is intended is undecided** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/ui/PluginEditorArea.cpp setDetached (off: clearTooBig, tried in the page again) -> refresh -> leaveTooBig; componentMovedOrResized -> postTooBig (true) -> moveTooBigToWindow; tools/gui_audit/ui2_test.cpp TB7 (the ATTACH check, big case)`
+- **Evidence:** Test Build 5 native run 48991934233 (macOS): TB7 'AU AUDelay: ATTACH - back in the page: (too big: in its window again)' and the same for DLSMusicDevice FAILED: after ATTACH there was no plug-in window. Apple's AUDelay is too big for the FX page at 1440 x 940 (it opened in its window at load: passed; DETACH passed). By reading: ATTACH clears the too-big state and tries the page again; still too big and not just loaded, the page says so and no window is opened unasked (as when its window is closed by hand); TB7's expectation (window again) was written for the other path - an editor that reports its size late grows past the page and is moved to its window - so the same ATTACH can end either way depending on when the plug-in reports its size. The per-check detail is in the native-gui-macos artifact (not downloaded: the environment refuses downloads). Never run on Linux (the VST3 test plug-ins fit).
+- **Plan:** Decision needed (owner / ChatGPT's review): on ATTACH of an editor too big for the page, either (a) the page says so and DETACH reopens it (the implementation), or (b) it stays in its window (TB7's expectation); then one behaviour for both paths and TB7 checks that one. The test is not changed to pass before that decision.
+
+## NEW-042
+
+**ui2_test: 'COPY a bank table, PASTE into instrument 03: rows in, its ON kept' failed once natively on macOS at 2560 x 1440 (passed at the other sizes and in Test Build 4)** · priority L · UNVERIFIED · gate G2 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp (TB, TABLE BANK: copyBtn.triggerClick / pasteBtn.triggerClick, pump (1) each); Source/ui/TablePage.cpp copy / paste (unchanged since Test Build 4)`
+- **Evidence:** Test Build 5 native run 48991934233 (macOS): FAIL at POLAR 2560 x 1440 only; the same check passed at the other sizes in this run and at every size in Test Build 4's run 48912515205 (1030 / 1030). TablePage, its COPY / PASTE and the engine are unchanged since Test Build 4 (git diff 95bb0d1 1931edb). Cause not established: the check's detail is in the native-gui-macos artifact (not downloaded). Noted, not concluded: the check presses COPY and PASTE with Button::triggerClick, which JUCE delivers asynchronously, and waits 1 ms after each.
+- **Plan:** Read the check's detail in native-gui-macos (the owner can download it) and reproduce; only if the asynchronous click is the cause, the clicks are made deterministic (the assertion unchanged). Owner checklist row (TABLE BANK COPY / PASTE) in Test Build 5. Not closed silently.
 
 ## NEW-032
 

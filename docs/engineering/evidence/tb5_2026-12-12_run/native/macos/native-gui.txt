@@ -1,0 +1,340 @@
+##[group]Run set -o pipefail
+shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+##[endgroup]
+  FAIL  COPY a bank table, PASTE into instrument 03: rows in, its ON kept (POLAR, 2560 x 1440)
+  FAIL  AU AUDelay: ATTACH - back in the page: (too big: in its window again)
+  FAIL  AU DLSMusicDevice (INSTRUMENT): loaded - its native editor in the page at once: too big for the page, in its own window
+  FAIL  AU DLSMusicDevice: ATTACH - back in the page: (too big: in its window again)
+1106 / 1110 PASSED - 4 FAILED
+ui2_test (macOS): FAILED, exit status 1
+MEASURE after normal_8_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after normal_16_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after bigview_16_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1440x940 pattern_h 700 rows_area 636.0 row_h 22.40 rows 28.39
+MEASURE after normal_16_tracks_arranger window 1440x940 pattern_h 373 rows_area 309.0 row_h 22.40 rows 13.79
+MEASURE after normal_16_tracks_view_full window 1440x940 pattern_h 700 rows_area 600.0 row_h 9.38 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1440x940 pattern_h 592 rows_area 492.0 row_h 15.38 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1440x940 pattern_h 592 rows_area 492.0 row_h 30.75 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1440x940 pattern_h 592 rows_area 492.0 row_h 61.50 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MENU MAIN | PROJECT  [heading]
+MENU MAIN | New Project
+MENU MAIN | Open Project...
+MENU MAIN | Recent Projects  [submenu]
+MENU MAIN | Save
+MENU MAIN | Save As...
+MENU MAIN | Song Notes
+MENU MAIN | Autosave  [ticked]
+MENU MAIN | ----
+MENU MAIN | IMPORT & EXPORT  [heading]
+MENU MAIN | Save MOD...
+MENU MAIN | Render WAV...
+MENU MAIN | Export Stems...
+MENU MAIN | Export Samples...
+MENU MAIN | Export MP3...   (planned - not available)  [not available]
+MENU MAIN | Open Shared Project...
+MENU MAIN | Save Shared Project
+MENU MAIN | ----
+MENU MAIN | EDITING & RECORDING  [heading]
+MENU MAIN | Undo / Redo  [submenu]
+MENU MAIN | Full Velocity
+MENU MAIN | Note-offs  [ticked]
+MENU MAIN | Capture
+MENU MAIN | Sample Recording...
+MENU MAIN | Purge Unused Blocks...
+MENU MAIN | Purge Unused Instruments...
+MENU MAIN | ----
+MENU MAIN | DISPLAY & APPEARANCE  [heading]
+MENU MAIN | Skin   (POLAR)  [submenu]
+MENU MAIN | Interface Size   (100%)  [submenu]
+MENU MAIN | Full Screen  [not available]
+MENU MAIN | Spectrum / Scopes  [submenu]
+MENU MAIN | Grid Settings...
+MENU MAIN | CRT Effect
+MENU MAIN | ----
+MENU MAIN | AUDIO & MIDI  [heading]
+MENU MAIN | Audio / MIDI Settings   (set by the host)  [not available]
+MENU MAIN | Stereo Separation   (20%)  [submenu]
+MENU MAIN | Follow External Clock
+MENU MAIN | Shared Folder...
+MENU MAIN | ----
+MENU MAIN | HELP & SUPPORT  [heading]
+MENU MAIN | Help
+MENU MAIN | All Commands...
+MENU MAIN | Feedback Notes
+MENU MAIN | FX Command Reference...
+MENU MAIN | Diagnostics...
+MENU MAIN | Open Log Folder
+MENU MAIN | About Twisted Tracker
+MENU Recent Projects | (no songs opened or saved yet)  [not available]
+MENU Undo / Redo | Undo  [not available]
+MENU Undo / Redo | Redo  [not available]
+MENU Interface Size | Smaller (A−)
+MENU Interface Size | Larger (A+)
+MENU Spectrum / Scopes | Spectrum  [ticked]
+MENU Spectrum / Scopes | Track Scopes
+MENU Stereo Separation | 0%  (mono)
+MENU Stereo Separation | 10%
+MENU Stereo Separation | 20%  (default)  [ticked]
+MENU Stereo Separation | 35%
+MENU Stereo Separation | 50%
+MENU Stereo Separation | 75%
+MENU Stereo Separation | 100%  (hard Amiga)
+MENU AUDIO | PLAYBACK MODEL  [heading]
+MENU AUDIO | A500  [ticked]
+MENU AUDIO | A1200
+MENU AUDIO | A4000
+MENU AUDIO | S950
+MENU AUDIO | S1000
+MENU AUDIO | CLEAN
+MENU AUDIO | PLAYBACK OPTIONS  [heading]
+MENU AUDIO | STEPPED  [ticked]
+MENU AUDIO | 8-BIT  [ticked]
+MENU AUDIO | 8CH GRIT  [ticked]
+MENU AUDIO | LED
+MENU AUDIO_S950 | PLAYBACK MODEL  [heading]
+MENU AUDIO_S950 | A500
+MENU AUDIO_S950 | A1200
+MENU AUDIO_S950 | A4000
+MENU AUDIO_S950 | S950  [ticked]
+MENU AUDIO_S950 | S1000
+MENU AUDIO_S950 | CLEAN
+MENU AUDIO_S950 | PLAYBACK OPTIONS  [heading]
+MENU AUDIO_S950 | STEPPED  [not available]  [ticked]
+MENU AUDIO_S950 | 8-BIT  [not available]
+MENU AUDIO_S950 | 8CH GRIT  [not available]
+MENU AUDIO_S950 | LED  [not available]
+MEASURE after normal_8_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after normal_16_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after bigview_16_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1280x800 pattern_h 584 rows_area 526.4 row_h 20.16 rows 26.11
+MEASURE after normal_16_tracks_arranger window 1280x800 pattern_h 306 rows_area 248.4 row_h 20.16 rows 12.32
+MEASURE after normal_16_tracks_view_full window 1280x800 pattern_h 584 rows_area 494.0 row_h 7.72 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1280x800 pattern_h 487 rows_area 397.0 row_h 12.41 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1280x800 pattern_h 487 rows_area 397.0 row_h 24.81 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1280x800 pattern_h 487 rows_area 397.0 row_h 49.62 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MENU MAIN | PROJECT  [heading]
+MENU MAIN | New Project
+MENU MAIN | Open Project...
+MENU MAIN | Recent Projects  [submenu]
+MENU MAIN | Save
+MENU MAIN | Save As...
+MENU MAIN | Song Notes
+MENU MAIN | Autosave  [ticked]
+MENU MAIN | ----
+MENU MAIN | IMPORT & EXPORT  [heading]
+MENU MAIN | Save MOD...
+MENU MAIN | Render WAV...
+MENU MAIN | Export Stems...
+MENU MAIN | Export Samples...
+MENU MAIN | Export MP3...   (planned - not available)  [not available]
+MENU MAIN | Open Shared Project...
+MENU MAIN | Save Shared Project
+MENU MAIN | ----
+MENU MAIN | EDITING & RECORDING  [heading]
+MENU MAIN | Undo / Redo  [submenu]
+MENU MAIN | Full Velocity
+MENU MAIN | Note-offs  [ticked]
+MENU MAIN | Capture
+MENU MAIN | Sample Recording...
+MENU MAIN | Purge Unused Blocks...
+MENU MAIN | Purge Unused Instruments...
+MENU MAIN | ----
+MENU MAIN | DISPLAY & APPEARANCE  [heading]
+MENU MAIN | Skin   (POLAR)  [submenu]
+MENU MAIN | Interface Size   (100%)  [submenu]
+MENU MAIN | Full Screen  [not available]
+MENU MAIN | Spectrum / Scopes  [submenu]
+MENU MAIN | Grid Settings...
+MENU MAIN | CRT Effect
+MENU MAIN | ----
+MENU MAIN | AUDIO & MIDI  [heading]
+MENU MAIN | Audio / MIDI Settings   (set by the host)  [not available]
+MENU MAIN | Stereo Separation   (20%)  [submenu]
+MENU MAIN | Follow External Clock
+MENU MAIN | Shared Folder...
+MENU MAIN | ----
+MENU MAIN | HELP & SUPPORT  [heading]
+MENU MAIN | Help
+MENU MAIN | All Commands...
+MENU MAIN | Feedback Notes
+MENU MAIN | FX Command Reference...
+MENU MAIN | Diagnostics...
+MENU MAIN | Open Log Folder
+MENU MAIN | About Twisted Tracker
+MENU Recent Projects | (no songs opened or saved yet)  [not available]
+MENU Undo / Redo | Undo  [not available]
+MENU Undo / Redo | Redo  [not available]
+MENU Interface Size | Smaller (A−)
+MENU Interface Size | Larger (A+)
+MENU Spectrum / Scopes | Spectrum  [ticked]
+MENU Spectrum / Scopes | Track Scopes
+MENU Stereo Separation | 0%  (mono)
+MENU Stereo Separation | 10%
+MENU Stereo Separation | 20%  (default)  [ticked]
+MENU Stereo Separation | 35%
+MENU Stereo Separation | 50%
+MENU Stereo Separation | 75%
+MENU Stereo Separation | 100%  (hard Amiga)
+MENU AUDIO | PLAYBACK MODEL  [heading]
+MENU AUDIO | A500  [ticked]
+MENU AUDIO | A1200
+MENU AUDIO | A4000
+MENU AUDIO | S950
+MENU AUDIO | S1000
+MENU AUDIO | CLEAN
+MENU AUDIO | PLAYBACK OPTIONS  [heading]
+MENU AUDIO | STEPPED  [ticked]
+MENU AUDIO | 8-BIT  [ticked]
+MENU AUDIO | 8CH GRIT  [ticked]
+MENU AUDIO | LED
+MENU AUDIO_S950 | PLAYBACK MODEL  [heading]
+MENU AUDIO_S950 | A500
+MENU AUDIO_S950 | A1200
+MENU AUDIO_S950 | A4000
+MENU AUDIO_S950 | S950  [ticked]
+MENU AUDIO_S950 | S1000
+MENU AUDIO_S950 | CLEAN
+MENU AUDIO_S950 | PLAYBACK OPTIONS  [heading]
+MENU AUDIO_S950 | STEPPED  [not available]  [ticked]
+MENU AUDIO_S950 | 8-BIT  [not available]
+MENU AUDIO_S950 | 8CH GRIT  [not available]
+MENU AUDIO_S950 | LED  [not available]
+MEASURE after normal_8_tracks_scroll_spectrum window 1920x1200 pattern_h 755 rows_area 673.3 row_h 28.60 rows 23.55
+MEASURE after normal_16_tracks_scroll_spectrum window 1920x1200 pattern_h 755 rows_area 673.3 row_h 28.60 rows 23.55
+MEASURE after bigview_16_tracks_scroll_spectrum window 1920x1200 pattern_h 755 rows_area 673.3 row_h 28.60 rows 23.55
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1920x1200 pattern_h 893 rows_area 811.3 row_h 28.60 rows 28.37
+MEASURE after normal_16_tracks_arranger window 1920x1200 pattern_h 476 rows_area 394.3 row_h 28.60 rows 13.79
+MEASURE after normal_16_tracks_view_full window 1920x1200 pattern_h 893 rows_area 765.3 row_h 11.96 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1920x1200 pattern_h 755 rows_area 627.3 row_h 19.60 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1920x1200 pattern_h 755 rows_area 627.3 row_h 39.21 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1920x1200 pattern_h 755 rows_area 627.3 row_h 78.42 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1920x1200 pattern_h 755 rows_area 673.3 row_h 28.60 rows 23.55
+MENU MAIN | PROJECT  [heading]
+MENU MAIN | New Project
+MENU MAIN | Open Project...
+MENU MAIN | Recent Projects  [submenu]
+MENU MAIN | Save
+MENU MAIN | Save As...
+MENU MAIN | Song Notes
+MENU MAIN | Autosave  [ticked]
+MENU MAIN | ----
+MENU MAIN | IMPORT & EXPORT  [heading]
+MENU MAIN | Save MOD...
+MENU MAIN | Render WAV...
+MENU MAIN | Export Stems...
+MENU MAIN | Export Samples...
+MENU MAIN | Export MP3...   (planned - not available)  [not available]
+MENU MAIN | Open Shared Project...
+MENU MAIN | Save Shared Project
+MENU MAIN | ----
+MENU MAIN | EDITING & RECORDING  [heading]
+MENU MAIN | Undo / Redo  [submenu]
+MENU MAIN | Full Velocity
+MENU MAIN | Note-offs  [ticked]
+MENU MAIN | Capture
+MENU MAIN | Sample Recording...
+MENU MAIN | Purge Unused Blocks...
+MENU MAIN | Purge Unused Instruments...
+MENU MAIN | ----
+MENU MAIN | DISPLAY & APPEARANCE  [heading]
+MENU MAIN | Skin   (POLAR)  [submenu]
+MENU MAIN | Interface Size   (100%)  [submenu]
+MENU MAIN | Full Screen  [not available]
+MENU MAIN | Spectrum / Scopes  [submenu]
+MENU MAIN | Grid Settings...
+MENU MAIN | CRT Effect
+MENU MAIN | ----
+MENU MAIN | AUDIO & MIDI  [heading]
+MENU MAIN | Audio / MIDI Settings   (set by the host)  [not available]
+MENU MAIN | Stereo Separation   (20%)  [submenu]
+MENU MAIN | Follow External Clock
+MENU MAIN | Shared Folder...
+MENU MAIN | ----
+MENU MAIN | HELP & SUPPORT  [heading]
+MENU MAIN | Help
+MENU MAIN | All Commands...
+MENU MAIN | Feedback Notes
+MENU MAIN | FX Command Reference...
+MENU MAIN | Diagnostics...
+MENU MAIN | Open Log Folder
+MENU MAIN | About Twisted Tracker
+MENU Recent Projects | (no songs opened or saved yet)  [not available]
+MENU Undo / Redo | Undo  [not available]
+MENU Undo / Redo | Redo  [not available]
+MENU Interface Size | Smaller (A−)
+MENU Interface Size | Larger (A+)
+MENU Spectrum / Scopes | Spectrum  [ticked]
+MENU Spectrum / Scopes | Track Scopes
+MENU Stereo Separation | 0%  (mono)
+MENU Stereo Separation | 10%
+MENU Stereo Separation | 20%  (default)  [ticked]
+MENU Stereo Separation | 35%
+MENU Stereo Separation | 50%
+MENU Stereo Separation | 75%
+MENU Stereo Separation | 100%  (hard Amiga)
+MENU AUDIO | PLAYBACK MODEL  [heading]
+MENU AUDIO | A500  [ticked]
+MENU AUDIO | A1200
+MENU AUDIO | A4000
+MENU AUDIO | S950
+MENU AUDIO | S1000
+MENU AUDIO | CLEAN
+MENU AUDIO | PLAYBACK OPTIONS  [heading]
+MENU AUDIO | STEPPED  [ticked]
+MENU AUDIO | 8-BIT  [ticked]
+MENU AUDIO | 8CH GRIT  [ticked]
+MENU AUDIO | LED
+MENU AUDIO_S950 | PLAYBACK MODEL  [heading]
+MENU AUDIO_S950 | A500
+MENU AUDIO_S950 | A1200
+MENU AUDIO_S950 | A4000
+MENU AUDIO_S950 | S950  [ticked]
+MENU AUDIO_S950 | S1000
+MENU AUDIO_S950 | CLEAN
+MENU AUDIO_S950 | PLAYBACK OPTIONS  [heading]
+MENU AUDIO_S950 | STEPPED  [not available]  [ticked]
+MENU AUDIO_S950 | 8-BIT  [not available]
+MENU AUDIO_S950 | 8CH GRIT  [not available]
+MENU AUDIO_S950 | LED  [not available]
+MEASURE before normal_8_tracks_scroll_spectrum window 1440x940 pattern_h 490 rows_area 426.0 row_h 22.40 rows 19.02
+MEASURE before normal_16_tracks_scroll_spectrum window 1440x940 pattern_h 457 rows_area 393.0 row_h 22.40 rows 17.54
+MEASURE before bigview_16_tracks_scroll_spectrum window 1440x940 pattern_h 457 rows_area 393.0 row_h 22.40 rows 17.54
+MEASURE before bigview_16_tracks_scroll_no_spectrum window 1440x940 pattern_h 565 rows_area 501.0 row_h 22.40 rows 22.37
+MEASURE before normal_16_tracks_arranger window 1440x940 pattern_h 274 rows_area 210.0 row_h 22.40 rows 9.38
+MEASURE before normal_16_tracks_view_full window 1440x940 pattern_h 565 rows_area 465.0 row_h 22.40 rows 20.76
+MEASURE before normal_16_tracks_view_half window 1440x940 pattern_h 457 rows_area 357.0 row_h 11.16 rows 32.00
+MEASURE before normal_16_tracks_view_quarter window 1440x940 pattern_h 457 rows_area 357.0 row_h 22.31 rows 16.00
+MEASURE before normal_16_tracks_view_eighth window 1440x940 pattern_h 457 rows_area 357.0 row_h 44.62 rows 8.00
+MEASURE before bigview_12_tracks_scroll_spectrum window 1440x940 pattern_h 457 rows_area 393.0 row_h 22.40 rows 17.54
+BEGIN-IMAGE macos/polar_1440x940/p02_normal_16_banks
+Q2uq65LG+26vZ5rX7QfNmAzsUnYiqAETO3DEsc27mqVj/9k=
+END-IMAGE
+BEGIN-IMAGE macos/polar_1440x940/p03_bigview_16_banks
+V1yWN9t1ezzWv2g+bMBnYpOxFUAImduGJY5t3NUrH//Z
+END-IMAGE
+BEGIN-IMAGE macos/polar_1440x940/p06_view_1
+ksb7bq9nmtftB82YDOxSdiKoARM7cMSxzbuapWP/2Q==
+END-IMAGE
+BEGIN-IMAGE macos/polar_1440x940/p10_master_140
+89+OHizW/iH+zb4q1TxnP9vutB8fzWGn3Eqr5kNvnAjDAD5QGx9MZ6V4reftY+FYvib4D1vw7oFxp/hjwHG8Vnp/nLLdSiRSrM0hwuenr3JPPGH8af2kvBHj
+bq9nmtftB82YDOxSdiKoARM7cMSxzbuapWP/2Q==
+END-IMAGE
+BEGIN-IMAGE macos/polar_1280x800/p03_bigview_16_banks
+AEgqCz//2Q==
+END-IMAGE
+BEGIN-IMAGE macos/polar_1440x940/p08_menu.png
+AAAASUVORK5CYII=
+END-IMAGE
+BEGIN-IMAGE macos/polar_1440x940/p09_audio_dropdown.png
+BBUAIFmCCgCQLEEFAEiWoAIAJEtQAQCSJagAAMkSVACAZF0DTriwS3BM+3cAAAAASUVORK5CYII=
+END-IMAGE
+BEGIN-IMAGE macos/polar_1440x940/p15_pg021_eq
+sRVACJnbhiWObdzVKx//2Q==
+END-IMAGE
+BEGIN-IMAGE macos/polar_1440x940/p16_pg021_fx
+zimmJo5zzKXzK+wdf/YV+NfhXRrrxF4ju9Bs7GyjMtxPNesqIi9Sf3X4ADkngZNfGLOAxAIIB6jv780J3FYuGTivC/GH/I16j/18v/OvZjLxXjHjD/katR/6
+END-IMAGE
+##[error]ui2_test FAILED, exit status 1. A run without its summary is never a pass. Results: the native-gui-macos artifact
+##[error]Process completed with exit code 1.

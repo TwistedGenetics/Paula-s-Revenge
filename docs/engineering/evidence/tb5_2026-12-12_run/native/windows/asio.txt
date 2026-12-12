@@ -1,0 +1,27 @@
+##[group]Run mkdir -p asio-dl && cd asio-dl
+[36;1mmkdir -p asio-dl && cd asio-dl[0m
+[36;1m# (10 Dec 2026) Steinberg's newest SDK declares its interface with ASIOInt32 pointers, which JUCE 8.0.4's ASIO code[0m
+[36;1m# (long *) does not compile with. Each SDK is unpacked and its iasiodrv.h looked at; one like that is skipped,[0m
+[36;1m# so the newest SDK JUCE accepts is used[0m
+[36;1mfor u in https://www.steinberg.net/asiosdk \[0m
+[36;1m         https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip \[0m
+[36;1m         https://download.steinberg.net/sdk_downloads/asiosdk_2.3.3_2019-06-14.zip; do[0m
+[36;1m  rm -rf try asiosdk.zip[0m
+[36;1m  curl -fsSL --retry 3 -o asiosdk.zip "$u" && unzip -tq asiosdk.zip > /dev/null 2>&1 || continue[0m
+[36;1m  mkdir try && unzip -q asiosdk.zip -d try[0m
+[36;1m  h=$(find try -name iasiodrv.h | head -1)[0m
+[36;1m  [ -n "$h" ] || { echo "::warning::ASIO SDK from $u has no iasiodrv.h - skipped"; continue; }[0m
+[36;1m  if grep -q 'ASIOInt32' "$h"; then echo "::warning::ASIO SDK from $u skipped: its interface (ASIOInt32) does not compile with JUCE 8.0.4"; grep -m1 -n 'getChannels' "$h" || true; continue; fi[0m
+[36;1m  echo "ASIO SDK from $u"[0m
+[36;1m  sdk=$(cd "$(dirname "$h")/.." && pwd -W)[0m
+[36;1m  echo "PRV_ASIO_SDK=$sdk" >> "$GITHUB_ENV"[0m
+[36;1m  echo "ASIO SDK at $sdk"[0m
+[36;1m  grep -m1 -n 'getChannels' "$h" || true[0m
+[36;1m  break[0m
+[36;1mdone[0m
+[36;1m[ -n "$(grep PRV_ASIO_SDK "$GITHUB_ENV" || true)" ] || echo "::warning::No ASIO SDK - this build has no ASIO"[0m
+shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+env:
+##[endgroup]
+##[warning]No ASIO SDK - this build has no ASIO
+-- ASIO: off (no PRV_ASIO_SDK)

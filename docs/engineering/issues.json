@@ -2127,7 +2127,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "INVESTIGATE",
-   "class_note": "Test Build 3 native results (11 Dec 2026): Windows ui2_test stopped before its summary; macOS 821 / 821. Cause not established. Checkpoint 11: the stop is placed in a 4096-character window (rest of ARRANGER, SCROLLING, start of the AUDIO DROPDOWN; PG-021 not reached) and was not an ordinary exit; Linux ASan + UBSan 822 / 822 clean; run guard and unbuffered output in the next scheduled native build; workflow change proposed for approval. PG-020 / PG-021 not validated on Windows; the Windows package is not for distribution. Priority issue (TB3 review). Owner, 11 Dec 2026 (TB4 brief s1): Test Build 3 accepted on macOS 11 / 11; NEW-031 remains open. Owner, 11 Dec 2026: the workflow change approved, option B, and applied on b3.1/checkpoint-7 (FAILED / INCOMPLETE turn the run red); first used by the consolidated Test Build 4 build."
+   "class_note": "Test Build 3 native results (11 Dec 2026): Windows ui2_test stopped before its summary; macOS 821 / 821. Cause not established. Checkpoint 11: the stop is placed in a 4096-character window (rest of ARRANGER, SCROLLING, start of the AUDIO DROPDOWN; PG-021 not reached) and was not an ordinary exit; Linux ASan + UBSan 822 / 822 clean; run guard and unbuffered output in the next scheduled native build; workflow change proposed for approval. PG-020 / PG-021 not validated on Windows; the Windows package is not for distribution. Priority issue (TB3 review). Owner, 11 Dec 2026 (TB4 brief s1): Test Build 3 accepted on macOS 11 / 11; NEW-031 remains open. Owner, 11 Dec 2026: the workflow change approved, option B, and applied on b3.1/checkpoint-7 (FAILED / INCOMPLETE turn the run red); first used by the consolidated Test Build 4 build. Test Build 5 run 48991934233 (12 Dec 2026, the first native ui2_test on Windows since Test Build 3): the run guard reported ABNORMAL END - stack overflow, exception 0xC00000FD, in section audioDropdown, after 474 checks (the last printed: SCROLLING, SEQUENCE: a notch moves one row) - the place Checkpoint 11 narrowed it to; planted control reported (exit 139). Neither ui2_test nor the app sets a Windows stack size (1 MB main thread; macOS and Linux give 8 MB), and the section begins by building a Rig (a Song made by value and replaceSong). Whether the overflowing frames are the test's own or the app's is not established; the app's exposure is the question for review. Windows still not for distribution."
   },
   {
    "id": "NEW-033",
@@ -2226,6 +2226,48 @@
    "fix": "Checkpoint 14 (b3.1/checkpoint-7), 16bcf47; native validation pending",
    "class": "CORRECTED",
    "class_note": "Checkpoint 13 (12 Dec 2026): found by reading. Checkpoint 14 (the CP13 review asked for it): reproduced on Linux with a background-only test instrument and corrected through the effects' own background-load path; TB8 7 / 7; native (an AUv3 instrument) and owner confirmation pending."
+  },
+  {
+   "id": "NEW-040",
+   "title": "Instrument page: a plug-in instrument just loaded whose editor is too big for the page is not opened in its own window (the page says it is too big; the FX page opens the window)",
+   "priority": "L",
+   "location": "Source/ui/PluginEditorArea.cpp instancesChanged (freshFx only when place == seenPlace) / refresh (seenPlace kept only while currentPlace >= 0); Source/ui/SynthPage.cpp currentPlace = editorPage() ? instrument : -1",
+   "disposition": "CONFIRMED",
+   "evidence": "Test Build 5 native run 48991934233 (macOS, 1440 x 940): ui2_test TB7 'AU DLSMusicDevice (INSTRUMENT): loaded - its native editor in the page at once: too big for the page, in its own window' FAILED - too big, and no window. By reading: the instrument page has an editor place only once the instrument holds a hosted plug-in (SynthPage::editorPage), so before the load refresh() never recorded the place (seenPlace) and instancesChanged() did not mark the new plug-in as just loaded (freshFx); refresh() then took the 'not just loaded' branch (leaveTooBig: the page says it is too big, DETACH opens the window). The FX page has its place while a slot is empty, so a too-big effect opens in its window (AUDelay's load check passed). Not reproduced on Linux (the VST3 test instrument fits the page). Display only: the processor and sound are not affected.",
+   "plan": "Proposed, not applied (no change after the authorised packaging run without the owner's decision; BETA_3_1_TEST_BUILD_5.md s7): in instancesChanged, a plug-in in the place shown that the page had not seen there (place != seenPlace, or another plug-in) is treated as just loaded, as on the FX page; a ui2_test check with a too-big test editor on Linux (a planted size) as well as TB7 natively. Owner confirmation.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Test Build 5 native run (12 Dec 2026): found by TB7 with Apple's DLSMusicDevice; cause by reading; correction proposed, not applied (owner's decision on the replacement run)."
+  },
+  {
+   "id": "NEW-041",
+   "title": "ATTACH on a plug-in editor too big for the page: the window closes and the page says it is too big - ui2_test TB7 expected it to stay in its window; which is intended is undecided",
+   "priority": "L",
+   "location": "Source/ui/PluginEditorArea.cpp setDetached (off: clearTooBig, tried in the page again) -> refresh -> leaveTooBig; componentMovedOrResized -> postTooBig (true) -> moveTooBigToWindow; tools/gui_audit/ui2_test.cpp TB7 (the ATTACH check, big case)",
+   "disposition": "CONFIRMED",
+   "evidence": "Test Build 5 native run 48991934233 (macOS): TB7 'AU AUDelay: ATTACH - back in the page: (too big: in its window again)' and the same for DLSMusicDevice FAILED: after ATTACH there was no plug-in window. Apple's AUDelay is too big for the FX page at 1440 x 940 (it opened in its window at load: passed; DETACH passed). By reading: ATTACH clears the too-big state and tries the page again; still too big and not just loaded, the page says so and no window is opened unasked (as when its window is closed by hand); TB7's expectation (window again) was written for the other path - an editor that reports its size late grows past the page and is moved to its window - so the same ATTACH can end either way depending on when the plug-in reports its size. The per-check detail is in the native-gui-macos artifact (not downloaded: the environment refuses downloads). Never run on Linux (the VST3 test plug-ins fit).",
+   "plan": "Decision needed (owner / ChatGPT's review): on ATTACH of an editor too big for the page, either (a) the page says so and DETACH reopens it (the implementation), or (b) it stays in its window (TB7's expectation); then one behaviour for both paths and TB7 checks that one. The test is not changed to pass before that decision.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Test Build 5 native run (12 Dec 2026): TB7 and the implementation disagree on ATTACH of a too-big editor; decision needed before either changes."
+  },
+  {
+   "id": "NEW-042",
+   "title": "ui2_test: 'COPY a bank table, PASTE into instrument 03: rows in, its ON kept' failed once natively on macOS at 2560 x 1440 (passed at the other sizes and in Test Build 4)",
+   "priority": "L",
+   "location": "tools/gui_audit/ui2_test.cpp (TB, TABLE BANK: copyBtn.triggerClick / pasteBtn.triggerClick, pump (1) each); Source/ui/TablePage.cpp copy / paste (unchanged since Test Build 4)",
+   "disposition": "UNVERIFIED",
+   "evidence": "Test Build 5 native run 48991934233 (macOS): FAIL at POLAR 2560 x 1440 only; the same check passed at the other sizes in this run and at every size in Test Build 4's run 48912515205 (1030 / 1030). TablePage, its COPY / PASTE and the engine are unchanged since Test Build 4 (git diff 95bb0d1 1931edb). Cause not established: the check's detail is in the native-gui-macos artifact (not downloaded). Noted, not concluded: the check presses COPY and PASTE with Button::triggerClick, which JUCE delivers asynchronously, and waits 1 ms after each.",
+   "plan": "Read the check's detail in native-gui-macos (the owner can download it) and reproduce; only if the asynchronous click is the cause, the clicks are made deterministic (the assertion unchanged). Owner checklist row (TABLE BANK COPY / PASTE) in Test Build 5. Not closed silently.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Test Build 5 native run (12 Dec 2026): one native failure of a Test Build 4 check at 2560 x 1440; cause not established (detail in the native-gui-macos artifact)."
   },
   {
    "id": "NEW-032",

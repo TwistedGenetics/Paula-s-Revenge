@@ -1,0 +1,12 @@
+100% tests passed out of 16
+100% tests passed out of 9
+No Developer ID secrets: ad-hoc signing
+hdiutil: verify: checksum of "TwistedTracker-macOS.dmg" is VALID
+  FAIL  COPY a bank table, PASTE into instrument 03: rows in, its ON kept (POLAR, 2560 x 1440)
+  FAIL  AU AUDelay: ATTACH - back in the page: (too big: in its window again)
+  FAIL  AU DLSMusicDevice (INSTRUMENT): loaded - its native editor in the page at once: too big for the page, in its own window
+  FAIL  AU DLSMusicDevice: ATTACH - back in the page: (too big: in its window again)
+1106 / 1110 PASSED - 4 FAILED
+ui2_test (macOS): FAILED, exit status 1
+##[error]ui2_test FAILED, exit status 1. A run without its summary is never a pass. Results: the native-gui-macos artifact
+##[error]Process completed with exit code 1.
