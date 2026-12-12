@@ -1,5 +1,9 @@
 # Twisted Tracker — Beta 3.1 owner-testing build 5 (Paula's Revenge)
 
+> **Superseded (12 Dec, 19:30): the Test Build 5 review chose option B** (s7): NEW-040 / NEW-041 / NEW-042 / NEW-031
+> corrected and one replacement run made - **BETA_3_1_TEST_BUILD_5_REPLACEMENT.md**. This first run (48991934233) is not
+> distributed as an accepted build; its record below is kept as it was.
+
 12 December 2026. **An owner-testing build, not a release candidate.** One consolidated packaging run, authorised by the owner
 with the Checkpoint 14 independent review (TASK.md, 12 Dec 15:29): run **48991934233**. **macOS: engine 16 / 16, profile
 9 / 9, DMG built and verified (VALID), but the mandatory native GUI gate FAILED: ui2_test 1106 / 1110, 4 failures (section

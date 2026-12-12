@@ -1,0 +1,76 @@
+# prv_processor_test lockprofile 5, Linux (this VM, the ASan ui2_test running on the other core: noisy), two runs each; OLD = PluginProcessor.cpp at 79dad8c (std::swap), NEW = 1093d1d (SongSwapSpace). '*' = the whole call (the hold not separable). Audio wait 0 in every round.
+OLD 1: replaceSong (open a song): its locked section (swap, mixer reset, effects in)                   5.407*    9.483*       0.000       0.000  PluginProcessor.cpp:277
+OLD 1: undo of a mixer step (the whole mixer swapped)                                                  0.263*    1.289*       0.000       0.000  History.cpp:179
+OLD 2: replaceSong (open a song): its locked section (swap, mixer reset, effects in)                   4.963*   11.953*       0.000       0.000  PluginProcessor.cpp:277
+OLD 2: undo of a mixer step (the whole mixer swapped)                                                  0.103*    0.250*       0.000       0.000  History.cpp:179
+NEW 1: replaceSong (open a song): its locked section (swap, mixer reset, effects in)                   4.301*    9.644*       0.000       0.000  PluginProcessor.cpp:277
+NEW 1: undo of a mixer step (the whole mixer swapped)                                                  0.141*    0.283*       0.000       0.000  History.cpp:179
+NEW 2: replaceSong (open a song): its locked section (swap, mixer reset, effects in)                   7.787*   10.261*       0.000       0.000  PluginProcessor.cpp:277
+NEW 2: undo of a mixer step (the whole mixer swapped)                                                  0.148*    0.413*       0.000       0.000  History.cpp:179
+
+# the full profile.lockholds run (NEW):
+UpdateCTestConfiguration  from :/home/claude/paula-s-revenge/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/home/claude/paula-s-revenge/build/DartConfiguration.tcl
+Test project /home/claude/paula-s-revenge/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 17
+    Start 17: profile.lockholds
+
+17: Test command: /home/claude/paula-s-revenge/build/prv_processor_test "lockprofile" "3"
+17: Working Directory: /home/claude/paula-s-revenge/build
+17: Test timeout computed to be: 900
+17:   measured: CONTROL (Beta 1, not the app): song copied inside the lock
+17:   measured:   RENDER WAV / BOUNCE / RESAMPLE as the app does it: song copied outside, options inside
+17:   measured: instrument replaced in place (in = Instrument {}): the old sample freed inside
+17:   measured:   proposed: the fresh instrument built outside, swapped in, the old one freed after
+17:   measured: Akai receive: in.data = received (copy, old freed) inside
+17:   measured:   proposed: copied outside, swapped in, the old freed after
+17:   measured: STRETCH off: stretch::restore (the stretched data freed by the move) inside
+17:   measured: STRETCH kept as the sample: stretch::bake (the source freed) inside
+17:   measured:   proposed: the parts to free swapped out inside, freed after
+17:   measured: replaceSong (open a song): its locked section (swap, mixer reset, effects in)
+17:   measured: undo of an instrument step (the 30 s sample swapped back)
+17:   measured: undo of a mixer step (the whole mixer swapped)
+17:   measured: updateMixerEffects after every track insert changed type
+17:   measured: a pattern cell typed (the baseline: what most edits are)
+17: 
+17: 3 rounds each; ms. 'hold' = inside the lock (* = the whole call, the hold not separable here); 'audio wait' = the longest
+17: wait of the audio thread for the lock in that round (DIAGNOSTICS, measured in processBlock)
+17: 
+17: section                                                                                       hold p50  hold max    wait p50    wait max  where
+17: CONTROL (Beta 1, not the app): song copied inside the lock                                     35.915    49.735       35.675      48.375  
+17:   RENDER WAV / BOUNCE / RESAMPLE as the app does it: song copied outside, options inside        0.001     0.252        0.000       0.000  PluginEditor.cpp (rank 1)
+17: instrument replaced in place (in = Instrument {}): the old sample freed inside                  0.005     0.008        0.000       0.000  SynthPage.cpp:208, PluginEditor.cpp:1601, MidiOutPage.cpp:165
+17:   proposed: the fresh instrument built outside, swapped in, the old one freed after             0.004     0.006        0.000       0.000  
+17: Akai receive: in.data = received (copy, old freed) inside                                       0.634     0.666        0.000       0.000  AkaiPanel.cpp:235
+17:   proposed: copied outside, swapped in, the old freed after                                     0.001     0.001        0.000       0.000  
+17: STRETCH off: stretch::restore (the stretched data freed by the move) inside                     0.004     0.005        0.000       0.000  PluginProcessor.cpp:231 (refreshStretches)
+17: STRETCH kept as the sample: stretch::bake (the source freed) inside                             0.004     0.004        0.000       0.000  PluginProcessor.cpp:238 (refreshStretches)
+17:   proposed: the parts to free swapped out inside, freed after                                   0.001     0.001        0.000       0.000  
+17: replaceSong (open a song): its locked section (swap, mixer reset, effects in)                  14.457*   17.036*       0.000       0.000  PluginProcessor.cpp:277
+17: undo of an instrument step (the 30 s sample swapped back)                                       1.575*    1.782*       0.000       0.000  History.cpp:168
+17: undo of a mixer step (the whole mixer swapped)                                                  0.079*    0.136*       0.000       0.000  History.cpp:179
+17: updateMixerEffects after every track insert changed type                                        0.653*    1.969*       0.000       0.000  PluginProcessor.cpp:213
+17: a pattern cell typed (the baseline: what most edits are)                                        0.001     0.001        0.000       0.000  PatternEditor.cpp (cell entry)
+17: 
+17: DIAGNOSTICS' long holders over the whole run (withLock > 0.5 ms, file:line, longest):
+17:   ProcessorTest.cpp:461  6x  49.74 ms
+17:   ProcessorTest.cpp:475  5x  1.10 ms
+17:   ProcessorTest.cpp:495  9x  0.72 ms
+17:   ProcessorTest.cpp:490  2x  0.52 ms
+1/1 Test #17: profile.lockholds ................   Passed    2.47 sec
+
+The following tests passed:
+	profile.lockholds
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+profile    =   2.47 sec*proc (1 test)
+
+Total Test time (real) =   2.48 sec

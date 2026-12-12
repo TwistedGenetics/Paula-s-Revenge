@@ -1,0 +1,41 @@
+# the same, AFTER (heap for Songs, TABLE BANK copies and the extra PaulaProcessor)
+Source/engine/Song.h:512:10:void prv::Song::reset()	97456	static
+tools/gui_audit/ui2_test.cpp:1169:17:static void Ui2Test::instrumentsAndPurge()	2176	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:2286:17:static void Ui2Test::tableBank(const juce::File&)	1776	static
+tools/gui_audit/ui2_test.cpp:3058:17:static void Ui2Test::instrumentBackgroundLoad()	1632	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:1411:35:Ui2Test::instrumentsAndPurge()::<lambda()>	1424	static
+tools/gui_audit/ui2_test.cpp:326:17:static void Ui2Test::keyboard()	1168	static
+tools/gui_audit/ui2_test.cpp:505:17:static void Ui2Test::arranger()	1088	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:1531:17:static void Ui2Test::polarRevision2()	992	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:968:17:static void Ui2Test::pagedViews()	960	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:103:17:static void Ui2Test::controls(int)	880	static
+tools/gui_audit/ui2_test.cpp:2484:17:static void Ui2Test::automationManagement()	864	static
+tools/gui_audit/ui2_test.cpp:1945:17:static void Ui2Test::audioDropdown()	864	static
+tools/gui_audit/ui2_test.cpp:1771:17:static void Ui2Test::integratedEqFx()	864	static
+tools/gui_audit/ui2_test.cpp:3627:17:static void Ui2Test::audioThread()	784	static
+tools/gui_audit/ui2_test.cpp:449:17:static void Ui2Test::sequencer()	768	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:3598:17:static void Ui2Test::performance()	768	static
+tools/gui_audit/ui2_test.cpp:288:17:static void Ui2Test::dpi(const juce::File&)	752	static
+tools/gui_audit/ui2_test.cpp:2718:17:static void Ui2Test::editorPresentation(const juce::File&)	752	static
+tools/gui_audit/ui2_test.cpp:3513:17:static void Ui2Test::polarGlow(const juce::File&)	704	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:1096:17:static void Ui2Test::liveCommands()	704	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:239:17:static void Ui2Test::resizing()	688	static
+tools/gui_audit/ui2_test.cpp:3289:17:static void Ui2Test::nativeEditors(const juce::File&)	624	static
+bits/stl_algo.h:1918:5:constexpr void std::__introsort_loop(_RandomAccessIterator, _RandomAccessIterator, _Size, _Compare) [with _RandomAccessIterator = __gnu_cxx::__normal_iterator<prv::ui::synthpresets::Preset*, vector<prv::ui::synthpresets::Preset> >; _Size = long int; _Compare = __gnu_cxx::__ops::_Iter_comp_iter<prv::ui::synthpresets::mine(const std::string&)::<lambda(const prv::ui::synthpresets::Preset&, const prv::ui::synthpresets::Preset&)> >]	592	static
+tools/gui_audit/ui2_test.cpp:3165:17:static void Ui2Test::expandedEditorView(const juce::File&)	592	static
+tools/gui_audit/ui2_test.cpp:3684:5:int main(int, char**)	576	static
+tools/gui_audit/ui2_test.cpp:2566:17:static void Ui2Test::eqFxPages(const juce::File&)	560	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:2145:17:static void Ui2Test::focusAudit()	544	static
+Source/ui/SynthPresets.h:46:28:std::vector<prv::ui::synthpresets::Preset> prv::ui::synthpresets::decode(const juce::String&)	544	static
+Source/ui/../engine/Oversample.h:24:37:static std::array<float, 96> prv::OsFilter::design()	464	static
+tools/gui_audit/ui2_test.cpp:405:17:static void Ui2Test::editorTips()	448	static
+tools/gui_audit/ui2_test.cpp:3344:25:Ui2Test::nativeEditors(const juce::File&)::<lambda(juce::DocumentWindow*, juce::String&)>	448	static
+tools/gui_audit/ui2_test.cpp:2236:17:static void Ui2Test::tableNav()	432	static
+tools/gui_audit/ui2_test.cpp:1808:23:Ui2Test::integratedEqFx()::<lambda(Rig&)>	432	static
+tools/gui_audit/test_plugins.h:65:14:prv_test::TestPlugin::TestPlugin(const Kind&)	384	static
+tools/gui_audit/ui2_test.cpp:87:10:void Rig::play(int)	368	static
+tools/gui_audit/ui2_test.cpp:87:10:void Rig::play(int)	368	static
+tools/gui_audit/ui2_test.cpp:3064:21:Ui2Test::instrumentBackgroundLoad()::<lambda(prv::ui::SynthPage&, const juce::String&)>	368	static
+tools/gui_audit/ui2_test.cpp:2064:17:static void Ui2Test::scrolling()	368	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:370:17:static void Ui2Test::dialogKeys()	352	static
+tools/gui_audit/ui2_test.cpp:3638:32:Ui2Test::audioThread()::<lambda()>	352	static

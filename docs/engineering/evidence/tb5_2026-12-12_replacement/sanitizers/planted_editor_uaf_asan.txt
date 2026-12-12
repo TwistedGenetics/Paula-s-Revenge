@@ -1,0 +1,115 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+        [run guard] editorPresentation: resident 44.5 MB (peak 44.5 MB)
+TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner feedback, NEW-037 / NEW-038 / PG-025), the s6 list
+  PASS  FX: a plug-in loaded - its own editor in the page at once, inside the editor area; the slot's key names it, DETACH shown (s6.3)
+  PASS  FX: an editor that fits is shown at its own size (480 x 220), centred - not stretched (area 4 259 823 256)
+/home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2761:41: runtime error: member call on address 0x51300000b2c0 which does not point to an object of type 'juce::Component'
+0x51300000b2c0: note: object has invalid vptr
+ 00 00 00 00  87 ed 00 00 00 00 00 00  b0 2a 49 49 b3 55 00 00  b0 2a 49 49 b3 55 00 00  b0 2a 49 49
+              ^~~~~~~~~~~~~~~~~~~~~~~
+              invalid vptr
+    #0 0x55b346323e76 in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2761:41
+    #1 0x55b346318d13 in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3736:40
+    #2 0x7f555602a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #3 0x7f555602a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #4 0x55b34623c174 in _start (/home/claude/paula-s-revenge/asanbuild/ui2_test+0x1234174) (BuildId: 52ae5f9670bd4925df668e97d3d19efcc06d1e2d)
+
+SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2761:41 
+/home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_gui_basics/components/juce_Component.h:280:70: runtime error: member access within address 0x51300000b2c0 which does not point to an object of type 'const juce::Component'
+0x51300000b2c0: note: object has invalid vptr
+ 00 00 00 00  87 ed 00 00 00 00 00 00  b0 2a 49 49 b3 55 00 00  b0 2a 49 49 b3 55 00 00  b0 2a 49 49
+              ^~~~~~~~~~~~~~~~~~~~~~~
+              invalid vptr
+    #0 0x55b3463237fb in juce::Component::getWidth() const /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_gui_basics/components/juce_Component.h:280:70
+    #1 0x55b3463237fb in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2761:41
+    #2 0x55b346318d13 in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3736:40
+    #3 0x7f555602a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #4 0x7f555602a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #5 0x55b34623c174 in _start (/home/claude/paula-s-revenge/asanbuild/ui2_test+0x1234174) (BuildId: 52ae5f9670bd4925df668e97d3d19efcc06d1e2d)
+
+SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_gui_basics/components/juce_Component.h:280:70 
+=================================================================
+==15358==ERROR: AddressSanitizer: heap-use-after-free on address 0x51300000b300 at pc 0x55b3463230e8 bp 0x7ffeedda1750 sp 0x7ffeedda1748
+READ of size 4 at 0x51300000b300 thread T0
+    #0 0x55b3463230e7 in juce::Rectangle<int>::getWidth() const /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_graphics/geometry/juce_Rectangle.h:142:78
+    #1 0x55b3463230e7 in juce::Component::getWidth() const /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_gui_basics/components/juce_Component.h:280:93
+    #2 0x55b3463230e7 in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2761:41
+    #3 0x55b346318d13 in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3736:40
+    #4 0x7f555602a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #5 0x7f555602a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #6 0x55b34623c174 in _start (/home/claude/paula-s-revenge/asanbuild/ui2_test+0x1234174) (BuildId: 52ae5f9670bd4925df668e97d3d19efcc06d1e2d)
+
+0x51300000b300 is located 64 bytes inside of 368-byte region [0x51300000b2c0,0x51300000b430)
+freed by thread T0 here:
+    #0 0x55b346315e61 in operator delete(void*) (/home/claude/paula-s-revenge/asanbuild/ui2_test+0x130de61) (BuildId: 52ae5f9670bd4925df668e97d3d19efcc06d1e2d)
+    #1 0x55b34700e437 in std::default_delete<juce::AudioProcessorEditor>::operator()(juce::AudioProcessorEditor*) const /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/unique_ptr.h:99:2
+    #2 0x55b34700e437 in std::__uniq_ptr_impl<juce::AudioProcessorEditor, std::default_delete<juce::AudioProcessorEditor>>::reset(juce::AudioProcessorEditor*) /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/unique_ptr.h:211:4
+    #3 0x55b34700e437 in std::unique_ptr<juce::AudioProcessorEditor, std::default_delete<juce::AudioProcessorEditor>>::reset(juce::AudioProcessorEditor*) /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/unique_ptr.h:509:7
+    #4 0x55b34700e437 in prv::ui::PluginEditorArea::releaseEditor() /home/claude/paula-s-revenge/Source/ui/PluginEditorArea.cpp:224:7
+    #5 0x55b346fe690f in prv::PluginHost::openWindow(juce::AudioPluginInstance&, juce::String const&, prv::PluginHost::Presenter*, int) /home/claude/paula-s-revenge/Source/PluginHost.cpp:689:57
+    #6 0x55b347012691 in prv::ui::PluginEditorArea::openWindowFor(int, juce::AudioPluginInstance&) /home/claude/paula-s-revenge/Source/ui/PluginEditorArea.cpp:180:10
+    #7 0x55b347015d1b in prv::ui::PluginEditorArea::setDetached(int, bool) /home/claude/paula-s-revenge/Source/ui/PluginEditorArea.cpp:120:28
+    #8 0x55b346bc2c07 in prv::ui::MixerPage::setDetached(bool) /home/claude/paula-s-revenge/Source/ui/MixerPage.cpp:1396:16
+    #9 0x55b346321b38 in std::function<void ()>::operator()() const /usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/std_function.h:591:9
+    #10 0x55b346321b38 in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2760:17
+    #11 0x55b346318d13 in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3736:40
+    #12 0x7f555602a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #13 0x7f555602a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #14 0x55b34623c174 in _start (/home/claude/paula-s-revenge/asanbuild/ui2_test+0x1234174) (BuildId: 52ae5f9670bd4925df668e97d3d19efcc06d1e2d)
+
+previously allocated by thread T0 here:
+    #0 0x55b3463155e1 in operator new(unsigned long) (/home/claude/paula-s-revenge/asanbuild/ui2_test+0x130d5e1) (BuildId: 52ae5f9670bd4925df668e97d3d19efcc06d1e2d)
+    #1 0x55b34642827a in prv_test::TestPlugin::createEditor() /home/claude/paula-s-revenge/tools/gui_audit/test_plugins.h:118:66
+    #2 0x55b3470e844d in juce::AudioProcessor::createEditorIfNeeded() /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_audio_processors/processors/juce_AudioProcessor.cpp:905:16
+    #3 0x55b346fe4399 in prv::PluginHost::makeEditor(juce::AudioPluginInstance&) /home/claude/paula-s-revenge/Source/PluginHost.cpp:637:73
+    #4 0x55b347010538 in prv::ui::PluginEditorArea::refresh() /home/claude/paula-s-revenge/Source/ui/PluginEditorArea.cpp:78:30
+    #5 0x55b34747ee4c in juce::Component::sendVisibilityChangeMessage()::$_0::operator()(juce::ComponentListener&) const /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_gui_basics/components/juce_Component.cpp:334:84
+    #6 0x55b34747ee4c in void juce::ListenerList<juce::ComponentListener, juce::Array<juce::ComponentListener*, juce::DummyCriticalSection, 0>>::callCheckedExcluding<juce::Component::sendVisibilityChangeMessage()::$_0, juce::Component::BailOutChecker>(juce::ComponentListener*, juce::Component::BailOutChecker const&, juce::Component::sendVisibilityChangeMessage()::$_0&&) /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_core/containers/juce_ListenerList.h:271:13
+    #7 0x55b34747ee4c in void juce::ListenerList<juce::ComponentListener, juce::Array<juce::ComponentListener*, juce::DummyCriticalSection, 0>>::callChecked<juce::Component::sendVisibilityChangeMessage()::$_0, juce::Component::BailOutChecker>(juce::Component::BailOutChecker const&, juce::Component::sendVisibilityChangeMessage()::$_0&&) /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_core/containers/juce_ListenerList.h:217:9
+    #8 0x55b34747ee4c in juce::Component::sendVisibilityChangeMessage() /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_gui_basics/components/juce_Component.cpp:334:28
+    #9 0x55b34747dbd9 in juce::Component::setVisible(bool) /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_gui_basics/components/juce_Component.cpp:312:13
+    #10 0x55b346bc3302 in prv::ui::MixerPage::updateEditorArea() /home/claude/paula-s-revenge/Source/ui/MixerPage.cpp:1404:16
+    #11 0x55b346bd6102 in prv::ui::MixerPage::refreshEffect() /home/claude/paula-s-revenge/Source/ui/MixerPage.cpp:1780:5
+    #12 0x55b346bb6801 in prv::ui::MixerPage::refresh() /home/claude/paula-s-revenge/Source/ui/MixerPage.cpp:1666:38
+    #13 0x55b346bdafb8 in void prv::ui::MixerPage::edit<prv::ui::MixerPage::choosePlugin(int)::$_0>(juce::String const&, bool, prv::ui::MixerPage::choosePlugin(int)::$_0&&, bool) /home/claude/paula-s-revenge/Source/ui/MixerPage.cpp:1098:5
+    #14 0x55b346bdafb8 in prv::ui::MixerPage::choosePlugin(int) /home/claude/paula-s-revenge/Source/ui/MixerPage.cpp:1820:5
+    #15 0x55b34642260e in Ui2Test::chooseTestEffect(prv::ui::MixerPage&, juce::String const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2660:65
+    #16 0x55b346321251 in Ui2Test::editorPresentation(juce::File const&) /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:2747:13
+    #17 0x55b346318d13 in main /home/claude/paula-s-revenge/tools/gui_audit/ui2_test.cpp:3736:40
+    #18 0x7f555602a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+    #19 0x7f555602a28a in __libc_start_main csu/../csu/libc-start.c:360:3
+    #20 0x55b34623c174 in _start (/home/claude/paula-s-revenge/asanbuild/ui2_test+0x1234174) (BuildId: 52ae5f9670bd4925df668e97d3d19efcc06d1e2d)
+
+SUMMARY: AddressSanitizer: heap-use-after-free /home/claude/paula-s-revenge/build/_deps/juce-src/modules/juce_graphics/geometry/juce_Rectangle.h:142:78 in juce::Rectangle<int>::getWidth() const
+Shadow bytes around the buggy address:
+  0x51300000b080: fd fd fd fd fa fa fa fa fa fa fa fa fa fa fa fa
+  0x51300000b100: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x51300000b180: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x51300000b200: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x51300000b280: fa fa fa fa fa fa fa fa fd fd fd fd fd fd fd fd
+=>0x51300000b300:[fd]fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x51300000b380: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x51300000b400: fd fd fd fd fd fd fa fa fa fa fa fa fa fa fa fa
+  0x51300000b480: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x51300000b500: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x51300000b580: 00 00 00 00 00 00 00 00 00 00 00 00 00 fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==15358==ABORTING

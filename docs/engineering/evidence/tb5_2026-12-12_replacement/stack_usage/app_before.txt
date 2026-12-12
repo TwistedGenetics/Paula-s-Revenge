@@ -1,0 +1,61 @@
+# GCC 13 -fstack-usage, Release flags (-O3), no LTO; all 108 app sources (the PaulasRevenge and prv_engine objects ui2_test links) BEFORE the SongSwapSpace change; one line per function (its largest instance), largest first; std::swap<prv::Song> = PaulaProcessor::replaceSong / exchangeSong (PluginProcessor.cpp)
+bits/move.h:189:5:constexpr std::_Require<std::__not_<std::__is_tuple_like<_Tp> >, std::is_move_constructible<_Tp>, std::is_move_assignable<_Tp> > std::swap(_Tp&, _Tp&) [with _Tp = prv::Song]	265440	static
+Source/engine/MixerTypes.cpp:49:6:bool prv::MixerSettings::setUpDub()	97520	static
+Source/ui/../engine/Song.h:512:10:void prv::Song::reset()	97488	static
+Source/engine/Song.h:512:10:void prv::Song::reset()	97488	static
+Source/ui/MixerPage.cpp:784:37:prv::ui::MixerPage::MixerPage(PaulaProcessor&)::<lambda()>::<lambda(prv::MixerSettings&)>	97408	static
+Source/ui/PatternEditor.cpp:2942:6:bool prv::ui::PatternEditor::ensureDubEcho()	97360	static
+Source/ui/MixerPage.cpp:625:57:prv::ui::MixStrip::stripMenu()::<lambda()>::<lambda(prv::MixerSettings&)>	97360	static
+bits/move.h:189:5:constexpr std::_Require<std::__not_<std::__is_tuple_like<_Tp> >, std::is_move_constructible<_Tp>, std::is_move_assignable<_Tp> > std::swap(_Tp&, _Tp&) [with _Tp = prv::MixerSettings]	97328	static
+Source/engine/SongOps.cpp:434:6:bool prv::applyInstrumentPurge(Song&, const InstrumentPurgePlan&)	77424	static
+Source/engine/MegaFilter.cpp:129:20:std::vector<float> prv::megaFilterResponse(const Instrument&, double, const std::vector<double>&)	73296	static
+Source/engine/SongOps.cpp:570:5:int prv::convertLegacyChords(Song&)	24032	static
+Source/ui/ChordsPage.cpp:119:6:void prv::ui::ChordsPage::editTable(const juce::String&, std::function<void(std::array<prv::ChordDef, 256>&)>)	22864	static
+Source/ui/ChordsPage.cpp:302:6:void prv::ui::ChordsPage::useGlobal()	22848	static
+Source/History.cpp:6:16:History::Entry History::capture(Kind, int) const	22816	static
+Source/ChordPrefs.h:30:13:bool prv::decodeChords(const juce::String&, ChordTable&)	22768	static
+Source/engine/../../third_party/minimp3/minimp3.h:1713:5:int mp3dec_decode_frame(mp3dec_t*, const uint8_t*, int, mp3d_sample_t*, mp3dec_frame_info_t*)	18448	static
+Source/RadioHost.cpp:69:22:virtual juce::String prv::{anonymous}::WebNet::get(const juce::String&, juce::String&)	16592	static
+Source/RadioHost.cpp:543:6:bool prv::RadioPlayer::download(const juce::String&, std::vector<unsigned char>&, size_t, int, juce::String&)	16544	static
+Source/engine/GearMaps.cpp:122:13:prv::GearMap prv::{anonymous}::virusTi()	10624	static
+Source/engine/Radio.cpp:143:5:int prv::radio::Mp3Decoder::feed(const uint8_t*, size_t, std::vector<float>&, std::vector<float>&, bool)	9408	static
+Source/engine/GearMaps.cpp:95:13:prv::GearMap prv::{anonymous}::artemis()	9168	static
+Source/engine/GearMaps.cpp:17:13:prv::GearMap prv::{anonymous}::microKorg2()	7824	static
+Source/SongFile.cpp:1783:6:bool prv::renderSongToWav(const Song&, const PaulaOptions&, double, const juce::File&, juce::String&, std::function<std::unique_ptr<Effect>(int, const FxSlot&, double)>, std::function<std::unique_ptr<PluginSynth>(int, const Instrument&, double)>, bool, juce::StringArray*, juce::StringArray*)	6816	static
+Source/engine/AkaiSysex.cpp:531:27:const std::vector<prv::akai::Field>& prv::akai::s900::keygroupFields()	6272	dynamic,bounded
+Source/engine/GearMaps.cpp:317:49:prv::{anonymous}::maps()::<lambda()>	6240	static
+Source/engine/GearMaps.cpp:262:13:prv::GearMap prv::{anonymous}::jv1080()	6224	dynamic,bounded
+Source/engine/AkaiSysex.cpp:44:27:const std::vector<prv::akai::Field>& prv::akai::programFields()	6064	dynamic,bounded
+Source/engine/Groove.cpp:97:5:int prv::resequenceSlices(Block&, int, int, int, int, uint32_t)	5184	static
+Source/ui/Panels.cpp:2017:6:bool prv::ui::InstrumentPanel::loadInstrument(int, const juce::File&)	5168	static
+Source/RadioHost.cpp:571:21:prv::RadioPlayer::Result prv::RadioPlayer::playOnce(const prv::RadioStation&, int)	4880	dynamic,bounded
+Source/engine/AkaiSysex.cpp:66:43:prv::akai::keygroupFields()::<lambda()>	4736	dynamic,bounded
+Source/engine/GearMaps.cpp:190:13:prv::GearMap prv::{anonymous}::korgM1(bool)	3824	static
+Source/engine/GearMaps.cpp:45:28:std::vector<prv::GearParam> prv::{anonymous}::nts1Core()	3472	static
+Source/engine/ReeseSynth.cpp:22:32:const std::vector<prv::SynthParam>& prv::reeseParams()	3184	static
+Source/ui/PatternEditor.cpp:870:6:virtual void prv::ui::PatternEditor::paint(juce::Graphics&)	3040	dynamic,bounded
+Source/ui/Panels.cpp:2125:16:prv::ui::InstrumentPanel::showInstrumentMenu(int)::<lambda(int, const prv::Instrument&, const prv::FxSlot*, const juce::String&)>	3024	static
+Source/ui/RadioPage.cpp:371:5:int prv::ui::RadioPage::grab()	2976	static
+Source/ui/SamplePage.cpp:330:6:bool prv::ui::SamplePage::keep()	2832	static
+Source/PluginEditor.cpp:2778:6:void PaulaEditor::stemsFinished(bool, const juce::String&, std::shared_ptr<prv::stems::StemResult>, int)	2768	static
+Source/engine/MorphSynth.cpp:46:32:const std::vector<prv::SynthParam>& prv::morphSynthParams()	2640	static
+Source/ui/Panels.cpp:1644:6:void prv::ui::InstrumentPanel::clearInstrument()	2624	static
+Source/engine/BuiltinSynths.cpp:74:32:const std::vector<prv::SynthParam>& prv::builtinParams(const std::string&)	2400	static
+Source/engine/PadSynth.cpp:333:6:void prv::PadSynth::startVoice(int, int)	2176	static
+bits/move.h:189:5:constexpr std::_Require<std::__not_<std::__is_tuple_like<_Tp> >, std::is_move_constructible<_Tp>, std::is_move_assignable<_Tp> > std::swap(_Tp&, _Tp&) [with _Tp = prv::BlepChannel]	2128	static
+Source/engine/Tg101Synth.cpp:28:32:const std::vector<prv::SynthParam>& prv::tg101Params()	2064	static
+Source/engine/RaveSynth.cpp:24:32:const std::vector<prv::SynthParam>& prv::raveParams()	2000	static
+Source/ui/SampleEditor.cpp:79:1:prv::ui::SampleEditor::SampleEditor(PaulaProcessor&)	1968	static
+Source/SongFile.cpp:1545:6:bool prv::decodeAudioFile(const juce::File&, std::vector<float>&, std::vector<float>&, double&, Instrument&, juce::String&)	1856	dynamic,bounded
+Source/PluginEditor.cpp:3092:6:bool PaulaEditor::bounceSelection(int)	1840	dynamic,bounded
+Source/PluginEditor.cpp:3416:6:bool PaulaEditor::resampleChop()	1824	dynamic,bounded
+Source/engine/Commands.cpp:351:33:const std::vector<prv::CommandInfo>& prv::commandList()	1808	static
+Source/ui/SynthPage.cpp:242:6:void prv::ui::SynthPage::choose(int)	1712	static
+Source/engine/RomSynth.cpp:18:47:prv::romParams()::<lambda()>	1712	static
+Source/ui/PatternEditor.cpp:1794:6:virtual void prv::ui::PatternEditor::mouseDown(const juce::MouseEvent&)	1680	dynamic,bounded
+Source/SongFile.cpp:139:19:juce::MemoryBlock prv::writeSong(const Song&)	1664	static
+Source/SongFile.cpp:1628:6:bool prv::importSample(const juce::File&, Instrument&, juce::String&, bool)	1616	static
+Source/ui/SampleEditor.cpp:1621:6:void prv::ui::SampleEditor::applyStretch(const prv::StretchSettings&)	1568	static
+Source/ui/SampleBrowser.cpp:242:6:bool prv::ui::SampleBrowser::loadSelected()	1568	static
+Source/ui/Spectrum.cpp:97:6:void prv::ui::Spectrum::paintModern(juce::Graphics&)	1552	static
+Source/ui/SampleBrowser.cpp:168:6:void prv::ui::SampleBrowser::audition(const juce::File&, bool)	1536	dynamic,bounded

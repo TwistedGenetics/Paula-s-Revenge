@@ -1,0 +1,21 @@
+# PluginProcessor.cpp AFTER the SongSwapSpace change (the only app source changed for NEW-031)
+Source/engine/Song.h:512:10:void prv::Song::reset()	97440	static
+Source/ChordPrefs.h:30:13:bool prv::decodeChords(const juce::String&, ChordTable&)	22768	static
+Source/engine/Song.h:426:10:void prv::Instrument::clear()	1312	static
+Source/PluginProcessor.cpp:42:1:PaulaProcessor::PaulaProcessor()	544	static
+Source/PluginProcessor.cpp:236:19:juce::StringArray PaulaProcessor::refreshStretches()	528	static
+Source/engine/Oversample.h:24:37:static std::array<float, 96> prv::OsFilter::design()	464	static
+Source/PluginProcessor.cpp:640:6:virtual void PaulaProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&)	432	static
+Source/PluginProcessor.cpp:664:6:void PaulaProcessor::processChunk(juce::AudioBuffer<float>&, juce::MidiBuffer&)	416	dynamic,bounded
+Source/PluginProcessor.cpp:301:6:void PaulaProcessor::replaceSong(prv::Song&&)	336	static
+Source/PluginProcessor.cpp:914:6:virtual void PaulaProcessor::getStateInformation(juce::MemoryBlock&)	272	static
+Source/PluginProcessor.cpp:340:6:void PaulaProcessor::exchangeSong(prv::Song&)	240	static
+Source/PluginProcessor.cpp:159:6:virtual bool PaulaProcessor::isBusesLayoutSupported(const juce::AudioProcessor::BusesLayout&) const	240	static
+Source/PluginProcessor.cpp:221:6:void PaulaProcessor::updateMixerEffects()	224	static
+Source/PluginProcessor.cpp:975:6:virtual void PaulaProcessor::setStateInformation(const void*, int)	208	static
+Source/PluginProcessor.cpp:400:47:std::unique_ptr<PaulaProcessor::PreviewAudio> PaulaProcessor::startPreview(std::unique_ptr<PreviewAudio>, int, int, bool, double, bool)	192	static
+Source/PluginProcessor.cpp:551:6:void PaulaProcessor::renderPreviewReleases(float*, float*, int)	176	static
+Source/PluginProcessor.cpp:365:14:juce::String PaulaProcessor::chordReport(const prv::Song&) const	176	static
+Source/PluginProcessor.cpp:173:6:virtual void PaulaProcessor::prepareToPlay(double, int)	160	static
+Source/engine/Song.h:459:8:prv::Song::Song(const prv::Song&)	144	static
+Source/engine/MixerTypes.h:194:5:prv::MixerSettings::MixerSettings()	144	static

@@ -1,0 +1,41 @@
+# GCC 13 -fstack-usage, Release flags (-O3), no LTO; ui2_test.cpp BEFORE the NEW-031 test correction (code 79dad8c + the NEW-040/041 changes); bytes per function frame, largest first
+tools/gui_audit/ui2_test.cpp:1942:17:static void Ui2Test::audioDropdown()	1398288	static
+tools/gui_audit/ui2_test.cpp:3055:17:static void Ui2Test::instrumentBackgroundLoad()	267008	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:1166:17:static void Ui2Test::instrumentsAndPurge()	266336	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:2481:17:static void Ui2Test::automationManagement()	266256	static
+tools/gui_audit/ui2_test.cpp:2715:17:static void Ui2Test::editorPresentation(const juce::File&)	265904	static
+tools/gui_audit/ui2_test.cpp:72:14:Rig::Rig(int, int, int)	265472	static
+tools/gui_audit/ui2_test.cpp:72:14:Rig::Rig(int, int, int)	265456	static
+tools/gui_audit/ui2_test.cpp:2283:17:static void Ui2Test::tableBank(const juce::File&)	136096	static
+Source/engine/Song.h:512:10:void prv::Song::reset()	97456	static
+tools/gui_audit/ui2_test.cpp:1408:35:Ui2Test::instrumentsAndPurge()::<lambda()>	1424	static
+tools/gui_audit/ui2_test.cpp:323:17:static void Ui2Test::keyboard()	1168	static
+tools/gui_audit/ui2_test.cpp:502:17:static void Ui2Test::arranger()	1088	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:1528:17:static void Ui2Test::polarRevision2()	992	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:965:17:static void Ui2Test::pagedViews()	960	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:100:17:static void Ui2Test::controls(int)	880	static
+tools/gui_audit/ui2_test.cpp:1768:17:static void Ui2Test::integratedEqFx()	864	static
+tools/gui_audit/ui2_test.cpp:3624:17:static void Ui2Test::audioThread()	784	static
+tools/gui_audit/ui2_test.cpp:446:17:static void Ui2Test::sequencer()	768	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:3595:17:static void Ui2Test::performance()	768	static
+tools/gui_audit/ui2_test.cpp:285:17:static void Ui2Test::dpi(const juce::File&)	752	static
+tools/gui_audit/ui2_test.cpp:3510:17:static void Ui2Test::polarGlow(const juce::File&)	704	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:1093:17:static void Ui2Test::liveCommands()	704	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:236:17:static void Ui2Test::resizing()	688	static
+tools/gui_audit/ui2_test.cpp:3286:17:static void Ui2Test::nativeEditors(const juce::File&)	608	static
+bits/stl_algo.h:1918:5:constexpr void std::__introsort_loop(_RandomAccessIterator, _RandomAccessIterator, _Size, _Compare) [with _RandomAccessIterator = __gnu_cxx::__normal_iterator<prv::ui::synthpresets::Preset*, vector<prv::ui::synthpresets::Preset> >; _Size = long int; _Compare = __gnu_cxx::__ops::_Iter_comp_iter<prv::ui::synthpresets::mine(const std::string&)::<lambda(const prv::ui::synthpresets::Preset&, const prv::ui::synthpresets::Preset&)> >]	592	static
+tools/gui_audit/ui2_test.cpp:3162:17:static void Ui2Test::expandedEditorView(const juce::File&)	592	static
+tools/gui_audit/ui2_test.cpp:3681:5:int main(int, char**)	576	static
+tools/gui_audit/ui2_test.cpp:2563:17:static void Ui2Test::eqFxPages(const juce::File&)	560	dynamic,bounded
+tools/gui_audit/ui2_test.cpp:2142:17:static void Ui2Test::focusAudit()	544	static
+Source/ui/SynthPresets.h:46:28:std::vector<prv::ui::synthpresets::Preset> prv::ui::synthpresets::decode(const juce::String&)	544	static
+Source/ui/../engine/Oversample.h:24:37:static std::array<float, 96> prv::OsFilter::design()	464	static
+tools/gui_audit/ui2_test.cpp:402:17:static void Ui2Test::editorTips()	448	static
+tools/gui_audit/ui2_test.cpp:3341:25:Ui2Test::nativeEditors(const juce::File&)::<lambda(juce::DocumentWindow*, juce::String&)>	448	static
+tools/gui_audit/ui2_test.cpp:2233:17:static void Ui2Test::tableNav()	432	static
+tools/gui_audit/ui2_test.cpp:1805:23:Ui2Test::integratedEqFx()::<lambda(Rig&)>	432	static
+tools/gui_audit/test_plugins.h:65:14:prv_test::TestPlugin::TestPlugin(const Kind&)	384	static
+tools/gui_audit/ui2_test.cpp:84:10:void Rig::play(int)	368	static
+tools/gui_audit/ui2_test.cpp:84:10:void Rig::play(int)	368	static
+tools/gui_audit/ui2_test.cpp:3061:21:Ui2Test::instrumentBackgroundLoad()::<lambda(prv::ui::SynthPage&, const juce::String&)>	368	static
+tools/gui_audit/ui2_test.cpp:2061:17:static void Ui2Test::scrolling()	368	dynamic,bounded
