@@ -6,7 +6,11 @@ replacement packaging run. The first run (48991934233, BETA_3_1_TEST_BUILD_5.md)
 Written by engineering (Claude): nothing here is independently verified, and nothing an owner reported is resolved until the
 owner says so. **Test Builds 1-4 and the first Test Build 5 run's artifacts are kept** (section 6).
 
-**Status: the replacement run 49026099317 is in progress** (section 3).
+**Replacement run 49026099317: macOS passed every mandatory gate** - engine 16 / 16, profile 9 / 9, DMG built and verified
+(VALID), **native GUI ui2_test 1117 / 1117 PASSED, exit 0** (TB5-TB9, real Apple AU and VST3 editors included). **The Mac DMG
+is the Test Build 5 owner-testing build** (section 6). **Windows: engine 16 / 16 and, for the first time since NEW-031 was
+found, ui2_test ran to its end (no stack overflow) - 1103 / 1107: 4 Windows-only failures (NEW-043, new) and ASIO off, so
+Windows is withheld** (section 3).
 
 ## 1. The corrections (source `1093d1d` on `b3.1/checkpoint-7`)
 
@@ -107,11 +111,48 @@ Evidence `evidence/tb5_2026-12-12_replacement/`.
 
 ## 3. The replacement run
 
-NATIVE_RESULTS
+| | |
+|---|---|
+| Version and label | **1.01.0-beta.3.1-test.5** |
+| Source | **`1695a8a`** on `integration/beta-3.1-test-5r` (a new branch made for this run) = `1093d1d` (the corrections, on `b3.1/checkpoint-7`) + the build label (CMakeLists.txt only). **No merge to main** |
+| Build | GitHub Actions run **[49026099317](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49026099317)** (push, 12 Dec 21:04 UTC); before it, `gh run list`: nothing queued or running; one run started. (The Mac's checkout failed once on a network error and GitHub's checkout retried it: the same commit) |
+| Sound | Production DSP unchanged; every study off; heritage 152 / 152 (natively: `heritage.baseline` passed); no experimental DSP |
+| Song format | Unchanged since Test Build 4 (v40 gated; other songs open in Test Builds 1-4) |
+
+Evidence `evidence/tb5_2026-12-12_replacement/native/` (engine tests, the full profile output, the GUI step's output, gates,
+the nine macOS screenshots from the log).
+
+| Check | macOS | Windows |
+|---|---|---|
+| Engine tests (ctest `-L engine`, 16) | **16 / 16 passed** (heritage.baseline, files.robustness, app.*, beta.journeys, engine.all ...) | **16 / 16 passed** (files.robustness 50.9 s) |
+| Profile run (9) | 9 / 9 ran (saved) | 9 / 9 ran (saved) |
+| Sign; app check; package; DMG `hdiutil verify` | ad-hoc; passed; done; **VALID** | Sign and Package passed (not distributed) |
+| Native GUI (`ui2_test`, incl. TB5-TB9; TB7 with Apple's AUDelay / DLSMusicDevice and the VST3 test plug-ins) | **PASSED: 1117 / 1117, summary printed, exit 0** | **FAILED: 1103 / 1107, summary printed, exit 1** - it ran to its end for the first time since NEW-031 was found: **no stack overflow**. 4 failures: NEW-043 (below) |
+| ASIO | - | **off** (no Steinberg SDK download succeeded) |
+
+- **The four Test Build 5 failures, natively:** NEW-040 / NEW-041's TB7 checks (AUDelay and DLSMusicDevice: loaded, DETACH,
+  ATTACH) and NEW-042's TABLE BANK check at 2560 x 1440 all passed in this run. Which path each Apple AU took (in the page,
+  the expanded view, or its own window) is in the `native-gui-macos` artifact's `ui2_test.txt` and TB7 captures (the log
+  carries only failures and the summary); engineering has not downloaded the artifact.
+- **Windows, NEW-043 (new; the first Windows run to reach these checks):** `NEW-037: a plug-in loaded on the FX page - its
+  editor in the page at once, no leaving and coming back`; `NEW-037: (the owner's way round it: leave the page and come back -
+  the editor is there)`; `NEW-038: DETACH - the editor in a window of its own, on the screen`; `VST3 PRV Test FX: ATTACH - the
+  app's window has the keyboard again`. The same checks pass on the Mac and on Linux. **Cause not established** (the detail is
+  in the `native-gui-windows` artifact, not downloaded). Noted, not concluded: those TB5 checks wait only 3-5 ms where
+  Windows' millisecond clock is coarse (NEW-042's class); the keyboard check may meet Windows' foreground rules. Not
+  corrected here (no change without evidence; no further build without approval).
+- **Distribution gates: macOS passes. Windows fails (NEW-043; ASIO off): withheld, nothing distributed for Windows.**
 
 ## 4. Screenshots
 
-SHOTS
+- **The Mac, this run** (actual app, from the native GUI step's log; POLAR):
+  `native/macos/screenshots/` - normal and BIG VIEW (1440 x 940, 1280 x 800), VIEW 1, MASTER 140, the menu, the AUDIO list,
+  the EQ and FX pages. They show the app as built, not the plug-in editors: the TB7 captures of the real AU / VST3 editors
+  (embedded, expanded, detached) are in the `native-gui-macos` artifact only.
+- **The corrected behaviour (Linux, test plug-ins drawn by the app):** `shots/tb9_fx_expanded_polar.png`,
+  `shots/tb9_instrument_expanded_polar.png` (the page expanded by itself, EXPAND lit), `shots/tb6_fx_too_big_polar.png`
+  (ATTACH on an editor too big even expanded: still ATTACH, "IN ITS OWN WINDOW: ITS EDITOR IS BIGGER THAN THIS PAGE").
+  Before: Checkpoint 14's `evidence/tb5_2026-12-12/shots/tb9_*`.
 
 ## 5. Test Build 5 owner checklist (replacement run; only what is new or changed since Test Build 4; the Mac, POLAR)
 
@@ -177,8 +218,34 @@ instruments load in the background (NEW-039); typing returns to Twisted Tracker 
 
 ## 6. Downloads and fallbacks
 
-DOWNLOADS
+Run 49026099317's page (Artifacts; GitHub sign-in; they expire on **12 March 2027**):
+https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49026099317
+
+| For | Artifact | Size | GitHub's SHA-256 of the download |
+|---|---|---|---|
+| **Mac - disk image (Test Build 5)** | TwistedTracker-macOS-DMG (id 16639579593) | 57 463 284 bytes | `48f136a10a8c8633f6c7995aafcde4655105fb49de0e8dc1f6f0357ff5d3bd6f` |
+| Mac - zip (same app) | TwistedTracker-macOS (id 16640216471) | 54 207 890 bytes | `a3248e34ebb0e3c0339bb7643236f5d48f4a1a73684231ae418c8d53173fb039` |
+| Mac - native GUI results (ui2_test.txt, TB7 / TB9 captures) | native-gui-macos (id 16639299435) | 68 534 314 bytes | `2cd5ec5ee3035425b87d7bf110c93b50c218f7ab2eb9499f4dc508f67682da1c` |
+| Windows | **none distributed** (TwistedTracker-Windows, id 16640848752, 22 485 780 bytes, exists in the run: gates failed) | - | - |
+
+The runner's own checks: `hdiutil verify` VALID; SHA-256 of the DMG file inside the artifact
+`f735762612fcf95e3fbe91e8672e7996b109f69e73eeb20da49591e7abe04aa6`. Ad-hoc signed (no Developer ID), not notarised, as before.
+**Engineering has not downloaded or opened any artifact** (the environment refuses downloads).
+
+**Fallbacks, unchanged:** Test Build 4 (`1.01.0-beta.3.1-test.4`), run 48912515205; Test Build 3 run 48665048347; Test Build
+2 run 48530277931; Test Build 1 run 48410084649. The first Test Build 5 run's artifacts (48991934233) are kept as evidence, not
+for testing.
 
 ## 7. Outstanding
 
-OUTSTANDING
+- Owner testing of the Mac DMG (section 5); owner confirmation of NEW-037 / 038 / 039 / 040 / 041, PG-025 / 026 (nothing
+  is resolved by automated results alone). Native: an AUv3 instrument, another display, Retina (the owner).
+- ChatGPT's review of this report (the corrections, the measurements, the native results).
+- **NEW-043** (Windows, new): read the `native-gui-windows` artifact (the owner can download it), then classify and correct;
+  Windows withheld meanwhile. ASIO (the SDK download in the workflow) unchanged.
+- Which path Apple's AUDelay / DLSMusicDevice took natively: the `native-gui-macos` artifact (the owner can download it).
+- NEW-031: **corrected and natively confirmed**: Windows ui2_test ran to its summary (1103 / 1107), no stack overflow. Windows stays withheld: NEW-043 (below) and ASIO.
+- For review, not changed here: the app's ~97 KB frames (MixerSettings temporaries; section 1); 14 other `triggerClick` waits
+  in ui2_test; the load status line still says "its editor is on this page" when a too-big editor went to its window
+  (pre-existing wording; the page's own note is right).
+- Unchanged from before: every item in STATUS.md's open lists and the registers.

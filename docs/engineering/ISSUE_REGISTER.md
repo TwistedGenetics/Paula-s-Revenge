@@ -2,7 +2,7 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **42**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **43**.
 
 | Disposition | Count |
 |---|---|
@@ -10,14 +10,14 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **42**.
 | CONFIRMED | 89 |
 | CONFIRMED-MEASURE | 52 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 1 |
+| OBSERVED | 2 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
 
 | Status | Count |
 |---|---|
-| CORRECTED | 11 |
+| CORRECTED | 12 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
@@ -180,7 +180,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-028](#new-028) | STOP cuts every sounding sequencer voice dead at once (a hard cut, a possible click); running release tails carry on | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-029](#new-029) | The output stage's safety limiter keeps its gain reduction across a song load or exchange: a new song played within about 150 ms of replacing a loud one starts quieter | L | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-030](#new-030) | LOAD INSTRUMENT frees the old instrument (its sample data) while holding the audio lock | M | CONFIRMED | G2 | FIXED |
-| [NEW-031](#new-031) | Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3 | M | OBSERVED | G2 | OPEN |
+| [NEW-031](#new-031) | Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3 | M | OBSERVED | G2 | CORRECTED |
 | [NEW-033](#new-033) | TABLE page: a negative NOTE typed over a cell that has a value lost its minus (-12 over +05 gave +12) | L | CONFIRMED | G1 | CORRECTED |
 | [NEW-034](#new-034) | TABLE: note OFF does not end a table on a sample - a later E9 / 9 / P / S row starts the cut sound again | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-035](#new-035) | TABLE cell help on the right shows the pattern's meaning of a command (E9Y / ECY ignore Y in a table; 9, 1, 2 act once a row there); tableAllows() accepts every E command though only E1 / 2 / 8 / 9 / A / B / C act | L | CONFIRMED | G1 | CORRECTED |
@@ -191,6 +191,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-040](#new-040) | Instrument page: a plug-in instrument just loaded whose editor is too big for the page is not opened in its own window (the page says it is too big; the FX page opens the window) | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-041](#new-041) | ATTACH on a plug-in editor too big for the page: the window closes and the page says it is too big - ui2_test TB7 expected it to stay in its window; which is intended is undecided | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-042](#new-042) | ui2_test: 'COPY a bank table, PASTE into instrument 03: rows in, its ON kept' failed once natively on macOS at 2560 x 1440 (passed at the other sizes and in Test Build 4) | L | UNVERIFIED | G2 | CORRECTED |
+| [NEW-043](#new-043) | Windows: four ui2_test checks fail natively - TB5 NEW-037 (an FX plug-in's editor in the page at once; and after leaving and coming back), TB5 NEW-038 (DETACH: the window on the screen), TB7 VST3 ATTACH (the app's window has the keyboard again) | M | OBSERVED | G2 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1474,11 +1475,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-031
 
-**Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3** · priority M · OBSERVED · gate G2 · **OPEN**
+**Windows: the native GUI acceptance run (ui2_test) stopped before its end in Test Build 3** · priority M · OBSERVED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp, run by build.yml's Windows "Native GUI checks" step (ui2_test.exe ... || true)`
 - **Evidence:** Test Build 3 (run 48665048347, 411fc73, windows-2025-vs2026, MSVC 14.52.37025: the same image and compiler as Test Build 2): ui2_test.exe printed no summary, and its buffered output ends mid-line inside the ARRANGER section (skin 22, ui2_test.cpp:781). So the program stopped before writing its report, and the step's || true kept the build green. Test Build 2's Windows run: 778 / 778 PASSED. macOS this run: 821 / 821 PASSED; Linux at b93777f: 822 / 822. Not established: where it stopped (the output was buffered), or whether the cause is in the app or in the test harness. Suspects by position and by change since Test Build 2: the rest of ARRANGER, scrolling, the AUDIO dropdown (PG-020) or EQ / FX in the window (PG-021). The Windows engine tests (14 / 14, heritage, NEW-030, the table preview) and ASIO are unaffected.
 - **Plan:** ui2_test's stdout is now unbuffered (checkpoint-7, after Test Build 3), so the next scheduled native build's log shows the last check reached. No separate build for it (owner's rule) unless the owner or the reviewer asks. Until then PG-020 and PG-021 are not validated on Windows, and the Windows package of Test Build 3 is flagged. | Checkpoint 11 (11 Dec 2026, TB3 independent review; BETA_3_1_CHECKPOINT_11.md s1): (1) the cut-off log ends at character 36 863 of the same text on Linux, 9 x 4096 (MSVC's stdio buffer) to one character: the stop lies in the next 4096 characters (the rest of ARRANGER skin 22, SCROLLING, or the start of THE AUDIO DROPDOWN up to its first check; PG-021's section was not reached), and the lost buffer means the process did not end by exit() or a return (crash, abort, fail-fast or external termination); cause not established. (2) Linux ASan + UBSan run of the same tests: 822 / 822, no report (after the test's own signed-overflow hash was made unsigned). (3) Run guard in ui2_test (test tool only): on Windows an abnormal end prints its exception code and stack (ui2_test.pdb), every section prints memory and GDI / USER / handle counts; compile-checked for Windows with MinGW, not yet run on Windows. (4) The step's || true and continue-on-error reviewed: a minimal workflow change (PASSED / FAILED / INCOMPLETE verdict, explicit error, results kept, a planted control, the crash's event-log record, native PG-021 shots) is proposed for approval (NEW_031_WORKFLOW_PROPOSAL.diff), not applied. All of it in the next scheduled native build; no separate build.
+- **Fix:** Test Build 5 review corrections, 1093d1d (the test program's large objects on the heap; the app's Song swap off the stack); natively confirmed: Windows ui2_test ran to its summary in run 49026099317 (1103 / 1107; the 4 failures are NEW-043)
 
 ## NEW-033
 
@@ -1569,6 +1571,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Test Build 5 native run 48991934233 (macOS): FAIL at POLAR 2560 x 1440 only; the same check passed at the other sizes in this run and at every size in Test Build 4's run 48912515205 (1030 / 1030). TablePage, its COPY / PASTE and the engine are unchanged since Test Build 4 (git diff 95bb0d1 1931edb). Cause not established: the check's detail is in the native-gui-macos artifact (not downloaded). Noted, not concluded: the check presses COPY and PASTE with Button::triggerClick, which JUCE delivers asynchronously, and waits 1 ms after each.
 - **Plan:** Investigated (Test Build 5 review): the FAIL line is the check's whole record (no values printed); the artifact was not retrieved (downloads refused here). By reading JUCE 8.0.4 (juce_MessageManager_mac.mm): runDispatchLoopUntil (1) can return having run nothing, so the posted COPY / PASTE clicks (Button::triggerClick) could be checked before they happened; the app code is unchanged since Test Build 4. Classified as asynchronous test timing. Corrected in the test: settle() waits deterministically for the clicks (a marker message after them), the assertion unchanged and now also requiring both clicks handled. Native confirmation in the replacement run; owner checklist row (TABLE BANK COPY / PASTE).
 - **Fix:** Test Build 5 review corrections (b3.1/checkpoint-7), 1093d1d (test only); native confirmation pending
+
+## NEW-043
+
+**Windows: four ui2_test checks fail natively - TB5 NEW-037 (an FX plug-in's editor in the page at once; and after leaving and coming back), TB5 NEW-038 (DETACH: the window on the screen), TB7 VST3 ATTACH (the app's window has the keyboard again)** · priority M · OBSERVED · gate G2 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp editorReproduction (TB5) and nativeEditors (TB7, the keyboard after ATTACH); Source/ui/PluginEditorArea.cpp, Source/PluginHost.cpp (the plug-in window, focus) on Windows`
+- **Evidence:** Test Build 5 replacement run 49026099317 (windows-2025, MSVC; 12 Dec): ui2_test 1103 / 1107 with its summary - the first Windows run to reach these sections (Test Builds 3-5 stopped earlier: NEW-031). FAIL lines: 'NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back', 'NEW-037: (the owner's way round it: leave the page and come back - the editor is there)', 'NEW-038: DETACH - the editor in a window of its own, on the screen', 'VST3 PRV Test FX: ATTACH - the app's window has the keyboard again'. The same checks pass on macOS (1117 / 1117, same run) and Linux (1107 / 1107). In the same section a background-loading plug-in's editor (waited 40 ms) passed. Cause not established: the per-check detail is in the native-gui-windows artifact (not downloaded: refused here). Noted, not concluded: the failing TB5 checks wait 3-5 ms (pump) where Windows' millisecond clock is coarse (the class of NEW-042); the keyboard check may meet Windows' rules on which process may take the foreground.
+- **Plan:** Read the native-gui-windows artifact's ui2_test.txt (the owner can download it); then reproduce, classify (test timing or a Windows defect) and correct; no change without evidence. Windows withheld until every Windows gate passes (ASIO included). No separate build for it.
 
 ## NEW-032
 

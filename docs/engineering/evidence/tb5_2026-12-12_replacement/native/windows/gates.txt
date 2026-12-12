@@ -1,0 +1,12 @@
+##[warning]No ASIO SDK - this build has no ASIO
+-- ASIO: off (no PRV_ASIO_SDK)
+100% tests passed out of 16
+100% tests passed out of 9
+  FAIL  NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back
+  FAIL  NEW-037: (the owner's way round it: leave the page and come back - the editor is there)
+  FAIL  NEW-038: DETACH - the editor in a window of its own, on the screen
+  FAIL  VST3 PRV Test FX: ATTACH - the app's window has the keyboard again
+1103 / 1107 PASSED - 4 FAILED
+ui2_test (Windows): FAILED, exit status 1
+##[error]ui2_test FAILED, exit status 1. A run without its summary is never a pass. Results: the native-gui-windows artifact
+##[error]Process completed with exit code 1.

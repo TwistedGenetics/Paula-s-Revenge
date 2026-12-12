@@ -1,0 +1,9 @@
+##[error]error: RPC failed; curl 92 HTTP/2 stream 3 was not closed cleanly: CANCEL (err 8)
+##[error]fatal: early EOF
+##[error]fatal: fetch-pack: invalid index-pack output
+100% tests passed out of 16
+100% tests passed out of 9
+No Developer ID secrets: ad-hoc signing
+hdiutil: verify: checksum of "TwistedTracker-macOS.dmg" is VALID
+1117 / 1117 PASSED
+ui2_test (macOS): PASSED, exit status 0
