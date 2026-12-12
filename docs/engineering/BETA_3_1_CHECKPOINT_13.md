@@ -1,6 +1,6 @@
 # Paula's Revenge — Beta 3.1 Checkpoint 13: Test Build 4 owner feedback — native plug-in editors (Linux)
 
-12 Dec 2026 · branch `b3.1/checkpoint-7` · task: TASK.md ("Test Build 4 — Owner Feedback: Native Plugin Editor Corrections and
+12 Dec 2026 · branch `b3.1/checkpoint-7` · task: docs/tasks/BETA_3_1_TB4_OWNER_FEEDBACK_EDITORS.md (formerly TASK.md; "Test Build 4 — Owner Feedback: Native Plugin Editor Corrections and
 Instrument Plugin Integration", owner-authorised, run continuously, s9) · for ChatGPT's independent engineering review.
 **Not accepted by Claude** (Claude never accepts its own work). **No native build has been made**: everything here goes into
 the next consolidated owner-feedback build, whose scope is approved first (s8a). Both FX defects and the instrument editor stay

@@ -102,3 +102,11 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   song is saved as before and still opens in the earlier builds.
 - Help and documentation describe only what is implemented, with command text taken from the command registry; never
   document a command that does not exist yet.
+- A hosted plug-in's editor is never stretched, cropped or transform-scaled. Showing an editor (embed, DETACH, ATTACH,
+  EXPAND) never recreates, resets or changes its processor.
+- Keep ui2_test's real VST3 test plug-ins and Apple AU checks (TB7); never disable them to save Actions time (Checkpoint 13
+  review, decision 4).
+- Linux results are never reported as native validation. A check a platform can't run says NOT RUN or NOT JUDGED and never
+  counts as a pass.
+- Local Linux GUI runs that put the window on the desktop need Xvfb plus a window manager (e.g. openbox); JUCE's windows
+  fail without one.

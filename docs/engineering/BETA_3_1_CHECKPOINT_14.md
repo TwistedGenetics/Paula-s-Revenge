@@ -1,6 +1,6 @@
 # Paula's Revenge — Beta 3.1 Checkpoint 14: the Checkpoint 13 review's work, and the Test Build 5 candidate (Linux)
 
-12 Dec 2026 · branch `b3.1/checkpoint-7` · task: TASK.md (TB4 owner feedback) and its update, the Checkpoint 13 independent
+12 Dec 2026 · branch `b3.1/checkpoint-7` · task: docs/tasks/BETA_3_1_TB4_OWNER_FEEDBACK_EDITORS.md (formerly TASK.md; TB4 owner feedback) and its update, the Checkpoint 13 independent
 review (docs/tasks/BETA_3_1_CP13_INDEPENDENT_REVIEW.md, run continuously) · for ChatGPT's independent engineering review.
 **Not accepted by Claude.** **No native build has been made**: the Test Build 5 candidate is prepared (s6); packaging waits for
 its approval. Everything below is Linux evidence only; nothing here is claimed as native validation.
