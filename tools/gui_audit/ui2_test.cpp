@@ -21,6 +21,7 @@
 #include "ui/modern/ModernTheme.h"
 #include "run_guard.h"
 #include "test_plugins.h"
+#include "native_check.h"
 #include <cstdio>
 #include <cmath>
 #include <thread>
@@ -2679,7 +2680,7 @@ struct Ui2Test
         mx.setDetached (false);                                              // ATTACH before that is handled
         pump (5);
         check (mx.editorEmbedded(), "NEW-038: a window closing late never takes away the editor ATTACH has just put in the page");
-        ed.removeFromDesktop();
+        // (the window leaves the screen as the app's does: its pages - and their editors - go before its native window)
     }
     // ---- (Test Build 4 owner feedback: NEW-037, NEW-038, PG-025) the shared editor presentation for effect and instrument
     // plug-ins, through the brief's s6 list with the in-process test plug-ins (the real AU / VST3 checks: nativeEditors)
@@ -2989,7 +2990,7 @@ struct Ui2Test
             openFx (0, 0);
             check (noWindows && restoredInst && shownFor (mxEd(), fxAt (mx.effectSlot())) && ! mx.slotDetached (mx.effectSlot()),
                    "a song loaded while editors were detached: the old windows gone; its own plug-ins' editors in their pages as they open (s6.11)");
-            ed.removeFromDesktop();
+            // (the window leaves the screen as the app's does: its pages - and their editors - go before its native window)
         }
         // ---- 12. shutdown with editors embedded and detached: every editor goes before its plug-in, none is left
         {
@@ -3012,6 +3013,129 @@ struct Ui2Test
         check (TestPluginCounters::editorsAlive.load() == editors0 && TestPluginCounters::instancesAlive.load() == instances0,
                "at the end: no test editor and no test plug-in left alive (" + juce::String (TestPluginCounters::editorsAlive.load() - editors0) + ", "
                + juce::String (TestPluginCounters::instancesAlive.load() - instances0) + ")");
+    }
+    // ---- (TB4 owner feedback, native validation) real hosted plug-ins through the app's own PluginHost: the VST3 test
+    // plug-ins built with this tool, and on the Mac Apple's own Audio Units (AUDelay, DLSMusicDevice). Their editors are native
+    // views; the checks read them as the platform has them (the Mac: the NSView in the app's window, the DETACHed window's
+    // level, order, space and occlusion) and capture the windows as on the screen
+    static void nativeEditors (const juce::File& out)
+    {
+        line ("TB7. REAL AU / VST3 PLUG-INS: NATIVE EDITORS EMBEDDED AND DETACHED (TB4 owner feedback, NEW-037 / NEW-038 / PG-025)");
+        using V = PaulaProcessor::EditorState::View;
+        std::vector<juce::PluginDescription> found;
+       #ifdef PRV_TEST_VST3_ROOT
+        {
+            juce::VST3PluginFormat vst3;
+            for (auto* name : { "PRV Test FX", "PRV Test SYNTH" })
+            {
+                auto files = juce::File (PRV_TEST_VST3_ROOT).findChildFiles (juce::File::findDirectories, true, juce::String (name) + ".vst3");
+                juce::OwnedArray<juce::PluginDescription> d;
+                if (! files.isEmpty()) vst3.findAllTypesForFile (d, files.getFirst().getFullPathName());
+                if (d.isEmpty()) line ("  NOT RUN  the VST3 test plug-in " + juce::String (name) + " was not found under the build folder");
+                for (auto* x : d) found.push_back (*x);
+            }
+        }
+       #else
+        line ("  NOT RUN  built without the VST3 test plug-ins (PRV_TEST_VST3=OFF)");
+       #endif
+       #if JUCE_MAC
+        {
+            juce::AudioUnitPluginFormat au;
+            for (auto* id : { "AudioUnit:Effects/aufx,dely,appl", "AudioUnit:Synths/aumu,dls ,appl" })
+            {
+                juce::OwnedArray<juce::PluginDescription> d;
+                au.findAllTypesForFile (d, id);
+                if (d.isEmpty()) line ("  NOT RUN  Apple's Audio Unit " + juce::String (id) + " was not found");
+                for (auto* x : d) found.push_back (*x);
+            }
+        }
+       #endif
+        if (found.empty()) { line ("  NOT RUN  no real AU / VST3 plug-in to host here"); return; }
+        Rig r (22, 1440, 940);
+        r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (100);
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.mixer; auto& sp = ed.synthPage;
+        for (auto& d : found) r.proc->pluginHost.known.addType (d);
+        auto tag = [] (const juce::PluginDescription& d) { return (d.pluginFormatName == "AudioUnit" ? juce::String ("AU ") : d.pluginFormatName + " ") + d.name; };
+        auto file = [] (const juce::PluginDescription& d, const juce::String& what)
+        { return "tb7_" + (d.pluginFormatName == "AudioUnit" ? juce::String ("au") : d.pluginFormatName.toLowerCase()) + "_" + what + ".png"; };
+        auto capture = [&] (juce::Component& w, const juce::String& name)
+        {
+            if (out == juce::File()) return;
+            if (prv_native::captureWindow (w, out.getChildFile (name))) line ("        (captured " + name + ")");
+            else line ("        (" + name + ": not captured on this platform)");
+        };
+        auto viewText = [] (const prv_native::ViewState& v)
+        { return v.found ? v.kind + " " + juce::String (v.w) + " x " + juce::String (v.h) + (v.inAppWindow ? " in the app's window" : " NOT in the app's window") + (v.shown ? ", shown" : ", HIDDEN")
+                         : juce::String ("no native view"); };
+        auto windowOk = [&] (juce::DocumentWindow* w, juce::String& why)
+        {
+            if (w == nullptr) { why = "no window"; return false; }
+            const auto ws = prv_native::pluginWindow (*w, ed);
+            why = ws.known ? "visible " + juce::String ((int) ws.visible) + ", on the active space " + juce::String ((int) ws.onActiveSpace) + ", unobscured " + juce::String ((int) ws.unobscured)
+                             + ", in front of the app " + juce::String ((int) ws.inFrontOfApp) + " (level " + juce::String (ws.level) + " / app " + juce::String (ws.appLevel) + ")"
+                           : "showing " + juce::String ((int) ws.visible);
+            return ws.known ? ws.visible && ws.onActiveSpace && ws.unobscured && ws.inFrontOfApp : ws.visible;
+        };
+        int fxSlotKey = 0, instrument = 2;
+        for (auto& d : found)
+        {
+            const juce::String t = tag (d);
+            const bool isFx = ! d.isInstrument;
+            prv::ui::PluginEditorArea& area = isFx ? mx.pluginEditorArea() : sp.pluginEditorArea();
+            juce::AudioPluginInstance* inst = nullptr;
+            if (isFx)
+            {
+                st.instrument = 0; ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4);
+                mx.fxTabBtn[fxSlotKey].onClick(); pump (3);
+                chooseTestEffect (mx, d.name);
+                for (int n = 0; n < 40 && r.proc->pluginAt (mx.effectSlot()) == nullptr; ++n) pump (25);   // (an AUv3 loads in the background)
+                pump (60);
+                if (auto* pe = r.proc->pluginAt (mx.effectSlot())) inst = &pe->instance();
+                ++fxSlotKey;
+            }
+            else
+            {
+                st.instrument = instrument++; ed.refreshAll(); ed.setView (V::Synth); pump (4);
+                chooseTestInstrument (sp, d.name); pump (60);
+                if (auto* sy = r.proc->synthAt (st.instrument)) inst = &sy->instance();
+            }
+            if (inst == nullptr) { check (false, t + ": loaded (" + r.proc->pluginHost.lastError (prv::PluginHost::keyFor (d)) + ")"); continue; }
+            const bool big = area.tooBig();
+            auto* e = area.editor();
+            const auto v = e != nullptr ? prv_native::embeddedView (*e, ed) : prv_native::ViewState {};
+            check ((e != nullptr && v.found && v.inAppWindow && v.shown && v.w > 0 && v.h > 0) || (big && pluginWindowFor (inst) != nullptr),
+                   t + (isFx ? " (FX)" : " (INSTRUMENT)") + ": loaded - its native editor in the page at once: " + (big ? juce::String ("too big for the page, in its own window") : viewText (v)));
+            capture (ed, file (d, isFx ? "fx_embedded" : "instrument_embedded"));
+            // DETACH: a window of its own, in front of the app's, on the screen
+            if (! (isFx ? mx.slotDetached (mx.effectSlot()) : area.isDetached (st.instrument)))
+            {
+                if (isFx) mx.detachBtn.onClick(); else sp.detachBtn.onClick();
+            }
+            pump (150);
+            juce::String why;
+            auto* w = pluginWindowFor (inst);
+            check (windowOk (w, why) && area.editor() == nullptr, t + ": DETACH - its native editor in a window of its own, in front of the app's window: " + why);
+            if (w != nullptr) capture (*w, file (d, isFx ? "fx_detached_window" : "instrument_detached_window"));
+            capture (ed, file (d, isFx ? "fx_detached_page" : "instrument_detached_page"));
+            // ATTACH: back in the page (unless it is too big for it)
+            if (isFx) mx.detachBtn.onClick(); else sp.detachBtn.onClick();
+            pump (150);
+            const auto v2 = area.editor() != nullptr ? prv_native::embeddedView (*area.editor(), ed) : prv_native::ViewState {};
+            const bool attached = big ? pluginWindowFor (inst) != nullptr : (pluginWindowFor (inst) == nullptr && v2.found && v2.inAppWindow && v2.shown);
+            check (attached,
+                   t + ": ATTACH - back in the page: " + (big ? juce::String ("(too big: in its window again)") : viewText (v2)));
+            // DETACH, its window closed with its close key: back in the page
+            if (! big)
+            {
+                if (isFx) mx.detachBtn.onClick(); else sp.detachBtn.onClick();
+                pump (100);
+                if (auto* w2 = pluginWindowFor (inst)) w2->closeButtonPressed();
+                pump (150);
+                const auto v3 = area.editor() != nullptr ? prv_native::embeddedView (*area.editor(), ed) : prv_native::ViewState {};
+                check (pluginWindowFor (inst) == nullptr && v3.found && v3.inAppWindow && v3.shown, t + ": its window closed - the native editor back in the page: " + viewText (v3));
+            }
+        }
+        // (the window leaves the screen as the app's does: its pages - and their editors - go before its native window)
     }
     // ---- Beta 3.1 Test Build 4: Feature Update 5 (PG-022b), POLAR illuminated keys and modular section borders
     static void polarGlow (const juce::File& out)
@@ -3238,6 +3362,7 @@ int main (int argc, char** argv)
         prv_test::runGuardSection (only);
         if (s == "editorReproduction") Ui2Test::editorReproduction();
         if (s == "editorPresentation") Ui2Test::editorPresentation (out);
+        if (s == "nativeEditors") Ui2Test::nativeEditors (out);
         if (s == "eqFxPages") Ui2Test::eqFxPages (out);
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
@@ -3266,6 +3391,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);
     prv_test::runGuardSection ("editorReproduction"); Ui2Test::editorReproduction();
     prv_test::runGuardSection ("editorPresentation"); Ui2Test::editorPresentation (out);
+    prv_test::runGuardSection ("nativeEditors"); Ui2Test::nativeEditors (out);
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

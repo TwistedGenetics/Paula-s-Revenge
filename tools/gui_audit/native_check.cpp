@@ -1,0 +1,54 @@
+// (TB4 owner feedback, native validation) Windows and Linux: the editor's native child (the Mac's is native_check_mac.mm)
+#include "native_check.h"
+#include <cstdlib>
+
+#if ! JUCE_MAC
+namespace prv_native
+{
+static juce::Component* findNative (juce::Component& c, juce::String& kind)
+{
+   #if JUCE_WINDOWS
+    if (dynamic_cast<juce::HWNDComponent*> (&c) != nullptr) { kind = "HWND"; return &c; }
+   #elif JUCE_LINUX || JUCE_BSD
+    if (auto* x = dynamic_cast<juce::XEmbedComponent*> (&c); x != nullptr && x->getHostWindowID() != 0) { kind = "X11"; return &c; }
+   #endif
+    for (auto* ch : c.getChildren())
+        if (auto* f = findNative (*ch, kind)) return f;
+    return nullptr;
+}
+
+ViewState embeddedView (juce::Component& editor, juce::Component& appWindow)
+{
+    ViewState s;
+    if (auto* n = findNative (editor, s.kind))
+    {
+        s.found = true;
+        s.inAppWindow = n->getTopLevelComponent() == appWindow.getTopLevelComponent() && n->getPeer() != nullptr;
+        s.shown = n->isShowing();
+        s.w = n->getWidth(); s.h = n->getHeight();
+    }
+    return s;
+}
+
+WindowState pluginWindow (juce::Component& window, juce::Component& appWindow)
+{
+    WindowState s;
+    s.visible = window.isShowing();
+    juce::ignoreUnused (appWindow);
+    return s;
+}
+
+bool captureWindow (juce::Component& window, const juce::File& png)
+{
+    // (local evidence only: UI2_CAPTURE_CMD="import -window %ID% %FILE%" on Linux with ImageMagick - the X11 window as on
+    // the screen, embedded plug-in windows included. Never set by the workflow)
+    const char* cmd = std::getenv ("UI2_CAPTURE_CMD");
+    auto* peer = window.getTopLevelComponent()->getPeer();
+    if (cmd == nullptr || peer == nullptr) return false;
+    png.deleteFile();
+    const auto line = juce::String (cmd).replace ("%ID%", juce::String ((juce::int64) (juce::pointer_sized_int) peer->getNativeHandle()))
+                                        .replace ("%FILE%", png.getFullPathName().quoted());
+    return std::system (line.toRawUTF8()) == 0 && png.existsAsFile() && png.getSize() > 1000;
+}
+}
+#endif

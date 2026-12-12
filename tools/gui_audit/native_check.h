@@ -1,0 +1,31 @@
+// (TB4 owner feedback, native validation) what a hosted plug-in's editor really is on the screen: its native view (an NSView,
+// an HWND, an X11 window) embedded in the app's window, and a DETACHed editor's window. Test tools only.
+#pragma once
+#include <JuceHeader.h>
+
+namespace prv_native
+{
+struct ViewState
+{
+    bool found = false;       // a native view hosts the editor (else the editor is drawn by JUCE alone)
+    bool inAppWindow = false; // that view is in the app's own window
+    bool shown = false;       // not hidden (by itself or a parent)
+    int w = 0, h = 0;         // its size on the screen (points)
+    juce::String kind;        // NSView / HWND / X11
+};
+ViewState embeddedView (juce::Component& editor, juce::Component& appWindow);
+
+struct WindowState
+{
+    bool known = false;            // the platform reports it (the Mac; elsewhere only JUCE's own view)
+    bool visible = false;          // shown, not minimised
+    bool onActiveSpace = false;    // (the Mac) on the desktop space in use
+    bool unobscured = false;       // (the Mac) at least partly visible on the screen
+    bool inFrontOfApp = false;     // above the app's window
+    int level = 0, appLevel = 0;   // (the Mac) window levels
+};
+WindowState pluginWindow (juce::Component& window, juce::Component& appWindow);
+
+// the window as on the screen, native views included (the Mac: screencapture of that window; elsewhere: false)
+bool captureWindow (juce::Component& window, const juce::File& png);
+}

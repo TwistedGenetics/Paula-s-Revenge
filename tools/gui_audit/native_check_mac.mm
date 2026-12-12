@@ -1,0 +1,66 @@
+// (TB4 owner feedback, native validation) the Mac: the NSView hosting a plug-in's editor, and its DETACHed window, as the
+// window server has them; a window captured as on the screen (screencapture -l, native views included)
+#import <Cocoa/Cocoa.h>
+#include "native_check.h"
+
+namespace prv_native
+{
+static juce::NSViewComponent* findNative (juce::Component& c)
+{
+    if (auto* n = dynamic_cast<juce::NSViewComponent*> (&c); n != nullptr && n->getView() != nullptr) return n;
+    for (auto* ch : c.getChildren())
+        if (auto* f = findNative (*ch)) return f;
+    return nullptr;
+}
+
+static NSWindow* nsWindowOf (juce::Component& c)
+{
+    auto* peer = c.getTopLevelComponent()->getPeer();
+    if (peer == nullptr) return nil;
+    return [(NSView*) peer->getNativeHandle() window];
+}
+
+ViewState embeddedView (juce::Component& editor, juce::Component& appWindow)
+{
+    ViewState s;
+    s.kind = "NSView";
+    if (auto* n = findNative (editor))
+    {
+        NSView* v = (NSView*) n->getView();
+        s.found = true;
+        s.inAppWindow = [v window] != nil && [v window] == nsWindowOf (appWindow);
+        s.shown = ! [v isHiddenOrHasHiddenAncestor] && n->isShowing();
+        const auto f = [v frame];
+        s.w = (int) f.size.width; s.h = (int) f.size.height;
+    }
+    return s;
+}
+
+WindowState pluginWindow (juce::Component& window, juce::Component& appWindow)
+{
+    WindowState s;
+    NSWindow* w = nsWindowOf (window);
+    NSWindow* a = nsWindowOf (appWindow);
+    if (w == nil) return s;
+    s.known = true;
+    s.visible = [w isVisible] && ! [w isMiniaturized];
+    s.onActiveSpace = [w isOnActiveSpace];
+    s.unobscured = ([w occlusionState] & NSWindowOcclusionStateVisible) != 0;
+    s.level = (int) [w level];
+    s.appLevel = a != nil ? (int) [a level] : 0;
+    // in front of the app's window: a higher level, or the same level and nearer the front
+    s.inFrontOfApp = a != nil && (s.level > s.appLevel || (s.level == s.appLevel && [w orderedIndex] < [a orderedIndex]));
+    return s;
+}
+
+bool captureWindow (juce::Component& window, const juce::File& png)
+{
+    NSWindow* w = nsWindowOf (window);
+    if (w == nil) return false;
+    png.deleteFile();
+    juce::ChildProcess p;
+    if (! p.start (juce::StringArray { "/usr/sbin/screencapture", "-x", "-o", "-l" + juce::String ((int) [w windowNumber]), png.getFullPathName() })) return false;
+    p.waitForProcessToFinish (15000);
+    return png.existsAsFile() && png.getSize() > 1000;
+}
+}
