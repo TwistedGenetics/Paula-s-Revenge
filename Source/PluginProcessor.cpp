@@ -51,6 +51,7 @@ PaulaProcessor::PaulaProcessor()
     player.setSong (&song);
     player.mixer().pluginFactory = [this] (int slot, const prv::FxSlot& s, double sr) { return pluginHost.create (slot, s, sr); };
     pluginHost.onAsyncReady = [this] (int slot) { reloadMixerSlot (slot); };
+    pluginHost.onAsyncSynthReady = [this] (int i) { reloadInstrumentPlugin (i); };   // (NEW-039: an AUv3 instrument loaded in the background)
     player.synths().factory = [this] (int i, const prv::Instrument& in, double sr)
     {
         if (in.isCvOut()) return std::unique_ptr<prv::PluginSynth> (std::make_unique<prv::CvOutSynth>());
@@ -68,7 +69,8 @@ std::function<std::unique_ptr<prv::PluginSynth> (int, const prv::Instrument&, do
     {
         if (in.isBuiltin()) return prv::createBuiltinSynth (in, sr);
         if (in.isMidiOut() || in.isCvOut()) return nullptr;
-        auto s = pluginHost.createSynth (i, in, sr);
+        juce::ignoreUnused (i);
+        auto s = pluginHost.createSynth (-1, in, sr);   // (NEW-039: a render's own copy - never a background load of the live one's)
         if (auto* ps = dynamic_cast<prv::PluginSynthImpl*> (s.get())) ps->setOffline (true);   // (PR-AUD-025: these are for renders)
         return s;
     };

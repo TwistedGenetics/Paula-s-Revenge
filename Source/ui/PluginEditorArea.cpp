@@ -290,5 +290,6 @@ void PluginEditorArea::instancesChanged (bool newSong)
         if (fx != nullptr && place == seenPlace && fx != seenFx) freshFx = fx;
     }
     refresh();
+    changed();   // (the page says what is loading, loaded or failed)
 }
 } // namespace prv::ui

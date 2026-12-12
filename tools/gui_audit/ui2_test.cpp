@@ -3027,6 +3027,108 @@ struct Ui2Test
                "at the end: no test editor and no test plug-in left alive (" + juce::String (TestPluginCounters::editorsAlive.load() - editors0) + ", "
                + juce::String (TestPluginCounters::instancesAlive.load() - instances0) + ")");
     }
+    // ---- (Checkpoint 13 review, NEW-039) plug-in instruments that load only in the background (an AUv3's way), through the
+    // effects' own background-load path: loading, settings, notes, replacement, cancellation, stale completions, failure,
+    // another song, shutdown
+    static void instrumentBackgroundLoad()
+    {
+        line ("TB8. INSTRUMENTS THAT LOAD IN THE BACKGROUND, AS AN AUV3 (NEW-039): the effects' path reused; replace, cancel, stale, fail, song, shutdown");
+        using namespace prv_test;
+        using V = PaulaProcessor::EditorState::View;
+        const int instances0 = TestPluginCounters::instancesAlive.load();
+        auto pick = [] (prv::ui::SynthPage& sp, const juce::String& name)   // (as a double-click in the list, without waiting)
+        {
+            sp.opened (true);   // (no message loop until it is picked: a background load can't finish in between)
+            for (int i = 0; i < sp.choiceCount(); ++i) if (sp.rowText (i).containsIgnoreCase (name) && ! (name == "PRV SYNTH ASYNC" && sp.rowText (i).containsIgnoreCase ("FAIL"))) { sp.choose (i); return true; }
+            return false;
+        };
+        {
+            Rig r (22, 1440, 940);
+            r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (40);
+            addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH ASYNC", true, 560, 200, false, juce::Colour (0xff306050) },
+                                                  { "PRV SYNTH A", true, 560, 200, false }, { "PRV SYNTH ASYNC FAIL", true, 400, 200, false } });
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& sp = ed.synthPage; auto& host = r.proc->pluginHost; auto& song = r.proc->song;
+            auto synthAt = [&] (int i) -> juce::AudioPluginInstance* { auto* sy = r.proc->synthAt (i); return sy != nullptr ? &sy->instance() : nullptr; };
+            auto key = [&] (int i) { return song.instruments[(size_t) i].pluginKey; };
+            st.instrument = 2; ed.refreshAll(); ed.setView (V::Synth); pump (4);
+            // in the background: nothing at first, it says LOADING; in by itself, its editor in the page, notes play it
+            pick (sp, "PRV SYNTH ASYNC");
+            const bool waiting = synthAt (2) == nullptr && host.lastError (key (2)) == "LOADING...";
+            pump (40);
+            auto* a = synthAt (2);
+            int notes = 0;
+            if (auto* tp = asTest (a))
+            {
+                const int n0 = tp->notesOn.load();
+                r.proc->withLock ([&] { r.proc->player.jamNoteOn (60, 2, 100); }); r.play (4);
+                r.proc->withLock ([&] { r.proc->player.jamNoteOff (60); }); r.play (2);
+                notes = tp->notesOn.load() - n0;
+            }
+            check (waiting && a != nullptr && a->getName() == "PRV SYNTH ASYNC" && sp.pluginEditorArea().editor() != nullptr && notes == 1,
+                   "an instrument that loads only in the background: LOADING at first; then in by itself, its editor in the page, a note plays it");
+            // its settings: kept in the song and given to it again when it is loaded again in the background
+            if (auto* tp = asTest (a)) { tp->marker = 99; *tp->gain = 0.3f; }
+            r.proc->withLock ([&] { song.instruments[2].knobs[0] = prv::AutoTarget { prv::kAutoInstrumentBase + 2, 1, "PRV SYNTH ASYNC: TONE" }; });
+            r.proc->capturePluginStates();
+            const auto made0 = TestPluginCounters::instancesMade.load();
+            r.proc->reloadInstrumentPlugin (2);
+            const bool reloading = synthAt (2) == nullptr;
+            pump (40);
+            auto* a2 = synthAt (2);
+            if (std::getenv ("UI2_DEBUG")) std::printf ("DBG reload %d a2 %p made %d/%d marker %d gain %f knob %d\n", (int) reloading, (void*) a2, TestPluginCounters::instancesMade.load(), made0, asTest (a2) ? asTest (a2)->marker : -1, asTest (a2) ? asTest (a2)->gain->get() : -1.0f, song.instruments[2].knobs[0].param);
+            check (reloading && a2 != nullptr && TestPluginCounters::instancesMade.load() == made0 + 1 && asTest (a2) != nullptr && asTest (a2)->marker == 99
+                   && std::abs (asTest (a2)->gain->get() - 0.3f) < 1e-6f && song.instruments[2].knobs[0].param == 1,
+                   "loaded again in the background: its settings from the song, its knob mapping unchanged");
+            // replaced while loading: the newer choice wins, the older completion is dropped
+            st.instrument = 3; ed.refreshAll(); sp.tick(); pump (2);
+            const auto stale0 = host.staleAsyncLoads;
+            pick (sp, "PRV SYNTH ASYNC");
+            pick (sp, "PRV SYNTH A");
+            pump (40);
+            ed.setView (V::Synth); pump (4);   // (an empty instrument's page had closed: as the user's LOAD, the instrument's page)
+            if (std::getenv ("UI2_DEBUG")) std::printf ("DBG replace %s stale %u/%u ed %p vis %d show %d bounds %s place %d ep %d\n", synthAt (3) ? synthAt (3)->getName().toRawUTF8() : "-", host.staleAsyncLoads, stale0, (void*) sp.pluginEditorArea().editor(), (int) sp.pluginEditorArea().isVisible(), (int) sp.pluginEditorArea().isShowing(), sp.pluginEditorArea().getBounds().toString().toRawUTF8(), sp.pluginEditorArea().currentPlace(), (int) sp.editorPage());
+            check (synthAt (3) != nullptr && synthAt (3)->getName() == "PRV SYNTH A" && host.staleAsyncLoads > stale0 && sp.pluginEditorArea().editor() != nullptr,
+                   "replaced while it loads: the newer plug-in is the instrument; the older load is dropped when it finishes (stale)");
+            // cancelled: back to a sample while it loads - nothing is kept of it
+            st.instrument = 4; ed.refreshAll(); sp.tick(); pump (2);
+            const auto stale1 = host.staleAsyncLoads;
+            const int alive0 = TestPluginCounters::instancesAlive.load();
+            pick (sp, "PRV SYNTH ASYNC");
+            sp.sampleBtn.onClick();
+            pump (40);
+            check (! song.instruments[4].isPlugin() && synthAt (4) == nullptr && host.staleAsyncLoads > stale1 && TestPluginCounters::instancesAlive.load() == alive0,
+                   "cancelled (BACK TO A SAMPLE while it loads): when it finishes it is let go at once - no instrument, no plug-in left alive");
+            // a load that fails: said, silent, no retrying
+            st.instrument = 5; ed.refreshAll(); ed.setView (V::Synth); pump (2);
+            const int made1 = TestPluginCounters::instancesMade.load();
+            sp.opened (true); pump (2);
+            for (int i = 0; i < sp.choiceCount(); ++i) if (sp.rowText (i).containsIgnoreCase ("FAIL")) { sp.choose (i); break; }
+            pump (60);
+            check (synthAt (5) == nullptr && host.lastError (key (5)).contains ("FAILED") && TestPluginCounters::instancesMade.load() == made1,
+                   "a background load that fails: the page says why (" + host.lastError (key (5)) + "); silent; not tried again and again");
+            // another song while one loads: its completion is dropped
+            st.instrument = 6; ed.refreshAll(); sp.tick(); pump (2);
+            const auto stale2 = host.staleAsyncLoads;
+            const int alive1 = TestPluginCounters::instancesAlive.load();
+            pick (sp, "PRV SYNTH ASYNC");
+            auto other = song; other.instruments[6] = prv::Instrument {};
+            r.proc->replaceSong (std::move (other)); ed.refreshAll();
+            pump (40);
+            check (synthAt (6) == nullptr && host.staleAsyncLoads > stale2 && TestPluginCounters::instancesAlive.load() <= alive1,
+                   "another song loaded while an instrument loads: the load is dropped when it finishes; nothing of it kept");
+        }
+        // shut down while one loads
+        {
+            Rig r (22, 1440, 940);
+            r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (40);
+            addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH ASYNC", true, 560, 200, false } });
+            r.proc->editorState.instrument = 2; r.ed->refreshAll(); r.ed->setView (V::Synth); pump (3);
+            pick (r.ed->synthPage, "PRV SYNTH ASYNC");
+            r.ed.reset(); r.proc.reset();
+            pump (40);
+        }
+        check (TestPluginCounters::instancesAlive.load() == instances0, "shut down while an instrument loads: nothing left, no crash (and at the end no test plug-in alive)");
+    }
     // ---- (TB4 owner feedback, native validation) real hosted plug-ins through the app's own PluginHost: the VST3 test
     // plug-ins built with this tool, and on the Mac Apple's own Audio Units (AUDelay, DLSMusicDevice). Their editors are native
     // views; the checks read them as the platform has them (the Mac: the NSView in the app's window, the DETACHed window's
@@ -3382,6 +3484,7 @@ int main (int argc, char** argv)
         if (s == "editorReproduction") Ui2Test::editorReproduction();
         if (s == "editorPresentation") Ui2Test::editorPresentation (out);
         if (s == "nativeEditors") Ui2Test::nativeEditors (out);
+        if (s == "instrumentBackgroundLoad") Ui2Test::instrumentBackgroundLoad();
         if (s == "eqFxPages") Ui2Test::eqFxPages (out);
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
@@ -3411,6 +3514,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("editorReproduction"); Ui2Test::editorReproduction();
     prv_test::runGuardSection ("editorPresentation"); Ui2Test::editorPresentation (out);
     prv_test::runGuardSection ("nativeEditors"); Ui2Test::nativeEditors (out);
+    prv_test::runGuardSection ("instrumentBackgroundLoad"); Ui2Test::instrumentBackgroundLoad();
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

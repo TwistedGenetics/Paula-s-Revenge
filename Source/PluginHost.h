@@ -161,8 +161,10 @@ public:
     // background for plug-ins that can't load instantly; onAsyncReady(slot) then fires.
     std::unique_ptr<Effect> create (int slot, const FxSlot&, double sampleRate);
     std::function<void (int slot)> onAsyncReady;
-    // a plug-in instrument for an instrument slot (null = not available here)
+    // a plug-in instrument for an instrument slot (null = not available here). (NEW-039) `instrument` >= 0 allows loading in
+    // the background, as for effects; onAsyncSynthReady(instrument) then fires (-1: a render's copy, now or not at all)
     std::unique_ptr<PluginSynth> createSynth (int instrument, const Instrument&, double sampleRate);
+    std::function<void (int instrument)> onAsyncSynthReady;
     juce::String lastError (const std::string& key) const;
 
     // ---- the plug-in's own window
@@ -240,6 +242,10 @@ private:
     juce::StringArray failed;
     std::unique_ptr<juce::Thread> scanThread;
     std::map<std::string, juce::String> errors;
+    // (NEW-039) one background-load path for effects (id = the slot) and instruments (id = kSynthAsyncBase + instrument)
+    static constexpr int kSynthAsyncBase = 1 << 20;
+    std::unique_ptr<juce::AudioPluginInstance> instanceFor (int id, const std::string& key, const juce::PluginDescription&,
+                                                            double sampleRate, juce::String& err, bool& loading);
     std::map<int, std::unique_ptr<juce::AudioPluginInstance>> asyncReady;   // slot -> loaded in the background
     std::map<int, std::string> asyncPending;                                 // slot -> key being loaded
     // (PR-AUD-023) a background load finishes on the message thread, maybe after this host has gone or the slot has

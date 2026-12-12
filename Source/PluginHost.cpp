@@ -368,7 +368,7 @@ std::vector<juce::PluginDescription> PluginHost::instruments() const
     return out;
 }
 
-std::unique_ptr<PluginSynth> PluginHost::createSynth (int, const Instrument& in, double sampleRate)
+std::unique_ptr<PluginSynth> PluginHost::createSynth (int instrument, const Instrument& in, double sampleRate)
 {
     const auto& key = in.pluginKey;
     juce::PluginDescription desc;
@@ -376,9 +376,12 @@ std::unique_ptr<PluginSynth> PluginHost::createSynth (int, const Instrument& in,
     if (! findDescription (key, desc, &same)) { fail (key, "NOT INSTALLED ON THIS COMPUTER"); return nullptr; }
     juce::String err;
     std::unique_ptr<juce::AudioPluginInstance> inst;
+    bool loading = false;
     if (key == kChoppageKey) inst = std::make_unique<ChoppageProcessor>();   // (built in)
-    else inst = formats.createPluginInstance (desc, sampleRate, maxBlock, err);
-    if (inst == nullptr) { fail (key, err.isNotEmpty() ? err.toUpperCase() : juce::String ("COULDN'T LOAD")); return nullptr; }
+    // (NEW-039) the same path as the effects': one that loads only in the background (an AUv3) is started there and the
+    // instrument is reloaded when it is in (`instrument` < 0: a render's own copy - made now or not at all)
+    else inst = instanceFor (instrument >= 0 ? kSynthAsyncBase + instrument : -1, key, desc, sampleRate, err, loading);
+    if (inst == nullptr) { if (! loading) fail (key, err.isNotEmpty() ? err.toUpperCase() : juce::String ("COULDN'T LOAD")); return nullptr; }
     errors.erase (key);
     auto synth = std::make_unique<PluginSynthImpl> (*this, std::move (inst), &playHead);
     synth->prepare (sampleRate, maxBlock);
@@ -479,57 +482,73 @@ std::unique_ptr<Effect> PluginHost::wrap (std::unique_ptr<juce::AudioPluginInsta
     return fx;
 }
 
-std::unique_ptr<Effect> PluginHost::create (int slotIndex, const FxSlot& slot, double sampleRate)
+std::unique_ptr<juce::AudioPluginInstance> PluginHost::instanceFor (int id, const std::string& key, const juce::PluginDescription& desc,
+                                                                    double sampleRate, juce::String& err, bool& loading)
 {
-    const auto& key = slot.pluginKey;
-    // finished loading in the background?
-    if (slotIndex >= 0)
+    // (shared by effects and instruments - NEW-039) finished loading in the background? (only if it is still the plug-in asked for)
+    loading = false;
+    if (id >= 0)
     {
-        auto it = asyncReady.find (slotIndex);
+        auto it = asyncReady.find (id);
         if (it != asyncReady.end())
         {
             auto inst = std::move (it->second);
             asyncReady.erase (it);
-            juce::PluginDescription want;
-            if (inst != nullptr && findDescription (key, want) && keyFor (inst->getPluginDescription()) == keyFor (want)) return wrap (std::move (inst), slot, sampleRate);
+            if (inst != nullptr && keyFor (inst->getPluginDescription()) == keyFor (desc)) return inst;
         }
     }
-    juce::PluginDescription desc;
-    if (! findDescription (key, desc)) { fail (key, "NOT INSTALLED ON THIS COMPUTER"); return nullptr; }
-    juce::String err;
     auto inst = formats.createPluginInstance (desc, sampleRate, maxBlock, err);
     if (inst != nullptr)
     {
-        errors.erase (key);
-        if (slotIndex >= 0) { ++asyncGeneration[slotIndex]; asyncPending.erase (slotIndex); }   // (an older background load for this slot is now stale)
-        return wrap (std::move (inst), slot, sampleRate);
+        if (id >= 0) { ++asyncGeneration[id]; asyncPending.erase (id); }   // (an older background load for this place is now stale)
+        return inst;
     }
-
     // some plug-ins (e.g. AUv3) only load in the background: start that, report when ready
-    if (slotIndex >= 0 && juce::MessageManager::getInstance()->isThisTheMessageThread())
+    if (id >= 0 && juce::MessageManager::getInstance()->isThisTheMessageThread())
     {
-        if (asyncPending.count (slotIndex) == 0 || asyncPending[slotIndex] != key)
+        loading = true;
+        if (asyncPending.count (id) == 0 || asyncPending[id] != key)
         {
-            asyncPending[slotIndex] = key;
+            asyncPending[id] = key;
             errors[key] = "LOADING...";
-            const uint32_t gen = ++asyncGeneration[slotIndex];
+            const uint32_t gen = ++asyncGeneration[id];
             formats.createPluginInstanceAsync (desc, sampleRate, maxBlock,
-                [this, a = alive, gen, slotIndex, key] (std::unique_ptr<juce::AudioPluginInstance> p, const juce::String& e)
+                [this, a = alive, gen, id, key] (std::unique_ptr<juce::AudioPluginInstance> p, const juce::String& e)
                 {
                     // (PR-AUD-023) the host is gone (`this` would be freed memory), or a newer request replaced this one:
                     // the plug-in is just let go
                     if (! a->load()) return;
-                    if (asyncGeneration[slotIndex] != gen) { ++staleAsyncLoads; return; }
-                    asyncPending.erase (slotIndex);
-                    if (p == nullptr) { errors[key] = e.isNotEmpty() ? e.toUpperCase() : juce::String ("COULDN'T LOAD"); return; }
+                    if (asyncGeneration[id] != gen) { ++staleAsyncLoads; return; }
+                    asyncPending.erase (id);
+                    if (p == nullptr)
+                    {
+                        errors[key] = e.isNotEmpty() ? e.toUpperCase() : juce::String ("COULDN'T LOAD");
+                        instancesChanged();   // (the pages show the failure)
+                        return;
+                    }
                     errors.erase (key);
-                    asyncReady[slotIndex] = std::move (p);
-                    if (onAsyncReady) onAsyncReady (slotIndex);
+                    asyncReady[id] = std::move (p);
+                    if (id >= kSynthAsyncBase) { if (onAsyncSynthReady) onAsyncSynthReady (id - kSynthAsyncBase); }
+                    else if (onAsyncReady) onAsyncReady (id);
+                    // (NEW-039) not taken by the reload: nobody wants it any more (the slot or instrument was given something
+                    // else, or emptied, while it loaded) - let go of it now rather than keep it until the host goes
+                    if (auto left = asyncReady.find (id); left != asyncReady.end()) { asyncReady.erase (left); ++staleAsyncLoads; }
                 });
         }
-        return nullptr;
     }
-    fail (key, err.isNotEmpty() ? err.toUpperCase() : juce::String ("COULDN'T LOAD"));
+    return nullptr;
+}
+
+std::unique_ptr<Effect> PluginHost::create (int slotIndex, const FxSlot& slot, double sampleRate)
+{
+    const auto& key = slot.pluginKey;
+    juce::PluginDescription desc;
+    if (! findDescription (key, desc)) { fail (key, "NOT INSTALLED ON THIS COMPUTER"); return nullptr; }
+    juce::String err;
+    bool loading = false;
+    auto inst = instanceFor (slotIndex, key, desc, sampleRate, err, loading);
+    if (inst != nullptr) { errors.erase (key); return wrap (std::move (inst), slot, sampleRate); }
+    if (! loading) fail (key, err.isNotEmpty() ? err.toUpperCase() : juce::String ("COULDN'T LOAD"));
     return nullptr;
 }
 

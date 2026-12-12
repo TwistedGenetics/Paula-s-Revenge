@@ -601,6 +601,7 @@ void SynthPage::paint (juce::Graphics& g)
     lines.add (juce::String (in.pluginName) + (known ? "  BY " + d.manufacturerName.toUpperCase() + " (" + (d.pluginFormatName == "AudioUnit" ? juce::String ("AU") : d.pluginFormatName.toUpperCase()) + ")" : juce::String()));
     lines.add (loaded && ! proc.player.instrumentIsOn (i) ? juce::String ("SWITCHED OFF: SILENT UNTIL IT IS ON AGAIN") :
                loaded ? "PLAYS INTO TRACK " + juce::String (proc.player.synthOutputTrack (i) + 1) + "'S MIXER STRIP" + (in.pluginOutput < 0 ? " (AUTO)" : "")
+                      : proc.pluginHost.lastError (in.pluginKey) == "LOADING..." ? juce::String ("LOADING IN THE BACKGROUND - IT PLAYS AS SOON AS IT IS IN; SETTINGS KEPT")   // (NEW-039)
                       : "MISSING: " + proc.pluginHost.lastError (in.pluginKey) + " - SILENT, SETTINGS KEPT");
     auto r = infoArea;
     for (auto& l : lines) { auto row = r.removeFromTop (px * 11); PixelFont::drawLeft (g, fit (l, row.getWidth()), row, px, Theme::palFor (*this).ink); }

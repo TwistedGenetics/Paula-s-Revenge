@@ -142,7 +142,8 @@ public:
     double phase = 0, rate = 48000;
 };
 
-// The format. Plug-ins named "...ASYNC..." load only in the background (an AUv3's way): a synchronous load says so and fails
+// The format. Plug-ins named "...ASYNC..." load only in the background (an AUv3's way): a synchronous load says so and fails;
+// "...FAIL..." never loads
 class TestPluginFormat : public juce::AudioPluginFormat
 {
 public:
@@ -164,6 +165,7 @@ public:
 protected:
     void createPluginInstance (const juce::PluginDescription& d, double, int, PluginCreationCallback cb) override
     {
+        if (d.name.contains ("FAIL")) { cb (nullptr, "TEST PLUG-IN FAILED TO LOAD"); return; }   // (a load that fails)
         for (auto& k : kinds)
             if (k.name == d.name) { cb (std::make_unique<TestPlugin> (k), {}); return; }
         cb (nullptr, "NO SUCH TEST PLUG-IN");
