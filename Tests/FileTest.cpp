@@ -239,10 +239,9 @@ static void pf007Fixtures()
     }
 }
 
-int main()
+static int fileTests()
 {
-    std::setvbuf (stdout, nullptr, _IONBF, 0);   // (a crash still shows how far it got)
-    std::printf ("(sizeof (Song) = %zu bytes)\n== round trip\n", sizeof (Song));
+    std::printf ("== round trip\n");
     {
         const auto packed = writeSong (testSong());
         Song back; juce::String err;
@@ -970,4 +969,23 @@ int main()
 
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
+}
+
+// (Test Build 4 native runs 48865063311 and 48912515205: on Windows files.robustness stopped before printing its first line,
+// twice, the second time even linked with an 8 MB stack.) The tests' own frame holds dozens of Songs and Song temporaries
+// (~265 KB each with the TABLE BANK) and how much of that the compiler overlaps differs (GCC's frame is ~4 MB). The tests
+// therefore run on a thread with a stack of their own, the same on every platform and linker; main itself holds nothing.
+int main()
+{
+    std::setvbuf (stdout, nullptr, _IONBF, 0);   // (a crash still shows how far it got)
+    std::printf ("(sizeof (Song) = %zu bytes; the file tests run on their own thread with a 64 MB stack)\n", sizeof (Song));
+    struct Runner : juce::Thread
+    {
+        int result = 1;
+        Runner() : juce::Thread ("file tests", (size_t) 64 << 20) {}
+        void run() override { result = fileTests(); }
+    } runner;
+    if (! runner.startThread()) { std::printf ("FAILED: the test thread did not start\n"); return 1; }
+    runner.waitForThreadToExit (-1);
+    return runner.result;
 }
