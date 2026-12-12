@@ -64,4 +64,43 @@ bool captureWindow (juce::Component& window, const juce::File& png)
     p.waitForProcessToFinish (15000);
     return png.existsAsFile() && png.getSize() > 1000;
 }
+
+bool activateApp()
+{
+    [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular];
+    [NSApp activateIgnoringOtherApps: YES];
+    return true;
+}
+
+bool appIsActive() { return [NSApp isActive]; }
+
+bool switchToOtherApp()
+{
+    NSArray* finder = [NSRunningApplication runningApplicationsWithBundleIdentifier: @"com.apple.finder"];
+    if ([finder count] == 0) return false;
+    return [(NSRunningApplication*) [finder firstObject] activateWithOptions: NSApplicationActivateIgnoringOtherApps];
+}
+
+bool hasKeyFocus (juce::Component& window)
+{
+    NSWindow* w = nsWindowOf (window);
+    return w != nil && [w isKeyWindow];
+}
+
+bool setFullScreen (juce::Component& window, bool on)
+{
+    NSWindow* w = nsWindowOf (window);
+    if (w == nil) return false;
+    if ((([w styleMask] & NSWindowStyleMaskFullScreen) != 0) == on) return true;
+    if (on) [w setCollectionBehavior: ([w collectionBehavior] & ~(NSWindowCollectionBehavior) NSWindowCollectionBehaviorFullScreenAuxiliary)
+                                        | NSWindowCollectionBehaviorFullScreenPrimary];
+    [w toggleFullScreen: nil];
+    return true;
+}
+
+bool isFullScreen (juce::Component& window)
+{
+    NSWindow* w = nsWindowOf (window);
+    return w != nil && ([w styleMask] & NSWindowStyleMaskFullScreen) != 0;
+}
 }

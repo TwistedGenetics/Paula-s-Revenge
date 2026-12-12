@@ -705,12 +705,18 @@ void PluginHost::destroyWindow (std::map<juce::AudioPluginInstance*, std::unique
     auto* fx = it->first;
     auto w = std::move (it->second);
     windows.erase (it);
+    // (Checkpoint 13 review: focus) the window had the keyboard: it goes back to the app's window, not to whatever the
+    // system picks next
+    const bool hadKeys = w->getPeer() != nullptr && w->getPeer()->isFocused();
     if (auto* c = w->getContentComponent())
     {
         c->removeKeyListener (&keyRouter);
         if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (c)) fx->editorBeingDeleted (e);
     }
     w->clearContentComponent();   // deletes the editor while the plug-in is still alive
+    w.reset();
+    if (hadKeys && appWindow != nullptr)
+        if (auto* top = appWindow->getTopLevelComponent(); top != nullptr && top->isShowing()) top->toFront (true);
 }
 
 void PluginHost::windowCloseRequested (juce::Component* window)

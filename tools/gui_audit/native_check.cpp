@@ -38,6 +38,17 @@ WindowState pluginWindow (juce::Component& window, juce::Component& appWindow)
     return s;
 }
 
+bool activateApp() { return true; }
+bool appIsActive() { return true; }
+bool switchToOtherApp() { return false; }
+bool hasKeyFocus (juce::Component& window)
+{
+    auto* peer = window.getTopLevelComponent()->getPeer();
+    return peer != nullptr && peer->isFocused();
+}
+bool setFullScreen (juce::Component&, bool) { return false; }
+bool isFullScreen (juce::Component&) { return false; }
+
 bool captureWindow (juce::Component& window, const juce::File& png)
 {
     // (local evidence only: UI2_CAPTURE_CMD="import -window %ID% %FILE%" on Linux with ImageMagick - the X11 window as on

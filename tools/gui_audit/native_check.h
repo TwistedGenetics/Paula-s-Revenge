@@ -30,4 +30,12 @@ WindowState pluginWindow (juce::Component& window, juce::Component& appWindow);
 
 // the window as on the screen, native views included (the Mac: screencapture of that window; elsewhere: false)
 bool captureWindow (juce::Component& window, const juce::File& png);
+
+// (Checkpoint 13 review: plug-in windows with app switching, full screen and focus)
+bool activateApp();                              // this process the active app (the Mac: a regular app, brought forward)
+bool appIsActive();                              // (elsewhere: true)
+bool switchToOtherApp();                         // another app brought forward (the Mac: Finder); false if it can't be done here
+bool hasKeyFocus (juce::Component& window);      // the window has the keyboard (the Mac: its NSWindow is the key window)
+bool setFullScreen (juce::Component& window, bool on);   // the Mac's own full screen for that window (false: not done here)
+bool isFullScreen (juce::Component& window);
 }

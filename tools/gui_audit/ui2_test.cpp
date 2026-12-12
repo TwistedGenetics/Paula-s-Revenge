@@ -3267,7 +3267,9 @@ struct Ui2Test
        #endif
         if (found.empty()) { line ("  NOT RUN  no real AU / VST3 plug-in to host here"); return; }
         Rig r (22, 1440, 940);
-        r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (100);
+        // (a window that can go full screen, as the app's)
+        r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar | juce::ComponentPeer::windowIsResizable | juce::ComponentPeer::windowHasMaximiseButton);
+        r.ed->setVisible (true); prv_native::activateApp(); r.ed->toFront (true); pump (100);
         auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.mixer; auto& sp = ed.synthPage;
         for (auto& d : found) r.proc->pluginHost.known.addType (d);
         auto tag = [] (const juce::PluginDescription& d) { return (d.pluginFormatName == "AudioUnit" ? juce::String ("AU ") : d.pluginFormatName + " ") + d.name; };
@@ -3352,6 +3354,82 @@ struct Ui2Test
                 check (pluginWindowFor (inst) == nullptr && v3.found && v3.inAppWindow && v3.shown, t + ": its window closed - the native editor back in the page: " + viewText (v3));
             }
         }
+        // ---- (Checkpoint 13 review) the DETACHed window: over the app's window wherever that is, another display, app
+        // switching, keyboard focus, full screen
+        const juce::PluginDescription* fxd = nullptr;
+        for (auto& d : found) if (! d.isInstrument) { fxd = &d; break; }
+        if (fxd == nullptr) { line ("  NOT RUN  window behaviour: no real effect plug-in here"); return; }
+        const juce::String t = tag (*fxd);
+        st.instrument = 1; ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4); mx.fxTabBtn[0].onClick(); pump (3);
+        chooseTestEffect (mx, fxd->name);
+        for (int n = 0; n < 40 && r.proc->pluginAt (mx.effectSlot()) == nullptr; ++n) pump (25);
+        pump (60);
+        auto* fxi = r.proc->pluginAt (mx.effectSlot()) != nullptr ? &r.proc->pluginAt (mx.effectSlot())->instance() : nullptr;
+        if (fxi == nullptr) { check (false, t + ": loaded for the window checks"); return; }
+        auto detach = [&] (bool on) { if (mx.slotDetached (mx.effectSlot()) != on) mx.detachBtn.onClick(); pump (300); };
+        detach (false);
+        auto& displays = juce::Desktop::getInstance().getDisplays();
+        const auto* home = displays.getDisplayForRect (ed.getScreenBounds());
+        const auto area = home != nullptr ? home->userArea : juce::Rectangle<int> (0, 0, 1920, 1080);
+        // over the app's window, moved off the middle of its screen
+        ed.setTopLeftPosition (area.getX() + area.getWidth() / 8, area.getY() + area.getHeight() / 10); pump (300);
+        detach (true);
+        auto* w = pluginWindowFor (fxi);
+        const auto app = ed.getScreenBounds();
+        check (w != nullptr && app.contains (w->getScreenBounds().getCentre()) && displays.getDisplayForRect (w->getScreenBounds()) == displays.getDisplayForRect (app),
+               t + ": DETACH with the app's window moved - its window opens over the app's window (centre " + (w ? w->getScreenBounds().getCentre().toString() : juce::String ("-"))
+               + " in " + app.toString() + "), on the same screen");
+        // keyboard focus
+        const bool active = prv_native::appIsActive();
+        if (active && w != nullptr) check (prv_native::hasKeyFocus (*w), t + ": DETACH - its window has the keyboard");
+        else line ("  NOT JUDGED  keyboard focus: this process is not the active app here");
+        // another app brought forward, then this one again
+        if (w != nullptr && prv_native::switchToOtherApp())
+        {
+            pump (1200);
+            const bool away = ! prv_native::appIsActive();
+            const bool kept = pluginWindowFor (fxi) != nullptr && pluginWindowFor (fxi)->isVisible();
+            prv_native::activateApp(); pump (1200);
+            juce::String why;
+            const bool ok = windowOk (pluginWindowFor (fxi), why);
+            check (kept && ok, t + ": another app brought forward" + (away ? juce::String() : juce::String (" (this app stayed active)")) + " and back - the plug-in window still there, in front of the app's: " + why);
+        }
+        else line ("  NOT RUN  app switching: not on this platform (the Mac's runner, and the owner's checklist)");
+        detach (false);
+        if (prv_native::appIsActive()) check (prv_native::hasKeyFocus (ed), t + ": ATTACH - the app's window has the keyboard again");
+        // another display
+        if (displays.displays.size() > 1)
+        {
+            const auto& other = displays.displays.getReference (displays.displays.getReference (0).userArea == area ? 1 : 0).userArea;
+            ed.setTopLeftPosition (other.getX() + 20, other.getY() + 20); pump (300);
+            detach (true);
+            auto* w2 = pluginWindowFor (fxi);
+            check (w2 != nullptr && other.contains (w2->getScreenBounds().getCentre()), t + ": the app's window on another display - DETACH opens its window on that display");
+            detach (false);
+            ed.setTopLeftPosition (area.getX() + 20, area.getY() + 20); pump (300);
+        }
+        else line ("  NOT RUN  another display: only one display here (the owner's checklist)");
+        // full screen
+        if (prv_native::setFullScreen (ed, true))
+        {
+            for (int n = 0; n < 60 && ! prv_native::isFullScreen (ed); ++n) pump (100);
+            if (prv_native::isFullScreen (ed))
+            {
+                pump (800);
+                detach (true); pump (500);
+                juce::String why;
+                auto* w3 = pluginWindowFor (fxi);
+                check (windowOk (w3, why), t + ": the app in full screen - DETACH opens its window over it, on the same space: " + why);
+                if (w3 != nullptr) capture (*w3, file (*fxd, "fx_detached_window_fullscreen"));
+                capture (ed, file (*fxd, "fx_fullscreen_page"));
+                detach (false);
+                check (pluginWindowFor (fxi) == nullptr && mx.pluginEditorArea().editor() != nullptr, t + ": the app in full screen - ATTACH brings it back into the page");
+            }
+            else line ("  NOT RUN  full screen: the window could not enter full screen here");
+            prv_native::setFullScreen (ed, false);
+            for (int n = 0; n < 60 && prv_native::isFullScreen (ed); ++n) pump (100);
+        }
+        else line ("  NOT RUN  full screen: not on this platform (the Mac's runner, and the owner's checklist)");
         // (the window leaves the screen as the app's does: its pages - and their editors - go before its native window)
     }
     // ---- Beta 3.1 Test Build 4: Feature Update 5 (PG-022b), POLAR illuminated keys and modular section borders
