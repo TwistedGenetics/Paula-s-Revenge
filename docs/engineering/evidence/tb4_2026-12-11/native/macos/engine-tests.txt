@@ -1,0 +1,130 @@
+##[group]Run PRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+[36;1mPRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml[0m
+shell: /bin/bash -e {0}
+##[endgroup]
+Test project /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+      Start  4: files.robustness
+ 1/14 Test  #4: files.robustness .................   Passed   18.62 sec
+      Start  5: app.processor
+ 2/14 Test  #5: app.processor ....................Bus error***Exception:  37.18 sec
+== PR-AUD-002: a host block 8x longer than prepared
+ok   made == 0
+ok   proc->oversizedBlocks.load() == before + 1
+     max |256-sample blocks - one 2048 block| = 0
+ok   maxd < 1.0e-6
+ok   e > 1.0
+== PR-AUD-016: saving the state doesn't wait for the audio lock (message thread)
+     state saved in 20 ms while the lock was held for 1500 ms (13580 bytes)
+ok   ms < 1400.0
+ok   mb.getSize() > 1000
+== PR-SW-005: the song copied without the lock while it plays and is edited (a race test: run under TSan)
+     2000 edits, 2000 copies (24819492 bytes packed), 5473 audio blocks, 1276103 bytes of state, in 600 ms
+ok   edits > 10 && blocks.load() > 10 && packed.load() > 0
+== PR-AUD-018: replacing the project doesn't keep the audio waiting while the undo history is freed
+     history of 200 steps: freed inside the lock (control) -> the audio waited up to 4.949 ms (action 5.0 ms);
+     replaceSong -> the audio waited up to 0.000 ms (load 7.7 ms); history after the load: 0 steps
+ok   proc->history.size() == 0
+ok   wait < 2.0 && (controlWait < 1.0 || wait < controlWait * 0.2)
+== PR-AUD-009: a hosted plug-in instrument's MIDI: no allocation, no stuck notes
+ok   made == 0
+     1024 events delivered, 1976 dropped, 0 notes left on
+ok   stuck == 0
+ok   syn.droppedMidi() > 0
+     a note queued at 600 arrived at block 1, sample 88
+ok   m2->firstOnAt == 1 * 100000 + 88
+== PR-AUD-020: hosted plug-ins get their main buses only
+     keyed compressor: sidechain on 0, out 0.250 / -0.250 (in 0.5 / -0.5)
+ok   ! m->getBus (true, 1)->isEnabled()
+ok   std::abs (L[100] - 0.25f) < 1e-6f && std::abs (R[100] + 0.25f) < 1e-6f
+     mono effect: 1 in, 1 out; out 1.000 / 1.000
+ok   m->getTotalNumInputChannels() == 1 && m->getTotalNumOutputChannels() == 1
+ok   std::abs (L[0] - 1.0f) < 1e-6f && std::abs (R[0] - 1.0f) < 1e-6f && std::abs (L[100]) < 1e-6f
+     multi-output instrument: 2 channels rendered, out 0.250 / -0.250
+ok   m->channelsRendered == 2
+ok   std::abs (L[10] - 0.25f) < 1e-6f && std::abs (R[10] + 0.25f) < 1e-6f
+== PR-AUD-021: a hosted instrument asked for more than it was prepared for
+     one 2048 call vs four 512s: largest difference 0; notes 3 of 3; samples left untouched 0
+ok   d == 0.0 && spikes == 3 && untouched == 0
+ok   one[100] > 4.0f && one[700] > 4.0f && one[1900] > 4.0f
+== PR-AUD-017: arming a 5-minute take holds the audio lock for a swap, not an allocation
+     making the room (outside the lock) up to 8.7 ms; under the lock: arm 0.001 ms, stop 0.000 ms, take 0.000 ms
+     the take: 25600 frames kept, capacity 25600 (it used to keep the whole 5-minute room)
+ok   worstArm < 1.0 && worstStop < 1.0 && worstTake < 1.0
+ok   kept == 25600 && cap == kept
+ok   proc->recorder.state() == prv::TakeRecorder::State::Idle
+== PR-SW-006: a radio directory fetch that outlives the directory
+     the fetch made 1 requests, 1 finished after the directory had gone
+ok   slow->calls.load() >= 1 && slow->finished.load() == slow->calls.load()
+ok   slow->calls.load() <= 2
+== PR-AUD-001 / PR-QA-002: the audio lock is measured - every wait, and who held it long
+     20 blocks counted in the wait histogram (short waits included)
+ok   waitsAfter - waitsBefore == 20
+     recorded: ProcessorTest.cpp:1985 held 10.46 ms
+ok   found
+== PR-AUD-019 / -022: the hosted plug-ins' play head reports the song's own position
+ok   pos.hasValue() && *pos->getPpqPosition() == 6.5 && *pos->getPpqPositionOfLastBarStart() == 4.0
+ok   pos->getIsPlaying() && *pos->getBpm() == 120.0 && *pos->getTimeInSamples() == 156000
+ok   ! ph.getPosition()->getIsPlaying()
+== RT-SWEEP: a full song through processBlock - every built-in synth, every built-in effect, live MIDI,
+   transport jumps, block sizes 1..2048, NaN / Inf input: no allocation, no free, no mutex, finite output
+     13 of 13 built-in synths running
+ok   loaded == kSynths
+     the C allocator on the audio thread: 0 allocations, 0 frees (operator new included)
+     8011 blocks, 224 with NaN / Inf input; from the first block: 0 allocations (first in block -1), 0 frees, 0 mutex locks, heap grew by 0 bytes; 0 non-finite output samples; energy after the first NaN 2.06e+05
+ok   allocs == 0
+ok   freed == 0
+ok   heapGrowth == 0
+ok   nonFinite == 0
+ok   nanBlocks > 0 && afterNaN > 1.0
+== RT-003: a note-off placed past the end of an oversized block still ends the note
+     energy 0.21-0.32 s after the block: held 315; note-off at 2047 29.6, at 2048 29.6, at 5000 29.6
+ok   held > 1.0
+ok   inside < 0.3 * held
+ok   std::abs (past - inside) < 0.05 * inside && std::abs (farPast - inside) < 0.05 * inside
+== BETA-COEXIST: a labelled build's autosaves live in their own folder (Beta 1 / Beta 2 side by side)
+ok   b2.isAChildOf (base) && b2.getFileName() == "beta.2" && b2 != base
+ok   prv::Autosave::folderFor ("beta.3") != b2
+ok   prv::Autosave::folder() == prv::Autosave::folderFor (prv::buildLabel())
+ok   prv::writeAutosave (one, "one.prv", d1) && prv::writeAutosave (two, "two.prv", d2) && prv::writeAutosave (two, "two.prv", d2)
+ok   oneKept
+== COEXIST-RECOVERY: a crashed Beta 2 session is offered by Beta 2 only; Beta 1 running meanwhile leaves it alone
+ok   prv::writeAutosave (s1, "/songs/one.prv", base, "S-ONE", nullptr)
+ok   prv::writeAutosave (s2, "/songs/two.prv", b2, "S-TWO", nullptr)
+
+      Start  6: app.pb002
+ 3/14 Test  #6: app.pb002 ........................   Passed    0.16 sec
+      Start  7: app.pb004
+ 4/14 Test  #7: app.pb004 ........................   Passed    0.10 sec
+      Start  8: app.new022
+ 5/14 Test  #8: app.new022 .......................   Passed    0.04 sec
+      Start  9: app.new030
+ 6/14 Test  #9: app.new030 .......................   Passed    0.04 sec
+      Start 10: app.new030lifetime
+ 7/14 Test #10: app.new030lifetime ...............   Passed    0.44 sec
+      Start 11: app.tablepreview
+ 8/14 Test #11: app.tablepreview .................   Passed    0.31 sec
+      Start 14: study.pb008sr
+ 9/14 Test #14: study.pb008sr ....................   Passed    0.59 sec
+      Start 23: instruments.integration
+10/14 Test #23: instruments.integration ..........   Passed    8.24 sec
+      Start 24: beta.journeys
+11/14 Test #24: beta.journeys ....................   Passed   56.35 sec
+      Start 25: drums.rehit
+12/14 Test #25: drums.rehit ......................   Passed   15.99 sec
+      Start 26: heritage.baseline
+13/14 Test #26: heritage.baseline ................   Passed    1.05 sec
+      Start 27: engine.all
+14/14 Test #27: engine.all .......................   Passed  121.03 sec
+
+93% tests passed, 1 tests failed out of 14
+
+Label Time Summary:
+engine    = 260.14 sec*proc (14 tests)
+quick     =  82.17 sec*proc (11 tests)
+
+Total Test time (real) = 260.18 sec
+
+The following tests FAILED:
+	  5 - app.processor (Bus error)                         engine quick
+Errors while running CTest
+##[error]Process completed with exit code 8.

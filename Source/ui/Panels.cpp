@@ -730,7 +730,7 @@ void SequencePanel::cloneInPlace()
     std::vector<Block> blocks = proc.song.blocks;
     std::vector<int> seq = proc.song.sequence;
     {
-        Song tmp;
+        auto tmpHeld = std::make_unique<Song>(); auto& tmp = *tmpHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
         tmp.blocks = std::move (blocks);
         tmp.sequence = std::move (seq);
         nb = prv::cloneInPlace (tmp, st.seqPos);
@@ -1167,7 +1167,7 @@ int BlockPanel::applyPurge (bool onlyEmpty)
     if (proc.player.isPlaying()) { say ("PURGE UNUSED BLOCKS: STOP PLAYBACK FIRST"); return 0; }
     auto& st = proc.editorState;
     // worked out on a copy (blocks, positions, phrases), checked, then swapped in under the lock as one undo step
-    Song work;
+    auto workHeld = std::make_unique<Song>(); auto& work = *workHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     work.blocks = proc.song.blocks;
     work.sequence = proc.song.sequence;
     work.sections = proc.song.sections;
@@ -1960,7 +1960,7 @@ int InstrumentPanel::applyInstrumentPurgeNow()
     if (proc.player.isPlaying()) { status ("PURGE UNUSED INSTRUMENTS: STOP PLAYBACK FIRST"); return 0; }
     auto& st = proc.editorState;
     proc.history.wholeSong ("PURGE UNUSED INSTRUMENTS");   // (takes the plug-ins' own settings into the song, then copies it)
-    Song work = proc.song;
+    auto workHeld = std::make_unique<Song> (proc.song); auto& work = *workHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     const auto plan = planInstrumentPurge (work);            // (planned again: the song as it is now)
     const int gone = (int) plan.unused.size();
     if (! applyInstrumentPurge (work, plan)) { proc.history.dropLast(); status ("PURGE UNUSED INSTRUMENTS: NOTHING TO DO"); return 0; }

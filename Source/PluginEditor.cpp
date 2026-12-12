@@ -2302,7 +2302,7 @@ void PaulaEditor::newSong()
 void PaulaEditor::clearToNewSong()
 {
     proc.withLock ([&] { proc.player.stop(); proc.player.jamAllOff(); });
-    prv::Song s;
+    auto sHeld = std::make_unique<prv::Song>(); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     s.chordsSaved = false;   // (the global chord set)
     proc.replaceSong (std::move (s));
     auto& st = proc.editorState;
@@ -2338,7 +2338,7 @@ bool PaulaEditor::loadSongFrom (const juce::File& file)
     waitForSave();
     prv::Diagnostics::get().activity ("LOADING " + file.getFileName().toUpperCase());
     prv::rememberFolder (proc.editorState.lastFolder, "songFolder", file.getParentDirectory());
-    prv::Song s;
+    auto sHeld = std::make_unique<prv::Song>(); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     juce::String err;
     juce::StringArray notes;
     if (! prv::loadSongFile (file, s, err, notes))
@@ -2967,7 +2967,7 @@ void PaulaEditor::exportWav (bool stems)
 
 void PaulaEditor::renderTo (const juce::File& file, bool stems)
 {
-    prv::Song copy;
+    auto copyHeld = std::make_unique<prv::Song>(); auto& copy = *copyHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     prv::PaulaOptions opts;
     proc.capturePluginStates();   // plug-ins render with their current settings
     copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)
@@ -3106,7 +3106,7 @@ bool PaulaEditor::bounceSelection (int fx)
     }
     if (slot < 0) { setStatus ("CAN'T BOUNCE: ALL 63 INSTRUMENTS ARE IN USE"); return false; }
 
-    prv::Song copy;
+    auto copyHeld = std::make_unique<prv::Song>(); auto& copy = *copyHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     prv::PaulaOptions opts;
     proc.capturePluginStates();
     copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)
@@ -3426,7 +3426,7 @@ bool PaulaEditor::resampleChop()
         if (! in.hasData() && ! in.isPlugin()) slot = i;
     }
     if (slot < 0) { setStatus ("CAN'T RESAMPLE: ALL 63 INSTRUMENTS ARE IN USE"); return false; }
-    prv::Song copy;
+    auto copyHeld = std::make_unique<prv::Song>(); auto& copy = *copyHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     prv::PaulaOptions opts;
     proc.capturePluginStates();
     copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)

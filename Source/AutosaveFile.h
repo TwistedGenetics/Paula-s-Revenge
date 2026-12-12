@@ -90,7 +90,7 @@ namespace autosave_detail
     {
         juce::MemoryBlock mb;
         if (! f.loadFileAsData (mb) || mb.getSize() == 0) { if (error) *error = "EMPTY OR UNREADABLE FILE"; return false; }
-        Song s; juce::String e;
+        auto sHeld = std::make_unique<Song>(); auto& s = *sHeld; juce::String e;
         if (! readSong (mb.getData(), mb.getSize(), s, e)) { if (error) *error = e.isEmpty() ? juce::String ("NOT A SONG") : e; return false; }
         if (wrote != nullptr && ! sameShape (*wrote, s, e)) { if (error) *error = "IT READS BACK DIFFERENTLY (" + e + ")"; return false; }
         return true;

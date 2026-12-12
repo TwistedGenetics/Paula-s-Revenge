@@ -134,6 +134,11 @@ song (no audio-thread allocation; names and categories never read by the audio t
   `app.tablepublish`; TSan clean, planted control caught). Final validation of `6d32ff2`: ctest 21 / 21, ui2_test 1031 /
   1031, ASan + UBSan 1031 / 1031 (planted SEGV caught), evidence tb4_2026-12-11/final/. Then the one authorised packaging
   run: `integration/beta-3.1-test-4`, label `beta.3.1-test.4`; results in BETA_3_1_TEST_BUILD_4.md.
+- **Packaging run 48865063311 (`2f7c620`): failed the engine gate on both platforms, nothing packaged.** macOS
+  `app.processor` bus error = NEW-036 (the autosave thread's read-back held two 265 KB Songs on a 512 KB stack; the app
+  would have crashed at its first autosave); Windows `files.robustness` = the test program's own stack; Windows ASIO off
+  (downloads failed). Corrected `95bb0d1` (Songs on the heap; app.stack512 with planted control; prv_file_test /STACK on
+  MSVC; app.tablepublish labelled). Replacement run: awaits the owner's approval (BETA_3_1_TEST_BUILD_4.md s7).
 
 ## 6. Findings from the Test Build 4 work (by reading; to register in the issue register with reproductions)
 
