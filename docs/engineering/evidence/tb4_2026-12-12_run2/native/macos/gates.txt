@@ -1,0 +1,4 @@
+No Developer ID secrets: ad-hoc signing
+hdiutil: verify: checksum of "TwistedTracker-macOS.dmg" is VALID
+1030 / 1030 PASSED
+ui2_test (macOS): PASSED, exit status 0

@@ -1,0 +1,45 @@
+##[group]Run PRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+[36;1mPRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml[0m
+shell: /bin/bash -e {0}
+##[endgroup]
+Test project /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+      Start  4: files.robustness
+ 1/16 Test  #4: files.robustness .................   Passed   21.87 sec
+      Start  5: app.processor
+ 2/16 Test  #5: app.processor ....................   Passed   41.44 sec
+      Start  6: app.pb002
+ 3/16 Test  #6: app.pb002 ........................   Passed    0.17 sec
+      Start  7: app.pb004
+ 4/16 Test  #7: app.pb004 ........................   Passed    0.12 sec
+      Start  8: app.new022
+ 5/16 Test  #8: app.new022 .......................   Passed    0.06 sec
+      Start  9: app.new030
+ 6/16 Test  #9: app.new030 .......................   Passed    0.06 sec
+      Start 10: app.new030lifetime
+ 7/16 Test #10: app.new030lifetime ...............   Passed    0.46 sec
+      Start 11: app.tablepreview
+ 8/16 Test #11: app.tablepreview .................   Passed    0.36 sec
+      Start 12: app.stack512
+ 9/16 Test #12: app.stack512 .....................   Passed    0.04 sec
+      Start 13: app.tablepublish
+10/16 Test #13: app.tablepublish .................   Passed    5.37 sec
+      Start 15: study.pb008sr
+11/16 Test #15: study.pb008sr ....................   Passed    0.62 sec
+      Start 24: instruments.integration
+12/16 Test #24: instruments.integration ..........   Passed    7.86 sec
+      Start 25: beta.journeys
+13/16 Test #25: beta.journeys ....................   Passed   57.94 sec
+      Start 26: drums.rehit
+14/16 Test #26: drums.rehit ......................   Passed   17.14 sec
+      Start 27: heritage.baseline
+15/16 Test #27: heritage.baseline ................   Passed    1.29 sec
+      Start 28: engine.all
+16/16 Test #28: engine.all .......................   Passed  141.71 sec
+
+100% tests passed out of 16
+
+Label Time Summary:
+engine    = 296.51 sec*proc (16 tests)
+quick     =  96.24 sec*proc (13 tests)
+
+Total Test time (real) = 296.53 sec

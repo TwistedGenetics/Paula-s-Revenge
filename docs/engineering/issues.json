@@ -2183,7 +2183,7 @@
    "status": "CORRECTED",
    "fix": "Test Build 4 (b3.1/checkpoint-7), after run 48865063311",
    "class": "CORRECTED",
-   "class_note": "Test Build 4 native run 48865063311 (11 Dec 2026): macOS engine tests stopped (bus error, autosave thread stack); reproduced on Linux with 512 KB thread stacks; Songs moved off the stack; app.stack512 with a planted control; native confirmation at the replacement packaging run."
+   "class_note": "Test Build 4 native run 48865063311 (11 Dec 2026): macOS engine tests stopped (bus error, autosave thread stack); reproduced on Linux with 512 KB thread stacks; Songs moved off the stack; app.stack512 with a planted control. Replacement run 48912515205 (12 Dec): macOS 16 / 16 incl. app.processor and app.stack512, ui2_test 1030 / 1030 - confirmed natively on macOS; owner confirmation (autosave, checklist row 25). Windows files.robustness (the test program's own frame) stopped again even with /STACK 8 MB; its tests now run on a 64 MB juce::Thread (Linux 1 MB main stack: passes); natively unconfirmed."
   },
   {
    "id": "NEW-032",
