@@ -103,9 +103,16 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Help and documentation describe only what is implemented, with command text taken from the command registry; never
   document a command that does not exist yet.
 - A hosted plug-in's editor is never stretched, cropped or transform-scaled. Showing an editor (embed, DETACH, ATTACH,
-  EXPAND) never recreates, resets or changes its processor.
+  EXPAND) never recreates, resets or changes its processor. An editor that doesn't fit uses the page's expanded view by itself, else its own
+  visible window, and the page says why; ATTACH never closes the window of an editor that can't come in (Test Build 5 review).
 - Keep ui2_test's real VST3 test plug-ins and Apple AU checks (TB7); never disable them to save Actions time (Checkpoint 13
   review, decision 4).
+- Keep Songs, Players, PaulaProcessors and TABLE BANK copies off the stack, in the app and in the tests (NEW-036, NEW-031):
+  measure with `-fstack-usage` (no LTO); never raise a stack size to hide it.
+- A ui2_test check of anything delivered as a message (`triggerClick`, `callAsync`) waits with `settle()`, never a fixed
+  pump of a few ms (NEW-042).
+- The Mac build is delivered as soon as its own mandatory gates pass, never held for Windows; Windows is distributed only
+  when every Windows gate passes, ASIO included.
 - Linux results are never reported as native validation. A check a platform can't run says NOT RUN or NOT JUDGED and never
   counts as a pass.
 - Local Linux GUI runs that put the window on the desktop need Xvfb plus a window manager (e.g. openbox); JUCE's windows
