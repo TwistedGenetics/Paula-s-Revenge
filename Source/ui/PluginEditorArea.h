@@ -18,9 +18,13 @@ namespace prv::ui
 //  - DETACH: the editor in its own window, in front of the app's; the place remembers it while the page is left.
 //    ATTACH, or closing that window: back in the page. A detached plug-in that is replaced gets its window again
 //  - the editor keeps its own shape: its own size when it fits; made smaller, in proportion, by the plug-in itself when
-//    it can be resized. One too big for the page that can't be resized: just loaded, it opens in its own window at once;
-//    otherwise the page says it is too big and DETACH opens its window - a hosted view is never stretched, cropped or
-//    scaled from outside (the generic editor, drawn by the app, is scaled)
+//    it can be resized - a hosted view is never stretched, cropped or scaled from outside (the generic editor, drawn by
+//    the app, is scaled)
+//  - (Test Build 5 review: NEW-040 / NEW-041) one rule for effects and instruments, AU, AUv3 and VST3, whenever the editor
+//    is to be in the page (loaded, the page entered, ATTACH, its own size arriving or changing late): in the page if it
+//    fits; else the page's expanded view (EXPAND lights); still too big, its own window, visible, and the page says why.
+//    ATTACH on one that can't come in keeps its window. Only a window the owner closed by hand is not opened again unasked
+//    (the page says it is too big; DETACH opens it). Never: the plug-in made again, reset or changed
 class PluginEditorArea : public juce::Component, public PluginHost::Presenter, private juce::ComponentListener
 {
 public:
@@ -32,6 +36,8 @@ public:
     std::function<juce::AudioPluginInstance* (int place)> instanceAt;      // its loaded plug-in, or null
     std::function<juce::String (int place)> titleFor;                      // its window's title
     std::function<void()> onStateChanged;                                  // DETACH / ATTACH / closed / too big: the page's key and note
+    std::function<bool()> canExpand;                                       // the page has an expanded view and isn't in it (or null)
+    std::function<void (bool)> expandPage;                                 // ... into it / back (laid out at once)
 
     void refresh();                          // look again (another place, or the page laid out)
     bool isDetached (int place) const { return detached.count (place) > 0; }
@@ -44,6 +50,7 @@ public:
     void stop();                             // (the page going: the editor and the windows this area opened go; no more calls to the page)
     uint32_t editorsMade = 0;                // (tests: how many editors this area has made)
     uint32_t staleCallbacks = 0;             // (tests: posted moves dropped because things had changed meanwhile)
+    uint32_t expandTries = 0;                // (tests: how often the page's expanded view was tried for an editor too big for it)
 
     // PluginHost::Presenter
     void releaseEditorFor (juce::AudioPluginInstance&) override;
@@ -64,14 +71,11 @@ private:
     std::set<int> reopen;                                     // ... whose window went with its plug-in (open again for the new one)
     int tooBigPlace = -1;                                     // the place whose editor didn't fit (in its window instead)
     juce::AudioPluginInstance* tooBigFx = nullptr;            // ... and its plug-in
-    juce::AudioPluginInstance* declinedTooBig = nullptr;      // too big, not shown in the page and no window opened unasked
+    juce::AudioPluginInstance* declinedTooBig = nullptr;      // too big, its window closed by hand: not opened again unasked
     juce::Point<int> tooBigNatural;                           // (its size: tried in the page again once the page is that big)
     bool tooBigResizable = false;
-    juce::AudioPluginInstance* freshFx = nullptr;             // just loaded in the place shown (too big: its window at once)
-    int seenPlace = -1;                                       // the place, and its plug-in, as last looked at
-    juce::AudioPluginInstance* seenFx = nullptr;
     juce::Point<int> natural;                                 // the editor's own size (its latest own choice)
-    bool laying = false, refreshing = false, again = false;
+    bool laying = false, refreshing = false, again = false, expanding = false;
     int fights = 0;                                           // (the plug-in answering our size with another, in a row)
     uint32_t generation = 0;                                  // (a posted move to the window checks it is still current)
     struct Watch;
@@ -80,9 +84,11 @@ private:
     bool layoutEditor();                                      // false: too big for the page, and it can't be made smaller
     void openWindowFor (int place, juce::AudioPluginInstance&);
     void moveTooBigToWindow();
-    void leaveTooBig();
     void clearTooBig();
-    void postTooBig (bool toWindow);
+    bool tryExpanded();                                       // the page's expanded view, if the editor fits it there
+    bool fitsInPage (juce::AudioPluginInstance&, int place);  // (ATTACH) its editor as it is now would fit (expanded if need be)
+    enum class TooBig { grew, pageSmaller, fights };
+    void postTooBig (TooBig);
     void changed() { if (onStateChanged) onStateChanged(); }
     void componentMovedOrResized (juce::Component&, bool wasMoved, bool wasResized) override;
     void componentBeingDeleted (juce::Component&) override;

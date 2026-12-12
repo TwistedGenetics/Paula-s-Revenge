@@ -6,6 +6,7 @@
 #include "Diagnostics.h"
 #include "PluginEditor.h"
 #include "SongFile.h"
+#include <new>
 
 namespace
 {
@@ -273,11 +274,36 @@ juce::StringArray PaulaProcessor::refreshStretches()
     return said;
 }
 
+namespace
+{
+// (NEW-031, Test Build 5 review) std::swap of two Songs with its temporary off the stack: std::swap keeps a whole Song
+// (~265 KB with the TABLE BANK) in the caller's frame - the app's largest (GCC -fstack-usage), on a main thread that has
+// 1 MB on Windows. The space is taken before the audio lock; under it, exactly std::swap's three moves - no allocation and
+// no free (the temporary is moved from, so its destructor frees nothing); the space is released after the lock
+class SongSwapSpace
+{
+public:
+    SongSwapSpace() : raw (::operator new (sizeof (prv::Song), std::align_val_t (alignof (prv::Song)))) {}
+    ~SongSwapSpace() { ::operator delete (raw, std::align_val_t (alignof (prv::Song))); }
+    void swap (prv::Song& a, prv::Song& b)
+    {
+        auto* t = new (raw) prv::Song (std::move (a));
+        a = std::move (b);
+        b = std::move (*t);
+        t->~Song();
+    }
+private:
+    void* raw;
+    JUCE_DECLARE_NON_COPYABLE (SongSwapSpace)
+};
+} // namespace
+
 void PaulaProcessor::replaceSong (prv::Song&& newSong)
 {
     InstancesChangedNotice notice { pluginHost, true, true };   // (after the old song's plug-ins have gone)
     std::vector<std::unique_ptr<prv::Effect>> oldEffects;   // declared first: freed after the lock is released
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
+    SongSwapSpace swapSpace;                                 // (NEW-031: released after the lock, as the vectors above)
     if (! newSong.chordsSaved) { newSong.chords = globalChords; newSong.chordsSaved = true; }
     // STRETCH: the song keeps the originals; make the stretches for its tempo before it plays
     for (auto& in : newSong.instruments)
@@ -294,7 +320,7 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
         const juce::SpinLock::ScopedLockType sl (lock);
         player.stop();
         player.jamAllOff();
-        std::swap (song, newSong);   // the old song is freed by the caller's temporary, outside the audio path
+        swapSpace.swap (song, newSong);   // the old song is freed by the caller's temporary, outside the audio path
         player.setSong (&song);
         player.setLineLoop (-1, 0, 0);
         editorState.loopOn = false;
@@ -316,13 +342,14 @@ void PaulaProcessor::exchangeSong (prv::Song& other)
     InstancesChangedNotice notice { pluginHost, true, true };
     std::vector<std::unique_ptr<prv::Effect>> oldEffects;   // (freed after the lock is released)
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
+    SongSwapSpace swapSpace;                                 // (NEW-031)
     auto changes = player.mixer().plan (other.mixer, true);
     auto synthChanges = player.synths().plan (other, currentRate, true);
     {
         const juce::SpinLock::ScopedLockType sl (lock);
         player.stop();
         player.jamAllOff();
-        std::swap (song, other);
+        swapSpace.swap (song, other);
         player.setSong (&song);
         player.setLineLoop (-1, 0, 0);
         editorState.loopOn = false; editorState.pageLoop = false;

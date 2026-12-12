@@ -28,14 +28,29 @@
 #include <atomic>
 
 static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+// (NEW-042) until every message posted before this point has been handled - e.g. a click from Button::triggerClick, which
+// JUCE delivers as a message. A marker posted now runs after them (the message queue keeps their order), so this waits for
+// exactly that and no longer: no fixed delay (pump (1) may return having run nothing - JUCE's macOS loop stops when its
+// millisecond clock ticks over). The limit only turns a message that never arrives into a failure instead of a hang
+static bool settle (int limitMs = 10000)
+{
+    auto done = std::make_shared<std::atomic<bool>> (false);
+    juce::MessageManager::callAsync ([done] { done->store (true); });
+    const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) limitMs;
+    while (! done->load() && juce::Time::getMillisecondCounter() < end) pump (5);
+    return done->load();
+}
 static juce::String report;
 static int failures = 0, checks = 0;
 static void line (const juce::String& s) { report << s << "\n"; std::printf ("%s\n", s.toRawUTF8()); }
 static void check (bool ok, const juce::String& what) { ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); prv_test::runGuardProgress (what.toRawUTF8(), checks); }
 
-static prv::Song song()
+// (NEW-031) the test song, made on the heap: a Song is ~265 KB with the TABLE BANK, and a test function holding a few of
+// them (or a whole PaulaProcessor) outgrew Windows' 1 MB main-thread stack - audioDropdown's frame was 1.4 MB (GCC
+// -fstack-usage). The test program's large objects live on the heap, as the app's have since Test Build 4 (NEW-036)
+static std::unique_ptr<prv::Song> song()
 {
-    prv::Song s;
+    auto held = std::make_unique<prv::Song>(); auto& s = *held;
     s.name = "AMEN DREAD"; s.tempo = 174; s.speed = 6; s.numTracks = 8;
     auto& a = s.instruments[0]; a.name = "AMEN BREAK";
     a.data.resize (44100); uint32_t r = 7;
@@ -50,7 +65,7 @@ static prv::Song song()
         for (int l = 0; l < 64; l += 8) bl.at (l, 1) = prv::Cell { (uint8_t) (6 + (l / 8) % 3), 2, 0, 0 };
     }
     s.sequence = { 0, 1, 2, 1, 0, 0, 1, 2 };
-    return s;
+    return held;
 }
 
 struct Rig
@@ -61,7 +76,7 @@ struct Rig
     {
         proc = std::make_unique<PaulaProcessor>();
         proc->prepareToPlay (48000, 480);
-        proc->replaceSong (song());
+        proc->replaceSong (std::move (*song()));
         ed.reset (dynamic_cast<PaulaEditor*> (proc->createEditor()));
         ed->setSkin (skin);
         ed->setSize (w, h);
@@ -1326,7 +1341,7 @@ struct Ui2Test
                 if (tb != nullptr) { tb->setText ("sub bass", true); tb->onReturnKey(); pump (2); }
                 pat.onStatus = wasStatus;
                 const auto mb = prv::writeSong (song);
-                prv::Song back; juce::String err;
+                auto backHeld = std::make_unique<prv::Song>(); auto& back = *backHeld; juce::String err;
                 const bool read = prv::readSong (mb.getData(), mb.getSize(), back, err);
                 check (song.trackNames[2] == "Sub Bass" && verBefore == 37 && prv::songFileVersion (mb.getData(), mb.getSize()) == 38 && read && back.trackNames[2] == "Sub Bass" && back.trackNames[0].empty(),
                        "typed \"sub bass\": track 3 is Sub Bass; the song now saves as file version 38 and reads back with the name" + sk);
@@ -1369,7 +1384,7 @@ struct Ui2Test
                 // save, reopen: the same song
                 {
                     const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("tt_ui2_purge_" + juce::String (skin) + ".prv"); f.deleteFile();
-                    juce::String err; juce::StringArray notes; prv::Song back;
+                    juce::String err; juce::StringArray notes; auto backHeld = std::make_unique<prv::Song>(); auto& back = *backHeld;
                     const bool wrote = f.replaceWithData (prv::writeSong (song).getData(), prv::writeSong (song).getSize()), read = wrote && prv::loadSongFile (f, back, err, notes);
                     juce::String t; if (read) { for (int b : back.sequence) t << juce::String (back.blocks[(size_t) b].name) << ":" << back.blocks[(size_t) b].lines << " "; t << "| phrase " << juce::String (back.blocks[(size_t) back.instruments[2].phrases[0].block].name); }
                     check (read && back.blocks.size() == 4 && t == before && prv::checkBlockReferences (back).empty(), "saved and reopened: 4 blocks, the same song (" + err + ")" + sk);
@@ -1437,7 +1452,7 @@ struct Ui2Test
                        "DELETE: Kick, Lead, Tab are 01-03; the notes, the $ command, the automation lane and the plug-in settings followed; a volume of 06 is still 06; the selected instrument followed (" + shape (song) + ")" + sk);
                 check (said.contains ("3 UNUSED INSTRUMENTS DELETED") && said.contains ("3 LEFT, 01-03"), "it says what it did (" + said + ")" + sk);
                 {
-                    const auto mb = prv::writeSong (song); prv::Song back; juce::String err;
+                    const auto mb = prv::writeSong (song); auto backHeld = std::make_unique<prv::Song>(); auto& back = *backHeld; juce::String err;
                     const bool read = prv::readSong (mb.getData(), mb.getSize(), back, err);
                     // (a song file keeps plug-in settings only for an instrument that IS a plug-in; this rig has none to load, so the three marker bytes are compared in memory above, not here)
                     check (read && shape (back) == before.upToFirstOccurrenceOf (" state@", false, false) && back.instruments[2].name == "Tab" && prv::checkInstrumentReferences (back).empty(), "saved and read back: the same notes, $ command and lane (" + err + ")" + sk);
@@ -1474,7 +1489,7 @@ struct Ui2Test
                 np.box.insertTextAtCaret ("fix the hats"); pump (3);
                 check (song.notes == "drop at bar 33\nfix the hats" && r.proc->history.undoCount() == undo0 + 1, "typed: the notes are in the song, as one undo step" + sk);
                 {
-                    const auto mb = prv::writeSong (song); prv::Song back; juce::String err;
+                    const auto mb = prv::writeSong (song); auto backHeld = std::make_unique<prv::Song>(); auto& back = *backHeld; juce::String err;
                     check (prv::songFileVersion (mb.getData(), mb.getSize()) == 39 && prv::readSong (mb.getData(), mb.getSize(), back, err) && back.notes == song.notes,
                            "saved and read back: the notes are there (file version 39)" + sk);
                 }
@@ -2019,7 +2034,7 @@ struct Ui2Test
                 ed.loadSongFrom (f); pump (20); ed.refreshAll();
                 const bool ledLoaded = song.ledFilterAtStart && entry ("LED").on;
                 f.deleteFile();
-                PaulaProcessor other; other.prepareToPlay (48000, 480);
+                auto otherHeld = std::make_unique<PaulaProcessor>(); auto& other = *otherHeld; other.prepareToPlay (48000, 480);   // (NEW-031: ~1.1 MB - never on the stack)
                 other.player.options.model = M::A1200; other.player.options.zeroOrderHold = false; other.player.options.eightBit = true; other.player.options.crunch8ch = false;
                 juce::MemoryBlock mb; other.getStateInformation (mb);
                 r.proc->setStateInformation (mb.getData(), (int) mb.getSize()); pump (20); ed.refreshAll(); ed.tickModern();
@@ -2363,9 +2378,11 @@ struct Ui2Test
             tp.setBankView (false); tp.setNote (0, 12);
             const int tb = tp.copyInstrumentToBank();
             check (tb == 1 && song.tableBank[1].table.rows[0].note == 12 && ! song.tableBank[1].table.on && ! song.instruments[0].table.on, "TO BANK: the first empty slot (02), the instrument's ON untouched" + sz);
-            tp.setBankView (true); tp.selectBankSlot (0); tp.copyBtn.triggerClick(); pump (1);
-            tp.setBankView (false); st.instrument = 2; song.instruments[2].table.on = true; tp.pasteBtn.triggerClick(); pump (1);
-            check (song.instruments[2].table.rows[1].note == 7 && song.instruments[2].table.on, "COPY a bank table, PASTE into instrument 03: rows in, its ON kept" + sz);
+            // (NEW-042: each click handled before the next step - Test Build 5's native failure at 2560 x 1440 is put down, by reading, to
+            // waiting only 1 ms for it)
+            tp.setBankView (true); tp.selectBankSlot (0); tp.copyBtn.triggerClick(); const bool copied = settle();
+            tp.setBankView (false); st.instrument = 2; song.instruments[2].table.on = true; tp.pasteBtn.triggerClick(); const bool pasted = settle();
+            check (copied && pasted && song.instruments[2].table.rows[1].note == 7 && song.instruments[2].table.on, "COPY a bank table, PASTE into instrument 03: rows in, its ON kept" + sz);
             st.instrument = 0;
             // files: a table and the whole bank out and back in
             auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_tb4_bank");
@@ -2388,7 +2405,7 @@ struct Ui2Test
             dir.deleteRecursively();
             // the audition: HOLD TO PLAY in the bank plays its table with the instrument at the top; nothing written
             tp.selectBankSlot (1);
-            const auto bankNow = song.tableBank;
+            const auto bankNowHeld = std::make_unique<decltype (song.tableBank)> (song.tableBank); const auto& bankNow = *bankNowHeld;   // (NEW-031: on the heap)
             tp.play (true); r.play (6);
             const int src = r.proc->player.previewTableSource();
             tp.play (false); r.play (2);
@@ -2412,7 +2429,7 @@ struct Ui2Test
             // the ? help: offline text, the registry's commands, readable, scrollable, Esc closes it and the page has the keys again
             ed.tableNavBtn.onClick(); pump (5);
             const auto undoHelp = r.proc->history.undoCount();
-            const auto songBefore = song.tableBank;
+            const auto songBeforeHeld = std::make_unique<decltype (song.tableBank)> (song.tableBank); const auto& songBefore = *songBeforeHeld;   // (NEW-031: on the heap)
             tp.helpButton().triggerClick(); pump (3);
             auto* hp = tp.helpPanel();
             const auto text = tp.helpText();
@@ -2515,7 +2532,7 @@ struct Ui2Test
             // persistence: a bypassed envelope comes back bypassed (v40)
             au.setLaneBypass (tg.target, tg.param, true);
             const auto bytes = prv::writeSong (song);
-            prv::Song back; juce::String err;
+            auto backHeld = std::make_unique<prv::Song>(); auto& back = *backHeld; juce::String err;
             const bool read = prv::readSong (bytes.getData(), bytes.getSize(), back, err);
             const auto* bl = read ? back.blocks[(size_t) st.block].lane (tg.target, tg.param) : nullptr;
             check (bl != nullptr && bl->bypass && bl->points.size() == 2, "saved and opened again: still bypassed, its points as they were" + sk);
@@ -2849,11 +2866,14 @@ struct Ui2Test
             chooseTestEffect (mx, "PRV FX A"); pump (4);
             fxA = fxAt (sA);
 
-            // ---- too big for the page and not resizable: just loaded - its own window at once; picked later - the page says so
+            // ---- too big for the page, even expanded, and not resizable: its own window at once (the expanded view tried
+            // first, the page left as it was); its window closed by hand - the page says so, and nothing opens it unasked
             mx.fxTabBtn[1].onClick(); pump (2);
-            chooseTestEffect (mx, "PRV FX BIG"); pump (4);
+            const auto triesBig0 = mx.pluginEditorArea().expandTries;
+            chooseTestEffect (mx, "PRV FX BIG"); pump (6);
             auto* fxBig = fxAt (mx.effectSlot());
-            const bool bigWindow = pluginWindowFor (fxBig) != nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.slotDetached (mx.effectSlot());
+            const bool bigWindow = pluginWindowFor (fxBig) != nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.slotDetached (mx.effectSlot())
+                                   && mx.pluginEditorArea().expandTries > triesBig0 && ! mx.editorExpanded();
             if (auto* w = pluginWindowFor (fxBig)) w->closeButtonPressed();
             pump (4);
             check (bigWindow && pluginWindowFor (fxBig) == nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.detachBtn.getButtonText() == "DETACH",
@@ -2862,7 +2882,12 @@ struct Ui2Test
             check (pluginWindowFor (fxBig) == nullptr && mxEd() == nullptr, "FX: ... picked again by its slot - no window opened unasked");
             mx.detachBtn.onClick(); pump (2);
             check (pluginWindowFor (fxBig) != nullptr, "FX: ... DETACH shows it in its own window");
-            mx.detachBtn.onClick(); pump (2);   // (ATTACH: still too big - its window again, the page says so)
+            const auto triesBig1 = mx.pluginEditorArea().expandTries;
+            mx.detachBtn.onClick(); pump (4);   // ATTACH: still too big, even expanded - its window stays; the page says why
+            auto* wBig = pluginWindowFor (fxBig);
+            check (wBig != nullptr && wBig->isVisible() && mxEd() == nullptr && mx.slotDetached (mx.effectSlot()) && mx.pluginEditorArea().tooBig()
+                       && mx.detachBtn.getButtonText() == "ATTACH" && mx.pluginEditorArea().expandTries > triesBig1 && ! mx.editorExpanded() && fxAt (mx.effectSlot()) == fxBig,
+                   "FX (NEW-041): ... ATTACH - too big even expanded: its window stays, visible; the page says why and is left as it was; the plug-in the same");
             snap (mx, ed, out, "tb6_fx_too_big_polar.png");
             if (auto* w = pluginWindowFor (fxBig)) w->closeButtonPressed();
             pump (3);
@@ -2992,7 +3017,7 @@ struct Ui2Test
             openFx (0, 0);
             mx.detachBtn.onClick(); pump (2);
             openSynth (2); sp.detachBtn.onClick(); pump (2);
-            auto newSong = r.proc->song;   // (the same plug-ins: the song as saved, loaded again)
+            auto newSongHeld = std::make_unique<prv::Song> (r.proc->song); auto& newSong = *newSongHeld;   // (the same plug-ins: the song as saved, loaded again; NEW-031: on the heap)
             r.proc->capturePluginStates();
             newSong = r.proc->song;
             r.proc->replaceSong (std::move (newSong)); ed.refreshAll(); pump (6);
@@ -3111,7 +3136,7 @@ struct Ui2Test
             const auto stale2 = host.staleAsyncLoads;
             const int alive1 = TestPluginCounters::instancesAlive.load();
             pick (sp, "PRV SYNTH ASYNC");
-            auto other = song; other.instruments[6] = prv::Instrument {};
+            auto otherHeld = std::make_unique<prv::Song> (song); auto& other = *otherHeld; other.instruments[6] = prv::Instrument {};   // (NEW-031: on the heap)
             r.proc->replaceSong (std::move (other)); ed.refreshAll();
             pump (40);
             check (synthAt (6) == nullptr && host.staleAsyncLoads > stale2 && TestPluginCounters::instancesAlive.load() <= alive1,
@@ -3145,22 +3170,28 @@ struct Ui2Test
         Rig r (22, 1440, 940);
         r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (40);
         addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV FX MID", false, 760, 400, false, juce::Colour (0xff505030) },
-                                              { "PRV SYNTH MID", true, 760, 440, false, juce::Colour (0xff305050) } });
+                                              { "PRV SYNTH MID", true, 760, 440, false, juce::Colour (0xff305050) }, { "PRV SYNTH A", true, 560, 200, false } });
         auto& ed = *r.ed; auto& st = r.proc->editorState; auto& ip = ed.instruments; auto& mx = ed.mixer; auto& sp = ed.synthPage;
         auto& song = r.proc->song;
         auto inside = [] (juce::Component& c, juce::Component& page) { return c.isVisible() && page.getLocalBounds().contains (c.getBounds()); };
         // ---- FX
         st.instrument = 0; ed.refreshAll(); ip.fxOnlyBtn.onClick(); pump (4);
-        chooseTestEffect (mx, "PRV FX MID"); pump (4);
+        // (Test Build 5 review, NEW-040 / NEW-041: one rule - in the page if it fits, else the expanded view by itself, else
+        // its own window) the normal page measured with an editor that fits it, then one that only fits expanded
+        chooseTestEffect (mx, "PRV FX A"); pump (4);
         const int slot = mx.effectSlot();
         auto& area = mx.pluginEditorArea();
         const auto normalArea = area.getBounds();
         const auto normalLayout = layoutOf (mx);
-        const bool bigNormally = area.editor() == nullptr && area.tooBig();
-        if (auto* w = pluginWindowFor (&r.proc->pluginAt (slot)->instance())) { w->closeButtonPressed(); pump (3); }   // (it opened in its window: just loaded)
-        check (bigNormally && mx.expandBtn.isVisible() && ! mx.expandBtn.getToggleState(), "FX: a 760 x 400 editor doesn't fit the normal page (" + juce::String (normalArea.getWidth()) + " x "
-               + juce::String (normalArea.getHeight()) + "); EXPAND beside DETACH, off");
-        mx.expandBtn.onClick(); pump (4);
+        const bool fitsNormally = area.editor() != nullptr && ! mx.editorExpanded() && mx.expandBtn.isVisible() && ! mx.expandBtn.getToggleState();
+        const auto tries0 = area.expandTries;
+        chooseTestEffect (mx, "PRV FX MID"); pump (6);
+        auto* fxMid = &r.proc->pluginAt (slot)->instance();
+        auto* eMid = area.editor();
+        check (fitsNormally && normalArea.getHeight() < 400 && mx.editorExpanded() && mx.expandBtn.getToggleState() && area.expandTries > tries0
+                   && eMid != nullptr && eMid->isVisible() && eMid->getWidth() == 760 && eMid->getHeight() == 400 && pluginWindowFor (fxMid) == nullptr && ! area.tooBig(),
+               "FX (NEW-041): a 760 x 400 editor that doesn't fit the normal page (" + juce::String (normalArea.getWidth()) + " x " + juce::String (normalArea.getHeight())
+               + "), just loaded - the expanded view by itself (EXPAND lit), the editor in it at its own size; no window");
         const auto bigArea = area.getBounds();
         bool kept = true;
         for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.fxTabBtn[1], &mx.fxTabBtn[2], &mx.detachBtn, &mx.expandBtn, &mx.bypassBtn, &mx.sigPathBtn })
@@ -3189,14 +3220,21 @@ struct Ui2Test
         check (bypassWorks && keptOnSwitch && mx.editorExpanded() && area.editor() != nullptr, "FX EXPAND: BYPASS works from its new place; the view stays expanded across slots and leaving the page");
         mx.expandBtn.onClick(); pump (6);
         check (layoutOf (mx) == normalLayout && area.getBounds() == normalArea, "FX: EXPAND off - every control of the page exactly where it was, shown as it was (normal layout unchanged)");
-        check (area.editor() == nullptr && area.tooBig() && pluginWindowFor (&r.proc->pluginAt (slot)->instance()) == nullptr,
-               "FX: ... and the editor that only fits expanded: the page says so again (no window opened unasked, nothing cropped)");
+        auto* wMid = pluginWindowFor (fxMid);
+        check (area.editor() == nullptr && area.tooBig() && mx.slotDetached (slot) && wMid != nullptr && wMid->isVisible() && mx.detachBtn.getButtonText() == "ATTACH"
+                   && &r.proc->pluginAt (slot)->instance() == fxMid,
+               "FX (NEW-041): ... and the editor that only fits expanded: in its own window, visible (never cropped, never out of reach); the page says why; the plug-in the same");
+        mx.detachBtn.onClick(); pump (6);   // ATTACH: it fits the expanded view - the page expands by itself and takes it
+        check (mx.editorExpanded() && area.editor() != nullptr && area.editor()->getWidth() == 760 && pluginWindowFor (fxMid) == nullptr && ! mx.slotDetached (slot)
+                   && &r.proc->pluginAt (slot)->instance() == fxMid,
+               "FX (NEW-041): ATTACH - back in the page by the expanded view (EXPAND lit again), at its own size; the plug-in the same");
         // ---- the instrument page
-        st.instrument = 2; ed.refreshAll(); ed.setView (V::Synth); pump (3);
-        chooseTestInstrument (sp, "PRV SYNTH MID");
+        // (the normal page measured with an instrument whose editor fits it: instrument 04)
+        st.instrument = 3; ed.refreshAll(); ed.setView (V::Synth); pump (3);
+        chooseTestInstrument (sp, "PRV SYNTH A");
         ed.setView (V::Synth); pump (4);
         auto& ia = sp.pluginEditorArea();
-        if (auto* w = pluginWindowFor (r.proc->synthAt (2) != nullptr ? &r.proc->synthAt (2)->instance() : nullptr)) { w->closeButtonPressed(); pump (3); }
+        const bool fitsI = ia.editor() != nullptr && ! sp.editorExpanded() && ! ia.tooBig();
         const auto normalI = ia.getBounds();
         const auto normalLayoutI = layoutOf (sp);
         // (EXPAND added in the title row's free room: every other key where Checkpoint 13 had it, none overlapping)
@@ -3204,12 +3242,22 @@ struct Ui2Test
         for (auto* c : std::initializer_list<juce::Component*> { &sp.backBtn, &sp.closeBtn, &sp.changeBtn, &sp.knobsBtn, &sp.detachBtn, &sp.onBtn })
             spaced = spaced && ! c->getBounds().intersects (sp.expandBtn.getBounds());
         check (spaced, "INSTRUMENT: EXPAND in the title row beside BACK; CHANGE PLUG-IN, KNOBS AND AUTO and DETACH keep their room");
-        const bool bigI = ia.editor() == nullptr && ia.tooBig();
-        sp.expandBtn.onClick(); pump (4);
+        // (NEW-040, as Test Build 5 found it natively: a sample instrument made a plug-in instrument whose editor is too big
+        // for the normal page) instrument 03: just loaded - the expanded view by itself, else its window; never left unseen
+        st.instrument = 2; ed.refreshAll(); ed.setView (V::Synth); pump (3);
+        const auto triesI0 = ia.expandTries;
+        chooseTestInstrument (sp, "PRV SYNTH MID");
+        ed.setView (V::Synth); pump (6);
+        auto* synthMid = r.proc->synthAt (2) != nullptr ? &r.proc->synthAt (2)->instance() : nullptr;
+        check (fitsI && normalI.getHeight() < 440 && synthMid != nullptr && sp.editorExpanded() && sp.expandBtn.getToggleState() && ia.expandTries > triesI0
+                   && ia.editor() != nullptr && ia.editor()->isVisible() && ia.editor()->getWidth() == 760 && ia.editor()->getHeight() == 440
+                   && pluginWindowFor (synthMid) == nullptr && ! ia.tooBig(),
+               "INSTRUMENT (NEW-040): a 760 x 440 editor that doesn't fit the normal page (" + juce::String (normalI.getWidth()) + " x " + juce::String (normalI.getHeight())
+               + "), just loaded into a sample instrument - the expanded view by itself (EXPAND lit), the editor in it at its own size; no window");
         const auto bigI2 = ia.getBounds();
         bool keptI = inside (sp.changeBtn, sp) && inside (sp.knobsBtn, sp) && inside (sp.onBtn, sp) && inside (sp.expandBtn, sp) && inside (sp.detachBtn, sp) && inside (sp.closeBtn, sp);
         bool foldedI = ! sp.outBox.isVisible() && ! sp.shapeBtn.isVisible() && ! sp.utility.isVisible() && ! sp.fxRow.isVisible() && ! sp.sampleBtn.isVisible();
-        check (bigI && sp.editorExpanded() && bigI2.getHeight() >= normalI.getHeight() * 3 / 2 && keptI && foldedI && ia.editor() != nullptr && ia.editor()->getWidth() == 760,
+        check (sp.editorExpanded() && bigI2.getHeight() >= normalI.getHeight() * 3 / 2 && keptI && foldedI && ia.editor() != nullptr && ia.editor()->getWidth() == 760,
                "INSTRUMENT EXPAND: the editor area " + juce::String (bigI2.getWidth()) + " x " + juce::String (bigI2.getHeight()) + " (from " + juce::String (normalI.getHeight())
                + " high): the 760 x 440 editor at its own size; CHANGE PLUG-IN, KNOBS AND AUTO, ON, EXPAND, DETACH, CLOSE stay; the rows under them folded");
         snap (mx, ed, out, "tb9_instrument_expanded_polar.png");
@@ -3222,8 +3270,17 @@ struct Ui2Test
         sp.knobsBtn.onClick(); pump (2);
         check (onWorks && rows && ia.editor() != nullptr, "INSTRUMENT EXPAND: ON works from beside EXPAND; KNOBS AND AUTO still shows every knob and TRACK AUTO row");
         sp.expandBtn.onClick(); pump (6);
+        auto* wI = pluginWindowFor (synthMid);
         check (layoutOf (sp) == normalLayoutI && ia.getBounds() == normalI && ia.editor() == nullptr,
                "INSTRUMENT: EXPAND off - the page exactly as it was; the editor that only fits expanded is out of the page again");
+        check (wI != nullptr && wI->isVisible() && ia.tooBig() && ia.isDetached (2) && sp.detachBtn.getButtonText() == "ATTACH" && r.proc->synthAt (2) != nullptr
+                   && &r.proc->synthAt (2)->instance() == synthMid,
+               "INSTRUMENT (NEW-041): ... in its own window, visible (never out of reach); the page says why; the plug-in the same");
+        sp.detachBtn.onClick(); pump (6);   // ATTACH: it fits the expanded view
+        check (sp.editorExpanded() && ia.editor() != nullptr && ia.editor()->getWidth() == 760 && pluginWindowFor (synthMid) == nullptr && ! ia.isDetached (2),
+               "INSTRUMENT (NEW-041): ATTACH - back in the page by the expanded view (EXPAND lit again), at its own size");
+        sp.setEditorExpanded (false); pump (4);
+        if (auto* w = pluginWindowFor (synthMid)) { w->closeButtonPressed(); pump (3); }
     }
     // ---- (TB4 owner feedback, native validation) real hosted plug-ins through the app's own PluginHost: the VST3 test
     // plug-ins built with this tool, and on the Mac Apple's own Audio Units (AUDelay, DLSMusicDevice). Their editors are native
@@ -3302,6 +3359,8 @@ struct Ui2Test
             const bool isFx = ! d.isInstrument;
             prv::ui::PluginEditorArea& area = isFx ? mx.pluginEditorArea() : sp.pluginEditorArea();
             juce::AudioPluginInstance* inst = nullptr;
+            // (each plug-in from the page's normal view: the expanded one is then the page's own choice - NEW-040 / NEW-041)
+            if (isFx) mx.setEditorExpanded (false); else sp.setEditorExpanded (false);
             if (isFx)
             {
                 st.instrument = 0; ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4);
@@ -3319,11 +3378,21 @@ struct Ui2Test
                 if (auto* sy = r.proc->synthAt (st.instrument)) inst = &sy->instance();
             }
             if (inst == nullptr) { check (false, t + ": loaded (" + r.proc->pluginHost.lastError (prv::PluginHost::keyFor (d)) + ")"); continue; }
+            // the one rule (Test Build 5 review): in the page if it fits; else the expanded view by itself; still too big,
+            // its own window - visible, in front of the app's - and the page says why. Never unseen, cropped or stretched
             const bool big = area.tooBig();
+            const bool placeDetached = isFx ? mx.slotDetached (mx.effectSlot()) : area.isDetached (st.instrument);
+            const bool expandedBy = isFx ? mx.editorExpanded() : sp.editorExpanded();
             auto* e = area.editor();
             const auto v = e != nullptr ? prv_native::embeddedView (*e, ed) : prv_native::ViewState {};
-            check ((e != nullptr && v.found && v.inAppWindow && v.shown && v.w > 0 && v.h > 0) || (big && pluginWindowFor (inst) != nullptr),
-                   t + (isFx ? " (FX)" : " (INSTRUMENT)") + ": loaded - its native editor in the page at once: " + (big ? juce::String ("too big for the page, in its own window") : viewText (v)));
+            juce::String why0;
+            const bool inWindow0 = big && placeDetached && ! expandedBy && windowOk (pluginWindowFor (inst), why0);
+            const bool embedded0 = e != nullptr && e->isVisible() && v.found && v.inAppWindow && v.shown && v.w > 0 && v.h > 0
+                                   && area.getLocalBounds().contains (e->getBoundsInParent()) && e->getTransform().isIdentity() && ! big;
+            check (embedded0 || inWindow0,
+                   t + (isFx ? " (FX)" : " (INSTRUMENT)") + ": loaded - its native editor at once: "
+                   + (big ? "too big for the page even expanded: in its own window, " + why0
+                          : (expandedBy ? juce::String ("in the expanded view, ") : juce::String ("in the page, ")) + viewText (v)));
             capture (ed, file (d, isFx ? "fx_embedded" : "instrument_embedded"));
             // DETACH: a window of its own, in front of the app's, on the screen
             if (! (isFx ? mx.slotDetached (mx.effectSlot()) : area.isDetached (st.instrument)))
@@ -3339,10 +3408,18 @@ struct Ui2Test
             // ATTACH: back in the page (unless it is too big for it)
             if (isFx) mx.detachBtn.onClick(); else sp.detachBtn.onClick();
             pump (150);
+            // ATTACH (NEW-041): back in the page - the expanded view if need be; too big even expanded: its window stays,
+            // visible, and the page says why. The plug-in itself is the same one throughout
             const auto v2 = area.editor() != nullptr ? prv_native::embeddedView (*area.editor(), ed) : prv_native::ViewState {};
-            const bool attached = big ? pluginWindowFor (inst) != nullptr : (pluginWindowFor (inst) == nullptr && v2.found && v2.inAppWindow && v2.shown);
+            juce::String why2;
+            auto* instNow = isFx ? (r.proc->pluginAt (mx.effectSlot()) != nullptr ? &r.proc->pluginAt (mx.effectSlot())->instance() : nullptr)
+                                 : (r.proc->synthAt (st.instrument) != nullptr ? &r.proc->synthAt (st.instrument)->instance() : nullptr);
+            const bool attached = instNow == inst
+                && (big ? windowOk (pluginWindowFor (inst), why2) && area.tooBig() && area.editor() == nullptr
+                            && (isFx ? mx.slotDetached (mx.effectSlot()) && mx.detachBtn.getButtonText() == "ATTACH" : area.isDetached (st.instrument) && sp.detachBtn.getButtonText() == "ATTACH")
+                        : pluginWindowFor (inst) == nullptr && v2.found && v2.inAppWindow && v2.shown && area.editor()->isVisible());
             check (attached,
-                   t + ": ATTACH - back in the page: " + (big ? juce::String ("(too big: in its window again)") : viewText (v2)));
+                   t + ": ATTACH - " + (big ? "too big even expanded: its window stays, the page says why: " + why2 : "back in the page: " + viewText (v2)));
             // DETACH, its window closed with its close key: back in the page
             if (! big)
             {

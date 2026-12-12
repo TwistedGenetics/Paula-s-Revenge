@@ -29,7 +29,7 @@ PluginEditorArea::~PluginEditorArea() { stop(); }
 void PluginEditorArea::stop()
 {
     // (the page going, or this area: nothing calls back into the page from here on)
-    currentPlace = nullptr; instanceAt = nullptr; titleFor = nullptr; onStateChanged = nullptr;
+    currentPlace = nullptr; instanceAt = nullptr; titleFor = nullptr; onStateChanged = nullptr; canExpand = nullptr; expandPage = nullptr;
     watch.reset();
     releaseEditor();
     host.closeWindowsOf (*this);
@@ -88,12 +88,16 @@ void PluginEditorArea::refresh()
                     {
                         if (place == tooBigPlace) clearTooBig();
                     }
-                    else if (fx == freshFx) moveTooBigToWindow();   // (just loaded: in its own window at once)
-                    else leaveTooBig();                             // (the page says so; DETACH opens its window)
+                    else
+                    {
+                        // (NEW-040 / NEW-041) too big for the page as it is - just loaded or not, effect or instrument:
+                        // unseen for a moment, then (just after, never from inside a layout) the page's expanded view,
+                        // else its own window
+                        ed->setVisible (false);
+                        postTooBig (TooBig::grew);
+                    }
                 }
-                if (fx == freshFx) freshFx = nullptr;
             }
-            if (place >= 0) { seenPlace = place; seenFx = fx; }
         }
         while (again && ++rounds < 4);
     }
@@ -103,16 +107,6 @@ void PluginEditorArea::refresh()
 void PluginEditorArea::clearTooBig()
 {
     tooBigPlace = -1; tooBigFx = nullptr; declinedTooBig = nullptr; tooBigNatural = {}; tooBigResizable = false;
-}
-
-void PluginEditorArea::leaveTooBig()
-{
-    // too big for the page, and not just loaded: not in the page, and no window opened unasked - the page says so
-    if (ed == nullptr || edFx == nullptr) return;
-    tooBigPlace = edPlace; tooBigFx = edFx; declinedTooBig = edFx;
-    tooBigNatural = natural; tooBigResizable = ed->isResizable();
-    releaseEditor();
-    changed();
 }
 
 void PluginEditorArea::setDetached (int place, bool on)
@@ -127,13 +121,58 @@ void PluginEditorArea::setDetached (int place, bool on)
     }
     else
     {
+        // ATTACH (NEW-041): back in the page if its editor fits - the page's expanded view tried too. If it can't, its
+        // window stays (never closed for an editor that can't come in, never left without one) and the page says why
+        if (fx != nullptr && ! fitsInPage (*fx, place))
+        {
+            detached.insert (place);
+            tooBigPlace = place; tooBigFx = fx; declinedTooBig = nullptr;
+            if (host.windowFor (*fx) == nullptr) openWindowFor (place, *fx);
+            changed();
+            return;
+        }
         detached.erase (place);
         reopen.erase (place);
-        if (place == tooBigPlace) clearTooBig();   // (tried in the page again)
+        if (place == tooBigPlace) clearTooBig();   // (in the page again)
         if (fx != nullptr && host.windowFor (*fx) != nullptr) host.prepareEmbed (*fx, *this);       // (its window goes)
     }
     refresh();
     changed();
+}
+
+bool PluginEditorArea::fitsInPage (juce::AudioPluginInstance& fx, int place)
+{
+    // its editor as it is now - in its window (the owner may have resized it there), else as last seen in the page
+    juce::Point<int> size;
+    bool scalable = false;
+    if (auto* w = host.windowFor (fx))
+        if (auto* we = dynamic_cast<juce::AudioProcessorEditor*> (w->getContentComponent()))
+        {
+            size = { we->getWidth(), we->getHeight() };
+            scalable = we->isResizable() || dynamic_cast<juce::GenericAudioProcessorEditor*> (we) != nullptr;
+        }
+    if (size.x <= 0 && place == tooBigPlace && &fx == tooBigFx) { size = tooBigNatural; scalable = tooBigResizable; }
+    // (one that can be made smaller, or of a size not known: tried in the page - if it doesn't fit there, the same rule)
+    auto fits = [&] { return scalable || size.x <= 0 || getLocalBounds().isEmpty() || (size.x <= getWidth() && size.y <= getHeight()); };
+    if (fits()) return true;
+    if (! canExpand || ! expandPage || ! canExpand()) return false;
+    ++expandTries;
+    { const juce::ScopedValueSetter<bool> x (expanding, true); expandPage (true); }
+    if (fits()) return true;
+    { const juce::ScopedValueSetter<bool> x (expanding, true); expandPage (false); }   // (no help: the page exactly as before)
+    return false;
+}
+
+bool PluginEditorArea::tryExpanded()
+{
+    // the embedded editor doesn't fit the page as it is: the page's expanded view (EXPAND lights), if it has one and isn't
+    // in it; still too big there, the page exactly as before
+    if (ed == nullptr || ! canExpand || ! expandPage || ! canExpand()) return false;
+    ++expandTries;
+    { const juce::ScopedValueSetter<bool> x (expanding, true); expandPage (true); }
+    if (ed != nullptr && layoutEditor()) { changed(); return true; }
+    { const juce::ScopedValueSetter<bool> x (expanding, true); expandPage (false); }
+    return false;
 }
 
 void PluginEditorArea::openWindowFor (int place, juce::AudioPluginInstance& fx)
@@ -155,15 +194,19 @@ void PluginEditorArea::moveTooBigToWindow()
     changed();
 }
 
-void PluginEditorArea::postTooBig (bool toWindow)
+void PluginEditorArea::postTooBig (TooBig why)
 {
-    // (from inside a size change - the editor's own, or the page laying out: handled just after, and only if nothing has
-    // changed meanwhile; a stale one is counted and dropped)
-    juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<PluginEditorArea> (this), g = generation, toWindow]
+    // (from inside a refresh or a size change - the editor's own, or the page laying out: handled just after, and only if
+    // nothing has changed meanwhile; a stale one is counted and dropped). The same rule every time: in the page if it fits
+    // now; else (unless the page itself got smaller, or the plug-in keeps answering sizes with others) the page's expanded
+    // view; else its own window
+    juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<PluginEditorArea> (this), g = generation, why]
     {
         if (sp == nullptr) return;
-        if (sp->generation != g) { ++sp->staleCallbacks; return; }
-        if (toWindow) sp->moveTooBigToWindow(); else sp->leaveTooBig();
+        if (sp->generation != g || sp->ed == nullptr) { ++sp->staleCallbacks; return; }
+        if (why != TooBig::fights && sp->layoutEditor()) { sp->changed(); return; }
+        if (why == TooBig::grew && sp->tryExpanded()) return;
+        sp->moveTooBigToWindow();
     });
 }
 
@@ -202,6 +245,7 @@ bool PluginEditorArea::layoutEditor()
             ed->setTopLeftPosition (0, 0);
             ed->setTransform (juce::AffineTransform::scale (sc).translated (((float) area.getWidth() - (float) nw * sc) * 0.5f,
                                                                            ((float) area.getHeight() - (float) nh * sc) * 0.5f));
+            ed->setVisible (true);
             return true;
         }
         // a hosted editor: made smaller by the plug-in itself, in proportion, when it can be resized (it may answer
@@ -210,11 +254,13 @@ bool PluginEditorArea::layoutEditor()
         if (ed->getWidth() > area.getWidth() || ed->getHeight() > area.getHeight()) return false;
     }
     ed->setTopLeftPosition (area.getCentreX() - ed->getWidth() / 2, area.getCentreY() - ed->getHeight() / 2);
+    ed->setVisible (true);   // (one waiting for its decision while too big: shown once it fits)
     return true;
 }
 
 void PluginEditorArea::resized()
 {
+    if (expanding) return;   // (this area trying the page's expanded view: it lays the editor out itself)
     if (ed == nullptr)
     {
         // laid out (the first time, or bigger): the editor can come in now - one that didn't fit is tried again once
@@ -224,7 +270,7 @@ void PluginEditorArea::resized()
         refresh();
         return;
     }
-    if (! layoutEditor()) postTooBig (false);   // (the page got smaller than the editor: the page says so)
+    if (! layoutEditor()) { ed->setVisible (false); postTooBig (TooBig::pageSmaller); }   // (the page got smaller than the editor: its window)
 }
 
 void PluginEditorArea::componentMovedOrResized (juce::Component& c, bool, bool wasResized)
@@ -236,7 +282,8 @@ void PluginEditorArea::componentMovedOrResized (juce::Component& c, bool, bool w
     const bool fits = layoutEditor();
     // (a plug-in answering every size given with another one: after a few in a row, it is shown in its window)
     fights = (c.getWidth() != natural.x || c.getHeight() != natural.y) ? fights + 1 : 0;
-    if (! fits || fights > 6) postTooBig (true);   // (it grew past the page: in its window)
+    if (! fits) { ed->setVisible (false); postTooBig (TooBig::grew); }   // (it grew past the page: expanded view, else its window)
+    else if (fights > 6) postTooBig (TooBig::fights);
 }
 
 void PluginEditorArea::componentBeingDeleted (juce::Component& c)
@@ -278,17 +325,10 @@ void PluginEditorArea::instancesChanged (bool newSong)
         // (another song: every place attached, the old song's windows gone with its plug-ins)
         detached.clear(); reopen.clear();
         clearTooBig();
-        freshFx = nullptr; seenPlace = -1; seenFx = nullptr;
         changed();
     }
-    else if (currentPlace && instanceAt)
-    {
-        // a plug-in just loaded (or replaced, or finished loading in the background) in the place shown: if its editor
-        // is too big for the page it opens in its own window at once (else, as when the page is entered, the page says so)
-        const int place = currentPlace();
-        auto* fx = place >= 0 ? instanceAt (place) : nullptr;
-        if (fx != nullptr && place == seenPlace && fx != seenFx) freshFx = fx;
-    }
+    // (a plug-in loaded, replaced or finished loading in the background: its editor by the one rule - NEW-040: the
+    // instrument page, which has no editor place before its first plug-in, no longer misses a just-loaded one)
     refresh();
     changed();   // (the page says what is loading, loaded or failed)
 }

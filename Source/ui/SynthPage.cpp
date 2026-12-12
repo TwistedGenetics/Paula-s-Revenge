@@ -134,6 +134,9 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
         detachBtn.setButtonText (editorArea.isDetached (proc.editorState.instrument) ? "ATTACH" : "DETACH");
         resized(); repaint();
     };
+    // (Test Build 5 review, NEW-040 / NEW-041) an editor too big for the page tries the expanded view (EXPAND) before its window
+    editorArea.canExpand = [this] { return ! expanded && editorPage(); };
+    editorArea.expandPage = [this] (bool on) { setEditorExpanded (on); };
     sampleBtn.onClick = [this]
     {
         // back to an ordinary (empty) sample instrument
