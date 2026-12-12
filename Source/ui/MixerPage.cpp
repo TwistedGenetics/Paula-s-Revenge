@@ -1053,12 +1053,24 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     sigPathBtn.onClick = [this] { setSignalPathOpen (! sigOpen); };
     addChildComponent (detachBtn);
     addChildComponent (sigPathBtn);
-    addChildComponent (embedHost);
-    proc.pluginHost.onEmbedGone = [this] (juce::AudioPluginInstance& fx)
+    // (TB4 owner feedback, NEW-037 / NEW-038) the plug-in's own editor: the shared editor area. Its place is the FX slot
+    // shown (none while picking a plug-in); it comes up by itself when the slot's plug-in is loaded, replaced or reloaded
+    addChildComponent (editorArea);
+    editorArea.currentPlace = [this] { return fxView() ? fxSlot : -1; };   // (shown only for a plug-in, not while picking one)
+    editorArea.instanceAt = [this] (int slot) -> juce::AudioPluginInstance*
     {
-        if (&fx != embeddedFx) return;
-        if (embedded != nullptr) embedHost.removeChildComponent (embedded);
-        embedded = nullptr; embeddedFx = nullptr;
+        if (slot < 0 || slot >= kTotalSlots || proc.song.mixer.slot (slot).type != FxType::Plugin) return nullptr;
+        auto* pe = proc.pluginAt (slot);
+        return pe != nullptr ? &pe->instance() : nullptr;
+    };
+    editorArea.titleFor = [this] (int slot)
+    {
+        return slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1) + ": " + juce::String (proc.song.mixer.slot (slot).pluginName);
+    };
+    editorArea.onStateChanged = [this]
+    {
+        detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
+        resized(); repaint();
     };
 
     showStrips();
@@ -1066,8 +1078,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
 
 MixerPage::~MixerPage()
 {
-    releaseEmbed();
-    proc.pluginHost.onEmbedGone = nullptr;
+    editorArea.stop();   // (its editor and the windows it opened go now, while this page is whole)
     proc.pluginHost.onScanFinished = nullptr;   // (the processor outlives this window)
 }
 
@@ -1374,43 +1385,35 @@ void MixerPage::setSignalPathOpen (bool open) { sigOpen = open; resized(); repai
 
 void MixerPage::setDetached (bool detach)
 {
-    const auto& sl = proc.song.mixer.slot (fxSlot);
-    auto* pe = sl.type == FxType::Plugin ? proc.pluginAt (fxSlot) : nullptr;
-    if (pe == nullptr) return;
-    if (detach)
-    {
-        detachedSlots.insert (fxSlot);
-        releaseEmbed();
-        proc.pluginHost.openEditor (pe->instance(), juce::String (sl.pluginName.empty() ? "PLUG-IN" : sl.pluginName));
-    }
-    else { detachedSlots.erase (fxSlot); updateEmbed(); }
-    detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
+    if (proc.song.mixer.slot (fxSlot).type != FxType::Plugin || proc.pluginAt (fxSlot) == nullptr) return;
+    editorArea.setDetached (fxSlot, detach);   // (DETACH: its own window, in front; ATTACH: back here - the plug-in untouched)
+    updateEditorArea();
     resized(); repaint();
 }
 
-void MixerPage::releaseEmbed()
+void MixerPage::updateEditorArea()
 {
-    if (embeddedFx == nullptr) return;
-    if (embedded != nullptr) embedHost.removeChildComponent (embedded);
-    auto* fx = embeddedFx;
-    embedded = nullptr; embeddedFx = nullptr;
-    proc.pluginHost.releaseEmbedded (*fx);   // (the editor goes; the plug-in, its settings and its sound stay)
+    const bool show = fxView() && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin;
+    editorArea.setVisible (show);
+    refreshFxChrome();
+    editorArea.refresh();
 }
 
-void MixerPage::updateEmbed()
+void MixerPage::refreshFxChrome()
 {
-    juce::AudioPluginInstance* want = nullptr;
-    if (fxView() && isShowing() && proc.song.mixer.slot (fxSlot).type == FxType::Plugin && ! slotDetached (fxSlot))
-        if (auto* pe = proc.pluginAt (fxSlot)) want = &pe->instance();
-    if (want != embeddedFx) releaseEmbed();
-    if (want != nullptr && embedded == nullptr)
-    {
-        embedded = proc.pluginHost.embedEditor (*want);   // (its window, if open, closes first: one editor at a time)
-        embeddedFx = want;
-        if (embedded != nullptr) { embedNatural = { embedded->getWidth(), embedded->getHeight() }; embedHost.addAndMakeVisible (embedded); }
-    }
-    embedHost.setVisible (embedded != nullptr);
-    layoutEmbed();
+    // (TB4 owner feedback, NEW-037) the three slots' names and DETACH, kept up to date as effects are loaded, replaced or
+    // removed (they were only set when the page opened: a plug-in just loaded was still "1: EMPTY", with no DETACH)
+    const bool fxPage = fxView();
+    if (fxPage)
+        for (int k = 0; k < kInserts; ++k)
+        {
+            const auto& sl = proc.song.mixer.inst[chInstrument][k];
+            fxTabBtn[k].setButtonText (juce::String (k + 1) + ": " + (sl.type == FxType::None ? juce::String ("EMPTY") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase() : juce::String (fxName (sl.type))));
+            fxTabBtn[k].setToggleState (k == fxTab(), juce::dontSendNotification);
+            fxTabBtn[k].onAccent = k == fxTab() ? Theme::skin.accentSel : juce::Colours::transparentBlack;
+        }
+    detachBtn.setVisible (fxPage && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin);
+    detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
 }
 
 void MixerPage::layoutFxChrome (juce::Rectangle<int>& r)
@@ -1475,28 +1478,6 @@ void MixerPage::paintSignalPath (juce::Graphics& g)
         g.setColour (st[i].on ? T.accent : T.muted); g.drawRoundedRectangle (key.reduced (0.5f), px, std::max (1.0f, px * 0.4f));
         M::paint::text (g, st[i].name, key, f, st[i].on ? T.text : T.muted, juce::Justification::centred);
         if (i + 1 < st.size()) M::paint::text (g, juce::String::fromUTF8 ("\xe2\x86\x92"), r.removeFromLeft (arrowW), f, T.muted, juce::Justification::centred);
-    }
-}
-
-void MixerPage::layoutEmbed()
-{
-    if (embedded == nullptr || embedHost.getWidth() <= 0) return;
-    // the editor's own shape kept: as it is when it fits, else made smaller as a whole (resized by the plug-in when it
-    // allows that, else scaled), centred
-    const float nw = (float) std::max (1, embedNatural.x), nh = (float) std::max (1, embedNatural.y);
-    const float sc = std::min (1.0f, std::min ((float) embedHost.getWidth() / nw, (float) embedHost.getHeight() / nh));
-    embedded->setTransform ({});
-    if (sc < 1.0f && embedded->isResizable())
-    {
-        embedded->setSize (juce::roundToInt (nw * sc), juce::roundToInt (nh * sc));
-        embedded->setCentrePosition (embedHost.getLocalBounds().getCentre());
-    }
-    else
-    {
-        if (embedded->getWidth() != (int) nw || embedded->getHeight() != (int) nh) embedded->setSize ((int) nw, (int) nh);
-        const float x = ((float) embedHost.getWidth() - nw * sc) * 0.5f, y = ((float) embedHost.getHeight() - nh * sc) * 0.5f;
-        embedded->setTopLeftPosition (0, 0);
-        embedded->setTransform (juce::AffineTransform::scale (sc).translated (x, y));
     }
 }
 
@@ -1609,20 +1590,9 @@ void MixerPage::updateVisibility()
     const bool fxPage = fxView();
     if (fxPage) chInstrument = (fxSlot - kMixerSlots) / kInserts;   // (the MACROs are this instrument's)
     for (int k = 0; k < kInstMacros; ++k) { macroBar[k]->setVisible ((insPage && ! eqView()) || fxPage); macroBtn[k]->setVisible ((insPage && ! eqView()) || fxPage); }
-    for (int k = 0; k < kInserts; ++k)
-    {
-        fxTabBtn[k].setVisible (fxPage);
-        if (fxPage)
-        {
-            const auto& sl = proc.song.mixer.inst[chInstrument][k];
-            fxTabBtn[k].setButtonText (juce::String (k + 1) + ": " + (sl.type == FxType::None ? juce::String ("EMPTY") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase() : juce::String (fxName (sl.type))));
-            fxTabBtn[k].setToggleState (k == fxTab(), juce::dontSendNotification);
-            fxTabBtn[k].onAccent = k == fxTab() ? Theme::skin.accentSel : juce::Colours::transparentBlack;
-        }
-    }
+    for (int k = 0; k < kInserts; ++k) fxTabBtn[k].setVisible (fxPage);
     sigPathBtn.setVisible (fxPage);
-    detachBtn.setVisible (fxPage && proc.song.mixer.slot (fxSlot).type == FxType::Plugin);
-    detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
+    refreshFxChrome();
     learner.cancel();
     effectBtn.setVisible (fx); presetBtn.setVisible (fx);
     for (auto* c : std::initializer_list<juce::Component*> { &pluginBtn, &rescanBtn, &editPluginBtn, &listCloseBtn, &pluginList,
@@ -1632,7 +1602,7 @@ void MixerPage::updateVisibility()
     defaultsBtn.setVisible (fx);
     for (int i = 0; i < kFxParams; ++i) { param[i]->setVisible (false); paramToggle[i]->setVisible (false); }
     resized();
-    updateEmbed();
+    updateEditorArea();
     repaint();
     // (PG-021) the window lays out again when an instrument's own page comes up or goes (beside the panels or not)
     if (const bool insPage = showsInstrumentPage(); insPage != lastInstrumentPage)
@@ -1772,6 +1742,7 @@ void MixerPage::refreshEffect()
         paramToggle[i]->setAlpha (s.bypass ? 0.5f : 1.0f);
     }
     if (layoutChanged) resized();
+    updateEditorArea();   // (NEW-037: a plug-in just loaded, replaced or picked: its editor at once)
     repaint();
 }
 
@@ -1824,7 +1795,7 @@ void MixerPage::choosePlugin (int row)
     refreshEffect();
     if (onStatus)
     {
-        if (proc.pluginLoaded (fxSlot)) onStatus (juce::String (name) + " LOADED - OPEN PLUG-IN WINDOW TO EDIT IT");
+        if (proc.pluginLoaded (fxSlot)) onStatus (juce::String (name) + (fxView() ? " LOADED - ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)" : " LOADED - OPEN PLUG-IN WINDOW TO EDIT IT"));
         else onStatus (juce::String (name) + ": " + proc.pluginHost.lastError (key));
     }
 }
@@ -2377,10 +2348,14 @@ void MixerPage::paintModern (juce::Graphics& g)
     }
     if (currentPage == Page::Mods) return;   // (the MODULATION page draws itself)
     if (fxView()) { if (! chMacroBox.isEmpty()) box (chMacroBox, {}); paintSignalPath (g); }
+    // (TB4 owner feedback) the plug-in's own editor in a recessed panel, as on the instrument plug-in page
+    if (fxView() && editorArea.isVisible() && ! editorArea.getBounds().isEmpty()) M::paint::well (g, editorArea.getBounds().toFloat(), T, true);
     const auto& s = proc.song.mixer.slot (fxSlot);
     M::paint::well (g, fxInfoArea, T, true);
     {
-        const juce::String info = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT") : effectInfo (s.type);
+        const juce::String info = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT")
+                                : s.type == FxType::Plugin && fxView() ? juce::String ("VST3 / AU PLUG-IN - ITS OWN EDITOR BELOW, OR IN ITS WINDOW (DETACH)")   // (TB4 owner feedback)
+                                : effectInfo (s.type);
         M::paint::text (g, fits (T.caps (info), fxInfoArea.getWidth() - px * 4, body), fxInfoArea, body, T.text, juce::Justification::centred, T.letterSpacing);
     }
     if (! browsingPlugins && s.type != FxType::None)
@@ -2422,6 +2397,14 @@ void MixerPage::paintModern (juce::Graphics& g)
             const auto err = proc.pluginHost.lastError (s.pluginKey);
             lines.add ("MISSING: " + (err.isNotEmpty() ? err : juce::String ("NOT LOADED")));
             lines.add ("AUDIO PASSES THROUGH; ITS SETTINGS ARE KEPT IN THE SONG");
+        }
+        if (fxView() && pe != nullptr)
+        {
+            // (TB4 owner feedback, NEW-038) where its editor is when it isn't in this page
+            const bool big = editorArea.tooBig();
+            if (slotDetached (fxSlot)) lines.add (big ? juce::String ("IN ITS OWN WINDOW: ITS EDITOR IS BIGGER THAN THIS PAGE")
+                                                      : juce::String ("IN ITS OWN WINDOW - ATTACH BRINGS IT BACK HERE"));
+            else if (big) lines.add ("ITS EDITOR IS BIGGER THAN THIS PAGE - DETACH SHOWS IT IN ITS OWN WINDOW");
         }
         for (int i = 0; i < lines.size(); ++i) textL (lines[i], r.removeFromTop (lh), i == 0 ? T.accent : T.text, i == 0 ? f : body);
     }
@@ -2832,9 +2815,9 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
     {
         // (Test Build 4, PG-022) the plug-in's own editor here (ATTACH), or a note that it is in its window (DETACH)
         editPluginBtn.setBounds ({});
-        embedHost.setBounds (r);
-        pluginInfoArea = slotDetached (fxSlot) ? r.removeFromTop ((int) (px * 11) * 3).toFloat() : juce::Rectangle<float>();
-        layoutEmbed();
+        editorArea.setBounds (r);
+        const bool note = slotDetached (fxSlot) || editorArea.tooBig() || proc.pluginAt (fxSlot) == nullptr;
+        pluginInfoArea = note ? r.removeFromTop ((int) (px * 11) * 4).toFloat() : juce::Rectangle<float>();
         return;
     }
     if (s.type == FxType::Plugin)

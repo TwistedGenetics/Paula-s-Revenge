@@ -10,6 +10,7 @@
 #include "EqGraph.h"
 #include "PluginSearch.h"
 #include "Spectrum.h"
+#include "PluginEditorArea.h"
 
 namespace prv::ui
 {
@@ -131,8 +132,9 @@ public:
     void setSignalPathOpen (bool open);
     bool signalPathOpen() const { return sigOpen; }
     void setDetached (bool detach);        // the selected plug-in's editor: its own window (true) or in the page
-    bool editorEmbedded() const { return embedded != nullptr; }
-    bool slotDetached (int slot) const { return detachedSlots.count (slot) > 0; }
+    bool editorEmbedded() const { return editorArea.editor() != nullptr; }
+    bool slotDetached (int slot) const { return editorArea.isDetached (slot); }
+    PluginEditorArea& pluginEditorArea() { return editorArea; }   // (tests)
     bool showsInstrument() const;    // (v0.79: that page is up - Tab goes on to PARAMS)
     // (PG-021, POLAR) an instrument's own pages - its EQ and effects, or one of its inserts' effect page - sit in the page
     // area beside the side panels, as EDIT and PARAMS do, with no CLOSE / BACK keys (the instruments panel's EDIT, EQ/FX
@@ -157,7 +159,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool) override;              // note keys released
     void focusLost (FocusChangeType) override { releaseNotes(); }
-    void visibilityChanged() override { if (! isVisible()) { releaseNotes(); releaseEmbed(); } else updateEmbed(); }   // (the page's plug-in editor goes when the page does)
+    void visibilityChanged() override { if (! isVisible()) releaseNotes(); updateEditorArea(); }   // (the page's plug-in editor goes when the page does: PluginEditorArea)
     void mouseDown (const juce::MouseEvent&) override { grabKeyboardFocus(); }
     void releaseNotes();
 
@@ -215,15 +217,12 @@ private:
     bool sigOpen = true;
     PixButton fxTabBtn[kInserts] { PixButton ("1", true), PixButton ("2", true), PixButton ("3", true) };
     PixButton detachBtn { "DETACH" }, sigPathBtn { "SIGNAL PATH" };
-    juce::Component embedHost;                         // the plug-in's own editor sits in here
-    juce::AudioProcessorEditor* embedded = nullptr;    // (owned by the PluginHost; let go before it goes: onEmbedGone)
-    juce::AudioPluginInstance* embeddedFx = nullptr;
-    juce::Point<int> embedNatural;                     // the editor's own size when it came in
-    std::set<int> detachedSlots;
+    // (TB4 owner feedback, NEW-037 / NEW-038) the plug-in's own editor: the shared editor area (ui/PluginEditorArea), also
+    // the instrument plug-in page's - the place is the FX slot; its DETACH is remembered per slot while the page is left
+    PluginEditorArea editorArea { proc.pluginHost };
     juce::Rectangle<float> sigPathArea;
-    void updateEmbed();
-    void releaseEmbed();
-    void layoutEmbed();
+    void updateEditorArea();   // shown or not (a plug-in slot of the FX page, not while picking one), its DETACH key; looks again
+    void refreshFxChrome();    // the slots' names and DETACH / ATTACH
     void layoutFxChrome (juce::Rectangle<int>& r);
     void paintSignalPath (juce::Graphics&);
 

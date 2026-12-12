@@ -20,6 +20,7 @@
 #include "SongFile.h"
 #include "ui/modern/ModernTheme.h"
 #include "run_guard.h"
+#include "test_plugins.h"
 #include <cstdio>
 #include <cmath>
 #include <thread>
@@ -2622,6 +2623,396 @@ struct Ui2Test
             check (ip.fxBtn.isVisible() && ! ip.eqOnlyBtn.isVisible() && ! ip.fxOnlyBtn.isVisible(), "skin " + juce::String (skin) + ": EQ/FX as before (POLAR-first; IA-012)");
         }
     }
+    // ---- (Test Build 4 owner feedback, NEW-037 / NEW-038) the two FX editor defects, reproduced with the window on the
+    // screen: the editors embed only into a page that is showing, which no earlier test had (they never put the window on
+    // the desktop, and had no plug-in)
+    static juce::DocumentWindow* pluginWindowFor (juce::AudioProcessor* p)
+    {
+        auto& d = juce::Desktop::getInstance();
+        for (int i = 0; i < d.getNumComponents(); ++i)
+            if (auto* w = dynamic_cast<juce::DocumentWindow*> (d.getComponent (i)))
+                if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (w->getContentComponent()); e != nullptr && e->getAudioProcessor() == p)
+                    return w;
+        return nullptr;
+    }
+    static int chooseTestEffect (prv::ui::MixerPage& mx, const juce::String& name)
+    {
+        mx.refreshPluginList();
+        for (int i = 0; i < (int) mx.pluginChoices.size(); ++i)
+            if (mx.pluginChoices[(size_t) i].name == name) { mx.choosePlugin (i); return i; }
+        return -1;
+    }
+    static void editorReproduction()
+    {
+        line ("TB5. FX PLUG-IN EDITOR DEFECTS (TB4 owner feedback, NEW-037 / NEW-038): reproduced with the window on the screen");
+        using namespace prv_test;
+        Rig r (22, 1440, 940);
+        r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (60);
+        addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 240, false }, { "PRV FX B", false, 700, 400, true, juce::Colour (0xff704030) },
+                                              { "PRV FX ASYNC", false, 500, 220, false, juce::Colour (0xff307040) } });
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& ip = ed.instruments; auto& mx = ed.mixer;
+        st.instrument = 0; ed.refreshAll(); ed.resized(); pump (3);
+        ip.fxOnlyBtn.onClick(); pump (5);
+        check (mx.fxView() && mx.isShowing(), "the FX page of instrument 01 is on the screen");
+        // NEW-037: a plug-in loaded on the FX page shows its editor at once
+        chooseTestEffect (mx, "PRV FX A"); pump (5);
+        juce::AudioProcessor* fxA = r.proc->pluginAt (mx.effectSlot()) != nullptr ? &r.proc->pluginAt (mx.effectSlot())->instance() : nullptr;
+        check (fxA != nullptr && mx.editorEmbedded(), "NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back");
+        ed.setView (PaulaProcessor::EditorState::View::Pattern); pump (3);
+        ip.fxOnlyBtn.onClick(); pump (5);
+        check (mx.editorEmbedded(), "NEW-037: (the owner's way round it: leave the page and come back - the editor is there)");
+        mx.fxTabBtn[1].onClick(); pump (3);
+        chooseTestEffect (mx, "PRV FX ASYNC"); pump (40);
+        check (r.proc->pluginAt (mx.effectSlot()) != nullptr && mx.editorEmbedded(), "NEW-037: a plug-in that loads in the background (as an AUv3) - its editor in the page once it has loaded");
+        // NEW-038: DETACH - the editor in a window of its own, in front; closing that window leaves the editor somewhere
+        mx.fxTabBtn[0].onClick(); pump (3);
+        mx.detachBtn.onClick(); pump (5);
+        auto* w = pluginWindowFor (fxA);
+        check (w != nullptr && w->isShowing() && ! mx.editorEmbedded(), "NEW-038: DETACH - the editor in a window of its own, on the screen");
+        if (w != nullptr) w->closeButtonPressed();
+        pump (5);
+        check (pluginWindowFor (fxA) != nullptr || mx.editorEmbedded(), "NEW-038: its window closed - the editor back in the page (it is in neither: it has disappeared)");
+        // NEW-038: a stale close: the window's close is handled after ATTACH has put a new editor in the page
+        mx.setDetached (false); pump (5);
+        mx.setDetached (true); pump (5);
+        if (auto* w2 = pluginWindowFor (fxA)) w2->closeButtonPressed();   // (its close goes on the message queue)
+        mx.setDetached (false);                                              // ATTACH before that is handled
+        pump (5);
+        check (mx.editorEmbedded(), "NEW-038: a window closing late never takes away the editor ATTACH has just put in the page");
+        ed.removeFromDesktop();
+    }
+    // ---- (Test Build 4 owner feedback: NEW-037, NEW-038, PG-025) the shared editor presentation for effect and instrument
+    // plug-ins, through the brief's s6 list with the in-process test plug-ins (the real AU / VST3 checks: nativeEditors)
+    static bool chooseTestInstrument (prv::ui::SynthPage& sp, const juce::String& name)
+    {
+        sp.opened (true); pump (3);
+        for (int i = 0; i < sp.choiceCount(); ++i)
+            if (sp.rowText (i).containsIgnoreCase (name)) { sp.choose (i); pump (5); return true; }
+        return false;
+    }
+    static void snap (prv::ui::MixerPage& mx, juce::Component& ed, const juce::File& out, const juce::String& name)
+    {
+        juce::ignoreUnused (mx);
+        if (out == juce::File()) return;
+        auto img = ed.createComponentSnapshot (ed.getLocalBounds());
+        juce::FileOutputStream os (out.getChildFile (name)); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os);
+    }
+    static void editorPresentation (const juce::File& out)
+    {
+        line ("TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner feedback, NEW-037 / NEW-038 / PG-025), the s6 list");
+        using namespace prv_test;
+        using V = PaulaProcessor::EditorState::View;
+        const int editors0 = TestPluginCounters::editorsAlive.load(), instances0 = TestPluginCounters::instancesAlive.load();
+        {
+            Rig r (22, 1440, 940);
+            r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (60);
+            addTestPlugins (r.proc->pluginHost, {
+                { "PRV FX A", false, 480, 220, false }, { "PRV FX B", false, 700, 400, true, juce::Colour (0xff704030) },
+                { "PRV FX ASYNC", false, 500, 220, false, juce::Colour (0xff307040) }, { "PRV FX BIG", false, 1300, 900, false, juce::Colour (0xff603060) },
+                { "PRV SYNTH A", true, 560, 200, false, juce::Colour (0xff304070) }, { "PRV SYNTH B", true, 900, 500, true, juce::Colour (0xff407030) },
+                { "PRV SYNTH BIG", true, 1300, 900, false, juce::Colour (0xff703040) } });
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& ip = ed.instruments; auto& mx = ed.mixer; auto& sp = ed.synthPage;
+            auto& host = r.proc->pluginHost; auto& song = r.proc->song;
+            auto fxAt = [&] (int slot) -> juce::AudioPluginInstance* { auto* pe = r.proc->pluginAt (slot); return pe != nullptr ? &pe->instance() : nullptr; };
+            auto synthAt = [&] (int i) -> juce::AudioPluginInstance* { auto* sy = r.proc->synthAt (i); return sy != nullptr ? &sy->instance() : nullptr; };
+            auto mxEd = [&] { return mx.pluginEditorArea().editor(); };
+            auto spEd = [&] { return sp.pluginEditorArea().editor(); };
+            auto alive = [] { return TestPluginCounters::editorsAlive.load(); };
+            auto shownFor = [] (juce::AudioProcessorEditor* e, juce::AudioProcessor* p) { return e != nullptr && p != nullptr && e->getAudioProcessor() == p && e->isShowing(); };
+            auto inside = [] (juce::Component* e, juce::Component& area) { return e != nullptr && area.getLocalBounds().contains (e->getBoundsInParent()); };
+            auto openFx = [&] (int ins, int k) { st.instrument = ins; ed.refreshAll(); ip.fxOnlyBtn.onClick(); pump (4); mx.fxTabBtn[k].onClick(); pump (4); };
+            auto openSynth = [&] (int ins) { st.instrument = ins; ed.refreshAll(); ed.setView (V::Synth); pump (6); };
+            auto play = [&] (int blocks) { r.play (blocks); };
+
+            // ---- FX: 3. an editor at once (loaded, picked by its slot)
+            openFx (0, 0);
+            chooseTestEffect (mx, "PRV FX A"); pump (4);
+            const int sA = mx.effectSlot();
+            auto* fxA = fxAt (sA);
+            check (shownFor (mxEd(), fxA) && inside (mxEd(), mx.pluginEditorArea()) && mx.detachBtn.isVisible() && mx.fxTabBtn[0].getButtonText().contains ("PRV FX A"),
+                   "FX: a plug-in loaded - its own editor in the page at once, inside the editor area; the slot's key names it, DETACH shown (s6.3)");
+            check (mxEd() != nullptr && mxEd()->getWidth() == 480 && mxEd()->getHeight() == 220,
+                   "FX: an editor that fits is shown at its own size (480 x 220), centred - not stretched (area " + mx.pluginEditorArea().getBounds().toString() + ")");
+            snap (mx, ed, out, "tb6_fx_embedded_polar.png");
+            mx.fxTabBtn[1].onClick(); pump (3);
+            chooseTestEffect (mx, "PRV FX B"); pump (4);
+            const int sB = mx.effectSlot();
+            auto* fxB = fxAt (sB);
+            const auto areaB = mx.pluginEditorArea().getLocalBounds();
+            check (shownFor (mxEd(), fxB) && inside (mxEd(), mx.pluginEditorArea()) && std::abs ((double) mxEd()->getWidth() / mxEd()->getHeight() - 700.0 / 400.0) < 0.02,
+                   "FX: a resizable editor bigger than the area - made smaller by itself, in proportion (" + juce::String (mxEd() ? mxEd()->getWidth() : 0) + " x " + juce::String (mxEd() ? mxEd()->getHeight() : 0) + " in " + juce::String (areaB.getWidth()) + " x " + juce::String (areaB.getHeight()) + ")");
+            // 4. switching between occupied slots
+            bool switching = true;
+            for (int n = 0; n < 6; ++n)
+            {
+                mx.fxTabBtn[n % 2].onClick(); pump (2);
+                switching = switching && shownFor (mxEd(), n % 2 == 0 ? fxA : fxB) && alive() - editors0 == 1;
+            }
+            check (switching, "FX: switching between the two occupied slots six times - each time that slot's editor, one editor alive (s6.4)");
+            // async: an AUv3-like plug-in that loads in the background
+            mx.fxTabBtn[2].onClick(); pump (2);
+            chooseTestEffect (mx, "PRV FX ASYNC");
+            const bool waiting = mxEd() == nullptr;
+            pump (40);
+            const int sC = mx.effectSlot();
+            check (waiting && shownFor (mxEd(), fxAt (sC)), "FX: a plug-in loading in the background - its editor in the page as soon as it has loaded (no leaving the page)");
+            // a stale background load: a newer choice for the slot wins, the older completion is dropped
+            const auto staleLoads0 = host.staleAsyncLoads;
+            chooseTestEffect (mx, "PRV FX A"); pump (3);
+            chooseTestEffect (mx, "PRV FX ASYNC");       // (starts loading in the background...)
+            chooseTestEffect (mx, "PRV FX A");           // (... and the slot is given another plug-in at once)
+            pump (40);
+            check (host.staleAsyncLoads > staleLoads0 && shownFor (mxEd(), fxAt (sC)) && fxAt (sC)->getName() == "PRV FX A",
+                   "FX: a background load finishing after the slot was given another plug-in - dropped; the slot's editor is the newer one's (s6.20)");
+            chooseTestEffect (mx, "PRV FX ASYNC"); pump (40);
+
+            // ---- 6, 13, 17: DETACH / ATTACH ten times - the same processor, its settings, its sound, one editor at a time
+            mx.fxTabBtn[0].onClick(); pump (2);
+            if (auto* tp = asTest (fxA)) { tp->marker = 4242; *tp->gain = 0.8f; }
+            const int made0 = TestPluginCounters::instancesMade.load();
+            const int blocks0 = asTest (fxA) != nullptr ? asTest (fxA)->blocks.load() : 0;
+            bool cycles = true, oneEditor = true;
+            for (int n = 0; n < 10; ++n)
+            {
+                mx.detachBtn.onClick(); pump (2); play (2);
+                auto* w = pluginWindowFor (fxA);
+                cycles = cycles && w != nullptr && w->isShowing() && mxEd() == nullptr && mx.slotDetached (sA) && mx.detachBtn.getButtonText() == "ATTACH";
+                oneEditor = oneEditor && alive() - editors0 == 1;
+                mx.detachBtn.onClick(); pump (2); play (2);
+                cycles = cycles && pluginWindowFor (fxA) == nullptr && shownFor (mxEd(), fxA) && ! mx.slotDetached (sA) && mx.detachBtn.getButtonText() == "DETACH";
+                oneEditor = oneEditor && alive() - editors0 == 1;
+            }
+            check (cycles, "FX: DETACH / ATTACH ten times - its own window on the screen, then back in the page; the key says which (s6.6)");
+            check (oneEditor, "FX: only ever one editor of the plug-in (never one in the page and one in a window)");
+            check (fxAt (sA) == fxA && TestPluginCounters::instancesMade.load() == made0 && asTest (fxA) != nullptr && asTest (fxA)->marker == 4242
+                   && std::abs (asTest (fxA)->gain->get() - 0.8f) < 1e-6f,
+                   "FX: the same processor throughout - never made again; its settings kept (s6.13)");
+            check (asTest (fxA) != nullptr && asTest (fxA)->blocks.load() - blocks0 >= 40,
+                   "FX: audio processed through every change of presentation (" + juce::String (asTest (fxA) ? asTest (fxA)->blocks.load() - blocks0 : 0) + " blocks; s6.17)");
+            // 7. its window closed by hand: the editor back in the page; DETACH opens it again
+            mx.detachBtn.onClick(); pump (2);
+            if (auto* w = pluginWindowFor (fxA)) w->closeButtonPressed();
+            pump (4);
+            check (pluginWindowFor (fxA) == nullptr && shownFor (mxEd(), fxA) && ! mx.slotDetached (sA) && mx.detachBtn.getButtonText() == "DETACH",
+                   "FX: its window closed with its close button - the editor back in the page, the key DETACH again (s6.7)");
+            mx.detachBtn.onClick(); pump (2);
+            check (pluginWindowFor (fxA) != nullptr && pluginWindowFor (fxA)->isShowing(), "FX: ... and DETACH opens its window again");
+            // 20. a late close: handled after ATTACH has put a new editor in the page - nothing happens to it
+            const auto stale0 = host.staleWindowCloses;
+            if (auto* w = pluginWindowFor (fxA)) w->closeButtonPressed();
+            mx.detachBtn.onClick();   // (ATTACH, before that close is handled)
+            pump (4);
+            check (shownFor (mxEd(), fxA) && host.staleWindowCloses == stale0 + 1, "FX: a window's close handled after ATTACH - dropped as stale; the editor just attached stays (s6.20)");
+
+            // ---- 8. leaving the FX page and coming back; a detached window stays while the page is left
+            ed.setView (V::Pattern); pump (3);
+            const bool goneWhenLeft = mxEd() == nullptr && alive() == editors0;
+            ip.fxOnlyBtn.onClick(); pump (4); mx.fxTabBtn[0].onClick(); pump (3);
+            check (goneWhenLeft && shownFor (mxEd(), fxA), "FX: the page left - its editor goes (the plug-in plays on); back - the editor is there again (s6.8)");
+            mx.detachBtn.onClick(); pump (2);
+            ed.setView (V::Pattern); pump (3);
+            const bool stays = pluginWindowFor (fxA) != nullptr && pluginWindowFor (fxA)->isShowing();
+            ip.fxOnlyBtn.onClick(); pump (4); mx.fxTabBtn[0].onClick(); pump (3);
+            check (stays && mx.slotDetached (sA) && mxEd() == nullptr && mx.detachBtn.getButtonText() == "ATTACH",
+                   "FX: a DETACHed editor's window stays while the page is left; back on the page it is still detached (ATTACH)");
+
+            // ---- 10. a detached plug-in replaced, then removed
+            chooseTestEffect (mx, "PRV FX B"); pump (4);
+            auto* fxA2 = fxAt (sA);
+            check (fxA2 != nullptr && fxA2 != fxA && pluginWindowFor (fxA2) != nullptr && pluginWindowFor (fxA2)->isShowing() && mxEd() == nullptr && mx.slotDetached (sA),
+                   "FX: a detached plug-in replaced - the new one's editor opens in its window (the slot stays detached) (s6.10)");
+            mx.chooseType (prv::FxType::None); pump (4);
+            check (fxAt (sA) == nullptr && pluginWindowFor (fxA2) == nullptr && ! mx.slotDetached (sA) && ! mx.detachBtn.isVisible() && alive() - editors0 == 0,
+                   "FX: ... then removed - its window goes, the slot is no longer detached, no editor left (s6.10)");
+            // 9. an embedded plug-in replaced, then removed; DEFAULTS and UNDO (a new processor each time) - the editor follows at once
+            chooseTestEffect (mx, "PRV FX A"); pump (4);
+            fxA = fxAt (sA);
+            chooseTestEffect (mx, "PRV FX ASYNC"); pump (40);
+            const bool replaced = shownFor (mxEd(), fxAt (sA)) && fxAt (sA)->getName() == "PRV FX ASYNC";
+            r.proc->history.undo(); pump (40);
+            const bool undone = shownFor (mxEd(), fxAt (sA)) && fxAt (sA)->getName() == "PRV FX A";
+            mx.defaultsBtn.onClick(); pump (4);
+            const bool defaults = shownFor (mxEd(), fxAt (sA));
+            check (replaced && undone && defaults, "FX: an embedded plug-in replaced, UNDO, DEFAULTS - each new processor's editor in the page at once (s6.9)");
+            mx.chooseType (prv::FxType::None); pump (4);
+            check (mxEd() == nullptr && alive() == editors0 && ! mx.detachBtn.isVisible(), "FX: an embedded plug-in removed - its editor goes with it (s6.9)");
+            chooseTestEffect (mx, "PRV FX A"); pump (4);
+            fxA = fxAt (sA);
+
+            // ---- too big for the page and not resizable: just loaded - its own window at once; picked later - the page says so
+            mx.fxTabBtn[1].onClick(); pump (2);
+            chooseTestEffect (mx, "PRV FX BIG"); pump (4);
+            auto* fxBig = fxAt (mx.effectSlot());
+            const bool bigWindow = pluginWindowFor (fxBig) != nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.slotDetached (mx.effectSlot());
+            if (auto* w = pluginWindowFor (fxBig)) w->closeButtonPressed();
+            pump (4);
+            check (bigWindow && pluginWindowFor (fxBig) == nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.detachBtn.getButtonText() == "DETACH",
+                   "FX: an editor too big for the page that can't be resized - just loaded, in its own window at once; closed, the page says so (never cropped or scaled)");
+            mx.fxTabBtn[0].onClick(); pump (2); mx.fxTabBtn[1].onClick(); pump (2);
+            check (pluginWindowFor (fxBig) == nullptr && mxEd() == nullptr, "FX: ... picked again by its slot - no window opened unasked");
+            mx.detachBtn.onClick(); pump (2);
+            check (pluginWindowFor (fxBig) != nullptr, "FX: ... DETACH shows it in its own window");
+            mx.detachBtn.onClick(); pump (2);   // (ATTACH: still too big - its window again, the page says so)
+            snap (mx, ed, out, "tb6_fx_too_big_polar.png");
+            if (auto* w = pluginWindowFor (fxBig)) w->closeButtonPressed();
+            pump (3);
+            mx.chooseType (prv::FxType::None); pump (3);
+
+            // ---- 14. automation and modulation: one event per movement, embedded or detached; mappings unchanged
+            mx.fxTabBtn[0].onClick(); pump (2);
+            r.proc->withLock ([&] { song.mixer.instMacro[0][0].route[0] = { sA, 1, 0.5f, 0.25f, "PRV FX A: TONE" }; });
+            const auto macro0 = song.mixer.instMacro[0][0].route[0].target;
+            auto movesRecorded = [&]
+            {
+                (void) host.takeParamEvents();
+                asTest (fxA)->tone->setValueNotifyingHost (0.61f);
+                int n = 0; for (auto& e : host.takeParamEvents()) if (e.plugin == fxA && e.index == 1 && e.kind == 0) ++n;
+                return n;
+            };
+            const int embeddedMoves = movesRecorded();
+            mx.detachBtn.onClick(); pump (2);
+            const int detachedMoves = movesRecorded();
+            mx.detachBtn.onClick(); pump (2);
+            check (embeddedMoves == 1 && detachedMoves == 1 && song.mixer.instMacro[0][0].route[0].target == macro0,
+                   "FX: a control moved - recorded once, embedded (" + juce::String (embeddedMoves) + ") and detached (" + juce::String (detachedMoves) + "); its MACRO route unchanged (s6.14)");
+            // Cmd+Alt+A in the embedded editor: the host's own automation menu (the keys reach the app as from its window)
+            if (auto* e = mxEd())
+            {
+                e->setWantsKeyboardFocus (true); e->grabKeyboardFocus(); pump (2);
+                asTest (fxA)->tone->setValueNotifyingHost (0.4f); pump (6);   // (the last control moved)
+                const bool handled = e->getPeer() != nullptr && e->getPeer()->handleKeyPress (juce::KeyPress ('a', juce::ModifierKeys::commandModifier | juce::ModifierKeys::altModifier, 0));
+                pump (3);
+                auto& cb = ed.getChoice();
+                const bool menu = cb.isVisible();
+                if (menu) cb.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+                check (handled && menu, "FX: Cmd+Alt+A typed in the embedded editor - the host's automation menu for the control last moved (s6.14)");
+            }
+
+            // ---- instruments: 3, 5, 16 - the editor at once, the right one when switching, notes play
+            openSynth (2);
+            const bool chosen = chooseTestInstrument (sp, "PRV SYNTH A");
+            check (chosen && shownFor (spEd(), synthAt (2)) && inside (spEd(), sp.pluginEditorArea()) && sp.detachBtn.isVisible() && sp.knobsBtn.isVisible() && ! sp.learnK[0].isVisible(),
+                   "INSTRUMENT: a plug-in instrument loaded - its own editor in its page at once; DETACH and KNOBS AND AUTO there; its knob rows folded (s6.3) (area "
+                   + sp.pluginEditorArea().getBounds().toString() + ")");
+            snap (mx, ed, out, "tb6_instrument_embedded_polar.png");
+            openSynth (3);
+            chooseTestInstrument (sp, "PRV SYNTH B");
+            auto* synA = synthAt (2); auto* synB = synthAt (3);
+            check (shownFor (spEd(), synB) && std::abs ((double) spEd()->getWidth() / spEd()->getHeight() - 900.0 / 500.0) < 0.02,
+                   "INSTRUMENT: a resizable instrument editor - made to fit, in proportion (" + juce::String (spEd() ? spEd()->getWidth() : 0) + " x " + juce::String (spEd() ? spEd()->getHeight() : 0) + ")");
+            bool instSwitch = true;
+            for (int n = 0; n < 6; ++n)
+            {
+                st.instrument = n % 2 == 0 ? 2 : 3; sp.tick(); pump (2);
+                instSwitch = instSwitch && shownFor (spEd(), n % 2 == 0 ? synA : synB) && alive() - editors0 == 1;
+            }
+            check (instSwitch, "INSTRUMENT: switching between two plug-in instruments six times - each its own editor, one editor alive (s6.5)");
+            st.instrument = 2; sp.tick(); pump (2);
+            auto notes = [&]
+            {
+                const int before = asTest (synA)->notesOn.load();
+                r.proc->withLock ([&] { r.proc->player.jamNoteOn (60, 2, 100); });
+                play (4);
+                r.proc->withLock ([&] { r.proc->player.jamNoteOff (60); });
+                play (2);
+                return asTest (synA)->notesOn.load() - before;
+            };
+            const int notesEmbedded = notes();
+            sp.detachBtn.onClick(); pump (2);
+            const bool instWindow = pluginWindowFor (synA) != nullptr && pluginWindowFor (synA)->isShowing() && spEd() == nullptr && sp.detachBtn.getButtonText() == "ATTACH";
+            const int notesDetached = notes();
+            snap (mx, ed, out, "tb6_instrument_detached_polar.png");
+            sp.detachBtn.onClick(); pump (2);
+            check (instWindow && shownFor (spEd(), synA) && notesEmbedded == 1 && notesDetached == 1,
+                   "INSTRUMENT: DETACH - its own window; ATTACH - back in the page; a note plays the plug-in either way (s6.6, s6.16)");
+            if (auto* tp = asTest (synA)) tp->marker = 777;
+            bool instCycles = true;
+            for (int n = 0; n < 10; ++n)
+            {
+                sp.detachBtn.onClick(); pump (1); play (1);
+                instCycles = instCycles && pluginWindowFor (synA) != nullptr && spEd() == nullptr;
+                sp.detachBtn.onClick(); pump (1); play (1);
+                instCycles = instCycles && pluginWindowFor (synA) == nullptr && shownFor (spEd(), synA);
+            }
+            check (instCycles && synthAt (2) == synA && asTest (synA)->marker == 777, "INSTRUMENT: DETACH / ATTACH ten times - the same processor, its settings kept (s6.6, s6.13)");
+            // the knob rows: shown in place of the editor; LEARN there shows the plug-in in its window
+            sp.knobsBtn.onClick(); pump (2);
+            const bool rows = sp.learnK[0].isVisible() && sp.learnA.isVisible() && spEd() == nullptr && ! sp.pluginEditorArea().isVisible();
+            sp.learnKnob (0); pump (2);
+            const bool learnWindow = pluginWindowFor (synA) != nullptr;
+            asTest (synA)->tone->setValueNotifyingHost (0.9f); pump (3); sp.tick(); pump (2);
+            check (rows && learnWindow && song.instruments[2].knobs[0].param == 1,
+                   "INSTRUMENT: KNOBS AND AUTO - its rows in place of the editor; LEARN shows the plug-in in its window and learns the control moved (" + juce::String (song.instruments[2].knobs[0].param) + ")");
+            sp.detachBtn.onClick(); pump (2);   // (ATTACH: the rows fold, the editor back)
+            check (! sp.knobsOpen() && shownFor (spEd(), synA) && pluginWindowFor (synA) == nullptr, "INSTRUMENT: ATTACH - the editor back in the page, the knob rows folded");
+
+            // ---- 18, 19: an instrument's editor and an effect's in the same session, switching between them
+            openFx (2, 0);
+            chooseTestEffect (mx, "PRV FX A"); pump (4);
+            auto* fxI = fxAt (mx.effectSlot());
+            mx.detachBtn.onClick(); pump (2);   // (the effect's in its window)
+            bool both = true;
+            for (int n = 0; n < 10; ++n)
+            {
+                ed.setView (V::Synth); pump (2);
+                both = both && shownFor (spEd(), synA) && pluginWindowFor (fxI) != nullptr;
+                ip.fxOnlyBtn.onClick(); pump (3);
+                both = both && pluginWindowFor (fxI) != nullptr && spEd() == nullptr;
+            }
+            check (both && alive() - editors0 <= 2, "INSTRUMENT and FX: the instrument's editor in its page and its effect's in a window, switched between ten times (s6.18, s6.19)");
+            mx.detachBtn.onClick(); pump (2);
+
+            // ---- 15. the window resized: the editors keep their proportions inside the area; one too big is never cropped
+            bool sizes = true;
+            for (auto size : { juce::Point<int> { 1280, 800 }, juce::Point<int> { 2560, 1440 }, juce::Point<int> { 1440, 940 } })
+            {
+                ed.setSize (size.x, size.y); pump (6);
+                sizes = sizes && (mxEd() == nullptr || inside (mxEd(), mx.pluginEditorArea()));
+                ed.setView (V::Synth); pump (4);
+                sizes = sizes && (spEd() == nullptr || inside (spEd(), sp.pluginEditorArea()));
+                ip.fxOnlyBtn.onClick(); pump (4);
+            }
+            check (sizes, "the window resized (1280 x 800, 2560 x 1440, 1440 x 940): the editors inside their areas, in proportion (s6.15)");
+
+            // ---- 11. another song while editors are detached
+            openFx (0, 0);
+            mx.detachBtn.onClick(); pump (2);
+            openSynth (2); sp.detachBtn.onClick(); pump (2);
+            auto newSong = r.proc->song;   // (the same plug-ins: the song as saved, loaded again)
+            r.proc->capturePluginStates();
+            newSong = r.proc->song;
+            r.proc->replaceSong (std::move (newSong)); ed.refreshAll(); pump (6);
+            bool noWindows = true;
+            for (int s = 0; s < prv::kTotalSlots; ++s) if (auto* f = fxAt (s)) noWindows = noWindows && pluginWindowFor (f) == nullptr;
+            for (int i = 0; i < 4; ++i) if (auto* f = synthAt (i)) noWindows = noWindows && pluginWindowFor (f) == nullptr;
+            const bool restoredInst = shownFor (spEd(), synthAt (2)) && ! sp.pluginEditorArea().isDetached (2);
+            openFx (0, 0);
+            check (noWindows && restoredInst && shownFor (mxEd(), fxAt (mx.effectSlot())) && ! mx.slotDetached (mx.effectSlot()),
+                   "a song loaded while editors were detached: the old windows gone; its own plug-ins' editors in their pages as they open (s6.11)");
+            ed.removeFromDesktop();
+        }
+        // ---- 12. shutdown with editors embedded and detached: every editor goes before its plug-in, none is left
+        {
+            Rig r (22, 1440, 940);
+            r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (40);
+            addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV SYNTH A", true, 560, 200, false } });
+            auto& ed = *r.ed; auto& st = r.proc->editorState;
+            st.instrument = 0; ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4);
+            chooseTestEffect (ed.mixer, "PRV FX A"); pump (3);
+            ed.mixer.detachBtn.onClick(); pump (2);
+            st.instrument = 2; ed.refreshAll(); ed.setView (PaulaProcessor::EditorState::View::Synth); pump (4);
+            chooseTestInstrument (ed.synthPage, "PRV SYNTH A");
+            const bool running = TestPluginCounters::editorsAlive.load() - editors0 == 2;
+            r.ed.reset(); pump (3);
+            const bool editorGone = TestPluginCounters::editorsAlive.load() == editors0;
+            r.proc.reset(); pump (3);
+            check (running && editorGone && TestPluginCounters::editorsAlive.load() == editors0 && TestPluginCounters::instancesAlive.load() == instances0,
+                   "shut down with one editor detached and one embedded: both gone with the window, then every plug-in - nothing left (s6.12)");
+        }
+        check (TestPluginCounters::editorsAlive.load() == editors0 && TestPluginCounters::instancesAlive.load() == instances0,
+               "at the end: no test editor and no test plug-in left alive (" + juce::String (TestPluginCounters::editorsAlive.load() - editors0) + ", "
+               + juce::String (TestPluginCounters::instancesAlive.load() - instances0) + ")");
+    }
     // ---- Beta 3.1 Test Build 4: Feature Update 5 (PG-022b), POLAR illuminated keys and modular section borders
     static void polarGlow (const juce::File& out)
     {
@@ -2840,6 +3231,17 @@ int main (int argc, char** argv)
         return 0;
     }
     line ("TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
+    if (const char* only = std::getenv ("UI2_ONLY"))
+    {
+        // (development) one section on its own: UI2_ONLY=editorReproduction. Never set by the workflow's run
+        const juce::String s (only);
+        prv_test::runGuardSection (only);
+        if (s == "editorReproduction") Ui2Test::editorReproduction();
+        if (s == "editorPresentation") Ui2Test::editorPresentation (out);
+        if (s == "eqFxPages") Ui2Test::eqFxPages (out);
+        line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
+        return failures == 0 ? 0 : 1;
+    }
     prv_test::runGuardSection ("controls (21)"); Ui2Test::controls (21);
     prv_test::runGuardSection ("controls (22)"); Ui2Test::controls (22);
     prv_test::runGuardSection ("resizing"); Ui2Test::resizing();
@@ -2862,6 +3264,8 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
     prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
     prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);
+    prv_test::runGuardSection ("editorReproduction"); Ui2Test::editorReproduction();
+    prv_test::runGuardSection ("editorPresentation"); Ui2Test::editorPresentation (out);
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

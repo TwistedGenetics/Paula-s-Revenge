@@ -5,6 +5,7 @@
 #include "engine/Numeric.h"
 #include "engine/EventQueue.h"
 #include "ChoppageProcessor.h"
+#include "PluginWindowFront.h"
 
 namespace prv
 {
@@ -533,15 +534,24 @@ std::unique_ptr<Effect> PluginHost::create (int slotIndex, const FxSlot& slot, d
 }
 
 // =========================================================================== editor windows
+// (Test Build 4 owner feedback, NEW-038) one window class for every plug-in window: placed over the app's window, kept in
+// front of it (on the Mac, also over the app in full screen), its close handled after the click and found by itself
 struct PluginHost::Window : public juce::DocumentWindow
 {
-    Window (PluginHost& h, juce::AudioPluginInstance& e, const juce::String& title, juce::AudioProcessorEditor* ed)
-        : juce::DocumentWindow (title, juce::Colours::black, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton), host (h), fx (e)
+    Window (PluginHost& h, juce::AudioPluginInstance& e, const juce::String& title, std::unique_ptr<juce::AudioProcessorEditor> ed,
+            Presenter* by, int pl)
+        : juce::DocumentWindow (title, juce::Colours::black, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton),
+          host (h), fx (e), ownerId (by != nullptr ? by->presenterId : 0), place (pl)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (ed, true);
-        setResizable (ed->isResizable(), false);
-        centreWithSize (getWidth(), getHeight());
+        auto* editor = ed.release();
+        setContentOwned (editor, true);
+        setResizable (editor->isResizable(), false);
+        // over the app's window, on its screen (else the main screen's middle)
+        auto* app = host.appWindow != nullptr ? host.appWindow->getTopLevelComponent() : nullptr;
+        const auto over = app != nullptr && app->isOnDesktop() ? app->getScreenBounds() : juce::Rectangle<int>();
+        if (! over.isEmpty()) setBounds (getBounds().withCentre (over.getCentre()));
+        else centreWithSize (getWidth(), getHeight());
         // (Beta 3.1, PF-018) a plug-in window larger than the screen. One the plug-in lets be resized is brought inside the
         // screen, as near its own shape as the plug-in's limits allow. One of a fixed size is left that size - scaling a
         // hosted view from outside blurs it or moves its click targets off what is drawn - and is placed with its title bar
@@ -551,35 +561,46 @@ struct PluginHost::Window : public juce::DocumentWindow
             const auto area = d->userArea.reduced (8);
             if (getWidth() > area.getWidth() || getHeight() > area.getHeight())
             {
-                if (ed->isResizable())
+                if (editor->isResizable())
                 {
                     const float sc = std::min ((float) area.getWidth() / (float) std::max (1, getWidth()), (float) area.getHeight() / (float) std::max (1, getHeight()));
                     setBounds (juce::Rectangle<int> (juce::roundToInt ((float) getWidth() * sc), juce::roundToInt ((float) getHeight() * sc)).withCentre (area.getCentre()).constrainedWithin (area));
                 }
                 setTopLeftPosition (std::max (area.getX(), getX()), std::max (area.getY(), getY()));
             }
+            else setBounds (getBounds().constrainedWithin (area));
         }
         // (the hosted VST3 view swallows every key, so listen before it gets them)
-        addKeyListener (&keys);
-        ed->addKeyListener (&keys);
+        addKeyListener (&host.keyRouter);
+        editor->addKeyListener (&host.keyRouter);
+        // in front of the app's window before it is first shown (the Mac: a floating window of this app, allowed over its
+        // full-screen window; Windows: owned by the app's window)
+        if (auto* peer = getPeer())
+            if (auto* appPeer = app != nullptr ? app->getPeer() : nullptr)
+                keepPluginWindowInFront (peer->getNativeHandle(), appPeer->getNativeHandle());
         setVisible (true);
+        toFront (true);
     }
     ~Window() override
     {
-        if (auto* c = getContentComponent()) c->removeKeyListener (&keys);
-        removeKeyListener (&keys);
+        if (auto* c = getContentComponent()) c->removeKeyListener (&host.keyRouter);
+        removeKeyListener (&host.keyRouter);
     }
-    struct Keys : juce::KeyListener
+    void closeButtonPressed() override
     {
-        explicit Keys (PluginHost& h) : host (h) {}
-        bool keyPressed (const juce::KeyPress& k, juce::Component*) override { return host.onWindowKey != nullptr && host.onWindowKey (k); }
-        bool keyStateChanged (bool down, juce::Component*) override { if (host.onWindowKeyState) host.onWindowKeyState (down); return false; }
-        PluginHost& host;
-    };
-    void closeButtonPressed() override { juce::MessageManager::callAsync ([h = &host, f = &fx] { h->closeEditor (*f); }); }
+        // handled after the click (the window can't delete itself inside its own callback) - and found again by itself
+        // then: if it has gone meanwhile (ATTACH, the plug-in replaced), nothing happens to whatever editor is there now
+        juce::MessageManager::callAsync ([h = &host, a = host.alive, w = juce::Component::SafePointer<juce::Component> (this)]
+        {
+            if (! a->load()) return;
+            if (w == nullptr) { ++h->staleWindowCloses; return; }
+            h->windowCloseRequested (w.getComponent());
+        });
+    }
     PluginHost& host;
     juce::AudioPluginInstance& fx;
-    Keys keys { host };
+    uint64_t ownerId = 0;   // the presenter that opened it (0: OPEN PLUG-IN WINDOW elsewhere)
+    int place = -1;
 };
 
 bool PluginHost::docks (juce::AudioPluginInstance& fx) { return dynamic_cast<ChoppageProcessor*> (&fx) != nullptr; }
@@ -591,62 +612,142 @@ juce::AudioProcessorEditor* PluginHost::dockedEditor (juce::AudioPluginInstance&
     return slot.get();
 }
 
-void PluginHost::openEditor (juce::AudioPluginInstance& fx, const juce::String& title)
+std::unique_ptr<juce::AudioProcessorEditor> PluginHost::makeEditor (juce::AudioPluginInstance& fx)
+{
+    if (fx.getActiveEditor() != nullptr) return {};   // (one editor at a time: another one of it is still somewhere)
+    std::unique_ptr<juce::AudioProcessorEditor> ed (fx.hasEditor() ? fx.createEditorIfNeeded() : nullptr);
+    if (ed == nullptr) ed = std::make_unique<juce::GenericAudioProcessorEditor> (fx);
+    return ed;
+}
+
+void PluginHost::addPresenter (Presenter& p)
+{
+    if (std::find (presenters.begin(), presenters.end(), &p) != presenters.end()) return;
+    p.presenterId = nextPresenterId++;
+    presenters.push_back (&p);
+}
+
+void PluginHost::removePresenter (Presenter& p)
+{
+    presenters.erase (std::remove (presenters.begin(), presenters.end(), &p), presenters.end());
+}
+
+PluginHost::Presenter* PluginHost::presenterById (uint64_t id) const
+{
+    for (auto* p : presenters) if (id != 0 && p->presenterId == id) return p;
+    return nullptr;
+}
+
+void PluginHost::instancesChanged (bool newSong)
+{
+    if (! juce::MessageManager::existsAndIsCurrentThread())
+    {
+        juce::MessageManager::callAsync ([this, a = alive, newSong] { if (a->load()) instancesChanged (newSong); });
+        return;
+    }
+    const auto list = presenters;   // (a presenter's reply may add or remove one)
+    for (auto* p : list) if (std::find (presenters.begin(), presenters.end(), p) != presenters.end()) p->instancesChanged (newSong);
+}
+
+void PluginHost::prepareEmbed (juce::AudioPluginInstance& fx, Presenter& by)
+{
+    if (auto it = windows.find (&fx); it != windows.end()) destroyWindow (it);   // (ATTACH: no close message - it's coming back)
+    const auto list = presenters;
+    for (auto* p : list) if (p != &by && p->holdsEditorFor (fx)) p->releaseEditorFor (fx);
+}
+
+void PluginHost::openWindow (juce::AudioPluginInstance& fx, const juce::String& title, Presenter* owner, int place)
 {
     if (docks (fx)) { if (onShowDocked) onShowDocked(); return; }   // (CHOPPAGE: in its page)
     if (! showWindows) return;
-    auto it = windows.find (&fx);
-    if (it != windows.end()) { it->second->toFront (true); return; }
-    auto& inst = fx;
-    juce::AudioProcessorEditor* ed = inst.hasEditor() ? inst.createEditorIfNeeded() : nullptr;
-    if (ed == nullptr) ed = new juce::GenericAudioProcessorEditor (inst);
-    windows[&fx] = std::make_unique<Window> (*this, fx, title, ed);
-}
-
-juce::AudioProcessorEditor* PluginHost::embedEditor (juce::AudioPluginInstance& fx)
-{
     if (auto it = windows.find (&fx); it != windows.end())
     {
-        auto w = std::move (it->second);
-        windows.erase (it);
-        if (auto* c = w->getContentComponent()) c->removeKeyListener (&w->keys);
-        w->clearContentComponent();   // (the window's editor goes first: one editor at a time)
+        if (owner != nullptr) { it->second->ownerId = owner->presenterId; it->second->place = place; }
+        it->second->toFront (true);
+        return;
     }
-    return dockedEditor (fx);
+    const auto list = presenters;   // (an editor of it embedded in a page goes first: one editor at a time)
+    for (auto* p : list) if (p->holdsEditorFor (fx)) p->releaseEditorFor (fx);
+    auto ed = makeEditor (fx);
+    if (ed == nullptr) return;
+    windows[&fx] = std::make_unique<Window> (*this, fx, title, std::move (ed), owner, place);
 }
 
-void PluginHost::releaseEmbedded (juce::AudioPluginInstance& fx)
+void PluginHost::openEditor (juce::AudioPluginInstance& fx, const juce::String& title)
 {
-    if (auto d = docked.find (&fx); d != docked.end()) docked.erase (d);
+    if (docks (fx)) { if (onShowDocked) onShowDocked(); return; }   // (CHOPPAGE: in its page)
+    // its editor is in a page: that page DETACHes it (so the page knows where it is)
+    for (auto* p : presenters) if (p->holdsEditorFor (fx)) { p->detachRequested (fx); return; }
+    openWindow (fx, title, nullptr, -1);
+}
+
+void PluginHost::destroyWindow (std::map<juce::AudioPluginInstance*, std::unique_ptr<Window>>::iterator it)
+{
+    auto* fx = it->first;
+    auto w = std::move (it->second);
+    windows.erase (it);
+    if (auto* c = w->getContentComponent())
+    {
+        c->removeKeyListener (&keyRouter);
+        if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (c)) fx->editorBeingDeleted (e);
+    }
+    w->clearContentComponent();   // deletes the editor while the plug-in is still alive
+}
+
+void PluginHost::windowCloseRequested (juce::Component* window)
+{
+    for (auto it = windows.begin(); it != windows.end(); ++it)
+        if (it->second.get() == window)
+        {
+            auto& fx = *it->first;
+            const uint64_t owner = it->second->ownerId;
+            const int place = it->second->place;
+            destroyWindow (it);
+            if (auto* p = presenterById (owner)) p->windowClosed (fx, place);
+            return;
+        }
+    ++staleWindowCloses;
 }
 
 void PluginHost::closeEditor (juce::AudioPluginInstance& fx)
 {
+    // the plug-in is going: every editor of it goes first, the pages letting go of theirs
     if (auto d = docked.find (&fx); d != docked.end())
     {
-        if (onDockGone) onDockGone (fx);   // (the page lets go of it first)
-        if (onEmbedGone) onEmbedGone (fx);
+        if (onDockGone) onDockGone (fx);
         docked.erase (d);
     }
+    const auto list = presenters;
+    for (auto* p : list) if (p->holdsEditorFor (fx)) p->releaseEditorFor (fx);
     auto it = windows.find (&fx);
     if (it == windows.end()) return;
-    auto w = std::move (it->second);
-    windows.erase (it);
-    if (auto* c = w->getContentComponent()) c->removeKeyListener (&w->keys);
-    w->clearContentComponent();   // deletes the editor while the plug-in is still alive
+    const uint64_t owner = it->second->ownerId;
+    const int place = it->second->place;
+    destroyWindow (it);
+    if (auto* p = presenterById (owner)) p->windowLost (place);
+}
+
+void PluginHost::closeWindowsOf (Presenter& p)
+{
+    for (auto it = windows.begin(); it != windows.end();)
+    {
+        if (it->second->ownerId == p.presenterId) { auto next = std::next (it); destroyWindow (it); it = next; }
+        else ++it;
+    }
 }
 
 bool PluginHost::isEditorOpen (juce::AudioPluginInstance& fx) const { return windows.count (&fx) > 0; }
+
+juce::DocumentWindow* PluginHost::windowFor (juce::AudioPluginInstance& fx) const
+{
+    auto it = windows.find (&fx);
+    return it != windows.end() ? it->second.get() : nullptr;
+}
 
 void PluginHost::closeAllEditors()
 {
     for (auto& kv : docked) if (onDockGone) onDockGone (*kv.first);
     docked.clear();
-    for (auto& kv : windows)
-    {
-        if (auto* c = kv.second->getContentComponent()) c->removeKeyListener (&kv.second->keys);
-        kv.second->clearContentComponent();
-    }
-    windows.clear();
+    while (! windows.empty()) destroyWindow (windows.begin());
 }
 } // namespace prv

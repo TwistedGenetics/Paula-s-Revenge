@@ -318,6 +318,8 @@ target_sources(PaulasRevenge PRIVATE
     Source/StemsJob.cpp
     Source/OutputFollower.cpp
     Source/PluginHost.cpp
+    Source/PluginWindowFront.cpp
+    Source/ui/PluginEditorArea.cpp
     Source/MidiOutHost.cpp
     Source/StandaloneApp.cpp
     # CHOPPAGE's own window and the processor Paula hosts (third_party/choppage/desktop)
@@ -340,7 +342,7 @@ string(JSON PRV_CHOPPAGE_VERSION GET "${PRV_INSTRUMENTS_JSON}" choppage version)
 target_compile_definitions(PaulasRevenge PRIVATE PRV_EMBED_CHOPPAGE=1 PRV_CHOPPAGE_VERSION="${PRV_CHOPPAGE_VERSION}")
 
 if(APPLE)
-    target_sources(PaulasRevenge PRIVATE Source/mac/FullScreen.mm Source/mac/DefaultOutput.cpp)
+    target_sources(PaulasRevenge PRIVATE Source/mac/FullScreen.mm Source/mac/DefaultOutput.cpp Source/mac/PluginWindowFront.mm)
 elseif(WIN32)
     target_sources(PaulasRevenge PRIVATE Source/win/DefaultOutput.cpp)
     target_link_libraries(PaulasRevenge PRIVATE ole32)

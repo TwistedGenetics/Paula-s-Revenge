@@ -1,6 +1,7 @@
 // Paula's Revenge - a plug-in instrument's page
 #include "SynthPage.h"
 #include "ChoiceBox.h"
+#include "modern/ModernTheme.h"
 
 namespace prv::ui
 {
@@ -101,6 +102,34 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
 
     windowBtn.onClick = [this] { openWindow(); };
     changeBtn.onClick = [this] { setBrowsing (true); };
+    // (TB4 owner feedback, PG-025) POLAR: the plug-in's own editor in this page - the shared editor area, as on the FX page
+    detachBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Outline);   // (as the FX page's: an outlined action)
+    detachBtn.setTooltip ("THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
+    detachBtn.onClick = [this] { setDetached (! editorArea.isDetached (proc.editorState.instrument)); };
+    knobsBtn.setClickingTogglesState (false);
+    knobsBtn.setTooltip ("ITS KNOBS L Q H W AND THE TRACK'S AUTO A / B - SHOWN HERE IN PLACE OF ITS EDITOR");
+    knobsBtn.onClick = [this] { setKnobsOpen (! knobsShown); };
+    addChildComponent (detachBtn);
+    addChildComponent (knobsBtn);
+    addChildComponent (editorArea);
+    editorArea.currentPlace = [this] { return editorPage() ? proc.editorState.instrument : -1; };
+    editorArea.instanceAt = [this] (int i) -> juce::AudioPluginInstance*
+    {
+        if (i < 0 || i >= kMaxInstruments) return nullptr;
+        const auto& in = proc.song.instruments[(size_t) i];
+        if (! in.isPlugin() || in.isBuiltin() || in.isMidiOut() || in.isCvOut()) return nullptr;
+        auto* sy = proc.synthAt (i);
+        return sy != nullptr && ! PluginHost::docks (sy->instance()) ? &sy->instance() : nullptr;   // (CHOPPAGE: its own dock)
+    };
+    editorArea.titleFor = [this] (int i)
+    {
+        return "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + ": " + juce::String (proc.song.instruments[(size_t) i].pluginName);
+    };
+    editorArea.onStateChanged = [this]
+    {
+        detachBtn.setButtonText (editorArea.isDetached (proc.editorState.instrument) ? "ATTACH" : "DETACH");
+        resized(); repaint();
+    };
     sampleBtn.onClick = [this]
     {
         // back to an ordinary (empty) sample instrument
@@ -156,6 +185,7 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
 
 SynthPage::~SynthPage()
 {
+    editorArea.stop();   // (its editor and the windows it opened go now, while this page is whole)
     if (auto* dv = static_cast<DockView*> (dockView.get())) dv->setEditor (nullptr);
     proc.pluginHost.onDockGone = nullptr;
     for (const auto& kv : heldKeys) { const int n = kv.second; proc.withLock ([&] { proc.player.jamNoteOff (n); }); }
@@ -226,7 +256,8 @@ void SynthPage::choose (int row)
     refresh();
     if (onChanged) onChanged();
     if (onStatus)
-        onStatus (proc.pluginLoadedInstrument (i) ? juce::String (inst().pluginName) + " LOADED - PLAY IT WITH THE KEYS, OR OPEN ITS WINDOW"
+        onStatus (proc.pluginLoadedInstrument (i) ? juce::String (inst().pluginName) + (editorPage() ? " LOADED - PLAY IT WITH THE KEYS; ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)"
+                                                                                                    : " LOADED - PLAY IT WITH THE KEYS, OR OPEN ITS WINDOW")
                                                   : juce::String (inst().pluginName) + ": " + proc.pluginHost.lastError (inst().pluginKey));
 }
 
@@ -296,6 +327,15 @@ void SynthPage::openWindow()
     const int i = proc.editorState.instrument;
     if (inst().isBuiltin()) { if (onOpenBuiltin) onOpenBuiltin(); return; }
     if (auto* s = proc.synthAt (i); s != nullptr && PluginHost::docks (s->instance())) { showPluginPage = false; updateDock(); return; }
+    if (editorPage() && editorArea.instanceAt && editorArea.instanceAt (i) != nullptr)
+    {
+        // (POLAR) its editor shown: in this page, or - if it is detached, or the page shows its KNOBS AND AUTO rows (LEARN),
+        // or isn't on the screen - in its own window
+        if (editorArea.isDetached (i) || knobsShown || ! editorArea.isShowing()) editorArea.setDetached (i, true);
+        else editorArea.refresh();
+        refresh();
+        return;
+    }
     if (auto* s = proc.synthAt (i))
         proc.pluginHost.openEditor (s->instance(), "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + ": " + juce::String (inst().pluginName));
     else if (onStatus) onStatus ("THE PLUG-IN ISN'T LOADED: " + proc.pluginHost.lastError (inst().pluginKey));
@@ -318,6 +358,22 @@ void SynthPage::refresh()
     for (auto* c : std::initializer_list<juce::Component*> { &windowBtn, &changeBtn, &sampleBtn, &outBox, &bendBox, &trackBox, &learnA, &learnB, &onBtn, &chordsBtn })
         c->setVisible (plug);
     for (int k = 0; k < kInstrumentKnobs; ++k) { learnK[k].setVisible (plug); clearK[k].setVisible (plug); }
+    // (TB4 owner feedback, PG-025) POLAR: DETACH / ATTACH in place of OPEN PLUG-IN WINDOW; KNOBS AND AUTO folds its rows
+    const bool ep = editorPage();
+    const bool rows = plug && (! ep || knobsShown);
+    if (ep)
+    {
+        windowBtn.setVisible (false);
+        for (int k = 0; k < kInstrumentKnobs; ++k) { learnK[k].setVisible (rows); clearK[k].setVisible (rows); }
+        for (auto* c : std::initializer_list<juce::Component*> { &trackBox, &learnA, &learnB }) c->setVisible (rows);
+    }
+    const bool loadedHere = ep && proc.pluginLoadedInstrument (proc.editorState.instrument);
+    detachBtn.setVisible (loadedHere);
+    detachBtn.setButtonText (editorArea.isDetached (proc.editorState.instrument) ? "ATTACH" : "DETACH");
+    knobsBtn.setVisible (ep);
+    knobsBtn.setToggleState (knobsShown, juce::dontSendNotification);
+    knobsBtn.setButtonText (knobsShown ? "KNOBS AND AUTO: HIDE" : "KNOBS AND AUTO");
+    editorArea.setVisible (ep && ! knobsShown);
     closeBtn.setVisible (true);
     if (plug)
     {
@@ -336,7 +392,40 @@ void SynthPage::refresh()
         learnB.setToggleState (learner.armed && learner.what == 11, juce::dontSendNotification);
     }
     resized();
+    editorArea.refresh();   // (the instrument shown, or its plug-in, may have changed: its editor follows at once)
     repaint();
+}
+
+bool SynthPage::editorPage() const
+{
+    if (! embedEditor || browsing) return false;
+    const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
+    return in.isPlugin() && ! in.isBuiltin() && ! in.isMidiOut() && ! in.isCvOut() && in.pluginKey != kChoppageKey;
+}
+
+void SynthPage::setEmbeddedEditor (bool on)
+{
+    if (on == embedEditor) return;
+    embedEditor = on;
+    if (! on) knobsShown = false;
+    refresh();
+}
+
+void SynthPage::setDetached (bool detach)
+{
+    const int i = proc.editorState.instrument;
+    if (! editorPage() || ! proc.pluginLoadedInstrument (i)) return;
+    if (! detach && knobsShown) knobsShown = false;   // (ATTACH: the editor in the page, so the rows fold away)
+    editorArea.setDetached (i, detach);
+    refresh();
+}
+
+void SynthPage::setKnobsOpen (bool open)
+{
+    if (open == knobsShown) return;
+    knobsShown = open;
+    if (! open) learner.cancel();
+    refresh();
 }
 
 void SynthPage::tick()
@@ -462,7 +551,16 @@ bool SynthPage::keyStateChanged (bool)
 void SynthPage::paint (juce::Graphics& g)
 {
     const float px = Theme::px;
-    g.fillAll (Theme::palFor (*this).panel);
+    if (embedEditor && modern::appliesTo (*this) && modern::live().polar())
+    {
+        // (TB4 owner feedback, PG-025) POLAR: the page a module of its own and the plug-in's editor in a recessed panel,
+        // as on the FX page
+        const auto& T = modern::live();
+        modern::paint::window (g, getLocalBounds().toFloat(), T);
+        modern::paint::plate (g, getLocalBounds().toFloat().reduced (T.s (2)), T);
+        if (editorArea.isVisible() && ! editorArea.getBounds().isEmpty()) modern::paint::well (g, editorArea.getBounds().toFloat(), T, true);
+    }
+    else g.fillAll (Theme::palFor (*this).panel);
     const int i = proc.editorState.instrument;
     const juce::String title = "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2)
                              + (browsing ? juce::String (": PICK A VST3 / AU INSTRUMENT") : inst().isBuiltin() ? juce::String (": BUILT-IN SYNTH - OUTPUT AND KNOBS") : juce::String (": PLUG-IN INSTRUMENT"));
@@ -507,6 +605,17 @@ void SynthPage::paint (juce::Graphics& g)
     auto r = infoArea;
     for (auto& l : lines) { auto row = r.removeFromTop (px * 11); PixelFont::drawLeft (g, fit (l, row.getWidth()), row, px, Theme::palFor (*this).ink); }
 
+    if (! editorNote.isEmpty() && editorArea.editor() == nullptr && loaded)
+    {
+        // (POLAR, PG-025) where its editor is when it isn't in this page
+        const int pl = proc.editorState.instrument;
+        const bool big = editorArea.tooBig();
+        const juce::String t = editorArea.isDetached (pl) ? (big ? juce::String ("IN ITS OWN WINDOW: ITS EDITOR IS BIGGER THAN THIS PAGE")
+                                                                 : juce::String ("IN ITS OWN WINDOW - ATTACH BRINGS IT BACK HERE"))
+                             : big ? juce::String ("ITS EDITOR IS BIGGER THAN THIS PAGE - DETACH SHOWS IT IN ITS OWN WINDOW") : juce::String();
+        if (t.isNotEmpty()) PixelFont::drawLeft (g, fit (t, editorNote.getWidth()), editorNote.withHeight (px * 11), px, Theme::palFor (*this).ink);
+    }
+    if (trackArea.isEmpty()) return;   // (POLAR: the KNOBS AND AUTO rows folded away for its editor)
     for (int k = 0; k < kInstrumentKnobs; ++k)
     {
         const auto& t = in.knobs[k];
@@ -550,10 +659,22 @@ void SynthPage::resized()
     }
     infoArea = r.removeFromTop (rowH * 2).toFloat();
     r.removeFromTop (gap);
+    const bool ep = editorPage();
     {
         auto row = r.removeFromTop (rowH);
-        windowBtn.setBounds (row.removeFromLeft (charsW (19))); row.removeFromLeft (gap);
-        changeBtn.setBounds (row.removeFromLeft (charsW (17)));
+        if (ep)
+        {
+            // (POLAR, PG-025) CHANGE PLUG-IN, KNOBS AND AUTO; DETACH / ATTACH on the right, as on the FX page
+            detachBtn.setBounds (row.removeFromRight (charsW (8))); row.removeFromRight (gap);
+            changeBtn.setBounds (row.removeFromLeft (charsW (17))); row.removeFromLeft (gap);
+            knobsBtn.setBounds (row.removeFromLeft (std::min (row.getWidth(), charsW (20))));
+            windowBtn.setBounds ({});
+        }
+        else
+        {
+            windowBtn.setBounds (row.removeFromLeft (charsW (19))); row.removeFromLeft (gap);
+            changeBtn.setBounds (row.removeFromLeft (charsW (17)));
+        }
     }
     {
         // the bottom row: back to a sample, and the chord table (for CHORD)
@@ -584,6 +705,17 @@ void SynthPage::resized()
         bendBox.setBounds (row.removeFromLeft (std::min (row.getWidth(), bendBox.preferredWidth (px))));
     }
     r.removeFromTop (gap * 3);
+    if (ep && ! knobsShown)
+    {
+        // (POLAR, PG-025) the plug-in's own editor here, in the room the KNOBS AND AUTO rows had
+        editorArea.setBounds (r);
+        editorNote = r.toFloat().withHeight ((float) rowH * 2);
+        for (auto& a : knobArea) a = {};
+        trackArea = {};
+        return;
+    }
+    editorArea.setBounds ({});
+    editorNote = {};
     for (int k = 0; k < kInstrumentKnobs; ++k)
     {
         auto row = r.removeFromTop (rowH); r.removeFromTop (gap);

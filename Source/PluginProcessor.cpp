@@ -203,13 +203,27 @@ void PaulaProcessor::setVintage (const prv::VintageSettings& v)
     withLock ([&] { vintage.prepare (currentRate > 0 ? currentRate : 48000.0, scratchSize); vintage.set (v); });
 }
 
+namespace
+{
+// (Test Build 4 owner feedback, NEW-037) plug-ins were made, replaced or removed: the pages showing plug-in editors look
+// again - once the old plug-ins have gone (declared before them, so it is the last thing to happen)
+struct InstancesChangedNotice
+{
+    prv::PluginHost& host;
+    bool newSong = false, any = false;
+    ~InstancesChangedNotice() { if (any) host.instancesChanged (newSong); }
+};
+}
+
 void PaulaProcessor::updateMixerEffects()
 {
+    InstancesChangedNotice notice { pluginHost };
     std::vector<std::unique_ptr<prv::Effect>> old;
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
     auto changes = player.mixer().plan (song.mixer);   // (loads plug-ins: outside the lock)
     auto synthChanges = player.synths().plan (song, currentRate);
     if (changes.empty() && synthChanges.empty()) return;
+    notice.any = true;
     withLock ([&] { player.mixer().apply (changes, old); player.synths().apply (synthChanges, oldSynths); });
     // `old` is freed here, outside the audio lock
 }
@@ -259,6 +273,7 @@ juce::StringArray PaulaProcessor::refreshStretches()
 
 void PaulaProcessor::replaceSong (prv::Song&& newSong)
 {
+    InstancesChangedNotice notice { pluginHost, true, true };   // (after the old song's plug-ins have gone)
     std::vector<std::unique_ptr<prv::Effect>> oldEffects;   // declared first: freed after the lock is released
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
     if (! newSong.chordsSaved) { newSong.chords = globalChords; newSong.chordsSaved = true; }
@@ -296,6 +311,7 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
 
 void PaulaProcessor::exchangeSong (prv::Song& other)
 {
+    InstancesChangedNotice notice { pluginHost, true, true };
     std::vector<std::unique_ptr<prv::Effect>> oldEffects;   // (freed after the lock is released)
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
     auto changes = player.mixer().plan (other.mixer, true);

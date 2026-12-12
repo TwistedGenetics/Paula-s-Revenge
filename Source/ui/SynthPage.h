@@ -9,6 +9,9 @@
 #include "Learn.h"
 #include "UtilityStrip.h"
 #include "PluginSearch.h"
+#include "PluginEditorArea.h"
+
+struct Ui2Test;
 
 namespace prv::ui
 {
@@ -30,7 +33,19 @@ public:
     void opened (bool browse);      // browse = show the list of instrument plug-ins
     void refresh();
     void tick();
-    void openWindow();              // the plug-in's own window
+    void openWindow();              // the plug-in's own window (POLAR: its editor shown - in this page, or its window if detached)
+    // (TB4 owner feedback, PG-025) POLAR: a hosted plug-in instrument's own editor in this page, with DETACH / ATTACH as on
+    // the FX page - the same shared editor area (PluginEditorArea), the place being the instrument. Its KNOBS AND AUTO rows
+    // (knobs L Q H W, the track's AUTO A / B) fold to a key to make room, shown in place of the editor when opened. Other
+    // skins, built-in synths and CHOPPAGE: as before
+    void setEmbeddedEditor (bool on);
+    bool embedsEditor() const { return embedEditor; }
+    bool editorPage() const;        // this page shows an editor area (POLAR, a hosted plug-in instrument, not picking one)
+    bool editorEmbedded() const { return editorArea.editor() != nullptr; }
+    PluginEditorArea& pluginEditorArea() { return editorArea; }
+    void setDetached (bool detach); // DETACH / ATTACH
+    void setKnobsOpen (bool open);
+    bool knobsOpen() const { return knobsShown; }
     // (v1.01 II) CHOPPAGE: its own panel docked here, filling the page (no window); PLUG-IN PAGE... shows this page
     void updateDock();
     bool dockShown() const;
@@ -56,8 +71,13 @@ public:
     void toggleOn();                // its ON button (learns on/off while LEARN is armed)
 
 private:
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
     PaulaProcessor& proc;
     std::unique_ptr<juce::Component> dockView;
+    PluginEditorArea editorArea { proc.pluginHost };   // (TB4 owner feedback, PG-025) after proc: it uses its host
+    PixButton detachBtn { "DETACH" }, knobsBtn { "KNOBS AND AUTO", true };
+    bool embedEditor = false, knobsShown = false;
+    juce::Rectangle<float> editorNote;   // where its editor would be: what is there instead (in its window, too big)
     InstrumentFxRow fxRow { proc };   // the instrument's own effects (after proc: it uses it)
     UtilityStrip utility { proc };   // WIDTH, MONO BELOW, VOL (= the instrument's VOL)
     juce::Rectangle<float> utilLabel;

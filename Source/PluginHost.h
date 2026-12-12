@@ -174,11 +174,49 @@ public:
     // once and kept here; onDockGone tells the page to let go of it just before it's deleted (the plug-in is going)
     static bool docks (juce::AudioPluginInstance&);
     juce::AudioProcessorEditor* dockedEditor (juce::AudioPluginInstance&);
-    // (Test Build 4, PG-022) a plug-in's own editor in the FX page: its window (if open) closes first, so there is only ever
-    // one editor; the plug-in itself is never made again. releaseEmbedded: that editor goes (the page has let it go).
-    juce::AudioProcessorEditor* embedEditor (juce::AudioPluginInstance&);
-    void releaseEmbedded (juce::AudioPluginInstance&);
-    std::function<void (juce::AudioPluginInstance&)> onEmbedGone;   // (the FX page lets go of it before it is deleted)
+
+    // ---- (Test Build 4 owner feedback: NEW-037, NEW-038, PG-025) the shared native editor presentation, for effects and
+    // instruments alike. A page's editor area (ui/PluginEditorArea) is a Presenter: it embeds a plug-in's editor and opens
+    // its DETACHed window. The host keeps the rules: one editor per plug-in at a time (an embedded one, or one in a window);
+    // editors go before their plug-in does; a window is found by itself, never by the plug-in's address, so a late close
+    // can't take away an editor made since; presenters hear when plug-ins were made, replaced or removed. None of it touches
+    // a processor: presenting an editor never makes a plug-in again, resets it or changes its settings.
+    struct Presenter
+    {
+        virtual ~Presenter() = default;
+        virtual void releaseEditorFor (juce::AudioPluginInstance&) = 0;            // let go of (delete) an editor of it, now
+        virtual bool holdsEditorFor (juce::AudioPluginInstance&) const = 0;        // an editor of it is embedded here
+        virtual void windowClosed (juce::AudioPluginInstance&, int place) = 0;     // its window (opened for `place`) was closed by hand
+        virtual void windowLost (int place) = 0;                                   // ... closed because its plug-in went
+        virtual void detachRequested (juce::AudioPluginInstance&) = 0;             // its window asked for elsewhere (OPEN PLUG-IN WINDOW)
+        virtual void instancesChanged (bool newSong) = 0;                          // plug-ins made, replaced or removed
+        uint64_t presenterId = 0;                                                  // (the host's: a window names its presenter by this)
+    };
+    void addPresenter (Presenter&);
+    void removePresenter (Presenter&);
+    // plug-ins were made, replaced or removed (a load, a background load finishing, DEFAULTS, UNDO, a new song): every
+    // presenter looks again. On the message thread; from another thread it is posted there
+    void instancesChanged (bool newSong = false);
+    // its editor, made for a presenter (its own editor, or the generic one when it has none); null if an editor of it
+    // already exists somewhere (a presenter calls prepareEmbed first)
+    static std::unique_ptr<juce::AudioProcessorEditor> makeEditor (juce::AudioPluginInstance&);
+    // before a presenter embeds an editor of fx: fx's window (if any) closes and every other presenter lets go of its editor
+    void prepareEmbed (juce::AudioPluginInstance&, Presenter& by);
+    // DETACH: fx's editor in its own window, opened by `owner` for `place` (any embedded editor of it goes first), placed
+    // over the app's window and kept in front of it
+    void openWindow (juce::AudioPluginInstance&, const juce::String& title, Presenter* owner, int place);
+    void closeWindowsOf (Presenter&);    // (a presenter going: the windows it opened)
+    juce::DocumentWindow* windowFor (juce::AudioPluginInstance&) const;   // (tests)
+    juce::Component::SafePointer<juce::Component> appWindow;            // the app's window: plug-in windows open over it
+    uint32_t staleWindowCloses = 0;      // (diagnostics, tests) a window's close handled after the window had already gone
+    struct KeyRouter : juce::KeyListener   // keys typed in a plug-in's editor (in a window or a page) go on to the app
+    {
+        explicit KeyRouter (PluginHost& h) : host (h) {}
+        bool keyPressed (const juce::KeyPress& k, juce::Component*) override { return host.onWindowKey != nullptr && host.onWindowKey (k); }
+        bool keyStateChanged (bool down, juce::Component*) override { if (host.onWindowKeyState) host.onWindowKeyState (down); return false; }
+        PluginHost& host;
+    };
+    KeyRouter keyRouter { *this };
     std::function<void (juce::AudioPluginInstance&)> onDockGone;
     std::function<void()> onShowDocked;   // its window asked for (EDIT, OPEN PLUG-IN WINDOW): show the page instead
 
@@ -213,6 +251,11 @@ public:
 private:
     struct Window;
     std::map<juce::AudioPluginInstance*, std::unique_ptr<Window>> windows;
+    std::vector<Presenter*> presenters;
+    uint64_t nextPresenterId = 1;
+    Presenter* presenterById (uint64_t id) const;
+    void windowCloseRequested (juce::Component* window);   // its close key (handled after the click, found by itself)
+    void destroyWindow (std::map<juce::AudioPluginInstance*, std::unique_ptr<Window>>::iterator);
     std::unique_ptr<Effect> wrap (std::unique_ptr<juce::AudioPluginInstance>, const FxSlot&, double sampleRate);
     friend class ScanThread;
 };

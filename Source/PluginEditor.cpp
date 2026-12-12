@@ -530,6 +530,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             setView (View::Synth);          // CHOPPAGE (an instrument with its panel in the page): its panel, here
             synthPage.openWindow();
         }
+        else if (in.isPlugin() && synthPage.embedsEditor()) { setView (View::Synth); synthPage.openWindow(); }   // (POLAR, PG-025: its editor in its page)
         else if (in.isPlugin()) synthPage.openWindow();
         else setView (View::SampleEdit);
     };
@@ -600,6 +601,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         return keyPressed (k);
     };
     proc.pluginHost.onWindowKeyState = [this] (bool down) { keyStateFromElsewhere (down); };
+    proc.pluginHost.appWindow = this;   // (TB4 owner feedback, NEW-038: plug-in windows open over this window and stay in front of it)
 }
 
 void PaulaEditor::keyStateFromElsewhere (bool down)
@@ -629,6 +631,7 @@ bool PaulaEditor::keyStateChanged (bool down)
 PaulaEditor::~PaulaEditor()
 {
     proc.pluginHost.onShowDocked = nullptr;
+    proc.pluginHost.appWindow = nullptr;
     prv::ui::menuHook() = nullptr;
     if (prv::ui::DragReadout::instance == &dragReadout) prv::ui::DragReadout::instance = nullptr;
     sequence.removeMouseListener (&titleClicks);
@@ -1483,6 +1486,7 @@ void PaulaEditor::resized()
     // the mixer and HELP use the whole width
     // (PG-021, POLAR) an instrument's own EQ / FX page goes in the page area beside the panels, as PARAMS does (below)
     mixer.setIntegratedInstrumentPages (polarR2);
+    synthPage.setEmbeddedEditor (polarR2);   // (TB4 owner feedback, PG-025: POLAR - a plug-in instrument's editor in its page)
     const bool mixerInset = st.view == View::Mixer && mixer.insetInWindow();
     if (st.view == View::Mixer && ! mixerInset) mixer.setBounds (main);
     help.setBounds (main);
