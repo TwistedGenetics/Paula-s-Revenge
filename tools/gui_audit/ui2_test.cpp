@@ -2735,6 +2735,15 @@ struct Ui2Test
             check (mxEd() != nullptr && mxEd()->getWidth() == 480 && mxEd()->getHeight() == 220,
                    "FX: an editor that fits is shown at its own size (480 x 220), centred - not stretched (area " + mx.pluginEditorArea().getBounds().toString() + ")");
             snap (mx, ed, out, "tb6_fx_embedded_polar.png");
+            if (std::getenv ("UI2_PLANT_EDITOR_UAF") != nullptr)
+            {
+                // (the sanitizer run's planted control: an editor read after DETACH has deleted it - ASan must report it.
+                // Never set by the workflow's real run)
+                auto* stale = mxEd();
+                mx.detachBtn.onClick(); pump (2);
+                volatile int w = stale->getWidth();
+                juce::ignoreUnused (w);
+            }
             mx.fxTabBtn[1].onClick(); pump (3);
             chooseTestEffect (mx, "PRV FX B"); pump (4);
             const int sB = mx.effectSlot();
@@ -3027,21 +3036,25 @@ struct Ui2Test
         line ("TB7. REAL AU / VST3 PLUG-INS: NATIVE EDITORS EMBEDDED AND DETACHED (TB4 owner feedback, NEW-037 / NEW-038 / PG-025)");
         using V = PaulaProcessor::EditorState::View;
         std::vector<juce::PluginDescription> found;
+        // (UI2_VST3_ROOT: another build's VST3 test plug-ins - the sanitizer build can't link them, so it hosts the normal
+        // build's. Never set by the workflow)
+        juce::String vst3Root (std::getenv ("UI2_VST3_ROOT") != nullptr ? std::getenv ("UI2_VST3_ROOT") : "");
        #ifdef PRV_TEST_VST3_ROOT
+        if (vst3Root.isEmpty()) vst3Root = PRV_TEST_VST3_ROOT;
+       #endif
+        if (vst3Root.isNotEmpty())
         {
             juce::VST3PluginFormat vst3;
             for (auto* name : { "PRV Test FX", "PRV Test SYNTH" })
             {
-                auto files = juce::File (PRV_TEST_VST3_ROOT).findChildFiles (juce::File::findDirectories, true, juce::String (name) + ".vst3");
+                auto files = juce::File (vst3Root).findChildFiles (juce::File::findDirectories, true, juce::String (name) + ".vst3");
                 juce::OwnedArray<juce::PluginDescription> d;
                 if (! files.isEmpty()) vst3.findAllTypesForFile (d, files.getFirst().getFullPathName());
                 if (d.isEmpty()) line ("  NOT RUN  the VST3 test plug-in " + juce::String (name) + " was not found under the build folder");
                 for (auto* x : d) found.push_back (*x);
             }
         }
-       #else
-        line ("  NOT RUN  built without the VST3 test plug-ins (PRV_TEST_VST3=OFF)");
-       #endif
+        else line ("  NOT RUN  built without the VST3 test plug-ins (PRV_TEST_VST3=OFF)");
        #if JUCE_MAC
         {
             juce::AudioUnitPluginFormat au;

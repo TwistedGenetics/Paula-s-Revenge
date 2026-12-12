@@ -198,6 +198,16 @@ removed (ui2_test grows by TB5 / TB6 / TB7; every earlier check still runs); no 
 6. **Not seen natively yet**: whether the Mac TB7 checks pass on the runner (window server access; `screencapture`
    permission), Retina sharpness, a real AU's view arriving late (AUv3), VST3 / AU resizing and DPI on Windows.
 
+## 8a. Proposed build scope (for approval; nothing is built until then)
+
+One consolidated owner-feedback build of `b3.1/checkpoint-7` at the reviewed commit (this checkpoint plus any further approved
+Test Build 4 feedback), on a new `integration/**` branch made for it (no build while another runs; `gh run list` first), with
+its own label (proposed `beta.3.1-test.5`, or as the owner names it). Test Build 4 (run 48912515205) and Test Builds 1-3 kept as
+fallbacks. Its native GUI step runs TB5 / TB6 / TB7 on the Mac (Apple AUs and the VST3 test plug-ins; captures in the
+native-gui artifact) - the first native evidence for these changes; a missing ui2_test summary is a finding, not a pass. Windows:
+as before (NEW-031, its file test, ASIO): no Windows package unless its gates pass. No merge to main; no experimental DSP; no
+format change.
+
 ## 9. Owner checklist for the next consolidated owner-feedback build (draft; only what changed)
 
 What's new: the FX page's plug-in editor appears at once and DETACH is reliable (NEW-037, NEW-038); plug-in instruments get
