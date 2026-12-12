@@ -2896,6 +2896,10 @@ struct Ui2Test
                    "INSTRUMENT: a plug-in instrument loaded - its own editor in its page at once; DETACH and KNOBS AND AUTO there; its knob rows folded (s6.3) (area "
                    + sp.pluginEditorArea().getBounds().toString() + ")");
             snap (mx, ed, out, "tb6_instrument_embedded_polar.png");
+            // (the before image: the page as Test Build 4 draws it - the same code with the embedded editor switched off)
+            sp.setEmbeddedEditor (false); pump (2);
+            snap (mx, ed, out, "tb6_instrument_page_before_polar.png");
+            sp.setEmbeddedEditor (true); pump (3);
             openSynth (3);
             chooseTestInstrument (sp, "PRV SYNTH B");
             auto* synA = synthAt (2); auto* synB = synthAt (3);
