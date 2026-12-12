@@ -62,8 +62,8 @@ processing are untouched: only editors are presented.
    through `reloadMixerSlot` → the notice.
 3. **Windows (NEW-038).** One window class for every plug-in window (DETACH, and OPEN PLUG-IN WINDOW elsewhere): placed over
    the app's window and on its screen; kept in front of it before it is first shown (`Source/PluginWindowFront`: the Mac - a
-   floating window of the app, hidden when the app is, allowed over its full-screen window and shown on the space in use;
-   Windows - owned by the app's window; Linux - brought to the front); `toFront`. Its close is handled after the click and
+   child window of the app's window: always in front of it, on its space, full screen included, minimised with it, movable
+   on its own, other apps not covered; Windows - owned by the app's window; Linux - brought to the front); `toFront`. Its close is handled after the click and
    found by the window itself (a `SafePointer`; a stale close is counted, `staleWindowCloses`, and dropped). Closing it puts
    the editor back in the page. A detached plug-in that is replaced gets its window again; one removed: the slot is attached
    again; a new song: every place attached. OPEN PLUG-IN WINDOW for a plug-in embedded in a page DETACHes it there (the page
@@ -187,9 +187,10 @@ removed (ui2_test grows by TB5 / TB6 / TB7; every earlier check still runs); no 
    1440 x 940 the FX area is 823 x 256 and the instrument area about 820 x 260, so many plug-ins will open in their window.
    Whether the FX page should give the editor more room (e.g. folding the LEARN row and the instrument spectrum while a plug-in
    editor is shown) is a layout change to the approved FX page: not made; for the owner.
-3. **Plug-in windows in front (the Mac)**: a floating window of the app (above its windows, hidden with the app, over its
-   full-screen window). Every plug-in window now behaves so (the shared window), including OPEN PLUG-IN WINDOW under other
-   skins. Alternative: a child window of the app's window (moves with it).
+3. **Plug-in windows in front (the Mac)**: a child window of the app's window (always in front of it, on its space and over it
+   in full screen; it moves with the app's window when that is moved). Every plug-in window now behaves so (the shared window),
+   including OPEN PLUG-IN WINDOW under other skins. Alternative: a floating window of the app (above all its windows, hidden
+   when the app is not in front; does not move with it).
 4. **EDIT on a plug-in instrument (POLAR)** opens its page (with the editor), not its window.
 5. **Actions minutes**: the two VST3 test plug-ins are built with ui2_test on each native GUI step (no workflow change). If
    that is unwanted, `-DPRV_TEST_VST3=OFF` on the configure line (a workflow change, for approval) leaves them out and TB7
