@@ -3076,9 +3076,11 @@ struct Ui2Test
             if (w == nullptr) { why = "no window"; return false; }
             const auto ws = prv_native::pluginWindow (*w, ed);
             why = ws.known ? "visible " + juce::String ((int) ws.visible) + ", on the active space " + juce::String ((int) ws.onActiveSpace) + ", unobscured " + juce::String ((int) ws.unobscured)
-                             + ", in front of the app " + juce::String ((int) ws.inFrontOfApp) + " (level " + juce::String (ws.level) + " / app " + juce::String (ws.appLevel) + ")"
+                             + " (the app's window " + juce::String ((int) ws.appUnobscured) + "), in front of the app " + juce::String ((int) ws.inFrontOfApp)
+                             + " (level " + juce::String (ws.level) + " / app " + juce::String (ws.appLevel) + ")"
                            : "showing " + juce::String ((int) ws.visible);
-            return ws.known ? ws.visible && ws.onActiveSpace && ws.unobscured && ws.inFrontOfApp : ws.visible;
+            if (ws.known && ! ws.appUnobscured) why << " - the screen isn't shown (occlusion not judged)";
+            return ws.known ? ws.visible && ws.onActiveSpace && ws.inFrontOfApp && (ws.unobscured || ! ws.appUnobscured) : ws.visible;
         };
         int fxSlotKey = 0, instrument = 2;
         for (auto& d : found)

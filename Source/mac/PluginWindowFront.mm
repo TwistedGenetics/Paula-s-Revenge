@@ -10,16 +10,15 @@ void keepPluginWindowInFront (void* pluginWindow, void* appWindow)
     NSView* av = (NSView*) appWindow;
     NSWindow* pw = pv != nil ? [pv window] : nil;
     NSWindow* aw = av != nil ? [av window] : nil;
-    if (pw == nil || pw == aw) return;
-    // a floating window of this app: above its own windows (the main window included) while the app is in front, hidden
-    // with the app when another one comes forward (no plug-in window over other apps)
-    [pw setLevel: NSFloatingWindowLevel];
-    [pw setHidesOnDeactivate: YES];
-    // allowed over the app's window in full screen, and shown on the space in use (not left on another desktop). (Full
-    // screen primary and auxiliary can't be set together: a plug-in window is never a full-screen window of its own)
+    if (pw == nil || aw == nil || pw == aw) return;
+    // allowed over the app's window in full screen (and never a full-screen window itself: primary and auxiliary can't be
+    // set together)
     NSWindowCollectionBehavior b = [pw collectionBehavior];
-    b &= ~(NSWindowCollectionBehavior) (NSWindowCollectionBehaviorFullScreenPrimary | NSWindowCollectionBehaviorCanJoinAllSpaces);
-    b |= NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorMoveToActiveSpace;
+    b &= ~(NSWindowCollectionBehavior) NSWindowCollectionBehaviorFullScreenPrimary;
+    b |= NSWindowCollectionBehaviorFullScreenAuxiliary;
     [pw setCollectionBehavior: b];
+    // a child window of the app's: always in front of it, on its space (full screen included), minimised and hidden with
+    // it; it can be moved on its own, and other apps' windows are not covered
+    if ([pw parentWindow] != aw) [aw addChildWindow: pw ordered: NSWindowAbove];
 }
 }

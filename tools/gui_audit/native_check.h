@@ -21,6 +21,8 @@ struct WindowState
     bool visible = false;          // shown, not minimised
     bool onActiveSpace = false;    // (the Mac) on the desktop space in use
     bool unobscured = false;       // (the Mac) at least partly visible on the screen
+    bool appUnobscured = false;    // (the Mac) the app's window too (both false: the screen itself isn't being shown - a locked
+                                   //  or headless session - so occlusion can't be judged)
     bool inFrontOfApp = false;     // above the app's window
     int level = 0, appLevel = 0;   // (the Mac) window levels
 };

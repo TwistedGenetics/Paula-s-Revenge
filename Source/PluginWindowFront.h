@@ -4,8 +4,8 @@
 namespace prv
 {
 // pluginWindow / appWindow: the two windows' native handles (ComponentPeer::getNativeHandle). Called before the plug-in's
-// window is first shown. The Mac: a floating window of this app - above its windows while the app is in front, hidden with
-// it when another app comes forward, allowed over the app's window in full screen and shown on the space in use. Windows:
-// owned by the app's window (above it, minimised with it). Elsewhere: nothing (the window is brought to the front).
+// window is first shown. The Mac: a child window of the app's window - always in front of it, on its space (full screen
+// included), minimised with it, movable on its own. Windows: owned by the app's window (above it, minimised with it).
+// Elsewhere: nothing (the window is brought to the front).
 void keepPluginWindowInFront (void* pluginWindow, void* appWindow);
 }

@@ -46,6 +46,7 @@ WindowState pluginWindow (juce::Component& window, juce::Component& appWindow)
     s.visible = [w isVisible] && ! [w isMiniaturized];
     s.onActiveSpace = [w isOnActiveSpace];
     s.unobscured = ([w occlusionState] & NSWindowOcclusionStateVisible) != 0;
+    s.appUnobscured = a != nil && ([a occlusionState] & NSWindowOcclusionStateVisible) != 0;
     s.level = (int) [w level];
     s.appLevel = a != nil ? (int) [a level] : 0;
     // in front of the app's window: a higher level, or the same level and nearer the front

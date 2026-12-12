@@ -573,8 +573,8 @@ struct PluginHost::Window : public juce::DocumentWindow
         // (the hosted VST3 view swallows every key, so listen before it gets them)
         addKeyListener (&host.keyRouter);
         editor->addKeyListener (&host.keyRouter);
-        // in front of the app's window before it is first shown (the Mac: a floating window of this app, allowed over its
-        // full-screen window; Windows: owned by the app's window)
+        // in front of the app's window before it is first shown (the Mac: a child window of the app's, over its full-screen
+        // window too; Windows: owned by the app's window)
         if (auto* peer = getPeer())
             if (auto* appPeer = app != nullptr ? app->getPeer() : nullptr)
                 keepPluginWindowInFront (peer->getNativeHandle(), appPeer->getNativeHandle());
