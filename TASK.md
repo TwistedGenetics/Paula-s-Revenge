@@ -241,3 +241,16 @@ Respect GitHub Actions budget restrictions, Music Production Protection and exis
 Both FX defects and the new instrument editor functionality remain subject to native validation and final owner acceptance.
 
 Proceed immediately.
+---
+
+## Update — Checkpoint 13 independent review (12 Dec 2026, 14:44): docs/tasks/BETA_3_1_CP13_INDEPENDENT_REVIEW.md
+
+Provisional acceptance of NEW-037, NEW-038, PG-025 and the shared editor host (native validation and owner confirmation
+pending); decisions 1-5 retained (KNOBS AND AUTO, EDIT opens the instrument page, shared host, real VST3 / AU tests kept,
+plug-in windows in front - validate multi-monitor, full screen, app switching, focus). Still to do under this task: a larger
+usable editor workspace in the existing POLAR pages (collapsible nonessential controls, a reversible expanded editor view; every
+control still reachable; normal layout and approved design kept; no stretching or cropping; no wider redesign); NEW-039 (AUv3
+instruments: reuse the FX background-load path; cancellation, replacement, stale callbacks, failures, shutdown; defer if it
+needs a significant architecture migration); tests extended, none weakened, no native claim from Linux; prepare one
+consolidated Test Build 5 candidate (Test Build 4 kept as fallback; packaging approval, budgets and Music Production Protection
+as before; no separate builds). Run continuously.
