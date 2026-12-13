@@ -6056,7 +6056,7 @@ static double hfEnergy (const std::vector<float>& x, double sr)
 
 static void testFxSmoothing()
 {
-    std::printf ("\n== WP7 / D3: SMOOTH FX MOVES on the filters\n");
+    std::printf ("\n== WP7 / D3: SMOOTH FX MOVES on the filters and the delays\n");
     // a pure tone (no noise) through each filter, off against on: (a) the cutoff stepping to a new value each 256-sample block -
     // FILTER had no smoothing at all, so this is its zipper; (b) a smooth 3 Hz sweep given once a block (as an LFO through
     // ModEngine): no more high-frequency energy than before on any of them; (c) rhythmic modulation - the cutoff switching
@@ -6117,6 +6117,75 @@ static void testFxSmoothing()
         if (type == FxType::AutoFilter) CHECK (cOn > cOff);                          // (follows rhythmic moves further)
         std::printf ("%s: steps each block - high-frequency energy on %.3f x off; smooth sweep in blocks of 256 against every sample - on %.3f, off %.3f;"
                      " rhythmic 1/16, high / low - on %.2f, off %.2f\n", fxName (type).c_str(), stepRatio, sweepZip, sweepRatio, cOn, cOff);
+    }
+    // the delays (FEEDBACK / MIX ramp; TIME keeps its own glide - TAPE's and DUB's pitch movement - and DUB's HOLD throw is untouched):
+    // (a) MIX stepping each 256-sample block: block steps' high-frequency energy, on against off, and the smooth MIX sweep in blocks
+    // of 256 against the same sweep given every sample (on); (b) only TIME (or HOLD) moving: on and off bit-identical
+    const FxType delays[] = { FxType::Delay, FxType::DubDelay, FxType::BbdDelay, FxType::MultiTap, FxType::TapeEcho };
+    auto runDelay = [] (FxType type, bool on, int pattern, int blk, std::vector<float>& out)
+    {
+        auto fx = makeEffect (type); fx->prepare (48000); fx->setEnhanced (on);
+        FxSlot sl; initFxSlot (sl, type);
+        float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+        p[0] = 0.25f; p[traceFbIdx (type)] = 0.5f;
+        std::vector<float> L ((size_t) blk), R ((size_t) blk);
+        bool finite = true;
+        for (int d = 0; d < 400 * 256; d += blk)
+        {
+            const int b = d / 256;
+            if (pattern == 0) p[traceMixIdx (type)] = (b % 2) ? 0.8f : 0.2f;
+            if (pattern == 1) p[traceMixIdx (type)] = 0.5f + 0.3f * (float) std::sin (2.0 * 3.141592653589793 * 3.0 * d / 48000.0);
+            if (pattern == 2) p[0] = 0.2f + 0.1f * (float) std::sin (2.0 * 3.141592653589793 * 0.7 * d / 48000.0);   // (TIME only)
+            if (pattern == 3) p[6] = (b / 40) % 2 ? 1.0f : 0.0f;                                                       // (DUB: HOLD only)
+            for (int i = 0; i < blk; ++i) L[(size_t) i] = R[(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 110.0 * (d + i) / 48000.0);
+            fx->process (L.data(), R.data(), blk, p, 140.0);
+            for (float v : L) { out.push_back (v); finite &= std::isfinite (v); }
+        }
+        return finite;
+    };
+    for (auto type : delays)
+    {
+        std::vector<float> stepOff, stepOn, sweepOn, sweepIdeal, timeOff, timeOn;
+        bool finite = runDelay (type, false, 0, 256, stepOff) && runDelay (type, true, 0, 256, stepOn)
+                   && runDelay (type, true, 1, 256, sweepOn) && runDelay (type, true, 1, 1, sweepIdeal)
+                   && runDelay (type, false, 2, 256, timeOff) && runDelay (type, true, 2, 256, timeOn);
+        const double stepRatio = hfEnergy (stepOn, 48000.0) / std::max (1e-30, hfEnergy (stepOff, 48000.0));
+        const double zip = hfEnergy (sweepOn, 48000.0) / std::max (1e-30, hfEnergy (sweepIdeal, 48000.0));
+        bool hold = true;
+        if (type == FxType::DubDelay)
+        {
+            std::vector<float> hOff, hOn;
+            finite &= runDelay (type, false, 3, 256, hOff) && runDelay (type, true, 3, 256, hOn);
+            hold = hOff == hOn;
+        }
+        CHECK (finite && zip < 1.02 && timeOff == timeOn && hold);
+        if (type == FxType::Delay) CHECK (stepRatio < 0.5);   // (DELAY's MIX stepped each block before)
+        std::printf ("%s: MIX stepping each block - high-frequency energy on %.3f x off; smooth MIX sweep in blocks of 256 against every sample %.3f;"
+                     " TIME moving only - on and off identical %s%s\n", fxName (type).c_str(), stepRatio, zip, timeOff == timeOn ? "yes" : "NO",
+                     type == FxType::DubDelay ? (hold ? "; HOLD throws identical yes" : "; HOLD throws identical NO") : "");
+    }
+    // the delays' hardest moves: FEEDBACK 0 <-> full and MIX 0 <-> 1 every 32 samples, loud noise, 44.1 / 192 kHz
+    {
+        bool ok = true; float peak = 0;
+        for (double sr : { 44100.0, 192000.0 })
+            for (auto type : delays)
+            {
+                auto fx = makeEffect (type); fx->prepare (sr); fx->setEnhanced (true);
+                FxSlot sl; initFxSlot (sl, type);
+                float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+                p[0] = 0.15f;
+                std::vector<float> L (32), R (32);
+                uint32_t rng = 11u;
+                for (int b = 0; b < 6000; ++b)
+                {
+                    p[traceFbIdx (type)] = (b & 1) ? 1.0f : 0.0f; p[traceMixIdx (type)] = (b & 2) ? 1.0f : 0.0f;
+                    for (int i = 0; i < 32; ++i) { rng = rng * 1664525u + 1013904223u; L[(size_t) i] = R[(size_t) i] = ((float) (rng >> 8) / 16777216.0f - 0.5f) * 2.0f; }
+                    fx->process (L.data(), R.data(), 32, p, 140.0);
+                    for (float x : L) { ok &= std::isfinite (x); peak = std::max (peak, std::abs (x)); }
+                }
+            }
+        CHECK (ok && peak < 50.0f);
+        std::printf ("the delays' hardest moves (FEEDBACK and MIX end to end every 32 samples, 44.1 / 192 kHz): finite %s, peak %.2f\n", ok ? "yes" : "NO", (double) peak);
     }
     // stability: the hardest moves (cutoff 0 <-> 1 and RESO 0 <-> 1 every block, 32 samples, 44.1 and 192 kHz), loud input
     {

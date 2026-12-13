@@ -45,7 +45,16 @@ enum class FxType : uint8_t { None = 0, Filter, Drive, Compressor, Delay, Reverb
 inline bool isBuiltinFx (FxType t) { return t != FxType::None && t != FxType::Plugin && t < FxType::Count; }
 // (Test Build 6, WP7 / D3) the built-in effects whose moving controls SMOOTH FX MOVES changes (Effect::setEnhanced): only a song
 // moving one of these can sound different with it. The list grows as WP7 upgrades effects
-inline bool fxSmoothsMoves (FxType t) { return t == FxType::Filter || t == FxType::AutoFilter || t == FxType::Morph; }
+inline bool fxSmoothsMoves (FxType t)
+{
+    switch (t)
+    {
+        case FxType::Filter: case FxType::AutoFilter: case FxType::Morph:   // (WP7 filters, Checkpoint 5)
+        case FxType::Delay: case FxType::DubDelay: case FxType::BbdDelay: case FxType::MultiTap: case FxType::TapeEcho:   // (WP7 delays)
+            return true;
+        default: return false;
+    }
+}
 
 // the EFFECT menu's groups
 enum class FxCategory : uint8_t { Reverb = 0, Delay, Modulation, DriveCrush, FilterDynamics, Count };

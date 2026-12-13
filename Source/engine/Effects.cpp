@@ -175,18 +175,32 @@ namespace
         void reset() override
         {
             for (auto& b : buf) std::fill (b.begin(), b.end(), 0.0f);
-            pos = 0; lp[0] = lp[1] = 0; smoothed = -1;
+            pos = 0; lp[0] = lp[1] = 0; smoothed = -1; primed = false;
         }
+        void setEnhanced (bool e) override { enhanced = e; }
         void process (float* L, float* R, int n, const float* p, double bpm) override
         {
             if (size <= 4) return;
             const double target = std::clamp (delaySeconds (p, bpm) * sr, 1.0, (double) size - 3.0);
             if (smoothed < 0) smoothed = target;
-            const float fb = 0.95f * p[2];
-            const double a = 1.0 - std::exp (-kTwoPi * 500.0 * std::pow (40.0, (double) p[3]) / sr);
+            float fb = 0.95f * p[2];
+            double a = 1.0 - std::exp (-kTwoPi * 500.0 * std::pow (40.0, (double) p[3]) / sr);
             const bool ping = p[4] > 0.5f;
+            // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: FEEDBACK, TONE (along its exponent) and MIX moved since the last block glide
+            // there across this one; TIME keeps its own glide (its pitch movement, as before). Standing still, or off: as before
+            const bool glide = enhanced && primed && (p[2] != last[0] || p[3] != last[1] || p[5] != last[2]);
+            const float from[3] = { last[0], last[1], last[2] };
+            last[0] = p[2]; last[1] = p[3]; last[2] = p[5]; primed = true;
+            float mixNow = p[5];
             for (int i = 0; i < n; ++i)
             {
+                if (glide)
+                {
+                    const float f = (float) (i + 1) / (float) n;
+                    fb = 0.95f * (from[0] + (p[2] - from[0]) * f);
+                    a = 1.0 - std::exp (-kTwoPi * 500.0 * std::pow (40.0, (double) (from[1] + (p[3] - from[1]) * f)) / sr);
+                    mixNow = from[2] + (p[5] - from[2]) * f;
+                }
                 smoothed += (target - smoothed) * 0.0005;   // glide when the time changes
                 double rp = pos - smoothed;
                 if (rp < 0) rp += size;
@@ -207,11 +221,13 @@ namespace
                     buf[1][(size_t) pos] = inR + d[1] * fb;
                 }
                 pos = (pos + 1) % size;
-                L[i] = mixDryWet (inL, d[0], p[5]);
-                R[i] = mixDryWet (inR, d[1], p[5]);
+                L[i] = mixDryWet (inL, d[0], mixNow);
+                R[i] = mixDryWet (inR, d[1], mixNow);
             }
         }
     private:
+        bool enhanced = false, primed = false;   // (WP7 / D3)
+        float last[3] {};                        // FEEDBACK, TONE, MIX as the last block had them
         double sr = 48000, smoothed = -1;
         int size = 0, pos = 0;
         std::vector<float> buf[2];

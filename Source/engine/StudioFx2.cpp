@@ -237,8 +237,10 @@ public:
         sHold.setTime (0.03, sr);
         sCut.setTime (0.08, sr);
         lfo.setRate (0.35, sr);
+        moves.prepare ({ &sm[0], &sm[1], &sm[2], &sm[4], &sCut }, sr);   // (WP7 / D3: FEEDBACK, RESO, DRIVE, MIX, FILTER - not TIME, HOLD, WOBBLE)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (auto& d : line) d.clear();
@@ -246,6 +248,7 @@ public:
         for (auto& o : os) o.reset();
         last[0] = last[1] = 0;
         sm.unprime(); sTime.primed = sHold.primed = sCut.primed = false;
+        moves.reset();
     }
     void process (float* L, float* R, int n, const float* p, double bpm) override
     {
@@ -253,10 +256,12 @@ public:
         sm[0].set (1.1f * p[2]); sm[1].set (p[4]); sm[2].set (p[5]); sm[3].set (p[8]); sm[4].set (p[9]);
         sCut.set ((float) (200.0 * std::pow (25.0, (double) p[3])));
         sHold.set (p[6] > 0.5f ? 1.0f : 0.0f);
+        moves.begin();
         const bool ping = p[7] > 0.5f;
         const double wobSpan = 0.003 * sr / (kTwoPi * 0.35);
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float t = sTime.next(), fb0 = sm[0].next(), reso = sm[1].next(), drive = sm[2].next(), wob = sm[3].next(), mix = sm[4].next();
             const float hold = sHold.next(), cut = sCut.next();
             const double m = wob * wob * wobSpan * lfo.sine();
@@ -297,6 +302,7 @@ private:
     float last[2] {};
     Smooths<5> sm;
     Smooth sTime, sHold, sCut;
+    FastMoves<5> moves;   // (WP7 / D3)
 };
 
 // ================================================================ BBD DELAY
@@ -309,8 +315,10 @@ public:
         for (auto& d : line) d.setMax ((int) (sr * 1.1));
         sm.setTime (0.05, sr);
         sTime.setTime (0.3, sr);
+        moves.prepare ({ &sm[0], &sm[3], &sm[4], &sm[5] }, sr);   // (WP7 / D3: FEEDBACK, DRIVE, WIDTH, MIX - not TIME, MOD DEPTH, AGE)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (auto& d : line) d.clear();
@@ -318,12 +326,14 @@ public:
         for (auto& f : post) f.reset();
         lfo.phase = 0;
         sm.unprime(); sTime.primed = false;
+        moves.reset();
     }
     void process (float* L, float* R, int n, const float* p, double bpm) override
     {
         const double secs = std::clamp (delaySeconds (p[0], p[1] > 0.5f, bpm), 0.02, 1.0);
         sTime.set ((float) (secs * sr));
         sm[0].set (1.05f * p[2]); sm[1].set (p[4]); sm[2].set (p[5]); sm[3].set (p[6]); sm[4].set (p[7]); sm[5].set (p[8]);
+        moves.begin();
         const double rate = lfoHz (p[3]);
         lfo.setRate (rate, sr);
         // a bucket brigade gets darker the longer it's clocked to be
@@ -333,6 +343,7 @@ public:
         const double depthMax = 0.02 * sr / (kTwoPi * rate);
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float t = sTime.next(), fb = sm[0].next(), depth = sm[1].next(), age = sm[2].next(), drive = sm[3].next();
             const float width = sm[4].next(), mix = sm[5].next();
             const double s1 = lfo.sine();
@@ -361,6 +372,7 @@ private:
     Noise noise;
     Smooths<6> sm;
     Smooth sTime;
+    FastMoves<4> moves;   // (WP7 / D3)
 };
 
 // ================================================================ GRAIN DELAY (REVERSE / GRAINS)
@@ -465,12 +477,15 @@ public:
         sm.setTime (0.05, sr);
         sStep.setTime (0.25, sr);
         for (auto& g : tapOn) g.setTime (0.02, sr);
+        moves.prepare ({ &sm[0], &sm[1], &sm[2], &sm[3] }, sr);   // (WP7 / D3: DECAY, FEEDBACK, SPREAD, MIX - not the STEP time or the taps' switching)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         buf.clear(); tone[0].reset(); tone[1].reset();
         sm.unprime(); sStep.primed = false;
+        moves.reset();
         for (auto& g : tapOn) g.primed = false;
     }
     void process (float* L, float* R, int n, const float* p, double bpm) override
@@ -486,10 +501,12 @@ public:
         sStep.set ((float) (delaySeconds (p[0], p[1] > 0.5f, bpm) * sr));
         sm[0].set (p[4]); sm[1].set (0.9f * p[5]); sm[2].set (p[6]); sm[3].set (p[8]);
         for (int j = 0; j < 8; ++j) tapOn[j].set (j < taps ? 1.0f : 0.0f);
+        moves.begin();
         for (auto& t : tone) t.setLowpass (tapeToneHz (p[7]), sr);
         const double maxD = sr * 8.0;
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float step = sStep.next(), decay = sm[0].next(), fb = sm[1].next(), spread = sm[2].next(), mix = sm[3].next();
             float wl = 0, wr = 0, lastTap = 0, lvl = 1.0f;
             for (int j = 0; j < 8; ++j)
@@ -518,6 +535,7 @@ private:
     OnePole tone[2];
     Smooths<4> sm;
     Smooth sStep, tapOn[8];
+    FastMoves<4> moves;   // (WP7 / D3)
 };
 
 // ================================================================ FLANGER

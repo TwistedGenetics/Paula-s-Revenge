@@ -281,13 +281,16 @@ public:
         hp.setLowpass (70.0, sr);
         wowSpan = 0.004 * sr / (kTwoPi * 0.7);
         flutSpan = 0.003 * sr / (kTwoPi * 6.8);
+        moves.prepare ({ &sFb, &sSat, &sSpread, &sMix }, sr);   // (WP7 / D3: FEEDBACK, SATURATE, SPREAD, MIX - never TIME, WOW, FLUTTER, WEAR: the tape's own movement)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         tape.clear(); hp.reset(); tone1.reset(); tone2.reset(); os.reset();
         fbSample = 0; drop = 1;
         for (auto* sm : { &sTime, &sFb, &sWow, &sFlut, &sSat, &sWear, &sSpread, &sMix }) sm->primed = false;
+        moves.reset();
         for (auto& g : headGain) g.primed = false;
     }
     void process (float* L, float* R, int n, const float* p, double bpm) override
@@ -300,6 +303,7 @@ public:
         sSpread.set (p[9]); sMix.set (p[10]);
         int active = 0;
         for (int h = 0; h < 3; ++h) { const bool on = (mask >> h) & 1; headGain[h].set (on ? 1.0f : 0.0f); active += on; }
+        moves.begin();
         // where the playing heads sit across the stereo field
         float pan[3] = { 0, 0, 0 };
         {
@@ -312,6 +316,7 @@ public:
         const float norm = 1.0f / std::sqrt ((float) std::max (1, active));
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float time = sTime.next(), fb = sFb.next(), wowA = sWow.next(), flutA = sFlut.next(), sat = sSat.next();
             const float wear = sWear.next(), spread = sSpread.next(), mix = sMix.next();
             // the tape's speed wanders: slow wow (up to 0.4% in pitch), fast flutter (up to 0.3%)
@@ -355,6 +360,7 @@ private:
     double wowSpan = 0, flutSpan = 0;   // samples the heads' reading moves by at full WOW / FLUTTER
     Smooth headGain[3];
     Smooth sTime, sFb, sWow, sFlut, sSat, sWear, sSpread, sMix;
+    FastMoves<4> moves;   // (WP7 / D3)
 };
 
 // ================================================================ ENSEMBLE

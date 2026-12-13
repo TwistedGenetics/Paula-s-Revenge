@@ -207,7 +207,7 @@ void ModPage::setFxSmooth (bool on)
 {
     mixer.editMixer (on ? "SMOOTH FX MOVES ON" : "SMOOTH FX MOVES OFF", false, [on] (MixerSettings& m) { m.fxSmooth = on; });
     refresh();
-    if (onStatus) onStatus (on ? "SMOOTH FX MOVES: MODULATED AND AUTOMATED FILTER CONTROLS GLIDE INSTEAD OF STEPPING"
+    if (onStatus) onStatus (on ? "SMOOTH FX MOVES: MODULATED AND AUTOMATED FILTER AND DELAY CONTROLS GLIDE INSTEAD OF STEPPING"
                                : "SMOOTH FX MOVES OFF: THE EFFECTS' CONTROLS MOVE AS IN EARLIER VERSIONS");
 }
 

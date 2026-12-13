@@ -24,6 +24,44 @@ struct Smooth
     inline float next() { value = target + (value - target) * coef; return value; }
 };
 
+// (Test Build 6, WP7 / D3) SMOOTH FX MOVES for an effect whose controls already glide through Smooth one-poles (50 ms on the studio
+// effects): the smoothers it names - each in its own domain, as its set() gives it - ramp across the block to the block's new
+// target behind a 1 ms smoother when the switch is on and the target moved, so modulation, rhythmic steps and throws are followed
+// instead of blurred. An echo's TIME (its pitch glide), a tape's WOW / FLUTTER / WEAR and DUB's HOLD are never named: character.
+// Off, or a target that stands still: the smoother runs exactly as before (its own coefficient, its own target)
+template <int N> struct FastMoves
+{
+    Smooth* s[N] {};
+    float slow[N] {}, from[N] {}, to[N] {};
+    float fast = 0.98f;
+    bool enhanced = false, primed = false, glide = false;
+    // after the smoothers' setTime (their own coefficients are what "off" keeps)
+    void prepare (std::initializer_list<Smooth*> list, double sr)
+    {
+        int i = 0;
+        for (auto* x : list) if (i < N) { s[i] = x; slow[i] = x->coef; ++i; }
+        fast = (float) std::exp (-1.0 / std::max (1.0, 0.001 * sr));
+        primed = false;
+    }
+    void reset() { primed = false; }
+    // after the block's set() calls: did a named target move since the last block (with the switch on)?
+    void begin()
+    {
+        bool moved = false;
+        for (int i = 0; i < N; ++i) { const float t = s[i]->target; moved |= t != to[i]; from[i] = to[i]; to[i] = t; }
+        glide = enhanced && primed && moved;
+        for (int i = 0; i < N; ++i) s[i]->coef = glide ? fast : slow[i];
+        primed = true;
+    }
+    // at the top of each sample, before next(): the ramps' targets
+    inline void step (int k, int n)
+    {
+        if (! glide) return;
+        const float f = (float) (k + 1) / (float) n;
+        for (int i = 0; i < N; ++i) s[i]->target = from[i] + (to[i] - from[i]) * f;
+    }
+};
+
 // ---- a delay line: write one sample, read anywhere behind it (fractional, Hermite)
 class Delay
 {
