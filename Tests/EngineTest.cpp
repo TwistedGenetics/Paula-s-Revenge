@@ -1,5 +1,6 @@
 #include <tuple>
 #include <limits>
+#include <map>
 // Engine tests: render, pitch check, MOD round-trip, loader fuzzing.
 // Build: c++ -std=c++20 -O1 -g -fsanitize=address,undefined -I Source Tests/EngineTest.cpp Source/engine/*.cpp
 #include <filesystem>
@@ -5928,6 +5929,95 @@ static void testModExtension()
     }
 }
 
+// ---- (Test Build 6, WP7 / D3) the filters as they were: FILTER, AUTO-FILTER and MORPH rendered with their controls moving block by
+// block (as modulation and automation move them) and standing still, at several block sizes. Tests/data/fx_legacy_hashes.txt holds
+// a 64-bit hash of each render's every output bit, written by the effects before WP7 (PRV_WRITE_FXTRACE=<file>): with enhanced
+// smoothing off, the upgraded effects must give exactly these; standing still, exactly these with it on as well
+static void setEffectEnhancedForTest (Effect&, bool) {}   // (before WP7: effects have no enhanced smoothing)
+struct FxTraceCase { const char* name; FxType type; bool moving; int block; };
+static const FxTraceCase kFxTraceCases[] = {
+    { "filter-moving-64", FxType::Filter, true, 64 },     { "filter-moving-512", FxType::Filter, true, 512 },
+    { "filter-still-256", FxType::Filter, false, 256 },   { "autofilter-moving-64", FxType::AutoFilter, true, 64 },
+    { "autofilter-moving-480", FxType::AutoFilter, true, 480 }, { "autofilter-still-256", FxType::AutoFilter, false, 256 },
+    { "morph-moving-64", FxType::Morph, true, 64 },       { "morph-moving-333", FxType::Morph, true, 333 },
+    { "morph-still-256", FxType::Morph, false, 256 },
+};
+
+// renders a case (enhanced: the effect's D3 smoothing on - ignored by effects before WP7); returns the hash of every output bit and
+// fills `out` (left channel) when given
+static uint64_t renderFxCase (const FxTraceCase& c, bool enhanced, std::vector<float>* out = nullptr, double sr = 48000.0)
+{
+    auto fx = makeEffect (c.type);
+    fx->prepare (sr);
+    setEffectEnhancedForTest (*fx, enhanced);
+    FxSlot slot; initFxSlot (slot, c.type);
+    float p[kFxParams];
+    std::copy (slot.p, slot.p + kFxParams, p);
+    const int total = (int) (sr * 0.25);
+    std::vector<float> L ((size_t) c.block), R ((size_t) c.block);
+    uint64_t h = 1469598103934665603ull;
+    uint32_t rng = 12345u;
+    int done = 0, blk = 0;
+    while (done < total)
+    {
+        const int n = std::min (c.block, total - done);
+        if (c.moving)
+        {
+            // the moving controls, a new value each block (a 3 Hz sweep and a stepped pattern), as ModEngine / lanes move them
+            const double t = (double) done / sr;
+            const float sweep = (float) (0.5 + 0.45 * std::sin (2.0 * 3.141592653589793 * 3.0 * t));
+            const float step = (blk / 3) % 4 == 0 ? 0.9f : (blk / 3) % 4 == 2 ? 0.2f : 0.55f;
+            if (c.type == FxType::Filter) { p[1] = sweep; p[2] = step * 0.9f; p[3] = 0.6f + 0.4f * sweep; }
+            if (c.type == FxType::AutoFilter) { p[1] = sweep; p[2] = step; p[8] = 0.3f * step; p[9] = 0.7f + 0.3f * sweep; }
+            if (c.type == FxType::Morph) { p[1] = sweep; p[2] = step; p[9] = 0.3f * sweep; }
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            rng = rng * 1664525u + 1013904223u;
+            const float noise = ((float) (rng >> 8) / 16777216.0f - 0.5f) * 0.3f;
+            const float tone = 0.4f * (float) std::sin (2.0 * 3.141592653589793 * 110.0 * (done + i) / sr);
+            L[(size_t) i] = tone + noise; R[(size_t) i] = tone - noise;
+        }
+        fx->process (L.data(), R.data(), n, p, 140.0);
+        for (int i = 0; i < n; ++i)
+        {
+            uint32_t a, b; std::memcpy (&a, &L[(size_t) i], 4); std::memcpy (&b, &R[(size_t) i], 4);
+            h = (h ^ a) * 1099511628211ull; h = (h ^ b) * 1099511628211ull;
+            if (out) out->push_back (L[(size_t) i]);
+        }
+        done += n; ++blk;
+    }
+    return h;
+}
+
+static void testFxLegacyTrace()
+{
+    std::printf ("\n== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)\n");
+    if (const char* w = std::getenv ("PRV_WRITE_FXTRACE"))
+    {
+        std::ofstream f (w);
+        for (const auto& c : kFxTraceCases) f << c.name << " " << renderFxCase (c, false) << "\n";
+        std::printf ("wrote %s\n", w);
+        return;
+    }
+    std::ifstream f (engineTestData ("fx_legacy_hashes.txt"));
+    CHECK (f.good());
+    std::map<std::string, uint64_t> want;
+    std::string name; uint64_t hv;
+    while (f >> name >> hv) want[name] = hv;
+    int same = 0, stillOn = 0, stills = 0;
+    for (const auto& c : kFxTraceCases)
+    {
+        const bool ok = want.count (c.name) && want[c.name] == renderFxCase (c, false);
+        same += ok;
+        if (! ok) std::printf ("FAIL %s: not as before\n", c.name);
+        if (! c.moving) { ++stills; stillOn += want[c.name] == renderFxCase (c, true); }
+    }
+    CHECK (same == (int) std::size (kFxTraceCases) && stillOn == stills);
+    std::printf ("%d / %d renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: %d / %d\n",
+                 same, (int) std::size (kFxTraceCases), stillOn, stills);
+}
+
 // ---- (Test Build 6, WP8) device modulation as views of the song's modulators (engine/DeviceMods.h), BYPASS, the graph's shared
 // LFO wave and ENV preview, the GATE's step for its editor
 static double lfoHzForTest (float v) { return 0.02 * std::pow (1000.0, (double) v); }   // (Modulation.cpp freeHz: 0.02 .. 20 Hz)
@@ -10215,7 +10305,7 @@ int main()
         std::printf ("wrote %d values to %s\n", (int) tr.size(), path);
         return 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testModExtension(); testTremoloGate(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
@@ -10274,6 +10364,7 @@ int main()
     testModExtension();
     testModCapacity32();
     testDeviceMods();
+    testFxLegacyTrace();
     testTremoloGate();
     testEnvelopes();
     testClockSync();
