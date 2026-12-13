@@ -123,3 +123,11 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   from the parameter count (more controls on more rows); never applied to hosted plug-in editors.
 - Parameter smoothing is specific to each DSP algorithm (no universal constant) and serves enhanced modulation; intentional
   vintage degradation and tape pitch movement are character, not defects (TB6 D3).
+- A saved choice parameter keeps its number of choices: new options go into new parameters or settings, never by re-mapping
+  saved values (TREMOLO MODE, LFO SHAPE; TB6 CP3 wrap).
+- Extending existing engine or DSP code: prove unchanged legacy output against output written by the code before the change
+  (a golden trace or render), not only with tests written afterwards (TB6 D1, CP3).
+- Continuous development: commit and document each finished work package and continue; escalate only genuine compatibility,
+  architecture, DSP, reliability, licensing or budget decisions; a blocked package never stops independent work.
+- Run timing-sensitive suites (ctest, ui2_test) with nothing else compiling; a failure seen under load is recorded with its
+  numbers, then rerun idle (NEW-026, TB6 CP3).
