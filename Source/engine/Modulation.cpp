@@ -167,6 +167,61 @@ float modStepValue (const Modulator& m, int i)
     return i < kModSteps ? m.steps[i] : i < kModStepsMax ? m.x.steps2[i - kModSteps] : 0.0f;
 }
 
+float modLfoWave (const Modulator& md, double ph, float sh01)
+{
+    const auto& x = md.x;
+    if (x.drawn && x.numPts >= 2) return (float) (2.0 * modShapeAt (x, ph) - 1.0);   // (Test Build 6: its DRAWN wave)
+    switch (choice (md.p[0], kNumShapes))
+    {
+        case 0:  return (float) std::sin (kTwoPiM * ph);
+        case 1:  return (float) (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph);
+        case 2:  return (float) (2 * ph - 1);
+        case 3:  return (float) (1 - 2 * ph);
+        case 4:  return ph < 0.5 ? 1.0f : -1.0f;
+        default: return sh01 * 2.0f - 1.0f;
+    }
+}
+
+float modLfoFinish (const ModExt& x, float v, float depth)
+{
+    if (x.unipolar) v = 0.5f * (v + 1.0f);
+    if (x.delay > 0.0f || x.fade > 0.0f) v *= depth;   // (only then, as before: an untouched LFO's numbers never pass through it)
+    if (x.offset != 0.0f) v = std::clamp (v + x.offset, x.unipolar ? 0.0f : -1.0f, 1.0f);
+    return v;
+}
+
+std::vector<float> modPreview (const Modulator& md, double seconds, int points, double gateSeconds, double bpm)
+{
+    std::vector<float> out;
+    if (points < 2 || seconds <= 0.0) return out;
+    out.reserve ((size_t) points);
+    auto ms = std::make_unique<ModSettings>();
+    ms->mod[0] = md;
+    for (auto& r : ms->mod[0].route) r = ModRoute {};   // (it moves nothing here)
+    ms->mod[0].x.bypass = false;
+    auto me = std::make_unique<ModEngine>();
+    // one engine block a point: the rate is chosen so `points` blocks of one sample span `seconds`
+    const double rate = (double) (points - 1) / seconds;
+    me->prepare (rate);
+    const int from = modNotesFrom (md);
+    const int track = from >= 0 ? from : 0;
+    const double bps = std::max (20.0, bpm) / 60.0;
+    me->noteOn (track, 60, 1.0f);
+    me->setTransport (0.0, true);
+    me->run (*ms, 1, bpm);   // (the note's own block: the trigger)
+    bool held = true;
+    out.push_back (me->output (0));
+    for (int i = 1; i < points; ++i)
+    {
+        const double t = (double) i / rate;
+        if (held && t >= gateSeconds) { me->noteOff (track); held = false; }
+        me->setTransport (t * bps, true);
+        me->run (*ms, 1, bpm);
+        out.push_back (me->output (0));
+    }
+    return out;
+}
+
 double modShapeAt (const ModExt& x, double pos)
 {
     const int n = std::clamp (x.numPts, 0, kModPoints);
@@ -325,6 +380,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     {
         const auto& md = s.mod[m];
         if (! md.on()) { out[m] = 0; lastSrc[m] = ModSource::Off; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }
+        if (md.x.bypass) { out[m] = 0; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }   // (WP8: BYPASS - nothing moved, routes kept)
         // (Test Build 6) an ENV / MSEG just switched on starts idle: only a note in this block is its trigger, not one
         // played before it was on (the legacy sources keep their first-block behaviour)
         const bool freshNew = lastSrc[m] != md.source && (md.source == ModSource::Env || md.source == ModSource::Mseg);
@@ -369,28 +425,17 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                 double ph = phase[m] + p[4];
                 if (x.oneShot) { if (ph > 1.0) ph -= 1.0; }   // (the end of its one cycle is 1, not 0)
                 else ph -= std::floor (ph);
-                if (x.drawn && x.numPts >= 2) v = (float) (2.0 * modShapeAt (x, ph) - 1.0);   // (Test Build 6: its DRAWN wave)
-                else
-                    switch (choice (p[0], kNumShapes))
-                    {
-                        case 0:  v = (float) std::sin (kTwoPiM * ph); break;
-                        case 1:  v = (float) (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph); break;
-                        case 2:  v = (float) (2 * ph - 1); break;
-                        case 3:  v = (float) (1 - 2 * ph); break;
-                        case 4:  v = ph < 0.5 ? 1.0f : -1.0f; break;
-                        default: v = sh[m] * 2.0f - 1.0f; break;
-                    }
+                v = modLfoWave (md, ph, sh[m]);   // (WP8: shared with the device panel's graph)
                 // (Test Build 6) DELAY / FADE scale the wave from its trigger, UNIPOLAR lifts it to 0 .. 1, OFFSET moves it
                 if (trig) trigAge[m] = 0.0; else trigAge[m] += dt;
-                if (x.unipolar) v = 0.5f * (v + 1.0f);
+                float depth = 1.0f;
                 if (x.delay > 0.0f || x.fade > 0.0f)
                 {
                     const double d = modLfoTime (x.delay, sync, bps), f = modLfoTime (x.fade, sync, bps);
                     const double age = trigAge[m];
-                    const float depth = age < d ? 0.0f : f > 0.0 ? (float) std::min (1.0, (age - d) / f) : 1.0f;
-                    v *= depth;
+                    depth = age < d ? 0.0f : f > 0.0 ? (float) std::min (1.0, (age - d) / f) : 1.0f;
                 }
-                if (x.offset != 0.0f) v = std::clamp (v + x.offset, x.unipolar ? 0.0f : -1.0f, 1.0f);
+                v = modLfoFinish (x, v, depth);
                 break;
             }
             case ModSource::Follower:
@@ -564,7 +609,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     for (int m = 0; m < kMods; ++m)
     {
         const auto& md = s.mod[m];
-        if (! md.on()) continue;
+        if (! md.on() || md.x.bypass) continue;
         for (const auto& r : md.route)
         {
             if (! r.valid()) continue;

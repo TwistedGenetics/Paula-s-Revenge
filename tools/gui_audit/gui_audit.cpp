@@ -9,6 +9,9 @@
 #include "engine/HelixSynth.h"
 #include "engine/CraftySynth.h"
 #include "ui/MixerPage.h"
+#include "ui/DeviceModPanel.h"
+#include "engine/DeviceMods.h"
+#include "engine/Modulation.h"
 #include "ui/modern/ModernGallery.h"
 #include "ui/modern/ModernMainPreview.h"
 #include <cstdio>
@@ -180,6 +183,44 @@ int main (int argc, char** argv)
                 ed->getMixer().showMods (sel); pump (300);
                 shot (*ed, pre + "_modulation_mod" + juce::String (sel + 1) + "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", 1.0f);
             }
+        // (Test Build 6, WP8; after only) a FILTER's modulation section on each kind of tab, and a TREMOLO's GATE steps
+        const int slot = prv::instrumentSlot (0, 0);
+        proc->withLock ([&] { auto& mods = proc->song.mixer.mods; for (int i = 0; i < prv::kMods; ++i) mods.mod[i] = prv::Modulator {}; prv::initFxSlot (proc->song.mixer.slot (slot), prv::FxType::Filter); });
+        proc->updateMixerEffects();
+        for (auto& d : dims)
+        {
+            ed->setSize (d[0], d[1]); pump (200);
+            st.instrument = 0; ed->refreshAll();
+            ed->getInstruments().openEqFx(); pump (100);
+            ed->getMixer().openEffect (slot); pump (200);
+            auto& dp = ed->getMixer().deviceModPanel();
+            const juce::String dim = "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png";
+            dp.selectTab (prv::DeviceTab::Lfo1); pump (100);
+            shot (*ed, pre + "_device_empty" + dim, 1.0f);
+            const auto targets = prv::deviceTargets (prv::FxType::Filter);
+            const int cutoff = targets.size() > 1 ? targets[1] : targets[0];   // (FILTER: MODE, CUTOFF, ...)
+            if (dp.modulator() < 0) dp.addModulator (cutoff);
+            dp.setExt ("DRAWN WAVE", [] (prv::ModExt& x) { x.drawn = true; prv::modDefaultShape (x, prv::ModSource::Lfo); });
+            pump (150); shot (*ed, pre + "_device_lfo_drawn" + dim, 1.0f);
+            dp.selectTab (prv::DeviceTab::Env1); pump (100);
+            if (dp.modulator() < 0) dp.addModulator (cutoff);
+            pump (150); shot (*ed, pre + "_device_env_adsr" + dim, 1.0f);
+            dp.setEnvType (true); pump (150); shot (*ed, pre + "_device_env_mseg" + dim, 1.0f);
+            dp.selectTab (prv::DeviceTab::Step); pump (100);
+            if (dp.modulator() < 0) dp.addModulator (targets.size() > 2 ? targets[2] : cutoff);
+            pump (150); shot (*ed, pre + "_device_step" + dim, 1.0f);
+        }
+        proc->withLock ([&] { auto& t = proc->song.mixer.slot (slot); prv::initFxSlot (t, prv::FxType::Tremolo); t.p[prv::kGateMode] = 1.0f / 3.0f; proc->song.mixer.gateOn = true; });
+        proc->updateMixerEffects();
+        for (auto& d : dims)
+        {
+            ed->setSize (d[0], d[1]); pump (200);
+            st.instrument = 0; ed->refreshAll();
+            ed->getInstruments().openEqFx(); pump (100);
+            ed->getMixer().openEffect (slot); pump (250);
+            ed->getMixer().deviceModPanel().selectGateTab(); pump (150);
+            shot (*ed, pre + "_device_tremolo_gate_steps_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", 1.0f);
+        }
         return 0;
     }
     if (const char* pg = std::getenv ("GA_PG021"))

@@ -18,7 +18,7 @@ namespace
 {
     constexpr uint32_t kMagic = 0x50525631; // "PRV1"
     constexpr int kMaxSampleFrames = 1 << 27;   // (NEW-021) a sample's length as read: 134 M frames (11.6 minutes at 192 kHz)
-    constexpr int kVersion = 41;   // (v41, Beta 3.1 Test Build 6 (D1 / D2, TB6 Checkpoint 1 review): NEW TABLE COMMANDS on in a song whose tables use them - written only by such a song; an earlier build refuses it ("saved by a newer version"). v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
+    constexpr int kVersion = 41;   // (v41, Beta 3.1 Test Build 6 (D1 / D2, TB6 Checkpoint 1 review): NEW TABLE COMMANDS on in a song whose tables use them, the ModEngine extension, a TREMOLO GATE (D7) or modulators 17-32 / their MACROs (D8, 32 modulators) - written only by such a song; an earlier build refuses it ("saved by a newer version"). v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
                                   // v2: stereo samples, v3: shaping + track pans, v4: 2nd effect column + sample rates,
                                   // v5: ping-pong loops + slices, v6: song sections, v7: mixer, v8: plug-in effects,
                                   // v9: automation + plug-in instruments, v10: instruments switched off,
@@ -636,7 +636,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
     }
     // v41 (Test Build 6): a byte of switches - bit 0 NEW TABLE COMMANDS, bit 1 the ModEngine extension's section follows:
     // how many modulators, then each one's number, its record's length (so a reader can step over what it doesn't know)
-    // and the record - OFFSET, DELAY, FADE, flags (UNIPOLAR, ONE-SHOT, DRAWN), the STEPPER's count, SWING, steps 17-32,
+    // and the record - OFFSET, DELAY, FADE, flags (UNIPOLAR, ONE-SHOT, DRAWN, BYPASS), the STEPPER's count, SWING, steps 17-32,
     // the drawn points (how many, the SUSTAIN point + 1, then each one's position, level and bend)
     if (fileVersion >= 41)
     {
@@ -654,7 +654,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
                 const auto& x = md.x;
                 juce::MemoryOutputStream rec;
                 rec.writeFloatBigEndian (x.offset); rec.writeFloatBigEndian (x.delay); rec.writeFloatBigEndian (x.fade);
-                rec.writeByte ((char) ((x.unipolar ? 1 : 0) | (x.oneShot ? 2 : 0) | (x.drawn ? 4 : 0)));
+                rec.writeByte ((char) ((x.unipolar ? 1 : 0) | (x.oneShot ? 2 : 0) | (x.drawn ? 4 : 0) | (x.bypass ? 8 : 0)));   // (bit 3, WP8: BYPASS)
                 rec.writeByte ((char) std::clamp (x.stepCount, 0, kModStepsMax));
                 rec.writeFloatBigEndian (x.swing);
                 for (float v : x.steps2) rec.writeFloatBigEndian (v);
@@ -1217,16 +1217,26 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         }
         if (version >= 25 && ! in.isExhausted())
         {
+            // (Test Build 6, D8) a count or a modulator's number that no build writes - more than there are, a number past
+            // the 16 in a song from before v41 (whose builds hold 16), the same one twice, more than 8 routes - is a damaged
+            // song: refused, never loaded with some of its modulation quietly left out
             const int used = (int) (uint8_t) in.readByte();
+            const int held = version >= 41 ? kMods : kModsLegacy;
+            bool seen[kMods] {};
+            auto damaged = [&error] { error = "The modulation part of this song is damaged."; return false; };
+            if (used > held) return damaged();
             for (int n = 0; n < used && ! in.isExhausted(); ++n)
             {
                 Modulator md;
                 const int i = (int) (uint8_t) in.readByte();
+                if (i >= held || seen[i]) return damaged();
+                seen[i] = true;
                 const int src = (int) (uint8_t) in.readByte();
                 md.source = src < (int) ModSource::Count ? (ModSource) src : ModSource::Off;
                 for (float& v : md.p) v = readFloat (in, 0.0f, 1.0f, 0.0f);
                 for (float& v : md.steps) v = readFloat (in, 0.0f, 1.0f, 0.0f);
                 const int routes = (int) (uint8_t) in.readByte();
+                if (routes > kModRoutes) return damaged();
                 bool bad = false;
                 for (int k = 0; k < routes && ! in.isExhausted(); ++k)
                 {
@@ -1241,7 +1251,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                     if (ok && k < kModRoutes) md.route[k] = r;
                 }
                 if (bad) break;
-                if (i < kMods) s.mixer.mods.mod[i] = md;
+                s.mixer.mods.mod[i] = md;
             }
         }
         if (version >= 26 && ! in.isExhausted())
@@ -1535,19 +1545,21 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     // into it, a record too short leaves the rest as before
     if ((switches41 & 2) != 0 && ! in.isExhausted())
     {
+        // (D8) as the MODULATION section: a count or number past the 32 is a damaged song, never one quietly cut short
         const int count = (int) (uint8_t) in.readByte();
+        if (count > kMods) { error = "The modulation part of this song is damaged."; return false; }
         for (int c = 0; c < count && ! in.isExhausted(); ++c)
         {
             const int i = (int) (uint8_t) in.readByte();
             const int len = (int) (uint16_t) in.readShortBigEndian();
             juce::MemoryBlock blk;
             if (len <= 0 || in.readIntoMemoryBlock (blk, len) != (size_t) len) break;
-            if (i >= kMods) continue;
+            if (i >= kMods) { error = "The modulation part of this song is damaged."; return false; }
             juce::MemoryInputStream r (blk, false);
             ModExt x;
             x.offset = readFloat (r, -1.0f, 1.0f, 0.0f); x.delay = readFloat (r, 0.0f, 1.0f, 0.0f); x.fade = readFloat (r, 0.0f, 1.0f, 0.0f);
             const int flags = (int) (uint8_t) r.readByte();
-            x.unipolar = (flags & 1) != 0; x.oneShot = (flags & 2) != 0; x.drawn = (flags & 4) != 0;
+            x.unipolar = (flags & 1) != 0; x.oneShot = (flags & 2) != 0; x.drawn = (flags & 4) != 0; x.bypass = (flags & 8) != 0;
             x.stepCount = std::clamp ((int) (uint8_t) r.readByte(), 0, kModStepsMax);
             x.swing = readFloat (r, 0.0f, 1.0f, 0.0f);
             for (float& v : x.steps2) v = readFloat (r, 0.0f, 1.0f, 0.0f);

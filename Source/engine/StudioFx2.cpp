@@ -682,9 +682,11 @@ public:
     void prepare (double s) override { sr = s; sm.setTime (0.03, sr); split[0].setLowpass (600.0, sr); split[1].setLowpass (600.0, sr); reset(); }
     void reset() override { lfo.phase = 0; split[0].reset(); split[1].reset(); sm.unprime(); gPos = 0.0; gGain = 1.0f; gIdle = true; gWasPlaying = false; }
     void setTransport (double ppq, bool playing, bool noteHit) override { tPpq = ppq; tPlaying = playing; tHit = noteHit; }
+    int position() const override { return gNow; }   // (WP8: the GATE's step for its editor; -1 with the GATE off or a ONE-SHOT done)
     void process (float* L, float* R, int n, const float* p, double bpm) override
     {
         if (gateMode (p) != 0) { processGate (L, R, n, p, bpm); return; }   // (Test Build 6, D7)
+        gNow = -1;
         gWasPlaying = tPlaying; tHit = false;
         const int mode = fxChoice (p[0], 3);
         lfo.setRate (p[2] > 0.5f ? syncedHz (p[1], bpm) : tremoloHz (p[1]), sr);
@@ -748,6 +750,7 @@ private:
             const float depth = sm[0].next();
             (void) sm[1].next(); (void) sm[2].next();
             bool open;
+            int now = -1;
             if (gm == 3 && (gIdle || gPos >= steps)) open = true;               // a ONE-SHOT done (or not started): open
             else
             {
@@ -756,8 +759,10 @@ private:
                 else idx = (int) std::floor (gPos);
                 idx = ((idx % steps) + steps) % steps;
                 open = ((pat >> idx) & 1u) != 0;
+                now = idx;
             }
             const float target = open ? 1.0f : 1.0f - depth;
+            gNow = (gm == 3 && (gIdle || gPos >= steps)) ? -1 : now;
             gGain = target + (gGain - target) * coef;
             L[k] *= gGain; R[k] *= gGain;
             gPos += inc;
@@ -772,6 +777,7 @@ private:
     double tPpq = 0.0, gPos = 0.0;
     bool tPlaying = false, tHit = false, gWasPlaying = false, gIdle = true;
     float gGain = 1.0f;
+    int gNow = -1;   // (WP8) the step it is on (display only: never read by the sound)
 };
 
 // ================================================================ FREQ SHIFTER / RING MOD

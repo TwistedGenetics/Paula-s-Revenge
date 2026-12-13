@@ -75,6 +75,8 @@ private:
 
 class MixStrip;
 class ModPage;
+class DeviceModPanel;   // (Test Build 6, WP8)
+class GateStepEditor;
 
 class MixerPage : public juce::Component
 {
@@ -155,6 +157,8 @@ public:
     int  stepMixerSlot (int slot, int dir) const;   // < > on an effect page: the next of the mixer's slots
     void showMods (int mod = -1);    // the MODULATION page (on that modulator)
     ModPage& modPageView() { return *modPage; }   // (tests)
+    DeviceModPanel& deviceModPanel() { return *devMods; }      // (tests) WP8: the built-in effect's modulation section
+    GateStepEditor& gateStepEditor();                          // (tests) WP8: the TREMOLO GATE's steps (the section's GATE STEPS tab)
     void editMixer (const juce::String& label, bool merge, std::function<void (MixerSettings&)> fn, bool effectsChanged = false);
     void modulate();                 // MODULATE on an effect page: the next control moved is the selected modulator's target
     int  channelTrack() const { return chTrack; }
@@ -208,6 +212,9 @@ private:
     juce::Rectangle<float> lowEndArea;
     void paintLowEnd (juce::Graphics&);
     std::unique_ptr<ModPage> modPage;
+    // (Test Build 6, WP8; POLAR) the built-in effect's device modulation (views of the song's modulators) and the GATE's steps
+    std::unique_ptr<DeviceModPanel> devMods;
+    bool polarDevice() const;   // a built-in effect's page under POLAR (where they are shown)
     PixButton modulateBtn { "MODULATE", true };
     // an instrument's page: its 4 MACRO knobs
     std::unique_ptr<MiniBar> macroBar[kInstMacros];

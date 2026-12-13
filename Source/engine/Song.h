@@ -528,7 +528,16 @@ struct Song
         for (int i = 0; i < kTotalSlots; ++i) if (tremoloGateOn (mixer.slot (i))) return true;
         return false;
     }
-    bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate(); }
+    // (D8) a MACRO of modulator 17-32 turned by a track's V / J knob or an AUTOMATION lane: an earlier build would read the
+    // target as unknown and forget it, so such a song is v41 too
+    bool usesModMacroBeyondLegacy() const
+    {
+        auto beyond = [] (int t) { return t >= kModMacroBase + kModsLegacy && t < kModMacroBase + kMods; };
+        for (const auto& tr : mixer.trackAuto) for (const auto& t : tr) if (beyond (t.target)) return true;
+        for (const auto& b : blocks) for (const auto& l : b.lanes) if (beyond (l.target)) return true;
+        return false;
+    }
+    bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate() || usesModMacroBeyondLegacy(); }
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {

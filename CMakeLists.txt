@@ -94,6 +94,7 @@ add_library(prv_engine STATIC
     Source/engine/StudioFx.cpp
     Source/engine/StudioFx2.cpp
     Source/engine/Modulation.cpp
+    Source/engine/DeviceMods.cpp
     Source/engine/Mixer.cpp
     Source/engine/PluginSynth.cpp
     Source/engine/MidiOut.cpp
@@ -296,6 +297,9 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/ArrangePage.cpp
     Source/ui/MixerPage.cpp
     Source/ui/ModPage.cpp
+    Source/ui/ModGraph.cpp
+    Source/ui/DeviceModPanel.cpp
+    Source/ui/GateStepEditor.cpp
     Source/ui/AutomationPanel.cpp
     Source/ui/SeqEditor.cpp
     Source/ui/CommandPicker.cpp
@@ -498,7 +502,8 @@ if(PRV_BUILD_TESTS)
     set_tests_properties(app.new022 app.new030 app.pb004 app.pb002 PROPERTIES LABELS "engine;quick" TIMEOUT 120)
     set_tests_properties(app.new030lifetime app.tablepreview app.tablepublish app.stack512 PROPERTIES LABELS "engine;quick" TIMEOUT 300)
     set_tests_properties(profile.new030holds PROPERTIES LABELS "profile" TIMEOUT 600)
-    # (Test Build 6, TB6 CP2 review s3) the modulator-capacity study: the engine alone at 16 (the product), 32 and 64 -
+    # (Test Build 6, TB6 CP2 review s3) the modulator-capacity study: the engine alone at 16 (earlier builds), 32 (the product
+    # since D8 - the same configuration) and 64 -
     # memory, routing, run() cost at 44.1-192 kHz and blocks of 32-1024, no audio-thread allocation. Measurements (its only
     # failures are the safety checks); in the existing "profile" run, so natively at the next scheduled build
     foreach(cap 16 32 64)

@@ -17,6 +17,11 @@
 #include "engine/SongOps.h"
 #include "ui/SynthPresets.h"
 #include "ui/InlineEdit.h"
+#include "ui/ModPage.h"
+#include "ui/DeviceModPanel.h"
+#include "ui/GateStepEditor.h"
+#include "engine/DeviceMods.h"
+#include "engine/Modulation.h"
 #include "SongFile.h"
 #include "ui/modern/ModernTheme.h"
 #include "run_guard.h"
@@ -2461,6 +2466,250 @@ struct Ui2Test
         if (out != juce::File()) { auto img = ed.createComponentSnapshot (ed.getLocalBounds()); juce::FileOutputStream os (out.getChildFile ("tb12_tremolo_gate_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
     }
 
+    // (Test Build 6, D8: 32 modulators, owner, 13 Dec 2026) the MODULATION page: 1-16 and 17-32 each reachable, each bank's count
+    // shown, every modulator editable with undo and redo, the full set reported and nothing taken over, at three sizes
+    static void modCapacity (const juce::File& out)
+    {
+        line ("TB13. 32 MODULATORS (Test Build 6, D8): the MODULATION page's banks, editing 17-32, undo / redo, the full set");
+        for (auto size : { juce::Point<int> { 1280, 800 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2560, 1440 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& mx = ed.getMixer(); auto& song = r.proc->song;
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); pump (3);
+            mx.showMods (0); pump (5);
+            auto& mp = mx.modPageView();
+            check (prv::kMods == 32 && mp.kModBanks == 2 && mp.shownBank() == 0 && mp.modButtonShown (0) && mp.modButtonShown (15) && ! mp.modButtonShown (16),
+                   "the list shows 1-16, with 17-32 a bank away" + sz);
+            check (mp.bankButtonText (0) == "1-16: NONE" && mp.bankButtonText (1) == "17-32: NONE", "each bank says how many of its modulators are in use" + sz);
+            // every control inside the page, none overlapping (the banks' row added above the 16)
+            {
+                std::vector<juce::Component*> shown;
+                for (auto* c : mp.getChildren()) if (c->isVisible()) shown.push_back (c);
+                bool inside = true, apart = true;
+                for (size_t i = 0; i < shown.size(); ++i)
+                {
+                    inside = inside && mp.getLocalBounds().contains (shown[i]->getBounds()) && shown[i]->getHeight() > 0;
+                    for (size_t j = i + 1; j < shown.size(); ++j) apart = apart && ! shown[i]->getBounds().intersects (shown[j]->getBounds());
+                }
+                check (inside && apart, "every control inside the page, none overlapping" + sz);
+            }
+            // 17, 31 and 32: picked from the list, given a source, a target and an amount; undo takes each back, redo returns it
+            for (int m : { 16, 30, 31 })
+            {
+                mp.select (m); pump (2);
+                check (mp.shownBank() == 1 && mp.modButtonShown (m) && ! mp.modButtonShown (0) && mp.selected() == m, "MOD " + juce::String (m + 1) + " selected: the 17-32 bank shown" + sz);
+                const auto undo0 = r.proc->history.undoCount();
+                mp.setSource (prv::ModSource::Lfo); pump (2);
+                prv::ModRoute rt; rt.target = prv::instrumentSlot (0, 0); rt.param = 0; rt.amount = 0.4f; rt.name = "MOD TEST";
+                mp.addRoute (rt); pump (2);
+                check (song.mixer.mods.mod[m].source == prv::ModSource::Lfo && song.mixer.mods.mod[m].routes() == 1 && r.proc->history.undoCount() == undo0 + 2
+                       && mp.modButtonText (m).startsWith (juce::String (m + 1)), "MOD " + juce::String (m + 1) + ": a source and a target, each an undo step" + sz);
+                if (m == 16)
+                {
+                    // (owner, 13 Dec 2026) POLAR: the FX device's design - knobs and keys, the AMOUNT a bipolar knob, no sliders
+                    bool knobs = true;
+                    const auto& ps = prv::modParams (prv::ModSource::Lfo);
+                    for (int i = 0; i < (int) ps.size(); ++i) if (! ps[(size_t) i].toggle) knobs &= mp.paramIsKnob (i);
+                    check (knobs && mp.amountIsKnob (0), "the MODULATION page's controls and AMOUNT are the effects' 12-unit knobs, no sliders" + sz);
+                }
+                r.proc->history.undo(); r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (! song.mixer.mods.mod[m].on() && song.mixer.mods.mod[m].routes() == 0, "MOD " + juce::String (m + 1) + ": undo takes both back" + sz);
+                r.proc->history.redo(); r.proc->history.redo(); ed.refreshAll(); pump (2);
+                check (song.mixer.mods.mod[m].source == prv::ModSource::Lfo && song.mixer.mods.mod[m].routes() == 1, "MOD " + juce::String (m + 1) + ": redo returns them" + sz);
+            }
+            check (mp.bankButtonText (1) == "17-32: 3 ON" && song.needsV41(), "17-32's count shows 3 in use; the song is saved as v41" + sz);
+            // the bank buttons switch the list, and selecting 1 brings back 1-16
+            mp.select (0); pump (2);
+            check (mp.shownBank() == 0 && mp.modButtonShown (0) && ! mp.modButtonShown (16), "MOD 1 selected: 1-16 shown again" + sz);
+            // all 32 in use: the page says so, nothing is free, and the next new modulator is refused rather than taking one over
+            r.proc->withLock ([&] { for (int m = 0; m < prv::kMods; ++m) if (! song.mixer.mods.mod[m].on()) prv::initModulator (song.mixer.mods.mod[m], prv::ModSource::Random); });
+            ed.refreshAll(); mp.refresh(); pump (3);
+            const auto all = song.mixer.mods;
+            check (song.mixer.mods.used() == 32 && song.mixer.mods.firstFree() < 0 && mp.capacityText() == "ALL 32 IN USE: CLEAR ONE"
+                   && mp.bankButtonText (0) == "1-16: 16 ON" && mp.bankButtonText (1) == "17-32: 16 ON", "all 32 in use: the page says so" + sz);
+            check (song.mixer.setUpDuck (0, 0x6u, 0.5f, 100.0f) == -1 && song.mixer.mods == all, "with all 32 in use, a new modulator takes none over" + sz);
+            // CLEAR frees exactly the one cleared; the rest and their routes stay
+            mp.select (24); pump (2);
+            mp.setSource (prv::ModSource::Off); pump (2);
+            bool rest = true; for (int m = 0; m < prv::kMods; ++m) if (m != 24) rest &= song.mixer.mods.mod[m] == all.mod[m];
+            check (song.mixer.mods.firstFree() == 24 && rest && mp.capacityText().isEmpty(), "clearing MOD 25 frees that one only; the page no longer says full" + sz);
+            if (out != juce::File() && size.x == 1440)
+            {
+                mp.select (31); pump (3);
+                auto img = ed.createComponentSnapshot (ed.getLocalBounds());
+                juce::FileOutputStream os (out.getChildFile ("tb13_modulation_32_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os);
+            }
+        }
+    }
+
+    // (Test Build 6, WP8) POLAR's device modulation section and the TREMOLO GATE's step editor: tabs as the effect supports,
+    // a tab a view of a song modulator (the MODULATION page edits the same one), graphs from the engine, every edit an undo
+    // step, nothing taken over when all 32 are in use, removing keeps routes used elsewhere; at two sizes
+    static void deviceMods (const juce::File& out)
+    {
+        line ("TB14. DEVICE MODULATION PANELS AND THE GATE'S STEPS (Test Build 6, WP8): views of the song's modulators");
+        for (auto size : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 1280, 800 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer(); auto& song = r.proc->song;
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            const int slot = prv::instrumentSlot (0, 0);
+            r.proc->withLock ([&] { prv::initFxSlot (song.mixer.slot (slot), prv::FxType::Filter); });
+            r.proc->updateMixerEffects();
+            st.instrument = 0; ed.refreshAll();
+            ed.getInstruments().openEqFx(); pump (5);
+            mx.openEffect (slot); pump (5);
+            auto& dp = mx.deviceModPanel();
+            check (dp.isVisible() && dp.tabs().size() == 6 && dp.slot() == slot, "FILTER on an instrument's insert: the section with LFO 1 / 2, ENV 1 / 2, FOLLOWER, STEP" + sz);
+            // laid out under the knobs, inside the page, overlapping none of them
+            {
+                bool apart = true, inside = mx.getLocalBounds().contains (dp.getBounds());
+                for (int i = 0; i < prv::kFxParams; ++i)
+                    if (mx.param[i]->isVisible()) apart &= ! mx.param[i]->getBounds().intersects (dp.getBounds());
+                check (inside && apart && dp.getHeight() >= dp.preferredHeight() - 2, "the section sits under the knobs, inside the page, at its full height" + sz);
+            }
+            const auto targets = prv::deviceTargets (prv::FxType::Filter);
+            const int free0 = song.mixer.mods.firstFree();
+            dp.selectTab (prv::DeviceTab::Lfo1); pump (2);
+            const auto undo0 = r.proc->history.undoCount();
+            check (dp.modulator() < 0 && dp.addModulator (targets[0]), "LFO 1: ADD takes a free modulator" + sz);
+            const int m = dp.modulator();
+            check (m == free0 && song.mixer.mods.mod[m].source == prv::ModSource::Lfo && song.mixer.mods.mod[m].routes() == 1
+                   && song.mixer.mods.mod[m].route[0].target == slot && r.proc->history.undoCount() == undo0 + 1,
+                   "MOD " + juce::String (m + 1) + " is LFO 1 here: one route to the control, one undo step" + sz);
+            check (dp.knobNames().contains ("RATE") && dp.knobNames().contains ("OFFSET") && dp.knobNames().contains ("DELAY") && dp.knobNames().contains ("FADE")
+                   && dp.keyNames().contains ("SYNC") && dp.keyNames().contains ("UNIPOLAR") && dp.keyNames().contains ("DRAWN"),
+                   "LFO 1 shows RATE, PHASE, OFFSET, DELAY, FADE, SYNC, the trigger, UNIPOLAR, DRAWN" + sz);
+            check (dp.graph().isVisible() && dp.graph().mode() == prv::ui::ModGraph::Mode::Lfo && dp.graph().curve().size() > 10, "its graph: one cycle of the wave" + sz);
+            // the panel and the MODULATION page: the same settings
+            dp.setParam (1, 0.25f, false); pump (2);
+            check (song.mixer.mods.mod[m].p[1] == 0.25f, "RATE on the panel sets the song's modulator" + sz);
+            mx.showMods (m); pump (3);
+            auto& mp = mx.modPageView();
+            check (mp.selected() == m && mp.modButtonText (m).contains ("LFO"), "the MODULATION page shows the same modulator (MOD " + juce::String (m + 1) + ")" + sz);
+            r.proc->withLock ([&] { song.mixer.mods.mod[m].p[1] = 0.6f; });
+            mx.openEffect (slot); pump (5);
+            check (dp.knobNamed ("RATE") != nullptr && std::abs (dp.knobNamed ("RATE")->value - 0.6f) < 1e-6f, "a change made elsewhere shows on the panel" + sz);
+            // the route's AMOUNT knob (bipolar), its polarity, BYPASS, the trigger, DRAWN, OFFSET: each an undo step
+            int mine[prv::kModRoutes];
+            prv::deviceRoutes (song.mixer.mods.mod[m], slot, mine);
+            dp.setRouteAmount (mine[0], 0.7f, false);
+            dp.invertRoute (mine[0]);
+            check (std::abs (song.mixer.mods.mod[m].route[mine[0]].amount + 0.7f) < 1e-6f, "AMOUNT and its polarity" + sz);
+            dp.setBypass (true); pump (2);
+            check (song.mixer.mods.mod[m].x.bypass && song.mixer.mods.mod[m].routes() == 1 && mx.modPageView().modButtonText (m).contains ("(OFF)") && song.needsV41(),
+                   "BYPASS: kept with its routes, the MODULATION page says (OFF)" + sz);
+            dp.setBypass (false);
+            dp.setTrigger (2);
+            check (song.mixer.mods.mod[m].x.oneShot && song.mixer.mods.mod[m].p[3] > 0.5f, "the trigger: ONE-SHOT" + sz);
+            if (auto* k = dp.keyNamed ("DRAWN")) k->triggerClick();
+            pump (3);
+            check (song.mixer.mods.mod[m].x.drawn && song.mixer.mods.mod[m].x.numPts >= 2 && dp.graph().editsPoints(), "DRAWN: its own wave, points to edit" + sz);
+            {
+                auto& gr = dp.graph();
+                const int np = song.mixer.mods.mod[m].x.numPts;
+                const int at = gr.addPoint (0.3f, 0.8f);
+                gr.movePoint (at, 0.95f, 0.2f, false);   // (past its neighbour: kept before it)
+                const auto& x = song.mixer.mods.mod[m].x;
+                bool ordered = true; for (int i = 1; i < x.numPts; ++i) ordered &= x.pts[i].t >= x.pts[i - 1].t;
+                check (at > 0 && x.numPts == np + 1 && ordered && x.pts[0].t == 0.0f && x.pts[x.numPts - 1].t == 1.0f, "a point added and dragged stays in order, the ends in place" + sz);
+                gr.removePoint (at);
+                check (song.mixer.mods.mod[m].x.numPts == np, "and removed" + sz);
+            }
+            // undo / redo: the panel follows
+            const auto before = song.mixer.mods.mod[m];
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            check (! (song.mixer.mods.mod[m] == before), "undo takes the last edit back" + sz);
+            r.proc->history.redo(); ed.refreshAll(); pump (2);
+            check (song.mixer.mods.mod[m] == before, "redo returns it" + sz);
+            // ENV 1: an ADSR whose graph is the engine's run, then an MSEG with points, a sustain point
+            dp.selectTab (prv::DeviceTab::Env1); pump (2);
+            check (dp.addModulator (targets[0]) && song.mixer.mods.mod[dp.modulator()].source == prv::ModSource::Env && dp.graph().mode() == prv::ui::ModGraph::Mode::Env
+                   && dp.graph().noteOffAt() > 0.0f && dp.knobNames().contains ("SUSTAIN"), "ENV 1: an ADSR, its graph with the note let go" + sz);
+            dp.setEnvType (true); pump (2);
+            {
+                const int e = dp.modulator();
+                auto& gr = dp.graph();
+                const int at = gr.addPoint (0.5f, 0.5f);
+                gr.setSustain (at);
+                check (song.mixer.mods.mod[e].source == prv::ModSource::Mseg && gr.mode() == prv::ui::ModGraph::Mode::Mseg && song.mixer.mods.mod[e].x.sustainPt == at,
+                       "ENV 1 as an MSEG: a point added, SUSTAIN on it" + sz);
+            }
+            // STEP: 32 steps (v41), a step drawn
+            dp.selectTab (prv::DeviceTab::Step); pump (2);
+            check (dp.addModulator (targets.back()), "STEP: added" + sz);
+            {
+                const int sm = dp.modulator();
+                dp.knobNamed ("STEPS")->onChange (1.0f); pump (2);
+                dp.graph().setStep (31, 0.9f, false);
+                check (prv::modStepCount (song.mixer.mods.mod[sm]) == 32 && std::abs (prv::modStepValue (song.mixer.mods.mod[sm], 31) - 0.9f) < 1e-6f, "32 steps, step 32 drawn" + sz);
+            }
+            // removing a modulator that also moves something else: only this effect's route goes
+            dp.selectTab (prv::DeviceTab::Lfo1); pump (2);
+            r.proc->withLock ([&] { song.mixer.mods.mod[m].route[5] = { prv::kModStripBase + 3, 0, -0.4f, 0.5f, "TRACK 4: VOLUME" }; });
+            dp.removeModulator(); pump (2);
+            check (song.mixer.mods.mod[m].on() && song.mixer.mods.mod[m].routes() == 1 && song.mixer.mods.mod[m].route[0].target == prv::kModStripBase + 3
+                   && dp.statusText().contains ("KEPT"), "REMOVE: MOD " + juce::String (m + 1) + " kept for its other target, only this effect's route gone" + sz);
+            // all 32 in use: refused with the reason, nothing taken over
+            r.proc->withLock ([&] { for (int i = 0; i < prv::kMods; ++i) if (! song.mixer.mods.mod[i].on() && song.mixer.mods.mod[i].routes() == 0) prv::initModulator (song.mixer.mods.mod[i], prv::ModSource::Random); });
+            dp.selectTab (prv::DeviceTab::Follower); pump (2);
+            const auto all = song.mixer.mods;
+            check (! dp.addModulator (targets[0]) && song.mixer.mods == all && dp.statusText().contains ("ALL 32"), "all 32 in use: ADD refused, the reason given, nothing changed" + sz);
+            // fold
+            dp.foldKey().triggerClick(); pump (2);
+            check (dp.collapsed() && dp.preferredHeight() <= (int) (prv::ui::Theme::px * 16), "the section folds to its header" + sz);
+            dp.foldKey().triggerClick(); pump (2);
+            if (out != juce::File() && size.x == 1440)
+            {
+                dp.selectTab (prv::DeviceTab::Env1); pump (3);
+                auto img = ed.createComponentSnapshot (ed.getLocalBounds());
+                juce::FileOutputStream os (out.getChildFile ("tb14_device_mods_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os);
+            }
+            // a return's FILTER: no ENV tabs; a plug-in slot: no section
+            const int rs = prv::returnSlot (0, 0);
+            r.proc->withLock ([&] { prv::initFxSlot (song.mixer.slot (rs), prv::FxType::Filter); });
+            r.proc->updateMixerEffects();
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); pump (3);
+            mx.openEffect (rs); pump (5);
+            check (dp.isVisible() && dp.tabs().size() == 4, "a send bus's FILTER: LFO 1 / 2, FOLLOWER, STEP (no ENV: no notes reach it)" + sz);
+            // the GATE's steps: shown with the GATE on, click to open / shut (an undo step), copy and paste
+            r.proc->withLock ([&] { auto& t = song.mixer.slot (slot); prv::initFxSlot (t, prv::FxType::Tremolo); t.p[prv::kGateMode] = 1.0f / 3.0f; song.mixer.gateOn = true; });
+            r.proc->updateMixerEffects();
+            st.instrument = 0; ed.refreshAll();
+            ed.getInstruments().openEqFx(); pump (5);
+            mx.openEffect (slot); pump (5);
+            auto& ge = mx.gateStepEditor();
+            if (std::getenv ("UI2_DEBUG")) std::printf ("DBG gate tab %d on %d showing %d visible %d dpvis %d parent %d steps %d/%d\n", (int) dp.gateTabShown(), (int) dp.onGateTab(), (int) ge.isShowing(), (int) ge.isVisible(), (int) dp.isVisible(), (int) (ge.getParentComponent() == &dp), ge.steps(), prv::gateStepCount (song.mixer.slot (slot).p));
+            check (dp.gateTabShown() && dp.onGateTab() && ge.isVisible() && ge.getParentComponent() == &dp && ge.steps() == prv::gateStepCount (song.mixer.slot (slot).p),
+                   "TREMOLO with its GATE: the section opens on its GATE STEPS tab, the step editor in it" + sz);
+            {
+                bool apart = true;
+                const auto geInPage = mx.getLocalArea (&dp, ge.getBounds());
+                for (int i = 0; i < prv::kFxParams; ++i) if (mx.param[i]->isVisible()) apart &= ! mx.param[i]->getBounds().intersects (geInPage);
+                check (apart && dp.getLocalBounds().contains (ge.getBounds()), "the step editor overlaps no knob, inside the section" + sz);
+            }
+            dp.selectTab (prv::DeviceTab::Lfo1); pump (2);
+            check (! ge.isVisible() && ! dp.onGateTab(), "another tab: the steps out of the way" + sz);
+            dp.selectGateTab(); pump (2);
+            const uint32_t p0 = prv::gatePattern (song.mixer.slot (slot).p);
+            const auto u0 = r.proc->history.undoCount();
+            ge.setStepOpen (1, ((p0 >> 1) & 1u) == 0, false);
+            check (prv::gatePattern (song.mixer.slot (slot).p) == (p0 ^ 2u) && r.proc->history.undoCount() == u0 + 1, "a step clicked: the pattern changes, one undo step" + sz);
+            ge.copy();
+            ge.setPattern (0u, "GATE STEPS ALL SHUT");
+            check (ge.paste() && prv::gatePattern (song.mixer.slot (slot).p) == (p0 ^ 2u), "COPY / PASTE" + sz);
+            r.proc->history.undo(); r.proc->history.undo(); r.proc->history.undo(); ed.refreshAll(); pump (2);
+            check (prv::gatePattern (song.mixer.slot (slot).p) == p0, "undo takes the steps back" + sz);
+            check (! prv::fxParams (prv::FxType::Tremolo)[(size_t) prv::kGatePatA].target(), "the steps stay no automation or modulation target" + sz);
+            if (out != juce::File() && size.x == 1440)
+            {
+                auto img = ed.createComponentSnapshot (ed.getLocalBounds());
+                juce::FileOutputStream os (out.getChildFile ("tb14_gate_steps_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os);
+            }
+        }
+    }
+
     static void tableBank (const juce::File& out)
     {
         line ("TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, undo, files, audition, keys, help");
@@ -3921,6 +4170,8 @@ int main (int argc, char** argv)
         const juce::String s (only);
         prv_test::runGuardSection (only);
         if (s == "editorReproduction") Ui2Test::editorReproduction();
+        if (s == "modCapacity") Ui2Test::modCapacity (out);   // (Test Build 6, D8)
+        if (s == "deviceMods") Ui2Test::deviceMods (out);     // (Test Build 6, WP8)
         if (s == "editorPresentation") Ui2Test::editorPresentation (out);
         if (s == "nativeEditors") Ui2Test::nativeEditors (out);
         if (s == "instrumentBackgroundLoad") Ui2Test::instrumentBackgroundLoad();
@@ -3951,6 +4202,8 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("tableCommandEntry"); Ui2Test::tableCommandEntry();
     prv_test::runGuardSection ("fxDeviceStandard"); Ui2Test::fxDeviceStandard();
     prv_test::runGuardSection ("tremoloGate"); Ui2Test::tremoloGate (out);
+    prv_test::runGuardSection ("modCapacity"); Ui2Test::modCapacity (out);
+    prv_test::runGuardSection ("deviceMods"); Ui2Test::deviceMods (out);
     prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
     prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
     prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);

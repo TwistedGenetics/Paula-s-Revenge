@@ -987,6 +987,142 @@ static int fileTests()
         CHECK (goldenFile().loadFileAsData (frozen) && readSong (frozen.getData(), frozen.getSize(), *old, err) && ! old->mixer.gateOn && ! old->usesTremoloGate());
         // the newer-file refusal still holds (v42) - an earlier build refuses this v41 file the same way ("saved by a newer version")
     }
+    std::printf ("== COMPAT-007 (Test Build 6, D8): 32 modulators - v41 only for a song using 17-32, nothing cut short, damage refused\n");
+    {
+        juce::String err;
+        auto mk = [] { return std::make_unique<Song> (goldenSong()); };
+        auto mod = [] (Song& s, int i, ModSource src, const char* name)
+        {
+            initModulator (s.mixer.mods.mod[i], src);
+            s.mixer.mods.mod[i].route[0] = { 0, 1, 0.25f + 0.01f * (float) i, 0.5f, name };
+        };
+        // modulators 1 and 16 only (as every earlier build holds): saved as before, back exactly
+        auto legacy = mk();
+        mod (*legacy, 0, ModSource::Lfo, "L1"); mod (*legacy, 15, ModSource::Stepper, "L16");
+        CHECK (! legacy->mixer.mods.usesBeyondLegacy() && ! legacy->needsV41());
+        const auto a = writeSong (*legacy);
+        CHECK (songFileVersion (a.getData(), a.getSize()) == 37);
+        auto back = std::make_unique<Song>();
+        CHECK (readSong (a.getData(), a.getSize(), *back, err) && back->mixer.mods == legacy->mixer.mods);
+        // 17, 31 and 32 each: v41, and back exactly in their own slots (ids kept)
+        for (int i : { 16, 30, 31 })
+        {
+            auto one = mk();
+            mod (*one, i, ModSource::Random, "BEYOND");
+            CHECK (one->needsV41());
+            const auto f = writeSong (*one);
+            auto b1 = std::make_unique<Song>();
+            CHECK (songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *b1, err) && b1->mixer.mods == one->mixer.mods && b1->mixer.mods.mod[i].on());
+        }
+        // all 32 on, all 256 routes (several on one control), the ModEngine extension on some, a MACRO of 17-32 on V / J and in a
+        // lane: back exactly, written the same twice, saved again the same
+        auto full = mk();
+        const ModSource kinds[] = { ModSource::Lfo, ModSource::Stepper, ModSource::Random, ModSource::Follower, ModSource::Env, ModSource::Mseg, ModSource::Key, ModSource::Velocity, ModSource::Macro };
+        for (int m = 0; m < kMods; ++m)
+        {
+            auto& md = full->mixer.mods.mod[m];
+            initModulator (md, kinds[m % 9]);
+            if (m % 4 == 0) { md.x.offset = 0.1f * (float) (m % 7); md.x.unipolar = true; }
+            for (int r = 0; r < kModRoutes; ++r)
+                md.route[r] = { r == 0 ? 2 : (m + r) % 16, r == 0 ? 3 : r, 0.01f * (float) (m + 1), 0.5f, "MOD " + std::to_string (m + 1) + " ROUTE " + std::to_string (r + 1) };
+        }
+        full->mixer.trackAuto[2][1] = { kModMacroBase + 26, 0, "MOD 27 MACRO" };
+        AutoLane lane; lane.target = kModMacroBase + 31; lane.param = 0; lane.points.push_back ({ 0.0f, 0.2f }); lane.points.push_back ({ 8.0f, 0.9f });
+        full->blocks[0].lanes.push_back (lane);
+        int routes = 0; for (const auto& md : full->mixer.mods.mod) routes += md.routes();
+        CHECK (full->mixer.mods.used() == 32 && routes == 256 && full->mixer.mods.firstFree() < 0 && full->needsV41());
+        const auto c = writeSong (*full);
+        auto b2 = std::make_unique<Song>();
+        CHECK (songFileVersion (c.getData(), c.getSize()) == 41 && readSong (c.getData(), c.getSize(), *b2, err));
+        CHECK (b2->mixer.mods == full->mixer.mods);
+        int routesBack = 0; for (const auto& md : b2->mixer.mods.mod) routesBack += md.routes();
+        CHECK (routesBack == 256);
+        CHECK (b2->mixer.trackAuto[2][1].target == kModMacroBase + 26 && b2->blocks[0].lanes.size() == full->blocks[0].lanes.size()
+               && b2->blocks[0].lanes.back().target == kModMacroBase + 31 && b2->blocks[0].lanes.back().points.size() == 2);
+        CHECK (unpack (c) == unpack (writeSong (*full)) && unpack (c) == unpack (writeSong (*b2)));
+        // a MACRO of 17-32 alone (its modulator off) still makes it v41: an earlier build would forget the target
+        auto knob = mk();
+        knob->mixer.trackAuto[0][0] = { kModMacroBase + 16, 0, "MOD 17 MACRO" };
+        CHECK (knob->usesModMacroBeyondLegacy() && knob->needsV41());
+        auto knob16 = mk();
+        knob16->mixer.trackAuto[0][0] = { kModMacroBase + 15, 0, "MOD 16 MACRO" };
+        CHECK (! knob16->needsV41());
+        // (WP8) BYPASS: kept with the modulator (v41's extension record, flags bit 3), its routes and settings too
+        auto byp = mk();
+        mod (*byp, 2, ModSource::Lfo, "BYP3");
+        CHECK (! byp->needsV41());
+        byp->mixer.mods.mod[2].x.bypass = true;
+        CHECK (byp->needsV41());
+        {
+            const auto f = writeSong (*byp);
+            auto bb = std::make_unique<Song>();
+            CHECK (songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *bb, err)
+                   && bb->mixer.mods.mod[2].x.bypass && bb->mixer.mods == byp->mixer.mods);
+        }
+        // an earlier build reads only up to its own version: a v41 file is refused whole ("saved by a newer version"), shown
+        // here by the same check one version on
+        {
+            juce::MemoryBlock raw = unpack (c);
+            auto* p = static_cast<uint8_t*> (raw.getData());
+            const uint32_t v = ((uint32_t) p[4] << 24) | ((uint32_t) p[5] << 16) | ((uint32_t) p[6] << 8) | p[7];
+            CHECK (v == 41);
+            be32 (p + 4, 42);
+            const auto newer = pack (raw.getData(), raw.getSize());
+            auto b3 = std::make_unique<Song>();
+            CHECK (! readSong (newer.getData(), newer.getSize(), *b3, err) && err.contains ("newer"));
+        }
+        // damaged modulation - refused with a message, never loaded with modulators quietly missing:
+        // the record of a modulator is its number, source, 6 controls, 16 steps, its route count, then each route
+        // (target, param, amount, base, the name's length and the name): from route 1's name back to its number is 111 bytes
+        auto damage = [&] (const Song& song, const char* name, int back, uint8_t value)
+        {
+            juce::MemoryBlock raw = unpack (writeSong (song));
+            const long at = find (raw, name, std::strlen (name));
+            if (at < back) return false;
+            static_cast<uint8_t*> (raw.getData())[at - back] = value;
+            const auto bad = pack (raw.getData(), raw.getSize());
+            auto out = std::make_unique<Song>();
+            juce::String e;
+            const bool read = readSong (bad.getData(), bad.getSize(), *out, e);
+            std::printf ("     (%s, byte -%d = %d: %s)\n", name, back, (int) value, read ? "read" : e.toRawUTF8());
+            return ! read && e.contains ("modulation");
+        };
+        auto one17 = mk(); mod (*one17, 16, ModSource::Lfo, "ONE17");
+        CHECK (damage (*one17, "ONE17", 111, 32));            // a number past the 32
+        CHECK (damage (*one17, "ONE17", 111, 200));
+        auto bare17 = std::make_unique<Song>(); mod (*bare17, 16, ModSource::Lfo, "BARE17");   // (alone: its count is the byte before it; the
+        CHECK (bare17->mixer.mods.used() == 1);                                                  //  golden song has a duck modulator)
+        CHECK (damage (*bare17, "BARE17", 112, 33));          // a count past the 32
+        CHECK (damage (*one17, "ONE17", 21, 9));              // 9 routes
+        auto old1 = mk(); mod (*old1, 3, ModSource::Lfo, "OLD4");
+        CHECK (damage (*old1, "OLD4", 111, 16));              // a v37 song claiming modulator 17 (no earlier build wrote one)
+        auto bare4 = std::make_unique<Song>(); mod (*bare4, 3, ModSource::Lfo, "BARE4");
+        CHECK (bare4->mixer.mods.used() == 1 && ! bare4->needsV41());
+        CHECK (damage (*bare4, "BARE4", 112, 17));            // a song from before v41 claiming 17 modulators
+        auto two = mk(); mod (*two, 4, ModSource::Lfo, "TWOA"); mod (*two, 9, ModSource::Lfo, "TWOB");
+        CHECK (damage (*two, "TWOB", 111, 4));                // the same number twice
+        // the ModEngine extension's section: its count and numbers too (a distinctive OFFSET marks the record)
+        auto ext = mk(); mod (*ext, 20, ModSource::Lfo, "EXT21"); ext->mixer.mods.mod[20].x.offset = 0.123456f;
+        {
+            juce::MemoryBlock raw = unpack (writeSong (*ext));
+            uint8_t mark[4]; uint32_t bits; const float off = 0.123456f; std::memcpy (&bits, &off, 4); be32 (mark, bits);
+            const long at = find (raw, mark, 4);
+            CHECK (at > 4);
+            auto tryByte = [&] (long pos, uint8_t value)
+            {
+                juce::MemoryBlock r2 (raw);
+                static_cast<uint8_t*> (r2.getData())[pos] = value;
+                const auto bad = pack (r2.getData(), r2.getSize());
+                auto out = std::make_unique<Song>(); juce::String e;
+                return ! readSong (bad.getData(), bad.getSize(), *out, e) && e.contains ("modulation");
+            };
+            CHECK (tryByte (at - 3, 40));    // its number (before the record's 2-byte length)
+            CHECK (tryByte (at - 4, 33));    // its count
+            auto ok = std::make_unique<Song>();
+            const auto good = pack (raw.getData(), raw.getSize());
+            CHECK (readSong (good.getData(), good.getSize(), *ok, err) && ok->mixer.mods.mod[20].x.offset == 0.123456f);
+        }
+    }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {
         const auto made = writeSong (goldenSong());

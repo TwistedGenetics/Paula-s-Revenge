@@ -3,6 +3,8 @@
 #include "Tooltips.h"
 #include "FxPresets.h"
 #include "ModPage.h"
+#include "DeviceModPanel.h"
+#include "GateStepEditor.h"
 #include "ChoiceBox.h"
 #include "MeterColours.h"
 #include "modern/ModernTheme.h"
@@ -736,6 +738,11 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     };
     modPage = std::make_unique<ModPage> (proc, *this);
     modPage->onStatus = [this] (const juce::String& t) { if (onStatus) onStatus (t); };
+    // (Test Build 6, WP8) the device modulation section and the GATE's step editor (POLAR's FX device)
+    devMods = std::make_unique<DeviceModPanel> (proc, *this);
+    devMods->onStatus = [this] (const juce::String& t) { if (onStatus) onStatus (t); };
+    devMods->onOpenModPage = [this] (int m) { showMods (m); };
+    addChildComponent (*devMods);
     addChildComponent (*modPage);
     modsBtn.onClick = [this] { showMods(); };
     addChildComponent (modsBtn);
@@ -1640,6 +1647,7 @@ void MixerPage::updateVisibility()
     bypassBtn.setVisible (fx);
     defaultsBtn.setVisible (fx);
     for (int i = 0; i < kFxParams; ++i) { param[i]->setVisible (false); paramToggle[i]->setVisible (false); }
+    devMods->setVisible (false);   // (WP8: refreshEffect shows it on a built-in effect's page)
     resized();
     updateEditorArea();
     repaint();
@@ -1726,6 +1734,15 @@ void MixerPage::refreshChannel()
     eqGraph.repaint();
 }
 
+GateStepEditor& MixerPage::gateStepEditor() { return devMods->gateEditor(); }
+
+bool MixerPage::polarDevice() const
+{
+    if (currentPage != Page::Effect || browsingPlugins || fxSlot < 0 || fxSlot >= kTotalSlots) return false;
+    if (! (modern::appliesTo (*this) && modern::live().polar())) return false;
+    return isBuiltinFx (proc.song.mixer.slot (fxSlot).type);
+}
+
 void MixerPage::refreshEffect()
 {
     const auto& s = proc.song.mixer.slot (fxSlot);
@@ -1779,6 +1796,14 @@ void MixerPage::refreshEffect()
         }
         param[i]->setAlpha (s.bypass ? 0.5f : 1.0f);
         paramToggle[i]->setAlpha (s.bypass ? 0.5f : 1.0f);
+    }
+    {
+        // (Test Build 6, WP8) a built-in effect under POLAR: its modulation section (tabs it supports) and the GATE's steps
+        const bool dev = polarDevice();
+        if (dev) devMods->setSlot (fxSlot);
+        const bool showMods = dev && ! devMods->tabs().empty();
+        if (devMods->isVisible() != showMods) layoutChanged = true;
+        devMods->setVisible (showMods);
     }
     if (layoutChanged) resized();
     if (expandedNow()) { hideForExpanded(); resized(); }   // (Checkpoint 13 review: the expanded view's fold, laid out)
@@ -1951,6 +1976,7 @@ void MixerPage::tick()
         mx.masterPeakL.exchange (0.0f); mx.masterPeakR.exchange (0.0f);
     }
     if (currentPage == Page::Mods) modPage->tick();
+    if (currentPage == Page::Effect && devMods->isVisible()) devMods->tick();   // (WP8: repaints only on a change; the GATE's step too)
     if (currentPage == Page::Effect && ! browsingPlugins)
     {
         // MODULATION rings: the range a control moves in, and where it is now
@@ -1961,12 +1987,12 @@ void MixerPage::tick()
             float lo = 0, hi = 0, now = 0; bool any = false;
             for (int m = 0; m < kMods; ++m)
             {
-                if (! mods.mod[m].on()) continue;
+                if (! mods.mod[m].on() || mods.mod[m].x.bypass) continue;   // (WP8: a bypassed one moves nothing)
                 for (const auto& r : mods.mod[m].route)
                     if (r.valid() && r.target == fxSlot && r.param == i)
                     {
                         any = true;
-                        const bool bi = modBipolar (mods.mod[m].source);
+                        const bool bi = modBipolar (mods.mod[m]);   // (Test Build 6: with an LFO's UNIPOLAR)
                         lo += std::min (r.amount * (bi ? -1.0f : 0.0f), r.amount);
                         hi += std::max (r.amount * (bi ? -1.0f : 0.0f), r.amount);
                         now += r.amount * proc.player.mixer().mods.uiOut[m].load (std::memory_order_relaxed);
@@ -2956,6 +2982,14 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
             else param[i]->setBounds (cell);
             fxKnobGrid = fxKnobGrid.isEmpty() ? cell : fxKnobGrid.getUnion (cell);
             c += span;
+        }
+        // (Test Build 6, WP8) under the knobs, never changing their size: the modulation section (with the GATE's steps as
+        // its first tab while a TREMOLO's GATE is on) - its fixed body when there is room, else as much as fits
+        auto below = r.withTop (fxKnobGrid.isEmpty() ? r.getY() : fxKnobGrid.getBottom() + gap * 3);
+        if (devMods->isVisible())
+        {
+            below.removeFromTop ((int) (px * 3));   // (clear of the module border)
+            devMods->setBounds (below.withHeight (std::min (below.getHeight(), devMods->preferredHeight())));
         }
         return;
     }

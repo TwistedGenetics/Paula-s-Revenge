@@ -1,4 +1,5 @@
 #include <tuple>
+#include <limits>
 // Engine tests: render, pitch check, MOD round-trip, loader fuzzing.
 // Build: c++ -std=c++20 -O1 -g -fsanitize=address,undefined -I Source Tests/EngineTest.cpp Source/engine/*.cpp
 #include <filesystem>
@@ -23,6 +24,7 @@
 #include "engine/Crunch.h"
 #include "engine/LowEnd.h"
 #include "engine/GearMaps.h"
+#include "engine/DeviceMods.h"
 #include "engine/AkaiSysex.h"
 #include <set>
 #include "engine/Capture.h"
@@ -5667,7 +5669,9 @@ static std::vector<float> modLegacyTrace()
         }
         me->setTransport (ppq, playing);
         me->run (*ms, n, bpm);
-        for (int m = 0; m < kMods; ++m) out.push_back (me->output (m));
+        // (D8, 32 modulators) the trace holds the 16 the engine had when it was written; 17-32 are off here and must stay silent
+        for (int m = 0; m < kModsLegacy; ++m) out.push_back (me->output (m));
+        for (int m = kModsLegacy; m < kMods; ++m) if (me->output (m) != 0.0f) out.push_back (std::numeric_limits<float>::quiet_NaN());
         for (int sl = 0; sl < 4; ++sl) for (int pr = 0; pr < 4; ++pr) out.push_back (me->slotOffset[sl][pr]);
         for (int t = 0; t < 3; ++t) for (int pr = 0; pr < kModStripParams; ++pr) out.push_back (me->stripMul[t][pr]);
         if (playing) ppq += (double) n / 48000.0 * bpm / 60.0;
@@ -5899,7 +5903,7 @@ static void testModExtension()
         const auto a = once(), b = once();
         bool finite = true; for (float v : a) finite &= std::isfinite (v) && v >= -1.0f && v <= 1.0f;
         CHECK (a == b && finite);
-        std::printf ("16 extended modulators x 8 routes, 3000 blocks: deterministic %s, in range %s\n", a == b ? "yes" : "NO", finite ? "yes" : "NO");
+        std::printf ("%d extended modulators x 8 routes, 3000 blocks: deterministic %s, in range %s\n", kMods, a == b ? "yes" : "NO", finite ? "yes" : "NO");
     }
     // 7. through the player: a note on track 1 opens an ENV's gate, the pattern's OFF closes it (125 BPM, speed 6: 120 ms a line)
     {
@@ -5922,6 +5926,235 @@ static void testModExtension()
         std::printf ("player: ENV on track 1 - %.3f while the note is held, %.4f 60 ms after its OFF\n", held, released);
         CHECK (held == 0.6f && released < 0.01f);
     }
+}
+
+// ---- (Test Build 6, WP8) device modulation as views of the song's modulators (engine/DeviceMods.h), BYPASS, the graph's shared
+// LFO wave and ENV preview, the GATE's step for its editor
+static double lfoHzForTest (float v) { return 0.02 * std::pow (1000.0, (double) v); }   // (Modulation.cpp freeHz: 0.02 .. 20 Hz)
+static void testDeviceMods()
+{
+    std::printf ("\n== modulation: device panels, BYPASS, graphs (Test Build 6, WP8)\n");
+    auto ms = std::make_unique<ModSettings>();
+    FxSlot filter; initFxSlot (filter, FxType::Filter);
+    FxSlot plug; plug.type = FxType::Plugin;
+    const int ins = instrumentSlot (0, 0), trk = trackSlot (2, 1), ret = returnSlot (0, 0);
+    // which tabs: none for an empty slot or a plug-in; ENV only where notes reach (an instrument's or a track's inserts)
+    CHECK (deviceTabs (FxSlot {}, trk).empty() && deviceTabs (plug, trk).empty());
+    CHECK (deviceTabs (filter, ins).size() == 6 && deviceTabs (filter, trk).size() == 6 && deviceTabs (filter, ret).size() == 4);
+    const auto targets = deviceTargets (FxType::Filter);
+    CHECK (! targets.empty());
+    FxSlot trem; initFxSlot (trem, FxType::Tremolo);
+    const auto tt = deviceTargets (FxType::Tremolo);
+    CHECK (std::find (tt.begin(), tt.end(), kGateMode) == tt.end() && std::find (tt.begin(), tt.end(), kGatePatA) == tt.end());   // (the GATE's mode and steps: never)
+    // adding: the first free modulator, its tab's source, one route to the control; a track's insert follows that track's notes
+    ms->mod[0].source = ModSource::Random;   // (in use elsewhere: never taken)
+    const int a = addDeviceModulator (*ms, filter, trk, DeviceTab::Lfo1, targets[0], 0.4f, -1, "TRACK 3 FILTER: X");
+    CHECK (a == 1 && ms->mod[1].source == ModSource::Lfo && ms->mod[1].routes() == 1 && ms->mod[1].route[0].target == trk && ms->mod[1].route[0].param == targets[0]);
+    CHECK (modNotesFrom (ms->mod[1]) == 2 && ms->mod[0].source == ModSource::Random && ms->mod[0].routes() == 0);
+    CHECK (deviceModulator (*ms, trk, DeviceTab::Lfo1) == 1 && deviceModulator (*ms, trk, DeviceTab::Lfo2) == -1);
+    // LFO 2 after LFO 1; the same tab twice: refused; ENV not on a return
+    CHECK (addDeviceModulator (*ms, filter, trk, DeviceTab::Lfo1, targets[0], 0.4f, -1, "X") == -1);
+    CHECK (addDeviceModulator (*ms, filter, ret, DeviceTab::Lfo2, targets[0], 0.4f, -1, "X") == -1);   // (no LFO 1 there)
+    CHECK (addDeviceModulator (*ms, filter, ret, DeviceTab::Env1, targets[0], 0.4f, -1, "X") == -1);
+    const int b = addDeviceModulator (*ms, filter, trk, DeviceTab::Lfo2, targets.back(), -0.3f, -1, "X");
+    CHECK (b == 2 && deviceModulator (*ms, trk, DeviceTab::Lfo2) == 2);
+    const int e = addDeviceModulator (*ms, filter, ins, DeviceTab::Env1, targets[0], 0.5f, -1, "X");
+    CHECK (e == 3 && ms->mod[3].source == ModSource::Env && modNotesFrom (ms->mod[3]) == -1);   // (an instrument's: any track)
+    // an MSEG counts as an ENV tab's; a RANDOM routed here is "on the MODULATION page"
+    ms->mod[3].source = ModSource::Mseg;
+    CHECK (deviceModulator (*ms, ins, DeviceTab::Env1) == 3);
+    ms->mod[0].route[0] = { trk, targets[0], 0.2f, 0.5f, "R" };
+    CHECK (deviceOthers (*ms, trk) == 1);
+    // routes: one per control, at most 8
+    CHECK (addDeviceRoute (ms->mod[1], trk, targets[0], 0.5f, "X") == -2);
+    // removing from this device: a modulator still moving something else is kept (only this device's routes go)
+    ms->mod[1].route[1] = { kModStripBase + 4, 0, -0.5f, 0.5f, "TRACK 5: VOLUME" };
+    const auto otherRoute = ms->mod[1].route[1];
+    CHECK (! removeDeviceModulator (*ms, 1, trk) && ms->mod[1].on() && ms->mod[1].routes() == 1 && ms->mod[1].route[0] == otherRoute);
+    CHECK (deviceModulator (*ms, trk, DeviceTab::Lfo1) == 2);   // (the next LFO moving it is LFO 1 now)
+    CHECK (removeDeviceModulator (*ms, 2, trk) && ! ms->mod[2].on() && ms->mod[2].routes() == 0 && ms->firstFree() == 2);
+    // full: nothing added, nothing changed
+    for (int m = 0; m < kMods; ++m) if (! ms->mod[m].on() && ms->mod[m].routes() == 0) initModulator (ms->mod[m], ModSource::Macro);
+    const auto before = *ms;
+    CHECK (ms->firstFree() < 0 && addDeviceModulator (*ms, filter, ret, DeviceTab::Follower, targets[0], 0.5f, -1, "X") == -1 && *ms == before);
+
+    // BYPASS: it puts out nothing and moves nothing; its settings and routes are kept; switched on, it moves again
+    {
+        auto bs = std::make_unique<ModSettings>();
+        initModulator (bs->mod[5], ModSource::Macro); bs->mod[5].p[0] = 0.8f;
+        bs->mod[5].route[0] = { 4, 2, 0.5f, 0.5f, "B" };
+        bs->mod[5].x.bypass = true;
+        CHECK (bs->usesV41() && bs->mod[5].x.any());   // (saved in v41's extension record: flags bit 3)
+        auto me = std::make_unique<ModEngine>(); me->prepare (48000);
+        me->run (*bs, 64, 120);
+        CHECK (me->output (5) == 0.0f && me->slotOffset[4][2] == 0.0f && ! me->slotModded[4]);
+        bs->mod[5].x.bypass = false;
+        me->run (*bs, 64, 120);
+        CHECK (me->output (5) == 0.8f && std::abs (me->slotOffset[4][2] - 0.4f) < 1e-6f);
+    }
+    // the graph's LFO wave is the engine's: a free LFO from its trigger, one sample a block, against modLfoWave / modLfoFinish
+    {
+        auto ls = std::make_unique<ModSettings>();
+        auto& l = ls->mod[0];
+        initModulator (l, ModSource::Lfo);
+        l.p[2] = 0.0f; l.p[3] = 1.0f; l.p[1] = 0.5f; l.p[4] = 0.25f;   // (free, RETRIG, PHASE 90 degrees)
+        l.x.unipolar = true; l.x.offset = 0.1f;
+        double worst = 0.0;
+        for (int shape = 0; shape < 5; ++shape)
+        {
+            l.p[0] = shape / 5.0f;
+            auto me = std::make_unique<ModEngine>(); me->prepare (1000);
+            me->noteOn (0, 60, 1.0f);
+            double ph = 0.0;
+            for (int k = 0; k < 400; ++k)
+            {
+                me->run (*ls, 1, 120);
+                // the engine's phase: 0 at the note's block, then + Hz x 1 ms a block
+                double p2 = ph + l.p[4]; p2 -= std::floor (p2);
+                const float want = modLfoFinish (l.x, modLfoWave (l, p2, 0.5f), 1.0f);
+                worst = std::max (worst, (double) std::abs (want - me->output (0)));
+                ph += lfoHzForTest (l.p[1]) * 0.001; if (ph >= 1.0) ph -= std::floor (ph);
+            }
+        }
+        CHECK (worst < 1e-4);
+        std::printf ("the graph's LFO wave against the engine (5 shapes, UNIPOLAR, OFFSET, PHASE): largest difference %.2e\n", worst);
+    }
+    // the ENV preview (what its graph draws) is ModEngine's own run: up to 1 over ATTACK, down to SUSTAIN over DECAY, held,
+    // then down after the note; a note shorter than the attack: the attack finishes (to 1), then the release (documented)
+    {
+        Modulator en; initModulator (en, ModSource::Env);
+        en.p[0] = 0.5f; en.p[1] = 0.5f; en.p[2] = 0.5f; en.p[3] = 0.5f;
+        const double att = modEnvSeconds (en.p[0]), dec = modEnvSeconds (en.p[1]), rel = modEnvSeconds (en.p[3]);
+        const double gate = att + dec + 0.5, total = gate + rel * 1.1;
+        const auto pv = modPreview (en, total, 2001, gate, 120);
+        auto at = [&] (double t) { return pv[(size_t) std::lround (t / total * 2000.0)]; };
+        const float peak = *std::max_element (pv.begin(), pv.end());
+        CHECK (pv.size() == 2001 && peak > 0.99f && std::abs (at (att + dec + 0.25) - 0.5f) < 0.01f && at (total) < 0.01f);
+        const auto shortNote = modPreview (en, att * 3.0, 3001, att * 0.25, 120);
+        const float shortPeak = *std::max_element (shortNote.begin(), shortNote.end());
+        const size_t peakAt = (size_t) (std::max_element (shortNote.begin(), shortNote.end()) - shortNote.begin());
+        CHECK (shortPeak > 0.99f && std::abs ((double) peakAt / 3000.0 * att * 3.0 - att) < att * 0.02);
+        std::printf ("ENV preview: peak %.3f, sustain %.3f, end %.4f; a note a quarter of the attack long still peaks at %.3f (at the attack's end)\n",
+                     (double) peak, (double) at (att + dec + 0.25), (double) at (total), (double) shortPeak);
+    }
+    // the GATE's step for its editor: -1 with the GATE off; the step it is on with it on (display only)
+    {
+        auto fx = makeEffect (FxType::Tremolo);
+        fx->prepare (48000);
+        FxSlot t; initFxSlot (t, FxType::Tremolo);
+        std::vector<float> L (256, 0.5f), R (256, 0.5f);
+        fx->setTransport (0.0, true, false);
+        fx->process (L.data(), R.data(), 256, t.p, 120);
+        CHECK (fx->position() == -1);
+        t.p[kGateMode] = 1.0f / 3.0f;   // LOOP
+        int seen = 0, last = -2; bool inRange = true;
+        for (int blk = 0; blk < 4000; ++blk)   // (21 s at 120 BPM: the default RATE's steps go by several times)
+        {
+            fx->setTransport (blk * 256.0 / 48000.0 * 2.0, true, false);
+            fx->process (L.data(), R.data(), 256, t.p, 120);
+            const int p = fx->position();
+            inRange &= p >= 0 && p < gateStepCount (t.p);
+            if (p != last) { ++seen; last = p; }
+
+        }
+        CHECK (inRange && seen > 4);
+        std::printf ("the GATE's step for its editor: -1 off; LOOP, 21 s: always a step (0 .. %d), %d changes\n", gateStepCount (t.p) - 1, seen);
+    }
+}
+
+// ---- (Test Build 6, D8: 32 modulators, owner, 13 Dec 2026) the product's capacity: 32 modulators x 8 routes = 256, every one
+// usable at once, several on one control, at the supported rates and buffers, deterministic and without the audio thread
+// allocating (the same engine source the capacity study measured at 32: Tests/ModCapacityStudy.cpp, PRV_MOD_CAPACITY 32)
+static void testModCapacity32()
+{
+    std::printf ("\n== modulation: 32 modulators, 256 routes (Test Build 6, D8)\n");
+    static_assert (kMods == 32 && kModsLegacy == 16 && kMods * kModRoutes == 256, "D8: 32 modulators of 8 routes");
+    auto ms = std::make_unique<ModSettings>();
+    CHECK (ms->used() == 0 && ms->firstFree() == 0 && ! ms->usesBeyondLegacy());
+    // slots 1, 16, 17, 31 and 32: each holds its own modulator and is told apart from the rest
+    for (int i : { 0, 15, 16, 30, 31 })
+    {
+        initModulator (ms->mod[i], ModSource::Macro);
+        ms->mod[i].p[0] = 0.1f + 0.02f * (float) i;
+        ms->mod[i].route[0] = { 5, 3, 1.0f, 0.5f, "SLOT" };
+    }
+    CHECK (ms->used() == 5 && ms->firstFree() == 1 && ms->usesBeyondLegacy() && ms->usesV41());
+    {
+        auto me = std::make_unique<ModEngine>(); me->prepare (48000);
+        me->run (*ms, 64, 120);
+        bool each = true;
+        for (int i = 0; i < kMods; ++i)
+        {
+            const bool on = i == 0 || i == 15 || i == 16 || i == 30 || i == 31;
+            each &= on ? me->output (i) == ms->mod[i].p[0] : me->output (i) == 0.0f;
+        }
+        CHECK (each);
+        // several routes on one control: their amounts add (5 macros, amount 1 each, on slot 5's parameter 3)
+        float want = 0.0f; for (int i : { 0, 15, 16, 30, 31 }) want += ms->mod[i].p[0];
+        CHECK (std::abs (me->slotOffset[5][3] - want) < 1e-6f && me->slotModded[5]);
+        // the MACRO of modulator 32 turned by V / J (and back to its knob)
+        me->setMacro (31, 0.9f); me->run (*ms, 64, 120); CHECK (me->output (31) == 0.9f);
+        me->setMacro (31, -1.0f); me->run (*ms, 64, 120); CHECK (me->output (31) == ms->mod[31].p[0]);
+        me->setMacro (kMods, 0.5f);   // (past the last: ignored, nothing written out of bounds)
+    }
+    // all 32 on, all 256 routes assigned (to effect parameters, plug-in-sized parameters and the tracks' strips), every kind of
+    // source; at 44.1 / 48 / 96 / 192 kHz and 32 .. 2048 samples: finite, in range, the same twice, no allocation
+    const ModSource kinds[] = { ModSource::Lfo, ModSource::Stepper, ModSource::Random, ModSource::Follower, ModSource::Env, ModSource::Mseg, ModSource::Key, ModSource::Velocity, ModSource::Macro };
+    for (int m = 0; m < kMods; ++m)
+    {
+        auto& md = ms->mod[m];
+        initModulator (md, kinds[m % 9]);
+        if (md.source == ModSource::Lfo && m % 2 == 0) { modDefaultShape (md.x, ModSource::Lfo); md.x.drawn = true; md.x.fade = 0.3f; }
+        if (md.source == ModSource::Stepper) { md.x.stepCount = 32; md.x.swing = 0.25f; }
+        for (int r = 0; r < kModRoutes; ++r)
+            md.route[r] = r < 6 ? ModRoute { (m * 3 + r) % 16, r % kFxParams, 0.05f, 0.5f, "R" } : ModRoute { kModStripBase + (m + r) % kMixTracks, r % kModStripParams, -0.05f, 0.5f, "S" };
+    }
+    int routes = 0; for (const auto& md : ms->mod) routes += md.routes();
+    CHECK (ms->used() == kMods && ms->firstFree() < 0 && routes == 256);
+    std::printf ("all %d on, %d routes: firstFree %d (none free)\n", ms->used(), routes, ms->firstFree());
+    const double rates[] = { 44100, 48000, 96000, 192000 };
+    const int blocks[] = { 32, 64, 128, 256, 512, 1024, 2048 };
+    bool ok = true, same = true, kept = true;
+    for (double sr : rates)
+        for (int n : blocks)
+        {
+            auto once = [&] (std::vector<float>& o)
+            {
+                auto e = std::make_unique<ModEngine>(); e->prepare (sr);
+                const auto cap = e->pluginSets.capacity();
+                std::vector<float> sig ((size_t) n);
+                const int count = (int) std::ceil (sr * 0.5 / n);   // half a second
+                for (int b = 0; b < count; ++b)
+                {
+                    if (b % 11 == 0) e->noteOn (b % 4, 36 + b % 24, 0.8f);
+                    if (b % 11 == 6) e->noteOff (b % 4);
+                    for (int t = 0; t < 4; ++t) { for (int i = 0; i < n; ++i) sig[(size_t) i] = (float) std::sin (0.01 * (i + b * n) * (t + 1)); e->listen (t, sig.data(), sig.data(), n); }
+                    e->setTransport (b * (double) n / sr * 2.0, true);
+                    e->run (*ms, n, 140);
+                    kept &= e->pluginSets.capacity() == cap;
+                    for (int m = 0; m < kMods; ++m) o.push_back (e->output (m));
+                    for (int sl = 0; sl < 16; ++sl) for (int pr = 0; pr < kFxParams; ++pr) o.push_back (e->slotOffset[sl][pr]);
+                }
+            };
+            std::vector<float> a, b; once (a); once (b);
+            same &= a == b;
+            for (size_t i = 0; i < a.size(); ++i) ok &= std::isfinite (a[i]) && (i % (kMods + 16 * kFxParams) >= (size_t) kMods || (a[i] >= -1.0f && a[i] <= 1.0f));
+        }
+    CHECK (ok && same && kept);
+    std::printf ("4 rates x 7 buffers at full capacity: finite and in range %s, deterministic %s, no allocation %s\n", ok ? "yes" : "NO", same ? "yes" : "NO", kept ? "yes" : "NO");
+    // the settings the capacity study measured at 32
+    std::printf ("MODULATION %.1f KB, the mixer's settings %.1f KB, ModEngine %.1f KB\n", sizeof (ModSettings) / 1000.0, sizeof (MixerSettings) / 1000.0, sizeof (ModEngine) / 1000.0);
+    // a full set never takes a modulator over: the duck helper (the one place that picks a slot by itself) finds none free
+    auto mx = std::make_unique<MixerSettings>();
+    mx->mods = *ms;
+    const auto before = mx->mods;
+    CHECK (mx->setUpDuck (0, 0x6u, 0.5f, 100.0f) == -1 && mx->mods == before);
+    // freeing one (CLEAR) makes exactly that one the free one, and the rest stay as they were
+    mx->mods.mod[20] = Modulator {};
+    CHECK (mx->mods.firstFree() == 20 && mx->mods.used() == kMods - 1);
+    const int got = mx->setUpDuck (0, 0x6u, 0.5f, 100.0f);
+    bool rest = true; for (int m = 0; m < kMods; ++m) if (m != 20) rest &= mx->mods.mod[m] == before.mod[m];
+    CHECK (got == 20 && rest);
 }
 
 // ---- MODULATION
@@ -9982,7 +10215,7 @@ int main()
         std::printf ("wrote %d values to %s\n", (int) tr.size(), path);
         return 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testTremoloGate(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testModExtension(); testTremoloGate(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
@@ -10039,6 +10272,8 @@ int main()
     testStudioFx();
     testModulation();
     testModExtension();
+    testModCapacity32();
+    testDeviceMods();
     testTremoloGate();
     testEnvelopes();
     testClockSync();

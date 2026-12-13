@@ -1,0 +1,685 @@
+// Paula's Revenge - (Test Build 6, WP8) a built-in effect's device modulation panel (see DeviceModPanel.h)
+#include "DeviceModPanel.h"
+#include "MixerPage.h"
+#include "ChoiceBox.h"
+#include "modern/ModernTheme.h"
+#include "../engine/Modulation.h"
+
+namespace prv::ui
+{
+namespace
+{
+    juce::String amountText (float a) { const int v = juce::roundToInt (a * 100); return (v > 0 ? "+" : "") + juce::String (v) + "%"; }
+    juce::String pct (float v) { return juce::String (juce::roundToInt (v * 100)) + "%"; }
+    float cellW (float px) { return px * std::max (MixerPage::fxDialUnits / 0.9f + 6.0f, 38.0f); }   // (the effect grid's cell: WP4 / D4)
+    float cellH (float px) { return px * (MixerPage::fxDialUnits / 0.9f + 19.5f); }
+}
+
+DeviceModPanel::DeviceModPanel (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
+{
+    getProperties().set ("prvModern", true);
+    for (int i = 0; i < (int) DeviceTab::Count; ++i)
+    {
+        tabBtn[i] = std::make_unique<PixButton> (deviceTabName ((DeviceTab) i), true);
+        tabBtn[i]->setClickingTogglesState (false);
+        tabBtn[i]->textScale = 0.8f;
+        tabBtn[i]->onClick = [this, i] { selectTab ((DeviceTab) i); };
+        addChildComponent (*tabBtn[i]);
+    }
+    for (auto* b : { &bypassBtn, &modBtn, &foldBtn, &addBtn, &pageBtn }) { b->textScale = 0.8f; addChildComponent (*b); }
+    bypassBtn.setClickingTogglesState (false);
+    bypassBtn.onClick = [this]
+    {
+        const int md = modulator();
+        if (md >= 0) setBypass (! proc.song.mixer.mods.mod[md].x.bypass);
+    };
+    modBtn.onClick = [this]
+    {
+        const int md = modulator();
+        if (md < 0) return;
+        juce::Component::SafePointer<DeviceModPanel> safe (this);
+        std::vector<MenuItem> items;
+        items.push_back ({ "OPEN MOD " + juce::String (md + 1) + " ON THE MODULATION PAGE", [safe, md] { if (safe && safe->onOpenModPage) safe->onOpenModPage (md); } });
+        items.push_back ({ proc.song.mixer.mods.mod[md].x.bypass ? "SWITCH IT ON AGAIN" : "BYPASS IT", [safe, md] { if (safe) safe->setBypass (! safe->proc.song.mixer.mods.mod[md].x.bypass); } });
+        items.push_back ({ "REMOVE IT FROM THIS EFFECT", [safe] { if (safe) safe->removeModulator(); } });
+        showMenu ("MOD " + juce::String (md + 1) + " (" + juce::String (deviceTabName (curTab)) + ")", std::move (items));
+    };
+    foldBtn.onClick = [this] { setCollapsed (! folded); };
+    addBtn.onClick = [this] { showAddMenu(); };
+    pageBtn.onClick = [this] { if (onOpenModPage) onOpenModPage (-1); };
+    gate = std::make_unique<GateStepEditor>();
+    gate->onStatus = [this] (const juce::String& t) { say (t); };
+    gate->onEdit = [this] (const juce::String& label, bool merge, std::function<void (FxSlot&)> fn)
+    {
+        const int slot = fxSlot;
+        if (slot < 0) return;
+        if (! merge) { mixer.editMixer (label.toUpperCase(), false, [&fn, slot] (MixerSettings& m) { fn (m.slot (slot)); }); return; }
+        proc.history.mixer (label.toUpperCase(), true);
+        proc.withLock ([&] { fn (proc.song.mixer.slot (slot)); });
+    };
+    addChildComponent (*gate);
+    gateTabBtn.textScale = 0.8f;
+    gateTabBtn.setClickingTogglesState (false);
+    gateTabBtn.onClick = [this] { selectGateTab(); };
+    addChildComponent (gateTabBtn);
+    graphView = std::make_unique<ModGraph>();
+    graphView->onEdit = [this] (const juce::String& label, bool merge, std::function<void (Modulator&)> fn) { editMod (label, merge, fn); };
+    graphView->onStatus = [this] (const juce::String& s) { say (s); };
+    addChildComponent (*graphView);
+    for (int i = 0; i < kKnobs; ++i)
+    {
+        knobs[i].s = std::make_unique<PixSlider> ("");
+        auto& s = *knobs[i].s;
+        s.rotary = true; s.knob = true;
+        // (each change: history.mixer (label, merge = true) - a new undo step unless the last one is this knob's, under a second
+        // old: so a drag is one step)
+        s.onChange = [this, i] (float v) { if (knobs[i].set) knobs[i].set (v, true); };
+        s.onRightClick = [this, i] { if (knobs[i].route >= 0) showRouteMenu (knobs[i].route); };
+        addChildComponent (s);
+    }
+    for (int i = 0; i < kKeys; ++i)
+    {
+        keys[i].b = std::make_unique<PixButton> ("", true);
+        keys[i].b->setClickingTogglesState (false);
+        keys[i].b->textScale = 0.7f;
+        keys[i].b->onClick = [this, i] { if (keys[i].click) keys[i].click(); };
+        addChildComponent (*keys[i].b);
+    }
+}
+
+DeviceModPanel::~DeviceModPanel() = default;
+
+int DeviceModPanel::bodyUnits() { return (int) std::ceil (2.0f * cellH (1.0f) + 3.0f); }
+
+int DeviceModPanel::preferredHeight() const
+{
+    const float px = Theme::px;
+    const int head = (int) (px * 11);
+    if (shownTabs.empty()) return 0;
+    return (int) (px * 4) + (folded ? head : head + (int) (px * 3) + (int) (px * (float) bodyUnits()));   // (+ the border's inset)
+}
+
+void DeviceModPanel::setCollapsed (bool f)
+{
+    if (f == folded) return;
+    folded = f;
+    refresh();
+    if (auto* p = getParentComponent()) p->resized();   // (the page gives the room back)
+}
+
+void DeviceModPanel::setSlot (int s)
+{
+    if (s != fxSlot) { fxSlot = s; graphView->clear(); }
+    refresh();
+}
+
+int DeviceModPanel::modulator() const
+{
+    if (fxSlot < 0 || fxSlot >= kTotalSlots || (onGate && gateShown)) return -1;
+    return deviceModulator (proc.song.mixer.mods, fxSlot, curTab);
+}
+
+void DeviceModPanel::selectTab (DeviceTab t)
+{
+    curTab = t;
+    onGate = false;
+    refresh();
+}
+
+void DeviceModPanel::selectGateTab()
+{
+    onGate = true;
+    refresh();
+}
+
+void DeviceModPanel::say (const juce::String& s)
+{
+    lastStatus = s;
+    if (onStatus) onStatus (s);
+}
+
+juce::String DeviceModPanel::capacityText() const
+{
+    return proc.song.mixer.mods.firstFree() < 0
+         ? "ALL " + juce::String (kMods) + " MODULATORS ARE IN USE: FREE ONE ON THE MODULATION PAGE (NOTHING WAS TAKEN OVER)"
+         : juce::String();
+}
+
+juce::String DeviceModPanel::paramName (int param) const
+{
+    if (fxSlot < 0) return "?";
+    const auto& ps = fxParams (proc.song.mixer.slot (fxSlot).type);
+    return param >= 0 && param < (int) ps.size() ? juce::String (ps[(size_t) param].name) : juce::String ("?");
+}
+
+int DeviceModPanel::notesTrack() const
+{
+    // a track's insert: that track (addDeviceModulator); an instrument's: any track (the ModEngine follows tracks' notes, not an
+    // instrument's - NOTES FROM picks one; TB6 Phase 1 s4.2)
+    return -1;
+}
+
+void DeviceModPanel::edit (const juce::String& label, bool merge, std::function<void (ModSettings&)> fn)
+{
+    if (! merge) { mixer.editMixer (label.toUpperCase(), false, [&fn] (MixerSettings& s) { fn (s.mods); }); refresh(); return; }
+    proc.history.mixer (label.toUpperCase(), true);
+    proc.withLock ([&] { fn (proc.song.mixer.mods); });
+    refresh();
+}
+
+void DeviceModPanel::editMod (const juce::String& label, bool merge, std::function<void (Modulator&)> fn)
+{
+    const int m = modulator();
+    if (m < 0) return;
+    edit ("MOD " + juce::String (m + 1) + " " + label, merge, [m, fn] (ModSettings& s) { fn (s.mod[m]); });
+}
+
+bool DeviceModPanel::addModulator (int param, float amount)
+{
+    if (fxSlot < 0) return false;
+    const auto& s = proc.song.mixer.slot (fxSlot);
+    if (proc.song.mixer.mods.firstFree() < 0) { say (capacityText()); refresh(); return false; }
+    const auto name = deviceRouteName (MixerPage::slotOwner (fxSlot).toStdString(), s.type, param);
+    const int slot = fxSlot; const auto tab = curTab; const int track = notesTrack();
+    auto copy = proc.song.mixer.mods;
+    const int m = addDeviceModulator (copy, s, slot, tab, param, amount, track, name);
+    if (m < 0) { say (juce::String (deviceTabName (tab)) + ": CAN'T ADD ONE HERE"); return false; }
+    edit (juce::String (deviceTabName (tab)) + " ADDED (MOD " + juce::String (m + 1) + ")", false,
+          [slot, tab, param, amount, track, name, sl = s] (ModSettings& ms) { addDeviceModulator (ms, sl, slot, tab, param, amount, track, name); });
+    say (juce::String (deviceTabName (tab)) + " IS MOD " + juce::String (m + 1) + ": IT MOVES " + paramName (param));
+    return true;
+}
+
+void DeviceModPanel::removeModulator()
+{
+    const int m = modulator();
+    if (m < 0) return;
+    const int slot = fxSlot;
+    const bool kept = routesElsewhere (proc.song.mixer.mods.mod[m], slot) > 0;
+    edit ("MOD " + juce::String (m + 1) + " OFF THIS EFFECT", false, [m, slot] (ModSettings& ms) { removeDeviceModulator (ms, m, slot); });
+    say (kept ? "MOD " + juce::String (m + 1) + " NO LONGER MOVES THIS EFFECT (KEPT: IT STILL MOVES OTHER CONTROLS)"
+              : "MOD " + juce::String (m + 1) + " REMOVED AND FREE AGAIN");
+}
+
+bool DeviceModPanel::addTarget (int param)
+{
+    const int m = modulator();
+    if (m < 0 || fxSlot < 0) return false;
+    const auto& s = proc.song.mixer.slot (fxSlot);
+    const auto name = deviceRouteName (MixerPage::slotOwner (fxSlot).toStdString(), s.type, param);
+    auto probe = proc.song.mixer.mods.mod[m];
+    const int r = addDeviceRoute (probe, fxSlot, param, 0.5f, name);
+    if (r == -2) { say ("MOD " + juce::String (m + 1) + " ALREADY MOVES " + paramName (param)); return false; }
+    if (r < 0) { say ("MOD " + juce::String (m + 1) + " HAS 8 TARGETS ALREADY - REMOVE ONE FIRST"); return false; }
+    const int slot = fxSlot;
+    edit ("MOD " + juce::String (m + 1) + " TARGET ADDED", false, [m, slot, param, name] (ModSettings& ms) { addDeviceRoute (ms.mod[m], slot, param, 0.5f, name); });
+    say ("MOD " + juce::String (m + 1) + " ALSO MOVES " + paramName (param));
+    return true;
+}
+
+void DeviceModPanel::setRouteAmount (int k, float a, bool merge)
+{
+    if (k < 0 || k >= kModRoutes) return;
+    a = juce::jlimit (-1.0f, 1.0f, a);
+    editMod ("AMOUNT " + juce::String (k + 1), merge, [k, a] (Modulator& md) { md.route[k].amount = a; });
+}
+
+void DeviceModPanel::invertRoute (int k)
+{
+    if (k < 0 || k >= kModRoutes) return;
+    editMod ("AMOUNT " + juce::String (k + 1) + " INVERTED", false, [k] (Modulator& md) { md.route[k].amount = -md.route[k].amount; });
+}
+
+void DeviceModPanel::removeRoute (int k)
+{
+    const int m = modulator();
+    if (m < 0 || k < 0 || k >= kModRoutes) return;
+    const int slot = fxSlot;
+    // the last route to this effect: the same as REMOVE (kept only if it moves something else)
+    int mine[kModRoutes];
+    if (deviceRoutes (proc.song.mixer.mods.mod[m], slot, mine) <= 1) { removeModulator(); return; }
+    editMod ("TARGET REMOVED", false, [k] (Modulator& md)
+    {
+        for (int j = k; j + 1 < kModRoutes; ++j) md.route[j] = md.route[j + 1];   // (the rest move up, as on the MODULATION page)
+        md.route[kModRoutes - 1] = ModRoute {};
+    });
+}
+
+void DeviceModPanel::setBypass (bool b)
+{
+    editMod (b ? "BYPASSED" : "ON AGAIN", false, [b] (Modulator& md) { md.x.bypass = b; });
+    const int m = modulator();
+    if (m >= 0) say ("MOD " + juce::String (m + 1) + (b ? " BYPASSED: IT MOVES NOTHING UNTIL SWITCHED ON (ITS ROUTES ARE KEPT)" : " ON AGAIN"));
+}
+
+void DeviceModPanel::setParam (int i, float v, bool merge)
+{
+    const int m = modulator();
+    if (m < 0 || i < 0 || i >= kModParams) return;
+    const auto& ps = modParams (proc.song.mixer.mods.mod[m].source);
+    const juce::String name = i < (int) ps.size() ? juce::String (ps[(size_t) i].name) : juce::String (i + 1);
+    v = juce::jlimit (0.0f, 1.0f, v);
+    editMod (name, merge, [i, v] (Modulator& md) { md.p[i] = v; });
+}
+
+void DeviceModPanel::setExt (const juce::String& label, std::function<void (ModExt&)> fn, bool merge)
+{
+    editMod (label, merge, [fn] (Modulator& md) { fn (md.x); });
+}
+
+void DeviceModPanel::setTrigger (int mode)
+{
+    const int m = modulator();
+    if (m < 0) return;
+    const auto src = proc.song.mixer.mods.mod[m].source;
+    const int retrigParam = src == ModSource::Lfo ? 3 : src == ModSource::Stepper ? 3 : src == ModSource::Mseg ? 3 : -1;
+    if (retrigParam < 0) return;
+    const char* names[] = { "FREE", "RETRIG", "ONE-SHOT" };
+    mode = juce::jlimit (0, 2, mode);
+    if (src == ModSource::Mseg && mode == 2) mode = 1;   // (an MSEG without LOOP is already once through)
+    editMod (juce::String ("TRIGGER ") + names[mode], false, [mode, retrigParam] (Modulator& md)
+    {
+        md.p[retrigParam] = mode >= 1 ? 1.0f : 0.0f;
+        if (md.source != ModSource::Mseg) md.x.oneShot = mode == 2;
+    });
+}
+
+void DeviceModPanel::setEnvType (bool mseg)
+{
+    const int m = modulator();
+    if (m < 0) return;
+    editMod (mseg ? "MSEG" : "ADSR", false, [mseg] (Modulator& md)
+    {
+        const float notes = md.p[4];   // (ENV's and MSEG's NOTES FROM are both control 5)
+        initModulator (md, mseg ? ModSource::Mseg : ModSource::Env);   // (its routes kept)
+        md.p[4] = notes;
+        if (mseg) { modDefaultShape (md.x, ModSource::Mseg); md.x.sustainPt = -1; }
+        else md.x = ModExt {};
+    });
+}
+
+void DeviceModPanel::showAddMenu()
+{
+    if (fxSlot < 0) return;
+    const auto type = proc.song.mixer.slot (fxSlot).type;
+    const int m = modulator();
+    juce::Component::SafePointer<DeviceModPanel> safe (this);
+    std::vector<MenuItem> items;
+    for (int param : deviceTargets (type))
+    {
+        if (m >= 0)
+        {
+            bool has = false;
+            for (const auto& r : proc.song.mixer.mods.mod[m].route) has |= r.valid() && r.target == fxSlot && r.param == param;
+            if (has) continue;
+        }
+        items.push_back ({ paramName (param), [safe, param, m] { if (safe) { if (m >= 0) safe->addTarget (param); else safe->addModulator (param); } } });
+    }
+    if (items.empty()) { say ("IT MOVES EVERY CONTROL OF THIS EFFECT ALREADY"); return; }
+    showMenu (m >= 0 ? "WHAT ELSE SHOULD MOD " + juce::String (m + 1) + " MOVE?" : "WHAT SHOULD " + juce::String (deviceTabName (curTab)) + " MOVE?", std::move (items));
+}
+
+void DeviceModPanel::showRouteMenu (int k)
+{
+    const int m = modulator();
+    if (m < 0 || k < 0) return;
+    const auto& r = proc.song.mixer.mods.mod[m].route[k];
+    if (! r.valid()) return;
+    juce::Component::SafePointer<DeviceModPanel> safe (this);
+    std::vector<MenuItem> items;
+    items.push_back ({ "TURN IT THE OTHER WAY (POLARITY)", [safe, k] { if (safe) safe->invertRoute (k); } });
+    for (float a : { 1.0f, 0.5f, 0.25f, -0.25f, -0.5f, -1.0f })
+        items.push_back ({ "AMOUNT " + amountText (a), [safe, k, a] { if (safe) safe->setRouteAmount (k, a, false); } });
+    items.push_back ({ "REMOVE THIS TARGET", [safe, k] { if (safe) safe->removeRoute (k); } });
+    showMenu (paramName (r.param) + " (MOD " + juce::String (m + 1) + ")", std::move (items));
+}
+
+void DeviceModPanel::addKnob (const juce::String& name, float value, std::function<juce::String (float)> fmt, std::function<void (float, bool)> set, bool bipolar, float def, int route)
+{
+    if (nKnobs >= kKnobs) return;
+    auto& k = knobs[nKnobs++];
+    k.s->setName (name);
+    k.s->setLabel (name);
+    k.s->format = std::move (fmt);
+    k.s->bipolar = bipolar;
+    k.s->defaultValue = def;
+    k.s->setValue (value);
+    k.s->dialPx = MixerPage::fxDialUnits;
+    k.set = std::move (set);
+    k.route = route;
+}
+
+void DeviceModPanel::addKey (const juce::String& name, bool on, std::function<void()> click)
+{
+    if (nKeys >= kKeys) return;
+    auto& k = keys[nKeys++];
+    k.b->setButtonText (name);
+    k.b->setToggleState (on, juce::dontSendNotification);
+    k.click = std::move (click);
+}
+
+void DeviceModPanel::configureControls (const Modulator& md, int m)
+{
+    nKnobs = nKeys = 0;
+    const float* p = md.p;
+    const auto src = md.source;
+    auto param = [this] (int i) { return [this, i] (float v, bool merge) { setParam (i, v, merge); }; };
+    auto text = [src, &md] (int i) { return [src, i, pp = std::vector<float> (md.p, md.p + kModParams)] (float v) mutable { pp[(size_t) i] = v; return juce::String (modParamText (src, i, pp.data())); }; };
+    auto notesKey = [this, &md]
+    {
+        const int from = modNotesFrom (md);
+        addKey (from < 0 ? juce::String ("ANY TRACK") : "TRACK " + juce::String (from + 1), false, [this]
+        {
+            juce::Component::SafePointer<DeviceModPanel> safe (this);
+            std::vector<MenuItem> items;
+            for (int t = -1; t < kMixTracks; ++t)
+                items.push_back ({ t < 0 ? juce::String ("NOTES FROM ANY TRACK") : "NOTES FROM TRACK " + juce::String (t + 1), [safe, t]
+                {
+                    if (! safe) return;
+                    const int mm = safe->modulator();
+                    if (mm < 0) return;
+                    const auto& ps = modParams (safe->proc.song.mixer.mods.mod[mm].source);
+                    for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "NOTES FROM") safe->setParam (i, notesFromValue (t), false);
+                } });
+            showMenu ("WHOSE NOTES TRIGGER IT?", std::move (items));
+        });
+    };
+    switch (src)
+    {
+        case ModSource::Lfo:
+        {
+            const bool sync = p[2] > 0.5f;
+            addKnob ("SHAPE", p[0], text (0), param (0), false, 0.0f);
+            addKnob ("RATE", p[1], text (1), param (1), false, 6.0f / 11.0f);
+            addKnob ("PHASE", p[4], text (4), param (4), false, 0.0f);
+            addKnob ("OFFSET", 0.5f * (md.x.offset + 1.0f), [] (float v) { return amountText (v * 2.0f - 1.0f); },
+                     [this] (float v, bool merge) { setExt ("OFFSET", [v] (ModExt& x) { x.offset = juce::jlimit (-1.0f, 1.0f, v * 2.0f - 1.0f); }, merge); }, true, 0.5f);
+            addKnob ("DELAY", md.x.delay, [sync] (float v) { return juce::String (modLfoTimeText (v, sync)); },
+                     [this] (float v, bool merge) { setExt ("DELAY", [v] (ModExt& x) { x.delay = v; }, merge); }, false, 0.0f);
+            addKnob ("FADE", md.x.fade, [sync] (float v) { return juce::String (modLfoTimeText (v, sync)); },
+                     [this] (float v, bool merge) { setExt ("FADE", [v] (ModExt& x) { x.fade = v; }, merge); }, false, 0.0f);
+            addKey ("SYNC", sync, [this, sync] { setParam (2, sync ? 0.0f : 1.0f, false); });
+            const int trig = md.x.oneShot ? 2 : p[3] > 0.5f ? 1 : 0;
+            addKey (trig == 2 ? "ONE-SHOT" : trig == 1 ? "RETRIG" : "FREE", trig > 0, [this, trig] { setTrigger ((trig + 1) % 3); });
+            addKey ("UNIPOLAR", md.x.unipolar, [this, u = md.x.unipolar] { setExt (u ? "BIPOLAR" : "UNIPOLAR", [u] (ModExt& x) { x.unipolar = ! u; }); });
+            addKey ("DRAWN", md.x.drawn, [this, d = md.x.drawn] { setExt (d ? "SHAPE WAVE" : "DRAWN WAVE", [d] (ModExt& x) { x.drawn = ! d; if (! d && x.numPts < 2) modDefaultShape (x, ModSource::Lfo); }); });
+            notesKey();
+            break;
+        }
+        case ModSource::Env:
+            addKnob ("ATTACK", p[0], text (0), param (0), false, 0.1f);
+            addKnob ("DECAY", p[1], text (1), param (1), false, 0.5f);
+            addKnob ("SUSTAIN", p[2], [] (float v) { return pct (v); }, param (2), false, 0.6f);
+            addKnob ("RELEASE", p[3], text (3), param (3), false, 0.45f);
+            addKey ("ONE-SHOT", p[5] > 0.5f, [this, on = p[5] > 0.5f] { setParam (5, on ? 0.0f : 1.0f, false); });
+            notesKey();
+            addKey ("MSEG", false, [this] { setEnvType (true); });
+            break;
+        case ModSource::Mseg:
+        {
+            addKnob ("LENGTH", p[0], text (0), param (0), false, 9.0f / 11.0f);
+            addKey ("SYNC", p[1] > 0.5f, [this, on = p[1] > 0.5f] { setParam (1, on ? 0.0f : 1.0f, false); });
+            addKey ("LOOP", p[2] > 0.5f, [this, on = p[2] > 0.5f] { setParam (2, on ? 0.0f : 1.0f, false); });
+            addKey ("RETRIG", p[3] > 0.5f, [this, on = p[3] > 0.5f] { setParam (3, on ? 0.0f : 1.0f, false); });
+            notesKey();
+            addKey ("ADSR", false, [this] { setEnvType (false); });
+            addKey ("RESET", false, [this] { graphView->resetShape(); });
+            break;
+        }
+        case ModSource::Follower:
+            addKnob ("TRACK", p[0], text (0), param (0), false, 0.0f);
+            addKnob ("ATTACK", p[1], text (1), param (1), false, 0.2f);
+            addKnob ("RELEASE", p[2], text (2), param (2), false, 0.4f);
+            addKnob ("GAIN", p[3], text (3), param (3), false, 0.5f);
+            break;
+        case ModSource::Stepper:
+        {
+            const int count = modStepCount (md);
+            addKnob ("RATE", p[0], text (0), param (0), false, 1.0f / 11.0f);
+            addKnob ("STEPS", (float) (count - 1) / (float) (kModStepsMax - 1), [] (float v) { return juce::String (1 + juce::roundToInt (v * (kModStepsMax - 1))); },
+                     [this] (float v, bool merge)
+                     {
+                         const int c = 1 + juce::roundToInt (juce::jlimit (0.0f, 1.0f, v) * (kModStepsMax - 1));
+                         // up to 16: the STEPS knob as before (saved as before); more: the STEPPER's own count (v41, D2)
+                         editMod ("STEPS", merge, [c] (Modulator& md2)
+                         {
+                             if (c <= kModSteps) { md2.x.stepCount = 0; md2.p[1] = (float) (c - 1) / (float) (kModSteps - 1); }
+                             else md2.x.stepCount = c;
+                         });
+                     }, false, 1.0f);
+            addKnob ("GLIDE", p[2], [] (float v) { return pct (v); }, param (2), false, 0.0f);
+            addKnob ("SWING", md.x.swing, [] (float v) { return pct (v); }, [this] (float v, bool merge) { setExt ("SWING", [v] (ModExt& x) { x.swing = v; }, merge); }, false, 0.0f);
+            const int trig = md.x.oneShot ? 2 : p[3] > 0.5f ? 1 : 0;
+            addKey (trig == 2 ? "ONE-SHOT" : trig == 1 ? "RETRIG" : "FREE", trig > 0, [this, trig] { setTrigger ((trig + 1) % 3); });
+            notesKey();
+            break;
+        }
+        default: break;
+    }
+    // the controls of this effect it moves: an AMOUNT knob for the first (bipolar: negative turns it down - its polarity);
+    // the rest from TARGETS (and all of them on the MODULATION page)
+    int mine[kModRoutes];
+    const int n = deviceRoutes (md, fxSlot, mine);
+    if (n > 0)
+    {
+        const int k = mine[0];
+        addKnob (paramName (md.route[k].param), 0.5f * (md.route[k].amount + 1.0f), [] (float v) { return amountText (v * 2.0f - 1.0f); },
+                 [this, k] (float v, bool merge) { setRouteAmount (k, v * 2.0f - 1.0f, merge); }, true, 0.75f, k);
+    }
+    addKey (n > 1 ? "TARGETS " + juce::String (n) : juce::String ("TARGETS"), false, [this]
+    {
+        const int mm = modulator();
+        if (mm < 0) return;
+        juce::Component::SafePointer<DeviceModPanel> safe (this);
+        std::vector<MenuItem> items;
+        int mr[kModRoutes];
+        const int nr = deviceRoutes (proc.song.mixer.mods.mod[mm], fxSlot, mr);
+        for (int j = 0; j < nr; ++j)
+        {
+            const auto& r = proc.song.mixer.mods.mod[mm].route[mr[j]];
+            items.push_back ({ paramName (r.param) + " " + amountText (r.amount) + "...", [safe, k = mr[j]] { if (safe) safe->showRouteMenu (k); } });
+        }
+        items.push_back ({ "MOVE ANOTHER CONTROL...", [safe] { if (safe) safe->showAddMenu(); } });
+        const int other = routesElsewhere (proc.song.mixer.mods.mod[mm], fxSlot);
+        if (other > 0) items.push_back ({ "IT MOVES " + juce::String (other) + " MORE ELSEWHERE: THE MODULATION PAGE", [safe, mm] { if (safe && safe->onOpenModPage) safe->onOpenModPage (mm); } });
+        showMenu ("MOD " + juce::String (mm + 1) + " MOVES", std::move (items));
+    });
+    juce::ignoreUnused (m);
+}
+
+void DeviceModPanel::refresh()
+{
+    shownTabs.clear();
+    if (fxSlot >= 0 && fxSlot < kTotalSlots) shownTabs = deviceTabs (proc.song.mixer.slot (fxSlot), fxSlot);
+    if (! shownTabs.empty() && std::find (shownTabs.begin(), shownTabs.end(), curTab) == shownTabs.end()) curTab = shownTabs.front();
+    for (int i = 0; i < (int) DeviceTab::Count; ++i)
+    {
+        const bool shown = std::find (shownTabs.begin(), shownTabs.end(), (DeviceTab) i) != shownTabs.end();
+        tabBtn[i]->setVisible (shown);
+        tabBtn[i]->setToggleState (shown && (DeviceTab) i == curTab, juce::dontSendNotification);
+    }
+    // (D7) the GATE's steps: a tab of their own while the TREMOLO's GATE is on (chosen when it comes on)
+    gateShown = fxSlot >= 0 && fxSlot < kTotalSlots && tremoloGateOn (proc.song.mixer.slot (fxSlot));
+    if (gateShown && ! gateWasShown) onGate = true;
+    if (! gateShown) onGate = false;
+    gateWasShown = gateShown;
+    gateTabBtn.setVisible (gateShown);
+    gateTabBtn.setToggleState (gateShown && onGate, juce::dontSendNotification);
+    if (gateShown && onGate) for (auto& b : tabBtn) b->setToggleState (false, juce::dontSendNotification);
+    foldBtn.setVisible (! shownTabs.empty());
+    foldBtn.setButtonText (folded ? "+" : "-");
+    const int m = modulator();
+    const bool body = ! folded && ! shownTabs.empty();
+    bypassBtn.setVisible (m >= 0);
+    modBtn.setVisible (m >= 0);
+    if (m >= 0)
+    {
+        const auto& md = proc.song.mixer.mods.mod[m];
+        bypassBtn.setToggleState (md.x.bypass, juce::dontSendNotification);
+        modBtn.setButtonText ("MOD " + juce::String (m + 1));
+        if (body) { configureControls (md, m); graphView->show (md, m, (double) proc.song.tempo); }
+    }
+    else { nKnobs = nKeys = 0; graphView->clear(); }
+    graphView->setVisible (body && m >= 0 && graphView->mode() != ModGraph::Mode::None);
+    for (int i = 0; i < kKnobs; ++i) knobs[i].s->setVisible (body && m >= 0 && i < nKnobs);
+    for (int i = 0; i < kKeys; ++i) keys[i].b->setVisible (body && m >= 0 && i < nKeys);
+    // no modulator on the tab yet: ADD (or why not)
+    emptyText = {};
+    bool canAdd = m < 0 && body;
+    if (canAdd)
+    {
+        const auto& ms = proc.song.mixer.mods;
+        if (curTab == DeviceTab::Lfo2 && deviceModulator (ms, fxSlot, DeviceTab::Lfo1) < 0) { emptyText = "ADD LFO 1 FIRST"; canAdd = false; }
+        else if (curTab == DeviceTab::Env2 && deviceModulator (ms, fxSlot, DeviceTab::Env1) < 0) { emptyText = "ADD ENV 1 FIRST"; canAdd = false; }
+        else if (ms.firstFree() < 0) { emptyText = capacityText(); canAdd = false; }
+        else emptyText = juce::String (deviceTabName (curTab)) + ": NONE YET. ADD ONE AND PICK WHAT IT MOVES - IT TAKES A FREE MODULATOR ("
+                         + juce::String (kMods - ms.used()) + " OF " + juce::String (kMods) + " FREE)";
+        const int others = deviceOthers (ms, fxSlot);
+        if (others > 0) emptyText += "  ·  " + juce::String (others) + " MORE MOVE THIS EFFECT FROM THE MODULATION PAGE";
+    }
+    if (body && gateShown && onGate) { canAdd = false; emptyText = {}; }
+    gate->setVisible (body && gateShown && onGate);
+    if (gate->isVisible()) gate->show (proc.song.mixer.slot (fxSlot));
+    addBtn.setVisible (canAdd);
+    addBtn.setButtonText ("ADD " + juce::String (deviceTabName (curTab)) + "...");
+    pageBtn.setVisible (body && m < 0 && ! onGateTab() && proc.song.mixer.mods.firstFree() < 0);
+    resized();
+    repaint();
+}
+
+void DeviceModPanel::tick()
+{
+    if (folded) return;
+    if (gate->isVisible())
+        gate->tick (proc.player.mixer().uiFxStep[std::clamp (fxSlot, 0, kTotalSlots - 1)].load (std::memory_order_relaxed), proc.player.isPlaying());
+    const int m = modulator();
+    if (m < 0) return;
+    const auto& me = proc.player.mixer().mods;
+    graphView->tick (me.uiStep[m].load (std::memory_order_relaxed), me.uiOut[m].load (std::memory_order_relaxed), proc.player.isPlaying());
+}
+
+juce::StringArray DeviceModPanel::knobNames() const
+{
+    juce::StringArray out;
+    for (int i = 0; i < nKnobs; ++i) if (knobs[i].s->isVisible()) out.add (knobs[i].s->getName());
+    return out;
+}
+
+juce::StringArray DeviceModPanel::keyNames() const
+{
+    juce::StringArray out;
+    for (int i = 0; i < nKeys; ++i) if (keys[i].b->isVisible()) out.add (keys[i].b->getButtonText());
+    return out;
+}
+
+PixSlider* DeviceModPanel::knobNamed (const juce::String& n) const
+{
+    for (int i = 0; i < nKnobs; ++i) if (knobs[i].s->getName() == n) return knobs[i].s.get();
+    return nullptr;
+}
+
+PixButton* DeviceModPanel::keyNamed (const juce::String& n) const
+{
+    for (int i = 0; i < nKeys; ++i) if (keys[i].b->getButtonText() == n) return keys[i].b.get();
+    return nullptr;
+}
+
+void DeviceModPanel::resized()
+{
+    const float px = Theme::px;
+    const int rowH = (int) (px * 11), gap = (int) std::max (2.0f, px * 1.5f);
+    auto charsW = [px] (int chars, float scale) { return (int) (px * 5.2f * chars * scale + px * 4); };
+    auto r = getLocalBounds().reduced ((int) (px * 3), (int) (px * 2));   // (inside the module's border)
+    // the header: the tabs, then BYPASS, the modulator and the fold key on the right
+    auto head = r.removeFromTop (rowH);
+    foldBtn.setBounds (head.removeFromRight (charsW (1, 1.0f))); head.removeFromRight (gap);
+    if (modBtn.isVisible()) { modBtn.setBounds (head.removeFromRight (charsW (6, 0.8f))); head.removeFromRight (gap); }
+    if (bypassBtn.isVisible()) { bypassBtn.setBounds (head.removeFromRight (charsW (6, 0.8f))); head.removeFromRight (gap * 2); }
+    if (gateShown) { gateTabBtn.setBounds (head.removeFromLeft (std::min (head.getWidth(), charsW (10, 0.8f)))); head.removeFromLeft (gap * 2); }
+    for (auto t : shownTabs)
+    {
+        auto& b = *tabBtn[(int) t];
+        b.setBounds (head.removeFromLeft (std::min (head.getWidth(), charsW (b.getButtonText().length(), 0.8f)))); head.removeFromLeft (gap);
+    }
+    infoArea = {}; emptyArea = {}; gateInfo = {};
+    if (folded || shownTabs.empty()) return;
+    r.removeFromTop ((int) (px * 3));
+    auto body = r.withHeight (std::min (r.getHeight(), (int) (px * (float) bodyUnits())));
+    if (onGateTab())
+    {
+        // the GATE's steps across the body, the hint under them
+        gate->setBounds (body.removeFromTop ((int) (px * 26)));
+        body.removeFromTop (gap * 2);
+        gateInfo = body.removeFromTop (rowH).toFloat();
+        return;
+    }
+    if (modulator() < 0)
+    {
+        auto row = body.removeFromTop (rowH);
+        addBtn.setBounds (row.removeFromLeft (charsW (12, 0.8f)));
+        pageBtn.setBounds (addBtn.isVisible() ? juce::Rectangle<int>() : body.removeFromTop (rowH).withWidth (charsW (16, 0.8f)));
+        if (! addBtn.isVisible()) row = row.withX (body.getX()).withWidth (body.getWidth());
+        emptyArea = (addBtn.isVisible() ? row.withTrimmedLeft (gap * 2) : row).toFloat();
+        if (! addBtn.isVisible() && pageBtn.isVisible()) emptyArea = juce::Rectangle<int> (body.getX(), getLocalBounds().getY() + rowH + (int) (px * 3), body.getWidth(), rowH).toFloat();
+        return;
+    }
+    // the controls in the effect grid's cells (12 units, 2 rows); keys two to a cell; the graph has the rest on the left
+    const int cw = (int) cellW (px), ch = (int) cellH (px);
+    const int keyCells = (nKeys + 1) / 2;
+    const int cells = nKnobs + keyCells;
+    const int cols = std::max (1, (cells + 1) / 2);
+    const int gridW = cols * cw + (cols - 1) * gap;
+    const int graphW = std::max ((int) (px * 60), body.getWidth() - gridW - gap * 3);
+    graphView->setBounds (body.removeFromLeft (graphW));
+    body.removeFromLeft (gap * 3);
+    int c = 0, k = 0;
+    auto cellAt = [&] (int idx) { return juce::Rectangle<int> (body.getX() + (idx % cols) * (cw + gap), body.getY() + (idx / cols) * (ch + gap), cw, ch); };
+    juce::ignoreUnused (k);
+    for (int i = 0; i < nKnobs; ++i) knobs[i].s->setBounds (cellAt (c++));
+    for (int i = 0; i < nKeys; i += 2)
+    {
+        const auto cell = cellAt (c++);
+        const int kh = (cell.getHeight() - gap) / 2;
+        keys[i].b->setBounds (cell.withHeight (kh).reduced (0, (int) px));
+        if (i + 1 < nKeys) keys[i + 1].b->setBounds (cell.withTrimmedTop (kh + gap).reduced (0, (int) px));
+    }
+}
+
+void DeviceModPanel::paintOverChildren (juce::Graphics& g)
+{
+    // each tab holding a modulator: its LED lit (over the key)
+    namespace M = modern;
+    const auto& T = M::live();
+    const float px = Theme::px;
+    if (fxSlot < 0) return;
+    for (auto t : shownTabs)
+    {
+        const auto& b = *tabBtn[(int) t];
+        if (! b.isVisible() || deviceModulator (proc.song.mixer.mods, fxSlot, t) < 0) continue;
+        M::paint::led (g, { (float) b.getRight() - px * 3.0f, (float) b.getY() + px * 3.0f }, px * 2.4f, T, true, T.mod, 0.9f);
+    }
+}
+
+void DeviceModPanel::paint (juce::Graphics& g)
+{
+    namespace M = modern;
+    const auto& T = M::live();
+    const float px = Theme::px;
+    // the section: a recessed band under the effect's knobs; each tab holding a modulator has its LED lit
+    // (owner, 13 Dec 2026: the effects' design) the FX device's module: recessed, its border in POLAR's modulation colour
+    auto all = getLocalBounds().toFloat().reduced (1.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.22f));
+    g.fillRoundedRectangle (all, px * 2.0f);
+    {
+        juce::Path edge; edge.addRoundedRectangle (all, px * 2.0f);
+        M::paint::glowStroke (g, edge, T.mod, T.s (1), T.s (4), 0.10f);
+        g.setColour (T.mod.withAlpha (0.38f));
+        g.strokePath (edge, juce::PathStrokeType (std::max (1.0f, T.s (1.1f))));
+    }
+    if (! gateInfo.isEmpty())
+        M::paint::textFit (g, "CLICK: OPEN / SHUT   DRAG: PAINT   RIGHT-CLICK: COPY, PASTE, RESET, INVERT, SHIFT",
+                           gateInfo, T, true, T.muted, juce::Justification::centredLeft, px * 6.0f);
+    if (! emptyArea.isEmpty() && emptyText.isNotEmpty())
+        M::paint::textFit (g, emptyText, emptyArea, T, true, T.muted, juce::Justification::centredLeft, px * 5.5f);
+}
+} // namespace prv::ui

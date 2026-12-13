@@ -3,6 +3,7 @@
 #include "MixerPage.h"
 #include "ChoiceBox.h"
 #include "../engine/Modulation.h"
+#include "modern/ModernTheme.h"
 
 namespace prv::ui
 {
@@ -11,6 +12,9 @@ struct ModPage::Row
     PixButton name { "-" };
     MiniBar amount { "AMOUNT" };
     PixButton remove { "X" };
+    // (Test Build 6, owner 13 Dec 2026: the MODULATION page in the FX device's design, no sliders) POLAR: the AMOUNT as the
+    // effects' bipolar 12-unit knob, the control's name on it and its owner on the key above; X is on the key's menu
+    PixSlider knob { "AMOUNT" };
 };
 
 namespace
@@ -26,7 +30,15 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
         modBtn[i] = std::make_unique<PixButton> ("", true);
         modBtn[i]->setClickingTogglesState (false);
         modBtn[i]->onClick = [this, i] { select (i); };
-        addAndMakeVisible (*modBtn[i]);
+        addChildComponent (*modBtn[i]);
+    }
+    // (D8) the list's banks: each shows how many of its modulators are in use, so none is out of sight unnoticed
+    for (int b = 0; b < kModBanks; ++b)
+    {
+        bankBtn[b] = std::make_unique<PixButton> ("", true);
+        bankBtn[b]->setClickingTogglesState (false);
+        bankBtn[b]->onClick = [this, b] { if (shownBank() != b) select (b * kModsShown); };
+        if (kModBanks > 1) addAndMakeVisible (*bankBtn[b]);
     }
     sourceBtn.onClick = [this] { showSourceMenu(); };
     clearBtn.onClick = [this]
@@ -35,6 +47,9 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
         if (onStatus) onStatus ("MOD " + juce::String (sel + 1) + " CLEARED");
     };
     addBtn.onClick = [this] { showTargetMenu(); };
+    bypassBtn.setClickingTogglesState (false);
+    bypassBtn.onClick = [this] { setBypass (! cur().x.bypass); };
+    addAndMakeVisible (bypassBtn);
     macroA.onClick = [this] { setMacroKnob (0); };
     macroB.onClick = [this] { setMacroKnob (1); };
     for (auto* c : std::initializer_list<juce::Component*> { &sourceBtn, &clearBtn, &addBtn, &macroA, &macroB, &macroTrack }) addAndMakeVisible (c);
@@ -77,6 +92,12 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
         r.amount.onDragStart = [this, k] { proc.history.mixer ("MOD " + juce::String (sel + 1) + " AMOUNT " + juce::String (k + 1), true); };
         r.amount.onChange = [this, k] (float v) { proc.withLock ([&] { cur().route[k].amount = juce::jlimit (-1.0f, 1.0f, v * 2.0f - 1.0f); }); };
         r.amount.onDoubleClick = [this, k] { edit ("MOD " + juce::String (sel + 1) + " AMOUNT " + juce::String (k + 1), false, [k] (Modulator& md) { md.route[k].amount = 0.5f; }); };
+        r.knob.rotary = true; r.knob.knob = true; r.knob.bipolar = true;
+        r.knob.format = r.amount.format;
+        r.knob.onDragStart = r.amount.onDragStart;
+        r.knob.onChange = r.amount.onChange;
+        r.knob.onDoubleClick = r.amount.onDoubleClick;
+        r.knob.onRightClick = [this, k] { if (rows[k]->name.onClick) rows[k]->name.onClick(); };
         r.remove.onClick = [this, k] { removeRoute (k); };
         r.name.onClick = [this, k]
         {
@@ -90,7 +111,7 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
             items.push_back ({ "REMOVE THIS TARGET", [safe, k] { if (safe) safe->removeRoute (k); } });
             showMenu (juce::String (rt.name), std::move (items));
         };
-        addChildComponent (r.name); addChildComponent (r.amount); addChildComponent (r.remove);
+        addChildComponent (r.name); addChildComponent (r.amount); addChildComponent (r.remove); addChildComponent (r.knob);
     }
     refresh();
 }
@@ -98,6 +119,10 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
 ModPage::~ModPage() = default;
 
 Modulator& ModPage::cur() { return proc.song.mixer.mods.mod[juce::jlimit (0, kMods - 1, sel)]; }
+
+bool ModPage::polar() const { return modern::appliesTo (*this) && modern::live().polar(); }
+bool ModPage::amountIsKnob (int k) const { return k >= 0 && k < kModRoutes && rows[k]->knob.isVisible() && ! rows[k]->amount.isVisible() && rows[k]->knob.rotary; }
+bool ModPage::paramIsKnob (int i) const { return i >= 0 && i < kModParams && param[i]->isVisible() && param[i]->rotary && param[i]->dialPx == MixerPage::fxDialUnits; }
 
 void ModPage::edit (const juce::String& label, bool merge, std::function<void (Modulator&)> fn)
 {
@@ -119,7 +144,20 @@ juce::String ModPage::modButtonText (int m) const
     const juce::String n = juce::String (m + 1).paddedLeft (' ', 2);
     if (! md.on()) return n + " -";
     const int r = md.routes();
-    return n + " " + juce::String (modSummary (md)) + (r > 0 ? "  >" + juce::String (r) : juce::String());
+    return n + " " + juce::String (modSummary (md)) + (r > 0 ? "  >" + juce::String (r) : juce::String()) + (md.x.bypass ? " (OFF)" : "");
+}
+
+juce::String ModPage::bankButtonText (int b) const
+{
+    const int lo = b * kModsShown, hi = std::min (kMods, lo + kModsShown);
+    int on = 0;
+    for (int m = lo; m < hi; ++m) on += proc.song.mixer.mods.mod[m].on();
+    return juce::String (lo + 1) + "-" + juce::String (hi) + ": " + (on == 0 ? juce::String ("NONE") : juce::String (on) + " ON");
+}
+
+juce::String ModPage::capacityText() const
+{
+    return proc.song.mixer.mods.firstFree() < 0 ? "ALL " + juce::String (kMods) + " IN USE: CLEAR ONE" : juce::String();
 }
 
 juce::String ModPage::routeText (int k) const
@@ -154,6 +192,12 @@ void ModPage::setSource (ModSource src)
     resized();
     if (onStatus) onStatus ("MOD " + juce::String (m + 1) + ": " + juce::String (modSourceName (src))
                             + (cur().routes() == 0 && src != ModSource::Off ? " - NOW ADD A TARGET" : ""));
+}
+
+void ModPage::setBypass (bool b)
+{
+    edit ("MOD " + juce::String (sel + 1) + (b ? " BYPASSED" : " ON AGAIN"), false, [b] (Modulator& md) { md.x.bypass = b; });
+    if (onStatus) onStatus ("MOD " + juce::String (sel + 1) + (b ? " BYPASSED: IT MOVES NOTHING UNTIL SWITCHED ON (ITS TARGETS ARE KEPT)" : " ON AGAIN"));
 }
 
 void ModPage::addRoute (ModRoute r)
@@ -293,13 +337,22 @@ void ModPage::showTargetMenu()
 void ModPage::refresh()
 {
     const auto& md = cur();
+    const int bank = shownBank();
     for (int i = 0; i < kMods; ++i)
     {
         modBtn[i]->setButtonText (modButtonText (i));
         modBtn[i]->setToggleState (i == sel, juce::dontSendNotification);
+        modBtn[i]->setVisible (i / kModsShown == bank);
+    }
+    for (int b = 0; b < kModBanks; ++b)
+    {
+        bankBtn[b]->setButtonText (bankButtonText (b));
+        bankBtn[b]->setToggleState (b == bank, juce::dontSendNotification);
     }
     sourceBtn.setButtonText ("SOURCE: " + juce::String (modSourceName (md.source)));
     clearBtn.setEnabled (md.on() || md.routes() > 0);
+    bypassBtn.setEnabled (md.on());
+    bypassBtn.setToggleState (md.on() && md.x.bypass, juce::dontSendNotification);
     const auto& ps = modParams (md.source);
     bool layoutChanged = false;
     for (int i = 0; i < kModParams; ++i)
@@ -331,12 +384,24 @@ void ModPage::refresh()
         auto& r = *rows[k];
         const auto& rt = md.route[k];
         const bool v = rt.valid();
-        if (r.name.isVisible() != v) layoutChanged = true;
-        r.name.setVisible (v); r.amount.setVisible (v); r.remove.setVisible (v);
+        const bool knobs = polar();
+        if (r.name.isVisible() != v || r.knob.isVisible() != (v && knobs)) layoutChanged = true;
+        r.name.setVisible (v); r.amount.setVisible (v && ! knobs); r.remove.setVisible (v && ! knobs); r.knob.setVisible (v && knobs);
         if (! v) continue;
-        r.name.setButtonText (juce::String (rt.name));
         r.amount.setValue ((rt.amount + 1.0f) * 0.5f);
         r.amount.defaultValue = 0.75f;
+        r.knob.setValue ((rt.amount + 1.0f) * 0.5f);
+        r.knob.defaultValue = 0.75f;
+        if (knobs)
+        {
+            // "TRACK 1 TAPE ECHO: FEEDBACK": the owner on the key, the control on the knob
+            const juce::String full (rt.name);
+            const int colon = full.lastIndexOf (": ");
+            r.name.setButtonText (colon > 0 ? full.substring (0, colon) : full);
+            r.knob.setLabel (colon > 0 ? full.substring (colon + 2) : juce::String ("AMOUNT"));
+            r.name.textScale = 0.62f;
+        }
+        else { r.name.setButtonText (juce::String (rt.name)); r.name.textScale = 1.0f; }
     }
     addBtn.setEnabled (md.routes() < kModRoutes);
     if (layoutChanged) resized();
@@ -374,9 +439,27 @@ void ModPage::paint (juce::Graphics& g)
         }
         else g.fillRect (in.withWidth (in.getWidth() * juce::jlimit (0.0f, 1.0f, v)));
     };
+    if (polar())
+    {
+        // (owner, 13 Dec 2026) the FX device's modules: a recessed band, its border in POLAR's modulation colour
+        namespace M = modern;
+        const auto& T = M::live();
+        for (auto fr : { paramsFrame, routesFrame })
+        {
+            if (fr.isEmpty()) continue;
+            const auto frame = fr.toFloat().expanded (px * 3.0f, px * 2.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.22f));
+            g.fillRoundedRectangle (frame, px * 2.0f);
+            juce::Path edge; edge.addRoundedRectangle (frame, px * 2.0f);
+            M::paint::glowStroke (g, edge, T.mod, T.s (1), T.s (4), 0.10f);
+            g.setColour (T.mod.withAlpha (0.38f));
+            g.strokePath (edge, juce::PathStrokeType (std::max (1.0f, T.s (1.1f))));
+        }
+    }
     const auto& mods = proc.song.mixer.mods;
     for (int m = 0; m < kMods; ++m)
-        if (mods.mod[m].on()) meter (listMeters[m], shown[m], modBipolar (mods.mod[m]));
+        if (mods.mod[m].on() && modBtn[m]->isVisible()) meter (listMeters[m], shown[m], modBipolar (mods.mod[m]));
+    if (const auto full = capacityText(); full.isNotEmpty()) PixelFont::drawLeft (g, full, capacityArea, px, P.ink);
     const auto& md = cur();
     if (md.on())
     {
@@ -415,28 +498,41 @@ void ModPage::resized()
     const int gap = (int) std::max (2.0f, px * 1.5f);
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
     auto r = getLocalBounds();
-    // the list of 16
+    // the list: 16 at a time (D8), the banks above them, then (when all are in use) the reason no new one can be added
     auto list = r.removeFromLeft (charsW (31));
-    const int lh = std::min (rowH, (list.getHeight() - gap * (kMods - 1)) / kMods);
+    const int extra = kModBanks > 1 ? 2 : 0;   // (the banks' row and the capacity line)
+    const int lh = std::min (rowH, (list.getHeight() - gap * (kModsShown - 1 + extra * 2)) / (kModsShown + extra));
+    if (kModBanks > 1)
+    {
+        auto banks = list.removeFromTop (lh); list.removeFromTop (gap * 2);
+        const int bw = (banks.getWidth() - gap * (kModBanks - 1)) / kModBanks;
+        for (int b = 0; b < kModBanks; ++b) { bankBtn[b]->setBounds (banks.removeFromLeft (bw)); banks.removeFromLeft (gap); }
+    }
     for (int m = 0; m < kMods; ++m)
     {
-        auto row = list.removeFromTop (lh); list.removeFromTop (gap);
+        auto row = list.withHeight (lh).translated (0, (m % kModsShown) * (lh + gap));
         listMeters[m] = row.removeFromRight (charsW (4)).reduced (0, (int) px * 2).toFloat();
         row.removeFromRight (gap);
         modBtn[m]->setBounds (row);
     }
+    list.removeFromTop (kModsShown * (lh + gap) + gap);
+    capacityArea = list.removeFromTop (lh).toFloat();
     r.removeFromLeft (gap * 6);
     // the selected one: its source and what it's doing now
     auto top = r.removeFromTop (rowH);
     sourceBtn.setBounds (top.removeFromLeft (charsW (19))); top.removeFromLeft (gap);
-    clearBtn.setBounds (top.removeFromLeft (charsW (6))); top.removeFromLeft (gap * 4);
+    clearBtn.setBounds (top.removeFromLeft (charsW (6))); top.removeFromLeft (gap);
+    bypassBtn.setBounds (top.removeFromLeft (charsW (7))); top.removeFromLeft (gap * 4);
     infoArea = top.removeFromLeft (charsW (4)).toFloat();
     meterArea = top.withWidth (std::min (top.getWidth(), charsW (30))).toFloat();
     r.removeFromTop (gap * 3);
-    // its controls (up to 6, in a column)
     const auto& md = cur();
     const auto& ps = modParams (md.source);
     const int n = std::min ((int) ps.size(), kModParams);
+    paramsFrame = {}; routesFrame = {};
+    if (polar()) { layoutPolar (r, n); return; }
+    for (int i = 0; i < kModParams; ++i) { param[i]->rotary = false; param[i]->knob = false; }   // (another skin: as before)
+    // its controls (up to 6, in a column)
     auto area = r.withWidth (std::min (r.getWidth(), charsW (72)));
     for (int i = 0; i < n; ++i)
     {
@@ -468,6 +564,67 @@ void ModPage::resized()
         rw.remove.setBounds (row.removeFromRight (charsW (1) + gap)); row.removeFromRight (gap);
         rw.amount.setBounds (row.removeFromRight (std::min (charsW (24), row.getWidth() / 3))); row.removeFromRight (gap * 2);
         rw.name.setBounds (row);
+    }
+}
+
+// (Test Build 6, owner 13 Dec 2026) POLAR: the selected modulator's controls as the FX device's knobs and keys in its cells
+// (12 units, MixerPage::fxDialUnits, never sized from how many there are) in a module of their own; the STEPPER's steps and
+// the MACRO's keys as before; the targets four to a row, each its owner's key over the control's bipolar AMOUNT knob
+void ModPage::layoutPolar (juce::Rectangle<int> r, int n)
+{
+    const float px = Theme::px;
+    const int rowH = (int) (px * 11);
+    const int gap = (int) std::max (2.0f, px * 1.5f);
+    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
+    const int cw = (int) (px * std::max (MixerPage::fxDialUnits / 0.9f + 6.0f, 38.0f)), ch = (int) (px * (MixerPage::fxDialUnits / 0.9f + 19.5f));
+    const auto& ps = modParams (cur().source);
+    auto area = r.withTrimmedLeft ((int) (px * 3)).withTrimmedRight ((int) (px * 3));
+    const int cols = std::max (1, (area.getWidth() + gap * 2) / (cw + gap * 2));
+    int c = 0, k = 0;
+    for (int i = 0; i < n; ++i)
+    {
+        const bool tog = ps[(size_t) i].toggle;
+        const int span = tog && cols >= 2 && charsW (12) > cw ? 2 : 1;
+        if (c + span > cols) { c = 0; ++k; }
+        const auto cell = juce::Rectangle<int> (area.getX() + c * (cw + gap * 2), area.getY() + (int) (px * 2) + k * (ch + gap * 2), cw * span + gap * 2 * (span - 1), ch);
+        param[i]->rotary = true; param[i]->knob = true; param[i]->dialPx = MixerPage::fxDialUnits;
+        if (tog) paramToggle[i]->setBounds (cell.withSizeKeepingCentre (std::min (cell.getWidth(), charsW (12)), rowH + (int) px * 4));
+        else param[i]->setBounds (cell);
+        paramsFrame = paramsFrame.isEmpty() ? cell : paramsFrame.getUnion (cell);
+        c += span;
+    }
+    if (! paramsFrame.isEmpty()) r.removeFromTop (paramsFrame.getBottom() - r.getY() + gap * 4);
+    stepsArea = {};
+    const auto& md = cur();
+    if (md.source == ModSource::Stepper) { stepsArea = r.removeFromTop ((int) (px * 30)).withWidth (std::min (r.getWidth(), charsW (100))).toFloat(); r.removeFromTop (gap * 3); }
+    if (md.source == ModSource::Macro)
+    {
+        auto row = r.removeFromTop (rowH);
+        macroInfo = row.removeFromLeft (charsW (15)).toFloat();
+        macroTrack.setBounds (row.removeFromLeft (macroTrack.preferredWidth (px))); row.removeFromLeft (gap * 2);
+        macroA.setBounds (row.removeFromLeft (charsW (11))); row.removeFromLeft (gap);
+        macroB.setBounds (row.removeFromLeft (charsW (11)));
+        r.removeFromTop (gap * 3);
+    }
+    auto head = r.removeFromTop (rowH);
+    addBtn.setBounds (head.removeFromRight (charsW (13)));
+    routesHead = head.toFloat();
+    r.removeFromTop (gap * 3);
+    auto grid = r.withTrimmedLeft ((int) (px * 3)).withTrimmedRight ((int) (px * 3));
+    const int perRow = 4;
+    const int w = std::max (cw, (grid.getWidth() - gap * 2 * (perRow - 1)) / perRow);
+    const int keyH = (int) (px * 9);
+    int shown = 0;
+    for (int j = 0; j < kModRoutes; ++j)
+    {
+        auto& rw = *rows[j];
+        if (! rw.knob.isVisible()) continue;
+        const auto cell = juce::Rectangle<int> (grid.getX() + (shown % perRow) * (w + gap * 2), grid.getY() + (shown / perRow) * (keyH + gap + ch + gap * 2), w, keyH + gap + ch);
+        rw.name.setBounds (cell.withHeight (keyH));
+        rw.knob.dialPx = MixerPage::fxDialUnits;
+        rw.knob.setBounds (cell.withTrimmedTop (keyH + gap).withSizeKeepingCentre (cw, ch));
+        routesFrame = routesFrame.isEmpty() ? cell : routesFrame.getUnion (cell);
+        ++shown;
     }
 }
 

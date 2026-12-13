@@ -22,6 +22,8 @@ public:
     // whether a note started this block on the track / instrument the effect is on (never on returns or the master).
     // Only the TREMOLO's GATE listens; for every other effect it does nothing
     virtual void setTransport (double /*ppq*/, bool /*playing*/, bool /*noteHit*/) {}
+    // (Test Build 6, WP8) the step a stepped effect is on after its last block (the TREMOLO's GATE), -1 none: for its editor
+    virtual int position() const { return -1; }
 };
 
 std::unique_ptr<Effect> makeEffect (FxType);

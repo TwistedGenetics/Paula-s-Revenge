@@ -1,0 +1,85 @@
+// Paula's Revenge - (Test Build 6, WP8) a modulator's graph on a device modulation panel (POLAR): what the engine does, drawn
+// from the engine's own functions (never a separate drawing of it), and edited in place:
+//  - LFO: one cycle of its wave (modLfoWave / modLfoFinish); a DRAWN wave's points dragged, added, removed, bent
+//  - ENV: its ADSR as ModEngine runs it (modPreview: a note held, then let go), handles for ATTACK, DECAY + SUSTAIN, RELEASE
+//  - MSEG: its points (up to 16, kept in order, the first at the start and the last at the end), bends, the SUSTAIN point
+//  - STEPPER: its 1-32 steps, drawn with the mouse, the one playing lit
+// Edits go through onEdit (an undo step per gesture: merge = false on the first call, true for the rest of the drag).
+// Nothing repaints unless something it shows changed (tick).
+#pragma once
+
+#include <JuceHeader.h>
+#include "../engine/ModTypes.h"
+#include <functional>
+#include <vector>
+
+namespace prv::ui
+{
+class ModGraph : public juce::Component
+{
+public:
+    ModGraph();
+    enum class Mode { None, Lfo, Env, Mseg, Steps };
+    // the modulator shown (a copy is kept for drawing), its number, the song's tempo (synced times) and whether it is shown
+    // as able to swing both ways
+    void show (const Modulator& md, int index, double bpm);
+    void clear();
+    Mode mode() const { return gmode; }
+    int  index() const { return modIndex; }
+    // live values from the engine (the page's timer): a STEPPER's step, the output; repaints only on a change
+    void tick (int step, float out, bool playing);
+
+    std::function<void (const juce::String& label, bool merge, std::function<void (Modulator&)> fn)> onEdit;
+    std::function<void (const juce::String&)> onStatus;
+
+    // ---- editing, as the mouse does it (public for tests); positions 0 .. 1 across, levels 0 .. 1 up
+    bool editsPoints() const;                       // MSEG, or an LFO's DRAWN wave
+    int  pointAt (juce::Point<float> local) const;  // a point under the mouse (-1 none)
+    int  addPoint (float t, float v);               // in order; the new point's number, -1 when there are 16 or it can't go there
+    bool removePoint (int i);                       // not the first or the last
+    void movePoint (int i, float t, float v, bool merge);   // kept between its neighbours; the first stays at 0, the last at 1
+    void bendSegment (int i, float curve, bool merge);       // the line from point i to the next (-1 .. 1)
+    void setSustain (int i);                        // MSEG: the point it holds at (-1 none)
+    void resetShape();                              // its default shape again
+    void setStep (int step, float v, bool merge);   // STEPPER
+    void dragEnvHandle (int handle, float dx01, float dy01, bool merge);   // 0 ATTACK, 1 DECAY / SUSTAIN, 2 RELEASE
+    static float snapT (float t) { return std::round (t * 16.0f) / 16.0f; }   // positions to sixteenths
+    static float snapV (float v) { return std::round (v * 8.0f) / 8.0f; }     // levels to eighths
+    bool snapping = true;                           // (Shift held while dragging: free)
+
+    // what is drawn (tests): the curve's values across the graph (0 .. 1 up), and the ENV preview's note-off point (0 .. 1)
+    const std::vector<float>& curve() const { return drawn; }
+    float noteOffAt() const { return envOff; }
+    juce::Rectangle<float> plotArea() const;
+
+    void paint (juce::Graphics&) override;
+    void resized() override { rebuild(); }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+
+private:
+    Mode gmode = Mode::None;
+    Modulator md;
+    int modIndex = -1;
+    double tempo = 120.0;
+    std::vector<float> drawn;      // the curve, one value per column
+    float envOff = -1.0f;          // ENV: where the note ends in the preview (0 .. 1), -1 none
+    float envA = 0, envD = 0, envR = 0;   // ENV: where the attack, decay and release end (0 .. 1 across)
+    int liveStep = -1; float liveOut = 0; bool livePlaying = false;
+    // the drag
+    int dragPoint = -1, dragSeg = -1, dragHandle = -1, dragStepIdx = -1;
+    bool dragMerged = false;
+    juce::Point<float> dragFrom;
+    float dragCurve0 = 0;
+    void rebuild();                // the curve again from the engine's functions
+    juce::Point<float> toLocal (float t, float v) const;
+    float tAt (float x) const;
+    float vAt (float y) const;
+    void edit (const juce::String& label, bool merge, std::function<void (Modulator&)> fn);
+    ModExt& shape() { return md.x; }
+    const ModExt& shape() const { return md.x; }
+    void showPointMenu (int i);
+};
+} // namespace prv::ui

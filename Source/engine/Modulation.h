@@ -23,6 +23,14 @@ double modEnvSeconds (float v);                           // ENV ATTACK / DECAY 
 double modMsegSeconds (float v);                          // MSEG LENGTH, free: 10 ms .. 30 s
 double modLfoTime (float v, bool sync, double bps);       // an LFO's DELAY / FADE in seconds (0 = none; synced: a division)
 std::string modLfoTimeText (float v, bool sync);          // "OFF", "250 MS", "1/4" ...
+// (Test Build 6, WP8) an LFO's wave at a point of its cycle (0 .. 1, PHASE already added; sh01: its S&H value this cycle):
+// -1 .. 1 - and then what UNIPOLAR, DELAY / FADE (depth 0 .. 1) and OFFSET do to it. The engine and the device panel's graph
+// both use these, so the graph is the engine's wave
+float  modLfoWave (const Modulator&, double phase, float sh01);
+float  modLfoFinish (const ModExt&, float wave, float depth);
+// (WP8) what a modulator puts out over `seconds` (`points` values, evenly spaced), run by a ModEngine of its own: a note on at
+// the start, let go after gateSeconds, the song playing at bpm from its start. For the device panel's ENV graph
+std::vector<float> modPreview (const Modulator&, double seconds, int points, double gateSeconds, double bpm);
 int    modStepCount (const Modulator&);                   // a STEPPER's steps (its own count, else the STEPS knob)
 float  modStepValue (const Modulator&, int step);         // a STEPPER's step 0 .. 31
 void migrateModTracks (Modulator&);                      // (a song from before 16 tracks: its TRACK choices kept)

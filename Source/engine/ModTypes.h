@@ -1,4 +1,4 @@
-// Paula's Revenge - MODULATION settings (in the song): 16 modulators, each a source (LFO, a track's
+// Paula's Revenge - MODULATION settings (in the song): 32 modulators (Test Build 6, D8; 16 before), each a source (LFO, a track's
 // level, a 16-step sequence, random, the key or velocity of notes, or a MACRO knob) sending to up
 // to 8 targets: any built-in effect control, a plug-in effect's parameter, or a track's VOLUME and
 // SENDS, each by its own amount (negative turns it down, for ducking).
@@ -9,12 +9,15 @@
 
 namespace prv
 {
-// (Test Build 6, TB6 CP2 review s3) the product has 16 modulators. PRV_MOD_CAPACITY is for the capacity study only
-// (Tests/ModCapacityStudy.cpp builds the engine alone at 16, 32 and 64); nothing in the app or its file format changes
+// (Test Build 6, D8: 32 modulators, owner, 13 Dec 2026; GOVERNANCE.md) the product has 32 modulators of 8 routes each (256
+// routes). Modulators 1-16 are the ones every earlier build holds: a song using any of 17-32 (or a MACRO of one) is saved as
+// v41 (Song::needsV41), which earlier builds refuse, so none of them can drop it. PRV_MOD_CAPACITY is otherwise for the
+// capacity study only (Tests/ModCapacityStudy.cpp builds the engine alone at 16, 32 and 64)
 #ifndef PRV_MOD_CAPACITY
- #define PRV_MOD_CAPACITY 16
+ #define PRV_MOD_CAPACITY 32
 #endif
 constexpr int kMods = PRV_MOD_CAPACITY, kModRoutes = 8, kModSteps = 16, kModParams = 6;
+constexpr int kModsLegacy = 16;      // (D8) the modulators an earlier build holds (v25-v40 and v41 before D8)
 // (Test Build 6, ModEngine extension: ENV an ADSR envelope, MSEG a multi-stage envelope you draw - both new sources, so a
 // song with one is saved as v41 (D2) and earlier builds refuse it)
 enum class ModSource : uint8_t { Off = 0, Lfo, Follower, Stepper, Random, Key, Velocity, Macro, Env, Mseg, Count };
@@ -44,11 +47,13 @@ struct ModExt
     int   numPts = 0;                             // MSEG / DRAWN: the points in use (0, or 2 .. 16)
     ModPoint pts[kModPoints];
     int   sustainPt = -1;                         // MSEG (not looping): the point it holds at while the note is held (-1 none)
+    bool  bypass = false;                         // (WP8) BYPASS: it moves nothing (its routes kept) until switched on again
 
     bool operator== (const ModExt& o) const
     {
         if (offset != o.offset || delay != o.delay || fade != o.fade || unipolar != o.unipolar || oneShot != o.oneShot
-            || drawn != o.drawn || stepCount != o.stepCount || swing != o.swing || numPts != o.numPts || sustainPt != o.sustainPt) return false;
+            || drawn != o.drawn || stepCount != o.stepCount || swing != o.swing || numPts != o.numPts || sustainPt != o.sustainPt
+            || bypass != o.bypass) return false;
         for (int i = 0; i < kModStepsMax - kModSteps; ++i) if (steps2[i] != o.steps2[i]) return false;
         for (int i = 0; i < kModPoints; ++i) if (! (pts[i] == o.pts[i])) return false;
         return true;
@@ -110,7 +115,13 @@ struct ModSettings
 {
     Modulator mod[kMods];
     bool any() const { for (const auto& m : mod) if (m.on() && m.routes() > 0) return true; return false; }
-    bool usesV41() const { for (const auto& m : mod) if (m.usesV41()) return true; return false; }
+    // (D8) v41 also for a modulator past the 16 an earlier build holds
+    bool usesBeyondLegacy() const { for (int i = kModsLegacy; i < kMods; ++i) if (mod[i].on()) return true; return false; }
+    bool usesV41() const { for (const auto& m : mod) if (m.usesV41()) return true; return usesBeyondLegacy(); }
+    // (D8) the modulators in use (a source picked), and the first free one (no source, no routes) or -1 when all are in use:
+    // a new modulator only ever goes into a free one - nothing is overwritten or taken over (TB6 CP3 review s2)
+    int used() const { int n = 0; for (const auto& m : mod) n += m.on(); return n; }
+    int firstFree() const { for (int i = 0; i < kMods; ++i) if (! mod[i].on() && mod[i].routes() == 0) return i; return -1; }
     bool operator== (const ModSettings& o) const { for (int i = 0; i < kMods; ++i) if (! (mod[i] == o.mod[i])) return false; return true; }
 };
 } // namespace prv
