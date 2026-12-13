@@ -18,13 +18,12 @@ namespace
 CommandPicker::CommandPicker()
 {
     setWantsKeyboardFocus (true);
-    const auto& cmds = commandList();
-    list.getNumRows = [&cmds] { return (int) cmds.size(); };
+    list.getNumRows = [this] { return (int) cmds().size(); };
     list.getRowText = [this] (int r) { return rowTextFor (r); };
     list.onClick = [this] (int r, const juce::MouseEvent&)
     {
         // # CHORD goes straight to the chord list (its value is a chord, picked there)
-        if (r >= 0 && r < (int) commandList().size() && commandList()[(size_t) r].cmd == kCmdChord) { pick (r); return; }
+        if (r >= 0 && r < (int) cmds().size() && cmds()[(size_t) r].cmd == kCmdChord) { pick (r); return; }
         select (r);
         grabKeyboardFocus();
     };
@@ -34,12 +33,14 @@ CommandPicker::CommandPicker()
     cancelBtn.onClick = [this] { if (onCancel) onCancel(); };
     addAndMakeVisible (insertBtn);
     addAndMakeVisible (cancelBtn);
+    clearBtn.onClick = [this] { if (onClear) onClear(); };
+    addChildComponent (clearBtn);   // (shown only where onClear is set: the TABLE page)
 }
 
 juce::String CommandPicker::rowTextFor (int row) const
 {
     // "U   FX PAD": the code and the name, the rest is on the card
-    const auto& c = commandList()[(size_t) row];
+    const auto& c = cmds()[(size_t) row];
     juce::String name = nameFor ? nameFor (c) : juce::String();
     if (name.isEmpty()) name = c.name;
     if (name.startsWith ("CHOP ")) name = name.substring (5);
@@ -48,7 +49,9 @@ juce::String CommandPicker::rowTextFor (int row) const
 
 void CommandPicker::open (int currentCmd, uint8_t currentParam)
 {
-    const auto& cmds = commandList();
+    const auto& cmds = this->cmds();
+    list.repaint();   // (Test Build 6: the list may be another one than last time; its rows are read when drawn)
+    if (clearBtn.isVisible() != (onClear != nullptr)) resized();
     int row = 0;
     bool same = false;
     for (int i = 0; i < (int) cmds.size(); ++i)
@@ -72,7 +75,7 @@ void CommandPicker::open (int currentCmd, uint8_t currentParam)
 
 void CommandPicker::select (int row)
 {
-    const auto& cmds = commandList();
+    const auto& cmds = this->cmds();
     if (row < 0 || row >= (int) cmds.size()) return;
     list.selected = row;
     list.ensureVisible (row);
@@ -88,7 +91,7 @@ void CommandPicker::select (int row)
 
 void CommandPicker::liveOut()
 {
-    const auto& cmds = commandList();
+    const auto& cmds = this->cmds();
     if (! live || ! onLive || list.selected < 0 || list.selected >= (int) cmds.size()) return;
     CommandInfo c = cmds[(size_t) list.selected];
     if (c.cmd == kCmdChord) return;
@@ -98,7 +101,7 @@ void CommandPicker::liveOut()
 
 void CommandPicker::loadCard()
 {
-    const auto& c = commandList()[(size_t) list.selected];
+    const auto& c = cmds()[(size_t) list.selected];
     parts = partsFor ? partsFor (c) : commandParts (c, false);
     examples = examplesFor ? examplesFor (c) : commandExamples (c, false);
     param = examples.empty() ? c.param : examples.front();   // start from the first example
@@ -113,7 +116,7 @@ void CommandPicker::pick (int row)
 
 void CommandPicker::insert()
 {
-    const auto& cmds = commandList();
+    const auto& cmds = this->cmds();
     if (list.selected < 0 || list.selected >= (int) cmds.size()) return;
     CommandInfo c = cmds[(size_t) list.selected];
     c.param = param;
@@ -166,7 +169,7 @@ void CommandPicker::typeDigit (int h)
 
 juce::String CommandPicker::readout() const
 {
-    const auto& cmds = commandList();
+    const auto& cmds = this->cmds();
     if (list.selected < 0 || list.selected >= (int) cmds.size()) return {};
     const auto& c = cmds[(size_t) list.selected];
     const juce::String code = juce::String::charToString ((juce::juce_wchar) commandChar (c.cmd));
@@ -194,7 +197,7 @@ void CommandPicker::paint (juce::Graphics& g)
 {
     Theme::panelBox (g, getLocalBounds().toFloat(), "EFFECT COMMANDS");
     const float px = Theme::px;
-    const auto& cmds = commandList();
+    const auto& cmds = this->cmds();
     digitBoxes.clear();
     exampleRows.clear();
     if (list.selected < 0 || list.selected >= (int) cmds.size() || cardArea.isEmpty()) return;
@@ -322,6 +325,9 @@ void CommandPicker::resized()
     cancelBtn.setBounds (bottom.removeFromRight ((int) (px * PixelFont::kCellW * 12 + px * 6)));
     bottom.removeFromRight ((int) (px * 2));
     insertBtn.setBounds (bottom.removeFromRight ((int) (px * PixelFont::kCellW * 14 + px * 6)));
+    bottom.removeFromRight ((int) (px * 2));
+    clearBtn.setVisible (onClear != nullptr);
+    clearBtn.setBounds (onClear != nullptr ? bottom.removeFromRight ((int) (px * PixelFont::kCellW * 11 + px * 6)) : juce::Rectangle<int>());
     r.removeFromBottom ((int) (px * 2));
     cardArea = r.toFloat();
     repaint();
@@ -358,11 +364,12 @@ void CommandPicker::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
 
 bool CommandPicker::keyPressed (const juce::KeyPress& k)
 {
-    const auto& cmds = commandList();
+    const auto& cmds = this->cmds();
     const int n = (int) cmds.size();
     const int code = k.getKeyCode();
     if (code == juce::KeyPress::escapeKey) { if (digit >= 0) { digit = -1; repaint(); return true; } if (onCancel) onCancel(); return true; }
     if (code == juce::KeyPress::returnKey) { insert(); return true; }
+    if (onClear && digit < 0 && (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)) { onClear(); return true; }
     if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey)
     {
         select (juce::jlimit (0, n - 1, list.selected + (code == juce::KeyPress::upKey ? -1 : 1)));

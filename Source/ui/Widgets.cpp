@@ -1314,13 +1314,14 @@ void PixSlider::paint (juce::Graphics& g)
         const auto& T = M::live();
         const float px = Theme::px;
         auto a = getLocalBounds().toFloat();
-        const float nameH = std::min (a.getHeight() * 0.17f, px * 9.0f);
+        const float nameH = std::min (a.getHeight() * 0.24f, px * 8.0f);   // (Test Build 6, WP4: px * 8 on every effect's cell, at either dial size)
         M::paint::text (g, label, a.removeFromTop (nameH), T.mono (nameH * 0.78f), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
         auto valBox = a.removeFromBottom (nameH * 1.15f).reduced (a.getWidth() * 0.14f, 0);
         M::paint::well (g, valBox, T);
         M::paint::text (g, format (value), valBox, T.mono (nameH * 0.74f), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
         a.removeFromBottom (px * 1.5f);
-        const float d = std::max (8.0f, std::min (a.getWidth(), a.getHeight()) * 0.9f);
+        // (Test Build 6, WP4 / PG-027) the dial at dialPx units at most: a big cell no longer makes a big knob
+        const float d = std::min (px * dialPx, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) * 0.9f));
         const auto knobR = juce::Rectangle<float> (d, d).withCentre (a.getCentre());
         const float pi = juce::MathConstants<float>::pi, start = pi * 0.75f, span = pi * 1.5f;
         const float ang = -start + span * juce::jlimit (0.0f, 1.0f, value);

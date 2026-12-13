@@ -2283,6 +2283,72 @@ struct Ui2Test
         }
     }
     // ---- Beta 3.1 Test Build 4: PG-023 / PF-027 / PF-026, the TABLE page's two views (INSTRUMENT TABLE, TABLE BANK) and its ? help
+    // (Test Build 6, WP1) a TABLE row's FX command entered as in the pattern: the shared EFFECT COMMANDS window, the registry's
+    // names, the TABLE's meanings, CLEAR, undo; the pattern's window still lists the whole registry
+    static void tableCommandEntry()
+    {
+        line ("TB10. TABLE COMMAND ENTRY (Test Build 6, WP1): the pattern's command window in a TABLE row; registry names; CLEAR; undo");
+        for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& tp = ed.tablePage;
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            st.instrument = 0; ed.refreshAll();
+            ed.tableNavBtn.onClick(); pump (5);
+            const auto& tl = prv::tableCommandList();
+            bool allRun = true, registryNames = true;
+            for (size_t i = 0; i < tl.size(); ++i)
+            {
+                allRun = allRun && prv::tableSupports (tl[i].cmd, tl[i].param);
+                if (tl[i].cmd == prv::kCmdHop) continue;
+                bool found = false;
+                for (const auto& c : prv::commandList()) found = found || (juce::String (c.code) == tl[i].code && juce::String (c.name) == tl[i].name);
+                registryNames = registryNames && found;
+            }
+            check (! tl.empty() && tl[0].cmd == prv::kCmdHop && allRun && registryNames,
+                   "the TABLE's command list: HOP, then registry entries a table runs, under the registry's own names" + sz);
+            tp.showFxMenu (2, 0); pump (3);
+            check (tp.picker != nullptr && tp.picker->isVisible() && tp.picker->getParentComponent() == &ed && ed.getLocalBounds().contains (tp.picker->getBounds())
+                   && tp.picker->getBounds().getY() >= tp.getY() && ed.getIndexOfChildComponent (tp.picker.get()) > ed.getIndexOfChildComponent (&tp)
+                   && tp.picker->entries == &tl && tp.picker->cmds().size() == tl.size(),
+                   "right-click on FX1 opens the pattern's EFFECT COMMANDS window over the window (in front, from the page's top), listing the table's commands" + sz);
+            int e9 = -1;
+            for (int i = 0; i < (int) tl.size(); ++i) if (tl[(size_t) i].cmd == 0xE && (tl[(size_t) i].param >> 4) == 0x9) e9 = i;
+            const auto undo0 = r.proc->history.undoCount();
+            tp.picker->pick (e9); pump (2);
+            const auto& rw = song.instruments[0].table.rows[2];
+            check (e9 >= 0 && rw.cmd == 0xE && rw.param == 0x90 && ! tp.picker->isVisible() && r.proc->history.undoCount() == undo0 + 1,
+                   "picking RETRIGGER puts E90 in row 02 FX1 (the table's starting value), closes the window, one undo step" + sz);
+            tp.showFxMenu (2, 0); pump (2);
+            check (tp.picker->highlighted() == e9 && tp.picker->describe != nullptr && tp.picker->describe (0xE, 0x93).contains ("ONCE, ON THIS ROW"),
+                   "opened again on that cell: RETRIGGER highlighted; its line gives the TABLE meaning (E93 once on the row)" + sz);
+            tp.picker->keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)); pump (2);
+            check (rw.cmd == 0 && rw.param == 0 && ! tp.picker->isVisible(), "DEL in the window clears the command" + sz);
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            check (rw.cmd == 0xE && rw.param == 0x90, "undo brings it back" + sz);
+            tp.showFxMenu (3, 1); pump (2);
+            tp.picker->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (2);
+            check (! tp.picker->isVisible() && song.instruments[0].table.rows[3].fx2Empty(), "ESC goes back and writes nothing" + sz);
+            // typing keeps the table's starting values (the help: E gives E90, L L80, > >00)
+            tp.row = 5; tp.col = 2; tp.digit = 0; tp.typeKey ('E');
+            const bool e = song.instruments[0].table.rows[5].cmd == 0xE && song.instruments[0].table.rows[5].param == 0x90;
+            tp.row = 6; tp.col = 2; tp.digit = 0; tp.typeKey ('S');
+            const bool sv = song.instruments[0].table.rows[6].param == 0x01;
+            tp.row = 7; tp.col = 2; tp.digit = 0; tp.typeKey ('X');
+            const bool xv = song.instruments[0].table.rows[7].param == 0x12;
+            check (e && sv && xv, "typed command characters keep the table's starting values (E90, S01, X12)" + sz);
+            check (prv::describeTableCommand (0xE, 0x40).find ("NOT USED IN A TABLE") != std::string::npos
+                   && prv::describeTableCommand (prv::cmdLetter ('X'), 0x03).find ("NOT USED IN A TABLE") != std::string::npos
+                   && prv::describeTableCommand (prv::cmdLetter ('X'), 0x12).find ("NOT USED") == std::string::npos,
+                   "the cell help says which commands do nothing in a table (E40; X03), and not of ones that do (X12)" + sz);
+            ed.setView (PaulaProcessor::EditorState::View::Pattern); pump (3);
+            ed.getPattern().openCommandMenu (0, 0, 1); pump (3);
+            check (ed.getPattern().picker != nullptr && ed.getPattern().picker->entries == nullptr && ed.getPattern().picker->cmds().size() == prv::commandList().size(),
+                   "the pattern's window still lists the whole registry" + sz);
+            ed.getPattern().closeCommandMenu(); pump (2);
+        }
+    }
+
     static void tableBank (const juce::File& out)
     {
         line ("TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, undo, files, audition, keys, help");
@@ -2434,7 +2500,7 @@ struct Ui2Test
             auto* hp = tp.helpPanel();
             const auto text = tp.helpText();
             bool allCmds = true;
-            for (const auto& name : { "HOP - BACK TO ROW Y", "AGAIN (RETRIGGER)", "BIT CRUSH", "AUTO B" }) allCmds = allCmds && text.contains (name);
+            for (const auto& name : { "HOP - BACK TO ROW Y", "RETRIGGER - IN A TABLE: PLAYS THE NOTE AGAIN", "BIT CRUSH", "AUTO B" }) allCmds = allCmds && text.contains (name);   // (Test Build 6, WP1: the registry's names)
             check (tp.helpShowing() && hp != nullptr && hp->isVisible() && tp.getLocalBounds().contains (hp->getBounds()) && hp->getWantsKeyboardFocus(),
                    "? opens the help inside the page, taking the keyboard" + sz);
             check (allCmds && text.contains ("&XX  TABLE BANK - ") && ! text.contains ("{{") && ! text.contains ("DRAFT") && ! text.contains ("TO FINALISE")
@@ -3760,6 +3826,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("focusAudit"); Ui2Test::focusAudit();
     prv_test::runGuardSection ("tableNav"); Ui2Test::tableNav();
     prv_test::runGuardSection ("tableBank"); Ui2Test::tableBank (out);
+    prv_test::runGuardSection ("tableCommandEntry"); Ui2Test::tableCommandEntry();
     prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
     prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
     prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);

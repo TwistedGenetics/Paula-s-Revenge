@@ -47,6 +47,15 @@ std::string choppageOverview (int cmd);
 std::string describeChoppageCommand (int cmd, uint8_t param, int pad = -1);
 const char* choppagePadName (int pad);   // 0-7: STUTTER ... S950 DROP
 
+// (Test Build 6, WP1 / WP2) a command in a TABLE row - one place for the TABLE page's typing, menu, cell help and ? help.
+// tableSupports: the TABLE player runs it (Player::applyTableRow; the E commands by their sub-command, X by X); the others
+// are kept in the row but do nothing there (NEW-044). tableCommandList: what the TABLE's command menu lists - HOP (`>`,
+// TABLE only) then the registry's own entries a table runs, in registry order, with the registry's names and the TABLE's
+// overview where it means something else in a row. describeTableCommand: the cell help line for a command + value in a row.
+bool tableSupports (int cmd, uint8_t param);
+const std::vector<CommandInfo>& tableCommandList();
+std::string describeTableCommand (int cmd, uint8_t param);
+
 // true if the command can be stored in a .MOD (0-F)
 inline bool isProTrackerCommand (int cmd) { return cmd >= 0 && cmd < 16; }
 } // namespace prv

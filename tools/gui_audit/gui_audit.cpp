@@ -101,6 +101,44 @@ int main (int argc, char** argv)
         for (int i = 0; i < blocks; ++i) { b.clear(); proc->processBlock (b, m); if (i % 4 == 3) { ed->refreshMeters(); pump (1); } }
     };
     play (200);
+    if (const char* tb6 = std::getenv ("GA_TB6FX"))
+    {
+        // (Test Build 6, WP4 / PG-027) the built-in FX page with effects of 3 to 12 controls, at two sizes: the same run on the
+        // code before and after gives the before / after pairs. GA_TB6FX=<file prefix>
+        const juce::String pre (tb6);
+        // GA_FXDIAL=<units>: the knobs at another dial size (Test Build 6, D4: the POLAR synth dial 19 or the brief's 36 px = 12)
+        if (const char* dial = std::getenv ("GA_FXDIAL")) prv::ui::MixerPage::fxDialUnits = (float) std::atof (dial);
+        const prv::FxType types[] = { prv::FxType::Dimension, prv::FxType::Filter, prv::FxType::Drive, prv::FxType::Delay,
+                                      prv::FxType::Flanger, prv::FxType::PhatCrusher, prv::FxType::DubDelay, prv::FxType::Vast };
+        const int dims[][2] = { { 1440, 940 }, { 1280, 800 } };
+        for (auto& d : dims)
+            for (auto t : types)
+            {
+                proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), t); });
+                proc->updateMixerEffects();
+                ed->setSize (d[0], d[1]); pump (200);
+                st.instrument = 0; ed->refreshAll();
+                ed->getInstruments().openEqFx(); pump (100);
+                ed->getMixer().openEffect (prv::instrumentSlot (0, 0)); pump (200);
+                const auto n = juce::String (prv::fxName (t)).removeCharacters (" -&").toLowerCase();
+                shot (*ed, pre + "_" + n + "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", 1.0f);
+            }
+        // (WP1) a TABLE row's command picked with the pattern's EFFECT COMMANDS window
+        ed->setSize (1440, 940); pump (200);
+        proc->withLock ([&]
+        {
+            auto& t = proc->song.instruments[0].table;
+            t.on = true; t.speed = 1;
+            t.rows[0].cmd = 0xE; t.rows[0].param = 0x90;
+            t.rows[1].note = 12; t.rows[1].cmd = prv::cmdLetter ('L'); t.rows[1].param = 0x60;
+            t.rows[2].cmd = prv::kCmdHop; t.rows[2].param = 0x00;
+        });
+        st.instrument = 0; ed->refreshAll();
+        ed->setView (PaulaProcessor::EditorState::View::Table); pump (200);
+        ed->getTablePage().showFxMenu (1, 0); pump (200);
+        shot (*ed, pre + "_table_command_window_1440x940.png", 1.0f);
+        return 0;
+    }
     if (const char* pg = std::getenv ("GA_PG021"))
     {
         // (PG-021, checkpoint 9) an instrument's EQ and FX pages beside EDIT and PARAMS, at the usual size, the minimum and two

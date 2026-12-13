@@ -1,6 +1,7 @@
 // Paula's Revenge - the TABLE page (see TablePage.h)
 #include "TablePage.h"
 #include "ChoiceBox.h"
+#include "CommandPicker.h"
 #include "../engine/Commands.h"
 #include "../engine/SongOps.h"
 #include "../TableBankFile.h"
@@ -13,55 +14,16 @@ namespace
 {
     juce::String hx (int v, int digits = 2) { return juce::String::toHexString (v).toUpperCase().paddedLeft ('0', digits); }
 
-    // the commands a table row can carry (in the order the menu lists them), with a value to start from
-    struct TblCmd { uint8_t cmd, param; const char* code; const char* name; const char* what; };
-    const std::vector<TblCmd>& tableCommands()
+    // (Test Build 6, WP1) the commands a table row runs, their names and meanings: the registry's (Commands.h tableSupports,
+    // tableCommandList, describeTableCommand) - one list for typing, the menu, the cell help and the ? help
+    bool tableAllows (uint8_t cmd, uint8_t param = 0x90) { return tableSupports (cmd, param); }
+    juce::String tableMeaning (uint8_t c, uint8_t p) { return juce::String (describeTableCommand (c, p)); }
+    // the value a command's character puts in (the table's own starting values, as before; E gives E90, as the help says)
+    uint8_t tableStartValue (int cmd)
     {
-        static const std::vector<TblCmd> list {
-            { kCmdHop, 0x00, ">", "HOP",          "BACK TO ROW Y - X MORE TIMES, OR FOR EVER (X 0)" },
-            { 0xE, 0x90, "E9", "AGAIN (RETRIGGER)", "PLAYS THE NOTE AGAIN FROM ITS START (A RATCHET, A FLAM)" },
-            { 0x9, 0x10, "9", "AGAIN, FROM XX",   "PLAYS IT AGAIN, XX x 256 SAMPLES IN" },
-            { cmdLetter ('P'), 0x80, "P", "AGAIN, FROM XX/256", "PLAYS IT AGAIN, PART-WAY IN: 80 = HALFWAY" },
-            { cmdLetter ('S'), 0x01, "S", "SLICE",  "PLAYS SLICE XX+1 (OR SXX PART) FROM HERE ON" },
-            { 0xC, 0x40, "C", "VOLUME",             "THE NOTE'S VOLUME, 00-40" },
-            { 0xE, 0xC0, "EC", "CUT",               "SILENCES THE NOTE" },
-            { 0x8, 0x80, "8", "PAN",                "00 LEFT, 80 CENTRE, FF RIGHT" },
-            { 0x1, 0x08, "1", "PITCH UP A STEP",    "BENDS IT UP BY XX, ONCE" },
-            { 0x2, 0x08, "2", "PITCH DOWN A STEP",  "BENDS IT DOWN BY XX, ONCE" },
-            { cmdLetter ('T'), 0x88, "T", "MICRO-TUNE", "CENTS, 80 = IN TUNE" },
-            { cmdLetter ('L'), 0x80, "L", "LOW-PASS",   "CUTOFF 00-FF" },
-            { cmdLetter ('H'), 0x40, "H", "HIGH-PASS",  "CUTOFF 00-FF" },
-            { cmdLetter ('W'), 0x80, "W", "BAND-PASS",  "CENTRE 00-FF" },
-            { cmdLetter ('Q'), 0x80, "Q", "RESONANCE",  "FOR L, H AND W" },
-            { cmdLetter ('O'), 0x80, "O", "OVERDRIVE",  "00-FF" },
-            { cmdLetter ('Z'), 0x06, "Z", "BIT CRUSH",  "TO XX BITS (01-0F)" },
-            { cmdLetter ('R'), 0x30, "R", "ROLL",       "REPEATS EVERY X TICKS, Y FADES" },
-            { cmdLetter ('N'), 0x03, "N", "NOTE LENGTH", "RELEASES IT AFTER XX TICKS" },
-            { cmdLetter ('U'), 0x01, "U", "REVERSE",    "U01 BACKWARDS, U00 FORWARDS" },
-            { cmdLetter ('X'), 0x12, "X", "RANDOMISE",  "X 1 VOLUME, 2 PAN; Y AMOUNT" },
-            { cmdLetter ('V'), 0x80, "V", "AUTO A",     "THE TRACK'S AUTO A KNOB (ON A TRACK)" },
-            { cmdLetter ('J'), 0x80, "J", "AUTO B",     "THE TRACK'S AUTO B KNOB (ON A TRACK)" },
-        };
-        return list;
-    }
-    bool tableAllows (uint8_t cmd, uint8_t param = 0x90)
-    {
-        // (NEW-035, Test Build 4) of the E commands only E1 / E2 / E8 / E9 / EA / EB / EC do anything in a table (Player.cpp)
-        if (cmd == 0xE) { const int x = param >> 4; return x == 0x1 || x == 0x2 || x == 0x8 || x == 0x9 || x == 0xA || x == 0xB || x == 0xC; }
-        for (const auto& t : tableCommands()) if (t.cmd == cmd) return true;
-        return false;
-    }
-    // (NEW-035) what a command does in a TABLE row, where that differs from the pattern (the describeCommand text otherwise)
-    juce::String tableMeaning (uint8_t c, uint8_t p)
-    {
-        const juce::String head = juce::String::charToString ((juce::juce_wchar) commandChar (c)) + hx (p) + ": ";
-        if (c == 0xE && (p >> 4) == 0x9) return head + "IN A TABLE: PLAYS THE NOTE AGAIN FROM ITS START, ONCE, ON THIS ROW (Y IS NOT USED)";
-        if (c == 0xE && (p >> 4) == 0xC) return head + "IN A TABLE: CUTS THE NOTE ON THIS ROW (Y IS NOT USED)";
-        if (c == 0x9) return head + "IN A TABLE: PLAYS THE NOTE AGAIN, " + juce::String (p * 256) + " SAMPLES IN";
-        if (c == 0x1) return head + "IN A TABLE: PITCH UP BY " + hx (p) + ", ONCE, ON THIS ROW";
-        if (c == 0x2) return head + "IN A TABLE: PITCH DOWN BY " + hx (p) + ", ONCE, ON THIS ROW";
-        if (! tableAllows (c, p)) return juce::String (describeCommand (c, p)) + " - NOT USED IN A TABLE";
-        return juce::String (describeCommand (c, p));
+        if (cmd == 0xE) return 0x90;
+        for (const auto& t : tableCommandList()) if (t.cmd == cmd) return t.param;
+        return 0;
     }
 
     // the factory tables: a name, SPEED, and its rows as { note, vol, fx1 cmd, param }
@@ -526,14 +488,14 @@ void TablePage::setVol (int r, int vol)
     edit ("TABLE VOL", [r, v] (InstrumentTable& t) { t.rows[r].vol = v; }, true);
 }
 
-void TablePage::setFx (int r, int which, uint8_t cmd, uint8_t param)
+void TablePage::setFx (int r, int which, uint8_t cmd, uint8_t param, bool merge)
 {
     if (r < 0 || r >= kTableRows) return;
     edit ("TABLE COMMAND", [r, which, cmd, param] (InstrumentTable& t)
     {
         if (which == 0) { t.rows[r].cmd = cmd; t.rows[r].param = param; }
         else { t.rows[r].cmd2 = cmd; t.rows[r].param2 = param; }
-    }, true);
+    }, merge);
     if (onStatus && ! (cmd == 0 && param == 0))
         onStatus (tableMeaning (cmd, param));
 }
@@ -840,8 +802,8 @@ juce::String TablePage::helpText() const
 {
     auto text = juce::String::fromUTF8 (PrvDocs::TABLE_HELP_txt, PrvDocs::TABLE_HELP_txtSize);
     juce::StringArray cmds;
-    for (const auto& t : tableCommands())
-        cmds.add ("  " + juce::String (t.code).paddedRight (' ', 3) + " " + t.name + " - " + t.what);
+    for (const auto& t : tableCommandList())
+        cmds.add ("  " + juce::String (t.code).paddedRight (' ', 3) + " " + t.name + " - " + t.overview);
     text = text.replace ("{{TABLE_COMMANDS}}", cmds.joinIntoString ("\n"));
     for (const auto& c : commandList())
         if (c.cmd == kCmdBank)
@@ -1158,6 +1120,7 @@ void TablePage::resized()
 // ---- mouse and keys
 void TablePage::mouseDown (const juce::MouseEvent& e)
 {
+    if (picker != nullptr && picker->isVisible()) { closeCommandMenu(); return; }   // (a click beside the window: as ESC)
     grabKeyboardFocus();
     if (bankView() && listArea.contains (e.position))
     {
@@ -1210,14 +1173,42 @@ void TablePage::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 
 void TablePage::showFxMenu (int r, int which)
 {
-    std::vector<MenuItem> items;
-    for (const auto& t : tableCommands())
+    // (Test Build 6, WP1) the pattern's EFFECT COMMANDS window, with the commands a table runs
+    if (picker == nullptr)
     {
-        const uint8_t c = t.cmd, p = t.param;
-        items.push_back ({ juce::String (t.code).paddedRight (' ', 3) + " " + t.name + " - " + t.what, [this, r, which, c, p] { setFx (r, which, c, p); col = which + 2; digit = 1; } });
+        picker = std::make_unique<CommandPicker>();
+        picker->entries = &tableCommandList();
+        picker->onPick = [this] (const CommandInfo& c) { setFx (pickRow, pickWhich, c.cmd, c.param, false); closeCommandMenu(); };
+        picker->onCancel = [this] { closeCommandMenu(); };
+        picker->onClear = [this] { setFx (pickRow, pickWhich, 0, 0, false); closeCommandMenu(); };
+        picker->describe = [] (uint8_t cm, uint8_t pa) { return juce::String (describeTableCommand (cm, pa)); };
+        // over the whole window, as the pattern's (the side panels stay behind it)
+        if (auto* top = getParentComponent()) top->addChildComponent (*picker);
+        else addChildComponent (*picker);
     }
-    items.push_back ({ "CLEAR THIS COMMAND", [this, r, which] { setFx (r, which, 0, 0); } });
-    showMenu ("TABLE COMMAND (ROW " + hx (r) + ")", std::move (items));
+    pickRow = juce::jlimit (0, kTableRows - 1, r);
+    pickWhich = juce::jlimit (0, 1, which);
+    row = pickRow; col = pickWhich + 2; digit = 0;
+    const auto& rw = table().rows[(size_t) pickRow];
+    const uint8_t c = pickWhich == 0 ? rw.cmd : rw.cmd2, p = pickWhich == 0 ? rw.param : rw.param2;
+    // placed as the pattern's (PatternEditor::placePicker): across the window, from the top of this page down
+    const float px = Theme::px;
+    auto* parent = picker->getParentComponent();
+    auto area = (parent == this ? getLocalBounds() : parent->getLocalBounds().withTop (getY()).withBottom (getBottom())).reduced ((int) (px * 3));
+    const int want = (int) (px * PixelFont::kCellW * 100 + px * 16);
+    picker->setBounds (area.withSizeKeepingCentre (std::min (area.getWidth(), want), area.getHeight()));
+    picker->open (c == 0 && p == 0 ? -1 : c, p);
+    picker->setVisible (true);
+    picker->toFront (true);
+    picker->grabKeyboardFocus();
+    if (onStatus) onStatus ("TABLE COMMAND, ROW " + hx (pickRow) + " FX" + juce::String (pickWhich + 1) + " - PICK ONE, ENTER PUTS IT IN, DEL CLEARS, ESC GOES BACK");
+}
+
+void TablePage::closeCommandMenu()
+{
+    if (picker != nullptr) picker->setVisible (false);
+    grabKeyboardFocus();
+    repaint();
 }
 
 void TablePage::moveCursor (int dr, int dc)
@@ -1264,9 +1255,7 @@ bool TablePage::typeKey (juce::juce_wchar ch)
     {
         const int cm = commandFromChar ((char) up);
         if (cm < 0) return false;
-        uint8_t start = 0;
-        for (const auto& t : tableCommands()) if (t.cmd == cm) { start = t.param; break; }
-        setFx (row, which, (uint8_t) cm, start);
+        setFx (row, which, (uint8_t) cm, tableStartValue (cm));
         digit = 1;
         return true;
     }

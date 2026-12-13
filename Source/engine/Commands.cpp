@@ -409,4 +409,71 @@ const std::vector<CommandInfo>& commandList()
     };
     return list;
 }
+
+// ---------------------------------------------------------------- (Test Build 6, WP1 / WP2) commands in a TABLE row
+bool tableSupports (int c, uint8_t p)
+{
+    // (keep in step with Player::applyTableRow: the engine test tableRegistryMatchesPlayer checks every command)
+    const int x = p >> 4;
+    switch (c)
+    {
+        case kCmdHop: case 0x1: case 0x2: case 0x8: case 0x9: case 0xC: return true;
+        case 0xE: return x == 0x1 || x == 0x2 || x == 0x8 || x == 0x9 || x == 0xA || x == 0xB || x == 0xC;
+        default: break;
+    }
+    if (c == cmdLetter ('X')) return x == 1 || x == 2;   // (X0 NOTE and X3 START act when a note starts: not in a row)
+    for (char ch : { 'H', 'J', 'L', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'Z' })
+        if (c == cmdLetter (ch)) return true;
+    return false;
+}
+
+const std::vector<CommandInfo>& tableCommandList()
+{
+    static const std::vector<CommandInfo> list = []
+    {
+        std::vector<CommandInfo> out { { kCmdHop, 0x00, false, ">", "HOP", "BACK TO ROW Y - X MORE TIMES, OR FOR EVER (X 0)" } };
+        for (auto c : commandList())
+        {
+            const int x = c.param >> 4;
+            if (c.cmd == cmdLetter ('X')) c.param = 0x12;   // (a value a row can use: VOLUME, by 2)
+            if (! tableSupports (c.cmd, c.param)) continue;
+            // the TABLE page's own starting values, kept from before Test Build 6 (the typed character puts these in)
+            if (c.cmd == 0xE && x == 0x9) c.param = 0x90;
+            else if (c.cmd == 0xE && x == 0xC) c.param = 0xC0;
+            else if (c.cmd == 0x9) c.param = 0x10;
+            else if (c.cmd == cmdLetter ('P')) c.param = 0x80;
+            else if (c.cmd == cmdLetter ('S')) c.param = 0x01;
+            else if (c.cmd == cmdLetter ('T')) c.param = 0x88;
+            else if (c.cmd == cmdLetter ('Z')) c.param = 0x06;
+            // where a row means something else than the pattern: the TABLE's meaning (the name stays the registry's)
+            if (c.cmd == 0xE && x == 0x9) c.overview = "IN A TABLE: PLAYS THE NOTE AGAIN FROM ITS START, ONCE, ON THIS ROW (A RATCHET, A FLAM)";
+            else if (c.cmd == 0xE && x == 0xC) c.overview = "IN A TABLE: CUTS THE NOTE ON THIS ROW";
+            else if (c.cmd == 0x9) c.overview = "IN A TABLE: PLAYS THE NOTE AGAIN, XX x 256 SAMPLES IN";
+            else if (c.cmd == cmdLetter ('P')) c.overview = "IN A TABLE: PLAYS THE NOTE AGAIN, PART-WAY IN: 40 = A QUARTER, 80 = HALF";
+            else if (c.cmd == cmdLetter ('S')) c.overview = "IN A TABLE: PLAYS SLICE XX+1 (OR SXX PART) FROM HERE ON";
+            else if (c.cmd == 0x1) c.overview = "IN A TABLE: BENDS THE PITCH UP BY XX, ONCE, ON THIS ROW";
+            else if (c.cmd == 0x2) c.overview = "IN A TABLE: BENDS THE PITCH DOWN BY XX, ONCE, ON THIS ROW";
+            else if (c.cmd == cmdLetter ('X')) c.overview = "X 1 VOLUME, 2 PAN; Y AMOUNT (X 0 NOTE AND 3 START DO NOTHING IN A TABLE)";
+            else if (c.cmd == cmdLetter ('V')) c.overview = "SETS THE TRACK'S AUTO A KNOB - IN A TABLE, ONLY ON A TRACK'S NOTES";
+            else if (c.cmd == cmdLetter ('J')) c.overview = "SETS THE TRACK'S AUTO B KNOB - IN A TABLE, ONLY ON A TRACK'S NOTES";
+            out.push_back (c);
+        }
+        return out;
+    }();
+    return list;
+}
+
+std::string describeTableCommand (int c, uint8_t p)
+{
+    const int x = p >> 4;
+    const std::string head = fmt ("%c%02X: ", commandChar (c), p);
+    if (c == 0xE && x == 0x9) return head + "IN A TABLE: PLAYS THE NOTE AGAIN FROM ITS START, ONCE, ON THIS ROW (Y IS NOT USED)";
+    if (c == 0xE && x == 0xC) return head + "IN A TABLE: CUTS THE NOTE ON THIS ROW (Y IS NOT USED)";
+    if (c == 0x9) return head + fmt ("IN A TABLE: PLAYS THE NOTE AGAIN, %d SAMPLES IN", p * 256);
+    if (c == 0x1) return head + fmt ("IN A TABLE: PITCH UP BY %02X, ONCE, ON THIS ROW", p);
+    if (c == 0x2) return head + fmt ("IN A TABLE: PITCH DOWN BY %02X, ONCE, ON THIS ROW", p);
+    if (c == cmdLetter ('P')) return head + fmt ("IN A TABLE: PLAYS THE NOTE AGAIN, %d/256 OF THE WAY IN", p);
+    if (! tableSupports (c, p)) return describeCommand (c, p) + " - NOT USED IN A TABLE";
+    return describeCommand (c, p);
+}
 } // namespace prv

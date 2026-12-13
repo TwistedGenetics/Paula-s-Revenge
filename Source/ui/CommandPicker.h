@@ -16,6 +16,12 @@ public:
     CommandPicker();
     // the command with the value built (CommandInfo::param holds it)
     std::function<void (const CommandInfo&)> onPick;
+    // (Test Build 6, WP1) the commands it lists (null: the whole registry, commandList()); the TABLE page gives it
+    // tableCommandList(), so a TABLE row is picked with the same window, names, digits and keys as the pattern
+    const std::vector<CommandInfo>* entries = nullptr;
+    const std::vector<CommandInfo>& cmds() const { return entries != nullptr ? *entries : commandList(); }
+    // (Test Build 6, WP1) set: a CLEAR (DEL) key beside INSERT - the cell's command taken out (Delete / Backspace too)
+    std::function<void()> onClear;
     std::function<void()> onCancel;
     // (PF-012) REAL-TIME EDITING: opened on a cell that already holds a command, every change made here goes out at once
     // (the owner writes it into the pattern: it is heard on the command's next trigger, the window still open)
@@ -54,7 +60,7 @@ public:
 
 private:
     PixList list;
-    PixButton insertBtn { "INSERT (ENTER)" }, cancelBtn { "CANCEL (ESC)" };
+    PixButton insertBtn { "INSERT (ENTER)" }, cancelBtn { "CANCEL (ESC)" }, clearBtn { "CLEAR (DEL)" };
     std::vector<CommandPart> parts;
     std::vector<uint8_t> examples;
     std::vector<juce::Rectangle<float>> digitBoxes, exampleRows;   // (where they were drawn: clicks)

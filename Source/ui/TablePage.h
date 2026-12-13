@@ -14,6 +14,7 @@ struct Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 
 namespace prv::ui
 {
+class CommandPicker;
 class TablePage : public juce::Component
 {
     friend struct ::Ui2Test;
@@ -39,7 +40,7 @@ public:
     void setSpeed (int ticks);                // 0 = a row a line
     void setNote (int r, int semis);          // kTableNoNote clears it
     void setVol (int r, int vol);             // kTableNoVol clears it
-    void setFx (int r, int which, uint8_t cmd, uint8_t param);
+    void setFx (int r, int which, uint8_t cmd, uint8_t param, bool merge = true);   // (merge: typed digits are one undo step; the command window's picks are their own)
     void clearCell (int r, int c);
     void clearTable();
     void applyPreset (int i);
@@ -49,6 +50,11 @@ public:
     juce::Rectangle<float> cellRect (int r, int c) const;
     juce::String cellText (int r, int c) const;
     void showFxMenu (int r, int which);
+    // (Test Build 6, WP1) a row's FX command picked with the pattern's own EFFECT COMMANDS window (CommandPicker), listing
+    // the commands a table runs (tableCommandList): the same names, digits, keys and examples; CLEAR (DEL) takes it out
+    std::unique_ptr<CommandPicker> picker;
+    int  pickRow = 0, pickWhich = 0;
+    void closeCommandMenu();
 
     // ---- (Test Build 4) the views. Switching never changes a TABLE ON, the song or what plays.
     bool bankView() const { return proc.editorState.tableBankView; }

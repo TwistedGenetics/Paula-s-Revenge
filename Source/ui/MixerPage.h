@@ -292,6 +292,12 @@ private:
     std::vector<juce::PluginDescription> pluginChoices;
     bool browsingPlugins = false;
     juce::Rectangle<float> pluginInfoArea, listStatusArea;
+    // (Test Build 6, WP4 / PG-027; POLAR) the built-in effects' knobs: one dial size for every effect, in UI units (Theme::px,
+    // the app's display scaling), never from how many controls an effect has; fxKnobGrid: where they are (the module border)
+public:
+    static float fxDialUnits;
+private:
+    juce::Rectangle<int> fxKnobGrid;
     juce::String lastScanStatus;
     void showPluginList (bool);
     void choosePlugin (int row);
@@ -319,6 +325,7 @@ private:
     juce::String delayText() const;
     int shownDelay = -1;
     static juce::String effectInfo (FxType);
+    static juce::Colour fxAccent (FxType, juce::Colour filterCyan);   // (Test Build 6, WP4: the module accent; EQ blue-green unused here)
 };
 
 // ---- value mappings (public for tests)

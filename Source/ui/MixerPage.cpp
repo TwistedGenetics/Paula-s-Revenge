@@ -2302,6 +2302,25 @@ void MixerPage::paint (juce::Graphics& g)
 }
 
 // (Beta 2) the mixer in MUTATOR / POLAR: the same areas and words as the retro paint above, drawn with the design system -
+// (Test Build 6, WP4 / PG-027) a built-in effect's module accent, by what it does (restrained: drawn at the module border's strength)
+juce::Colour MixerPage::fxAccent (FxType t, juce::Colour filterCyan)
+{
+    switch (t)
+    {
+        case FxType::Filter: case FxType::AutoFilter: case FxType::Morph: return filterCyan;                       // filters
+        case FxType::PhatCrusher: return juce::Colour (0xffd9a441);                                                // distortion / saturation: amber
+        case FxType::Drive: return juce::Colour (0xffc98a55);                                                      // vintage degradation (DRIVE / CRUSH): muted orange
+        case FxType::Delay: case FxType::TapeEcho: case FxType::DubDelay: case FxType::BbdDelay:
+        case FxType::Grain: case FxType::MultiTap: return juce::Colour (0xff5a8fdc);                               // delays: blue
+        case FxType::Reverb: case FxType::Vast: case FxType::Space: case FxType::Rooms: case FxType::Spring:
+            return juce::Colour (0xff9a7ad8);                                                                      // reverbs: violet
+        case FxType::Compressor: return juce::Colour (0xffbfa65e);                                                 // dynamics: muted gold
+        case FxType::Chorus: case FxType::Ensemble: case FxType::Flanger: case FxType::Phaser: case FxType::Rotary:
+        case FxType::Tremolo: case FxType::FreqShift: case FxType::Dimension: return juce::Colour (0xff3fbfac);   // modulation: turquoise
+        default: return filterCyan;
+    }
+}
+
 // plates with titles for the boxes, screens for the readouts, the tokens' type and colours. Layout and controls unchanged.
 void MixerPage::paintModern (juce::Graphics& g)
 {
@@ -2326,6 +2345,20 @@ void MixerPage::paintModern (juce::Graphics& g)
         M::paint::plate (g, a, T);
         M::paint::sectionTitle (g, a.withHeight (px * 11).reduced (px * 2, 0), T, T.caps (title));
     };
+    // (Test Build 6, WP4 / PG-027) POLAR: a built-in effect's knobs in a module of their own, its border in the effect's
+    // restrained accent (the modular border's strength; the selected control keeps the stronger cyan light)
+    if (T.polar() && ! fxKnobGrid.isEmpty() && (param[0]->isVisible() || paramToggle[0]->isVisible()))
+    {
+        const auto type = proc.song.mixer.slot (fxSlot).type;
+        const auto accent = fxAccent (type, T.onRim);
+        const auto frame = fxKnobGrid.toFloat().expanded (px * 3.0f, px * 2.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.22f));
+        g.fillRoundedRectangle (frame, px * 2.0f);
+        juce::Path edge; edge.addRoundedRectangle (frame, px * 2.0f);
+        M::paint::glowStroke (g, edge, accent, T.s (1), T.s (4), 0.10f);
+        g.setColour (accent.withAlpha (0.38f));
+        g.strokePath (edge, juce::PathStrokeType (std::max (1.0f, T.s (1.1f))));
+    }
     {
         auto t = pageTitle();
         const auto big = T.label (std::min (titleArea.getHeight() * 0.9f, px * 9.0f));
@@ -2795,8 +2828,11 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
     }
 }
 
+float MixerPage::fxDialUnits = 19.0f;   // (Test Build 6, WP4: the POLAR synth pages' dial, Widgets.h dialPx; D4 decides)
+
 void MixerPage::layoutEffect (juce::Rectangle<int> r)
 {
+    fxKnobGrid = {};
     const float px = Theme::px;
     const int rowH = (int) (px * 11);
     const int bigH = (int) (px * 15);
@@ -2877,19 +2913,43 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
     if (modern::appliesTo (*this) && modern::live().polar())
     {
         // (Test Build 4, PG-022 / WP5, the approved rotary style) POLAR: each control a knob in a grid, its name over it and its
-        // value and unit under it; on / off controls lit keys in the grid. Ranges, defaults and what they do: as before
-        const int knobW = std::max ((int) (px * 30), (int) (px * 46 * cw));
-        const int cols = juce::jlimit (1, 6, std::min (n, std::max (1, r.getWidth() / knobW)));
-        const int rows = (n + cols - 1) / std::max (1, cols);
-        const int cellW = r.getWidth() / std::max (1, cols);
-        const int cellH = std::min ((int) (cellW * 1.15f), (r.getHeight() - gap * 2 * (rows - 1)) / std::max (1, rows));
+        // value and unit under it; on / off controls lit keys in the grid. Ranges, defaults and what they do: as before.
+        // (Test Build 6, WP4 / PG-027) one knob size for every built-in effect: a cell is fxDialUnits and the name / value rows
+        // in UI units (Theme::px) - never the page width shared out between the controls - so DIMENSION's 3 knobs are the
+        // size of VAST's 12; more controls wrap to further rows, left-aligned, in the same places. Only when a 12-control
+        // effect could not fit the page's height do all effects' cells shrink together (the window's size, not the effect's)
+        r = r.withTrimmedLeft ((int) (px * 6)).withTrimmedRight ((int) (px * 4)).withTrimmedTop ((int) (px * 4)).withTrimmedBottom ((int) (px * 3));   // (room for the module border)
+        auto cellFor = [&] (float unit, int& w, int& h)
+        {
+            w = (int) (unit * std::max (fxDialUnits / 0.9f + 6.0f, 38.0f));
+            h = (int) (unit * (fxDialUnits / 0.9f + 19.5f));
+        };
+        auto colsFor = [&] (int w) { return std::max (1, (r.getWidth() + gap * 2) / (w + gap * 2)); };
+        int cellW = 0, cellH = 0;
+        float unit = px;
+        cellFor (unit, cellW, cellH);
+        {
+            const int rows12 = (kFxParams + colsFor (cellW) - 1) / colsFor (cellW);
+            const int need = rows12 * (cellH + gap * 2) - gap * 2;
+            if (need > r.getHeight() && need > 0) { unit = px * std::max (0.5f, (float) r.getHeight() / (float) need); cellFor (unit, cellW, cellH); }
+        }
+        const int cols = colsFor (cellW);
+        fxKnobGrid = {};
+        // in reading order; an on / off key takes two cells when its words need them ("THRU-ZERO: OFF"), a knob one
+        int c = 0, k = 0;
         for (int i = 0; i < n; ++i)
         {
-            const int c = i % cols, k = i / cols;
-            auto cell = juce::Rectangle<int> (r.getX() + c * cellW, r.getY() + k * (cellH + gap * 2), cellW, cellH).reduced (gap);
+            const bool tog = ps[(size_t) i].toggle;
+            const int span = tog && cols >= 2 && charsW (12) > cellW ? 2 : 1;
+            if (c + span > cols) { c = 0; ++k; }
+            const auto cell = juce::Rectangle<int> (r.getX() + c * (cellW + gap * 2), r.getY() + k * (cellH + gap * 2),
+                                                    cellW * span + gap * 2 * (span - 1), cellH);
             param[i]->rotary = true; param[i]->knob = true;   // (dragged up / down, as a knob)
-            if (ps[(size_t) i].toggle) paramToggle[i]->setBounds (cell.withSizeKeepingCentre (std::min (cell.getWidth(), charsW (12)), rowH + (int) px * 4));
+            param[i]->dialPx = fxDialUnits * unit / px;       // (PixSlider: the dial at this many units, its labels px * 8)
+            if (tog) paramToggle[i]->setBounds (cell.withSizeKeepingCentre (std::min (cell.getWidth(), charsW (12)), rowH + (int) px * 4));
             else param[i]->setBounds (cell);
+            fxKnobGrid = fxKnobGrid.isEmpty() ? cell : fxKnobGrid.getUnion (cell);
+            c += span;
         }
         return;
     }

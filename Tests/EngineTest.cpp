@@ -2266,6 +2266,70 @@ static double rmsOf (const std::vector<float>& v, int a, int b)
 // pattern, a live key let go, the TABLE page's preview let go - is never started again by a later table row (E9 / 9 / P / S /
 // R). Its table's other rows still step (pitch, level, filters) through a release. Before the correction the E90 row on line
 // 3 played the note again at full level (rms 0.2745, Checkpoint 12).
+// (Test Build 6, WP2 / NEW-044) today's TABLE: every command a table does not run (tableSupports false) leaves the sound
+// bit-identical to an empty column - the baseline the D1 decision protects - and the supported ones it runs are heard
+static void testTableCommandSupport()
+{
+    std::printf ("\n== Test Build 6, WP2 / NEW-044: TABLE command support (the registry's tableSupports against the player)\n");
+    const int lineLen = (int) (48000 * 2.5 / 125 * 6);
+    auto render = [&] (uint8_t cmd, uint8_t param, std::vector<float>& out)
+    {
+        auto s = std::make_unique<Song>();   // (NEW-036: off the stack)
+        *s = makeSong();
+        s->blocks[0].clear(); s->blocks[0].lines = 16; s->sequence = { 0 };
+        auto& t = s->instruments[0].table;
+        t.on = true; t.speed = 0;   // (a row a line)
+        t.rows[1].cmd = cmd; t.rows[1].param = param;
+        s->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get()); p->options.model = PaulaOptions::Model::Clean;
+        p->playBlock (0);
+        out.assign ((size_t) lineLen * 4, 0.0f); std::vector<float> R (out.size());
+        for (int k = 0; k < 4; ++k) p->render (out.data() + (size_t) k * lineLen, R.data() + (size_t) k * lineLen, lineLen);
+        out.insert (out.end(), R.begin(), R.end());
+    };
+    std::vector<float> empty; render (0, 0, empty);
+    auto maxDiff = [&] (const std::vector<float>& a) { double m = 0; for (size_t i = 0; i < a.size(); ++i) m = std::max (m, (double) std::abs (a[i] - empty[i])); return m; };
+    int inert = 0, inertSame = 0;
+    std::string changed;
+    for (int c = 0; c <= kCmdBank; ++c)
+    {
+        if (! commandKnown (c) || c == kCmdHop) continue;
+        const int subs = c == 0xE ? 16 : c == cmdLetter ('X') ? 4 : 1;
+        for (int x = 0; x < subs; ++x)
+        {
+            const uint8_t prm = subs > 1 ? (uint8_t) ((x << 4) | 0x3) : (uint8_t) 0x37;
+            if (tableSupports (c, prm)) continue;
+            std::vector<float> o; render ((uint8_t) c, prm, o);
+            ++inert;
+            if (maxDiff (o) == 0.0) ++inertSame; else changed += " " + describeCommand (c, prm);
+        }
+    }
+    std::printf ("commands a table does not run: %d, bit-identical to an empty column: %d%s%s\n", inert, inertSame, changed.empty() ? "" : "; changed:", changed.c_str());
+    CHECK (inert > 0 && inertSame == inert);
+    // the ones it runs, with values that are heard on this note
+    const std::pair<int, uint8_t> heard[] = { { 0x1, 0x37 }, { 0x2, 0x37 }, { 0x9, 0x37 }, { 0xC, 0x20 }, { 0xE, 0x1F }, { 0xE, 0x2F },
+                                              { 0xE, 0x90 }, { 0xE, 0xC0 }, { 0xE, 0xB8 }, { cmdLetter ('L'), 0x37 }, { cmdLetter ('H'), 0xA0 },
+                                              { cmdLetter ('W'), 0x37 }, { cmdLetter ('O'), 0xC0 }, { cmdLetter ('T'), 0x37 }, { cmdLetter ('U'), 0x01 },
+                                              { cmdLetter ('R'), 0x30 }, { cmdLetter ('P'), 0x80 } };
+    int ran = 0, ranHeard = 0;
+    std::string silent;
+    for (const auto& [c, prm] : heard)
+    {
+        CHECK (tableSupports (c, prm));
+        std::vector<float> o; render ((uint8_t) c, prm, o);
+        ++ran;
+        if (maxDiff (o) > 1e-4) ++ranHeard; else silent += " " + describeCommand (c, prm);
+    }
+    std::printf ("commands a table runs, heard on the note: %d / %d%s%s\n", ranHeard, ran, silent.empty() ? "" : "; not heard:", silent.c_str());
+    CHECK (ranHeard == ran);
+    // the TABLE's command list: HOP first, then only commands a table runs, each under its registry name
+    const auto& tl = tableCommandList();
+    bool ok = ! tl.empty() && tl[0].cmd == kCmdHop;
+    for (const auto& e : tl) ok = ok && tableSupports (e.cmd, e.param) && (e.cmd == kCmdHop || commandName (e.cmd) != "UNUSED");
+    std::printf ("tableCommandList: %d entries, all run by a table: %s\n", (int) tl.size(), ok ? "yes" : "NO");
+    CHECK (ok);
+}
+
 static void testTableAfterOff()
 {
     std::printf ("\n== NEW-034: a TABLE after note OFF\n");
@@ -9452,6 +9516,7 @@ int main()
     testTables();
     testTableBank();
     testTableAfterOff();
+    testTableCommandSupport();
     testPhatCrusher();
     testLayer();
     testModRoundTrip();
