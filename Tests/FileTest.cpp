@@ -905,7 +905,9 @@ static int fileTests()
     std::printf ("== COMPAT-006 (Test Build 6, D2): the ModEngine extension - v41 only for a song that uses it, every setting back as saved\n");
     {
         juce::String err;
-        auto mk = [] { return std::make_unique<Song> (goldenSong()); };
+        // (SMOOTH FX MOVES off, as a song from before: its routes to the golden song's FILTER would otherwise make v41 by
+        // themselves - COMPAT-008 covers that switch)
+        auto mk = [] { auto s = std::make_unique<Song> (goldenSong()); s->mixer.fxSmooth = false; return s; };
         // an LFO, a STEPPER and an ENV-less song with the new settings left alone: saved as before
         auto plain = mk();
         initModulator (plain->mixer.mods.mod[0], ModSource::Lfo);
@@ -990,7 +992,7 @@ static int fileTests()
     std::printf ("== COMPAT-007 (Test Build 6, D8): 32 modulators - v41 only for a song using 17-32, nothing cut short, damage refused\n");
     {
         juce::String err;
-        auto mk = [] { return std::make_unique<Song> (goldenSong()); };
+        auto mk = [] { auto s = std::make_unique<Song> (goldenSong()); s->mixer.fxSmooth = false; return s; };   // (as COMPAT-006)
         auto mod = [] (Song& s, int i, ModSource src, const char* name)
         {
             initModulator (s.mixer.mods.mod[i], src);
@@ -1122,6 +1124,50 @@ static int fileTests()
             const auto good = pack (raw.getData(), raw.getSize());
             CHECK (readSong (good.getData(), good.getSize(), *ok, err) && ok->mixer.mods.mod[20].x.offset == 0.123456f);
         }
+    }
+    std::printf ("== COMPAT-008 (Test Build 6, WP7 / D3): SMOOTH FX MOVES - v41 only for a song that has it on and moves a built-in effect\n");
+    {
+        juce::String err;
+        auto mk = [] { return std::make_unique<Song> (goldenSong()); };
+        // the golden song: does it move a built-in effect (its duck moves VOLUMEs, not effects)?
+        auto g = mk();
+        const bool goldenMoves = g->movesSmoothedFx();
+        // a song moving nothing: on, saved as before, opens on
+        auto still = mk();
+        for (auto& m : still->mixer.mods.mod) m = Modulator {};
+        for (auto& tr : still->mixer.trackAuto) for (auto& t : tr) t = AutoTarget {};
+        for (auto& b : still->blocks) b.lanes.clear();
+        for (auto& in : still->mixer.instMacro) for (auto& im : in) im = InstMacro {};
+        CHECK (still->mixer.fxSmooth && ! still->movesSmoothedFx() && ! still->needsV41());
+        const auto a = writeSong (*still);
+        auto back = std::make_unique<Song>();
+        CHECK (songFileVersion (a.getData(), a.getSize()) < 41 && readSong (a.getData(), a.getSize(), *back, err) && back->mixer.fxSmooth);
+        // a modulator on a FILTER's CUTOFF with it on: v41, back on
+        auto moves = mk();
+        for (auto& m : moves->mixer.mods.mod) m = Modulator {};
+        initFxSlot (moves->mixer.ch[0].inserts[0], FxType::Filter);
+        initModulator (moves->mixer.mods.mod[0], ModSource::Lfo);
+        moves->mixer.mods.mod[0].route[0] = { trackSlot (0, 0), 1, 0.4f, 0.5f, "TRACK 1 FILTER: CUTOFF" };
+        CHECK (moves->movesSmoothedFx() && moves->needsV41());
+        const auto b = writeSong (*moves);
+        back = std::make_unique<Song>();
+        CHECK (songFileVersion (b.getData(), b.getSize()) == 41 && readSong (b.getData(), b.getSize(), *back, err) && back->mixer.fxSmooth);
+        // off (as a song from before that moves one): saved as before, and opens off - it plays as it did
+        moves->mixer.fxSmooth = false;
+        CHECK (! moves->needsV41());
+        const auto c = writeSong (*moves);
+        back = std::make_unique<Song>();
+        CHECK (songFileVersion (c.getData(), c.getSize()) < 41 && readSong (c.getData(), c.getSize(), *back, err) && ! back->mixer.fxSmooth);
+        // a v41 song (for another reason) with it off keeps it off
+        moves->mixer.mods.mod[0].x.unipolar = true;
+        const auto d = writeSong (*moves);
+        back = std::make_unique<Song>();
+        CHECK (songFileVersion (d.getData(), d.getSize()) == 41 && readSong (d.getData(), d.getSize(), *back, err) && ! back->mixer.fxSmooth);
+        // the frozen v37 golden file: on only if it moves no built-in effect
+        auto old = std::make_unique<Song>();
+        juce::MemoryBlock frozen;
+        CHECK (goldenFile().loadFileAsData (frozen) && readSong (frozen.getData(), frozen.getSize(), *old, err) && old->mixer.fxSmooth == ! old->movesSmoothedFx());
+        std::printf ("     the golden song moves a control SMOOTH FX MOVES changes: %s\n", goldenMoves ? "yes (opens off)" : "no (opens on)");
     }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {

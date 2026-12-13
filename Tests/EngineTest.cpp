@@ -5933,7 +5933,7 @@ static void testModExtension()
 // block (as modulation and automation move them) and standing still, at several block sizes. Tests/data/fx_legacy_hashes.txt holds
 // a 64-bit hash of each render's every output bit, written by the effects before WP7 (PRV_WRITE_FXTRACE=<file>): with enhanced
 // smoothing off, the upgraded effects must give exactly these; standing still, exactly these with it on as well
-static void setEffectEnhancedForTest (Effect&, bool) {}   // (before WP7: effects have no enhanced smoothing)
+static void setEffectEnhancedForTest (Effect& e, bool on) { e.setEnhanced (on); }   // (WP7 / D3: SMOOTH FX MOVES)
 struct FxTraceCase { const char* name; FxType type; bool moving; int block; };
 static const FxTraceCase kFxTraceCases[] = {
     { "filter-moving-64", FxType::Filter, true, 64 },     { "filter-moving-512", FxType::Filter, true, 512 },
@@ -6016,6 +6016,135 @@ static void testFxLegacyTrace()
     CHECK (same == (int) std::size (kFxTraceCases) && stillOn == stills);
     std::printf ("%d / %d renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: %d / %d\n",
                  same, (int) std::size (kFxTraceCases), stillOn, stills);
+}
+
+// ---- (Test Build 6, WP7 / D3) SMOOTH FX MOVES: what it does to moving filter controls - the block-rate steps (zipper) gone,
+// stable under the hardest modulation - and that the song's switch reaches the effects through the player
+static double hfEnergy (const std::vector<float>& x, double sr)
+{
+    // the energy above ~6 kHz (a one-pole high-pass, twice): where a block-rate step's click lands for a 110 Hz tone through a filter
+    const double a = std::exp (-2.0 * 3.141592653589793 * 6000.0 / sr);
+    double h1 = 0, h2 = 0, p1 = 0, p2 = 0, e = 0;
+    for (float v : x)
+    {
+        h1 = a * (h1 + v - p1); p1 = v;
+        h2 = a * (h2 + h1 - p2); p2 = h1;
+        e += h2 * h2;
+    }
+    return e;
+}
+
+static void testFxSmoothing()
+{
+    std::printf ("\n== WP7 / D3: SMOOTH FX MOVES on the filters\n");
+    // a pure tone (no noise) through each filter, off against on: (a) the cutoff stepping to a new value each 256-sample block -
+    // FILTER had no smoothing at all, so this is its zipper; (b) a smooth 3 Hz sweep given once a block (as an LFO through
+    // ModEngine): no more high-frequency energy than before on any of them; (c) rhythmic modulation - the cutoff switching
+    // between low and high every 62.5 ms (1/16 at 120 BPM): how far the sound follows (loud in the high half, quiet in the low)
+    auto run = [] (FxType type, bool on, int pattern, std::vector<float>& out, int blk = 256)
+    {
+        auto fx = makeEffect (type); fx->prepare (48000); fx->setEnhanced (on);
+        FxSlot sl; initFxSlot (sl, type);
+        float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+        if (type == FxType::AutoFilter) { p[5] = 0.0f; p[6] = 0.5f; }   // (its own LFO and follower still)
+        if (type == FxType::Morph) { p[6] = 0.0f; p[7] = 0.5f; }
+        const int cutIdx = type == FxType::Morph ? 2 : 1;
+        std::vector<float> L ((size_t) blk), R ((size_t) blk);
+        bool finite = true;
+        for (int d = 0; d < 400 * 256; d += blk)
+        {
+            const int b = d / 256;
+            float c;
+            if (pattern == 0) c = 0.35f + 0.3f * (float) ((b * 7) % 11) / 10.0f;
+            else if (pattern == 1) c = 0.5f + 0.25f * (float) std::sin (2.0 * 3.141592653589793 * 3.0 * d / 48000.0);
+            else c = (d / 3000) % 2 == 0 ? 0.85f : 0.25f;
+            p[cutIdx] = c;
+            if (type != FxType::Morph) p[2] = pattern == 2 ? 0.2f : 0.6f;
+            const double hz = pattern == 2 ? 1000.0 : 110.0;
+            for (int i = 0; i < blk; ++i) L[(size_t) i] = R[(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * hz * (d + i) / 48000.0);
+            fx->process (L.data(), R.data(), blk, p, 140.0);
+            for (float v : L) { out.push_back (v); finite &= std::isfinite (v); }
+        }
+        return finite;
+    };
+    for (auto type : { FxType::Filter, FxType::AutoFilter, FxType::Morph })
+    {
+        std::vector<float> o[3][2], ideal;
+        bool finite = true;
+        for (int pat = 0; pat < 3; ++pat) for (int on = 0; on < 2; ++on) finite &= run (type, on == 1, pat, o[pat][on]);
+        finite &= run (type, true, 1, ideal, 1);   // (the sweep given every sample: no block steps at all)
+        const double stepRatio = hfEnergy (o[0][1], 48000.0) / std::max (1e-30, hfEnergy (o[0][0], 48000.0));
+        // the block rate's own zipper on the smooth sweep: blocks of 256 against the same sweep given every sample (with it on);
+        // and off against on at 256 (what the old block steps or the old 30 ms lag add)
+        const double ideal1 = hfEnergy (ideal, 48000.0);
+        const double sweepZip = hfEnergy (o[1][1], 48000.0) / std::max (1e-30, ideal1);
+        const double sweepRatio = hfEnergy (o[1][0], 48000.0) / std::max (1e-30, ideal1);
+        auto contrast = [] (const std::vector<float>& x)
+        {
+            // the last 1000 samples of each 3000-sample half: RMS high over RMS low, averaged over the run
+            double hi = 0, lo = 0; int nh = 0, nl = 0;
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                const int seg = (int) (i / 3000), pos = (int) (i % 3000);
+                if (pos < 2000 || seg < 2) continue;
+                (seg % 2 == 0 ? hi : lo) += (double) x[i] * x[i]; (seg % 2 == 0 ? nh : nl)++;
+            }
+            return std::sqrt ((hi / std::max (1, nh)) / std::max (1e-30, lo / std::max (1, nl)));
+        };
+        const double cOff = contrast (o[2][0]), cOn = contrast (o[2][1]);
+        CHECK (finite && sweepZip < 1.02);
+        if (type == FxType::Filter) CHECK (stepRatio < 0.5 && sweepRatio > 1.02);   // (FILTER: the old block steps were zipper)
+        if (type == FxType::AutoFilter) CHECK (cOn > cOff);                          // (follows rhythmic moves further)
+        std::printf ("%s: steps each block - high-frequency energy on %.3f x off; smooth sweep in blocks of 256 against every sample - on %.3f, off %.3f;"
+                     " rhythmic 1/16, high / low - on %.2f, off %.2f\n", fxName (type).c_str(), stepRatio, sweepZip, sweepRatio, cOn, cOff);
+    }
+    // stability: the hardest moves (cutoff 0 <-> 1 and RESO 0 <-> 1 every block, 32 samples, 44.1 and 192 kHz), loud input
+    {
+        bool ok = true; float peak = 0;
+        for (double sr : { 44100.0, 192000.0 })
+            for (auto type : { FxType::Filter, FxType::AutoFilter, FxType::Morph })
+            {
+                auto fx = makeEffect (type); fx->prepare (sr); fx->setEnhanced (true);
+                FxSlot sl; initFxSlot (sl, type);
+                float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+                std::vector<float> L (32), R (32);
+                uint32_t rng = 7u;
+                for (int b = 0; b < 6000; ++b)
+                {
+                    const float v = (b & 1) ? 1.0f : 0.0f;
+                    p[1] = v; p[2] = 1.0f - v;
+                    for (int i = 0; i < 32; ++i) { rng = rng * 1664525u + 1013904223u; L[(size_t) i] = R[(size_t) i] = ((float) (rng >> 8) / 16777216.0f - 0.5f) * 2.0f; }
+                    fx->process (L.data(), R.data(), 32, p, 140.0);
+                    for (float x : L) { ok &= std::isfinite (x); peak = std::max (peak, std::abs (x)); }
+                }
+            }
+        CHECK (ok && peak < 50.0f);
+        std::printf ("hardest moves (cutoff and RESO end to end every 32 samples, 44.1 / 192 kHz): finite %s, peak %.2f\n", ok ? "yes" : "NO", (double) peak);
+    }
+    // through the player: an LFO on track 1's FILTER CUTOFF - the song's switch changes the sound; with nothing moving, it doesn't
+    {
+        auto render = [] (bool smooth, bool modulated)
+        {
+            auto s = std::make_unique<Song> (makeSong());
+            initFxSlot (s->mixer.ch[0].inserts[0], FxType::Filter);
+            if (modulated)
+            {
+                auto& l = s->mixer.mods.mod[0];
+                initModulator (l, ModSource::Lfo); l.p[2] = 0.0f; l.p[1] = 0.9f;   // (free, fast)
+                l.route[0] = { trackSlot (0, 0), 1, 0.4f, 0.5f, "TRACK 1 FILTER: CUTOFF" };
+            }
+            s->mixer.fxSmooth = smooth;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+            p->mixer().syncEffectsNow (s->mixer);
+            p->playSong();
+            std::vector<float> L (480), R (480), all;
+            for (int i = 0; i < 100; ++i) { p->render (L.data(), R.data(), 480); all.insert (all.end(), L.begin(), L.end()); }
+            return all;
+        };
+        const auto a = render (false, true), b = render (true, true), c = render (false, false), d = render (true, false);
+        CHECK (a != b && c == d);
+        std::printf ("through the player: an LFO on FILTER CUTOFF sounds different with SMOOTH FX MOVES %s; nothing moving, identical %s\n", a != b ? "yes" : "NO", c == d ? "yes" : "NO");
+    }
 }
 
 // ---- (Test Build 6, WP8) device modulation as views of the song's modulators (engine/DeviceMods.h), BYPASS, the graph's shared
@@ -10305,7 +10434,7 @@ int main()
         std::printf ("wrote %d values to %s\n", (int) tr.size(), path);
         return 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); testFxSmoothing(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testModExtension(); testTremoloGate(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
@@ -10365,6 +10494,7 @@ int main()
     testModCapacity32();
     testDeviceMods();
     testFxLegacyTrace();
+    testFxSmoothing();
     testTremoloGate();
     testEnvelopes();
     testClockSync();

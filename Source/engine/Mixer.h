@@ -70,6 +70,7 @@ public:
     void processInstrument (const MixerSettings& m, int ins, float* L, float* R, int n, double bpm)
     {
         gateAllowed = m.gateOn;   // (Test Build 6, D7)
+        smoothAllowed = m.fxSmooth;   // (WP7 / D3)
         if (ins >= 0 && ins < kMixInstruments) runInserts (m.inst[ins], instrumentSlot (ins, 0), L, R, n, bpm);
     }
     // (v1.01) how late an instrument's own inserts give its sound back (a bypassed plug-in keeps its delay, as on a track)
@@ -160,7 +161,7 @@ private:
     void runInserts (const FxSlot* slots, int firstSlot, float* L, float* R, int n, double bpm);
     // (Test Build 6, D7)
     double songPpq = 0.0;
-    bool   songPlaying = false, gateAllowed = false;
+    bool   songPlaying = false, gateAllowed = false, smoothAllowed = false;
     int    trackNotes[kMixTracks] {}, instNotes[kMixInstruments] {}, slotNotesSeen[kTotalSlots] {};
     int    slotNoteCount (int slot) const;   // the notes of the track / instrument a slot is on (-1: a return's or the master's)
 };

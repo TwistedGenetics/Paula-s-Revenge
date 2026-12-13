@@ -829,17 +829,41 @@ private:
 class AutoFilterFx : public Effect
 {
 public:
-    void prepare (double s) override { sr = s; sm.setTime (0.03, sr); reset(); }
-    void reset() override { svf[0].reset(); svf[1].reset(); env = 0; lfo.phase = 0; sm.unprime(); }
+    void prepare (double s) override
+    {
+        sr = s; sm.setTime (0.03, sr);
+        slowCoef = sm[0].coef;
+        fastCoef = (float) std::exp (-1.0 / std::max (1.0, 0.001 * sr));   // (WP7 / D3: 1 ms - only the ramps' corners)
+        reset();
+    }
+    void reset() override { svf[0].reset(); svf[1].reset(); env = 0; lfo.phase = 0; sm.unprime(); primed = false; }
+    void setEnhanced (bool e) override { enhanced = e; }
     void process (float* L, float* R, int n, const float* p, double bpm) override
     {
         const int mode = fxChoice (p[0], 3);
         lfo.setRate (p[4] > 0.5f ? syncedHz (p[3], bpm) : lfoHz (p[3]), sr);
+        // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: CUTOFF, RESO, DRIVE and MIX moved since the last block ramp there across this
+        // one (CUTOFF in its exponent, as the knob maps it) behind a 1 ms smoother instead of the 30 ms one - fast modulation and
+        // rhythmic steps come through, block-rate steps don't. Its own LFO and follower as before. Standing still, or off: as before
+        static constexpr int kMoving[4] = { 1, 2, 8, 9 };
+        bool moved = false;
+        for (int j = 0; j < 4; ++j) moved |= p[kMoving[j]] != last[j];
+        const bool glide = enhanced && primed && moved;
+        for (int j : { 0, 1, 4, 5 }) sm[j].coef = glide ? fastCoef : slowCoef;
+        float from[4] = { last[0], last[1], last[2], last[3] };
+        for (int j = 0; j < 4; ++j) last[j] = p[kMoving[j]];
+        primed = true;
         sm[0].set (p[1]); sm[1].set (p[2]); sm[2].set (4.0f * p[5]); sm[3].set (8.0f * p[6] - 4.0f); sm[4].set (p[8]); sm[5].set (p[9]);
         const double att = (1.0 + 49.0 * p[7]) * 0.001, rel = (20.0 + 980.0 * p[7]) * 0.001;
         const float ac = (float) std::exp (-1.0 / (att * sr)), rc = (float) std::exp (-1.0 / (rel * sr));
         for (int k = 0; k < n; ++k)
         {
+            if (glide)
+            {
+                const float f = (float) (k + 1) / (float) n;
+                sm[0].target = from[0] + (p[1] - from[0]) * f; sm[1].target = from[1] + (p[2] - from[1]) * f;
+                sm[4].target = from[2] + (p[8] - from[2]) * f; sm[5].target = from[3] + (p[9] - from[3]) * f;
+            }
             const float cut = sm[0].next(), reso = sm[1].next(), lfoOct = sm[2].next(), envOct = sm[3].next(), drive = sm[4].next(), mix = sm[5].next();
             const float level = std::max (std::abs (L[k]), std::abs (R[k]));
             env = level > env ? level + (env - level) * ac : level + (env - level) * rc;
@@ -862,6 +886,9 @@ private:
     float env = 0;
     Lfo lfo;
     Smooths<6> sm;
+    // (WP7 / D3)
+    bool enhanced = false, primed = false;
+    float slowCoef = 0.999f, fastCoef = 0.98f, last[4] {};   // CUTOFF, RESO, DRIVE, MIX as the last block had them
 };
 
 // ================================================================ DIMENSION
@@ -909,17 +936,45 @@ private:
 class MorphFx : public Effect
 {
 public:
-    void prepare (double s) override { sr = s; sm.setTime (0.03, sr); reset(); }
-    void reset() override { f[0].reset(); f[1].reset(); env = 0; lfo.phase = 0; sm.unprime(); upd = 0; }
+    void prepare (double s) override
+    {
+        sr = s; sm.setTime (0.03, sr);
+        slowCoef = sm[0].coef;
+        fastCoef = (float) std::exp (-1.0 / std::max (1.0, 0.001 * sr));   // (WP7 / D3: 1 ms - only the ramps' corners)
+        reset();
+    }
+    void reset() override { f[0].reset(); f[1].reset(); env = 0; lfo.phase = 0; sm.unprime(); upd = 0; primed = false; }
+    void setEnhanced (bool e) override { enhanced = e; }
     void process (float* L, float* R, int n, const float* p, double bpm) override
     {
         const int model = fxChoice (p[0], morph::kModels);
         lfo.setRate (p[5] > 0.5f ? syncedHz (p[4], bpm) : lfoHz (p[4]), sr);
+        // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: MORPH, CUTOFF (its octaves), EMPHASIS, DRIVE and MIX moved since the last block
+        // ramp there across this one behind a 1 ms smoother instead of the 30 ms one (the filter's shape is worked out every 16
+        // samples, as before). Its own LFO and follower as before. Standing still, or off: as before
+        static constexpr int kMoving[5] = { 1, 2, 3, 9, 10 };
+        static constexpr int kSm[5] = { 0, 1, 2, 5, 6 };
+        bool moved = false;
+        for (int j = 0; j < 5; ++j) moved |= p[kMoving[j]] != last[j];
+        const bool glide = enhanced && primed && moved;
+        for (int j = 0; j < 5; ++j) sm[kSm[j]].coef = glide ? fastCoef : slowCoef;
+        float from[5];
+        for (int j = 0; j < 5; ++j) { from[j] = last[j]; last[j] = p[kMoving[j]]; }
+        primed = true;
         sm[0].set (p[1]); sm[1].set (8.0f * p[2] - 4.0f); sm[2].set (p[3]); sm[3].set (p[6]); sm[4].set (2.0f * p[7] - 1.0f); sm[5].set (p[9]); sm[6].set (p[10]);
         const double att = (1.0 + 49.0 * p[8]) * 0.001, rel = (20.0 + 980.0 * p[8]) * 0.001;
         const float ac = (float) std::exp (-1.0 / (att * sr)), rc = (float) std::exp (-1.0 / (rel * sr));
         for (int k = 0; k < n; ++k)
         {
+            if (glide)
+            {
+                const float fr = (float) (k + 1) / (float) n;
+                sm[0].target = from[0] + (p[1] - from[0]) * fr;
+                sm[1].target = (8.0f * from[1] - 4.0f) + ((8.0f * p[2] - 4.0f) - (8.0f * from[1] - 4.0f)) * fr;
+                sm[2].target = from[2] + (p[3] - from[2]) * fr;
+                sm[5].target = from[3] + (p[9] - from[3]) * fr;
+                sm[6].target = from[4] + (p[10] - from[4]) * fr;
+            }
             const float m0 = sm[0].next(), oct = sm[1].next(), emph = sm[2].next(), depth = sm[3].next(), envAmt = sm[4].next(), drive = sm[5].next(), mix = sm[6].next();
             const float level = std::max (std::abs (L[k]), std::abs (R[k]));
             env = level > env ? level + (env - level) * ac : level + (env - level) * rc;
@@ -944,6 +999,9 @@ private:
     int upd = 0;
     Lfo lfo;
     Smooths<7> sm;
+    // (WP7 / D3)
+    bool enhanced = false, primed = false;
+    float slowCoef = 0.999f, fastCoef = 0.98f, last[5] {};   // MORPH, CUTOFF, EMPHASIS, DRIVE, MIX as the last block had them
 };
 // ================================================================ PHAT CRUSHER
 // After Camel Audio's CamelCrusher / CamelPhat: TUBE (warm, uneven-harmonic drive) and MECH (a harder, buzzier

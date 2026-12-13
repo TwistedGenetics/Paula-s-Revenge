@@ -24,6 +24,10 @@ public:
     virtual void setTransport (double /*ppq*/, bool /*playing*/, bool /*noteHit*/) {}
     // (Test Build 6, WP8) the step a stepped effect is on after its last block (the TREMOLO's GATE), -1 none: for its editor
     virtual int position() const { return -1; }
+    // (Test Build 6, WP7 / D3) before each block: whether the song smooths its built-in effects' moving controls (SMOOTH FX
+    // MOVES, MixerSettings::fxSmooth). An effect with its own smoothing for moving controls listens; off - and for a control
+    // that stands still - it runs exactly as before
+    virtual void setEnhanced (bool) {}
 };
 
 std::unique_ptr<Effect> makeEffect (FxType);

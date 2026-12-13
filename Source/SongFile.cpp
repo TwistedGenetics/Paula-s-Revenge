@@ -643,7 +643,8 @@ juce::MemoryBlock writeSong (const Song& songIn)
         const auto& mods = song.mixer.mods;
         int withExt = 0;
         for (const auto& md : mods.mod) if (md.on() && md.x.any()) ++withExt;
-        raw.writeByte ((char) ((song.tableCommands2 ? 1 : 0) | (withExt > 0 ? 2 : 0) | (song.usesTremoloGate() ? 4 : 0)));   // (bit 2, D7: its TREMOLO GATEs work)
+        raw.writeByte ((char) ((song.tableCommands2 ? 1 : 0) | (withExt > 0 ? 2 : 0) | (song.usesTremoloGate() ? 4 : 0)   // (bit 2, D7: its TREMOLO GATEs work)
+                               | (song.mixer.fxSmooth ? 8 : 0)));   // (bit 3, WP7 / D3: SMOOTH FX MOVES)
         if (withExt > 0)
         {
             raw.writeByte ((char) withExt);
@@ -1541,6 +1542,10 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     if (version >= 41 && ! in.isExhausted()) { switches41 = (int) (uint8_t) in.readByte(); s.tableCommands2 = (switches41 & 1) != 0; }
     else s.tableCommands2 = ! s.usesNewTableCommands();
     s.mixer.gateOn = (switches41 & 4) != 0;   // (D7: a song from before: its TREMOLOs' unused parameters stay inert)
+    // (WP7 / D3) SMOOTH FX MOVES: as saved (v41); a song from before has it on only if nothing moves the controls of an effect it
+    // changes (the lanes and knobs are read by now) - else it plays as it did until its owner turns it on
+    if (version >= 41) s.mixer.fxSmooth = (switches41 & 8) != 0;
+    else s.mixer.fxSmooth = ! s.movesSmoothedFx();
     // (Test Build 6, v41 bit 1) the ModEngine extension's settings (see the writer); anything out of range is brought back
     // into it, a record too short leaves the rest as before
     if ((switches41 & 2) != 0 && ! in.isExhausted())

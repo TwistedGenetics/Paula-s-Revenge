@@ -2519,6 +2519,15 @@ struct Ui2Test
                 check (song.mixer.mods.mod[m].source == prv::ModSource::Lfo && song.mixer.mods.mod[m].routes() == 1, "MOD " + juce::String (m + 1) + ": redo returns them" + sz);
             }
             check (mp.bankButtonText (1) == "17-32: 3 ON" && song.needsV41(), "17-32's count shows 3 in use; the song is saved as v41" + sz);
+            {
+                // (WP7 / D3) the song's SMOOTH FX MOVES under the list: on for a new song; the key switches it, an undo step
+                const bool was = song.mixer.fxSmooth;
+                const auto u = r.proc->history.undoCount();
+                mp.smoothKey().triggerClick(); settle();
+                const bool flipped = song.mixer.fxSmooth == ! was && r.proc->history.undoCount() == u + 1 && mp.smoothKey().getButtonText().contains (was ? "OFF" : "ON");
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                check (was && flipped && song.mixer.fxSmooth == was && mp.smoothKey().isVisible(), "SMOOTH FX MOVES: on for a new song, the key switches it (an undo step)" + sz);
+            }
             // the bank buttons switch the list, and selecting 1 brings back 1-16
             mp.select (0); pump (2);
             check (mp.shownBank() == 0 && mp.modButtonShown (0) && ! mp.modButtonShown (16), "MOD 1 selected: 1-16 shown again" + sz);

@@ -190,7 +190,7 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
         const int notes = slotNoteCount (first + k);
         const bool noteHit = notes >= 0 && notes != slotNotesSeen[first + k];
         if (notes >= 0) slotNotesSeen[first + k] = notes;
-        if (on && ready && s.type != FxType::Plugin) fx[first + k]->setTransport (songPpq, songPlaying, noteHit);
+        if (on && ready && s.type != FxType::Plugin) { fx[first + k]->setTransport (songPpq, songPlaying, noteHit); fx[first + k]->setEnhanced (smoothAllowed); }
         if (! on && ready)
         {
             // switched off or bypassed: the audio still waits as long as the effect would make it
@@ -240,6 +240,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                            const float* exL, const float* exR, float* outL, float* outR, int n, double bpm)
 {
     gateAllowed = m.gateOn;   // (Test Build 6, D7)
+    smoothAllowed = m.fxSmooth;   // (WP7 / D3)
     n = std::min (n, kMaxBlock);
     std::fill (outL, outL + n, 0.0f);
     std::fill (outR, outR + n, 0.0f);

@@ -43,6 +43,9 @@ enum class FxType : uint8_t { None = 0, Filter, Drive, Compressor, Delay, Reverb
                               Rooms, Spring, DubDelay, BbdDelay, Grain, MultiTap, Flanger, Phaser, Rotary, Tremolo,
                               FreqShift, AutoFilter, Dimension, Morph, PhatCrusher, Count };
 inline bool isBuiltinFx (FxType t) { return t != FxType::None && t != FxType::Plugin && t < FxType::Count; }
+// (Test Build 6, WP7 / D3) the built-in effects whose moving controls SMOOTH FX MOVES changes (Effect::setEnhanced): only a song
+// moving one of these can sound different with it. The list grows as WP7 upgrades effects
+inline bool fxSmoothsMoves (FxType t) { return t == FxType::Filter || t == FxType::AutoFilter || t == FxType::Morph; }
 
 // the EFFECT menu's groups
 enum class FxCategory : uint8_t { Reverb = 0, Delay, Modulation, DriveCrush, FilterDynamics, Count };
@@ -186,6 +189,12 @@ struct MixerSettings
     // (Test Build 6, D7) the song's TREMOLO GATEs work: on once one is switched on here, and in a v41 song that has one. A
     // song from before keeps whatever its TREMOLOs' unused parameters 7-12 hold inert - it plays as it did (D1's rule)
     bool         gateOn = false;
+    // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: the built-in effects that have their own smoothing for moving controls (FILTER,
+    // AUTO-FILTER, MORPH ...) glide between the values modulation and automation give them each block, by a rule made for each
+    // control, instead of stepping. A new song has it on; a song from before v41 has it on only when nothing moves those effects'
+    // controls (nothing can sound different) - else it opens off and plays as before until its owner turns it on (the
+    // MODULATION page). A song that has it on and moves one of them is v41 (switches bit 3); every other song is saved as before
+    bool         fxSmooth = true;
     bool anyInstMacro() const { for (const auto& in : instMacro) for (const auto& m : in) if (m.routes() > 0) return true; return false; }
     bool instrumentChain (int ins) const               // anything in an instrument's inserts?
     {

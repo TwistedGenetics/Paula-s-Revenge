@@ -50,6 +50,9 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
     bypassBtn.setClickingTogglesState (false);
     bypassBtn.onClick = [this] { setBypass (! cur().x.bypass); };
     addAndMakeVisible (bypassBtn);
+    smoothBtn.setClickingTogglesState (false);
+    smoothBtn.onClick = [this] { setFxSmooth (! proc.song.mixer.fxSmooth); };
+    addAndMakeVisible (smoothBtn);
     macroA.onClick = [this] { setMacroKnob (0); };
     macroB.onClick = [this] { setMacroKnob (1); };
     for (auto* c : std::initializer_list<juce::Component*> { &sourceBtn, &clearBtn, &addBtn, &macroA, &macroB, &macroTrack }) addAndMakeVisible (c);
@@ -198,6 +201,14 @@ void ModPage::setBypass (bool b)
 {
     edit ("MOD " + juce::String (sel + 1) + (b ? " BYPASSED" : " ON AGAIN"), false, [b] (Modulator& md) { md.x.bypass = b; });
     if (onStatus) onStatus ("MOD " + juce::String (sel + 1) + (b ? " BYPASSED: IT MOVES NOTHING UNTIL SWITCHED ON (ITS TARGETS ARE KEPT)" : " ON AGAIN"));
+}
+
+void ModPage::setFxSmooth (bool on)
+{
+    mixer.editMixer (on ? "SMOOTH FX MOVES ON" : "SMOOTH FX MOVES OFF", false, [on] (MixerSettings& m) { m.fxSmooth = on; });
+    refresh();
+    if (onStatus) onStatus (on ? "SMOOTH FX MOVES: MODULATED AND AUTOMATED FILTER CONTROLS GLIDE INSTEAD OF STEPPING"
+                               : "SMOOTH FX MOVES OFF: THE EFFECTS' CONTROLS MOVE AS IN EARLIER VERSIONS");
 }
 
 void ModPage::addRoute (ModRoute r)
@@ -352,6 +363,8 @@ void ModPage::refresh()
     sourceBtn.setButtonText ("SOURCE: " + juce::String (modSourceName (md.source)));
     clearBtn.setEnabled (md.on() || md.routes() > 0);
     bypassBtn.setEnabled (md.on());
+    smoothBtn.setButtonText (proc.song.mixer.fxSmooth ? "SMOOTH FX MOVES: ON" : "SMOOTH FX MOVES: OFF");
+    smoothBtn.setToggleState (proc.song.mixer.fxSmooth, juce::dontSendNotification);
     bypassBtn.setToggleState (md.on() && md.x.bypass, juce::dontSendNotification);
     const auto& ps = modParams (md.source);
     bool layoutChanged = false;
@@ -500,7 +513,7 @@ void ModPage::resized()
     auto r = getLocalBounds();
     // the list: 16 at a time (D8), the banks above them, then (when all are in use) the reason no new one can be added
     auto list = r.removeFromLeft (charsW (31));
-    const int extra = kModBanks > 1 ? 2 : 0;   // (the banks' row and the capacity line)
+    const int extra = kModBanks > 1 ? 3 : 1;   // (the banks' row, the capacity line, SMOOTH FX MOVES)
     const int lh = std::min (rowH, (list.getHeight() - gap * (kModsShown - 1 + extra * 2)) / (kModsShown + extra));
     if (kModBanks > 1)
     {
@@ -517,6 +530,8 @@ void ModPage::resized()
     }
     list.removeFromTop (kModsShown * (lh + gap) + gap);
     capacityArea = list.removeFromTop (lh).toFloat();
+    list.removeFromTop (gap);
+    smoothBtn.setBounds (list.removeFromTop (lh).withTrimmedRight (charsW (4) + gap));   // (WP7 / D3: the song's switch)
     r.removeFromLeft (gap * 6);
     // the selected one: its source and what it's doing now
     auto top = r.removeFromTop (rowH);

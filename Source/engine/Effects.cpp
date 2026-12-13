@@ -35,10 +35,39 @@ namespace
     {
     public:
         void prepare (double s) override { sr = s; reset(); }
-        void reset() override { for (auto& f : svf) f.reset(); }
+        void reset() override { for (auto& f : svf) f.reset(); primed = false; }
+        void setEnhanced (bool e) override { enhanced = e; }
         void process (float* L, float* R, int n, const float* p, double) override
         {
             const int mode = p[0] < 0.34f ? 0 : p[0] < 0.67f ? 1 : 2;
+            // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: a control moved since the last block glides there across this one - CUTOFF
+            // along its exponent (in pitch, as the knob maps it), RESO and MIX straight - so a modulated or automated filter never
+            // steps at the block rate; the state-variable filter stays stable as its coefficients move (TPT, RESO's k >= 0.1,
+            // CUTOFF <= 0.45 x the rate). MODE is a switch. Standing still, or with it off: exactly as before (the legacy hashes)
+            const bool glide = enhanced && primed && (p[1] != last[0] || p[2] != last[1] || p[3] != last[2]);
+            if (glide)
+            {
+                const float c0 = last[0], r0 = last[1], m0 = last[2];
+                const float dc = p[1] - c0, dr = p[2] - r0, dm = p[3] - m0;
+                for (int i = 0; i < n; ++i)
+                {
+                    const float f = (float) (i + 1) / (float) n;
+                    const double fcI = std::min (sr * 0.45, 20.0 * std::pow (1000.0, (double) (c0 + dc * f)));
+                    const double gI = std::tan (kTwoPi * 0.5 * fcI / sr);
+                    const double kI = 2.0 - 1.9 * std::clamp ((double) (r0 + dr * f), 0.0, 1.0);
+                    const float mixI = m0 + dm * f;
+                    for (float* x : { L + i, R + i })
+                    {
+                        double lp, bp, hp;
+                        svf[x == L + i ? 0 : 1].tick (*x, gI, kI, lp, bp, hp);
+                        const double y = mode == 0 ? lp : mode == 1 ? bp : hp;
+                        *x = mixDryWet (*x, (float) y, mixI);
+                    }
+                }
+                last[0] = p[1]; last[1] = p[2]; last[2] = p[3];
+                return;
+            }
+            last[0] = p[1]; last[1] = p[2]; last[2] = p[3]; primed = true;
             const double fc = std::min (sr * 0.45, 20.0 * std::pow (1000.0, (double) p[1]));
             const double g = std::tan (kTwoPi * 0.5 * fc / sr);
             const double k = 2.0 - 1.9 * std::clamp ((double) p[2], 0.0, 1.0);
@@ -55,6 +84,8 @@ namespace
     private:
         double sr = 48000;
         Svf svf[2];
+        bool enhanced = false, primed = false;   // (WP7 / D3)
+        float last[3] {};                        // CUTOFF, RESO, MIX as the last block had them
     };
 
     // ---------------------------------------------------------------- DRIVE / CRUSH

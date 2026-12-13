@@ -26,6 +26,8 @@ public:
     void tick();                             // what the modulators are doing now
     void setSource (ModSource);              // for the selected one (an undo step)
     void setBypass (bool);                   // (WP8) the selected one moves nothing while bypassed (its routes kept; an undo step)
+    void setFxSmooth (bool);                 // (WP7 / D3) the song's SMOOTH FX MOVES (an undo step)
+    PixButton& smoothKey() { return smoothBtn; }   // (tests)
     void addRoute (ModRoute);                // to the selected one (an undo step); false when it has 8
     void removeRoute (int k);
     void setStep (int step, float v, bool merge);
@@ -60,6 +62,7 @@ private:
     std::unique_ptr<PixButton> bankBtn[kModBanks];   // (D8) 1-16 / 17-32
     PixButton sourceBtn { "SOURCE: OFF" }, clearBtn { "CLEAR" }, addBtn { "ADD TARGET..." };
     PixButton bypassBtn { "BYPASS", true };   // (Test Build 6, WP8: the same BYPASS as the device panel's)
+    PixButton smoothBtn { "SMOOTH FX MOVES", true };   // (WP7 / D3: the song's switch, under the list)
     PixButton macroA { "AUTO A (V)" }, macroB { "AUTO B (J)" };
     NumberBox macroTrack { "TRACK", 1, 16, 1 };
     std::unique_ptr<PixSlider> param[kModParams];

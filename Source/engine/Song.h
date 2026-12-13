@@ -537,7 +537,19 @@ struct Song
         for (const auto& b : blocks) for (const auto& l : b.lanes) if (beyond (l.target)) return true;
         return false;
     }
-    bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate() || usesModMacroBeyondLegacy(); }
+    // (WP7 / D3) does anything move a control of an effect SMOOTH FX MOVES changes (fxSmoothsMoves: FILTER, AUTO-FILTER, MORPH) -
+    // a modulator's route, an instrument MACRO, a track's V / J knob or an AUTOMATION lane: only such a song can sound different
+    bool movesSmoothedFx() const
+    {
+        auto fx = [this] (int t) { return t >= 0 && t < kTotalSlots && fxSmoothsMoves (mixer.slot (t).type); };
+        for (const auto& m : mixer.mods.mod) if (m.on()) for (const auto& r : m.route) if (r.valid() && fx (r.target)) return true;
+        for (const auto& in : mixer.instMacro) for (const auto& im : in) for (const auto& r : im.route) if (r.valid() && fx (r.target)) return true;
+        for (const auto& tr : mixer.trackAuto) for (const auto& t : tr) if (fx (t.target) && t.param >= 0) return true;
+        for (const auto& b : blocks) for (const auto& l : b.lanes) if (fx (l.target) && l.param >= 0) return true;
+        return false;
+    }
+    bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate() || usesModMacroBeyondLegacy()
+                                   || (mixer.fxSmooth && movesSmoothedFx()); }
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {
