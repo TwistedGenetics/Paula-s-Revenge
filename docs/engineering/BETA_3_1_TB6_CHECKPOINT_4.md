@@ -144,7 +144,13 @@ Timing-sensitive suites run with nothing compiling (standing rule).
   `d8_modulation_*` / `after_modulation_*` at 1440 x 940 and 1280 x 800 (modulator 1 and 32 selected); the device sections after
   (before = the FX page without one: CP3's `GA_TB6FX` shots): `after_device_empty_*`, `_lfo_drawn_*`, `_env_adsr_*`, `_env_mseg_*`,
   `_step_*`, `_tremolo_gate_steps_*`; ui2_test's `tb13_modulation_32_polar.png`, `tb14_device_mods_polar.png`, `tb14_gate_steps_polar.png`.
-- **Not run this checkpoint:** ASan / UBSan / TSan (WP15, before the candidate), native macOS / Windows, DSP-Lab. Capacity
+- **ASan + UBSan** (Debug -O1, `-fsanitize=address,undefined`, UBSan not recoverable) on the checkpoint code: `PRV_ONLY=modext`
+  (modulation, the extension, 32 modulators, device modulation, the GATE) and `PRV_ONLY=studio`: 0 failed checks, **0 sanitizer
+  reports**; `prv_file_test` ALL PASSED, 0 reports. **Planted controls**: `PRV_PLANT_MODEXT=ubsan` reported (signed overflow);
+  `=asan` reported by UBSan's object-size check first in that build, so also run in an ASan-only build: **AddressSanitizer
+  heap-buffer-overflow** at EngineTest.cpp:5694 (the clean run there: 0 reports). Evidence: `sanitizers.txt`.
+- **Not run this checkpoint:** TSan and full-app sanitizers (WP15, before the candidate; the new code adds no thread - the panel
+  reads the engine's existing atomics and a new display-only atomic, `uiFxStep`), native macOS / Windows, DSP-Lab. Capacity
   measurements natively at the consolidated validation (review s2).
 
 ## 5. Next (continuing, no decision needed)
