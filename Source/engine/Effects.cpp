@@ -173,22 +173,22 @@ namespace
             const bool extras = rmsDetect || knee > 0.0 || scHz > 0.0;
             const double scA = scHz > 0.0 ? 1.0 - std::exp (-kTwoPi * scHz / sr) : 0.0;
             const double rmsA = 1.0 - std::exp (-1.0 / (0.01 * sr));   // (a 10 ms mean square)
-            // (WP7 / D3, SMOOTH FX MOVES) THRESH, RATIO, MAKEUP and MIX moved since the last block glide across this one
-            const double now[4] = { thresh, ratio, 24.0 * p[4], (double) p[5] };
+            // (WP7 / D3, SMOOTH FX MOVES) THRESH, RATIO, MAKEUP, MIX and KNEE moved since the last block glide across this one
+            const double now[5] = { thresh, ratio, 24.0 * p[4], (double) p[5], knee };
             bool moved = false;
-            for (int j = 0; j < 4; ++j) moved |= now[j] != last[j];
+            for (int j = 0; j < 5; ++j) moved |= now[j] != last[j];
             const bool glide = enhanced && primed && moved;
-            double from[4];
-            for (int j = 0; j < 4; ++j) { from[j] = last[j]; last[j] = now[j]; }
+            double from[5];
+            for (int j = 0; j < 5; ++j) { from[j] = last[j]; last[j] = now[j]; }
             primed = true;
             float most = 0;
             for (int i = 0; i < n; ++i)
             {
-                double th = thresh, ra = ratio, mk = makeup; float mx = p[5];
+                double th = thresh, ra = ratio, mk = makeup, kn = knee; float mx = p[5];
                 if (glide)
                 {
                     const double f = (double) (i + 1) / (double) n;
-                    th = from[0] + (thresh - from[0]) * f; ra = from[1] + (ratio - from[1]) * f;
+                    th = from[0] + (thresh - from[0]) * f; ra = from[1] + (ratio - from[1]) * f; kn = from[4] + (knee - from[4]) * f;
                     mk = std::pow (10.0, (from[2] + (now[2] - from[2]) * f) / 20.0); mx = (float) (from[3] + (now[3] - from[3]) * f);
                 }
                 double peak;
@@ -211,10 +211,10 @@ namespace
                 const double db = 20.0 * std::log10 (env + 1e-9);
                 const double over = db - th;
                 double gainDb;
-                if (knee <= 0.0) gainDb = over > 0.0 ? -over * (1.0 - 1.0 / ra) : 0.0;
-                else if (2.0 * over < -knee) gainDb = 0.0;
-                else if (2.0 * over > knee) gainDb = -over * (1.0 - 1.0 / ra);
-                else { const double u = over + 0.5 * knee; gainDb = -(1.0 - 1.0 / ra) * u * u / (2.0 * knee); }
+                if (kn <= 0.0) gainDb = over > 0.0 ? -over * (1.0 - 1.0 / ra) : 0.0;
+                else if (2.0 * over < -kn) gainDb = 0.0;
+                else if (2.0 * over > kn) gainDb = -over * (1.0 - 1.0 / ra);
+                else { const double u = over + 0.5 * kn; gainDb = -(1.0 - 1.0 / ra) * u * u / (2.0 * kn); }
                 lastReductionDb = (float) gainDb;
                 most = std::min (most, (float) gainDb);
                 const float g = (float) (std::pow (10.0, gainDb / 20.0) * mk);
@@ -228,7 +228,7 @@ namespace
         double sr = 48000, env = 0, msq = 0;
         double sc[2][2] {};
         bool enhanced = false, primed = false;
-        double last[4] {};
+        double last[5] {};
         float blockGr = 0;
     };
 

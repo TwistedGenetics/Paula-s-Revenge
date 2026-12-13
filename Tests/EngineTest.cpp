@@ -7282,6 +7282,44 @@ static void testFxSmoothing2()
         std::printf ("ROOMS ducked by a FOLLOWER: wet energy %.0f%% of unducked; gated by a STEP modulator: loudest 25 ms piece %.0f x the quietest\n",
                      100.0 * dist (ducked) / std::max (1e-30, dist (wet)), hi / std::max (1e-12, lo));
     }
+    // (WP15, the FX capability matrix's per-control measurement) the last three continuous controls D3 had left stepping: TAPE ECHO
+    // and MULTI-TAP TONE (their tone filters' coefficients ramp across the block; TAPE ECHO's WEAR, dulling the same filters,
+    // keeps stepping) and the COMPRESSOR's KNEE (it glides with THRESH / RATIO). Off: bit-identical to before; standing still: on
+    // and off identical; stepping each block: smoothed, finite, and less energy above ~6 kHz than off
+    {
+        struct C { const char* name; FxType t; int idx; float other0; };
+        const C cs[] = { { "TAPE ECHO TONE", FxType::TapeEcho, 7, 0.08f }, { "MULTI-TAP TONE", FxType::MultiTap, 7, 0.08f }, { "COMPRESSOR KNEE", FxType::Compressor, 7, -1.0f },
+                         { "TAPE ECHO WEAR (character: steps as before)", FxType::TapeEcho, 8, 0.08f } };
+        for (const auto& c : cs)
+        {
+            auto render = [&] (bool enhanced, bool moving)
+            {
+                auto fx = makeEffect (c.t); fx->prepare (48000.0); fx->setEnhanced (enhanced);
+                FxSlot slot; initFxSlot (slot, c.t);
+                float p[kFxParams]; std::copy (slot.p, slot.p + kFxParams, p);
+                if (c.other0 >= 0.0f) p[0] = c.other0;   // (a delay: a short TIME, so the echoes come inside the render)
+                if (c.t == FxType::Compressor) { p[0] = 0.83f; p[1] = 0.8f; }   // (THRESH at the tone's level, -8 dB: it sits in the knee)
+                std::vector<float> out, L (256), R (256);
+                double ph = 0;
+                for (int b = 0; b < 188; ++b)
+                {
+                    p[c.idx] = moving ? ((b % 2) ? 0.85f : 0.15f) : 0.5f;
+                    for (int k = 0; k < 256; ++k) { L[(size_t) k] = 0.4f * (float) std::sin (ph); R[(size_t) k] = L[(size_t) k]; ph += 2.0 * 3.141592653589793 * 110.0 / 48000.0; }
+                    fx->process (L.data(), R.data(), 256, p, 120.0);
+                    out.insert (out.end(), L.begin(), L.end());
+                }
+                return out;
+            };
+            const auto offM = render (false, true), onM = render (true, true), offS = render (false, false), onS = render (true, false);
+            bool fin = true; for (float v : onM) fin = fin && std::isfinite (v);
+            const double ratio = hfEnergy (onM, 48000.0) / std::max (1e-30, hfEnergy (offM, 48000.0));
+            const bool wear = c.idx == 8;
+            std::printf ("%s: stepping each block - on %s off, energy above ~6 kHz on %.3f x off; still - on and off identical %s\n", c.name,
+                         onM == offM ? "identical to" : "differs from", ratio, onS == offS ? "yes" : "NO");
+            CHECK (fin && onS == offS);
+            CHECK (wear ? onM == offM : (onM != offM && ratio < 1.0));
+        }
+    }
 }
 
 // ---- (Test Build 6, WP8) device modulation as views of the song's modulators (engine/DeviceMods.h), BYPASS, the graph's shared

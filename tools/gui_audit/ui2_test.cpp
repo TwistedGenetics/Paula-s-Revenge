@@ -4297,6 +4297,7 @@ struct Ui2Test
             Rig r (skin);
             r.ed->playSongBtn.triggerClick();
             prv::Diagnostics::get().resetCounts();
+            const auto heldBefore = prv::Diagnostics::get().holders();   // (TB6 WP15 diagnostic: the holds during this paint run)
             std::atomic<bool> run { true };
             std::atomic<int64_t> blocks { 0 };
             double worst = 0;
@@ -4323,6 +4324,19 @@ struct Ui2Test
             const auto c = prv::Diagnostics::get().counts();
             line ("        " + juce::String (skin == 0 ? "WORKBENCH" : "MUTATOR  ") + ": " + juce::String ((int) blocks.load()) + " audio blocks against " + juce::String (frames)
                   + " window frames; longest lock wait " + juce::String (c.maxLockMs, 3) + " ms, longest block " + juce::String (worst, 3) + " ms");
+            {
+                // (TB6 WP15, the WORKBENCH timing finding: CP3 s4, failed once at 4.043 ms with both cores compiling) what held
+                // the lock past 0.5 ms while it painted (file:line, times, longest) and how many waits: a diagnostic, not a check -
+                // a long wait with no long hold is the waiter preempted, a long hold is the holder (preempted or slow)
+                juce::String held;
+                for (const auto& h : prv::Diagnostics::get().holders())
+                {
+                    int64_t n0 = 0; double t0 = 0;
+                    for (const auto& b0 : heldBefore) if (b0.file == h.file && b0.line == h.line) { n0 = b0.count; t0 = b0.totalMs; }
+                    if (h.count > n0) held << " " << juce::File (h.file).getFileName() << ":" << h.line << " " << (int) (h.count - n0) << "x " << juce::String ((h.totalMs - t0) / (double) (h.count - n0), 3) << " ms on average;";
+                }
+                line ("        lock waits " + juce::String ((int) c.lockWaits) + "; holds past 0.5 ms:" + (held.isEmpty() ? juce::String (" none") : held));
+            }
             check (c.maxLockMs < 1.0, juce::String (skin == 0 ? "WORKBENCH" : "MUTATOR") + ": painting never holds the audio lock past 1 ms (" + juce::String (c.maxLockMs, 3) + " ms)");
         }
         // the CPU read-out: its cost on the message thread (the audio thread does nothing new for it)

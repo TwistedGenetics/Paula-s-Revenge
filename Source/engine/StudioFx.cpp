@@ -314,7 +314,7 @@ public:
         tape.clear(); hp.reset(); tone1.reset(); tone2.reset(); os.reset();
         fbSample = 0; drop = 1;
         for (auto* sm : { &sTime, &sFb, &sWow, &sFlut, &sSat, &sWear, &sSpread, &sMix }) sm->primed = false;
-        moves.reset();
+        moves.reset(); rTone1.reset(); rTone2.reset(); lastToneP = -1.0f;
         for (auto& g : headGain) g.primed = false;
     }
     void process (float* L, float* R, int n, const float* p, double bpm) override
@@ -337,6 +337,11 @@ public:
         }
         const double toneHz = tapeToneHz (p[7]) * (1.0 - 0.45 * p[8]);
         tone1.setLowpass (toneHz, sr); tone2.setLowpass (toneHz * 1.4, sr);
+        // (D3, CP8) a moving TONE ramps the tone filters' coefficients across the block; WEAR's dulling (the same filters) steps as
+        // before when TONE stands still - WEAR is the tape's own character. Off: as before
+        const bool toneMoved = p[7] != lastToneP;
+        lastToneP = p[7];
+        rTone1.begin (tone1.a, moves.enhanced && toneMoved); rTone2.begin (tone2.a, moves.enhanced && toneMoved);
         const float norm = 1.0f / std::sqrt ((float) std::max (1, active));
         for (int k = 0; k < n; ++k)
         {
@@ -363,6 +368,7 @@ public:
             // record: the input and the heads' feedback, filtered and saturated (twice the rate)
             float x = 0.5f * (L[k] + R[k]) + fb * headMix;
             x = hp.hp (x);
+            if (rTone1.glide || rTone2.glide) { tone1.a = (float) rTone1.at (k, n); tone2.a = (float) rTone2.at (k, n); }
             x = tone2.lp (tone1.lp (x));
             x = os.process (x, [sat] (float v) { return tapeSat (v, sat); });
             x += noise.white() * wear * wear * 0.0025f;
@@ -385,6 +391,8 @@ private:
     Smooth headGain[3];
     Smooth sTime, sFb, sWow, sFlut, sSat, sWear, sSpread, sMix;
     FastMoves<4> moves;   // (WP7 / D3)
+    BlockRamp rTone1, rTone2;   // (D3: TONE)
+    float lastToneP = -1.0f;
 };
 
 // ================================================================ ENSEMBLE

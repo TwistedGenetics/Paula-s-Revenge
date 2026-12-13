@@ -518,7 +518,7 @@ public:
     {
         buf.clear(); tone[0].reset(); tone[1].reset();
         sm.unprime(); sStep.primed = false;
-        moves.reset();
+        moves.reset(); rTone.reset();
         for (auto& g : tapOn) g.primed = false;
     }
     void process (float* L, float* R, int n, const float* p, double bpm) override
@@ -536,6 +536,7 @@ public:
         for (int j = 0; j < 8; ++j) tapOn[j].set (j < taps ? 1.0f : 0.0f);
         moves.begin();
         for (auto& t : tone) t.setLowpass (tapeToneHz (p[7]), sr);
+        rTone.begin (tone[0].a, moves.enhanced);   // (D3, CP8: a moving TONE ramps its coefficient across the block; off: as before)
         const double maxD = sr * 8.0;
         for (int k = 0; k < n; ++k)
         {
@@ -556,6 +557,7 @@ public:
                 lvl *= 1.0f - 0.85f * decay;
             }
             buf.write (flushDenormal (0.5f * (L[k] + R[k]) + fb * softLimit (lastTap)));
+            if (rTone.glide) tone[0].a = tone[1].a = (float) rTone.at (k, n);
             wl = tone[0].lp (wl); wr = tone[1].lp (wr);
             float dg, wg; equalPower2 (mix, dg, wg);
             L[k] = L[k] * dg + wl * wg;
@@ -569,6 +571,7 @@ private:
     Smooths<4> sm;
     Smooth sStep, tapOn[8];
     FastMoves<4> moves;   // (WP7 / D3)
+    BlockRamp rTone;      // (D3: TONE)
 };
 
 // ================================================================ FLANGER

@@ -13,6 +13,8 @@
 #include "../Source/engine/BuiltinSynths.h"
 #include "../Source/engine/StretchSync.h"
 #include "ChoppageProcessor.h"
+#include "../Source/engine/FxLibrary.h"
+#include "../Source/engine/FactoryTables.h"
 #include <cstdlib>
 #include <atomic>
 #include <chrono>
@@ -1676,6 +1678,95 @@ static int tablePublishStress (int reads)
     return bad == 0 ? 0 : 1;
 }
 
+// `prv_processor_test tb6-browse` (Test Build 6, WP15): what Test Build 6 adds between the screen and the audio thread, under
+// load. The audio thread renders a song whose track 1 runs a COMPRESSOR insert (the GAIN REDUCTION meter) on a stepping table
+// with NEW TABLE COMMANDS (a G glide and an arpeggio lane), while the message thread does what the pages do: reads the
+// meter and the GATE step as the screen does (exchange / load, no lock), auditions FX library presets in place (applyFxPreset
+// under the lock, then updateMixerEffects), LOADs them with their modulators (loadFxLibraryPreset under the lock), and loads
+// factory TABLE presets into the playing instrument's table (under the lock, as TablePage::edit). Checks: the meter showed
+// reduction, every value read in range, every load landed, the output finite. Under TSan: no report. Control: PRV_PLANT_RACE=1
+// writes the table presets without the lock - TSan must report the race against the player reading the table.
+static int tb6BrowseStress (int rounds)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::printf ("Test Build 6 browse / meter concurrency (WP15): %s, %d rounds\n", kSanitizer, rounds);
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    int bad = 0;
+    auto report = [&] (const char* what, bool ok) { std::printf ("  %s  %s\n", ok ? "ok  " : "FAIL", what); bad += ok ? 0 : 1; };
+    const int ti = 2, slot = prv::trackSlot (0, 0);
+    proc->withLock ([&]
+    {
+        auto& in = proc->song.instruments[(size_t) ti]; in.clear(); in.name = "TABLED"; in.volume = 64; in.data.assign (24000, 0);
+        for (size_t i = 0; i < in.data.size(); ++i) in.data[i] = (int16_t) (14000 * std::sin ((double) i * 0.04));
+        proc->song.tableCommands2 = true;
+        auto& t = in.table; t.on = true; t.speed = 2;
+        t.rows[0].note = 0; t.rows[0].cmd = 0x0; t.rows[0].param = 0x37;
+        t.rows[1].note = 12; t.rows[1].cmd = prv::cmdLetter ('G'); t.rows[1].param = 0x06;
+        t.rows[2].cmd = 0x0; t.rows[2].param = 0x47; t.rows[2].cmd2 = prv::kCmdHop; t.rows[2].param2 = 0x00;
+        auto& fx = proc->song.mixer.slot (slot); prv::initFxSlot (fx, prv::FxType::Compressor);
+        fx.p[0] = 0.15f; fx.p[1] = 0.8f;   // (a low threshold, a high ratio: it reduces)
+    });
+    proc->updateMixerEffects();
+    stressSong (*proc, ti);
+    std::atomic<bool> stop { false };
+    std::atomic<long> blocks { 0 }, nonFinite { 0 };
+    std::thread audio ([&]
+    {
+        juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi;
+        while (! stop.load())
+        {
+            buf.clear(); proc->processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 256; ++i) if (! std::isfinite (buf.getSample (c, i))) ++nonFinite;
+            ++blocks;
+        }
+    });
+    const bool plantRace = std::getenv ("PRV_PLANT_RACE") != nullptr;
+    const auto& fl = prv::fxLibrary();
+    const auto& tl = prv::tableFactoryPresets();
+    std::vector<int> comps;   // (the COMPRESSOR presets: auditioned and loaded on the metered slot)
+    for (int i = 0; i < (int) fl.size(); ++i) if (fl[(size_t) i].type == prv::FxType::Compressor) comps.push_back (i);
+    int reads = 0, inRange = 0, loads = 0, landed = 0, tables = 0, tablesLanded = 0, withMods = 0;
+    float deepest = 0.0f;
+    for (int r = 0; r < rounds; ++r)
+    {
+        for (int k = 0; k < 8; ++k)
+        {
+            const float gr = proc->player.mixer().uiFxGr[slot].exchange (0.0f, std::memory_order_relaxed);
+            const int step = proc->player.mixer().uiFxStep[slot].load (std::memory_order_relaxed);
+            ++reads; inRange += (std::isfinite (gr) && gr <= 0.0f && gr > -200.0f && step >= -1 && step < 64) ? 1 : 0;
+            deepest = std::min (deepest, gr);
+            std::this_thread::sleep_for (std::chrono::microseconds (400));
+        }
+        // AUDITION: the controls in place (no modulators), as MixerPage::auditionLibraryPreset
+        const auto& au = fl[(size_t) comps[(size_t) r % comps.size()]];
+        proc->withLock ([&] { prv::applyFxPreset (proc->song.mixer.slot (slot), au.controls()); });
+        proc->updateMixerEffects();
+        // LOAD: any preset (every 7th a different effect on another track's slot, with its modulators), as loadLibraryPreset
+        const auto& ld = (r % 7 == 3) ? fl[(size_t) (r * 37) % fl.size()] : au;
+        const int ldSlot = (r % 7 == 3) ? prv::trackSlot (1, 0) : slot;
+        prv::FxLibraryLoad res;
+        proc->withLock ([&] { res = prv::loadFxLibraryPreset (proc->song.mixer, ldSlot, ld, "TRACK", -1); });
+        proc->updateMixerEffects();
+        ++loads; landed += proc->song.mixer.slot (ldSlot).type == ld.type ? 1 : 0; withMods += res.taken > 0 ? 1 : 0;
+        if (r % 7 == 3) proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (ldSlot), prv::FxType::None); for (int m : res.modulators) proc->song.mixer.mods.mod[m] = {}; });
+        // a factory TABLE preset into the playing instrument's table (TablePage: edit under the lock)
+        const auto& tp = tl[(size_t) (r * 13) % tl.size()];
+        auto apply = [&] { prv::applyTableFactoryPreset (proc->song.instruments[(size_t) ti].table, tp); };
+        if (plantRace) apply(); else proc->withLock (apply);
+        ++tables; tablesLanded += proc->song.instruments[(size_t) ti].table.speed == tp.table.speed ? 1 : 0;
+    }
+    stop = true; audio.join();
+    std::printf ("  %d meter reads (deepest %.1f dB), %d loads (%d with modulators), %d table loads, %ld blocks rendered\n", reads, deepest, loads, withMods, tables, blocks.load());
+    report ("every meter / GATE step value read was in range", inRange == reads);
+    report ("the meter showed the COMPRESSOR's reduction", deepest < -1.0f);
+    report ("every FX load landed (the slot holds the preset's effect)", landed == loads);
+    report ("every TABLE load landed", tablesLanded == tables);
+    report ("every rendered sample is finite", nonFinite.load() == 0);
+    std::printf (bad == 0 ? "tb6 browse / meter concurrency: PASS\n" : "tb6 browse / meter concurrency: FAIL (%d)\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
@@ -1683,6 +1774,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "new030-lifetime") return new030Lifetime (argc > 2 ? std::max (4, std::atoi (argv[2])) : 24);
     if (argc > 1 && std::string (argv[1]) == "new030-holds") return new030Holds (argc > 2 ? std::max (3, std::atoi (argv[2])) : 30);
     if (argc > 1 && std::string (argv[1]) == "stack-512") return stack512();
+    if (argc > 1 && std::string (argv[1]) == "tb6-browse") return tb6BrowseStress (argc > 2 ? std::max (10, std::atoi (argv[2])) : 120);
     if (argc > 1 && std::string (argv[1]) == "table-publish") return tablePublishStress (argc > 2 ? std::max (50, std::atoi (argv[2])) : 1500);
     if (argc > 1 && std::string (argv[1]) == "table-preview") return tablePreviewStress (argc > 2 ? std::max (6, std::atoi (argv[2])) : 120);
     if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();
