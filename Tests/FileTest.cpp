@@ -1169,6 +1169,122 @@ static int fileTests()
         CHECK (goldenFile().loadFileAsData (frozen) && readSong (frozen.getData(), frozen.getSize(), *old, err) && old->mixer.fxSmooth == ! old->movesSmoothedFx());
         std::printf ("     the golden song moves a control SMOOTH FX MOVES changes: %s\n", goldenMoves ? "yes (opens off)" : "no (opens on)");
     }
+    std::printf ("== COMPAT-009 (Test Build 6, WP7): the effects' new controls (COMPRESSOR DETECT / KNEE / SC FILTER, SYNC, CARRIER) - v41 only when set or moved; 0 in an earlier song\n");
+    {
+        juce::String err;
+        auto mk = [] { auto s = std::make_unique<Song> (goldenSong()); s->mixer.fxSmooth = false; return s; };
+        auto withFx = [&] {
+            auto s = mk();
+            initFxSlot (s->mixer.ch[0].inserts[0], FxType::Compressor); initFxSlot (s->mixer.ch[1].inserts[0], FxType::Chorus);
+            initFxSlot (s->mixer.ch[2].inserts[0], FxType::Flanger);    initFxSlot (s->mixer.ch[3].inserts[0], FxType::Phaser);
+            initFxSlot (s->mixer.ch[4].inserts[0], FxType::FreqShift);
+            return s; };
+        // the five effects as they come: saved as before
+        auto plain = withFx();
+        CHECK (! plain->usesNewFxControls() && ! plain->needsV41());
+        const auto a = writeSong (*plain);
+        CHECK (songFileVersion (a.getData(), a.getSize()) < 41);
+        // each new control set: v41, and back exactly
+        struct C { int track, idx; float v; };
+        const C cs[] = { { 0, 6, 1.0f }, { 0, 7, 0.4f }, { 0, 8, 0.6f }, { 1, 5, 1.0f }, { 2, 7, 1.0f }, { 3, 7, 1.0f }, { 4, 6, 1.0f } };
+        bool each = true;
+        for (const auto& c : cs)
+        {
+            auto s = withFx();
+            s->mixer.ch[c.track].inserts[0].p[c.idx] = c.v;
+            const auto f = writeSong (*s);
+            auto back = std::make_unique<Song>();
+            each &= s->needsV41() && songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *back, err)
+                    && back->mixer.ch[c.track].inserts[0].p[c.idx] == c.v && back->mixer.ch[c.track].inserts[0].type == s->mixer.ch[c.track].inserts[0].type;
+        }
+        CHECK (each);
+        // moved by a modulator, a knob or a lane (the control itself at 0): v41
+        auto byMod = withFx();
+        initModulator (byMod->mixer.mods.mod[20], ModSource::Lfo);
+        byMod->mixer.mods.mod[20].route[0] = { trackSlot (0, 0), 7, 0.5f, 0.5f, "TRACK 1 COMPRESSOR: KNEE" };
+        auto byKnob = withFx();
+        byKnob->mixer.trackAuto[4][0] = { trackSlot (4, 0), 6, "FX: CARRIER" };
+        auto byLane = withFx();
+        AutoLane ln; ln.target = trackSlot (2, 0); ln.param = 7; ln.name = "TRACK 3 FLANGER: SYNC"; ln.points.push_back ({}); byLane->blocks[0].lanes.push_back (ln);
+        CHECK (byMod->needsV41() && byKnob->needsV41() && byLane->needsV41());
+        // a value that leaves it off (SYNC below the middle, as the golden song's CHORUS has): as before
+        auto neutral = withFx();
+        neutral->mixer.ch[1].inserts[0].p[5] = 0.25f; neutral->mixer.ch[0].inserts[0].p[6] = 0.3f;
+        CHECK (! neutral->usesNewFxControls() && ! neutral->needsV41());
+        // a route to an old control of the same effect: as before
+        auto oldRoute = withFx();
+        initModulator (oldRoute->mixer.mods.mod[0], ModSource::Lfo);
+        oldRoute->mixer.mods.mod[0].route[0] = { trackSlot (0, 0), 0, 0.5f, 0.5f, "TRACK 1 COMPRESSOR: THRESH" };
+        CHECK (! oldRoute->usesNewFxControls());
+        // an earlier song whose unused places held something that would turn a new control on: those read as 0, the rest as saved
+        // (a VAST's own controls 7-12, its type turned into a COMPRESSOR in the file: DETECT RMS, a KNEE and the SC FILTER on)
+        {
+            auto v = mk();
+            auto& sl = v->mixer.ch[5].inserts[0];
+            initFxSlot (sl, FxType::Vast);
+            sl.p[0] = 0.123457f;
+            for (int i = 6; i < kFxParams; ++i) sl.p[i] = 0.3f + 0.05f * (float) i;
+            CHECK (! v->needsV41());
+            juce::MemoryBlock raw = unpack (writeSong (*v));
+            uint32_t bits; float mv = 0.123457f; std::memcpy (&bits, &mv, 4);
+            const uint8_t be[4] = { (uint8_t) (bits >> 24), (uint8_t) (bits >> 16), (uint8_t) (bits >> 8), (uint8_t) bits };
+            auto* d = static_cast<uint8_t*> (raw.getData());
+            int at = -1, count = 0;
+            for (size_t i = 2; i + 4 <= raw.getSize(); ++i) if (std::memcmp (d + i, be, 4) == 0) { at = (int) i; ++count; }
+            CHECK (count == 1 && at >= 2 && d[at - 2] == (uint8_t) FxType::Vast);
+            if (count == 1 && at >= 2)
+            {
+                d[at - 2] = (uint8_t) FxType::Compressor;
+                juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
+                auto back = std::make_unique<Song>();
+                CHECK (readSong (packed.getData(), packed.getDataSize(), *back, err));
+                const auto& c = back->mixer.ch[5].inserts[0];
+                bool zero = c.type == FxType::Compressor && c.p[6] == 0.0f && c.p[7] == 0.0f && c.p[8] == 0.0f;
+                for (int i = 9; i < kFxParams; ++i) zero &= c.p[i] == 0.3f + 0.05f * (float) i;   // (beyond its controls: as saved)
+                CHECK (zero && ! back->usesNewFxControls());
+                std::printf ("     an earlier song's COMPRESSOR with values in its unused places that would turn DETECT / KNEE / SC FILTER on: read as 0, the rest as saved - %s\n", zero ? "yes" : "NO");
+            }
+        }
+    }
+    std::printf ("== WP12-PERSIST (Test Build 6, WP12): a song with tables, a bank table, $ / &, modulators and a lane on a built-in effect - saved, read and played the same\n");
+    {
+        juce::String err;
+        auto s = std::make_unique<Song> (goldenSong());
+        s->tableCommands2 = true;
+        for (auto& b : s->blocks) { b.clear(); b.lines = 16; b.lanes.clear(); }
+        s->sequence = { 0 };
+        for (auto& m : s->mixer.mods.mod) m = Modulator {};
+        auto& t = s->instruments[0].table; t = InstrumentTable {}; t.on = true; t.speed = 1;
+        t.rows[0].note = 0; t.rows[1].note = 7; t.rows[1].cmd = 0x4; t.rows[1].param = 0x46; t.rows[2].note = 12; t.rows[2].cmd = cmdLetter ('G'); t.rows[2].param = 0x04;
+        t.rows[3].cmd = kCmdHop;
+        auto& bk = s->tableBank[2]; bk.name = "WP12"; bk.category = "TEST"; bk.table.speed = 2; bk.table.rows[0].note = -12; bk.table.rows[1].cmd = 0xA; bk.table.rows[1].param = 0x02; bk.table.rows[2].cmd = kCmdHop;
+        initFxSlot (s->mixer.ch[0].inserts[0], FxType::Filter);
+        auto& l = s->mixer.mods.mod[0]; initModulator (l, ModSource::Lfo); l.route[0] = { trackSlot (0, 0), 1, 0.4f, 0.5f, "TRACK 1 FILTER: CUTOFF" };
+        auto& st = s->mixer.mods.mod[1]; initModulator (st, ModSource::Stepper); for (int i = 0; i < kModSteps; ++i) st.steps[i] = (float) (i % 4) / 3.0f;
+        st.route[0] = { trackSlot (0, 0), 2, 0.3f, 0.5f, "TRACK 1 FILTER: RESO" };
+        AutoLane lane; lane.target = trackSlot (0, 0); lane.param = 3; lane.name = "TRACK 1 FILTER: MIX"; lane.points = { AutoPoint { 0.0f, 1.0f, 0.0f }, AutoPoint { 15.0f, 0.4f, 0.0f } };
+        s->blocks[0].lanes.push_back (lane);
+        for (int ln = 0; ln < 16; ln += 4) s->blocks[0].at (ln, 0) = Cell { 1, 1, 0x0C, 0x30 };
+        s->blocks[0].at (8, 0) = Cell { 13, 1, kCmdBank, 0x03 };
+        s->blocks[0].at (12, 1) = Cell { 13, 1, kCmdTable, 0x01 };
+        auto render = [] (Song& song)
+        {
+            std::vector<float> au;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&song); p->mixer().syncEffectsNow (song.mixer); p->playBlock (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 200; ++i) { p->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        const auto a = render (*s);
+        const auto file = writeSong (*s);
+        auto back = std::make_unique<Song>();
+        const bool read = readSong (file.getData(), file.getSize(), *back, err);
+        CHECK (read && back->instruments[0].table == s->instruments[0].table && back->tableBank[2] == s->tableBank[2] && back->mixer.mods == s->mixer.mods
+               && back->blocks[0].lanes.size() == 1 && back->tableCommands2);
+        const auto b = render (*back);
+        CHECK (a == b);
+        std::printf ("     the tables, the bank table, the modulators and the lane read back as written; played again: identical %s\n", a == b ? "yes" : "NO");
+    }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {
         const auto made = writeSong (goldenSong());

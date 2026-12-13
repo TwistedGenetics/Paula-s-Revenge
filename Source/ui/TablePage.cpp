@@ -6,6 +6,9 @@
 #include "../engine/SongOps.h"
 #include "../TableBankFile.h"
 #include "InlineEdit.h"
+#include "PresetBrowser.h"
+#include "TablePresets.h"
+#include "../engine/FactoryTables.h"
 #include <BinaryData.h>
 
 namespace prv::ui
@@ -26,32 +29,6 @@ namespace
         return 0;
     }
 
-    // the factory tables: a name, SPEED, and its rows as { note, vol, fx1 cmd, param }
-    struct PRow { int note, vol; uint8_t cmd, param; };
-    struct Preset { const char* name; int speed; std::vector<PRow> rows; };
-    constexpr int N = kTableNoNote, V = kTableNoVol;
-    const std::vector<Preset>& presets()
-    {
-        static const std::vector<Preset> list {
-            { "MINOR ARP",        2, { { 0, V, 0, 0 }, { 3, V, 0, 0 }, { 7, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
-            { "MAJOR ARP",        2, { { 0, V, 0, 0 }, { 4, V, 0, 0 }, { 7, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
-            { "OCTAVE TRILL",     3, { { 0, V, 0, 0 }, { 12, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
-            { "POWER CHORD ARP",  1, { { 0, V, 0, 0 }, { 7, V, 0, 0 }, { 12, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
-            { "FLAM",             1, { { N, 0x18, 0, 0 }, { N, 0x40, 0xE, 0x90 } } },
-            { "RATCHET x4",       2, { { N, 0x40, 0, 0 }, { N, 0x30, 0xE, 0x90 }, { N, 0x20, 0xE, 0x90 }, { N, 0x10, 0xE, 0x90 } } },
-            { "BUZZ ROLL",        1, { { N, V, 0xE, 0x90 }, { N, V, kCmdHop, 0x00 } } },
-            { "STUTTER x3, THEN ON", 2, { { N, V, 0xE, 0x90 }, { N, V, kCmdHop, 0x20 } } },
-            { "808 ZAP (PITCH DROP)", 1, { { 12, V, 0, 0 }, { 7, V, 0, 0 }, { 4, V, 0, 0 }, { 2, V, 0, 0 }, { 1, V, 0, 0 }, { 0, V, 0, 0 } } },
-            { "FILTER PLUCK",     1, { { N, V, cmdLetter ('L'), 0xF0 }, { N, V, cmdLetter ('L'), 0xC0 }, { N, V, cmdLetter ('L'), 0x98 },
-                                        { N, V, cmdLetter ('L'), 0x78 }, { N, V, cmdLetter ('L'), 0x60 }, { N, V, cmdLetter ('L'), 0x50 } } },
-            { "PAN SWEEP",        3, { { N, V, 0x8, 0x00 }, { N, V, 0x8, 0x40 }, { N, V, 0x8, 0x80 }, { N, V, 0x8, 0xC0 }, { N, V, 0x8, 0xFF },
-                                        { N, V, 0x8, 0xC0 }, { N, V, 0x8, 0x80 }, { N, V, 0x8, 0x40 }, { N, V, kCmdHop, 0x00 } } },
-            { "GATE (ON, OFF)",   3, { { N, 0x40, 0, 0 }, { N, 0x00, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
-            { "FADE OUT (A LINE A ROW)", 0, { { N, 0x40, 0, 0 }, { N, 0x30, 0, 0 }, { N, 0x20, 0, 0 }, { N, 0x14, 0, 0 }, { N, 0x0C, 0, 0 }, { N, 0x06, 0, 0 }, { N, 0x00, 0, 0 } } },
-            { "OCTAVE BOUNCE (A LINE A ROW)", 0, { { 0, V, 0, 0 }, { 12, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
-        };
-        return list;
-    }
 }
 
 // ---------------------------------------------------------------- (Test Build 4) the ? help panel
@@ -200,13 +177,7 @@ TablePage::TablePage (PaulaProcessor& p) : proc (p)
     newCmdsBtn.onClick = [this] { setNewCommands (! proc.song.tableCommands2); };
     speedDown.onClick = [this] { setSpeed (table().speed - 1); };
     speedUp.onClick = [this] { setSpeed (table().speed + 1); };
-    presetBtn.onClick = [this]
-    {
-        std::vector<MenuItem> items;
-        const auto names = presetNames();
-        for (int i = 0; i < names.size(); ++i) items.push_back ({ names[i], [this, i] { applyPreset (i); } });
-        showMenu (bankView() ? "TABLE PRESETS (REPLACE BANK TABLE " + hx (bankSlot() + 1) + ")" : juce::String ("TABLE PRESETS (REPLACE THIS TABLE)"), std::move (items));
-    };
+    presetBtn.onClick = [this] { showPresets (! presetsShowing()); };
     copyBtn.onClick = [this]
     {
         clip = table(); hasClip = true; clipFromBank = bankView();
@@ -531,30 +502,151 @@ void TablePage::clearTable()
 juce::StringArray TablePage::presetNames()
 {
     juce::StringArray s;
-    for (const auto& p : presets()) s.add (p.name);
+    for (const auto& p : tableFactoryPresets()) s.add (p.name);
     return s;
 }
 
 void TablePage::applyPreset (int i)
 {
-    if (i < 0 || i >= (int) presets().size()) return;
-    const auto& p = presets()[(size_t) i];
-    const bool bank = bankView();
-    const bool unnamed = bank && proc.song.tableBank[(size_t) bankSlot()].name.empty();
-    edit ("TABLE PRESET", [&p] (InstrumentTable& t)
+    const auto& lib = tableFactoryPresets();
+    if (i < 0 || i >= (int) lib.size()) return;
+    applyTablePreset (lib[(size_t) i].table, lib[(size_t) i].name, lib[(size_t) i].category, lib[(size_t) i].usesNewCommands());
+}
+
+// ---------------------------------------------------------------- (Test Build 6, WP11) the preset browser
+void TablePage::fillBrowser()
+{
+    std::vector<PresetBrowser::Item> items;
+    const auto& lib = tableFactoryPresets();
+    for (int i = 0; i < (int) lib.size(); ++i)
     {
-        t = InstrumentTable {};
-        t.on = true; t.speed = p.speed;
-        for (size_t k = 0; k < p.rows.size() && k < (size_t) kTableRows; ++k)
+        const auto& p = lib[(size_t) i];
+        PresetBrowser::Item it;
+        it.name = p.name; it.category = p.category; it.description = p.description; it.suits = p.suits; it.index = i;
+        if (p.usesNewCommands()) it.badge = "NEW TABLE COMMANDS";
+        items.push_back (it);
+    }
+    const auto mine = tablepresets::all();
+    for (int i = 0; i < (int) mine.size(); ++i)
+    {
+        PresetBrowser::Item it;
+        it.name = mine[(size_t) i].name; it.category = "MINE"; it.mine = true; it.index = i;
+        int rows = 0; for (const auto& r : mine[(size_t) i].table.rows) rows += ! r.isEmpty();
+        it.description = "Your table: " + juce::String (rows) + " row" + (rows == 1 ? "" : "s") + ", SPEED " + juce::String (mine[(size_t) i].table.speed);
+        items.push_back (it);
+    }
+    juce::StringArray cats;
+    for (const auto& c : tableFactoryCategories()) cats.add (c);
+    const auto target = bankView() ? "INTO BANK TABLE " + hx (bankSlot() + 1) : "INTO INSTRUMENT " + hx (proc.editorState.instrument + 1) + "'S TABLE";
+    browser->open ("TABLE PRESETS - LOAD " + target, std::move (items), cats, false);
+}
+
+void TablePage::showPresets (bool show)
+{
+    if (show)
+    {
+        if (helpShowing()) showHelp (false);
+        if (browser == nullptr)
         {
-            auto& r = t.rows[k];
-            r.note = p.rows[k].note; r.vol = p.rows[k].vol; r.cmd = p.rows[k].cmd; r.param = p.rows[k].param;
+            browser = std::make_unique<PresetBrowser>();
+            browser->onClose = [this] { showPresets (false); };
+            browser->onLoad = [this] (const PresetBrowser::Item& it)
+            {
+                if (it.mine)
+                {
+                    const auto mine = tablepresets::all();
+                    if (it.index >= 0 && it.index < (int) mine.size()) requestTablePreset (mine[(size_t) it.index].table, mine[(size_t) it.index].name, "MINE", false);
+                }
+                else if (it.index >= 0 && it.index < (int) tableFactoryPresets().size())
+                {
+                    const auto& p = tableFactoryPresets()[(size_t) it.index];
+                    requestTablePreset (p.table, p.name, p.category, p.usesNewCommands());
+                }
+            };
+            browser->onSaveMine = [this]
+            {
+                juce::Component::SafePointer<TablePage> safe (this);
+                auto* w = new juce::AlertWindow ("My table preset", "A name for this table", juce::MessageBoxIconType::NoIcon);
+                w->addTextEditor ("name", bankView() && ! proc.song.tableBank[(size_t) bankSlot()].name.empty() ? juce::String (proc.song.tableBank[(size_t) bankSlot()].name) : juce::String ("MY TABLE"));
+                w->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey));
+                w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int r) { if (r == 1 && safe) safe->saveMyTablePreset (w->getTextEditorContents ("name")); }), true);
+            };
+            browser->onDelete = [this] (const PresetBrowser::Item& it)
+            {
+                tablepresets::remove (it.name.toStdString());
+                if (onStatus) onStatus ("MY TABLE PRESET \"" + it.name + "\" DELETED");
+                fillBrowser();
+            };
+            addChildComponent (*browser);
         }
-    });
-    if (unnamed) proc.song.tableBank[(size_t) bankSlot()].name = juce::String (p.name).substring (0, kBankNameMax).toStdString();   // (outside the lock: never read by the audio thread)
+        fillBrowser();
+        browser->setVisible (true);
+        browser->toFront (false);
+        resized();
+        browser->grabKeyboardFocus();
+        if (onStatus) onStatus ("TABLE PRESETS: TYPE TO SEARCH, PICK A CATEGORY, ENTER OR LOAD COPIES IT INTO THE TABLE; ESC CLOSES");
+    }
+    else if (browser != nullptr && browser->isVisible())
+    {
+        browser->setVisible (false);
+        grabKeyboardFocus();
+    }
+    repaint();
+}
+
+bool TablePage::presetsShowing() const { return browser != nullptr && browser->isVisible(); }
+
+void TablePage::requestTablePreset (const InstrumentTable& t, const juce::String& name, const juce::String& category, bool newCommands)
+{
+    // a bank slot that holds rows is never replaced without asking
+    if (bankView() && proc.song.tableBank[(size_t) bankSlot()].table.used())
+    {
+        juce::Component::SafePointer<TablePage> safe (this);
+        const auto& b = proc.song.tableBank[(size_t) bankSlot()];
+        const auto msg = "BANK TABLE " + hx (bankSlot() + 1) + (b.name.empty() ? juce::String() : " \"" + juce::String (b.name) + "\"") + " HOLDS A TABLE"
+                       + (bankUses (proc.song, bankSlot()) > 0 ? " PLAYED BY " + juce::String (bankUses (proc.song, bankSlot())) + " NOTE(S)" : juce::String())
+                       + ". REPLACE IT WITH \"" + name + "\"? (UNDO PUTS IT BACK)";
+        auto* w = new juce::AlertWindow ("Replace a bank table", msg, juce::MessageBoxIconType::NoIcon);
+        w->addButton ("REPLACE", 1);
+        w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, t, name, category, newCommands] (int r)
+        {
+            if (! safe) return;
+            if (r == 1) safe->applyTablePreset (t, name, category, newCommands);
+            else if (safe->onStatus) safe->onStatus ("KEPT BANK TABLE " + hx (safe->bankSlot() + 1) + " AS IT WAS - PICK AN EMPTY SLOT (ADD) TO LOAD THE PRESET THERE");
+        }), true);
+        return;
+    }
+    applyTablePreset (t, name, category, newCommands);
+}
+
+void TablePage::applyTablePreset (const InstrumentTable& src, const juce::String& name, const juce::String& category, bool newCommands)
+{
+    const bool bank = bankView();
+    auto& slot = proc.song.tableBank[(size_t) bankSlot()];
+    const bool named = bank && ! slot.name.empty() && slot.name != ("TABLE " + hx (bankSlot() + 1)).toStdString();
+    edit ("TABLE PRESET " + name, [&src] (InstrumentTable& t) { t = src; t.on = true; });
+    if (bank)
+    {
+        // (outside the lock: names are never read by the audio thread) the slot takes the preset's name unless it has its own
+        if (! named) slot.name = name.substring (0, kBankNameMax).toStdString();
+        if (slot.category.empty() && category != "MINE") slot.category = category.substring (0, kBankCategoryMax).toStdString();
+    }
     refilter();
-    if (onStatus) onStatus (bank ? "BANK TABLE " + hx (bankSlot() + 1) + ": " + juce::String (p.name) + " - &" + hx (bankSlot() + 1) + " IN THE PATTERN PLAYS IT ON A NOTE"
-                                 : "TABLE: " + juce::String (p.name) + " - ON. HOLD TO PLAY, OR PLAY THE INSTRUMENT");
+    juce::String msg = bank ? "BANK TABLE " + hx (bankSlot() + 1) + ": " + name + " - &" + hx (bankSlot() + 1) + " IN THE PATTERN PLAYS IT ON A NOTE"
+                            : "TABLE: " + name + " - ON. HOLD TO PLAY, OR PLAY THE INSTRUMENT";
+    if (newCommands && ! proc.song.tableCommands2) msg += " - IT USES NEW TABLE COMMANDS: SWITCH NEW CMDS ON FOR THEM TO PLAY";
+    if (onStatus) onStatus (msg);
+    if (presetsShowing()) fillBrowser();
+}
+
+void TablePage::saveMyTablePreset (const juce::String& name)
+{
+    if (name.trim().isEmpty()) return;
+    tablepresets::save (name, table());
+    if (onStatus) onStatus ("SAVED AS MY TABLE PRESET \"" + name.toUpperCase().trim().substring (0, kBankNameMax) + "\" (PRESETS... > MINE)");
+    if (presetsShowing()) fillBrowser();
 }
 
 // ---------------------------------------------------------------- (Test Build 4) the TABLE BANK
@@ -1054,6 +1146,7 @@ void TablePage::resized()
     bankViewBtn.setBounds (top.removeFromLeft (std::min (charsW (10), top.getWidth())));
     r.removeFromTop (gap * 2);
     if (help != nullptr) help->setBounds (r);
+    if (browser != nullptr) browser->setBounds (r);
 
     // a row of buttons, wrapped onto a second row when the window is narrow (nothing overlaps or is hidden)
     auto flow = [&] (juce::Rectangle<int>& area, std::initializer_list<std::pair<juce::Component*, int>> items, int spacing)
@@ -1286,6 +1379,7 @@ bool TablePage::keyPressed (const juce::KeyPress& k)
 {
     const auto code = k.getKeyCode();
     if (helpShowing()) return help->keyPressed (k);
+    if (presetsShowing()) return browser->keyPressed (k);
     if (bankView() && listFocus)
     {
         // (Test Build 4) the bank list. Delete never deletes a table here (PB-002: Delete in a side list removes nothing):

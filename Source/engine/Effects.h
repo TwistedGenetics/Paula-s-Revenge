@@ -28,6 +28,8 @@ public:
     // MOVES, MixerSettings::fxSmooth). An effect with its own smoothing for moving controls listens; off - and for a control
     // that stands still - it runs exactly as before
     virtual void setEnhanced (bool) {}
+    // (Test Build 6, WP7) the most gain reduction in the last block, in dB (0 or less): the COMPRESSOR's meter
+    virtual float gainReductionDb() const { return 0.0f; }
 };
 
 std::unique_ptr<Effect> makeEffect (FxType);

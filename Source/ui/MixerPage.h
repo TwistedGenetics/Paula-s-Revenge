@@ -14,6 +14,7 @@
 
 namespace prv::ui
 {
+class PresetBrowser;
 // A small horizontal value bar with its label and value written on it ("A 35%")
 class MiniBar : public juce::Component
 {
@@ -291,6 +292,23 @@ public:
     void showPresetMenu();
     void chooseType (FxType t) { setSlotType (fxSlot, t); }                    // (as picking it in the menu)
     void applyPreset (const FxPreset&);
+public:
+    // (Test Build 6, WP10 / WP11) the preset browser over the effect page: the factory FX library (512, the effects' old
+    // presets included) and yours. LOAD copies one into the slot (one undo step; its modulators into free ones only);
+    // AUDITION sets its controls in place to hear them (no undo step, no modulators): CLOSE puts the slot back, LOAD keeps it
+    void showFxPresets (bool show);
+    bool fxPresetsShowing() const;
+    PresetBrowser* fxPresetBrowser() const { return fxBrowser.get(); }   // (tests)
+    void loadLibraryPreset (int libraryIndex);
+    void auditionLibraryPreset (int libraryIndex);
+    bool auditioning() const { return auditionSlot >= 0; }
+    void endAudition (bool restore);
+private:
+    std::unique_ptr<PresetBrowser> fxBrowser;
+    void fillFxBrowser();
+    int auditionSlot = -1;
+    FxSlot auditionBackup;
+    bool auditionGateOn = false;
     void saveMyPreset (const juce::String& name);
     juce::String effectButtonText() const { return effectBtn.getButtonText(); }   // (tests)
     Spectrum& instrumentSpectrum() { return instSpectrum; }
@@ -305,6 +323,13 @@ public:
     static float fxDialUnits;
 private:
     juce::Rectangle<int> fxKnobGrid;
+    // (Test Build 6, WP7; POLAR) the COMPRESSOR's gain reduction meter: a cell after its controls; what it shows (dB, falling back)
+    juce::Rectangle<int> grMeterArea;
+    float grShownDb = 0.0f;
+public:
+    juce::Rectangle<int> grMeterBounds() const { return grMeterArea; }   // (tests)
+    float grShownForTest() const { return grShownDb; }
+private:
     juce::String lastScanStatus;
     void showPluginList (bool);
     void choosePlugin (int row);

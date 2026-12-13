@@ -45,6 +45,23 @@ enum class FxType : uint8_t { None = 0, Filter, Drive, Compressor, Delay, Reverb
 inline bool isBuiltinFx (FxType t) { return t != FxType::None && t != FxType::Plugin && t < FxType::Count; }
 // (Test Build 6, WP7 / D3) the built-in effects whose moving controls SMOOTH FX MOVES changes (Effect::setEnhanced): only a song
 // moving one of these can sound different with it. The list grows as WP7 upgrades effects
+// (Test Build 6, WP7) the first control an effect gained in Test Build 6 (kFxParams: none): the COMPRESSOR's DETECT / KNEE /
+// SC FILTER, the CHORUS / FLANGER / PHASER's SYNC, the FREQ SHIFTER's CARRIER. Their 0 is the effect as before: a song that
+// turns one on (fxNewControlActive) or moves one is v41
+inline int fxFirstNewParam (FxType t)
+{
+    switch (t)
+    {
+        case FxType::Compressor: return 6;
+        case FxType::Chorus:     return 5;
+        case FxType::Flanger: case FxType::Phaser: return 7;
+        case FxType::FreqShift:  return 6;
+        default: return 12;   // (kFxParams)
+    }
+}
+// (Test Build 6, WP7) whether control i - one fxFirstNewParam gave the effect - changes its sound at this value (SYNC past the
+// middle, a DETECT / CARRIER choice other than the first, any KNEE, the SC FILTER on); places beyond the effect's controls never do
+bool fxNewControlActive (FxType t, int i, const float* p);
 inline bool fxSmoothsMoves (FxType t)
 {
     switch (t)
@@ -52,6 +69,9 @@ inline bool fxSmoothsMoves (FxType t)
         case FxType::Filter: case FxType::AutoFilter: case FxType::Morph:   // (WP7 filters, Checkpoint 5)
         case FxType::Delay: case FxType::DubDelay: case FxType::BbdDelay: case FxType::MultiTap: case FxType::TapeEcho:   // (WP7 delays)
         case FxType::Drive: case FxType::PhatCrusher:   // (WP7 drive / crush)
+        case FxType::Reverb: case FxType::Vast: case FxType::Space: case FxType::Rooms: case FxType::Spring:   // (WP7 reverbs)
+        case FxType::Chorus: case FxType::Flanger: case FxType::Phaser: case FxType::Ensemble: case FxType::Dimension:   // (modulation)
+        case FxType::FreqShift: case FxType::Compressor:   // (WP7 FREQ SHIFTER / RING, COMPRESSOR)
             return true;
         default: return false;
     }
@@ -275,6 +295,8 @@ double ensembleRateScale (float v);        // X0.25 .. X4
 double lfoHz (float v);                    // 0.02 .. 8 HZ (the modulation effects' RATE)
 double tremoloHz (float v);                // 0.1 .. 20 HZ
 double syncedHz (float v, double bpm);     // a note length (as SYNC'd delays) as a rate
+double compKneeDb (float v);               // (Test Build 6) the COMPRESSOR's KNEE: 0 (hard, as before) .. 24 DB
+double compScFilterHz (float v);           // (Test Build 6) its SC FILTER (detector high-pass): 0 = OFF (as before), 30 .. 500 HZ
 double grainPitch (float v);               // -12 .. +12 semitones
 double freqShiftHz (float v);              // -1000 .. +1000 HZ (finer near 0)
 double ringHz (float v);                   // 1 .. 2000 HZ

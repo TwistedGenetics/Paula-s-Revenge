@@ -233,6 +233,11 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
         }
         // (Test Build 6, WP8) where the GATE is, for its editor (display only)
         if (s.type == FxType::Tremolo) uiFxStep[first + k].store (on && ready ? fx[first + k]->position() : -1, std::memory_order_relaxed);
+        if (s.type == FxType::Compressor && on && ready)
+        {
+            const float gr = fx[first + k]->gainReductionDb();
+            if (gr < uiFxGr[first + k].load (std::memory_order_relaxed)) uiFxGr[first + k].store (gr, std::memory_order_relaxed);
+        }
     }
 }
 

@@ -801,7 +801,8 @@ void PaulaEditor::setView (View v)
     auto wide = [] (View w) { return w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
     if (st.view == View::Visuals && v != View::Visuals) visualsPage.closed();
     const bool layoutChange = wide (st.view) != wide (v)
-                           || (modernUi && (st.view == View::Engine) != (v == View::Engine));   // (UI-4: the spectrum's room)
+                           || (modernUi && (st.view == View::Engine) != (v == View::Engine))   // (UI-4: the spectrum's room)
+                           || (st.view == View::Mixer) != (v == View::Mixer);   // (NEW-047: the mixer is laid out only while it is the view)
     st.view = v;
     if (st.focus != PaulaProcessor::FocusSection::Page) { st.focus = PaulaProcessor::FocusSection::Page; repaint(); }   // (a page opened: the keyboard is the page's)
     if (layoutChange) resized();

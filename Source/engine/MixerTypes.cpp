@@ -231,10 +231,13 @@ const std::vector<FxParamInfo>& fxParams (FxType t)
     static const std::vector<FxParamInfo> none;
     static const std::vector<FxParamInfo> filter { { "MODE", 0.0f }, { "CUTOFF", 0.7f }, { "RESO", 0.2f }, { "MIX", 1.0f } };
     static const std::vector<FxParamInfo> drive { { "DRIVE", 0.3f }, { "BITS", 1.0f }, { "RATE", 0.0f }, { "TONE", 1.0f }, { "MIX", 1.0f } };
-    static const std::vector<FxParamInfo> comp { { "THRESH", 0.6f }, { "RATIO", 0.3f }, { "ATTACK", 0.3f }, { "RELEASE", 0.4f }, { "MAKEUP", 0.2f }, { "MIX", 1.0f } };
+    // (Test Build 6, WP7: DETECT, KNEE and SC FILTER; their 0 is the COMPRESSOR as before, and every earlier song's)
+    static const std::vector<FxParamInfo> comp { { "THRESH", 0.6f }, { "RATIO", 0.3f }, { "ATTACK", 0.3f }, { "RELEASE", 0.4f }, { "MAKEUP", 0.2f }, { "MIX", 1.0f },
+                                                 { "DETECT", 0.0f }, { "KNEE", 0.0f }, { "SC FILTER", 0.0f } };
     static const std::vector<FxParamInfo> delay { { "TIME", 0.5f }, { "SYNC", 1.0f, true }, { "FEEDBACK", 0.35f }, { "TONE", 0.7f }, { "PING", 0.0f, true }, { "MIX", 0.3f } };
     static const std::vector<FxParamInfo> verb { { "SIZE", 0.6f }, { "DAMP", 0.5f }, { "WIDTH", 1.0f }, { "PREDELAY", 0.1f }, { "MIX", 0.25f } };
-    static const std::vector<FxParamInfo> chorus { { "RATE", 0.3f }, { "DEPTH", 0.4f }, { "DELAY", 0.4f }, { "FEEDBACK", 0.0f }, { "MIX", 0.5f } };
+    static const std::vector<FxParamInfo> chorus { { "RATE", 0.3f }, { "DEPTH", 0.4f }, { "DELAY", 0.4f }, { "FEEDBACK", 0.0f }, { "MIX", 0.5f },
+                                                   { "SYNC", 0.0f, true } };   // (Test Build 6, WP7)
     static const std::vector<FxParamInfo> vast { { "MIX", 0.35f }, { "DELAY", 0.5f }, { "SYNC", 1.0f, true }, { "FEEDBACK", 0.6f },
                                                  { "WARP", 0.35f }, { "DENSITY", 0.6f }, { "MOD RATE", 0.3f }, { "MOD DEPTH", 0.3f },
                                                  { "LOW CUT", 0.15f }, { "HIGH CUT", 0.75f }, { "MODE", 0.0f }, { "WIDTH", 1.0f } };
@@ -259,16 +262,17 @@ const std::vector<FxParamInfo>& fxParams (FxType t)
     static const std::vector<FxParamInfo> taps { { "TIME", 0.5f }, { "SYNC", 1.0f, true }, { "PATTERN", 0.0f }, { "TAPS", 3.0f / 7.0f }, { "DECAY", 0.4f },
                                                  { "FEEDBACK", 0.2f }, { "SPREAD", 0.7f }, { "TONE", 0.7f }, { "MIX", 0.35f } };
     static const std::vector<FxParamInfo> flanger { { "RATE", 0.3f }, { "DEPTH", 0.7f }, { "MANUAL", 0.4f }, { "FEEDBACK", 0.7f },
-                                                    { "THRU-ZERO", 0.0f, true }, { "STEREO", 0.5f }, { "MIX", 0.5f } };
+                                                    { "THRU-ZERO", 0.0f, true }, { "STEREO", 0.5f }, { "MIX", 0.5f }, { "SYNC", 0.0f, true } };
     static const std::vector<FxParamInfo> phaser { { "STAGES", 0.5f }, { "RATE", 0.3f }, { "DEPTH", 0.7f }, { "CENTRE", 0.5f },
-                                                   { "FEEDBACK", 0.7f }, { "STEREO", 0.5f }, { "MIX", 0.5f } };
+                                                   { "FEEDBACK", 0.7f }, { "STEREO", 0.5f }, { "MIX", 0.5f }, { "SYNC", 0.0f, true } };
     static const std::vector<FxParamInfo> rotary { { "FAST", 0.0f, true }, { "ACCEL", 0.5f }, { "HORN", 0.5f }, { "DRIVE", 0.2f }, { "WIDTH", 0.8f }, { "MIX", 1.0f } };
     static const std::vector<FxParamInfo> tremolo { { "MODE", 0.0f }, { "RATE", 0.5f }, { "SYNC", 0.0f, true }, { "DEPTH", 0.6f }, { "SHAPE", 0.0f }, { "STEREO", 0.0f },
                                                     // (Test Build 6, D7) the rhythmic GATE (OFF: the TREMOLO as before)
                                                     { "GATE", 0.0f, false, false, true }, { "STEPS", 0.5f }, { "SWING", 0.0f }, { "SMOOTH", 0.3f },
                                                     { "PATTERN 1-16", (float) (kGateDefaultPattern & 0xFFFFu) / 65535.0f, false, true },
                                                     { "PATTERN 17-32", (float) (kGateDefaultPattern >> 16) / 65535.0f, false, true } };
-    static const std::vector<FxParamInfo> shifter { { "MODE", 0.0f }, { "FREQ", 0.6f }, { "FINE", 0.5f }, { "FEEDBACK", 0.0f }, { "STEREO", 0.0f }, { "MIX", 0.5f } };
+    static const std::vector<FxParamInfo> shifter { { "MODE", 0.0f }, { "FREQ", 0.6f }, { "FINE", 0.5f }, { "FEEDBACK", 0.0f }, { "STEREO", 0.0f }, { "MIX", 0.5f },
+                                                    { "CARRIER", 0.0f } };   // (Test Build 6, WP7: the RING's)
     static const std::vector<FxParamInfo> autofilter { { "MODE", 0.0f }, { "CUTOFF", 0.45f }, { "RESO", 0.4f }, { "LFO RATE", 0.5f }, { "SYNC", 1.0f, true },
                                                        { "LFO DEPTH", 0.4f }, { "ENV AMOUNT", 0.5f }, { "ENV SPEED", 0.4f }, { "DRIVE", 0.1f }, { "MIX", 1.0f } };
     static const std::vector<FxParamInfo> dimension { { "MODE", 0.0f }, { "WIDTH", 1.0f }, { "MIX", 1.0f } };
@@ -391,12 +395,43 @@ double ensembleRateScale (float v) { return std::pow (4.0, 2.0 * (double) v - 1.
 double lfoHz (float v) { return 0.02 * std::pow (400.0, (double) v); }
 double tremoloHz (float v) { return 0.1 * std::pow (200.0, (double) v); }
 double syncedHz (float v, double bpm) { return 1.0 / delaySeconds (v, true, bpm); }
+bool fxNewControlActive (FxType t, int i, const float* p)
+{
+    switch (t)
+    {
+        case FxType::Compressor: return (i == 6 && fxChoice (p[6], 2) == 1) || (i == 7 && compKneeDb (p[7]) > 0.0) || (i == 8 && compScFilterHz (p[8]) > 0.0);
+        case FxType::Chorus:     return i == 5 && p[5] > 0.5f;
+        case FxType::Flanger: case FxType::Phaser: return i == 7 && p[7] > 0.5f;
+        case FxType::FreqShift:  return i == 6 && fxChoice (p[6], 3) != 0;   // (whatever the MODE: turning it to RING would use it)
+        default: return false;
+    }
+}
+double compKneeDb (float v) { return 24.0 * (double) std::clamp (v, 0.0f, 1.0f); }
+double compScFilterHz (float v) { return v < 0.005f ? 0.0 : 30.0 * std::pow (500.0 / 30.0, (double) std::clamp (v, 0.0f, 1.0f)); }
 double grainPitch (float v) { return std::round (24.0 * (double) v - 12.0); }
 double freqShiftHz (float v) { const double x = 2.0 * v - 1.0; return 1000.0 * x * x * x; }
 double ringHz (float v) { return std::pow (2000.0, (double) v); }
 std::string divisionName (float v) { return kDivisions[divisionIndex (v)].name; }
 
+static const std::vector<FxPreset>& rawFactoryPresets (FxType t);
+// (Test Build 6, WP7) the factory presets with a value for every control: the controls an effect gained since a preset was
+// written get their 0 (the effect as the preset was made)
 const std::vector<FxPreset>& fxFactoryPresets (FxType t)
+{
+    static const auto all = []
+    {
+        std::vector<std::vector<FxPreset>> a ((size_t) FxType::Count);
+        for (int i = 0; i < (int) FxType::Count; ++i)
+        {
+            a[(size_t) i] = rawFactoryPresets ((FxType) i);
+            for (auto& pr : a[(size_t) i]) pr.p.resize (fxParams (pr.type).size(), 0.0f);
+        }
+        return a;
+    }();
+    return t >= FxType::None && t < FxType::Count ? all[(size_t) t] : all[0];
+}
+
+static const std::vector<FxPreset>& rawFactoryPresets (FxType t)
 {
     using P = std::vector<FxPreset>;
     //                                         MIX   DELAY SYNC  FB    WARP  DENS  RATE  DEPTH LOCUT HICUT MODE  WIDTH
@@ -607,6 +642,9 @@ std::string fxParamText (FxType t, int i, const float* params)
             if (i == 2) return ms (0.1 * std::pow (1000.0, (double) v));
             if (i == 3) return ms (10.0 * std::pow (100.0, (double) v));
             if (i == 4) return fmt ("+%.1f DB", 24.0 * v);
+            if (i == 6) return choiceOf (v, 2) == 1 ? std::string ("RMS") : std::string ("PEAK");
+            if (i == 7) return compKneeDb (v) <= 0.0 ? std::string ("HARD") : fmt ("%.1f DB", compKneeDb (v));
+            if (i == 8) return compScFilterHz (v) <= 0.0 ? std::string ("OFF") : hz (compScFilterHz (v));
             return pct (v);
         case FxType::Delay:
             if (i == 0) return params[1] > 0.5f ? std::string (kDivisions[divisionIndex (v)].name) : ms (std::pow (2000.0, (double) v));
@@ -617,7 +655,7 @@ std::string fxParamText (FxType t, int i, const float* params)
             if (i == 3) return ms (200.0 * v);
             return pct (v);
         case FxType::Chorus:
-            if (i == 0) return fmt ("%.2f HZ", 0.05 * std::pow (100.0, (double) v));
+            if (i == 0) return params[5] > 0.5f ? divisionName (v) : fmt ("%.2f HZ", 0.05 * std::pow (100.0, (double) v));
             if (i == 2) return ms (5.0 + 20.0 * v);
             if (i == 3) return pct (0.8 * v);
             return pct (v);
@@ -677,14 +715,14 @@ std::string fxParamText (FxType t, int i, const float* params)
             if (i == 7) return hz (tapeToneHz (v));
             return pct (v);
         case FxType::Flanger:
-            if (i == 0) return fmt ("%.2f HZ", lfoHz (v));
+            if (i == 0) return params[7] > 0.5f ? divisionName (v) : fmt ("%.2f HZ", lfoHz (v));
             if (i == 2) return ms (0.3 + 7.7 * v * v);
             if (i == 3) return bipolarPct (v, 0.95);
             if (i == 5) return fmt ("%.0f DEG", 180.0 * v);
             return pct (v);
         case FxType::Phaser:
             if (i == 0) return fmt ("%.0f", 4.0 + 4.0 * choiceOf (v, 3));
-            if (i == 1) return fmt ("%.2f HZ", lfoHz (v));
+            if (i == 1) return params[7] > 0.5f ? divisionName (v) : fmt ("%.2f HZ", lfoHz (v));
             if (i == 3) return hz (200.0 * std::pow (10.0, (double) v));
             if (i == 4) return bipolarPct (v, 0.9);
             if (i == 5) return fmt ("%.0f DEG", 180.0 * v);
@@ -708,6 +746,7 @@ std::string fxParamText (FxType t, int i, const float* params)
             if (i == 1) return choiceOf (params[0], 2) == 1 ? hz (ringHz (v)) : fmt (freqShiftHz (v) >= 0 ? "+%.1f HZ" : "%.1f HZ", freqShiftHz (v));
             if (i == 2) return fmt (v >= 0.5f ? "+%.2f HZ" : "%.2f HZ", 20.0 * v - 10.0);
             if (i == 3) return pct (0.9 * v);
+            if (i == 6) { const char* const c[] = { "SINE", "TRIANGLE", "SQUARE" }; return c[choiceOf (v, 3)]; }
             return pct (v);
         case FxType::AutoFilter:
             if (i == 0) return kFilterModes[choiceOf (v, 3)];

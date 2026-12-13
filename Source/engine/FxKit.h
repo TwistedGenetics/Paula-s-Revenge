@@ -53,6 +53,8 @@ template <int N> struct FastMoves
         for (int i = 0; i < N; ++i) s[i]->coef = glide ? fast : slow[i];
         primed = true;
     }
+    // after begin(): this block moves as before after all (a switch-like change, such as SPACE's FREEZE, keeps its own timing)
+    void hold() { glide = false; for (int i = 0; i < N; ++i) if (s[i] != nullptr) s[i]->coef = slow[i]; }
     // at the top of each sample, before next(): the ramps' targets
     inline void step (int k, int n)
     {
@@ -60,6 +62,23 @@ template <int N> struct FastMoves
         const float f = (float) (k + 1) / (float) n;
         for (int i = 0; i < N; ++i) s[i]->target = from[i] + (to[i] - from[i]) * f;
     }
+};
+
+// (Test Build 6, WP7 / D3) a value an effect works out once a block (a decay time, a filter's coefficient, a line's gain): with
+// SMOOTH FX MOVES on and the value moved since the last block it ramps there across this one; otherwise it is the block's value,
+// exactly as before (`glide` false: at() returns the value begin() was given)
+struct BlockRamp
+{
+    double from = 0, to = 0;
+    bool primed = false, glide = false;
+    void reset() { primed = false; glide = false; }
+    void begin (double v, bool enhanced)
+    {
+        from = primed ? to : v; to = v;
+        glide = enhanced && primed && from != to;
+        primed = true;
+    }
+    inline double at (int k, int n) const { return glide ? from + (to - from) * (double) (k + 1) / (double) n : to; }
 };
 
 // ---- a delay line: write one sample, read anywhere behind it (fractional, Hermite)

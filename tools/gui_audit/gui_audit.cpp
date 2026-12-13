@@ -155,6 +155,38 @@ int main (int argc, char** argv)
         shot (*ed, pre + "_table_command_window_1440x940.png", 1.0f);
         return 0;
     }
+    if (const char* wp7 = std::getenv ("GA_WP7FX"))
+    {
+        // (Test Build 6, WP7) the effects that gained controls - COMPRESSOR (DETECT, KNEE, SC FILTER and its gain reduction meter),
+        // CHORUS / FLANGER / PHASER (SYNC), FREQ SHIFTER (CARRIER) - on a track insert, at two sizes; the same run on the code
+        // before and after gives the before / after pairs. GA_WP7FX=<file prefix>
+        const juce::String pre (wp7);
+        struct Case { prv::FxType t; const char* name; std::vector<std::pair<int, float>> set; };
+        const Case cases[] = { { prv::FxType::Compressor, "compressor", { { 6, 1.0f }, { 7, 0.5f }, { 8, 0.4f } } },
+                               { prv::FxType::Chorus, "chorus", { { 5, 1.0f } } },
+                               { prv::FxType::Flanger, "flanger", { { 7, 1.0f } } },
+                               { prv::FxType::Phaser, "phaser", { { 7, 1.0f } } },
+                               { prv::FxType::FreqShift, "ring", { { 0, 1.0f }, { 6, 1.0f } } } };
+        const int dims[][2] = { { 1440, 940 }, { 1280, 800 } };
+        for (auto& d : dims)
+            for (const auto& c : cases)
+            {
+                proc->withLock ([&] {
+                    auto& sl = proc->song.mixer.slot (prv::trackSlot (0, 0));
+                    prv::initFxSlot (sl, c.t);
+                    for (const auto& kv : c.set) sl.p[kv.first] = kv.second;
+                });
+                proc->updateMixerEffects();
+                ed->setSize (d[0], d[1]); pump (200);
+                ed->refreshAll();
+                ed->setView (PaulaProcessor::EditorState::View::Mixer); pump (200);
+                ed->getMixer().openEffect (prv::trackSlot (0, 0)); pump (200);
+                if (c.t == prv::FxType::Compressor)   // (after only: a gain reduction of 9 dB as the audio thread would leave it)
+                    for (int i = 0; i < 3; ++i) { proc->player.mixer().uiFxGr[prv::trackSlot (0, 0)].store (-9.0f); ed->getMixer().tick(); pump (60); }
+                shot (*ed, pre + "_" + c.name + "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", 1.0f);
+            }
+        return 0;
+    }
     if (const char* tb6m = std::getenv ("GA_TB6MOD"))
     {
         // (Test Build 6, D8) the MODULATION page with modulators 1 and 16 in use (and, when the build holds more than 16, 17

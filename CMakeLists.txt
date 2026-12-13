@@ -95,6 +95,8 @@ add_library(prv_engine STATIC
     Source/engine/StudioFx2.cpp
     Source/engine/Modulation.cpp
     Source/engine/DeviceMods.cpp
+    Source/engine/FactoryTables.cpp
+    Source/engine/FxLibrary.cpp
     Source/engine/Mixer.cpp
     Source/engine/PluginSynth.cpp
     Source/engine/MidiOut.cpp
@@ -298,6 +300,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/MixerPage.cpp
     Source/ui/ModPage.cpp
     Source/ui/ModGraph.cpp
+    Source/ui/PresetBrowser.cpp
     Source/ui/DeviceModPanel.cpp
     Source/ui/GateStepEditor.cpp
     Source/ui/AutomationPanel.cpp

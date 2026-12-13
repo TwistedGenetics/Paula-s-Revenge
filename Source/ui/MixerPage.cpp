@@ -2,6 +2,8 @@
 #include "MixerPage.h"
 #include "Tooltips.h"
 #include "FxPresets.h"
+#include "PresetBrowser.h"
+#include "../engine/FxLibrary.h"
 #include "ModPage.h"
 #include "DeviceModPanel.h"
 #include "GateStepEditor.h"
@@ -972,7 +974,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         addChildComponent (c);
 
     effectBtn.onClick = [this] { showEffectMenu(); };
-    presetBtn.onClick = [this] { showPresetMenu(); };
+    presetBtn.onClick = [this] { showFxPresets (! fxPresetsShowing()); };
+    presetBtn.onRightClick = [this] { showPresetMenu(); };   // (the quick menu: this effect's factory presets and yours)
     addChildComponent (effectBtn);
     addChildComponent (presetBtn);
     bypassBtn.onClick = [this]
@@ -1309,6 +1312,178 @@ void MixerPage::showPresetMenu()
             showMenu ("DELETE WHICH PRESET?", std::move (del));
         } });
     showMenu (juce::String (fxName (type)) + " PRESETS", std::move (items));
+}
+
+// ---------------------------------------------------------------- (Test Build 6, WP10 / WP11) the FX preset browser
+void MixerPage::fillFxBrowser()
+{
+    const auto type = proc.song.mixer.slot (fxSlot).type;
+    std::vector<PresetBrowser::Item> items;
+    const auto& lib = fxLibrary();
+    for (int i = 0; i < (int) lib.size(); ++i)
+    {
+        const auto& pr = lib[(size_t) i];
+        PresetBrowser::Item it;
+        it.name = pr.name; it.category = pr.category; it.description = pr.description; it.index = i;
+        it.group = fxName (pr.type);
+        it.suits = juce::String (fxName (pr.type));
+        juce::String badge;
+        if (! pr.mods.empty())
+        {
+            badge = "+" + juce::String ((int) pr.mods.size()) + " MODULATOR" + (pr.mods.size() > 1 ? "S" : "") + " (";
+            for (size_t k = 0; k < pr.mods.size(); ++k) badge += (k ? ", " : "") + juce::String (modSourceName (pr.mods[k].source));
+            badge += ")";
+        }
+        if (pr.type != type) badge = juce::String (fxName (pr.type)) + (badge.isEmpty() ? juce::String() : " " + badge);
+        it.badge = badge;
+        items.push_back (it);
+    }
+    const auto mine = fxpresets::all();
+    for (int i = 0; i < (int) mine.size(); ++i)
+    {
+        PresetBrowser::Item it;
+        it.name = mine[(size_t) i].name; it.category = "MINE"; it.mine = true; it.index = i;
+        it.group = fxName (mine[(size_t) i].type);
+        it.description = "Your " + juce::String (fxName (mine[(size_t) i].type)) + " settings";
+        if (mine[(size_t) i].type != type) it.badge = fxName (mine[(size_t) i].type);
+        items.push_back (it);
+    }
+    juce::StringArray cats;
+    for (const auto& c : fxLibraryCategories()) cats.add (c);
+    fxBrowser->open ("FX PRESETS - " + slotOwner (fxSlot) + " INSERT " + juce::String (fxSlot % kInserts + 1) + (isBuiltinFx (type) ? " (" + juce::String (fxName (type)) + ")" : juce::String()),
+                     std::move (items), cats, true, isBuiltinFx (type) ? juce::String (fxName (type)) : juce::String());
+    if (! isBuiltinFx (type)) fxBrowser->setAllGroups (true);
+}
+
+void MixerPage::showFxPresets (bool show)
+{
+    if (show)
+    {
+        if (fxBrowser == nullptr)
+        {
+            fxBrowser = std::make_unique<PresetBrowser>();
+            fxBrowser->onClose = [this] { showFxPresets (false); };
+            fxBrowser->onLoad = [this] (const PresetBrowser::Item& it)
+            {
+                if (it.mine)
+                {
+                    const auto mine = fxpresets::all();
+                    endAudition (true);
+                    if (it.index >= 0 && it.index < (int) mine.size()) applyPreset (mine[(size_t) it.index]);
+                }
+                else loadLibraryPreset (it.index);
+                showFxPresets (false);
+            };
+            fxBrowser->onAudition = [this] (const PresetBrowser::Item& it)
+            {
+                if (it.mine) return;
+                auditionLibraryPreset (it.index);
+            };
+            fxBrowser->onSaveMine = [this]
+            {
+                const auto type = proc.song.mixer.slot (fxSlot).type;
+                if (! isBuiltinFx (type)) { if (onStatus) onStatus ("PICK AN EFFECT FIRST - THERE IS NOTHING TO SAVE"); return; }
+                juce::Component::SafePointer<MixerPage> safe (this);
+                auto* w = new juce::AlertWindow ("My preset", "A name for these settings", juce::MessageBoxIconType::NoIcon);
+                w->addTextEditor ("name", "MY " + juce::String (fxName (type)));
+                w->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey));
+                w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int r)
+                {
+                    if (r == 1 && safe) { safe->endAudition (true); safe->saveMyPreset (w->getTextEditorContents ("name")); if (safe->fxPresetsShowing()) safe->fillFxBrowser(); }
+                }), true);
+            };
+            fxBrowser->onDelete = [this] (const PresetBrowser::Item& it)
+            {
+                const auto mine = fxpresets::all();
+                if (it.index >= 0 && it.index < (int) mine.size()) fxpresets::remove (mine[(size_t) it.index].type, mine[(size_t) it.index].name);
+                if (onStatus) onStatus ("PRESET \"" + it.name + "\" DELETED");
+                fillFxBrowser();
+            };
+            addChildComponent (*fxBrowser);
+        }
+        fillFxBrowser();
+        fxBrowser->setVisible (true);
+        fxBrowser->toFront (false);
+        resized();
+        fxBrowser->grabKeyboardFocus();
+        if (onStatus) onStatus ("FX PRESETS: TYPE TO SEARCH, PICK A STYLE, SPACE OR AUDITION TO HEAR ONE HERE, ENTER OR LOAD TO KEEP IT; ESC CLOSES");
+    }
+    else if (fxBrowser != nullptr && fxBrowser->isVisible())
+    {
+        endAudition (true);
+        fxBrowser->setVisible (false);
+        grabKeyboardFocus();
+        resized();
+        refresh();
+    }
+}
+
+bool MixerPage::fxPresetsShowing() const { return fxBrowser != nullptr && fxBrowser->isVisible(); }
+
+void MixerPage::endAudition (bool restore)
+{
+    if (auditionSlot < 0) return;
+    if (restore)
+    {
+        const int slot = auditionSlot;
+        const auto backup = auditionBackup;
+        const bool gate = auditionGateOn;
+        proc.withLock ([&] { proc.song.mixer.slot (slot) = backup; proc.song.mixer.gateOn = gate; });
+        proc.updateMixerEffects();
+    }
+    auditionSlot = -1;
+    resized();
+    refresh();
+}
+
+void MixerPage::auditionLibraryPreset (int i)
+{
+    const auto& lib = fxLibrary();
+    if (i < 0 || i >= (int) lib.size()) return;
+    const auto& pr = lib[(size_t) i];
+    if (auditionSlot != fxSlot)
+    {
+        endAudition (true);
+        auditionSlot = fxSlot;
+        auditionBackup = proc.song.mixer.slot (fxSlot);
+        auditionGateOn = proc.song.mixer.gateOn;
+    }
+    // the controls only, in place: no undo step and no modulators (LOAD brings those)
+    const bool typeChanged = proc.song.mixer.slot (fxSlot).type != pr.type;
+    proc.withLock ([&] { applyFxPreset (proc.song.mixer.slot (fxSlot), pr.controls()); if (tremoloGateOn (proc.song.mixer.slot (fxSlot))) proc.song.mixer.gateOn = true; });
+    (void) typeChanged;
+    proc.updateMixerEffects();
+    refresh();
+    if (onStatus) onStatus ("AUDITION: " + juce::String (fxName (pr.type)) + " " + juce::String (pr.name) + (pr.mods.empty() ? juce::String() : " (ITS MOVEMENT COMES WITH LOAD)")
+                            + " - LOAD KEEPS IT, CLOSE PUTS THE SLOT BACK");
+}
+
+void MixerPage::loadLibraryPreset (int i)
+{
+    const auto& lib = fxLibrary();
+    if (i < 0 || i >= (int) lib.size()) return;
+    const auto& pr = lib[(size_t) i];
+    endAudition (true);
+    const int slot = fxSlot;
+    const bool typeChanged = proc.song.mixer.slot (slot).type != pr.type;
+    const std::string owner = slotOwner (slot).toStdString();
+    const int notes = isTrackSlot (slot) ? trackOfSlot (slot) : -1;
+    FxLibraryLoad res;
+    edit (slotOwner (slot) + " " + juce::String (fxName (pr.type)) + " PRESET " + juce::String (pr.name), false,
+          [&] (MixerSettings& m) { res = loadFxLibraryPreset (m, slot, pr, owner, notes); }, true);
+    (void) typeChanged;
+    resized();
+    refresh();
+    juce::String msg = juce::String (fxName (pr.type)) + ": " + juce::String (pr.name);
+    if (res.taken > 0)
+    {
+        msg += " - WITH ";
+        for (size_t k = 0; k < res.modulators.size(); ++k) msg += (k ? ", MOD " : "MOD ") + juce::String (res.modulators[k] + 1);
+        msg += " (ON THE MODULATION SECTION BELOW)";
+    }
+    if (res.notice.size() > 0) msg += " - " + juce::String (res.notice);
+    if (onStatus) onStatus (msg);
 }
 
 void MixerPage::applyPreset (const FxPreset& pr)
@@ -1977,6 +2152,15 @@ void MixerPage::tick()
     }
     if (currentPage == Page::Mods) modPage->tick();
     if (currentPage == Page::Effect && devMods->isVisible()) devMods->tick();   // (WP8: repaints only on a change; the GATE's step too)
+    if (currentPage == Page::Effect && ! grMeterArea.isEmpty())
+    {
+        // (Test Build 6, WP7) the COMPRESSOR's gain reduction: the most since the last look, falling back over a few frames
+        const float now = proc.player.mixer().uiFxGr[std::clamp (fxSlot, 0, kTotalSlots - 1)].exchange (0.0f, std::memory_order_relaxed);
+        float shown = std::min (now, grShownDb * 0.8f);
+        if (shown > -0.05f) shown = 0.0f;
+        if (std::abs (shown - grShownDb) > 0.05f) repaint (grMeterArea.expanded (2));
+        grShownDb = shown;
+    }
     if (currentPage == Page::Effect && ! browsingPlugins)
     {
         // MODULATION rings: the range a control moves in, and where it is now
@@ -2022,6 +2206,7 @@ void MixerPage::tick()
 
 bool MixerPage::keyPressed (const juce::KeyPress& k)
 {
+    if (fxPresetsShowing()) return fxBrowser->keyPressed (k);
     if (currentPage == Page::Effect && browsingPlugins)
     {
         if (pluginSearch.keyPressed (k)) return true;   // (typing searches)
@@ -2389,6 +2574,30 @@ void MixerPage::paintModern (juce::Graphics& g)
         M::paint::glowStroke (g, edge, accent, T.s (1), T.s (4), 0.10f);
         g.setColour (accent.withAlpha (0.38f));
         g.strokePath (edge, juce::PathStrokeType (std::max (1.0f, T.s (1.1f))));
+        if (! grMeterArea.isEmpty() && type == FxType::Compressor)
+        {
+            // (Test Build 6, WP7) GAIN REDUCTION: its name over it and the dB under it, as a knob's; the meter fills down to 24 dB
+            auto a = grMeterArea.toFloat();
+            const float nameH = std::min (a.getHeight() * 0.24f, px * 8.0f);
+            M::paint::text (g, "GAIN RED", a.removeFromTop (nameH), T.mono (nameH * 0.78f), T.text, juce::Justification::centred);
+            auto valBox = a.removeFromBottom (nameH * 1.15f).reduced (a.getWidth() * 0.14f, 0);
+            M::paint::well (g, valBox, T);
+            M::paint::text (g, grShownDb < -0.05f ? juce::String (grShownDb, 1) + " DB" : juce::String ("0 DB"), valBox, T.mono (nameH * 0.74f), T.text,
+                            juce::Justification::centred);
+            a.removeFromBottom (px * 1.5f);
+            const float w = std::min (a.getWidth() * 0.34f, px * 10.0f);
+            const auto bar = juce::Rectangle<float> (w, a.getHeight() * 0.92f).withCentre (a.getCentre());
+            M::paint::well (g, bar.expanded (px * 0.8f), T, true);
+            const float f = std::clamp (-grShownDb / 24.0f, 0.0f, 1.0f);
+            g.setColour (juce::Colour (0xffe0a020));
+            g.fillRect (bar.withHeight (bar.getHeight() * f));   // (from the top down, as gain reduction meters read)
+            g.setColour (T.text.withAlpha (0.5f));
+            for (int db : { 6, 12, 18 })
+            {
+                const float y = bar.getY() + bar.getHeight() * (float) db / 24.0f;
+                g.drawHorizontalLine ((int) y, bar.getRight() + px * 1.0f, bar.getRight() + px * 3.0f);
+            }
+        }
     }
     {
         auto t = pageTitle();
@@ -2541,6 +2750,8 @@ void MixerPage::resized()
     else if (currentPage == Page::Channel) layoutChannel (r);
     else if (currentPage == Page::Mods) modPage->setBounds (r);
     else layoutEffect (r);
+    // (Test Build 6, WP11) the FX preset browser covers the effect page while it is open
+    if (fxBrowser != nullptr) { fxBrowser->setBounds (r); if (currentPage != Page::Effect && fxBrowser->isVisible()) { endAudition (true); fxBrowser->setVisible (false); } }
 }
 
 // ---- DUCK and the LOW-END CHECK
@@ -2864,6 +3075,7 @@ float MixerPage::fxDialUnits = 12.0f;   // (Test Build 6, WP4 / D4: option B, ow
 void MixerPage::layoutEffect (juce::Rectangle<int> r)
 {
     fxKnobGrid = {};
+    grMeterArea = {};
     const float px = Theme::px;
     const int rowH = (int) (px * 11);
     const int bigH = (int) (px * 15);
@@ -2982,6 +3194,13 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
             else param[i]->setBounds (cell);
             fxKnobGrid = fxKnobGrid.isEmpty() ? cell : fxKnobGrid.getUnion (cell);
             c += span;
+        }
+        if (s.type == FxType::Compressor)
+        {
+            // (Test Build 6, WP7) the gain reduction meter: one more cell, in the module with the knobs
+            if (c + 1 > cols) { c = 0; ++k; }
+            grMeterArea = juce::Rectangle<int> (r.getX() + c * (cellW + gap * 2), r.getY() + k * (cellH + gap * 2), cellW, cellH);
+            fxKnobGrid = fxKnobGrid.isEmpty() ? grMeterArea : fxKnobGrid.getUnion (grMeterArea);
         }
         // (Test Build 6, WP8) under the knobs, never changing their size: the modulation section (with the GATE's steps as
         // its first tab while a TREMOLO's GATE is on) - its fixed body when there is room, else as much as fits

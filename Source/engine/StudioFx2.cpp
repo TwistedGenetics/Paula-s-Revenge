@@ -49,8 +49,10 @@ public:
         for (auto& a : diff) a.setMax ((int) (sr * 0.02 * kMaxScale) + 8);
         sm.setTime (0.05, sr);
         sScale.setTime (0.3, sr);
+        moves.prepare ({ &sm[0], &sm[2], &sm[3], &sm[4], &sm[5] }, sr);   // (WP7 / D3: MIX, EARLY, DAMP, MOD, WIDTH - not SIZE or PRE-DELAY)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (auto& d : pre) d.clear();
@@ -61,6 +63,7 @@ public:
         for (auto& f : outHp) f.reset();
         lfo.phase = 0;
         sm.unprime(); sScale.primed = false;
+        moves.reset(); gPrimed = false; rLow.reset(); rHigh.reset();
     }
     void process (float* L, float* R, int n, const float* p, double) override
     {
@@ -86,8 +89,22 @@ public:
         float gain[N];
         for (int i = 0; i < N; ++i)
             gain[i] = (float) std::pow (10.0, -3.0 * (ty.l0 + (ty.l1 - ty.l0) * kLine[i]) * 0.001 * sScale.target / t60);
+        // (WP7 / D3, SMOOTH FX MOVES) the DECAY's line gains, LOW CUT and HIGH CUT glide across the block when they moved
+        moves.begin();
+        bool gMoved = false;
+        float gFrom[N];
+        for (int i = 0; i < N; ++i) { gMoved |= gain[i] != gLast[i]; gFrom[i] = gLast[i]; gLast[i] = gain[i]; }
+        const bool gGlide = moves.enhanced && gPrimed && gMoved;
+        gPrimed = true;
+        rLow.begin (outHp[0].a, moves.enhanced); rHigh.begin (outLp[0].a, moves.enhanced);
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
+            if (rLow.glide)  outHp[0].a = outHp[1].a = (float) rLow.at (k, n);
+            if (rHigh.glide) outLp[0].a = outLp[1].a = (float) rHigh.at (k, n);
+            float gk[N];
+            const float gf = (float) (k + 1) / (float) n;
+            for (int i = 0; i < N; ++i) gk[i] = gGlide ? gFrom[i] + (gain[i] - gFrom[i]) * gf : gain[i];
             const float mix = sm[0].next(), pd = sm[1].next(), early = sm[2].next(), dmp = sm[3].next(), mod = sm[4].next(), width = sm[5].next();
             const float sc = sScale.next();
             pre[0].write (L[k]); pre[1].write (R[k]);
@@ -110,7 +127,7 @@ public:
                 const double m = i < 4 ? mod * 0.0008 * sr * lfo.sineAt (i * 0.25) : 0.0;
                 float v = line[i].read (len + m);
                 damp[i].a = dmp;
-                v = damp[i].lp (v) * gain[i];
+                v = damp[i].lp (v) * gk[i];
                 y[i] = softLimit (v); sum += y[i];
             }
             lfo.advance();
@@ -147,6 +164,10 @@ private:
     Lfo lfo;
     Smooths<6> sm;
     Smooth sScale;
+    FastMoves<5> moves;
+    float gLast[N] {};
+    bool gPrimed = false;
+    BlockRamp rLow, rHigh;
 };
 
 // ================================================================ SPRING
@@ -159,13 +180,16 @@ public:
         for (auto& sp : spring) sp.d.setMax ((int) (sr * 0.08));
         sm.setTime (0.05, sr);
         lfo.setRate (5.3, sr);
+        moves.prepare ({ &sm[0], &sm[1], &sm[2], &sm[3] }, sr);   // (WP7 / D3: MIX, DRIP, DRIVE, WIDTH - not the SPRINGS switching)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (auto& sp : spring) { sp.d.clear(); for (auto& a : sp.ap) a.reset(); sp.lp.reset(); sp.fb = 0; }
         inHp.reset(); emph.reset(); os.reset();
         sm.unprime();
+        moves.reset(); rDecay.reset(); rTone.reset(); rLow.reset();
     }
     void process (float* L, float* R, int n, const float* p, double) override
     {
@@ -178,8 +202,15 @@ public:
         const double lc = lowCut2 (p[6]);
         inHp.setLowpass (lc > 0 ? lc : 1.0, sr);
         emph.setLowpass (2500.0, sr);
+        // (WP7 / D3, SMOOTH FX MOVES) DECAY (in its log), TONE and LOW CUT glide across the block when they moved
+        moves.begin();
+        rDecay.begin (std::log (t60), moves.enhanced); rTone.begin (spring[0].lp.a, moves.enhanced); rLow.begin (inHp.a, moves.enhanced);
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
+            if (rTone.glide) { const float a = (float) rTone.at (k, n); for (auto& sp : spring) sp.lp.a = a; }
+            if (rLow.glide) inHp.a = (float) rLow.at (k, n);
+            const double t60k = rDecay.glide ? std::exp (rDecay.at (k, n)) : t60;
             const float mix = sm[0].next(), drip = sm[1].next(), drive = sm[2].next(), width = sm[3].next();
             float on[3]; for (int j = 0; j < 3; ++j) on[j] = sm[4 + j].next();
             float x = 0.5f * (L[k] + R[k]);
@@ -194,7 +225,7 @@ public:
             {
                 auto& sp = spring[j];
                 const double len = kLen[j] * 0.001 * sr;
-                const float g = (float) std::pow (10.0, -3.0 * (kLen[j] * 0.001) / t60);
+                const float g = (float) std::pow (10.0, -3.0 * (kLen[j] * 0.001) / t60k);
                 float v = 0.5f * x + sp.fb * g;
                 for (auto& ap : sp.ap) v = ap.process (v, a);
                 sp.d.write (flushDenormal (v));
@@ -222,6 +253,8 @@ private:
     Oversampler2x os;
     Lfo lfo;
     Smooths<7> sm;
+    FastMoves<4> moves;
+    BlockRamp rDecay, rTone, rLow;
 };
 
 // ================================================================ DUB DELAY
@@ -548,22 +581,28 @@ public:
         for (auto& d : line) d.setMax ((int) (sr * 0.02));
         for (auto& d : dry) d.setMax ((int) (sr * 0.02));
         sm.setTime (0.05, sr);
+        // (WP7 / D3: DEPTH, MANUAL, FEEDBACK, STEREO, MIX - not THRU-ZERO's switching)
+        moves.prepare ({ &sm[0], &sm[1], &sm[2], &sm[4], &sm[5] }, sr);
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (auto& d : line) d.clear();
         for (auto& d : dry) d.clear();
         lfo.phase = 0; wet[0] = wet[1] = 0;
         sm.unprime();
+        moves.reset();
     }
-    void process (float* L, float* R, int n, const float* p, double) override
+    void process (float* L, float* R, int n, const float* p, double bpm) override
     {
-        lfo.setRate (lfoHz (p[0]), sr);
+        lfo.setRate (p[7] > 0.5f ? syncedHz (p[0], bpm) : lfoHz (p[0]), sr);   // (Test Build 6, WP7: SYNC, off in every earlier song)
         sm[0].set (p[1]); sm[1].set ((float) ((0.3 + 7.7 * p[2] * p[2]) * 0.001 * sr)); sm[2].set (0.95f * bipolar (p[3]));
         sm[3].set (p[4] > 0.5f ? 1.0f : 0.0f); sm[4].set (p[5]); sm[5].set (p[6]);
+        moves.begin();
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float depth = sm[0].next(), d0 = sm[1].next(), fb = sm[2].next(), tz = sm[3].next(), stereo = sm[4].next(), mix = sm[5].next();
             float* io[2] = { L + k, R + k };
             for (int c = 0; c < 2; ++c)
@@ -588,27 +627,37 @@ private:
     Lfo lfo;
     float wet[2] {};
     Smooths<6> sm;
+    FastMoves<5> moves;
 };
 
 // ================================================================ PHASER
 class PhaserFx : public Effect
 {
 public:
-    void prepare (double s) override { sr = s; sm.setTime (0.05, sr); reset(); }
+    void prepare (double s) override
+    {
+        sr = s; sm.setTime (0.05, sr);
+        moves.prepare ({ &sm[0], &sm[1], &sm[2], &sm[3], &sm[4] }, sr);   // (WP7 / D3: DEPTH, CENTRE, FEEDBACK, STEREO, MIX)
+        reset();
+    }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (auto& c : ap) for (auto& a : c) a.reset();
         last[0] = last[1] = 0; lfo.phase = 0;
         sm.unprime();
+        moves.reset();
     }
-    void process (float* L, float* R, int n, const float* p, double) override
+    void process (float* L, float* R, int n, const float* p, double bpm) override
     {
         const int stages = 4 + 4 * fxChoice (p[0], 3);
-        lfo.setRate (lfoHz (p[1]), sr);
+        lfo.setRate (p[7] > 0.5f ? syncedHz (p[1], bpm) : lfoHz (p[1]), sr);   // (Test Build 6, WP7: SYNC, off in every earlier song)
         sm[0].set (p[2]); sm[1].set ((float) (200.0 * std::pow (10.0, (double) p[3]))); sm[2].set (0.9f * bipolar (p[4]));
         sm[3].set (p[5]); sm[4].set (p[6]);
+        moves.begin();
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float depth = sm[0].next(), centre = sm[1].next(), fb = sm[2].next(), stereo = sm[3].next(), mix = sm[4].next();
             float* io[2] = { L + k, R + k };
             for (int c = 0; c < 2; ++c)
@@ -629,6 +678,7 @@ private:
     float last[2] {};
     Lfo lfo;
     Smooths<5> sm;
+    FastMoves<5> moves;
 };
 
 // ================================================================ ROTARY (a rotating speaker)
@@ -802,16 +852,26 @@ private:
 class FreqShiftFx : public Effect
 {
 public:
-    void prepare (double s) override { sr = s; sm.setTime (0.05, sr); reset(); }
-    void reset() override { for (auto& h : hil) h.reset(); ph[0] = ph[1] = 0; last[0] = last[1] = 0; sm.unprime(); }
+    void prepare (double s) override
+    {
+        sr = s; sm.setTime (0.05, sr);
+        moves.prepare ({ &sm[0], &sm[1], &sm[2], &sm[3] }, sr);   // (WP7 / D3: FREQ + FINE, FEEDBACK, STEREO, MIX)
+        reset();
+    }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
+    void reset() override { for (auto& h : hil) h.reset(); ph[0] = ph[1] = 0; last[0] = last[1] = 0; sm.unprime(); moves.reset(); }
     void process (float* L, float* R, int n, const float* p, double) override
     {
         const bool ring = fxChoice (p[0], 2) == 1;
+        // (Test Build 6, WP7) the RING's CARRIER: SINE (as before, and the SHIFT mode's only one), TRIANGLE or SQUARE (band-limited)
+        const int carrier = ring ? fxChoice (p[6], 3) : 0;
         const double fine = 20.0 * p[2] - 10.0;
         sm[0].set ((float) ((ring ? ringHz (p[1]) : freqShiftHz (p[1])) + fine));
         sm[1].set (0.9f * p[3]); sm[2].set (p[4]); sm[3].set (p[5]);
+        moves.begin();
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float f = sm[0].next(), fb = sm[1].next(), stereo = sm[2].next(), mix = sm[3].next();
             float* io[2] = { L + k, R + k };
             for (int c = 0; c < 2; ++c)
@@ -821,7 +881,7 @@ public:
                 const double phase = ring && c == 1 ? q + 0.25 * stereo : q;
                 const float x = *io[c] + fb * last[c];
                 float y;
-                if (ring) y = x * (float) std::sin (kTwoPi * phase);
+                if (ring) y = x * (carrier == 0 ? (float) std::sin (kTwoPi * phase) : ringCarrier (carrier, phase, std::abs (fc) / sr));
                 else
                 {
                     float re, im;
@@ -841,6 +901,24 @@ private:
     double ph[2] {};
     float last[2] {};
     Smooths<4> sm;
+    FastMoves<4> moves;
+    // a TRIANGLE (starting at 0 and rising, as the sine) or a SQUARE with its two steps smoothed (polyBLEP)
+    static float ringCarrier (int carrier, double phase, double dt)
+    {
+        double t = phase - std::floor (phase);
+        if (carrier == 1) return (float) (4.0 * std::abs ((t - 0.25) - std::floor (t - 0.25) - 0.5) - 1.0);
+        auto blep = [dt] (double x)
+        {
+            if (dt <= 0.0) return 0.0;
+            if (x < dt) { x /= dt; return x + x - x * x - 1.0; }
+            if (x > 1.0 - dt) { x = (x - 1.0) / dt; return x * x + x + x + 1.0; }
+            return 0.0;
+        };
+        double sq = t < 0.5 ? 1.0 : -1.0;
+        double t2 = t + 0.5; t2 -= std::floor (t2);
+        sq += blep (t) - blep (t2);
+        return (float) sq;
+    }
 };
 
 // ================================================================ AUTO-FILTER (LFO and envelope)
@@ -919,9 +997,11 @@ public:
         for (auto& d : line) d.setMax ((int) (sr * 0.02));
         pre.setLowpass (9000.0, sr);
         sm.setTime (0.1, sr);
+        moves.prepare ({ &sm[1], &sm[2] }, sr);   // (WP7 / D3: WIDTH, MIX - not the MODE's sweep)
         reset();
     }
-    void reset() override { for (auto& d : line) d.clear(); pre.reset(); lfo.phase = 0; sm.unprime(); }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
+    void reset() override { for (auto& d : line) d.clear(); pre.reset(); lfo.phase = 0; sm.unprime(); moves.reset(); }
     void process (float* L, float* R, int n, const float* p, double) override
     {
         static const float rate[4] = { 0.25f, 0.25f, 0.3f, 0.45f }, depth[4] = { 0.35f, 0.55f, 0.75f, 1.0f };
@@ -929,8 +1009,10 @@ public:
         lfo.setRate (rate[mode], sr);
         sm[0].set (depth[mode] * 0.0015f * (float) sr); sm[1].set (p[1]); sm[2].set (p[2]);
         const double centre = 0.003 * sr;
+        moves.begin();
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float sw = sm[0].next(), width = sm[1].next(), mix = sm[2].next();
             const float x = pre.lp (0.5f * (L[k] + R[k]));
             line[0].write (x); line[1].write (x);
@@ -948,6 +1030,7 @@ private:
     OnePole pre;
     Lfo lfo;
     Smooths<3> sm;
+    FastMoves<2> moves;
 };
 // ================================================================ MORPH FILTER
 // (MorphFilter.h): a model's two shapes, MORPH between them - moved by an LFO and by how loud the sound is

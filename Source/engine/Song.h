@@ -548,8 +548,30 @@ struct Song
         for (const auto& b : blocks) for (const auto& l : b.lanes) if (fx (l.target) && l.param >= 0) return true;
         return false;
     }
+    // (Test Build 6, WP7) a control an effect gained in Test Build 6 (fxFirstNewParam) turned on (fxNewControlActive), or moved by
+    // a modulator, a MACRO, a knob or a lane: an earlier build would ignore it (or forget the route), so such a song is v41
+    bool usesNewFxControls() const
+    {
+        static_assert (kFxParams == 12, "fxFirstNewParam's 'none' is kFxParams");
+        for (int i = 0; i < kTotalSlots; ++i)
+        {
+            const auto& sl = mixer.slot (i);
+            for (int k = fxFirstNewParam (sl.type); k < kFxParams; ++k) if (fxNewControlActive (sl.type, k, sl.p)) return true;
+        }
+        auto fresh = [this] (int t, int prm)
+        {
+            if (t < 0 || t >= kTotalSlots) return false;
+            const auto type = mixer.slot (t).type;
+            return prm >= fxFirstNewParam (type) && prm < (int) fxParams (type).size();
+        };
+        for (const auto& m : mixer.mods.mod) if (m.on()) for (const auto& r : m.route) if (r.valid() && fresh (r.target, r.param)) return true;
+        for (const auto& in : mixer.instMacro) for (const auto& im : in) for (const auto& r : im.route) if (r.valid() && fresh (r.target, r.param)) return true;
+        for (const auto& tr : mixer.trackAuto) for (const auto& t : tr) if (fresh (t.target, t.param)) return true;
+        for (const auto& b : blocks) for (const auto& l : b.lanes) if (fresh (l.target, l.param)) return true;
+        return false;
+    }
     bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate() || usesModMacroBeyondLegacy()
-                                   || (mixer.fxSmooth && movesSmoothedFx()); }
+                                   || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {

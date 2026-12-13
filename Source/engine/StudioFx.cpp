@@ -36,14 +36,17 @@ public:
         for (auto& c : bloom) for (auto& a : c) a.setMax ((int) (sr * 0.08));
         for (auto* sm : { &sMix, &sFb, &sWarp, &sDens, &sDepth, &sWidth }) sm->setTime (0.05, sr);
         sD.setTime (0.25, sr);
+        moves.prepare ({ &sMix, &sFb, &sWarp, &sDens, &sDepth, &sWidth }, sr);   // (WP7 / D3: not the DELAY - its time moves as before)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (int i = 0; i < N; ++i) { line[i].clear(); ap[i].clear(); lp[i].reset(); hp[i].reset(); }
         for (auto& c : bloom) for (auto& a : c) a.clear();
         lfo.phase = 0;
         for (auto* sm : { &sMix, &sD, &sFb, &sWarp, &sDens, &sDepth, &sWidth }) sm->primed = false;
+        moves.reset(); rLow.reset(); rHigh.reset();
     }
     void process (float* L, float* R, int n, const float* p, double bpm) override
     {
@@ -68,8 +71,13 @@ public:
             hp[i].setLowpass (lc > 0 ? lc : 1.0, sr);
             lp[i].setLowpass (hc > 0 ? hc * m.darker : sr * 0.49 * (m.darker < 1 ? 0.5 : 1.0), sr);
         }
+        moves.begin();
+        rLow.begin (hp[0].a, moves.enhanced); rHigh.begin (lp[0].a, moves.enhanced);   // (LOW CUT, HIGH CUT: the damping)
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
+            if (rLow.glide)  { const float a = (float) rLow.at (k, n);  for (auto& f : hp) f.a = a; }
+            if (rHigh.glide) { const float a = (float) rHigh.at (k, n); for (auto& f : lp) f.a = a; }
             const float mix = sMix.next(), d = sD.next(), g = sFb.next(), warp = sWarp.next(), dens = sDens.next();
             const float depth = sDepth.next(), width = sWidth.next();
             float inL = L[k], inR = R[k];
@@ -131,6 +139,8 @@ private:
     Lfo lfo;
     Wander wander[N];
     Smooth sMix, sD, sFb, sWarp, sDens, sDepth, sWidth;
+    FastMoves<6> moves;
+    BlockRamp rLow, rHigh;
 };
 
 // ================================================================ SPACE
@@ -154,8 +164,11 @@ public:
         shift.setMax ((int) (sr * 0.25));
         for (auto* sm : { &sMix, &sDecay, &sDamp, &sPreFb, &sShim, &sFreeze, &sWidth, &sMod, &sPre }) sm->setTime (0.05, sr);
         sSize.setTime (0.4, sr);
+        // (WP7 / D3: not the SIZE or the PRE-DELAY - their times move as before - nor FREEZE)
+        moves.prepare ({ &sMix, &sDamp, &sPreFb, &sShim, &sWidth, &sMod }, sr);
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (auto& c : inAp) for (auto& a : c) a.clear();
@@ -163,6 +176,7 @@ public:
         pre.clear(); shift.clear(); bw.reset(); lowCut.reset(); shLp.reset(); shHp.reset();
         shPhase = 0; lfo.phase = 0;
         for (auto* sm : { &sMix, &sSize, &sDecay, &sDamp, &sPreFb, &sShim, &sFreeze, &sWidth, &sMod, &sPre }) sm->primed = false;
+        moves.reset(); rDecay.reset(); rLow.reset();
     }
     void process (float* L, float* R, int n, const float* p, double) override
     {
@@ -189,14 +203,21 @@ public:
         lfo.setRate (0.6 + 0.6 * c.mod, sr);
         const double base = sr / 29761.0;
         const double shWin = 0.08 * sr;
+        moves.begin();
+        if (freeze != wasFrozen) moves.hold();   // (FREEZE's damping change keeps its own 50 ms)
+        wasFrozen = freeze;
+        rDecay.begin (std::log (t60), moves.enhanced); rLow.begin (lowCut.a, moves.enhanced);
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
+            if (rLow.glide) lowCut.a = (float) rLow.at (k, n);
+            const double t60k = rDecay.glide ? std::exp (rDecay.at (k, n)) : t60;   // (the DECAY's glide, in its log)
             const float mix = sMix.next(), size = sSize.next(), damping = sDamp.next(), preFb = sPreFb.next();
             const float shim = sShim.next(), frz = sFreeze.next(), width = sWidth.next(), modA = sMod.next(), pd = sPre.next();
             const double sc = base * size;
             // the decay (twice in each half of the tank), from the time it takes to go round it
             const double halfSec = (kAp1[0] + kDel1[0] + kAp2[0] + kDel2[0]) * sc / sr;
-            const float decay = frz > 0.5f ? 1.0f : (float) std::min (0.993, std::pow (10.0, -1.5 * halfSec / t60));
+            const float decay = frz > 0.5f ? 1.0f : (float) std::min (0.993, std::pow (10.0, -1.5 * halfSec / t60k));
             // pre-delay (which can echo into the tank)
             const float in = 0.5f * (L[k] + R[k]);
             const float fbScale = (float) std::min (1.0, pd / (0.01 * sr));
@@ -261,6 +282,9 @@ private:
     double shPhase = 0;
     Lfo lfo;
     Smooth sMix, sSize, sDecay, sDamp, sPreFb, sShim, sFreeze, sWidth, sMod, sPre;
+    FastMoves<6> moves;
+    BlockRamp rDecay, rLow;
+    bool wasFrozen = false;
 };
 
 // ================================================================ TAPE ECHO
@@ -373,8 +397,10 @@ public:
         for (auto& d : line) d.setMax ((int) (sr * 0.03));
         for (auto* sm : { &sRate, &sDepth, &sWidth, &sNoise, &sMix }) sm->setTime (0.05, sr);
         sCentre.setTime (0.1, sr); sSwing.setTime (0.1, sr);
+        moves.prepare ({ &sSwing, &sWidth, &sNoise, &sMix }, sr);   // (WP7 / D3: DEPTH, WIDTH, NOISE, MIX - not the MODE's centre)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     void reset() override
     {
         for (auto& d : line) d.clear();
@@ -382,6 +408,7 @@ public:
         for (auto& f : post) f.reset();
         lfo.phase = 0; vib.phase = 0;
         for (auto* sm : { &sRate, &sDepth, &sWidth, &sNoise, &sMix, &sCentre, &sSwing }) sm->primed = false;
+        moves.reset(); rTone.reset();
     }
     void process (float* L, float* R, int n, const float* p, double) override
     {
@@ -400,8 +427,12 @@ public:
         const double toneHz = 2000.0 * std::pow (8.0, (double) p[4]);
         for (auto& f : pre) f.setLowpass (9500.0, sr);
         for (auto& f : post) f.setLowpass (toneHz, sr);
+        moves.begin();
+        rTone.begin (post[0].a, moves.enhanced);
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
+            if (rTone.glide) { const float a = (float) rTone.at (k, n); post[0].a = post[1].a = a; }
             const float centre = sCentre.next(), sw = sSwing.next(), width = sWidth.next(), nz = sNoise.next(), mix = sMix.next();
             const float inL = pre[0].lp (L[k]), inR = pre[1].lp (R[k]);
             line[0].write (inL); line[1].write (inR);
@@ -441,6 +472,8 @@ private:
     Lfo lfo, vib;
     Noise noise;
     Smooth sRate, sDepth, sWidth, sNoise, sMix, sCentre, sSwing;
+    FastMoves<4> moves;
+    BlockRamp rTone;
 };
 } // namespace
 

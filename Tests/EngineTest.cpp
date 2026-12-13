@@ -1,6 +1,7 @@
 #include <tuple>
 #include <limits>
 #include <map>
+#include <array>
 // Engine tests: render, pitch check, MOD round-trip, loader fuzzing.
 // Build: c++ -std=c++20 -O1 -g -fsanitize=address,undefined -I Source Tests/EngineTest.cpp Source/engine/*.cpp
 #include <filesystem>
@@ -26,6 +27,8 @@
 #include "engine/LowEnd.h"
 #include "engine/GearMaps.h"
 #include "engine/DeviceMods.h"
+#include "engine/FactoryTables.h"
+#include "engine/FxLibrary.h"
 #include "engine/AkaiSysex.h"
 #include <set>
 #include "engine/Capture.h"
@@ -2346,8 +2349,11 @@ static void testTableCommandSupport()
     std::printf ("NEW TABLE COMMANDS on: the old commands bit-identical to off: %d / %d; empty column: %s\n", same, both, empty2 == empty ? "identical" : "DIFFERENT");
     CHECK (same == both && empty2 == empty);
     // ... and the new ones are heard (a glide or a late row needs a NOTE to go to: row 1's NOTE +7)
+    // (the tremolo is 7C8: at full level a tremolo's upper half rests at 64, as the pattern's 7xy does, so it is heard only once
+    // it reaches its lower half inside the row; 748 got there only in the next row, and was "heard" only through NEW-048's
+    // left-over value - an arpeggio)
     struct NewCase { int c; uint8_t p; int note; const char* what; };
-    const NewCase news[] = { { 0x0, 0x37, kTableNoNote, "037 arpeggio" }, { 0x4, 0x48, kTableNoNote, "448 vibrato" }, { 0x7, 0x48, kTableNoNote, "748 tremolo" },
+    const NewCase news[] = { { 0x0, 0x37, kTableNoNote, "037 arpeggio" }, { 0x4, 0x48, kTableNoNote, "448 vibrato" }, { 0x7, 0xC8, kTableNoNote, "7C8 tremolo" },
                              { 0xA, 0x04, kTableNoNote, "A04 level down" }, { 0x5, 0x04, kTableNoNote, "504 level down" }, { 0x6, 0x04, kTableNoNote, "604 level down" },
                              { 0x3, 0x10, 7, "310 glide to +7" }, { cmdLetter ('G'), 0x06, 7, "G06 glide to +7" }, { 0xE, 0xD3, 7, "ED3 +7 three ticks late" },
                              { cmdLetter ('X'), 0x3F, kTableNoNote, "X3F again from a random place" } };
@@ -5973,8 +5979,21 @@ static const FxTraceCase kFxTraceCases[] = {
 // (the generic movers: every control that is a target, isn't a toggle and isn't a model / mode choice)
 static bool traceMoves (FxType t, int i)
 {
+    // (only the controls the effect had when the legacy renders were written: controls added later stay at 0, their neutral value)
+    int legacy = 0;
+    switch (t)
+    {
+        case FxType::Reverb: case FxType::Chorus: legacy = 5; break;
+        case FxType::Compressor: case FxType::FreqShift: legacy = 6; break;
+        case FxType::Flanger: case FxType::Phaser: case FxType::Ensemble: legacy = 7; break;
+        case FxType::Spring: legacy = 8; break;
+        case FxType::Rooms: legacy = 11; break;
+        case FxType::Vast: case FxType::Space: legacy = 12; break;
+        case FxType::Dimension: legacy = 3; break;
+        default: break;
+    }
     const auto& ps = fxParams (t);
-    if (i >= (int) ps.size() || ! ps[(size_t) i].target() || ps[(size_t) i].toggle) return false;
+    if (i >= legacy || i >= (int) ps.size() || ! ps[(size_t) i].target() || ps[(size_t) i].toggle) return false;
     const auto& nm = ps[(size_t) i].name;
     for (const char* skip : { "MODE", "MODEL", "TYPE", "SPRINGS", "TAPS", "ALGO" }) if (nm.find (skip) != std::string::npos) return false;
     return true;
@@ -6341,6 +6360,927 @@ static void testFxSmoothing()
         const auto a = render (false, true), b = render (true, true), c = render (false, false), d = render (true, false);
         CHECK (a != b && c == d);
         std::printf ("through the player: an LFO on FILTER CUTOFF sounds different with SMOOTH FX MOVES %s; nothing moving, identical %s\n", a != b ? "yes" : "NO", c == d ? "yes" : "NO");
+    }
+}
+
+// ---- (Test Build 6, WP9) the factory TABLE library: 512 tables, every row checked against the command registry, the metadata,
+// no duplicates or all-but-duplicates, Test Build 4's 14 kept exactly, and every table played through the engine
+static void testTableFactoryLibrary()
+{
+    std::printf ("\n-- WP9: the factory TABLE library --\n");
+    const auto& lib = tableFactoryPresets();
+    const auto& cats = tableFactoryCategories();
+    CHECK (lib.size() == 512);
+    std::map<std::string, int> perCat;
+    std::set<std::string> names;
+    bool meta = true, rowsOk = true, hopsOk = true, catsOk = true, lanesOk = true;
+    std::string laneBad;
+    int newCmds = 0;
+    std::string firstBad;
+    for (const auto& p : lib)
+    {
+        const bool tb4 = p.name == "OCTAVE BOUNCE (A LINE A ROW)";   // (Test Build 4's name, kept: a bank copy cuts it to 24, as before)
+        const bool m = ! p.name.empty() && ((int) p.name.size() <= kBankNameMax || tb4) && ! p.description.empty() && ! p.suits.empty()
+                       && (int) p.category.size() <= kBankCategoryMax && names.insert (p.name).second && p.table.on && p.table.used()
+                       && p.table.speed >= 0 && p.table.speed <= 15;
+        if (! m && firstBad.empty()) firstBad = "metadata: " + p.name;
+        meta &= m;
+        catsOk &= std::find (cats.begin(), cats.end(), p.category) != cats.end();
+        perCat[p.category]++;
+        int last = -1;
+        for (int i = 0; i < kTableRows; ++i) if (! p.table.rows[i].isEmpty()) last = i;
+        for (int i = 0; i < kTableRows; ++i)
+        {
+            const auto& r = p.table.rows[i];
+            bool ok = (r.note == kTableNoNote || (r.note >= -48 && r.note <= 48)) && (r.vol == kTableNoVol || (r.vol >= 0 && r.vol <= 0x40));
+            ok &= r.fx1Empty() || tableSupports (r.cmd, r.param, true);
+            ok &= r.fx2Empty() || tableSupports (r.cmd2, r.param2, true);
+            if (! ok && firstBad.empty()) firstBad = "row " + std::to_string (i) + ": " + p.name;
+            rowsOk &= ok;
+            for (auto [c, q] : { std::pair<int, int> { r.cmd, r.param }, { r.cmd2, r.param2 } })
+                if (c == kCmdHop)
+                {
+                    const bool h = (q & 15) <= last && (q & 15) <= i && i == last;   // (a HOP is the table's last row and goes back)
+                    if (! h && firstBad.empty()) firstBad = "hop: " + p.name;
+                    hopsOk &= h;
+                }
+        }
+        newCmds += p.usesNewCommands();
+        // lanes keep running: the 0 / 3 / 4 / 5 / 6 / 7 / A / G commands run only while their row lasts, so (beside Test Build
+        // 4's own tables) no HOP-only row in a table that uses one, and every glide either lasts its ticks in its row or is
+        // carried on by the next row (aiming at the same note)
+        const bool tb4Kept = p.name == "MINOR ARP" || p.name == "MAJOR ARP" || p.name == "OCTAVE TRILL" || p.name == "POWER CHORD ARP" || p.name == "BUZZ ROLL"
+                             || p.name == "STUTTER x3, THEN ON" || p.name == "PAN SWEEP" || p.name == "GATE (ON, OFF)" || p.name == "OCTAVE BOUNCE (A LINE A ROW)";
+        auto isLane = [] (int c, int q) { return (c == 0x0 && q != 0) || c == 0x3 || c == 0x4 || c == 0x5 || c == 0x6 || c == 0x7 || c == 0xA || c == cmdLetter ('G'); };
+        bool usesLane = false;
+        for (const auto& r : p.table.rows) usesLane |= isLane (r.cmd, r.param) || isLane (r.cmd2, r.param2);
+        const int rowTicks = p.table.speed > 0 ? p.table.speed : 6;
+        int prevNote = 0;
+        for (int i = 0; i < kTableRows; ++i)
+        {
+            const auto& r = p.table.rows[i];
+            const bool hopOnly = r.cmd == kCmdHop && r.fx2Empty() && r.note == kTableNoNote && r.vol == kTableNoVol;
+            if (usesLane && hopOnly && ! tb4Kept) { lanesOk = false; if (laneBad.empty()) laneBad = "HOP-only row: " + p.name; }
+            for (auto [c, q] : { std::pair<int, int> { r.cmd, r.param }, { r.cmd2, r.param2 } })
+            {
+                const bool g = c == cmdLetter ('G'), three = c == 0x3;
+                if ((! g && ! three) || r.note == kTableNoNote) continue;
+                const auto& nx = p.table.rows[std::min (i + 1, kTableRows - 1)];
+                const bool carried = i + 1 < kTableRows && nx.note == r.note && (nx.cmd == c || nx.cmd2 == c);
+                const int need = g ? q : (int) std::ceil (std::abs (r.note - prevNote) * 16.0 / std::max (1, q));
+                if (! carried && need > rowTicks) { lanesOk = false; if (laneBad.empty()) laneBad = "glide cut short: " + p.name; }
+            }
+            if (r.note != kTableNoNote) prevNote = r.note;
+        }
+    }
+    // no two the same; none all but the same (every row equal but one value one step apart, at the same SPEED); none the same rows
+    // at another tick SPEED (a SPEED the user sets is not a new table)
+    int dup = 0, near = 0, speedOnly = 0;
+    std::string dupNames;
+    for (size_t a = 0; a < lib.size(); ++a)
+        for (size_t b = a + 1; b < lib.size(); ++b)
+        {
+            const auto& ta = lib[a].table; const auto& tb = lib[b].table;
+            int diffs = 0, big = 0;
+            for (int i = 0; i < kTableRows; ++i)
+            {
+                const auto& x = ta.rows[i]; const auto& y = tb.rows[i];
+                const int f[6][2] = { { x.note, y.note }, { x.vol, y.vol }, { x.cmd, y.cmd }, { x.param, y.param }, { x.cmd2, y.cmd2 }, { x.param2, y.param2 } };
+                // (a different NOTE or command is never trivial, nor a value that picks something - a slice, an arpeggio's
+                // intervals, a HOP's row; a VOL or an amount one step apart is)
+                auto amount = [] (int c) { for (char ch : { 'L', 'H', 'W', 'Q', 'T', 'O', 'V', 'J', 'P', 'K', 'G', 'Y', 'N', 'Z' }) if (c == cmdLetter (ch)) return true;
+                                           return c == 0x8 || c == 0xC || c == 0x9 || c == 0x1 || c == 0x2; };
+                for (int k = 0; k < 6; ++k)
+                    if (f[k][0] != f[k][1])
+                    {
+                        ++diffs;
+                        const bool trivialField = (k == 1) || (k == 3 && amount (x.cmd) && x.cmd == y.cmd) || (k == 5 && amount (x.cmd2) && x.cmd2 == y.cmd2);
+                        big |= std::abs (f[k][0] - f[k][1]) > 1 || ! trivialField;
+                    }
+            }
+            if (diffs == 0 && ta.speed == tb.speed) { ++dup; dupNames += " [" + lib[a].name + " = " + lib[b].name + "]"; }
+            else if (diffs == 0 && ta.speed > 0 && tb.speed > 0) { ++speedOnly; dupNames += " [" + lib[a].name + " ~speed " + lib[b].name + "]"; }
+            else if (diffs == 1 && ! big && ta.speed == tb.speed) { ++near; dupNames += " [" + lib[a].name + " ~ " + lib[b].name + "]"; }
+        }
+    // Test Build 4's 14 factory tables, as they were
+    struct Old { const char* name; int speed; std::vector<std::array<int, 4>> rows; };
+    const int N = kTableNoNote, V = kTableNoVol;
+    const Old old[] = {
+        { "MINOR ARP", 2, { { 0, V, 0, 0 }, { 3, V, 0, 0 }, { 7, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
+        { "MAJOR ARP", 2, { { 0, V, 0, 0 }, { 4, V, 0, 0 }, { 7, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
+        { "OCTAVE TRILL", 3, { { 0, V, 0, 0 }, { 12, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
+        { "POWER CHORD ARP", 1, { { 0, V, 0, 0 }, { 7, V, 0, 0 }, { 12, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
+        { "FLAM", 1, { { N, 0x18, 0, 0 }, { N, 0x40, 0xE, 0x90 } } },
+        { "RATCHET x4", 2, { { N, 0x40, 0, 0 }, { N, 0x30, 0xE, 0x90 }, { N, 0x20, 0xE, 0x90 }, { N, 0x10, 0xE, 0x90 } } },
+        { "BUZZ ROLL", 1, { { N, V, 0xE, 0x90 }, { N, V, kCmdHop, 0x00 } } },
+        { "STUTTER x3, THEN ON", 2, { { N, V, 0xE, 0x90 }, { N, V, kCmdHop, 0x20 } } },
+        { "808 ZAP (PITCH DROP)", 1, { { 12, V, 0, 0 }, { 7, V, 0, 0 }, { 4, V, 0, 0 }, { 2, V, 0, 0 }, { 1, V, 0, 0 }, { 0, V, 0, 0 } } },
+        { "FILTER PLUCK", 1, { { N, V, cmdLetter ('L'), 0xF0 }, { N, V, cmdLetter ('L'), 0xC0 }, { N, V, cmdLetter ('L'), 0x98 }, { N, V, cmdLetter ('L'), 0x78 }, { N, V, cmdLetter ('L'), 0x60 }, { N, V, cmdLetter ('L'), 0x50 } } },
+        { "PAN SWEEP", 3, { { N, V, 0x8, 0x00 }, { N, V, 0x8, 0x40 }, { N, V, 0x8, 0x80 }, { N, V, 0x8, 0xC0 }, { N, V, 0x8, 0xFF }, { N, V, 0x8, 0xC0 }, { N, V, 0x8, 0x80 }, { N, V, 0x8, 0x40 }, { N, V, kCmdHop, 0x00 } } },
+        { "GATE (ON, OFF)", 3, { { N, 0x40, 0, 0 }, { N, 0x00, 0, 0 }, { N, V, kCmdHop, 0x00 } } },
+        { "FADE OUT (A LINE A ROW)", 0, { { N, 0x40, 0, 0 }, { N, 0x30, 0, 0 }, { N, 0x20, 0, 0 }, { N, 0x14, 0, 0 }, { N, 0x0C, 0, 0 }, { N, 0x06, 0, 0 }, { N, 0x00, 0, 0 } } },
+        { "OCTAVE BOUNCE (A LINE A ROW)", 0, { { 0, V, 0, 0 }, { 12, V, 0, 0 }, { N, V, kCmdHop, 0x00 } } } };
+    int kept = 0;
+    for (const auto& o : old)
+        for (const auto& p : lib)
+            if (p.name == o.name)
+            {
+                InstrumentTable t; t.on = true; t.speed = o.speed;
+                for (size_t i = 0; i < o.rows.size(); ++i) { auto& r = t.rows[i]; r.note = o.rows[i][0]; r.vol = o.rows[i][1]; r.cmd = (uint8_t) o.rows[i][2]; r.param = (uint8_t) o.rows[i][3]; }
+                kept += p.table == t;
+            }
+    // every table played: a held square note and a 16-slice "break" through each, NEW TABLE COMMANDS on
+    bool finite = true; float peak = 0; int played = 0;
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        s->tableCommands2 = true;
+        auto& br = s->instruments[2];
+        br.name = "BREAK"; br.data.resize (32000);
+        for (int i = 0; i < 32000; ++i) br.data[(size_t) i] = (int16_t) (((i * 7919) % 20000 - 10000) * (2000 - i % 2000) / 2000);
+        for (int k = 0; k < 16; ++k) br.slices.push_back (k * 2000);
+        for (auto& b : s->blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < s->numTracks; ++t) b.at (l, t) = Cell {};
+        s->blocks[0].at (0, 0) = Cell { 25, 1, 0, 0 };
+        s->blocks[0].at (0, 1) = Cell { 25, 3, 0, 0 };
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+        std::vector<float> L (480), R (480);
+        for (const auto& pr : lib)
+        {
+            applyTableFactoryPreset (s->instruments[0].table, pr);
+            applyTableFactoryPreset (s->instruments[2].table, pr);
+            p->setSong (s.get());
+            p->playSong();
+            for (int i = 0; i < 40; ++i)
+            {
+                p->render (L.data(), R.data(), 480);
+                for (int k = 0; k < 480; ++k) { finite &= std::isfinite (L[(size_t) k]) && std::isfinite (R[(size_t) k]); peak = std::max (peak, std::max (std::abs (L[(size_t) k]), std::abs (R[(size_t) k]))); }
+            }
+            p->stop();
+            ++played;
+        }
+    }
+    CHECK (meta && rowsOk && hopsOk && catsOk && lanesOk && dup == 0 && near == 0 && speedOnly == 0 && kept == 14 && finite && played == 512 && peak < 4.0f);
+    std::printf ("  lanes keep running (no HOP-only row where a lane runs; glides last their ticks or are carried on): %s%s\n", lanesOk ? "yes" : "NO - ", laneBad.c_str());
+    std::printf ("factory TABLE library: %zu tables in %zu categories; names, categories, descriptions and what they suit %s; every row a command the TABLE runs"
+                 " (NEW TABLE COMMANDS on) and in range %s; HOPs %s; %d use NEW TABLE COMMANDS\n", lib.size(), perCat.size(), meta && catsOk ? "yes" : "NO",
+                 rowsOk ? "yes" : "NO", hopsOk ? "yes" : "NO", newCmds);
+    std::printf ("  duplicates %d, all-but-duplicates %d, the same rows at another SPEED %d%s\n", dup, near, speedOnly, dupNames.empty() ? "" : dupNames.c_str());
+    std::printf ("  Test Build 4's 14 kept exactly: %d / 14; all 512 played on a held note and a sliced break: finite %s, peak %.2f%s%s\n", kept, finite ? "yes" : "NO", (double) peak,
+                 firstBad.empty() ? "" : "; first problem: ", firstBad.c_str());
+    for (const auto& c : cats) std::printf ("    %-16s %d\n", c.c_str(), perCat[c]);
+}
+
+// ---- (Test Build 6, CP6 / CP7 review: DSP-Lab's headroom assessment) the delays at their extremes: FEEDBACK at full, MIX at full,
+// DRIVE / SATURATE / RESO at full, short and long times, at four sample rates - a loud 0.5 s noise burst, then 10 s of silence: the
+// peak, and the level of the last second (what self-oscillation settles at). Measured and reported, nothing changed
+static void testDelayHeadroom()
+{
+    std::printf ("\n-- delays at their extremes (for DSP-Lab's headroom assessment) --\n");
+    struct C { const char* name; FxType t; std::vector<std::pair<int, float>> set; };
+    const C cases[] = {
+        { "DELAY fb max, mix max, 1/16", FxType::Delay, { { 0, 1.0f / 8 }, { 1, 1 }, { 2, 1.0f }, { 3, 1.0f }, { 5, 1.0f } } },
+        { "DELAY fb max, mix max, ping, 1/2", FxType::Delay, { { 0, 1.0f }, { 1, 1 }, { 2, 1.0f }, { 4, 1 }, { 5, 1.0f } } },
+        { "DUB DELAY fb 110%, drive, reso max, 1/16", FxType::DubDelay, { { 0, 1.0f / 8 }, { 1, 1 }, { 2, 1.0f }, { 4, 1.0f }, { 5, 1.0f }, { 9, 1.0f } } },
+        { "DUB DELAY fb 110%, HOLD, 1/4", FxType::DubDelay, { { 0, 6.0f / 8 }, { 1, 1 }, { 2, 1.0f }, { 5, 1.0f }, { 6, 1 }, { 9, 1.0f } } },
+        { "BBD fb 105%, drive max, short", FxType::BbdDelay, { { 0, 0.3f }, { 1, 0 }, { 2, 1.0f }, { 6, 1.0f }, { 8, 1.0f } } },
+        { "TAPE ECHO fb 115%, saturate max", FxType::TapeEcho, { { 0, 2.0f / 8 }, { 1, 1 }, { 2, 1.0f }, { 6, 1.0f }, { 10, 1.0f } } },
+        { "MULTI-TAP fb max, 8 taps, decay 0", FxType::MultiTap, { { 0, 1.0f / 8 }, { 1, 1 }, { 3, 1.0f }, { 4, 1.0f }, { 5, 1.0f }, { 8, 1.0f } } },
+        { "VAST fb max, mix max", FxType::Vast, { { 0, 1.0f }, { 3, 1.0f }, { 4, 1.0f }, { 5, 1.0f } } },
+        { "GRAIN fb max, mix max", FxType::Grain, { { 3, 1.0f }, { 8, 1.0f } } } };
+    bool finite = true;
+    float worst = 0;
+    for (const auto& c : cases)
+    {
+        std::printf ("  %-42s", c.name);
+        for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            auto fx = makeEffect (c.t); fx->prepare (sr); fx->setEnhanced (true);
+            FxSlot sl; initFxSlot (sl, c.t);
+            for (const auto& [i, v] : c.set) sl.p[i] = v;
+            std::vector<float> L (512), R (512);
+            uint32_t rng = 9u;
+            float peak = 0, last = 0;
+            const int total = (int) (sr * 10.5), burst = (int) (sr * 0.5);
+            for (int d = 0; d < total; d += 512)
+            {
+                for (int i = 0; i < 512; ++i) { rng = rng * 1664525u + 1013904223u; L[(size_t) i] = R[(size_t) i] = d + i < burst ? ((float) (rng >> 8) / 16777216.0f - 0.5f) : 0.0f; }
+                fx->process (L.data(), R.data(), 512, sl.p, 140.0);
+                for (int i = 0; i < 512; ++i)
+                {
+                    const float a = std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i]));
+                    finite &= std::isfinite (a);
+                    peak = std::max (peak, a);
+                    if (d + i >= total - (int) sr) last = std::max (last, a);
+                }
+            }
+            worst = std::max (worst, peak);
+            std::printf (" | %.0fk %+.1f dB, last s %+.1f dB", sr / 1000.0, 20.0 * std::log10 (std::max (1e-9f, peak) / 0.5f), 20.0 * std::log10 (std::max (1e-9f, last) / 0.5f));
+        }
+        std::printf ("\n");
+    }
+    CHECK (finite && worst < 64.0f);
+    std::printf ("  (input peak 0.5 = 0 dB; finite %s; the loudest peak %.2f)\n", finite ? "yes" : "NO", (double) worst);
+}
+
+// ---- (Test Build 6, WP12 and the CP2 review s1) TABLE, pattern commands, the TABLE BANK, $ / &, modulation and the built-in
+// effects together: who wins, deterministically; tables on overlapping voices, retriggered, ended by a note OFF, ended and looped;
+// every new TABLE command's effect measured (not only "it does something"); and the same song saved, read and played again
+static void testTableIntegration()
+{
+    std::printf ("\n-- WP12: TABLE, pattern, bank, $ / &, modulation and effects together --\n");
+    const int line = (int) (48000 * 2.5 / 125 * 6), tick = line / 6;
+    auto base = [] () {
+        auto s = std::make_unique<Song> (makeSong());
+        s->tableCommands2 = true;
+        for (auto& b : s->blocks) { b.clear(); b.lines = 16; }
+        s->sequence = { 0 };
+        return s;
+    };
+    // play a song n lines; read the table's semitones on track `tr` after each line (Player::tableSemis), keep the audio. (After a
+    // render the player has already worked out the next line's first tick - its audio comes with the next render - so the
+    // value read after line i is the row starting line i + 1)
+    auto play = [&] (Song& s, int lines, int tr, std::vector<int>* semis, std::vector<float>* audio)
+    {
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&s); p->options.model = PaulaOptions::Model::Clean;
+        p->playBlock (0);
+        std::vector<float> L ((size_t) line), R ((size_t) line);
+        for (int i = 0; i < lines; ++i)
+        {
+            p->render (L.data(), R.data(), line);
+            if (semis) semis->push_back (p->tableSemis (tr));
+            if (audio) audio->insert (audio->end(), L.begin(), L.end());
+        }
+    };
+    auto rms = [] (const std::vector<float>& a, size_t from, size_t n) { double e = 0; for (size_t i = from; i < from + n && i < a.size(); ++i) e += a[i] * a[i]; return std::sqrt (e / (double) std::max<size_t> (1, n)); };
+    // (zero crossings with a little hysteresis: the edges of the square, not ripple round zero)
+    auto crossings = [] (const std::vector<float>& a, size_t from, size_t n)
+    {
+        int c = 0, side = 0;
+        for (size_t i = from; i < from + n && i < a.size(); ++i)
+        {
+            const int s = a[i] > 0.05f ? 1 : a[i] < -0.05f ? -1 : 0;
+            if (s != 0 && side != 0 && s != side) ++c;
+            if (s != 0) side = s;
+        }
+        return c;
+    };
+    auto tableAt = [] (InstrumentTable& t, std::initializer_list<int> notes, int speed = 0) { t = InstrumentTable {}; t.on = true; t.speed = speed; int i = 0; for (int n : notes) t.rows[i++].note = n; };
+    int fails = 0;
+    auto ok = [&] (bool c, const char* what) { CHECK (c); fails += ! c; std::printf ("  %s %s\n", c ? "yes" : "NO ", what); };
+
+    // ---- precedence: & over $ over the instrument's own; &00 / an empty slot and $00
+    {
+        auto s = base();
+        tableAt (s->instruments[0].table, { 5 });                    // instrument 1's own: +5
+        tableAt (s->instruments[1].table, { 7 });                    // $02: +7
+        s->instruments[1].table.on = false;                          // ($ plays a table whether its ON is set or not)
+        auto& bk = s->tableBank[0]; bk.name = "UP 12"; tableAt (bk.table, { 12 }); bk.table.on = false;
+        s->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };                                          // own table
+        s->blocks[0].at (2, 0) = Cell { 37, 1, kCmdTable, 0x02 };                               // $02
+        s->blocks[0].at (4, 0) = Cell { 37, 1, kCmdTable, 0x02, kCmdBank, 0x01 };               // $02 and &01: & wins
+        s->blocks[0].at (6, 0) = Cell { 37, 1, kCmdBank, 0x00 };                                // &00: as without
+        s->blocks[0].at (8, 0) = Cell { 37, 1, kCmdBank, 0x09 };                                // &09 empty: as without
+        s->blocks[0].at (10, 0) = Cell { 37, 1, kCmdTable, 0x00 };                              // $00: no table
+        std::vector<int> sm; play (*s, 12, 0, &sm, nullptr);
+        ok (sm[0] == 5 && sm[2] == 7 && sm[4] == 12 && sm[6] == 5 && sm[8] == 5 && sm[10] == 0,
+            "precedence: & (bank) over $ over the instrument's own; &00 and an empty slot leave it as without; $00 plays none");
+        std::vector<int> again; play (*s, 12, 0, &again, nullptr);
+        ok (sm == again, "the same song plays the same tables every time (deterministic)");
+    }
+    // ---- voices: two tracks on the same instrument step their own tables; a new note starts the table again; a note OFF ends it
+    {
+        auto s = base();
+        tableAt (s->instruments[0].table, { 0, 3, 7, 12 }, 0);   // a row a line, no HOP: holds +12 at the end
+        s->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        s->blocks[0].at (2, 1) = Cell { 37, 1, 0, 0 };           // track 2, two lines later
+        s->blocks[0].at (6, 0) = Cell { 37, 1, 0, 0 };           // track 1 again: from row 0
+        std::vector<int> a, b; play (*s, 9, 0, &a, nullptr); play (*s, 9, 1, &b, nullptr);
+        if (std::getenv ("PRV_WP12_DIAG")) { std::printf ("    a:"); for (int v : a) std::printf (" %d", v); std::printf ("  b:"); for (int v : b) std::printf (" %d", v); std::printf ("\n"); }
+        ok (a[0] == 3 && a[1] == 7 && a[2] == 12 && a[4] == 12 && b[0] == 0 && b[1] == 0 && b[2] == 3 && b[3] == 7 && b[4] == 12,
+            "two tracks on one instrument each step their own table; a table without a HOP holds its last row");
+        ok (a[5] == 0 && a[6] == 3, "a new note starts its table again from row 1");
+        auto off = base();
+        tableAt (off->instruments[0].table, { 0, 3, 7, 12 }, 0);
+        off->instruments[0].table.rows[4].cmd = kCmdHop; off->instruments[0].table.rows[4].param = 0x00;   // (loops for ever)
+        off->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        off->blocks[0].at (3, 0) = Cell { kNoteOff, 0, 0, 0 };
+        std::vector<int> c; std::vector<float> au; play (*off, 8, 0, &c, &au);
+        if (std::getenv ("PRV_WP12_DIAG")) { std::printf ("    off:"); for (int v : c) std::printf (" %d", v); std::printf ("  rms0 %.4f rms5 %.4f\n", rms (au, 0, (size_t) line), rms (au, (size_t) line * 5, (size_t) line)); }
+        ok (c[0] == 3 && c[1] == 7 && rms (au, (size_t) line * 5, (size_t) line) < 0.02 * rms (au, 0, (size_t) line), "a looping table ends with the note OFF");
+    }
+    // ---- the new TABLE commands, measured
+    {
+        // 0xy: the lane plays note, +x, +y a tick each - three pitches inside one line
+        auto s = base();
+        tableAt (s->instruments[0].table, {}, 0);
+        s->instruments[0].table.rows[0].cmd = 0x0; s->instruments[0].table.rows[0].param = 0xC0;   // (note, +12, note)
+        s->instruments[0].table.rows[0].cmd2 = kCmdHop;   // (the HOP in the row's other column: a HOP row of its own would stop the lane for its time)
+        s->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> au; play (*s, 2, 0, nullptr, &au);
+        const int c0 = crossings (au, (size_t) line + 0, (size_t) tick), c1 = crossings (au, (size_t) line + tick, (size_t) tick), c2 = crossings (au, (size_t) line + 2 * tick, (size_t) tick);
+        ok (std::abs (c1 - 2 * c0) <= 3 && std::abs (c2 - c0) <= 2, "0xy (NEW TABLE COMMANDS): note, +12, note a tick each (the second tick's frequency twice the first's)");
+    }
+    {
+        // G: glides to the row's note over xx ticks - the semitones climb, not jump. A row's glide runs while that row lasts, so
+        // a 12-tick glide at a row a line is two G rows aiming at the same note (12 ticks to go, then 6)
+        auto s = base();
+        tableAt (s->instruments[0].table, { -12 }, 0);
+        s->instruments[0].table.rows[1].note = 0; s->instruments[0].table.rows[1].cmd = cmdLetter ('G'); s->instruments[0].table.rows[1].param = 0x0C;
+        s->instruments[0].table.rows[2].note = 0; s->instruments[0].table.rows[2].cmd = cmdLetter ('G'); s->instruments[0].table.rows[2].param = 0x06;
+        s->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> au; play (*s, 4, 0, nullptr, &au);
+        // (each line's second half, past the note's start: its frequency, in crossings)
+        const auto half = [&] (int l) { return crossings (au, (size_t) line * (size_t) l + (size_t) line / 2, (size_t) line / 2); };
+        const int a = half (0), b = half (1), c = half (2), d = half (3);
+        if (std::getenv ("PRV_WP12_DIAG"))
+        {
+            std::printf ("    G crossings %d %d %d %d; per tick:", a, b, c, d); for (int k = 0; k < 24; ++k) std::printf (" %d", crossings (au, (size_t) k * tick, (size_t) tick)); std::printf ("\n");
+            auto t2 = base();
+            tableAt (t2->instruments[0].table, { 0, 12 }, 0);
+            t2->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+            std::vector<float> a2; play (*t2, 2, 0, nullptr, &a2);
+            std::printf ("    {0, 12} per tick:"); for (int k = 0; k < 12; ++k) std::printf (" %d", crossings (a2, (size_t) k * tick, (size_t) tick)); std::printf ("\n");
+            auto t3 = base();
+            tableAt (t3->instruments[0].table, { -12, 0 }, 0);
+            t3->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+            std::vector<float> a3; play (*t3, 6, 0, nullptr, &a3);
+            std::printf ("    {-12, 0} per tick:"); for (int k = 0; k < 36; ++k) std::printf (" %d", crossings (a3, (size_t) k * tick, (size_t) tick)); std::printf ("\n");
+            std::vector<float> a4; play (*s, 6, 0, nullptr, &a4);
+            std::printf ("    chain lines 0-5 per tick:"); for (int k = 0; k < 36; ++k) std::printf (" %d", crossings (a4, (size_t) k * tick, (size_t) tick)); std::printf ("\n");
+        }
+        ok (a < b && b < c && c <= d + 1 && std::abs (d - 2 * a) <= 2 + d / 30, "G: from an octave down up to the note over 12 ticks (higher line by line, the end an octave above the start)");
+        // one G row shorter than its ticks: the glide stops where it got when its row ends (the TABLE's rule: a row's lane runs while it lasts)
+        auto cut = base();
+        tableAt (cut->instruments[0].table, { -12 }, 0);
+        cut->instruments[0].table.rows[1].note = 0; cut->instruments[0].table.rows[1].cmd = cmdLetter ('G'); cut->instruments[0].table.rows[1].param = 0x0C;
+        cut->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> ac; play (*cut, 4, 0, nullptr, &ac);
+        const int dc = crossings (ac, (size_t) line * 3 + (size_t) line / 2, (size_t) line / 2);
+        ok (dc < d - 1, "a single G row a line long with 12 ticks to go stops short of the note (the next row ends its lane)");
+        // NEW-048: after the glide, the rows without a lane leave the pitch alone (no tick jumping: the G's value left behind
+        // played as an arpeggio before)
+        int lo = 1 << 30, hi = 0;
+        for (int k = 18; k < 24; ++k) { const int c = crossings (au, (size_t) k * tick, (size_t) tick); lo = std::min (lo, c); hi = std::max (hi, c); }
+        ok (hi - lo <= 1, "NEW-048: after a G (or 4 / 7 ...) row, the next rows leave the pitch steady (no arpeggio from a value left behind)");
+    }
+    {
+        // A: the table's level slides down every tick; 7xy: the level wobbles inside a line; 4xy: the pitch wobbles inside a line
+        auto slide = base();
+        tableAt (slide->instruments[0].table, {}, 0);
+        slide->instruments[0].table.rows[0].cmd = 0xA; slide->instruments[0].table.rows[0].param = 0x04;
+        slide->instruments[0].table.rows[0].cmd2 = kCmdHop;
+        slide->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> au; play (*slide, 4, 0, nullptr, &au);
+        ok (rms (au, 0, (size_t) line) > rms (au, (size_t) line, (size_t) line) && rms (au, (size_t) line, (size_t) line) > rms (au, (size_t) line * 2, (size_t) line) * 1.05,
+            "A0y: the table's level falls line by line");
+        auto trem = base();
+        tableAt (trem->instruments[0].table, {}, 0);
+        trem->instruments[0].table.rows[0].cmd = 0x7; trem->instruments[0].table.rows[0].param = 0x8F;
+        trem->instruments[0].table.rows[0].cmd2 = kCmdHop;
+        trem->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> at; play (*trem, 3, 0, nullptr, &at);
+        double lo = 1e9, hi = 0; for (int k = 0; k < 18; ++k) { const double r = rms (at, (size_t) k * tick, (size_t) tick); lo = std::min (lo, r); hi = std::max (hi, r); }
+        if (std::getenv ("PRV_WP12_DIAG")) { std::printf ("    7xy lo %.4f hi %.4f; per tick:", lo, hi); for (int k = 0; k < 18; ++k) std::printf (" %.3f", rms (at, (size_t) k * tick, (size_t) tick)); std::printf (" speed %d\n", trem->speed); }
+        ok (hi > 2.0 * lo, "7xy: the level wobbles from tick to tick (over three lines: full at the top, dips where the wave goes under)");
+        auto vib = base();
+        tableAt (vib->instruments[0].table, {}, 0);
+        vib->instruments[0].table.rows[0].cmd = 0x4; vib->instruments[0].table.rows[0].param = 0x8F;
+        vib->instruments[0].table.rows[0].cmd2 = kCmdHop;
+        vib->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> av; play (*vib, 3, 0, nullptr, &av);
+        int cmin = 1 << 30, cmax = 0; for (int k = 0; k < 6; ++k) { const int c = crossings (av, (size_t) line + (size_t) k * tick, (size_t) tick); cmin = std::min (cmin, c); cmax = std::max (cmax, c); }
+        ok (cmax > cmin + 1, "4xy: the pitch wobbles inside a line");
+        auto vib2 = base();
+        tableAt (vib2->instruments[0].table, {}, 0);
+        vib2->instruments[0].table.rows[0].cmd = 0x4; vib2->instruments[0].table.rows[0].param = 0x8F;
+        vib2->instruments[0].table.rows[1].cmd = kCmdHop;   // (a HOP row of its own)
+        vib2->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> av2; play (*vib2, 3, 0, nullptr, &av2);
+        int c2min = 1 << 30, c2max = 0; for (int k = 0; k < 6; ++k) { const int c = crossings (av2, (size_t) line + (size_t) k * tick, (size_t) tick); c2min = std::min (c2min, c); c2max = std::max (c2max, c); }
+        ok (c2max <= c2min + 1, "a HOP row of its own is a row: the lane rests for its time (the factory tables put the HOP beside the lane command)");
+    }
+    {
+        // ED: the row's NOTE comes y ticks into the row; K: K00 never, KFF always
+        auto s = base();
+        tableAt (s->instruments[0].table, { 0 }, 0);
+        s->instruments[0].table.rows[1].note = 12; s->instruments[0].table.rows[1].cmd = 0xE; s->instruments[0].table.rows[1].param = 0xD3;
+        s->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<float> au; play (*s, 3, 0, nullptr, &au);
+        const int early = crossings (au, (size_t) line, (size_t) tick * 2), late = crossings (au, (size_t) line + 4 * tick, (size_t) tick * 2);
+        ok (std::abs (late - 2 * early) <= 4, "ED3: the row's octave comes three ticks into the line (the first ticks still at the note)");
+        auto k0 = base(), kf = base();
+        for (auto* sp : { k0.get(), kf.get() })
+        {
+            tableAt (sp->instruments[0].table, { 0 }, 0);
+            sp->instruments[0].table.rows[1].note = 12; sp->instruments[0].table.rows[1].cmd = cmdLetter ('K'); sp->instruments[0].table.rows[1].param = sp == k0.get() ? 0x00 : 0xFF;
+            for (int l = 0; l < 16; l += 2) sp->blocks[0].at (l, 0) = Cell { 37, 1, 0, 0 };
+        }
+        std::vector<int> a, b; play (*k0, 16, 0, &a, nullptr); play (*kf, 16, 0, &b, nullptr);
+        if (std::getenv ("PRV_WP12_DIAG")) { std::printf ("    k0:"); for (int v : a) std::printf (" %d", v); std::printf ("  kf:"); for (int v : b) std::printf (" %d", v); std::printf ("\n"); }
+        bool never = true, always = true; for (int l = 0; l < 16; l += 2) { never &= a[(size_t) l] == 0; always &= b[(size_t) l] == 12; }
+        ok (never && always, "K: K00 never plays its row, KFF always does");
+    }
+    {
+        // X0y: random NOTE within +-y, the same each time the song plays; X3y: from a random place, the same each time
+        auto s = base();
+        tableAt (s->instruments[0].table, {}, 0);
+        s->instruments[0].table.rows[0].cmd = cmdLetter ('X'); s->instruments[0].table.rows[0].param = 0x05;
+        for (int l = 0; l < 16; ++l) s->blocks[0].at (l, 0) = Cell { 37, 1, 0, 0 };
+        std::vector<int> a, b; play (*s, 16, 0, &a, nullptr); play (*s, 16, 0, &b, nullptr);
+        bool inRange = true, moved = false; for (int v : a) { inRange &= v >= -5 && v <= 5; moved |= v != 0; }
+        ok (a == b && inRange && moved, "X0y: each note within +-5 semitones, and the same notes every time the song plays");
+    }
+    // ---- a TABLE note and the built-in effects' modulation and automation: deterministic, and saved / read / played the same
+    {
+        auto s = base();
+        tableAt (s->instruments[0].table, { 0, 7, 12 }, 1);
+        s->instruments[0].table.rows[3].cmd = kCmdHop;
+        auto& bk = s->tableBank[2]; bk.name = "SLICES"; tableAt (bk.table, { 0, -12 }, 2); bk.table.rows[2].cmd = kCmdHop;
+        initFxSlot (s->mixer.ch[0].inserts[0], FxType::Filter);
+        auto& l = s->mixer.mods.mod[0]; initModulator (l, ModSource::Lfo); l.route[0] = { trackSlot (0, 0), 1, 0.4f, 0.5f, "TRACK 1 FILTER: CUTOFF" };
+        auto& f = s->mixer.mods.mod[1]; initModulator (f, ModSource::Follower); f.route[0] = { trackSlot (0, 0), 3, -0.3f, 0.5f, "TRACK 1 FILTER: MIX" };
+        auto& st = s->mixer.mods.mod[2]; initModulator (st, ModSource::Stepper); for (int i = 0; i < kModSteps; ++i) st.steps[i] = (float) (i % 4) / 3.0f;
+        st.route[0] = { trackSlot (0, 0), 2, 0.3f, 0.5f, "TRACK 1 FILTER: RESO" };
+        AutoLane lane; lane.target = trackSlot (0, 0); lane.param = 1; lane.name = "TRACK 1 FILTER: CUTOFF"; lane.points = { AutoPoint { 0.0f, 0.2f, 0.0f }, AutoPoint { 15.0f, 0.9f, 0.0f } };
+        s->blocks[0].lanes.push_back (lane);
+        for (int ln = 0; ln < 16; ln += 4) s->blocks[0].at (ln, 0) = Cell { 37, 1, 0x0C, 0x30 };
+        s->blocks[0].at (8, 0) = Cell { 37, 1, kCmdBank, 0x03 };
+        auto render = [&] (Song& song) { std::vector<float> au; auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&song); p->mixer().syncEffectsNow (song.mixer); p->playBlock (0);
+                                         std::vector<float> L (480), R (480); for (int i = 0; i < 200; ++i) { p->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); } return au; };
+        const auto a = render (*s), b = render (*s);
+        ok (a == b, "a TABLE, a bank table, pattern volume, an LFO, a FOLLOWER, a STEPPER and a lane on one FILTER: the same output every time"
+                    " (saved, read and played again: FileTest WP12-PERSIST)");
+    }
+    std::printf ("  WP12: %d of the checks above failed\n", fails);
+}
+
+// ---- (Test Build 6, WP10) the factory FX library: 512 presets with valid controls and modulation, the 116 from before kept,
+// no near-duplicates, safe loading (free modulators only, capacity full refused with the controls loaded), and every preset
+// played through the engine for finite output, its level and its tail
+static void testFxLibrary()
+{
+    std::printf ("\n-- WP10: the factory FX library --\n");
+    const auto& lib = fxLibrary();
+    const auto& cats = fxLibraryCategories();
+    CHECK (lib.size() == 512);
+    std::set<std::string> names;
+    std::map<std::string, int> perCat;
+    std::map<FxType, int> perType;
+    bool meta = true, values = true, mods = true;
+    int withMods = 0, legacyCount = 0, legacySame = 0, modCount = 0;
+    std::string firstBad;
+    for (const auto& pr : lib)
+    {
+        const auto& ps = fxParams (pr.type);
+        const bool m = isBuiltinFx (pr.type) && ! pr.name.empty() && pr.name.size() <= 24 && names.insert (pr.name + "|" + std::to_string ((int) pr.type)).second
+                       && ! pr.description.empty() && std::find (cats.begin(), cats.end(), pr.category) != cats.end();
+        if (! m) firstBad += " [metadata: " + pr.name + "]";
+        meta &= m;
+        bool v = pr.p.size() == ps.size();
+        for (size_t i = 0; i < pr.p.size() && v; ++i)
+        {
+            v &= pr.p[i] >= 0.0f && pr.p[i] <= 1.0f;
+            if (ps[i].toggle && ! pr.legacy) v &= pr.p[i] == 0.0f || pr.p[i] == 1.0f;
+        }
+        if (! v) firstBad += " [values: " + pr.name + "]";
+        values &= v;
+        bool mo = pr.mods.size() <= 2;
+        for (const auto& md : pr.mods)
+        {
+            mo &= md.source != ModSource::Off && ! md.routes.empty() && md.routes.size() <= (size_t) kModRoutes && md.steps.size() <= (size_t) kModSteps;
+            for (const auto& r : md.routes) mo &= r.param >= 0 && r.param < (int) ps.size() && ps[(size_t) r.param].target() && r.amount >= -1.0f && r.amount <= 1.0f && r.amount != 0.0f;
+            for (const auto& [i, x] : md.p) mo &= i >= 0 && i < kModParams && x >= 0.0f && x <= 1.0f;
+            for (float x : md.steps) mo &= x >= 0.0f && x <= 1.0f;
+            ++modCount;
+        }
+        if (! mo) firstBad += " [modulation: " + pr.name + "]";
+        mods &= mo;
+        withMods += ! pr.mods.empty();
+        perCat[pr.category]++; perType[pr.type]++;
+        if (pr.legacy)
+        {
+            ++legacyCount;
+            for (const auto& old : fxFactoryPresets (pr.type)) if (old.name == pr.name && old.p == pr.p) { ++legacySame; break; }
+        }
+    }
+    int legacyAll = 0; for (int t = 1; t < (int) FxType::Count; ++t) legacyAll += (int) fxFactoryPresets ((FxType) t).size();
+    // near-duplicates: the same effect, every control within 0.03 and the same modulators
+    int near = 0; std::string nearNames;
+    for (size_t a = 0; a < lib.size(); ++a)
+        for (size_t b = a + 1; b < lib.size(); ++b)
+        {
+            const auto& x = lib[a]; const auto& y = lib[b];
+            if (x.type != y.type || x.mods.size() != y.mods.size() || x.p.size() != y.p.size()) continue;
+            // (an editor's own data - the GATE's steps - counts only when exactly the same; a modulator only with the same
+            // settings and routes, near enough)
+            const auto& ps = fxParams (x.type);
+            bool same = true;
+            for (size_t i = 0; i < x.p.size() && same; ++i) same &= ps[i].hidden ? x.p[i] == y.p[i] : std::abs (x.p[i] - y.p[i]) <= 0.03f;
+            for (size_t k = 0; k < x.mods.size() && same; ++k)
+            {
+                const auto& ma = x.mods[k]; const auto& mb = y.mods[k];
+                same &= ma.source == mb.source && ma.routes.size() == mb.routes.size() && ma.p.size() == mb.p.size() && ma.steps == mb.steps;
+                for (size_t i = 0; i < ma.p.size() && same; ++i) same &= ma.p[i].first == mb.p[i].first && std::abs (ma.p[i].second - mb.p[i].second) <= 0.03f;
+                for (size_t i = 0; i < ma.routes.size() && same; ++i) same &= ma.routes[i].param == mb.routes[i].param && std::abs (ma.routes[i].amount - mb.routes[i].amount) <= 0.03f;
+            }
+            if (same) { ++near; nearNames += " [" + x.name + " ~ " + y.name + "]"; }
+        }
+    // safe loading: an empty song takes free modulators; a song with too few free gets the controls only and keeps its own
+    bool loadOk = true;
+    {
+        const FxLibraryPreset* two = nullptr;
+        for (const auto& pr : lib) if (pr.mods.size() == 1) { two = &pr; break; }
+        auto s = std::make_unique<Song> (makeSong());
+        const int slot = trackSlot (0, 0);
+        const auto r = loadFxLibraryPreset (*s, slot, *two, "TRACK 1", 0);
+        loadOk &= r.taken == 1 && ! r.modsSkipped && r.notice.empty() && s->mixer.slot (slot).type == two->type && s->mixer.mods.mod[(size_t) r.modulators[0]].source == two->mods[0].source
+                  && s->mixer.mods.mod[(size_t) r.modulators[0]].route[0].target == slot;
+        // all 32 in use: refused, the controls loaded, every modulator as it was
+        auto full = std::make_unique<Song> (makeSong());
+        for (int m = 0; m < kMods; ++m) { initModulator (full->mixer.mods.mod[(size_t) m], ModSource::Lfo); full->mixer.mods.mod[(size_t) m].route[0] = { trackSlot (1, 0), 0, 0.2f, 0.5f, "X" }; }
+        const auto before = full->mixer.mods;
+        const auto r2 = loadFxLibraryPreset (*full, slot, *two, "TRACK 1", 0);
+        loadOk &= r2.modsSkipped && r2.taken == 0 && ! r2.notice.empty() && full->mixer.mods == before && full->mixer.slot (slot).type == two->type
+                  && std::equal (two->p.begin(), two->p.end(), full->mixer.slot (slot).p);
+        // exactly one free: taken (the 32nd)
+        auto one = std::make_unique<Song> (makeSong());
+        for (int m = 0; m < kMods - 1; ++m) { initModulator (one->mixer.mods.mod[(size_t) m], ModSource::Lfo); one->mixer.mods.mod[(size_t) m].route[0] = { trackSlot (1, 0), 0, 0.2f, 0.5f, "X" }; }
+        const auto r3 = loadFxLibraryPreset (*one, slot, *two, "TRACK 1", 0);
+        loadOk &= r3.taken == 1 && r3.modulators[0] == kMods - 1;
+        std::printf ("loading: free modulators only %s; all 32 in use - the controls loaded, the movement refused, every modulator as it was: \"%s\"\n",
+                     loadOk ? "yes" : "NO", r2.notice.c_str());
+    }
+    // every preset played: the test song on track 1 with the preset on its insert, 2 s, then 2 s with the notes stopped
+    bool finite = true;
+    std::vector<std::pair<float, std::string>> loudest;
+    float worstTail = 0; std::string worstTailName;
+    int played = 0;
+    {
+        auto base = std::make_unique<Song> (makeSong());
+        for (const auto& pr : lib)
+        {
+            auto s = std::make_unique<Song> (*base);
+            loadFxLibraryPreset (*s, trackSlot (0, 0), pr, "TRACK 1", 0);
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+            p->mixer().syncEffectsNow (s->mixer);
+            p->playSong();
+            std::vector<float> L (480), R (480);
+            float peak = 0, inPlay = 0, tail = 0;
+            for (int i = 0; i < 400; ++i)
+            {
+                if (i == 200) p->stop();
+                p->render (L.data(), R.data(), 480);
+                for (int k = 0; k < 480; ++k)
+                {
+                    const float a = std::max (std::abs (L[(size_t) k]), std::abs (R[(size_t) k]));
+                    finite &= std::isfinite (L[(size_t) k]) && std::isfinite (R[(size_t) k]);
+                    peak = std::max (peak, a);
+                    if (i < 200) inPlay = std::max (inPlay, a); else if (i >= 350) tail = std::max (tail, a);
+                }
+            }
+            loudest.push_back ({ peak, pr.name + " (" + fxName (pr.type) + ")" });
+            const float tr = inPlay > 1e-6f ? tail / inPlay : 0.0f;
+            if (tr > worstTail) { worstTail = tr; worstTailName = pr.name; }
+            ++played;
+        }
+    }
+    std::sort (loudest.begin(), loudest.end(), [] (const auto& a, const auto& b) { return a.first > b.first; });
+    // the effect's own output (the master's safety limiter not in the way): 1 s of a loud tone and noise, then 3 s of silence,
+    // at 48 kHz - the levels and tails DSP-Lab's headroom assessment asks for (extreme delay settings included)
+    std::vector<std::pair<float, std::string>> raw;
+    bool rawFinite = true;
+    float rawTail = 0; std::string rawTailName;
+    for (const auto& pr : lib)
+    {
+        auto fx = makeEffect (pr.type); fx->prepare (48000); fx->setEnhanced (true);
+        std::vector<float> L (256), R (256);
+        uint32_t rng = 3u;
+        float peak = 0, tail = 0;
+        for (int d = 0; d < 48000 * 4; d += 256)
+        {
+            for (int i = 0; i < 256; ++i)
+            {
+                rng = rng * 1664525u + 1013904223u;
+                const bool on = d + i < 48000;
+                const float x = on ? 0.35f * (float) std::sin (2.0 * 3.141592653589793 * 110.0 * (d + i) / 48000.0) + 0.15f * ((float) (rng >> 8) / 16777216.0f - 0.5f) : 0.0f;
+                L[(size_t) i] = R[(size_t) i] = x;
+            }
+            fx->process (L.data(), R.data(), 256, pr.p.data(), 140.0);
+            for (int i = 0; i < 256; ++i)
+            {
+                const float a = std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i]));
+                rawFinite &= std::isfinite (a);
+                peak = std::max (peak, a);
+                if (d >= 48000 * 3) tail = std::max (tail, a);
+            }
+        }
+        raw.push_back ({ peak, pr.name + " (" + fxName (pr.type) + ")" });
+        if (tail > rawTail) { rawTail = tail; rawTailName = pr.name + " (" + fxName (pr.type) + ")"; }
+    }
+    std::sort (raw.begin(), raw.end(), [] (const auto& a, const auto& b) { return a.first > b.first; });
+    CHECK (rawFinite && raw[0].first < 32.0f);
+    std::printf ("  each effect's own output (input peak 0.43; no master limiter): finite %s; the loudest:", rawFinite ? "yes" : "NO");
+    for (int i = 0; i < 8; ++i) std::printf (" %s %.2f (%+.1f dB);", raw[(size_t) i].second.c_str(), (double) raw[(size_t) i].first, 20.0 * std::log10 (std::max (1e-9, (double) raw[(size_t) i].first / 0.43)));
+    std::printf ("\n  the loudest 2-3 s after the input stops: %s %.2f\n", rawTailName.c_str(), (double) rawTail);
+    CHECK (meta && values && mods && legacyCount == legacyAll && legacySame == legacyAll && near == 0 && loadOk && finite && played == 512 && loudest[0].first < 16.0f);
+    std::printf ("factory FX library: %zu presets for %zu effects in %zu categories; metadata %s, values %s, modulation %s; %d bring %d modulators;"
+                 " the %d from before kept exactly: %d%s\n", lib.size(), perType.size(), perCat.size(), meta ? "yes" : "NO", values ? "yes" : "NO", mods ? "yes" : "NO",
+                 withMods, modCount, legacyAll, legacySame, firstBad.empty() ? "" : (" - first problem: " + firstBad).c_str());
+    std::printf ("  near-duplicates %d%s\n", near, nearNames.c_str());
+    std::printf ("  all 512 played (2 s of the test song, then 2 s stopped): finite %s; the loudest peaks (for DSP-Lab's headroom assessment):", finite ? "yes" : "NO");
+    for (int i = 0; i < 6 && i < (int) loudest.size(); ++i) std::printf (" %s %.2f;", loudest[(size_t) i].second.c_str(), (double) loudest[(size_t) i].first);
+    std::printf ("\n  the longest tail (peak 1.5-2 s after stopping / peak while playing): %s %.2f\n", worstTailName.c_str(), (double) worstTail);
+    for (const auto& c : cats) std::printf ("    %-14s %d\n", c.c_str(), perCat[c]);
+}
+
+// ---- (Test Build 6, WP7 / D3) the reverbs, the modulation effects, FREQ SHIFTER / RING and COMPRESSOR: their moving controls
+// with SMOOTH FX MOVES, the switch-like ones unchanged, stability, the new controls (SYNC, CARRIER, DETECT / KNEE / SC FILTER, the
+// gain reduction meter) and the modulators that duck and gate a reverb
+struct FxMover { FxType type; std::vector<int> moved; int stepIdx; bool blockStepped; };
+static void testFxSmoothing2()
+{
+    std::printf ("\n-- WP7 / D3: reverbs, modulation effects, FREQ SHIFTER / RING, COMPRESSOR --\n");
+    // (moved: the controls the sweep moves; stepIdx: the one stepped each block; blockStepped: it stepped each block before -
+    // the classic effects - rather than gliding over 50 ms)
+    const FxMover movers[] = {
+        { FxType::Reverb, { 0, 1, 4 }, 4, true }, { FxType::Vast, { 0, 3, 9 }, 0, false }, { FxType::Space, { 0, 2, 5 }, 0, false },
+        { FxType::Rooms, { 0, 3, 6 }, 0, false }, { FxType::Spring, { 0, 1, 2 }, 0, false },
+        { FxType::Chorus, { 1, 3, 4 }, 4, true }, { FxType::Flanger, { 2, 3, 6 }, 6, false }, { FxType::Phaser, { 3, 4, 6 }, 6, false },
+        { FxType::Ensemble, { 2, 4, 6 }, 6, false }, { FxType::Dimension, { 1, 2 }, 2, false },
+        { FxType::FreqShift, { 1, 5 }, 5, false }, { FxType::Compressor, { 0, 4, 5 }, 4, true } };
+    // (pattern 1 against every sample - blk 1 - follows the sweep one block (255 samples) later, lagged: a glide ramps from the last
+    // block's value to this one's, so the blocks hear the path a block late; without the lag the comparison also measures where a
+    // FREQ or a THRESH has got to, not the steps)
+    auto run = [] (const FxMover& m, bool on, int pattern, int blk, std::vector<float>& out, double sr = 48000.0, int lag = 0)
+    {
+        auto fx = makeEffect (m.type); fx->prepare (sr); fx->setEnhanced (on);
+        FxSlot sl; initFxSlot (sl, m.type);
+        float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+        if (m.type == FxType::Compressor) p[1] = 0.5f;   // (compressing the tone)
+        std::vector<float> L ((size_t) blk), R ((size_t) blk);
+        bool finite = true;
+        const int total = (int) (sr * 2.0);
+        for (int d = 0; d < total; d += blk)
+        {
+            const int b = (int) ((double) d / sr * 48000.0) / 256;
+            const double t = (double) d / sr;
+            if (pattern == 0) p[m.stepIdx] = (b % 2) ? 0.8f : 0.2f;
+            if (pattern == 1) for (int i : m.moved) p[i] = 0.5f + 0.3f * (float) std::sin (2.0 * 3.141592653589793 * 3.0 * (t - lag / sr) + i);
+            if (pattern == 2)   // (the switch-like controls only: each keeps its own timing)
+            {
+                const bool flip = (b / 40) % 2 != 0;
+                if (m.type == FxType::Space) p[10] = flip ? 1.0f : 0.0f;          // FREEZE
+                if (m.type == FxType::Flanger) p[4] = flip ? 1.0f : 0.0f;        // THRU-ZERO
+                if (m.type == FxType::Spring) p[3] = flip ? 1.0f : 0.0f;         // SPRINGS
+                if (m.type == FxType::Phaser) p[0] = flip ? 1.0f : 0.0f;         // STAGES
+                if (m.type == FxType::Chorus) p[0] = flip ? 0.6f : 0.2f;         // RATE (the sweep's speed)
+            }
+            for (int i = 0; i < blk; ++i)
+                L[(size_t) i] = R[(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 110.0 * (d + i) / sr)
+                                                 * (((d + i) / (int) (sr * 0.25)) % 2 == 0 ? 1.0f : 0.3f);
+            fx->process (L.data(), R.data(), std::min (blk, total - d), p, 140.0);
+            for (int i = 0; i < std::min (blk, total - d); ++i) { out.push_back (L[(size_t) i]); finite &= std::isfinite (L[(size_t) i]); }
+        }
+        return finite;
+    };
+    bool allFinite = true;
+    for (const auto& m : movers)
+    {
+        std::vector<float> stepOff, stepOn, sweepOn, ideal, unlagged, swOff, swOn;
+        bool finite = run (m, false, 0, 256, stepOff) && run (m, true, 0, 256, stepOn) && run (m, true, 1, 256, sweepOn) && run (m, true, 1, 1, ideal, 48000.0, 255)
+                   && run (m, true, 1, 1, unlagged) && run (m, false, 2, 256, swOff) && run (m, true, 2, 256, swOn);
+        allFinite &= finite;
+        const double stepRatio = hfEnergy (stepOn, 48000.0) / std::max (1e-30, hfEnergy (stepOff, 48000.0));
+        const double zip = hfEnergy (sweepOn, 48000.0) / std::max (1e-30, hfEnergy (ideal, 48000.0));
+        const double zipUnlagged = hfEnergy (sweepOn, 48000.0) / std::max (1e-30, hfEnergy (unlagged, 48000.0));
+        const bool sw = swOff == swOn;
+        if (std::getenv ("PRV_FX_DIAG"))
+        {
+            std::vector<float> sweepOff, idealOff, d1, d2;
+            run (m, false, 1, 256, sweepOff); run (m, false, 1, 1, idealOff);
+            for (size_t i = 0; i < ideal.size(); ++i) { d1.push_back (sweepOn[i] - ideal[i]); d2.push_back (sweepOff[i] - idealOff[i]); }
+            std::printf ("   diag: off blocks/every %.3f; HF of (on blocks - on every) %.3g, (off blocks - off every) %.3g, HF ideal %.3g\n",
+                         hfEnergy (sweepOff, 48000.0) / std::max (1e-30, hfEnergy (idealOff, 48000.0)), hfEnergy (d1, 48000.0), hfEnergy (d2, 48000.0), hfEnergy (ideal, 48000.0));
+        }
+        CHECK (finite && zip < 1.02 && sw);
+        if (m.blockStepped) CHECK (stepRatio < 0.5);
+        std::printf ("%s: %s stepping each block - high-frequency energy on %.3f x off; smooth sweep in blocks of 256 against every sample"
+                     " (a block later) %.3f (not lagged %.3f); switch-like controls only - on and off identical %s\n", fxName (m.type).c_str(),
+                     fxParams (m.type)[(size_t) m.stepIdx].name.c_str(), stepRatio, zip, zipUnlagged, sw ? "yes" : "NO");
+    }
+    // stability: every moving control end to end every 32 samples (decays and FEEDBACK at full included), loud noise, 44.1 / 192 kHz
+    {
+        bool ok = true; float peak = 0;
+        for (double sr : { 44100.0, 192000.0 })
+            for (const auto& m : movers)
+            {
+                auto fx = makeEffect (m.type); fx->prepare (sr); fx->setEnhanced (true);
+                FxSlot sl; initFxSlot (sl, m.type);
+                float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+                std::vector<float> L (32), R (32);
+                uint32_t rng = 5u;
+                for (int b = 0; b < 6000; ++b)
+                {
+                    for (size_t j = 0; j < m.moved.size(); ++j) p[m.moved[j]] = ((b >> j) & 1) ? 1.0f : 0.0f;
+                    for (int i = 0; i < 32; ++i) { rng = rng * 1664525u + 1013904223u; L[(size_t) i] = R[(size_t) i] = ((float) (rng >> 8) / 16777216.0f - 0.5f) * 2.0f; }
+                    fx->process (L.data(), R.data(), 32, p, 140.0);
+                    for (float x : L) { ok &= std::isfinite (x); peak = std::max (peak, std::abs (x)); }
+                }
+            }
+        CHECK (ok && peak < 50.0f && allFinite);
+        std::printf ("hardest moves (every moving control end to end every 32 samples, 44.1 / 192 kHz): finite %s, peak %.2f\n", ok ? "yes" : "NO", (double) peak);
+    }
+    // SYNC (CHORUS, FLANGER, PHASER): off, the tempo changes nothing; on, the RATE is a note length - at the tempo that makes that
+    // note length the free RATE's speed, the two sound the same
+    {
+        struct S { FxType t; int rateIdx, syncIdx; double (*free) (float); };
+        const S cases[] = { { FxType::Chorus, 0, 5, [] (float v) { return 0.05 * std::pow (100.0, (double) v); } },
+                            { FxType::Flanger, 0, 7, lfoHz }, { FxType::Phaser, 1, 7, lfoHz } };
+        for (const auto& c : cases)
+        {
+            auto render = [&] (bool sync, float rate, double bpm)
+            {
+                auto fx = makeEffect (c.t); fx->prepare (48000);
+                FxSlot sl; initFxSlot (sl, c.t);
+                float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+                p[c.rateIdx] = rate; p[c.syncIdx] = sync ? 1.0f : 0.0f;
+                std::vector<float> L (256), R (256), out;
+                for (int b = 0; b < 400; ++b)
+                {
+                    for (int i = 0; i < 256; ++i) L[(size_t) i] = R[(size_t) i] = 0.4f * (float) std::sin (2.0 * 3.141592653589793 * 220.0 * (b * 256 + i) / 48000.0);
+                    fx->process (L.data(), R.data(), 256, p, bpm);
+                    out.insert (out.end(), L.begin(), L.end());
+                }
+                return out;
+            };
+            // (a free RATE and a note length whose matching tempo is an ordinary one)
+            const float freeV = 0.7f;
+            const double target = c.free (freeV);
+            float v = 0.0f; double bpm = 0.0;
+            for (float t = 0.0f; t <= 1.0f; t += 0.01f) { const double b = 60.0 * target / syncedHz (t, 60.0); if (b >= 70.0 && b <= 200.0) { v = t; bpm = b; break; } }
+            const auto offA = render (false, freeV, 90.0), offB = render (false, freeV, 160.0);
+            const auto onA = render (true, v, 90.0), onB = render (true, v, 160.0);
+            const auto onMatch = render (true, v, bpm), freeMatch = render (false, freeV, bpm);
+            float diff = 0; for (size_t i = 0; i < onMatch.size(); ++i) diff = std::max (diff, std::abs (onMatch[i] - freeMatch[i]));
+            const bool ok = offA == offB && onA != onB && diff < 1e-3f && bpm >= 70.0;
+            CHECK (ok);
+            float pv[kFxParams] {}; pv[c.rateIdx] = v; pv[c.syncIdx] = 1.0f;
+            std::printf ("%s SYNC: off - the tempo changes nothing %s; on - it does %s; RATE %s at %.2f BPM sounds as the free %.3f HZ (largest difference %.2g)\n",
+                         fxName (c.t).c_str(), offA == offB ? "yes" : "NO", onA != onB ? "yes" : "NO", fxParamText (c.t, c.rateIdx, pv).c_str(), bpm, target, (double) diff);
+        }
+    }
+    // the RING's CARRIER: a 1 kHz tone ringed by 1.5 kHz - the energy away from the products it should make (aliasing), against a
+    // plain (not band-limited) square and triangle worked out here
+    {
+        std::printf ("RING CARRIER - aliased share of the output (dB below it), 1 kHz tone x 1.37 kHz carrier: rate / SINE / TRIANGLE / SQUARE / plain square\n");
+        bool better = true, sineClean = true;
+        for (double sr : { 44100.0, 48000.0, 96000.0 })
+        {
+            const int N = (int) std::lround (sr / 10.0);   // (10 Hz bins: every product lands on one)
+            auto aliasDb = [&] (const std::vector<float>& y, double fc)
+            {
+                // the products: 1000 +/- k x 1500 for the carrier's harmonics k (odd for TRIANGLE and SQUARE; all of them is harmless)
+                std::vector<char> wanted ((size_t) N / 2 + 1, 0);
+                for (int k = 1; k * fc - 1000.0 < sr; ++k)
+                    for (double f : { 1000.0 + k * fc, std::abs (1000.0 - k * fc) })
+                        if (f <= sr / 2) wanted[(size_t) std::lround (f / 10.0)] = 1;
+                double inBand = 0, alias = 0;
+                for (int bin = 1; bin <= N / 2; ++bin)
+                {
+                    double re = 0, im = 0;
+                    for (int i = 0; i < N; ++i) { const double a = 2.0 * 3.141592653589793 * bin * i / N; re += y[(size_t) i] * std::cos (a); im -= y[(size_t) i] * std::sin (a); }
+                    const double e = re * re + im * im;
+                    if (wanted[(size_t) bin] || (bin > 0 && wanted[(size_t) bin - 1]) || (bin < N / 2 && wanted[(size_t) bin + 1])) inBand += e; else alias += e;
+                }
+                return 10.0 * std::log10 (std::max (1e-30, alias) / std::max (1e-30, inBand + alias));
+            };
+            double dbs[4];
+            for (int carrier = 0; carrier < 3; ++carrier)
+            {
+                auto fx = makeEffect (FxType::FreqShift); fx->prepare (sr);
+                float p[kFxParams] {}; p[0] = 1.0f; p[2] = 0.5f; p[5] = 1.0f; p[6] = carrier / 2.0f;
+                // (FREQ for 1.37 kHz - no whole number of samples a cycle, so its aliases land between the products - by bisection)
+                float lo = 0, hi = 1;
+                for (int it = 0; it < 40; ++it) { const float mid = 0.5f * (lo + hi); (ringHz (mid) < 1370.0 ? lo : hi) = mid; }
+                p[1] = 0.5f * (lo + hi);
+                std::vector<float> L ((size_t) N * 2), R ((size_t) N * 2);
+                for (int i = 0; i < N * 2; ++i) L[(size_t) i] = R[(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * i / sr);
+                for (int d = 0; d < N * 2; d += 256) fx->process (L.data() + d, R.data() + d, std::min (256, N * 2 - d), p, 120.0);
+                std::vector<float> y (L.begin() + N, L.end());   // (the second second-tenth: the smoothers settled)
+                dbs[carrier] = aliasDb (y, ringHz (p[1]));
+            }
+            {
+                // a plain square at the same frequency, for comparison
+                std::vector<float> y ((size_t) N);
+                double ph = 0; const double fc = 1370.0;
+                for (int i = 0; i < N * 2; ++i)
+                {
+                    const float sq = (ph - std::floor (ph)) < 0.5 ? 1.0f : -1.0f;
+                    if (i >= N) y[(size_t) (i - N)] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * i / sr) * sq;
+                    ph += fc / sr;
+                }
+                dbs[3] = aliasDb (y, fc);
+            }
+            better &= dbs[2] < dbs[3] - 6.0;
+            sineClean &= dbs[0] < -60.0;
+            std::printf ("     %.1f kHz / %.1f / %.1f / %.1f / %.1f\n", sr / 1000.0, dbs[0], dbs[1], dbs[2], dbs[3]);
+        }
+        CHECK (better && sineClean);
+    }
+    // COMPRESSOR: DETECT, KNEE, SC FILTER and the gain reduction meter
+    {
+        auto comp = [] (float detect, float knee, float sc, const std::vector<float>& in, float& grMost, float thresh = 0.5f)
+        {
+            auto fx = makeEffect (FxType::Compressor); fx->prepare (48000);
+            FxSlot sl; initFxSlot (sl, FxType::Compressor);
+            float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+            p[0] = thresh; p[1] = 0.6f; p[2] = 0.1f; p[3] = 0.3f; p[4] = 0.0f; p[5] = 1.0f; p[6] = detect; p[7] = knee; p[8] = sc;
+            std::vector<float> L = in, R = in;
+            grMost = 0;
+            for (size_t d = 0; d < in.size(); d += 256)
+            {
+                const int n = (int) std::min<size_t> (256, in.size() - d);
+                fx->process (L.data() + d, R.data() + d, n, p, 120.0);
+                grMost = std::min (grMost, fx->gainReductionDb());
+            }
+            return L;
+        };
+        auto tone = [] (double hz, float a) { std::vector<float> x (48000); for (int i = 0; i < 48000; ++i) x[(size_t) i] = a * (float) std::sin (2.0 * 3.141592653589793 * hz * i / 48000.0); return x; };
+        float gPeak, gRms, gHard, gSoft, gOff, gSc, gQuiet;
+        comp (0.0f, 0.0f, 0.0f, tone (1000.0, 0.5f), gPeak);
+        comp (1.0f, 0.0f, 0.0f, tone (1000.0, 0.5f), gRms);
+        // a spiky signal: RMS hears less of it than PEAK
+        std::vector<float> clicks (48000, 0.0f); for (int i = 0; i < 48000; i += 2400) for (int j = 0; j < 24; ++j) clicks[(size_t) (i + j)] = 0.9f;
+        float cPeak, cRms;
+        comp (0.0f, 0.0f, 0.0f, clicks, cPeak); comp (1.0f, 0.0f, 0.0f, clicks, cRms);
+        // at the threshold (-24 dB): the hard knee does nothing, the soft one starts gently
+        const float atThresh = (float) std::pow (10.0, -24.0 / 20.0);
+        comp (0.0f, 0.0f, 0.0f, tone (1000.0, atThresh), gHard); comp (0.0f, 0.5f, 0.0f, tone (1000.0, atThresh), gSoft);
+        // a loud 50 Hz bass under a quiet 1 kHz: SC FILTER at 500 Hz stops the bass pumping it
+        std::vector<float> mixd (48000);
+        for (int i = 0; i < 48000; ++i) mixd[(size_t) i] = 0.6f * (float) std::sin (2.0 * 3.141592653589793 * 50.0 * i / 48000.0) + 0.05f * (float) std::sin (2.0 * 3.141592653589793 * 1000.0 * i / 48000.0);
+        comp (0.0f, 0.0f, 0.0f, mixd, gOff); comp (0.0f, 0.0f, 1.0f, mixd, gSc);
+        comp (0.0f, 0.0f, 0.0f, tone (1000.0, 0.01f), gQuiet);
+        const bool ok = std::abs (gPeak - gRms) < 1.5f && cRms > cPeak + 3.0f && gHard > -0.01f && gSoft < -0.3f && gSc > gOff + 6.0f && gQuiet == 0.0f && gPeak < -3.0f;
+        CHECK (ok);
+        std::printf ("COMPRESSOR: a -6 dB tone - PEAK %.1f dB / RMS %.1f dB; clicks - PEAK %.1f / RMS %.1f; at the threshold - HARD %.2f / SOFT 12 dB %.2f;"
+                     " 50 Hz bass + quiet 1 kHz - SC FILTER OFF %.1f / 500 HZ %.1f; quiet - meter %.1f\n",
+                     (double) gPeak, (double) gRms, (double) cPeak, (double) cRms, (double) gHard, (double) gSoft, (double) gOff, (double) gSc, (double) gQuiet);
+    }
+    // through the player: a COMPRESSOR with a low THRESH on track 1 leaves its gain reduction for the meter (uiFxGr)
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        initFxSlot (s->mixer.ch[0].inserts[0], FxType::Compressor);
+        s->mixer.ch[0].inserts[0].p[0] = 0.2f; s->mixer.ch[0].inserts[0].p[1] = 0.8f;
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+        p->mixer().syncEffectsNow (s->mixer);
+        p->playSong();
+        std::vector<float> L (480), R (480);
+        float most = 0.0f;
+        for (int i = 0; i < 100; ++i) { p->render (L.data(), R.data(), 480); most = std::min (most, p->mixer().uiFxGr[trackSlot (0, 0)].exchange (0.0f)); }
+        const float other = p->mixer().uiFxGr[trackSlot (1, 0)].load();
+        CHECK (most < -3.0f && other == 0.0f);
+        std::printf ("through the player: a COMPRESSOR on track 1 leaves %.1f dB of gain reduction for its meter (another slot 0 dB)\n", (double) most);
+    }
+    // a reverb ducked by a FOLLOWER and gated by a STEP modulator (the song's modulators: no second envelope inside the effect)
+    {
+        auto render = [] (int how)   // 0 dry (MIX 0), 1 wet, 2 ducked, 3 gated
+        {
+            auto s = std::make_unique<Song> (makeSong());
+            initFxSlot (s->mixer.ch[0].inserts[0], FxType::Rooms);
+            s->mixer.ch[0].inserts[0].p[0] = how == 0 || how == 3 ? 0.0f : 0.8f;
+            if (how == 2)
+            {
+                auto& f = s->mixer.mods.mod[0];
+                initModulator (f, ModSource::Follower); f.p[0] = 0.0f; f.p[3] = 1.0f;   // (track 1, loud)
+                f.route[0] = { trackSlot (0, 0), 0, -0.8f, 0.5f, "TRACK 1 ROOMS: MIX" };
+            }
+            if (how == 3)
+            {
+                auto& g = s->mixer.mods.mod[0];
+                initModulator (g, ModSource::Stepper);
+                for (int i = 0; i < kModSteps; ++i) g.steps[i] = (i % 2) ? 0.0f : 1.0f;
+                g.route[0] = { trackSlot (0, 0), 0, 0.8f, 0.5f, "TRACK 1 ROOMS: MIX" };
+            }
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+            p->mixer().syncEffectsNow (s->mixer);
+            p->playSong();
+            std::vector<float> L (480), R (480), all;
+            for (int i = 0; i < 300; ++i) { p->render (L.data(), R.data(), 480); all.insert (all.end(), L.begin(), L.end()); }
+            return all;
+        };
+        const auto dry = render (0), wet = render (1), ducked = render (2), gated = render (3);
+        auto dist = [&] (const std::vector<float>& a) { double e = 0; for (size_t i = 0; i < a.size(); ++i) e += (a[i] - dry[i]) * (a[i] - dry[i]); return e; };
+        // the gate: the wet's energy in 25 ms pieces swings between open and shut
+        double lo = 1e30, hi = 0;
+        for (size_t at = 48000; at + 1200 <= gated.size(); at += 1200)
+        {
+            double e = 0; for (size_t i = at; i < at + 1200; ++i) e += (gated[i] - dry[i]) * (gated[i] - dry[i]);
+            lo = std::min (lo, e); hi = std::max (hi, e);
+        }
+        const bool ok = dist (ducked) < 0.5 * dist (wet) && hi > 10.0 * std::max (1e-12, lo) && dist (gated) > 0.0;
+        CHECK (ok);
+        std::printf ("ROOMS ducked by a FOLLOWER: wet energy %.0f%% of unducked; gated by a STEP modulator: loudest 25 ms piece %.0f x the quietest\n",
+                     100.0 * dist (ducked) / std::max (1e-30, dist (wet)), hi / std::max (1e-12, lo));
     }
 }
 
@@ -10631,7 +11571,7 @@ int main()
         std::printf ("wrote %d values to %s\n", (int) tr.size(), path);
         return 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); testFxSmoothing(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); testFxSmoothing(); testFxSmoothing2(); testTableFactoryLibrary(); testFxLibrary(); testTableIntegration(); testDelayHeadroom(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testModExtension(); testTremoloGate(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
@@ -10692,6 +11632,11 @@ int main()
     testDeviceMods();
     testFxLegacyTrace();
     testFxSmoothing();
+    testFxSmoothing2();
+    testTableFactoryLibrary();
+    testFxLibrary();
+    testTableIntegration();
+    testDelayHeadroom();
     testTremoloGate();
     testEnvelopes();
     testClockSync();

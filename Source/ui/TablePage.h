@@ -15,6 +15,7 @@ struct Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 namespace prv::ui
 {
 class CommandPicker;
+class PresetBrowser;
 class TablePage : public juce::Component
 {
     friend struct ::Ui2Test;
@@ -44,8 +45,18 @@ public:
     void setFx (int r, int which, uint8_t cmd, uint8_t param, bool merge = true);   // (merge: typed digits are one undo step; the command window's picks are their own)
     void clearCell (int r, int c);
     void clearTable();
-    void applyPreset (int i);
+    void applyPreset (int i);                 // (Test Build 6, WP9) factory table i (tableFactoryPresets) into this table
     static juce::StringArray presetNames();
+    // (Test Build 6, WP11) the preset browser: the 512 factory tables and yours. A bank slot that holds rows is replaced only
+    // after REPLACE is pressed (never silently); a table using NEW TABLE COMMANDS in a song with that switch off says so
+    void showPresets (bool show);
+    bool presetsShowing() const;
+    PresetBrowser* presetBrowser() const { return browser.get(); }   // (tests)
+    void requestTablePreset (const InstrumentTable&, const juce::String& name, const juce::String& category, bool newCommands);
+    void applyTablePreset (const InstrumentTable&, const juce::String& name, const juce::String& category, bool newCommands);
+    void saveMyTablePreset (const juce::String& name);
+    std::unique_ptr<PresetBrowser> browser;
+    void fillBrowser();
     void play (bool on);
     bool typeKey (juce::juce_wchar ch);       // what a typed key does at the cursor (true: used)
     juce::Rectangle<float> cellRect (int r, int c) const;

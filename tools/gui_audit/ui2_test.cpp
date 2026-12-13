@@ -18,6 +18,10 @@
 #include "ui/SynthPresets.h"
 #include "ui/InlineEdit.h"
 #include "ui/ModPage.h"
+#include "ui/TablePage.h"
+#include "engine/FxLibrary.h"
+#include "engine/FactoryTables.h"
+#include "ui/PresetBrowser.h"
 #include "ui/DeviceModPanel.h"
 #include "ui/GateStepEditor.h"
 #include "engine/DeviceMods.h"
@@ -2719,6 +2723,221 @@ struct Ui2Test
         }
     }
 
+    static void wp7Fx (const juce::File& out)
+    {
+        line ("TB15. THE EFFECTS' NEW CONTROLS AND THE GAIN REDUCTION METER (Test Build 6, WP7; POLAR)");
+        for (auto size : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 1280, 800 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& mx = ed.getMixer(); auto& song = r.proc->song;
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            const int slot = prv::trackSlot (0, 0);
+            auto open = [&] (prv::FxType t, std::function<void (prv::FxSlot&)> set = {})
+            {
+                r.proc->withLock ([&] { prv::initFxSlot (song.mixer.slot (slot), t); if (set) set (song.mixer.slot (slot)); });
+                r.proc->updateMixerEffects();
+                ed.refreshAll();
+                ed.setView (PaulaProcessor::EditorState::View::Mixer); pump (3);
+                mx.openEffect (slot); pump (5);
+            };
+            // COMPRESSOR: DETECT, KNEE, SC FILTER as knobs of the one size, and the meter in the module after them
+            open (prv::FxType::Compressor);
+            bool sameDial = true, shown = true;
+            for (int i = 0; i < 9; ++i) { shown &= mx.param[i]->isVisible(); sameDial &= mx.param[i]->rotary && mx.param[i]->dialPx == mx.param[0]->dialPx; }
+            check (shown && sameDial && mx.param[6]->getLabel() == "DETECT" && mx.param[7]->getLabel() == "KNEE" && mx.param[8]->getLabel() == "SC FILTER",
+                   "COMPRESSOR: DETECT, KNEE, SC FILTER as knobs the size of the others" + sz);
+            check (mx.param[6]->format (0.0f) == "PEAK" && mx.param[7]->format (0.0f) == "HARD" && mx.param[8]->format (0.0f) == "OFF",
+                   "their first values: PEAK, HARD, OFF (the COMPRESSOR as before)" + sz);
+            const auto gr = mx.grMeterBounds();
+            bool apart = true;
+            for (int i = 0; i < prv::kFxParams; ++i) if (mx.param[i]->isVisible()) apart &= ! mx.param[i]->getBounds().intersects (gr);
+            check (! gr.isEmpty() && apart && mx.getLocalBounds().contains (gr) && ! gr.intersects (mx.deviceModPanel().getBounds()),
+                   "the GAIN RED meter: a cell of its own after the knobs, inside the page, clear of the modulation section" + sz);
+            r.proc->player.mixer().uiFxGr[slot].store (-9.0f); mx.tick();
+            const float lit = mx.grShownForTest();
+            for (int i = 0; i < 60; ++i) mx.tick();
+            check (std::abs (lit + 9.0f) < 0.01f && mx.grShownForTest() == 0.0f, "it shows the reduction the audio left (-9 DB) and falls back to 0 when there is none" + sz);
+            // any other effect: no meter
+            open (prv::FxType::Filter);
+            check (mx.grMeterBounds().isEmpty(), "no meter on another effect (FILTER)" + sz);
+            // CHORUS / FLANGER / PHASER: SYNC as a key; on, the RATE reads as a note length
+            struct Sy { prv::FxType t; int rate, sync; };
+            for (const auto& c : { Sy { prv::FxType::Chorus, 0, 5 }, Sy { prv::FxType::Flanger, 0, 7 }, Sy { prv::FxType::Phaser, 1, 7 } })
+            {
+                open (c.t, [&] (prv::FxSlot& sl) { sl.p[c.sync] = 1.0f; });
+                const auto txt = mx.paramToggle[c.sync]->getButtonText();
+                const auto rateText = mx.param[c.rate]->format (0.4f);
+                check (mx.paramToggle[c.sync]->isVisible() && txt.contains ("SYNC") && txt.contains ("ON") && rateText.contains ("/") && ! rateText.contains ("HZ"),
+                       juce::String (prv::fxName (c.t)) + ": SYNC a key (" + txt + "); on, RATE reads " + rateText + sz);
+                bool apartK = true;
+                for (int i = 0; i < prv::kFxParams; ++i) if (i != c.sync && mx.param[i]->isVisible()) apartK &= ! mx.param[i]->getBounds().intersects (mx.paramToggle[c.sync]->getBounds());
+                check (apartK, "  overlapping none of its knobs" + sz);
+            }
+            // FREQ SHIFTER: CARRIER a knob with SINE / TRIANGLE / SQUARE
+            open (prv::FxType::FreqShift, [] (prv::FxSlot& sl) { sl.p[0] = 1.0f; sl.p[6] = 1.0f; });
+            check (mx.param[6]->isVisible() && mx.param[6]->getLabel() == "CARRIER" && mx.param[6]->format (0.0f) == "SINE" && mx.param[6]->format (0.5f) == "TRIANGLE"
+                   && mx.param[6]->format (1.0f) == "SQUARE", "FREQ SHIFTER: CARRIER a knob - SINE, TRIANGLE, SQUARE" + sz);
+            if (out != juce::File() && size.x == 1440)
+            {
+                open (prv::FxType::Compressor, [] (prv::FxSlot& sl) { sl.p[6] = 1.0f; sl.p[7] = 0.5f; });
+                r.proc->player.mixer().uiFxGr[slot].store (-9.0f); mx.tick(); pump (3);
+                auto img = ed.createComponentSnapshot (ed.getLocalBounds());
+                juce::FileOutputStream os (out.getChildFile ("tb15_compressor_gain_reduction_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os);
+            }
+        }
+    }
+
+    static void presetBrowsers (const juce::File& out)
+    {
+        line ("TB16. THE PRESET BROWSERS (Test Build 6, WP9-WP11): TABLE and FX - search, categories, MINE, safe loading, AUDITION");
+        for (auto size : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 1280, 800 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            // ---- TABLE
+            st.instrument = 0; ed.refreshAll();
+            ed.setView (PaulaProcessor::EditorState::View::Table); pump (5);
+            auto& tp = ed.getTablePage();
+            if (tp.bankView()) tp.setBankView (false);
+            juce::String said; auto wasStatus = tp.onStatus; tp.onStatus = [&] (const juce::String& m) { said = m; };
+            tp.presetBtn.triggerClick(); settle();
+            auto* b = tp.presetBrowser();
+            check (b != nullptr && tp.presetsShowing() && tp.getLocalBounds().contains (b->getBounds()), "PRESETS... opens the TABLE browser over the page" + sz);
+            if (b == nullptr) { tp.onStatus = wasStatus; continue; }
+            int mine0 = 0; for (int i = 0; i < b->shownCount(); ++i) mine0 += b->shownItem (i)->mine;
+            check (b->shownCount() - mine0 == 512 && b->categoryRows().size() == (int) prv::tableFactoryCategories().size() + 2, "all 512 factory tables listed, 18 categories with ALL and MINE" + sz);
+            b->setQuery ("amen");
+            bool allAmen = b->shownCount() >= 40;
+            for (int i = 0; i < b->shownCount(); ++i)
+            {
+                const auto* it = b->shownItem (i);
+                allAmen &= (it->name + it->description + it->category + it->suits).toUpperCase().contains ("AMEN");
+            }
+            check (allAmen, "typing AMEN finds the Amen edits (" + juce::String (b->shownCount()) + "), every one mentions it" + sz);
+            b->setQuery ({}); b->setCategory ("APACHE EDITS");
+            check (b->shownCount() == 24 && b->shownItem (0)->category == "APACHE EDITS", "the APACHE EDITS category: its 24" + sz);
+            b->setCategory ("ALL"); b->setQuery ("glide");
+            check (b->shownCount() > 0, "GLIDE finds tables by what they do (" + juce::String (b->shownCount()) + ")" + sz);
+            // load one into the instrument's table: an independent copy, one undo step
+            b->setQuery ("808 zap"); b->selectRow (0);
+            const auto undo0 = r.proc->history.undoCount();
+            const auto* sel = b->selectedItem();
+            b->loadSelected(); settle();
+            const auto& want = prv::tableFactoryPresets()[(size_t) sel->index].table;
+            check (song.instruments[0].table == want && r.proc->history.undoCount() == undo0 + 1, "LOAD copies it into instrument 01's TABLE (ON), one undo step" + sz);
+            song.instruments[0].table.rows[0].note = 5;   // (the copy is the song's: the library is untouched)
+            check (prv::tableFactoryPresets()[(size_t) sel->index].table.rows[0].note == 12, "editing the copy leaves the library as it was" + sz);
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            // a table with NEW TABLE COMMANDS in a song with the switch off says so
+            {
+                r.proc->withLock ([&] { song.tableCommands2 = false; });
+                b->setQuery ("bend in from octave"); b->selectRow (0); b->loadSelected(); settle();
+                check (said.contains ("NEW TABLE COMMANDS") && song.tableCommands2 == false, "a NEW TABLE COMMANDS table in a song with them off: loaded, and it says so; the switch untouched" + sz);
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                r.proc->withLock ([&] { song.tableCommands2 = true; });
+            }
+            // MINE: save, list, delete
+            tp.saveMyTablePreset ("UI2 TEST TABLE"); settle();
+            b->setQuery ({}); b->setCategory ("MINE");
+            bool found = false; for (int i = 0; i < b->shownCount(); ++i) found |= b->shownItem (i)->name == "UI2 TEST TABLE" && b->shownItem (i)->mine;
+            check (found, "SAVE AS MINE: it is listed under MINE" + sz);
+            for (int i = 0; i < b->shownCount(); ++i) if (b->shownItem (i)->name == "UI2 TEST TABLE") { b->selectRow (i); break; }
+            if (b->selectedItem() != nullptr && b->onDelete) b->onDelete (*b->selectedItem());
+            b->setCategory ("MINE");
+            found = false; for (int i = 0; i < b->shownCount(); ++i) found |= b->shownItem (i)->name == "UI2 TEST TABLE";
+            check (! found, "DELETE MINE removes it" + sz);
+            b->setCategory ("ALL");
+            if (out != juce::File() && size.x == 1440)
+            {
+                b->setQuery ("amen"); b->selectRow (3); pump (3);
+                auto img = ed.createComponentSnapshot (ed.getLocalBounds());
+                juce::FileOutputStream os (out.getChildFile ("tb16_table_preset_browser_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os);
+                b->setQuery ({});
+            }
+            // the bank: an empty slot takes the preset and its name and category; a slot holding rows asks first
+            tp.setBankView (true); pump (3);
+            const int s0 = prv::firstFreeBankSlot (song);
+            tp.selectBankSlot (s0); pump (2);
+            const auto& amen = prv::tableFactoryPresets()[0];
+            tp.applyTablePreset (amen.table, amen.name, amen.category, amen.usesNewCommands()); settle();
+            auto amenOff = amen.table; amenOff.on = false;   // (a bank table's ON is never used: kept off)
+            check (song.tableBank[(size_t) s0].table == amenOff && juce::String (song.tableBank[(size_t) s0].name) == juce::String (amen.name).substring (0, prv::kBankNameMax)
+                   && juce::String (song.tableBank[(size_t) s0].category) == juce::String (amen.category), "an empty bank slot takes the table, its name and category" + sz);
+            const auto heldBefore = song.tableBank[(size_t) s0];
+            const auto& other = prv::tableFactoryPresets()[100];
+            tp.requestTablePreset (other.table, other.name, other.category, other.usesNewCommands()); pump (5);
+            check (song.tableBank[(size_t) s0] == heldBefore && juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0, "a bank slot holding rows is never replaced silently: REPLACE is asked first" + sz);
+            while (auto* mc = juce::ModalComponentManager::getInstance()->getModalComponent (0)) { mc->exitModalState (0); pump (3); if (juce::ModalComponentManager::getInstance()->getNumModalComponents() == 0) break; }
+            pump (5);
+            check (song.tableBank[(size_t) s0] == heldBefore, "CANCEL keeps it as it was" + sz);
+            tp.showPresets (false); tp.onStatus = wasStatus;
+            tp.setBankView (false);
+            // ---- FX
+            const int slot = prv::trackSlot (0, 0);
+            r.proc->withLock ([&] { prv::initFxSlot (song.mixer.slot (slot), prv::FxType::Filter); });
+            r.proc->updateMixerEffects();
+            ed.refreshAll();
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); settle();
+            auto& mx = ed.getMixer();
+            mx.openEffect (slot); settle();
+            check (mx.getWidth() > 0 && mx.getHeight() > 0, "NEW-047: the MIXER opened from the TABLE page is laid out (" + mx.getLocalBounds().toString() + ")" + sz);
+            mx.presetBtn.triggerClick(); settle();
+            auto* fb = mx.fxPresetBrowser();
+            check (fb != nullptr && mx.fxPresetsShowing() && mx.getLocalBounds().contains (fb->getBounds()), "PRESETS... opens the FX browser over the effect page" + sz);
+            if (fb != nullptr && ! (mx.fxPresetsShowing() && mx.getLocalBounds().contains (fb->getBounds())))
+                line ("    (showing " + juce::String ((int) mx.fxPresetsShowing()) + ", page " + mx.getLocalBounds().toString() + ", browser " + fb->getBounds().toString() + ")");
+            if (fb == nullptr) continue;
+            int filters = 0; for (const auto& pr : prv::fxLibrary()) filters += pr.type == prv::FxType::Filter;
+            int shownFactory = 0; bool onlyFilter = true;
+            for (int i = 0; i < fb->shownCount(); ++i) { const auto* it = fb->shownItem (i); if (! it->mine) { ++shownFactory; onlyFilter &= it->group == "FILTER"; } }
+            check (shownFactory == filters && onlyFilter, "the slot's effect's presets first: FILTER's " + juce::String (filters) + sz);
+            fb->setAllGroups (true);
+            shownFactory = 0; for (int i = 0; i < fb->shownCount(); ++i) shownFactory += ! fb->shownItem (i)->mine;
+            check (shownFactory == 512, "ALL EFFECTS: all 512" + sz);
+            // AUDITION: in place, no undo step, no modulators; CLOSE puts the slot back exactly
+            const auto slotBefore = song.mixer.slot (slot);
+            const auto modsBefore = song.mixer.mods;
+            const auto undoA = r.proc->history.undoCount();
+            fb->setQuery ("dark dnb void"); fb->selectRow (0);
+            fb->auditionSelected(); settle();
+            check (song.mixer.slot (slot).type == prv::FxType::Vast && r.proc->history.undoCount() == undoA && song.mixer.mods == modsBefore && mx.auditioning(),
+                   "AUDITION sets the VAST preset in place: no undo step, no modulators" + sz);
+            mx.showFxPresets (false); settle();
+            check (song.mixer.slot (slot).type == slotBefore.type && std::equal (slotBefore.p, slotBefore.p + prv::kFxParams, song.mixer.slot (slot).p) && ! mx.auditioning(),
+                   "CLOSE puts the slot back as it was" + sz);
+            // LOAD with modulation: free modulators only, one undo step
+            mx.showFxPresets (true); settle();
+            fb->setAllGroups (true); fb->setQuery ("lp wobble 1/4"); fb->selectRow (0);
+            const int lib = fb->selectedItem()->index;
+            const auto undoL = r.proc->history.undoCount();
+            fb->loadSelected(); settle();
+            const auto& pr = prv::fxLibrary()[(size_t) lib];
+            int moving = 0; for (const auto& m : song.mixer.mods.mod) for (const auto& rt : m.route) moving += rt.valid() && rt.target == slot;
+            check (song.mixer.slot (slot).type == pr.type && moving == (int) pr.mods[0].routes.size() && r.proc->history.undoCount() == undoL + 1 && ! mx.fxPresetsShowing(),
+                   "LOAD: LP WOBBLE 1/4 with its LFO in a free modulator, one undo step, the browser closes" + sz);
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            int left = 0; for (const auto& m : song.mixer.mods.mod) for (const auto& rt : m.route) left += rt.valid() && rt.target == slot;
+            check (left == 0, "undo takes the preset and its modulator back" + sz);
+            // all 32 in use: the controls load, the movement is refused and said, every modulator kept
+            r.proc->withLock ([&] { for (int m = 0; m < prv::kMods; ++m) { prv::initModulator (song.mixer.mods.mod[(size_t) m], prv::ModSource::Lfo); song.mixer.mods.mod[(size_t) m].route[0] = { prv::trackSlot (2, 0), 0, 0.2f, 0.5f, "X" }; } });
+            const auto fullMods = song.mixer.mods;
+            juce::String fsaid; auto wasFx = mx.onStatus; mx.onStatus = [&] (const juce::String& m) { fsaid = m; };
+            mx.loadLibraryPreset (lib); settle();
+            mx.onStatus = wasFx;
+            check (song.mixer.mods == fullMods && song.mixer.slot (slot).type == pr.type && fsaid.contains ("WITHOUT THE MOVEMENT"), "all 32 modulators in use: the settings load, the movement is refused and said, every modulator kept" + sz);
+            if (out != juce::File() && size.x == 1440)
+            {
+                mx.showFxPresets (true); settle();
+                auto* fb2 = mx.fxPresetBrowser();
+                fb2->setQuery ({}); fb2->setAllGroups (true); fb2->setCategory ("DARK DNB"); fb2->selectRow (2); pump (3);
+                auto img = ed.createComponentSnapshot (ed.getLocalBounds());
+                juce::FileOutputStream os (out.getChildFile ("tb16_fx_preset_browser_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os);
+                mx.showFxPresets (false);
+            }
+        }
+    }
+
     static void tableBank (const juce::File& out)
     {
         line ("TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, undo, files, audition, keys, help");
@@ -4181,6 +4400,8 @@ int main (int argc, char** argv)
         if (s == "editorReproduction") Ui2Test::editorReproduction();
         if (s == "modCapacity") Ui2Test::modCapacity (out);   // (Test Build 6, D8)
         if (s == "deviceMods") Ui2Test::deviceMods (out);     // (Test Build 6, WP8)
+        if (s == "wp7Fx") Ui2Test::wp7Fx (out);               // (Test Build 6, WP7)
+        if (s == "presetBrowsers") Ui2Test::presetBrowsers (out);   // (Test Build 6, WP9-11)
         if (s == "editorPresentation") Ui2Test::editorPresentation (out);
         if (s == "nativeEditors") Ui2Test::nativeEditors (out);
         if (s == "instrumentBackgroundLoad") Ui2Test::instrumentBackgroundLoad();
@@ -4213,6 +4434,8 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("tremoloGate"); Ui2Test::tremoloGate (out);
     prv_test::runGuardSection ("modCapacity"); Ui2Test::modCapacity (out);
     prv_test::runGuardSection ("deviceMods"); Ui2Test::deviceMods (out);
+    prv_test::runGuardSection ("wp7Fx"); Ui2Test::wp7Fx (out);
+    prv_test::runGuardSection ("presetBrowsers"); Ui2Test::presetBrowsers (out);
     prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
     prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
     prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);

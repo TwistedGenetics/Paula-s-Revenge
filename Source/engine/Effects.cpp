@@ -154,7 +154,9 @@ namespace
     {
     public:
         void prepare (double s) override { sr = s; reset(); }
-        void reset() override { env = 0; }
+        void reset() override { env = 0; msq = 0; for (auto& c : sc) c[0] = c[1] = 0; primed = false; blockGr = 0; }
+        void setEnhanced (bool e) override { enhanced = e; }
+        float gainReductionDb() const override { return blockGr; }
         void process (float* L, float* R, int n, const float* p, double) override
         {
             const double thresh = -48.0 + 48.0 * p[0];
@@ -162,22 +164,72 @@ namespace
             const double att = std::exp (-1.0 / (0.001 * 0.1 * std::pow (1000.0, (double) p[2]) * sr));
             const double rel = std::exp (-1.0 / (0.001 * 10.0 * std::pow (100.0, (double) p[3]) * sr));
             const double makeup = std::pow (10.0, 24.0 * p[4] / 20.0);
+            // (Test Build 6, WP7) the detector: DETECT (PEAK, as before, or RMS), a soft KNEE (0 dB: hard, as before) and a
+            // SC FILTER, a 12 dB / octave high-pass on what the detector hears (OFF, as before). All three as before (every earlier
+            // song) and nothing moving: the loop runs exactly as it did.
+            const bool rmsDetect = fxChoice (p[6], 2) == 1;
+            const double knee = compKneeDb (p[7]);
+            const double scHz = compScFilterHz (p[8]);
+            const bool extras = rmsDetect || knee > 0.0 || scHz > 0.0;
+            const double scA = scHz > 0.0 ? 1.0 - std::exp (-kTwoPi * scHz / sr) : 0.0;
+            const double rmsA = 1.0 - std::exp (-1.0 / (0.01 * sr));   // (a 10 ms mean square)
+            // (WP7 / D3, SMOOTH FX MOVES) THRESH, RATIO, MAKEUP and MIX moved since the last block glide across this one
+            const double now[4] = { thresh, ratio, 24.0 * p[4], (double) p[5] };
+            bool moved = false;
+            for (int j = 0; j < 4; ++j) moved |= now[j] != last[j];
+            const bool glide = enhanced && primed && moved;
+            double from[4];
+            for (int j = 0; j < 4; ++j) { from[j] = last[j]; last[j] = now[j]; }
+            primed = true;
+            float most = 0;
             for (int i = 0; i < n; ++i)
             {
-                const double peak = std::max (std::abs (L[i]), std::abs (R[i]));
+                double th = thresh, ra = ratio, mk = makeup; float mx = p[5];
+                if (glide)
+                {
+                    const double f = (double) (i + 1) / (double) n;
+                    th = from[0] + (thresh - from[0]) * f; ra = from[1] + (ratio - from[1]) * f;
+                    mk = std::pow (10.0, (from[2] + (now[2] - from[2]) * f) / 20.0); mx = (float) (from[3] + (now[3] - from[3]) * f);
+                }
+                double peak;
+                if (! extras) peak = std::max (std::abs (L[i]), std::abs (R[i]));
+                else
+                {
+                    double x[2] = { L[i], R[i] };
+                    if (scHz > 0.0)
+                        for (int c = 0; c < 2; ++c)
+                            for (int k = 0; k < 2; ++k) { sc[c][k] += scA * (x[c] - sc[c][k]); x[c] -= sc[c][k]; }
+                    if (rmsDetect)
+                    {
+                        // (the square of the louder side, so a sine reads as its peak, as the PEAK detector would)
+                        msq += rmsA * (2.0 * std::max (x[0] * x[0], x[1] * x[1]) - msq);
+                        peak = std::sqrt (std::max (0.0, msq));
+                    }
+                    else peak = std::max (std::abs (x[0]), std::abs (x[1]));
+                }
                 env = peak > env ? att * env + (1.0 - att) * peak : rel * env + (1.0 - rel) * peak;
                 const double db = 20.0 * std::log10 (env + 1e-9);
-                const double over = db - thresh;
-                const double gainDb = over > 0.0 ? -over * (1.0 - 1.0 / ratio) : 0.0;
+                const double over = db - th;
+                double gainDb;
+                if (knee <= 0.0) gainDb = over > 0.0 ? -over * (1.0 - 1.0 / ra) : 0.0;
+                else if (2.0 * over < -knee) gainDb = 0.0;
+                else if (2.0 * over > knee) gainDb = -over * (1.0 - 1.0 / ra);
+                else { const double u = over + 0.5 * knee; gainDb = -(1.0 - 1.0 / ra) * u * u / (2.0 * knee); }
                 lastReductionDb = (float) gainDb;
-                const float g = (float) (std::pow (10.0, gainDb / 20.0) * makeup);
-                L[i] = mixDryWet (L[i], L[i] * g, p[5]);
-                R[i] = mixDryWet (R[i], R[i] * g, p[5]);
+                most = std::min (most, (float) gainDb);
+                const float g = (float) (std::pow (10.0, gainDb / 20.0) * mk);
+                L[i] = mixDryWet (L[i], L[i] * g, mx);
+                R[i] = mixDryWet (R[i], R[i] * g, mx);
             }
+            blockGr = most;
         }
         float lastReductionDb = 0;
     private:
-        double sr = 48000, env = 0;
+        double sr = 48000, env = 0, msq = 0;
+        double sc[2][2] {};
+        bool enhanced = false, primed = false;
+        double last[4] {};
+        float blockGr = 0;
     };
 
     // ---------------------------------------------------------------- DELAY
@@ -278,7 +330,9 @@ namespace
             for (auto& ch : comb) for (auto& x : ch) x.clear();
             for (auto& ch : ap) for (auto& x : ch) x.clear();
             std::fill (pre.begin(), pre.end(), 0.0f); prePos = 0;
+            primed = false;
         }
+        void setEnhanced (bool e) override { enhanced = e; }
         void process (float* L, float* R, int n, const float* p, double) override
         {
             if (pre.empty()) return;
@@ -287,8 +341,26 @@ namespace
             const float width = p[2];
             const int preLen = std::clamp ((int) (0.2 * p[3] * sr), 0, (int) pre.size() - 1);
             const float wet1 = 3.0f * (width * 0.5f + 0.5f), wet2 = 3.0f * ((1.0f - width) * 0.5f);
+            // (WP7 / D3, SMOOTH FX MOVES) SIZE, DAMP, WIDTH and MIX moved since the last block glide across this one (PREDELAY
+            // steps, as before); still, or with the switch off, the loop below runs exactly as it did
+            const float now[4] = { room, damp, width, p[4] };
+            bool moved = false;
+            for (int j = 0; j < 4; ++j) moved |= now[j] != last[j];
+            const bool glide = enhanced && primed && moved;
+            float from[4];
+            for (int j = 0; j < 4; ++j) { from[j] = last[j]; last[j] = now[j]; }
+            primed = true;
             for (int i = 0; i < n; ++i)
             {
+                float rm = room, dm = damp, w1 = wet1, w2 = wet2, mx = p[4];
+                if (glide)
+                {
+                    const float f = (float) (i + 1) / (float) n;
+                    rm = from[0] + (room - from[0]) * f; dm = from[1] + (damp - from[1]) * f;
+                    const float w = from[2] + (width - from[2]) * f;
+                    w1 = 3.0f * (w * 0.5f + 0.5f); w2 = 3.0f * ((1.0f - w) * 0.5f);
+                    mx = from[3] + (p[4] - from[3]) * f;
+                }
                 const float in = (L[i] + R[i]) * 0.015f;
                 pre[(size_t) prePos] = in;
                 int rp = prePos - preLen; if (rp < 0) rp += (int) pre.size();
@@ -297,12 +369,12 @@ namespace
                 float o[2] = { 0, 0 };
                 for (int c = 0; c < 2; ++c)
                 {
-                    for (auto& cb : comb[c]) o[c] += cb.tick (x, room, damp);
+                    for (auto& cb : comb[c]) o[c] += cb.tick (x, rm, dm);
                     for (auto& a : ap[c]) o[c] = a.tick (o[c]);
                 }
-                const float wl = o[0] * wet1 + o[1] * wet2, wr = o[1] * wet1 + o[0] * wet2;
-                L[i] = mixDryWet (L[i], wl, p[4]);
-                R[i] = mixDryWet (R[i], wr, p[4]);
+                const float wl = o[0] * w1 + o[1] * w2, wr = o[1] * w1 + o[0] * w2;
+                L[i] = mixDryWet (L[i], wl, mx);
+                R[i] = mixDryWet (R[i], wr, mx);
             }
         }
     private:
@@ -338,6 +410,8 @@ namespace
         Allpass ap[2][4];
         std::vector<float> pre;
         int prePos = 0;
+        bool enhanced = false, primed = false;
+        float last[4] {};
     };
 
     // ---------------------------------------------------------------- CHORUS
@@ -351,39 +425,59 @@ namespace
             buf[0].assign ((size_t) size, 0.0f); buf[1].assign ((size_t) size, 0.0f);
             reset();
         }
-        void reset() override { for (auto& b : buf) std::fill (b.begin(), b.end(), 0.0f); pos = 0; phase = 0; }
-        void process (float* L, float* R, int n, const float* p, double) override
+        void reset() override { for (auto& b : buf) std::fill (b.begin(), b.end(), 0.0f); pos = 0; phase = 0; primed = false; }
+        void setEnhanced (bool e) override { enhanced = e; }
+        void process (float* L, float* R, int n, const float* p, double bpm) override
         {
             if (size <= 4) return;
-            const double rate = 0.05 * std::pow (100.0, (double) p[0]);
+            // (Test Build 6, WP7) SYNC (off in every earlier song): the RATE as a note length, as the AUTO-FILTER's
+            const double rate = p[5] > 0.5f ? syncedHz (p[0], bpm) : 0.05 * std::pow (100.0, (double) p[0]);
             const double depth = 0.006 * p[1] * sr;
             const double base = (0.005 + 0.020 * p[2]) * sr;
             const float fb = 0.8f * p[3];
             const double inc = rate / sr;
+            // (WP7 / D3, SMOOTH FX MOVES) DEPTH, DELAY, FEEDBACK and MIX moved since the last block glide across this one (the
+            // RATE moves the sweep's speed, never its place); still, or with the switch off, exactly as before
+            const double now[4] = { depth, base, (double) fb, (double) p[4] };
+            bool moved = false;
+            for (int j = 0; j < 4; ++j) moved |= now[j] != last[j];
+            const bool glide = enhanced && primed && moved;
+            double from[4];
+            for (int j = 0; j < 4; ++j) { from[j] = last[j]; last[j] = now[j]; }
+            primed = true;
             for (int i = 0; i < n; ++i)
             {
+                double dp = depth, bs = base; float fbk = fb, mx = p[4];
+                if (glide)
+                {
+                    const double f = (double) (i + 1) / (double) n;
+                    dp = from[0] + (depth - from[0]) * f; bs = from[1] + (base - from[1]) * f;
+                    fbk = (float) (from[2] + ((double) fb - from[2]) * f); mx = (float) (from[3] + ((double) p[4] - from[3]) * f);
+                }
                 phase += inc; if (phase >= 1.0) phase -= 1.0;
                 float d[2];
                 for (int c = 0; c < 2; ++c)
                 {
                     // the right side's sweep is a quarter turn behind for width
                     const double lfo = std::sin (kTwoPi * (phase + (c ? 0.25 : 0.0)));
-                    double rp = pos - std::clamp (base + depth * (0.5 + 0.5 * lfo), 1.0, (double) size - 3.0);
+                    double rp = pos - std::clamp (bs + dp * (0.5 + 0.5 * lfo), 1.0, (double) size - 3.0);
                     if (rp < 0) rp += size;
                     const int i0 = (int) rp; const int i1 = (i0 + 1) % size; const float fr = (float) (rp - i0);
                     d[c] = buf[c][(size_t) i0] + (buf[c][(size_t) i1] - buf[c][(size_t) i0]) * fr;
                 }
-                buf[0][(size_t) pos] = L[i] + d[0] * fb;
-                buf[1][(size_t) pos] = R[i] + d[1] * fb;
+                buf[0][(size_t) pos] = L[i] + d[0] * fbk;
+                buf[1][(size_t) pos] = R[i] + d[1] * fbk;
                 pos = (pos + 1) % size;
-                L[i] = mixDryWet (L[i], d[0], p[4]);
-                R[i] = mixDryWet (R[i], d[1], p[4]);
+                L[i] = mixDryWet (L[i], d[0], mx);
+                R[i] = mixDryWet (R[i], d[1], mx);
             }
         }
     private:
         double sr = 48000, phase = 0;
         int size = 0, pos = 0;
         std::vector<float> buf[2];
+        bool enhanced = false, primed = false;
+        double last[4] {};
     };
 }
 

@@ -1251,8 +1251,9 @@ void Player::tableRowContent (Voice& v, int ch, int rowIndex)
     if (v2)
     {
         for (const auto& [c, p] : cols)
-            if (c == C_K && (nextRandom() % 255u) >= p) { v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0; return; }
-        v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0;
+            if (c == C_K && (nextRandom() % 255u) >= p) { v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0; v.tblLaneParam[0] = v.tblLaneParam[1] = 0; return; }
+        // (NEW-048: the values go with the commands - a lane command 0 with a value left behind is an arpeggio)
+        v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0; v.tblLaneParam[0] = v.tblLaneParam[1] = 0;
         for (const auto& [c, p] : cols)
         {
             if (c == 0x3) { glideRow = true; if (p) glideSpeed = p; }

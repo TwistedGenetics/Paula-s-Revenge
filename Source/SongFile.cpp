@@ -1546,6 +1546,14 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     // changes (the lanes and knobs are read by now) - else it plays as it did until its owner turns it on
     if (version >= 41) s.mixer.fxSmooth = (switches41 & 8) != 0;
     else s.mixer.fxSmooth = ! s.movesSmoothedFx();
+    // (Test Build 6, WP7) an earlier song plays as it did: a control effects gained in Test Build 6 that its unused places would
+    // turn on starts at 0 (the effect as before); anything else there is kept as it was saved
+    if (version < 41)
+        for (int i = 0; i < kTotalSlots; ++i)
+        {
+            auto& sl = s.mixer.slot (i);
+            for (int k = fxFirstNewParam (sl.type); k < kFxParams; ++k) if (fxNewControlActive (sl.type, k, sl.p)) sl.p[k] = 0.0f;
+        }
     // (Test Build 6, v41 bit 1) the ModEngine extension's settings (see the writer); anything out of range is brought back
     // into it, a record too short leaves the rest as before
     if ((switches41 & 2) != 0 && ! in.isExhausted())
