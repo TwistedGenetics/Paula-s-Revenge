@@ -117,3 +117,9 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   counts as a pass.
 - Local Linux GUI runs that put the window on the desktop need Xvfb plus a window manager (e.g. openbox); JUCE's windows
   fail without one.
+- A change that could alter how a saved song sounds is opt-in per song: detect whether a song can be affected and keep its
+  old playback unless the owner turns the new behaviour on; new modulation is off for legacy songs (TB6 D1 / D3).
+- Built-in FX controls use one dial size for every effect: 12 POLAR units (~36 px at 1440 x 940; D4 option B), never sized
+  from the parameter count (more controls on more rows); never applied to hosted plug-in editors.
+- Parameter smoothing is specific to each DSP algorithm (no universal constant) and serves enhanced modulation; intentional
+  vintage degradation and tape pitch movement are character, not defects (TB6 D3).
