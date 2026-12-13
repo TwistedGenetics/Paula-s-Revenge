@@ -9,6 +9,8 @@
 // E: GUI performance - a whole-window paint and the 60 Hz tick, retro against modern
 // F: the audio thread - processBlock running flat out while the window paints; the CPU read-out's own cost
 #include <JuceHeader.h>
+#include <functional>
+#include <typeinfo>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "Diagnostics.h"
@@ -3318,6 +3320,27 @@ struct Ui2Test
                     return w;
         return nullptr;
     }
+    // (TB6 WP15, NEW-043: these checks fail natively on Windows only, cause not established) a failing check's line carries the
+    // editor area's state, then whether it comes right after the queued messages (settle) and after another 500 ms - so the next
+    // native run's log (it shows FAIL lines only) can tell a late message from a page that never embeds. Only when it failed:
+    // a passing run does exactly what it did before
+    static juce::String editorAreaState (prv::ui::MixerPage& mx)
+    {
+        auto& a = mx.pluginEditorArea();
+        auto* top = a.getTopLevelComponent();
+        return " [NEW-043 state: area " + juce::String (a.isShowing() ? "showing" : "not showing") + " " + juce::String (a.getWidth()) + "x" + juce::String (a.getHeight())
+             + (a.isVisible() ? "" : " hidden") + ", page " + (mx.isShowing() ? "showing" : "not showing") + ", window " + (top != nullptr && top->getPeer() != nullptr ? (top->getPeer()->isMinimised() ? "minimised" : "has a peer") : "no peer")
+             + ", slot " + juce::String (mx.effectSlot()) + (mx.slotDetached (mx.effectSlot()) ? " detached" : "") + (a.tooBig() ? ", too big" : "")
+             + ", editors made " + juce::String ((int) a.editorsMade) + "]";
+    }
+    static juce::String lateAnswer (std::function<bool()> cond)
+    {
+        if (cond()) return {};
+        settle();
+        if (cond()) return " - after the queued messages (settle): yes";
+        pump (500);
+        return cond() ? " - after the queued messages: no; 500 ms later: yes" : " - after the queued messages and 500 ms more: still no";
+    }
     static int chooseTestEffect (prv::ui::MixerPage& mx, const juce::String& name)
     {
         mx.refreshPluginList();
@@ -3340,10 +3363,18 @@ struct Ui2Test
         // NEW-037: a plug-in loaded on the FX page shows its editor at once
         chooseTestEffect (mx, "PRV FX A"); pump (5);
         juce::AudioProcessor* fxA = r.proc->pluginAt (mx.effectSlot()) != nullptr ? &r.proc->pluginAt (mx.effectSlot())->instance() : nullptr;
-        check (fxA != nullptr && mx.editorEmbedded(), "NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back");
+        {
+            const bool ok = fxA != nullptr && mx.editorEmbedded();
+            const juce::String why = ok ? juce::String() : editorAreaState (mx) + lateAnswer ([&] { return mx.editorEmbedded(); });
+            check (ok, "NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back" + why);
+        }
         ed.setView (PaulaProcessor::EditorState::View::Pattern); pump (3);
         ip.fxOnlyBtn.onClick(); pump (5);
-        check (mx.editorEmbedded(), "NEW-037: (the owner's way round it: leave the page and come back - the editor is there)");
+        {
+            const bool ok = mx.editorEmbedded();
+            const juce::String why = ok ? juce::String() : editorAreaState (mx) + lateAnswer ([&] { return mx.editorEmbedded(); });
+            check (ok, "NEW-037: (the owner's way round it: leave the page and come back - the editor is there)" + why);
+        }
         mx.fxTabBtn[1].onClick(); pump (3);
         chooseTestEffect (mx, "PRV FX ASYNC"); pump (40);
         check (r.proc->pluginAt (mx.effectSlot()) != nullptr && mx.editorEmbedded(), "NEW-037: a plug-in that loads in the background (as an AUv3) - its editor in the page once it has loaded");
@@ -3351,7 +3382,18 @@ struct Ui2Test
         mx.fxTabBtn[0].onClick(); pump (3);
         mx.detachBtn.onClick(); pump (5);
         auto* w = pluginWindowFor (fxA);
-        check (w != nullptr && w->isShowing() && ! mx.editorEmbedded(), "NEW-038: DETACH - the editor in a window of its own, on the screen");
+        {
+            const bool ok = w != nullptr && w->isShowing() && ! mx.editorEmbedded();
+            juce::String why;
+            if (! ok)
+            {
+                why = editorAreaState (mx) + " [window " + (w == nullptr ? juce::String ("none") : juce::String (w->isVisible() ? "visible" : "not visible") + ", " + (w->isShowing() ? "showing" : "not showing")
+                      + ", " + (w->getPeer() == nullptr ? "no peer" : w->getPeer()->isMinimised() ? "minimised" : "peer") + ", " + w->getScreenBounds().toString()) + "]"
+                    + lateAnswer ([&] { auto* w2 = pluginWindowFor (fxA); return w2 != nullptr && w2->isShowing() && ! mx.editorEmbedded(); });
+                w = pluginWindowFor (fxA);
+            }
+            check (ok, "NEW-038: DETACH - the editor in a window of its own, on the screen" + why);
+        }
         if (w != nullptr) w->closeButtonPressed();
         pump (5);
         check (pluginWindowFor (fxA) != nullptr || mx.editorEmbedded(), "NEW-038: its window closed - the editor back in the page (it is in neither: it has disappeared)");
@@ -4138,7 +4180,19 @@ struct Ui2Test
         }
         else line ("  NOT RUN  app switching: not on this platform (the Mac's runner, and the owner's checklist)");
         detach (false);
-        if (prv_native::appIsActive()) check (prv_native::hasKeyFocus (ed), t + ": ATTACH - the app's window has the keyboard again");
+        if (prv_native::appIsActive())
+        {
+            const bool ok = prv_native::hasKeyFocus (ed);
+            juce::String why;
+            if (! ok)
+            {
+                auto* f = juce::Component::getCurrentlyFocusedComponent();
+                why = " [NEW-043 state: focused component " + (f == nullptr ? juce::String ("none") : juce::String (typeid (*f).name()) + (f->getTopLevelComponent() == &ed ? " in the app's window" : " in another window"))
+                    + ", app's window " + (ed.getPeer() != nullptr && ed.getPeer()->isFocused() ? "focused" : "not focused") + "]"
+                    + lateAnswer ([&] { return prv_native::hasKeyFocus (ed); });
+            }
+            check (ok, t + ": ATTACH - the app's window has the keyboard again" + why);
+        }
         // another display
         if (displays.displays.size() > 1)
         {
@@ -4421,6 +4475,7 @@ int main (int argc, char** argv)
         if (s == "instrumentBackgroundLoad") Ui2Test::instrumentBackgroundLoad();
         if (s == "expandedEditorView") Ui2Test::expandedEditorView (out);
         if (s == "eqFxPages") Ui2Test::eqFxPages (out);
+        if (s == "audioThread") Ui2Test::audioThread();   // (TB6 WP15: the WORKBENCH timing finding, run on its own under load)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
     }

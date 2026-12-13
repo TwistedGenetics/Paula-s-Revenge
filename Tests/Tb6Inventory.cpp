@@ -173,22 +173,23 @@ int main (int argc, char** argv)
         std::ostringstream o;
         o << header << "# Paula's Revenge - Test Build 6: modulation destination matrix\n\n"
           << kMods << " modulators (D8), " << kModRoutes << " routes each (" << kMods * kModRoutes << "). Every source reaches every destination: a route is "
-          << "(destination, control, amount -1 .. 1 of the control's range), whatever the source.\n\n| Source | ";
-        std::vector<std::string> dests = { "Built-in effect controls (M) in any slot", "Plug-in parameters in any slot", "Track VOLUME / SEND A / SEND B (x0 .. x2)", "A MACRO (as its automation)" };
+          << "(destination, control, amount -1 .. 1 of the control's range), whatever the source.\n\n| Destination / source | ";
+        std::vector<std::string> dests = { "Built-in effect controls (M) in any slot", "Plug-in parameters in any slot", "Track VOLUME / SEND A / SEND B (x0 .. x2)" };
         for (int s = 1; s < (int) ModSource::Count; ++s) o << modSourceName ((ModSource) s) << " | ";
         o << "\n|---|"; for (int s = 1; s < (int) ModSource::Count; ++s) o << "---|";
         o << "\n";
         for (size_t k = 0; k < dests.size(); ++k)
         {
             o << "| " << dests[k] << " | ";
-            for (int s = 1; s < (int) ModSource::Count; ++s) o << (k == 3 ? "via automation" : "yes") << " | ";
+            for (int s = 1; s < (int) ModSource::Count; ++s) o << "yes" << " | ";
             o << "\n";
         }
         int tracks = kMixTracks, slots = kTotalSlots, targets = 0;
         for (int ti = 1; ti < (int) FxType::Count; ++ti) if (isBuiltinFx ((FxType) ti)) for (const auto& pi : fxParams ((FxType) ti)) targets += pi.target();
         o << "\n(The table's rows are destinations; read \"yes\" as: a modulator of that source can be routed there.)\n\n"
-          << "- Effect slots: " << slots << " (tracks 1-" << tracks << " x " << kInserts << " inserts, " << kReturns << " returns, the master, "
-          << kMixInstruments << " instruments x " << kInserts << "); built-in effect controls offered as targets: " << targets << " across the built-in effects.\n"
+          << "- Effect slots: " << slots << " (" << kInserts << " inserts each: tracks 1-" << tracks << ", " << kReturns << " returns, the master, "
+          << kMixInstruments << " instruments); built-in effect controls offered as targets: " << targets << " across the built-in effects.\n"
+          << "- A MACRO is a source (its knob, moved by hand or by its automation lane), not a destination of the modulators.\n"
           << "- Instrument MACRO knobs (" << kInstMacros << " each, " << kInstMacroRoutes << " routes) route to the same effect controls.\n"
           << "- Not targets: a control marked **set** or **hidden** in FX_CAPABILITY_MATRIX.md (the GATE's mode and steps).\n"
           << "- A FOLLOWER or ENV follows a track's notes / level; a factory FX preset's modulators load only into free modulators (WP10).\n";
