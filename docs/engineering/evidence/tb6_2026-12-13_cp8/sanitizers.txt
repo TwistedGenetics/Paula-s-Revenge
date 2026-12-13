@@ -1,0 +1,8 @@
+Test Build 6 Checkpoint 8 (code c58551e): ASan + UBSan, Debug -O1, -fsanitize=address,undefined -fno-sanitize-recover=undefined; Linux GCC
+== ASan+UBSan PRV_ONLY=modext (modulation, WP7 smoothing, both libraries, WP12, delay headroom): exit 0, reports 0, 0 checks failed
+== ASan+UBSan PRV_ONLY=studio: exit 0, reports 0, 0 checks failed
+== ASan+UBSan prv_file_test, first run: started from the wrong directory (Tests/data fixtures are found relative to the build
+   directory: __FILE__ is ../paula-s-revenge/Tests/FileTest.cpp) - 15 failed checks, all "fixture not found / not read" (kept: file_test_asan_wrong_directory.txt), 0 reports
+== ASan+UBSan prv_file_test, rerun from its build directory: exit 0, reports 0, ALL PASSED
+== planted UBSan (PRV_PLANT_MODEXT=ubsan): exit 1, EngineTest.cpp:5708:60: runtime error: signed integer overflow: 5 + 2147483647 cannot be represented in type 'int'
+== planted heap overflow (PRV_PLANT_MODEXT=asan) in the combined build: exit 1, EngineTest.cpp:5701:51: runtime error: load of address ... with insufficient space for an object of type 'float' (UBSan's object-size check reaches it first; the ASan-only control runs with WP15's consolidated sanitizers)

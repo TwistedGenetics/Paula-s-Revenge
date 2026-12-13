@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **46**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **48**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 90 |
+| CONFIRMED | 92 |
 | CONFIRMED-MEASURE | 54 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 2 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **46**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 13 |
+| CORRECTED | 15 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
@@ -195,6 +195,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-044](#new-044) | TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-045](#new-045) | Built-in FX: FILTER, DRIVE, COMPRESSOR, DELAY, REVERB and CHORUS read their parameters once a block with no smoothing - automation and modulation of them step at the block rate (zipper risk); smoothing them changes existing songs that move these parameters | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-046](#new-046) | DRIVE: RATE holds every Nth sample (N from the knob), so the same setting crushes less at 96 / 192 kHz than at 44.1 / 48 kHz | L | CONFIRMED-MEASURE | G2 | OPEN |
+| [NEW-047](#new-047) | Switching from another full-width page (TABLE, HELP, CHORDS ...) to the MIXER did not lay the mixer out: opened that way first, it showed nothing (0 x 0); later it kept the size it had last time | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-048](#new-048) | NEW TABLE COMMANDS: a row after one with a lane command (0 / 3 / 4 / 5 / 6 / 7 / A / G) played that command's value as an arpeggio - e.g. G06 then empty rows jumped +6 semitones every third tick | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1599,7 +1601,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Effects.cpp FilterFx / DriveFx / CompressorFx / DelayFx / ReverbFx / ChorusFx::process (coefficients from params once a call); the studio effects use FxKit Smooth`
 - **Evidence:** Test Build 6 Phase 1, by reading: none of the six classic effects uses FxKit's Smooth; the 19 studio effects do. ModEngine and the automation lanes already move these parameters once a mixer block. Not measured yet (DSP-Lab / Phase 5: step size and audibility at 44.1-192 kHz and the app's block sizes).
 - **Plan:** Owner decision D3 (Phase 1 s9): recommended - per-sample smoothing of moving parameters, static settings bit-identical (null test plus the 152 heritage renders); alternative - smoothing only when a Test Build 6 modulator drives the parameter. No change before the decision.
-- **Fix:** Test Build 6, D3 (approved with restrictions): the song's SMOOTH FX MOVES switch (on for new songs; off for a song from before that moves such a control; v41 bit 3). FILTER (TB6 Checkpoint 5), DELAY (Checkpoint 6) and DRIVE (Checkpoint 7) glide their moved controls across the block (each its own rule; DELAY's TIME glide and DRIVE's BITS / RATE stepping kept); legacy renders bit-identical (hashes written before each change); block steps' high-frequency energy 0.046 x (FILTER), ~0 (DELAY MIX), 0.042 x (DRIVE). COMPRESSOR, REVERB and CHORUS still to do (WP7). Linux only; DSP-Lab and native not yet; owner confirmation pending.
+- **Fix:** Test Build 6, D3 (approved with restrictions): the song's SMOOTH FX MOVES switch (on for new songs; off for a song from before that moves such a control; v41 bit 3). FILTER (TB6 Checkpoint 5), DELAY (Checkpoint 6) and DRIVE (Checkpoint 7) glide their moved controls across the block (each its own rule; DELAY's TIME glide and DRIVE's BITS / RATE stepping kept); legacy renders bit-identical (hashes written before each change); block steps' high-frequency energy 0.046 x (FILTER), ~0 (DELAY MIX), 0.042 x (DRIVE). Checkpoint 8: COMPRESSOR (THRESH, RATIO, MAKEUP, MIX), REVERB (SIZE, DAMP, WIDTH, MIX) and CHORUS (DEPTH, DELAY, FEEDBACK, MIX) glide too (block steps 0.000-0.001 x), and the studio reverbs, modulation effects and FREQ SHIFTER follow moves in 1 ms ramps with their decays, dampings and cuts gliding (reverb sizes and pre-delays, FREEZE, THRU-ZERO, SPRINGS, STAGES and modes kept); legacy renders 67 / 67 bit-identical. Linux only; DSP-Lab and native not yet; owner confirmation pending.
 
 ## NEW-046
 
@@ -1609,6 +1611,24 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Test Build 6 Phase 1, by reading: the hold length is a sample count, not a time or a target rate; a song moved between sample rates sounds different. Possibly intended (a sampler-style hold); not the protected 8-bit / Amiga / Akai engines.
 - **Plan:** Measure in Phase 5 (DSP-Lab coordination); report only - no change without the owner (Heritage DSP Protection spirit: vintage character is not 'fixed' silently). Relevant to WP7.4 crusher modulation ranges.
 - **Fix:** Measured (Test Build 6 Checkpoint 7, Linux, counted from DRIVE's output): the held rate is the host's rate / (1 + round (31 x RATE)) - at RATE 1.0, 1,379 Hz at 44.1 kHz, 1,500 at 48, 3,000 at 96, 6,000 at 192 (4.35 x less crush at 192 than at 44.1). Not corrected (review s7): a rate-independent RATE would change saved DRIVEs played at another rate - an owner / review decision (a gated per-song option would be the compatible way). DSP-Lab reconciliation pending.
+
+## NEW-047
+
+**Switching from another full-width page (TABLE, HELP, CHORDS ...) to the MIXER did not lay the mixer out: opened that way first, it showed nothing (0 x 0); later it kept the size it had last time** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/PluginEditor.cpp PaulaEditor::setView (layoutChange only between narrow and wide views) and resized() (mixer.setBounds only while the view is MIXER)`
+- **Evidence:** Test Build 6 (13 Dec 2026), found by ui2_test TB16 (the FX preset browser opened after the TABLE page): the mixer's bounds were 0 x 0. By reading: both views are 'wide', so no relayout ran, and resized() sets the mixer's bounds only while it is the view (it may be inset, PG-021).
+- **Plan:** Relayout whenever the MIXER becomes or stops being the view (one condition in setView); no other change.
+- **Fix:** Test Build 6 Checkpoint 8: setView lays out again when the MIXER becomes or stops being the view. Linux ui2_test TB16 passes without its own relayout; native and owner confirmation pending.
+
+## NEW-048
+
+**NEW TABLE COMMANDS: a row after one with a lane command (0 / 3 / 4 / 5 / 6 / 7 / A / G) played that command's value as an arpeggio - e.g. G06 then empty rows jumped +6 semitones every third tick** · priority H · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/engine/Player.cpp Player::tableRowContent (cleared tblLaneCmd but not tblLaneParam; tableLaneStep reads command 0 with a value as the 0xy arpeggio)`
+- **Evidence:** Test Build 6 (13 Dec 2026), found by the WP12 deterministic TABLE coverage (EngineTest: a G chain, then empty rows: +6 semitones on every third tick). Only with NEW TABLE COMMANDS on (Test Build 6, unreleased v41); songs with the switch off never run this code.
+- **Plan:** Clear the lane's values with its commands (two places in tableRowContent).
+- **Fix:** Test Build 6 Checkpoint 8: tableRowContent clears tblLaneParam with tblLaneCmd (and on a K skip). EngineTest WP12 checks the pitch stays steady after a G row. The WP2 check '748 tremolo heard' had passed only through this defect (748 reaches a tremolo's lower half - the half heard at full level, as the pattern's 7xy - only in the next row, where the left-over 0x48 played as an arpeggio); the case is now 7C8, heard within its row (CHECKPOINT_8 s5). Legacy (switch off) untouched - the 152 heritage renders and the legacy traces unchanged. Owner confirmation pending.
 
 ## NEW-032
 
