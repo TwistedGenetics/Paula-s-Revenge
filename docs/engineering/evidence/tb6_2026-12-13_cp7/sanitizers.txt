@@ -1,0 +1,7 @@
+Test Build 6 Checkpoint 7: ASan + UBSan, Debug -O1, -fsanitize=address,undefined -fno-sanitize-recover=undefined; and ASan alone; Linux GCC
+== ASan+UBSan PRV_ONLY=modext: exit 0, reports 0, 0 checks failed
+== ASan+UBSan PRV_ONLY=studio: exit 0, reports 0, 0 checks failed
+== ASan+UBSan prv_file_test: exit 0, reports 0, ALL PASSED
+== planted UBSan: exit 1, EngineTest.cpp:5702:60: runtime error: signed integer overflow: 5 + 2147483647 cannot be represented in type 'int'
+== ASan alone PRV_ONLY=modext: exit 0, reports 0, 0 checks failed
+== planted ASan: exit 1, SUMMARY: AddressSanitizer: heap-buffer-overflow Tests/EngineTest.cpp:5695 in testModExtension

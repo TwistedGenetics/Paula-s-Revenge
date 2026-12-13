@@ -1599,6 +1599,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Effects.cpp FilterFx / DriveFx / CompressorFx / DelayFx / ReverbFx / ChorusFx::process (coefficients from params once a call); the studio effects use FxKit Smooth`
 - **Evidence:** Test Build 6 Phase 1, by reading: none of the six classic effects uses FxKit's Smooth; the 19 studio effects do. ModEngine and the automation lanes already move these parameters once a mixer block. Not measured yet (DSP-Lab / Phase 5: step size and audibility at 44.1-192 kHz and the app's block sizes).
 - **Plan:** Owner decision D3 (Phase 1 s9): recommended - per-sample smoothing of moving parameters, static settings bit-identical (null test plus the 152 heritage renders); alternative - smoothing only when a Test Build 6 modulator drives the parameter. No change before the decision.
+- **Fix:** Test Build 6, D3 (approved with restrictions): the song's SMOOTH FX MOVES switch (on for new songs; off for a song from before that moves such a control; v41 bit 3). FILTER (TB6 Checkpoint 5), DELAY (Checkpoint 6) and DRIVE (Checkpoint 7) glide their moved controls across the block (each its own rule; DELAY's TIME glide and DRIVE's BITS / RATE stepping kept); legacy renders bit-identical (hashes written before each change); block steps' high-frequency energy 0.046 x (FILTER), ~0 (DELAY MIX), 0.042 x (DRIVE). COMPRESSOR, REVERB and CHORUS still to do (WP7). Linux only; DSP-Lab and native not yet; owner confirmation pending.
 
 ## NEW-046
 
@@ -1607,6 +1608,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Effects.cpp DriveFx::process (every = 1 + 31 x RATE, in samples)`
 - **Evidence:** Test Build 6 Phase 1, by reading: the hold length is a sample count, not a time or a target rate; a song moved between sample rates sounds different. Possibly intended (a sampler-style hold); not the protected 8-bit / Amiga / Akai engines.
 - **Plan:** Measure in Phase 5 (DSP-Lab coordination); report only - no change without the owner (Heritage DSP Protection spirit: vintage character is not 'fixed' silently). Relevant to WP7.4 crusher modulation ranges.
+- **Fix:** Measured (Test Build 6 Checkpoint 7, Linux, counted from DRIVE's output): the held rate is the host's rate / (1 + round (31 x RATE)) - at RATE 1.0, 1,379 Hz at 44.1 kHz, 1,500 at 48, 3,000 at 96, 6,000 at 192 (4.35 x less crush at 192 than at 44.1). Not corrected (review s7): a rate-independent RATE would change saved DRIVEs played at another rate - an owner / review decision (a gated per-song option would be the compatible way). DSP-Lab reconciliation pending.
 
 ## NEW-032
 

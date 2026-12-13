@@ -1,0 +1,86 @@
+Test project /home/claude/paula-s-revenge/build
+      Start  1: lab.smoke
+ 1/37 Test  #1: lab.smoke ........................   Passed    0.00 sec
+      Start  2: lab.calibrate
+ 2/37 Test  #2: lab.calibrate ....................   Passed    1.38 sec
+      Start  3: lab.gate
+ 3/37 Test  #3: lab.gate .........................   Passed    9.47 sec
+      Start  4: files.robustness
+ 4/37 Test  #4: files.robustness .................   Passed   30.52 sec
+      Start  5: app.processor
+ 5/37 Test  #5: app.processor ....................   Passed   42.61 sec
+      Start  6: app.pb002
+ 6/37 Test  #6: app.pb002 ........................   Passed    0.11 sec
+      Start  7: app.pb004
+ 7/37 Test  #7: app.pb004 ........................   Passed    0.10 sec
+      Start  8: app.new022
+ 8/37 Test  #8: app.new022 .......................   Passed    0.03 sec
+      Start  9: app.new030
+ 9/37 Test  #9: app.new030 .......................   Passed    0.04 sec
+      Start 10: app.new030lifetime
+10/37 Test #10: app.new030lifetime ...............   Passed    0.44 sec
+      Start 11: app.tablepreview
+11/37 Test #11: app.tablepreview .................   Passed    0.08 sec
+      Start 12: app.stack512
+12/37 Test #12: app.stack512 .....................   Passed    0.01 sec
+      Start 13: app.tablepublish
+13/37 Test #13: app.tablepublish .................   Passed    0.60 sec
+      Start 14: profile.new030holds
+14/37 Test #14: profile.new030holds ..............   Passed    0.84 sec
+      Start 15: study.pb008sr
+15/37 Test #15: study.pb008sr ....................   Passed    0.85 sec
+      Start 16: study.new029
+16/37 Test #16: study.new029 .....................   Passed    0.46 sec
+      Start 17: profile.lockholds
+17/37 Test #17: profile.lockholds ................   Passed    2.11 sec
+      Start 18: profile.aud018
+18/37 Test #18: profile.aud018 ...................   Passed   23.55 sec
+      Start 19: profile.activetail
+19/37 Test #19: profile.activetail ...............   Passed   13.16 sec
+      Start 20: profile.endguard
+20/37 Test #20: profile.endguard .................   Passed   10.26 sec
+      Start 21: profile.audition
+21/37 Test #21: profile.audition .................   Passed   21.42 sec
+      Start 22: profile.new027
+22/37 Test #22: profile.new027 ...................   Passed    3.57 sec
+      Start 23: profile.matrix
+23/37 Test #23: profile.matrix ...................   Passed   35.98 sec
+      Start 24: profile.modcap16
+24/37 Test #24: profile.modcap16 .................   Passed    0.62 sec
+      Start 25: profile.modcap32
+25/37 Test #25: profile.modcap32 .................   Passed    0.82 sec
+      Start 26: profile.modcap64
+26/37 Test #26: profile.modcap64 .................   Passed    1.20 sec
+      Start 27: instruments.integration
+27/37 Test #27: instruments.integration ..........   Passed    6.50 sec
+      Start 28: beta.journeys
+28/37 Test #28: beta.journeys ....................   Passed   74.21 sec
+      Start 29: drums.rehit
+29/37 Test #29: drums.rehit ......................   Passed   23.90 sec
+      Start 30: heritage.baseline
+30/37 Test #30: heritage.baseline ................   Passed    2.23 sec
+      Start 31: engine.all
+31/37 Test #31: engine.all .......................   Passed  305.06 sec
+      Start 32: engine.helix
+32/37 Test #32: engine.helix .....................   Passed   56.03 sec
+      Start 33: engine.tg101
+33/37 Test #33: engine.tg101 .....................   Passed    0.62 sec
+      Start 34: engine.ring
+34/37 Test #34: engine.ring ......................   Passed  128.34 sec
+      Start 35: engine.studio
+35/37 Test #35: engine.studio ....................   Passed   29.61 sec
+      Start 36: engine.audit
+36/37 Test #36: engine.audit .....................   Passed    1.69 sec
+      Start 37: engine.modext
+37/37 Test #37: engine.modext ....................   Passed    2.19 sec
+
+100% tests passed, 0 tests failed out of 37
+
+Label Time Summary:
+engine     = 487.31 sec*proc (16 tests)
+lab        =  10.86 sec*proc (3 tests)
+profile    = 113.98 sec*proc (12 tests)
+quick      = 335.13 sec*proc (20 tests)
+
+Total Test time (real) = 830.64 sec
+exit 0

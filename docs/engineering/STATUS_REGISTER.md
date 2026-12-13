@@ -203,7 +203,7 @@ Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No
 | [PR-QA-003](ISSUE_REGISTER.md#pr-qa-003) | Aliasing coverage | H | CONFIRMED | Alias coverage matrix: DSP-Lab's job (M3). |
 | [PR-QA-007](ISSUE_REGISTER.md#pr-qa-007) | Transient detection benchmark | M | CONFIRMED | Transient detector precision/recall: DSP-Lab benchmark with licence-free annotated breaks. |
 | [NEW-007](ISSUE_REGISTER.md#new-007) | Base-rate and 4x polyBLEP oscillators fold back | H | CONFIRMED | HELD on engineering/dsp-held (reference commit 854caa0 here; experimental db7aa09 there). |
-| [NEW-046](ISSUE_REGISTER.md#new-046) | DRIVE: RATE holds every Nth sample (N from the knob), so the same setting crushes less at 96 / 192 kHz than at 44.1 / 48 kHz | L | CONFIRMED-MEASURE | Test Build 6 Phase 1 (12 Dec 2026): sample-rate dependence of DRIVE's RATE - measured in Phase 5; report only. |
+| [NEW-046](ISSUE_REGISTER.md#new-046) | DRIVE: RATE holds every Nth sample (N from the knob), so the same setting crushes less at 96 / 192 kHz than at 44.1 / 48 kHz | L | CONFIRMED-MEASURE | Test Build 6 Phase 1 (12 Dec 2026): sample-rate dependence of DRIVE's RATE - measured by engineering at TB6 Checkpoint 7 (held rate = host rate / N); report only, DSP-Lab reconciliation pending. |
 
 ## Intentional DSP character to preserve (9)
 
