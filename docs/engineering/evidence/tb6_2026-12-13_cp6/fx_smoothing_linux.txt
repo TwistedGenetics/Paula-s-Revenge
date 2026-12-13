@@ -1,0 +1,15 @@
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+24 / 24 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 8 / 8
+
+== WP7 / D3: SMOOTH FX MOVES on the filters and the delays
+FILTER: steps each block - high-frequency energy on 0.046 x off; smooth sweep in blocks of 256 against every sample - on 1.000, off 1.063; rhythmic 1/16, high / low - on 79.32, off 79.32
+AUTO-FILTER: steps each block - high-frequency energy on 1.054 x off; smooth sweep in blocks of 256 against every sample - on 1.000, off 0.999; rhythmic 1/16, high / low - on 54.99, off 16.74
+MORPH FILTER: steps each block - high-frequency energy on 1.818 x off; smooth sweep in blocks of 256 against every sample - on 0.995, off 0.782; rhythmic 1/16, high / low - on 0.98, off 0.60
+DELAY: MIX stepping each block - high-frequency energy on 0.000 x off; smooth MIX sweep in blocks of 256 against every sample 1.001; TIME moving only - on and off identical yes
+DUB DELAY: MIX stepping each block - high-frequency energy on 1.415 x off; smooth MIX sweep in blocks of 256 against every sample 1.002; TIME moving only - on and off identical yes; HOLD throws identical yes
+BBD DELAY: MIX stepping each block - high-frequency energy on 2.129 x off; smooth MIX sweep in blocks of 256 against every sample 0.999; TIME moving only - on and off identical yes
+MULTI-TAP: MIX stepping each block - high-frequency energy on 1.647 x off; smooth MIX sweep in blocks of 256 against every sample 1.002; TIME moving only - on and off identical yes
+TAPE ECHO: MIX stepping each block - high-frequency energy on 2.433 x off; smooth MIX sweep in blocks of 256 against every sample 1.003; TIME moving only - on and off identical yes
+the delays' hardest moves (FEEDBACK and MIX end to end every 32 samples, 44.1 / 192 kHz): finite yes, peak 2.44
+hardest moves (cutoff and RESO end to end every 32 samples, 44.1 / 192 kHz): finite yes, peak 1.97
+through the player: an LFO on FILTER CUTOFF sounds different with SMOOTH FX MOVES yes; nothing moving, identical yes
