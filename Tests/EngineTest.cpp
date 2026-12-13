@@ -5941,7 +5941,19 @@ static const FxTraceCase kFxTraceCases[] = {
     { "autofilter-moving-480", FxType::AutoFilter, true, 480 }, { "autofilter-still-256", FxType::AutoFilter, false, 256 },
     { "morph-moving-64", FxType::Morph, true, 64 },       { "morph-moving-333", FxType::Morph, true, 333 },
     { "morph-still-256", FxType::Morph, false, 256 },
+    // (WP7 delays: written by the delays before their D3 change)
+    { "delay-moving-64", FxType::Delay, true, 64 },       { "delay-moving-500", FxType::Delay, true, 500 },
+    { "delay-still-256", FxType::Delay, false, 256 },     { "dub-moving-64", FxType::DubDelay, true, 64 },
+    { "dub-moving-500", FxType::DubDelay, true, 500 },    { "dub-still-256", FxType::DubDelay, false, 256 },
+    { "bbd-moving-64", FxType::BbdDelay, true, 64 },      { "bbd-moving-500", FxType::BbdDelay, true, 500 },
+    { "bbd-still-256", FxType::BbdDelay, false, 256 },    { "multitap-moving-64", FxType::MultiTap, true, 64 },
+    { "multitap-moving-500", FxType::MultiTap, true, 500 }, { "multitap-still-256", FxType::MultiTap, false, 256 },
+    { "tape-moving-64", FxType::TapeEcho, true, 64 },     { "tape-moving-500", FxType::TapeEcho, true, 500 },
+    { "tape-still-256", FxType::TapeEcho, false, 256 },
 };
+// (the delays' FEEDBACK and MIX; TIME is control 0 on all five)
+static int traceFbIdx (FxType t) { return t == FxType::MultiTap ? 5 : 2; }
+static int traceMixIdx (FxType t) { return t == FxType::Delay ? 5 : t == FxType::DubDelay ? 9 : t == FxType::BbdDelay ? 8 : t == FxType::MultiTap ? 8 : 10; }
 
 // renders a case (enhanced: the effect's D3 smoothing on - ignored by effects before WP7); returns the hash of every output bit and
 // fills `out` (left channel) when given
@@ -5954,6 +5966,8 @@ static uint64_t renderFxCase (const FxTraceCase& c, bool enhanced, std::vector<f
     float p[kFxParams];
     std::copy (slot.p, slot.p + kFxParams, p);
     const int total = (int) (sr * 0.25);
+    const bool isDelay = c.type == FxType::Delay || c.type == FxType::DubDelay || c.type == FxType::BbdDelay || c.type == FxType::MultiTap || c.type == FxType::TapeEcho;
+    if (isDelay && ! c.moving) { p[0] = 0.25f; p[traceFbIdx (c.type)] = 0.5f; p[traceMixIdx (c.type)] = 0.6f; }   // (echoes inside the 0.25 s)
     std::vector<float> L ((size_t) c.block), R ((size_t) c.block);
     uint64_t h = 1469598103934665603ull;
     uint32_t rng = 12345u;
@@ -5970,6 +5984,12 @@ static uint64_t renderFxCase (const FxTraceCase& c, bool enhanced, std::vector<f
             if (c.type == FxType::Filter) { p[1] = sweep; p[2] = step * 0.9f; p[3] = 0.6f + 0.4f * sweep; }
             if (c.type == FxType::AutoFilter) { p[1] = sweep; p[2] = step; p[8] = 0.3f * step; p[9] = 0.7f + 0.3f * sweep; }
             if (c.type == FxType::Morph) { p[1] = sweep; p[2] = step; p[9] = 0.3f * sweep; }
+            if (isDelay)
+            {
+                p[0] = 0.2f + 0.1f * sweep;   // (TIME too: its glide - the pitch movement - must stay exactly as it was)
+                p[traceFbIdx (c.type)] = 0.8f * step; p[traceMixIdx (c.type)] = 0.4f + 0.4f * sweep;
+                if (c.type == FxType::DubDelay) p[3] = sweep;   // (its FILTER)
+            }
         }
         for (int i = 0; i < n; ++i)
         {
