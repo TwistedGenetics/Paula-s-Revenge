@@ -5950,6 +5950,11 @@ static const FxTraceCase kFxTraceCases[] = {
     { "multitap-moving-500", FxType::MultiTap, true, 500 }, { "multitap-still-256", FxType::MultiTap, false, 256 },
     { "tape-moving-64", FxType::TapeEcho, true, 64 },     { "tape-moving-500", FxType::TapeEcho, true, 500 },
     { "tape-still-256", FxType::TapeEcho, false, 256 },
+    // (WP7 drive / crush: written by DRIVE and PHAT CRUSHER before their D3 change; DRIVE's BITS and RATE move too - they must step
+    // exactly as they did)
+    { "drive-moving-64", FxType::Drive, true, 64 },       { "drive-moving-500", FxType::Drive, true, 500 },
+    { "drive-still-256", FxType::Drive, false, 256 },     { "phat-moving-64", FxType::PhatCrusher, true, 64 },
+    { "phat-moving-500", FxType::PhatCrusher, true, 500 }, { "phat-still-256", FxType::PhatCrusher, false, 256 },
 };
 // (the delays' FEEDBACK and MIX; TIME is control 0 on all five)
 static int traceFbIdx (FxType t) { return t == FxType::MultiTap ? 5 : 2; }
@@ -5968,6 +5973,8 @@ static uint64_t renderFxCase (const FxTraceCase& c, bool enhanced, std::vector<f
     const int total = (int) (sr * 0.25);
     const bool isDelay = c.type == FxType::Delay || c.type == FxType::DubDelay || c.type == FxType::BbdDelay || c.type == FxType::MultiTap || c.type == FxType::TapeEcho;
     if (isDelay && ! c.moving) { p[0] = 0.25f; p[traceFbIdx (c.type)] = 0.5f; p[traceMixIdx (c.type)] = 0.6f; }   // (echoes inside the 0.25 s)
+    if (c.type == FxType::Drive && ! c.moving) { p[0] = 0.6f; p[1] = 0.6f; p[2] = 0.15f; p[3] = 0.6f; }   // (crushing, held, toned)
+    if (c.type == FxType::PhatCrusher && ! c.moving) { p[0] = 0.6f; p[1] = 0.3f; p[2] = 0.6f; p[3] = 0.4f; }
     std::vector<float> L ((size_t) c.block), R ((size_t) c.block);
     uint64_t h = 1469598103934665603ull;
     uint32_t rng = 12345u;
@@ -5984,6 +5991,8 @@ static uint64_t renderFxCase (const FxTraceCase& c, bool enhanced, std::vector<f
             if (c.type == FxType::Filter) { p[1] = sweep; p[2] = step * 0.9f; p[3] = 0.6f + 0.4f * sweep; }
             if (c.type == FxType::AutoFilter) { p[1] = sweep; p[2] = step; p[8] = 0.3f * step; p[9] = 0.7f + 0.3f * sweep; }
             if (c.type == FxType::Morph) { p[1] = sweep; p[2] = step; p[9] = 0.3f * sweep; }
+            if (c.type == FxType::Drive) { p[0] = sweep; p[1] = 0.4f + 0.5f * step; p[2] = 0.2f * step; p[3] = 0.5f + 0.4f * sweep; p[4] = 0.5f + 0.5f * step; }
+            if (c.type == FxType::PhatCrusher) { p[0] = sweep; p[1] = 0.3f * step; p[2] = 0.4f + 0.5f * sweep; p[3] = step * 0.6f; p[7] = 0.5f + 0.5f * step; }
             if (isDelay)
             {
                 p[0] = 0.2f + 0.1f * sweep;   // (TIME too: its glide - the pitch movement - must stay exactly as it was)
