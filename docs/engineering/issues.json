@@ -2290,12 +2290,12 @@
    "location": "Source/ui/TablePage.cpp typeKey (commandFromChar: any command) and tableMeaning (\"NOT USED IN A TABLE\"); Source/engine/Player.cpp applyTableRow::run (whitelist, default: return)",
    "disposition": "CONFIRMED",
    "evidence": "Test Build 6 Phase 1, by reading: the TABLE editor accepts every command character; the player runs only the A set (BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s1) and returns on the rest, so a table holding e.g. 4xy or Axy plays today as if the column were empty. TASK.md WP3: previously saved songs and tables must keep sounding as intended; no silent reinterpretation.",
-   "plan": "Owner decision D1 (Phase 1 s9): recommended - a song keeps today's TABLE behaviour unless it opts in; songs whose tables hold none of the newly executed commands opt in on load (they cannot change); the others open with them inert and offer USE NEW TABLE COMMANDS (undoable); the opt-in is gated v41 data. No class B / C command executes in a table before the decision.",
+   "plan": "Owner decision D1 (Phase 1 s9): recommended - a song keeps today's TABLE behaviour unless it opts in; songs whose tables hold none of the newly executed commands opt in on load (they cannot change); the others open with them inert and offer USE NEW TABLE COMMANDS (undoable); the opt-in is gated v41 data. No class B / C command executes in a table before the decision. D1 / D2 approved at the TB6 Checkpoint 1 review (13 Dec) and implemented as recommended.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": "",
-   "class": "DECISION",
-   "class_note": "Test Build 6 Phase 1 (12 Dec 2026): TABLE command compatibility - owner decision D1; no class B / C command executes in a table before it."
+   "status": "CORRECTED",
+   "fix": "d48253f: Song::tableCommands2 (NEW TABLE COMMANDS; auto-on only for songs holding none of the new commands), gated v41, the TABLE page switch (undoable); engine test (off: 32 / 32 inert commands and 10 / 10 new ones unchanged; on: old commands bit-identical), COMPAT-005; Linux only, owner confirmation pending",
+   "class": "CORRECTED",
+   "class_note": "Test Build 6: D1 / D2 approved (TB6 Checkpoint 1 review, 13 Dec 2026) and implemented as the song's NEW TABLE COMMANDS (d48253f); Linux only."
   },
   {
    "id": "NEW-045",
@@ -2309,7 +2309,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "DECISION",
-   "class_note": "Test Build 6 Phase 1 (12 Dec 2026): smoothing of the six classic effects changes automated songs - owner decision D3; measured in Phase 5."
+   "class_note": "Test Build 6: D3 approved with restrictions (TB6 Checkpoint 1 review, 13 Dec 2026) - parameter-specific smoothing for enhanced modulation only, legacy playback kept, DSP-Lab validation; not yet implemented."
   },
   {
    "id": "NEW-046",

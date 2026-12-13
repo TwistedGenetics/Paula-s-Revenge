@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **46**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 12 |
+| CORRECTED | 13 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 84 |
+| OPEN | 83 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -192,7 +192,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-041](#new-041) | ATTACH on a plug-in editor too big for the page: the window closes and the page says it is too big - ui2_test TB7 expected it to stay in its window; which is intended is undecided | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-042](#new-042) | ui2_test: 'COPY a bank table, PASTE into instrument 03: rows in, its ON kept' failed once natively on macOS at 2560 x 1440 (passed at the other sizes and in Test Build 4) | L | UNVERIFIED | G2 | CORRECTED |
 | [NEW-043](#new-043) | Windows: four ui2_test checks fail natively - TB5 NEW-037 (an FX plug-in's editor in the page at once; and after leaving and coming back), TB5 NEW-038 (DETACH: the window on the screen), TB7 VST3 ATTACH (the app's window has the keyboard again) | M | OBSERVED | G2 | OPEN |
-| [NEW-044](#new-044) | TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound | M | CONFIRMED | G2 | OPEN |
+| [NEW-044](#new-044) | TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-045](#new-045) | Built-in FX: FILTER, DRIVE, COMPRESSOR, DELAY, REVERB and CHORUS read their parameters once a block with no smoothing - automation and modulation of them step at the block rate (zipper risk); smoothing them changes existing songs that move these parameters | M | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-046](#new-046) | DRIVE: RATE holds every Nth sample (N from the knob), so the same setting crushes less at 96 / 192 kHz than at 44.1 / 48 kHz | L | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
@@ -1585,11 +1585,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-044
 
-**TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound** · priority M · CONFIRMED · gate G2 · **OPEN**
+**TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound** · priority M · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `Source/ui/TablePage.cpp typeKey (commandFromChar: any command) and tableMeaning ("NOT USED IN A TABLE"); Source/engine/Player.cpp applyTableRow::run (whitelist, default: return)`
 - **Evidence:** Test Build 6 Phase 1, by reading: the TABLE editor accepts every command character; the player runs only the A set (BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s1) and returns on the rest, so a table holding e.g. 4xy or Axy plays today as if the column were empty. TASK.md WP3: previously saved songs and tables must keep sounding as intended; no silent reinterpretation.
-- **Plan:** Owner decision D1 (Phase 1 s9): recommended - a song keeps today's TABLE behaviour unless it opts in; songs whose tables hold none of the newly executed commands opt in on load (they cannot change); the others open with them inert and offer USE NEW TABLE COMMANDS (undoable); the opt-in is gated v41 data. No class B / C command executes in a table before the decision.
+- **Plan:** Owner decision D1 (Phase 1 s9): recommended - a song keeps today's TABLE behaviour unless it opts in; songs whose tables hold none of the newly executed commands opt in on load (they cannot change); the others open with them inert and offer USE NEW TABLE COMMANDS (undoable); the opt-in is gated v41 data. No class B / C command executes in a table before the decision. D1 / D2 approved at the TB6 Checkpoint 1 review (13 Dec) and implemented as recommended.
+- **Fix:** d48253f: Song::tableCommands2 (NEW TABLE COMMANDS; auto-on only for songs holding none of the new commands), gated v41, the TABLE page switch (undoable); engine test (off: 32 / 32 inert commands and 10 / 10 new ones unchanged; on: old commands bit-identical), COMPAT-005; Linux only, owner confirmation pending
 
 ## NEW-045
 

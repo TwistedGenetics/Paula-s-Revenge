@@ -6,7 +6,7 @@ Original audit items: **121**. Found while checking: **46** (NEW-001..NEW-017). 
 
 | Class | Meaning | Items |
 |---|---|---|
-| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 79 |
+| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 80 |
 | **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 10 |
 | **Further investigation** | Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is. | 19 |
 | **Needs independent DSP-Lab measurement** | Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No change on this branch until then; the three HELD changes wait on engineering/dsp-held. | 46 |
@@ -22,7 +22,7 @@ Original audit items: **121**. Found while checking: **46** (NEW-001..NEW-017). 
 - **CHOPPAGE**: its slice playback, distortion and interpolation (PR-DSP-032/033) wait for DSP-Lab; nothing changed here.
 - **The vintage effects' character**: DUB feedback above unity, BBD model, Akaizer integer maths, MULTITAP mono input (class below).
 
-## Confirmed and corrected (79)
+## Confirmed and corrected (80)
 
 Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner.
 
@@ -106,6 +106,7 @@ Fixed on engineering-audit with a regression test and evidence (the Fix line of 
 | [NEW-040](ISSUE_REGISTER.md#new-040) | Instrument page: a plug-in instrument just loaded whose editor is too big for the page is not opened in its own window (the page says it is too big; the FX page opens the window) | L | CONFIRMED | Test Build 5 native run (12 Dec 2026): found by TB7 with Apple's DLSMusicDevice. Test Build 5 review: option B - one shared rule (page, expanded view, window); corrected (1093d1d), Linux TB9 reproduces the case; native and owner confirmation pending. |
 | [NEW-041](ISSUE_REGISTER.md#new-041) | ATTACH on a plug-in editor too big for the page: the window closes and the page says it is too big - ui2_test TB7 expected it to stay in its window; which is intended is undecided | L | CONFIRMED | Test Build 5 native run (12 Dec 2026): TB7 and the implementation disagreed on ATTACH of a too-big editor. Test Build 5 review: decided (keep the window, say why; expanded view first); corrected (1093d1d) and enforced by TB6 / TB7 / TB9; native and owner confirmation pending. |
 | [NEW-042](ISSUE_REGISTER.md#new-042) | ui2_test: 'COPY a bank table, PASTE into instrument 03: rows in, its ON kept' failed once natively on macOS at 2560 x 1440 (passed at the other sizes and in Test Build 4) | L | UNVERIFIED | Test Build 5 native run (12 Dec 2026): one native failure at 2560 x 1440. Test Build 5 review: classified as asynchronous test timing (by reading JUCE's macOS dispatch loop); test corrected (1093d1d) with a deterministic completion condition; native confirmation pending. |
+| [NEW-044](ISSUE_REGISTER.md#new-044) | TABLE: any command can be typed into a table row and is saved, but 27 of the registry's commands do nothing there (applyTableRow's default) - executing them in Test Build 6 would change how existing saved tables that contain them sound | M | CONFIRMED | Test Build 6: D1 / D2 approved (TB6 Checkpoint 1 review, 13 Dec 2026) and implemented as the song's NEW TABLE COMMANDS (d48253f); Linux only. |
 | [NEW-032](ISSUE_REGISTER.md#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | Checkpoint 11 (11 Dec 2026): confirmed by reading. Test Build 4: minimal atomic publication approved at the Checkpoint 12 review and applied; TSan clean, planted control caught (exit 66); owner confirmation at Test Build 4. |
 
 ## Confirmed but outstanding (10)

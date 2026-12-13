@@ -3590,8 +3590,8 @@
       "related_finding": "PG-022, PF-028",
       "target_release": "Beta 3.1 Test Build 6",
       "status": "Correction implemented",
-      "corrective_commit": "5a0b43c",
-      "regression_test": "No size-specific check yet (screenshots evidence/tb6_2026-12-12/shots/wp4_*); full ui2_test 1127 / 1127 on Linux",
+      "corrective_commit": "5a0b43c, d48253f",
+      "regression_test": "ui2_test TB11 (every effect 12 units, 36 px at 1440 x 940, rows, no overlap, accents) at 3 sizes; screenshots evidence/tb6_2026-12-12/shots/wp4_final_*",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s5, s9 D4 / D5.",
@@ -3610,6 +3610,11 @@
           "date": "2026-12-13",
           "status": "Correction implemented",
           "note": "TB6 Checkpoint 1: one dial size (19 units default; 12 shown for D4), wrapping grid, accent module border (IA-017); Linux only"
+        },
+        {
+          "date": "2026-12-13",
+          "status": "Correction implemented",
+          "note": "D4 option B (owner): 12 units, d48253f; D5 accents approved; Linux only, owner confirmation pending"
         }
       ]
     },
@@ -3655,6 +3660,11 @@
           "date": "2026-12-13",
           "status": "In development",
           "note": "Checkpoint 1 (BETA_3_1_TB6_CHECKPOINT_1.md): WP4, WP1, WP2 test, WP13 list; code 5a0b43c; D1-D7 open"
+        },
+        {
+          "date": "2026-12-13",
+          "status": "In development",
+          "note": "TB6 Checkpoint 1 review: D1-D7 decided; Checkpoint 2 (d48253f): D1 NEW TABLE COMMANDS, D2 v41, D4 12 units"
         }
       ]
     }

@@ -1,0 +1,35 @@
+ 1/33 Test  #1: lab.smoke ........................   Passed    0.00 sec
+ 2/33 Test  #2: lab.calibrate ....................   Passed    1.37 sec
+ 3/33 Test  #3: lab.gate .........................   Passed    8.54 sec
+ 4/33 Test  #4: files.robustness .................   Passed   28.61 sec
+ 5/33 Test  #5: app.processor ....................   Passed   41.51 sec
+ 6/33 Test  #6: app.pb002 ........................   Passed    0.13 sec
+ 7/33 Test  #7: app.pb004 ........................   Passed    0.10 sec
+ 8/33 Test  #8: app.new022 .......................   Passed    0.04 sec
+ 9/33 Test  #9: app.new030 .......................   Passed    0.04 sec
+10/33 Test #10: app.new030lifetime ...............   Passed    0.43 sec
+11/33 Test #11: app.tablepreview .................   Passed    0.08 sec
+12/33 Test #12: app.stack512 .....................   Passed    0.01 sec
+13/33 Test #13: app.tablepublish .................   Passed    0.62 sec
+14/33 Test #14: profile.new030holds ..............   Passed    0.83 sec
+15/33 Test #15: study.pb008sr ....................   Passed    0.84 sec
+16/33 Test #16: study.new029 .....................   Passed    0.47 sec
+17/33 Test #17: profile.lockholds ................   Passed    2.13 sec
+18/33 Test #18: profile.aud018 ...................   Passed   23.61 sec
+19/33 Test #19: profile.activetail ...............   Passed   12.16 sec
+20/33 Test #20: profile.endguard .................   Passed    9.96 sec
+21/33 Test #21: profile.audition .................   Passed   19.86 sec
+22/33 Test #22: profile.new027 ...................   Passed    3.34 sec
+23/33 Test #23: profile.matrix ...................   Passed   33.85 sec
+24/33 Test #24: instruments.integration ..........   Passed    6.24 sec
+25/33 Test #25: beta.journeys ....................   Passed   71.35 sec
+26/33 Test #26: drums.rehit ......................   Passed   22.92 sec
+27/33 Test #27: heritage.baseline ................   Passed    2.47 sec
+28/33 Test #28: engine.all .......................   Passed  289.26 sec
+29/33 Test #29: engine.helix .....................   Passed   55.42 sec
+30/33 Test #30: engine.tg101 .....................   Passed    0.63 sec
+31/33 Test #31: engine.ring ......................   Passed  124.70 sec
+32/33 Test #32: engine.studio ....................   Passed   27.32 sec
+33/33 Test #33: engine.audit .....................   Passed    1.62 sec
+100% tests passed, 0 tests failed out of 33
+heritage baseline: 152 cases, 0 changed, 0 missing; largest difference 0

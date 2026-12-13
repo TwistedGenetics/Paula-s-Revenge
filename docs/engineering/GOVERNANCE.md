@@ -179,3 +179,17 @@ All earlier instructions stand unless this list supersedes them.
 | ASIO | Provenance, licence, exact version and a trusted SHA-256 before the patch is applied; trusted acquisition separate from later verification; no ASIO-less Windows package; no JUCE upgrade for it; no new workflows |
 | Manual | PF-024: integrated illustrated user manual (registered); a lightweight documentation-automation specification now; the full rewrite after POLAR is substantially final |
 | Roadmap | [ROADMAP.md](ROADMAP.md) (Beta 3.1 → Beta 4 → Beta 5 → Beta 6 → pre-release alignment → release candidate); provisional; independent approved work is not delayed by its stage |
+
+### Test Build 6 decisions (TB6 Phase 1 and Checkpoint 1 review, 13 December 2026; the review is `docs/tasks/BETA_3_1_TB6_CP1_INDEPENDENT_REVIEW.md`)
+
+| Decision | Recorded |
+|---|---|
+| D1 TABLE commands | Approved: class B / C commands through the shared registry and command window; opt-in where compatibility could be affected (the song's NEW TABLE COMMANDS); E9 / EC, `$xx` / `&xx` unchanged; songs holding previously inert commands play as before unless the owner enables it |
+| D2 song format | Approved: gated v41, written only by a song that uses it; earlier builds refuse it; no silent migration |
+| D3 FX smoothing | Approved with restrictions: parameter-specific smoothing (no universal 5 ms), legacy playback and modulation-off behaviour preserved, vintage degradation and tape pitch movement preserved, validated through DSP-Lab |
+| D4 FX knob size | Owner, option B: 12 POLAR units (~36 px at 1440 x 940), identical on every built-in effect; Option A (57 px) not used |
+| D5 module borders | Approved: restrained category accents (filters cyan, distortion amber, delay blue, reverb violet, modulation turquoise, dynamics muted gold, EQ blue-green, vintage degradation muted orange) |
+| D6 PF-013 | Deferred out of this cycle; delay throws and command mappings unchanged; reserved codes not reused |
+| D7 rhythmic gate | Approved as a TREMOLO mode (steps 8 / 16 / 32, sync, swing, smoothing, depth, retrigger, loop, one-shot); TREMOLO / AUTO-PAN kept |
+| Modulation | Extend ModEngine (no second framework); device panels are views of it; 16 / 32 / 64-modulator comparison documented; no silent capacity increase or slot stealing |
+| Presets | 512 TABLE + 512 FX factory presets (1,024), usefulness over count; factory and user presets kept |

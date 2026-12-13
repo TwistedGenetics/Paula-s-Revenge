@@ -2,9 +2,14 @@
 578-commands a table does not run: 32, bit-identical to an empty column: 32
 579-commands a table runs, heard on the note: 17 / 17
 580-tableCommandList: 28 entries, all run by a table: yes
-581-
-582-== PHAT CRUSHER
-583-clean 0.212 (hf 0.029), tube 0.310 (hf 0.044), mech 0.379 (hf 0.128), dark 3k 0.0036; squash loud 0.153 quiet 0.122
-S1000           energy 55631.6; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
-ALL PASSED
-EXIT 0
+581-NEW TABLE COMMANDS on: the old commands bit-identical to off: 17 / 17; empty column: identical
+582-new table commands heard: 10 / 10
+583-K00 + NOTE +7 is the table without the row: yes; KFF + NOTE +7 is the row alone: yes
+584-with NEW TABLE COMMANDS off, as before Test Build 6: 10 / 10 unchanged
+585-
+586-== PHAT CRUSHER
+587-clean 0.212 (hf 0.029), tube 0.310 (hf 0.044), mech 0.379 (hf 0.128), dark 3k 0.0036; squash loud 0.153 quiet 0.122
+213:== COMPAT-005 (Test Build 6, D1 / D2): NEW TABLE COMMANDS - v41 only for a song that has it on and uses one
+214-ok   plain->tableCommands2 && ! plain->usesNewTableCommands() && ! plain->needsV41()
+215-ok   songFileVersion (a.getData(), a.getSize()) == 37
+216-ok   readSong (a.getData(), a.getSize(), *back, err) && back->tableCommands2

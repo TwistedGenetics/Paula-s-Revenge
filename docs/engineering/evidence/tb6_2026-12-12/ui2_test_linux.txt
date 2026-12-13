@@ -1,5 +1,5 @@
 TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
-        [run guard] controls (21): resident 7.5 MB (peak 7.5 MB)
+        [run guard] controls (21): resident 7.6 MB (peak 7.6 MB)
 A. CONTROLS (MUTATOR, 1440 x 940)
   PASS  the modern layout is the one in use
   PASS  all 43 window keys are modern, wired and reachable (4 in MORE at this width, 10 through AUDIO's list or the grouped menu)
@@ -106,7 +106,7 @@ C. HIGH-DPI
   PASS  POLAR   at 1.5x: 2160 x 1410
   PASS  POLAR   at 2.0x: 2880 x 1880
   PASS  POLAR   at 3.0x: 4320 x 2820
-        [run guard] keyboard: resident 195.9 MB (peak 195.9 MB)
+        [run guard] keyboard: resident 196.2 MB (peak 196.2 MB)
 D. KEYBOARD SHORTCUTS (the same keys, the same results, in every layout)
   PASS  DOWN x3              -> line 1 track 0 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
   PASS  RIGHT                -> line 3 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533
@@ -132,7 +132,7 @@ D. KEYBOARD SHORTCUTS (the same keys, the same results, in every layout)
   PASS  F1                   -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213
   PASS  CMD+K (palette)      -> line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 1 cells da52b51388c91213
   PASS  ESC                  -> line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 1 cells da52b51388c91213
-        [run guard] dialogKeys: resident 195.9 MB (peak 195.9 MB)
+        [run guard] dialogKeys: resident 196.2 MB (peak 196.2 MB)
 D2. DIALOGS AND MENUS BY KEYBOARD (UP / DOWN / TAB move, RETURN / SPACE choose, ESC cancels; digits never choose)
   PASS  nothing highlighted until a key moves (skin 0)
   PASS  RETURN with nothing highlighted does nothing (skin 0)
@@ -161,7 +161,7 @@ D2. DIALOGS AND MENUS BY KEYBOARD (UP / DOWN / TAB move, RETURN / SPACE choose, 
   PASS  SPACE on CANCEL cancels (skin 24)
   PASS  TAB, TAB, SHIFT-TAB: the first (skin 24)
   PASS  ESC cancels (skin 24)
-        [run guard] sequencer: resident 195.9 MB (peak 195.9 MB)
+        [run guard] sequencer: resident 196.2 MB (peak 196.2 MB)
 S1. SEQUENCER AND TRANSPORT (PB-003, PF-008, PG-008, PG-011, PG-012)
   PASS  8 tracks, normal view: 1-8 shown (8 shown) (skin 0)
   PASS  8 tracks, BIG VIEW, cursor on 6: bank 5-8 (skin 0)
@@ -208,7 +208,7 @@ S1. SEQUENCER AND TRANSPORT (PB-003, PF-008, PG-008, PG-011, PG-012)
   PASS  Space: plays, then stops; EDIT stays off (skin 24)
   PASS  Return: plays and records (EDIT on), then stops (EDIT off) (skin 24)
   PASS  SONG once: from the position selected (1); twice quickly: from the beginning (0, list on 0) (skin 24)
-        [run guard] arranger: resident 195.9 MB (peak 195.9 MB)
+        [run guard] arranger: resident 196.2 MB (peak 196.2 MB)
 A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 002, 003, 006, 014)
   PASS  ARRANGER is on the main window, in the SEQUENCE panel's title bar (6 3 156 32) (skin 0)
   PASS  ARRANGER overlaps no other key (skin 0)
@@ -480,7 +480,7 @@ A1. ARRANGER, SONG VIEW AND THE BLOCK MENU (PG-001 ... PG-006, PG-009, PF-001, 0
   PASS  SONG VIEW, NEW BLOCK: a new empty block played after position 2 (0 1 2 6 3 4 5 1 2 | 0:INTRO 2:VERSE 6:CHORUS) (skin 22)
   PASS  SONG VIEW, PASTE TO BLOCK: block 2 holds block 1's contents, still B2; nothing added (0 1 2 6 3 4 5 1 2) (skin 22)
   PASS  SONG VIEW has NEW BLOCK and PASTE TO BLOCK keys (skin 22)
-        [run guard] scrolling: resident 196.1 MB (peak 196.1 MB)
+        [run guard] scrolling: resident 196.5 MB (peak 196.5 MB)
 S. SCROLLING (PG-017): wheel notches, trackpad / Magic Mouse swipes, momentum, one axis per gesture
   PASS  a wheel notch: one step, either way
   PASS  ten tenths of a notch (a precision touchpad, a high-resolution wheel): one step, not ten (1)
@@ -493,7 +493,7 @@ S. SCROLLING (PG-017): wheel notches, trackpad / Magic Mouse swipes, momentum, o
   PASS  ARRANGER: an up / down swipe moves along the song at the same calm rate (2)
   PASS  BLOCK: a swipe moves 4 lines and its coasting none; a notch is still one line
   PASS  SEQUENCE: a notch moves one row (1.00)
-        [run guard] audioDropdown: resident 196.2 MB (peak 196.2 MB)
+        [run guard] audioDropdown: resident 196.5 MB (peak 196.5 MB)
 T. THE AUDIO DROPDOWN (PG-020): the playback models and the playback options in one list, no keys of their own
   PASS  POLAR: AUDIO is shown; STEPPED, 8-BIT, 8CH GRIT, LED and the six model keys are not (and are not in MORE)
   PASS  POLAR: AUDIO's list: PLAYBACK MODEL (A500, A1200, A4000, S950, S1000, CLEAN), PLAYBACK OPTIONS (STEPPED, 8-BIT, 8CH GRIT, LED) (A500, A1200, A4000, S950, S1000, CLEAN, STEPPED, 8-BIT, 8CH GRIT, LED)
@@ -511,7 +511,7 @@ T. THE AUDIO DROPDOWN (PG-020): the playback models and the playback options in 
   PASS  MUTATOR: a project loaded (LED on in the song) and saved settings restored (A1200, STEPPED off, 8-BIT on, 8CH GRIT off): the list ticks what is in use
   PASS  WORKBENCH (a retro skin): the model keys and STEPPED, 8-BIT, 8CH GRIT, LED are keys as before; no AUDIO
   PASS  ... and after MUTATOR and POLAR the keys are back and AUDIO is gone
-        [run guard] integratedEqFx: resident 197.5 MB (peak 197.5 MB)
+        [run guard] integratedEqFx: resident 197.8 MB (peak 197.8 MB)
 U. EQ AND FX IN THE WINDOW (PG-021): under POLAR an instrument's EQ / FX page and its inserts' pages sit beside the panels like EDIT and PARAMS; the other skins unchanged
   PASS  POLAR 1280 x 800: EQ/FX in PARAMS' place 541 142 732 602 (PARAMS 541 142 732 505) beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside
   PASS  POLAR 1280 x 800: its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside
@@ -541,7 +541,7 @@ U. EQ AND FX IN THE WINDOW (PG-021): under POLAR an instrument's EQ / FX page an
   PASS  MUTATOR: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
   PASS  MUTATOR HERITAGE: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
   PASS  WORKBENCH: EQ/FX and its inserts' pages as before (the MIXER's full-width page, CLOSE and BACK; deferred: INTERFACE_ALIGNMENT_REGISTER.md IA-006)
-        [run guard] pagedViews: resident 197.5 MB (peak 197.5 MB)
+        [run guard] pagedViews: resident 197.8 MB (peak 197.8 MB)
 P1. BLOCK VIEWS AND PAGE LOOPING (PF-004, PF-005)
   PASS  a new set-up: the usual scrolling view; the VIEW key is in the Block panel's title bar, clear of GRID (skin 0)
   PASS  VIEW FULL: 64 lines to a page; rows 9.9 px (633 of 633), text 1.00 (usual 1.00) (skin 0)
@@ -627,7 +627,7 @@ P1. BLOCK VIEWS AND PAGE LOOPING (PF-004, PF-005)
   PASS  a click on 9-16: tracks 9-16 shown (skin 22)
   PASS  BIG VIEW: 1-4, 5-8, 9-12, 13-16 - 13-16 picked directly, then 5-8 (skin 22)
   PASS  VIEW SCROLL: the usual text and row size again (skin 22)
-        [run guard] liveCommands: resident 197.5 MB (peak 197.5 MB)
+        [run guard] liveCommands: resident 197.8 MB (peak 197.8 MB)
 F1. REAL-TIME FX COMMAND EDITING (PF-012)
   PASS  the command window reopened on C40 shows 40, and edits it in place (skin 0)
   PASS  three changes: the cell reads C00, the window is still open, the block still plays (skin 0)
@@ -651,7 +651,7 @@ F1. REAL-TIME FX COMMAND EDITING (PF-012)
   PASS  an empty cell: browsing the list writes nothing until INSERT (skin 21)
   PASS  double-click on C40 in the pattern: its editor opens on that command, showing 40, edited in place (skin 21)
   PASS  ... a change is written as it is made; Esc puts C40 back (skin 21)
-        [run guard] instrumentsAndPurge: resident 197.5 MB (peak 197.5 MB)
+        [run guard] instrumentsAndPurge: resident 197.8 MB (peak 197.8 MB)
 I1. INSTRUMENT LOADING, SYNTH PRESETS, NAMES IN PLACE, PURGE UNUSED BLOCKS, THE NAME (PG-010, PF-011, PG-006, PF-016, PF-010)
   PASS  LOAD: straight to the sample browser (skin 0)
   PASS  ... with its tabs on to SYNTHS and VST / AU (skin 0)
@@ -775,7 +775,7 @@ I1. INSTRUMENT LOADING, SYNTH PRESETS, NAMES IN PLACE, PURGE UNUSED BLOCKS, THE 
   PASS  Esc closes it (skin 21)
   PASS  AUTOSAVE off, then on: the switch is kept with the app's settings (skin 21)
   PASS  (window up) (skin 21)
-        [run guard] editorTips: resident 202.5 MB (peak 202.5 MB)
+        [run guard] editorTips: resident 202.8 MB (peak 202.8 MB)
 T1. TOOLTIPS: SAMPLE EDITOR AND MIXER STRIPS (on under MUTATOR / POLAR / HERITAGE, off under the retro skins)
   PASS  tooltips off (skin 0)
   PASS  tooltips on (skin 21)
@@ -790,7 +790,7 @@ T1. TOOLTIPS: SAMPLE EDITOR AND MIXER STRIPS (on under MUTATOR / POLAR / HERITAG
   PASS  tooltips on (skin 24)
   PASS  sample editor: 73 controls, 0 without a tooltip (skin 24)
   PASS  mixer strips: 195 controls, 0 without a tooltip (skin 24)
-        [run guard] polarRevision2: resident 202.5 MB (peak 202.5 MB)
+        [run guard] polarRevision2: resident 202.8 MB (peak 202.8 MB)
 == POLAR Design A revision 2: one transport row with the banks in it, MASTER dial, AUDIO list, one bottom row, the grouped menu
   PASS  POLAR uses revision 2
   PASS  the pattern is the same height and in the same place with 8 or 16 tracks: the banks take no row (592 / 592 px)
@@ -850,7 +850,7 @@ T1. TOOLTIPS: SAMPLE EDITOR AND MIXER STRIPS (on under MUTATOR / POLAR / HERITAG
   PASS  ... and comes back whole after a visit to POLAR
   PASS  WORKBENCH is not changed by revision 2: - / + keys, model keys, the banks bar in its own row
   PASS  ... and comes back whole after a visit to POLAR
-        [run guard] focusAudit: resident 202.5 MB (peak 202.5 MB)
+        [run guard] focusAudit: resident 202.8 MB (peak 202.8 MB)
 K. KEYBOARD FOCUS (PB-010, issue #5): the AUTOMATION list's own arrows; nothing leaks to the SEQUENCE list or the pattern
   PASS  AUTOMATION under the pattern, its list 14 rows (skin 0)
   PASS  SEQUENCE clicked, then the AUTOMATION list's row 2: the SEQUENCE list no longer has the keyboard; row 2 selected (skin 0)
@@ -879,7 +879,7 @@ K. KEYBOARD FOCUS (PB-010, issue #5): the AUTOMATION list's own arrows; nothing 
   PASS  a plug-in's window in front: Backspace with the SEQUENCE list last clicked takes no position out; Right with BLOCK picks no other block (skin 22)
   PASS  NOTES has the keyboard: Delete, Tab, Down and a note key stay there; the note under the pattern's cursor, the cursor and the song unchanged (skin 22)
   PASS  the song's name being typed: Tab stays in the box; the pattern's cursor stays on its track (skin 22)
-        [run guard] tableNav: resident 202.5 MB (peak 202.5 MB)
+        [run guard] tableNav: resident 202.8 MB (peak 202.8 MB)
 T. TABLE KEY ON POLAR'S BOTTOM ROW (PG-023, issue #7): one click to the TABLE page, lit while open; Cmd+9 and the other skins kept
   PASS  TABLE is a key of the bottom row: inside the window, overlapping nothing, the row's height; AUDIO, RADIO and MORE still shown (POLAR, 1440 x 940)
   PASS  one click: the TABLE page, the key lit, the instrument picked kept (02), the keyboard the page's (POLAR, 1440 x 940)
@@ -896,7 +896,7 @@ T. TABLE KEY ON POLAR'S BOTTOM ROW (PG-023, issue #7): one click to the TABLE pa
   PASS  skin 0: no TABLE key (POLAR-first; Cmd+9 and the instrument's right-click as before)
   PASS  skin 21: no TABLE key (POLAR-first; Cmd+9 and the instrument's right-click as before)
   PASS  POLAR to a retro skin and back: the key goes and comes back with POLAR
-        [run guard] tableBank: resident 202.5 MB (peak 202.5 MB)
+        [run guard] tableBank: resident 202.8 MB (peak 202.8 MB)
 TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, undo, files, audition, keys, help
   PASS  TABLE opens on INSTRUMENT TABLE (POLAR, 1024 x 700)
   PASS  INSTRUMENT TABLE: every control inside the page, none overlapping, all 16 rows shown (POLAR, 1024 x 700)
@@ -905,7 +905,8 @@ TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, u
   PASS  ADD: slot 01, named TABLE 01, picked, the editor has the keys (POLAR, 1024 x 700)
   PASS  typing into the bank's editor writes bank table 01 only (no ON; the instrument's table untouched) (POLAR, 1024 x 700)
   PASS  NEW-033: -12 typed over +05 is -12; -7 into an empty NOTE is -7 (POLAR, 1024 x 700)
-  PASS  NEW-035: the cell help gives the TABLE meaning (E93 once; E40 not used in a table) (POLAR, 1024 x 700)
+  PASS  NEW-035: the cell help gives the TABLE meaning (E93 once; E50 not used in a table) (POLAR, 1024 x 700)
+  PASS  Test Build 6, D1: E41 in the cell help - not used while the song's NEW TABLE COMMANDS is off, the vibrato's wave when on (POLAR, 1024 x 700)
   PASS  CLONE: a copy in slot 02 (POLAR, 1024 x 700)
   PASS  RENAME (capitals as names get them) and CATEGORY (POLAR, 1024 x 700)
   PASS  SEARCH by name and number, SHOW by category (POLAR, 1024 x 700)
@@ -938,7 +939,8 @@ TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, u
   PASS  ADD: slot 01, named TABLE 01, picked, the editor has the keys (POLAR, 1440 x 940)
   PASS  typing into the bank's editor writes bank table 01 only (no ON; the instrument's table untouched) (POLAR, 1440 x 940)
   PASS  NEW-033: -12 typed over +05 is -12; -7 into an empty NOTE is -7 (POLAR, 1440 x 940)
-  PASS  NEW-035: the cell help gives the TABLE meaning (E93 once; E40 not used in a table) (POLAR, 1440 x 940)
+  PASS  NEW-035: the cell help gives the TABLE meaning (E93 once; E50 not used in a table) (POLAR, 1440 x 940)
+  PASS  Test Build 6, D1: E41 in the cell help - not used while the song's NEW TABLE COMMANDS is off, the vibrato's wave when on (POLAR, 1440 x 940)
   PASS  CLONE: a copy in slot 02 (POLAR, 1440 x 940)
   PASS  RENAME (capitals as names get them) and CATEGORY (POLAR, 1440 x 940)
   PASS  SEARCH by name and number, SHOW by category (POLAR, 1440 x 940)
@@ -971,7 +973,8 @@ TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, u
   PASS  ADD: slot 01, named TABLE 01, picked, the editor has the keys (POLAR, 2560 x 1440)
   PASS  typing into the bank's editor writes bank table 01 only (no ON; the instrument's table untouched) (POLAR, 2560 x 1440)
   PASS  NEW-033: -12 typed over +05 is -12; -7 into an empty NOTE is -7 (POLAR, 2560 x 1440)
-  PASS  NEW-035: the cell help gives the TABLE meaning (E93 once; E40 not used in a table) (POLAR, 2560 x 1440)
+  PASS  NEW-035: the cell help gives the TABLE meaning (E93 once; E50 not used in a table) (POLAR, 2560 x 1440)
+  PASS  Test Build 6, D1: E41 in the cell help - not used while the song's NEW TABLE COMMANDS is off, the vibrato's wave when on (POLAR, 2560 x 1440)
   PASS  CLONE: a copy in slot 02 (POLAR, 2560 x 1440)
   PASS  RENAME (capitals as names get them) and CATEGORY (POLAR, 2560 x 1440)
   PASS  SEARCH by name and number, SHOW by category (POLAR, 2560 x 1440)
@@ -999,7 +1002,7 @@ TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, u
   PASS  right-click > & TABLE BANK: the bank's tables by name (&05 STUTTER) (POLAR, 2560 x 1440)
   PASS  skin 0: both views and the help work on the shared page
   PASS  skin 21: both views and the help work on the shared page
-        [run guard] tableCommandEntry: resident 202.5 MB (peak 202.5 MB)
+        [run guard] tableCommandEntry: resident 202.9 MB (peak 202.9 MB)
 TB10. TABLE COMMAND ENTRY (Test Build 6, WP1): the pattern's command window in a TABLE row; registry names; CLEAR; undo
   PASS  the TABLE's command list: HOP, then registry entries a table runs, under the registry's own names (POLAR, 1024 x 700)
   PASS  right-click on FX1 opens the pattern's EFFECT COMMANDS window over the window (in front, from the page's top), listing the table's commands (POLAR, 1024 x 700)
@@ -1009,7 +1012,9 @@ TB10. TABLE COMMAND ENTRY (Test Build 6, WP1): the pattern's command window in a
   PASS  undo brings it back (POLAR, 1024 x 700)
   PASS  ESC goes back and writes nothing (POLAR, 1024 x 700)
   PASS  typed command characters keep the table's starting values (E90, S01, X12) (POLAR, 1024 x 700)
-  PASS  the cell help says which commands do nothing in a table (E40; X03), and not of ones that do (X12) (POLAR, 1024 x 700)
+  PASS  the cell help says which commands do nothing in a table (E50 ever; E40 / X03 while NEW TABLE COMMANDS is off), and not of ones that do (POLAR, 1024 x 700)
+  PASS  NEW COMMANDS shown on the TABLE page, on for a new song (POLAR, 1024 x 700)
+  PASS  NEW COMMANDS on: one undo step, the window lists the new commands too; undo turns it off again (POLAR, 1024 x 700)
   PASS  the pattern's window still lists the whole registry (POLAR, 1024 x 700)
   PASS  the TABLE's command list: HOP, then registry entries a table runs, under the registry's own names (POLAR, 1440 x 940)
   PASS  right-click on FX1 opens the pattern's EFFECT COMMANDS window over the window (in front, from the page's top), listing the table's commands (POLAR, 1440 x 940)
@@ -1019,9 +1024,23 @@ TB10. TABLE COMMAND ENTRY (Test Build 6, WP1): the pattern's command window in a
   PASS  undo brings it back (POLAR, 1440 x 940)
   PASS  ESC goes back and writes nothing (POLAR, 1440 x 940)
   PASS  typed command characters keep the table's starting values (E90, S01, X12) (POLAR, 1440 x 940)
-  PASS  the cell help says which commands do nothing in a table (E40; X03), and not of ones that do (X12) (POLAR, 1440 x 940)
+  PASS  the cell help says which commands do nothing in a table (E50 ever; E40 / X03 while NEW TABLE COMMANDS is off), and not of ones that do (POLAR, 1440 x 940)
+  PASS  NEW COMMANDS shown on the TABLE page, on for a new song (POLAR, 1440 x 940)
+  PASS  NEW COMMANDS on: one undo step, the window lists the new commands too; undo turns it off again (POLAR, 1440 x 940)
   PASS  the pattern's window still lists the whole registry (POLAR, 1440 x 940)
-        [run guard] automationManagement: resident 202.5 MB (peak 202.5 MB)
+        [run guard] fxDeviceStandard: resident 202.9 MB (peak 202.9 MB)
+TB11. BUILT-IN FX DEVICE STANDARD (Test Build 6, WP4 / PG-027, D4 option B): one 12-unit knob for every effect, rows, accents
+  PASS  every effect's knobs the same size: 12 units (24.0 px here), DIMENSION's 3 as VAST's 12 (POLAR, 1024 x 700)
+  PASS  controls in rows (VAST on 3), none overlapping, all inside the page, a module round them (POLAR, 1024 x 700)
+  PASS  the module accents differ by kind (delays blue, reverbs violet; filters the POLAR cyan) (POLAR, 1024 x 700)
+  PASS  every effect's knobs the same size: 12 units (36.0 px here), DIMENSION's 3 as VAST's 12 (POLAR, 1440 x 940)
+  PASS  at 1440 x 940 the dial is 36 px (D4, option B) (POLAR, 1440 x 940)
+  PASS  controls in rows (VAST on 3), none overlapping, all inside the page, a module round them (POLAR, 1440 x 940)
+  PASS  the module accents differ by kind (delays blue, reverbs violet; filters the POLAR cyan) (POLAR, 1440 x 940)
+  PASS  every effect's knobs the same size: 12 units (54.0 px here), DIMENSION's 3 as VAST's 12 (POLAR, 2560 x 1440)
+  PASS  controls in rows (VAST on 2), none overlapping, all inside the page, a module round them (POLAR, 2560 x 1440)
+  PASS  the module accents differ by kind (delays blue, reverbs violet; filters the POLAR cyan) (POLAR, 2560 x 1440)
+        [run guard] automationManagement: resident 202.9 MB (peak 202.9 MB)
 TB1. AUTOMATION MANAGEMENT AND RECORDING (issues #3, #4): stars, BYPASS / ENABLE, right-click menus, Cmd+Alt+A, REC AUTO points
   PASS  a cyan star on the automated control only (POLAR)
   PASS  BYPASS: kept, a grey star, one undo step (POLAR)
@@ -1046,7 +1065,7 @@ TB1. AUTOMATION MANAGEMENT AND RECORDING (issues #3, #4): stars, BYPASS / ENABLE
   PASS  saved and opened again: still bypassed, its points as they were (WORKBENCH)
   PASS  CLEAR: the envelope goes, and its star (WORKBENCH)
   PASS  UNDO brings it back (WORKBENCH)
-        [run guard] eqFxPages: resident 202.5 MB (peak 202.5 MB)
+        [run guard] eqFxPages: resident 202.9 MB (peak 202.9 MB)
 TB2. EQ AND FX PAGES (PG-022, issue #6): LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE; EQ full width; FX slots, macros, signal path; rotary knobs
   PASS  the instrument keys: LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE in one row, inside the panel, none overlapping; no EQ/FX (POLAR, 1024 x 700)
   PASS  EQ: the EQ and its spectrum full width, no effects or routing beside them; SEQUENCE, BLOCK and INSTRUMENTS where they were (POLAR, 1024 x 700)
@@ -1077,7 +1096,7 @@ TB2. EQ AND FX PAGES (PG-022, issue #6): LOAD | EDIT | PARAMS | EQ | FX | LOOP |
   PASS  EQ from the FX page: the EQ page, the FX page's keys gone (POLAR, 2560 x 1440)
   PASS  skin 21: EQ/FX as before (POLAR-first; IA-012)
   PASS  skin 0: EQ/FX as before (POLAR-first; IA-012)
-        [run guard] polarGlow: resident 202.5 MB (peak 202.5 MB)
+        [run guard] polarGlow: resident 202.9 MB (peak 202.9 MB)
 TB3. POLAR ILLUMINATED KEYS AND SECTION BORDERS (Feature Update 5): states, contrast, focus apart from selection, outlined actions, screenshots
   PASS  POLAR's tokens: selected cyan #00D6FF, REC red #FF3B3B
   PASS  label contrast: normal 9.0:1, selected 9.8:1 (both >= 7), disabled 2.0:1 (muted, still legible)
@@ -1093,7 +1112,7 @@ TB3. POLAR ILLUMINATED KEYS AND SECTION BORDERS (Feature Update 5): states, cont
   PASS  a lit key keeps its place and size (hit area unchanged)
   PASS  skin 21: not POLAR - its own keys, untouched by Feature Update 5
   PASS  skin 1: not POLAR - its own keys, untouched by Feature Update 5
-        [run guard] editorReproduction: resident 202.5 MB (peak 202.5 MB)
+        [run guard] editorReproduction: resident 202.9 MB (peak 202.9 MB)
 TB5. FX PLUG-IN EDITOR DEFECTS (TB4 owner feedback, NEW-037 / NEW-038): reproduced with the window on the screen
   PASS  the FX page of instrument 01 is on the screen
   PASS  NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back
@@ -1102,7 +1121,7 @@ TB5. FX PLUG-IN EDITOR DEFECTS (TB4 owner feedback, NEW-037 / NEW-038): reproduc
   PASS  NEW-038: DETACH - the editor in a window of its own, on the screen
   PASS  NEW-038: its window closed - the editor back in the page (it is in neither: it has disappeared)
   PASS  NEW-038: a window closing late never takes away the editor ATTACH has just put in the page
-        [run guard] editorPresentation: resident 202.9 MB (peak 208.4 MB)
+        [run guard] editorPresentation: resident 203.4 MB (peak 208.8 MB)
 TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner feedback, NEW-037 / NEW-038 / PG-025), the s6 list
   PASS  FX: a plug-in loaded - its own editor in the page at once, inside the editor area; the slot's key names it, DETACH shown (s6.3)
   PASS  FX: an editor that fits is shown at its own size (480 x 220), centred - not stretched (area 4 259 823 256)
@@ -1141,7 +1160,7 @@ TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner fee
   PASS  a song loaded while editors were detached: the old windows gone; its own plug-ins' editors in their pages as they open (s6.11)
   PASS  shut down with one editor detached and one embedded: both gone with the window, then every plug-in - nothing left (s6.12)
   PASS  at the end: no test editor and no test plug-in left alive (0, 0)
-        [run guard] nativeEditors: resident 203.0 MB (peak 217.6 MB)
+        [run guard] nativeEditors: resident 203.5 MB (peak 218.2 MB)
 TB7. REAL AU / VST3 PLUG-INS: NATIVE EDITORS EMBEDDED AND DETACHED (TB4 owner feedback, NEW-037 / NEW-038 / PG-025)
   PASS  VST3 PRV Test FX (FX): loaded - its native editor at once: in the page, X11 460 x 200 in the app's window, shown
         (tb7_vst3_fx_embedded.png: not captured on this platform)
@@ -1163,7 +1182,7 @@ TB7. REAL AU / VST3 PLUG-INS: NATIVE EDITORS EMBEDDED AND DETACHED (TB4 owner fe
   PASS  VST3 PRV Test FX: ATTACH - the app's window has the keyboard again
   NOT RUN  another display: only one display here (the owner's checklist)
   NOT RUN  full screen: not on this platform (the Mac's runner, and the owner's checklist)
-        [run guard] instrumentBackgroundLoad: resident 213.4 MB (peak 220.1 MB)
+        [run guard] instrumentBackgroundLoad: resident 213.9 MB (peak 220.6 MB)
 TB8. INSTRUMENTS THAT LOAD IN THE BACKGROUND, AS AN AUV3 (NEW-039): the effects' path reused; replace, cancel, stale, fail, song, shutdown
   PASS  an instrument that loads only in the background: LOADING at first; then in by itself, its editor in the page, a note plays it
   PASS  loaded again in the background: its settings from the song, its knob mapping unchanged
@@ -1172,7 +1191,7 @@ TB8. INSTRUMENTS THAT LOAD IN THE BACKGROUND, AS AN AUV3 (NEW-039): the effects'
   PASS  a background load that fails: the page says why (TEST PLUG-IN FAILED TO LOAD); silent; not tried again and again
   PASS  another song loaded while an instrument loads: the load is dropped when it finishes; nothing of it kept
   PASS  shut down while an instrument loads: nothing left, no crash (and at the end no test plug-in alive)
-        [run guard] expandedEditorView: resident 213.4 MB (peak 220.1 MB)
+        [run guard] expandedEditorView: resident 213.9 MB (peak 220.6 MB)
 TB9. THE EXPANDED EDITOR VIEW (Checkpoint 13 review): more room for a plug-in's editor; every control reachable; the normal page unchanged
   PASS  FX (NEW-041): a 760 x 400 editor that doesn't fit the normal page (823 x 256), just loaded - the expanded view by itself (EXPAND lit), the editor in it at its own size; no window
   PASS  FX EXPAND: the editor area 823 x 457 (from 256 high); slots, DETACH, EXPAND, BYPASS, the four MACROs and SIGNAL PATH stay, none over it; EFFECT / PRESETS / PLUG-IN, DEFAULTS, LEARN, MODULATE, spectrum folded
@@ -1188,26 +1207,26 @@ TB9. THE EXPANDED EDITOR VIEW (Checkpoint 13 review): more room for a plug-in's 
   PASS  INSTRUMENT: EXPAND off - the page exactly as it was; the editor that only fits expanded is out of the page again
   PASS  INSTRUMENT (NEW-041): ... in its own window, visible (never out of reach); the page says why; the plug-in the same
   PASS  INSTRUMENT (NEW-041): ATTACH - back in the page by the expanded view (EXPAND lit again), at its own size
-        [run guard] performance: resident 213.4 MB (peak 220.1 MB)
+        [run guard] performance: resident 213.9 MB (peak 220.6 MB)
 E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)
-        1440 x 940  WORKBENCH   whole-window paint 3.8 ms   tick (incl. 2 audio blocks) 0.577 ms
-        1440 x 940  DARK        whole-window paint 3.8 ms   tick (incl. 2 audio blocks) 0.553 ms
-        1440 x 940  MUTATOR     whole-window paint 9.1 ms   tick (incl. 2 audio blocks) 0.619 ms
-        1440 x 940  POLAR       whole-window paint 7.1 ms   tick (incl. 2 audio blocks) 0.561 ms
-  PASS  1440 x 940: the modern paint within 3x the retro skins' (9.1 / 7.1 ms against 3.8 / 3.8 ms)
-        3840 x 2160  WORKBENCH   whole-window paint 20.5 ms   tick (incl. 2 audio blocks) 0.543 ms
-        3840 x 2160  DARK        whole-window paint 22.2 ms   tick (incl. 2 audio blocks) 0.548 ms
-        3840 x 2160  MUTATOR     whole-window paint 29.6 ms   tick (incl. 2 audio blocks) 0.538 ms
-        3840 x 2160  POLAR       whole-window paint 24.3 ms   tick (incl. 2 audio blocks) 0.537 ms
-  PASS  3840 x 2160: the modern paint within 3x the retro skins' (29.6 / 24.3 ms against 20.5 / 22.2 ms)
-        [run guard] audioThread: resident 214.4 MB (peak 220.9 MB)
+        1440 x 940  WORKBENCH   whole-window paint 3.7 ms   tick (incl. 2 audio blocks) 0.549 ms
+        1440 x 940  DARK        whole-window paint 3.7 ms   tick (incl. 2 audio blocks) 0.549 ms
+        1440 x 940  MUTATOR     whole-window paint 7.9 ms   tick (incl. 2 audio blocks) 0.555 ms
+        1440 x 940  POLAR       whole-window paint 7.9 ms   tick (incl. 2 audio blocks) 0.557 ms
+  PASS  1440 x 940: the modern paint within 3x the retro skins' (7.9 / 7.9 ms against 3.7 / 3.7 ms)
+        3840 x 2160  WORKBENCH   whole-window paint 21.6 ms   tick (incl. 2 audio blocks) 0.552 ms
+        3840 x 2160  DARK        whole-window paint 22.8 ms   tick (incl. 2 audio blocks) 0.567 ms
+        3840 x 2160  MUTATOR     whole-window paint 33.0 ms   tick (incl. 2 audio blocks) 0.554 ms
+        3840 x 2160  POLAR       whole-window paint 30.9 ms   tick (incl. 2 audio blocks) 0.558 ms
+  PASS  3840 x 2160: the modern paint within 3x the retro skins' (33.0 / 30.9 ms against 21.6 / 22.8 ms)
+        [run guard] audioThread: resident 216.6 MB (peak 223.2 MB)
 F. AUDIO THREAD SAFETY
-        WORKBENCH: 7213 audio blocks against 595 window frames; longest lock wait 0.000 ms, longest block 5.279 ms
+        WORKBENCH: 7685 audio blocks against 529 window frames; longest lock wait 0.000 ms, longest block 1.022 ms
   PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
-        MUTATOR  : 6940 audio blocks against 250 window frames; longest lock wait 0.000 ms, longest block 3.009 ms
+        MUTATOR  : 7560 audio blocks against 232 window frames; longest lock wait 0.000 ms, longest block 1.647 ms
   PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
-        CPU read-out: 2.6 ns to read, 10.4 us to draw; redrawn at most 7.5 times a second, only when the figure changes
+        CPU read-out: 2.6 ns to read, 10.3 us to draw; redrawn at most 7.5 times a second, only when the figure changes
   PASS  CPU read-out: under 2 us a read on the message thread, nothing added on the audio thread
-1127 / 1127 PASSED
-        [run guard] end: resident 214.4 MB (peak 220.9 MB)
+1144 / 1144 PASSED
+        [run guard] end: resident 216.6 MB (peak 223.2 MB)
 EXIT 0
