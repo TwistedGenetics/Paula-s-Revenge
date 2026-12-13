@@ -1,0 +1,10 @@
+577:== Test Build 6, WP2 / NEW-044: TABLE command support (the registry's tableSupports against the player)
+578-commands a table does not run: 32, bit-identical to an empty column: 32
+579-commands a table runs, heard on the note: 17 / 17
+580-tableCommandList: 28 entries, all run by a table: yes
+581-
+582-== PHAT CRUSHER
+583-clean 0.212 (hf 0.029), tube 0.310 (hf 0.044), mech 0.379 (hf 0.128), dark 3k 0.0036; squash loud 0.153 quiet 0.122
+S1000           energy 55631.6; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
+ALL PASSED
+EXIT 0

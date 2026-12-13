@@ -3589,9 +3589,9 @@
       "release_priority": "unknown",
       "related_finding": "PG-022, PF-028",
       "target_release": "Beta 3.1 Test Build 6",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "5a0b43c",
+      "regression_test": "No size-specific check yet (screenshots evidence/tb6_2026-12-12/shots/wp4_*); full ui2_test 1127 / 1127 on Linux",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s5, s9 D4 / D5.",
@@ -3605,6 +3605,11 @@
           "date": "2026-12-12",
           "status": "Triaged",
           "note": "Phase 1: root cause by reading; design standard s5"
+        },
+        {
+          "date": "2026-12-13",
+          "status": "Correction implemented",
+          "note": "TB6 Checkpoint 1: one dial size (19 units default; 12 shown for D4), wrapping grid, accent module border (IA-017); Linux only"
         }
       ]
     },
@@ -3645,6 +3650,11 @@
           "date": "2026-12-12",
           "status": "In development",
           "note": "Phase 1 complete (docs only)"
+        },
+        {
+          "date": "2026-12-13",
+          "status": "In development",
+          "note": "Checkpoint 1 (BETA_3_1_TB6_CHECKPOINT_1.md): WP4, WP1, WP2 test, WP13 list; code 5a0b43c; D1-D7 open"
         }
       ]
     }

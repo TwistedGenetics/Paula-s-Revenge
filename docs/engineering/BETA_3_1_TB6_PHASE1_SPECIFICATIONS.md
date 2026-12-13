@@ -232,9 +232,9 @@ POLAR knob today.
   spacing and section padding from the same units; more parameters wrap to further rows, never larger knobs to fill space.
 - Fixed header: effect name, BYPASS / ON, PRESETS selector, DEFAULTS, LEARN / MODULATE - in the same places for every effect.
 - Modulation section below the knobs, collapsible, tabs only for the sources the effect supports (s6); graphs a fixed height.
-- Module border: the existing POLAR module border with a **restrained per-type accent** - filters cyan, drive / saturation
-  amber, delays blue, reverbs violet, modulation turquoise, dynamics muted gold, EQ blue-green, vintage degradation (DRIVE's
-  crush, PHAT CRUSHER) muted orange - drawn at the existing border strength; stronger light only on the selected / active
+- Module border: the existing POLAR module border with a **restrained per-type accent** - filters (FILTER, AUTO-FILTER, MORPH) cyan,
+  distortion / saturation (PHAT CRUSHER) amber, delays blue, reverbs violet, modulation turquoise, dynamics (COMPRESSOR) muted
+  gold, EQ blue-green (the EQ page is not changed in Test Build 6), vintage degradation (DRIVE / CRUSH) muted orange - drawn at the existing border strength; stronger light only on the selected / active
   control (cyan as today). The 5 menu categories are unchanged.
 - Unchanged: 3 slots, routing, macros, automation (stars only in the AUTOMATION list), the EQ page, the instrument workflow,
   hosted plug-in editors (never stretched / cropped / scaled; PluginEditorArea untouched), other skins (classic layout kept).
