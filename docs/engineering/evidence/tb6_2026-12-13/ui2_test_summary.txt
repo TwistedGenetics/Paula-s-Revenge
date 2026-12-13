@@ -1,0 +1,10 @@
+1151 / 1151 PASSED
+TB12. TREMOLO RHYTHMIC GATE (Test Build 6, D7): its controls on the FX device, its hidden steps, the song's switch
+  PASS  TREMOLO shows its 10 controls: MODE .. STEREO, then GATE, STEPS, SWING, SMOOTH
+  PASS  the GATE's knobs are the device's standard size, none overlapping
+  PASS  the GATE's 32 steps are not knobs
+  PASS  the GATE's mode and steps are no automation or modulation target; STEPS, SWING and SMOOTH are
+  PASS  GATE reads LOOP, STEPS 32
+  PASS  a new song's GATEs are off until one is switched on (saved as before)
+  PASS  switching GATE to LOOP switches the song's GATEs on (saved as v41)
+        [run guard] automationManagement: resident 201.7 MB (peak 201.7 MB)

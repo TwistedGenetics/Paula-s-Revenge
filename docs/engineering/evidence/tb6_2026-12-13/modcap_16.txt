@@ -1,0 +1,38 @@
+== Modulator capacity study (Test Build 6): 16 modulators, 8 routes each
+memory: Modulator 768 bytes (ModExt 288), song's MODULATION 12288 bytes (in every undo copy of the mixer), ModEngine 15192 bytes
+        the mixer's settings in all (each MIXER undo step keeps a copy): 101888 bytes, 12 % of it MODULATION
+routing: 128 routes in all (8 per modulator); plug-in parameter sets reserved per block: 1136
+file: up to 530 bytes per modulator (v25 251 + v41 279, before route names and compression); 16 modulators: 8480 bytes
+format: the modulator's number and the count are bytes (room for 255); a song from a 16-modulator build that
+        uses more than 16 would need its own gate - earlier builds keep only numbers below 16
+
+rate     block         | TYPICAL (half on, 2 routes)        | WORST (all on, heaviest, 8 routes)
+                       |  mean us   p99 us   max us   CPU % |  mean us   p99 us   max us   CPU %
+44.1     32            |     0.95     1.43     41.0   0.131 |     1.34     2.31     68.7   0.184
+44.1     64            |     1.27     1.75     38.3   0.088 |     1.78     2.89     30.6   0.123
+44.1     128           |     2.38     3.17     51.7   0.082 |     2.93     3.23     20.7   0.101
+44.1     256           |     4.59     5.81     21.4   0.079 |     5.13     6.33     45.6   0.088
+44.1     512           |     8.95    22.13     95.3   0.077 |     9.30    22.79     26.6   0.080
+44.1     1024          |    17.99    37.67     54.6   0.077 |    17.95    32.06     33.7   0.077
+48.0     32            |     0.82     0.95     16.6   0.123 |     1.35     2.27     76.2   0.202
+48.0     64            |     1.34     1.94     33.8   0.100 |     1.76     2.47     27.4   0.132
+48.0     128           |     2.41     4.63     24.7   0.090 |     2.99     6.89     30.9   0.112
+48.0     256           |     4.52     4.85     20.7   0.085 |     5.09     7.03     31.6   0.095
+48.0     512           |     8.89    22.41     35.8   0.083 |     9.35    13.68     25.8   0.088
+48.0     1024          |    17.59    35.05    149.5   0.082 |    17.87    37.06     46.9   0.084
+96.0     32            |     0.82     0.99     25.4   0.246 |     1.33     1.57     23.6   0.398
+96.0     64            |     1.26     3.96     22.1   0.188 |     1.74     5.01     22.2   0.261
+96.0     128           |     2.35     2.60     31.1   0.177 |     2.81     3.69     49.7   0.211
+96.0     256           |     4.56     7.81     95.1   0.171 |     5.06     8.23     28.4   0.190
+96.0     512           |     8.77    16.15     26.6   0.165 |     9.32    23.30     39.6   0.175
+96.0     1024          |    17.40    31.11     34.3   0.163 |    17.92    32.06     40.1   0.168
+192.0    32            |     0.82     0.92     31.0   0.491 |     1.32     1.80     33.8   0.791
+192.0    64            |     1.24     1.68     19.5   0.371 |     1.73     1.98     64.1   0.519
+192.0    128           |     2.19     2.50     24.5   0.329 |     2.71     3.19     33.6   0.407
+192.0    256           |     4.46     4.79    107.2   0.335 |     4.88     5.89     28.8   0.366
+192.0    512           |     8.78    22.69     44.4   0.329 |     9.31    23.38     37.2   0.349
+192.0    1024          |    17.45    32.16     45.3   0.327 |    17.90    32.32     33.5   0.336
+
+audio thread: 0 allocations inside run() / listen() across every measurement; outputs finite and in range: yes
+(measurements on this machine only; the CPU % is of one core)
+0 checks failed

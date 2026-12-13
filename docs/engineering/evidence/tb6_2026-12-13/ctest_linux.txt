@@ -1,0 +1,41 @@
+ctest_rerun.txt:1/2 Test #31: engine.all .......................   Passed  286.27 sec
+ctest_rerun.txt:2/2 Test #35: engine.studio ....................   Passed   27.36 sec
+ctest_rerun.txt:100% tests passed, 0 tests failed out of 2
+ctest_full.txt: 1/37 Test  #1: lab.smoke ........................   Passed    0.00 sec
+ctest_full.txt: 2/37 Test  #2: lab.calibrate ....................   Passed    1.28 sec
+ctest_full.txt: 3/37 Test  #3: lab.gate .........................   Passed    8.70 sec
+ctest_full.txt: 4/37 Test  #4: files.robustness .................   Passed   28.22 sec
+ctest_full.txt: 5/37 Test  #5: app.processor ....................   Passed   40.80 sec
+ctest_full.txt: 6/37 Test  #6: app.pb002 ........................   Passed    0.11 sec
+ctest_full.txt: 7/37 Test  #7: app.pb004 ........................   Passed    0.10 sec
+ctest_full.txt: 8/37 Test  #8: app.new022 .......................   Passed    0.03 sec
+ctest_full.txt: 9/37 Test  #9: app.new030 .......................   Passed    0.03 sec
+ctest_full.txt:10/37 Test #10: app.new030lifetime ...............   Passed    0.42 sec
+ctest_full.txt:11/37 Test #11: app.tablepreview .................   Passed    0.07 sec
+ctest_full.txt:12/37 Test #12: app.stack512 .....................   Passed    0.01 sec
+ctest_full.txt:13/37 Test #13: app.tablepublish .................   Passed    0.58 sec
+ctest_full.txt:14/37 Test #14: profile.new030holds ..............   Passed    0.78 sec
+ctest_full.txt:15/37 Test #15: study.pb008sr ....................   Passed    0.80 sec
+ctest_full.txt:16/37 Test #16: study.new029 .....................   Passed    0.41 sec
+ctest_full.txt:17/37 Test #17: profile.lockholds ................   Passed    2.02 sec
+ctest_full.txt:18/37 Test #18: profile.aud018 ...................   Passed   22.83 sec
+ctest_full.txt:19/37 Test #19: profile.activetail ...............   Passed   12.35 sec
+ctest_full.txt:20/37 Test #20: profile.endguard .................   Passed    9.44 sec
+ctest_full.txt:21/37 Test #21: profile.audition .................   Passed   20.27 sec
+ctest_full.txt:22/37 Test #22: profile.new027 ...................   Passed    3.12 sec
+ctest_full.txt:23/37 Test #23: profile.matrix ...................   Passed   34.75 sec
+ctest_full.txt:24/37 Test #24: profile.modcap16 .................   Passed    0.62 sec
+ctest_full.txt:25/37 Test #25: profile.modcap32 .................   Passed    0.80 sec
+ctest_full.txt:26/37 Test #26: profile.modcap64 .................   Passed    1.18 sec
+ctest_full.txt:27/37 Test #27: instruments.integration ..........   Passed    6.34 sec
+ctest_full.txt:28/37 Test #28: beta.journeys ....................   Passed   71.49 sec
+ctest_full.txt:29/37 Test #29: drums.rehit ......................   Passed   22.91 sec
+ctest_full.txt:30/37 Test #30: heritage.baseline ................   Passed    1.87 sec
+ctest_full.txt:31/37 Test #31: engine.all .......................***Failed  291.31 sec
+ctest_full.txt:32/37 Test #32: engine.helix .....................   Passed   54.05 sec
+ctest_full.txt:33/37 Test #33: engine.tg101 .....................   Passed    0.62 sec
+ctest_full.txt:34/37 Test #34: engine.ring ......................   Passed  121.80 sec
+ctest_full.txt:35/37 Test #35: engine.studio ....................***Failed   27.30 sec
+ctest_full.txt:36/37 Test #36: engine.audit .....................   Passed    1.56 sec
+ctest_full.txt:37/37 Test #37: engine.modext ....................   Passed    0.26 sec
+ctest_full.txt:95% tests passed, 2 tests failed out of 37

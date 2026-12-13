@@ -1,0 +1,33 @@
+
+== modulation
+LFO 1/4 at beat 0.25: 1.000, at 0.75: -1.000; cutoff offset -0.500
+  SINE: -1.00 .. 1.00
+  TRIANGLE: -1.00 .. 0.99
+  SAW UP: -0.99 .. 1.00
+  SAW DOWN: -1.00 .. 0.99
+  SQUARE: -1.00 .. 1.00
+  RANDOM S&H: -0.85 .. 0.97
+FOLLOWER ducking: track 2 volume x0.10 while track 1 plays, x1.00 after
+RANDOM 1/4: 0.069 0.069 -0.056
+mixer sidechain: track 2 energy 194.59 with track 1 playing, 2866.89 without; biggest step 0.0130
+MACRO -40% on a filter's cutoff: highs 0.00 vs 0.14 unmodulated
+player: velocity 1.00, synced LFO -1.00 .. 1.00
+
+== modulation: the ModEngine extension (Test Build 6)
+legacy modulators: 24600 / 24600 values identical to the engine before the extension, largest difference 0
+ENV GATE: 5 ms 0.500, 10 ms 1.000, +100 ms 0.600, held 0.600; released: 50 ms 0.0181, 100 ms 0.0000; cutoff offset 0.000
+MSEG 1 BAR once: 100 ms 0.500, 200 ms 1.000, 1.95 s 0.0046, after 0.000
+MSEG SUSTAIN at its top: held 1.000, 900 ms after OFF 0.182 (the shape there 0.182), then 0.000
+LFO DELAY 100 ms / FADE 100 ms: 91 ms 0.000, 151 ms |0.500|, 251 ms |1.000|
+16 extended modulators x 8 routes, 3000 blocks: deterministic yes, in range yes
+player: ENV on track 1 - 0.600 while the note is held, 0.0000 60 ms after its OFF
+
+== TREMOLO: the rhythmic GATE (Test Build 6, D7)
+GATE OFF: TREMOLO / AUTO-PAN / HARMONIC bit-identical whatever parameters 7-12 hold: yes
+GATE LOOP 1/16 x 16: the pattern step by step yes; started at beat 2, on the beat yes
+GATE edges, SMOOTH 0.5 ms: largest change in one sample 0.0408 (a hard gate: 1.0)
+GATE RETRIG on an instrument's insert: 1.000 before its note, 0.000 after, 1.000 four steps on
+GATE ONE-SHOT: 1.000 before its note, 0.000 after, 0.000 at its last step, 1.000 once done
+GATE in a song that hasn't switched it on: a plain TREMOLO yes; automating the mode changes nothing yes
+
+0 checks failed
