@@ -6173,6 +6173,66 @@ static void testFxSmoothing()
                      " TIME moving only - on and off identical %s%s\n", fxName (type).c_str(), stepRatio, zip, timeOff == timeOn ? "yes" : "NO",
                      type == FxType::DubDelay ? (hold ? "; HOLD throws identical yes" : "; HOLD throws identical NO") : "");
     }
+    // DRIVE and PHAT CRUSHER: DRIVE stepping each block (its gain), a smooth DRIVE sweep in blocks against every sample, and DRIVE's
+    // BITS / RATE moving alone - on and off bit-identical (the crush keeps stepping: character)
+    for (auto type : { FxType::Drive, FxType::PhatCrusher })
+    {
+        auto runD = [type] (bool on, int pattern, int blk, std::vector<float>& out)
+        {
+            auto fx = makeEffect (type); fx->prepare (48000); fx->setEnhanced (on);
+            FxSlot sl; initFxSlot (sl, type);
+            float p[kFxParams]; std::copy (sl.p, sl.p + kFxParams, p);
+            std::vector<float> L ((size_t) blk), R ((size_t) blk);
+            bool finite = true;
+            for (int d = 0; d < 400 * 256; d += blk)
+            {
+                const int b = d / 256;
+                if (pattern == 0) p[0] = (b % 2) ? 0.7f : 0.2f;
+                if (pattern == 1) p[0] = 0.45f + 0.3f * (float) std::sin (2.0 * 3.141592653589793 * 3.0 * d / 48000.0);
+                if (pattern == 2) { p[1] = (b % 5) / 4.0f; p[2] = (b % 3) / 6.0f; }   // (DRIVE: BITS and RATE only)
+                for (int i = 0; i < blk; ++i) L[(size_t) i] = R[(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 110.0 * (d + i) / 48000.0);
+                fx->process (L.data(), R.data(), blk, p, 140.0);
+                for (float v : L) { out.push_back (v); finite &= std::isfinite (v); }
+            }
+            return finite;
+        };
+        std::vector<float> stepOff, stepOn, sweepOn, ideal, crushOff, crushOn;
+        bool finite = runD (false, 0, 256, stepOff) && runD (true, 0, 256, stepOn) && runD (true, 1, 256, sweepOn) && runD (true, 1, 1, ideal);
+        bool crushSame = true;
+        if (type == FxType::Drive) { finite &= runD (false, 2, 256, crushOff) && runD (true, 2, 256, crushOn); crushSame = crushOff == crushOn; }
+        const double stepRatio = hfEnergy (stepOn, 48000.0) / std::max (1e-30, hfEnergy (stepOff, 48000.0));
+        const double zip = hfEnergy (sweepOn, 48000.0) / std::max (1e-30, hfEnergy (ideal, 48000.0));
+        CHECK (finite && zip < 1.02 && crushSame);
+        if (type == FxType::Drive) CHECK (stepRatio < 0.9);   // (DRIVE's gain stepped each block before)
+        std::printf ("%s: DRIVE stepping each block - high-frequency energy on %.3f x off; smooth DRIVE sweep in blocks of 256 against every sample %.3f%s\n",
+                     fxName (type).c_str(), stepRatio, zip, type == FxType::Drive ? (crushSame ? "; BITS / RATE moving only - on and off identical yes" : "; BITS / RATE moving only - on and off identical NO") : "");
+    }
+    // NEW-046 (measured, not corrected): DRIVE's RATE holds every Nth sample (N = 1 + 31 x RATE), so the rate it holds at is the
+    // host's rate / N - the same knob crushes less at 96 / 192 kHz. Counted from the output: how often the held value changes in 1 s
+    {
+        std::printf ("NEW-046: DRIVE RATE - the rate it holds at (Hz), counted from its output: RATE / 44.1 kHz / 48 kHz / 96 kHz / 192 kHz\n");
+        bool asFormula = true;
+        for (float rate : { 0.0f, 0.1f, 0.25f, 0.5f, 1.0f })
+        {
+            std::printf ("     %.2f", (double) rate);
+            for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+            {
+                auto fx = makeEffect (FxType::Drive); fx->prepare (sr);
+                float p[kFxParams] {}; p[0] = 0.0f; p[1] = 1.0f; p[2] = rate; p[3] = 1.0f; p[4] = 1.0f;   // (no gain, 16 bits, TONE off, all wet)
+                const int total = (int) sr;
+                std::vector<float> L ((size_t) total), R ((size_t) total);
+                for (int i = 0; i < total; ++i) L[(size_t) i] = R[(size_t) i] = 0.3f * (float) std::sin (2.0 * 3.141592653589793 * 37.0 * i / sr) + 0.01f * (float) (i % 7);
+                fx->process (L.data(), R.data(), total, p, 120.0);
+                int changes = 0;
+                for (int i = 1; i < total; ++i) changes += std::abs (L[(size_t) i] - L[(size_t) i - 1]) > 1e-5f;   // (MIX's dry share at 100 % is ~1e-8, not 0)
+                const int every = 1 + (int) std::lround (31.0 * rate);
+                asFormula &= std::abs (changes + 1 - (int) std::ceil (sr / every)) <= 1;
+                std::printf (" / %d", changes + 1);
+            }
+            std::printf ("\n");
+        }
+        CHECK (asFormula);
+    }
     // the delays' hardest moves: FEEDBACK 0 <-> full and MIX 0 <-> 1 every 32 samples, loud noise, 44.1 / 192 kHz
     {
         bool ok = true; float peak = 0;

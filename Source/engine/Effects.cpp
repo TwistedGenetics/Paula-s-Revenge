@@ -93,18 +93,36 @@ namespace
     {
     public:
         void prepare (double s) override { sr = s; reset(); }
-        void reset() override { hold[0] = hold[1] = 0; count = 0; lp[0] = lp[1] = 0; }
+        void reset() override { hold[0] = hold[1] = 0; count = 0; lp[0] = lp[1] = 0; primed = false; }
+        void setEnhanced (bool e) override { enhanced = e; }
         void process (float* L, float* R, int n, const float* p, double) override
         {
-            const float gain = 1.0f + 39.0f * p[0] * p[0];
+            float gain = 1.0f + 39.0f * p[0] * p[0];
             const int bits = 2 + (int) std::lround (14.0 * p[1]);
             const float steps = (float) (1 << (bits - 1));
             const int every = 1 + (int) std::lround (31.0 * p[2]);
-            const bool toneOn = p[3] < 0.999f;
-            const double a = 1.0 - std::exp (-kTwoPi * 1000.0 * std::pow (20.0, (double) p[3]) / sr);
-            const float comp = 1.0f / std::tanh (std::max (1.0f, gain * 0.5f));   // keep the level roughly even
+            bool toneOn = p[3] < 0.999f;
+            double a = 1.0 - std::exp (-kTwoPi * 1000.0 * std::pow (20.0, (double) p[3]) / sr);
+            float comp = 1.0f / std::tanh (std::max (1.0f, gain * 0.5f));   // keep the level roughly even
+            // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: DRIVE (its gain and level make-up), TONE (along its exponent) and MIX moved
+            // since the last block glide there across this one. BITS and RATE keep stepping (the crush is the character; NEW-046:
+            // RATE holds every Nth sample, so it depends on the sample rate - measured, not corrected). Standing still, or off: as before
+            const bool glide = enhanced && primed && (p[0] != last[0] || p[3] != last[1] || p[4] != last[2]);
+            const float from[3] = { last[0], last[1], last[2] };
+            last[0] = p[0]; last[1] = p[3]; last[2] = p[4]; primed = true;
+            float mixNow = p[4];
             for (int i = 0; i < n; ++i)
             {
+                if (glide)
+                {
+                    const float f = (float) (i + 1) / (float) n;
+                    const float d = from[0] + (p[0] - from[0]) * f, t = from[1] + (p[3] - from[1]) * f;
+                    gain = 1.0f + 39.0f * d * d;
+                    comp = 1.0f / std::tanh (std::max (1.0f, gain * 0.5f));
+                    toneOn = t < 0.999f;
+                    a = 1.0 - std::exp (-kTwoPi * 1000.0 * std::pow (20.0, (double) t) / sr);
+                    mixNow = from[2] + (p[4] - from[2]) * f;
+                }
                 if (count == 0)
                 {
                     float x[2] = { L[i], R[i] };
@@ -118,8 +136,8 @@ namespace
                 count = (count + 1) % every;
                 float o[2] = { hold[0], hold[1] };
                 if (toneOn) for (int c = 0; c < 2; ++c) { lp[c] += a * (o[c] - lp[c]); o[c] = (float) lp[c]; }
-                L[i] = mixDryWet (L[i], o[0], p[4]);
-                R[i] = mixDryWet (R[i], o[1], p[4]);
+                L[i] = mixDryWet (L[i], o[0], mixNow);
+                R[i] = mixDryWet (R[i], o[1], mixNow);
             }
         }
     private:
@@ -127,6 +145,8 @@ namespace
         float hold[2] {};
         int count = 0;
         double lp[2] {};
+        bool enhanced = false, primed = false;   // (WP7 / D3)
+        float last[3] {};                        // DRIVE, TONE, MIX as the last block had them
     };
 
     // ---------------------------------------------------------------- COMPRESSOR

@@ -1032,8 +1032,10 @@ public:
     {
         sr = s; sm.setTime (0.03, sr);
         for (auto& d : dry) d.setMax (64);
+        moves.prepare ({ &sm[0], &sm[1], &sm[2], &sm[3], &sm[4], &sm[5], &sm[6] }, sr);   // (WP7 / D3: TUBE, MECH, CUTOFF (Hz), RES, COMPRESS, VOLUME, MIX - every control: it has no vintage stepping)
         reset();
     }
+    void setEnhanced (bool e) override { moves.enhanced = e; }
     // (PR-AUD-012) everything it outputs - the wet through the 2x oversampler, the dry delayed to meet it - comes out
     // kLatency samples late: said, so the mixer lines the other tracks up with it (it reported 0 before)
     int latency() const override { return Oversampler2x::kLatency; }
@@ -1045,11 +1047,13 @@ public:
         for (auto& f : low) f.reset();
         for (auto& d : dry) d.clear();
         env = 0; sm.unprime();
+        moves.reset();
     }
     void process (float* L, float* R, int n, const float* p, double) override
     {
         sm[0].set (p[0]); sm[1].set (p[1]); sm[2].set ((float) phatCutoffHz (p[2])); sm[3].set (p[3]); sm[4].set (p[4]);
         sm[5].set ((float) std::pow (10.0, phatVolumeDb (p[6]) / 20.0)); sm[6].set (p[7]);
+        moves.begin();
         const bool phat = p[5] > 0.5f;
         for (auto& f : dcBlock) f.setLowpass (12.0, sr);
         for (auto& f : low) f.setLowpass (110.0, sr);
@@ -1057,6 +1061,7 @@ public:
         const float rel = (float) std::exp (-1.0 / ((phat ? 0.25 : 0.12) * sr));
         for (int k = 0; k < n; ++k)
         {
+            moves.step (k, n);
             const float tube = sm[0].next(), mech = sm[1].next(), cut = sm[2].next(), res = sm[3].next(), comp = sm[4].next();
             const float vol = sm[5].next(), mix = sm[6].next();
             const float kt = 1.0f + 24.0f * tube * tube, bias = 0.3f * tube;
@@ -1122,6 +1127,7 @@ private:
     Delay dry[2];
     float env = 0;
     Smooths<7> sm;
+    FastMoves<7> moves;   // (WP7 / D3)
 };
 } // namespace
 

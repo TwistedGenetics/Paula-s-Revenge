@@ -51,6 +51,7 @@ inline bool fxSmoothsMoves (FxType t)
     {
         case FxType::Filter: case FxType::AutoFilter: case FxType::Morph:   // (WP7 filters, Checkpoint 5)
         case FxType::Delay: case FxType::DubDelay: case FxType::BbdDelay: case FxType::MultiTap: case FxType::TapeEcho:   // (WP7 delays)
+        case FxType::Drive: case FxType::PhatCrusher:   // (WP7 drive / crush)
             return true;
         default: return false;
     }
