@@ -634,9 +634,40 @@ juce::MemoryBlock writeSong (const Song& songIn)
             for (const auto& l : song.blocks[(size_t) i].lanes)
                 if (l.bypass) { raw.writeIntBigEndian (i); raw.writeIntBigEndian (l.target); raw.writeIntBigEndian (l.param); }
     }
-    // v41 (Test Build 6): a byte of switches - bit 0 NEW TABLE COMMANDS (the only reason for v41 so far; always set here)
+    // v41 (Test Build 6): a byte of switches - bit 0 NEW TABLE COMMANDS, bit 1 the ModEngine extension's section follows:
+    // how many modulators, then each one's number, its record's length (so a reader can step over what it doesn't know)
+    // and the record - OFFSET, DELAY, FADE, flags (UNIPOLAR, ONE-SHOT, DRAWN), the STEPPER's count, SWING, steps 17-32,
+    // the drawn points (how many, the SUSTAIN point + 1, then each one's position, level and bend)
     if (fileVersion >= 41)
-        raw.writeByte ((char) (song.tableCommands2 ? 1 : 0));
+    {
+        const auto& mods = song.mixer.mods;
+        int withExt = 0;
+        for (const auto& md : mods.mod) if (md.on() && md.x.any()) ++withExt;
+        raw.writeByte ((char) ((song.tableCommands2 ? 1 : 0) | (withExt > 0 ? 2 : 0) | (song.usesTremoloGate() ? 4 : 0)));   // (bit 2, D7: its TREMOLO GATEs work)
+        if (withExt > 0)
+        {
+            raw.writeByte ((char) withExt);
+            for (int i = 0; i < kMods; ++i)
+            {
+                const auto& md = mods.mod[i];
+                if (! (md.on() && md.x.any())) continue;
+                const auto& x = md.x;
+                juce::MemoryOutputStream rec;
+                rec.writeFloatBigEndian (x.offset); rec.writeFloatBigEndian (x.delay); rec.writeFloatBigEndian (x.fade);
+                rec.writeByte ((char) ((x.unipolar ? 1 : 0) | (x.oneShot ? 2 : 0) | (x.drawn ? 4 : 0)));
+                rec.writeByte ((char) std::clamp (x.stepCount, 0, kModStepsMax));
+                rec.writeFloatBigEndian (x.swing);
+                for (float v : x.steps2) rec.writeFloatBigEndian (v);
+                const int n = std::clamp (x.numPts, 0, kModPoints);
+                rec.writeByte ((char) n);
+                rec.writeByte ((char) (x.sustainPt >= 0 && x.sustainPt < n ? x.sustainPt + 1 : 0));
+                for (int k = 0; k < n; ++k) { rec.writeFloatBigEndian (x.pts[k].t); rec.writeFloatBigEndian (x.pts[k].v); rec.writeFloatBigEndian (x.pts[k].curve); }
+                raw.writeByte ((char) i);
+                raw.writeShortBigEndian ((short) rec.getDataSize());
+                raw.write (rec.getData(), rec.getDataSize());
+            }
+        }
+    }
 
     juce::MemoryOutputStream packed;
     {
@@ -1496,8 +1527,43 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     }
     // (Test Build 6, D1) NEW TABLE COMMANDS: as saved (v41); a song from before has it only if none of its tables uses one
     // of the new commands - those it holds keep doing nothing, as they did, until its owner turns them on
-    if (version >= 41 && ! in.isExhausted()) s.tableCommands2 = (in.readByte() & 1) != 0;
+    int switches41 = 0;
+    if (version >= 41 && ! in.isExhausted()) { switches41 = (int) (uint8_t) in.readByte(); s.tableCommands2 = (switches41 & 1) != 0; }
     else s.tableCommands2 = ! s.usesNewTableCommands();
+    s.mixer.gateOn = (switches41 & 4) != 0;   // (D7: a song from before: its TREMOLOs' unused parameters stay inert)
+    // (Test Build 6, v41 bit 1) the ModEngine extension's settings (see the writer); anything out of range is brought back
+    // into it, a record too short leaves the rest as before
+    if ((switches41 & 2) != 0 && ! in.isExhausted())
+    {
+        const int count = (int) (uint8_t) in.readByte();
+        for (int c = 0; c < count && ! in.isExhausted(); ++c)
+        {
+            const int i = (int) (uint8_t) in.readByte();
+            const int len = (int) (uint16_t) in.readShortBigEndian();
+            juce::MemoryBlock blk;
+            if (len <= 0 || in.readIntoMemoryBlock (blk, len) != (size_t) len) break;
+            if (i >= kMods) continue;
+            juce::MemoryInputStream r (blk, false);
+            ModExt x;
+            x.offset = readFloat (r, -1.0f, 1.0f, 0.0f); x.delay = readFloat (r, 0.0f, 1.0f, 0.0f); x.fade = readFloat (r, 0.0f, 1.0f, 0.0f);
+            const int flags = (int) (uint8_t) r.readByte();
+            x.unipolar = (flags & 1) != 0; x.oneShot = (flags & 2) != 0; x.drawn = (flags & 4) != 0;
+            x.stepCount = std::clamp ((int) (uint8_t) r.readByte(), 0, kModStepsMax);
+            x.swing = readFloat (r, 0.0f, 1.0f, 0.0f);
+            for (float& v : x.steps2) v = readFloat (r, 0.0f, 1.0f, 0.0f);
+            const int n = std::min ((int) (uint8_t) r.readByte(), kModPoints);
+            const int sp = (int) (uint8_t) r.readByte() - 1;
+            float prevT = 0.0f;
+            for (int k = 0; k < n && ! r.isExhausted(); ++k)
+            {
+                ModPoint pt;
+                pt.t = std::max (prevT, readFloat (r, 0.0f, 1.0f, prevT)); pt.v = readFloat (r, 0.0f, 1.0f, 0.0f); pt.curve = readFloat (r, -1.0f, 1.0f, 0.0f);
+                x.pts[k] = pt; prevT = pt.t; x.numPts = k + 1;
+            }
+            x.sustainPt = sp >= 0 && sp < x.numPts ? sp : -1;
+            s.mixer.mods.mod[i].x = x;
+        }
+    }
     if (version < 13)
     {
         // chords are #xy now (0xy is an arpeggio again): convert the old ones so they sound the same

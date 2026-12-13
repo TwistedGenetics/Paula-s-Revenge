@@ -178,7 +178,8 @@ void AutomationPanel::rebuildList()
             return;
         }
         const auto& ps = fxParams (s.type);
-        for (int i = 0; i < (int) ps.size(); ++i) add (slot, i, prefix + juce::String (fxShortName (s.type)) + " " + juce::String (ps[(size_t) i].name));
+        for (int i = 0; i < (int) ps.size(); ++i)
+            if (ps[(size_t) i].target()) add (slot, i, prefix + juce::String (fxShortName (s.type)) + " " + juce::String (ps[(size_t) i].name));   // (Test Build 6: not the GATE's steps)
     };
     for (int k = 0; k < kInserts; ++k) addSlot (trackSlot (t, k), juce::String (k + 1) + " ");
     // (v0.86) the send buses' and the master's inserts, whichever track

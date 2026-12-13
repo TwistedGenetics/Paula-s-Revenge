@@ -902,6 +902,91 @@ static int fileTests()
         // the frozen v37 golden song has no new table commands: it opens with the switch on and plays as it always did
         CHECK (! mk()->usesNewTableCommands());
     }
+    std::printf ("== COMPAT-006 (Test Build 6, D2): the ModEngine extension - v41 only for a song that uses it, every setting back as saved\n");
+    {
+        juce::String err;
+        auto mk = [] { return std::make_unique<Song> (goldenSong()); };
+        // an LFO, a STEPPER and an ENV-less song with the new settings left alone: saved as before
+        auto plain = mk();
+        initModulator (plain->mixer.mods.mod[0], ModSource::Lfo);
+        plain->mixer.mods.mod[0].route[0] = { 0, 1, 0.5f, 0.5f, "TRACK 1 FILTER: CUTOFF" };
+        initModulator (plain->mixer.mods.mod[1], ModSource::Stepper);
+        CHECK (! plain->needsV41());
+        const auto a = writeSong (*plain);
+        CHECK (songFileVersion (a.getData(), a.getSize()) < 41);
+        auto back = std::make_unique<Song>();
+        CHECK (readSong (a.getData(), a.getSize(), *back, err) && back->mixer.mods == plain->mixer.mods && ! back->mixer.mods.mod[0].x.any());
+        // every new setting, on each kind: v41, and back exactly
+        auto uses = mk();
+        auto& l = uses->mixer.mods.mod[2];
+        initModulator (l, ModSource::Lfo);
+        l.x.offset = -0.25f; l.x.delay = 0.4f; l.x.fade = 0.7f; l.x.unipolar = true; l.x.oneShot = true; l.x.drawn = true;
+        modDefaultShape (l.x, ModSource::Lfo); l.x.pts[1].curve = 0.6f;
+        l.route[0] = { 1, 2, -0.3f, 0.5f, "TRACK 2 DELAY: TIME" };
+        auto& st = uses->mixer.mods.mod[5];
+        initModulator (st, ModSource::Stepper);
+        st.x.stepCount = 32; st.x.swing = 0.35f;
+        for (int i = 0; i < kModStepsMax - kModSteps; ++i) st.x.steps2[i] = (float) (i % 5) / 4.0f;
+        auto& en = uses->mixer.mods.mod[9];
+        initModulator (en, ModSource::Env); en.p[5] = 1.0f;
+        auto& ms = uses->mixer.mods.mod[15];
+        initModulator (ms, ModSource::Mseg);
+        ms.x.numPts = 5; ms.x.pts[3] = { 0.7f, 0.3f, -0.4f }; ms.x.pts[4] = { 1.0f, 0.0f, 0.0f }; ms.x.pts[2] = { 0.5f, 0.8f, 0.2f }; ms.x.sustainPt = 2;
+        CHECK (uses->needsV41() && uses->mixer.mods.usesV41());
+        const auto b = writeSong (*uses);
+        CHECK (songFileVersion (b.getData(), b.getSize()) == 41);
+        back = std::make_unique<Song>();
+        CHECK (readSong (b.getData(), b.getSize(), *back, err));
+        CHECK (back->mixer.mods == uses->mixer.mods);
+        CHECK (back->mixer.mods.mod[9].source == ModSource::Env && back->mixer.mods.mod[15].source == ModSource::Mseg && back->mixer.mods.mod[15].x.sustainPt == 2);
+        CHECK (back->tableCommands2 == uses->tableCommands2);   // (the table switch is unchanged by the modulation section)
+        // written twice the same (deterministic), and saved again: still v41 and the same
+        CHECK (unpack (b) == unpack (writeSong (*uses)));
+        const auto b2 = writeSong (*back);
+        CHECK (unpack (b) == unpack (b2));
+        // an ENV alone (its new settings as before) is a new source: v41 too
+        auto envOnly = mk();
+        initModulator (envOnly->mixer.mods.mod[0], ModSource::Env);
+        CHECK (envOnly->needsV41() && ! envOnly->mixer.mods.mod[0].x.any());
+        const auto c = writeSong (*envOnly);
+        auto back3 = std::make_unique<Song>();
+        CHECK (songFileVersion (c.getData(), c.getSize()) == 41 && readSong (c.getData(), c.getSize(), *back3, err) && back3->mixer.mods.mod[0].source == ModSource::Env);
+        // the settings put back to "as before": saved as before again (no v41 left behind)
+        uses->mixer.mods.mod[2].x = ModExt {}; uses->mixer.mods.mod[5].x = ModExt {};
+        initModulator (uses->mixer.mods.mod[9], ModSource::Off); initModulator (uses->mixer.mods.mod[15], ModSource::Off);
+        CHECK (! uses->needsV41() && songFileVersion (writeSong (*uses).getData(), writeSong (*uses).getSize()) < 41);
+        // a cut record and out-of-range values: read safely (points kept in order, values brought into range)
+        {
+            juce::MemoryBlock raw = unpack (b);
+            raw.setSize (raw.getSize() - 7);   // (the last MSEG point cut short)
+            juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
+            auto cut = std::make_unique<Song>();
+            CHECK (readSong (packed.getData(), packed.getDataSize(), *cut, err));
+            const auto& x = cut->mixer.mods.mod[15].x;
+            bool ordered = true; for (int i = 1; i < x.numPts; ++i) ordered &= x.pts[i].t >= x.pts[i - 1].t;
+            CHECK (ordered && x.numPts <= kModPoints && cut->mixer.mods.mod[2].x == back->mixer.mods.mod[2].x);
+        }
+        // (D7) a TREMOLO with its GATE on: v41, its steps and settings back exactly; OFF: as before
+        auto gate = mk();
+        auto& sl = gate->mixer.ch[1].inserts[0];
+        sl.type = FxType::Tremolo;
+        const auto& d = fxParams (FxType::Tremolo);
+        for (size_t i = 0; i < d.size(); ++i) sl.p[i] = d[i].def;
+        CHECK (! gate->needsV41() && songFileVersion (writeSong (*gate).getData(), writeSong (*gate).getSize()) < 41);
+        sl.p[kGateMode] = 2.0f / 3.0f; sl.p[kGateSteps] = 1.0f; sl.p[kGateSwing] = 0.4f; setGatePattern (sl.p, 0x9F3C0F0Fu);
+        CHECK (! gate->needsV41());   // (the GATE set, the song's switch not: as a song from before, saved as before)
+        gate->mixer.gateOn = true;
+        CHECK (gate->needsV41());
+        const auto gf = writeSong (*gate);
+        auto gb = std::make_unique<Song>();
+        CHECK (songFileVersion (gf.getData(), gf.getSize()) == 41 && readSong (gf.getData(), gf.getSize(), *gb, err));
+        CHECK (gb->mixer.ch[1].inserts[0] == sl && gatePattern (gb->mixer.ch[1].inserts[0].p) == 0x9F3C0F0Fu && gateMode (gb->mixer.ch[1].inserts[0].p) == 2 && gb->mixer.gateOn);
+        // the frozen v37 golden song's TREMOLO holds values in parameters 7-12 (a test fixture): read, its GATEs stay off
+        auto old = std::make_unique<Song>();
+        juce::MemoryBlock frozen;
+        CHECK (goldenFile().loadFileAsData (frozen) && readSong (frozen.getData(), frozen.getSize(), *old, err) && ! old->mixer.gateOn && ! old->usesTremoloGate());
+        // the newer-file refusal still holds (v42) - an earlier build refuses this v41 file the same way ("saved by a newer version")
+    }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {
         const auto made = writeSong (goldenSong());

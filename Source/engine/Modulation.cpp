@@ -39,6 +39,8 @@ std::string modSourceName (ModSource s)
         case ModSource::Key:      return "KEY";
         case ModSource::Velocity: return "VELOCITY";
         case ModSource::Macro:    return "MACRO";
+        case ModSource::Env:      return "ENV";
+        case ModSource::Mseg:     return "MSEG";
         default:                  return "OFF";
     }
 }
@@ -54,6 +56,12 @@ const std::vector<FxParamInfo>& modParams (ModSource s)
     static const std::vector<FxParamInfo> key { { "LOW NOTE", 12.0f / 95.0f }, { "HIGH NOTE", 72.0f / 95.0f }, { "NOTES FROM", 0.0f } };
     static const std::vector<FxParamInfo> velocity { { "NOTES FROM", 0.0f } };
     static const std::vector<FxParamInfo> macro { { "VALUE", 0.5f } };
+    // (Test Build 6) ENV: an ADSR from the notes (GATE: sustains while the note is held; ONE-SHOT: attack, decay, release)
+    static const std::vector<FxParamInfo> env { { "ATTACK", 0.1f }, { "DECAY", 0.5f }, { "SUSTAIN", 0.6f }, { "RELEASE", 0.45f },
+                                                { "NOTES FROM", 0.0f }, { "ONE-SHOT", 0.0f, true } };
+    // (Test Build 6) MSEG: the shape you draw, once from its trigger (or LOOPed), its LENGTH in time with the song or free
+    static const std::vector<FxParamInfo> mseg { { "LENGTH", 9.0f / 11.0f }, { "SYNC", 1.0f, true }, { "LOOP", 0.0f, true },
+                                                 { "RETRIG", 1.0f, true }, { "NOTES FROM", 0.0f } };
     switch (s)
     {
         case ModSource::Lfo:      return lfo;
@@ -63,6 +71,8 @@ const std::vector<FxParamInfo>& modParams (ModSource s)
         case ModSource::Key:      return key;
         case ModSource::Velocity: return velocity;
         case ModSource::Macro:    return macro;
+        case ModSource::Env:      return env;
+        case ModSource::Mseg:     return mseg;
         default:                  return none;
     }
 }
@@ -97,6 +107,21 @@ std::string modParamText (ModSource s, int i, const float* p)
         case ModSource::Key:
             if (i <= 1) return noteName ((uint8_t) noteOf (v));
             break;
+        case ModSource::Env:
+            if (i == 0 || i == 1 || i == 3)
+            {
+                const double t = modEnvSeconds (v);
+                return t <= 0 ? std::string ("0 MS") : t < 1 ? fmtM ("%.0f MS", t * 1000) : fmtM ("%.2f S", t);
+            }
+            break;
+        case ModSource::Mseg:
+            if (i == 0)
+            {
+                if (p[1] > 0.5f) return modDivisionName (v);
+                const double t = modMsegSeconds (v);
+                return t < 1 ? fmtM ("%.0f MS", t * 1000) : fmtM ("%.2f S", t);
+            }
+            break;
         default: break;
     }
     return fmtM ("%.0f%%", v * 100.0);
@@ -110,9 +135,76 @@ void initModulator (Modulator& m, ModSource s)
     for (size_t i = 0; i < ps.size() && i < (size_t) kModParams; ++i) m.p[i] = ps[i].def;
     // a stepper starts as a rising ramp of 16 steps
     for (int i = 0; i < kModSteps; ++i) m.steps[i] = (float) i / (kModSteps - 1);
+    m.x = ModExt {};   // (Test Build 6: every new setting as before)
+    if (s == ModSource::Mseg) modDefaultShape (m.x, s);
 }
 
 bool modBipolar (ModSource s) { return s == ModSource::Lfo || s == ModSource::Random; }
+bool modBipolar (const Modulator& m) { return modBipolar (m.source) && ! (m.source == ModSource::Lfo && m.x.unipolar); }
+
+// ---------------------------------------------------------------- (Test Build 6) the ModEngine extension's helpers
+double modEnvSeconds (float v)  { return v <= 0.0f ? 0.0 : 0.001 * std::pow (10000.0, (double) std::min (v, 1.0f)); }
+double modMsegSeconds (float v) { return 0.01 * std::pow (3000.0, (double) std::clamp (v, 0.0f, 1.0f)); }
+double modLfoTime (float v, bool sync, double bps)
+{
+    if (v <= 0.0f) return 0.0;
+    return sync ? modBeats (v) / std::max (bps, 1e-6) : 0.001 * std::pow (10000.0, (double) std::min (v, 1.0f));
+}
+std::string modLfoTimeText (float v, bool sync)
+{
+    if (v <= 0.0f) return "OFF";
+    if (sync) return modDivisionName (v);
+    const double t = modLfoTime (v, false, 1.0);
+    return t < 1 ? fmtM ("%.0f MS", t * 1000) : fmtM ("%.2f S", t);
+}
+int modStepCount (const Modulator& m)
+{
+    return m.x.stepCount > 0 ? std::clamp (m.x.stepCount, 1, kModStepsMax) : 1 + choice (m.p[1], kModSteps);
+}
+float modStepValue (const Modulator& m, int i)
+{
+    if (i < 0) return 0.0f;
+    return i < kModSteps ? m.steps[i] : i < kModStepsMax ? m.x.steps2[i - kModSteps] : 0.0f;
+}
+
+double modShapeAt (const ModExt& x, double pos)
+{
+    const int n = std::clamp (x.numPts, 0, kModPoints);
+    if (n == 0) return 0.0;
+    if (n == 1 || pos <= x.pts[0].t) return x.pts[0].v;
+    if (pos >= x.pts[n - 1].t) return x.pts[n - 1].v;
+    int i = 0;
+    while (i < n - 2 && pos >= x.pts[i + 1].t) ++i;
+    const auto& a = x.pts[i];
+    const auto& b = x.pts[i + 1];
+    const double span = (double) b.t - (double) a.t;
+    if (span <= 1e-9) return b.v;
+    double f = (pos - a.t) / span;
+    const double c = std::clamp ((double) a.curve, -1.0, 1.0);
+    if (std::abs (c) > 1e-4) { const double k = 6.0 * c; f = (std::exp (k * f) - 1.0) / (std::exp (k) - 1.0); }
+    return (double) a.v + ((double) b.v - (double) a.v) * f;
+}
+
+void modDefaultShape (ModExt& x, ModSource s)
+{
+    for (auto& p : x.pts) p = ModPoint {};
+    if (s == ModSource::Mseg)
+    {
+        // a quick rise and a long fall (a pluck on a filter, a swell on a send)
+        x.numPts = 3;
+        x.pts[0] = { 0.0f, 0.0f, 0.0f };
+        x.pts[1] = { 0.1f, 1.0f, -0.5f };
+        x.pts[2] = { 1.0f, 0.0f, 0.0f };
+    }
+    else
+    {
+        // a triangle, to draw from
+        x.numPts = 3;
+        x.pts[0] = { 0.0f, 0.0f, 0.0f };
+        x.pts[1] = { 0.5f, 1.0f, 0.0f };
+        x.pts[2] = { 1.0f, 0.0f, 0.0f };
+    }
+}
 
 // (v0.94) a song from before 16 tracks: its track choices were made among 8 (NOTES FROM: ANY + 8; a FOLLOWER's
 // TRACK: 8) - the same tracks among 16
@@ -138,11 +230,13 @@ std::string modSummary (const Modulator& m)
     {
         case ModSource::Lfo:      return "LFO " + modParamText (m.source, 0, m.p) + " " + modParamText (m.source, 1, m.p);
         case ModSource::Follower: return "FOLLOW " + modParamText (m.source, 0, m.p);
-        case ModSource::Stepper:  return "STEPPER " + modParamText (m.source, 1, m.p) + " X " + modParamText (m.source, 0, m.p);
+        case ModSource::Stepper:  return "STEPPER " + fmtM ("%.0f", (double) modStepCount (m)) + " X " + modParamText (m.source, 0, m.p);
         case ModSource::Random:   return "RANDOM " + modParamText (m.source, 0, m.p);
         case ModSource::Key:      return "KEY " + modParamText (m.source, 0, m.p) + "-" + modParamText (m.source, 1, m.p);
         case ModSource::Velocity: return "VELOCITY";
         case ModSource::Macro:    return "MACRO " + modParamText (m.source, 0, m.p);
+        case ModSource::Env:      return std::string ("ENV ") + (m.p[5] > 0.5f ? "ONE-SHOT" : "ADSR");
+        case ModSource::Mseg:     return "MSEG " + modParamText (m.source, 0, m.p) + (m.p[2] > 0.5f ? " LOOP" : "");
         default:                  return "OFF";
     }
 }
@@ -165,8 +259,10 @@ void ModEngine::reset()
         out[m] = 0; phase[m] = 0; holdPpq[m] = -1; sh[m] = 0.5f; target[m] = 0; env[m] = 0; glideOut[m] = 0;
         lastStep[m] = -1; retrigged[m] = false; seenSerial[m] = 0; macroAuto[m] = -1.0f;
         uiOut[m].store (0.0f, std::memory_order_relaxed);
+        // (Test Build 6) idle until triggered: envelopes at rest, one-shots and MSEGs at their ends
+        lastSrc[m] = ModSource::Off; trigAge[m] = 0; stageAge[m] = 0; msegPos[m] = 1.0; shotDone[m] = true; relPending[m] = false; envStage[m] = 0; envVal[m] = 0;
     }
-    for (int t = 0; t <= kMixTracks; ++t) { noteOfTrack[t] = 37; velOfTrack[t] = 1.0f; noteSerial[t] = 0; }
+    for (int t = 0; t <= kMixTracks; ++t) { noteOfTrack[t] = 37; velOfTrack[t] = 1.0f; noteSerial[t] = 0; held[t] = 0; prevSerial[t] = 0; }
     for (auto& in : instMacroAuto) for (auto& v : in) v = -1.0f;
     for (auto& l : level) l = 0;
     std::memset (slotModded, 0, sizeof slotModded);
@@ -183,6 +279,22 @@ void ModEngine::noteOn (int track, int note, float vel)
         noteOfTrack[t] = note; velOfTrack[t] = std::clamp (vel, 0.0f, 1.0f); ++noteSerial[t];
         if (t == kMixTracks) break;
     }
+    // (Test Build 6) the gate: a track holds one note at a time; the played keys are counted
+    if (track >= 0 && track < kMixTracks) held[track] = 1;
+    else held[kMixTracks] = std::min (held[kMixTracks] + 1, 1 << 16);
+}
+
+void ModEngine::noteOff (int track)
+{
+    if (track >= 0 && track < kMixTracks) held[track] = 0;
+    else held[kMixTracks] = std::max (held[kMixTracks] - 1, 0);
+}
+
+bool ModEngine::gateOpen (int from) const
+{
+    if (from >= 0 && from < kMixTracks) return held[from] > 0;
+    for (int t = 0; t <= kMixTracks; ++t) if (held[t] > 0) return true;
+    return false;
 }
 
 void ModEngine::setInstMacro (int ins, int k, float v)
@@ -208,25 +320,39 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     const double bps = std::max (20.0, bpm) / 60.0;
     const double dt = (double) n / sr;
     const bool started = isPlaying && ! wasPlaying;
+    if (! isPlaying && wasPlaying) for (int t = 0; t < kMixTracks; ++t) held[t] = 0;   // (Test Build 6: STOP lets go of the tracks' notes)
     for (int m = 0; m < kMods; ++m)
     {
         const auto& md = s.mod[m];
-        if (! md.on()) { out[m] = 0; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }
+        if (! md.on()) { out[m] = 0; lastSrc[m] = ModSource::Off; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }
+        // (Test Build 6) an ENV / MSEG just switched on starts idle: only a note in this block is its trigger, not one
+        // played before it was on (the legacy sources keep their first-block behaviour)
+        const bool freshNew = lastSrc[m] != md.source && (md.source == ModSource::Env || md.source == ModSource::Mseg);
+        lastSrc[m] = md.source;
         const float* p = md.p;
         const int from = modNotesFrom (md);
         const int nt = from < 0 ? kMixTracks : from;
-        const bool gotNote = noteSerial[nt] != seenSerial[m];
+        const bool gotNote = freshNew ? noteSerial[nt] != prevSerial[nt] : noteSerial[nt] != seenSerial[m];
         seenSerial[m] = noteSerial[nt];
         float v = 0;
         switch (md.source)
         {
             case ModSource::Lfo:
             {
+                const auto& x = md.x;
                 const bool sync = p[2] > 0.5f, retrig = p[3] > 0.5f;
                 const double beats = modBeats (p[1]);
                 const double hz = sync ? bps / beats : freeHz (p[1]);
                 bool wrapped = false;
-                if (sync && isPlaying && ! retrig)
+                const bool trig = retrig ? gotNote : started;   // (Test Build 6: what DELAY / FADE and ONE-SHOT count from)
+                if (x.oneShot)
+                {
+                    // (Test Build 6) one cycle from its trigger, then it holds where the cycle ended
+                    if (trig) { phase[m] = 0; shotDone[m] = false; wrapped = true; }
+                    else if (! shotDone[m]) { phase[m] += hz * dt; if (phase[m] >= 1.0) { phase[m] = 1.0; shotDone[m] = true; } }
+                    else phase[m] = 1.0;
+                }
+                else if (sync && isPlaying && ! retrig)
                 {
                     // locked to the song position
                     const double cyc = songPpq / beats;
@@ -240,16 +366,31 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                     else { phase[m] += hz * dt; if (phase[m] >= 1.0) { phase[m] -= std::floor (phase[m]); wrapped = true; } }
                 }
                 if (wrapped || started) sh[m] = random01();
-                double ph = phase[m] + p[4]; ph -= std::floor (ph);
-                switch (choice (p[0], kNumShapes))
+                double ph = phase[m] + p[4];
+                if (x.oneShot) { if (ph > 1.0) ph -= 1.0; }   // (the end of its one cycle is 1, not 0)
+                else ph -= std::floor (ph);
+                if (x.drawn && x.numPts >= 2) v = (float) (2.0 * modShapeAt (x, ph) - 1.0);   // (Test Build 6: its DRAWN wave)
+                else
+                    switch (choice (p[0], kNumShapes))
+                    {
+                        case 0:  v = (float) std::sin (kTwoPiM * ph); break;
+                        case 1:  v = (float) (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph); break;
+                        case 2:  v = (float) (2 * ph - 1); break;
+                        case 3:  v = (float) (1 - 2 * ph); break;
+                        case 4:  v = ph < 0.5 ? 1.0f : -1.0f; break;
+                        default: v = sh[m] * 2.0f - 1.0f; break;
+                    }
+                // (Test Build 6) DELAY / FADE scale the wave from its trigger, UNIPOLAR lifts it to 0 .. 1, OFFSET moves it
+                if (trig) trigAge[m] = 0.0; else trigAge[m] += dt;
+                if (x.unipolar) v = 0.5f * (v + 1.0f);
+                if (x.delay > 0.0f || x.fade > 0.0f)
                 {
-                    case 0:  v = (float) std::sin (kTwoPiM * ph); break;
-                    case 1:  v = (float) (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph); break;
-                    case 2:  v = (float) (2 * ph - 1); break;
-                    case 3:  v = (float) (1 - 2 * ph); break;
-                    case 4:  v = ph < 0.5 ? 1.0f : -1.0f; break;
-                    default: v = sh[m] * 2.0f - 1.0f; break;
+                    const double d = modLfoTime (x.delay, sync, bps), f = modLfoTime (x.fade, sync, bps);
+                    const double age = trigAge[m];
+                    const float depth = age < d ? 0.0f : f > 0.0 ? (float) std::min (1.0, (age - d) / f) : 1.0f;
+                    v *= depth;
                 }
+                if (x.offset != 0.0f) v = std::clamp (v + x.offset, x.unipolar ? 0.0f : -1.0f, 1.0f);
                 break;
             }
             case ModSource::Follower:
@@ -263,21 +404,38 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
             }
             case ModSource::Stepper:
             {
+                const auto& x = md.x;
                 const double beats = modBeats (p[0]);
-                const int steps = 1 + choice (p[1], kModSteps);
+                const int steps = modStepCount (md);   // (Test Build 6: 1 .. 32 with its own count, else the STEPS knob as before)
                 const bool retrig = p[3] > 0.5f;
                 double pos;
-                if (isPlaying && ! retrig) pos = songPpq / beats;
+                if (x.oneShot)
+                {
+                    // (Test Build 6) once through its steps from its trigger (a note with RETRIG, else PLAY), then it holds the last
+                    if (retrig ? gotNote : started) { phase[m] = 0; shotDone[m] = false; }
+                    else if (! shotDone[m]) { phase[m] += bps / beats * dt; if (phase[m] >= steps) shotDone[m] = true; }
+                    pos = shotDone[m] ? (double) (steps - 1) : phase[m];
+                }
+                else if (isPlaying && ! retrig) pos = songPpq / beats;
                 else
                 {
                     if (retrig && gotNote) phase[m] = 0;
                     else phase[m] += bps / beats * dt;
                     pos = phase[m];
                 }
-                const int idx = ((int) std::floor (pos) % steps + steps) % steps;
+                int idx;
+                if (x.swing > 0.0f && ! (x.oneShot && shotDone[m]))
+                {
+                    // (Test Build 6) SWING: each pair of steps split (1 + s) : (1 - s), s up to 0.5 (75 : 25)
+                    const double sw = 0.5 * std::clamp ((double) x.swing, 0.0, 1.0);
+                    const double pair = std::floor (pos * 0.5), fr = pos - 2.0 * pair;
+                    idx = (int) (2.0 * pair) + (fr < 1.0 + sw ? 0 : 1);
+                }
+                else idx = (int) std::floor (pos);
+                idx = (idx % steps + steps) % steps;
                 lastStep[m] = idx;
                 uiStep[m].store (idx, std::memory_order_relaxed);
-                const float tgt = md.steps[idx];
+                const float tgt = modStepValue (md, idx);
                 if (p[2] <= 0.001f) glideOut[m] = tgt;
                 else
                 {
@@ -319,12 +477,84 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
             }
             case ModSource::Velocity: v = velOfTrack[nt]; break;
             case ModSource::Macro:    v = macroAuto[m] >= 0 ? macroAuto[m] : p[0]; break;
+            case ModSource::Env:
+            {
+                // (Test Build 6) ADSR: attack (a straight rise from where it is, so a retrigger never jumps), decay and
+                // release exponential (each done in its time), sustain while the note is held (GATE) - ONE-SHOT goes on to
+                // its release after the decay. A note that ends during the attack finishes the attack first.
+                const bool oneShot = p[5] > 0.5f, gate = gateOpen (from);
+                if (freshNew) { envStage[m] = 0; envVal[m] = 0.0f; stageAge[m] = 0; relPending[m] = false; }
+                if (gotNote) { envStage[m] = 1; stageAge[m] = 0; relPending[m] = false; }
+                if (! oneShot && ! gate)
+                {
+                    if (envStage[m] == 1) relPending[m] = true;
+                    else if (envStage[m] == 2 || envStage[m] == 3) { envStage[m] = 4; stageAge[m] = 0; }
+                }
+                const float sus = std::clamp (p[2], 0.0f, 1.0f);
+                double t = dt;
+                for (int guard = 0; t > 0.0 && guard < 8; ++guard)
+                {
+                    if (envStage[m] == 1)
+                    {
+                        const double a = modEnvSeconds (p[0]);
+                        const double need = a <= 0.0 ? 0.0 : (1.0 - envVal[m]) * a;
+                        if (need <= t) { t -= need; envVal[m] = 1.0f; envStage[m] = relPending[m] ? 4 : 2; relPending[m] = false; stageAge[m] = 0; }
+                        else { envVal[m] += (float) (t / a); t = 0; }
+                    }
+                    else if (envStage[m] == 2)
+                    {
+                        const double d = modEnvSeconds (p[1]);
+                        const double step = std::min (t, std::max (0.0, d - stageAge[m]));
+                        if (d > 0.0) envVal[m] = sus + (envVal[m] - sus) * (float) std::exp (-7.0 * step / d);
+                        stageAge[m] += step; t -= step;
+                        if (stageAge[m] >= d) { envVal[m] = sus; envStage[m] = oneShot || ! gate ? 4 : 3; stageAge[m] = 0; }
+                    }
+                    else if (envStage[m] == 3) { envVal[m] = sus; t = 0; }
+                    else if (envStage[m] == 4)
+                    {
+                        const double r = modEnvSeconds (p[3]);
+                        const double step = std::min (t, std::max (0.0, r - stageAge[m]));
+                        if (r > 0.0) envVal[m] *= (float) std::exp (-7.0 * step / r);
+                        stageAge[m] += step; t -= step;
+                        if (stageAge[m] >= r) { envVal[m] = 0.0f; envStage[m] = 0; stageAge[m] = 0; }
+                    }
+                    else t = 0;   // idle
+                }
+                v = envVal[m];
+                break;
+            }
+            case ModSource::Mseg:
+            {
+                // (Test Build 6) the drawn shape over LENGTH: once from its trigger (a note with RETRIG, else PLAY) and then
+                // its last point; LOOP round and round (synced and not retriggered: locked to the song, as an LFO); a
+                // SUSTAIN point holds it while the note is held
+                const auto& x = md.x;
+                const bool sync = p[1] > 0.5f, loop = p[2] > 0.5f, retrig = p[3] > 0.5f;
+                const double beats = modBeats (p[0]);
+                const double len = std::max (1e-4, sync ? beats / bps : modMsegSeconds (p[0]));
+                if (freshNew) msegPos[m] = 1.0;
+                if (retrig ? gotNote : started) msegPos[m] = 0.0;
+                if (loop && sync && isPlaying && ! retrig) { const double c = songPpq / beats; msegPos[m] = c - std::floor (c); }
+                else
+                {
+                    const double adv = dt / len;
+                    const bool hold = ! loop && x.sustainPt >= 0 && x.sustainPt < x.numPts && gateOpen (from);
+                    const double ts = hold ? (double) x.pts[x.sustainPt].t : 2.0;
+                    if (hold && msegPos[m] <= ts) msegPos[m] = std::min (msegPos[m] + adv, ts);
+                    else msegPos[m] += adv;
+                    if (loop) msegPos[m] -= std::floor (msegPos[m]);
+                    else msegPos[m] = std::min (msegPos[m], 1.0);
+                }
+                v = (float) modShapeAt (x, msegPos[m]);
+                break;
+            }
             default: break;
         }
         out[m] = v;
         uiOut[m].store (v, std::memory_order_relaxed);
     }
     wasPlaying = isPlaying;
+    for (int t = 0; t <= kMixTracks; ++t) prevSerial[t] = noteSerial[t];
 
     // what the routes add
     std::memset (slotModded, 0, sizeof slotModded);

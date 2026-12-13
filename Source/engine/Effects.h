@@ -18,6 +18,10 @@ public:
     // automation of a plug-in's own parameter (built-in effects are automated through their slot values)
     virtual void setParameter (int /*index*/, float /*value01*/) {}
     virtual int  latency() const { return 0; }   // samples its output is late by (plug-ins)
+    // (Test Build 6, D7) before each block: the song position (in beats, at the block's start), whether the song plays, and
+    // whether a note started this block on the track / instrument the effect is on (never on returns or the master).
+    // Only the TREMOLO's GATE listens; for every other effect it does nothing
+    virtual void setTransport (double /*ppq*/, bool /*playing*/, bool /*noteHit*/) {}
 };
 
 std::unique_ptr<Effect> makeEffect (FxType);

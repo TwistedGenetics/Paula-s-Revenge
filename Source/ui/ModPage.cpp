@@ -220,6 +220,7 @@ void ModPage::showSourceMenu()
         { ModSource::Key, "KEY - HOW HIGH THE NOTES ARE" },
         { ModSource::Velocity, "VELOCITY - HOW LOUD THE NOTES ARE" },
         { ModSource::Macro, "MACRO - ONE KNOB FOR MANY CONTROLS" },
+        { ModSource::Env, "ENV - AN ENVELOPE FROM THE NOTES (ADSR)" },   // (Test Build 6)
         { ModSource::Off, "OFF" } };
     std::vector<MenuItem> items;
     for (const auto& [src, text] : list) items.push_back ({ text, [safe, src = src] { if (safe) safe->setSource (src); } });
@@ -278,7 +279,8 @@ void ModPage::showTargetMenu()
             {
                 const auto& info = fxParams (sl.type);
                 for (int i = 0; i < (int) info.size(); ++i)
-                    ps.push_back ({ juce::String (info[(size_t) i].name), [add, slot, i] { add (slot, i, 0.5f); } });
+                    if (info[(size_t) i].target())   // (Test Build 6: not the GATE's steps or mode)
+                        ps.push_back ({ juce::String (info[(size_t) i].name), [add, slot, i] { add (slot, i, 0.5f); } });
             }
             if (ps.empty()) return;
             showMenu (owner, std::move (ps));
@@ -374,11 +376,11 @@ void ModPage::paint (juce::Graphics& g)
     };
     const auto& mods = proc.song.mixer.mods;
     for (int m = 0; m < kMods; ++m)
-        if (mods.mod[m].on()) meter (listMeters[m], shown[m], modBipolar (mods.mod[m].source));
+        if (mods.mod[m].on()) meter (listMeters[m], shown[m], modBipolar (mods.mod[m]));
     const auto& md = cur();
     if (md.on())
     {
-        meter (meterArea, shown[sel], modBipolar (md.source));
+        meter (meterArea, shown[sel], modBipolar (md));
         PixelFont::drawLeft (g, "NOW", infoArea, px, P.ink);
     }
     if (md.source == ModSource::Stepper)

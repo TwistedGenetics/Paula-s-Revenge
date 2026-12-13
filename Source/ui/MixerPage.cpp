@@ -1005,7 +1005,11 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         };
         param[i]->onChange = [this, i] (float v)
         {
-            proc.withLock ([&] { proc.song.mixer.slot (fxSlot).p[i] = v; });
+            proc.withLock ([&] {
+                auto& sl = proc.song.mixer.slot (fxSlot);
+                sl.p[i] = v;
+                if (i == kGateMode && tremoloGateOn (sl)) proc.song.mixer.gateOn = true;   // (Test Build 6, D7: the song's GATEs work from here)
+            });
             refreshEffect();
         };
         param[i]->format = [this, i] (float v)
@@ -1031,7 +1035,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         {
             const auto& s = proc.song.mixer.slot (fxSlot);
             const auto& ps = fxParams (s.type);
-            if (i >= (int) ps.size()) return;
+            if (i >= (int) ps.size() || ! ps[(size_t) i].target()) return;   // (Test Build 6: a setting - the GATE's mode - is never automated)
             const int slot = fxSlot;
             std::vector<MenuItem> items { { "AUTOMATE (DRAW ITS ENVELOPE)", [this, slot, i] { if (onAutomate) onAutomate (slot, i); } } };
             if (automationItems) for (auto& m : automationItems (slot, i)) items.push_back (std::move (m));
@@ -1150,7 +1154,8 @@ void MixerPage::showMacroMenu (int k)
             }
             else
                 for (int i = 0; i < (int) fxParams (sl.type).size(); ++i)
-                    ps.push_back ({ juce::String (fxParams (sl.type)[(size_t) i].name), [safe, k, slot, i] { if (safe) safe->addMacroTarget (k, slot, i); } });
+                    if (fxParams (sl.type)[(size_t) i].target())   // (Test Build 6: not the GATE's steps or mode)
+                        ps.push_back ({ juce::String (fxParams (sl.type)[(size_t) i].name), [safe, k, slot, i] { if (safe) safe->addMacroTarget (k, slot, i); } });
             showMenu (owner, std::move (ps));
         } });
     }
@@ -1303,7 +1308,7 @@ void MixerPage::applyPreset (const FxPreset& pr)
 {
     if (! isBuiltinFx (pr.type)) return;
     edit (slotOwner (fxSlot) + " " + juce::String (fxName (pr.type)) + " PRESET " + juce::String (pr.name), false,
-          [this, pr] (MixerSettings& m) { applyFxPreset (m.slot (fxSlot), pr); }, proc.song.mixer.slot (fxSlot).type != pr.type);
+          [this, pr] (MixerSettings& m) { applyFxPreset (m.slot (fxSlot), pr); if (tremoloGateOn (m.slot (fxSlot))) m.gateOn = true; }, proc.song.mixer.slot (fxSlot).type != pr.type);
     if (onStatus) onStatus (juce::String (fxName (pr.type)) + ": " + juce::String (pr.name));
     resized();
     refresh();
@@ -1751,7 +1756,7 @@ void MixerPage::refreshEffect()
     bool layoutChanged = false;
     for (int i = 0; i < kFxParams; ++i)
     {
-        const bool has = i < (int) ps.size() && currentPage == Page::Effect && ! browsingPlugins;
+        const bool has = i < (int) ps.size() && ! ps[(size_t) i].hidden && currentPage == Page::Effect && ! browsingPlugins;   // (Test Build 6: a hidden one has its own editor)
         const bool tog = has && ps[(size_t) i].toggle;
         if (param[i]->isVisible() != (has && ! tog) || paramToggle[i]->isVisible() != tog) layoutChanged = true;
         param[i]->setVisible (has && ! tog);
@@ -2939,6 +2944,7 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         int c = 0, k = 0;
         for (int i = 0; i < n; ++i)
         {
+            if (ps[(size_t) i].hidden) continue;   // (Test Build 6: the GATE's steps have their own editor)
             const bool tog = ps[(size_t) i].toggle;
             const int span = tog && cols >= 2 && charsW (12) > cellW ? 2 : 1;
             if (c + span > cols) { c = 0; ++k; }
@@ -2954,13 +2960,16 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         return;
     }
     for (int i = 0; i < n; ++i) { param[i]->rotary = false; param[i]->knob = false; }
-    // up to 6 in one column; more in two side by side
-    const int cols = n > 6 ? 2 : 1, perCol = (n + cols - 1) / std::max (1, cols);
+    // up to 6 in one column; more in two side by side (Test Build 6: a hidden control takes no row)
+    int shown[kFxParams], nv = 0;
+    for (int i = 0; i < n; ++i) if (! ps[(size_t) i].hidden) shown[nv++] = i;
+    const int cols = nv > 6 ? 2 : 1, perCol = (nv + cols - 1) / std::max (1, cols);
     auto area = r.withWidth (std::min (r.getWidth(), cols == 1 ? charsW (72) : charsW (140)));
     const int colW = (area.getWidth() - (cols - 1) * gap * 4) / cols;
-    for (int i = 0; i < n; ++i)
+    for (int j = 0; j < nv; ++j)
     {
-        const int c = i / std::max (1, perCol), k = i % std::max (1, perCol);
+        const int i = shown[j];
+        const int c = j / std::max (1, perCol), k = j % std::max (1, perCol);
         auto row = juce::Rectangle<int> (area.getX() + c * (colW + gap * 4), area.getY() + k * (bigH + gap * 2), colW, bigH);
         if (ps[(size_t) i].toggle) paramToggle[i]->setBounds (row.withWidth (charsW (14)));
         else param[i]->setBounds (row);

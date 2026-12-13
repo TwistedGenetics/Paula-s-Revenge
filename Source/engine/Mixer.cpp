@@ -165,6 +165,15 @@ void MixerEngine::setAutomation (int slot, int param, float v)
     else if (param < kFxParams) autoParam[slot][param] = v;
 }
 
+// (Test Build 6, D7) which notes retrigger a slot's effect: its track's, its instrument's; none on returns and the master
+int MixerEngine::slotNoteCount (int slot) const
+{
+    if (slot >= 0 && slot < kTrackSlots) return trackNotes[slot / kInserts];
+    if (slot >= kExtraTrackSlots && slot < kTotalSlots) return trackNotes[kOldMixTracks + (slot - kExtraTrackSlots) / kInserts];
+    if (slot >= kMixerSlots && slot < kExtraTrackSlots) return instNotes[(slot - kMixerSlots) / kInserts];
+    return -1;
+}
+
 void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R, int n, double bpm)
 {
     // (NEW-003 / PR-AUD-015) nothing non-finite goes into an effect; an effect that makes it is reset (its state is lost
@@ -177,6 +186,11 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
         const int ov = autoOn[first + k];
         const bool on = ov >= 0 ? (ov == 1 && s.type != FxType::None) : s.active();
         const bool ready = slotReady (s, first + k);
+        // (Test Build 6, D7) the song position and this block's notes, for the effect that follows them
+        const int notes = slotNoteCount (first + k);
+        const bool noteHit = notes >= 0 && notes != slotNotesSeen[first + k];
+        if (notes >= 0) slotNotesSeen[first + k] = notes;
+        if (on && ready && s.type != FxType::Plugin) fx[first + k]->setTransport (songPpq, songPlaying, noteHit);
         if (! on && ready)
         {
             // switched off or bypassed: the audio still waits as long as the effect would make it
@@ -189,7 +203,7 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
             bool automated = false;
             if (s.type != FxType::Plugin) for (int i = 0; i < kFxParams; ++i) automated |= a[i] >= 0;
             const bool modded = s.type != FxType::Plugin && mods.slotModded[first + k];
-            if (automated || modded)
+            if (automated || modded || s.type == FxType::Tremolo)
             {
                 float p[kFxParams];
                 for (int i = 0; i < kFxParams; ++i) p[i] = a[i] >= 0 ? a[i] : s.p[i];
@@ -205,6 +219,9 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
                         if (i < (int) info.size() && info[(size_t) i].toggle) p[i] = p[i] > 0.5f ? 1.0f : 0.0f;
                     }
                 }
+                // (Test Build 6, D7) the GATE's mode is the slot's own setting (never automated or modulated), and works only
+                // in a song that has switched a GATE on (an older song's leftovers stay inert)
+                if (s.type == FxType::Tremolo) p[kGateMode] = gateAllowed ? s.p[kGateMode] : 0.0f;
                 fx[first + k]->process (L, R, n, p, bpm);
             }
             else fx[first + k]->process (L, R, n, s.p, bpm);
@@ -220,6 +237,7 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
 void MixerEngine::process (const MixerSettings& m, float* const* tL, float* const* tR, int numTracks,
                            const float* exL, const float* exR, float* outL, float* outR, int n, double bpm)
 {
+    gateAllowed = m.gateOn;   // (Test Build 6, D7)
     n = std::min (n, kMaxBlock);
     std::fill (outL, outL + n, 0.0f);
     std::fill (outR, outR + n, 0.0f);

@@ -183,6 +183,9 @@ struct MixerSettings
     ModSettings  mods;                                  // MODULATION: 16 modulators and their routes
     InstMacro    instMacro[kMixInstruments][kInstMacros];   // each instrument's 4 MACRO knobs
     DuckSettings duck;                                  // (v0.96) the SIDECHAIN DUCK
+    // (Test Build 6, D7) the song's TREMOLO GATEs work: on once one is switched on here, and in a v41 song that has one. A
+    // song from before keeps whatever its TREMOLOs' unused parameters 7-12 hold inert - it plays as it did (D1's rule)
+    bool         gateOn = false;
     bool anyInstMacro() const { for (const auto& in : instMacro) for (const auto& m : in) if (m.routes() > 0) return true; return false; }
     bool instrumentChain (int ins) const               // anything in an instrument's inserts?
     {
@@ -220,7 +223,20 @@ struct FxParamInfo
     std::string name;     // short label, e.g. "CUTOFF"
     float def = 0.5f;     // default (0..1)
     bool  toggle = false; // shown as OFF / ON
+    bool  hidden = false; // (Test Build 6) set by its own editor (the GATE's steps): never a knob, an automation or a modulation target
+    bool  setting = false; // (Test Build 6) a knob, but the slot's own setting: never automated or modulated (the GATE's mode)
+    bool  target() const { return ! hidden && ! setting; }   // offered as an automation / modulation / MACRO target
 };
+
+// (Test Build 6, D7) the TREMOLO's rhythmic GATE: its parameters 7-12 - GATE (OFF, LOOP, RETRIG, ONE-SHOT), STEPS (8, 16,
+// 32), SWING, SMOOTH, and the 32 steps as two words of 16 (open = 1; step 1 the lowest bit)
+constexpr int kGateMode = 6, kGateSteps = 7, kGateSwing = 8, kGateSmooth = 9, kGatePatA = 10, kGatePatB = 11;
+uint32_t gatePattern (const float* p);             // the 32 steps
+void     setGatePattern (float* p, uint32_t bits);
+int      gateMode (const float* p);                // 0 OFF, 1 LOOP, 2 RETRIG, 3 ONE-SHOT
+int      gateStepCount (const float* p);           // 8, 16, 32
+bool     tremoloGateOn (const FxSlot&);            // a TREMOLO with its GATE set (it works when the song's gateOn is too)
+constexpr uint32_t kGateDefaultPattern = 0xB6B5B6B5u;   // x.xx.xx.x.xx.x.x (16, twice): a rolling DnB chop
 
 std::string fxName (FxType);         // "REVERB"
 std::string fxShortName (FxType);    // "VERB" (fits a mixer slot)

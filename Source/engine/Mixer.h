@@ -69,6 +69,7 @@ public:
     // an instrument's own inserts, in place (before its audio goes to a track's strip)
     void processInstrument (const MixerSettings& m, int ins, float* L, float* R, int n, double bpm)
     {
+        gateAllowed = m.gateOn;   // (Test Build 6, D7)
         if (ins >= 0 && ins < kMixInstruments) runInserts (m.inst[ins], instrumentSlot (ins, 0), L, R, n, bpm);
     }
     // (v1.01) how late an instrument's own inserts give its sound back (a bypassed plug-in keeps its delay, as on a track)
@@ -91,6 +92,14 @@ public:
 
     std::atomic<float> duckLowest { 1.0f };   // (v0.96) the SIDECHAIN DUCK's lowest gain since the UI last read it
     ModEngine mods;   // MODULATION (the player gives it notes and the song position)
+    // (Test Build 6, D7) the song position for the effects that follow it (the TREMOLO's GATE) and MODULATION, and the notes
+    // each track and instrument started (a GATE's RETRIG / ONE-SHOT) - from the player, on the audio thread
+    void setTransport (double ppq, bool playing) { songPpq = ppq; songPlaying = playing; mods.setTransport (ppq, playing); }
+    void noteHit (int track, int ins)
+    {
+        if (track >= 0 && track < kMixTracks) ++trackNotes[track];
+        if (ins >= 0 && ins < kMixInstruments) ++instNotes[ins];
+    }
 
     bool hasEffect (int slot) const { return slot >= 0 && slot < kTotalSlots && fx[slot] != nullptr; }
 
@@ -148,6 +157,11 @@ public:
 private:
     bool slotReady (const FxSlot&, int slot) const;
     void runInserts (const FxSlot* slots, int firstSlot, float* L, float* R, int n, double bpm);
+    // (Test Build 6, D7)
+    double songPpq = 0.0;
+    bool   songPlaying = false, gateAllowed = false;
+    int    trackNotes[kMixTracks] {}, instNotes[kMixInstruments] {}, slotNotesSeen[kTotalSlots] {};
+    int    slotNoteCount (int slot) const;   // the notes of the track / instrument a slot is on (-1: a return's or the master's)
 };
 // (PR-AUD-008) what Diagnostics logs when delay compensation clamps: "" when nothing does
 inline std::string latencyWarningText (int count, int worst, double sampleRate)

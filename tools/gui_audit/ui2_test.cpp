@@ -2422,6 +2422,45 @@ struct Ui2Test
         }
     }
 
+    // (Test Build 6, D7; TB6 CP2 review s6) the TREMOLO's rhythmic GATE on POLAR's FX device: GATE, STEPS, SWING and SMOOTH as
+    // standard knobs among the others, its 32 steps never a knob or a target, its mode never automated; switching one on
+    // switches the song's GATEs on (v41) - and a song from before doesn't play one
+    static void tremoloGate (const juce::File& out)
+    {
+        line ("TB12. TREMOLO RHYTHMIC GATE (Test Build 6, D7): its controls on the FX device, its hidden steps, the song's switch");
+        Rig r (22, 1440, 940);
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer();
+        r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::Tremolo); });
+        r.proc->updateMixerEffects();
+        st.instrument = 0; ed.refreshAll();
+        ed.getInstruments().openEqFx(); pump (5);
+        mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);
+        const auto& ps = prv::fxParams (prv::FxType::Tremolo);
+        bool shown = true, sameSize = true, apart = true;
+        std::vector<juce::Rectangle<int>> boxes;
+        for (int i = 0; i < 10; ++i)
+        {
+            const bool tog = ps[(size_t) i].toggle;
+            shown &= tog ? mx.paramToggle[i]->isVisible() : mx.param[i]->isVisible();
+            const auto b = tog ? mx.paramToggle[i]->getBounds() : mx.param[i]->getBounds();
+            if (! tog) sameSize &= b.getWidth() == mx.param[0]->getWidth() && b.getHeight() == mx.param[0]->getHeight();
+            for (const auto& o : boxes) apart &= ! o.intersects (b);
+            boxes.push_back (b);
+        }
+        check (shown, "TREMOLO shows its 10 controls: MODE .. STEREO, then GATE, STEPS, SWING, SMOOTH");
+        check (sameSize && apart, "the GATE's knobs are the device's standard size, none overlapping");
+        check (! mx.param[prv::kGatePatA]->isVisible() && ! mx.param[prv::kGatePatB]->isVisible()
+               && ! mx.paramToggle[prv::kGatePatA]->isVisible() && ! mx.paramToggle[prv::kGatePatB]->isVisible(), "the GATE's 32 steps are not knobs");
+        check (! ps[(size_t) prv::kGateMode].target() && ! ps[(size_t) prv::kGatePatA].target() && ps[(size_t) prv::kGateSteps].target(),
+               "the GATE's mode and steps are no automation or modulation target; STEPS, SWING and SMOOTH are");
+        check (mx.param[prv::kGateMode]->format (1.0f / 3.0f) == "LOOP" && mx.param[prv::kGateSteps]->format (1.0f) == "32", "GATE reads LOOP, STEPS 32");
+        check (! r.proc->song.mixer.gateOn && ! r.proc->song.needsV41(), "a new song's GATEs are off until one is switched on (saved as before)");
+        mx.param[prv::kGateMode]->onChange (1.0f / 3.0f); pump (2);
+        check (r.proc->song.mixer.gateOn && prv::gateMode (r.proc->song.mixer.slot (prv::instrumentSlot (0, 0)).p) == 1 && r.proc->song.needsV41(),
+               "switching GATE to LOOP switches the song's GATEs on (saved as v41)");
+        if (out != juce::File()) { auto img = ed.createComponentSnapshot (ed.getLocalBounds()); juce::FileOutputStream os (out.getChildFile ("tb12_tremolo_gate_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
+    }
+
     static void tableBank (const juce::File& out)
     {
         line ("TB. TABLE BANK AND TABLE HELP (PG-023, PF-027, issue #7): views, bank editing, undo, files, audition, keys, help");
@@ -3911,6 +3950,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("tableBank"); Ui2Test::tableBank (out);
     prv_test::runGuardSection ("tableCommandEntry"); Ui2Test::tableCommandEntry();
     prv_test::runGuardSection ("fxDeviceStandard"); Ui2Test::fxDeviceStandard();
+    prv_test::runGuardSection ("tremoloGate"); Ui2Test::tremoloGate (out);
     prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
     prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
     prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);

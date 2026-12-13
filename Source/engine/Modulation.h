@@ -15,6 +15,16 @@ const std::vector<FxParamInfo>& modParams (ModSource);
 std::string modParamText (ModSource, int i, const float* p);
 void initModulator (Modulator&, ModSource);               // the source with its defaults (routes kept)
 bool modBipolar (ModSource);                              // swings both ways (LFO, RANDOM)
+bool modBipolar (const Modulator&);                       // (Test Build 6) the same, with an LFO's UNIPOLAR
+// (Test Build 6, ModEngine extension)
+double modShapeAt (const ModExt&, double pos);           // a drawn shape (MSEG, an LFO's DRAWN wave) at 0 .. 1 of its length: 0 .. 1
+void   modDefaultShape (ModExt&, ModSource);              // MSEG: a rise and a fall; LFO DRAWN: a triangle
+double modEnvSeconds (float v);                           // ENV ATTACK / DECAY / RELEASE: 0 = none, else 1 ms .. 10 s
+double modMsegSeconds (float v);                          // MSEG LENGTH, free: 10 ms .. 30 s
+double modLfoTime (float v, bool sync, double bps);       // an LFO's DELAY / FADE in seconds (0 = none; synced: a division)
+std::string modLfoTimeText (float v, bool sync);          // "OFF", "250 MS", "1/4" ...
+int    modStepCount (const Modulator&);                   // a STEPPER's steps (its own count, else the STEPS knob)
+float  modStepValue (const Modulator&, int step);         // a STEPPER's step 0 .. 31
 void migrateModTracks (Modulator&);                      // (a song from before 16 tracks: its TRACK choices kept)
 int  modNotesFrom (const Modulator&);                     // the track whose notes it follows (-1 = any)
 std::string modSummary (const Modulator&);               // "LFO SINE 1/4", "FOLLOWER TRACK 1" ...
@@ -29,6 +39,8 @@ public:
 
     // ---- from the player (audio thread)
     void noteOn (int track, int note, float velocity01);
+    void noteOff (int track);                              // (Test Build 6: an ENV's / MSEG's gate) a track's note ends (OFF, a cut); -1 a played key
+    void keysOff() { held[kMixTracks] = 0; }               // (Test Build 6) no played key held
     void setTransport (double ppq, bool playing) { songPpq = ppq; isPlaying = playing; }
     void setMacro (int mod, float v01);                    // V / J on a MACRO (-1 = back to its knob)
     // ---- from the mixer: each track's sound this block (before its EQ), then run
@@ -63,6 +75,15 @@ private:
     float level[kMixTracks] {};                            // each track's peak this block
     float macroAuto[kMods];
     float instMacroAuto[kMixInstruments][kInstMacros];
+    // (Test Build 6, ModEngine extension) ENV / MSEG / one-shots / LFO DELAY and FADE
+    double trigAge[kMods] {}, stageAge[kMods] {}, msegPos[kMods] {};
+    bool   shotDone[kMods] {}, relPending[kMods] {};
+    int    envStage[kMods] {};                             // 0 idle, 1 attack, 2 decay, 3 sustain, 4 release
+    float  envVal[kMods] {};
+    ModSource lastSrc[kMods] {};                           // the source each one had last block (a new ENV / MSEG ignores notes from before it)
+    int    prevSerial[kMixTracks + 1] {};                  // the notes counted at the end of the last block (what "this block's notes" are)
+    int    held[kMixTracks + 1] {};                        // each track's note held (OFF lets go); [kMixTracks] the played keys held
+    bool   gateOpen (int from) const;
     uint32_t rng = 0x2545F491u;
     float random01() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng >> 8) * (1.0f / 16777216.0f); }
 };

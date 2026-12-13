@@ -263,7 +263,11 @@ const std::vector<FxParamInfo>& fxParams (FxType t)
     static const std::vector<FxParamInfo> phaser { { "STAGES", 0.5f }, { "RATE", 0.3f }, { "DEPTH", 0.7f }, { "CENTRE", 0.5f },
                                                    { "FEEDBACK", 0.7f }, { "STEREO", 0.5f }, { "MIX", 0.5f } };
     static const std::vector<FxParamInfo> rotary { { "FAST", 0.0f, true }, { "ACCEL", 0.5f }, { "HORN", 0.5f }, { "DRIVE", 0.2f }, { "WIDTH", 0.8f }, { "MIX", 1.0f } };
-    static const std::vector<FxParamInfo> tremolo { { "MODE", 0.0f }, { "RATE", 0.5f }, { "SYNC", 0.0f, true }, { "DEPTH", 0.6f }, { "SHAPE", 0.0f }, { "STEREO", 0.0f } };
+    static const std::vector<FxParamInfo> tremolo { { "MODE", 0.0f }, { "RATE", 0.5f }, { "SYNC", 0.0f, true }, { "DEPTH", 0.6f }, { "SHAPE", 0.0f }, { "STEREO", 0.0f },
+                                                    // (Test Build 6, D7) the rhythmic GATE (OFF: the TREMOLO as before)
+                                                    { "GATE", 0.0f, false, false, true }, { "STEPS", 0.5f }, { "SWING", 0.0f }, { "SMOOTH", 0.3f },
+                                                    { "PATTERN 1-16", (float) (kGateDefaultPattern & 0xFFFFu) / 65535.0f, false, true },
+                                                    { "PATTERN 17-32", (float) (kGateDefaultPattern >> 16) / 65535.0f, false, true } };
     static const std::vector<FxParamInfo> shifter { { "MODE", 0.0f }, { "FREQ", 0.6f }, { "FINE", 0.5f }, { "FEEDBACK", 0.0f }, { "STEREO", 0.0f }, { "MIX", 0.5f } };
     static const std::vector<FxParamInfo> autofilter { { "MODE", 0.0f }, { "CUTOFF", 0.45f }, { "RESO", 0.4f }, { "LFO RATE", 0.5f }, { "SYNC", 1.0f, true },
                                                        { "LFO DEPTH", 0.4f }, { "ENV AMOUNT", 0.5f }, { "ENV SPEED", 0.4f }, { "DRIVE", 0.1f }, { "MIX", 1.0f } };
@@ -500,11 +504,14 @@ const std::vector<FxPreset>& fxFactoryPresets (FxType t)
                             { "TREMOLO (FAST)",FxType::Rotary, { 1, 0.5f, 0.5f, 0.15f, 0.8f, 1.0f } },
                             { "DRIVEN CABINET",FxType::Rotary, { 0, 0.4f, 0.6f, 0.60f, 1.0f, 1.0f } } };
     //                                         MODE  RATE  SYNC  DEPTH SHAPE STEREO
-    static const P trem { { "VINTAGE AMP",     FxType::Tremolo, { 0.0f, 0.50f, 0, 0.60f, 0.0f, 0.0f } },
-                          { "SQUARE CHOP 1/16",FxType::Tremolo, { 0.0f, 0.125f, 1, 1.00f, 1.0f, 0.0f } },
-                          { "AUTO-PAN 1/4",    FxType::Tremolo, { 0.5f, 0.75f, 1, 0.80f, 0.0f, 0.0f } },
-                          { "HARMONIC",        FxType::Tremolo, { 1.0f, 0.45f, 0, 0.70f, 0.0f, 0.0f } },
-                          { "STEREO SHIMMER",  FxType::Tremolo, { 0.0f, 0.62f, 0, 0.50f, 0.0f, 1.0f } } };
+    // (Test Build 6, D7) each with the GATE OFF and its defaults after the six it had (it plays as before)
+    #define PRV_GATE_OFF 0.0f, 0.5f, 0.0f, 0.3f, (float) (kGateDefaultPattern & 0xFFFFu) / 65535.0f, (float) (kGateDefaultPattern >> 16) / 65535.0f
+    static const P trem { { "VINTAGE AMP",     FxType::Tremolo, { 0.0f, 0.50f, 0, 0.60f, 0.0f, 0.0f, PRV_GATE_OFF } },
+                          { "SQUARE CHOP 1/16",FxType::Tremolo, { 0.0f, 0.125f, 1, 1.00f, 1.0f, 0.0f, PRV_GATE_OFF } },
+                          { "AUTO-PAN 1/4",    FxType::Tremolo, { 0.5f, 0.75f, 1, 0.80f, 0.0f, 0.0f, PRV_GATE_OFF } },
+                          { "HARMONIC",        FxType::Tremolo, { 1.0f, 0.45f, 0, 0.70f, 0.0f, 0.0f, PRV_GATE_OFF } },
+                          { "STEREO SHIMMER",  FxType::Tremolo, { 0.0f, 0.62f, 0, 0.50f, 0.0f, 1.0f, PRV_GATE_OFF } } };
+    #undef PRV_GATE_OFF
     //                                         MODE  FREQ  FINE  FB    STEREO MIX
     static const P shift { { "BARBERPOLE UP",  FxType::FreqShift, { 0.0f, 0.55f, 0.5f, 0.70f, 0.0f, 0.5f } },
                            { "STEREO DETUNE",  FxType::FreqShift, { 0.0f, 0.50f, 0.8f, 0.00f, 1.0f, 0.4f } },
@@ -687,6 +694,10 @@ std::string fxParamText (FxType t, int i, const float* params)
             if (i == 2) { const int h = (int) std::lround (v * 100); return h == 50 ? std::string ("EVEN") : h > 50 ? fmt ("HORN %.0f", (double) h) : fmt ("DRUM %.0f", 100.0 - h); }
             return pct (v);
         case FxType::Tremolo:
+            if (i == kGateMode) { const char* const m[] = { "OFF", "LOOP", "RETRIG", "ONE-SHOT" }; return m[choiceOf (v, 4)]; }
+            if (i == kGateSteps) return fmt ("%.0f", (double) (8 << choiceOf (v, 3)));
+            if (i == kGateSmooth) return fmt ("%.1f MS", 0.5 * std::pow (100.0, (double) v));
+            if (i == kGatePatA || i == kGatePatB) { char b[8]; std::snprintf (b, sizeof b, "%04X", (unsigned) std::lround (v * 65535.0f)); return std::string (b); }
             if (i == 0) return kTremModes[choiceOf (v, 3)];
             if (i == 1) return params[2] > 0.5f ? divisionName (v) : fmt ("%.2f HZ", tremoloHz (v));
             if (i == 4) return v < 0.02f ? std::string ("SINE") : v > 0.98f ? std::string ("SQUARE") : pct (v);
@@ -729,4 +740,19 @@ std::string fxParamText (FxType t, int i, const float* params)
         default: return {};
     }
 }
+// (Test Build 6, D7) the TREMOLO's GATE
+uint32_t gatePattern (const float* p)
+{
+    const auto word = [] (float v) { return (uint32_t) std::clamp ((long) std::lround ((double) v * 65535.0), 0L, 65535L); };
+    return word (p[kGatePatA]) | (word (p[kGatePatB]) << 16);
+}
+void setGatePattern (float* p, uint32_t bits)
+{
+    p[kGatePatA] = (float) (bits & 0xFFFFu) / 65535.0f;
+    p[kGatePatB] = (float) (bits >> 16) / 65535.0f;
+}
+int gateMode (const float* p)      { return std::clamp ((int) std::lround (p[kGateMode] * 3.0f), 0, 3); }
+int gateStepCount (const float* p) { return 8 << std::clamp ((int) std::lround (p[kGateSteps] * 2.0f), 0, 2); }
+bool tremoloGateOn (const FxSlot& s) { return s.type == FxType::Tremolo && gateMode (s.p) != 0; }
+
 } // namespace prv

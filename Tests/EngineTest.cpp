@@ -5397,6 +5397,533 @@ static void testStudioFx()
     }
 }
 
+// ---- (Test Build 6, D7; TB6 CP2 review s6) the TREMOLO's rhythmic GATE
+static void testTremoloGate()
+{
+    std::printf ("\n== TREMOLO: the rhythmic GATE (Test Build 6, D7)\n");
+    const double sr = 48000, bpm = 120;   // a 1/16 step: 0.125 s, 6000 samples
+    auto params = [] {
+        std::array<float, kFxParams> p {};
+        const auto& d = fxParams (FxType::Tremolo);
+        for (size_t i = 0; i < d.size(); ++i) p[i] = d[i].def;
+        return p;
+    };
+    CHECK (fxParams (FxType::Tremolo).size() == 12 && fxParams (FxType::Tremolo)[10].hidden && fxParams (FxType::Tremolo)[11].hidden && ! fxParams (FxType::Tremolo)[6].hidden);
+    // 1. the GATE OFF: parameters 7-12 change nothing - the TREMOLO is as it was, in every mode
+    {
+        bool same = true;
+        for (int mode = 0; mode < 3; ++mode)
+        {
+            auto a = params(), b = params();
+            a[0] = b[0] = mode / 2.0f; a[2] = b[2] = 1.0f;
+            for (int i = 6; i < 12; ++i) a[(size_t) i] = 0.0f;
+            b[7] = 1.0f; b[8] = 0.7f; b[9] = 0.9f; b[10] = 0.3f; b[11] = 0.6f;   // (anything, with the GATE OFF)
+            auto fa = makeEffect (FxType::Tremolo), fb = makeEffect (FxType::Tremolo);
+            fa->prepare (sr); fb->prepare (sr);
+            std::vector<float> L1 (512), R1 (512), L2 (512), R2 (512);
+            for (int blk = 0; blk < 200; ++blk)
+            {
+                for (int i = 0; i < 512; ++i) L1[(size_t) i] = L2[(size_t) i] = (float) std::sin (0.03 * (blk * 512 + i)), R1[(size_t) i] = R2[(size_t) i] = (float) std::cos (0.021 * (blk * 512 + i));
+                fb->setTransport (blk * 0.02, true, blk % 9 == 0);   // (positions and notes: ignored with the GATE OFF)
+                fa->process (L1.data(), R1.data(), 512, a.data(), bpm);
+                fb->process (L2.data(), R2.data(), 512, b.data(), bpm);
+                same &= L1 == L2 && R1 == R2;
+            }
+        }
+        std::printf ("GATE OFF: TREMOLO / AUTO-PAN / HARMONIC bit-identical whatever parameters 7-12 hold: %s\n", same ? "yes" : "NO");
+        CHECK (same);
+    }
+    // the gain of each step, the song playing from `startPpq`: DC through it, the middle of each step measured
+    auto stepGains = [&] (std::array<float, kFxParams> p, double startPpq, int steps, bool hitAtStart)
+    {
+        auto fx = makeEffect (FxType::Tremolo); fx->prepare (sr);
+        std::vector<float> g;
+        std::vector<float> L (400), R (400);
+        double ppq = startPpq;
+        const int blocksPerStep = 6000 / 400;   // (15 blocks a step exactly)
+        for (int st = 0; st < steps; ++st)
+            for (int b = 0; b < blocksPerStep; ++b)
+            {
+                std::fill (L.begin(), L.end(), 1.0f); std::fill (R.begin(), R.end(), 1.0f);
+                fx->setTransport (ppq, true, hitAtStart && st == 0 && b == 0);
+                fx->process (L.data(), R.data(), 400, p.data(), bpm);
+                if (b == blocksPerStep / 2) g.push_back (L[200]);   // (the middle of the step)
+                ppq += 400.0 / sr * bpm / 60.0;
+            }
+        return g;
+    };
+    // 2. LOOP, synced to 1/16, DEPTH 100 %: the steps of the pattern, on the beat
+    {
+        auto p = params();
+        p[2] = 1.0f; p[1] = 1.0f / 11.0f; p[3] = 1.0f; p[kGateMode] = 1.0f / 3.0f; p[kGateSteps] = 0.5f; p[kGateSmooth] = 0.0f;
+        CHECK (divisionName (p[1]) == "1/16" && fxParamText (FxType::Tremolo, kGateMode, p.data()) == "LOOP" && fxParamText (FxType::Tremolo, kGateSteps, p.data()) == "16");
+        setGatePattern (p.data(), 0x0000B6B5u);
+        CHECK (gatePattern (p.data()) == 0x0000B6B5u && gateStepCount (p.data()) == 16);
+        const auto g = stepGains (p, 0.0, 32, false);
+        bool ok = true;
+        for (int st = 0; st < 32; ++st) ok &= std::abs (g[(size_t) st] - (((0xB6B5u >> (st % 16)) & 1u) ? 1.0f : 0.0f)) < 1e-3f;
+        // started at beat 2 (ppq 1): the song's step 4 comes first - locked to the song, not to when it started
+        const auto g2 = stepGains (p, 1.0, 8, false);
+        bool lock = true;
+        for (int st = 0; st < 8; ++st) lock &= std::abs (g2[(size_t) st] - (((0xB6B5u >> ((st + 4) % 16)) & 1u) ? 1.0f : 0.0f)) < 1e-3f;
+        std::printf ("GATE LOOP 1/16 x 16: the pattern step by step %s; started at beat 2, on the beat %s\n", ok ? "yes" : "NO", lock ? "yes" : "NO");
+        CHECK (ok && lock);
+        // DEPTH 50 %: a closed step at half
+        p[3] = 0.5f;
+        const auto g3 = stepGains (p, 0.0, 2, false);
+        CHECK (std::abs (g3[1] - 0.5f) < 1e-3f && std::abs (g3[0] - 1.0f) < 1e-3f);
+        // 8 and 32 steps; the second word is steps 17-32
+        p[3] = 1.0f; p[kGateSteps] = 1.0f; setGatePattern (p.data(), 0x80000001u);
+        const auto g32 = stepGains (p, 0.0, 33, false);
+        CHECK (g32[0] > 0.999f && g32[1] < 1e-3f && g32[30] < 1e-3f && g32[31] > 0.999f && g32[32] > 0.999f);
+        p[kGateSteps] = 0.0f; setGatePattern (p.data(), 0x00000081u);
+        const auto g8 = stepGains (p, 0.0, 9, false);
+        CHECK (g8[0] > 0.999f && g8[7] > 0.999f && g8[8] > 0.999f && g8[1] < 1e-3f);
+    }
+    // 3. the edges never click: SMOOTH at its least (0.5 ms) - the largest change from one sample to the next
+    {
+        auto p = params();
+        p[2] = 1.0f; p[1] = 1.0f / 11.0f; p[3] = 1.0f; p[kGateMode] = 1.0f / 3.0f; p[kGateSmooth] = 0.0f; setGatePattern (p.data(), 0x55555555u);
+        auto fx = makeEffect (FxType::Tremolo); fx->prepare (sr);
+        std::vector<float> L (480), R (480);
+        float prev = 1.0f, worst = 0.0f;
+        double ppq = 0.0;
+        for (int b = 0; b < 400; ++b)
+        {
+            std::fill (L.begin(), L.end(), 1.0f); std::fill (R.begin(), R.end(), 1.0f);
+            fx->setTransport (ppq, true, false); fx->process (L.data(), R.data(), 480, p.data(), bpm);
+            for (float v : L) { worst = std::max (worst, std::abs (v - prev)); prev = v; }
+            ppq += 0.02;
+        }
+        std::printf ("GATE edges, SMOOTH 0.5 ms: largest change in one sample %.4f (a hard gate: 1.0)\n", worst);
+        CHECK (worst < 0.05f && worst > 0.01f);
+        CHECK (fxParamText (FxType::Tremolo, kGateSmooth, p.data()) == "0.5 MS");
+    }
+    // 4. SWING at its longest: the first of each pair 1.5 steps, the second 0.5
+    {
+        auto p = params();
+        p[2] = 1.0f; p[1] = 1.0f / 11.0f; p[3] = 1.0f; p[kGateMode] = 1.0f / 3.0f; p[kGateSmooth] = 0.0f; p[kGateSwing] = 1.0f;
+        setGatePattern (p.data(), 0x5555u);   // open, closed, open, closed ...
+        auto fx = makeEffect (FxType::Tremolo); fx->prepare (sr);
+        std::vector<float> L (60), R (60);
+        auto at = [&] (double steps) {
+            std::fill (L.begin(), L.end(), 1.0f); std::fill (R.begin(), R.end(), 1.0f);
+            for (int w = 0; w < 30; ++w) { std::fill (L.begin(), L.end(), 1.0f); fx->setTransport (steps * 0.25, true, false); fx->process (L.data(), R.data(), 60, p.data(), bpm); }
+            return L[0];
+        };
+        const float a = at (1.2), b = at (1.6), c = at (2.2);
+        CHECK (a > 0.999f && b < 1e-3f && c > 0.999f);
+    }
+    // 5. RETRIG and ONE-SHOT, through the mixer: an instrument's insert, its notes from MixerEngine::noteHit
+    {
+        auto m = std::make_unique<MixerSettings>();
+        m->gateOn = true;   // (the song has switched a GATE on)
+        auto& sl = m->inst[2][0];
+        sl.type = FxType::Tremolo;
+        const auto d = params(); std::copy (d.begin(), d.end(), sl.p);
+        sl.p[2] = 1.0f; sl.p[1] = 1.0f / 11.0f; sl.p[3] = 1.0f; sl.p[kGateSmooth] = 0.0f;
+        setGatePattern (sl.p, 0xFFF0u);   // closed 4 steps, then open
+        auto mx = std::make_unique<MixerEngine>(); mx->prepare (sr); mx->syncEffectsNow (*m);
+        std::vector<float> L (480), R (480);
+        double ppq = 0.0;
+        auto block = [&] { std::fill (L.begin(), L.end(), 1.0f); std::fill (R.begin(), R.end(), 1.0f); mx->setTransport (ppq, true); mx->processInstrument (*m, 2, L.data(), R.data(), 480, bpm); ppq += 0.02; return L[479]; };
+        // RETRIG: a note mid-step - closed again from there, for 4 steps
+        sl.p[kGateMode] = 2.0f / 3.0f;
+        for (int b = 0; b < 80; ++b) block();   // (6.4 steps in: open)
+        const float before = block();
+        mx->noteHit (5, 2);                     // (instrument 3 on track 6)
+        const float after = block();
+        for (int b = 0; b < 12 * 5; ++b) block();   // (12.5 blocks a step: 4.9 steps on)
+        const float later = block();
+        std::printf ("GATE RETRIG on an instrument's insert: %.3f before its note, %.3f after, %.3f four steps on\n", before, after, later);
+        CHECK (before > 0.999f && after < 1e-3f && later > 0.999f);
+        // a note on another instrument doesn't retrigger it
+        mx->noteHit (5, 7); CHECK (block() > 0.999f);
+        // ONE-SHOT: open until its note, the pattern once (its last step closed), then open - where a LOOP would close again
+        sl.p[kGateMode] = 1.0f; setGatePattern (sl.p, 0x7FF0u);
+        mx->syncEffectsNow (*m);
+        float open1 = 1.0f; for (int b = 0; b < 30; ++b) open1 = std::min (open1, block());
+        mx->noteHit (0, 2);
+        const float shut = block();
+        float last = 1.0f; for (int b = 0; b < 200; ++b) { const float v = block(); if (b > 190) last = std::min (last, v); }   // (step 15: closed)
+        float rest = 1.0f; for (int b = 0; b < 40; ++b) rest = std::min (rest, block());                                     // (done: open)
+        std::printf ("GATE ONE-SHOT: %.3f before its note, %.3f after, %.3f at its last step, %.3f once done\n", open1, shut, last, rest);
+        CHECK (open1 > 0.999f && shut < 1e-3f && last < 1e-3f && rest > 0.999f);
+        // against a plain TREMOLO (its GATE OFF) in a second mixer: the same output, sample for sample
+        auto sameAsPlain = [&] (MixerSettings& test, bool automate)
+        {
+            auto ref = std::make_unique<MixerSettings> (test);
+            ref->inst[2][0].p[kGateMode] = 0.0f; ref->gateOn = false;
+            auto a = std::make_unique<MixerEngine>(), b = std::make_unique<MixerEngine>();
+            a->prepare (sr); b->prepare (sr); a->syncEffectsNow (test); b->syncEffectsNow (*ref);
+            if (automate) a->setAutomation (instrumentSlot (2, 0), kGateMode, 1.0f / 3.0f);
+            std::vector<float> La (480), Ra (480), Lb (480), Rb (480);
+            bool same = true; double q = 0.0;
+            for (int blk = 0; blk < 200; ++blk)
+            {
+                for (int i = 0; i < 480; ++i) La[(size_t) i] = Lb[(size_t) i] = Ra[(size_t) i] = Rb[(size_t) i] = (float) std::sin (0.01 * (blk * 480 + i));
+                a->setTransport (q, true); b->setTransport (q, true);
+                if (blk % 13 == 0) { a->noteHit (0, 2); b->noteHit (0, 2); }
+                a->processInstrument (test, 2, La.data(), Ra.data(), 480, bpm); b->processInstrument (*ref, 2, Lb.data(), Rb.data(), 480, bpm);
+                same &= La == Lb && Ra == Rb; q += 0.02;
+            }
+            return same;
+        };
+        // a song that hasn't switched a GATE on (one from before, holding leftovers in a TREMOLO's unused parameters): inert
+        m->gateOn = false; sl.p[kGateMode] = 1.0f / 3.0f;
+        const bool inert = sameAsPlain (*m, false);
+        // and the mode is the slot's own setting: automation can't switch it on
+        m->gateOn = true; sl.p[kGateMode] = 0.0f;
+        const bool notAutomated = sameAsPlain (*m, true);
+        std::printf ("GATE in a song that hasn't switched it on: a plain TREMOLO %s; automating the mode changes nothing %s\n", inert ? "yes" : "NO", notAutomated ? "yes" : "NO");
+        CHECK (inert && notAutomated && ! fxParams (FxType::Tremolo)[kGateMode].target() && fxParams (FxType::Tremolo)[kGateSteps].target());
+    }
+    // 6. a song with a GATE on is v41 (an earlier build refuses it); with it OFF, as before
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        auto& sl = s->mixer.ch[0].inserts[1];
+        sl.type = FxType::Tremolo;
+        const auto d = params(); std::copy (d.begin(), d.end(), sl.p);
+        CHECK (! tremoloGateOn (sl) && ! s->usesTremoloGate() && ! s->needsV41());
+        sl.p[kGateMode] = 1.0f / 3.0f;
+        CHECK (tremoloGateOn (sl) && ! s->needsV41());   // (set, but the song hasn't switched GATEs on: an older song's leftover)
+        s->mixer.gateOn = true;
+        CHECK (s->usesTremoloGate() && s->needsV41());
+    }
+}
+
+// ---- (Test Build 6, ModEngine extension) the legacy modulators' outputs over a scripted run. Tests/data/mod_legacy_trace.f32
+// was written by the engine as it was before the extension (d48253f, PRV_WRITE_MODTRACE=<file>); this uses only what that
+// engine had, so the same run on the extended engine must give the same numbers (a modulator that leaves the new settings
+// alone runs exactly as before)
+static std::string engineTestData (const char* name)
+{
+    std::string f = __FILE__;
+    const auto cut = f.find_last_of ("/\\");
+    return (cut == std::string::npos ? std::string() : f.substr (0, cut + 1)) + "data/" + name;
+}
+
+static std::vector<float> modLegacyTrace()
+{
+    std::vector<float> out;
+    auto ms = std::make_unique<ModSettings>();
+    int k = 0;
+    for (int sh = 0; sh < 6; ++sh, ++k)
+    {
+        auto& m = ms->mod[k];
+        initModulator (m, ModSource::Lfo);
+        m.p[0] = sh / 5.0f; m.p[1] = 0.3f + 0.1f * sh; m.p[2] = (sh % 2) ? 1.0f : 0.0f; m.p[3] = (sh == 2 || sh == 5) ? 1.0f : 0.0f;
+        m.p[4] = 0.13f * sh; m.p[5] = sh == 2 ? 2.0f / (float) kMixTracks : 0.0f;
+        m.route[0] = { k % 4, 1, 0.3f + 0.05f * sh, 0.5f, "R" };
+    }
+    for (int i = 0; i < 2; ++i, ++k)
+    {
+        auto& m = ms->mod[k];
+        initModulator (m, ModSource::Stepper);
+        m.p[0] = (2.0f + 3.0f * i) / 11.0f; m.p[1] = (5.0f + 9.0f * i) / 15.0f; m.p[2] = i == 0 ? 0.0f : 0.35f; m.p[3] = i == 1 ? 1.0f : 0.0f;
+        for (int st = 0; st < kModSteps; ++st) m.steps[st] = (float) ((st * 7 + i * 3) % 16) / 15.0f;
+        m.route[0] = { 2, 3, -0.4f, 0.5f, "S" };
+    }
+    for (int i = 0; i < 2; ++i, ++k)
+    {
+        auto& m = ms->mod[k];
+        initModulator (m, ModSource::Random);
+        m.p[0] = 0.4f + 0.2f * i; m.p[1] = i == 0 ? 1.0f : 0.0f; m.p[2] = i == 1 ? 0.6f : 0.0f;
+        m.route[0] = { kModStripBase + i, 0, -0.5f, 0.5f, "V" };
+    }
+    for (int i = 0; i < 2; ++i, ++k)
+    {
+        auto& m = ms->mod[k];
+        initModulator (m, ModSource::Follower);
+        m.p[0] = (float) i / (float) (kMixTracks - 1); m.p[1] = 0.1f + 0.3f * i; m.p[2] = 0.5f - 0.2f * i; m.p[3] = 0.25f;
+        m.route[0] = { kModStripBase + 2, i, -1.0f, 0.5f, "D" };
+    }
+    initModulator (ms->mod[k], ModSource::Key); ms->mod[k].p[0] = 0.1f; ms->mod[k].p[1] = 0.6f; ms->mod[k].route[0] = { 1, 0, 0.5f, 0.5f, "K" }; ++k;
+    initModulator (ms->mod[k], ModSource::Velocity); ms->mod[k].p[0] = 1.0f / (float) kMixTracks; ++k;
+    initModulator (ms->mod[k], ModSource::Macro); ms->mod[k].p[0] = 0.3f; ms->mod[k].route[0] = { 3, 2, 0.8f, 0.5f, "M" }; ++k;
+    initModulator (ms->mod[k], ModSource::Macro); ms->mod[k].p[0] = 0.7f; ++k;
+
+    auto me = std::make_unique<ModEngine>();
+    me->prepare (48000);
+    const int sizes[] = { 480, 64, 1, 256, 512, 37 };
+    double ppq = 0.0;
+    bool playing = false;
+    std::vector<float> sig (512);
+    for (int b = 0; b < 600; ++b)
+    {
+        const int n = sizes[b % 6];
+        const double bpm = b < 300 ? 120.0 : 174.0;
+        if (b == 50) { playing = true; ppq = 0.0; }
+        if (b == 400) playing = false;
+        if (b == 450) { playing = true; ppq = 3.3; }
+        if (b % 23 == 0) me->noteOn ((b / 23) % 3, 30 + b % 40, (float) (b % 7) / 7.0f);
+        if (b == 300) me->setMacro (14, 0.8f);
+        if (b == 350) me->setMacro (14, -1.0f);
+        for (int t = 0; t < 3; ++t)
+        {
+            const float lvl = (float) (0.5 + 0.5 * std::sin (0.07 * b + t));
+            for (int i = 0; i < n; ++i) sig[(size_t) i] = lvl * (float) ((i % 9) - 4) / 4.0f;
+            me->listen (t, sig.data(), sig.data(), n);
+        }
+        me->setTransport (ppq, playing);
+        me->run (*ms, n, bpm);
+        for (int m = 0; m < kMods; ++m) out.push_back (me->output (m));
+        for (int sl = 0; sl < 4; ++sl) for (int pr = 0; pr < 4; ++pr) out.push_back (me->slotOffset[sl][pr]);
+        for (int t = 0; t < 3; ++t) for (int pr = 0; pr < kModStripParams; ++pr) out.push_back (me->stripMul[t][pr]);
+        if (playing) ppq += (double) n / 48000.0 * bpm / 60.0;
+    }
+    return out;
+}
+
+// ---- (Test Build 6, TB6 CP2 review s2) the ModEngine extension: ENV (ADSR), MSEG, LFO OFFSET / DELAY / FADE / UNIPOLAR /
+// ONE-SHOT / DRAWN, STEPPER 32 steps / SWING / ONE-SHOT - and every legacy modulator exactly as before
+static void testModExtension()
+{
+    std::printf ("\n== modulation: the ModEngine extension (Test Build 6)\n");
+    // (sanitizer controls, CLAUDE.md: a check that can't fail proves nothing) PRV_PLANT_MODEXT=asan reads one point past a
+    // drawn shape's points on the heap - ASan must report it; =ubsan overflows a signed int - UBSan must report it
+    if (const char* plant = std::getenv ("PRV_PLANT_MODEXT"))
+    {
+        if (std::string (plant) == "asan")
+        {
+            auto* pts = new ModPoint[kModPoints];
+            volatile float past = pts[kModPoints].v;   // (planted: a heap-buffer-overflow)
+            std::printf ("planted ASan control read %f\n", (double) past);
+            delete[] pts;
+        }
+        if (std::string (plant) == "ubsan")
+        {
+            volatile int big = 2147483647;
+            const int over = big + (int) std::strlen (plant);   // (planted: signed overflow)
+            std::printf ("planted UBSan control %d\n", over);
+        }
+    }
+    // 1. legacy: the scripted run against the engine before the extension
+    {
+        const auto now = modLegacyTrace();
+        std::vector<float> gold;
+        if (FILE* f = std::fopen (engineTestData ("mod_legacy_trace.f32").c_str(), "rb"))
+        {
+            uint8_t b[4];
+            while (std::fread (b, 1, 4, f) == 4) { const uint32_t u = (uint32_t) b[0] | ((uint32_t) b[1] << 8) | ((uint32_t) b[2] << 16) | ((uint32_t) b[3] << 24); float v; std::memcpy (&v, &u, 4); gold.push_back (v); }
+            std::fclose (f);
+        }
+        int exact = 0; double worst = 0;
+        for (size_t i = 0; i < std::min (now.size(), gold.size()); ++i) { exact += now[i] == gold[i]; worst = std::max (worst, (double) std::abs (now[i] - gold[i])); }
+        std::printf ("legacy modulators: %d / %d values identical to the engine before the extension, largest difference %.3g\n", exact, (int) gold.size(), worst);
+        CHECK (gold.size() == now.size() && ! gold.empty());
+        CHECK (worst <= 1e-5);   // (exactly 0 on the platform that wrote the file; other maths libraries may differ in the last bits)
+    }
+    auto ms = std::make_unique<ModSettings>();
+    auto me = std::make_unique<ModEngine>();
+    me->prepare (48000);
+    const int blk = 48;   // 1 ms blocks
+    auto runMs = [&] (double ms_) { const int b = (int) std::lround (ms_); for (int i = 0; i < b; ++i) me->run (*ms, blk, 120); };
+    // 2. ENV, GATE: attack 10 ms, decay 100 ms to 0.6, release 100 ms
+    {
+        auto& e = ms->mod[0];
+        initModulator (e, ModSource::Env);
+        e.p[0] = 0.25f; e.p[1] = 0.5f; e.p[2] = 0.6f; e.p[3] = 0.5f;
+        e.route[0] = { 0, 1, 1.0f, 0.5f, "E" };
+        CHECK (std::abs (modEnvSeconds (0.25f) - 0.01) < 1e-9 && std::abs (modEnvSeconds (0.5f) - 0.1) < 1e-9 && modEnvSeconds (0.0f) == 0.0);
+        CHECK (modParamText (ModSource::Env, 0, e.p) == "10 MS" && modParamText (ModSource::Env, 5, e.p) == "OFF" && modSourceName (ModSource::Env) == "ENV");
+        e.source = ModSource::Off; me->noteOn (5, 37, 1.0f); me->run (*ms, blk, 120); e.source = ModSource::Env;   // (a note, a block before the ENV is on)
+        runMs (5); CHECK (me->output (0) == 0.0f);   // idle until a note - one played before it was switched on is not its trigger
+        me->noteOff (5);   // (with NOTES FROM ANY TRACK, a note held on any track keeps the gate open)
+        me->noteOn (2, 37, 1.0f);
+        runMs (5); const float a5 = me->output (0);
+        runMs (5); const float a10 = me->output (0);
+        runMs (100); const float d = me->output (0);
+        runMs (200); const float sus = me->output (0);
+        me->noteOff (2);
+        runMs (50); const float r50 = me->output (0);
+        runMs (50); const float r100 = me->output (0);
+        std::printf ("ENV GATE: 5 ms %.3f, 10 ms %.3f, +100 ms %.3f, held %.3f; released: 50 ms %.4f, 100 ms %.4f; cutoff offset %.3f\n", a5, a10, d, sus, r50, r100, me->slotOffset[0][1]);
+        CHECK (std::abs (a5 - 0.5f) < 0.01f && a10 == 1.0f && d == 0.6f && sus == 0.6f && std::abs (r50 - 0.6f * std::exp (-3.5f)) < 1e-3f && r100 == 0.0f);
+        // a retrigger starts from where it is (no jump), a short note (on and OFF in one block) still reaches the top
+        me->noteOn (2, 37, 1.0f); runMs (3); const float mid = me->output (0);
+        me->noteOff (2); me->noteOn (2, 40, 1.0f); me->run (*ms, blk, 120); const float again = me->output (0);
+        CHECK (again >= mid && again - mid < 0.11f);
+        runMs (400); me->noteOff (2); runMs (200);
+        me->noteOn (2, 37, 1.0f); me->noteOff (2);
+        float top = 0; for (int i = 0; i < 40; ++i) { me->run (*ms, blk, 120); top = std::max (top, me->output (0)); }
+        CHECK (top > 0.9f && me->output (0) < 0.2f);   // (the attack ends inside a block and the release starts there: the block's end shows just under the top)
+        // NOTES FROM TRACK 2: track 4's notes don't start it
+        e.p[4] = 2.0f / (float) kMixTracks; runMs (300);
+        CHECK (me->output (0) == 0.0f);
+        me->noteOn (3, 37, 1.0f); runMs (20); CHECK (me->output (0) == 0.0f);
+        me->noteOn (1, 37, 1.0f); runMs (20); CHECK (me->output (0) > 0.6f);
+        // STOP lets go of the tracks' notes
+        me->setTransport (0, true); runMs (2); me->setTransport (0, false); runMs (150);
+        CHECK (me->output (0) == 0.0f);
+        // ONE-SHOT: attack, decay, release with the note still held
+        e.p[4] = 0.0f; e.p[5] = 1.0f;
+        me->noteOn (0, 37, 1.0f); runMs (10); const float o10 = me->output (0);
+        runMs (100); runMs (100);
+        CHECK (o10 == 1.0f && me->output (0) == 0.0f);
+        me->noteOff (0);
+        CHECK (modSummary (e) == "ENV ONE-SHOT");
+        e = Modulator {};
+    }
+    // 3. MSEG: the default rise and fall over 1 BAR (2 s at 120), once; LOOP; a SUSTAIN point; bends
+    {
+        auto& g = ms->mod[1];
+        initModulator (g, ModSource::Mseg);
+        CHECK (g.x.numPts == 3 && modParamText (ModSource::Mseg, 0, g.p) == "1 BAR" && g.usesV41());
+        CHECK (std::abs (modShapeAt (g.x, 0.05) - 0.5) < 1e-6 && modShapeAt (g.x, 0.1f) == 1.0 && modShapeAt (g.x, 1.0) == 0.0 && modShapeAt (g.x, 2.0) == 0.0);
+        ModExt lin; lin.numPts = 2; lin.pts[0] = { 0, 0, 0 }; lin.pts[1] = { 1, 1, 0 };
+        CHECK (std::abs (modShapeAt (lin, 0.5) - 0.5) < 1e-9);
+        lin.pts[0].curve = 1.0f;  CHECK (modShapeAt (lin, 0.5) < 0.1);
+        lin.pts[0].curve = -1.0f; CHECK (modShapeAt (lin, 0.5) > 0.9);
+        runMs (5); CHECK (me->output (1) == 0.0f);   // idle: at its end
+        me->noteOn (4, 37, 1.0f);
+        runMs (100); const float up = me->output (1);
+        runMs (100); const float peak = me->output (1);
+        runMs (1750); const float late = me->output (1);
+        runMs (100); const float end = me->output (1);
+        std::printf ("MSEG 1 BAR once: 100 ms %.3f, 200 ms %.3f, 1.95 s %.4f, after %.3f\n", up, peak, late, end);
+        CHECK (std::abs (up - 0.5f) < 0.01f && peak == 1.0f && late > 0.0f && late < 0.05f && end == 0.0f);
+        // LOOP, synced, not retriggered: locked to the song (the peak at 0.4 beats)
+        g.p[2] = 1.0f; g.p[3] = 0.0f;
+        me->setTransport (0.4, true); me->run (*ms, 1, 120); const float lk = me->output (1);
+        me->setTransport (4.4, true); me->run (*ms, 1, 120); const float lk2 = me->output (1);
+        CHECK (lk == 1.0f && lk2 == 1.0f);
+        me->setTransport (0, false); me->run (*ms, 1, 120);
+        // a SUSTAIN point (the top) holds while the note is held
+        g.p[2] = 0.0f; g.p[3] = 1.0f; g.x.sustainPt = 1;
+        me->noteOn (4, 37, 1.0f); runMs (1500); const float held = me->output (1);
+        me->noteOff (4); runMs (900); const float rel = me->output (1);
+        runMs (1000); const float relEnd = me->output (1);
+        const double want = modShapeAt (g.x, 0.1f + 0.45);   // (900 ms of its 2 s on from the top)
+        std::printf ("MSEG SUSTAIN at its top: held %.3f, 900 ms after OFF %.3f (the shape there %.3f), then %.3f\n", held, rel, want, relEnd);
+        CHECK (held == 1.0f && std::abs (rel - want) < 0.01 && relEnd == 0.0f);
+        g = Modulator {};
+    }
+    // 4. LFO: UNIPOLAR, OFFSET, DELAY / FADE, ONE-SHOT, DRAWN
+    {
+        auto& l = ms->mod[2];
+        initModulator (l, ModSource::Lfo);
+        l.p[2] = 0.0f; l.p[1] = 0.6f;   // free, ~1.26 Hz
+        CHECK (! l.usesV41() && modBipolar (l));
+        l.x.unipolar = true;
+        CHECK (l.usesV41() && ! modBipolar (l));
+        float lo = 9, hi = -9;
+        for (int i = 0; i < 2000; ++i) { me->run (*ms, blk, 120); lo = std::min (lo, me->output (2)); hi = std::max (hi, me->output (2)); }
+        CHECK (lo >= 0.0f && lo < 0.01f && hi > 0.99f && hi <= 1.0f);
+        l.x.unipolar = false; l.x.offset = 0.5f;
+        lo = 9; hi = -9;
+        for (int i = 0; i < 2000; ++i) { me->run (*ms, blk, 120); lo = std::min (lo, me->output (2)); hi = std::max (hi, me->output (2)); }
+        CHECK (std::abs (lo + 0.5f) < 0.01f && hi == 1.0f);   // (moved up, held at the top)
+        l.x.offset = 0.0f;
+        // DELAY 100 ms then FADE 100 ms from a note (RETRIG)
+        l.p[3] = 1.0f; l.p[0] = 0.8f;   // square
+        l.x.delay = 0.5f; l.x.fade = 0.5f;
+        CHECK (modLfoTimeText (0.5f, false) == "100 MS" && modLfoTimeText (0.0f, false) == "OFF" && modLfoTimeText (6.0f / 11.0f, true) == "1/4");
+        me->noteOn (0, 37, 1.0f); me->run (*ms, blk, 120);
+        runMs (90); const float dly = me->output (2);
+        runMs (60); const float half = std::abs (me->output (2));
+        runMs (100); const float full = std::abs (me->output (2));
+        std::printf ("LFO DELAY 100 ms / FADE 100 ms: 91 ms %.3f, 151 ms |%.3f|, 251 ms |%.3f|\n", dly, half, full);
+        CHECK (dly == 0.0f && half > 0.45f && half < 0.56f && full == 1.0f);
+        l.x.delay = l.x.fade = 0.0f;
+        // ONE-SHOT: a SAW UP once from its trigger, then held at its top
+        l.p[0] = 0.4f; l.x.oneShot = true;
+        CHECK (modParamText (ModSource::Lfo, 0, l.p) == "SAW UP");
+        me->noteOn (0, 37, 1.0f); me->run (*ms, 1, 120);
+        const float st = me->output (2);
+        runMs (2000); const float hold = me->output (2);
+        runMs (500); const float hold2 = me->output (2);
+        CHECK (st < -0.99f && hold == 1.0f && hold2 == 1.0f);
+        l.x.oneShot = false;
+        // DRAWN: the triangle drawn, as a wave from -1 to 1
+        modDefaultShape (l.x, ModSource::Lfo); l.x.drawn = true; l.p[3] = 0.0f; l.p[4] = 0.0f;
+        lo = 9; hi = -9;
+        for (int i = 0; i < 2000; ++i) { me->run (*ms, blk, 120); lo = std::min (lo, me->output (2)); hi = std::max (hi, me->output (2)); }
+        CHECK (lo < -0.98f && hi > 0.98f);
+        l = Modulator {};
+    }
+    // 5. STEPPER: 32 steps, SWING, ONE-SHOT
+    {
+        auto& p = ms->mod[3];
+        initModulator (p, ModSource::Stepper);
+        p.p[0] = 1.0f / 11.0f;   // 1/16
+        p.x.stepCount = 32;
+        for (int i = 0; i < kModStepsMax - kModSteps; ++i) p.x.steps2[i] = 0.5f + i / 64.0f;
+        CHECK (modStepCount (p) == 32 && modStepValue (p, 20) == p.x.steps2[4] && modSummary (p) == "STEPPER 32 X 1/16");
+        bool ok = true;
+        for (int q = 0; q < 64; ++q) { me->setTransport (q * 0.25 + 0.05, true); me->run (*ms, 1, 120); ok &= me->output (3) == modStepValue (p, q % 32); }
+        CHECK (ok);
+        // SWING at its longest: the first of each pair 1.5 steps long, the second 0.5
+        p.x.swing = 1.0f;
+        me->setTransport (1.2 * 0.25, true); me->run (*ms, 1, 120); const float s12 = me->output (3);
+        me->setTransport (1.6 * 0.25, true); me->run (*ms, 1, 120); const float s16 = me->output (3);
+        me->setTransport (2.2 * 0.25, true); me->run (*ms, 1, 120); const float s22 = me->output (3);
+        CHECK (s12 == modStepValue (p, 0) && s16 == modStepValue (p, 1) && s22 == modStepValue (p, 2));
+        p.x.swing = 0.0f;
+        // ONE-SHOT: through its 32 steps from PLAY, then the last one
+        p.x.oneShot = true;
+        me->setTransport (0, false); me->run (*ms, 1, 120);
+        me->setTransport (0, true);
+        for (int i = 0; i < 4500; ++i) me->run (*ms, blk, 120);   // 4.5 s: 32 x 1/16 at 120 is 4 s
+        CHECK (me->output (3) == modStepValue (p, 31));
+        me->setTransport (0, false); me->run (*ms, 1, 120);
+        p = Modulator {};
+    }
+    // 6. determinism and the audio thread: every modulator an ENV / MSEG / extended LFO; the same run twice gives the same
+    //    numbers, nothing allocates (run() keeps pluginSets in its reserve)
+    {
+        for (int m = 0; m < kMods; ++m)
+        {
+            auto& md = ms->mod[m];
+            initModulator (md, m % 3 == 0 ? ModSource::Env : m % 3 == 1 ? ModSource::Mseg : ModSource::Lfo);
+            if (md.source == ModSource::Lfo) { md.x.unipolar = true; md.x.delay = 0.3f; md.x.fade = 0.4f; md.x.offset = 0.1f; modDefaultShape (md.x, ModSource::Lfo); md.x.drawn = (m % 2) == 0; }
+            for (int r = 0; r < kModRoutes; ++r) md.route[r] = { (m + r) % 8, r % kFxParams, 0.1f, 0.5f, "X" };
+        }
+        auto once = [&] {
+            auto e = std::make_unique<ModEngine>(); e->prepare (44100);
+            std::vector<float> o;
+            const auto cap = e->pluginSets.capacity();
+            bool kept = true;
+            for (int b = 0; b < 3000; ++b)
+            {
+                if (b % 37 == 0) e->noteOn (b % 5, 40, 1.0f);
+                if (b % 37 == 20) e->noteOff (b % 5);
+                e->setTransport (b * 0.01, b > 100 && b < 2500);
+                e->run (*ms, 128, 140);
+                kept &= e->pluginSets.capacity() == cap;
+                for (int m = 0; m < kMods; ++m) o.push_back (e->output (m));
+            }
+            CHECK (kept);
+            return o;
+        };
+        const auto a = once(), b = once();
+        bool finite = true; for (float v : a) finite &= std::isfinite (v) && v >= -1.0f && v <= 1.0f;
+        CHECK (a == b && finite);
+        std::printf ("16 extended modulators x 8 routes, 3000 blocks: deterministic %s, in range %s\n", a == b ? "yes" : "NO", finite ? "yes" : "NO");
+    }
+    // 7. through the player: a note on track 1 opens an ENV's gate, the pattern's OFF closes it (125 BPM, speed 6: 120 ms a line)
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        for (int l = 0; l < 64; ++l) s->blocks[0].at (l, 0) = Cell {};
+        s->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
+        s->blocks[0].at (8, 0) = Cell { kNoteOff, 0, 0, 0 };
+        auto& e = s->mixer.mods.mod[0];
+        initModulator (e, ModSource::Env);
+        e.p[0] = 0.25f; e.p[1] = 0.5f; e.p[2] = 0.6f; e.p[3] = 0.4247f; e.p[4] = 1.0f / (float) kMixTracks;   // (release ~50 ms; NOTES FROM TRACK 1)
+        e.route[0] = { kModStripBase, 0, -0.5f, 0.5f, "TRACK 1: VOLUME" };
+        CHECK (modNotesFrom (e) == 0 && s->needsV41());
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+        p->mixer().syncEffectsNow (s->mixer);
+        p->playSong();
+        std::vector<float> L (480), R (480);
+        auto to = [&] (int ms_) { static int at = 0; (void) at; for (int i = 0; i < ms_ / 10; ++i) p->render (L.data(), R.data(), 480); };
+        to (600); const float held = p->mixer().mods.output (0);
+        to (420); const float released = p->mixer().mods.output (0);   // (1020 ms: 60 ms after the OFF)
+        std::printf ("player: ENV on track 1 - %.3f while the note is held, %.4f 60 ms after its OFF\n", held, released);
+        CHECK (held == 0.6f && released < 0.01f);
+    }
+}
+
 // ---- MODULATION
 static void testModulation()
 {
@@ -9444,9 +9971,21 @@ int main()
         }
         return exportFailures ? 1 : 0;
     }
+    if (const char* path = std::getenv ("PRV_WRITE_MODTRACE"))
+    {
+        // (Test Build 6) the legacy modulation trace, from this build's engine (see modLegacyTrace)
+        const auto tr = modLegacyTrace();
+        FILE* f = std::fopen (path, "wb");
+        if (f == nullptr) return 1;
+        for (float v : tr) { uint8_t b[4]; uint32_t u; std::memcpy (&u, &v, 4); for (int i = 0; i < 4; ++i) b[i] = (uint8_t) (u >> (8 * i)); std::fwrite (b, 1, 4, f); }
+        std::fclose (f);
+        std::printf ("wrote %d values to %s\n", (int) tr.size(), path);
+        return 0;
+    }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testTremoloGate(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testModExtension(); testTremoloGate(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();
     testAuditNonFinite();
     testAuditLatency();
@@ -9499,6 +10038,8 @@ int main()
     testStems();
     testStudioFx();
     testModulation();
+    testModExtension();
+    testTremoloGate();
     testEnvelopes();
     testClockSync();
     testPhrases();

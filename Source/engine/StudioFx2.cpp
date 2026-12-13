@@ -680,9 +680,12 @@ class TremoloFx : public Effect
 {
 public:
     void prepare (double s) override { sr = s; sm.setTime (0.03, sr); split[0].setLowpass (600.0, sr); split[1].setLowpass (600.0, sr); reset(); }
-    void reset() override { lfo.phase = 0; split[0].reset(); split[1].reset(); sm.unprime(); }
+    void reset() override { lfo.phase = 0; split[0].reset(); split[1].reset(); sm.unprime(); gPos = 0.0; gGain = 1.0f; gIdle = true; gWasPlaying = false; }
+    void setTransport (double ppq, bool playing, bool noteHit) override { tPpq = ppq; tPlaying = playing; tHit = noteHit; }
     void process (float* L, float* R, int n, const float* p, double bpm) override
     {
+        if (gateMode (p) != 0) { processGate (L, R, n, p, bpm); return; }   // (Test Build 6, D7)
+        gWasPlaying = tPlaying; tHit = false;
         const int mode = fxChoice (p[0], 3);
         lfo.setRate (p[2] > 0.5f ? syncedHz (p[1], bpm) : tremoloHz (p[1]), sr);
         sm[0].set (p[3]); sm[1].set (p[4]); sm[2].set (p[5]);
@@ -718,10 +721,57 @@ public:
         }
     }
 private:
+    // (Test Build 6, D7) the rhythmic GATE: a step pattern (8 / 16 / 32 steps of RATE - a note length when SYNCed) opening
+    // and closing the sound by DEPTH, each edge smoothed over SMOOTH (0.5 - 50 ms, so it never clicks), pairs of steps
+    // SWUNG up to 75 : 25. LOOP: synced and playing, the steps are counted from the song's start (on the beat); otherwise
+    // free. RETRIG: from each note of its track / instrument (PLAY too). ONE-SHOT: once through from each note (or PLAY),
+    // then open. Nothing here runs with the GATE off: the TREMOLO is as it was.
+    void processGate (float* L, float* R, int n, const float* p, double bpm)
+    {
+        const int gm = gateMode (p), steps = gateStepCount (p);
+        const bool sync = p[2] > 0.5f;
+        const double stepsPerSec = std::max (1e-3, sync ? syncedHz (p[1], bpm) : tremoloHz (p[1]));
+        const double beatsPerStep = (std::max (1.0, bpm) / 60.0) / stepsPerSec;
+        const uint32_t pat = gatePattern (p);
+        const double sw = 0.5 * std::clamp ((double) p[kGateSwing], 0.0, 1.0);
+        const double tau = 0.0005 * std::pow (100.0, (double) std::clamp (p[kGateSmooth], 0.0f, 1.0f));
+        const float coef = (float) std::exp (-1.0 / (tau * sr));
+        const bool started = tPlaying && ! gWasPlaying;
+        gWasPlaying = tPlaying;
+        if (gm == 1 && sync && tPlaying) gPos = tPpq / beatsPerStep;            // on the beat
+        else if ((gm == 2 || gm == 3) && (tHit || started)) { gPos = 0.0; gIdle = false; }
+        tHit = false;
+        const double inc = stepsPerSec / sr;
+        sm[0].set (p[3]);
+        for (int k = 0; k < n; ++k)
+        {
+            const float depth = sm[0].next();
+            (void) sm[1].next(); (void) sm[2].next();
+            bool open;
+            if (gm == 3 && (gIdle || gPos >= steps)) open = true;               // a ONE-SHOT done (or not started): open
+            else
+            {
+                int idx;
+                if (sw > 0.0) { const double pair = std::floor (gPos * 0.5), fr = gPos - 2.0 * pair; idx = (int) (2.0 * pair) + (fr < 1.0 + sw ? 0 : 1); }
+                else idx = (int) std::floor (gPos);
+                idx = ((idx % steps) + steps) % steps;
+                open = ((pat >> idx) & 1u) != 0;
+            }
+            const float target = open ? 1.0f : 1.0f - depth;
+            gGain = target + (gGain - target) * coef;
+            L[k] *= gGain; R[k] *= gGain;
+            gPos += inc;
+            if (gm != 3 && gPos > 1.0e9) gPos -= std::floor (gPos / steps) * steps;   // (bounded when free-running for ever)
+        }
+    }
     double sr = 48000;
     Lfo lfo;
     OnePole split[2];
     Smooths<3> sm;
+    // (Test Build 6, D7)
+    double tPpq = 0.0, gPos = 0.0;
+    bool tPlaying = false, tHit = false, gWasPlaying = false, gIdle = true;
+    float gGain = 1.0f;
 };
 
 // ================================================================ FREQ SHIFTER / RING MOD

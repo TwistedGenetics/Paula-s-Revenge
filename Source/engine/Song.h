@@ -520,7 +520,15 @@ struct Song
         for (const auto& bt : tableBank) if (rowsUse (bt.table)) return true;
         return false;
     }
-    bool needsV41() const { return tableCommands2 && usesNewTableCommands(); }
+    // (Test Build 6, D1 / D2 / D7) v41: NEW TABLE COMMANDS on in a song whose tables use them, a modulator using the ModEngine
+    // extension (ENV, MSEG, or an LFO / STEPPER setting moved from "as before"), or a TREMOLO with its GATE on
+    bool usesTremoloGate() const
+    {
+        if (! mixer.gateOn) return false;
+        for (int i = 0; i < kTotalSlots; ++i) if (tremoloGateOn (mixer.slot (i))) return true;
+        return false;
+    }
+    bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate(); }
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {

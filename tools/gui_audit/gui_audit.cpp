@@ -109,7 +109,7 @@ int main (int argc, char** argv)
         // GA_FXDIAL=<units>: the knobs at another dial size (Test Build 6, D4: the POLAR synth dial 19 or the brief's 36 px = 12)
         if (const char* dial = std::getenv ("GA_FXDIAL")) prv::ui::MixerPage::fxDialUnits = (float) std::atof (dial);
         const prv::FxType types[] = { prv::FxType::Dimension, prv::FxType::Filter, prv::FxType::Drive, prv::FxType::Delay,
-                                      prv::FxType::Flanger, prv::FxType::PhatCrusher, prv::FxType::DubDelay, prv::FxType::Vast };
+                                      prv::FxType::Flanger, prv::FxType::PhatCrusher, prv::FxType::DubDelay, prv::FxType::Vast, prv::FxType::Tremolo };
         const int dims[][2] = { { 1440, 940 }, { 1280, 800 } };
         for (auto& d : dims)
             for (auto t : types)
@@ -123,6 +123,19 @@ int main (int argc, char** argv)
                 const auto n = juce::String (prv::fxName (t)).removeCharacters (" -&").toLowerCase();
                 shot (*ed, pre + "_" + n + "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", 1.0f);
             }
+        // (Test Build 6, D7) TREMOLO with its GATE on (LOOP): the same device, its GATE controls set (after only)
+        ed->setSize (1440, 940); pump (200);
+        proc->withLock ([&] {
+            auto& sl = proc->song.mixer.slot (prv::instrumentSlot (0, 0));
+            prv::initFxSlot (sl, prv::FxType::Tremolo);
+            sl.p[prv::kGateMode] = 1.0f / 3.0f; sl.p[2] = 1.0f; sl.p[1] = 1.0f / 11.0f; sl.p[3] = 1.0f;
+            proc->song.mixer.gateOn = true;
+        });
+        proc->updateMixerEffects();
+        st.instrument = 0; ed->refreshAll();
+        ed->getInstruments().openEqFx(); pump (100);
+        ed->getMixer().openEffect (prv::instrumentSlot (0, 0)); pump (200);
+        shot (*ed, pre + "_tremolo_gate_loop_1440x940.png", 1.0f);
         // (WP1) a TABLE row's command picked with the pattern's EFFECT COMMANDS window
         ed->setSize (1440, 940); pump (200);
         proc->withLock ([&]

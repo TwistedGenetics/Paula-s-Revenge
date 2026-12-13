@@ -9,8 +9,52 @@
 
 namespace prv
 {
-constexpr int kMods = 16, kModRoutes = 8, kModSteps = 16, kModParams = 6;
-enum class ModSource : uint8_t { Off = 0, Lfo, Follower, Stepper, Random, Key, Velocity, Macro, Count };
+// (Test Build 6, TB6 CP2 review s3) the product has 16 modulators. PRV_MOD_CAPACITY is for the capacity study only
+// (Tests/ModCapacityStudy.cpp builds the engine alone at 16, 32 and 64); nothing in the app or its file format changes
+#ifndef PRV_MOD_CAPACITY
+ #define PRV_MOD_CAPACITY 16
+#endif
+constexpr int kMods = PRV_MOD_CAPACITY, kModRoutes = 8, kModSteps = 16, kModParams = 6;
+// (Test Build 6, ModEngine extension: ENV an ADSR envelope, MSEG a multi-stage envelope you draw - both new sources, so a
+// song with one is saved as v41 (D2) and earlier builds refuse it)
+enum class ModSource : uint8_t { Off = 0, Lfo, Follower, Stepper, Random, Key, Velocity, Macro, Env, Mseg, Count };
+constexpr int kModStepsMax = 32;     // (Test Build 6) a STEPPER with its own step count: up to 32
+constexpr int kModPoints = 16;       // (Test Build 6) a drawn shape's points (MSEG, an LFO's DRAWN wave)
+
+// (Test Build 6) a point of a drawn shape: where (0 .. 1 of its length), how high (0 .. 1), and how the line from it to
+// the next one bends (-1 .. 1; 0 straight, + slow then fast, - fast then slow)
+struct ModPoint
+{
+    float t = 0.0f, v = 0.0f, curve = 0.0f;
+    bool operator== (const ModPoint& o) const { return t == o.t && v == o.v && curve == o.curve; }
+};
+
+// (Test Build 6, D2) what the modulators gained - saved as v41, only by a song that uses some of it. Every default means
+// "as before", so a modulator that leaves them alone runs exactly as it did (bit-identical; EngineTest "mod-ext legacy")
+struct ModExt
+{
+    float offset = 0.0f;                          // LFO: added to its wave (-1 .. 1)
+    float delay = 0.0f, fade = 0.0f;              // LFO: from its trigger, still for DELAY, then up to full depth over FADE (0 = none)
+    bool  unipolar = false;                       // LFO: 0 .. 1 instead of -1 .. 1
+    bool  oneShot = false;                        // LFO / STEPPER: one cycle from its trigger, then holds where it ended
+    bool  drawn = false;                          // LFO: its DRAWN wave (pts) instead of SHAPE
+    int   stepCount = 0;                          // STEPPER: 0 = the STEPS knob (1 .. 16, as before), else 1 .. 32 steps
+    float steps2[kModStepsMax - kModSteps] {};    // STEPPER: steps 17 .. 32
+    float swing = 0.0f;                           // STEPPER: 0 straight .. 1 the longest (a pair of steps split 75 : 25)
+    int   numPts = 0;                             // MSEG / DRAWN: the points in use (0, or 2 .. 16)
+    ModPoint pts[kModPoints];
+    int   sustainPt = -1;                         // MSEG (not looping): the point it holds at while the note is held (-1 none)
+
+    bool operator== (const ModExt& o) const
+    {
+        if (offset != o.offset || delay != o.delay || fade != o.fade || unipolar != o.unipolar || oneShot != o.oneShot
+            || drawn != o.drawn || stepCount != o.stepCount || swing != o.swing || numPts != o.numPts || sustainPt != o.sustainPt) return false;
+        for (int i = 0; i < kModStepsMax - kModSteps; ++i) if (steps2[i] != o.steps2[i]) return false;
+        for (int i = 0; i < kModPoints; ++i) if (! (pts[i] == o.pts[i])) return false;
+        return true;
+    }
+    bool any() const { return ! (*this == ModExt {}); }   // differs from "as before"
+};
 
 // what a route moves: a mixer slot's effect (target = slot, param = its parameter), or a track's
 // strip (target = kModStripBase + track; param 0 VOLUME, 1 SEND A, 2 SEND B)
@@ -35,7 +79,10 @@ struct Modulator
     float p[kModParams] {};
     float steps[kModSteps] {};
     ModRoute route[kModRoutes];
+    ModExt x;                     // (Test Build 6) the new settings (v41 when used)
     bool on() const { return source != ModSource::Off; }
+    // (Test Build 6, D2) does it need v41: a new source, or a new setting moved from "as before"
+    bool usesV41() const { return on() && (source == ModSource::Env || source == ModSource::Mseg || x.any()); }
     int routes() const { int n = 0; for (const auto& r : route) n += r.valid(); return n; }
     bool operator== (const Modulator& o) const
     {
@@ -43,7 +90,7 @@ struct Modulator
         for (int i = 0; i < kModParams; ++i) if (p[i] != o.p[i]) return false;
         for (int i = 0; i < kModSteps; ++i) if (steps[i] != o.steps[i]) return false;
         for (int i = 0; i < kModRoutes; ++i) if (! (route[i] == o.route[i])) return false;
-        return true;
+        return x == o.x;
     }
 };
 
@@ -63,6 +110,7 @@ struct ModSettings
 {
     Modulator mod[kMods];
     bool any() const { for (const auto& m : mod) if (m.on() && m.routes() > 0) return true; return false; }
+    bool usesV41() const { for (const auto& m : mod) if (m.usesV41()) return true; return false; }
     bool operator== (const ModSettings& o) const { for (int i = 0; i < kMods; ++i) if (! (mod[i] == o.mod[i])) return false; return true; }
 };
 } // namespace prv
