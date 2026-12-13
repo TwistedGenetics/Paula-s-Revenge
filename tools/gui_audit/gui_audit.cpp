@@ -152,6 +152,36 @@ int main (int argc, char** argv)
         shot (*ed, pre + "_table_command_window_1440x940.png", 1.0f);
         return 0;
     }
+    if (const char* tb6m = std::getenv ("GA_TB6MOD"))
+    {
+        // (Test Build 6, D8) the MODULATION page with modulators 1 and 16 in use (and, when the build holds more than 16, 17
+        // and the last), at two sizes, then modulator 1 and the last selected: the same run on the code before and after gives
+        // the before / after pairs. GA_TB6MOD=<file prefix>
+        const juce::String pre (tb6m);
+        proc->withLock ([&]
+        {
+            auto& mods = proc->song.mixer.mods;
+            const int used[] = { 0, 15, 16, prv::kMods - 1 };
+            for (int i : used)
+            {
+                if (i >= prv::kMods) continue;
+                auto& md = mods.mod[i];
+                md.source = (i % 2 == 0) ? prv::ModSource::Lfo : prv::ModSource::Stepper;
+                md.route[0].target = prv::instrumentSlot (0, 0); md.route[0].param = 0; md.route[0].amount = 0.5f;
+            }
+        });
+        proc->updateMixerEffects();
+        ed->setView (PaulaProcessor::EditorState::View::Mixer); pump (200);
+        const int dims[][2] = { { 1440, 940 }, { 1280, 800 } };
+        for (auto& d : dims)
+            for (int sel : { 0, prv::kMods - 1 })
+            {
+                ed->setSize (d[0], d[1]); pump (200);
+                ed->getMixer().showMods (sel); pump (300);
+                shot (*ed, pre + "_modulation_mod" + juce::String (sel + 1) + "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", 1.0f);
+            }
+        return 0;
+    }
     if (const char* pg = std::getenv ("GA_PG021"))
     {
         // (PG-021, checkpoint 9) an instrument's EQ and FX pages beside EDIT and PARAMS, at the usual size, the minimum and two
