@@ -26,6 +26,7 @@
 #include <cmath>
 #include <thread>
 #include <atomic>
+#include <set>
 
 static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
 // (NEW-042) until every message posted before this point has been handled - e.g. a click from Button::triggerClick, which
@@ -2295,11 +2296,11 @@ struct Ui2Test
             const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
             st.instrument = 0; ed.refreshAll();
             ed.tableNavBtn.onClick(); pump (5);
-            const auto& tl = prv::tableCommandList();
+            const auto& tl = prv::tableCommandList (song.tableCommands2);   // (a new song: NEW TABLE COMMANDS on)
             bool allRun = true, registryNames = true;
             for (size_t i = 0; i < tl.size(); ++i)
             {
-                allRun = allRun && prv::tableSupports (tl[i].cmd, tl[i].param);
+                allRun = allRun && prv::tableSupports (tl[i].cmd, tl[i].param, song.tableCommands2);
                 if (tl[i].cmd == prv::kCmdHop) continue;
                 bool found = false;
                 for (const auto& c : prv::commandList()) found = found || (juce::String (c.code) == tl[i].code && juce::String (c.name) == tl[i].name);
@@ -2337,15 +2338,87 @@ struct Ui2Test
             tp.row = 7; tp.col = 2; tp.digit = 0; tp.typeKey ('X');
             const bool xv = song.instruments[0].table.rows[7].param == 0x12;
             check (e && sv && xv, "typed command characters keep the table's starting values (E90, S01, X12)" + sz);
-            check (prv::describeTableCommand (0xE, 0x40).find ("NOT USED IN A TABLE") != std::string::npos
-                   && prv::describeTableCommand (prv::cmdLetter ('X'), 0x03).find ("NOT USED IN A TABLE") != std::string::npos
+            // (Test Build 6, D1: E40 and X03 run in a table with NEW TABLE COMMANDS on; E50 never does)
+            check (prv::describeTableCommand (0xE, 0x40, false).find ("NEW TABLE COMMANDS IS OFF") != std::string::npos
+                   && prv::describeTableCommand (prv::cmdLetter ('X'), 0x03, false).find ("NEW TABLE COMMANDS IS OFF") != std::string::npos
+                   && prv::describeTableCommand (0xE, 0x50, false).find ("NOT USED IN A TABLE") != std::string::npos
+                   && prv::describeTableCommand (0xE, 0x50, true).find ("NOT USED IN A TABLE") != std::string::npos
+                   && prv::describeTableCommand (0xE, 0x40, true).find ("NOT USED") == std::string::npos
+                   && prv::describeTableCommand (prv::cmdLetter ('X'), 0x03, true).find ("NOT USED") == std::string::npos
                    && prv::describeTableCommand (prv::cmdLetter ('X'), 0x12).find ("NOT USED") == std::string::npos,
-                   "the cell help says which commands do nothing in a table (E40; X03), and not of ones that do (X12)" + sz);
+                   "the cell help says which commands do nothing in a table (E50 ever; E40 / X03 while NEW TABLE COMMANDS is off), and not of ones that do" + sz);
+            // (Test Build 6, D1) NEW COMMANDS: the song's switch - on for a new song; a song from before that holds a new command
+            // opens off (here: set off); turning it on is one undo step; the window's list follows it
+            check (tp.newCmdsBtn.isVisible() && song.tableCommands2 && tp.getLocalBounds().contains (tp.newCmdsBtn.getBounds()),
+                   "NEW COMMANDS shown on the TABLE page, on for a new song" + sz);
+            song.tableCommands2 = false; tp.repaint(); pump (2);
+            tp.showFxMenu (8, 0); pump (2);
+            const auto offRows = tp.picker->cmds().size();
+            tp.closeCommandMenu(); pump (1);
+            const auto undoSw = r.proc->history.undoCount();
+            tp.newCmdsBtn.onClick(); pump (2);
+            tp.showFxMenu (8, 0); pump (2);
+            const auto onRows = tp.picker->cmds().size();
+            tp.closeCommandMenu(); pump (1);
+            const bool onNow = song.tableCommands2 && tp.newCmdsBtn.getToggleState() && r.proc->history.undoCount() == undoSw + 1;
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            check (onNow && ! song.tableCommands2 && offRows == prv::tableCommandList (false).size() && onRows == prv::tableCommandList (true).size() && onRows > offRows,
+                   "NEW COMMANDS on: one undo step, the window lists the new commands too; undo turns it off again" + sz);
+            song.tableCommands2 = true;
             ed.setView (PaulaProcessor::EditorState::View::Pattern); pump (3);
             ed.getPattern().openCommandMenu (0, 0, 1); pump (3);
             check (ed.getPattern().picker != nullptr && ed.getPattern().picker->entries == nullptr && ed.getPattern().picker->cmds().size() == prv::commandList().size(),
                    "the pattern's window still lists the whole registry" + sz);
             ed.getPattern().closeCommandMenu(); pump (2);
+        }
+    }
+
+    // (Test Build 6, WP4 / PG-027, D4 option B) one knob size for every built-in effect: 12 units (36 px at 1440 x 940), never
+    // larger for an effect with fewer controls; the grid in rows, nothing overlapping, inside the page; the accent module round it
+    static void fxDeviceStandard()
+    {
+        line ("TB11. BUILT-IN FX DEVICE STANDARD (Test Build 6, WP4 / PG-027, D4 option B): one 12-unit knob for every effect, rows, accents");
+        for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2560, 1440 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer();
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            float dial = -1.0f; int cellW = -1, cellH = -1;
+            bool same = true, apart = true, inside = true, framed = true;
+            int rowsVast = 0;
+            for (auto t : { prv::FxType::Dimension, prv::FxType::Filter, prv::FxType::Flanger, prv::FxType::DubDelay, prv::FxType::Vast })
+            {
+                r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (prv::instrumentSlot (0, 0)), t); });
+                r.proc->updateMixerEffects();
+                st.instrument = 0; ed.refreshAll();
+                ed.getInstruments().openEqFx(); pump (5);
+                mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);
+                std::vector<juce::Rectangle<int>> boxes;
+                std::set<int> tops;
+                const int n = (int) prv::fxParams (t).size();
+                for (int i = 0; i < n; ++i)
+                {
+                    const bool tog = prv::fxParams (t)[(size_t) i].toggle;
+                    const auto b = tog ? mx.paramToggle[i]->getBounds() : mx.param[i]->getBounds();
+                    boxes.push_back (b);
+                    inside = inside && mx.getLocalBounds().contains (b) && ! b.isEmpty();
+                    if (tog) continue;
+                    tops.insert (b.getY());
+                    const float d = mx.param[i]->dialPx * prv::ui::Theme::px;
+                    if (dial < 0) { dial = d; cellW = b.getWidth(); cellH = b.getHeight(); }
+                    same = same && std::abs (d - dial) < 0.01f && b.getWidth() == cellW && b.getHeight() == cellH;
+                }
+                for (size_t i = 0; i < boxes.size(); ++i) for (size_t j = i + 1; j < boxes.size(); ++j) apart = apart && ! boxes[i].intersects (boxes[j]);
+                framed = framed && ! mx.fxKnobGrid.isEmpty();
+                if (t == prv::FxType::Vast) rowsVast = (int) tops.size();
+            }
+            const float unitsNow = dial / prv::ui::Theme::px;
+            check (same && std::abs (unitsNow - 12.0f) < 0.01f, "every effect's knobs the same size: 12 units (" + juce::String (dial, 1) + " px here), DIMENSION's 3 as VAST's 12" + sz);
+            if (size.x == 1440) check (std::abs (dial - 36.0f) < 0.5f, "at 1440 x 940 the dial is 36 px (D4, option B)" + sz);
+            check (apart && inside && framed && rowsVast >= 2, "controls in rows (VAST on " + juce::String (rowsVast) + "), none overlapping, all inside the page, a module round them" + sz);
+            check (prv::ui::MixerPage::fxAccent (prv::FxType::Delay, juce::Colours::cyan) != prv::ui::MixerPage::fxAccent (prv::FxType::Reverb, juce::Colours::cyan)
+                   && prv::ui::MixerPage::fxAccent (prv::FxType::Filter, juce::Colours::cyan) == juce::Colours::cyan,
+                   "the module accents differ by kind (delays blue, reverbs violet; filters the POLAR cyan)" + sz);
         }
     }
 
@@ -2417,10 +2490,20 @@ struct Ui2Test
             // (NEW-035) the cell help gives the TABLE meaning: E93 once on its row, E40 not used in a table
             tp.setFx (5, 0, 0xE, 0x93); tp.row = 5; tp.col = 2;
             const auto e9 = tp.helpFor();
-            tp.setFx (5, 0, 0xE, 0x40);
-            const auto e4 = tp.helpFor();
+            // (Test Build 6, D1: E40 runs in a table with NEW TABLE COMMANDS on - a new song's - so E50, which no table runs, is the
+            // "not used" case now; E40 is checked both ways)
+            tp.setFx (5, 0, 0xE, 0x50);
+            const auto e5 = tp.helpFor();
+            const bool was2 = song.tableCommands2;
+            song.tableCommands2 = false; tp.setFx (5, 0, 0xE, 0x40);
+            const auto e4off = tp.helpFor();
+            song.tableCommands2 = true; tp.setFx (5, 0, 0xE, 0x41);
+            const auto e4on = tp.helpFor();
+            song.tableCommands2 = was2;
             tp.setFx (5, 0, 0, 0);
-            check (e9.contains ("ONCE, ON THIS ROW") && ! e9.contains ("EVERY") && e4.contains ("NOT USED IN A TABLE"), "NEW-035: the cell help gives the TABLE meaning (E93 once; E40 not used in a table)" + sz);
+            check (e9.contains ("ONCE, ON THIS ROW") && ! e9.contains ("EVERY") && e5.contains ("NOT USED IN A TABLE"), "NEW-035: the cell help gives the TABLE meaning (E93 once; E50 not used in a table)" + sz);
+            check (e4off.contains ("NEW TABLE COMMANDS IS OFF") && e4on.contains ("VIBRATO WAVEFORM 1") && ! e4on.contains ("NOT USED"),
+                   "Test Build 6, D1: E41 in the cell help - not used while the song's NEW TABLE COMMANDS is off, the vibrato's wave when on" + sz);
             const int c = tp.cloneBankTable();
             check (c == 1 && song.tableBank[1].table == song.tableBank[0].table && song.tableBank[1].name == "TABLE 01 2" && tp.bankSlot() == 1, "CLONE: a copy in slot 02" + sz);
             tp.selectBankSlot (0); tp.renameBankTable ("flam roll"); tp.setBankCategory ("drums");
@@ -3827,6 +3910,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("tableNav"); Ui2Test::tableNav();
     prv_test::runGuardSection ("tableBank"); Ui2Test::tableBank (out);
     prv_test::runGuardSection ("tableCommandEntry"); Ui2Test::tableCommandEntry();
+    prv_test::runGuardSection ("fxDeviceStandard"); Ui2Test::fxDeviceStandard();
     prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
     prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
     prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);

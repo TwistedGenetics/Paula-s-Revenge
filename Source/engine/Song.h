@@ -73,6 +73,18 @@ inline int  commandFromChar (char ch)
     return -1;
 }
 constexpr uint8_t cmdLetter (char c) { return (uint8_t) (c - 'A' + 10); }
+// (Test Build 6, D1 approved at the TB6 Checkpoint 1 review) the commands a TABLE row runs only when the song's NEW TABLE
+// COMMANDS is on (BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s1 classes B / C): before Test Build 6 a table kept them and did
+// nothing with them (NEW-044), so a song from before keeps that unless its owner turns them on
+inline bool tableCommandIsNew (int c, uint8_t p)
+{
+    const int x = p >> 4;
+    if (c == 0x0) return p != 0;   // (000 is an empty column)
+    if (c == 0x3 || c == 0x4 || c == 0x5 || c == 0x6 || c == 0x7 || c == 0xA) return true;
+    if (c == 0xE) return x == 0x4 || x == 0x7 || x == 0xD;
+    if (c == cmdLetter ('X')) return x == 0 || x == 3;
+    return c == cmdLetter ('G') || c == cmdLetter ('K') || c == cmdLetter ('Y') || c == kCmdDub;
+}
 
 struct Cell
 {
@@ -495,6 +507,20 @@ struct Song
     }
     bool hasBypassedLane() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (l.bypass) return true; return false; }
     bool needsV40() const { return bankUsed() || usesBankCommand() || hasBypassedLane(); }
+    // (Test Build 6, D1) NEW TABLE COMMANDS: the song's tables also run tableCommandIsNew's commands. A new song has it on; a
+    // song from before v41 has it on only when none of its tables holds one (none can sound different) - else it opens off and
+    // plays as before until its owner turns it on (the TABLE page, undoable). Written (v41, D2) only by a song that has it on
+    // and uses one: every other song is saved as before.
+    bool tableCommands2 = true;
+    bool usesNewTableCommands() const
+    {
+        auto rowsUse = [] (const InstrumentTable& t)
+        { for (const auto& r : t.rows) if (tableCommandIsNew (r.cmd, r.param) || tableCommandIsNew (r.cmd2, r.param2)) return true; return false; };
+        for (const auto& in : instruments) if (rowsUse (in.table)) return true;
+        for (const auto& bt : tableBank) if (rowsUse (bt.table)) return true;
+        return false;
+    }
+    bool needsV41() const { return tableCommands2 && usesNewTableCommands(); }
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {
@@ -527,6 +553,7 @@ struct Song
         for (auto& i : instruments) i.clear();
         chords = defaultChordTable();
         for (auto& b : tableBank) b = BankTable {};
+        tableCommands2 = true;
         chordsLegacy = false;
         chordsSaved = true;
         incompleteFile = false;

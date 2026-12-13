@@ -16,13 +16,13 @@ namespace
 
     // (Test Build 6, WP1) the commands a table row runs, their names and meanings: the registry's (Commands.h tableSupports,
     // tableCommandList, describeTableCommand) - one list for typing, the menu, the cell help and the ? help
-    bool tableAllows (uint8_t cmd, uint8_t param = 0x90) { return tableSupports (cmd, param); }
-    juce::String tableMeaning (uint8_t c, uint8_t p) { return juce::String (describeTableCommand (c, p)); }
+    // (Test Build 6, D1) v2: the song's NEW TABLE COMMANDS
+    juce::String tableMeaning (uint8_t c, uint8_t p, bool v2) { return juce::String (describeTableCommand (c, p, v2)); }
     // the value a command's character puts in (the table's own starting values, as before; E gives E90, as the help says)
-    uint8_t tableStartValue (int cmd)
+    uint8_t tableStartValue (int cmd, bool v2)
     {
         if (cmd == 0xE) return 0x90;
-        for (const auto& t : tableCommandList()) if (t.cmd == cmd) return t.param;
+        for (const auto& t : tableCommandList (v2)) if (t.cmd == cmd) return t.param;
         return 0;
     }
 
@@ -196,6 +196,8 @@ TablePage::TablePage (PaulaProcessor& p) : proc (p)
     insUp.onClick   = [&st, changed] { st.instrument = (st.instrument + 1) % kMaxInstruments; changed(); };
     onBtn.setClickingTogglesState (false);
     onBtn.onClick = [this] { setOn (! table().on); };
+    newCmdsBtn.setClickingTogglesState (false);
+    newCmdsBtn.onClick = [this] { setNewCommands (! proc.song.tableCommands2); };
     speedDown.onClick = [this] { setSpeed (table().speed - 1); };
     speedUp.onClick = [this] { setSpeed (table().speed + 1); };
     presetBtn.onClick = [this]
@@ -324,7 +326,7 @@ TablePage::TablePage (PaulaProcessor& p) : proc (p)
     search.onTextChange = [this] { setSearch (search.getText()); };
     search.onReturnKey = [this] { listFocus = true; grabKeyboardFocus(); repaint(); };
     search.onEscapeKey = [this] { listFocus = true; grabKeyboardFocus(); repaint(); };
-    for (auto* b : { &instView, &bankViewBtn, &helpBtn, &insDown, &insUp, &onBtn, &speedDown, &speedUp, &presetBtn, &copyBtn, &pasteBtn, &clearBtn,
+    for (auto* b : { &instView, &bankViewBtn, &helpBtn, &insDown, &insUp, &onBtn, &speedDown, &speedUp, &presetBtn, &copyBtn, &pasteBtn, &clearBtn, &newCmdsBtn,
                      &toBankBtn, &playBtn, &closeBtn, &addBtn, &editBtn, &cloneBtn, &renameBtn, &catBtn, &deleteBtn, &importBtn, &exportBtn,
                      &toInstBtn, &filterBtn, &emptyBtn })
         addAndMakeVisible (b);
@@ -488,6 +490,19 @@ void TablePage::setVol (int r, int vol)
     edit ("TABLE VOL", [r, v] (InstrumentTable& t) { t.rows[r].vol = v; }, true);
 }
 
+void TablePage::setNewCommands (bool on)
+{
+    // (Test Build 6, D1) the song's NEW TABLE COMMANDS: its tables also run 0 3 4 5 6 7 A E4 E7 ED G K X0 X3 Y ! - a song from before
+    // that holds one opens with it off and plays as it did, until it is turned on here (one undo step)
+    if (proc.song.tableCommands2 == on) return;
+    proc.history.settings (on ? "NEW TABLE COMMANDS ON" : "NEW TABLE COMMANDS OFF");
+    proc.withLock ([&] { proc.song.tableCommands2 = on; });
+    newCmdsBtn.setToggleState (on, juce::dontSendNotification);
+    if (onStatus) onStatus (on ? "NEW TABLE COMMANDS ON: THIS SONG'S TABLES ALSO RUN 0 3 4 5 6 7 A E4 E7 ED G K X0 X3 Y ! (UNDO TURNS IT OFF)"
+                               : "NEW TABLE COMMANDS OFF: THIS SONG'S TABLES PLAY AS THEY DID BEFORE TEST BUILD 6");
+    repaint();
+}
+
 void TablePage::setFx (int r, int which, uint8_t cmd, uint8_t param, bool merge)
 {
     if (r < 0 || r >= kTableRows) return;
@@ -497,7 +512,7 @@ void TablePage::setFx (int r, int which, uint8_t cmd, uint8_t param, bool merge)
         else { t.rows[r].cmd2 = cmd; t.rows[r].param2 = param; }
     }, merge);
     if (onStatus && ! (cmd == 0 && param == 0))
-        onStatus (tableMeaning (cmd, param));
+        onStatus (tableMeaning (cmd, param, proc.song.tableCommands2));
 }
 
 void TablePage::clearCell (int r, int c)
@@ -802,7 +817,7 @@ juce::String TablePage::helpText() const
 {
     auto text = juce::String::fromUTF8 (PrvDocs::TABLE_HELP_txt, PrvDocs::TABLE_HELP_txtSize);
     juce::StringArray cmds;
-    for (const auto& t : tableCommandList())
+    for (const auto& t : tableCommandList (proc.song.tableCommands2))
         cmds.add ("  " + juce::String (t.code).paddedRight (' ', 3) + " " + t.name + " - " + t.overview);
     text = text.replace ("{{TABLE_COMMANDS}}", cmds.joinIntoString ("\n"));
     for (const auto& c : commandList())
@@ -879,13 +894,14 @@ juce::String TablePage::helpFor() const
         {
             const uint8_t c = col == 2 ? rw.cmd : rw.cmd2, p = col == 2 ? rw.param : rw.param2;
             if (c == 0 && p == 0) return "COMMAND: TYPE ITS LETTER THEN TWO HEX DIGITS, OR RIGHT-CLICK FOR THE LIST. >XY LOOPS BACK TO ROW Y (X MORE TIMES; 0 FOR EVER).";
-            return tableMeaning (c, p);   // (NEW-035: the table's meaning, not the pattern's)
+            return tableMeaning (c, p, proc.song.tableCommands2);   // (NEW-035: the table's meaning, not the pattern's)
         }
     }
 }
 
 void TablePage::paint (juce::Graphics& g)
 {
+    newCmdsBtn.setToggleState (proc.song.tableCommands2, juce::dontSendNotification);   // (Test Build 6: the song's switch, as it is now)
     const auto& pal = Theme::palFor (*this);
     const auto& sk = Theme::skin;
     const float px = Theme::px, tp = textPx();
@@ -1062,7 +1078,7 @@ void TablePage::resized()
         speedUp.setBounds (bar.removeFromLeft (charsW (1))); bar.removeFromLeft (gap * 4);
         r.removeFromTop (gap * 2);
         flow (r, { { &presetBtn, charsW (10) }, { &copyBtn, charsW (4) }, { &pasteBtn, charsW (5) }, { &clearBtn, charsW (5) },
-                   { &toBankBtn, charsW (7) }, { &toInstBtn, charsW (13) } }, gap);
+                   { &toBankBtn, charsW (7) }, { &toInstBtn, charsW (13) }, { &newCmdsBtn, charsW (12) } }, gap);
         if (bank)
         {
             r.removeFromTop (gap * 2);
@@ -1177,15 +1193,15 @@ void TablePage::showFxMenu (int r, int which)
     if (picker == nullptr)
     {
         picker = std::make_unique<CommandPicker>();
-        picker->entries = &tableCommandList();
         picker->onPick = [this] (const CommandInfo& c) { setFx (pickRow, pickWhich, c.cmd, c.param, false); closeCommandMenu(); };
         picker->onCancel = [this] { closeCommandMenu(); };
         picker->onClear = [this] { setFx (pickRow, pickWhich, 0, 0, false); closeCommandMenu(); };
-        picker->describe = [] (uint8_t cm, uint8_t pa) { return juce::String (describeTableCommand (cm, pa)); };
+        picker->describe = [this] (uint8_t cm, uint8_t pa) { return juce::String (describeTableCommand (cm, pa, proc.song.tableCommands2)); };
         // over the whole window, as the pattern's (the side panels stay behind it)
         if (auto* top = getParentComponent()) top->addChildComponent (*picker);
         else addChildComponent (*picker);
     }
+    picker->entries = &tableCommandList (proc.song.tableCommands2);   // (Test Build 6, D1: with NEW TABLE COMMANDS, its commands too)
     pickRow = juce::jlimit (0, kTableRows - 1, r);
     pickWhich = juce::jlimit (0, 1, which);
     row = pickRow; col = pickWhich + 2; digit = 0;
@@ -1255,7 +1271,7 @@ bool TablePage::typeKey (juce::juce_wchar ch)
     {
         const int cm = commandFromChar ((char) up);
         if (cm < 0) return false;
-        setFx (row, which, (uint8_t) cm, tableStartValue (cm));
+        setFx (row, which, (uint8_t) cm, tableStartValue (cm, proc.song.tableCommands2));
         digit = 1;
         return true;
     }

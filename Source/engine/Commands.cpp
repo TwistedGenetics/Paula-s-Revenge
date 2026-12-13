@@ -411,8 +411,9 @@ const std::vector<CommandInfo>& commandList()
 }
 
 // ---------------------------------------------------------------- (Test Build 6, WP1 / WP2) commands in a TABLE row
-bool tableSupports (int c, uint8_t p)
+bool tableSupports (int c, uint8_t p, bool newCommands)
 {
+    if (newCommands && tableCommandIsNew (c, p)) return true;
     // (keep in step with Player::applyTableRow: the engine test tableRegistryMatchesPlayer checks every command)
     const int x = p >> 4;
     switch (c)
@@ -427,16 +428,16 @@ bool tableSupports (int c, uint8_t p)
     return false;
 }
 
-const std::vector<CommandInfo>& tableCommandList()
+const std::vector<CommandInfo>& tableCommandList (bool newCommands)
 {
-    static const std::vector<CommandInfo> list = []
+    auto make = [] (bool v2)
     {
         std::vector<CommandInfo> out { { kCmdHop, 0x00, false, ">", "HOP", "BACK TO ROW Y - X MORE TIMES, OR FOR EVER (X 0)" } };
         for (auto c : commandList())
         {
             const int x = c.param >> 4;
-            if (c.cmd == cmdLetter ('X')) c.param = 0x12;   // (a value a row can use: VOLUME, by 2)
-            if (! tableSupports (c.cmd, c.param)) continue;
+            if (c.cmd == cmdLetter ('X')) c.param = 0x12;   // (the table's starting value: VOLUME, by 2)
+            if (! tableSupports (c.cmd, c.param, v2)) continue;
             // the TABLE page's own starting values, kept from before Test Build 6 (the typed character puts these in)
             if (c.cmd == 0xE && x == 0x9) c.param = 0x90;
             else if (c.cmd == 0xE && x == 0xC) c.param = 0xC0;
@@ -453,17 +454,32 @@ const std::vector<CommandInfo>& tableCommandList()
             else if (c.cmd == cmdLetter ('S')) c.overview = "IN A TABLE: PLAYS SLICE XX+1 (OR SXX PART) FROM HERE ON";
             else if (c.cmd == 0x1) c.overview = "IN A TABLE: BENDS THE PITCH UP BY XX, ONCE, ON THIS ROW";
             else if (c.cmd == 0x2) c.overview = "IN A TABLE: BENDS THE PITCH DOWN BY XX, ONCE, ON THIS ROW";
-            else if (c.cmd == cmdLetter ('X')) c.overview = "X 1 VOLUME, 2 PAN; Y AMOUNT (X 0 NOTE AND 3 START DO NOTHING IN A TABLE)";
+            else if (c.cmd == cmdLetter ('X') && ! v2) c.overview = "X 1 VOLUME, 2 PAN; Y AMOUNT (X 0 NOTE AND 3 START DO NOTHING IN A TABLE)";
+            else if (c.cmd == cmdLetter ('X')) c.overview = "IN A TABLE: X 0 MOVES THE NOTE UP TO Y SEMITONES, 1 VOLUME, 2 PAN, 3 PLAYS IT AGAIN FROM A RANDOM PLACE";
+            // (Test Build 6, D1: NEW TABLE COMMANDS) what they do in a row
+            else if (v2 && c.cmd == 0x0) c.overview = "IN A TABLE: NOTE, +X, +Y IN TURN EVERY TICK THE ROW LASTS (ON TOP OF ITS NOTE)";
+            else if (v2 && c.cmd == 0x3) c.overview = "IN A TABLE: GLIDES TO THE ROW'S NOTE, XX SIXTEENTHS OF A SEMITONE A TICK (00: AS LAST TIME)";
+            else if (v2 && c.cmd == 0x4) c.overview = "IN A TABLE: WOBBLES THE PITCH WHILE THE ROW LASTS: SPEED X, DEPTH Y";
+            else if (v2 && c.cmd == 0x5) c.overview = "IN A TABLE: KEEPS GLIDING TO THE NOTE, VOLUME X UP OR Y DOWN A TICK";
+            else if (v2 && c.cmd == 0x6) c.overview = "IN A TABLE: KEEPS THE VIBRATO, VOLUME X UP OR Y DOWN A TICK";
+            else if (v2 && c.cmd == 0x7) c.overview = "IN A TABLE: WOBBLES THE VOLUME WHILE THE ROW LASTS: SPEED X, DEPTH Y (SAMPLES)";
+            else if (v2 && c.cmd == 0xA) c.overview = "IN A TABLE: THE TABLE'S LEVEL X UP OR Y DOWN EVERY TICK THE ROW LASTS";
+            else if (v2 && c.cmd == 0xE && x == 0xD) c.overview = "IN A TABLE: THIS ROW'S NOTE, VOL AND COMMANDS Y TICKS LATE (LESS THAN THE ROW LASTS)";
+            else if (v2 && c.cmd == cmdLetter ('G')) c.overview = "IN A TABLE: GLIDES TO THE ROW'S NOTE OVER XX TICKS";
+            else if (v2 && c.cmd == cmdLetter ('K')) c.overview = "IN A TABLE: THIS ROW PLAYS XX/FF OF THE TIME";
+            else if (v2 && c.cmd == cmdLetter ('Y')) c.overview = "IN A TABLE: THIS ROW'S V / J GLIDE OVER XX TICKS";
+            else if (v2 && c.cmd == kCmdDub) c.overview = "IN A TABLE: THROWS THE TRACK INTO THE DUB ECHO, AS IN THE PATTERN (A TRACK'S NOTES ONLY)";
             else if (c.cmd == cmdLetter ('V')) c.overview = "SETS THE TRACK'S AUTO A KNOB - IN A TABLE, ONLY ON A TRACK'S NOTES";
             else if (c.cmd == cmdLetter ('J')) c.overview = "SETS THE TRACK'S AUTO B KNOB - IN A TABLE, ONLY ON A TRACK'S NOTES";
             out.push_back (c);
         }
         return out;
-    }();
-    return list;
+    };
+    static const std::vector<CommandInfo> before = make (false), now = make (true);
+    return newCommands ? now : before;
 }
 
-std::string describeTableCommand (int c, uint8_t p)
+std::string describeTableCommand (int c, uint8_t p, bool newCommands)
 {
     const int x = p >> 4;
     const std::string head = fmt ("%c%02X: ", commandChar (c), p);
@@ -473,7 +489,17 @@ std::string describeTableCommand (int c, uint8_t p)
     if (c == 0x1) return head + fmt ("IN A TABLE: PITCH UP BY %02X, ONCE, ON THIS ROW", p);
     if (c == 0x2) return head + fmt ("IN A TABLE: PITCH DOWN BY %02X, ONCE, ON THIS ROW", p);
     if (c == cmdLetter ('P')) return head + fmt ("IN A TABLE: PLAYS THE NOTE AGAIN, %d/256 OF THE WAY IN", p);
-    if (! tableSupports (c, p)) return describeCommand (c, p) + " - NOT USED IN A TABLE";
+    if (! tableSupports (c, p, newCommands))
+        return describeCommand (c, p) + (tableCommandIsNew (c, p) ? " - NOT USED IN THIS SONG'S TABLES (NEW TABLE COMMANDS IS OFF)" : " - NOT USED IN A TABLE");
+    if (newCommands && tableCommandIsNew (c, p))
+    {
+        const int y = p & 15;
+        if (c == 0xE && x == 0xD) return head + fmt ("IN A TABLE: THIS ROW %d TICK%s LATE", y, y == 1 ? "" : "S");
+        if (c == cmdLetter ('G')) return head + fmt ("IN A TABLE: GLIDE TO THE ROW'S NOTE OVER %d TICKS", std::max (1, (int) p));
+        if (c == cmdLetter ('K')) return head + fmt ("IN A TABLE: THIS ROW PLAYS %d%% OF THE TIME", (int) std::lround (p * 100.0 / 255.0));
+        if (c == 0x3) return head + fmt ("IN A TABLE: GLIDE TO THE ROW'S NOTE, %02X SIXTEENTHS OF A SEMITONE A TICK", p);
+        if (c == 0xA) return head + fmt ("IN A TABLE: ITS LEVEL %s %d EVERY TICK", (p >> 4) ? "UP" : "DOWN", (p >> 4) ? (p >> 4) : y);
+    }
     return describeCommand (c, p);
 }
 } // namespace prv

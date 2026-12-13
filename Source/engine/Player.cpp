@@ -255,7 +255,7 @@ void Player::synthBend (Voice& v)
     const int range = std::max (1, song->instruments[(size_t) v.synthInstr].bendRange);
     // (a TABLE's NOTE: bent, within the synth's BEND range; past it the note itself is moved - synthShift)
     const double semis = 12.0 * std::log2 (periodFor (v.synthNote - v.synthShift - 23, 0) / std::max (kMinPeriod, v.outPeriod)) + 1200.0 * std::log2 (v.pitchMul) / 100.0
-                       + (v.tblSemis - v.synthShift);
+                       + (v.tblSemis - v.synthShift) + v.tblGlideSemis + v.tblModSemis;   // (Test Build 6: the table lane, 0 when off)
     const int bend = std::clamp ((int) std::lround (8192.0 + semis / range * 8191.0), 0, 16383);
     if (bend != v.lastBend) { s->pitchBend (bend, chunkPos); v.lastBend = bend; }
 }
@@ -877,7 +877,7 @@ void Player::triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable, int
     triggerNoteInner (v, cell, ch);
     if (v.instr >= 0 && (v.active || v.synthNote >= 0) && ! (ch >= 0 && ch < kMaxTracks && phrase[ch].instr >= 0 && ! phraseTriggering))
         startTable (v, ch, tbl);
-    else { v.tblInstr = -1; v.tblSemis = 0; v.tblVol = 64; v.tblPitch = 1.0; v.synthShift = 0; }
+    else { v.tblInstr = -1; v.tblSemis = 0; v.tblVol = 64; v.tblPitch = 1.0; v.synthShift = 0; tableLaneClear (v); }
 }
 
 // (PB-008 study) The sound of v - about to be replaced by a new note, or cut - carries on in a tail voice and fades out.
@@ -1110,6 +1110,7 @@ void Player::startTable (Voice& v, int ch, int instr)
     v.tblBaseVel = v.synthVel;
     v.tblInstr = instr;   // (a table source: an instrument, or kTableSourceBank + a bank slot)
     v.tblReleased = false;
+    tableLaneClear (v);
     if (song == nullptr || song->tableAt (instr) == nullptr) { v.tblInstr = -1; return; }
     for (auto& h : v.tblHops) h = -1;
     v.tblRow = 0;
@@ -1121,8 +1122,28 @@ void Player::stepTable (Voice& v, int ch)
 {
     if (v.tblInstr < 0 || song == nullptr) return;
     if (v.tblFresh) { v.tblFresh = false; return; }
-    if (--v.tblWait > 0) return;
-    if (v.tblRow < 0 || v.tblRow >= kTableRows) { v.tblInstr = -1; return; }   // (past the last row: it holds what it set)
+    if (--v.tblWait > 0)
+    {
+        if (song->tableCommands2)
+        {
+            // (Test Build 6, D1) between rows: a row held back by EDy lands, and the lane's tick
+            if (v.tblDelayTicks > 0 && --v.tblDelayTicks == 0 && v.tblDelayRow >= 0) { const int r = v.tblDelayRow; v.tblDelayRow = -1; tableRowContent (v, ch, r); }
+            tableLaneStep (v);
+        }
+        return;
+    }
+    if (v.tblRow < 0 || v.tblRow >= kTableRows)
+    {
+        // (past the last row: it holds what it set - but not a vibrato or tremolo caught mid-swing)
+        if (song->tableCommands2 && (v.tblModSemis != 0.0 || v.tblTrem != 0))
+        {
+            v.tblModSemis = 0.0; v.tblTrem = 0;
+            v.tblPitch = std::pow (2.0, (v.tblSemis + v.tblGlideSemis) / 12.0);
+            synthBend (v);
+        }
+        v.tblInstr = -1;
+        return;
+    }
     applyTableRow (v, ch);
 }
 
@@ -1174,76 +1195,207 @@ void Player::applyTableRow (Voice& v, int ch)
     const int row = std::clamp (v.tblRow, 0, kTableRows - 1);
     const TableRow& r = t.rows[row];
     int next = row + 1;
+    // >xy HOP, FX1 then FX2: to row y - for ever (x 0), or x more times and then on
+    auto hop = [&] (uint8_t cmd, uint8_t param)
+    {
+        if (cmd != kCmdHop) return;
+        const int x = param >> 4, y = param & 15;
+        if (x == 0) next = y;
+        else
+        {
+            if (v.tblHops[row] < 0) v.tblHops[row] = x;
+            if (v.tblHops[row] > 0) { --v.tblHops[row]; next = y; }
+            else v.tblHops[row] = -1;   // (done: the next time round counts again)
+        }
+    };
+    hop (r.cmd, r.param);
+    hop (r.cmd2, r.param2);
+    const int speedTicks = t.speed <= 0 ? std::max (1, speed) : std::clamp (t.speed, 1, 64);
+    // (Test Build 6, D1) EDy: the row's NOTE, VOL and commands land y ticks late (fewer than the row lasts); its hop is now
+    int late = 0;
+    if (song->tableCommands2)
+        for (const auto& [c, p] : { std::pair<uint8_t, uint8_t> { r.cmd, r.param }, std::pair<uint8_t, uint8_t> { r.cmd2, r.param2 } })
+            if (c == 0xE && (p >> 4) == 0xD && (p & 15) > 0) late = std::min (p & 15, speedTicks - 1);
+    if (late > 0) { v.tblDelayRow = row; v.tblDelayTicks = late; }
+    else tableRowContent (v, ch, row);
+    v.tblRow = next;
+    v.tblWait = speedTicks;
+    if (v.tblRow >= kTableRows) v.tblRow = kTableRows;   // (the end: it stops after this row's time)
+    if (song->tableCommands2) tableLaneStep (v);         // (Test Build 6: the lane's first tick of this row)
+}
+
+void Player::tableLaneClear (Voice& v)
+{
+    v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0; v.tblLaneParam[0] = v.tblLaneParam[1] = 0;
+    v.tblTicks = 0; v.tblGlideSemis = 0.0; v.tblModSemis = 0.0; v.tblGlideStep = 0.0; v.tblGlideTarget = 0; v.tblTrem = 0;
+    v.tblVibPos = v.tblTremPos = 0; v.tblVibSpeed = v.tblVibDepth = v.tblTremSpeed = v.tblTremDepth = 0;
+    v.tblDelayTicks = 0; v.tblDelayRow = -1;
+}
+
+void Player::tableRowContent (Voice& v, int ch, int rowIndex)
+{
+    const auto* tp = song->tableAt (v.tblInstr);
+    if (tp == nullptr) return;
+    const int row = std::clamp (rowIndex, 0, kTableRows - 1);
+    const TableRow& r = tp->rows[row];
+    const bool v2 = song->tableCommands2;
+    const std::pair<uint8_t, uint8_t> cols[2] { { r.cmd, r.param }, { r.cmd2, r.param2 } };
+    // (Test Build 6, D1) the row's own switches: Kxx (the row plays xx/FF of the time - the player's random numbers, so a
+    // render repeats exactly), 3xx / 5xy / Gxx (its NOTE is glided to, not jumped to), Yxx (its V / J glide over xx ticks)
+    bool glideRow = false;
+    int glideTicks = -1, glideSpeed = -1, knobGlide = -1;
+    if (v2)
+    {
+        for (const auto& [c, p] : cols)
+            if (c == C_K && (nextRandom() % 255u) >= p) { v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0; return; }
+        v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0;
+        for (const auto& [c, p] : cols)
+        {
+            if (c == 0x3) { glideRow = true; if (p) glideSpeed = p; }
+            else if (c == 0x5) glideRow = true;
+            else if (c == C_G) { glideRow = true; glideTicks = std::max (1, (int) p); }
+            else if (c == C_Y) knobGlide = p;
+        }
+    }
     if (r.vol != kTableNoVol)
     {
         v.tblVol = std::clamp (r.vol, 0, 64);
         if (v.synthNote >= 0) v.synthVel = std::clamp ((int) std::lround (v.tblBaseVel * v.tblVol / 64.0), 1, 127);
     }
-    if (r.note != kTableNoNote && r.note != v.tblSemis) setTableSemis (v, r.note);
-    const int track = ch >= 0 && ch < kMaxTracks ? ch : -1;
-    auto run = [&] (uint8_t cmd, uint8_t param)
+    if (v2 && r.note != kTableNoNote)
     {
-        if (cmd == 0 && param == 0) return;
+        const double now = v.tblSemis + v.tblGlideSemis;
+        if (glideRow && std::abs (r.note - now) > 1e-9)
+        {
+            // a glide from where the pitch is to the row's NOTE: over Gxx ticks, or at 3xx sixteenths of a semitone a tick
+            if (glideSpeed > 0) v.tblGlideSpeed = glideSpeed;
+            v.tblGlideTarget = r.note;
+            v.tblGlideStep = glideTicks > 0 ? std::abs (r.note - now) / glideTicks : v.tblGlideSpeed / 16.0;
+        }
+        else if (! glideRow) { v.tblGlideSemis = 0.0; v.tblGlideStep = 0.0; }
+    }
+    if (r.note != kTableNoNote && r.note != v.tblSemis && ! (v2 && glideRow)) setTableSemis (v, r.note);
+    const int track = ch >= 0 && ch < kMaxTracks ? ch : -1;
+    const Cell none;
+    for (int k = 0; k < 2; ++k)
+    {
+        const uint8_t cmd = cols[k].first, param = cols[k].second;
+        if (cmd == 0 && param == 0) continue;
         const int x = param >> 4, y = param & 15;
         const auto& in = song->instruments[(size_t) std::max (0, v.instr)];
         const double lo = in.rangeStart(), hi = in.rangeEnd();
+        if (v2 && tableCommandIsNew (cmd, param))
+        {
+            // (Test Build 6, D1) the commands NEW TABLE COMMANDS adds (BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s2.2)
+            switch (cmd)
+            {
+                case 0x4: if (x) v.tblVibSpeed = (uint8_t) x; if (y) v.tblVibDepth = (uint8_t) y; break;
+                case 0x7: if (x) v.tblTremSpeed = (uint8_t) x; if (y) v.tblTremDepth = (uint8_t) y; break;
+                case 0xE: if (x == 0x4) v.vibWave = (uint8_t) y; else if (x == 0x7) v.tremWave = (uint8_t) y; continue;   // (ED: applyTableRow)
+                case C_K: case C_Y: continue;   // (read above)
+                case C_X:
+                {
+                    const int rnd = y ? (int) (nextRandom() % (uint32_t) (y * 2 + 1)) - y : 0;
+                    if (x == 0) { if (rnd != 0) setTableSemis (v, std::clamp (v.tblSemis + rnd, -48, 48)); }   // X0y: NOTE moved up to y semitones
+                    else tableRetrigger (v, lo + std::floor ((nextRandom() % 1024u) / 1024.0 * y / 15.0 * (hi - lo)));   // X3y: again, from a random place
+                    continue;
+                }
+                case kCmdDub: if (track >= 0) applyRowCommand (v, cmd, param, none); continue;   // (a track's notes only, as V / J)
+                default: break;
+            }
+            v.tblLaneCmd[k] = cmd; v.tblLaneParam[k] = param;   // 0 / 3 / 4 / 5 / 6 / 7 / A / G: the lane, every tick of the row
+            continue;
+        }
         switch (cmd)
         {
-            case kCmdHop:
-                // >xy: to row y - for ever (x 0), or x more times and then on
-                if (x == 0) next = y;
-                else
-                {
-                    if (v.tblHops[row] < 0) v.tblHops[row] = x;
-                    if (v.tblHops[row] > 0) { --v.tblHops[row]; next = y; }
-                    else v.tblHops[row] = -1;   // (done: the next time round counts again)
-                }
-                return;
-            case 0x9: tableRetrigger (v, lo + param * 256.0); return;                                  // the note again, xx x 256 in
-            case C_P: tableRetrigger (v, lo + std::floor (param / 256.0 * (hi - lo))); return;           // the note again, xx/256 of the way
+            case kCmdHop: continue;   // (applyTableRow)
+            case 0x9: tableRetrigger (v, lo + param * 256.0); continue;                                  // the note again, xx x 256 in
+            case C_P: tableRetrigger (v, lo + std::floor (param / 256.0 * (hi - lo))); continue;           // the note again, xx/256 of the way
             case C_S:
                 if (v.synthNote < 0 && in.hasData())
                 {
                     // a slice (or Sxx part) of its own, from here on
                     int a = 0, b = 0;
-                    if (in.numSlices() > 0) { if (! in.sliceRange (param % in.numSlices(), a, b)) return; }
+                    if (in.numSlices() > 0) { if (! in.sliceRange (param % in.numSlices(), a, b)) continue; }
                     else { const int parts = in.sxxPartCount(), sl = param % parts; a = in.sxxPoint (sl); b = std::max (a + 1, in.sxxPoint (sl + 1)); }
                     v.regionStart = a; v.regionEnd = in.sliceThru ? -1 : b;
                     tableRetrigger (v, a);
                 }
-                return;
-            case 0x1: v.period = std::max (kMinPeriod, v.period - param); v.outPeriod = v.period; synthBend (v); return;   // pitch up / down a step
-            case 0x2: v.period = std::min (kMaxPeriod, v.period + param); v.outPeriod = v.period; synthBend (v); return;
+                continue;
+            case 0x1: v.period = std::max (kMinPeriod, v.period - param); v.outPeriod = v.period; synthBend (v); continue;   // pitch up / down a step
+            case 0x2: v.period = std::min (kMaxPeriod, v.period + param); v.outPeriod = v.period; synthBend (v); continue;
             case 0xE:
-                if (x == 0x9) { tableRetrigger (v, -1.0); return; }                                   // E9x: the note again
-                if (x == 0xC) { v.volume = 0; v.outVolume = 0; synthRelease (v); return; }             // ECx: cut
+                if (x == 0x9) { tableRetrigger (v, -1.0); continue; }                                   // E9x: the note again
+                if (x == 0xC) { v.volume = 0; v.outVolume = 0; synthRelease (v); continue; }             // ECx: cut
                 if (x == 0x1 || x == 0x2 || x == 0x8 || x == 0xA || x == 0xB) break;
-                return;
+                continue;
             case C_R:
-                if (v.tblReleased) return;   // (NEW-034: a ROLL would start the ended note again too)
+                if (v.tblReleased) continue;   // (NEW-034: a ROLL would start the ended note again too)
                 break;
             case 0x8: case 0xC: case C_H: case C_L: case C_W: case C_Q: case C_N: case C_O: case C_Z: case C_T: case C_U: case C_X:
                 break;
             case C_V: case C_J:
-                if (track < 0) return;
+                if (track < 0) continue;
                 break;
-            default: return;   // (the rest mean nothing in a table: jumps, tempo, conditions...)
+            default: continue;   // (the rest mean nothing in a table: jumps, tempo, conditions...)
         }
         const int saveGlide = rowGlide;
-        rowGlide = 0;
-        const Cell none;
+        rowGlide = knobGlide >= 0 && (cmd == C_V || cmd == C_J) ? knobGlide : 0;   // (Test Build 6: Yxx in the row; else none, as before)
         // (only on the track's own voices: the lanes and knobs are a track's)
         if (track >= 0 || ! (cmd == C_V || cmd == C_J)) applyRowCommand (v, cmd, param, none);
         rowGlide = saveGlide;
         if (cmd == 0xC) v.outVolume = v.volume;
         if (cmd == C_T) synthBend (v);
-    };
-    run (r.cmd, r.param);
-    run (r.cmd2, r.param2);
-    v.tblRow = next;
-    const int speedTicks = t.speed <= 0 ? std::max (1, speed) : std::clamp (t.speed, 1, 64);
-    v.tblWait = speedTicks;
-    if (v.tblRow >= kTableRows) v.tblRow = kTableRows;   // (the end: it stops after this row's time)
+    }
+}
+
+void Player::tableLaneStep (Voice& v)
+{
+    // (Test Build 6, D1) the table's lane on this tick: pitch (arpeggio, vibrato, glide) on top of the table's NOTE, tremolo
+    // on top of its level, volume slides on its level. Added to the pattern's own effects, never in their place.
+    double mod = 0.0;
+    int trem = 0;
+    bool glide = false;
+    const int step3 = v.tblTicks % 3;
+    for (int k = 0; k < 2; ++k)
+    {
+        const uint8_t c = v.tblLaneCmd[k], p = v.tblLaneParam[k];
+        const int x = p >> 4, y = p & 15;
+        auto volSlide = [&]
+        {
+            v.tblVol = x ? std::min (64, v.tblVol + x) : std::max (0, v.tblVol - y);
+            if (v.synthNote >= 0) v.synthVel = std::clamp ((int) std::lround (v.tblBaseVel * v.tblVol / 64.0), 1, 127);   // (a synth: its next note)
+        };
+        auto vibrato = [&]
+        {
+            const double P = std::max ((double) kMinPeriod, (double) v.period);
+            const double d = vibratoDelta (v.tblVibPos, v.tblVibDepth, v.vibWave, 7);
+            mod += -12.0 * std::log2 (std::max (1.0, P + d) / P);
+            v.tblVibPos = (uint8_t) ((v.tblVibPos + v.tblVibSpeed) & 63);
+        };
+        switch (c)
+        {
+            case 0x0: if (p) mod += step3 == 1 ? x : step3 == 2 ? y : 0; break;
+            case 0x3: case C_G: glide = true; break;
+            case 0x5: glide = true; volSlide(); break;
+            case 0x4: vibrato(); break;
+            case 0x6: vibrato(); volSlide(); break;
+            case 0x7: trem += (int) vibratoDelta (v.tblTremPos, v.tblTremDepth, v.tremWave, 6); v.tblTremPos = (uint8_t) ((v.tblTremPos + v.tblTremSpeed) & 63); break;
+            case 0xA: volSlide(); break;
+            default: break;
+        }
+    }
+    ++v.tblTicks;
+    if (glide && v.tblGlideStep > 0.0)
+    {
+        const double rem = v.tblGlideTarget - (v.tblSemis + v.tblGlideSemis);
+        if (std::abs (rem) <= v.tblGlideStep) { v.tblGlideSemis = 0.0; v.tblGlideStep = 0.0; setTableSemis (v, v.tblGlideTarget); }
+        else v.tblGlideSemis += rem > 0 ? v.tblGlideStep : -v.tblGlideStep;
+    }
+    v.tblModSemis = mod;
+    v.tblTrem = trem;
+    v.tblPitch = std::pow (2.0, (v.tblSemis + v.tblGlideSemis + v.tblModSemis) / 12.0);
+    synthBend (v);
 }
 
 void Player::previewTable (int instrIndex, int note)
@@ -2063,7 +2215,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     {
         // Paula's staircase as band-limited steps: each change of level at its exact time
         // (on the 55.4 kHz grid below volume 64, as a real Paula does), nothing folding back
-        float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) v.tblVol / 64.0f;
+        float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
         if (guardG != 1.0f) g *= guardG;
         if (v.fadeOut > 0)
         {
@@ -2205,7 +2357,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
         }
     }
     // note volume (Cxx, slides, tremolo) times the instrument's level
-    float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) v.tblVol / 64.0f;
+    float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
     if (guardG != 1.0f) g *= guardG;
     if (v.fadeOut > 0)
     {

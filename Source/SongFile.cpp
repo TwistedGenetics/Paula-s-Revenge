@@ -18,7 +18,7 @@ namespace
 {
     constexpr uint32_t kMagic = 0x50525631; // "PRV1"
     constexpr int kMaxSampleFrames = 1 << 27;   // (NEW-021) a sample's length as read: 134 M frames (11.6 minutes at 192 kHz)
-    constexpr int kVersion = 40;   // (v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
+    constexpr int kVersion = 41;   // (v41, Beta 3.1 Test Build 6 (D1 / D2, TB6 Checkpoint 1 review): NEW TABLE COMMANDS on in a song whose tables use them - written only by such a song; an earlier build refuses it ("saved by a newer version"). v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
                                   // v2: stereo samples, v3: shaping + track pans, v4: 2nd effect column + sample rates,
                                   // v5: ping-pong loops + slices, v6: song sections, v7: mixer, v8: plug-in effects,
                                   // v9: automation + plug-in instruments, v10: instruments switched off,
@@ -152,7 +152,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
     raw.writeIntBigEndian ((int) kMagic);
     // (the lowest version that holds what this song has: a song with no notes and no track names is still v37; only a song
     // with a TABLE BANK, an & command or a bypassed AUTOMATION lane is v40 - Test Build 4, owner, 11 Dec 2026)
-    const int fileVersion = song.needsV40() ? 40 : song.hasNotes() ? 39 : song.hasTrackNames() ? 38 : 37;
+    const int fileVersion = song.needsV41() ? 41 : song.needsV40() ? 40 : song.hasNotes() ? 39 : song.hasTrackNames() ? 38 : 37;
     raw.writeIntBigEndian (fileVersion);
     writeStr (raw, song.name);
     raw.writeByte ((char) song.numTracks);
@@ -634,6 +634,9 @@ juce::MemoryBlock writeSong (const Song& songIn)
             for (const auto& l : song.blocks[(size_t) i].lanes)
                 if (l.bypass) { raw.writeIntBigEndian (i); raw.writeIntBigEndian (l.target); raw.writeIntBigEndian (l.param); }
     }
+    // v41 (Test Build 6): a byte of switches - bit 0 NEW TABLE COMMANDS (the only reason for v41 so far; always set here)
+    if (fileVersion >= 41)
+        raw.writeByte ((char) (song.tableCommands2 ? 1 : 0));
 
     juce::MemoryOutputStream packed;
     {
@@ -1491,6 +1494,10 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (auto* l = s.blocks[(size_t) bi].lane (target, param)) l->bypass = true;
         }
     }
+    // (Test Build 6, D1) NEW TABLE COMMANDS: as saved (v41); a song from before has it only if none of its tables uses one
+    // of the new commands - those it holds keep doing nothing, as they did, until its owner turns them on
+    if (version >= 41 && ! in.isExhausted()) s.tableCommands2 = (in.readByte() & 1) != 0;
+    else s.tableCommands2 = ! s.usesNewTableCommands();
     if (version < 13)
     {
         // chords are #xy now (0xy is an arpeggio again): convert the old ones so they sound the same

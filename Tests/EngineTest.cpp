@@ -2272,14 +2272,16 @@ static void testTableCommandSupport()
 {
     std::printf ("\n== Test Build 6, WP2 / NEW-044: TABLE command support (the registry's tableSupports against the player)\n");
     const int lineLen = (int) (48000 * 2.5 / 125 * 6);
-    auto render = [&] (uint8_t cmd, uint8_t param, std::vector<float>& out)
+    // v2: the song's NEW TABLE COMMANDS (Test Build 6, D1); note: row 1's NOTE (a glide's target)
+    auto render = [&] (uint8_t cmd, uint8_t param, std::vector<float>& out, bool v2 = false, int note = kTableNoNote)
     {
         auto s = std::make_unique<Song>();   // (NEW-036: off the stack)
         *s = makeSong();
+        s->tableCommands2 = v2;
         s->blocks[0].clear(); s->blocks[0].lines = 16; s->sequence = { 0 };
         auto& t = s->instruments[0].table;
         t.on = true; t.speed = 0;   // (a row a line)
-        t.rows[1].cmd = cmd; t.rows[1].param = param;
+        t.rows[1].cmd = cmd; t.rows[1].param = param; t.rows[1].note = note;
         s->blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
         auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get()); p->options.model = PaulaOptions::Model::Clean;
         p->playBlock (0);
@@ -2328,6 +2330,46 @@ static void testTableCommandSupport()
     for (const auto& e : tl) ok = ok && tableSupports (e.cmd, e.param) && (e.cmd == kCmdHop || commandName (e.cmd) != "UNUSED");
     std::printf ("tableCommandList: %d entries, all run by a table: %s\n", (int) tl.size(), ok ? "yes" : "NO");
     CHECK (ok);
+
+    // (Test Build 6, D1) NEW TABLE COMMANDS on: every command a table ran before plays exactly as with it off (the lane adds
+    // nothing unless a row asks), and an empty column too
+    std::vector<float> empty2; render (0, 0, empty2, true);
+    int same = 0, both = 0;
+    for (const auto& [c, prm] : heard)
+    {
+        std::vector<float> off, on; render ((uint8_t) c, prm, off, false); render ((uint8_t) c, prm, on, true);
+        ++both; if (off == on) ++same;
+    }
+    std::printf ("NEW TABLE COMMANDS on: the old commands bit-identical to off: %d / %d; empty column: %s\n", same, both, empty2 == empty ? "identical" : "DIFFERENT");
+    CHECK (same == both && empty2 == empty);
+    // ... and the new ones are heard (a glide or a late row needs a NOTE to go to: row 1's NOTE +7)
+    struct NewCase { int c; uint8_t p; int note; const char* what; };
+    const NewCase news[] = { { 0x0, 0x37, kTableNoNote, "037 arpeggio" }, { 0x4, 0x48, kTableNoNote, "448 vibrato" }, { 0x7, 0x48, kTableNoNote, "748 tremolo" },
+                             { 0xA, 0x04, kTableNoNote, "A04 level down" }, { 0x5, 0x04, kTableNoNote, "504 level down" }, { 0x6, 0x04, kTableNoNote, "604 level down" },
+                             { 0x3, 0x10, 7, "310 glide to +7" }, { cmdLetter ('G'), 0x06, 7, "G06 glide to +7" }, { 0xE, 0xD3, 7, "ED3 +7 three ticks late" },
+                             { cmdLetter ('X'), 0x3F, kTableNoNote, "X3F again from a random place" } };
+    int newHeard = 0;
+    std::string quiet;
+    for (const auto& n : news)
+    {
+        CHECK (tableCommandIsNew (n.c, n.p) && tableSupports (n.c, n.p, true) && ! tableSupports (n.c, n.p, false));
+        std::vector<float> o, ref;
+        render ((uint8_t) n.c, n.p, o, true, n.note);
+        render (0, 0, ref, true, n.note);   // (the same row without the command: a glide differs from a jump)
+        if (o != ref) ++newHeard; else quiet += std::string (" ") + n.what;
+    }
+    std::printf ("new table commands heard: %d / %d%s%s\n", newHeard, (int) std::size (news), quiet.empty() ? "" : "; not heard:", quiet.c_str());
+    CHECK (newHeard == (int) std::size (news));
+    // Kxx: K00 never plays its row (here the +7), KFF always does (bit-identical to the row alone)
+    std::vector<float> k0, kff, plain7;
+    render (cmdLetter ('K'), 0x00, k0, true, 7); render (cmdLetter ('K'), 0xFF, kff, true, 7); render (0, 0, plain7, true, 7);
+    std::printf ("K00 + NOTE +7 is the table without the row: %s; KFF + NOTE +7 is the row alone: %s\n", k0 == empty2 ? "yes" : "NO", kff == plain7 ? "yes" : "NO");
+    CHECK (k0 == empty2 && kff == plain7);
+    // with the switch off they all stay as they were: nothing (NEW-044)
+    int offSame = 0;
+    for (const auto& n : news) { std::vector<float> o, ref; render ((uint8_t) n.c, n.p, o, false, n.note); render (0, 0, ref, false, n.note); if (o == ref) ++offSame; }
+    std::printf ("with NEW TABLE COMMANDS off, as before Test Build 6: %d / %d unchanged\n", offSame, (int) std::size (news));
+    CHECK (offSame == (int) std::size (news));
 }
 
 static void testTableAfterOff()

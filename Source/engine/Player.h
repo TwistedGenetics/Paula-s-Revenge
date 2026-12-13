@@ -341,6 +341,15 @@ private:
         bool   tblReleased = false;   // (NEW-034) the note was ended on purpose: its table may not start it again
         int    tblSemis = 0, tblVol = 64, tblBaseVel = 100;
         double tblPitch = 1.0;
+        // (Test Build 6, D1) with the song's NEW TABLE COMMANDS on: the table's own per-tick lane - a row's 0 / 3 / 4 / 5 / 6 /
+        // 7 / A / G run on every tick it lasts, beside (and added to) the pattern's; its pitch on top of tblSemis, its tremolo
+        // on top of tblVol; ED holds a row back. All zero when it's off, so a song from before plays as it did.
+        uint8_t tblLaneCmd[2] {}, tblLaneParam[2] {};
+        int     tblTicks = 0;                        // ticks since the table started (the arpeggio's step)
+        double  tblGlideSemis = 0.0, tblModSemis = 0.0, tblGlideStep = 0.0;
+        int     tblGlideTarget = 0, tblGlideSpeed = 0x10, tblTrem = 0;
+        uint8_t tblVibPos = 0, tblTremPos = 0, tblVibSpeed = 0, tblVibDepth = 0, tblTremSpeed = 0, tblTremDepth = 0;
+        int     tblDelayTicks = 0, tblDelayRow = -1;
         int    tblHops[kTableRows] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         int    synthShift = 0;   // a synth's note played this many semitones from the note (a TABLE's NOTE past its BEND)
     };
@@ -436,6 +445,9 @@ private:
     void startTable (Voice& v, int ch, int instr);
     void stepTable (Voice& v, int ch);
     void applyTableRow (Voice& v, int ch);
+    void tableRowContent (Voice& v, int ch, int row);          // (Test Build 6) a row's NOTE, VOL and commands (not its hops)
+    void tableLaneStep (Voice& v);                              // (Test Build 6, D1) the lane's tick
+    void tableLaneClear (Voice& v);
     void setTableSemis (Voice& v, int semis);
     void tableRetrigger (Voice& v, double pos);
     double tblFreeRemain = 0;   // (stopped: the tables of notes played from the keys still step, at the song's tick)

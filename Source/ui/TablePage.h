@@ -37,6 +37,7 @@ public:
     int  row = 0, col = 0;
     int  instrument() const;
     void setOn (bool on);
+    void setNewCommands (bool on);            // (Test Build 6, D1) the song's NEW TABLE COMMANDS (undoable)
     void setSpeed (int ticks);                // 0 = a row a line
     void setNote (int r, int semis);          // kTableNoNote clears it
     void setVol (int r, int vol);             // kTableNoVol clears it
@@ -92,6 +93,7 @@ private:
     PaulaProcessor& proc;
     PixButton instView { "INSTRUMENT TABLE", true }, bankViewBtn { "TABLE BANK", true }, helpBtn { "?" };
     PixButton insDown { "-" }, insUp { "+" }, onBtn { "ON", true }, speedDown { "-" }, speedUp { "+" };
+    PixButton newCmdsBtn { "NEW COMMANDS", true };   // (Test Build 6, D1)
     PixButton presetBtn { "PRESETS..." }, copyBtn { "COPY" }, pasteBtn { "PASTE" }, clearBtn { "CLEAR" }, toBankBtn { "TO BANK" };
     PixButton playBtn { juce::String::charToString ((juce::juce_wchar) 1) + " HOLD TO PLAY" }, closeBtn { "CLOSE" };
     // the bank's controls

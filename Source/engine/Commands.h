@@ -52,9 +52,11 @@ const char* choppagePadName (int pad);   // 0-7: STUTTER ... S950 DROP
 // are kept in the row but do nothing there (NEW-044). tableCommandList: what the TABLE's command menu lists - HOP (`>`,
 // TABLE only) then the registry's own entries a table runs, in registry order, with the registry's names and the TABLE's
 // overview where it means something else in a row. describeTableCommand: the cell help line for a command + value in a row.
-bool tableSupports (int cmd, uint8_t param);
-const std::vector<CommandInfo>& tableCommandList();
-std::string describeTableCommand (int cmd, uint8_t param);
+// (Test Build 6, D1) newCommands: the song's NEW TABLE COMMANDS (Song::tableCommands2) - the table also runs Song.h's
+// tableCommandIsNew set (0 / 3 / 4 / 5 / 6 / 7 / A / E4 / E7 / ED / G / K / X0 / X3 / Y / !), with the TABLE meanings below
+bool tableSupports (int cmd, uint8_t param, bool newCommands = false);
+const std::vector<CommandInfo>& tableCommandList (bool newCommands = false);
+std::string describeTableCommand (int cmd, uint8_t param, bool newCommands = false);
 
 // true if the command can be stored in a .MOD (0-F)
 inline bool isProTrackerCommand (int cmd) { return cmd >= 0 && cmd < 16; }

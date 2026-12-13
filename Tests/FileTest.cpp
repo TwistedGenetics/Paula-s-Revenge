@@ -849,9 +849,10 @@ static int fileTests()
             Song v39; CHECK (readSong (packed.getData(), packed.getDataSize(), v39, err));
             CHECK (v39.blocks[0].at (3, 1).cmd2 == 0 && v39.instruments[0].table.rows[5].cmd == 0 && v39.notes == "bank test" && ! v39.bankUsed());
         }
-        // a file newer than v40 is refused with the message (as Test Build 3 refuses a v40 file)
+        // a file newer than this build is refused with the message (as Test Build 3 refuses a v40 file; Test Build 6 reads v41,
+        // so the newer one is v42 now)
         {
-            juce::MemoryBlock raw = unpack (b); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 41;
+            juce::MemoryBlock raw = unpack (b); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 42;
             juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
             Song no; CHECK (! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version"));
         }
@@ -859,6 +860,47 @@ static int fileTests()
         Song longNames = goldenSong(); longNames.tableBank[0].name = std::string (60, 'N'); longNames.tableBank[0].category = std::string (40, 'C');
         const auto g = writeSong (longNames);
         Song back5; CHECK (readSong (g.getData(), g.getSize(), back5, err) && back5.tableBank[0].name.size() == (size_t) kBankNameMax && back5.tableBank[0].category.size() == (size_t) kBankCategoryMax);
+    }
+    std::printf ("== COMPAT-005 (Test Build 6, D1 / D2): NEW TABLE COMMANDS - v41 only for a song that has it on and uses one\n");
+    {
+        // (NEW-036: the Songs on the heap)
+        juce::String err;
+        auto mk = [] { return std::make_unique<Song> (goldenSong()); };
+        auto plain = mk();
+        CHECK (plain->tableCommands2 && ! plain->usesNewTableCommands() && ! plain->needsV41());
+        const auto a = writeSong (*plain);
+        CHECK (songFileVersion (a.getData(), a.getSize()) == 37);   // (on, but nothing new used: saved as before)
+        auto back = std::make_unique<Song>();
+        CHECK (readSong (a.getData(), a.getSize(), *back, err) && back->tableCommands2);
+        // on and used: v41, and it comes back on
+        auto uses = mk();
+        uses->instruments[0].table.rows[1].cmd = 0x4; uses->instruments[0].table.rows[1].param = 0x48;   // (a vibrato row)
+        CHECK (uses->usesNewTableCommands() && uses->needsV41());
+        const auto b = writeSong (*uses);
+        CHECK (songFileVersion (b.getData(), b.getSize()) == 41);
+        back = std::make_unique<Song>();
+        CHECK (readSong (b.getData(), b.getSize(), *back, err) && back->tableCommands2 && back->instruments[0].table.rows[1].param == 0x48);
+        // a song from before that holds one (here: written with it off) opens off - its 4xy keeps doing nothing - and is saved as before
+        uses->tableCommands2 = false;
+        CHECK (! uses->needsV41());
+        const auto c = writeSong (*uses);
+        CHECK (songFileVersion (c.getData(), c.getSize()) < 41);
+        back = std::make_unique<Song>();
+        CHECK (readSong (c.getData(), c.getSize(), *back, err) && ! back->tableCommands2 && back->instruments[0].table.rows[1].cmd == 0x4);
+        // a TABLE BANK table counts too, and turning the switch on later makes it v41
+        auto bank = mk();
+        bank->tableBank[3].name = "WOBBLE"; bank->tableBank[3].table.rows[0].cmd2 = cmdLetter ('G'); bank->tableBank[3].table.rows[0].param2 = 0x06;
+        bank->tableCommands2 = false;
+        const auto d = writeSong (*bank);
+        CHECK (songFileVersion (d.getData(), d.getSize()) == 40);
+        back = std::make_unique<Song>();
+        CHECK (readSong (d.getData(), d.getSize(), *back, err) && ! back->tableCommands2);
+        back->tableCommands2 = true;
+        const auto e = writeSong (*back);
+        auto back4 = std::make_unique<Song>();
+        CHECK (songFileVersion (e.getData(), e.getSize()) == 41 && readSong (e.getData(), e.getSize(), *back4, err) && back4->tableCommands2);
+        // the frozen v37 golden song has no new table commands: it opens with the switch on and plays as it always did
+        CHECK (! mk()->usesNewTableCommands());
     }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {

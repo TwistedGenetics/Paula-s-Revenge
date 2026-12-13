@@ -2828,7 +2828,7 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
     }
 }
 
-float MixerPage::fxDialUnits = 19.0f;   // (Test Build 6, WP4: the POLAR synth pages' dial, Widgets.h dialPx; D4 decides)
+float MixerPage::fxDialUnits = 12.0f;   // (Test Build 6, WP4 / D4: option B, owner-approved - 12 units, ~36 px at 1440 x 940)
 
 void MixerPage::layoutEffect (juce::Rectangle<int> r)
 {
