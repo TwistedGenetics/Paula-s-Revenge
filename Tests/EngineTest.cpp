@@ -5955,7 +5955,40 @@ static const FxTraceCase kFxTraceCases[] = {
     { "drive-moving-64", FxType::Drive, true, 64 },       { "drive-moving-500", FxType::Drive, true, 500 },
     { "drive-still-256", FxType::Drive, false, 256 },     { "phat-moving-64", FxType::PhatCrusher, true, 64 },
     { "phat-moving-500", FxType::PhatCrusher, true, 500 }, { "phat-still-256", FxType::PhatCrusher, false, 256 },
+    // (WP7 reverbs, modulation effects, FREQ SHIFTER / RING, COMPRESSOR: written before their D3 change; every continuous control moves)
+    { "reverb-moving-64", FxType::Reverb, true, 64 }, { "reverb-moving-500", FxType::Reverb, true, 500 }, { "reverb-still-256", FxType::Reverb, false, 256 },
+    { "chorus-moving-64", FxType::Chorus, true, 64 }, { "chorus-moving-500", FxType::Chorus, true, 500 }, { "chorus-still-256", FxType::Chorus, false, 256 },
+    { "compressor-moving-64", FxType::Compressor, true, 64 }, { "compressor-moving-500", FxType::Compressor, true, 500 }, { "compressor-still-256", FxType::Compressor, false, 256 },
+    { "vast-moving-64", FxType::Vast, true, 64 }, { "vast-moving-500", FxType::Vast, true, 500 }, { "vast-still-256", FxType::Vast, false, 256 },
+    { "space-moving-64", FxType::Space, true, 64 }, { "space-moving-500", FxType::Space, true, 500 }, { "space-still-256", FxType::Space, false, 256 },
+    { "rooms-moving-64", FxType::Rooms, true, 64 }, { "rooms-moving-500", FxType::Rooms, true, 500 }, { "rooms-still-256", FxType::Rooms, false, 256 },
+    { "spring-moving-64", FxType::Spring, true, 64 }, { "spring-moving-500", FxType::Spring, true, 500 }, { "spring-still-256", FxType::Spring, false, 256 },
+    { "flanger-moving-64", FxType::Flanger, true, 64 }, { "flanger-moving-500", FxType::Flanger, true, 500 }, { "flanger-still-256", FxType::Flanger, false, 256 },
+    { "phaser-moving-64", FxType::Phaser, true, 64 }, { "phaser-moving-500", FxType::Phaser, true, 500 }, { "phaser-still-256", FxType::Phaser, false, 256 },
+    { "ensemble-moving-64", FxType::Ensemble, true, 64 }, { "ensemble-moving-500", FxType::Ensemble, true, 500 }, { "ensemble-still-256", FxType::Ensemble, false, 256 },
+    { "dimension-moving-64", FxType::Dimension, true, 64 }, { "dimension-moving-500", FxType::Dimension, true, 500 }, { "dimension-still-256", FxType::Dimension, false, 256 },
+    { "freqshift-moving-64", FxType::FreqShift, true, 64 }, { "freqshift-moving-500", FxType::FreqShift, true, 500 }, { "freqshift-still-256", FxType::FreqShift, false, 256 },
+    { "ring-moving-256", FxType::FreqShift, true, 256 },   // (FREQ SHIFTER in its RING mode)
 };
+// (the generic movers: every control that is a target, isn't a toggle and isn't a model / mode choice)
+static bool traceMoves (FxType t, int i)
+{
+    const auto& ps = fxParams (t);
+    if (i >= (int) ps.size() || ! ps[(size_t) i].target() || ps[(size_t) i].toggle) return false;
+    const auto& nm = ps[(size_t) i].name;
+    for (const char* skip : { "MODE", "MODEL", "TYPE", "SPRINGS", "TAPS", "ALGO" }) if (nm.find (skip) != std::string::npos) return false;
+    return true;
+}
+static bool traceGeneric (FxType t)
+{
+    switch (t)
+    {
+        case FxType::Reverb: case FxType::Chorus: case FxType::Compressor: case FxType::Vast: case FxType::Space: case FxType::Rooms:
+        case FxType::Spring: case FxType::Flanger: case FxType::Phaser: case FxType::Ensemble: case FxType::Dimension: case FxType::FreqShift:
+            return true;
+        default: return false;
+    }
+}
 // (the delays' FEEDBACK and MIX; TIME is control 0 on all five)
 static int traceFbIdx (FxType t) { return t == FxType::MultiTap ? 5 : 2; }
 static int traceMixIdx (FxType t) { return t == FxType::Delay ? 5 : t == FxType::DubDelay ? 9 : t == FxType::BbdDelay ? 8 : t == FxType::MultiTap ? 8 : 10; }
@@ -5975,6 +6008,9 @@ static uint64_t renderFxCase (const FxTraceCase& c, bool enhanced, std::vector<f
     if (isDelay && ! c.moving) { p[0] = 0.25f; p[traceFbIdx (c.type)] = 0.5f; p[traceMixIdx (c.type)] = 0.6f; }   // (echoes inside the 0.25 s)
     if (c.type == FxType::Drive && ! c.moving) { p[0] = 0.6f; p[1] = 0.6f; p[2] = 0.15f; p[3] = 0.6f; }   // (crushing, held, toned)
     if (c.type == FxType::PhatCrusher && ! c.moving) { p[0] = 0.6f; p[1] = 0.3f; p[2] = 0.6f; p[3] = 0.4f; }
+    if (std::string (c.name).rfind ("ring", 0) == 0) p[0] = 1.0f;   // (FREQ SHIFTER's MODE at RING)
+    if (! c.moving && traceGeneric (c.type))
+        for (int i = 0; i < kFxParams; ++i) if (traceMoves (c.type, i)) p[i] = 0.35f + 0.03f * (float) (i % 5);   // (still, off the defaults)
     std::vector<float> L ((size_t) c.block), R ((size_t) c.block);
     uint64_t h = 1469598103934665603ull;
     uint32_t rng = 12345u;
@@ -5991,6 +6027,9 @@ static uint64_t renderFxCase (const FxTraceCase& c, bool enhanced, std::vector<f
             if (c.type == FxType::Filter) { p[1] = sweep; p[2] = step * 0.9f; p[3] = 0.6f + 0.4f * sweep; }
             if (c.type == FxType::AutoFilter) { p[1] = sweep; p[2] = step; p[8] = 0.3f * step; p[9] = 0.7f + 0.3f * sweep; }
             if (c.type == FxType::Morph) { p[1] = sweep; p[2] = step; p[9] = 0.3f * sweep; }
+            if (traceGeneric (c.type))
+                for (int i = 0; i < kFxParams; ++i)
+                    if (traceMoves (c.type, i)) p[i] = (i % 2 == 0) ? 0.25f + 0.5f * sweep : 0.2f + 0.6f * step;
             if (c.type == FxType::Drive) { p[0] = sweep; p[1] = 0.4f + 0.5f * step; p[2] = 0.2f * step; p[3] = 0.5f + 0.4f * sweep; p[4] = 0.5f + 0.5f * step; }
             if (c.type == FxType::PhatCrusher) { p[0] = sweep; p[1] = 0.3f * step; p[2] = 0.4f + 0.5f * sweep; p[3] = step * 0.6f; p[7] = 0.5f + 0.5f * step; }
             if (isDelay)
