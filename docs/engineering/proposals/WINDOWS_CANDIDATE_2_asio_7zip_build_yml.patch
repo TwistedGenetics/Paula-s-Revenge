@@ -1,0 +1,35 @@
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+index 6421127..e90e9ff 100644
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -246,7 +246,9 @@ jobs:
+       - name: Get the ASIO SDK
+         env:
+           ASIO_URL: https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip
+-          ASIO_ZIP_SHA256: ""
++          # recorded from Steinberg's download over HTTPS in run 49276934790 (14 Dec 2026: HTTP 200, 8910208 bytes); the owner's
++          # own download confirms it
++          ASIO_ZIP_SHA256: d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca
+         run: |
+           if [ -f third_party/asiosdk-2.3.4/common/iasiodrv.h ]; then
+             echo "ASIO SDK 2.3.4: the repository's copy (third_party/asiosdk-2.3.4)"
+@@ -261,13 +263,15 @@ jobs:
+             sha=$(sha256sum asiosdk.zip | cut -d' ' -f1)
+             echo "ASIO SDK 2.3.4 archive SHA-256: $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+             if [ -n "$ASIO_ZIP_SHA256" ] && [ "$sha" != "$ASIO_ZIP_SHA256" ]; then echo "::error title=ASIO SDK::the archive's SHA-256 is not the pinned one ($ASIO_ZIP_SHA256)"; exit 1; fi
+-            if unzip -tq asiosdk.zip > /dev/null 2>&1; then
+-              mkdir sdk && unzip -q asiosdk.zip -d sdk
++            # (run 49276934790: this archive - HTTP 200, 8910208 bytes, starting "PK" - was reported "not a zip" by unzip, which
++            # the windows-2025-vs2026 image's Git Bash does not reliably provide; 7-Zip is on it, the Package step uses it)
++            if 7z t asiosdk.zip > ziptest.log 2>&1; then
++              mkdir sdk && 7z x -y -osdk asiosdk.zip > /dev/null
+               h=$(find sdk -path '*common/iasiodrv.h' | head -1)
+               if [ -n "$h" ]; then echo "PRV_ASIO_SDK=$(cd "$(dirname "$h")/.." && pwd -W)" >> "$GITHUB_ENV"; exit 0; fi
+-              echo "::warning title=ASIO SDK::the archive has no common/iasiodrv.h"; unzip -l asiosdk.zip | head -20
++              echo "::warning title=ASIO SDK::the archive has no common/iasiodrv.h"; 7z l asiosdk.zip | head -40
+             else
+-              echo "::warning title=ASIO SDK::not a zip archive; its start:"; head -c 300 asiosdk.zip | tr -c '[:print:]\n' '.'; echo
++              echo "::warning title=ASIO SDK::7-Zip could not test the archive:"; tail -8 ziptest.log; head -c 300 asiosdk.zip | tr -c '[:print:]\n' '.'; echo
+             fi
+           fi
+           echo "::warning title=ASIO SDK::No ASIO SDK - this build has no ASIO (a push build stops at Configure)"

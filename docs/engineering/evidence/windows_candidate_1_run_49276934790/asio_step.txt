@@ -1,0 +1,33 @@
+##[group]Run if [ -f third_party/asiosdk-2.3.4/common/iasiodrv.h ]; then
+if [ -f third_party/asiosdk-2.3.4/common/iasiodrv.h ]; then
+  echo "ASIO SDK 2.3.4: the repository's copy (third_party/asiosdk-2.3.4)"
+  echo "PRV_ASIO_SDK=$(cd third_party/asiosdk-2.3.4 && pwd -W)" >> "$GITHUB_ENV"
+  exit 0
+fi
+mkdir -p asio-dl && cd asio-dl
+code=$(curl -sS -L --proto '=https' --proto-redir '=https' --retry 3 -o asiosdk.zip -w '%{http_code}' "$ASIO_URL") || echo "curl ended with status $?"
+size=$(stat -c %s asiosdk.zip 2>/dev/null || echo 0)
+echo "ASIO SDK download: $ASIO_URL - HTTP ${code:-none}, $size bytes"
+if [ "$size" -gt 0 ]; then
+  sha=$(sha256sum asiosdk.zip | cut -d' ' -f1)
+  echo "ASIO SDK 2.3.4 archive SHA-256: $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+  if [ -n "$ASIO_ZIP_SHA256" ] && [ "$sha" != "$ASIO_ZIP_SHA256" ]; then echo "::error title=ASIO SDK::the archive's SHA-256 is not the pinned one ($ASIO_ZIP_SHA256)"; exit 1; fi
+  if unzip -tq asiosdk.zip > /dev/null 2>&1; then
+    mkdir sdk && unzip -q asiosdk.zip -d sdk
+    h=$(find sdk -path '*common/iasiodrv.h' | head -1)
+    if [ -n "$h" ]; then echo "PRV_ASIO_SDK=$(cd "$(dirname "$h")/.." && pwd -W)" >> "$GITHUB_ENV"; exit 0; fi
+    echo "::warning title=ASIO SDK::the archive has no common/iasiodrv.h"; unzip -l asiosdk.zip | head -20
+  else
+    echo "::warning title=ASIO SDK::not a zip archive; its start:"; head -c 300 asiosdk.zip | tr -c '[:print:]\n' '.'; echo
+  fi
+fi
+echo "::warning title=ASIO SDK::No ASIO SDK - this build has no ASIO (a push build stops at Configure)"
+shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+env:
+##[endgroup]
+ASIO SDK download: https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip - HTTP 200, 8910208 bytes
+ASIO SDK 2.3.4 archive SHA-256: d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca
+##[warning]not a zip archive; its start:
+PK.........zM[.............. .ASIOSDK/ux.............UT......h...hQ..hPK........2]%[.............. .ASIOSDK/asio/ux.............UT...Q..h...hQ..hPK........1g0Y.............. .ASIOSDK/asio/asio.dswux.............UT......f...hQ..h..AO.@...$.....4.z .....+K.....F.n;dw.....V.....&.i.{.....J.....nQR.
+2.R
+##[warning]No ASIO SDK - this build has no ASIO (a push build stops at Configure)

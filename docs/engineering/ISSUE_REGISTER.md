@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **53**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **54**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 94 |
+| CONFIRMED | 95 |
 | CONFIRMED-MEASURE | 54 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 5 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **53**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 87 |
+| OPEN | 88 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -202,6 +202,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-051](#new-051) | ui2_test (Debug, ASan + UBSan build): JUCE asserts twice that an AsyncUpdater was deleted off the message thread with an update pending, right after the TB7 VST3 section | L | OBSERVED | G3 | OPEN |
 | [NEW-052](#new-052) | The WP7 legacy-render proof (bit-exact hashes of the effects before WP7) fails natively on macOS: 65 of 67 hashes differ - the hashes were written on Linux x86-64 by GCC | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-053](#new-053) | Windows builds have had no ASIO since Test Build 4: none of the workflow's three Steinberg downloads yields a usable SDK, and the SDK is neither pinned nor verified | H | CONFIRMED | G1 | OPEN |
+| [NEW-054](#new-054) | Windows: ui2_test's TB5 s6.7 check and the five after it failed - the plug-in window's close is posted as a message, and the test waited a fixed 4 ms for it | M | CONFIRMED | G3 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1675,6 +1676,15 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `.github/workflows/build.yml (Get the ASIO SDK, Configure); CMakeLists.txt (PRV_ASIO_SDK)`
 - **Evidence:** Test Build 6 run 49193381669 (14 Dec 2026), Windows: the step ended in about 1.7 s with only '::warning::No ASIO SDK - this build has no ASIO' and CMake's 'ASIO: off (no PRV_ASIO_SDK)' - no per-URL warning, so none of https://www.steinberg.net/asiosdk, ASIO-SDK_2.3.4_2025-10-15.zip and asiosdk_2.3.3_2019-06-14.zip downloaded as a zip (curl -fsS prints nothing; the cause is not in the log). The same since Test Build 4 (BETA_3_1_TEST_BUILD_4.md: 'Steinberg's downloads failed'); Test Build 3 built with 2.3.4. Steinberg's 'latest' SDK declares its interface with ASIOInt32 (10 Dec), which JUCE 8.0.4 does not compile; 2.3.4's declares long (as JUCE's own bundled copy since JUCE 8.0.11). Licence (2.3.4's LICENSE.txt): the proprietary Steinberg ASIO License or GPLv3; this app is closed source (private repository, no licence), so the proprietary agreement applies: the SDK is not redistributed without Steinberg's written agreement, and Steinberg's countersigned agreement is needed before software using it is published.
 - **Plan:** Pin 2.3.4 in the build (CMake: asio.h / asiosys.h by text SHA-256, iasiodrv.h by its interface; PRV_REQUIRE_ASIO stops a distribution build without ASIO) - done in the Windows candidate (WINDOWS_CANDIDATE.md s4). The workflow change (a pinned source, the download's status and SHA-256 printed and checked, a build without ASIO still tested but its package named NO-ASIO and a push run red at an ASIO distribution gate, ASIO in the native GUI tests' build) for the owner's approval: proposals/WINDOWS_CANDIDATE_build_yml.patch. Owner: the licence agreement, and where the build gets the SDK (his own Steinberg download added to this private repository, or the download kept). No JUCE upgrade. Windows not distributed without ASIO.
+
+## NEW-054
+
+**Windows: ui2_test's TB5 s6.7 check and the five after it failed - the plug-in window's close is posted as a message, and the test waited a fixed 4 ms for it** · priority M · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp (editorReproduction s6.7, s6.20)`
+- **Evidence:** Run 49276934790 (Windows): FAIL s6.7 ('its window closed with its close button - the editor back in the page, the key DETACH again'), then '... and DETACH opens its window again', s6.20, s6.8, the detached-window-stays check and s6.10 - each needs the state s6.7 should have left. Passed on Windows in run 49193381669 and on Linux. PluginWindow::closeButtonPressed posts the close (callAsync); the test then ran pump (4) - a fixed wait, which the NEW-042 rule excludes. Classified from the code and the log's FAIL lines; the full ui2_test.txt (native-gui-windows artifact) not yet read.
+- **Plan:** ui2_test waits for the posted close with settle() (s6.7, s6.20): ab71554. Linux 1351 / 1351. Native confirmation at the next authorised Windows run; if it still fails, the artifact's state classifies it.
+- **Fix:** ab71554
 
 ## NEW-032
 

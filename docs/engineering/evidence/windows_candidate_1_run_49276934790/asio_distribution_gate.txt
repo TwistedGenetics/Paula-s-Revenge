@@ -1,0 +1,4 @@
+##[group]Run if grep -q "^-- ASIO: on" configure.log; then grep "^-- ASIO: on" configure.log; else echo "::error title=ASIO (Windows)::this build has no ASIO - not for distribution (NEW-053)"; exit 1; fi
+if grep -q "^-- ASIO: on" configure.log; then grep "^-- ASIO: on" configure.log; else echo "::error title=ASIO (Windows)::this build has no ASIO - not for distribution (NEW-053)"; exit 1; fi
+##[error]this build has no ASIO - not for distribution (NEW-053)
+##[error]Process completed with exit code 1.

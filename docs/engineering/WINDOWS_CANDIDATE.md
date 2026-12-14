@@ -271,3 +271,63 @@ the code `a62ecdf`. Each run had the machine to itself. Evidence is in `evidence
   device exists - none here; it gets its first run on a machine with a sound device. The TB6 candidate's TSan runs (meters,
   presets, TABLE publish and preview) cover code this candidate doesn't touch.
 
+
+## 14. Windows candidate 1 - the authorised run (14 Dec 2026): failed its gates, not distributed
+The one owner-authorised Windows-only run (`docs/tasks/WINDOWS_CANDIDATE_FINAL_APPROVAL.md`):
+- **Run** [49276934790](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49276934790), branch
+  `integration/windows-candidate-1`.
+- **Source** `2fcf0f2`: code `a62ecdf`, workflow `ba72362`, label 1.01.0-beta.3.1-win.1. Image windows-2025-vs2026, MSVC 14.52.
+- **macOS job: skipped** by the marker. No macOS build; Test Builds 1-6 untouched.
+
+Evidence (log extracts) is in `evidence/windows_candidate_1_run_49276934790/`. The artifacts, kept until 14 Mar 2027, can't be
+downloaded from this session.
+
+| Gate | Result |
+|---|---|
+| MSVC compilation | **pass** (63 min) |
+| Engine tests (`ctest -L engine`) | **17 / 17 pass**: heritage.baseline, engine.all (incl. the WP7 legacy proof - bit-exact NOT JUDGED here - and the new cross-platform check, 67 / 67 within tolerance, else engine.all fails), files.robustness (incl. the non-ASCII paths), journeys, drums, instruments, TABLE publish / preview, stack, tb6browse |
+| Lock profile | 13 / 13 measured (saved: `lock-profile.txt`) |
+| Package | made, **named `TwistedTracker-Windows-NO-ASIO-not-for-distribution.zip`** (unsigned: no code-signing secrets); artifact `TwistedTracker-Windows`, 22 743 596 bytes, digest sha256:fbe140c0…1267f |
+| Native GUI (ui2_test) | **1350 / 1357 - 7 FAILED** (run guard control reported); see below |
+| ASIO compiled | **no** (`-- ASIO: off`) - see below |
+| ASIO distribution gate | **failed the run, as designed** |
+
+**Distribution: none.** No ASIO, ui2_test failing, the licence not signed. The package is engineering evidence only; there is
+no download link for owner testing.
+
+**What the run established:**
+- **NEW-043 sizing (the three checks): PASS.** The 480 x 220 fixture fits Windows' 838 x 238 area. The correction changed only the
+  test plug-in's size (920dce0: one fixture line); every assertion and the app's own rules are unchanged.
+- **NEW-043 ATTACH: FAIL, now classified.** Windows' own view (the new state line): the focus is in a *child of the app's window*,
+  of class `JUCE_1a274c2df84`, which is the embedded test plug-in's own editor window. The *foreground* is another process's
+  window (`CASCADIA_HOSTING_WINDOW_CLASS`, the runner's terminal). The app is not the foreground process on the runner, so the
+  reclaim, which asks for that, never ran. **Corrected at `ab71554`** (Windows only): the keyboard goes back to the app's window
+  with SetFocus on its own window - per thread, no foreground change, nothing taken from another app - right after ATTACH and
+  again after the queued messages.
+- **NEW-054 (new): TB5 s6.7 and the five checks after it FAIL.** They passed on Windows in run 49193381669. The plug-in window's
+  close is posted as a message and the test waited a fixed 4 ms (`pump (4)`), which the NEW-042 rule excludes; the five later
+  checks need the state s6.7 should have left. **Corrected in the test at `ab71554`** (`settle()`). This is classified from the
+  code and the log's FAIL lines; the full `ui2_test.txt` in the artifact has not been read.
+- **Section W (devices).** The 8 Windows checks passed: Windows Audio, its Exclusive and Low Latency modes and DirectSound
+  offered; each type's default is one of its outputs or it has none. The count, 1357 = 1349 + 8, means no device was opened: the
+  runner has no output device, and opening says NOT RUN. ASIO not offered (not built). **No audio hardware was tested.**
+- **NEW-053, the cause of "no ASIO since Test Build 4", found.** Steinberg's versioned download *worked*: HTTP 200, 8 910 208
+  bytes, starting `PK`, SHA-256 `d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca`. `unzip` on the
+  windows-2025-vs2026 image reported it "not a zip". The correction uses 7-Zip, which the Package step already uses on that image,
+  and records the hash as `ASIO_ZIP_SHA256`; it was checked here on a good and a damaged zip. **It is a workflow change, so it is
+  held for the owner's approval:** `proposals/WINDOWS_CANDIDATE_2_asio_7zip_build_yml.patch`. (Auto mode refused pushing it under
+  the existing approval.)
+- **Cross-platform DSP.** The per-case Windows figures and tiers are in `engine-tests.xml` (artifact `engine-tests-windows`),
+  which can't be downloaded here. engine.all passing means every case met its tier. The figures are reported once the owner
+  provides the file.
+
+**Linux after the corrections:** ui2_test 1351 / 1351, and 1351 / 1351 with the Windows focus code enabled for that one run to
+exercise it. Never native validation.
+
+**Next, needing the owner (requirement 9: no further paid run without authorisation):**
+1. **Approve the 7-Zip ASIO patch.**
+2. **Authorise one more Windows-only run** (`integration/windows-candidate-2`, `ab71554` plus that patch). It would compile ASIO
+   if the pinned headers match, which can't be checked here.
+3. **Send the two artifacts** from run 49276934790 (`native-gui-windows` → `ui2_test.txt`, `engine-tests-windows` →
+   `engine-tests.xml`), so NEW-054 and the per-case DSP figures can be confirmed.
+4. **The ASIO licence** (`ASIO_OWNER_STEPS.md`) before any ASIO-enabled package goes out.
