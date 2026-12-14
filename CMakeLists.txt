@@ -557,7 +557,7 @@ if(PRV_BUILD_TESTS)
     add_test(NAME profile.matrix COMMAND prv_active_tail_study matrix 3)
     set_tests_properties(profile.matrix PROPERTIES LABELS "profile" TIMEOUT 1800)
     set_tests_properties(app.new022 app.new030 app.pb004 app.pb002 PROPERTIES LABELS "engine;quick" TIMEOUT 120)
-    set_tests_properties(app.new030lifetime app.tablepreview app.tablepublish app.tb6browse app.stack512 PROPERTIES LABELS "engine;quick" TIMEOUT 300)
+    set_tests_properties(app.new030lifetime app.tablepreview app.tablepublish app.tb6browse app.mftelemetry app.stack512 PROPERTIES LABELS "engine;quick" TIMEOUT 300)   # (app.mftelemetry: unlabelled in run 49382975310, so the native engine step did not run it - labelled from the next native run)
     set_tests_properties(profile.new030holds PROPERTIES LABELS "profile" TIMEOUT 600)
     # (Test Build 6, TB6 CP2 review s3) the modulator-capacity study: the engine alone at 16 (earlier builds), 32 (the product
     # since D8 - the same configuration) and 64 -
