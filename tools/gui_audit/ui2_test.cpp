@@ -3354,7 +3354,10 @@ struct Ui2Test
         using namespace prv_test;
         Rig r (22, 1440, 940);
         r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (60);
-        addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 240, false }, { "PRV FX B", false, 700, 400, true, juce::Colour (0xff704030) },
+        // (NEW-043, Test Build 6 run 49193381669's diagnostics: on Windows this page's editor area is 838 x 238 - 256 tall on Linux and
+        // macOS - so a 240-high editor is rightly too big there and goes to its own window (NEW-040 / 041), and these NEW-037 / 038
+        // checks, which need it in the page, failed. 220 high, as editorPresentation's PRV FX A that passes on Windows)
+        addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV FX B", false, 700, 400, true, juce::Colour (0xff704030) },
                                               { "PRV FX ASYNC", false, 500, 220, false, juce::Colour (0xff307040) } });
         auto& ed = *r.ed; auto& st = r.proc->editorState; auto& ip = ed.instruments; auto& mx = ed.mixer;
         st.instrument = 0; ed.refreshAll(); ed.resized(); pump (3);
