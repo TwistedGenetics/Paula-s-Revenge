@@ -12,3 +12,5 @@ While I complete macOS Test Build 6 owner testing, prioritise the Windows versio
 Continue autonomously without stopping for routine approvals. Do not introduce unrelated features or merge to main.
 
 Independent review of the Windows candidate (14 Dec 2026, 10:14): docs/tasks/WINDOWS_CANDIDATE_INDEPENDENT_REVIEW.md - provisional acceptance for native validation; its requirements 1-12 and restrictions apply to this task.
+
+Windows Candidate 2 (owner, 14 Dec 2026, 15:14): docs/tasks/WINDOWS_CANDIDATE_2_APPROVAL.md - the 7-Zip ASIO correction and associated workflow changes approved; one additional consolidated Windows-only validation and packaging run authorised. Standing delegated engineering authority (GOVERNANCE.md, CLAUDE.md): routine corrections within an approved scope need no individual approval; ask the owner only for additional expenditure, legal commitments, significant product changes or public distribution.

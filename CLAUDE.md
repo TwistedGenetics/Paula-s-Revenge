@@ -38,6 +38,15 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - **Unfinished work is preserved.** Every unfinished engineering item stays in the registers, the roadmap and STATUS.md even
   when it is outside the immediate scope; nothing is dropped, closed or deferred silently.
 
+## Standing delegated engineering authority (owner, 14 Dec 2026; GOVERNANCE.md)
+- Routine engineering corrections inside an already-approved scope - associated build-configuration and workflow corrections included -
+  need no further individual approval: make them, record them (commit, register, diff in the report) and carry on. Don't ask again for
+  permissions the owner has already given.
+- Ask the owner only for: additional expenditure (any native or packaging run beyond those authorised, or more spending), legal
+  commitments (licences and agreements; never accept or sign one on the owner's behalf), significant product changes, or public
+  distribution (or distributing a package that fails a mandatory gate).
+- Every other rule here still applies. The independent reviewer still reviews delegated corrections, and Claude never accepts its own work.
+
 ## Reading budget (docs/engineering holds 11,000+ lines)
 - Never read a register whole. Search it for the ID you need (`grep -n "PB-008" docs/engineering/*.md`):
   ISSUE_REGISTER.md (1,400 lines), PAULA_BETA_FEEDBACK_REGISTER.md, WORKLOG.md, STATUS_REGISTER.md, ENGINEERING_ISSUE_REGISTER.md.
@@ -92,7 +101,8 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   finding, not a pass (until the owner-approved workflow change of 11 Dec 2026, option B, the step's `|| true` kept the job
   green; since then FAILED / INCOMPLETE turn the run red). A test run that stopped early, or whose failures were
   suppressed, is never reported as a pass; don't infer a root cause from the last buffered output.
-- Present any change to `.github/workflows/` as a diff for Jamie's approval before applying it.
+- Present any change to `.github/workflows/` as a diff for Jamie's approval before applying it - unless it is a routine correction
+  inside a scope the owner has already approved (the standing delegation below); then apply it, and show the diff in the report.
 - Save each native build's full profile output (timings and deadline misses) under docs/engineering/evidence/: CI logs and
   artifacts expire.
 - An optional correction without enough evidence is left out of an owner-testing build rather than delaying it.
