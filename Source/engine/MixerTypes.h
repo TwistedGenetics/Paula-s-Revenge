@@ -50,7 +50,8 @@ inline bool isBuiltinFx (FxType t) { return t != FxType::None && t != FxType::Pl
 // turns one on (fxNewControlActive) or moves one is v41
 // (Mac feedback MF-001) the MORPH FILTER's LFO SHAPE: its control 12 (index 11) - SINE (0: the LFO as before), TRIANGLE, SAW UP,
 // SAW DOWN, SQUARE, RANDOM S&H (modWaveShape's waveforms). A setting (never automated or modulated), and - as D7's TREMOLO GATE - it
-// works only in a song that has switched it on (MixerSettings::morphShapeOn): an older song's twelfth place stays inert, kept as saved
+// works only in a song that has switched it on (MixerSettings::morphShapeOn): an older song's twelfth place stays inert, kept as saved.
+// A song playing a shape other than SINE is v42 (older builds refuse it)
 constexpr int kMorphLfoShape = 11, kMorphLfoShapes = 6;
 inline int fxFirstNewParam (FxType t)
 {
@@ -223,7 +224,7 @@ struct MixerSettings
     // (Test Build 6, D7) the song's TREMOLO GATEs work: on once one is switched on here, and in a v41 song that has one. A
     // song from before keeps whatever its TREMOLOs' unused parameters 7-12 hold inert - it plays as it did (D1's rule)
     bool         gateOn = false;
-    // (Mac feedback MF-001) the song's MORPH FILTERs play their LFO SHAPE: on once a shape is picked here, and in a v41 song that
+    // (Mac feedback MF-001) the song's MORPH FILTERs play their LFO SHAPE: on once a shape is picked here, and in a v42 song that
     // uses one (switches bit 4). A song from before keeps whatever its MORPHs' twelfth place holds inert - it plays as it did
     bool         morphShapeOn = false;
     // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: the built-in effects that have their own smoothing for moving controls (FILTER,

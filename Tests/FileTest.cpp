@@ -849,10 +849,10 @@ static int fileTests()
             Song v39; CHECK (readSong (packed.getData(), packed.getDataSize(), v39, err));
             CHECK (v39.blocks[0].at (3, 1).cmd2 == 0 && v39.instruments[0].table.rows[5].cmd == 0 && v39.notes == "bank test" && ! v39.bankUsed());
         }
-        // a file newer than this build is refused with the message (as Test Build 3 refuses a v40 file; Test Build 6 reads v41,
-        // so the newer one is v42 now)
+        // a file newer than this build is refused with the message (as Test Build 3 refuses a v40 file; Test Build 6 reads v41; the
+        // Mac feedback candidate reads v42 (MF-001), so the newer one is v43 now)
         {
-            juce::MemoryBlock raw = unpack (b); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 42;
+            juce::MemoryBlock raw = unpack (b); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 43;
             juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
             Song no; CHECK (! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version"));
         }
@@ -1062,13 +1062,13 @@ static int fileTests()
                    && bb->mixer.mods.mod[2].x.bypass && bb->mixer.mods == byp->mixer.mods);
         }
         // an earlier build reads only up to its own version: a v41 file is refused whole ("saved by a newer version"), shown
-        // here by the same check one version on
+        // here by the same check one version past this build's (v42 since the Mac feedback candidate: v43)
         {
             juce::MemoryBlock raw = unpack (c);
             auto* p = static_cast<uint8_t*> (raw.getData());
             const uint32_t v = ((uint32_t) p[4] << 24) | ((uint32_t) p[5] << 16) | ((uint32_t) p[6] << 8) | p[7];
             CHECK (v == 41);
-            be32 (p + 4, 42);
+            be32 (p + 4, 43);
             const auto newer = pack (raw.getData(), raw.getSize());
             auto b3 = std::make_unique<Song>();
             CHECK (! readSong (newer.getData(), newer.getSize(), *b3, err) && err.contains ("newer"));
@@ -1246,7 +1246,7 @@ static int fileTests()
             }
         }
     }
-    std::printf ("== COMPAT-010 (Mac feedback MF-001): the MORPH FILTER's LFO SHAPE - v41 (switches bit 4) only for a song that has switched LFO SHAPEs on and uses one; an earlier song's twelfth place inert and kept\n");
+    std::printf ("== COMPAT-010 (Mac feedback MF-001): the MORPH FILTER's LFO SHAPE - v42 (gated) only for a song that has switched LFO SHAPEs on and uses one, which every earlier build refuses; an earlier song's twelfth place inert and kept\n");
     {
         juce::String err;
         auto mk = [] { auto s = std::make_unique<Song> (goldenSong()); s->mixer.fxSmooth = false;
@@ -1255,10 +1255,10 @@ static int fileTests()
         // a MORPH as it comes (SINE), switched on or not: saved as before
         auto plain = mk();
         plain->mixer.morphShapeOn = true;
-        CHECK (! plain->usesMorphShape() && ! plain->needsV41() && ! fxParams (FxType::Morph)[(size_t) kMorphLfoShape].target());
+        CHECK (! plain->usesMorphShape() && ! plain->needsV42() && ! plain->needsV41() && ! fxParams (FxType::Morph)[(size_t) kMorphLfoShape].target());
         const auto a = writeSong (*plain);
         CHECK (songFileVersion (a.getData(), a.getSize()) < 41);
-        // each other shape, switched on: v41, and back exactly - the shape and the switch
+        // each other shape, switched on: v42, and back exactly - the shape and the switch
         bool each = true;
         for (int shape = 1; shape < kMorphLfoShapes; ++shape)
         {
@@ -1267,7 +1267,7 @@ static int fileTests()
             s->mixer.morphShapeOn = true;
             const auto f = writeSong (*s);
             auto back = std::make_unique<Song>();
-            each &= s->usesMorphShape() && s->needsV41() && songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *back, err)
+            each &= s->usesMorphShape() && s->needsV42() && ! s->needsV41() && songFileVersion (f.getData(), f.getSize()) == 42 && readSong (f.getData(), f.getSize(), *back, err)
                     && back->mixer.morphShapeOn && back->mixer.ch[0].inserts[0].type == FxType::Morph
                     && back->mixer.ch[0].inserts[0].p[kMorphLfoShape] == s->mixer.ch[0].inserts[0].p[kMorphLfoShape];
         }
@@ -1278,10 +1278,55 @@ static int fileTests()
             s->mixer.ch[0].inserts[0].p[kMorphLfoShape] = 0.6f;
             const auto f = writeSong (*s);
             auto back = std::make_unique<Song>();
-            const bool ok = ! s->usesMorphShape() && ! s->needsV41() && songFileVersion (f.getData(), f.getSize()) < 41 && readSong (f.getData(), f.getSize(), *back, err)
+            const bool ok = ! s->usesMorphShape() && ! s->needsV42() && ! s->needsV41() && songFileVersion (f.getData(), f.getSize()) < 41 && readSong (f.getData(), f.getSize(), *back, err)
                             && ! back->mixer.morphShapeOn && back->mixer.ch[0].inserts[0].p[kMorphLfoShape] == 0.6f;
             CHECK (ok);
             std::printf ("     a MORPH's twelfth place set in a song that hasn't switched LFO SHAPEs on: saved as before (< v41), read back as saved and still off - %s\n", ok ? "yes" : "NO");
+        }
+        // a song with a shape and something v41 too: v42 (the v41 records in it, read back); an earlier build (one that reads up to v41,
+        // as Test Build 6) refuses it rather than playing SINE - shown by this build's own limit: the same file marked one past it
+        {
+            auto s = mk();
+            s->mixer.ch[0].inserts[0].p[kMorphLfoShape] = 0.8f;
+            s->mixer.morphShapeOn = true;
+            s->mixer.gateOn = true; initFxSlot (s->mixer.ch[2].inserts[1], FxType::Tremolo); s->mixer.ch[2].inserts[1].p[kGateMode] = 1.0f / 3.0f;
+            const auto f = writeSong (*s);
+            auto back = std::make_unique<Song>();
+            const bool both = s->needsV41() && s->needsV42() && songFileVersion (f.getData(), f.getSize()) == 42 && readSong (f.getData(), f.getSize(), *back, err)
+                              && back->mixer.morphShapeOn && back->mixer.gateOn && back->usesTremoloGate() && back->mixer.ch[0].inserts[0].p[kMorphLfoShape] == 0.8f;
+            CHECK (both);
+            juce::MemoryBlock raw = unpack (f); static_cast<uint8_t*> (raw.getData())[7] = 43;
+            juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
+            Song no; const bool refused = ! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version");
+            CHECK (refused);
+            std::printf ("     a shape with a TREMOLO GATE: v42, both read back %s; a reader older than the file refuses it (\"saved by a newer version\") %s\n",
+                         both ? "yes" : "NO", refused ? "yes" : "NO");
+        }
+        // a v41 file with the switches byte's bit 4 set (no build ever wrote one): LFO SHAPEs stay off - only v42 turns them on. The byte
+        // is found as the one difference between two v41 writes of the same song, SMOOTH FX MOVES off and on (its bit 3)
+        {
+            auto mk41 = [&] (bool smooth)
+            {
+                auto s = mk();
+                s->mixer.gateOn = true; initFxSlot (s->mixer.ch[2].inserts[1], FxType::Tremolo); s->mixer.ch[2].inserts[1].p[kGateMode] = 1.0f / 3.0f;   // (v41)
+                s->mixer.ch[0].inserts[0].p[kMorphLfoShape] = 0.8f;   // (a shape set, the switch off)
+                s->mixer.fxSmooth = smooth;
+                return unpack (writeSong (*s));
+            };
+            auto a = mk41 (false), b = mk41 (true);
+            const auto* da = static_cast<const uint8_t*> (a.getData()); const auto* db = static_cast<const uint8_t*> (b.getData());
+            int at = -1, diffs = 0;
+            if (a.getSize() == b.getSize()) for (size_t i = 0; i < a.getSize(); ++i) if (da[i] != db[i]) { at = (int) i; ++diffs; }
+            CHECK (diffs == 1 && at > 0 && da[7] == 41 && (da[at] | 8) == db[at]);
+            bool off = false;
+            if (diffs == 1 && at > 0)
+            {
+                static_cast<uint8_t*> (a.getData())[at] |= 16;
+                juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (a.getData(), a.getSize()); gz.flush(); }
+                auto back = std::make_unique<Song>();
+                off = readSong (packed.getData(), packed.getDataSize(), *back, err) && ! back->mixer.morphShapeOn && back->mixer.gateOn && ! back->usesMorphShape();
+            }
+            CHECK (off);
         }
         // the frozen v37 file's MORPH (its twelfth place holds 0.3125 from before there was an LFO SHAPE): read switched off, kept as saved
         {

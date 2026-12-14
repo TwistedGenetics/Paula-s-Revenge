@@ -11815,6 +11815,66 @@ static void testMorphLfoShapes()
     }
 }
 
+// ---- (Mac feedback MF-004, ChatGPT's review) the knobs' live markers read MixerEngine::uiFxEff: each block it must hold exactly what the
+// engine gave the effect - the knob's value, plus every route's modulator output times its amount (in the engine's own order), clamped
+// to 0..1, a switch flipped past the middle, an automated control the lane's value - stamped with the block. Checked block by block
+// against that rule worked out here from the engine's published modulator outputs, through a clamp (the knob near the top, so the
+// clamp is reached) and a switch; the planted control: the same rule without the clamp must disagree in some blocks
+static void testLiveModTelemetry()
+{
+    std::printf ("== (Mac feedback MF-004) LIVE MODULATION TELEMETRY: the published values equal the engine's own, block by block\n");
+    auto s = std::make_unique<Song> (makeSong());
+    for (auto& b : s->blocks) b.lanes.clear();
+    const int slot = trackSlot (0, 0);
+    initFxSlot (s->mixer.ch[0].inserts[0], FxType::Morph);
+    auto& sl = s->mixer.ch[0].inserts[0];
+    sl.p[1] = 0.9f;                       // MORPH near the top: the routes push it past 1 (the clamp)
+    sl.p[5] = 0.0f;                       // SYNC off: a route flips it past the middle
+    auto& m = s->mixer.mods;
+    initModulator (m.mod[0], ModSource::Lfo);       m.mod[0].p[1] = 0.7f;   // a quick LFO
+    initModulator (m.mod[1], ModSource::Stepper);   for (int i = 0; i < kModSteps; ++i) m.mod[1].steps[i] = (float) (i % 4) / 3.0f;
+    m.mod[0].route[0] = { slot, 1, 0.4f, 0.5f, "TRACK 1 MORPH FILTER: MORPH" };
+    m.mod[1].route[0] = { slot, 1, -0.25f, 0.5f, "TRACK 1 MORPH FILTER: MORPH" };
+    m.mod[0].route[1] = { slot, 5, 0.6f, 0.5f, "TRACK 1 MORPH FILTER: SYNC" };
+    auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); p->playSong (0);
+    p->mixer().setAutomation (slot, 2, 0.8f);       // FREQ automated
+    std::vector<float> L (480), R (480);
+    int blocks = 0, exact = 0, fresh = 0, clamped = 0, unclampedWrong = 0, toggles = 0, automated = 0;
+    for (int k = 0; k < 400; ++k)
+    {
+        p->render (L.data(), R.data(), 480);
+        auto& me = p->mixer();
+        const float o0 = me.mods.uiOut[0].load(), o1 = me.mods.uiOut[1].load();
+        float off = 0.0f; off += o0 * 0.4f; off += o1 * -0.25f;          // (the engine's order: modulator 0, then 1)
+        const float want = std::clamp (sl.p[1] + off, 0.0f, 1.0f), raw = sl.p[1] + off;
+        const float got = me.uiFxEff[slot][1].load();
+        float sw = std::clamp (sl.p[5] + o0 * 0.6f, 0.0f, 1.0f); sw = sw > 0.5f ? 1.0f : 0.0f;
+        ++blocks;
+        exact += got == want;
+        clamped += raw > 1.0f || raw < 0.0f;
+        unclampedWrong += got != raw;
+        toggles += me.uiFxEff[slot][5].load() == sw;
+        automated += me.uiFxEff[slot][2].load() == 0.8f;
+        fresh += me.uiFxEffAt[slot].load() == me.uiBlocks.load() && me.uiBlocks.load() != 0;
+    }
+    std::printf ("  %d blocks: MORPH equal to the engine's rule %d, clamped %d times (the rule without the clamp wrong in %d: the control), SYNC %d, FREQ (automated) %d, stamped this block %d\n",
+                 blocks, exact, clamped, unclampedWrong, toggles, automated, fresh);
+    CHECK (exact == blocks && clamped > 0 && unclampedWrong > 0 && toggles == blocks && automated == blocks && fresh == blocks);
+    // bypassed: no longer stamped (the knob shows no live marker); back on: stamped again
+    s->mixer.ch[0].inserts[0].bypass = true;
+    p->mixer().syncEffectsNow (s->mixer);
+    for (int k = 0; k < 20; ++k) p->render (L.data(), R.data(), 480);
+    const uint32_t gap = p->mixer().uiBlocks.load() - p->mixer().uiFxEffAt[slot].load();
+    s->mixer.ch[0].inserts[0].bypass = false;
+    p->mixer().syncEffectsNow (s->mixer);
+    p->render (L.data(), R.data(), 480);
+    const bool again = p->mixer().uiFxEffAt[slot].load() == p->mixer().uiBlocks.load();
+    std::printf ("  bypassed: %u blocks without a stamp; on again: stamped %s\n", gap, again ? "yes" : "NO");
+    CHECK (gap >= 16 && again);
+    // the published values are lock-free atomics (no lock, nothing allocated on the audio thread)
+    CHECK (std::atomic<float>::is_always_lock_free && std::atomic<uint32_t>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "reliability") { testSampleBoundaries(); testRenderBlockSizes(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
@@ -11958,7 +12018,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "fxtol") { testFxLegacyTrace(); testFxLegacyCrossPlatform(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }   // (Windows candidate)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); testFxLegacyCrossPlatform(); testFxSmoothing(); testFxSmoothing2(); testTableFactoryLibrary(); testFxLibrary(); testTableIntegration(); testDelayHeadroom(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "macfb") { testMorphLfoShapes(); testFxLegacyTrace(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }   // (Mac feedback)
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "macfb") { testMorphLfoShapes(); testLiveModTelemetry(); testFxLegacyTrace(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }   // (Mac feedback)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testModExtension(); testTremoloGate(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();
@@ -12019,6 +12079,7 @@ int main()
     testFxLegacyTrace();
     testFxLegacyCrossPlatform();
     testMorphLfoShapes();   // (Mac feedback MF-001)
+    testLiveModTelemetry();   // (Mac feedback MF-004)
     testFxSmoothing();
     testFxSmoothing2();
     testTableFactoryLibrary();

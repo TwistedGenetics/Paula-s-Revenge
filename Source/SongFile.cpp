@@ -18,7 +18,7 @@ namespace
 {
     constexpr uint32_t kMagic = 0x50525631; // "PRV1"
     constexpr int kMaxSampleFrames = 1 << 27;   // (NEW-021) a sample's length as read: 134 M frames (11.6 minutes at 192 kHz)
-    constexpr int kVersion = 41;   // (v41, Beta 3.1 Test Build 6 (D1 / D2, TB6 Checkpoint 1 review): NEW TABLE COMMANDS on in a song whose tables use them, the ModEngine extension, a TREMOLO GATE (D7) or modulators 17-32 / their MACROs (D8, 32 modulators) - written only by such a song; an earlier build refuses it ("saved by a newer version"). v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
+    constexpr int kVersion = 42;   // (v42, Mac feedback MF-001 (ChatGPT's review, 14 Dec 2026: older builds must not silently play it wrong): a song that has switched its MORPH FILTERs' LFO SHAPEs on and plays one other than SINE - written only by such a song; every earlier build, Test Build 6 included, refuses it ("saved by a newer version"). v41, Beta 3.1 Test Build 6 (D1 / D2, TB6 Checkpoint 1 review): NEW TABLE COMMANDS on in a song whose tables use them, the ModEngine extension, a TREMOLO GATE (D7) or modulators 17-32 / their MACROs (D8, 32 modulators) - written only by such a song; an earlier build refuses it ("saved by a newer version"). v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
                                   // v2: stereo samples, v3: shaping + track pans, v4: 2nd effect column + sample rates,
                                   // v5: ping-pong loops + slices, v6: song sections, v7: mixer, v8: plug-in effects,
                                   // v9: automation + plug-in instruments, v10: instruments switched off,
@@ -152,7 +152,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
     raw.writeIntBigEndian ((int) kMagic);
     // (the lowest version that holds what this song has: a song with no notes and no track names is still v37; only a song
     // with a TABLE BANK, an & command or a bypassed AUTOMATION lane is v40 - Test Build 4, owner, 11 Dec 2026)
-    const int fileVersion = song.needsV41() ? 41 : song.needsV40() ? 40 : song.hasNotes() ? 39 : song.hasTrackNames() ? 38 : 37;
+    const int fileVersion = song.needsV42() ? 42 : song.needsV41() ? 41 : song.needsV40() ? 40 : song.hasNotes() ? 39 : song.hasTrackNames() ? 38 : 37;
     raw.writeIntBigEndian (fileVersion);
     writeStr (raw, song.name);
     raw.writeByte ((char) song.numTracks);
@@ -645,7 +645,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
         for (const auto& md : mods.mod) if (md.on() && md.x.any()) ++withExt;
         raw.writeByte ((char) ((song.tableCommands2 ? 1 : 0) | (withExt > 0 ? 2 : 0) | (song.usesTremoloGate() ? 4 : 0)   // (bit 2, D7: its TREMOLO GATEs work)
                                | (song.mixer.fxSmooth ? 8 : 0)   // (bit 3, WP7 / D3: SMOOTH FX MOVES)
-                               | (song.usesMorphShape() ? 16 : 0)));   // (bit 4, Mac feedback MF-001: its MORPH FILTERs' LFO SHAPEs play)
+                               | (fileVersion >= 42 && song.usesMorphShape() ? 16 : 0)));   // (bit 4, v42 only - Mac feedback MF-001: its MORPH FILTERs' LFO SHAPEs play)
         if (withExt > 0)
         {
             raw.writeByte ((char) withExt);
@@ -1543,7 +1543,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     if (version >= 41 && ! in.isExhausted()) { switches41 = (int) (uint8_t) in.readByte(); s.tableCommands2 = (switches41 & 1) != 0; }
     else s.tableCommands2 = ! s.usesNewTableCommands();
     s.mixer.gateOn = (switches41 & 4) != 0;   // (D7: a song from before: its TREMOLOs' unused parameters stay inert)
-    s.mixer.morphShapeOn = (switches41 & 16) != 0;   // (MF-001: a song from before: its MORPHs' twelfth place stays inert, as saved)
+    s.mixer.morphShapeOn = version >= 42 && (switches41 & 16) != 0;   // (MF-001, v42: a song from before - v41 or earlier - keeps its MORPHs' twelfth place inert, as saved)
     // (WP7 / D3) SMOOTH FX MOVES: as saved (v41); a song from before has it on only if nothing moves the controls of an effect it
     // changes (the lanes and knobs are read by now) - else it plays as it did until its owner turns it on
     if (version >= 41) s.mixer.fxSmooth = (switches41 & 8) != 0;

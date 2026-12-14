@@ -1678,6 +1678,87 @@ static int tablePublishStress (int reads)
     return bad == 0 ? 0 : 1;
 }
 
+// `prv_processor_test mf-telemetry` (Mac feedback MF-003 / MF-004, ChatGPT's review): the new display telemetry between the audio thread
+// and the screen. The audio thread renders a song whose track 1 runs a MORPH FILTER moved by two modulators and an automated control,
+// while the message thread does what the window does: reads the published playback mode (Player::uiMode, SONG / BLOCK lights) and
+// the effect's published controls with their block stamp (MixerEngine::uiFxEff / uiFxEffAt / uiBlocks, the knobs' live markers),
+// and starts, switches and stops playback under the lock (as the SONG / BLOCK / STOP keys). Checks: every value read in range, the
+// stamps never go backwards, the marker live while it plays, the mode follows. Under TSan: no report. Control: PRV_PLANT_RACE=1 also
+// reads the player's own mode field without the lock (what uiMode replaces for the lights) - TSan must report the race.
+static int macTelemetryStress (int rounds)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::printf ("Mac feedback display telemetry concurrency (MF-003 / MF-004): %s, %d rounds\n", kSanitizer, rounds);
+    auto proc = std::make_unique<PaulaProcessor>();
+    proc->prepareToPlay (48000, 256);
+    int bad = 0;
+    auto report = [&] (const char* what, bool ok) { std::printf ("  %s  %s\n", ok ? "ok  " : "FAIL", what); bad += ok ? 0 : 1; };
+    const int ti = 2, slot = prv::trackSlot (0, 0);
+    proc->withLock ([&]
+    {
+        auto& in = proc->song.instruments[(size_t) ti]; in.clear(); in.name = "TONE"; in.volume = 64; in.data.assign (24000, 0);
+        for (size_t i = 0; i < in.data.size(); ++i) in.data[i] = (int16_t) (14000 * std::sin ((double) i * 0.04));
+        auto& m = proc->song.mixer;
+        auto& fx = m.slot (slot); prv::initFxSlot (fx, prv::FxType::Morph);
+        fx.p[prv::kMorphLfoShape] = 0.2f; m.morphShapeOn = true;   // (TRIANGLE: the MF-001 path too)
+        prv::initModulator (m.mods.mod[0], prv::ModSource::Lfo); m.mods.mod[0].p[1] = 0.7f;
+        prv::initModulator (m.mods.mod[1], prv::ModSource::Lfo); m.mods.mod[1].p[1] = 0.3f;
+        m.mods.mod[0].route[0] = { slot, 1, 0.4f, 0.5f, "TRACK 1 MORPH FILTER: MORPH" };
+        m.mods.mod[1].route[0] = { slot, 1, -0.3f, 0.5f, "TRACK 1 MORPH FILTER: MORPH" };
+    });
+    proc->updateMixerEffects();
+    stressSong (*proc, ti);
+    proc->withLock ([&] { proc->player.mixer().setAutomation (slot, 2, 0.7f); proc->player.playSong (0); });
+    std::atomic<bool> stop { false };
+    std::atomic<long> blocks { 0 }, nonFinite { 0 };
+    std::thread audio ([&]
+    {
+        juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi;
+        while (! stop.load())
+        {
+            buf.clear(); proc->processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 256; ++i) if (! std::isfinite (buf.getSample (c, i))) ++nonFinite;
+            ++blocks;
+        }
+    });
+    const bool plantRace = std::getenv ("PRV_PLANT_RACE") != nullptr;
+    auto& me = proc->player.mixer();
+    int reads = 0, inRange = 0, backwards = 0, live = 0, modeSeen[3] {}, plantedSeen = 0;
+    uint32_t lastBlocks = 0, lastStamp = 0;
+    for (int r = 0; r < rounds; ++r)
+    {
+        // what the keys do, under the lock: SONG, a cued block, STOP, SONG again
+        if (r % 40 == 10) proc->withLock ([&] { proc->player.cueBlock (1); });
+        if (r % 40 == 25) proc->withLock ([&] { proc->player.stop(); });
+        if (r % 40 == 30) proc->withLock ([&] { proc->player.playSong (0); });
+        for (int k = 0; k < 6; ++k)
+        {
+            const int mode = proc->player.uiMode.load (std::memory_order_relaxed);
+            const uint32_t now = me.uiBlocks.load (std::memory_order_relaxed), at = me.uiFxEffAt[slot].load (std::memory_order_relaxed);
+            bool ok = mode >= 0 && mode <= 2;
+            for (int i = 0; i < prv::kFxParams; ++i) { const float v = me.uiFxEff[slot][i].load (std::memory_order_relaxed); ok &= std::isfinite (v) && v >= 0.0f && v <= 1.0f; }
+            ++reads; inRange += ok ? 1 : 0;
+            backwards += (now < lastBlocks || at < lastStamp) ? 1 : 0;
+            lastBlocks = now; lastStamp = at;
+            if (at != 0 && now - at < 16) ++live;
+            modeSeen[std::clamp (mode, 0, 2)]++;
+            if (plantRace) plantedSeen += (int) proc->player.getMode();   // (the control: the plain field, no lock)
+            std::this_thread::sleep_for (std::chrono::microseconds (300));
+        }
+    }
+    stop = true; audio.join();
+    std::printf ("  %d reads, %ld blocks rendered; mode seen stopped %d / song %d / block %d; live %d%s\n", reads, blocks.load(), modeSeen[0], modeSeen[1], modeSeen[2], live,
+                 plantRace ? " (planted race on)" : "");
+    report ("every published value read was in range (mode 0..2, controls 0..1, finite)", inRange == reads);
+    report ("the block count and the stamp never went backwards", backwards == 0);
+    report ("the marker was live while the song played", live > reads / 4);
+    report ("the published mode followed SONG, the cued block and STOP", modeSeen[0] > 0 && modeSeen[1] > 0 && modeSeen[2] > 0);
+    report ("every rendered sample is finite", nonFinite.load() == 0);
+    juce::ignoreUnused (plantedSeen);
+    std::printf (bad == 0 ? "display telemetry: PASS\n" : "display telemetry: FAIL (%d)\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
 // `prv_processor_test tb6-browse` (Test Build 6, WP15): what Test Build 6 adds between the screen and the audio thread, under
 // load. The audio thread renders a song whose track 1 runs a COMPRESSOR insert (the GAIN REDUCTION meter) on a stepping table
 // with NEW TABLE COMMANDS (a G glide and an arpeggio lane), while the message thread does what the pages do: reads the
@@ -1775,6 +1856,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "new030-holds") return new030Holds (argc > 2 ? std::max (3, std::atoi (argv[2])) : 30);
     if (argc > 1 && std::string (argv[1]) == "stack-512") return stack512();
     if (argc > 1 && std::string (argv[1]) == "tb6-browse") return tb6BrowseStress (argc > 2 ? std::max (10, std::atoi (argv[2])) : 120);
+    if (argc > 1 && std::string (argv[1]) == "mf-telemetry") return macTelemetryStress (argc > 2 ? std::max (10, std::atoi (argv[2])) : 160);   // (Mac feedback MF-003 / MF-004)
     if (argc > 1 && std::string (argv[1]) == "table-publish") return tablePublishStress (argc > 2 ? std::max (50, std::atoi (argv[2])) : 1500);
     if (argc > 1 && std::string (argv[1]) == "table-preview") return tablePreviewStress (argc > 2 ? std::max (6, std::atoi (argv[2])) : 120);
     if (argc > 1 && std::string (argv[1]) == "defect-pb-004") return defectPb004();

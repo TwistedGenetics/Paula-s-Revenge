@@ -528,7 +528,8 @@ struct Song
         for (int i = 0; i < kTotalSlots; ++i) if (tremoloGateOn (mixer.slot (i))) return true;
         return false;
     }
-    // (Mac feedback MF-001) a MORPH FILTER playing an LFO SHAPE other than SINE (the song has switched them on): v41, switches bit 4
+    // (Mac feedback MF-001) a MORPH FILTER playing an LFO SHAPE other than SINE (the song has switched them on): v42 (the switches byte's
+    // bit 4) - every earlier build, Test Build 6 included, refuses the file rather than playing its MORPHs with SINE
     bool usesMorphShape() const
     {
         if (! mixer.morphShapeOn) return false;
@@ -578,7 +579,8 @@ struct Song
         return false;
     }
     bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate() || usesModMacroBeyondLegacy()
-                                   || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls() || usesMorphShape(); }
+                                   || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
+    bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {
