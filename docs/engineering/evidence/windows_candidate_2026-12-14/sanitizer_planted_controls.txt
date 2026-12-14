@@ -1,0 +1,10 @@
+# Planted controls, ASan + UBSan Debug build (GCC 13.3, -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined), a62ecdf
+== PRV_PLANT_MODEXT=asan
+/home/claude/paula-s-revenge/Tests/EngineTest.cpp:5703:51: runtime error: load of address 0x510000000804 with insufficient space for an object of type 'float'
+== PRV_PLANT_MODEXT=ubsan
+/home/claude/paula-s-revenge/Tests/EngineTest.cpp:5710:60: runtime error: signed integer overflow: 5 + 2147483647 cannot be represented in type 'int'
+== PRV_ONLY=fxtol (no plant)
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+67 / 67 renders within tolerance (67 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 0 by (c) heard the same); largest 0, difference -400.0 dB, windows 0.000 dB, bands 0.000 dB
+0 checks failed

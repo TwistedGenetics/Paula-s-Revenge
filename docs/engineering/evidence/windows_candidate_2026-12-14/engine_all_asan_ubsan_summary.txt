@@ -1,0 +1,72 @@
+== audit: event queues (PR-AUD-004/005/006/010/030/031)
+== audit: NaN / Inf containment (PR-AUD-015, NEW-003)
+== audit: effect latency is reported and compensated (PR-AUD-012)
+== audit: returns lined up with the dry mix (PR-AUD-013)
+== audit: bounce with FX lined up, tail kept (PR-AUD-024 / -025)
+== audit: one musical timeline (PR-AUD-019 / -022 / -028, PR-DSP-027)
+== audit: the 4x synths report their delay, and the other tracks line up with them (PR-AUD-032)
+== audit: CRAFTY's notes on time, wherever they fall in a block (PR-AUD-026)
+== scopes
+== break tools
+== BREAK LAB
+== stretch sync
+== conditions
+== studio effects
+== modulation
+== modulation: the ModEngine extension (Test Build 6)
+== modulation: 32 modulators, 256 routes (Test Build 6, D8)
+== modulation: device panels, BYPASS, graphs (Test Build 6, WP8)
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+67 / 67 renders within tolerance (67 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 0 by (c) heard the same); largest 0, difference -400.0 dB, windows 0.000 dB, bands 0.000 dB
+== WP7 / D3: SMOOTH FX MOVES on the filters and the delays
+== TREMOLO: the rhythmic GATE (Test Build 6, D7)
+== automation envelopes
+== midi clock
+== phrases
+== phrases: many, keys, @xx, speed, loop range, transpose
+== SUB
+== GRANULAR
+== SUB BEAT
+== RAVE
+== REESE SUB OCT / SUB SHAPE
+== ROM
+== MORPH FILTER
+== MORPH SYNTH
+== NO STUCK NOTES
+== NO RINGING (the song, any settings)
+== OVERSAMPLING (no whistle from the drives)
+== ACID (303 + DEVIL FISH)
+== TG 101
+== HELIX (built in)
+== CRAFTY (built in)
+== 808 / 909 DRUMS
+== PAD (FOUR LAYERS)
+== PAD: SAMPLE LAYERS
+== REESE (v0.82: MORE TO TWIST)
+== SUB (v0.83: DEEPER)
+== RAVE (v0.83: DEEPER)
+== MORPH (v0.84: DEEPER)
+== GRANULAR (v0.84: DEEPER)
+== REESE
+== DUB THROWS
+== LIVE MODE
+== CRUNCH
+== DUCK + LOW-END CHECK
+== GEAR
+== AKAI S1000 SYSEX
+== AKAI S900 / S950 SYSEX
+== AKAI SAMPLES OVER MIDI
+== instrument macros
+== MEGA SYNTH FILTERS
+== SIDECHAIN DUCK
+== TABLES
+== TABLE BANK (&xx)
+== NEW-034: a TABLE after note OFF
+== Test Build 6, WP2 / NEW-044: TABLE command support (the registry's tableSupports against the player)
+== PHAT CRUSHER
+== reliability: sample playback boundaries, every playback model
+== reliability: offline render - the same song cut into different blocks
+ALL PASSED
+engine exit 0

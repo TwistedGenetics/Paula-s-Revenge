@@ -20,6 +20,7 @@ here is a native Windows result.** Branch `b3.1/checkpoint-7`, on the Test Build
 | Compatibility | non-ASCII song and sample paths, a path past 260 characters (s7) |
 | Linux results | ctest 39 / 39, ui2_test 1351 / 1351, heritage 152 / 152 unchanged (s9) |
 | Native | **none yet**: the Windows-only build (s8) waits on the workflow approval and the ASIO decisions |
+| Review | **independent review, 14 Dec 10:14** (`docs/tasks/WINDOWS_CANDIDATE_INDEPENDENT_REVIEW.md`): provisional engineering acceptance for native validation; the Windows-only workflow approved in principle, subject to the owner; JUCE 8.0.4 and ASIO SDK 2.3.4 retained. Its requirements: s12 |
 
 ## 1. Source
 `a62ecdf` (code) on `b3.1/checkpoint-7`; this document, the registers and the evidence follow in a `[skip ci]` commit.
@@ -216,8 +217,7 @@ All on `a62ecdf`, Release (GCC 13.3), the machine idle (nothing compiling); evid
 - **Measurement builds** (s5): clang 18 + FMA and GCC 13 + FMA, `PRV_ONLY=fxtol`: 67 / 67 within tolerance on both
   (`fxtol_clang18_fma.txt`, `fxtol_gcc13_fma.txt`). Planted controls: `fxtol_reference_and_planted_controls.txt`.
 - **CMake ASIO checks** (s4): `cmake_asio_pin_checks.txt`.
-- **Not run on this change:** ASan / UBSan / TSan. The changes are test code, one focus call with a SafePointer and CMake, but
-  the sanitizer runs belong to the candidate's review list. Nothing compiled with MSVC, nothing native.
+- Sanitizers: s13. Nothing compiled with MSVC, nothing native.
 
 ## 10. Owner checklist - Windows (incremental; only once the Windows gates pass)
 Only what is new or affected on Windows. Keep Test Build 3's Windows package aside; nothing on the Mac changes.
@@ -235,3 +235,39 @@ Only what is new or affected on Windows. Keep Test Build 3's Windows package asi
 NEW-043 and NEW-053 open until the native run and the owner; the ASIO licence and source (owner); the workflow patch (owner); the
 independent review of this candidate and of the TB6 candidate; DSP-Lab's TB6 measurements and OWNER-026; every TB6 open item and
 earlier instruction as STATUS.md lists them.
+
+## 12. The independent review's requirements (14 Dec 2026) - where each stands
+| # | Requirement | State |
+|---|---|---|
+| 1 | ASIO licence verified, the official SDK from an authorised source | licence terms verified from 2.3.4's own LICENSE.txt (s4); **the owner signs the agreement and downloads the SDK from Steinberg** (asked 14 Dec) |
+| 2 | no SDK source or ASIO-enabled package redistributed without the licence | nothing distributed; no SDK file in the repository; a build without the owner's confirmation is not distributed |
+| 3 | the Windows-only workflow applied after owner approval | **waits on the owner**; prepared locally (branch `prep/windows-candidate-1`, not pushed): the patch applied, then the label commit with `[windows only]` |
+| 4 | macOS workflows and packages preserved | the patch adds one condition to the macOS job: it is skipped only when the newest commit says `[windows only]`, so every other build runs it as before; no macOS step is changed; Test Builds 1-6 kept |
+| 5 | sanitizer regression | done on Linux: ASan + UBSan, 0 reports (s13) |
+| 6 | the Linux bit-exact references retained | unchanged (s5); also 67 / 67 in the sanitizer build |
+| 7 | the tolerance methodology to DSP-Lab | `DSP_LAB_SUBMISSION_FX_TOLERANCE.md`, for the owner to pass on (DSP-Lab is read-only) |
+| 8-10 | native NEW-043; VST3, ATTACH / DETACH, focus, devices; ASIO compiled and the distribution gate | the Windows-only run, after 3 (and, for ASIO, 1) |
+| 11-12 | one consolidated Windows package; its link, native evidence and checklist | after that run: the package only if every Windows gate passes; checklist s10 |
+
+## 13. Sanitizer regression (review requirement 5; Linux, never native validation)
+A GCC 13.3 Debug build with `-O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined` (LeakSanitizer on, as default) of
+the code `a62ecdf`. Each run had the machine to itself. Evidence is in `evidence/windows_candidate_2026-12-14/`.
+
+| Run | Result | Sanitizer reports |
+|---|---|---|
+| ui2_test, whole app with GUI (Xvfb + openbox) | **1351 / 1351 PASSED**, exit 0 (6 min) | 0 |
+| engine.all (incl. the WP7 bit-exact 67 / 67 and the cross-platform 67 / 67) | ALL PASSED, exit 0 (22 min) | 0 |
+| files.robustness (incl. the non-ASCII and long-path tests) | ALL PASSED, exit 0 | 0 |
+
+- Files: `ui2_test_asan_ubsan.txt`, `engine_all_asan_ubsan_summary.txt`, `files_asan_ubsan.txt`.
+- **Planted controls** (`sanitizer_planted_controls.txt`): `PRV_PLANT_MODEXT=ubsan` exits 1 with "signed integer overflow"
+  (EngineTest.cpp:5710). `PRV_PLANT_MODEXT=asan` exits 1 too: in this combined build UBSan reports the planted out-of-bounds read
+  first ("insufficient space for an object of type 'float'", EngineTest.cpp:5703). The checks can fail.
+- **JUCE debug assertions** (Debug only; not sanitizer reports), as in the TB6 candidate's runs: 847 x juce_Component.cpp:2694
+  (the tests' off-screen windows) and 1 x juce_Timer.cpp:99 at exit. NEW-051's juce_AsyncUpdater.cpp:67 was not seen this time
+  (intermittent; it stays open).
+- **TSan: not run for this change.** No code that runs on two threads changed. The PluginEditorArea correction is message-thread
+  only, and its Windows part isn't compiled here. Section W's audio callback is the one new second thread, and it only runs where a
+  device exists - none here; it gets its first run on a machine with a sound device. The TB6 candidate's TSan runs (meters,
+  presets, TABLE publish and preview) cover code this candidate doesn't touch.
+
