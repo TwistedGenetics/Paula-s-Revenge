@@ -62,6 +62,8 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
+    // (Mac feedback MF-002; tests) as last drawn: the fader's size (1 = full), its cap's edges, its scale's end, the meter's plate
+    float lastFit = 1.0f, lastCapL = 0, lastCapR = 0, lastScaleR = 0, lastMeterL = 0;
     // fader travel: 0 = off (-INF), 1 = +6 dB; 0 dB sits at 0.875
     static float dbToPos (float db);
     static float posToDb (float pos);

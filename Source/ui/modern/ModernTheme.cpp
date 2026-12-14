@@ -675,13 +675,38 @@ void hslider (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, floa
     }
 }
 
-void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float value01, float unity01, State st, bool showScale)
+// (Mac feedback MF-002) where a fader's cap and scale sit at a fit: the same sums as fader() below
+void faderGeometry (juce::Rectangle<float> r, const Tokens& t, bool showScale, float f, float& scaleRight, float& capL, float& capR)
+{
+    const float scaleW = showScale ? std::max (r.getWidth() * 0.42f, t.s (34.0f * f)) : 0.0f;
+    scaleRight = r.getX() + scaleW;
+    const float cx = (scaleRight + r.getRight()) * 0.5f, half = t.s (15.0f * f);
+    capL = cx - half; capR = cx + half;
+}
+
+float faderFit (juce::Rectangle<float>& r, const Tokens& t, float plateLeft, bool showScale)
+{
+    float sr = 0, l = 0, rr = 0;
+    faderGeometry (r, t, showScale, 1.0f, sr, l, rr);
+    // (cleared the meter as drawn at full size - within the 1.5 units 1-8 and 9-16 have always touched it by - and its marks:
+    // nothing changes)
+    if (rr <= plateLeft + t.s (1.5f) && (! showScale || l >= sr - t.s (0.5f))) return 1.0f;
+    // too narrow (POLAR's ALL 16): the fader's room ends 3 units before the meter's plate, and the cap, channel and scale shrink
+    // together until the cap has a gap to the marks and the room's end - the scale's width plus the cap and its two gaps: 68 units
+    // at full size
+    r = r.withRight (std::min (r.getRight(), plateLeft - t.s (3)));
+    return juce::jlimit (0.3f, 1.0f, r.getWidth() / t.s (showScale ? 68.0f : 34.0f));
+}
+
+void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float value01, float unity01, State st, bool showScale, float fit)
 {
     const float v = juce::jlimit (0.0f, 1.0f, value01);
+    const float f = juce::jlimit (0.3f, 1.0f, fit);
+    auto fs = [&] (float u) { return t.s (u * f); };   // (a size that shrinks with the fit; at 1 exactly t.s)
     auto area = r;
-    auto scaleArea = showScale ? area.removeFromLeft (std::max (area.getWidth() * 0.42f, t.s (34))) : juce::Rectangle<float> {};
+    auto scaleArea = showScale ? area.removeFromLeft (std::max (area.getWidth() * 0.42f, fs (34))) : juce::Rectangle<float> {};
     const float alpha = st.enabled ? 1.0f : 0.35f;
-    auto chan = area.withSizeKeepingCentre (t.s (t.polar() ? 6 : 8), area.getHeight() - t.s (26));
+    auto chan = area.withSizeKeepingCentre (std::max (2.0f, fs (t.polar() ? 6 : 8)), area.getHeight() - t.s (26));
     // recessed channel
     g.setColour (juce::Colours::black.withAlpha (0.8f)); g.fillRoundedRectangle (chan, chan.getWidth() * 0.5f);
     g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawRoundedRectangle (chan.expanded (t.s (1)), chan.getWidth() * 0.5f, t.s (1));
@@ -689,8 +714,8 @@ void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
     {
         auto lit = chan.withTop (y);
         juce::ColourGradient gr (t.sliderFrom, 0, chan.getBottom(), t.sliderTo, 0, chan.getY(), false);
-        juce::Path lp; lp.addRoundedRectangle (lit.reduced (t.s (1.5f), 0), t.s (2));
-        if (st.enabled) glowStroke (g, lp, t.accent, 0, t.s (3), 0.3f);
+        juce::Path lp; lp.addRoundedRectangle (lit.reduced (std::min (fs (1.5f), lit.getWidth() * 0.25f), 0), fs (2));
+        if (st.enabled) glowStroke (g, lp, t.accent, 0, fs (3), 0.3f);
         g.setGradientFill (gr); g.setOpacity (alpha); g.fillPath (lp); g.setOpacity (1.0f);
     }
     if (showScale)
@@ -698,48 +723,55 @@ void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
         // dB marks: +6, 0 (unity), -6, -12, -24, -48, -inf  (positions from the caller's unity and a log taper)
         const std::pair<const char*, float> marks[] = { { "+6", 1.0f }, { "0", unity01 }, { "-6", unity01 * 0.80f }, { "-12", unity01 * 0.62f },
                                                         { "-24", unity01 * 0.38f }, { "-48", unity01 * 0.14f }, { "-INF", 0.0f } };
+        // (MF-002) at a fit below 1 the numbers are set a size smaller (never under 8 units); if they don't all fit the scale,
+        // only the unity's 0 is written - every mark is still drawn
+        const auto font = t.mono (f < 1.0f ? std::max (8.0f, 9.5f * f) : 9.5f);
+        const float room = scaleArea.getWidth() - fs (12);
+        bool allFit = true;
+        if (f < 1.0f) for (auto& [lbl, p] : marks) allFit = allFit && juce::GlyphArrangement::getStringWidth (font, lbl) <= room;
         for (auto& [lbl, p] : marks)
         {
             const float my = chan.getBottom() - chan.getHeight() * p;
             const bool u = std::abs (p - unity01) < 0.001f;
             g.setColour (u ? t.text : t.dim);
-            g.fillRect (juce::Rectangle<float> (scaleArea.getRight() - t.s (u ? 10 : 6), my - t.s (0.5f), t.s (u ? 10 : 6), t.s (1)));
-            text (g, lbl, juce::Rectangle<float> (scaleArea.getX(), my - t.s (7), scaleArea.getWidth() - t.s (12), t.s (14)),
-                  t.mono (9.5f), u ? t.text : t.muted, juce::Justification::centredRight);
+            g.fillRect (juce::Rectangle<float> (scaleArea.getRight() - fs (u ? 10 : 6), my - t.s (0.5f), fs (u ? 10 : 6), t.s (1)));
+            if (allFit || u)
+                text (g, lbl, juce::Rectangle<float> (scaleArea.getX(), my - t.s (7), room, t.s (14)), font, u ? t.text : t.muted,
+                      juce::Justification::centredRight);
         }
     }
     // unity line across the channel
     {
         const float uy = chan.getBottom() - chan.getHeight() * unity01;
-        g.setColour (t.text.withAlpha (0.35f)); g.fillRect (juce::Rectangle<float> (chan.getX() - t.s (4), uy - t.s (0.5f), chan.getWidth() + t.s (8), t.s (1)));
+        g.setColour (t.text.withAlpha (0.35f)); g.fillRect (juce::Rectangle<float> (chan.getX() - fs (4), uy - t.s (0.5f), chan.getWidth() + fs (8), t.s (1)));
     }
     // the cap
-    auto cap = juce::Rectangle<float> (t.s (t.polar() ? 30 : 30), t.s (t.polar() ? 44 : 40)).withCentre ({ chan.getCentreX(), y });
-    g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (cap.translated (0, t.s (2)).expanded (t.s (1)), t.s (4));
+    auto cap = juce::Rectangle<float> (fs (t.polar() ? 30 : 30), fs (t.polar() ? 44 : 40)).withCentre ({ chan.getCentreX(), y });   // (MF-002: its proportions at any fit)
+    g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (cap.translated (0, fs (2)).expanded (fs (1)), fs (4));
     if (! t.polar())
     {
         juce::ColourGradient gr (juce::Colour (0xff3a3a3a), 0, cap.getY(), juce::Colour (0xff141414), 0, cap.getBottom(), false);
         gr.addColour (0.48, juce::Colour (0xff242424)); gr.addColour (0.52, juce::Colour (0xff1a1a1a));
-        g.setGradientFill (gr); g.fillRoundedRectangle (cap, t.s (5));
-        g.setColour (t.edge); g.drawRoundedRectangle (cap, t.s (5), t.s (1));
-        auto line = cap.withSizeKeepingCentre (cap.getWidth() - t.s (8), t.s (2));
+        g.setGradientFill (gr); g.fillRoundedRectangle (cap, fs (5));
+        g.setColour (t.edge); g.drawRoundedRectangle (cap, fs (5), t.s (1));
+        auto line = cap.withSizeKeepingCentre (cap.getWidth() - fs (8), std::max (1.5f, fs (2)));
         juce::Path lp; lp.addRectangle (line);
-        if (st.enabled) glowFill (g, lp, t.accent, t.s (3), 0.6f);
+        if (st.enabled) glowFill (g, lp, t.accent, fs (3), 0.6f);
         g.setColour (st.enabled ? t.accent : t.dim); g.fillRect (line);
     }
     else
     {
         juce::ColourGradient gr (juce::Colour (0xffd5dbe3), 0, cap.getY(), juce::Colour (0xff6d7683), 0, cap.getBottom(), false);
         gr.addColour (0.45, juce::Colour (0xffaab3bf)); gr.addColour (0.5, juce::Colour (0xff59616d)); gr.addColour (0.55, juce::Colour (0xff9aa3af));
-        g.setGradientFill (gr); g.fillRoundedRectangle (cap, t.s (3));
-        g.setColour (juce::Colour (0xff0b0e13)); g.drawRoundedRectangle (cap, t.s (3), t.s (1));
-        auto line = cap.withSizeKeepingCentre (cap.getWidth() - t.s (6), t.s (2));
+        g.setGradientFill (gr); g.fillRoundedRectangle (cap, fs (3));
+        g.setColour (juce::Colour (0xff0b0e13)); g.drawRoundedRectangle (cap, fs (3), t.s (1));
+        auto line = cap.withSizeKeepingCentre (cap.getWidth() - fs (6), std::max (1.5f, fs (2)));
         juce::Path lp; lp.addRectangle (line);
-        if (st.enabled) glowFill (g, lp, t.accent, t.s (3), 0.7f);
+        if (st.enabled) glowFill (g, lp, t.accent, fs (3), 0.7f);
         g.setColour (st.enabled ? t.accent : t.dim); g.fillRect (line);
     }
-    if (st.focus || st.pressed) { g.setColour (t.accent); g.drawRoundedRectangle (cap.expanded (t.s (2.5f)), t.s (6), t.s (1.2f)); }
-    else if (st.hover) { g.setColour (t.accent.withAlpha (0.4f)); g.drawRoundedRectangle (cap.expanded (t.s (2.5f)), t.s (6), t.s (1)); }
+    if (st.focus || st.pressed) { g.setColour (t.accent); g.drawRoundedRectangle (cap.expanded (fs (2.5f)), fs (6), t.s (1.2f)); }
+    else if (st.hover) { g.setColour (t.accent.withAlpha (0.4f)); g.drawRoundedRectangle (cap.expanded (fs (2.5f)), fs (6), t.s (1)); }
 }
 
 void meter (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float level, float peak, juce::Colour col, int segments)

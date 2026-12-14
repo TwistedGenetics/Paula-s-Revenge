@@ -148,21 +148,32 @@ private:
     Instrument& inst();
     void drawEnvelope (juce::Graphics&, juce::Rectangle<float>, const Envelope&, bool active);
 
-    // (Mac feedback MF-006; POLAR) the page in the design of POLAR's built-in effects: compact rotaries with the FX page's 12-unit
-    // dial in place of the sliders, each envelope with its ADSR graph, the sections in modules with borders, POLAR's lit keys. The
-    // same controls doing the same things - ranges, defaults, units, undo and keys - only laid out and drawn anew; nothing added.
-    // Other skins: the page as before (INTERFACE_ALIGNMENT_REGISTER.md)
+    // (Mac feedback MF-006 R2; POLAR) the page laid out and drawn as the owner's approved concept (docs/design/mac-tb6-feedback/
+    // 02_POLAR_PARAMS_concept.png): modules with a header (title left, their keys right), large rotaries with the name and value
+    // under them in the module's colour, ADSR graphs with curves, points and a soft fill, and - where the page has the height -
+    // the filter's display across the top (as the concept's analyser band). The knobs are as large as the page allows (width and
+    // height together, up to the concept's size); spare height goes to the graphs and the display, never left empty.
+    //   [FILTER DISPLAY]                                     (the instrument's spectrum and the filter's curve; when there's room)
+    //   FILTER (types; MODEL, SLOPE; CUT RES large, AMT KEY DRV MIX CHR) | FILTER ENVELOPE (graph; ATK DEC SUS REL)
+    //   VOLUME (AMIGA L/R, STEEP; VOL large, PAN WIDTH MONO) | VOL ENVELOPE (graph; ATK DEC SUS REL) | PITCH AND TIME
+    // The same controls doing the same things - ranges, defaults, units, undo and keys - only laid out and drawn anew; nothing
+    // added (the concept's EQ, LFOs and MOD row stay on their own pages / out). Other skins: the page as before
+    // (INTERFACE_ALIGNMENT_REGISTER.md)
     bool polar() const;
     void layoutPolar (juce::Rectangle<int> middle);
     void paintPolar (juce::Graphics&);
-    juce::Rectangle<float> tuneBoxP;   // (POLAR: PITCH AND TIME)
+    juce::Rectangle<float> tuneBoxP, scopeBox;   // (POLAR: PITCH AND TIME; the filter display band, empty when not shown)
+    juce::Rectangle<float> typeLabelP, bottomBarP;   // (POLAR: FILTER's TYPE label; the plate behind the bottom keys)
     std::vector<PixSlider*> pageSliders();
 public:
     bool polarLayout() const { return polarShown; }   // (tests)
-    juce::Rectangle<float> moduleArea (int i) const   // (tests: 0 VOL ENVELOPE, 1 FILTER, 2 FILTER ENVELOPE, 3 PITCH AND TIME, 4 STEREO AND VOLUME)
-    { const juce::Rectangle<float> m[] = { envBox, filterBox, fenvBox, tuneBoxP, panBox }; return m[juce::jlimit (0, 4, i)]; }
+    juce::Rectangle<float> moduleArea (int i) const   // (tests: 0 VOL ENVELOPE, 1 FILTER, 2 FILTER ENVELOPE, 3 PITCH AND TIME, 4 VOLUME, 5 the display)
+    { const juce::Rectangle<float> m[] = { envBox, filterBox, fenvBox, tuneBoxP, panBox, scopeBox }; return m[juce::jlimit (0, 5, i)]; }
     juce::Rectangle<float> envelopeGraph (bool filter) const { return filter ? fenvGraph : envGraph; }
     std::vector<juce::Component*> polarControls();   // (tests: every control the POLAR page lays out)
+    // (tests) the knobs' sizes in pixels: large (CUT, RES, VOL) and the rest; z: their size against the concept's (1). The page
+    // stays beside the side panels (the owner's choice, 14 Dec 2026 22:41: the instruments in view); PANELS off gives it the width
+    float dialLargePx = 0, dialPx = 0, polarZ = 1.0f, chromeScale = 1.0f;
 private:
     bool polarShown = false;
 };

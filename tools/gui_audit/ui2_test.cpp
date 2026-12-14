@@ -1088,7 +1088,10 @@ struct Ui2Test
                 r.proc->withLock ([&] { song.numTracks = 8; }); ed.refreshAll(); pump (2);
                 const bool hidden8 = ! bar.isVisible();
                 r.proc->withLock ([&] { song.numTracks = 16; }); st.track = 0; ed.refreshAll(); pump (2);
-                check (hidden8 && bar.isVisible() && bar.banks() == 2 && bar.getBottom() <= pat.getY() && bar.getHeight() >= 20, "8 tracks: no bank bar; 16 tracks: TRACKS 1-8 / 9-16 over the pattern" + sk);
+                // (POLAR, the owner's 16 CH / FULL, 14 Dec 2026: two keys more after the banks; the other skins: the two banks as before)
+                const int banksWanted = prv::ui::modern::appliesTo (bar) && prv::ui::modern::live().polar() ? 4 : 2;
+                check (hidden8 && bar.isVisible() && bar.banks() == banksWanted && bar.getBottom() <= pat.getY() && bar.getHeight() >= 20,
+                       "8 tracks: no bank bar; 16 tracks: TRACKS 1-8 / 9-16 over the pattern" + juce::String (banksWanted == 4 ? " (POLAR: and 16 CH, FULL)" : "") + sk);
                 bar.mouseDown (ev (bar, bar.bankRect (1).getCentre(), left, bar.bankRect (1).getCentre())); ed.refreshAll(); pump (2);
                 check (pat.firstTrack() == 8 && st.track == 8, "a click on 9-16: tracks 9-16 shown" + sk);
                 st.fourTrackView = true; ed.refreshAll(); pump (2);
@@ -1586,9 +1589,9 @@ struct Ui2Test
                    + juce::String (hBefore16) + " -> " + juce::String (hAfter16) + " px (+" + juce::String (hAfter16 - hBefore16) + ")");
             // ---- the transport row
             show (16, false, 9);
-            check (ed.bankBar.isVisible() && ed.bankBar.banks() == 2 && oneRow ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox })
+            check (ed.bankBar.isVisible() && ed.bankBar.banks() == 4 && oneRow ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox })
                    && ed.bankBar.getX() >= ed.mixerBtn.getRight() && ed.bankBar.getRight() <= ed.trkBox.getX(),
-                   "16 tracks, normal view: two banks (1-8, 9-16) in the transport row, between MIXER and TRK");
+                   "16 tracks, normal view: two banks (1-8, 9-16) and (the owner's, 14 Dec 2026) 16 CH and FULL in the transport row, between MIXER and TRK");
             check (noOverlap ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox }, ed.getWidth()),
                    "... nothing in the row overlaps or leaves the window");
             ed.bankBar.mouseDown (mouseAt (ed.bankBar, ed.bankBar.bankRect (0).getCentre())); pump (3);
@@ -4559,6 +4562,28 @@ struct Ui2Test
                 return t;
             };
             const auto before = mixerState();
+            // (MF-002 R2) the faders as drawn - painted, then read back from each strip: where the cap is, where its meter's plate
+            // and its scale's marks are, at what size
+            auto faders = [&]
+            {
+                std::vector<prv::ui::FaderMeter*> v;
+                for (int i = 0; i < mx.stripCount(); ++i)
+                    if (auto* c = mx.stripAt (i); c != nullptr && c->isVisible())
+                        for (auto* ch : c->getChildren()) if (auto* f = dynamic_cast<prv::ui::FaderMeter*> (ch)) v.push_back (f);
+                return v;
+            };
+            auto paintAll = [&] { (void) ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f); };
+            auto fullSize = [&] (const char* view)
+            {
+                // 1-8 / 9-16: drawn exactly as before wherever the cap cleared its meter (1280 x 800 and up); at 1024 x 700 the cap ran
+                // 7 px into the meter there too - corrected the same way: every cap clear
+                paintAll();
+                int n = 0; bool full = true, clear = true;
+                for (auto* f : faders()) { ++n; full &= f->lastFit == 1.0f; clear &= f->lastFit == 1.0f || (f->lastCapR <= f->lastMeterL - 0.5f && f->lastCapL >= f->lastScaleR); }
+                check (n >= 11 && (d[0] >= 1280 ? full : clear), sz + view + ": every fader (" + juce::String (n) + ") "
+                       + (d[0] >= 1280 ? "drawn at full size, exactly as before" : "clear of its meter and marks (at this size the cap overlapped here too)") + " (MF-002)");
+            };
+            fullSize ("1-8");
             check (mx.stripTabKey (0).isVisible() && mx.stripTabKey (1).isVisible() && mx.stripTabKey (2).isVisible() && ! mx.stripPageBtn.isVisible()
                    && mx.stripTabKey (1).getButtonText() == "9-16" && mx.stripTabKey (2).getButtonText() == "ALL 16",
                    sz + "the tabs 1-8 | 9-16 | ALL 16 in place of the TRACKS key");
@@ -4567,6 +4592,7 @@ struct Ui2Test
             check (mx.stripView() == 0 && exclusive (0) && shownTracks() == "1 2 3 4 5 6 7 8", sz + "1-8: tracks 1-8, its tab lit alone");
             mx.stripTabKey (1).onClick(); pump (5);
             check (mx.stripView() == 1 && exclusive (1) && shownTracks() == "9 10 11 12 13 14 15 16", sz + "9-16: tracks 9-16");
+            fullSize ("9-16");
             mx.stripTabKey (2).onClick(); pump (5);
             const bool all = mx.stripView() == 2 && exclusive (2) && shownTracks().length() > 0 && shownTracks() == "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16";
             // one width for every strip (tracks, returns, master), all inside the page, in order, not overlapping
@@ -4586,6 +4612,24 @@ struct Ui2Test
             check (all && sameW && order && macClean (mx, what), sz + "ALL 16: 16 tracks, 2 returns and the master side by side, one width (" + juce::String (w0)
                    + " px), inside the page, nothing overlapping" + what);
             line ("  ALL 16 at " + juce::String (d[0]) + " x " + juce::String (d[1]) + ": strip width " + juce::String (minW) + " px (UI unit " + juce::String (prv::ui::Theme::px, 2) + ")");
+            {
+                // (MF-002 R2) the owner's report: a dark band over the right of every cap in ALL 16 - the meter's plate painted over
+                // a cap too wide for the strip. Every cap now clear of its meter's plate and of its scale's marks, all 19 faders
+                // (16 tracks, SEND A, SEND B, MASTER) at one size
+                paintAll();
+                int n = 0, clear = 0; float f0 = -1.0f; bool same = true; juce::String bad;
+                for (auto* f : faders())
+                {
+                    ++n; if (f0 < 0) f0 = f->lastFit;
+                    same &= std::abs (f->lastFit - f0) < 0.001f;
+                    const bool ok = f->lastCapR <= f->lastMeterL - 0.5f && f->lastCapL >= f->lastScaleR;
+                    clear += ok ? 1 : 0;
+                    if (! ok) bad << " [cap " << juce::String (f->lastCapL, 1) << ".." << juce::String (f->lastCapR, 1) << " scale " << juce::String (f->lastScaleR, 1) << " meter " << juce::String (f->lastMeterL, 1) << "]";
+                }
+                check (n == mx.stripCount() && n == 19 && clear == n && same && f0 > 0.35f && f0 < 1.0f,
+                       sz + "ALL 16: all " + juce::String (n) + " faders at one size (" + juce::String (f0, 2) + " of 1-8's, the cap's proportions kept), every cap clear of its meter and its dB marks (MF-002)" + bad);
+                if ((d[0] == 1440 || d[0] == 2560) && ! faders().empty()) snapTo (*faders()[0], out, "mf002_fader_cap_all16_" + juce::String (d[0]) + ".png");
+            }
             // the strips work in ALL: track 12's M mutes track 12; its insert and send are its own
             mx.stripMuteKey (11)->triggerClick(); settle();
             check (r.proc->player.mute[11].load(), sz + "ALL 16: track 12's M mutes track 12");
@@ -4830,24 +4874,55 @@ struct Ui2Test
             ed.instruments.openParams(); ed.resized(); pump (5);
             const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
             check (st.view == V::Params && pp.polarLayout(), sz + "PARAMS laid out in POLAR's design");
+            // (MF-006 R2) beside the side panels, the instruments in view (the owner's choice, 14 Dec 2026 22:41)
+            check (ed.sequence.isVisible() && ed.instruments.isVisible() && pp.getRight() <= ed.getWidth() && pp.getX() >= ed.instruments.getRight(),
+                   sz + "beside the SEQUENCE, BLOCK and INSTRUMENTS panels (the knobs at " + juce::String (juce::roundToInt (pp.polarZ * 100.0f)) + "% of the concept's size)");
             // every control shown, inside the page, rotaries at the FX dial (or less only if the page is short)
             int shown = 0, bad = 0; juce::String what;
             for (auto* c : pp.polarControls())
                 if (c->isVisible()) { ++shown; if (c->getBounds().isEmpty() || ! pp.getLocalBounds().contains (c->getBounds())) { ++bad; what << " " << c->getBounds().toString(); } }
             check (bad == 0 && shown >= 40 && macClean (pp, what), sz + juce::String (shown) + " controls shown, each inside the page, nothing overlapping" + what);
-            bool rot = true; float dial = 0;
-            for (auto* sl : { &pp.atk, &pp.cutoff, &pp.fRel, &pp.pan, &pp.utility.width, &pp.utility.vol }) { rot &= sl->rotary && sl->knob; dial = sl->dialPx; }
-            check (rot && dial <= prv::ui::MixerPage::fxDialUnits + 0.01f && dial >= prv::ui::MixerPage::fxDialUnits * 0.55f,
-                   sz + "the sliders are rotaries, dial " + juce::String (dial, 1) + " units (the FX page's " + juce::String (prv::ui::MixerPage::fxDialUnits, 0) + ")");
+            // (MF-006 R2, the owner's rejection of the first layout: "miniature knobs") the concept's knobs - name and value under the
+            // dial - larger than the FX page's 12-unit dial, the text a readable size
+            bool rot = true;
+            for (auto* sl : { &pp.atk, &pp.cutoff, &pp.fRel, &pp.pan, &pp.utility.width, &pp.utility.vol }) rot &= sl->rotary && sl->knob && sl->nameBelow;
+            const float fxDial = prv::ui::MixerPage::fxDialUnits * prv::ui::Theme::px;
+            check (rot && pp.dialPx >= fxDial * 1.2f && pp.dialLargePx >= fxDial * 1.5f && pp.atk.nameTextH >= 17.0f,
+                   sz + "the concept's knobs, " + juce::String (pp.dialPx / fxDial, 2) + "x and (CUT, RES, VOL) " + juce::String (pp.dialLargePx / fxDial, 2)
+                   + "x the FX page's dial; names and values " + juce::String (pp.atk.nameTextH, 1) + " units");
+            // the modules fill the page: no stretch of empty plate (the owner's second screenshot), nothing cramped
+            auto filled = [&]
+            {
+                juce::Rectangle<float> box; float area = 0;
+                for (int m = 0; m < 6; ++m) if (! pp.moduleArea (m).isEmpty()) { box = box.isEmpty() ? pp.moduleArea (m) : box.getUnion (pp.moduleArea (m)); area += pp.moduleArea (m).getWidth() * pp.moduleArea (m).getHeight(); }
+                const float keysTop = (float) std::min (pp.playBtn.getY(), pp.onBtn.getY());
+                const float room = (float) pp.getWidth() * (keysTop - box.getY());
+                return room > 0 ? area / room : 0.0f;
+            };
             // the modules hold their controls
             auto in = [&] (int m, std::initializer_list<juce::Component*> cs) { bool ok = ! pp.moduleArea (m).isEmpty(); for (auto* c : cs) ok &= pp.moduleArea (m).contains (c->getBounds().toFloat()); return ok; };
             check (in (0, { &pp.envOnBtn, &pp.atk, &pp.dec, &pp.sus, &pp.rel }) && in (1, { &pp.fOff, &pp.fMore, &pp.modelBtn, &pp.slopeBtn, &pp.cutoff, &pp.reso, &pp.envAmt, &pp.keyTrk, &pp.fDrive, &pp.fMix, &pp.fChar })
                    && in (2, { &pp.fAtk, &pp.fDec, &pp.fSus, &pp.fRel }) && in (3, { &pp.pitchBox, &pp.fineBox, &pp.tuneBtn, &pp.syncBtn, &pp.linesBox, &pp.fitBtn, &pp.keepBtn, &pp.semiBox, &pp.phraseBtn })
                    && in (4, { &pp.amigaBtn, &pp.pan, &pp.utility }),
-                   sz + "VOLUME ENVELOPE, FILTER, FILTER ENVELOPE, PITCH AND TIME, STEREO AND VOLUME each hold their controls");
-            check (pp.envelopeGraph (false).getHeight() >= prv::ui::Theme::px * 8 && pp.envelopeGraph (true).getHeight() >= prv::ui::Theme::px * 8
+                   sz + "VOL ENVELOPE, FILTER, FILTER ENVELOPE, PITCH AND TIME, VOLUME each hold their controls");
+            const auto& Tk = prv::ui::modern::live();
+            check (pp.envelopeGraph (false).getHeight() >= Tk.s (40) && pp.envelopeGraph (true).getHeight() >= Tk.s (40)
                    && pp.moduleArea (0).contains (pp.envelopeGraph (false)) && pp.moduleArea (2).contains (pp.envelopeGraph (true)),
-                   sz + "both envelopes have their ADSR graph in their module");
+                   sz + "both envelopes have their ADSR graph in their module, at least 40 units high");
+            check (filled() >= 0.85f, sz + "the modules fill " + juce::String (juce::roundToInt (filled() * 100.0f)) + "% of the page between the title and the keys (panels shown)");
+            {
+                // PANELS off (the owner's second screenshot: the whole width): the same checks, and the knobs and graphs take the room
+                const float besideDial = pp.dialPx;
+                ed.showPanels = false; ed.resized(); pump (5);
+                int out2 = 0; juce::String w2;
+                for (auto* c : pp.polarControls())
+                    if (c->isVisible() && (c->getBounds().isEmpty() || ! pp.getLocalBounds().contains (c->getBounds()))) { ++out2; w2 << " " << c->getBounds().toString(); }
+                const bool wideOk = out2 == 0 && macClean (pp, w2) && pp.dialPx >= besideDial - 0.01f && filled() >= 0.85f;   // (more room: never smaller knobs)
+                check (wideOk, sz + "PANELS off: knobs " + juce::String (pp.dialPx / fxDial, 2) + "x / " + juce::String (pp.dialLargePx / fxDial, 2) + "x the FX dial, the modules fill "
+                       + juce::String (juce::roundToInt (filled() * 100.0f)) + "%, the filter display " + (pp.moduleArea (5).isEmpty() ? juce::String ("not shown") : "across the top") + "; nothing overlapping or outside" + w2);
+                if (d[0] == 1440 || d[0] == 2560) snapTo (ed, out, "mf006_params_wide_" + juce::String (d[0]) + ".png");
+                ed.showPanels = true; ed.resized(); pump (5);
+            }
             // the controls do what they did: the same mappings, one undo step a drag, defaults on a double-click
             auto& in0 = r.proc->song.instruments[0];
             const int u0 = r.proc->history.undoCount();
@@ -4888,6 +4963,67 @@ struct Ui2Test
         }
     }
 
+    // (owner's requests, 14 Dec 2026 21:09 / 22:46) the sequencer's 16 tracks in POLAR: 16 CH beside the side panels, FULL at the
+    // window's width (as the mixer's ALL 16)
+    static void macSeqAll16 (const juce::File& out)
+    {
+        line ("SEQUENCER 16 TRACKS (POLAR): 1-8 | 9-16 | 16 CH (beside the side panels) | FULL (the window's width); note and instrument at a readable size; the cursor on them; 1-8 / 9-16 and other skins as before");
+        using PE = prv::ui::PatternEditor;
+        for (auto& d : kMacSizes)
+        {
+            Rig r (22, d[0], d[1]);
+            auto& ed = *r.ed; auto& pat = ed.pattern; auto& bar = ed.bankBar; auto& st = r.proc->editorState;
+            const auto& Tk = prv::ui::modern::live();
+            r.proc->withLock ([&] { r.proc->song.numTracks = 16; });
+            ed.refreshAll(); ed.resized(); pump (5);
+            const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
+            const float px8 = pat.fontPx();
+            check (bar.isVisible() && bar.banks() == 4 && ! pat.allTracksShown() && pat.visibleTracks() == 8 && ed.sequence.isVisible(),
+                   sz + "four keys (1-8, 9-16, 16 CH, FULL); 1-8 as before: 8 tracks beside the side panels");
+            // each mode: all 16 tracks, inside the pattern; the note and instrument end before the track's meter
+            auto layoutOk = [&] (const char* mode, float meterUnits)
+            {
+                const float fp = pat.fontPx(), cw = fp * prv::ui::PixelFont::kCellW;
+                const bool inside = pat.trackLeft (15) + pat.trackW() <= (float) pat.getWidth() - pat.arrowsW() + 1.0f;
+                const bool alone = pat.noteOnly();
+                const float textEnd = pat.gutter() + (alone ? 3.0f : 6.0f) * cw, meterAt = pat.trackW() - Tk.s (meterUnits);
+                check (pat.allTracksShown() && pat.visibleTracks() == 16 && pat.firstTrack() == 0 && inside && textEnd <= meterAt + 0.5f && fp >= 0.8f,
+                       sz + mode + ": all 16 tracks inside the pattern; " + (alone ? "the note alone (no room for the instrument beside the panels) " : "the note and instrument ")
+                       + juce::String (7.0f * fp, 1) + " px high ("
+                       + juce::String (fp / px8, 2) + "x the 8-track view's), ending before the meter (" + juce::String (textEnd, 1) + " of " + juce::String (meterAt, 1) + " px)");
+            };
+            // 16 CH: beside the side panels - the instruments still there to pick from
+            bar.mouseDown (mouseAt (bar, bar.bankRect (2).getCentre())); pump (5);
+            check (pat.tightTracks() && ed.sequence.isVisible() && ed.instruments.isVisible() && ed.blockPanel.isVisible(),
+                   sz + "16 CH: the SEQUENCE, BLOCK and INSTRUMENTS panels stay in view");
+            layoutOk ("16 CH", 3.0f);
+            snapTo (ed, out, "seq_16ch_" + juce::String (d[0]) + ".png");
+            // FULL: the window's width
+            bar.mouseDown (mouseAt (bar, bar.bankRect (3).getCentre())); pump (5);
+            check (pat.fullTracksShown() && ! ed.sequence.isVisible() && ! ed.instruments.isVisible() && pat.getWidth() > ed.getWidth() * 3 / 4,
+                   sz + "FULL: the side panels folded away while it shows (the window's width, as the mixer's ALL 16)");
+            layoutOk ("FULL", 6.0f);
+            st.track = 0; st.column = 0;
+            pat.moveColumn (1); pat.moveColumn (1);
+            const bool onIns = st.track == 0 && st.column == 2;
+            pat.moveColumn (1);
+            check (onIns && st.track == 1 && st.column == 0, sz + "the cursor: note, instrument, instrument, then the next track's note (the effect columns folded)");
+            snapTo (ed, out, "seq_full_" + juce::String (d[0]) + ".png");
+            bar.mouseDown (mouseAt (bar, bar.bankRect (1).getCentre())); pump (5);
+            check (! pat.allTracksShown() && pat.visibleTracks() == 8 && pat.firstTrack() == 8 && ed.sequence.isVisible() && pat.numColumns() == 6,
+                   sz + "9-16: tracks 9-16 with all their columns, the side panels back");
+            bar.mouseDown (mouseAt (bar, bar.bankRect (0).getCentre())); pump (5);
+            check (pat.firstTrack() == 0 && pat.visibleTracks() == 8, sz + "1-8 again");
+        }
+        for (int skin : { 21, 1 })
+        {
+            Rig r (skin);
+            r.proc->withLock ([&] { r.proc->song.numTracks = 16; });
+            r.ed->refreshAll(); r.ed->resized(); pump (5);
+            check (r.ed->bankBar.banks() == 2 && ! r.ed->pattern.allTracksShown(), juce::String (skin == 21 ? "MUTATOR" : "DARK") + ": 1-8 / 9-16 as before (no 16 CH / FULL)");
+        }
+    }
+
     static void macFeedback (const juce::File& out)
     {
         macPlayKeys (out);
@@ -4896,6 +5032,7 @@ struct Ui2Test
         macLiveMod (out);
         macSpectrum (out);
         macParams (out);
+        macSeqAll16 (out);
     }
 
     static void performance()

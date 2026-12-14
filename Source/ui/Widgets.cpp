@@ -1306,8 +1306,104 @@ juce::StringArray PixSlider::knobLines (const juce::String& label, float width, 
     return out;
 }
 
+float PixSlider::moduleTextH (float dialPixels)
+{
+    // (MF-006 R2) the name and value under a module knob: 18 units at the concept's medium knob, a little larger with a large
+    // dial, never under 17 (big and readable: the owner's direction)
+    const float u = dialPixels / std::max (0.01f, modern::live().scale);
+    return juce::jlimit (17.0f, 20.0f, 13.6f + u * 0.07f);
+}
+
 void PixSlider::paint (juce::Graphics& g)
 {
+    if (rotary && nameBelow && modern::appliesTo (*this))
+    {
+        // (Mac feedback MF-006 R2, the approved PARAMS concept) the dial, then its name, then its value; the value arc in the
+        // module's colour with a soft glow over a dark groove, a metal face with a lit pointer; MF-004's modulation arcs as on
+        // every knob
+        namespace M = modern;
+        const auto& T = M::live();
+        const float px = Theme::px;
+        auto a = getLocalBounds().toFloat();
+        const bool on = isEnabled();
+        const float maxD = px * dialPx;
+        const float th = nameTextH > 0 ? nameTextH : moduleTextH (std::min (maxD, a.getWidth()));
+        const float rowH = T.s (th) * 1.3f;
+        auto valRow = a.removeFromBottom (rowH);
+        auto nameRow = a.removeFromBottom (rowH);
+        a.removeFromBottom (T.s (3));
+        auto fitText = [&] (const juce::String& s, juce::Font f, float room)
+        {
+            const float w = juce::GlyphArrangement::getStringWidth (f, s);
+            return w > room && w > 0 ? f.withHeight (std::max (f.getHeight() * 0.7f, f.getHeight() * room / w)) : f;
+        };
+        const auto name = T.caps (label), vt = format (value);
+        M::paint::text (g, name, nameRow, fitText (name, T.label (th), nameRow.getWidth()), on ? T.text : T.disabledText, juce::Justification::centred);
+        M::paint::text (g, vt, valRow, fitText (vt, T.mono (th * 0.94f), valRow.getWidth()), on ? T.text.withAlpha (0.9f) : T.disabledText, juce::Justification::centred);
+
+        const float d = std::min (maxD, std::max (8.0f, std::min (a.getWidth(), a.getHeight())));
+        const auto knobR = juce::Rectangle<float> (d, d).withCentre (a.getCentre());
+        const float cx = knobR.getCentreX(), cy = knobR.getCentreY();
+        const float pi = juce::MathConstants<float>::pi, start = pi * 0.75f, span = pi * 1.5f;
+        const float ang = -start + span * juce::jlimit (0.0f, 1.0f, value);
+        const float ringW = std::max (2.5f, d * 0.07f), arcR = d * 0.5f - ringW * 1.6f;
+        const auto col = on ? arcColour : arcColour.withSaturation (0.25f).withAlpha (0.45f);
+        // the groove, then the value's arc lit in the module's colour
+        juce::Path groove; groove.addCentredArc (cx, cy, arcR, arcR, 0, -start, -start + span, true);
+        g.setColour (juce::Colour (0xff0b0d11)); g.strokePath (groove, juce::PathStrokeType (ringW * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (juce::Colour (0xff1d222a)); g.strokePath (groove, juce::PathStrokeType (ringW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        const float from = bipolar ? 0.0f : -start;
+        if (std::abs (ang - from) > 0.001f)
+        {
+            juce::Path arc; arc.addCentredArc (cx, cy, arcR, arcR, 0, std::min (from, ang), std::max (from, ang), true);
+            if (on) M::paint::glowStroke (g, arc, col, ringW, ringW * 1.6f, 0.35f);
+            g.setColour (col); g.strokePath (arc, juce::PathStrokeType (ringW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        // MF-004 / the modulator's reach: as on every knob, just outside the ring
+        const float outer = arcR + ringW * 1.35f;
+        if (modDepth > 0.0f)
+        {
+            juce::Path mod; mod.addCentredArc (cx, cy, outer, outer, 0, ang, std::min (-start + span, ang + span * modDepth), true);
+            g.setColour (T.accent); g.strokePath (mod, juce::PathStrokeType (std::max (1.5f, px * 0.6f)));
+        }
+        if (modLo >= 0.0f)
+        {
+            const float mw = std::max (2.0f, px * 0.85f);
+            const float a0 = -start + span * juce::jlimit (0.0f, 1.0f, modLo), a1 = -start + span * juce::jlimit (0.0f, 1.0f, modHi);
+            if (a1 - a0 > 0.002f)
+            {
+                juce::Path range; range.addCentredArc (cx, cy, outer, outer, 0, a0, a1, true);
+                g.setColour (T.mod.withAlpha (on ? 0.6f : 0.25f)); g.strokePath (range, juce::PathStrokeType (mw, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+            }
+            if (modNow >= 0.0f)
+            {
+                const float an = -start + span * juce::jlimit (0.0f, 1.0f, modNow);
+                const juce::Point<float> pt (cx + std::sin (an) * outer, cy - std::cos (an) * outer);
+                const float rr = mw * 1.35f;
+                g.setColour (juce::Colours::black.withAlpha (0.65f)); g.fillEllipse (pt.x - rr, pt.y - rr, rr * 2, rr * 2);
+                g.setColour (on ? T.mod.brighter (0.55f) : T.mod.withAlpha (0.4f)); g.fillEllipse (pt.x - rr * 0.72f, pt.y - rr * 0.72f, rr * 1.44f, rr * 1.44f);
+            }
+        }
+        // the face: a dark metal disc with a lit rim at the top and a darker skirt, a shallow dished centre
+        const auto body = juce::Rectangle<float> (d, d).withCentre (knobR.getCentre()).reduced (ringW * 3.1f);
+        g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillEllipse (body.translated (0, d * 0.03f).expanded (d * 0.015f));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4a515c), cx, body.getY(), juce::Colour (0xff15181d), cx, body.getBottom(), false));
+        g.fillEllipse (body);
+        const auto face = body.reduced (body.getWidth() * 0.09f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff262b33), cx, face.getY(), juce::Colour (0xff333944), cx, face.getBottom(), false));
+        g.fillEllipse (face);
+        g.setColour (juce::Colours::white.withAlpha (0.10f)); g.drawEllipse (body.reduced (0.5f), 1.0f);
+        g.setColour (juce::Colour (0xff07080a)); g.drawEllipse (body, std::max (1.0f, d * 0.012f));
+        // the pointer: a short lit bar near the edge, in the module's colour
+        const float r0 = body.getWidth() * 0.22f, r1 = body.getWidth() * 0.44f;
+        const juce::Point<float> p0 (cx + std::sin (ang) * r0, cy - std::cos (ang) * r0), p1 (cx + std::sin (ang) * r1, cy - std::cos (ang) * r1);
+        juce::Path ptr; ptr.startNewSubPath (p0); ptr.lineTo (p1);
+        const float pw = std::max (2.0f, d * 0.055f);
+        if (on) M::paint::glowStroke (g, ptr, col, pw, pw * 1.5f, 0.4f);
+        g.setColour (on ? col.brighter (0.35f) : col);
+        g.strokePath (ptr, juce::PathStrokeType (pw, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        return;
+    }
     if (rotary && modern::appliesTo (*this))
     {
         namespace M = modern;

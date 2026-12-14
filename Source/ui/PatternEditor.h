@@ -33,6 +33,17 @@ public:
     void showPlayLine();
     int  playLineOffScreen() const;
     void showTracksFrom (int first);  // (Beta 3.1) that page of tracks, the cursor on the same place there
+    // (POLAR, owner's requests 14 Dec 2026 21:09 / 22:46) every track of the song side by side, two ways: 16 CH beside the side
+    // panels (the instruments in view; slim gutters and meters, the headers' numbers) and FULL at the window's width (the side
+    // panels folded, as the mixer's ALL 16). Each track's note and instrument (its effect columns folded away - a dot where a
+    // command is - so the text keeps a readable size); the cursor moves over the note and instrument columns. POLAR only, not BIG
+    // VIEW; 1-8 / 9-16 as before
+    enum AllMode { kAllOff = 0, kAll16Ch = 1, kAllFull = 2 };
+    void setAllTracks (int mode);
+    bool allTracksShown() const;      // 16 CH or FULL is what's shown (POLAR, more than 8 tracks, not BIG VIEW, not one track)
+    bool fullTracksShown() const { return allTracksShown() && allMode == kAllFull; }
+    bool tightTracks() const { return allTracksShown() && allMode == kAll16Ch; }   // (16 CH: beside the panels)
+    int  allTracksWanted() const { return allMode; }
     float rowHeightForTest() const { return rowH(); }        // (tools: the measured row height)
     float rowsAreaForTest() const { return rowsArea(); }     // (tools: the height the rows have)
     void showOtherHalf();             // the next page of tracks: 5-8, 9-12... (BIG VIEW: 4 a page, else 8; the cursor goes to the same place there)
@@ -165,6 +176,9 @@ private:
     PaulaProcessor& proc;
     PaulaProcessor::EditorState& st;
     int onlyTrack = -1;              // (>= 0: just this track - a phrase)
+    int allMode = kAllOff;           // (POLAR: 16 CH or FULL chosen; shown when allTracksShown())
+    float gutter() const;            // (modern) the room before a track's text: 14 units, 4 in 16 CH
+    bool noteOnly() const;           // (16 CH on a window too narrow for note and instrument beside the panels: the note alone)
     int lastOverrideLine = -1;
 
     int panDragTrack = -1;

@@ -96,8 +96,16 @@ namespace paint
     void knob (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float value, bool bipolar, float modFrom,
                float modTo, float modLive, int steps, State);
     void hslider (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float value, State, float modFrom = -1, float modTo = -1);
-    // a mixer fader: recessed channel, dB scale (marks at the given dB values), unity line, cap
-    void fader (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float value01, float unity01, State, bool showScale = true);
+    // a mixer fader: recessed channel, dB scale (marks at the given dB values), unity line, cap. fit (Mac feedback MF-002): the
+    // cap, channel and scale drawn smaller together (the cap keeps its proportions) - 1: as always
+    void fader (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float value01, float unity01, State, bool showScale = true,
+                float fit = 1.0f);
+    // (MF-002) the fit a fader needs beside a meter whose plate starts at plateLeft: 1 (r unchanged) when, at full size, its cap
+    // clears the scale's marks and the plate (the 1-8 / 9-16 strips); else r is ended 3 units before the plate and the largest fit
+    // that clears both is returned
+    float faderFit (juce::Rectangle<float>& r, const Tokens&, float plateLeft, bool showScale = true);
+    // (MF-002; tests) where the cap's edges and the scale's end are for a fader drawn in r at that fit
+    void faderGeometry (juce::Rectangle<float> r, const Tokens&, bool showScale, float fit, float& scaleRight, float& capLeft, float& capRight);
     void led (juce::Graphics&, juce::Point<float> centre, float diameter, const Tokens&, bool on, juce::Colour colour = {}, float glow = 1.0f);
     // a segmented meter (vertical when taller than wide): level and peak 0..1, the colour of its lit segments
     void meter (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float level, float peak, juce::Colour colour,

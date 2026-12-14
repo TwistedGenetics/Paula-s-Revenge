@@ -163,6 +163,16 @@ int main (int argc, char** argv)
             shot (*ed, pre + "_transport_song_" + sz + ".png", 1.0f);
             ed->clickPlay (false); play (20); ed->refreshMeters(); pump (60);
             shot (*ed, pre + "_transport_block_" + sz + ".png", 1.0f);
+            if (after)
+            {
+                // (POLAR) the sequencer's 16 tracks: 16 CH beside the side panels, then FULL at the window's width, then 1-8 again
+                using PE = prv::ui::PatternEditor;
+                ed->getPattern().setAllTracks (PE::kAll16Ch); ed->resized(); play (20); ed->refreshMeters(); pump (80);
+                shot (*ed, pre + "_seq_16ch_" + sz + ".png", 1.0f);
+                ed->getPattern().setAllTracks (PE::kAllFull); ed->resized(); play (20); ed->refreshMeters(); pump (80);
+                shot (*ed, pre + "_seq_full_" + sz + ".png", 1.0f);
+                ed->getPattern().setAllTracks (PE::kAllOff); ed->resized(); pump (60);
+            }
             proc->withLock ([&] { proc->player.playSong (0); });
             // the mixer: tracks 1-8, 9-16 and (after) ALL 16
             ed->setView (V::Mixer); pump (120);

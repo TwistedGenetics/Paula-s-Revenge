@@ -136,9 +136,38 @@ void PatternEditor::showTracksFrom (int from)
     changed();
 }
 
+// (POLAR proof of concept) ALL 16: every track side by side; the cursor kept on the note and instrument columns
+bool PatternEditor::allTracksShown() const
+{
+    return allMode != kAllOff && onlyTrack < 0 && isModern() && modern::live().polar() && ! st.fourTrackView && proc.song.numTracks > 8;
+}
+float PatternEditor::gutter() const { return modern::live().s (tightTracks() ? 4.0f : 14.0f); }
+bool PatternEditor::noteOnly() const
+{
+    // (16 CH beside the side panels: note and instrument need 6 characters at 0.8 at least; 1024 x 700 hasn't the room - the note
+    // alone there, the instrument in 1-8 / 9-16 / FULL)
+    return tightTracks() && (trackW() - gutter() - modern::live().s (4)) < 0.8f * 6.0f * (float) PixelFont::kCellW;
+}
+void PatternEditor::setAllTracks (int mode)
+{
+    if (allMode == mode) return;
+    allMode = juce::jlimit ((int) kAllOff, (int) kAllFull, mode);
+    if (allTracksShown()) st.column = std::min (st.column, numColumns() - 1);
+    const int nt = proc.song.numTracks;
+    if (onStatus) onStatus (allMode == kAllFull ? "ALL " + juce::String (nt) + " TRACKS, FULL" : allMode == kAll16Ch ? "ALL " + juce::String (nt) + " TRACKS"
+                                                : "TRACKS " + juce::String (firstTrack() + 1) + "-" + juce::String (std::min (nt, firstTrack() + pageTracks())));
+    changed();
+    // (FULL takes the window's width, the side panels folded away as for the mixer; 16 CH keeps them: the editor lays itself out again)
+    if (auto* ed = findParentComponentOfClass<juce::AudioProcessorEditor>()) ed->resized();
+}
+
 // ---- (Beta 3.1) the track banks bar
-bool TrackBankBar::wanted() const { return proc.song.numTracks > pat.pageTracks(); }
-int  TrackBankBar::banks() const { const int pg = pat.pageTracks(); return (proc.song.numTracks + pg - 1) / pg; }
+// (POLAR) the banks are pages of 8 (BIG VIEW 4) whatever is shown; POLAR adds <n> CH (beside the panels) and FULL after them
+static int basePage (const PaulaProcessor& p) { return p.editorState.fourTrackView ? 4 : 8; }
+static bool allKeyOffered (const PaulaProcessor& p, const juce::Component& c)
+{ return modern::appliesTo (c) && modern::live().polar() && ! p.editorState.fourTrackView && p.song.numTracks > 8; }
+bool TrackBankBar::wanted() const { return proc.song.numTracks > basePage (proc); }
+int  TrackBankBar::banks() const { const int pg = basePage (proc); return (proc.song.numTracks + pg - 1) / pg + (allKeyOffered (proc, *this) ? 2 : 0); }
 int  TrackBankBar::preferredHeight() const { return modern::appliesTo (*this) ? juce::roundToInt (modern::live().s (36)) : juce::roundToInt (Theme::px * 11); }
 juce::Rectangle<float> TrackBankBar::bankRect (int i) const
 {
@@ -159,8 +188,9 @@ juce::Rectangle<float> TrackBankBar::bankRect (int i) const
 }
 void TrackBankBar::paint (juce::Graphics& g)
 {
-    const int pg = pat.pageTracks(), nt = proc.song.numTracks, cur = pat.firstTrack() / pg;
-    auto name = [&] (int i) { return juce::String (i * pg + 1) + "-" + juce::String (std::min (nt, (i + 1) * pg)); };
+    const int pg = basePage (proc), nt = proc.song.numTracks, pages = (nt + pg - 1) / pg;
+    const int cur = pat.fullTracksShown() ? pages + 1 : pat.tightTracks() ? pages : pat.firstTrack() / pg;
+    auto name = [&] (int i) { return i > pages ? juce::String ("FULL") : i == pages ? juce::String (nt) + " CH" : juce::String (i * pg + 1) + "-" + juce::String (std::min (nt, (i + 1) * pg)); };
     if (modern::appliesTo (*this))
     {
         const auto& t = modern::live();
@@ -207,8 +237,14 @@ void TrackBankBar::paint (juce::Graphics& g)
 }
 void TrackBankBar::mouseDown (const juce::MouseEvent& e)
 {
+    const int pg = basePage (proc), pages = (proc.song.numTracks + pg - 1) / pg;
     for (int i = 0; i < banks(); ++i)
-        if (bankRect (i).contains (e.position)) { pat.showTracksFrom (i * pat.pageTracks()); repaint(); return; }
+        if (bankRect (i).contains (e.position))
+        {
+            if (i >= pages) pat.setAllTracks (i == pages ? PatternEditor::kAll16Ch : PatternEditor::kAllFull);   // (POLAR: 16 CH / FULL)
+            else { pat.setAllTracks (PatternEditor::kAllOff); pat.showTracksFrom (i * pg); }
+            repaint(); return;
+        }
 }
 
 void PatternEditor::showOtherHalf()
@@ -385,7 +421,7 @@ bool PatternEditor::isOnVu (juce::Point<float> p) const
         const auto& t = modern::live();
         for (int s = 0; s < visibleTracks(); ++s)
         {
-            const float x = trackLeft (s) + tw - t.s (12);
+            const float x = trackLeft (s) + tw - t.s (tightTracks() ? 3 : allTracksShown() ? 6 : 12);
             if (p.x >= x - t.s (3) && p.x <= x + t.s (9)) return true;
         }
         return false;
@@ -400,13 +436,14 @@ bool PatternEditor::isOnVu (juce::Point<float> p) const
 
 // ---------------------------------------------------------------- geometry
 int PatternEditor::trackChars() const { return st.showFx2 ? 17 : 13; }   // "C-3 01 C20 L40" + gap + VU bar
-int PatternEditor::numColumns() const { return st.showFx2 ? 9 : 6; }
+int PatternEditor::numColumns() const { return allTracksShown() ? (noteOnly() ? 1 : 3) : (st.showFx2 ? 9 : 6); }   // (16 CH / FULL: note and instrument)
 
 // (v0.94) up to 16 tracks: shown a page at a time - 4 in BIG VIEW, else 8 - the page the cursor's track is on
 int PatternEditor::pageTracks() const
 {
     // (PF-008 / PB-003) 8 tracks a page, 4 in BIG VIEW - in every skin. (The modern skins used to show "as many as fit", 4 at
     // the usual window size, so the normal 8-track view could not be had there: PB-003.) Banks: 1-8 / 9-16, or 1-4 ... 13-16.
+    if (allTracksShown()) return 16;   // (POLAR proof of concept: ALL 16)
     return st.fourTrackView ? 4 : 8;
 }
 
@@ -416,7 +453,7 @@ float PatternEditor::arrowsW() const { return isModern() ? modern::live().s (26)
 
 float PatternEditor::trackLeft (int slot) const
 {
-    if (isModern()) return lineNumW() - modern::live().s (14) + (float) slot * trackW();
+    if (isModern()) return lineNumW() - gutter() + (float) slot * trackW();
     return lineNumW() + (float) slot * trackW() - fontPx() * PixelFont::kCellW * 0.75f;
 }
 
@@ -429,11 +466,15 @@ int PatternEditor::slotAt (float x) const
 juce::Rectangle<float> PatternEditor::muteRect (int slot) const
 {
     const auto& t = modern::live(); auto h = headerRect (slot);
+    if (allTracksShown())   // (ALL 16: smaller keys; none - and nothing to click - where even those don't fit: the mixer has them)
+        return h.getWidth() < t.s (66) ? juce::Rectangle<float>() : juce::Rectangle<float> (h.getRight() - t.s (44), h.getY() + t.s (6), t.s (20), t.s (20));
     return { h.getRight() - t.s (60) - t.s (4), h.getY() + t.s (5), t.s (28), t.s (24) };
 }
 juce::Rectangle<float> PatternEditor::soloRect (int slot) const
 {
     const auto& t = modern::live(); auto h = headerRect (slot);
+    if (allTracksShown())
+        return h.getWidth() < t.s (66) ? juce::Rectangle<float>() : juce::Rectangle<float> (h.getRight() - t.s (22), h.getY() + t.s (6), t.s (20), t.s (20));
     return { h.getRight() - t.s (30) - t.s (4), h.getY() + t.s (5), t.s (28), t.s (24) };
 }
 juce::Rectangle<float> PatternEditor::pageReadout() const
@@ -464,8 +505,9 @@ float PatternEditor::fontPx() const
     {
         // (UI-2) JetBrains Mono at the approved 19.5 px a 1440 x 940 window, smaller only if a track would not hold it
         const auto& t = modern::live();
-        const float avail = trackW() - t.s (14) - t.s (18);
-        float px = juce::jlimit (1.0f, t.s (2.0f), avail / (float) (PixelFont::kCellW * (st.showFx2 ? 14 : 10)));
+        const float avail = tightTracks() ? trackW() - gutter() - t.s (4) : trackW() - t.s (14) - t.s (18);   // (16 CH: a slim gutter and meter)
+        // (ALL 16: the note and instrument only - 6 characters; the effect mark sits in the gutter - so the text keeps a readable size)
+        float px = juce::jlimit (tightTracks() ? 0.8f : 1.0f, t.s (2.0f), avail / (float) (PixelFont::kCellW * (allTracksShown() ? (noteOnly() ? 3 : 6) : (st.showFx2 ? 14 : 10))));   // (16 CH beside the panels: down to 0.8 - the panels' room is the cost)
         if (blockView() > 0 && viewFitsPage()) px = juce::jlimit (std::min (px, t.s (0.74f)), px, viewRowTarget() / 10.8f);   // (PF-004: smaller for a page to fit; the smallest is about 7 px type)
         return px;
     }
@@ -716,7 +758,7 @@ int PatternEditor::lineAtY (float y) const
 float PatternEditor::trackW() const
 {
     if (isModern())   // (the tracks share the width: no TRACKS 5-8 tab beside them - D4)
-        return std::max (1.0f, ((float) getWidth() - lineNumW() + modern::live().s (14) - arrowsW()) / (float) std::max (1, visibleTracks()));
+        return std::max (1.0f, ((float) getWidth() - lineNumW() + gutter() - arrowsW()) / (float) std::max (1, visibleTracks()));
     return fontPx() * PixelFont::kCellW * trackChars();
 }
 float PatternEditor::lineNumW() const { return isModern() ? modern::live().s (96) : fontPx() * (PixelFont::kCellW * kLineNumChars + 3); }
@@ -805,7 +847,8 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         if (! muted) { juce::Path fp; fp.addRectangle (foot); modern::paint::glowFill (g, fp, fc, S (3), 0.5f); }
         g.setColour (fc); g.fillRect (foot);
         const auto nf = t.polar() ? t.label (24) : t.label (18.5f);
-        auto nameArea = juce::Rectangle<float> (h.getX() + S (28), h.getY() + S (4), muteRect (s).getX() - h.getX() - S (32), S (26));
+        const float msX = muteRect (s).isEmpty() ? h.getRight() - S (2) : muteRect (s).getX();   // (ALL 16: no M / S where they don't fit)
+        auto nameArea = juce::Rectangle<float> (h.getX() + S (28), h.getY() + S (4), msX - h.getX() - S (32), S (26));
         const auto own = juce::String (proc.song.trackNames[(size_t) tr]);   // (Beta 3: its own name, when it has one)
         juce::String name = muted ? t.caps ("Muted") : t.caps (own.isNotEmpty() ? own : "Track " + juce::String (tr + 1));
         if (nameRow())
@@ -818,8 +861,11 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
             auto fit = rf;
             if (const float w = juce::GlyphArrangement::getStringWidth (fit, full); w > nr.getWidth())
                 fit = fit.withHorizontalScale (std::max (0.82f, nr.getWidth() / w));   // (a little narrower first)
+            const int fullLen = full.length();
             while (full.length() > 1 && juce::GlyphArrangement::getStringWidth (fit, full) > nr.getWidth()) full = full.dropLastCharacters (1);
-            modern::paint::text (g, full, nr, fit, muted ? t.muted : t.text, juce::Justification::centredLeft);
+            // (16 CH: a name that doesn't fit whole is left out - "TR" says nothing; the number above it does)
+            if (! (tightTracks() && full.length() < fullLen))
+                modern::paint::text (g, full, nr, fit, muted ? t.muted : t.text, juce::Justification::centredLeft);
             name = juce::String (tr + 1);
         }
         while (! nameRow() && ! muted && own.isNotEmpty() && name.length() > 3 && juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth()) name = name.dropLastCharacters (1);
@@ -830,7 +876,7 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
             // lamp was - so a track can always be told from the next)
             // (Beta 3.1: tracks 10-16 showed only their first digit, "1" - two digits did not fit the type. They are set
             // narrower so the whole number shows.)
-            const juce::Rectangle<float> numArea { h.getX() + S (1), h.getY() + S (4), muteRect (s).getX() - h.getX() - S (2), S (26) };
+            const juce::Rectangle<float> numArea { h.getX() + S (1), h.getY() + S (4), msX - h.getX() - S (2), S (26) };
             const auto num = juce::String (tr + 1);
             auto numFont = nf;
             const float nw = juce::GlyphArrangement::getStringWidth (numFont, num);
@@ -845,9 +891,9 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
             modern::paint::text (g, name, nameArea, nf, muted ? t.muted : t.text, juce::Justification::centredLeft);
         }
         // M and S: lit when that track is muted / is the only one playing
-        const float kh = t.polar() ? 15 : 12;
-        modern::paint::key (g, muteRect (s), t, "M", muted, modern::KeyKind::Record, {}, kh);
-        modern::paint::key (g, soloRect (s), t, "S", solo, modern::KeyKind::Secondary, {}, kh);
+        const float kh = allTracksShown() ? 12.0f : (t.polar() ? 15 : 12);
+        if (! muteRect (s).isEmpty()) modern::paint::key (g, muteRect (s), t, "M", muted, modern::KeyKind::Record, {}, kh);
+        if (! soloRect (s).isEmpty()) modern::paint::key (g, soloRect (s), t, "S", solo, modern::KeyKind::Secondary, {}, kh);
         // (PG-018) no PAN here any more: panning (AUTO included) is the mixer's, and songs, commands and automation keep theirs
     }
     // BLK, the block number, the page of tracks (a click shows the next page)
@@ -872,6 +918,9 @@ void PatternEditor::paint (juce::Graphics& g)
     const auto& sk = Theme::skin;
     const bool mod = isModern();
     const auto& tk = modern::live();
+    const bool compact = allTracksShown();   // (POLAR: 16 CH / FULL - note and instrument)
+    const bool noteAlone = noteOnly();
+    if (compact && st.column >= numColumns()) st.column = numColumns() - 1;   // (the cursor on a column shown)
     const float px = fontPx();
     const float rh = rowH();
     const float hh = headerH();
@@ -1110,7 +1159,7 @@ void PatternEditor::paint (juce::Graphics& g)
                     const bool last = l + 1 >= barRows || heldFrom[(size_t) (s * barRows + l + 1)] != from;
                     barStart = from == l;
                     const auto col = sk.track[t % 8];
-                    auto bar = juce::Rectangle<float> (x - px * 0.75f, y, 6 * cw + px * 0.5f, rh);
+                    auto bar = juce::Rectangle<float> (x - px * 0.75f, y, (noteAlone ? 3 : 6) * cw + px * 0.5f, rh);
                     const float rad = std::min (px * 1.4f, rh * 0.4f);
                     if (barStart) bar = bar.withTrimmedTop (px * 0.5f);
                     if (last)     bar = bar.withTrimmedBottom (px * 0.5f);
@@ -1128,14 +1177,14 @@ void PatternEditor::paint (juce::Graphics& g)
             if (barStart)
             {
                 PixelFont::addText (onBar, note, x, ty, px);
-                PixelFont::addText (onBar, ins, x + 4 * cw, ty, px);
+                if (! noteAlone) PixelFont::addText (onBar, ins, x + 4 * cw, ty, px);
             }
             else
             {
                 // (coloured notes: the note and instrument in the track's colour)
                 auto& on = (sk.colourNotes || mod) ? trackText[t % 8] : text;
                 PixelFont::addText (c.note ? on : dimText, note, x, ty, px);
-                PixelFont::addText (c.instr ? on : dimText, ins, x + 4 * cw, ty, px);
+                if (! noteAlone) PixelFont::addText (c.instr ? on : dimText, ins, x + 4 * cw, ty, px);
             }
             // a #xy in its chord group's colour
             auto fxList = [&] (uint8_t cm, uint8_t pa, bool empty) -> PixelFont::TextList&
@@ -1145,6 +1194,18 @@ void PatternEditor::paint (juce::Graphics& g)
                     if (const int col = proc.song.chords[(size_t) pa].colour; col >= 1 && col <= kChordColours) return chordText[col - 1];
                 return (sk.colourNotes || mod) ? trackFx[t % 8] : text;
             };
+            if (compact)
+            {
+                // (ALL 16) the effect columns folded away: a dot in the track's colour, in the gutter before the note, where the line
+                // has a command (it takes none of the note's and instrument's room)
+                if (! c.fx1Empty() || (st.showFx2 && ! c.fx2Empty()))
+                {
+                    const float dr = std::max (1.5f, std::min (tk.s (2.5f), gutter() * 0.42f));
+                    g.setColour (tk.trackColour[t % 8].withAlpha (0.9f));
+                    g.fillEllipse (x - std::max (gutter() * 0.5f, tk.s (2)) - dr, y + rh * 0.5f - dr, dr * 2, dr * 2);
+                }
+                continue;
+            }
             PixelFont::addText (fxList (c.cmd, c.param, c.fx1Empty()), fx (c.cmd, c.param), x + 7 * cw, ty, px);
             if (st.showFx2) PixelFont::addText (fxList (c.cmd2, c.param2, c.fx2Empty()), fx (c.cmd2, c.param2), x + 11 * cw, ty, px);
         }
@@ -1239,7 +1300,9 @@ void PatternEditor::paint (juce::Graphics& g)
             const float db = juce::Decibels::gainToDecibels (vu[t], -100.0f);
             const float lvl = juce::jlimit (0.0f, 1.0f, (db + 42.0f) / 39.0f);
             const auto vc = vuColourChoice() == meters::count() - 1 ? trackCol (t) : vuColour (t);
-            modern::paint::meter (g, juce::Rectangle<float> (x + tw - tk.s (12), top, tk.s (6), bottom - top), tk, lvl, lvl, vc);
+            // (ALL 16: a slimmer meter at the track's edge, so the note and instrument keep their room)
+            modern::paint::meter (g, tightTracks() ? juce::Rectangle<float> (x + tw - tk.s (3), top, tk.s (2.5f), bottom - top)
+                                     : compact ? juce::Rectangle<float> (x + tw - tk.s (6), top, tk.s (4), bottom - top) : juce::Rectangle<float> (x + tw - tk.s (12), top, tk.s (6), bottom - top), tk, lvl, lvl, vc);
         }
         g.setColour (tk.grid); g.fillRect (juce::Rectangle<float> (trackLeft (0), hh, tk.s (1), bottom - hh + tk.s (4)));
         if (helpH > 0)
@@ -2271,7 +2334,7 @@ juce::Rectangle<int> PatternEditor::trackNameRect (int slot) const
 {
     auto h = headerRect (slot);
     if (nameRow()) return nameRowRect (slot).expanded (0, modern::live().s (2)).toNearestInt();   // (PG-019: the box opens where the name is)
-    if (isModern()) return juce::Rectangle<float> (h.getX() + modern::live().s (2), h.getY() + modern::live().s (3), std::max (modern::live().s (14), muteRect (slot).getX() - h.getX() - modern::live().s (4)), modern::live().s (28)).toNearestInt();
+    if (isModern()) return juce::Rectangle<float> (h.getX() + modern::live().s (2), h.getY() + modern::live().s (3), std::max (modern::live().s (14), (muteRect (slot).isEmpty() ? h.getRight() : muteRect (slot).getX()) - h.getX() - modern::live().s (4)), modern::live().s (28)).toNearestInt();
     return h.withHeight (h.getHeight() * 0.5f).toNearestInt();
 }
 

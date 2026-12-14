@@ -1510,7 +1510,8 @@ void PaulaEditor::resized()
     livePage.setBounds (main);
     visualsPage.setBounds (getLocalBounds());   // (VISUALS: the whole window)
     const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
-                       || (engineWide && st.view == View::Engine);   // (UI-4: a synth page that doesn't fit beside the panels)
+                       || (engineWide && st.view == View::Engine)    // (UI-4: a synth page that doesn't fit beside the panels)
+                       || (st.view == View::Pattern && pattern.fullTracksShown());   // (POLAR: the sequencer's FULL - all tracks at the window's width)   // (POLAR proof of concept: ALL 16 has the window's width, as the mixer's ALL 16)
     const bool panels = showPanels && ! wideView;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
     const int fold = st.sidebarFold;

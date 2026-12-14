@@ -193,7 +193,16 @@ void FaderMeter::paint (juce::Graphics& g)
         namespace M = modern;
         const auto& T = M::live();
         M::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
-        M::paint::fader (g, trough.expanded (px * 2.5f, px * 1.5f), T, dbToPos (db), dbToPos (0.0f), st, true);
+        // (Mac feedback MF-002) the cap is 30 x 44 units: in a narrow strip (POLAR's ALL 16; 1-8 at 1024 x 700 too, by 7 px) it
+        // reached over the meter, whose dark plate - painted after it - covered its right side, and it sat on the scale's marks.
+        // Such a fader now ends a gap before the meter's plate and is drawn smaller as a whole (cap, channel and scale together;
+        // the cap's proportions kept). Strips whose cap cleared the meter (1-8 and 9-16 from 1280 x 800) are drawn exactly as before
+        auto fr = trough.expanded (px * 2.5f, px * 1.5f);
+        const float fit = M::paint::faderFit (fr, T, meter.getX() - T.s (1.5f));
+        lastFit = fit;
+        M::paint::faderGeometry (fr, T, true, fit, lastScaleR, lastCapL, lastCapR);
+        lastMeterL = meter.getX() - T.s (1.5f);
+        M::paint::fader (g, fr, T, dbToPos (db), dbToPos (0.0f), st, true, fit);
         const auto col = meters::vu (track);
         auto lvl = [] (float g01) { return dbToPos (juce::Decibels::gainToDecibels (g01, -60.0f)); };
         if (stereo)

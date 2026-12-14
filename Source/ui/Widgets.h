@@ -249,6 +249,13 @@ public:
     // reach on it, a thin outer arc (0: none)
     bool rotary = false, bipolar = false;
     float modDepth = 0.0f;
+    // (Mac feedback MF-006 R2, POLAR's PARAMS modules - the approved concept's knob) the dial on top with its name and value under
+    // it, the value arc in the module's colour (arcColour) with a soft glow, a lit pointer on a metal face. The same control (drag,
+    // wheel, double-click, modulation arcs); off: the approved FX-page knob (name over a magenta arc, value in a well)
+    bool nameBelow = false;
+    juce::Colour arcColour { 0xff2fd3ff };
+    float nameTextH = 0;   // (nameBelow) its name's and value's size, design units (0: from the dial) - a module's knobs share one
+    static float moduleTextH (float dialPx);   // (nameBelow) the name's and value's text size, design units, for a dial of that many pixels
     static int knobHeight (float px, int labelLines, float dial = 19.0f) { return (int) (px * (dial + 2 + 9 + 9.5f * (float) labelLines)); }
     static juce::StringArray knobLines (const juce::String& label, float width, float px);
     std::function<void()> onDoubleClick;   // replaces the reset-to-default when set

@@ -77,10 +77,20 @@ public:
     bool knobs = false;
     float dialUnits = 12.0f;
     int cellW = 0, cellH = 0;   // (knobs: the page's knob cell - WIDTH MONO over VOL STEEP, two by two)
+    // (MF-006 R2) the PARAMS page's VOLUME module places them itself (bounds inside this strip): VOL, WIDTH, MONO and STEEP
+    bool placed = false;
+    juce::Rectangle<int> volR, widthR, monoR, steepR;
+    float volDialUnits = 0;
     void resized() override
     {
-        for (auto* s : { &width, &mono, &vol }) { s->rotary = knobs; s->knob = knobs; if (knobs) s->dialPx = dialUnits; }
+        for (auto* s : { &width, &mono, &vol }) { s->rotary = knobs; s->knob = knobs; if (knobs) s->dialPx = dialUnits; s->nameBelow = knobs && placed; }
         if (! knobs) steepBtn.getProperties().remove ("prvTextH");
+        if (knobs && placed)
+        {
+            if (volDialUnits > 0) vol.dialPx = volDialUnits;   // (VOL: the module's large knob)
+            vol.setBounds (volR); width.setBounds (widthR); mono.setBounds (monoR); steepBtn.setBounds (steepR);   // (its key text: the page's)
+            return;
+        }
         if (knobs)
         {
             auto r = getLocalBounds();
