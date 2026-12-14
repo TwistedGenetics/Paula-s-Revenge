@@ -1,0 +1,9 @@
+# CMake ASIO pin checks (CMakeLists.txt block, WIN32 set, Linux CMake 3.28.3), 2026-12-14T09:23:12Z
+good      -- ASIO: on - ASIO SDK 2.3.4 (/home/claude/asio-cmake-test/good); asio.h, asiosys.h as pinned; iasiodrv.h text SHA-256 5dccca30296a6305c3914882282b9fda6998346580dd95769870b4570a07fe96 
+crlf      -- ASIO: on - ASIO SDK 2.3.4 (/home/claude/asio-cmake-test/crlf); asio.h, asiosys.h as pinned; iasiodrv.h text SHA-256 5dccca30296a6305c3914882282b9fda6998346580dd95769870b4570a07fe96 
+jucecopy  -- ASIO: on - ASIO SDK 2.3.4 (/home/claude/asio-cmake-test/jucecopy); asio.h, asiosys.h as pinned; iasiodrv.h text SHA-256 0b7d9786fc77ad47dc16324629eb2ae9bff716a0edb023727df3c7ab1b59bf6d 
+bad         ASIO: asio.h is not ASIO SDK 2.3.4's (text SHA-256 
+new         ASIO: iasiodrv.h is not ASIO SDK 2.3.4's interface (JUCE 8.0.4 needs its 
+none-req  -- ASIO: off (no PRV_ASIO_SDK)   ASIO: required (PRV_REQUIRE_ASIO=ON) but not built in - a Windows package   without ASIO is never distributed 
+none      -- ASIO: off (no PRV_ASIO_SDK)
+good = 2.3.4 headers from a public import of Steinberg's archive; crlf = the same with CRLF; jucecopy = JUCE's bundled copy (develop, Dec 2026); bad = asio.h with one line added; new = iasiodrv.h with ASIOInt32 declarations

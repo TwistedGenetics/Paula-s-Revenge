@@ -1,0 +1,93 @@
+# PRV_ONLY=fxtol on the reference build (Linux x86-64, GCC 13.3 Release, this VM), 2026-12-14T08:47:01Z; each run's exit status is the test program's
+
+=== PRV_PLANT_FXTOL=none
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+planted none in autofilter-moving-480
+67 / 67 renders within tolerance (67 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 0 by (c) heard the same); largest 0, difference -400.0 dB, windows 0.000 dB, bands 0.000 dB
+0 checks failed
+test program exit status 0
+
+=== PRV_PLANT_FXTOL=step
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+planted step in autofilter-moving-480
+  within(b) autofilter-moving-480    largest 2e-05, 1 / 12000 samples past 1e-5, difference -123.0 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+67 / 67 renders within tolerance (66 bit-identical; past that, 0 by (a) |d| <= 1e-5, 1 by (b) rounding noise, 0 by (c) heard the same); largest 2e-05, difference -123.0 dB, windows 0.000 dB, bands 0.000 dB
+0 checks failed
+test program exit status 0
+
+=== PRV_PLANT_FXTOL=drift
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+planted drift in autofilter-moving-480
+  FAIL      autofilter-moving-480    largest 4.56e-05, 10034 / 12000 samples past 1e-5, difference -80.0 dB; heard: windows 0.001 dB, bands 0.001 dB, lag 0
+66 / 67 renders within tolerance (66 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 0 by (c) heard the same); largest 4.56e-05, difference -80.0 dB, windows 0.001 dB, bands 0.001 dB
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:6258  within == (int) std::size (kFxTraceCases)
+1 checks failed
+test program exit status 1
+
+=== PRV_PLANT_FXTOL=shift
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+planted shift in autofilter-moving-480
+  FAIL      autofilter-moving-480    largest 0.206, 11999 / 12000 samples past 1e-5, difference -18.6 dB; heard: windows 0.017 dB, bands 0.015 dB, lag 1
+66 / 67 renders within tolerance (66 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 0 by (c) heard the same); largest 0.206, difference -18.6 dB, windows 0.017 dB, bands 0.015 dB
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:6258  within == (int) std::size (kFxTraceCases)
+1 checks failed
+test program exit status 1
+
+=== PRV_PLANT_FXTOL=shift:reverb-moving-64
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+planted shift in reverb-moving-64
+  FAIL      reverb-moving-64         largest 0.218, 11999 / 12000 samples past 1e-5, difference -9.2 dB; heard: windows 0.039 dB, bands 0.012 dB, lag 1 [tier c allowed]
+66 / 67 renders within tolerance (66 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 0 by (c) heard the same); largest 0.218, difference -9.2 dB, windows 0.039 dB, bands 0.012 dB
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:6258  within == (int) std::size (kFxTraceCases)
+1 checks failed
+test program exit status 1
+
+=== PRV_PLANT_FXTOL=gain:reverb-moving-64
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+planted gain in reverb-moving-64
+  FAIL      reverb-moving-64         largest 0.067, 11997 / 12000 samples past 1e-5, difference -19.3 dB; heard: windows 1.000 dB, bands 1.000 dB, lag 0 [tier c allowed]
+66 / 67 renders within tolerance (66 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 0 by (c) heard the same); largest 0.067, difference -19.3 dB, windows 1.000 dB, bands 1.000 dB
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:6258  within == (int) std::size (kFxTraceCases)
+1 checks failed
+test program exit status 1
+
+=== PRV_PLANT_FXTOL=gap:reverb-moving-64
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+planted gap in reverb-moving-64
+  FAIL      reverb-moving-64         largest 0.472, 480 / 12000 samples past 1e-5, difference -10.9 dB; heard: windows 7.865 dB, bands 0.400 dB, lag 0 [tier c allowed]
+66 / 67 renders within tolerance (66 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 0 by (c) heard the same); largest 0.472, difference -10.9 dB, windows 7.865 dB, bands 0.400 dB
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:6258  within == (int) std::size (kFxTraceCases)
+1 checks failed
+test program exit status 1
+
+=== PRV_PLANT_FXTOL=drift:reverb-moving-64
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+planted drift in reverb-moving-64
+  within(c) reverb-moving-64         largest 5.5e-05, 6870 / 12000 samples past 1e-5, difference -80.0 dB; heard: windows 0.001 dB, bands 0.001 dB, lag 0 [tier c allowed]
+67 / 67 renders within tolerance (66 bit-identical; past that, 0 by (a) |d| <= 1e-5, 0 by (b) rounding noise, 1 by (c) heard the same); largest 5.5e-05, difference -80.0 dB, windows 0.001 dB, bands 0.001 dB
+0 checks failed
+test program exit status 0

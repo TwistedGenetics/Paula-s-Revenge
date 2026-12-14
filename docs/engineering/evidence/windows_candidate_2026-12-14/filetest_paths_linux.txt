@@ -1,0 +1,10 @@
+== Windows candidate: song and sample paths (non-ASCII names, a long path)
+ok   base.createDirectory().wasOk()
+     non-ASCII song path: saved 1, opened 1, /tmp/prv paths ünïcödé 日本語 — Paula's Revenge v1.0/Sóng ✓ (take 2).prv ()
+ok   saved && opened && back.instruments[0].data == song.instruments[0].data && std::string (back.name) == std::string (song.name)
+     non-ASCII sample path: written 1 (), imported 1 (), 1000 frames
+ok   wrote && imported && in.data.size() == song.instruments[0].data.size()
+     long path (344 characters): folder made 1, saved 1, opened 1 ()
+ok   madeDeep && lsaved && lopened
+
+ALL PASSED

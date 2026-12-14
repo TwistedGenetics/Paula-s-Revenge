@@ -1,0 +1,144 @@
+
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+standing still, SMOOTH FX MOVES on and off bit-identical on this machine: 22 / 22
+FAIL filter-moving-64: not as before
+FAIL filter-moving-512: not as before
+FAIL filter-still-256: not as before
+FAIL autofilter-moving-64: not as before
+FAIL autofilter-moving-480: not as before
+FAIL autofilter-still-256: not as before
+FAIL morph-moving-64: not as before
+FAIL morph-moving-333: not as before
+FAIL morph-still-256: not as before
+FAIL delay-moving-64: not as before
+FAIL delay-moving-500: not as before
+FAIL delay-still-256: not as before
+FAIL dub-moving-64: not as before
+FAIL dub-moving-500: not as before
+FAIL dub-still-256: not as before
+FAIL bbd-moving-64: not as before
+FAIL bbd-moving-500: not as before
+FAIL bbd-still-256: not as before
+FAIL multitap-moving-64: not as before
+FAIL multitap-moving-500: not as before
+FAIL multitap-still-256: not as before
+FAIL tape-moving-64: not as before
+FAIL tape-moving-500: not as before
+FAIL tape-still-256: not as before
+FAIL drive-moving-64: not as before
+FAIL drive-moving-500: not as before
+FAIL drive-still-256: not as before
+FAIL phat-moving-64: not as before
+FAIL phat-moving-500: not as before
+FAIL phat-still-256: not as before
+FAIL reverb-moving-64: not as before
+FAIL reverb-moving-500: not as before
+FAIL reverb-still-256: not as before
+FAIL chorus-moving-64: not as before
+FAIL chorus-moving-500: not as before
+FAIL chorus-still-256: not as before
+FAIL compressor-moving-64: not as before
+FAIL compressor-moving-500: not as before
+FAIL compressor-still-256: not as before
+FAIL vast-moving-64: not as before
+FAIL vast-moving-500: not as before
+FAIL vast-still-256: not as before
+FAIL space-moving-64: not as before
+FAIL space-moving-500: not as before
+FAIL space-still-256: not as before
+FAIL rooms-moving-64: not as before
+FAIL rooms-moving-500: not as before
+FAIL rooms-still-256: not as before
+FAIL spring-moving-64: not as before
+FAIL spring-moving-500: not as before
+FAIL spring-still-256: not as before
+FAIL flanger-moving-64: not as before
+FAIL flanger-moving-500: not as before
+FAIL flanger-still-256: not as before
+FAIL phaser-moving-64: not as before
+FAIL phaser-moving-500: not as before
+FAIL phaser-still-256: not as before
+FAIL ensemble-moving-64: not as before
+FAIL ensemble-moving-500: not as before
+FAIL ensemble-still-256: not as before
+FAIL dimension-moving-64: not as before
+FAIL dimension-moving-500: not as before
+FAIL dimension-still-256: not as before
+FAIL freqshift-moving-64: not as before
+FAIL freqshift-moving-500: not as before
+FAIL freqshift-still-256: not as before
+FAIL ring-moving-256: not as before
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:6310  same == (int) std::size (kFxTraceCases) && stillOn == stills
+0 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 0 / 22
+
+== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)
+  within(a) filter-moving-64         largest 5.96e-08, 0 / 12000 samples past 1e-5, difference -147.6 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) filter-moving-512        largest 7.45e-08, 0 / 12000 samples past 1e-5, difference -147.8 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) filter-still-256         largest 2.98e-08, 0 / 12000 samples past 1e-5, difference -152.5 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) autofilter-moving-64     largest 8.09e-06, 0 / 12000 samples past 1e-5, difference -101.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) autofilter-moving-480    largest 4.5e-06, 0 / 12000 samples past 1e-5, difference -107.4 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) autofilter-still-256     largest 1.79e-07, 0 / 12000 samples past 1e-5, difference -136.2 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(b) morph-moving-64          largest 2.81e-05, 150 / 12000 samples past 1e-5, difference -99.5 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) morph-moving-333         largest 8.88e-06, 0 / 12000 samples past 1e-5, difference -105.5 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) morph-still-256          largest 4.77e-07, 0 / 12000 samples past 1e-5, difference -127.8 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) delay-moving-64          largest 5.96e-08, 0 / 12000 samples past 1e-5, difference -143.1 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) delay-moving-500         largest 7.45e-08, 0 / 12000 samples past 1e-5, difference -143.1 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) delay-still-256          largest 8.2e-08, 0 / 12000 samples past 1e-5, difference -143.9 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) dub-moving-64            largest 2.19e-06, 0 / 12000 samples past 1e-5, difference -108.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) dub-moving-500           largest 2.26e-06, 0 / 12000 samples past 1e-5, difference -108.0 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) dub-still-256            largest 8.94e-08, 0 / 12000 samples past 1e-5, difference -142.1 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) bbd-moving-64            largest 2.74e-06, 0 / 12000 samples past 1e-5, difference -108.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) bbd-moving-500           largest 4.02e-06, 0 / 12000 samples past 1e-5, difference -106.8 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) bbd-still-256            largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -142.6 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) multitap-moving-64       largest 2.19e-06, 0 / 12000 samples past 1e-5, difference -113.1 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) multitap-moving-500      largest 2.26e-06, 0 / 12000 samples past 1e-5, difference -112.6 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) multitap-still-256       largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -144.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) tape-moving-64           largest 2.19e-06, 0 / 12000 samples past 1e-5, difference -108.8 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) tape-moving-500          largest 2.26e-06, 0 / 12000 samples past 1e-5, difference -108.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) tape-still-256           largest 2.09e-07, 0 / 12000 samples past 1e-5, difference -133.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) drive-moving-64          largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -148.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) drive-moving-500         largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -148.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) drive-still-256          largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -159.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) phat-moving-64           largest 7.96e-06, 0 / 12000 samples past 1e-5, difference -114.8 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) phat-moving-500          largest 4.74e-06, 0 / 12000 samples past 1e-5, difference -117.9 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) phat-still-256           largest 9.54e-07, 0 / 12000 samples past 1e-5, difference -126.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) reverb-moving-64         largest 8.2e-08, 0 / 12000 samples past 1e-5, difference -141.8 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(a) reverb-moving-500        largest 8.94e-08, 0 / 12000 samples past 1e-5, difference -141.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(a) reverb-still-256         largest 1.12e-07, 0 / 12000 samples past 1e-5, difference -138.6 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) chorus-moving-64         largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -143.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) chorus-moving-500        largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -142.6 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) chorus-still-256         largest 7.45e-08, 0 / 12000 samples past 1e-5, difference -138.9 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) compressor-moving-64     largest 2.38e-07, 0 / 12000 samples past 1e-5, difference -145.2 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) compressor-moving-500    largest 2.38e-07, 0 / 12000 samples past 1e-5, difference -145.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) compressor-still-256     largest 5.96e-08, 0 / 12000 samples past 1e-5, difference -146.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) vast-moving-64           largest 2.15e-06, 0 / 12000 samples past 1e-5, difference -113.1 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) vast-moving-500          largest 2.83e-06, 0 / 12000 samples past 1e-5, difference -110.5 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) vast-still-256           largest 5.96e-08, 0 / 12000 samples past 1e-5, difference -146.9 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) space-moving-64          largest 2.15e-06, 0 / 12000 samples past 1e-5, difference -113.1 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) space-moving-500         largest 2.83e-06, 0 / 12000 samples past 1e-5, difference -110.5 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) space-still-256          largest 8.94e-08, 0 / 12000 samples past 1e-5, difference -149.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(c) rooms-moving-64          largest 0.000437, 3596 / 12000 samples past 1e-5, difference -69.8 dB; heard: windows 0.001 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(c) rooms-moving-500         largest 0.000495, 3346 / 12000 samples past 1e-5, difference -70.6 dB; heard: windows 0.001 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(a) rooms-still-256          largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -145.5 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) spring-moving-64         largest 2e-06, 0 / 12000 samples past 1e-5, difference -113.4 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) spring-moving-500        largest 2.62e-06, 0 / 12000 samples past 1e-5, difference -110.6 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) spring-still-256         largest 1.49e-07, 0 / 12000 samples past 1e-5, difference -140.5 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(c) flanger-moving-64        largest 0.000221, 8161 / 12000 samples past 1e-5, difference -74.8 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(c) flanger-moving-500       largest 0.000346, 6903 / 12000 samples past 1e-5, difference -72.2 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(a) flanger-still-256        largest 5.96e-08, 0 / 12000 samples past 1e-5, difference -145.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) phaser-moving-64         largest 4.37e-06, 0 / 12000 samples past 1e-5, difference -108.1 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) phaser-moving-500        largest 5.47e-06, 0 / 12000 samples past 1e-5, difference -109.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) phaser-still-256         largest 1.79e-07, 0 / 12000 samples past 1e-5, difference -128.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(c) ensemble-moving-64       largest 6.11e-05, 2679 / 12000 samples past 1e-5, difference -86.3 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(c) ensemble-moving-500      largest 6.66e-05, 2973 / 12000 samples past 1e-5, difference -85.9 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(a) ensemble-still-256       largest 8.94e-08, 0 / 12000 samples past 1e-5, difference -144.0 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) dimension-moving-64      largest 5.36e-07, 0 / 12000 samples past 1e-5, difference -126.0 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) dimension-moving-500     largest 6.41e-07, 0 / 12000 samples past 1e-5, difference -124.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(a) dimension-still-256      largest 5.96e-08, 0 / 12000 samples past 1e-5, difference -149.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(c) freqshift-moving-64      largest 0.000515, 9992 / 12000 samples past 1e-5, difference -70.0 dB; heard: windows 0.004 dB, bands 0.000 dB, lag 0 [tier c allowed]
+  within(c) freqshift-moving-500     largest 0.000929, 9378 / 12000 samples past 1e-5, difference -65.2 dB; heard: windows 0.006 dB, bands 0.001 dB, lag 0 [tier c allowed]
+  within(a) freqshift-still-256      largest 1.19e-07, 0 / 12000 samples past 1e-5, difference -143.7 dB; heard: windows 0.000 dB, bands 0.000 dB, lag 0
+  within(c) ring-moving-256          largest 0.000407, 6908 / 12000 samples past 1e-5, difference -73.1 dB; heard: windows 0.002 dB, bands 0.000 dB, lag 0 [tier c allowed]
+67 / 67 renders within tolerance (0 bit-identical; past that, 57 by (a) |d| <= 1e-5, 1 by (b) rounding noise, 9 by (c) heard the same); largest 0.000929, difference -65.2 dB, windows 0.006 dB, bands 0.001 dB
+
+1 checks failed

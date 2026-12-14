@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **52**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **53**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 93 |
+| CONFIRMED | 94 |
 | CONFIRMED-MEASURE | 54 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 5 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **52**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 86 |
+| OPEN | 87 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -201,6 +201,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-050](#new-050) | ui2_test TB7 'DETACH with the app's window moved - its window opens over the app's window' failed once (Linux / Xvfb, window at 65, 84) | L | OBSERVED | G3 | OPEN |
 | [NEW-051](#new-051) | ui2_test (Debug, ASan + UBSan build): JUCE asserts twice that an AsyncUpdater was deleted off the message thread with an update pending, right after the TB7 VST3 section | L | OBSERVED | G3 | OPEN |
 | [NEW-052](#new-052) | The WP7 legacy-render proof (bit-exact hashes of the effects before WP7) fails natively on macOS: 65 of 67 hashes differ - the hashes were written on Linux x86-64 by GCC | M | CONFIRMED | G1 | CORRECTED |
+| [NEW-053](#new-053) | Windows builds have had no ASIO since Test Build 4: none of the workflow's three Steinberg downloads yields a usable SDK, and the SDK is neither pinned nor verified | H | CONFIRMED | G1 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1666,6 +1667,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Test Build 6 packaging run 49187500847 (14 Dec 2026), macOS engine.all: 'FAIL <case>: not as before' for 65 of 67 cases, '2 / 67 renders identical ... standing still with enhanced on: 2 / 22'; every other engine check passed (16 / 17 suites; profile 13 / 13). A bit-exact hash of floating-point output is specific to the compiler and CPU that wrote it (Apple clang, arm64 / x86-64 universal, FMA contraction and libm differ from Linux GCC); there is no pre-WP7 native render to compare against. The packaging steps were skipped (no Mac DMG).
 - **Plan:** Judge the hashes only where they were written (Linux x86-64, GCC) - elsewhere NOT JUDGED, never a pass - and run on every platform what can be proved there: standing still, SMOOTH FX MOVES on and off bit-identical. The legacy proof stays the Linux run's (67 / 67). A replacement packaging run.
 - **Fix:** Test Build 6 (14 Dec 2026): testFxLegacyTrace judges the hashes on Linux x86-64 / GCC only (67 / 67 there), says NOT JUDGED elsewhere, and checks on every platform that standing still SMOOTH FX MOVES on and off are bit-identical (22 / 22 on Linux, and on a clang build of the test). Native confirmation at the replacement run.
+
+## NEW-053
+
+**Windows builds have had no ASIO since Test Build 4: none of the workflow's three Steinberg downloads yields a usable SDK, and the SDK is neither pinned nor verified** · priority H · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `.github/workflows/build.yml (Get the ASIO SDK, Configure); CMakeLists.txt (PRV_ASIO_SDK)`
+- **Evidence:** Test Build 6 run 49193381669 (14 Dec 2026), Windows: the step ended in about 1.7 s with only '::warning::No ASIO SDK - this build has no ASIO' and CMake's 'ASIO: off (no PRV_ASIO_SDK)' - no per-URL warning, so none of https://www.steinberg.net/asiosdk, ASIO-SDK_2.3.4_2025-10-15.zip and asiosdk_2.3.3_2019-06-14.zip downloaded as a zip (curl -fsS prints nothing; the cause is not in the log). The same since Test Build 4 (BETA_3_1_TEST_BUILD_4.md: 'Steinberg's downloads failed'); Test Build 3 built with 2.3.4. Steinberg's 'latest' SDK declares its interface with ASIOInt32 (10 Dec), which JUCE 8.0.4 does not compile; 2.3.4's declares long (as JUCE's own bundled copy since JUCE 8.0.11). Licence (2.3.4's LICENSE.txt): the proprietary Steinberg ASIO License or GPLv3; this app is closed source (private repository, no licence), so the proprietary agreement applies: the SDK is not redistributed without Steinberg's written agreement, and Steinberg's countersigned agreement is needed before software using it is published.
+- **Plan:** Pin 2.3.4 in the build (CMake: asio.h / asiosys.h by text SHA-256, iasiodrv.h by its interface; PRV_REQUIRE_ASIO stops a distribution build without ASIO) - done in the Windows candidate (WINDOWS_CANDIDATE.md s4). The workflow change (a pinned source, the download's status and SHA-256 printed and checked, a build without ASIO still tested but its package named NO-ASIO and a push run red at an ASIO distribution gate, ASIO in the native GUI tests' build) for the owner's approval: proposals/WINDOWS_CANDIDATE_build_yml.patch. Owner: the licence agreement, and where the build gets the SDK (his own Steinberg download added to this private repository, or the download kept). No JUCE upgrade. Windows not distributed without ASIO.
 
 ## NEW-032
 
