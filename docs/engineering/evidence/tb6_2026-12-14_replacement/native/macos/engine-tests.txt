@@ -1,0 +1,47 @@
+##[group]Run PRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+[36;1mPRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml[0m
+shell: /bin/bash -e {0}
+##[endgroup]
+Test project /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+      Start  4: files.robustness
+ 1/17 Test  #4: files.robustness .................   Passed   19.02 sec
+      Start  5: app.processor
+ 2/17 Test  #5: app.processor ....................   Passed   38.95 sec
+      Start  6: app.pb002
+ 3/17 Test  #6: app.pb002 ........................   Passed    0.13 sec
+      Start  7: app.pb004
+ 4/17 Test  #7: app.pb004 ........................   Passed    0.10 sec
+      Start  8: app.new022
+ 5/17 Test  #8: app.new022 .......................   Passed    0.04 sec
+      Start  9: app.new030
+ 6/17 Test  #9: app.new030 .......................   Passed    0.04 sec
+      Start 10: app.new030lifetime
+ 7/17 Test #10: app.new030lifetime ...............   Passed    0.41 sec
+      Start 11: app.tablepreview
+ 8/17 Test #11: app.tablepreview .................   Passed    0.34 sec
+      Start 12: app.stack512
+ 9/17 Test #12: app.stack512 .....................   Passed    0.03 sec
+      Start 13: app.tablepublish
+10/17 Test #13: app.tablepublish .................   Passed    5.95 sec
+      Start 14: app.tb6browse
+11/17 Test #14: app.tb6browse ....................   Passed    4.29 sec
+      Start 16: study.pb008sr
+12/17 Test #16: study.pb008sr ....................   Passed    0.51 sec
+      Start 29: instruments.integration
+13/17 Test #29: instruments.integration ..........   Passed    8.47 sec
+      Start 30: beta.journeys
+14/17 Test #30: beta.journeys ....................   Passed   55.07 sec
+      Start 31: drums.rehit
+15/17 Test #31: drums.rehit ......................   Passed   15.82 sec
+      Start 32: heritage.baseline
+16/17 Test #32: heritage.baseline ................   Passed    0.95 sec
+      Start 33: engine.all
+17/17 Test #33: engine.all .......................   Passed  173.16 sec
+
+100% tests passed out of 17
+
+Label Time Summary:
+engine    = 323.30 sec*proc (17 tests)
+quick     =  94.55 sec*proc (14 tests)
+
+Total Test time (real) = 323.31 sec

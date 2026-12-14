@@ -83,6 +83,9 @@ section on its own; the matrices' wording) and `c14cdb8` (the two full-app ASan 
 - Libraries: FX 512 presets about 158 KB, TABLE 512 about 224 KB; each built on first use in under 1 ms; the browser's search
   0.35-0.43 ms a keystroke.
 - Modulation: s3-7 (capacity). The audio thread: 0 allocations (capacity study, PR-AUD sweeps in ctest).
+- **Native (macOS runner, run 49193381669's profile.fxcost):** the dearest PHAT CRUSHER at 192 kHz 6.07 % of real time; FILTER 0.105
+  → 0.184 % and DRIVE 0.091 → 0.169 % at 48 kHz with SMOOTH FX MOVES on; libraries 148 / 214 KB, built in 0.34 / 0.22 ms; search
+  0.26-0.30 ms a keystroke (`evidence/tb6_2026-12-14_replacement/native/macos/lock-profile.txt`).
 
 ## 12. POLAR application screenshots (actual, Linux; native ones come from the native GUI step)
 `evidence/tb6_candidate/shots/` from the final run: tb12 TREMOLO GATE, tb13 32 modulators, tb14 device modulation (and GATE
@@ -90,7 +93,7 @@ steps), tb15 COMPRESSOR GAIN REDUCTION, tb16 TABLE and FX preset browsers. Befor
 `tb6_2026-12-13/` (TREMOLO), `tb6_2026-12-13_cp4/` (modulation, device panels), `tb6_2026-12-13_cp8/` (WP7 controls, browsers).
 
 ## 13. Remaining limitations
-- Linux only: no native macOS / Windows result for any Test Build 6 change; the native build is the next step after review.
+- Native: macOS passed every gate in the owner-authorised packaging run (s15); Windows: see `BETA_3_1_TEST_BUILD_6.md`.
 - Windows: NEW-043 (four ui2_test checks fail natively; cause not established - the checks now print their state when they
   fail, for the next native run) and ASIO: Windows not distributed until every Windows gate passes.
 - DSP-Lab: no Test Build 6 measurements yet (s8); NEW-046 documented, not corrected; PF-013 reverb throws deferred.
@@ -106,4 +109,8 @@ steps), tb15 COMPRESSOR GAIN REDUCTION, tb16 TABLE and FX preset browsers. Befor
 `BETA_3_1_TB6_OWNER_CHECKLIST.md`.
 
 ## 15. The packaging run (owner-authorised, 14 Dec 2026)
-Run 49187500847, `integration/beta-3.1-test-6` (`4385002` = `c14cdb8` + label `1.01.0-beta.3.1-test.6`): its native results, downloads and fallbacks in `BETA_3_1_TEST_BUILD_6.md`.
+Run 49187500847, `integration/beta-3.1-test-6` (`4385002` = `c14cdb8` + label `1.01.0-beta.3.1-test.6`): its macOS engine tests failed only on NEW-052 (the WP7
+legacy hashes were written on Linux x86-64 / GCC; 65 / 67 differ on the Mac) and nothing was packaged. Replacement run 49193381669
+(`integration/beta-3.1-test-6r`, `b1138c5` = `c14cdb8` + the NEW-052 test correction, + label): **macOS passed every mandatory gate**
+(engine 17 / 17, profile 13 / 13, DMG VALID, native ui2_test 1359 / 1359) - the Mac DMG is the owner-testing build. Native results,
+downloads and fallbacks: `BETA_3_1_TEST_BUILD_6.md`.
