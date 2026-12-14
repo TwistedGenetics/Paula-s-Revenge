@@ -1656,7 +1656,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp nativeEditors (the VST3 test plug-ins PRV Test FX / SYNTH unloading); JUCE juce_AsyncUpdater.cpp:67; Source/PluginHost.cpp (where plug-ins are released)`
 - **Evidence:** TB6 candidate (14 Dec 2026): 2 x 'JUCE Assertion failure in juce_AsyncUpdater.cpp:67' between the end of nativeEditors and the next section, in the only Debug-build GUI run (Release builds compile the assertion out). No sanitizer report; every check passed (evidence/tb6_candidate/ui2_test_asan.txt). Which object and which thread are not yet known; not Test Build 6 code (the VST3 hosting is Test Build 5 / TB7).
-- **Plan:** Find the object and thread (a breakpoint on the assertion in the Debug build, the nativeEditors section alone); then decide with evidence whether a plug-in or editor is released off the message thread. No change before that.
+- **Plan:** Find the object and thread (a breakpoint on the assertion in the Debug build, the nativeEditors section alone); then decide with evidence whether a plug-in or editor is released off the message thread. No change before that. 14 Dec: not reproduced - the nativeEditors section alone (ASan, 11 / 11) and a whole ASan + UBSan ui2_test under gdb with a breakpoint on that assertion (1349 / 1349, 0 sanitizer reports, the assertion never hit; evidence/tb6_candidate/ui2_test_asan_run3_idle_gdb.txt): intermittent - most likely an object with a pending update released by a background thread at a moment that depends on timing.
 
 ## NEW-052
 

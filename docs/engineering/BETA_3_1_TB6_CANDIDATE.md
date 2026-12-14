@@ -70,8 +70,9 @@ section on its own; the matrices' wording) and `c14cdb8` (the two full-app ASan 
   check fails under the instrumentation (3.911 ms loaded, 2.520 ms idle; Release 0.000 ms) - recorded, not counted as a pass.
 - **Full-app ASan + UBSan, ui2_test** (the whole app with its GUI): the first run stopped on a heap-use-after-free - the test held a
   pointer into the preset browser's list across LOAD (the browser now hands its callbacks a copy); on `c14cdb8` it ran to its end,
-  **1348 / 1349, 0 sanitizer reports**, the one failure NEW-049's timing check (3.741 ms). JUCE debug assertions noted (NEW-051:
-  an AsyncUpdater deleted off the message thread after the TB7 VST3 section - to investigate).
+  **1348 / 1349, 0 sanitizer reports**, the one failure NEW-049's timing check (3.741 ms, engine.all's ASan run on the other core);
+  run again with the machine otherwise idle (under gdb): **1349 / 1349, 0 sanitizer reports**. JUCE debug assertions noted (NEW-051:
+  an AsyncUpdater deleted off the message thread after the TB7 VST3 section, twice in run 2, not in run 3 - intermittent, to investigate).
 - **Planted controls reported:** UBSan signed overflow; ASan alone heap-buffer-overflow.
 - **TSan:** app.tb6browse (meters, FX AUDITION / LOAD, TABLE presets against the audio thread) 0 reports, its planted race reported (6);
   app.tablepublish 0 (control 1), app.tablepreview 0.

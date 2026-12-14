@@ -26,3 +26,6 @@ clang 18 TSan Debug -O1 -fsanitize=thread). Linux only: never native validation.
    0 reports; its control PRV_PLANT_RACE=1 (TABLE presets written without the lock) exit 66, 6 reports (Player::applyTableRow against
    the write); app.tablepublish exit 0, 0 reports, its control exit 66, 1 report; app.tablepreview exit 0, 0 reports.
    (JUCE debug assertion juce_Timer.cpp:99 at exit in each, as before.)
+== ui2_test ASan + UBSan, run 3 (c14cdb8, the machine otherwise idle, under gdb with a breakpoint on NEW-051's assertion): 1349 / 1349
+   PASSED, 0 sanitizer reports; NEW-051's assertion never hit (intermittent); JUCE debug assertions 847 x juce_Component.cpp:2694 and
+   1 x juce_Timer.cpp:99 as in run 2 (ui2_test_asan_run3_idle_gdb.txt).
