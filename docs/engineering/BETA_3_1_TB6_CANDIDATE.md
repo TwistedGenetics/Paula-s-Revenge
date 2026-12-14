@@ -12,7 +12,10 @@ keep going and give me an app download"), as he authorised Test Builds 3-5's pac
 `integration/beta-3.1-test-6` = `c14cdb8` + the build label (`CMakeLists.txt` only: `beta.3.1-test.6`). Since Checkpoint 8 (`c58551e`):
 `fa95ebd` (WP15: the last stepping continuous controls under D3 - TAPE ECHO / MULTI-TAP TONE, COMPRESSOR KNEE; `app.tb6browse`;
 `profile.fxcost`; `prv_tb6_inventory`; the WORKBENCH diagnostic), `30c507f` (NEW-043 diagnostics in ui2_test; the audio-thread
-section on its own; the matrices' wording) and `c14cdb8` (the two full-app ASan findings, s10).
+section on its own; the matrices' wording) and `c14cdb8` (the two full-app ASan findings, s10). **After the packaging runs**
+(on `b3.1/checkpoint-7`, not in the Test Build 6 DMG): `b1138c5` NEW-052 (test only; in the replacement run), `920dce0` NEW-043's
+test plug-in size (test only), `9fb3873` NEW-043's ATTACH focus correction (app; Windows) - Linux after them: ctest 39 / 39,
+ui2_test 1349 / 1349, heritage 152 / 152.
 
 ## 2. Work-package register
 `BETA_3_1_TB6_WORK_PACKAGES.md`: WP1-WP15, each with its state, evidence and next step. All fifteen implemented on Linux; WP14
@@ -95,8 +98,9 @@ steps), tb15 COMPRESSOR GAIN REDUCTION, tb16 TABLE and FX preset browsers. Befor
 
 ## 13. Remaining limitations
 - Native: macOS passed every gate in the owner-authorised packaging run (s15); Windows: see `BETA_3_1_TEST_BUILD_6.md`.
-- Windows: NEW-043 (four ui2_test checks fail natively; cause not established - the checks now print their state when they
-  fail, for the next native run) and ASIO: Windows not distributed until every Windows gate passes.
+- Windows: ui2_test 1345 / 1349 in the replacement run - NEW-043 diagnosed by its state lines (three: the test plug-in 2 px too tall for
+  Windows' page, corrected in the test; one: the keyboard after ATTACH, corrected in the app after the build) - and no ASIO: Windows not
+  distributed until every Windows gate passes; both corrections await the next scheduled native build.
 - DSP-Lab: no Test Build 6 measurements yet (s8); NEW-046 documented, not corrected; PF-013 reverb throws deferred.
 - D3 covers the 22 effects WP7 names; GRAIN, ROTARY and TREMOLO (not in WP7's list) move as before. Per control, what is left
   unchanged and why: the FX capability matrix (delay lengths, vintage character, rates, choices, time constants, the effects' own
