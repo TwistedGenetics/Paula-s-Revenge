@@ -10,3 +10,5 @@ While I complete macOS Test Build 6 owner testing, prioritise the Windows versio
 * Prepare one consolidated Windows testing candidate for independent engineering review.
 
 Continue autonomously without stopping for routine approvals. Do not introduce unrelated features or merge to main.
+
+Independent review of the Windows candidate (14 Dec 2026, 10:14): docs/tasks/WINDOWS_CANDIDATE_INDEPENDENT_REVIEW.md - provisional acceptance for native validation; its requirements 1-12 and restrictions apply to this task.
