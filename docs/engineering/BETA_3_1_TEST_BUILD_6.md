@@ -46,8 +46,10 @@ from the log).
   still so after the queued messages and 500 ms); DETACH then attaches it ("window none"). The app does what it is designed to do; the
   test's plug-in was 2 px too tall for Windows. Corrected in the test (480 x 220, as editorPresentation's PRV FX A that passes on
   Windows; Linux 7 / 7 and 1349 / 1349) - native confirmation at the next scheduled build, no extra build.
-- The fourth, ATTACH and the keyboard: "focused component none, app's window not focused", still so 500 ms later. A real Windows
-  focus question; a correction (giving the app's window the focus back after ATTACH) to be proposed with this evidence, not made blind.
+- The fourth, ATTACH and the keyboard: "focused component none, app's window not focused", still so 500 ms later - Windows activates
+  whatever comes next when the window that had the focus is destroyed (macOS hands it back itself). Corrected after this build on that
+  evidence: when ATTACH closes the plug-in's window, the app's window takes the focus back (only when the app is in front). Linux
+  unchanged (nativeEditors 11 / 11; ui2_test 1349 / 1349); Windows confirmation at the next scheduled build. **Not in this DMG.**
 
 Native CPU / memory (macOS runner, `profile.fxcost`, one effect, every continuous control moving each block): the dearest PHAT CRUSHER
 at 192 kHz 6.07 % of real time; FILTER 0.105 → 0.184 %, DRIVE 0.091 → 0.169 % at 48 kHz with SMOOTH FX MOVES on; libraries 148 KB
