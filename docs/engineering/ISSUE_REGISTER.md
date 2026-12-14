@@ -2,7 +2,7 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **48**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **51**.
 
 | Disposition | Count |
 |---|---|
@@ -10,7 +10,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **48**.
 | CONFIRMED | 92 |
 | CONFIRMED-MEASURE | 54 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 2 |
+| OBSERVED | 5 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **48**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 83 |
+| OPEN | 86 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -197,6 +197,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-046](#new-046) | DRIVE: RATE holds every Nth sample (N from the knob), so the same setting crushes less at 96 / 192 kHz than at 44.1 / 48 kHz | L | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-047](#new-047) | Switching from another full-width page (TABLE, HELP, CHORDS ...) to the MIXER did not lay the mixer out: opened that way first, it showed nothing (0 x 0); later it kept the size it had last time | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-048](#new-048) | NEW TABLE COMMANDS: a row after one with a lane command (0 / 3 / 4 / 5 / 6 / 7 / A / G) played that command's value as an arpeggio - e.g. G06 then empty rows jumped +6 semitones every third tick | H | CONFIRMED | G1 | CORRECTED |
+| [NEW-049](#new-049) | ui2_test 'WORKBENCH: painting never holds the audio lock past 1 ms' failed once at 4.043 ms (Linux, both cores compiling) | L | OBSERVED | G3 | OPEN |
+| [NEW-050](#new-050) | ui2_test TB7 'DETACH with the app's window moved - its window opens over the app's window' failed once (Linux / Xvfb, window at 65, 84) | L | OBSERVED | G3 | OPEN |
+| [NEW-051](#new-051) | ui2_test (Debug, ASan + UBSan build): JUCE asserts twice that an AsyncUpdater was deleted off the message thread with an update pending, right after the TB7 VST3 section | L | OBSERVED | G3 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1629,6 +1632,30 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Test Build 6 (13 Dec 2026), found by the WP12 deterministic TABLE coverage (EngineTest: a G chain, then empty rows: +6 semitones on every third tick). Only with NEW TABLE COMMANDS on (Test Build 6, unreleased v41); songs with the switch off never run this code.
 - **Plan:** Clear the lane's values with its commands (two places in tableRowContent).
 - **Fix:** Test Build 6 Checkpoint 8: tableRowContent clears tblLaneParam with tblLaneCmd (and on a K skip). EngineTest WP12 checks the pitch stays steady after a G row. The WP2 check '748 tremolo heard' had passed only through this defect (748 reaches a tremolo's lower half - the half heard at full level, as the pattern's 7xy - only in the next row, where the left-over 0x48 played as an arpeggio); the case is now 7C8, heard within its row (CHECKPOINT_8 s5). Legacy (switch off) untouched - the 152 heritage renders and the legacy traces unchanged. Owner confirmation pending.
+
+## NEW-049
+
+**ui2_test 'WORKBENCH: painting never holds the audio lock past 1 ms' failed once at 4.043 ms (Linux, both cores compiling)** · priority L · OBSERVED · gate G3 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp audioThread (Diagnostics maxLockMs: the audio thread's longest wait for the song lock while the window paints)`
+- **Evidence:** TB6 Checkpoint 3 (13 Dec 2026): 1150 / 1151 in one run while the before-shots' build compiled on both cores; passed on the idle machine (the output was overwritten by the rerun). WP15: ui2_test now prints the paint run's holds past 0.5 ms (file:line); 10 runs under a two-core compile: longest wait 0.000 ms, no hold past 0.5 ms, longest audio block 16.3 ms (the audio thread itself preempted) - not reproduced (evidence/tb6_candidate/workbench_under_load.txt). Consistent with PR-AUD-018 (waits under saturation are holder / waiter preemption).
+- **Plan:** Keep the check and its threshold; if it recurs (locally or natively) the printed holds say which site held the lock. No change without evidence. Recurred once in the candidate's ASan + UBSan ui2_test run (3.741 ms, engine.all's ASan run on the other core): 1 wait, no hold past 0.5 ms - the waiting audio thread's own scheduling (the SpinLock yields), not a long hold.
+
+## NEW-050
+
+**ui2_test TB7 'DETACH with the app's window moved - its window opens over the app's window' failed once (Linux / Xvfb, window at 65, 84)** · priority L · OBSERVED · gate G3 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp nativeEditors (the window manager places the plug-in window)`
+- **Evidence:** TB6 WP15 (13 Dec 2026): 1348 / 1349 in a full run started seconds after the window manager (openbox) on Xvfb; the plug-in window opened at the top left (centre 65, 84) instead of over the app's window (325, 160, 1440 x 940). The section alone passed 3 / 3 and the next full run 1349 / 1349 (evidence/tb6_candidate/ui2_test_linux_run1_failed.txt). Not seen on macOS or Windows runners so far.
+- **Plan:** Watch the native runs; if it recurs, record where the window was asked to go and where the window manager put it. No change without evidence.
+
+## NEW-051
+
+**ui2_test (Debug, ASan + UBSan build): JUCE asserts twice that an AsyncUpdater was deleted off the message thread with an update pending, right after the TB7 VST3 section** · priority L · OBSERVED · gate G3 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp nativeEditors (the VST3 test plug-ins PRV Test FX / SYNTH unloading); JUCE juce_AsyncUpdater.cpp:67; Source/PluginHost.cpp (where plug-ins are released)`
+- **Evidence:** TB6 candidate (14 Dec 2026): 2 x 'JUCE Assertion failure in juce_AsyncUpdater.cpp:67' between the end of nativeEditors and the next section, in the only Debug-build GUI run (Release builds compile the assertion out). No sanitizer report; every check passed (evidence/tb6_candidate/ui2_test_asan.txt). Which object and which thread are not yet known; not Test Build 6 code (the VST3 hosting is Test Build 5 / TB7).
+- **Plan:** Find the object and thread (a breakpoint on the assertion in the Debug build, the nativeEditors section alone); then decide with evidence whether a plug-in or editor is released off the message thread. No change before that.
 
 ## NEW-032
 

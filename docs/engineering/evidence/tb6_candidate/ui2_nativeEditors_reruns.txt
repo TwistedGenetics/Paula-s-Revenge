@@ -1,0 +1,9 @@
+# UI2_ONLY=nativeEditors, rerun 1 (after the failed full run; same build)
+  PASS  VST3 PRV Test FX: DETACH with the app's window moved - its window opens over the app's window (centre 1046, 650 in 325 160 1440 940), on the same screen
+11 / 11 PASSED (UI2_ONLY=nativeEditors)
+# UI2_ONLY=nativeEditors, rerun 2 (after the failed full run; same build)
+  PASS  VST3 PRV Test FX: DETACH with the app's window moved - its window opens over the app's window (centre 1046, 650 in 325 160 1440 940), on the same screen
+11 / 11 PASSED (UI2_ONLY=nativeEditors)
+# UI2_ONLY=nativeEditors, rerun 3 (after the failed full run; same build)
+  PASS  VST3 PRV Test FX: DETACH with the app's window moved - its window opens over the app's window (centre 1046, 650 in 325 160 1440 940), on the same screen
+11 / 11 PASSED (UI2_ONLY=nativeEditors)

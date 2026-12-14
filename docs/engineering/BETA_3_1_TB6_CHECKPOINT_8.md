@@ -29,7 +29,7 @@ With the song's SMOOTH FX MOVES off (songs from before that move a smoothed effe
   (largest difference 0).
 - **FREQ SHIFTER / RING**: smoothed; CARRIER SINE / TRIANGLE / SQUARE (band-limited, polyBLEP). Aliased share of the output with a
   1 kHz tone x 1.37 kHz carrier: SINE -85 dB, TRIANGLE -44 dB, SQUARE -31 dB (a plain square -16 dB).
-- **COMPRESSOR**: smoothed; DETECT PEAK / RMS, KNEE (hard to 12 dB soft), SC FILTER (off / high-passed side chain: a 50 Hz bass
+- **COMPRESSOR**: smoothed; DETECT PEAK / RMS, KNEE (hard to a 24 dB soft knee), SC FILTER (off / high-passed side chain: a 50 Hz bass
   no longer pumps a quiet 1 kHz - 18.5 dB of reduction off, 0.0 on); a GAIN REDUCTION meter on the page (the engine's own
   reduction, the deepest since the screen last looked).
 - The new controls are written only when a song uses them (`fxNewControlActive`, gated v41); a song from before opens with them

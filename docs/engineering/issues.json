@@ -2281,7 +2281,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "INVESTIGATE",
-   "class_note": "Test Build 5 replacement run (12 Dec 2026): found natively on Windows (the first run to reach these checks there); cause not established; Windows withheld."
+   "class_note": "Test Build 5 replacement run (12 Dec 2026): found natively on Windows (the first run to reach these checks there); cause not established; Windows withheld. TB6 WP15: the four checks print their state when they fail (editor area / window / focus, and whether they come right after the queued messages or 500 ms later), for the next native run; no change to the checks or the code without evidence."
   },
   {
    "id": "NEW-044",
@@ -2309,7 +2309,7 @@
    "status": "OPEN",
    "fix": "Test Build 6, D3 (approved with restrictions): the song's SMOOTH FX MOVES switch (on for new songs; off for a song from before that moves such a control; v41 bit 3). FILTER (TB6 Checkpoint 5), DELAY (Checkpoint 6) and DRIVE (Checkpoint 7) glide their moved controls across the block (each its own rule; DELAY's TIME glide and DRIVE's BITS / RATE stepping kept); legacy renders bit-identical (hashes written before each change); block steps' high-frequency energy 0.046 x (FILTER), ~0 (DELAY MIX), 0.042 x (DRIVE). Checkpoint 8: COMPRESSOR (THRESH, RATIO, MAKEUP, MIX), REVERB (SIZE, DAMP, WIDTH, MIX) and CHORUS (DEPTH, DELAY, FEEDBACK, MIX) glide too (block steps 0.000-0.001 x), and the studio reverbs, modulation effects and FREQ SHIFTER follow moves in 1 ms ramps with their decays, dampings and cuts gliding (reverb sizes and pre-delays, FREEZE, THRU-ZERO, SPRINGS, STAGES and modes kept); legacy renders 67 / 67 bit-identical. Linux only; DSP-Lab and native not yet; owner confirmation pending.",
    "class": "DECISION",
-   "class_note": "Test Build 6: D3 approved with restrictions (TB6 Checkpoint 1 review, 13 Dec 2026) - parameter-specific smoothing for enhanced modulation only, legacy playback kept, DSP-Lab validation; FILTER / DELAY / DRIVE (TB6 Checkpoints 5-7) and COMPRESSOR / REVERB / CHORUS with the studio reverbs, modulation effects and FREQ SHIFTER (TB6 Checkpoint 8) done under SMOOTH FX MOVES; legacy renders proven unchanged (67 / 67); owner confirmation pending."
+   "class_note": "Test Build 6: D3 approved with restrictions (TB6 Checkpoint 1 review, 13 Dec 2026) - parameter-specific smoothing for enhanced modulation only, legacy playback kept, DSP-Lab validation; FILTER / DELAY / DRIVE (TB6 Checkpoints 5-7) and COMPRESSOR / REVERB / CHORUS with the studio reverbs, modulation effects and FREQ SHIFTER (TB6 Checkpoint 8) done under SMOOTH FX MOVES; WP15: TAPE ECHO / MULTI-TAP TONE and COMPRESSOR KNEE, the last stepping continuous controls the per-control FX matrix found (tb6_inventory/FX_CAPABILITY_MATRIX.md: what is left unchanged and why); legacy renders proven unchanged (67 / 67); owner confirmation pending."
   },
   {
    "id": "NEW-046",
@@ -2352,6 +2352,48 @@
    "fix": "Test Build 6 Checkpoint 8: tableRowContent clears tblLaneParam with tblLaneCmd (and on a K skip). EngineTest WP12 checks the pitch stays steady after a G row. The WP2 check '748 tremolo heard' had passed only through this defect (748 reaches a tremolo's lower half - the half heard at full level, as the pattern's 7xy - only in the next row, where the left-over 0x48 played as an arpeggio); the case is now 7C8, heard within its row (CHECKPOINT_8 s5). Legacy (switch off) untouched - the 152 heritage renders and the legacy traces unchanged. Owner confirmation pending.",
    "class": "CORRECTED",
    "class_note": "Test Build 6 Checkpoint 8 (13 Dec 2026): found by the WP12 TABLE coverage; the lane's values cleared with its commands; NEW TABLE COMMANDS only (unreleased v41); owner confirmation pending."
+  },
+  {
+   "id": "NEW-049",
+   "title": "ui2_test 'WORKBENCH: painting never holds the audio lock past 1 ms' failed once at 4.043 ms (Linux, both cores compiling)",
+   "priority": "L",
+   "location": "tools/gui_audit/ui2_test.cpp audioThread (Diagnostics maxLockMs: the audio thread's longest wait for the song lock while the window paints)",
+   "disposition": "OBSERVED",
+   "evidence": "TB6 Checkpoint 3 (13 Dec 2026): 1150 / 1151 in one run while the before-shots' build compiled on both cores; passed on the idle machine (the output was overwritten by the rerun). WP15: ui2_test now prints the paint run's holds past 0.5 ms (file:line); 10 runs under a two-core compile: longest wait 0.000 ms, no hold past 0.5 ms, longest audio block 16.3 ms (the audio thread itself preempted) - not reproduced (evidence/tb6_candidate/workbench_under_load.txt). Consistent with PR-AUD-018 (waits under saturation are holder / waiter preemption).",
+   "plan": "Keep the check and its threshold; if it recurs (locally or natively) the printed holds say which site held the lock. No change without evidence. Recurred once in the candidate's ASan + UBSan ui2_test run (3.741 ms, engine.all's ASan run on the other core): 1 wait, no hold past 0.5 ms - the waiting audio thread's own scheduling (the SpinLock yields), not a long hold.",
+   "gate": "G3",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OBSERVED",
+   "class_note": "Environment-sensitive (TB6 CP3; WP15: not reproduced in 10 runs under load; diagnostic added). Kept on record; threshold unchanged."
+  },
+  {
+   "id": "NEW-050",
+   "title": "ui2_test TB7 'DETACH with the app's window moved - its window opens over the app's window' failed once (Linux / Xvfb, window at 65, 84)",
+   "priority": "L",
+   "location": "tools/gui_audit/ui2_test.cpp nativeEditors (the window manager places the plug-in window)",
+   "disposition": "OBSERVED",
+   "evidence": "TB6 WP15 (13 Dec 2026): 1348 / 1349 in a full run started seconds after the window manager (openbox) on Xvfb; the plug-in window opened at the top left (centre 65, 84) instead of over the app's window (325, 160, 1440 x 940). The section alone passed 3 / 3 and the next full run 1349 / 1349 (evidence/tb6_candidate/ui2_test_linux_run1_failed.txt). Not seen on macOS or Windows runners so far.",
+   "plan": "Watch the native runs; if it recurs, record where the window was asked to go and where the window manager put it. No change without evidence.",
+   "gate": "G3",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OBSERVED",
+   "class_note": "Environment-sensitive (TB6 WP15, Linux / Xvfb once; passes alone and in the next full run). Kept on record."
+  },
+  {
+   "id": "NEW-051",
+   "title": "ui2_test (Debug, ASan + UBSan build): JUCE asserts twice that an AsyncUpdater was deleted off the message thread with an update pending, right after the TB7 VST3 section",
+   "priority": "L",
+   "location": "tools/gui_audit/ui2_test.cpp nativeEditors (the VST3 test plug-ins PRV Test FX / SYNTH unloading); JUCE juce_AsyncUpdater.cpp:67; Source/PluginHost.cpp (where plug-ins are released)",
+   "disposition": "OBSERVED",
+   "evidence": "TB6 candidate (14 Dec 2026): 2 x 'JUCE Assertion failure in juce_AsyncUpdater.cpp:67' between the end of nativeEditors and the next section, in the only Debug-build GUI run (Release builds compile the assertion out). No sanitizer report; every check passed (evidence/tb6_candidate/ui2_test_asan.txt). Which object and which thread are not yet known; not Test Build 6 code (the VST3 hosting is Test Build 5 / TB7).",
+   "plan": "Find the object and thread (a breakpoint on the assertion in the Debug build, the nativeEditors section alone); then decide with evidence whether a plug-in or editor is released off the message thread. No change before that.",
+   "gate": "G3",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OBSERVED",
+   "class_note": "TB6 candidate (14 Dec 2026): seen in the Debug ASan GUI run only; to investigate (which object, which thread). Kept on record."
   },
   {
    "id": "NEW-032",

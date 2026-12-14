@@ -1,0 +1,48 @@
+== tsan_final_tb6
+Test Build 6 browse / meter concurrency (WP15): a sanitizer build (ASan or TSan), 120 rounds
+  960 meter reads (deepest -34.3 dB), 120 loads (14 with modulators), 120 table loads, 806 blocks rendered
+  ok    every meter / GATE step value read was in range
+  ok    the meter showed the COMPRESSOR's reduction
+  ok    every FX load landed (the slot holds the preset's effect)
+  ok    every TABLE load landed
+  ok    every rendered sample is finite
+tb6 browse / meter concurrency: PASS
+== tsan_final_plant
+WARNING: ThreadSanitizer: data race (pid=2330)
+SUMMARY: ThreadSanitizer: data race /home/claude/build_tsan/../paula-s-revenge/Source/engine/Player.cpp:1215:12 in prv::Player::applyTableRow(prv::Player::Voice&, int)
+WARNING: ThreadSanitizer: data race (pid=2330)
+SUMMARY: ThreadSanitizer: data race /home/claude/build_tsan/../paula-s-revenge/Source/engine/Player.cpp:1217:30 in prv::Player::applyTableRow(prv::Player::Voice&, int)
+WARNING: ThreadSanitizer: data race (pid=2330)
+SUMMARY: ThreadSanitizer: data race /home/claude/build_tsan/../paula-s-revenge/Source/engine/Player.cpp:1270:17 in prv::Player::tableRowContent(prv::Player::Voice&, int, int)
+WARNING: ThreadSanitizer: data race (pid=2330)
+SUMMARY: ThreadSanitizer: data race /home/claude/build_tsan/../paula-s-revenge/Source/engine/Player.cpp:1265:11 in prv::Player::tableRowContent(prv::Player::Voice&, int, int)
+WARNING: ThreadSanitizer: data race (pid=2330)
+SUMMARY: ThreadSanitizer: data race /home/claude/build_tsan/../paula-s-revenge/Source/engine/Player.cpp:1108:14 in prv::Player::tableSource(prv::Player::Voice const&, prv::Cell const&) const
+WARNING: ThreadSanitizer: data race (pid=2330)
+SUMMARY: ThreadSanitizer: data race /home/claude/build_tsan/../paula-s-revenge/Source/engine/Player.cpp:1215:12 in prv::Player::applyTableRow(prv::Player::Voice&, int)
+Test Build 6 browse / meter concurrency (WP15): a sanitizer build (ASan or TSan), 40 rounds
+  320 meter reads (deepest -34.1 dB), 40 loads (5 with modulators), 40 table loads, 251 blocks rendered
+== tsan_final_tp
+table row publication (NEW-032): a sanitizer build (ASan or TSan), 1500 reads
+  1500 reads, 1238 blocks rendered, 1493 with a row, 330 changes
+  ok    every published value read was in range
+  ok    the published row moved while the song played (the light follows)
+  ok    every rendered sample is finite
+table row publication: PASS
+== tsan_final_tp_plant
+WARNING: ThreadSanitizer: data race (pid=2352)
+SUMMARY: ThreadSanitizer: data race /home/claude/build_tsan/../paula-s-revenge/Source/engine/Player.cpp:1115:16 in prv::Player::startTable(prv::Player::Voice&, int, int)
+table row publication (NEW-032): a sanitizer build (ASan or TSan), 300 reads
+  300 reads, 175 blocks rendered, 298 with a row, 48 changes
+  ok    every published value read was in range
+  ok    the published row moved while the song played (the light follows)
+  ok    every rendered sample is finite
+table row publication: PASS
+== tsan_final_tpv
+  ok    the player never wrote the song's TABLE switch (as the page left it, after every preview and render)
+  ok    the preview ran the table with the switch on, every time
+  ok    the preview ran the table with the switch off, every time (the page plays its table, on or not)
+  ok    letting go ended the preview every time
+  ok    the audio thread never stalled
+  ok    every rendered sample is finite
+table preview: PASS

@@ -1,0 +1,783 @@
+Start testing: Dec 14 00:24 GMT
+----------------------------------------------------------
+33/39 Testing: engine.all
+33/39 Test: engine.all
+Command: "/home/claude/build_asan/prv_engine_test"
+Directory: /home/claude/build_asan
+"engine.all" start time: Dec 14 00:24 GMT
+Output:
+----------------------------------------------------------
+
+== audit: event queues (PR-AUD-004/005/006/010/030/031)
+
+== audit: NaN / Inf containment (PR-AUD-015, NEW-003)
+
+== audit: effect latency is reported and compensated (PR-AUD-012)
+  latency() 15, mixer total 15; the two clicks: 1 sample(s) above 0.2, peak 1.000 at 371
+
+== audit: returns lined up with the dry mix (PR-AUD-013)
+  mixer total latency 15; dry + return: 1 sample(s) above 0.1, peak 0.800 at 371
+
+== audit: bounce with FX lined up, tail kept (PR-AUD-024 / -025)
+  ok 1 (): 269 samples, 1 click(s), the first at 5, cut short: range 0 tail 0
+  echo bounce: 9.81 s long, loudest after 0.6 s 0.253
+
+== audit: one musical timeline (PR-AUD-019 / -022 / -028, PR-DSP-027)
+  first chunk at 2.000 beats (started at line 8 = 2 beats); tempo changed 1; worst step error 0.0000 beats; the old play head was off by up to 2.00 beats
+
+== audit: the 4x synths report their delay, and the other tracks line up with them (PR-AUD-032)
+  measured: decimator 11, oversampler 23; reported: ACID 11 TG101 11 DRUM 11 SUB 23 REESE 23
+  the click: at 5 alone, at 16 with an ACID in the song (+11)
+
+== audit: CRAFTY's notes on time, wherever they fall in a block (PR-AUD-026)
+  onset after the note's offset (samples), offsets 0..511 step 23: 5 4 2 5 3 2 5 4 2 1 4 3 2 5 4 4 2 6 4 2 5 4 4
+  spread 5 (lo 1, hi 6)
+  a 2 s chord in blocks of 512 and of 37: largest difference 0 (peak 0.490)
+
+== scopes
+scope peaks: track 1 0.000, track 2 0.662; written 34560; notes on track 2: 2
+
+== break tools
+kinds: KHSHKKSHKHSHKHSS (made KHSHKKSHKHSHKHSS)
+CLASSIC '94: 11 notes
+
+== BREAK LAB
+'94 ROLLERS   WILD 100: 22 HITS: 2 GHOSTS, 2 ROLLS, 1 REVERSE, 2 PITCH CHANGES, 1 CUT, 1 GAP
+  12 edits: 11 rolls, 10 reverses, 11 drops, 29 ghosts, 3 stutters
+'96 TECHSTEP  WILD 100: 9 HITS: 2 GHOSTS, 1 PITCH CHANGE, 1 GAP
+  12 edits: 3 rolls, 1 reverses, 8 drops, 19 ghosts, 0 stutters
+AMEN CHOPS    WILD 100: 21 HITS: 1 GHOST, 2 ROLLS, 2 PITCH CHANGES, 1 CUT, 1 GAP
+  12 edits: 12 rolls, 25 reverses, 18 drops, 25 ghosts, 6 stutters
+DRILL'N'BASS  WILD 100: 31 HITS: 2 ROLLS, 5 REVERSES, 2 PITCH CHANGES, 1 STUTTER, 1 CUT
+  12 edits: 29 rolls, 34 reverses, 48 drops, 3 ghosts, 15 stutters
+'93 HARDCORE  WILD 100: 26 HITS: 1 GHOST, 2 ROLLS, 1 PITCH CHANGE, 1 STUTTER
+  12 edits: 14 rolls, 3 reverses, 29 drops, 19 ghosts, 8 stutters
+RAGGA         WILD 100: 24 HITS: 3 GHOSTS, 1 ROLL, 1 REVERSE, 1 PITCH CHANGE, 1 CUT, 1 GAP
+  12 edits: 7 rolls, 14 reverses, 6 drops, 32 ghosts, 8 stutters
+LIQUID        WILD 100: 20 HITS: 3 GHOSTS, 1 REVERSE, 2 CUTS
+  12 edits: 0 rolls, 4 reverses, 1 drops, 36 ghosts, 0 stutters
+'93 HARDCORE: 104 pitched up, 23 down; edits LIQUID 43 vs '94 ROLLERS 145
+RE-ROLL BAR 3: changed 8 of 8 times, other bars touched 0
+rolls + stutters + reverses over 20: TECHSTEP 6, DRILL'N'BASS 99
+MUTATE (WILD 20): 3 CHANGES: 1 GHOST, 2 STUTTERS - 7 lines differ
+MUTATE changes over 10: WILD 20 27, WILD 100 57
+
+== stretch sync
+factor at 125: 0.9600
+rendered 84672 samples (source 88200), slices 0 21168 42336 63504
+pitch after the stretch: 460 Hz
+pitch +12: 889 Hz
+
+== conditions
+?24 played on passes: 2 6  / ?01 (FILL from pass 7): 7 8  / block 0 passes 8
+line loop 4-7: lines seen 4..7
+ping-pong 0 (stepped 0): biggest step 0.384, turns 56
+ping-pong 0 (stepped 1): biggest step 0.228, turns 509
+ping-pong 1 (stepped 0): biggest step 0.006, turns 28
+ping-pong 1 (stepped 1): biggest step 0.011, turns 28
+slice keys: slice 1 level 0.122 len 1000, slice 3 level 0.366 len 1000, slice 5 0.122
+wrapped: E-3 (5th) level 0.122, B-2 0.488, C-2 0.122
+PLAY THRU: S01 level 0.244 len 3000; D-3 len 2000
+SXX PARTS 64: S00 len 62, S21 len 63 level 0.120, S40 len 62 level 0.040 (S00 0.040)
+jam slice 4: len 1000
+jam C-1 (wrapped to slice 1): len 1000
+HOLD KEYS: after key up 0.342 (without HOLD 0.000), played again 0.000, HOLD switched off 0.000
+detect: 6 slices: 0 10890 21890 32890 51810 69850
+I command: 477.0 Hz, I8C 957.0 Hz (x2), I7B 360.0 Hz (-5 st)
+tiny signal: S950 rms 0.00e+00, S1000 rms 1.82e-04
+S950: 1k -0.0 dB, 10k -0.0 dB, 20k -40.0 dB   S1000: 10k -0.0 dB, 20k -9.2 dB
+instrument level: full 0.488, VOL 32 0.244, C20 0.244, C20 at VOL 32 0.122
+exported C20 at VOL 32 -> C10
+switch block at line 10 -> block 1 line 11
+cued block 1: block 0 played on 64 more lines, then block 1 line 0
+section loop 2-4 from 0: 0 2 3 4 2 3 4 2 3 4 2 3 4 2 3
+flat mixer, 4 tracks: biggest difference 0.00e+00
+flat mixer, 8 tracks: biggest difference 5.96e-08
+fader: 0 dB 0.0731, -6 dB 0.0366, off 0.000000
+send: post 50% 0.1097 (x1.50), pre-fader only 0.0366 (x0.50), return muted 0.000000
+EQ: 1k 12.0 dB, 80 Hz -5.1 dB, 25 Hz -14.8 dB, 10k 0.1 dB
+EQ on a 1 kHz tone: x3.98 (expect ~3.98)
+filter: 5 kHz through LP 316 Hz x0.004, HP x0.999
+drive at 2 bits: 3 distinct levels
+compressor -24 dB 20:1: loud tone x0.083
+delay 100 ms: echo at sample 4800 (expect 4800)
+delay 1/8 at 120 BPM: echo at sample 12000 (expect 12000)
+reverb tail rms 0.00584
+instrument inserts: plain 0.0487, driven 0.8622, track 3 down 0.000000, track 1 down 0.8622, bypassed 0.0487
+instrument delay: echo rms 0.01294
+song with a delay insert: echo rms 0.01941
+2nd column low-pass: energy 1510.0 -> 0.0
+micro-move: late onset 2880 (expect ~2880), early onset 2880 (expect ~2880)
+reverse: first sample 0.976
+slice: level 0.153 (expect 0.153)
+pitch: base 517.8, +100c 548.9 (expect 548.6), rate x2 1035.6
+stretch mode 0: x2 length keeps 441.0 Hz (expect 441), +12 st gives 882.0 Hz (expect 882)
+stretch mode 1: x2 length keeps 441.0 Hz (expect 441), +12 st gives 882.0 Hz (expect 882)
+stretch mode 2: x2 length keeps 441.0 Hz (expect 441), +12 st gives 882.0 Hz (expect 882)
+joins mode 0: step at joins 0.98x a normal step
+joins mode 1: step at joins 1.00x a normal step
+joins mode 2: step at joins 27.98x a normal step
+akaizer: 9 golden cases checked
+akaizer +12 st: 899.6 Hz (expect 882), length 44100
+akaizer stereo quirk: L/R mixing 806.7
+plug-in slots: load, swap, reload, missing pass-through ok
+automation: MIX values 2 (first 0.502, last 0.000), SIZE values 1 (first 1.000, last 1.000)
+glide: 12 SIZE values: 1.00 1.00 1.00 1.00 1.00 1.00 0.83 0.67 0.50 0.33 0.17 0.00
+synth: 22 events; C-3 on vel 64; off 60 at 11519 (line 2 = 11520); D-3 on at 24959 (line 4 + 2 ticks = 24960)
+synth into track 3: level 0.250, track 2 0.000
+CHOPPAGE commands: roll on 5759 off 23039, tape off 51839 (line 5760)
+effect on/off: on 197.40, V00 0.0000, bypassed 0.0000, V01 197.40, cleared 0.0000
+instrument on/off: notes C-3 1 D-3 0 E-3 1 F#3 1 G#3 0, level while off 0.000, on 0.250, offs 3
+chords: C-3 1 D#3 1 G-3 1, ended at 11519 (line 2 = 11520); D-3 1 F#3 1 A-3 1 at 24959 (expect 24960); bends on the chord line 0, arpeggio bends 2; F-3 chord offs 1
+chord database: 638 voicings; MAJ7 DROP 2 = -5 +0 +4 +11; MIN7 INV 3 = +10 +12 +15 +19; slot 01 = MIN +0 +3 +7
+chord table: INV 2 on C-3 = 67 72 76 ; eight notes = 48 60 63 67 70 74 77 81 ; empty slot = 60 ; empty slot 37 = 60 ; 13 ons, 13 offs
+legacy: 037 = 60 63 67 ; 005 = 60 65 
+converted: 2 new slots; params now 20 21 0F 01; legacy 0; same notes 1
+v0.13 chords: 4 cells now #xy, same notes 1
+# command: #03: CHORD SLOT 03, HELD (PLUG-IN / MIDI-OUT INSTRUMENTS)
+capture (stopped): 4:0:37:0 4:1:41:11 6:2:44:0 7:3:49:11 10:3:127:0  skipped 0
+capture (playing): 8:2:0 12:3:179  skipped 1
+capture (quantise 1): 8:0 12:0 
+capture (quantise 4): 8:0:0 8:1:0 12:2:0 
+chord detect by name: slot 0B root 48 exact 0
+player passes over 2 s of a 4-line block: 25
+record C E G: 'MAJ' 0 4 7 
+record E G C: 'MAJ INV 1' 4 7 12 
+capture chords: 0:0:60:2 2:1:72:0 4:0:127:0 6:0:60:0 3:1:127:0 7:1:64:0 7:2:67:0  (chords 1)
+capture chord, fx full: 0:1:60:2 2:0:72:0 3:0:127:0 6:0:60:0 4:1:127:0 7:1:64:0 7:2:67:0 
+capture passes: 10:41 20:44 
+capture held over the wrap: 60:37 2:127 
+capture legato: 4/0:37 8/0:41 12/0:OFF 14/0:44 16/0:OFF 20/0:49 21/0:OFF 24/0:37 28/0:41 31/0:OFF 
+threshold: 1172 frames after the hit block (pre-roll 960 + 212)
+trim: 11904 .. 36096
+kept: 24192 frames, stereo 1, peak 32407, rate 48000
+Amiga rate: 16726 frames at 16726 Hz
+15 kHz to 16726 Hz: rms 0.0081 (was 0.566)
+AMIGA 16726 Hz 8-bit: 16726 samples from 1 s, on the grid 1, the monitor changes 16295 times
+10 kHz into a 15 kHz sampler: AMIGA rms 0.354, S950 rms 0.0193
+S950 +18 dB drive: peak 1.0000, rms 0.939
+START / END: whole sample 389.34, only the quiet middle 0.000000
+a loop past END: cut 0.000000, without END 500.13
+SNAP TO HITS: part 5 at 5102 (the hit at 5150)
+keys: whole 111.27, START / END 0.000000
+BEAT SYNC 16 lines: 1.0417 x (expect 1.0417)
+crossfade loop: the step at the jump 14895 -> 0
+pitch +12: 4000 frames, 159 zero crossings (was 160)
+pitch detect: sine 440.02 Hz (440), saw 97.99 Hz (98), silence 0.0
+AUTO-TUNE: worst 2.05 cents off with the map (without it 309 cents)
+CV in the player: pitch 0.100 (1 V = 0.1), gate 0.50; clock 9 pulses (expect ~8), reset 1, run 0.50
+ENV: before its note 0.000, peak 0.800, later 0.400
+KNOB: 0.502
+EQ points: 8 max, LP 1k: 100 Hz -0.00 dB, 10 kHz -42.7 dB
+UTILITY: mono below 120 Hz: 50 Hz R/L 0.943, 2 kHz R/L 0.0000, 120 Hz mono level x1.000
+UTILITY steep: 50 Hz R/L 0.9982, 2 kHz R/L 0.00000, 120 Hz mono level x1.000
+UTILITY in the player: L-R 0.368, at width 0 0.00e+00
+spectrum: 1 kHz sine peaks at 996 Hz, -6.6 dB; 5 kHz -163.8 dB
+combine: new block 4, 112 lines, sequence size 3, sections 2
+groove: line 1 straight at 5759, swung at 9600 (3841 later; 2/3 of a line = 3842)
+chop: 5 slices at lines 0=1 2=2 4=3 8=4 12=5
+instrument EQ: high-pass 2 kHz on a 100 Hz square: energy x0.034 (peak 0.433)
+synth envelope: before 0.0000, held 0.172 (unshaped 0.172), 20-30 ms into release 0.087, after 0.0000, next note 0.172
+synth filter: high-pass 8k x0.013, low-pass 20k x1.000; 250 Hz + envelope: opened 0.159, closed 0.010
+synth EQ: high-pass 8k x0.013
+radio MP3: 44100 Hz, 2 ch, 91008 frames (2 s = 88200), left 440.0 Hz, right 660.0 Hz, peak 0.12, skipped 0 bytes
+radio rate: 91008 -> 99057 frames (expect 99056), left 440.0 Hz at 48 kHz
+ADTS: 45 frames, with junk in front 45 (skipped 50 bytes)
+TS: stream type 0x0F, 45 ADTS frames (same as the file: 1)
+TS MP3: type 0x03, 46080 frames at 44100 Hz, left 440.2 Hz, right 660.4 Hz
+fMP4: object type 2, 45 frames (same as the ADTS file: 1)
+AAC: no decoder on this system (the Mac and Windows builds test it)
+stems STFT: 17 frames, round trip error 4.17e-07; 1 kHz in bin 93 (expect 92.9), peak 15.9 (expect 16.0)
+stems rate: 48000 -> 44100 samples, 1000.0 Hz, peak 0.500
+stems pipeline (spectrogram branch): 3 pieces, worst error 1.18e-04 (at the ends 5.15e-02), mean 1.80e-05
+stems pipeline (time branch): 3 pieces, worst error 4.00e-08 (at the ends 3.45e-08), mean 2.57e-09
+stems: the real model isn't tested here (ONNX Runtime not built in, PRV_STEM_MODELS not set)
+
+== studio effects
+VAST clean: repeats at 12000 and 24000 (expect 12000, 24000), second x0.45, first 0.87, right 0.0000
+VAST infinite: 0.141 after 2 s, 0.112 after 7 s, peak 0.85
+SPACE 2 s decay: fell 28.4 dB in a second (expect ~30)
+SPACE frozen: 0.155 after 1 s, 0.142 after 4 s
+SPACE shimmer: 880 Hz in the tail 0.00029 without, 0.00328 with
+TAPE ECHO heads at 12000, 24000, 36000 (expect 12000, 24000, 36000)
+TAPE ECHO at 115% feedback: still 0.102 after 5 s, peak 0.39
+TAPE ECHO 1 kHz: 0.1412 steady, 0.0961 with wow and flutter
+ENSEMBLE I: level x0.95, L-R 9058.7
+ENSEMBLE II: level x0.98, L-R 9230.2
+ENSEMBLE I+II: level x1.31, L-R 4425.4
+ENSEMBLE STRINGS: level x0.87, L-R 10840.8
+ROOMS 2 s decay: fell 31.6 dB in a second (expect ~30)
+DUB DELAY 1/8: repeat at 12016 (expect ~12000)
+DUB DELAY held: 0.118 after 1 s, 0.094 after 4 s
+BBD 100 ms: repeat at 4802; peak 0.199 vs 0.058 at 800 ms
+GRAIN REVERSE: +12 -> 880 0.1500 / 440 0.0000;  0 -> 440 0.1500 / 880 0.0000
+GRAIN GRAINS: +12 -> 880 0.0111 / 440 0.0000;  0 -> 440 0.1420 / 880 0.0000
+GRAIN REVERSE on a rising ramp: early 0.671, late 0.418 in each stretch
+MULTI-TAP: L 12000, R 24000, L 36000, R 48000 (expect 12000 24000 36000 48000); R at the first 0.000
+FLANGER 1 ms: 500 Hz 0.00003 vs 1 kHz 0.00219; through-zero centred: 0.00140 vs 0.00220
+TREMOLO: level from 0.0001 to 0.2121
+FREQ SHIFT +100: 1100 0.1500, 900 0.0005, 1000 0.0000
+RING MOD 100: 1100 0.0750, 900 0.0750, 1000 0.0000
+AUTO-FILTER 3 kHz through: quiet x0.003, loud x0.587
+DIMENSION: L-R 9928.4, mono sum off by -21.2 dB
+ROTARY fast: envelope at 6.7 Hz 0.0271, at 0.8 Hz 0.0008
+VAST: biggest step between samples 0.0126
+SPACE: biggest step between samples 0.0121
+TAPE ECHO: biggest step between samples 0.0093
+ENSEMBLE: biggest step between samples 0.0069
+ROOMS: biggest step between samples 0.0071
+SPRING: biggest step between samples 0.0067
+DUB DELAY: biggest step between samples 0.0065
+BBD DELAY: biggest step between samples 0.0127
+GRAIN DELAY: biggest step between samples 0.0065
+MULTI-TAP: biggest step between samples 0.0158
+FLANGER: biggest step between samples 0.0092
+PHASER: biggest step between samples 0.0071
+ROTARY: biggest step between samples 0.0108
+TREMOLO: biggest step between samples 0.0065
+FREQ SHIFTER: biggest step between samples 0.0096
+AUTO-FILTER: biggest step between samples 0.0067
+DIMENSION: biggest step between samples 0.0075
+MORPH FILTER: biggest step between samples 0.0066
+PHAT CRUSHER: biggest step between samples 0.0125
+VAST: 10 s of audio in 0.428 s
+SPACE: 10 s of audio in 0.526 s
+TAPE ECHO: 10 s of audio in 0.320 s
+ENSEMBLE: 10 s of audio in 0.067 s
+ROOMS: 10 s of audio in 0.808 s
+SPRING: 10 s of audio in 0.405 s
+DUB DELAY: 10 s of audio in 0.568 s
+BBD DELAY: 10 s of audio in 0.076 s
+GRAIN DELAY: 10 s of audio in 0.096 s
+MULTI-TAP: 10 s of audio in 0.120 s
+FLANGER: 10 s of audio in 0.087 s
+PHASER: 10 s of audio in 0.085 s
+ROTARY: 10 s of audio in 0.363 s
+TREMOLO: 10 s of audio in 0.036 s
+FREQ SHIFTER: 10 s of audio in 0.079 s
+AUTO-FILTER: 10 s of audio in 0.060 s
+DIMENSION: 10 s of audio in 0.042 s
+MORPH FILTER: 10 s of audio in 0.074 s
+PHAT CRUSHER: 10 s of audio in 0.588 s
+
+== modulation
+LFO 1/4 at beat 0.25: 1.000, at 0.75: -1.000; cutoff offset -0.500
+  SINE: -1.00 .. 1.00
+  TRIANGLE: -1.00 .. 0.99
+  SAW UP: -0.99 .. 1.00
+  SAW DOWN: -1.00 .. 0.99
+  SQUARE: -1.00 .. 1.00
+  RANDOM S&H: -0.85 .. 0.97
+FOLLOWER ducking: track 2 volume x0.10 while track 1 plays, x1.00 after
+RANDOM 1/4: 0.069 0.069 -0.056
+mixer sidechain: track 2 energy 194.59 with track 1 playing, 2866.89 without; biggest step 0.0130
+MACRO -40% on a filter's cutoff: highs 0.00 vs 0.14 unmodulated
+player: velocity 1.00, synced LFO -1.00 .. 1.00
+
+== modulation: the ModEngine extension (Test Build 6)
+legacy modulators: 24600 / 24600 values identical to the engine before the extension, largest difference 0
+ENV GATE: 5 ms 0.500, 10 ms 1.000, +100 ms 0.600, held 0.600; released: 50 ms 0.0181, 100 ms 0.0000; cutoff offset 0.000
+MSEG 1 BAR once: 100 ms 0.500, 200 ms 1.000, 1.95 s 0.0046, after 0.000
+MSEG SUSTAIN at its top: held 1.000, 900 ms after OFF 0.182 (the shape there 0.182), then 0.000
+LFO DELAY 100 ms / FADE 100 ms: 91 ms 0.000, 151 ms |0.500|, 251 ms |1.000|
+32 extended modulators x 8 routes, 3000 blocks: deterministic yes, in range yes
+player: ENV on track 1 - 0.600 while the note is held, 0.0000 60 ms after its OFF
+
+== modulation: 32 modulators, 256 routes (Test Build 6, D8)
+all 32 on, 256 routes: firstFree -1 (none free)
+4 rates x 7 buffers at full capacity: finite and in range yes, deterministic yes, no allocation yes
+MODULATION 24.8 KB, the mixer's settings 114.4 KB, ModEngine 16.7 KB
+
+== modulation: device panels, BYPASS, graphs (Test Build 6, WP8)
+the graph's LFO wave against the engine (5 shapes, UNIPOLAR, OFFSET, PHASE): largest difference 0.00e+00
+ENV preview: peak 0.999, sustain 0.500, end 0.0000; a note a quarter of the attack long still peaks at 1.000 (at the attack's end)
+the GATE's step for its editor: -1 off; LOOP, 21 s: always a step (0 .. 15), 31 changes
+
+== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+
+== WP7 / D3: SMOOTH FX MOVES on the filters and the delays
+FILTER: steps each block - high-frequency energy on 0.046 x off; smooth sweep in blocks of 256 against every sample - on 1.000, off 1.063; rhythmic 1/16, high / low - on 79.32, off 79.32
+AUTO-FILTER: steps each block - high-frequency energy on 1.054 x off; smooth sweep in blocks of 256 against every sample - on 1.000, off 0.999; rhythmic 1/16, high / low - on 54.99, off 16.74
+MORPH FILTER: steps each block - high-frequency energy on 1.818 x off; smooth sweep in blocks of 256 against every sample - on 0.995, off 0.782; rhythmic 1/16, high / low - on 0.98, off 0.60
+DELAY: MIX stepping each block - high-frequency energy on 0.000 x off; smooth MIX sweep in blocks of 256 against every sample 1.001; TIME moving only - on and off identical yes
+DUB DELAY: MIX stepping each block - high-frequency energy on 1.415 x off; smooth MIX sweep in blocks of 256 against every sample 1.002; TIME moving only - on and off identical yes; HOLD throws identical yes
+BBD DELAY: MIX stepping each block - high-frequency energy on 2.129 x off; smooth MIX sweep in blocks of 256 against every sample 0.999; TIME moving only - on and off identical yes
+MULTI-TAP: MIX stepping each block - high-frequency energy on 1.647 x off; smooth MIX sweep in blocks of 256 against every sample 1.002; TIME moving only - on and off identical yes
+TAPE ECHO: MIX stepping each block - high-frequency energy on 2.433 x off; smooth MIX sweep in blocks of 256 against every sample 1.003; TIME moving only - on and off identical yes
+DRIVE: DRIVE stepping each block - high-frequency energy on 0.042 x off; smooth DRIVE sweep in blocks of 256 against every sample 0.996; BITS / RATE moving only - on and off identical yes
+PHAT CRUSHER: DRIVE stepping each block - high-frequency energy on 1.481 x off; smooth DRIVE sweep in blocks of 256 against every sample 0.994
+NEW-046: DRIVE RATE - the rate it holds at (Hz), counted from its output: RATE / 44.1 kHz / 48 kHz / 96 kHz / 192 kHz
+     0.00 / 44100 / 48000 / 96000 / 192000
+     0.10 / 11025 / 12000 / 24000 / 48000
+     0.25 / 4900 / 5334 / 10667 / 21334
+     0.50 / 2595 / 2824 / 5648 / 11295
+     1.00 / 1379 / 1500 / 3000 / 6000
+the delays' hardest moves (FEEDBACK and MIX end to end every 32 samples, 44.1 / 192 kHz): finite yes, peak 2.44
+hardest moves (cutoff and RESO end to end every 32 samples, 44.1 / 192 kHz): finite yes, peak 1.97
+through the player: an LFO on FILTER CUTOFF sounds different with SMOOTH FX MOVES yes; nothing moving, identical yes
+
+-- WP7 / D3: reverbs, modulation effects, FREQ SHIFTER / RING, COMPRESSOR --
+REVERB: MIX stepping each block - high-frequency energy on 0.001 x off; smooth sweep in blocks of 256 against every sample (a block later) 1.000 (not lagged 1.003); switch-like controls only - on and off identical yes
+VAST: MIX stepping each block - high-frequency energy on 1.388 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.996 (not lagged 0.996); switch-like controls only - on and off identical yes
+SPACE: MIX stepping each block - high-frequency energy on 1.280 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.999 (not lagged 1.000); switch-like controls only - on and off identical yes
+ROOMS: MIX stepping each block - high-frequency energy on 1.154 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.998 (not lagged 1.000); switch-like controls only - on and off identical yes
+SPRING: MIX stepping each block - high-frequency energy on 1.223 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.997 (not lagged 1.001); switch-like controls only - on and off identical yes
+CHORUS: MIX stepping each block - high-frequency energy on 0.000 x off; smooth sweep in blocks of 256 against every sample (a block later) 1.003 (not lagged 1.000); switch-like controls only - on and off identical yes
+FLANGER: MIX stepping each block - high-frequency energy on 1.184 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.999 (not lagged 1.001); switch-like controls only - on and off identical yes
+PHASER: MIX stepping each block - high-frequency energy on 1.399 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.998 (not lagged 0.995); switch-like controls only - on and off identical yes
+ENSEMBLE: MIX stepping each block - high-frequency energy on 1.707 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.999 (not lagged 1.003); switch-like controls only - on and off identical yes
+DIMENSION: MIX stepping each block - high-frequency energy on 1.021 x off; smooth sweep in blocks of 256 against every sample (a block later) 1.000 (not lagged 1.001); switch-like controls only - on and off identical yes
+FREQ SHIFTER: MIX stepping each block - high-frequency energy on 1.216 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.997 (not lagged 1.050); switch-like controls only - on and off identical yes
+COMPRESSOR: MAKEUP stepping each block - high-frequency energy on 0.000 x off; smooth sweep in blocks of 256 against every sample (a block later) 0.998 (not lagged 1.041); switch-like controls only - on and off identical yes
+hardest moves (every moving control end to end every 32 samples, 44.1 / 192 kHz): finite yes, peak 15.81
+CHORUS SYNC: off - the tempo changes nothing yes; on - it does yes; RATE 1/4 at 75.36 BPM sounds as the free 1.256 HZ (largest difference 0)
+FLANGER SYNC: off - the tempo changes nothing yes; on - it does yes; RATE 1/4 at 79.55 BPM sounds as the free 1.326 HZ (largest difference 0)
+PHASER SYNC: off - the tempo changes nothing yes; on - it does yes; RATE 1/4 at 79.55 BPM sounds as the free 1.326 HZ (largest difference 0)
+RING CARRIER - aliased share of the output (dB below it), 1 kHz tone x 1.37 kHz carrier: rate / SINE / TRIANGLE / SQUARE / plain square
+     44.1 kHz / -85.1 / -44.0 / -31.8 / -16.0
+     48.0 kHz / -85.1 / -44.7 / -31.2 / -16.2
+     96.0 kHz / -85.1 / -54.2 / -35.3 / -19.4
+COMPRESSOR: a -6 dB tone - PEAK -16.4 dB / RMS -16.6 dB; clicks - PEAK -20.7 / RMS -11.7; at the threshold - HARD 0.00 / SOFT 12 dB -1.31; 50 Hz bass + quiet 1 kHz - SC FILTER OFF -18.5 / 500 HZ 0.0; quiet - meter 0.0
+through the player: a COMPRESSOR on track 1 leaves -26.9 dB of gain reduction for its meter (another slot 0 dB)
+ROOMS ducked by a FOLLOWER: wet energy 0% of unducked; gated by a STEP modulator: loudest 25 ms piece 46284 x the quietest
+TAPE ECHO TONE: stepping each block - on differs from off, energy above ~6 kHz on 0.183 x off; still - on and off identical yes
+MULTI-TAP TONE: stepping each block - on differs from off, energy above ~6 kHz on 0.295 x off; still - on and off identical yes
+COMPRESSOR KNEE: stepping each block - on differs from off, energy above ~6 kHz on 0.002 x off; still - on and off identical yes
+TAPE ECHO WEAR (character: steps as before): stepping each block - on identical to off, energy above ~6 kHz on 1.000 x off; still - on and off identical yes
+
+-- WP9: the factory TABLE library --
+  lanes keep running (no HOP-only row where a lane runs; glides last their ticks or are carried on): yes
+factory TABLE library: 512 tables in 18 categories; names, categories, descriptions and what they suit yes; every row a command the TABLE runs (NEW TABLE COMMANDS on) and in range yes; HOPs yes; 148 use NEW TABLE COMMANDS
+  duplicates 0, all-but-duplicates 0, the same rows at another SPEED 0
+  Test Build 4's 14 kept exactly: 14 / 14; all 512 played on a held note and a sliced break: finite yes, peak 0.90
+    ARPEGGIO         66
+    CHORD SHIMMER    20
+    PITCH            40
+    VIBRATO          23
+    TREMOLO + GATE   29
+    VOLUME           23
+    RETRIGGER        39
+    AMEN EDITS       44
+    APACHE EDITS     24
+    BREAK TRICKS     30
+    GHOST NOTES      24
+    RANDOM           26
+    DUB              16
+    REESE + MACRO    24
+    GARAGE           24
+    TRACKER CLASSIC  24
+    FILTER           20
+    DRUM DESIGN      16
+
+-- WP10: the factory FX library --
+loading: free modulators only yes; all 32 in use - the controls loaded, the movement refused, every modulator as it was: "THE PRESET'S 1 MODULATOR NEEDS A FREE ONE EACH AND 0 ARE FREE: ITS SETTINGS LOADED WITHOUT THE MOVEMENT (YOUR MODULATORS ARE AS THEY WERE)"
+  each effect's own output (input peak 0.43; no master limiter): finite yes; the loudest: DARK SQUASH (PHAT CRUSHER) 1.94 (+13.1 dB); CRUSHED KICK (PHAT CRUSHER) 1.67 (+11.8 dB); REESE FATTENER (PHAT CRUSHER) 1.65 (+11.7 dB); PHAT BREAK (PHAT CRUSHER) 1.60 (+11.4 dB); FILTER BREATH 1 BAR (PHAT CRUSHER) 1.51 (+10.9 dB); KICK THUMP (PHAT CRUSHER) 1.48 (+10.8 dB); SPEED GARAGE BASS BOX (PHAT CRUSHER) 1.31 (+9.6 dB); ACID MORPH 1/16 (MORPH FILTER) 1.23 (+9.1 dB);
+  the loudest 2-3 s after the input stops: BOUNCING BALL (MULTI-TAP) 0.28
+factory FX library: 512 presets for 25 effects in 19 categories; metadata yes, values yes, modulation yes; 73 bring 73 modulators; the 116 from before kept exactly: 116
+  near-duplicates 0
+  all 512 played (2 s of the test song, then 2 s stopped): finite yes; the loudest peaks (for DSP-Lab's headroom assessment): VOWEL REESE (MORPH FILTER) 0.90; FUZZ (DRIVE) 0.90; HOT DRIVE (DRIVE) 0.90; SPRING THROW STEPS (SPRING) 0.90; FOLLOWED TALK (MORPH FILTER) 0.90; OO-EE GARAGE (MORPH FILTER) 0.90;
+  the longest tail (peak 1.5-2 s after stopping / peak while playing): INFINITE PAD 0.77
+    DARK DNB       29
+    REESE          19
+    JUNGLE BREAKS  27
+    DUB            49
+    SAMPLER        23
+    BASS MOD       14
+    SPEED GARAGE   17
+    UK GARAGE      26
+    TECH HOUSE     32
+    DEEP HOUSE     29
+    ATMOSPHERIC    49
+    STEREO         57
+    SATURATION     22
+    RHYTHMIC       24
+    ECHOES         21
+    SPACES         18
+    FILTERS        22
+    DYNAMICS       7
+    SPECIAL FX     27
+
+-- WP12: TABLE, pattern, bank, $ / &, modulation and effects together --
+  yes precedence: & (bank) over $ over the instrument's own; &00 and an empty slot leave it as without; $00 plays none
+  yes the same song plays the same tables every time (deterministic)
+  yes two tracks on one instrument each step their own table; a table without a HOP holds its last row
+  yes a new note starts its table again from row 1
+  yes a looping table ends with the note OFF
+  yes 0xy (NEW TABLE COMMANDS): note, +12, note a tick each (the second tick's frequency twice the first's)
+  yes G: from an octave down up to the note over 12 ticks (higher line by line, the end an octave above the start)
+  yes a single G row a line long with 12 ticks to go stops short of the note (the next row ends its lane)
+  yes NEW-048: after a G (or 4 / 7 ...) row, the next rows leave the pitch steady (no arpeggio from a value left behind)
+  yes A0y: the table's level falls line by line
+  yes 7xy: the level wobbles from tick to tick (over three lines: full at the top, dips where the wave goes under)
+  yes 4xy: the pitch wobbles inside a line
+  yes a HOP row of its own is a row: the lane rests for its time (the factory tables put the HOP beside the lane command)
+  yes ED3: the row's octave comes three ticks into the line (the first ticks still at the note)
+  yes K: K00 never plays its row, KFF always does
+  yes X0y: each note within +-5 semitones, and the same notes every time the song plays
+  yes a TABLE, a bank table, pattern volume, an LFO, a FOLLOWER, a STEPPER and a lane on one FILTER: the same output every time (saved, read and played again: FileTest WP12-PERSIST)
+  WP12: 0 of the checks above failed
+
+-- delays at their extremes (for DSP-Lab's headroom assessment) --
+  DELAY fb max, mix max, 1/16                | 44k +9.9 dB, last s -35.1 dB | 48k +8.5 dB, last s -36.7 dB | 96k +6.5 dB, last s -40.5 dB | 192k +5.0 dB, last s -41.5 dB
+  DELAY fb max, mix max, ping, 1/2           | 44k -0.6 dB, last s -8.7 dB | 48k -0.8 dB, last s -9.4 dB | 96k -2.0 dB, last s -12.5 dB | 192k -2.8 dB, last s -14.7 dB
+  DUB DELAY fb 110%, drive, reso max, 1/16   | 44k -9.5 dB, last s -9.5 dB | 48k -9.5 dB, last s -9.5 dB | 96k -9.5 dB, last s -9.5 dB | 192k -9.5 dB, last s -9.5 dB
+  DUB DELAY fb 110%, HOLD, 1/4               | 44k -147.2 dB, last s -174.0 dB | 48k -147.2 dB, last s -174.0 dB | 96k -147.2 dB, last s -174.0 dB | 192k -147.2 dB, last s -174.0 dB
+  BBD fb 105%, drive max, short              | 44k +2.5 dB, last s -14.2 dB | 48k +2.4 dB, last s -14.2 dB | 96k +0.5 dB, last s -14.2 dB | 192k -1.6 dB, last s -14.2 dB
+  TAPE ECHO fb 115%, saturate max            | 44k -2.4 dB, last s -5.1 dB | 48k -2.6 dB, last s -5.3 dB | 96k -3.5 dB, last s -5.1 dB | 192k -4.0 dB, last s -5.1 dB
+  MULTI-TAP fb max, 8 taps, decay 0          | 44k +2.6 dB, last s -174.0 dB | 48k +2.3 dB, last s -174.0 dB | 96k +1.2 dB, last s -174.0 dB | 192k +0.5 dB, last s -174.0 dB
+  VAST fb max, mix max                       | 44k -1.2 dB, last s -11.1 dB | 48k -1.4 dB, last s -11.5 dB | 96k -3.4 dB, last s -13.8 dB | 192k -6.2 dB, last s -15.5 dB
+  GRAIN fb max, mix max                      | 44k +8.7 dB, last s -7.0 dB | 48k +6.6 dB, last s -14.4 dB | 96k +7.6 dB, last s -14.2 dB | 192k +7.7 dB, last s -13.2 dB
+  (input peak 0.5 = 0 dB; finite yes; the loudest peak 1.57)
+
+== TREMOLO: the rhythmic GATE (Test Build 6, D7)
+GATE OFF: TREMOLO / AUTO-PAN / HARMONIC bit-identical whatever parameters 7-12 hold: yes
+GATE LOOP 1/16 x 16: the pattern step by step yes; started at beat 2, on the beat yes
+GATE edges, SMOOTH 0.5 ms: largest change in one sample 0.0408 (a hard gate: 1.0)
+GATE RETRIG on an instrument's insert: 1.000 before its note, 0.000 after, 1.000 four steps on
+GATE ONE-SHOT: 1.000 before its note, 0.000 after, 0.000 at its last step, 1.000 once done
+GATE in a song that hasn't switched it on: a plain TREMOLO yes; automating the mode changes nothing yes
+
+== automation envelopes
+curves at the middle: 0.917 (bent up) 0.004 (bent down), straight 0.5
+envelope fade: rms 0.1642 early, 0.0007 near the end, 0.0000 after (silent); position at line 16: 16.00
+bypassed: rms 0.2706 early; largest difference from the song with no envelopes 0
+
+== midi clock
+clock at 122 BPM (1 ms jitter): 122.06 BPM, locked 1
+then 90 BPM: 90.00
+
+== phrases
+phrase line after each song line: 2 3 4 5 6 7 8 1 -1 -1 -1 -1
+double rate: 3 5 7 -1 -1 -1
+
+== phrases: many, keys, @xx, speed, loop range, transpose
+phrase 2 from D-4 plays note 49 (C-4 = 49)
+loop 2-4: 2 3 4 5 3 4 5 3 4 5
+2 a beat after 6 lines: 4; 16 a beat after 1 line: 5
+preview: phrase 0 at line 3, rms 0.1541
+chop to phrase: 16 lines, lpb 4, 16 notes
+
+== SUB
+legato: pitch mid-glide 39.35 (36 -> 43), at the end 43.00; level 1.000 then 1.000; biggest step 0.0058 (limit 0.0139)
+off + on together: level 1.000 then 1.000, pitch 31.00, biggest step 0.0037
+retriggered 12 times: biggest step 0.0090
+ALWAYS: after 50 ms of a 200 ms glide, pitch 39.00
+808 drop: the voice's note 36.0; biggest step 0.0151
+POLY: 9 notes, biggest step 0.0546, rms 0.609
+SUB made at 44.1 kHz: C-3 = 261.63 Hz
+SUB in the song: rms 0.337
+
+== GRANULAR
+SINE at C-4: 523.3 Hz (523.3), grains 5, peak 0.476, rms 0.321
+PITCH +12: 1046.5 Hz
+after the release: grains 0, peak 0.00000
+everything on (VOCAL): peak 0.756, rms 0.168, left / right differ by up to 1.198
+SCAN: position 0.133 -> 0.467; FREEZE: 0.500 -> 0.500
+SAMPLE: 300.0 Hz (300); overview 1, peak 0.70
+RECORDING: 439.9 Hz (440), rms 0.079; frozen after 2 s of silence in: rms 0.112
+not frozen, 2 s more of silence in: rms 0.0000
+GRANULAR in the song, from instrument 01's sample (32 samples): rms 0.150
+
+== SUB BEAT
+C-1, RATE 2 HZ: dips to 0.05 of its peak, 2.00 times a second
+C-3, RATE 2 HZ: dips to 0.06, 2.00 times a second (the same on any note)
+C-1, RATE 0.5 HZ: 0.33 times a second
+DEPTH 40%: dips only to 0.43
+BEAT switched on and off mid-note: biggest step 0.0065
+LEGATO with BEAT: biggest step 0.0081
+two keys (POLY) against one key + BEAT ST +1 (POLY, drive 0): peak 0.858, biggest difference 0.0000
+two keys (POLY) against one key + BEAT ST +1 (POLY, drive 40): peak 0.522, biggest difference 0.0000
+two keys (POLY) against one key + BEAT ST +1 (LEGATO, drive 0): peak 0.858, biggest difference 0.0000
+two keys (POLY) against one key + BEAT ST +1 (LEGATO, drive 40): peak 0.522, biggest difference 0.0000
+BEAT DELAY 1 S: before it, the level dips to 1.00 of its peak (steady); after, to 0.13 (beating)
+
+== RAVE
+STAB : 3 voices for one key, peak 0.375, first 4 samples 0.006, biggest step 0.114, last 0.1 s of 5 0.0000
+PAD  : 1 voices for one key, peak 0.256, first 4 samples 0.000, biggest step 0.029, last 0.1 s of 5 0.0005
+ORGAN: 1 voices for one key, peak 0.225, first 4 samples 0.007, biggest step 0.032, last 0.1 s of 5 0.0000
+BLEEP: 1 voices for one key, peak 0.216, first 4 samples 0.002, biggest step 0.011, last 0.1 s of 5 0.0000
+BELL : 1 voices for one key, peak 0.224, first 4 samples 0.008, biggest step 0.037, last 0.1 s of 5 0.0000
+HOOVER: 1 voices for one key, peak 0.346, first 4 samples 0.004, biggest step 0.062, last 0.1 s of 5 0.0000
+MENTASM: 1 voices for one key, peak 0.338, first 4 samples 0.014, biggest step 0.132, last 0.1 s of 5 0.0000
+PIANO: 1 voices for one key, peak 0.234, first 4 samples 0.009, biggest step 0.057, last 0.1 s of 5 0.0000
+BELGIAN: 3 voices for one key, peak 0.277, first 4 samples 0.003, biggest step 0.130, last 0.1 s of 5 0.0000
+BLEEP A-4: 440.2 Hz
+12 MIN 7 chords held on PAD: 16 voices, peak 0.534
+
+== REESE SUB OCT / SUB SHAPE
+A-3 (220 Hz): SUB -1 OCT 110.4 Hz, -2 OCT 54.9 Hz; crest sine 1.42, triangle 1.73; level sine 0.413, square (through the 40 Hz filter) 0.004; AUTO on REESE 0.413, on HOOVER 0.005
+
+== ROM
+WAV: root 69, loop 1200-4800, 30000 Hz; 24-bit stereo read as mono
+zones: 0-63, 64-75, 76-127
+ROM pitches: note 69 440.8 Hz, 72 524.9 Hz, 45 109.8 Hz
+  held 2 s on a 0.09 s looped sample: 0.366
+ROM MORPH (ACID, ENV>MORPH 100): morph 0.93 at 10 ms, 0.00 at 1 s; level 0.014
+  no loop: after the sample 0.0000, voices 0
+TONE 1 left 220.1 Hz, TONE 2 (+12, right) 440.8 Hz
+
+== MORPH FILTER
+AH > EE: at AH 730 Hz 47.0 / 270 Hz 29.0 dB; at EE 730 32.4 / 270 41.0; 2290 Hz AH 43.0, EE 48.8
+PHASER: 480 Hz with the notch there 16.0 dB, moved away 28.1 dB
+all 12 models: the peak ones from -2.8 dB, none above 7.8 dB, against the dry sound
+MORPH FILTER effect on noise: peak 0.537, presets 6
+
+== MORPH SYNTH
+VOWEL PAD     peak 0.662, first samples 0.0002, after release 0.0000, voices 0
+TALKING BASS  peak 0.829, first samples 0.0045, after release 0.0000, voices 0
+PHASE STRINGS peak 0.303, first samples 0.0000, after release 0.0000, voices 0
+COMB BELLS    peak 0.405, first samples 0.0274, after release 0.0000, voices 0
+ACID MORPH    peak 0.838, first samples 0.0000, after release 0.0000, voices 0
+SCREAM LEAD   peak 0.669, first samples 0.0012, after release 0.0000, voices 0
+DOUBLE VOWEL  peak 0.739, first samples 0.0000, after release 0.0000, voices 0
+SYNCED SWEEP  peak 0.546, first samples 0.0001, after release 0.0000, voices 0
+RANDOM CHOIR  peak 0.942, first samples 0.0000, after release 0.0000, voices 0
+ZAP BASS      peak 0.803, first samples 0.0000, after release 0.0000, voices 0
+MORPH ENV: at 10 ms 0.02, at 0.6 s 0.76
+
+== NO STUCK NOTES
+stuck: 0 of 44
+
+== NO RINGING (the song, any settings)
+ringing: 0 of 108
+
+== OVERSAMPLING (no whistle from the drives)
+the fold-back at 3 kHz: -10.0 dB plain, -47.6 dB at 4x; the 15 kHz tone 1.23; a 1 kHz tone through 1.000
+
+== ACID (303 + DEVIL FISH)
+plain note: cutoff 1894 Hz, peak 0.251; accented: 3411 Hz, 0.336
+ATTACK 500 MS: first 50 ms peak 0.023, at 650 ms 0.235 (ATTACK 3 MS: 0.248)
+overlap slide 36 > 48: 36.59 after 1 ms, 47.99 after 300 ms, 1 attack(s)
+tied: 2 attacks (2 expected: the slide, then a fresh note after a gap); overlap mode: 2
+accent sweep (slow): 0.434 after one accent, 0.724 after six
+presets out of range: 0; flat out: peak 1.169
+in the song, SLIDE OVERLAP, C40 in column 1: 9 notes started, 2 accented
+in the song, SLIDE OVERLAP, C40 in column 2: 9 notes started, 2 accented
+in the song, SLIDE TIED, C40 in column 1: 1 notes started, 2 accented
+in the song, SLIDE TIED, C40 in column 2: 1 notes started, 2 accented
+
+== TG 101
+A3 (220 Hz): 8' 221 Hz, 16' 111, 2' 881; SUB -1 OCT 111, -2 OCT 55, -2 PULSE 56
+KYBD 100: cutoff 105 Hz at C3, 420 at C5; ENV 80: 17456 at the attack, 210 a second on
+envelope starts - GATE+TRIG legato: 2, GATE legato then a fresh note: 2, LFO 10 HZ for a second: 10
+VCA GATE: first 10 ms peak 0.243; after the key's up (RELEASE 5 S) 0.00000
+AUTO: legato 36 > 48 at 20 ms 39.11, a separate note 60.00; ON: separate at 20 ms 39.11, then 47.98; OFF 48.00
+ARP UP, 2 OCTAVES, 1/16 AT 120: 9 steps in a second: 48 55 60 67 48 55 60 67 48
+HOLD: 4 steps with the keys up; after all notes off 0.00000
+presets out of range: 0; flat out: peak 0.360
+in the song at 125 BPM: peak 0.390, 17 arpeggio steps in 2 s (16 expected)
+
+== HELIX (built in)
+presets: 54, bad 0
+HELIX own table: rms 0.406, differs from the built-in by 1664.0
+
+== CRAFTY (built in)
+presets: 64, bad 0
+
+== 808 / 909 DRUMS
+808: 12 of 12 keys sound
+snare: hard 0.479, soft 0.282
+909: 12 of 12 keys sound
+snare: hard 0.434, soft 0.256
+
+== PAD (FOUR LAYERS)
+WARM ANALOG: peak 0.189, stereo difference 0.247, layers A 0.60 B 0.47 C 0.00
+split: C-2 plays A 0.00 B 0.76; C-4 plays A 0.68 B 0.00
+velocity: soft plays A 0.00 B 0.47; hard plays A 0.65 B 0.00
+delay: at 100 ms bell 0.49 pad 0.00; at 1.1 s pad 0.28
+presets out of range: 0; 12 notes x 4 layers x 7 voices: 12 playing, 1 s rendered in 632 ms
+
+== PAD: SAMPLE LAYERS
+sample at ROOT C-3: 200 Hz (expect 200); C-4: 410 Hz (expect 400)
+after 1.5 s: AUTO 0.096, WHOLE 0.096, ONE SHOT 0.000; biggest step AUTO 0.003 WHOLE 0.003
+its own loop: still playing 0.075, biggest step 0.002
+
+== REESE (v0.82: MORE TO TWIST)
+presets out of range: 0 of 10
+wobble 1/4 at 120 BPM: 4 peaks in 2 s
+wobble restarts with each note: cutoff 904 / 904 Hz
+filter x drive types out of range: 0 of 25
+low side energy: MONO BASS off 442.0942, at 250 Hz 79.1533
+
+== SUB (v0.83: DEEPER)
+presets and drive types out of range: 0
+filter envelope: 3131 Hz at the attack, 200 Hz after 0.6 s
+attack's first 5 ms, sample-to-sample change: 0.447 plain, 3.649 with CLICK
+LFO 1/4 at 120 BPM on the level: 4 dips in 2 s
+
+== RAVE (v0.83: DEEPER)
+layered presets out of range: 0; everything flat out: peak 0.443
+BLEEP 0.206; with an ORGAN layer 0.337 (voices 1 / 1)
+first 10 ms of a MIN 7: 0.328 at once, 0.171 strummed
+
+== MORPH (v0.84: DEEPER)
+RANDOM: one note at 0.50, the next at 0.06
+presets and flat-out settings out of range: 0
+
+== GRANULAR (v0.84: DEEPER)
+presets and extremes out of range: 0
+
+== REESE
+1 saw, C-3, OCTAVE -1: 130.81 Hz (130.81)
+REESE  LEGATO: steady step 0.0051, at the changes 0.0037
+REESE  OFF   : steady step 0.0051, at the changes 0.0042
+REESE  POLY  : steady step 0.0051, at the changes 0.0072
+HOOVER LEGATO: steady step 0.0069, at the changes 0.0057
+HOOVER OFF   : steady step 0.0069, at the changes 0.0040
+HOOVER POLY  : steady step 0.0069, at the changes 0.0057
+LEGATO: level 1.000 -> 1.000, half way through the glide at 37.75 (36 -> 43)
+HOOVER: pitch 36.20 -> 48.00 (48), cutoff 3031 -> 900 Hz
+7 voices, a chord, everything up: peak 0.575, L/R differ by 1.003, WOBBLE cutoff 185 .. 4692 Hz
+REESE in the song: rms 0.310
+
+== DUB THROWS
+!C0: THROW THIS TRACK INTO THE DUB ECHO AT 80%, TO ITS NEXT NOTE
+!08: DUB ECHO FEEDBACK UP TO 8/15 (!00 PUTS IT BACK)
+after the hat: dry rms 0.00000, thrown rms 0.01418
+throw to the next note: open at line 4 1.00, at line 12 0.00
+!C2: at line 4 0.00
+echo tail 3-4 s after: feedback as set 0.00018, ridden up 0.01530
+
+== LIVE MODE
+REPEAT 1/4    biggest step 0.0144 (the mix's own 0.0144), changed while held 0.236, after 0.000000
+REPEAT 1/8    biggest step 0.0144 (the mix's own 0.0144), changed while held 0.226, after 0.000000
+REPEAT 1/16   biggest step 0.0144 (the mix's own 0.0144), changed while held 0.186, after 0.000000
+STUTTER 1/32  biggest step 0.0144 (the mix's own 0.0144), changed while held 0.187, after 0.000000
+TAPE STOP     biggest step 0.0144 (the mix's own 0.0144), changed while held 0.191, after 0.000000
+FILTER DOWN   biggest step 0.0144 (the mix's own 0.0144), changed while held 0.204, after 0.000000
+FILTER UP     biggest step 0.0185 (the mix's own 0.0144), changed while held 0.191, after 0.000000
+queued at line 1 (a beat = 4 lines): block 1 started after line 3, at line 0
+
+== CRUNCH
+AMIGA 8-BIT  rate 16726, 16726 samples, 440.0 Hz, 125 levels, slice 2 at 4182, loop 8363+4182
+SP-1200      rate 26040, 26040 samples, 440.0 Hz, 1145 levels, slice 2 at 6510, loop 13020+6510
+MPC60        rate 40000, 40000 samples, 440.0 Hz, 1377 levels, slice 2 at 10000, loop 20000+10000
+
+== DUCK + LOW-END CHECK
+square under the hit: plain 0.1839, ducked 0.0369; later (0.8 s): plain 0.1839 ducked 0.1822
+mono sub: corr 1.00 sub -1.8 dB mud -48.1 dB peak -5.2 clips 0
+out of phase: corr -1.00
+wide: corr -0.00
+mud: -2.6 dB, sub -45.0 dB, clips 50400, peak 0.8
+
+== GEAR
+DREADBOX ARTEMIS: 81 controls in 15 parts
+ACCESS VIRUS TI: 94 controls in 18 parts
+JV-1080 lane: 1 messages, first 12 bytes
+
+== AKAI S1000 SYSEX
+program: 37 controls in 7 parts; keygroup: 57 in 10
+
+== AKAI S900 / S950 SYSEX
+S950: program 2 controls, keygroup 39 in 9 parts; a 3-keygroup program is 505 MIDI bytes
+
+== AKAI SAMPLES OVER MIDI
+S1000 send: AMEN LOOP-2 IS IN THE S1000 (SAMPLE 2) | 35 messages, 1 sent again, 0.2 s
+  in the S1000: AMEN LOOP-2, 1234 words at 32000 Hz, loop 300 + 600
+S1000 get: GOT AMEN LOOP-2 FROM THE S1000 | 1234 words, loop 300 + 600
+S1000 deaf: NO ANSWER FROM THE S1000 - SEE HELP: SAMPLES OVER MIDI
+S950 send: AMEN LOOP IS IN THE S950 (SAMPLE 2) | 5 messages, 2.9 s (about 0.8 s on the wire)
+  in the S950: AMEN LOOP, 1234 words at 32000 Hz, loop 300 + 600, worst 12-bit error 0
+S950 get: GOT AMEN LOOP FROM THE S950 | 1234 words, loop 300 + 600
+
+== instrument macros
+macro at 50%: cutoff -0.30, reso +0.20
+blep: C-2 tone 259.0 Hz -6.8 dB, staircase image 8028 Hz 29.8 dB below it (a real Paula: 29.8)
+blep: C-4 tone 1036 Hz -6.8 dB, fold-back at 13816 / 15887 Hz 124.8 dB below it
+blep: 44.1 vs 48 kHz differ by at most 0.02 dB
+blep: biggest jump when the sample ends 0.276 (level 0.458)
+55.4 kHz grid: component at 5438 Hz: volume 63 -44.6 dB, volume 64 -123.3 dB, CLEAN at 63 -122.5 dB (re the tone)
+filters (-3 dB): A500 4350 Hz, A4000 4650 Hz, A1200 14450 Hz (-4.0 dB at 19 kHz), LED 3250 Hz
+cpu: 8 high tracks, 10 s of audio: band-limited steps 3.39 s, interpolation 1.57 s (this build)
+sample on/off: line levels 0.620 0.620 0.620 0.000 0.000 0.000 0.620 0.000, biggest step while switching 0.018
+latency: track 1 click at 100, track 2 at 100, its send at 100, total 100
+latency: samples start at 3, with a 64-sample synth on the track at 67
+latency: an instrument's 100-sample insert: the other track's samples at 103 (none: 3), its own at 103
+latency: MIDI out -10 ms: audio starts at 483, total 480
+midi out: C-3 vel 64 at 0, chord 1 1, CC74 64 at 11519 (line 2 = 11520), mod 32, bends 6, off at 23039 (line 4 = 23040), ch4 note at 28799 (line 5 = 28800), delay 25 ms
+midi clock: SPP 1, start at 0, 49 clocks (expect 49), even 1, stop 1
+bounce: ok 1 (), 11522 samples (4 lines at speed 3 = 11520), instruments 2, synth notes 1, first sound at 5
+bounce: dry 11522 samples, with FX 147105 samples, difference 7975.1
+bounce choices: none 11522, instrument FX 11522, mixer FX 147105, all 147106 samples
+balance 4 tracks crunch 0: L/R 0.00 dB
+balance 4 tracks crunch 1: L/R -0.00 dB
+balance 8 tracks crunch 0: L/R -0.00 dB
+balance 8 tracks crunch 1: L/R -0.00 dB
+track 1 alone at default SEP: L/R 3.52 dB
+track 1 with track pan centre: L/R -0.07 dB
+track 1: 4-track rms 0.0937, 8-track rms 0.0937
+8CH GRIT: rms 0.0937 (clean 0.0937), biggest change 0.0066
+8CH GRIT mixer path vs plain: biggest difference 0.000000
+eight loud tracks at VOL 200%: peak 0.900
+envelope: after OFF no-env 0.0000, release 0.1883, end of release 0.0000
+filter: open 0.2021, LP 300 Hz 0.0336, with +6 oct env 0.1983
+stereo: left energy 1759.33 right energy 0.0000
+render mode 0: peak 0.697 rms 0.2653
+render mode 1: peak 0.782 rms 0.2728
+render mode 2: peak 0.720 rms 0.2684
+pitch: 517.5 Hz (expect ~517.9)
+16-track MOD: saved 11308 bytes, loaded 16 tracks, track 14 line 5 note 37
+skip once: lines 4-7 energy 0.000 the first time round, 1735.913 the second
+
+== MEGA SYNTH FILTERS
+36 models x 6 types: 0 unbounded; classic low passes cutting the top: 17 of 17
+
+== SIDECHAIN DUCK
+ducked track under the hit 0.0532, between hits 0.1800, the other track 0.2126
+
+== TABLES
+arp by tick: 0 3 7 7 0 3 7 7
+level by tick: 64 64 32 32 32 32 64 64 32 32 32 32 16
+$01 on instrument 2: 12 semitones; instrument 1 with its table off: row -1
+zero crossings: as played 124, table +12 248; after 6 ticks the row is 6 (speed 1), 1 (speed 0 = a line)
+the TABLE page's note, stopped: row 4
+
+== TABLE BANK (&xx)
+&05: 7 semitones (source 67); &05+$02: 7; &06(no rows)+$02: 12; &00: row -1; &0A on instrument 2: level 32; &7F: row -1
+line 0 source 67, line 1 source -1, line 2 source 67 row 1
+bank arp by tick: 0 0 4 4 7 7 7 7 0 0
+own table ON: &05 note 7 semitones, the next note -5; TABLE ON still 1
+audition: source 67, row 2
+
+== NEW-034: a TABLE after note OFF
+OFF then E90 / ROLL / HOP: rms line 0 0.4574, line 2 0.0000, lines 3-7 0.000000
+no OFF: the E90 row on line 3 plays again, rms 0.4575
+two tracks, OFF on one: lines 2-4 rms 0.4575; the other track alone 0.4575
+released note: the table's row 2 still set 7 semitones
+live key let go: rms after 0.000000; preview let go: rms after 0.000000
+
+== Test Build 6, WP2 / NEW-044: TABLE command support (the registry's tableSupports against the player)
+commands a table does not run: 32, bit-identical to an empty column: 32
+commands a table runs, heard on the note: 17 / 17
+tableCommandList: 28 entries, all run by a table: yes
+NEW TABLE COMMANDS on: the old commands bit-identical to off: 17 / 17; empty column: identical
+new table commands heard: 10 / 10
+K00 + NOTE +7 is the table without the row: yes; KFF + NOTE +7 is the row alone: yes
+with NEW TABLE COMMANDS off, as before Test Build 6: 10 / 10 unchanged
+
+== PHAT CRUSHER
+clean 0.212 (hf 0.029), tube 0.310 (hf 0.044), mech 0.379 (hf 0.128), dark 3k 0.0036; squash loud 0.153 quiet 0.122
+layer on track 4: notes 37 49 (lines 0, 4), sounding at line 2: 1, after the OFF (line 10): 0
+fuzz: 2332/3000 loaded without crashing
+
+== reliability: sample playback boundaries, every playback model
+sample boundaries: 33 cases x 7 models = 231 runs, 0 outside expectation
+
+== reliability: offline render - the same song cut into different blocks
+A500 (default)  energy 57346.6; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
+CLEAN interp    energy 55716.1; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
+S1000           energy 55631.6; twice at 4096: 0; against 4096: 512 0, 64 0, 1 0, random 1..4096 0
+ALL PASSED
+<end of output>
+Test time = 1301.88 sec
+----------------------------------------------------------
+Test Passed.
+"engine.all" end time: Dec 14 00:45 GMT
+"engine.all" time elapsed: 00:21:41
+----------------------------------------------------------
+
+End testing: Dec 14 00:45 GMT
+
+engine = 1301.88 sec*proc
+

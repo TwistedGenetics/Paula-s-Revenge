@@ -1,0 +1,43 @@
+  PASS  GLIDE finds tables by what they do (7) (POLAR, 1440 x 940)
+=================================================================
+==27075==ERROR: AddressSanitizer: heap-use-after-free on address 0x52c0002e9504 at pc 0x560167e98cd1 bp 0x7fffe112c340 sp 0x7fffe112c330
+READ of size 4 at 0x52c0002e9504 thread T0
+    #0 0x560167e98cd0 in Ui2Test::presetBrowsers(juce::File const&) (/home/claude/build_gui_asan/ui2_test+0xa96dcd0) (BuildId: 85d9f0147123bc7e2f402597d585a3dac69a0fd1)
+    #1 0x560167cb1f38 in main ../paula-s-revenge/tools/gui_audit/ui2_test.cpp:4507
+    #2 0x7f1a3322a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #3 0x7f1a3322a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #4 0x560167cad184 in _start (/home/claude/build_gui_asan/ui2_test+0xa782184) (BuildId: 85d9f0147123bc7e2f402597d585a3dac69a0fd1)
+
+0x52c0002e9504 is located 4868 bytes inside of 28672-byte region [0x52c0002e8200,0x52c0002ef200)
+freed by thread T0 here:
+    #0 0x7f1a342ff5e8 in operator delete(void*, unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164
+    #1 0x5601694012db in std::__new_allocator<prv::ui::PresetBrowser::Item>::deallocate(prv::ui::PresetBrowser::Item*, unsigned long) /usr/include/c++/13/bits/new_allocator.h:172
+    #2 0x5601693d8dd9 in std::allocator<prv::ui::PresetBrowser::Item>::deallocate(prv::ui::PresetBrowser::Item*, unsigned long) /usr/include/c++/13/bits/allocator.h:210
+    #3 0x5601693d8dd9 in std::allocator_traits<std::allocator<prv::ui::PresetBrowser::Item> >::deallocate(std::allocator<prv::ui::PresetBrowser::Item>&, prv::ui::PresetBrowser::Item*, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:517
+    #4 0x5601693d8dd9 in std::_Vector_base<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >::_M_deallocate(prv::ui::PresetBrowser::Item*, unsigned long) /usr/include/c++/13/bits/stl_vector.h:390
+    #5 0x5601693c2d04 in std::_Vector_base<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >::~_Vector_base() /usr/include/c++/13/bits/stl_vector.h:369
+    #6 0x5601693c2f29 in std::vector<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >::~vector() /usr/include/c++/13/bits/stl_vector.h:738
+    #7 0x5601694e0a18 in std::vector<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >::_M_move_assign(std::vector<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >&&, std::integral_constant<bool, true>) /usr/include/c++/13/bits/stl_vector.h:1965
+    #8 0x5601694e02dd in std::vector<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >::operator=(std::vector<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >&&) /usr/include/c++/13/bits/stl_vector.h:771
+    #9 0x5601694bd4da in prv::ui::PresetBrowser::open(juce::String const&, std::vector<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >, juce::StringArray, bool, juce::String const&) ../paula-s-revenge/Source/ui/PresetBrowser.cpp:45
+    #10 0x560169a25810 in prv::ui::TablePage::fillBrowser() ../paula-s-revenge/Source/ui/TablePage.cpp:541
+    #11 0x560169a316ce in prv::ui::TablePage::applyTablePreset(prv::InstrumentTable const&, juce::String const&, juce::String const&, bool) ../paula-s-revenge/Source/ui/TablePage.cpp:641
+    #12 0x560169a2ec43 in prv::ui::TablePage::requestTablePreset(prv::InstrumentTable const&, juce::String const&, juce::String const&, bool) ../paula-s-revenge/Source/ui/TablePage.cpp:621
+    #13 0x560169a26e37 in operator() ../paula-s-revenge/Source/ui/TablePage.cpp:563
+    #14 0x560169acab48 in __invoke_impl<void, prv::ui::TablePage::showPresets(bool)::<lambda(const prv::ui::PresetBrowser::Item&)>&, const prv::ui::PresetBrowser::Item&> /usr/include/c++/13/bits/invoke.h:61
+    #15 0x560169ac3349 in __invoke_r<void, prv::ui::TablePage::showPresets(bool)::<lambda(const prv::ui::PresetBrowser::Item&)>&, const prv::ui::PresetBrowser::Item&> /usr/include/c++/13/bits/invoke.h:111
+    #16 0x560169ab7eb3 in _M_invoke /usr/include/c++/13/bits/std_function.h:290
+    #17 0x560167f960a6 in std::function<void (prv::ui::PresetBrowser::Item const&)>::operator()(prv::ui::PresetBrowser::Item const&) const (/home/claude/build_gui_asan/ui2_test+0xaa6b0a6) (BuildId: 85d9f0147123bc7e2f402597d585a3dac69a0fd1)
+    #18 0x5601694c4e65 in prv::ui::PresetBrowser::loadSelected() ../paula-s-revenge/Source/ui/PresetBrowser.cpp:98
+    #19 0x560167e98c02 in Ui2Test::presetBrowsers(juce::File const&) (/home/claude/build_gui_asan/ui2_test+0xa96dc02) (BuildId: 85d9f0147123bc7e2f402597d585a3dac69a0fd1)
+    #20 0x560167cb1f38 in main ../paula-s-revenge/tools/gui_audit/ui2_test.cpp:4507
+    #21 0x7f1a3322a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #22 0x7f1a3322a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #23 0x560167cad184 in _start (/home/claude/build_gui_asan/ui2_test+0xa782184) (BuildId: 85d9f0147123bc7e2f402597d585a3dac69a0fd1)
+
+previously allocated by thread T0 here:
+    #0 0x7f1a342fe548 in operator new(unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:95
+    #1 0x560169405f2c in std::__new_allocator<prv::ui::PresetBrowser::Item>::allocate(unsigned long, void const*) /usr/include/c++/13/bits/new_allocator.h:151
+    #2 0x5601693eb50f in std::allocator<prv::ui::PresetBrowser::Item>::allocate(unsigned long) /usr/include/c++/13/bits/allocator.h:198
+    #3 0x5601693eb50f in std::allocator_traits<std::allocator<prv::ui::PresetBrowser::Item> >::allocate(std::allocator<prv::ui::PresetBrowser::Item>&, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:482
+    #4 0x5601693eb50f in std::_Vector_base<prv::ui::PresetBrowser::Item, std::allocator<prv::ui::PresetBrowser::Item> >::_M_allocate(unsigned long) /usr/include/c++/13/bits/stl_vector.h:381

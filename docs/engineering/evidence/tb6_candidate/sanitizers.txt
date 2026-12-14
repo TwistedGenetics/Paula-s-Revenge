@@ -1,0 +1,28 @@
+Test Build 6 candidate - sanitizers (Linux; GCC ASan + UBSan Debug -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined;
+clang 18 TSan Debug -O1 -fsanitize=thread). Linux only: never native validation.
+
+== Full-app ASan + UBSan, every ctest suite except the timing-only "profile" label (26 suites), code 30c507f (= c14cdb8 but for the two
+   corrections below):
+   24 / 26 passed with 0 sanitizer reports. Two did not pass:
+   - engine.all: ASan stack-overflow in testTables (Tests/EngineTest.cpp:383) - the tests kept Songs and Players (a Player is ~1 MB since
+     D8) on the stack, and ASan's unshared stack slots summed them past Linux's 8 MB. A test defect against NEW-036's rule; corrected in
+     c14cdb8 (EngineTest's 156 Songs / Players on the heap). Rerun on c14cdb8: engine.all PASSED, 0 reports (ctest_asan_engine_all.log).
+   - app.processor: one timing check, PR-AUD-018's absolute 2 ms (replaceSong's wait), failed: 3.911 ms (the other core compiling), and
+     again 2.520 ms on the idle machine (c14cdb8) - ASan / Debug instrumentation lengthens the locked section (the control: 26.5 / 226.9 ms);
+     in Release 0.000 ms (passes). Not counted as a pass; 0 sanitizer reports in either run (ctest_asan_app_processor_idle.log).
+== Full-app ASan + UBSan, ui2_test (the whole app with its GUI, Xvfb + openbox):
+   run 1 (30c507f): stopped at TB16 with heap-use-after-free - ui2_test held a pointer into the preset browser's list across LOAD, which
+   refills the list (a test defect; the app's own callbacks used the item before refilling). Corrected in c14cdb8: the test reads the
+   index first, and the browser hands its callbacks a copy (hardening).
+   run 2 (c14cdb8): ran to its end, 1348 / 1349, 0 sanitizer reports. The one failure: "WORKBENCH: painting never holds the audio lock
+   past 1 ms (3.741 ms)" with engine.all's ASan run on the other core - NEW-049 again; the new diagnostic: 1 wait, no hold past 0.5 ms
+   (the audio thread's own scheduling, not a long hold). Not counted as a pass (ui2_test_asan.txt).
+   JUCE debug assertions (Debug build only; not sanitizer reports): 847 x juce_Component.cpp:2694 (focus asked for a component not on the
+   screen: the tests' off-screen windows), 2 x juce_AsyncUpdater.cpp:67 (an AsyncUpdater deleted off the message thread with an update
+   pending - right after the TB7 VST3 section: NEW-051, to investigate), 1 x juce_Timer.cpp:99 (at exit, as in earlier builds).
+== Planted controls (c14cdb8): UBSan (PRV_PLANT_MODEXT=ubsan) exit 1, EngineTest.cpp:5708:60: runtime error: signed integer overflow;
+   ASan alone (PRV_PLANT_MODEXT=asan) exit 1, SUMMARY: AddressSanitizer: heap-buffer-overflow EngineTest.cpp:5701 in testModExtension.
+== TSan (c14cdb8): app.tb6browse (meters, FX AUDITION / LOAD with modulators, TABLE presets, against the rendering audio thread) exit 0,
+   0 reports; its control PRV_PLANT_RACE=1 (TABLE presets written without the lock) exit 66, 6 reports (Player::applyTableRow against
+   the write); app.tablepublish exit 0, 0 reports, its control exit 66, 1 report; app.tablepreview exit 0, 0 reports.
+   (JUCE debug assertion juce_Timer.cpp:99 at exit in each, as before.)

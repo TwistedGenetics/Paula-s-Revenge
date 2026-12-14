@@ -1,0 +1,41 @@
+# NEW-049 (the WORKBENCH finding): UI2_ONLY=audioThread x5, both cores compiling the ASan build (ninja -j2) meanwhile; Linux, Xvfb
+## run 1
+        WORKBENCH: 3539 audio blocks against 290 window frames; longest lock wait 0.000 ms, longest block 8.856 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
+        MUTATOR  : 3719 audio blocks against 121 window frames; longest lock wait 0.000 ms, longest block 8.307 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
+3 / 3 PASSED (UI2_ONLY=audioThread)
+## run 2
+        WORKBENCH: 3698 audio blocks against 303 window frames; longest lock wait 0.000 ms, longest block 8.373 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
+        MUTATOR  : 4048 audio blocks against 127 window frames; longest lock wait 0.000 ms, longest block 8.313 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
+3 / 3 PASSED (UI2_ONLY=audioThread)
+## run 3
+        WORKBENCH: 3901 audio blocks against 308 window frames; longest lock wait 0.000 ms, longest block 16.323 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
+        MUTATOR  : 3840 audio blocks against 127 window frames; longest lock wait 0.000 ms, longest block 8.341 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
+3 / 3 PASSED (UI2_ONLY=audioThread)
+## run 4
+        WORKBENCH: 3873 audio blocks against 292 window frames; longest lock wait 0.000 ms, longest block 8.329 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
+        MUTATOR  : 3916 audio blocks against 131 window frames; longest lock wait 0.000 ms, longest block 8.317 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
+3 / 3 PASSED (UI2_ONLY=audioThread)
+## run 5
+        WORKBENCH: 4023 audio blocks against 287 window frames; longest lock wait 0.000 ms, longest block 8.409 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  WORKBENCH: painting never holds the audio lock past 1 ms (0.000 ms)
+        MUTATOR  : 3637 audio blocks against 132 window frames; longest lock wait 0.000 ms, longest block 8.512 ms
+        lock waits 0; holds past 0.5 ms: none
+  PASS  MUTATOR: painting never holds the audio lock past 1 ms (0.000 ms)
+3 / 3 PASSED (UI2_ONLY=audioThread)
