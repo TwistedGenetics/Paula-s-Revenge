@@ -134,7 +134,18 @@ void PluginEditorArea::setDetached (int place, bool on)
         detached.erase (place);
         reopen.erase (place);
         if (place == tooBigPlace) clearTooBig();   // (in the page again)
-        if (fx != nullptr && host.windowFor (*fx) != nullptr) host.prepareEmbed (*fx, *this);       // (its window goes)
+        const bool hadWindow = fx != nullptr && host.windowFor (*fx) != nullptr;
+        if (hadWindow) host.prepareEmbed (*fx, *this);       // (its window goes)
+        refresh();
+        // (NEW-043, Test Build 6 run 49193381669, Windows: after ATTACH no component had the keyboard and the app's window was not
+        // focused - Windows activates whatever comes next when the window that had the focus is destroyed; macOS hands it back to
+        // the app's window by itself.) The window that had it is gone: the app's window takes it back - only when this app is the
+        // one in front, so nothing is taken from another app
+        if (hadWindow && juce::Process::isForegroundProcess())
+            if (auto* top = getTopLevelComponent(); top != nullptr && top->isOnDesktop() && ! top->hasKeyboardFocus (true))
+                top->toFront (true);
+        changed();
+        return;
     }
     refresh();
     changed();
