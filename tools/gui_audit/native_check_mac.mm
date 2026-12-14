@@ -86,6 +86,7 @@ bool hasKeyFocus (juce::Component& window)
     NSWindow* w = nsWindowOf (window);
     return w != nil && [w isKeyWindow];
 }
+juce::String focusState (juce::Component&) { return {}; }   // (the Mac: hasKeyFocus is the key window itself)
 
 bool setFullScreen (juce::Component& window, bool on)
 {

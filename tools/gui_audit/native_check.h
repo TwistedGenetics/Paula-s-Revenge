@@ -36,6 +36,8 @@ bool activateApp();                              // this process the active app 
 bool appIsActive();                              // (elsewhere: true)
 bool switchToOtherApp();                         // another app brought forward (the Mac: Finder); false if it can't be done here
 bool hasKeyFocus (juce::Component& window);      // the window has the keyboard (the Mac: its NSWindow is the key window)
+juce::String focusState (juce::Component& appWindow);   // (NEW-043) the system's own view of the focus, for a failure's state line
+                                                        // (Windows: GetFocus / foreground / active window; elsewhere empty)
 bool setFullScreen (juce::Component& window, bool on);   // the Mac's own full screen for that window (false: not done here)
 bool isFullScreen (juce::Component& window);
 }

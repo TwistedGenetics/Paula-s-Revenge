@@ -1954,6 +1954,70 @@ struct Ui2Test
     }
 
     // ---- Beta 3.1: PG-020, STEPPED / 8-BIT / 8CH GRIT / LED in AUDIO's list under MUTATOR and POLAR (the retro skins keep their keys)
+    // (Windows candidate, owner 14 Dec 2026: "verify Windows audio device selection") the device types this build offers - the
+    // ones the app's AUDIO SETTINGS window lists - each one's devices, and a device opened, run and closed where one exists.
+    // A machine without a sound device (a build runner) says NOT RUN for the opening: the owner's checklist covers it
+    static void audioDevices()
+    {
+        line ("W. AUDIO DEVICES (Windows candidate): the device types this build offers, their devices, one opened, run and closed");
+        juce::AudioDeviceManager dm;
+        juce::OwnedArray<juce::AudioIODeviceType> types;
+        dm.createAudioDeviceTypes (types);
+        juce::StringArray names;
+        for (auto* t : types) names.add (t->getTypeName());
+        line ("  device types: " + (names.isEmpty() ? juce::String ("none") : names.joinIntoString (", ")));
+       #if JUCE_WINDOWS
+        for (auto* want : { "Windows Audio", "Windows Audio (Exclusive Mode)", "Windows Audio (Low Latency Mode)", "DirectSound" })
+            check (names.contains (want), juce::String ("Windows: ") + want + " offered");
+        #if JUCE_ASIO
+        check (names.contains ("ASIO"), juce::String ("Windows: ASIO offered (ASIO SDK ") + PRV_ASIO_SDK_VERSION + ")");
+        #else
+        line ("  NOT RUN  ASIO: this build has no ASIO - a Windows package without it is not distributed");
+        #endif
+       #else
+        check (! names.contains ("ASIO") && ! names.contains ("DirectSound"), "no Windows-only device type offered on this platform");
+       #endif
+        bool opened = false;
+        for (auto* t : types)
+        {
+            t->scanForDevices();
+            const auto outs = t->getDeviceNames (false), ins = t->getDeviceNames (true);
+            line ("  " + t->getTypeName() + ": " + juce::String (outs.size()) + " output(s)" + (outs.isEmpty() ? juce::String() : " [" + outs.joinIntoString (" | ") + "]")
+                  + ", " + juce::String (ins.size()) + " input(s); default output " + juce::String (t->getDefaultDeviceIndex (false)));
+            check (outs.isEmpty() || juce::isPositiveAndBelow (t->getDefaultDeviceIndex (false), outs.size()), t->getTypeName() + ": its default output is one of its outputs (or it has none)");
+            // one device of the first shared type that has any: opened at 48 kHz (or its first rate), stereo, run, closed
+            const bool shared = t->getTypeName() == "Windows Audio" || t->getTypeName() == "ALSA" || t->getTypeName() == "CoreAudio";
+            if (opened || ! shared || outs.isEmpty()) continue;
+            const int di = juce::jmax (0, t->getDefaultDeviceIndex (false));
+            std::unique_ptr<juce::AudioIODevice> dev (t->createDevice (outs[di], {}));
+            if (dev == nullptr) { check (false, t->getTypeName() + ": the default output " + outs[di] + " can be created"); continue; }
+            const auto rates = dev->getAvailableSampleRates();
+            const double rate = rates.contains (48000.0) ? 48000.0 : (rates.isEmpty() ? 0.0 : rates[0]);
+            juce::BigInteger outCh; outCh.setRange (0, juce::jmin (2, dev->getOutputChannelNames().size()), true);
+            const auto err = dev->open ({}, outCh, rate, dev->getDefaultBufferSize());
+            if (err.isNotEmpty()) { check (false, t->getTypeName() + ": " + outs[di] + " opens (" + err + ")"); continue; }
+            struct Count final : juce::AudioIODeviceCallback
+            {
+                std::atomic<int> blocks { 0 };
+                void audioDeviceIOCallbackWithContext (const float* const*, int, float* const* o, int nOut, int n, const juce::AudioIODeviceCallbackContext&) override
+                {
+                    for (int c = 0; c < nOut; ++c) if (o[c] != nullptr) juce::FloatVectorOperations::clear (o[c], n);   // (silence)
+                    ++blocks;
+                }
+                void audioDeviceAboutToStart (juce::AudioIODevice*) override {}
+                void audioDeviceStopped() override {}
+            } count;
+            dev->start (&count);
+            for (int i = 0; i < 40 && count.blocks.load() < 4; ++i) juce::Thread::sleep (25);
+            const int blocks = count.blocks.load();
+            dev->stop(); dev->close();
+            opened = true;
+            check (blocks >= 4, t->getTypeName() + ": " + outs[di] + " opened at " + juce::String (rate, 0) + " Hz, buffer " + juce::String (dev->getDefaultBufferSize())
+                                + ", ran (" + juce::String (blocks) + " blocks of silence) and closed");
+        }
+        if (! opened) line ("  NOT RUN  opening a device: no output device here (the owner's checklist: AUDIO SETTINGS on the PC)");
+    }
+
     static void audioDropdown()
     {
         line ("T. THE AUDIO DROPDOWN (PG-020): the playback models and the playback options in one list, no keys of their own");
@@ -4168,8 +4232,11 @@ struct Ui2Test
                + " in " + app.toString() + "), on the same screen");
         // keyboard focus
         const bool active = prv_native::appIsActive();
-        if (active && w != nullptr) check (prv_native::hasKeyFocus (*w), t + ": DETACH - its window has the keyboard");
+        if (active && w != nullptr) check (prv_native::hasKeyFocus (*w), t + ": DETACH - its window has the keyboard"
+                                           + (prv_native::hasKeyFocus (*w) || prv_native::focusState (ed).isEmpty() ? juce::String() : " [" + prv_native::focusState (ed) + "]"));
         else line ("  NOT JUDGED  keyboard focus: this process is not the active app here");
+        // (NEW-043) where the focus is before ATTACH, as the system has it (Windows): the state line below is read against it
+        if (prv_native::focusState (ed).isNotEmpty()) line ("        (NEW-043 before ATTACH: " + prv_native::focusState (ed) + ")");
         // another app brought forward, then this one again
         if (w != nullptr && prv_native::switchToOtherApp())
         {
@@ -4191,8 +4258,10 @@ struct Ui2Test
             {
                 auto* f = juce::Component::getCurrentlyFocusedComponent();
                 why = " [NEW-043 state: focused component " + (f == nullptr ? juce::String ("none") : juce::String (typeid (*f).name()) + (f->getTopLevelComponent() == &ed ? " in the app's window" : " in another window"))
-                    + ", app's window " + (ed.getPeer() != nullptr && ed.getPeer()->isFocused() ? "focused" : "not focused") + "]"
-                    + lateAnswer ([&] { return prv_native::hasKeyFocus (ed); });
+                    + ", app's window " + (ed.getPeer() != nullptr && ed.getPeer()->isFocused() ? "focused" : "not focused")
+                    + (prv_native::focusState (ed).isNotEmpty() ? "; " + prv_native::focusState (ed) : juce::String()) + "]";
+                why += lateAnswer ([&] { return prv_native::hasKeyFocus (ed); });   // (waits: the line after it is the state then)
+                if (prv_native::focusState (ed).isNotEmpty()) why += " [then: " + prv_native::focusState (ed) + "]";
             }
             check (ok, t + ": ATTACH - the app's window has the keyboard again" + why);
         }
@@ -4478,6 +4547,7 @@ int main (int argc, char** argv)
         if (s == "instrumentBackgroundLoad") Ui2Test::instrumentBackgroundLoad();
         if (s == "expandedEditorView") Ui2Test::expandedEditorView (out);
         if (s == "eqFxPages") Ui2Test::eqFxPages (out);
+        if (s == "audioDevices") Ui2Test::audioDevices();   // (Windows candidate)
         if (s == "audioThread") Ui2Test::audioThread();   // (TB6 WP15: the WORKBENCH timing finding, run on its own under load)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
@@ -4492,6 +4562,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("arranger"); Ui2Test::arranger();
     prv_test::runGuardSection ("scrolling"); Ui2Test::scrolling();
     prv_test::runGuardSection ("audioDropdown"); Ui2Test::audioDropdown();
+    prv_test::runGuardSection ("audioDevices"); Ui2Test::audioDevices();
     prv_test::runGuardSection ("integratedEqFx"); Ui2Test::integratedEqFx();
     prv_test::runGuardSection ("pagedViews"); Ui2Test::pagedViews();
     prv_test::runGuardSection ("liveCommands"); Ui2Test::liveCommands();

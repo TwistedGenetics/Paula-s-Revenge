@@ -2,6 +2,10 @@
 #include "native_check.h"
 #include <cstdlib>
 
+#if JUCE_WINDOWS
+std::string prvNativeFocusState (void* appWindow);   // native_focus_win.cpp (windows.h apart)
+#endif
+
 #if ! JUCE_MAC
 namespace prv_native
 {
@@ -45,6 +49,16 @@ bool hasKeyFocus (juce::Component& window)
 {
     auto* peer = window.getTopLevelComponent()->getPeer();
     return peer != nullptr && peer->isFocused();
+}
+juce::String focusState (juce::Component& appWindow)
+{
+   #if JUCE_WINDOWS
+    auto* peer = appWindow.getTopLevelComponent()->getPeer();
+    return juce::String (prvNativeFocusState (peer != nullptr ? peer->getNativeHandle() : nullptr));
+   #else
+    juce::ignoreUnused (appWindow);
+    return {};
+   #endif
 }
 bool setFullScreen (juce::Component&, bool) { return false; }
 bool isFullScreen (juce::Component&) { return false; }

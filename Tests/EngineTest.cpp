@@ -53,6 +53,8 @@
 #include "AkaizerGolden.h"
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
+#include <cmath>
 #include <set>
 #include <functional>
 #include <random>
@@ -6086,6 +6088,175 @@ static constexpr bool kFxHashesWrittenHere = true;
 #else
 static constexpr bool kFxHashesWrittenHere = false;
 #endif
+// (Windows candidate, owner 14 Dec 2026: "cross-platform DSP reference differences, justified numerical tolerances, the Linux
+// bit-exact tests not weakened") the same legacy proof on every platform, within a tolerance. Tests/data/fx_legacy_renders.f32 holds
+// each case's render (left channel, enhanced off) written on the reference platform (Linux x86-64, GCC) only while all 67 hashes
+// matched the effects before WP7 - so those samples ARE the effects before WP7, bit for bit. Elsewhere each render is compared with
+// its reference sample by sample. The bit-exact hash check is unchanged and still judges only where it was written.
+//
+// The tolerance, in three tiers (docs/engineering/WINDOWS_CANDIDATE.md s5: measured here with clang + FMA and GCC + FMA builds,
+// which differ from the reference build the way Apple clang (FMA) and MSVC (another maths library) do):
+//  (a) |difference| <= 1e-5 (-100 dBFS) on every sample - the heritage baseline's approved bound for compiler and processor
+//      rounding (HeritageTest.cpp), about 170 float steps at full scale;
+//  (b) rounding noise: the difference's energy at least 90 dB below the reference's and no sample past 1e-4 (-80 dBFS) - a
+//      filter whose moving coefficients round differently (MORPH, measured -99.5 dB);
+//  (c) only for the effects whose output depends chaotically on rounding while their controls move - modulated delay lines
+//      in feedback (REVERB, ROOMS, FLANGER, ENSEMBLE) and free-running oscillators (FREQ SHIFTER / RING): there the samples
+//      drift apart (measured: up to 0.005, -44 dB), so what is heard is compared - every 10 ms window's RMS within 0.5 dB
+//      wherever the reference is above -60 dBFS, four bands' energies (below 200 Hz, to 1 kHz, to 5 kHz, above) within
+//      0.5 dB, the best alignment at 0 samples, and the difference at least 30 dB down (measured worst 0.065 dB, 0.011 dB,
+//      0, -43.7 dB). A gain change, a moved echo, a different filter or a delay fails it.
+// A case outside its tiers is reported with its numbers: a finding to classify, never re-recorded to pass.
+struct FxRenderDiff { double maxAbs = 0, energyDb = -400, envDb = 0, bandDb = 0; int over = 0, n = 0, lag = 0; bool sameLength = false; };
+static bool fxChaoticWhenMoving (const FxTraceCase& c)
+{
+    return c.moving && (c.type == FxType::Reverb || c.type == FxType::Rooms || c.type == FxType::Flanger || c.type == FxType::Ensemble
+                        || c.type == FxType::FreqShift);
+}
+static FxRenderDiff compareFxRender (const std::vector<float>& now, const std::vector<float>& ref)
+{
+    FxRenderDiff d;
+    d.n = (int) ref.size();
+    d.sameLength = now.size() == ref.size() && ref.size() >= 4800;
+    if (! d.sameLength) return d;
+    double e = 0, er = 0;
+    for (size_t i = 0; i < ref.size(); ++i)
+    {
+        const double x = (double) now[i] - (double) ref[i];
+        if (! std::isfinite (x)) { d.maxAbs = 1e9; d.over = d.n; d.envDb = d.bandDb = 1e9; return d; }
+        d.maxAbs = std::max (d.maxAbs, std::abs (x));
+        d.over += std::abs (x) > 1e-5;
+        e += x * x; er += (double) ref[i] * ref[i];
+    }
+    d.energyDb = e > 0 ? 10.0 * std::log10 (e / std::max (er, 1e-30)) : -400.0;
+    // what is heard: 10 ms RMS windows (where the reference is above -60 dBFS)
+    const size_t W = 480;
+    for (size_t w = 0; w + W <= ref.size(); w += W)
+    {
+        double a = 0, b = 0;
+        for (size_t i = w; i < w + W; ++i) { a += (double) now[i] * now[i]; b += (double) ref[i] * ref[i]; }
+        a = std::sqrt (a / (double) W); b = std::sqrt (b / (double) W);
+        if (b > 0.001) d.envDb = std::max (d.envDb, std::abs (20.0 * std::log10 (std::max (a, 1e-30) / b)));
+    }
+    // four bands (one-pole splits at 200 Hz, 1 kHz and 5 kHz): each band's energy
+    auto bandsOf = [] (const std::vector<float>& x)
+    {
+        std::array<double, 4> en {};
+        std::array<double, 3> lp {}, k {};
+        const double cuts[3] = { 200.0, 1000.0, 5000.0 };
+        for (size_t j = 0; j < 3; ++j) k[j] = 1.0 - std::exp (-2.0 * 3.141592653589793 * cuts[j] / 48000.0);
+        for (float v : x)
+        {
+            double prev = 0;
+            for (size_t j = 0; j < 3; ++j) { lp[j] += k[j] * ((double) v - lp[j]); const double band = lp[j] - prev; en[j] += band * band; prev = lp[j]; }
+            const double top = (double) v - prev; en[3] += top * top;
+        }
+        return en;
+    };
+    const auto bn = bandsOf (now), br = bandsOf (ref);
+    double most = 0;
+    for (double v : br) most = std::max (most, v);
+    for (size_t j = 0; j < 4; ++j)
+        if (br[j] > most * 1e-6) d.bandDb = std::max (d.bandDb, std::abs (10.0 * std::log10 (std::max (bn[j], 1e-30) / br[j])));
+    // the best alignment over the first 0.1 s (lags -8..8)
+    double best = -1e300;
+    for (int lag = -8; lag <= 8; ++lag)
+    {
+        double c = 0;
+        for (int i = 8; i < 4800 - 8; ++i) c += (double) now[(size_t) (i + lag)] * ref[(size_t) i];
+        if (c > best) { best = c; d.lag = lag; }
+    }
+    return d;
+}
+static char fxRenderTier (const FxRenderDiff& d, bool chaotic)
+{
+    if (! d.sameLength) return 0;
+    if (d.maxAbs <= 1e-5) return 'a';
+    if (d.energyDb <= -90.0 && d.maxAbs <= 1e-4) return 'b';
+    if (chaotic && d.envDb <= 0.5 && d.bandDb <= 0.5 && d.lag == 0 && d.energyDb <= -30.0) return 'c';
+    return 0;
+}
+static std::map<std::string, std::vector<float>> readFxRenders (const std::string& path)
+{
+    std::map<std::string, std::vector<float>> m;
+    std::ifstream f (path, std::ios::binary);
+    char magic[8] = {};
+    if (! f.read (magic, 8) || std::string (magic, 8) != "PRVFXR1\n") return m;
+    auto u32 = [&f] { uint8_t b[4] = {}; f.read ((char*) b, 4); return (uint32_t) b[0] | ((uint32_t) b[1] << 8) | ((uint32_t) b[2] << 16) | ((uint32_t) b[3] << 24); };
+    while (f.peek() != EOF)
+    {
+        const uint32_t nl = u32();
+        if (! f || nl == 0 || nl > 200) break;
+        std::string name (nl, ' ');
+        f.read (name.data(), nl);
+        const uint32_t n = u32();
+        if (! f || n > 10000000) break;
+        std::vector<float> v (n);
+        for (auto& x : v) { const uint32_t u = u32(); std::memcpy (&x, &u, 4); }
+        if (! f) break;
+        m[name] = std::move (v);
+    }
+    return m;
+}
+static void writeFxRenders (const std::string& path)
+{
+    std::ofstream f (path, std::ios::binary);
+    f.write ("PRVFXR1\n", 8);
+    auto u32 = [&f] (uint32_t u) { const uint8_t b[4] = { (uint8_t) u, (uint8_t) (u >> 8), (uint8_t) (u >> 16), (uint8_t) (u >> 24) }; f.write ((const char*) b, 4); };
+    for (const auto& c : kFxTraceCases)
+    {
+        std::vector<float> v;
+        renderFxCase (c, false, &v);
+        u32 ((uint32_t) std::strlen (c.name)); f.write (c.name, (std::streamsize) std::strlen (c.name));
+        u32 ((uint32_t) v.size());
+        for (float x : v) { uint32_t u; std::memcpy (&u, &x, 4); u32 (u); }
+    }
+}
+static void testFxLegacyCrossPlatform()
+{
+    std::printf ("\n== WP7 / D3 across platforms: the renders within tolerance of the effects before WP7 (reference: Linux x86-64, GCC)\n");
+    auto ref = readFxRenders (engineTestData ("fx_legacy_renders.f32"));
+    if (const char* plantEnv = std::getenv ("PRV_PLANT_FXTOL"))   // (planted controls, "kind" or "kind:case": the check must be able to fail)
+    {
+        const std::string spec (plantEnv);
+        const auto colon = spec.find (':');
+        const std::string kind = spec.substr (0, colon), where = colon == std::string::npos ? std::string() : spec.substr (colon + 1);
+        auto it = where.empty() ? ref.begin() : ref.find (where);
+        if (it != ref.end())
+        {
+            auto& v = it->second;
+            if (kind == "step")   v[v.size() / 2] += 2e-5f;                                                    // one sample past 1e-5: (b) passes it
+            if (kind == "drift")  for (auto& x : v) x *= 1.0001f;                                               // -80 dB everywhere: fails
+            if (kind == "shift")  std::rotate (v.begin(), v.begin() + 1, v.end());                              // one sample late: fails
+            if (kind == "gain")   for (auto& x : v) x *= 1.122f;                                                // +1 dB: fails (c) too
+            if (kind == "gap")    std::fill (v.begin() + 6000, v.begin() + 6480, 0.0f);                         // 10 ms missing: fails (c) too
+            std::printf ("planted %s in %s\n", kind.c_str(), it->first.c_str());
+        }
+    }
+    CHECK (ref.size() == std::size (kFxTraceCases));
+    int within = 0, exact = 0, tier[3] = {};
+    double worstMax = 0, worstDb = -400, worstEnv = 0, worstBand = 0;
+    for (const auto& c : kFxTraceCases)
+    {
+        std::vector<float> now;
+        renderFxCase (c, false, &now);
+        const auto it = ref.find (c.name);
+        const auto d = it != ref.end() ? compareFxRender (now, it->second) : FxRenderDiff {};
+        const char t = fxRenderTier (d, fxChaoticWhenMoving (c));
+        within += t != 0; exact += t != 0 && d.maxAbs == 0;
+        if (t != 0 && d.maxAbs > 0) ++tier[t - 'a'];
+        worstMax = std::max (worstMax, d.maxAbs); worstDb = std::max (worstDb, d.energyDb);
+        worstEnv = std::max (worstEnv, d.envDb); worstBand = std::max (worstBand, d.bandDb);
+        if (t == 0 || d.maxAbs > 0)
+            std::printf ("  %s %-24s largest %.3g, %d / %d samples past 1e-5, difference %.1f dB; heard: windows %.3f dB, bands %.3f dB, lag %d%s%s\n",
+                         t == 0 ? "FAIL     " : t == 'a' ? "within(a)" : t == 'b' ? "within(b)" : "within(c)", c.name, d.maxAbs, d.over, d.n, d.energyDb,
+                         d.envDb, d.bandDb, d.lag, fxChaoticWhenMoving (c) ? " [tier c allowed]" : "", d.sameLength ? "" : " (no reference of this length)");
+    }
+    std::printf ("%d / %d renders within tolerance (%d bit-identical; past that, %d by (a) |d| <= 1e-5, %d by (b) rounding noise, %d by (c) heard the same); "
+                 "largest %.3g, difference %.1f dB, windows %.3f dB, bands %.3f dB\n",
+                 within, (int) std::size (kFxTraceCases), exact, tier[0], tier[1], tier[2], worstMax, worstDb, worstEnv, worstBand);
+    CHECK (within == (int) std::size (kFxTraceCases));
+}
 static void testFxLegacyTrace()
 {
     std::printf ("\n== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)\n");
@@ -6094,6 +6265,20 @@ static void testFxLegacyTrace()
         std::ofstream f (w);
         for (const auto& c : kFxTraceCases) f << c.name << " " << renderFxCase (c, false) << "\n";
         std::printf ("wrote %s\n", w);
+        return;
+    }
+    if (const char* w = std::getenv ("PRV_WRITE_FXRENDERS"))
+    {
+        // (the cross-platform references: only on the reference platform, and only while every hash still matches - they then are
+        // the effects before WP7 bit for bit; anywhere else the renders are written for measurement only, marked so)
+        std::ifstream f (engineTestData ("fx_legacy_hashes.txt"));
+        std::map<std::string, uint64_t> want; std::string name; uint64_t hv;
+        while (f >> name >> hv) want[name] = hv;
+        int same = 0;
+        for (const auto& c : kFxTraceCases) same += want.count (c.name) && want[c.name] == renderFxCase (c, false);
+        const bool reference = kFxHashesWrittenHere && same == (int) std::size (kFxTraceCases);
+        writeFxRenders (w);
+        std::printf ("wrote %s (%s: %d / %d hashes as before WP7)\n", w, reference ? "REFERENCE" : "measurement only, not a reference", same, (int) std::size (kFxTraceCases));
         return;
     }
     {
@@ -11631,7 +11816,8 @@ int main()
         std::printf ("wrote %d values to %s\n", (int) tr.size(), path);
         return 0;
     }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); testFxSmoothing(); testFxSmoothing2(); testTableFactoryLibrary(); testFxLibrary(); testTableIntegration(); testDelayHeadroom(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "fxtol") { testFxLegacyTrace(); testFxLegacyCrossPlatform(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }   // (Windows candidate)
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); testFxLegacyCrossPlatform(); testFxSmoothing(); testFxSmoothing2(); testTableFactoryLibrary(); testFxLibrary(); testTableIntegration(); testDelayHeadroom(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testModExtension(); testTremoloGate(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
@@ -11691,6 +11877,7 @@ int main()
     testModCapacity32();
     testDeviceMods();
     testFxLegacyTrace();
+    testFxLegacyCrossPlatform();
     testFxSmoothing();
     testFxSmoothing2();
     testTableFactoryLibrary();

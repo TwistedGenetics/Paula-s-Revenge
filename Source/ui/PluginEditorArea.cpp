@@ -135,15 +135,31 @@ void PluginEditorArea::setDetached (int place, bool on)
         reopen.erase (place);
         if (place == tooBigPlace) clearTooBig();   // (in the page again)
         const bool hadWindow = fx != nullptr && host.windowFor (*fx) != nullptr;
+        // (Windows candidate: asked while the plug-in's window - this app's - still exists; once it is gone Windows may already
+        // have put another process's window in front, and the answer below would be no)
+        const bool appInFront = hadWindow && juce::Process::isForegroundProcess();
         if (hadWindow) host.prepareEmbed (*fx, *this);       // (its window goes)
         refresh();
         // (NEW-043, Test Build 6 run 49193381669, Windows: after ATTACH no component had the keyboard and the app's window was not
         // focused - Windows activates whatever comes next when the window that had the focus is destroyed; macOS hands it back to
         // the app's window by itself.) The window that had it is gone: the app's window takes it back - only when this app is the
         // one in front, so nothing is taken from another app
-        if (hadWindow && juce::Process::isForegroundProcess())
-            if (auto* top = getTopLevelComponent(); top != nullptr && top->isOnDesktop() && ! top->hasKeyboardFocus (true))
+        auto reclaim = [] (juce::Component* area)
+        {
+            if (auto* top = area != nullptr ? area->getTopLevelComponent() : nullptr; top != nullptr && top->isOnDesktop() && ! top->hasKeyboardFocus (true))
                 top->toFront (true);
+        };
+        if (appInFront || (hadWindow && juce::Process::isForegroundProcess())) reclaim (this);
+       #if JUCE_WINDOWS
+        // (Windows candidate) and once more when the queued messages have run: an embedded editor's own window can take the
+        // focus as it is attached to the page (the next native run's state lines say which; NEW-043). Only right after this
+        // ATTACH and only while this app is in front - a later click into the plug-in's editor keeps its keyboard
+        if (appInFront)
+            juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<juce::Component> (this), reclaim]
+            {
+                if (sp != nullptr && juce::Process::isForegroundProcess()) reclaim (sp.getComponent());
+            });
+       #endif
         changed();
         return;
     }

@@ -1392,6 +1392,55 @@ static int fileTests()
 
     pf007Fixtures();
 
+    // (Windows candidate, owner 14 Dec 2026: Windows-specific compatibility) songs and samples where Windows' paths differ from the
+    // Mac's: names outside ASCII (accents, CJK, a dash, an apostrophe as in "Paula's Revenge"), spaces and dots, and a path past
+    // Windows' classic 260-character limit. The first must work everywhere; the long path is measured and reported (Windows reaches
+    // it only with long-path support - a finding to classify, not a pass)
+    std::printf ("== Windows candidate: song and sample paths (non-ASCII names, a long path)\n");
+    {
+        const auto base = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                              .getChildFile (juce::String (juce::CharPointer_UTF8 ("prv paths \xc3\xbc" "n" "\xc3\xaf" "c" "\xc3\xb6" "d" "\xc3\xa9" " \xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e \xe2\x80\x94 Paula's Revenge v1.0")));
+        base.deleteRecursively();
+        CHECK (base.createDirectory().wasOk());
+        // (NEW-036 / NEW-031: Songs and Instruments on the heap)
+        auto songP = std::make_unique<Song>();
+        songP->name = "FILE TEST";
+        songP->instruments[0].name = "SAMPLE";
+        songP->instruments[0].data.resize (1000);
+        for (int i = 0; i < 1000; ++i) songP->instruments[0].data[(size_t) i] = (int16_t) (i * 31 - 15000);
+        const auto& song = *songP;
+        const auto f = base.getChildFile (juce::String (juce::CharPointer_UTF8 ("S\xc3\xb3" "ng \xe2\x9c\x93 (take 2).prv")));
+        juce::String err; juce::StringArray notes;
+        const bool saved = saveSongFile (song, f, err);
+        auto backP = std::make_unique<Song>(); auto& back = *backP;
+        const bool opened = saved && loadSongFile (f, back, err, notes);
+        std::printf ("     non-ASCII song path: saved %d, opened %d, %s (%s)\n", (int) saved, (int) opened, f.getFullPathName().toRawUTF8(), err.toRawUTF8());
+        CHECK (saved && opened && back.instruments[0].data == song.instruments[0].data && std::string (back.name) == std::string (song.name));
+        // a sample written and imported again from the same folder (the sample browser's and SAVE SAMPLE's path)
+        const auto w = base.getChildFile (juce::String (juce::CharPointer_UTF8 ("Br\xc3\xa9" "ak \xe3\x82\xa2\xe3\x83\xbc\xe3\x83\xa1\xe3\x83\xb3.wav")));
+        juce::String werr;
+        const bool wrote = writeInstrumentWav (song.instruments[0], w, werr);
+        auto inP = std::make_unique<Instrument>(); auto& in = *inP; juce::String ierr;
+        const bool imported = wrote && importSample (w, in, ierr);
+        std::printf ("     non-ASCII sample path: written %d (%s), imported %d (%s), %zu frames\n", (int) wrote, werr.toRawUTF8(), (int) imported, ierr.toRawUTF8(), in.data.size());
+        CHECK (wrote && imported && in.data.size() == song.instruments[0].data.size());
+        // past 260 characters (measured, reported; not judged on Windows: it depends on the system's long-path support)
+        auto deep = base;
+        while (deep.getFullPathName().length() < 280) deep = deep.getChildFile ("a folder with a long name to go past MAX_PATH");
+        const bool madeDeep = deep.createDirectory().wasOk();
+        const auto lf = deep.getChildFile ("long path song.prv");
+        juce::String lerr; juce::StringArray lnotes; auto lbackP = std::make_unique<Song>(); auto& lback = *lbackP;
+        const bool lsaved = madeDeep && saveSongFile (song, lf, lerr);
+        const bool lopened = lsaved && loadSongFile (lf, lback, lerr, lnotes);
+        std::printf ("     long path (%d characters): folder made %d, saved %d, opened %d (%s)\n", lf.getFullPathName().length(), (int) madeDeep, (int) lsaved, (int) lopened, lerr.toRawUTF8());
+       #if JUCE_WINDOWS
+        std::printf ("  NOT JUDGED  the long path on Windows: reported above for the candidate (Windows' long-path support)\n");
+       #else
+        CHECK (madeDeep && lsaved && lopened);
+       #endif
+        base.deleteRecursively();
+    }
+
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

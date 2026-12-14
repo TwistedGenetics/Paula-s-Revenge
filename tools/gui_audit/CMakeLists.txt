@@ -30,6 +30,7 @@ if(MSVC)
 endif()
 if(WIN32)
     target_link_libraries(ui2_test PRIVATE dbghelp psapi)
+    target_sources(ui2_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/native_focus_win.cpp)   # (NEW-043) the focus as Windows has it
 endif()
 target_include_directories(ui2_test PRIVATE $<TARGET_PROPERTY:gui_audit,INCLUDE_DIRECTORIES>)
 target_compile_definitions(ui2_test PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
