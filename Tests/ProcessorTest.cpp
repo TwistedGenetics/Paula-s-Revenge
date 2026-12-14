@@ -1684,7 +1684,9 @@ static int tablePublishStress (int reads)
 // the effect's published controls with their block stamp (MixerEngine::uiFxEff / uiFxEffAt / uiBlocks, the knobs' live markers),
 // and starts, switches and stops playback under the lock (as the SONG / BLOCK / STOP keys). Checks: every value read in range, the
 // stamps never go backwards, the marker live while it plays, the mode follows. Under TSan: no report. Control: PRV_PLANT_RACE=1 also
-// reads the player's own mode field without the lock (what uiMode replaces for the lights) - TSan must report the race.
+// edits the MORPH's own control without the lock while the audio thread plays it (what a knob would do without the lock) - TSan must
+// report the race. (A first control - reading the player's mode field without the lock - gave no report and showed nothing: every
+// mode change in this test is made on the reading thread itself, so it is no race; kept in the evidence, sanitizers.txt.)
 static int macTelemetryStress (int rounds)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -1742,7 +1744,7 @@ static int macTelemetryStress (int rounds)
             lastBlocks = now; lastStamp = at;
             if (at != 0 && now - at < 16) ++live;
             modeSeen[std::clamp (mode, 0, 2)]++;
-            if (plantRace) plantedSeen += (int) proc->player.getMode();   // (the control: the plain field, no lock)
+            if (plantRace) { proc->song.mixer.slot (slot).p[0] = 0.3f + 0.01f * (float) (k + 1); ++plantedSeen; }   // (the control: no lock)
             std::this_thread::sleep_for (std::chrono::microseconds (300));
         }
     }
