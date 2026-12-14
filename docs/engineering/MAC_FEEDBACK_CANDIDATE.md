@@ -304,3 +304,23 @@ MASTER at the four sizes); `params/`, `mixer/`, `sequencer/` - every view at 102
 | 4 | PARAMS with PANELS off | PANELS off on PARAMS, then on | The page takes the width (larger knobs; the spectrum band where there's height), then back beside the panels |
 | 5 | Sequencer 16 CH | 16 tracks; press 16 CH; pick another instrument in INSTRUMENTS; enter notes on tracks 10-16 | All 16 tracks beside the panels; note and instrument (a small window: the note alone); entering and the cursor work |
 | 6 | Sequencer FULL | Press FULL, then 1-8 | All 16 tracks across the window, larger text; the panels fold, then come back with 1-8 |
+
+## 13. Mac feedback testing build R2 - run 49418381697 (the owner's choice 14 Dec 2026 21:03: one Mac-only build after the corrections)
+
+An **owner-testing build**: the R2 corrections have not had the independent review yet. `integration/mac-feedback-2` at `6506819`
+(`fix/macos-tb6-feedback`; the tip marked `[mac only]`): macOS job only, the Windows job skipped. Run green, 27 min (23:20-23:47 UTC).
+
+| Mandatory macOS gate (native, macos-latest) | Result |
+|---|---|
+| Build (universal) | passed |
+| Engine tests (`ctest -L engine`) | **18 / 18** - now with `app.mftelemetry` natively (labelled at `30cb98e`), `files.robustness`, `engine.all`, `heritage.baseline` |
+| Sign | ad-hoc (no Developer ID secrets - as every earlier test build) |
+| Check the app starts | passed |
+| Package and disk image | `hdiutil verify`: checksum VALID |
+| Native GUI (`ui2_test`) | **1573 / 1573 PASSED**, exit status 0 (the summary printed) |
+
+- Profile (environment-sensitive, never judged): `evidence/.../native_run_49418381697/lock-profile.txt`.
+- Packages (artifacts of this run; not opened or installed by this session): `TwistedTracker-macOS-DMG` - `TwistedTracker-macOS.dmg`,
+  60,283,864 bytes, SHA-256 `aa780a0168569a37bc8d9bce6df54c7d5eb57086c9ff571a90f3ae23df0fba51`; `native-gui-macos` (the native screenshots).
+- Fallbacks kept: the first Mac feedback build (run 49382975310) and Test Build 6 (run 49193381669) - this run wrote only its own artifacts.
+- Owner testing: the checklist in 12.6. MF-002 and MF-006 stay visually unaccepted until the owner accepts them.
