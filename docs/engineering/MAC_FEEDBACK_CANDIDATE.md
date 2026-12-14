@@ -42,8 +42,12 @@ draws no host rotary for them. The modulation page's and device panels' knobs se
 | EngineTest `PRV_ONLY=modext` | 0 failed; **legacy modulators 24600 / 24600 values identical**, largest difference 0 |
 | FileTest | ALL PASSED (COMPAT-010 new; COMPAT-001's frozen v37 file reads and re-writes byte for byte) |
 
-### 2.1 Sanitizers
-_(ASan + UBSan builds of the engine and file tests and of ui2_test: added when they finish; s7)_
+### 2.1 Sanitizers (`sanitizers.txt`)
+ASan + UBSan builds (`-fsanitize=address,undefined`): EngineTest `macfb` (MF-001 and the 67 legacy FX renders) and `modext` (the
+ModEngine with its legacy trace), FileTest, and ui2_test's `macFeedback` section (153 / 153) - **0 sanitizer reports in each**. The
+planted control (the same flags) reported both a UBSan signed overflow and an ASan heap-buffer-overflow. TSan was not run: the new
+cross-thread values (`Player::uiMode`, `MixerEngine::uiFxEff` / `uiFxEffAt` / `uiBlocks`) are atomics stored and loaded relaxed, with
+no locks and nothing allocated; the existing TSan suites (app.tb6browse, app.tablepublish) are unchanged.
 
 ## 3. Compatibility - decision requested (MF-001)
 
@@ -125,7 +129,8 @@ tests too):
   under the page shows the same curve).
 - Registers: MF-001..MF-006 are recorded here; their entries in `paula_beta_feedback.json` (generated registers) are proposed for the
   integration with `b3.1/checkpoint-7` to avoid colliding with the Windows session's register edits.
-- Sanitizers: not run for this candidate yet (the new code has no locks or allocation on the audio thread; relaxed atomics only).
+- Sanitizers: ASan + UBSan on the engine, file and the new ui2 checks (0 reports); not the whole ui2_test or every ctest suite under
+  sanitizers, and no TSan run (s2.1).
 
 ## 8. Owner testing checklist (incremental: only what is new or changed; POLAR)
 

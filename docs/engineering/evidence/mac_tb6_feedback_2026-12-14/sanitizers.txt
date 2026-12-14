@@ -1,0 +1,20 @@
+== ASan + UBSan (-fsanitize=address,undefined, Release, Linux x86-64 GCC), 14 Dec 2026
+-- prv_engine_test PRV_ONLY=macfb
+  the song's switch: a leftover shape in a song not switched on plays SINE yes; switched on, SINE as before yes, SAW UP differs yes (energy 10033.15)
+67 / 67 renders identical to the effects before WP7 (enhanced off); standing still with enhanced on: 22 / 22
+0 checks failed
+   sanitizer reports: 0
+-- prv_engine_test PRV_ONLY=modext
+legacy modulators: 24600 / 24600 values identical to the engine before the extension, largest difference 0
+0 checks failed
+   sanitizer reports: 0
+-- prv_file_test
+ALL PASSED
+   sanitizer reports: 0
+-- ui2_test UI2_ONLY=macFeedback (PRV_TEST_VST3=OFF: not needed by this section)
+153 / 153 PASSED (UI2_ONLY=macFeedback)
+   sanitizer reports: 0
+-- planted control (the same flags): UBSan and ASan report
+/home/claude/scripts/plant/plant.cpp:6:47: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+/home/claude/scripts/plant/plant.cpp:8:17: runtime error: load of address 0x502000000020 with insufficient space for an object of type 'int'
+==13510==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000020 at pc 0x55a9dc452446 bp 0x7ffcfb2ff690 sp 0x7ffcfb2ff680
