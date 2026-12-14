@@ -330,7 +330,11 @@ jobs:
           done
 
       - name: Engine tests
-        run: PRV_STEM_MODELS="$(cygpath -m "$PWD")/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+        run: |
+          PRV_STEM_MODELS="$(cygpath -m "$PWD")/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+          # (Windows candidate 2: the native figures for every legacy FX case and its tolerance tier, in the log; engine.all above
+          # is the judge, this repeats only that one check so its numbers can be read - artifacts can't be downloaded everywhere)
+          PRV_ONLY=fxtol ./build/prv_engine_test.exe | grep -E "^== |within\(|FAIL     |renders within|identical to the effects|NOT JUDGED"
 
       # (Beta 2, PR-AUD-001 / -018) the audio lock measured on this platform: measurements, not pass / fail
       - name: Lock profile
@@ -397,6 +401,8 @@ jobs:
           status=0
           ./guibuild/ui2_test.exe native-gui/ui2 > native-gui/ui2_test.txt 2>&1 || status=$?
           grep -E "^  FAIL|PASSED|ABNORMAL END" native-gui/ui2_test.txt || tail -20 native-gui/ui2_test.txt
+          # (Windows candidate 2) the audio-device section and NEW-043's focus lines, pass or fail, in the log too
+          grep -E "^W\. AUDIO|^  device types|^  (Windows Audio|DirectSound|ASIO)[^:]*: [0-9]|Windows: .* offered|NOT RUN  (ASIO|opening)|opened at|NEW-043 before ATTACH|ATTACH - the app's window" native-gui/ui2_test.txt || true
           if [ "$status" = 0 ] && grep -qE "^[0-9]+ / [0-9]+ PASSED\s*$" native-gui/ui2_test.txt; then verdict=PASSED
           elif grep -qE "^[0-9]+ / [0-9]+ PASSED" native-gui/ui2_test.txt; then verdict=FAILED
           else verdict=INCOMPLETE; echo "--- ui2_test stopped without its summary; its last 60 lines:"; tail -60 native-gui/ui2_test.txt; fi
