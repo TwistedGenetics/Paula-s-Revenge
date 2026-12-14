@@ -225,3 +225,82 @@ accepted the candidate's Linux results; the native results below have not been r
 - **Fallback:** Test Build 6 stays as it was - its packages are the artifacts of its own run, 49193381669; this run wrote only its own.
 - Owner testing: the 8-step checklist in s8.
 
+
+## 12. R2 - the owner's visual corrections (MF-002, MF-006) and the sequencer's 16 tracks (14 Dec 2026, evening)
+
+The owner rejected MF-006's look ("the previous interface with miniature knobs") and reported a dark band on the ALL 16 fader caps;
+ChatGPT's combined instruction is in the task record. The owner also asked for the sequencer's 16 tracks (21:09) - a proof of
+concept, then (22:46) 16 CH beside the side panels and FULL at the window's width, both into the build - and chose PARAMS beside the
+side panels (22:41: the instruments in view). One work package, one build (the owner's choice 21:03: after these corrections).
+MF-002 and MF-006 stay visually unaccepted until the owner accepts the screenshots. Linux renders of the app (Xvfb); the native Mac
+images come with the build.
+
+### 12.1 MF-002 - the dark band on the ALL 16 fader caps: the cause, from the code
+
+`FaderMeter::paint` (POLAR / MUTATOR) draws `modern::paint::fader` in the strip's left half, then the meter in the right half. The
+fader's cap is a fixed 30 x 44 units, centred on the channel; the channel sits in the room right of the dB scale (at least 34 units).
+In ALL 16 the strip's fader half is ~38 px at 1440 x 940, so the cap ran ~15 px into the meter's column - and the meter's plate (black at
+55%), painted after it, darkened the cap's right third: the band. The cap also covered the scale's marks (the 0 dash touched it). Not
+clipping, gradients or scaling sums: bounds and drawing order. Measured in 1-8 too: 1 px into the plate from 1280 x 800 up (invisible),
+**7 px at 1024 x 700** (the same defect, smaller).
+
+**Correction** (one fader component for every view; `modern::paint::faderFit`, `fader (... fit)`): a fader whose cap clears the meter's
+plate (within the 1.5 units 1-8 / 9-16 always touched it by) and its marks is drawn exactly as before; otherwise its room ends 3 units
+before the meter's plate and the cap, channel and scale shrink together (fit = room / 68 units), the cap keeping its proportions,
+metal finish and cyan line; the scale's numbers a size smaller (not under 8 units), only the 0 where they don't all fit; every mark
+drawn. All 19 strips (16 tracks, SEND A, SEND B, MASTER) at one fit: 0.39 (1024 x 700), 0.52 (1280 x 800), 0.51 (1440 x 940), 0.61
+(2560 x 1440). Routing, gain mapping, automation, sends, the meters and DSP untouched.
+
+### 12.2 MF-006 - PARAMS rebuilt to the approved concept (02)
+
+Modules with a header (lamp, title left, keys right) on a dark plate with a lit outline; the concept's knob (`PixSlider::nameBelow`:
+dial, then name, then value; the arc in the module's colour with a glow; a lit pointer on a metal face; MF-004's modulation arcs kept)
+- CUT, RES and VOL large; ADSR graphs as curves with points, a soft fill and a faint grid; the filter's spectrum display across the top
+where the page has the height. FILTER (TYPE keys; MODEL and SLOPE in its header; seven knobs) | FILTER ENVELOPE; VOLUME (VOL WIDTH
+MONO PAN; STEEP over MONO, AMIGA L/R over PAN) | VOL ENVELOPE (its ON key the title) | PITCH AND TIME. Every function kept (the same
+controls: ranges, defaults, undo, keys); EQ and FX on their own pages; nothing of the concept's EQ / LFO / MOD rows added. Beside the
+side panels (owner, 22:41; PANELS off: the window's width); the knobs as large as that room allows, names and values never under 17
+units, the chrome tightened a little only at 1024 x 700. The FX page's knob is unchanged (IA-032).
+
+| Size (beside the panels) | Knobs (medium / large) against the rejected 12-unit dial | Of the concept's size | Names, values |
+|---|---|---|---|
+| 1024 x 700 | 1.37x / 1.77x | 59% | 17 units |
+| 1280 x 800 | 1.35x / 1.75x | 73% | 17 units |
+| 1440 x 940 | 1.29x / 1.67x | 75% | 17 units |
+| 2560 x 1440 | 1.96x / 2.53x | 112% | 18.4 units |
+
+### 12.3 The sequencer's 16 tracks (owner's requests; POLAR)
+
+1-8 | 9-16 | 16 CH | FULL in the transport row. **16 CH**: every track beside the side panels (the instruments in view to pick
+from): note and instrument, the effect columns folded to a dot, a slim gutter and meter, the headers' numbers - the text 0.98x today's
+8-track view at 1440 x 940 and 2560 x 1440, 0.86x at 1280 x 800; **at 1024 x 700 there is no room for note and instrument beside the
+panels: the note alone** (the instrument in 1-8 / 9-16 / FULL). **FULL**: every track at the window's width (the panels folded, as the
+mixer's ALL 16): the text 1.0x (1024), 1.2x (1280), 1.36x (1440), 1.25x (2560) today's 8-track view. The cursor on note and
+instrument; 1-8 / 9-16, BIG VIEW and the other skins as before.
+
+### 12.4 Screenshots (evidence/mac_tb6_feedback_2026-12-14/r2_visual_corrections/)
+
+`comparisons/` - concept / rejected / corrected sheets (PARAMS 1440 and 2560, ALL 16 1440, the caps 3x close-up, SEND A / SEND B /
+MASTER at the four sizes); `params/`, `mixer/`, `sequencer/` - every view at 1024 x 700, 1280 x 800, 1440 x 940 and 2560 x 1440.
+
+### 12.5 Regression (Linux, this VM - not native; `r2_visual_corrections/regression.txt`)
+
+- ui2_test, full, idle: **1562 / 1562 PASSED** (the Mac feedback section 211 / 211: the faders read back as drawn - 1-8 / 9-16 at full size
+  from 1280 x 800, every ALL 16 cap clear of its meter and marks at one fit; PARAMS beside the panels, every control inside its module,
+  nothing overlapping, the modules filling 94-96% of the page, knobs and text as in 12.2, PANELS off never smaller; 16 CH and FULL as in
+  12.3, the cursor on note and instrument; the other skins as before). The bank-bar checks of 16 tracks in POLAR now expect four keys
+  (1-8, 9-16, 16 CH, FULL - the owner's request); MUTATOR and DARK two, as before. A first full run ended with SIGSEGV inside
+  `juce::AlertWindow` (no screen list): Xvfb and its window manager had stopped during a long wait; restarted, the run above.
+- ctest, full, -j1, idle: **40 / 40** (heritage 152 renders unchanged; the 67 legacy FX cases; app.mftelemetry). No engine or DSP file
+  changed in R2; song format, v42 and slice points untouched.
+
+### 12.6 Owner testing checklist for this build (only what is new since run 49382975310; POLAR)
+
+| # | What's new | Do | Expected |
+|---|---|---|---|
+| 1 | Fader caps (MF-002) | MIXER, 16 tracks: 1-8, 9-16, then ALL 16; look at the caps of the tracks, SEND A, SEND B, MASTER | ALL 16: every cap whole (metal, cyan line), no dark band, a gap to its meter and its 0 mark; all 19 the same size. 1-8 / 9-16 as before |
+| 2 | PARAMS (MF-006) | An instrument's PARAMS: each knob, the filter types, MODEL, SLOPE, STEEP, AMIGA L/R, TUNE TO C, BEAT SYNC, STRETCH..., KEEP PITCH, PHRASES, RESET ALL, LEARN A / B, HOLD TO PLAY | The concept's modules beside the side panels; knobs larger, names and values readable; every control as before |
+| 3 | PARAMS graphs | Move ATK / DEC / SUS / REL of both envelopes; turn the filter OFF and LOW | The curves follow with their points; the filter envelope dims with the filter OFF |
+| 4 | PARAMS with PANELS off | PANELS off on PARAMS, then on | The page takes the width (larger knobs; the spectrum band where there's height), then back beside the panels |
+| 5 | Sequencer 16 CH | 16 tracks; press 16 CH; pick another instrument in INSTRUMENTS; enter notes on tracks 10-16 | All 16 tracks beside the panels; note and instrument (a small window: the note alone); entering and the cursor work |
+| 6 | Sequencer FULL | Press FULL, then 1-8 | All 16 tracks across the window, larger text; the panels fold, then come back with 1-8 |

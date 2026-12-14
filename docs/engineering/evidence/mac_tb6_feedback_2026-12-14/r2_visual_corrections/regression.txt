@@ -1,0 +1,12 @@
+R2 regression (14 Dec 2026, Linux x86-64 / GCC, Xvfb + openbox; NOT native)
+ui2_test (full, idle): 1562 / 1562 PASSED
+  (a first full run ended with SIGSEGV in juce::AlertWindow / getParentMonitorArea: the Xvfb server and window manager had stopped during a long wait - restarted, the section 44 / 44, the full run above)
+ui2_test macFeedback: 211 / 211 PASSED
+ctest (full, -j1, idle): 100% tests passed, 0 tests failed out of 40
+Total Test time (real) = 1119.09 sec
+Start 15: app.mftelemetry
+15/40 Test #15: app.mftelemetry ..................   Passed    0.41 sec
+Start 33: heritage.baseline
+33/40 Test #33: heritage.baseline ................   Passed    2.09 sec
+Start 34: engine.all
+34/40 Test #34: engine.all .......................   Passed  418.71 sec
