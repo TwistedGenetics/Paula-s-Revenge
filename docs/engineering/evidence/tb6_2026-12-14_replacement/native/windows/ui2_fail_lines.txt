@@ -1,0 +1,5 @@
+[36;1mgrep -E "^  FAIL|PASSED|ABNORMAL END" native-gui/ui2_test.txt || tail -20 native-gui/ui2_test.txt[0m
+  FAIL  NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back [NEW-043 state: area showing 838x238, page showing, window has a peer, slot 33 detached, too big, editors made 1] - after the queued messages and 500 ms more: still no
+  FAIL  NEW-037: (the owner's way round it: leave the page and come back - the editor is there) [NEW-043 state: area showing 838x238, page showing, window has a peer, slot 33 detached, too big, editors made 1] - after the queued messages and 500 ms more: still no
+  FAIL  NEW-038: DETACH - the editor in a window of its own, on the screen [NEW-043 state: area showing 838x439, page showing, window has a peer, slot 33, editors made 3] [window none] - after the queued messages and 500 ms more: still no
+  FAIL  VST3 PRV Test FX: ATTACH - the app's window has the keyboard again [NEW-043 state: focused component none, app's window not focused] - after the queued messages and 500 ms more: still no

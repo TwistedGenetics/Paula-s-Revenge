@@ -1,0 +1,121 @@
+##[group]Run set -o pipefail
+[36;1mset -o pipefail[0m
+[36;1mJUCE="$(cygpath -m "$PWD/build/_deps/juce-src")"[0m
+[36;1mmkdir -p native-gui[0m
+[36;1mcmake -B guibuild -S tools/gui_audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DJUCE_DIR="$JUCE" > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (Windows) NOT RUN::the test tools did not configure"; exit 1; }[0m
+[36;1mcmake --build guibuild -j 4 --target ui2_test gui_audit > native-gui/guibuild.log 2>&1 || { grep -iE "error [A-Z]+[0-9]+|error LNK|fatal error" native-gui/guibuild.log | sort -u | head -40; echo "::error title=Native GUI validation (Windows) NOT RUN::the test tools did not build"; exit 1; }[0m
+[36;1m# (the run guard's planted control first: an access violation on purpose must be reported as one)[0m
+[36;1mUI2_PLANT_END=access ./guibuild/ui2_test.exe native-gui/plant > native-gui/ui2_plant.txt 2>&1 && plant=0 || plant=$?[0m
+[36;1mif grep -q "ABNORMAL END - access violation" native-gui/ui2_plant.txt; then echo "run guard control: reported (exit status $plant)"; else echo "::warning title=ui2_test run guard (Windows)::the planted access violation was not reported (exit status $plant)"; cat native-gui/ui2_plant.txt; fi[0m
+[36;1mstatus=0[0m
+[36;1m./guibuild/ui2_test.exe native-gui/ui2 > native-gui/ui2_test.txt 2>&1 || status=$?[0m
+[36;1mgrep -E "^  FAIL|PASSED|ABNORMAL END" native-gui/ui2_test.txt || tail -20 native-gui/ui2_test.txt[0m
+[36;1mif [ "$status" = 0 ] && grep -qE "^[0-9]+ / [0-9]+ PASSED\s*$" native-gui/ui2_test.txt; then verdict=PASSED[0m
+[36;1melif grep -qE "^[0-9]+ / [0-9]+ PASSED" native-gui/ui2_test.txt; then verdict=FAILED[0m
+[36;1melse verdict=INCOMPLETE; echo "--- ui2_test stopped without its summary; its last 60 lines:"; tail -60 native-gui/ui2_test.txt; fi[0m
+[36;1mecho "ui2_test (Windows): $verdict, exit status $status" | tee native-gui/ui2_verdict.txt[0m
+[36;1mecho "**Native GUI validation (Windows): $verdict** (ui2_test exit status $status)" >> "$GITHUB_STEP_SUMMARY"[0m
+[36;1mif [ "$verdict" = INCOMPLETE ]; then[0m
+[36;1m  # Windows' own record of the crash (it also covers fail-fast ends that bypass the run guard)[0m
+[36;1m  powershell -NoProfile -Command "Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddHours(-2)} -ErrorAction SilentlyContinue | Where-Object { \$_.ProviderName -in 'Application Error','Windows Error Reporting' -and \$_.Message -match 'ui2_test' } | Select-Object -First 4 | Format-List TimeCreated,ProviderName,Message" 2>&1 | tee native-gui/ui2_events.txt | head -80 || echo "::warning title=ui2_test (Windows)::the event log could not be read"[0m
+[36;1mfi[0m
+[36;1mfor sz in 1440x940 1280x800; do[0m
+[36;1m  GA_STILL=1 GA_POLAR=after GA_SIZE=$sz ./guibuild/gui_audit.exe native-gui/polar_$sz 22 > native-gui/polar_$sz.log 2>&1 || echo "::warning title=POLAR screenshots (Windows)::gui_audit $sz ended with status $?"[0m
+[36;1m  grep -E "^MEASURE" native-gui/polar_$sz.log || echo "::warning title=POLAR screenshots (Windows)::no measurements at $sz"[0m
+[36;1mdone[0m
+[36;1m# two of them into this log at 1x (PNG, base64), so they can be read from the log[0m
+[36;1mGA_STILL=1 GA_POLAR=after GA_SIZE=1440x940 GA_SCALE=1 ./guibuild/gui_audit.exe native-gui/polar_1x 22 > native-gui/polar_1x.log 2>&1 || echo "::warning title=POLAR screenshots (Windows)::gui_audit 1x ended with status $?"[0m
+[36;1mfor f in p03_bigview_16_banks p02_normal_16_banks; do[0m
+[36;1m  if [ -f "native-gui/polar_1x/$f.png" ]; then echo "BEGIN-IMAGE windows/$f.png"; base64 -w 120 "native-gui/polar_1x/$f.png"; echo "END-IMAGE"; fi[0m
+[36;1mdone[0m
+[36;1m# (PG-021) the EQ and FX pages in the window: made by the 1x POLAR run above (p15 / p16, checkpoint 11); into this log[0m
+[36;1mfor f in p15_pg021_eq p16_pg021_fx; do[0m
+[36;1m  if [ -f "native-gui/polar_1x/$f.png" ]; then echo "BEGIN-IMAGE windows/$f.png"; base64 -w 120 "native-gui/polar_1x/$f.png"; echo "END-IMAGE"[0m
+[36;1m  else echo "::error title=PG-021 screenshots (Windows)::$f.png was not made"; fi[0m
+[36;1mdone[0m
+[36;1mif [ "$verdict" != PASSED ]; then echo "::error title=Native GUI validation (Windows) $verdict::ui2_test $verdict, exit status $status. A run without its summary is never a pass. Results: the native-gui-windows artifact"; exit 1; fi[0m
+shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+env:
+  CommandPromptType: Native
+  DevEnvDir: C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\
+  ExtensionSdkDir: C:\Program Files (x86)\Microsoft SDKs\Windows Kits\10\ExtensionSDKs
+  EXTERNAL_INCLUDE: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\ATLMFC\include;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\VS\include;C:\Program Files (x86)\Windows Kits\10\include\10.0.26100.0\ucrt;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\um;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\shared;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\winrt;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\cppwinrt;C:\Program Files (x86)\Windows Kits\NETFXSDK\4.8.1\include\um
+  Framework40Version: v4.0
+  FrameworkDir: C:\Windows\Microsoft.NET\Framework64\
+  FrameworkDir64: C:\Windows\Microsoft.NET\Framework64\
+  FrameworkVersion: v4.0.30319
+  FrameworkVersion64: v4.0.30319
+  FSHARPINSTALLDIR: C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\CommonExtensions\Microsoft\FSharp\Tools
+  HTMLHelpDir: C:\Program Files (x86)\HTML Help Workshop
+  INCLUDE: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\ATLMFC\include;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\VS\include;C:\Program Files (x86)\Windows Kits\10\include\10.0.26100.0\ucrt;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\um;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\shared;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\winrt;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\cppwinrt;C:\Program Files (x86)\Windows Kits\NETFXSDK\4.8.1\include\um
+  LIB: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\ATLMFC\lib\x64;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\lib\x64;C:\Program Files (x86)\Windows Kits\NETFXSDK\4.8.1\lib\um\x64;C:\Program Files (x86)\Windows Kits\10\lib\10.0.26100.0\ucrt\x64;C:\Program Files (x86)\Windows Kits\10\\lib\10.0.26100.0\\um\x64
+  LIBPATH: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\ATLMFC\lib\x64;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\lib\x64;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\lib\x86\store\references;C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.0.26100.0;C:\Program Files (x86)\Windows Kits\10\References\10.0.26100.0;C:\Windows\Microsoft.NET\Framework64\v4.0.30319
+  llvmArm64: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\ARM64\bin
+  llvmX64: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\x64\bin
+  NETFXSDKDir: C:\Program Files (x86)\Windows Kits\NETFXSDK\4.8.1\
+  Path: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\VC\VCPackages;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\CommonExtensions\Microsoft\TestWindow;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\Team Explorer;C:\Program Files\Microsoft Visual Studio\18\Enterprise\MSBuild\Current\bin\Roslyn;C:\Program Files (x86)\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8.1 Tools\x64\;C:\Program Files (x86)\HTML Help Workshop;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\CommonExtensions\Microsoft\FSharp\Tools;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Team Tools\DiagnosticsHub\Collector;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\Extensions\Microsoft\CodeCoverage.Console;C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\\x64;C:\Program Files (x86)\Windows Kits\10\bin\\x64;C:\Program Files\Microsoft Visual Studio\18\Enterprise\\MSBuild\Current\Bin\amd64;C:\Windows\Microsoft.NET\Framework64\v4.0.30319;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\;C:\Program Files\MongoDB\Server\7.0\bin;C:\vcpkg;C:\tools\zstd;C:\hostedtoolcache\windows\stack\3.11.1\x64;C:\cabal\bin;C:\\ghcup\bin;C:\mingw64\bin;C:\Program Files\dotnet;C:\Program Files\MySQL\MySQL Server 8.4\bin;C:\Program Files\R\R-4.6.2\bin\x64;C:\SeleniumWebDrivers\GeckoDriver;C:\SeleniumWebDrivers\EdgeDriver\;C:\SeleniumWebDrivers\ChromeDriver;C:\Program Files (x86)\sbt\bin;C:\Program Files (x86)\GitHub CLI;C:\Program Files\Git\bin;C:\Program Files (x86)\pipx_bin;C:\npm\prefix;C:\hostedtoolcache\windows\go\1.26.11\x64\bin;C:\hostedtoolcache\windows\Python\3.12.10\x64\Scripts;C:\hostedtoolcache\windows\Python\3.12.10\x64;C:\hostedtoolcache\windows\Ruby\3.3.14\x64\bin;C:\Program Files\OpenSSL\bin;C:\tools\kotlinc\bin;C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk\17.0.21-100000002\x64\bin;C:\Program Files\ImageMagick-7.1.2-Q16-HDRI;C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin;C:\ProgramData\kind;C:\ProgramData\Chocolatey\bin;C:\Windows\system32;C:\Windows;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0\;C:\Windows\System32\OpenSSH\;C:\Program Files\WSL\;C:\Program Files\PowerShell\7\;C:\Program Files\Microsoft\Web Platform Installer\;C:\Program Files\Microsoft SQL Server\170\Tools\Binn\;C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\;C:\Program Files\dotnet\;C:\Program Files (x86)\Windows Kits\10\Windows Performance Toolkit\;C:\Program Files (x86)\WiX Toolset v3.14\bin;C:\Program Files\Microsoft SQL Server\130\DTS\Binn\;C:\Program Files\Microsoft SQL Server\140\DTS\Binn\;C:\Program Files\Microsoft SQL Server\150\DTS\Binn\;C:\Program Files\Microsoft SQL Server\160\DTS\Binn\;C:\Program Files\Microsoft SQL Server\170\DTS\Binn\;C:\ProgramData\chocolatey\lib\pulumi\tools\Pulumi\bin;C:\Program Files\CMake\bin;C:\Strawberry\c\bin;C:\Strawberry\perl\site\bin;C:\Strawberry\perl\bin;C:\ProgramData\chocolatey\lib\maven\apache-maven-3.9.16\bin;C:\Program Files\Microsoft Service Fabric\bin\Fabric\Fabric.Code;C:\Program Files\Microsoft SDKs\Service Fabric\Tools\ServiceFabricLocalClusterManager;C:\Program Files\LLVM\bin;C:\Program Files (x86)\LLVM\bin;C:\Program Files\nodejs\;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\usr\bin;C:\Program Files\GitHub CLI\;c:\tools\php;C:\Program Files\Amazon\AWSCLIV2\;C:\Program Files\Amazon\SessionManagerPlugin\bin\;C:\Program Files\Amazon\AWSSAMCLI\bin\;C:\Program Files\Microsoft SQL Server\130\Tools\Binn\;C:\Program Files\mongosh\;C:\Users\runneradmin\.dotnet\tools;C:\Users\runneradmin\.cargo\bin;C:\Users\runneradmin\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\Microsoft Visual Studio\Installer;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\x64\bin;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\VC\Linux\bin\ConnectionManagerExe;C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\vcpkg
+  Platform: x64
+  UCRTVersion: 10.0.26100.0
+  UniversalCRTSdkDir: C:\Program Files (x86)\Windows Kits\10\
+  use_x64_llvm: true
+  VCIDEInstallDir: C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\VC\
+  VCINSTALLDIR: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\
+  VCPKG_ROOT: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\vcpkg
+  VCToolsInstallDir: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\
+  VCToolsRedistDir: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Redist\MSVC\14.52.37025\
+  VCToolsVersion: 14.52.37025
+  VisualStudioVersion: 18.0
+  VS180COMNTOOLS: C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\
+  VSCMD_ARG_app_plat: Desktop
+  VSCMD_ARG_HOST_ARCH: x64
+  VSCMD_ARG_TGT_ARCH: x64
+  VSCMD_VER: 18.12.1
+  VSINSTALLDIR: C:\Program Files\Microsoft Visual Studio\18\Enterprise\
+  VSSDK150INSTALL: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VSSDK
+  VSSDKINSTALL: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VSSDK
+  WindowsLibPath: C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.0.26100.0;C:\Program Files (x86)\Windows Kits\10\References\10.0.26100.0
+  WindowsSdkBinPath: C:\Program Files (x86)\Windows Kits\10\bin\
+  WindowsSdkDir: C:\Program Files (x86)\Windows Kits\10\
+  WindowsSDKLibVersion: 10.0.26100.0\
+  WindowsSdkVerBinPath: C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\
+  WindowsSDKVersion: 10.0.26100.0\
+  WindowsSDK_ExecutablePath_x64: C:\Program Files (x86)\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8.1 Tools\x64\
+  WindowsSDK_ExecutablePath_x86: C:\Program Files (x86)\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8.1 Tools\
+  __DOTNET_ADD_64BIT: 1
+  __DOTNET_PREFERRED_BITNESS: 64
+  __VSCMD_PREINIT_PATH: C:\Program Files\MongoDB\Server\7.0\bin;C:\vcpkg;C:\tools\zstd;C:\hostedtoolcache\windows\stack\3.11.1\x64;C:\cabal\bin;C:\\ghcup\bin;C:\mingw64\bin;C:\Program Files\dotnet;C:\Program Files\MySQL\MySQL Server 8.4\bin;C:\Program Files\R\R-4.6.2\bin\x64;C:\SeleniumWebDrivers\GeckoDriver;C:\SeleniumWebDrivers\EdgeDriver\;C:\SeleniumWebDrivers\ChromeDriver;C:\Program Files (x86)\sbt\bin;C:\Program Files (x86)\GitHub CLI;C:\Program Files\Git\bin;C:\Program Files (x86)\pipx_bin;C:\npm\prefix;C:\hostedtoolcache\windows\go\1.26.11\x64\bin;C:\hostedtoolcache\windows\Python\3.12.10\x64\Scripts;C:\hostedtoolcache\windows\Python\3.12.10\x64;C:\hostedtoolcache\windows\Ruby\3.3.14\x64\bin;C:\Program Files\OpenSSL\bin;C:\tools\kotlinc\bin;C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk\17.0.21-100000002\x64\bin;C:\Program Files\ImageMagick-7.1.2-Q16-HDRI;C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin;C:\ProgramData\kind;C:\ProgramData\Chocolatey\bin;C:\Windows\system32;C:\Windows;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0\;C:\Windows\System32\OpenSSH\;C:\Program Files\WSL\;C:\Program Files\PowerShell\7\;C:\Program Files\Microsoft\Web Platform Installer\;C:\Program Files\Microsoft SQL Server\170\Tools\Binn\;C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\;C:\Program Files\dotnet\;C:\Program Files (x86)\Windows Kits\10\Windows Performance Toolkit\;C:\Program Files (x86)\WiX Toolset v3.14\bin;C:\Program Files\Microsoft SQL Server\130\DTS\Binn\;C:\Program Files\Microsoft SQL Server\140\DTS\Binn\;C:\Program Files\Microsoft SQL Server\150\DTS\Binn\;C:\Program Files\Microsoft SQL Server\160\DTS\Binn\;C:\Program Files\Microsoft SQL Server\170\DTS\Binn\;C:\ProgramData\chocolatey\lib\pulumi\tools\Pulumi\bin;C:\Program Files\CMake\bin;C:\Strawberry\c\bin;C:\Strawberry\perl\site\bin;C:\Strawberry\perl\bin;C:\ProgramData\chocolatey\lib\maven\apache-maven-3.9.16\bin;C:\Program Files\Microsoft Service Fabric\bin\Fabric\Fabric.Code;C:\Program Files\Microsoft SDKs\Service Fabric\Tools\ServiceFabricLocalClusterManager;C:\Program Files\LLVM\bin;C:\Program Files (x86)\LLVM\bin;C:\Program Files\nodejs\;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\usr\bin;C:\Program Files\GitHub CLI\;c:\tools\php;C:\Program Files (x86)\sbt\bin;C:\Program Files\Amazon\AWSCLIV2\;C:\Program Files\Amazon\SessionManagerPlugin\bin\;C:\Program Files\Amazon\AWSSAMCLI\bin\;C:\Program Files\Microsoft SQL Server\130\Tools\Binn\;C:\Program Files\mongosh\;C:\Users\runneradmin\.dotnet\tools;C:\Users\runneradmin\.cargo\bin;C:\Users\runneradmin\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\Microsoft Visual Studio\Installer
+##[endgroup]
+D:\a\_temp\e3dfac9a-0e06-4908-8d9d-394ce33798c9.sh: line 7:   317 Segmentation fault         UI2_PLANT_END=access ./guibuild/ui2_test.exe native-gui/plant > native-gui/ui2_plant.txt 2>&1
+run guard control: reported (exit status 139)
+  FAIL  NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back [NEW-043 state: area showing 838x238, page showing, window has a peer, slot 33 detached, too big, editors made 1] - after the queued messages and 500 ms more: still no
+  FAIL  NEW-037: (the owner's way round it: leave the page and come back - the editor is there) [NEW-043 state: area showing 838x238, page showing, window has a peer, slot 33 detached, too big, editors made 1] - after the queued messages and 500 ms more: still no
+  FAIL  NEW-038: DETACH - the editor in a window of its own, on the screen [NEW-043 state: area showing 838x439, page showing, window has a peer, slot 33, editors made 3] [window none] - after the queued messages and 500 ms more: still no
+  FAIL  VST3 PRV Test FX: ATTACH - the app's window has the keyboard again [NEW-043 state: focused component none, app's window not focused] - after the queued messages and 500 ms more: still no
+1345 / 1349 PASSED - 4 FAILED
+ui2_test (Windows): FAILED, exit status 1
+MEASURE after normal_8_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after normal_16_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after bigview_16_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1440x940 pattern_h 700 rows_area 636.0 row_h 22.40 rows 28.39
+MEASURE after normal_16_tracks_arranger window 1440x940 pattern_h 373 rows_area 309.0 row_h 22.40 rows 13.79
+MEASURE after normal_16_tracks_view_full window 1440x940 pattern_h 700 rows_area 600.0 row_h 9.38 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1440x940 pattern_h 592 rows_area 492.0 row_h 15.38 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1440x940 pattern_h 592 rows_area 492.0 row_h 30.75 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1440x940 pattern_h 592 rows_area 492.0 row_h 61.50 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after normal_8_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after normal_16_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after bigview_16_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1280x800 pattern_h 584 rows_area 526.4 row_h 20.16 rows 26.11
+MEASURE after normal_16_tracks_arranger window 1280x800 pattern_h 306 rows_area 248.4 row_h 20.16 rows 12.32
+MEASURE after normal_16_tracks_view_full window 1280x800 pattern_h 584 rows_area 494.0 row_h 7.72 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1280x800 pattern_h 487 rows_area 397.0 row_h 12.41 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1280x800 pattern_h 487 rows_area 397.0 row_h 24.81 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1280x800 pattern_h 487 rows_area 397.0 row_h 49.62 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+BEGIN-IMAGE windows/p03_bigview_16_banks.png (decoded into screenshots/)
+BEGIN-IMAGE windows/p02_normal_16_banks.png (decoded into screenshots/)
+BEGIN-IMAGE windows/p15_pg021_eq.png (decoded into screenshots/)
+BEGIN-IMAGE windows/p16_pg021_fx.png (decoded into screenshots/)
+##[error]ui2_test FAILED, exit status 1. A run without its summary is never a pass. Results: the native-gui-windows artifact
+##[error]Process completed with exit code 1.

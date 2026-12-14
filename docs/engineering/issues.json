@@ -2281,7 +2281,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "INVESTIGATE",
-   "class_note": "Test Build 5 replacement run (12 Dec 2026): found natively on Windows (the first run to reach these checks there); cause not established; Windows withheld. TB6 WP15: the four checks print their state when they fail (editor area / window / focus, and whether they come right after the queued messages or 500 ms later), for the next native run; no change to the checks or the code without evidence."
+   "class_note": "Test Build 5 replacement run (12 Dec 2026): found natively on Windows; Windows withheld. TB6 WP15: the four checks print their state when they fail. Test Build 6 run 49193381669 (Windows 1345 / 1349): the three NEW-037 / NEW-038 failures are the test plug-in's size - the page's editor area is 838 x 238 on Windows (823 x 256 on Linux), so the 480 x 240 test editor is rightly too big and goes to its own window (NEW-040 / 041; state: 'slot 33 detached, too big'), and DETACH then attaches it (window none); the app behaves as designed. Corrected in the test (480 x 220, as editorPresentation's that passes on Windows); native confirmation at the next scheduled build. The fourth (ATTACH: the keyboard back to the app's window) stands: 'focused component none, app's window not focused', still so 500 ms later - a Windows focus question, a correction to be proposed with this evidence, not made blind."
   },
   {
    "id": "NEW-044",

@@ -8,13 +8,13 @@ by engineering (Claude): nothing here is independently verified, and nothing the
 
 **Run 49193381669: macOS passed every mandatory gate** - engine 17 / 17, profile 13 / 13, signed (ad hoc) and started, DMG
 built and verified (VALID), **native GUI ui2_test 1359 / 1359 PASSED, exit 0**. **The Mac DMG is the Test Build 6 owner-testing
-build.** Windows: WINDOWS_SUMMARY
+build.** **Windows: engine 17 / 17, profile 13 / 13, packaged; native GUI ui2_test 1345 / 1349 (NEW-043's four checks, now with their state - s2) and no ASIO (the SDK step found no compatible SDK), so Windows is withheld.**
 
 ## 1. The two runs
 | Run | Source | macOS | Windows |
 |---|---|---|---|
-| [49187500847](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49187500847) (first) | `4385002` on `integration/beta-3.1-test-6` = `c14cdb8` + label | engine 16 / 17: engine.all failed **only** on the WP7 legacy-render hashes (65 / 67 differ: NEW-052); profile 13 / 13; packaging skipped (nothing to download) | FIRST_WINDOWS |
-| [49193381669](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49193381669) (replacement) | `42c0081` on `integration/beta-3.1-test-6r` = `b1138c5` (= `c14cdb8` + the NEW-052 test correction) + label | **all gates passed** (above) | REPL_WINDOWS |
+| [49187500847](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49187500847) (first) | `4385002` on `integration/beta-3.1-test-6` = `c14cdb8` + label | engine 16 / 17: engine.all failed **only** on the WP7 legacy-render hashes (65 / 67 differ: NEW-052); profile 13 / 13; packaging skipped (nothing to download) | engine 16 / 17 (only NEW-052: 35 / 67 hashes differ); profile 13 / 13; packaging skipped |
+| [49193381669](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49193381669) (replacement) | `42c0081` on `integration/beta-3.1-test-6r` = `b1138c5` (= `c14cdb8` + the NEW-052 test correction) + label | **all gates passed** (above) | engine 17 / 17, profile 13 / 13, packaged; ui2_test 1345 / 1349; no ASIO - **withheld** |
 
 Before each push, `gh run list`: nothing queued or running (the replacement was pushed while the first run's Windows job was still
 building - a different branch, so it was not cancelled). NEW-052: a bit-exact hash of floating-point output belongs to the compiler
@@ -35,10 +35,19 @@ from the log).
 ## 2. Native results (replacement run)
 | Check | macOS | Windows |
 |---|---|---|
-| Engine tests (ctest -L engine) | 17 / 17 | W_ENGINE |
-| Profile (timings, capacity, FX cost) | 13 / 13 | W_PROFILE |
-| Native GUI (ui2_test) | **1359 / 1359 PASSED**, exit 0 | W_GUI |
-| Package | DMG VALID; ad-hoc signed (no Developer ID), not notarised | W_PACKAGE |
+| Engine tests (ctest -L engine) | 17 / 17 | 17 / 17 |
+| Profile (timings, capacity, FX cost) | 13 / 13 | 13 / 13 |
+| Native GUI (ui2_test) | **1359 / 1359 PASSED**, exit 0 | 1345 / 1349 - NEW-043 (below) |
+| Package | DMG VALID; ad-hoc signed (no Developer ID), not notarised | packaged and signed by the workflow; **not distributed** (NEW-043, ASIO off: "No ASIO SDK - this build has no ASIO") |
+
+**NEW-043, diagnosed by the new state lines** (`evidence/tb6_2026-12-14_replacement/native/windows/ui2_fail_lines.txt`):
+- The three NEW-037 / NEW-038 failures: the page's editor area is **838 x 238 on Windows** (823 x 256 on Linux, where the same test
+  passes), so the test's 480 x 240 editor is rightly too big and goes to its own window (NEW-040 / 041: "slot 33 detached, too big",
+  still so after the queued messages and 500 ms); DETACH then attaches it ("window none"). The app does what it is designed to do; the
+  test's plug-in was 2 px too tall for Windows. Corrected in the test (480 x 220, as editorPresentation's PRV FX A that passes on
+  Windows; Linux 7 / 7 and 1349 / 1349) - native confirmation at the next scheduled build, no extra build.
+- The fourth, ATTACH and the keyboard: "focused component none, app's window not focused", still so 500 ms later. A real Windows
+  focus question; a correction (giving the app's window the focus back after ATTACH) to be proposed with this evidence, not made blind.
 
 Native CPU / memory (macOS runner, `profile.fxcost`, one effect, every continuous control moving each block): the dearest PHAT CRUSHER
 at 192 kHz 6.07 % of real time; FILTER 0.105 → 0.184 %, DRIVE 0.091 → 0.169 % at 48 kHz with SMOOTH FX MOVES on; libraries 148 KB
@@ -58,7 +67,7 @@ https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49193381669
 | Mac - zip (same app) | TwistedTracker-macOS (id 16709583625) | 54 937 385 bytes | `8b7a42b561a257ae32e555b12e2df47425731fbfccbdcebb681b9bcf4c220177` |
 | Mac - native GUI results (ui2_test.txt, captures) | native-gui-macos (id 16709932816) | 71 165 639 bytes | `710e40d5171621ce726acfa646f2688ebacec9e32d9afa249f219095e17aa75f` |
 | Mac - engine test results | engine-tests-macos (id 16710231797) | 25 424 bytes | `9e45da996badecb71f750a50b1414d4cc9b4751032e60f55c9f1d9de9feb01dc` |
-| Windows | W_DOWNLOAD | - | - |
+| Windows | **none distributed** (TwistedTracker-Windows, id 16713461782, 22 742 796 bytes, exists in the run: gates failed; native-gui-windows id 16715381097 holds its ui2_test.txt) | - | - |
 
 The runner's own checks: `hdiutil verify` VALID; SHA-256 of the DMG file inside the artifact
 `08b57abc4bb60cc5b1f614a2abe8535983835386b407ceb18c17de72f0bec574` (the zip inside its artifact
