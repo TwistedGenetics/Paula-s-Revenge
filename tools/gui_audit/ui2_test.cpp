@@ -4201,10 +4201,17 @@ struct Ui2Test
             {
                 if (isFx) mx.detachBtn.onClick(); else sp.detachBtn.onClick();
                 pump (100);
+                // (Windows candidate 2, run 49319731886: "no native view" for the SYNTH on Windows; NEW-054) the close is posted
+                // as a message: waited for with settle(), never only a fixed pump; on failure the page's own state is printed too
                 if (auto* w2 = pluginWindowFor (inst)) w2->closeButtonPressed();
-                pump (150);
+                settle(); pump (150);
                 const auto v3 = area.editor() != nullptr ? prv_native::embeddedView (*area.editor(), ed) : prv_native::ViewState {};
-                check (pluginWindowFor (inst) == nullptr && v3.found && v3.inAppWindow && v3.shown, t + ": its window closed - the native editor back in the page: " + viewText (v3));
+                const bool back = pluginWindowFor (inst) == nullptr && v3.found && v3.inAppWindow && v3.shown;
+                check (back, t + ": its window closed - the native editor back in the page: " + viewText (v3)
+                             + (back ? juce::String() : juce::String (" [window ") + (pluginWindowFor (inst) != nullptr ? "still open" : "closed")
+                                                          + ", page editor " + (area.editor() == nullptr ? "none" : area.editor()->isVisible() ? "visible" : "hidden")
+                                                          + ", detached " + ((isFx ? mx.slotDetached (mx.effectSlot()) : area.isDetached (st.instrument)) ? "yes" : "no")
+                                                          + ", too big " + (area.tooBig() ? "yes" : "no") + "]"));
             }
         }
         // ---- (Checkpoint 13 review) the DETACHed window: over the app's window wherever that is, another display, app

@@ -274,13 +274,12 @@ jobs:
                 # without ASIO (tests still run, the package is named NO-ASIO, the distribution gate fails the run) - the
                 # hashes printed here then correct the pins; it never stops the run at Configure
                 c=$(dirname "$h"); ok=1
-                for f in asio.h asiosys.h; do
+                for f in asio.h asiosys.h iasiodrv.h; do
                   got=$(tr -d '\r' < "$c/$f" | sha256sum | cut -d' ' -f1)
                   want=$(grep -o "PRV_ASIO_PIN_$f *\"[0-9a-f]*\"" "$GITHUB_WORKSPACE/CMakeLists.txt" | grep -o '[0-9a-f]\{64\}')
                   echo "ASIO SDK 2.3.4 $f text SHA-256: $got (CMakeLists.txt pin: ${want:-none})"
                   [ -n "$want" ] && [ "$got" = "$want" ] || ok=0
                 done
-                echo "ASIO SDK 2.3.4 iasiodrv.h text SHA-256: $(tr -d '\r' < "$c/iasiodrv.h" | sha256sum | cut -d' ' -f1)"
                 # (the same interface test CMake makes: no ASIOInt32, getChannels declared with long)
                 if grep -q ASIOInt32 "$c/iasiodrv.h" || ! grep -q 'getChannels(long \*numInputChannels, long \*numOutputChannels)' "$c/iasiodrv.h"; then
                   echo "ASIO SDK 2.3.4 iasiodrv.h interface: not the one CMakeLists.txt expects:"; grep -n 'getChannels' "$c/iasiodrv.h"; ok=0
@@ -402,7 +401,7 @@ jobs:
           ./guibuild/ui2_test.exe native-gui/ui2 > native-gui/ui2_test.txt 2>&1 || status=$?
           grep -E "^  FAIL|PASSED|ABNORMAL END" native-gui/ui2_test.txt || tail -20 native-gui/ui2_test.txt
           # (Windows candidate 2) the audio-device section and NEW-043's focus lines, pass or fail, in the log too
-          grep -E "^W\. AUDIO|^  device types|^  (Windows Audio|DirectSound|ASIO)[^:]*: [0-9]|Windows: .* offered|NOT RUN  (ASIO|opening)|opened at|NEW-043 before ATTACH|ATTACH - the app's window" native-gui/ui2_test.txt || true
+          grep -E "^W\. AUDIO|^  device types|^  (Windows Audio|DirectSound|ASIO)[^:]*: [0-9]|Windows: .* offered|NOT RUN  (ASIO|opening)|opened at|NEW-043 before ATTACH|ATTACH - the app's window|lock waits .*holds past 0\.5 ms" native-gui/ui2_test.txt || true
           if [ "$status" = 0 ] && grep -qE "^[0-9]+ / [0-9]+ PASSED\s*$" native-gui/ui2_test.txt; then verdict=PASSED
           elif grep -qE "^[0-9]+ / [0-9]+ PASSED" native-gui/ui2_test.txt; then verdict=FAILED
           else verdict=INCOMPLETE; echo "--- ui2_test stopped without its summary; its last 60 lines:"; tail -60 native-gui/ui2_test.txt; fi
