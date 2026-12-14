@@ -5,6 +5,7 @@
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
 #include "Widgets.h"
+#include "SpectrumAnalyser.h"   // (Mac feedback MF-005)
 
 namespace prv::ui
 {
@@ -76,7 +77,16 @@ private:
     std::vector<float> cols;        // spectrum: dB per pixel column (smoothed)
     std::vector<float> peaks;       // peak hold, per column
     std::vector<int>   holds;       // ticks left before a peak falls
-    std::vector<float> tapBuf = std::vector<float> (4096, 0.0f), db;
+    std::vector<float> tapBuf = std::vector<float> (16384, 0.0f), db;   // (MF-005: up to the largest analyser's window)
+    // (Mac feedback MF-005; POLAR) the high-resolution analyser and its continuous trace; other skins: as before
+    SpectrumAnalyser fine;
+    std::vector<float> fineDb;
+    bool fineShown() const;
+public:
+    SpectrumAnalyser& analyser() { return fine; }   // (tests, measurements)
+    int  forcedOrder = 0;                          // (tests, measurements: 12..14 - that FFT size whatever the rate; 0: chosen by rate)
+    bool fineAnalyser() const { return fineShown(); }   // (tests: POLAR's analyser in use)
+private:
     uint32_t lastCount = 0;
 
     AudioTap& tap();

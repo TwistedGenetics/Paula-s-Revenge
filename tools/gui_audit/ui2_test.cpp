@@ -30,6 +30,8 @@
 #include "engine/Modulation.h"
 #include "SongFile.h"
 #include "ui/modern/ModernTheme.h"
+#include "ui/LfoShapeSelector.h"   // (Mac feedback MF-001)
+#include "ui/SpectrumAnalyser.h"   // (Mac feedback MF-005)
 #include "run_guard.h"
 #include "test_plugins.h"
 #include "native_check.h"
@@ -4388,6 +4390,514 @@ struct Ui2Test
             check (! t.polar() || skin == 22, "skin " + juce::String (skin) + ": not POLAR - its own keys, untouched by Feature Update 5");
         }
     }
+    // ---------------------------------------------------------------- MF: the POLAR Mac feedback (14 Dec 2026, MF-001..MF-006)
+    static void snapTo (juce::Component& c, const juce::File& out, const juce::String& name)
+    {
+        auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
+        auto f = out.getChildFile (name); f.deleteFile();
+        juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
+    }
+    // MF-003: SONG / BLOCK lit (LOOP's glow and outline) from the player's published mode - a click, a key, the player itself
+    static void macPlayKeys (const juce::File& out)
+    {
+        line ("MF-003. BLOCK / SONG ILLUMINATION: from the actual playback mode (mouse, keyboard, the player), never both, LOOP independent; POLAR only");
+        using M = prv::Player::Mode;
+        Rig r (22);
+        auto& ed = *r.ed; auto& pl = r.proc->player; auto& st = r.proc->editorState;
+        auto lit = [&] { ed.refreshMeters(); return std::make_pair (ed.playSongBtn.getToggleState(), ed.playBlockBtn.getToggleState()); };
+        check (ed.isPolarR2() && ! lit().first && ! lit().second, "stopped: neither SONG nor BLOCK lit");
+        check ((int) ed.playSongBtn.getProperties()["prvKind"] == (int) prv::ui::modern::KeyKind::Secondary
+               && (int) ed.playBlockBtn.getProperties()["prvKind"] == (int) ed.loopBtn.getProperties()["prvKind"],
+               "SONG and BLOCK are drawn as LOOP is (the same key kind: its glow and outline when lit)");
+        ed.clickPlay (true);
+        auto l = lit();
+        check (pl.getMode() == M::Song && l.first && ! l.second, "> SONG clicked: SONG lit, BLOCK not");
+        ed.clickPlay (false);
+        l = lit();
+        check (pl.getMode() == M::Block && ! l.first && l.second, "> BLOCK clicked while the song plays: BLOCK lit, SONG not (never both)");
+        ed.stopBtn.onClick(); l = lit();
+        check (! pl.isPlaying() && ! l.first && ! l.second, "STOP: neither lit");
+        // the keyboard: SPACE plays the block, SHIFT+SPACE the song, again stops
+        st.view = PaulaProcessor::EditorState::View::Pattern; ed.refreshAll();
+        ed.pattern.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)); l = lit();
+        check (pl.getMode() == M::Block && l.second && ! l.first, "SPACE (keyboard): BLOCK lit");
+        ed.pattern.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)); l = lit();
+        check (! pl.isPlaying() && ! l.first && ! l.second, "SPACE again stops: neither lit");
+        ed.pattern.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey, juce::ModifierKeys::shiftModifier, 0)); l = lit();
+        check (pl.getMode() == M::Song && l.first && ! l.second, "SHIFT+SPACE (keyboard): SONG lit");
+        // the player changed by something else (as MIDI or the song's own end): the keys follow it, not the last click
+        r.proc->withLock ([&] { pl.stop(); pl.playBlock (1, 0); }); l = lit();
+        check (l.second && ! l.first, "the player switched to a block without a click: BLOCK lit");
+        r.proc->withLock ([&] { pl.playSong (0, 0); pl.cueBlock (2); }); r.play (800); l = lit();
+        check (pl.getMode() == M::Block && l.second && ! l.first, "a cued block took over from the song (the player went to BLOCK mode by itself): BLOCK lit, SONG not");
+        // LOOP stays its own: on with or without playback, never changing SONG / BLOCK
+        st.loopBlock = pl.uiBlock.load(); st.loopFrom = 0; st.loopTo = 15;   // (a loop marked: LOOP needs one)
+        ed.loopBtn.setToggleState (true, juce::sendNotification); l = lit();
+        check (ed.loopBtn.getToggleState() && st.loopOn && l.second && ! l.first, "LOOP on while BLOCK plays: both lit, independently");
+        ed.stopBtn.onClick(); l = lit();
+        check (ed.loopBtn.getToggleState() && ! l.first && ! l.second, "STOP: LOOP stays on, SONG / BLOCK go out");
+        ed.loopBtn.setToggleState (false, juce::sendNotification);
+        // stop and start again
+        ed.clickPlay (true); ed.stopBtn.onClick(); ed.clickPlay (true); l = lit();
+        check (l.first && ! l.second, "stop and restart: SONG lit again");
+        snapTo (ed, out, "mf003_song_lit.png");
+        ed.clickPlay (false); lit(); snapTo (ed, out, "mf003_block_lit.png");
+        ed.stopBtn.onClick(); lit();
+        // another skin: never lit (POLAR-first: other skins as before)
+        Rig rm (21);
+        rm.ed->clickPlay (true); rm.ed->refreshMeters();
+        check (rm.proc->player.getMode() == M::Song && ! rm.ed->playSongBtn.getToggleState() && ! rm.ed->playBlockBtn.getToggleState(), "MUTATOR: SONG plays, the keys as before (unlit)");
+        Rig rr (1);
+        rr.ed->clickPlay (false); rr.ed->refreshMeters();
+        check (rr.proc->player.getMode() == M::Block && ! rr.ed->playBlockBtn.getToggleState(), "a retro skin (DARK): BLOCK plays, the key as before (unlit)");
+    }
+
+    static bool macClean (juce::Component& page, juce::String& what)   // (nothing overlapping, nothing outside the page)
+    {
+        std::vector<juce::Component*> kids;
+        for (auto* c : page.getChildren()) if (c->isVisible() && ! c->getBounds().isEmpty()) kids.push_back (c);
+        int bad = 0;
+        for (size_t i = 0; i < kids.size(); ++i)
+        {
+            const auto b = kids[i]->getBounds();
+            if (! page.getLocalBounds().contains (b)) { ++bad; what << " out:" << b.toString(); }
+            for (size_t j = i + 1; j < kids.size(); ++j)
+                if (b.intersects (kids[j]->getBounds())) { ++bad; what << " [" << b.toString() << " x " << kids[j]->getBounds().toString() << "]"; }
+        }
+        return bad == 0;
+    }
+    static constexpr int kMacSizes[4][2] = { { 1024, 700 }, { 1280, 800 }, { 1440, 940 }, { 2560, 1440 } };
+
+    // MF-001: the MORPH FILTER's LFO SHAPE selector (POLAR), its control, one undo step, the knob in other skins
+    static void macMorphShape (const juce::File& out)
+    {
+        line ("MF-001. MORPH FILTER LFO SHAPE: the selector and its preview (POLAR), the slot's control, undo; other skins keep a knob");
+        using V = PaulaProcessor::EditorState::View;
+        for (auto& d : kMacSizes)
+        {
+            Rig r (22, d[0], d[1]);
+            auto& ed = *r.ed; auto& mx = ed.mixer; auto& st = r.proc->editorState;
+            const int slot = prv::instrumentSlot (0, 0);
+            r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (slot), prv::FxType::Morph); });
+            r.proc->updateMixerEffects();
+            st.instrument = 0; ed.refreshAll();
+            ed.instruments.openEqFx(); pump (5);
+            mx.openEffect (slot); pump (5);
+            auto* sel = mx.lfoShapeSelector();
+            const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
+            // (after LFO DEPTH in reading order: beside it, or - when the row is full - first on the next row)
+            const auto dp = mx.param[6]->getBounds();
+            const bool after = sel != nullptr && ((sel->getBounds().getY() == dp.getY() && dp.getRight() <= sel->getBounds().getX() + 2)
+                                                  || (sel->getBounds().getY() > dp.getBottom() && sel->getBounds().getX() <= mx.param[0]->getBounds().getX() + 2));
+            const bool shown = sel != nullptr && sel->isVisible() && ! sel->getBounds().isEmpty() && ! mx.param[prv::kMorphLfoShape]->isVisible()
+                               && mx.fxKnobGrid.contains (sel->getBounds()) && mx.param[6]->isVisible() && after;
+            juce::String what;
+            check (shown && macClean (mx, what), sz + "the selector shown in the knobs' module right after LFO DEPTH (no LFO SHAPE knob), nothing overlapping" + what
+                   + (sel ? " " + sel->getBounds().toString() : juce::String()));
+            if (sel == nullptr) continue;
+            check (sel->shape() == 0, sz + "a new MORPH: SINE (the LFO as before)");
+            // a click on the third key (SAW UP): the slot's control, one undo step
+            const int steps0 = r.proc->history.undoCount();
+            sel->mouseDown (mouseAt (*sel, sel->keyArea (2).getCentre())); pump (5);
+            const auto& sl = r.proc->song.mixer.slot (slot);
+            check (prv::fxChoice (sl.p[prv::kMorphLfoShape], prv::kMorphLfoShapes) == 2 && sel->shape() == 2 && r.proc->history.undoCount() == steps0 + 1
+                   && r.proc->song.mixer.morphShapeOn && r.proc->song.usesMorphShape(),
+                   sz + "SAW UP clicked: the control reads SAW UP (" + juce::String (prv::fxParamText (prv::FxType::Morph, prv::kMorphLfoShape, sl.p)) + "), the song's LFO SHAPEs on, one undo step");
+            sel->mouseDown (mouseAt (*sel, sel->keyArea (5).getCentre())); pump (5);
+            check (prv::fxChoice (sl.p[prv::kMorphLfoShape], prv::kMorphLfoShapes) == 5, sz + "S&H clicked: RANDOM S&H");
+            r.proc->history.undo(); ed.refreshAll(); pump (5);
+            check (prv::fxChoice (sl.p[prv::kMorphLfoShape], prv::kMorphLfoShapes) == 2 && sel->shape() == 2, sz + "UNDO: back to SAW UP, the selector following");
+            r.proc->history.undo(); ed.refreshAll(); pump (5);
+            check (sl.p[prv::kMorphLfoShape] == 0.0f && sel->shape() == 0 && ! r.proc->song.mixer.morphShapeOn, sz + "UNDO again: SINE, the song's switch off as it was");
+            // the preview: the engine's own waveforms (two cycles)
+            bool same = true;
+            for (int sh = 0; sh < prv::kModWaveShapes - 1; ++sh)
+                for (double x : { 0.05, 0.2, 0.3, 0.45, 0.6, 0.8, 0.95 })
+                {
+                    const double ph = x * 2.0 - std::floor (x * 2.0);
+                    same &= prv::ui::LfoShapeSelector::previewAt (sh, x, 2) == prv::modWaveShape (sh, ph, 0.5f);
+                }
+            check (same, sz + "the preview draws the engine's waveforms (modWaveShape)");
+            if (d[0] == 1440) { snapTo (ed, out, "mf001_morph_saw_up.png"); }
+            st.view = V::Pattern; ed.setView (V::Pattern);
+        }
+        // MUTATOR: the control as a knob, its name and value
+        {
+            Rig r (21);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            const int slot = prv::instrumentSlot (0, 0);
+            r.proc->withLock ([&] { auto& sl = r.proc->song.mixer.slot (slot); prv::initFxSlot (sl, prv::FxType::Morph); sl.p[prv::kMorphLfoShape] = 0.8f; r.proc->song.mixer.morphShapeOn = true; });
+            r.proc->updateMixerEffects();
+            r.proc->editorState.instrument = 0; ed.refreshAll();
+            ed.instruments.openEqFx(); pump (5);
+            mx.openEffect (slot); pump (5);
+            check (! mx.lfoShapeSelector()->isVisible() && mx.param[prv::kMorphLfoShape]->isVisible() && mx.param[prv::kMorphLfoShape]->getLabel() == "LFO SHAPE"
+                   && mx.param[prv::kMorphLfoShape]->value == 0.8f && mx.param[prv::kMorphLfoShape]->format (0.8f) == "SQUARE", "MUTATOR: LFO SHAPE as a knob reading SQUARE (the selector is POLAR's)");
+        }
+    }
+
+    // MF-002: the mixer's 1-8 | 9-16 | ALL 16 (POLAR)
+    static void macAll16 (const juce::File& out)
+    {
+        line ("MF-002. MIXER ALL 16: three tabs, every track with the returns and the master at one width, routing unchanged, the strips working");
+        using V = PaulaProcessor::EditorState::View;
+        for (auto& d : kMacSizes)
+        {
+            Rig r (22, d[0], d[1]);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            r.proc->withLock ([&] { r.proc->song.numTracks = 16; prv::initFxSlot (r.proc->song.mixer.slot (prv::trackSlot (11, 0)), prv::FxType::Delay); });
+            r.proc->updateMixerEffects();
+            ed.setView (V::Mixer); pump (5);
+            mx.showStrips(); pump (5);
+            const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
+            auto mixerState = [&]
+            {
+                juce::String t;
+                const auto& m = r.proc->song.mixer;
+                for (int i = 0; i < prv::kTotalSlots; ++i) t << (int) m.slot (i).type << "," << (int) m.slot (i).bypass << ";";
+                for (int c = 0; c < prv::kMixTracks; ++c) t << m.ch[c].send[0] << "/" << m.ch[c].send[1] << "/" << (int) m.ch[c].sendPre[0] << (int) m.ch[c].sendPre[1] << ";";
+                return t;
+            };
+            const auto before = mixerState();
+            check (mx.stripTabKey (0).isVisible() && mx.stripTabKey (1).isVisible() && mx.stripTabKey (2).isVisible() && ! mx.stripPageBtn.isVisible()
+                   && mx.stripTabKey (1).getButtonText() == "9-16" && mx.stripTabKey (2).getButtonText() == "ALL 16",
+                   sz + "the tabs 1-8 | 9-16 | ALL 16 in place of the TRACKS key");
+            auto shownTracks = [&] { juce::String t; for (int i = 0; i < 16; ++i) if (mx.stripAt (i)->isVisible()) t << (i + 1) << " "; return t.trim(); };
+            auto exclusive = [&] (int v) { return mx.stripTabKey (v).getToggleState() && mx.stripTabKey ((v + 1) % 3).getToggleState() == false && mx.stripTabKey ((v + 2) % 3).getToggleState() == false; };
+            check (mx.stripView() == 0 && exclusive (0) && shownTracks() == "1 2 3 4 5 6 7 8", sz + "1-8: tracks 1-8, its tab lit alone");
+            mx.stripTabKey (1).onClick(); pump (5);
+            check (mx.stripView() == 1 && exclusive (1) && shownTracks() == "9 10 11 12 13 14 15 16", sz + "9-16: tracks 9-16");
+            mx.stripTabKey (2).onClick(); pump (5);
+            const bool all = mx.stripView() == 2 && exclusive (2) && shownTracks().length() > 0 && shownTracks() == "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16";
+            // one width for every strip (tracks, returns, master), all inside the page, in order, not overlapping
+            int w0 = -1, minW = 1 << 30, x = -1; bool sameW = true, order = true;
+            for (int i = 0; i < mx.stripCount(); ++i)
+            {
+                auto* c = mx.stripAt (i);
+                if (! c->isVisible()) { sameW = false; continue; }
+                const auto b = c->getBounds();
+                if (w0 < 0) w0 = b.getWidth();
+                sameW &= std::abs (b.getWidth() - w0) <= 1;
+                minW = std::min (minW, b.getWidth());
+                order &= b.getX() > x && mx.getLocalBounds().contains (b);
+                x = b.getRight();
+            }
+            juce::String what;
+            check (all && sameW && order && macClean (mx, what), sz + "ALL 16: 16 tracks, 2 returns and the master side by side, one width (" + juce::String (w0)
+                   + " px), inside the page, nothing overlapping" + what);
+            line ("  ALL 16 at " + juce::String (d[0]) + " x " + juce::String (d[1]) + ": strip width " + juce::String (minW) + " px (UI unit " + juce::String (prv::ui::Theme::px, 2) + ")");
+            // the strips work in ALL: track 12's M mutes track 12; its insert and send are its own
+            mx.stripMuteKey (11)->triggerClick(); settle();
+            check (r.proc->player.mute[11].load(), sz + "ALL 16: track 12's M mutes track 12");
+            mx.stripMuteKey (11)->triggerClick(); settle();
+            check (! r.proc->player.mute[11].load(), sz + "and again unmutes it");
+            check (mixerState() == before, sz + "switching the views changed nothing in the mixer (routing, sends, inserts)");
+            if (d[0] == 1440 || d[0] == 1024) { r.play (40); ed.refreshMeters(); pump (5); snapTo (ed, out, "mf002_all16_" + juce::String (d[0]) + ".png"); }
+            // 8 tracks: no tabs (as before)
+            r.proc->withLock ([&] { r.proc->song.numTracks = 8; });
+            mx.refresh(); mx.showStrips(); pump (5);
+            check (! mx.stripTabKey (0).isVisible() && ! mx.stripPageBtn.isVisible() && shownTracks() == "1 2 3 4 5 6 7 8", sz + "8 tracks: no tabs, tracks 1-8");
+        }
+        // MUTATOR: its TRACKS key and two views as before; ALL refused
+        {
+            Rig r (21);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            r.proc->withLock ([&] { r.proc->song.numTracks = 16; });
+            ed.setView (V::Mixer); pump (5); mx.showStrips(); pump (5);
+            mx.setStripView (2); pump (5);
+            check (mx.stripPageBtn.isVisible() && ! mx.stripTabKey (2).isVisible() && mx.stripView() == 1, "MUTATOR: the TRACKS key as before, no tabs; ALL not offered (POLAR's)");
+        }
+    }
+
+    // MF-004: live modulation on POLAR's rotaries
+    static void macLiveMod (const juce::File& out)
+    {
+        line ("MF-004. LIVE MODULATION ON THE ROTARIES: the range from every source, the engine's actual value as the marker, the knob's own value kept");
+        using V = PaulaProcessor::EditorState::View;
+        Rig r (22);
+        auto& ed = *r.ed; auto& mx = ed.mixer; auto& pl = r.proc->player;
+        const int slot = prv::trackSlot (0, 0);
+        r.proc->withLock ([&]
+        {
+            auto& m = r.proc->song.mixer;
+            prv::initFxSlot (m.slot (slot), prv::FxType::Morph);
+            prv::initModulator (m.mods.mod[0], prv::ModSource::Lfo); m.mods.mod[0].route[0] = { slot, 1, 0.4f, 0.5f, "TRACK 1 MORPH FILTER: MORPH" };
+            prv::initModulator (m.mods.mod[1], prv::ModSource::Lfo); m.mods.mod[1].p[1] = 0.8f; m.mods.mod[1].route[0] = { slot, 1, -0.2f, 0.5f, "TRACK 1 MORPH FILTER: MORPH" };
+        });
+        r.proc->updateMixerEffects();
+        ed.setView (V::Mixer); pump (5);
+        mx.openEffect (slot); pump (5);
+        auto& k = *mx.param[1];
+        const float base = r.proc->song.mixer.slot (slot).p[1];
+        auto run = [&] (int blocks) { r.proc->withLock ([&] { if (! pl.isPlaying()) pl.playSong (0); }); r.play (blocks); mx.tick(); pump (2); };
+        run (30);
+        const auto& me = pl.mixer();
+        const float eff = me.uiFxEff[slot][1].load();
+        check (std::abs (k.modLo - juce::jlimit (0.0f, 1.0f, base - 0.6f)) < 1e-4f && std::abs (k.modHi - juce::jlimit (0.0f, 1.0f, base + 0.6f)) < 1e-4f,
+               "two LFOs (+0.4 and -0.2, bipolar): the range " + juce::String (k.modLo, 3) + " .. " + juce::String (k.modHi, 3) + " (every source together, clamped)");
+        check (k.modNow == eff && eff >= k.modLo - 1e-4f && eff <= k.modHi + 1e-4f, "the marker is the engine's value for the effect this block (" + juce::String (eff, 4) + ")");
+        // it moves with the engine, not on its own
+        float seen[6]; bool moves = false, follows = true;
+        for (int i = 0; i < 6; ++i) { run (7); seen[i] = k.modNow; follows &= k.modNow == me.uiFxEff[slot][1].load(); if (i && std::abs (seen[i] - seen[0]) > 0.002f) moves = true; }
+        check (moves && follows, "the marker moves as the LFOs move the control, always where the engine has it");
+        check (k.value == base && r.proc->song.mixer.slot (slot).p[1] == base, "the knob's own value (pointer, magenta arc, the song) unchanged: the animation never writes back");
+        // bypass one source, then remove the other: the range and the marker follow
+        r.proc->withLock ([&] { r.proc->song.mixer.mods.mod[0].x.bypass = true; });
+        run (20);
+        check (std::abs (k.modLo - (base - 0.2f)) < 1e-4f && std::abs (k.modHi - (base + 0.2f)) < 1e-4f, "one LFO bypassed: the range is the other's alone");
+        r.proc->withLock ([&] { r.proc->song.mixer.mods.mod[1].route[0] = prv::ModRoute {}; });
+        run (20);
+        check (k.modLo < 0 && k.modNow < 0, "the other's route removed: no range, no marker (the knob as it was)" + (k.modLo < 0 && k.modNow < 0 ? juce::String() :
+               " - range " + juce::String (k.modLo, 4) + " .. " + juce::String (k.modHi, 4) + ", marker " + juce::String (k.modNow, 4) + ", engine " + juce::String (me.uiFxEff[slot][1].load(), 4)
+               + ", knob " + juce::String (base, 4) + [&] { juce::String t; for (int m = 0; m < prv::kMods; ++m) { const auto& md = r.proc->song.mixer.mods.mod[m];
+                   for (const auto& rt : md.route) if (rt.valid() && rt.target == slot) t << " mod" << m << (md.on() ? "+" : "-") << (md.x.bypass ? "B" : "") << ":" << rt.param << "/" << rt.amount; } return t; }()));
+        // automation alone: the marker where the lane has it, no range
+        r.proc->withLock ([&] { pl.mixer().setAutomation (slot, 2, 0.8f); });
+        run (12);
+        check (std::abs (mx.param[2]->modNow - 0.8f) < 1e-4f && mx.param[2]->modLo == mx.param[2]->modHi, "FREQ automated to 0.8: the marker there (" + juce::String (mx.param[2]->modNow, 3) + "), no range");
+        r.proc->withLock ([&] { pl.mixer().releaseAutomation (slot, 2); r.proc->song.mixer.mods.mod[0].x.bypass = false; });
+        // the effect bypassed: still modulated, but nothing live to show
+        run (10);
+        const bool liveBefore = k.modNow >= 0;
+        r.proc->withLock ([&] { r.proc->song.mixer.slot (slot).bypass = true; });
+        r.proc->updateMixerEffects();
+        run (40);
+        check (liveBefore && k.modLo >= 0 && k.modNow < 0, "the effect bypassed: the range stays, the marker goes (it isn't playing)");
+        r.proc->withLock ([&] { r.proc->song.mixer.slot (slot).bypass = false; });
+        r.proc->updateMixerEffects();
+        run (20);
+        // the picture: the knob with and without its modulation
+        const auto a = k.createComponentSnapshot (k.getLocalBounds(), true, 1.0f);
+        const float lo = k.modLo, hi = k.modHi, nw = k.modNow;
+        k.setMod (-1, -1, -1);
+        const auto b = k.createComponentSnapshot (k.getLocalBounds(), true, 1.0f);
+        k.setMod (lo, hi, nw);
+        int diff = 0;
+        for (int y = 0; y < a.getHeight(); ++y) for (int x = 0; x < a.getWidth(); ++x) diff += a.getPixelAt (x, y) != b.getPixelAt (x, y);
+        check (diff > 40, "POLAR's rotary draws the range arc and the marker (" + juce::String (diff) + " pixels differ)");
+        snapTo (ed, out, "mf004_live_modulation.png");
+        line ("  audit (rotary destinations): built-in effects' controls - modulators, MACROs, automation: the range and the engine's value (this check);"
+              " PARAMS' controls - not modulation or automation destinations (their value is the engine's); the mixer strips' VOLUME / SENDS - destinations,"
+              " drawn as faders and bars, not rotaries (unchanged); a plug-in's parameters - its own editor (never overlaid), no host-drawn rotary");
+        // MUTATOR: as before (the routes' sum)
+        Rig rm (21);
+        rm.proc->withLock ([&]
+        {
+            auto& m = rm.proc->song.mixer;
+            prv::initFxSlot (m.slot (slot), prv::FxType::Morph);
+            prv::initModulator (m.mods.mod[0], prv::ModSource::Lfo); m.mods.mod[0].route[0] = { slot, 1, 0.4f, 0.5f, "TRACK 1 MORPH FILTER: MORPH" };
+        });
+        rm.proc->updateMixerEffects();
+        rm.ed->setView (V::Mixer); pump (5); rm.ed->mixer.openEffect (slot); pump (5);
+        rm.proc->withLock ([&] { rm.proc->player.playSong (0); }); rm.play (20); rm.ed->mixer.tick();
+        const auto& km = *rm.ed->mixer.param[1];
+        const float est = juce::jlimit (0.0f, 1.0f, rm.proc->song.mixer.slot (slot).p[1] + 0.4f * rm.proc->player.mixer().mods.uiOut[0].load());
+        check (std::abs (km.modNow - est) < 1e-5f, "MUTATOR: its marker as before (the knob's value plus the routes' outputs)");
+    }
+
+    // MF-005: the EQ page's high-resolution spectrum (POLAR)
+    static void macSpectrum (const juce::File& out)
+    {
+        line ("MF-005. EQ SPECTRUM: FFT size by rate, levels, two nearby tones resolved, silence, noise, resize, output untouched; CPU and resolution measured");
+        using V = PaulaProcessor::EditorState::View;
+        auto tone = [] (std::vector<float>& v, double sr, std::initializer_list<std::pair<double, double>> parts, double noise = 0.0)
+        {
+            uint32_t rr = 5;
+            for (size_t i = 0; i < v.size(); ++i)
+            {
+                double x = 0;
+                for (auto& [hz, a] : parts) x += a * std::sin (2.0 * 3.141592653589793 * hz * (double) i / sr);
+                if (noise > 0) { rr = rr * 1664525u + 1013904223u; x += noise * ((double) (rr >> 8) / 16777216.0 - 0.5); }
+                v[i] = (float) x;
+            }
+        };
+        Rig r (22);
+        auto& ed = *r.ed; auto& mx = ed.mixer;
+        r.proc->editorState.instrument = 0; ed.refreshAll();
+        ed.instruments.openEqFx(); pump (5);
+        mx.openInstrumentEq (0); pump (5);
+        auto& eq = mx.eqGraphView();
+        check (eq.isVisible() && eq.fineAnalyser(), "POLAR's EQ page uses the high-resolution analyser");
+        check (prv::ui::SpectrumAnalyser::orderFor (44100) == 13 && prv::ui::SpectrumAnalyser::orderFor (48000) == 13 && prv::ui::SpectrumAnalyser::orderFor (96000) == 14
+               && prv::ui::SpectrumAnalyser::orderFor (88200) == 14, "the FFT size by rate: 8192 at 44.1 / 48 kHz, 16384 at 88.2 / 96 kHz (~170 ms)");
+        std::vector<float> sig (16384);
+        auto colAt = [&] (double hz) { const auto& c = eq.spectrumColumns(); const int n = (int) c.size(); return c[(size_t) juce::jlimit (0, n - 1, (int) (n * std::log (hz / 20.0) / std::log (1000.0)))]; };
+        auto feed = [&] (int times) { for (int k = 0; k < times; ++k) eq.feedSpectrum (sig.data(), (int) sig.size()); };
+        // a 1 kHz sine at -6 dBFS: its column reads -6 dB (the tilt is 0 at 1 kHz)
+        tone (sig, 48000, { { 1000.0, 0.5 } });
+        feed (20);
+        const float at1k = colAt (1000.0);
+        check (std::abs (at1k - (-6.02f)) < 1.0f, "1 kHz at -6 dBFS reads " + juce::String (at1k, 2) + " dB (within 1 dB)");
+        // two low tones 15 Hz apart (40 / 55 Hz): resolved - two peaks, each within half a bin of its tone, at least 3 dB down between
+        // them - at 8192 and 16384; at 4096 (bin 11.7 Hz) not (the control). (Two tones within a bin can cancel in it; a dip at the
+        // midpoint alone is no proof, so the peaks are found)
+        auto resolve = [&] (int order, juce::String& said)
+        {
+            eq.forcedOrder = order; eq.analyser().reset();
+            std::vector<float> silence (16384, 0.0f);
+            for (int k = 0; k < 60; ++k) eq.feedSpectrum (silence.data(), (int) silence.size());   // (the columns fall back)
+            tone (sig, 48000, { { 40.0, 0.25 }, { 55.0, 0.25 } });
+            feed (30);
+            const auto& c = eq.spectrumColumns();
+            const int n = (int) c.size();
+            auto colOf = [&] (double hz) { return juce::jlimit (0, n - 1, (int) (n * std::log (hz / 20.0) / std::log (1000.0))); };
+            auto hzOf = [&] (int x) { return 20.0 * std::pow (1000.0, (x + 0.5) / n); };
+            const int x0 = colOf (28.0), x1 = colOf (80.0);
+            float top = -1e9f; for (int x = x0; x <= x1; ++x) top = std::max (top, c[(size_t) x]);
+            std::vector<int> peaks;
+            for (int x = x0 + 1; x < x1; ++x) if (c[(size_t) x] >= c[(size_t) x - 1] && c[(size_t) x] > c[(size_t) x + 1] && c[(size_t) x] > top - 12.0f) peaks.push_back (x);
+            const double bin = 48000.0 / (1 << order);
+            said = juce::String ((int) peaks.size()) + " peak(s)";
+            for (int x : peaks) said << " " << juce::String (hzOf (x), 1);
+            if (peaks.size() != 2) return false;
+            float low = 1e9f; for (int x = peaks[0]; x <= peaks[1]; ++x) low = std::min (low, c[(size_t) x]);
+            const float dip = std::min (c[(size_t) peaks[0]], c[(size_t) peaks[1]]) - low;
+            said << " Hz, " << juce::String (dip, 1) << " dB between";
+            return std::abs (hzOf (peaks[0]) - 40.0) <= bin * 0.5 && std::abs (hzOf (peaks[1]) - 55.0) <= bin * 0.5 && dip >= 3.0f;
+        };
+        juce::String s12, s13, s14;
+        const bool r12 = resolve (12, s12), r13 = resolve (13, s13), r14 = resolve (14, s14);
+        eq.forcedOrder = 0;
+        check (r13 && r14 && ! r12, "40 Hz and 55 Hz (15 Hz apart): resolved at 8192 (" + s13 + ") and 16384 (" + s14 + "); not at 4096 (" + s12 + ")");
+        // silence: every column at the floor or below; noise: finite everywhere
+        {
+            eq.analyser().reset();
+            std::vector<float> z (16384, 0.0f);
+            for (int k = 0; k < 120; ++k) eq.feedSpectrum (z.data(), (int) z.size());
+            bool floor = true; for (float c : eq.spectrumColumns()) floor &= c <= -84.0f + 0.01f || c < -80.0f;
+            tone (sig, 48000, {}, 0.5); feed (10);
+            bool finite = true; for (float c : eq.spectrumColumns()) finite &= std::isfinite (c);
+            check (floor && finite, "silence: at the floor; white noise: every column finite");
+        }
+        // resize: a column per pixel at the new width, analysed as before
+        {
+            const int w0 = (int) eq.spectrumColumns().size();
+            ed.setSize (1024, 700); pump (5);
+            tone (sig, 48000, { { 1000.0, 0.5 } }); feed (10);
+            const int w1 = (int) eq.spectrumColumns().size();
+            check (w1 != w0 && std::abs (colAt (1000.0) - (-6.02f)) < 1.0f, "resized: " + juce::String (w0) + " -> " + juce::String (w1) + " columns, 1 kHz still " + juce::String (colAt (1000.0), 2) + " dB");
+            ed.setSize (1440, 940); pump (5);
+        }
+        snapTo (eq, out, "mf005_eq_spectrum_1440.png");
+        // the sound: the same with the EQ page's analyser running as without it (display only)
+        {
+            auto renderOut = [&] (bool showEq)
+            {
+                Rig q (22);
+                if (showEq) { q.proc->editorState.instrument = 0; q.ed->refreshAll(); q.ed->instruments.openEqFx(); pump (5); q.ed->mixer.openInstrumentEq (0); pump (5); }
+                q.proc->withLock ([&] { q.proc->player.playSong (0); });
+                std::vector<float> all;
+                juce::AudioBuffer<float> b (2, 480); juce::MidiBuffer mb;
+                for (int i = 0; i < 120; ++i) { b.clear(); q.proc->processBlock (b, mb); if (showEq) q.ed->mixer.eqGraphView().tick(); all.insert (all.end(), b.getReadPointer (0), b.getReadPointer (0) + 480); }
+                return all;
+            };
+            check (renderOut (true) == renderOut (false), "the output with the EQ page's analyser running is identical to without it");
+        }
+        // MUTATOR: the analyser as before
+        {
+            Rig m (21);
+            m.proc->editorState.instrument = 0; m.ed->refreshAll(); m.ed->instruments.openEqFx(); pump (5); m.ed->mixer.openInstrumentEq (0); pump (5);
+            check (! m.ed->mixer.eqGraphView().fineAnalyser(), "MUTATOR: the EQ's spectrum as before");
+        }
+        // measurements (environment-sensitive: reported, never judged): CPU per analysis and the resolution at 44.1 / 48 / 96 kHz
+        line ("  PROFILE MF-005 (this machine; one analysis = window, FFT, averaging, 1200 columns; ~30 a second):");
+        for (double sr : { 44100.0, 48000.0, 96000.0 })
+            for (int order : { 12, 13, 14 })
+            {
+                prv::ui::SpectrumAnalyser an; an.setOrder (order);
+                std::vector<float> x (16384), cols;
+                tone (x, sr, { { 440.0, 0.3 } }, 0.2);
+                for (int k = 0; k < 3; ++k) an.analyse (x.data(), (int) x.size(), sr, 1200, cols);
+                const double t0 = juce::Time::getMillisecondCounterHiRes();
+                for (int k = 0; k < 40; ++k) an.analyse (x.data(), (int) x.size(), sr, 1200, cols);
+                const double ms = (juce::Time::getMillisecondCounterHiRes() - t0) / 40.0;
+                line ("    " + juce::String (sr / 1000.0, 1) + " kHz  N " + juce::String (1 << order) + "  bin " + juce::String (sr / (1 << order), 2) + " Hz  window "
+                      + juce::String (juce::roundToInt (1000.0 * (1 << order) / sr)) + " ms  " + juce::String (ms, 3) + " ms per analysis (" + juce::String (ms * 30.0 / 10.0, 2) + " % of a core at 30 a second)"
+                      + (order == prv::ui::SpectrumAnalyser::orderFor (sr) ? "  <- chosen" : ""));
+            }
+    }
+
+    // MF-006: POLAR's PARAMS page
+    static void macParams (const juce::File& out)
+    {
+        line ("MF-006. PARAMS IN POLAR: rotaries at the FX dial, ADSR graphs, modules; every control kept, working, inside its module; other skins as before");
+        using V = PaulaProcessor::EditorState::View;
+        for (auto& d : kMacSizes)
+        {
+            Rig r (22, d[0], d[1]);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& pp = ed.params;
+            st.instrument = 0; ed.refreshAll();
+            ed.instruments.openParams(); ed.resized(); pump (5);
+            const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
+            check (st.view == V::Params && pp.polarLayout(), sz + "PARAMS laid out in POLAR's design");
+            // every control shown, inside the page, rotaries at the FX dial (or less only if the page is short)
+            int shown = 0, bad = 0; juce::String what;
+            for (auto* c : pp.polarControls())
+                if (c->isVisible()) { ++shown; if (c->getBounds().isEmpty() || ! pp.getLocalBounds().contains (c->getBounds())) { ++bad; what << " " << c->getBounds().toString(); } }
+            check (bad == 0 && shown >= 40 && macClean (pp, what), sz + juce::String (shown) + " controls shown, each inside the page, nothing overlapping" + what);
+            bool rot = true; float dial = 0;
+            for (auto* sl : { &pp.atk, &pp.cutoff, &pp.fRel, &pp.pan, &pp.utility.width, &pp.utility.vol }) { rot &= sl->rotary && sl->knob; dial = sl->dialPx; }
+            check (rot && dial <= prv::ui::MixerPage::fxDialUnits + 0.01f && dial >= prv::ui::MixerPage::fxDialUnits * 0.55f,
+                   sz + "the sliders are rotaries, dial " + juce::String (dial, 1) + " units (the FX page's " + juce::String (prv::ui::MixerPage::fxDialUnits, 0) + ")");
+            // the modules hold their controls
+            auto in = [&] (int m, std::initializer_list<juce::Component*> cs) { bool ok = ! pp.moduleArea (m).isEmpty(); for (auto* c : cs) ok &= pp.moduleArea (m).contains (c->getBounds().toFloat()); return ok; };
+            check (in (0, { &pp.envOnBtn, &pp.atk, &pp.dec, &pp.sus, &pp.rel }) && in (1, { &pp.fOff, &pp.fMore, &pp.modelBtn, &pp.slopeBtn, &pp.cutoff, &pp.reso, &pp.envAmt, &pp.keyTrk, &pp.fDrive, &pp.fMix, &pp.fChar })
+                   && in (2, { &pp.fAtk, &pp.fDec, &pp.fSus, &pp.fRel }) && in (3, { &pp.pitchBox, &pp.fineBox, &pp.tuneBtn, &pp.syncBtn, &pp.linesBox, &pp.fitBtn, &pp.keepBtn, &pp.semiBox, &pp.phraseBtn })
+                   && in (4, { &pp.amigaBtn, &pp.pan, &pp.utility }),
+                   sz + "VOLUME ENVELOPE, FILTER, FILTER ENVELOPE, PITCH AND TIME, STEREO AND VOLUME each hold their controls");
+            check (pp.envelopeGraph (false).getHeight() >= prv::ui::Theme::px * 8 && pp.envelopeGraph (true).getHeight() >= prv::ui::Theme::px * 8
+                   && pp.moduleArea (0).contains (pp.envelopeGraph (false)) && pp.moduleArea (2).contains (pp.envelopeGraph (true)),
+                   sz + "both envelopes have their ADSR graph in their module");
+            // the controls do what they did: the same mappings, one undo step a drag, defaults on a double-click
+            auto& in0 = r.proc->song.instruments[0];
+            const int u0 = r.proc->history.undoCount();
+            pp.atk.setValue (prv::ui::ParamsPage::timeToSlider (0.25f), true);
+            pp.cutoff.setValue (prv::ui::ParamsPage::cutoffToSlider (1200.0f), true);
+            check (std::abs (in0.volEnv.attack - 0.25f) < 1e-3f && std::abs (in0.cutoff - 1200.0f) < 1.0f && r.proc->history.undoCount() >= u0 + 1,
+                   sz + "ATK to 250 ms, CUT to 1.2 kHz: the instrument follows (the same mappings), undoable");
+            pp.atk.setValue (0.0f, true); const float lo = in0.volEnv.attack; pp.atk.setValue (1.0f, true); const float hi = in0.volEnv.attack;
+            check (std::abs (lo - 0.001f) < 1e-5f && std::abs (hi - 10.0f) < 1e-3f, sz + "ATK's range 1 ms .. 10 s as before");
+            pp.atk.mouseDoubleClick (mouseAt (pp.atk, pp.atk.getLocalBounds().getCentre().toFloat()));
+            check (std::abs (in0.volEnv.attack - 0.005f) < 1e-4f, sz + "double-click: ATK's default (5 ms)");
+            pp.fLp.triggerClick(); settle();
+            check (in0.filter == prv::FilterType::LowPass && pp.cutoff.getAlpha() == 1.0f, sz + "LOW: the filter on, its knobs lit");
+            if (d[0] == 1440 || d[0] == 1024) snapTo (ed, out, "mf006_params_filter_low_" + juce::String (d[0]) + ".png");
+            pp.fOff.triggerClick(); settle();
+            check (in0.filter == prv::FilterType::Off && pp.cutoff.getAlpha() < 0.5f, sz + "OFF: the filter off, its knobs dimmed");
+            if (d[0] == 1440 || d[0] == 1024) snapTo (ed, out, "mf006_params_filter_off_" + juce::String (d[0]) + ".png");
+            pp.amigaBtn.triggerClick(); settle();
+            const bool amiga = in0.amigaPan;
+            pp.amigaBtn.triggerClick(); settle();
+            check (amiga != in0.amigaPan, sz + "AMIGA L/R toggles");
+            pp.resetBtn.triggerClick(); settle();
+            check (std::abs (in0.volEnv.attack - 0.005f) < 1e-4f && std::abs (in0.cutoff - prv::Instrument().cutoff) < 1e-3f, sz + "RESET ALL: back to the defaults");
+            pp.phraseBtn.triggerClick(); settle();
+            check (pp.phrasesShown(), sz + "PHRASES... shows the phrases");
+            pp.showPhrases (false);
+            check (pp.playBtn.isVisible() && pp.learnA.isVisible() && pp.learnB.isVisible() && pp.pluginBtn.isVisible() && pp.tuneBtn.isVisible() && pp.keepBtn.isVisible()
+                   && pp.onBtn.isVisible() && pp.trackBox.isVisible(), sz + "HOLD TO PLAY, LEARN A / B, PLUG-IN / MIDI OUT, TUNE TO C, KEEP PITCH, ON and TRACK all there");
+        }
+        // other skins: the page as before (sliders, no modules)
+        for (int skin : { 21, 1 })
+        {
+            Rig r (skin);
+            r.proc->editorState.instrument = 0; r.ed->refreshAll();
+            r.ed->instruments.openParams(); r.ed->resized(); pump (5);
+            auto& pp = r.ed->params;
+            check (! pp.polarLayout() && ! pp.atk.rotary && ! pp.cutoff.rotary && ! pp.utility.knobs, juce::String (skin == 21 ? "MUTATOR" : "DARK") + ": PARAMS as before (sliders)");
+        }
+    }
+
+    static void macFeedback (const juce::File& out)
+    {
+        macPlayKeys (out);
+        macMorphShape (out);
+        macAll16 (out);
+        macLiveMod (out);
+        macSpectrum (out);
+        macParams (out);
+    }
+
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
@@ -4551,6 +5061,7 @@ int main (int argc, char** argv)
         if (s == "eqFxPages") Ui2Test::eqFxPages (out);
         if (s == "audioDevices") Ui2Test::audioDevices();   // (Windows candidate)
         if (s == "audioThread") Ui2Test::audioThread();   // (TB6 WP15: the WORKBENCH timing finding, run on its own under load)
+        if (s == "macFeedback") Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
     }
@@ -4589,6 +5100,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("nativeEditors"); Ui2Test::nativeEditors (out);
     prv_test::runGuardSection ("instrumentBackgroundLoad"); Ui2Test::instrumentBackgroundLoad();
     prv_test::runGuardSection ("expandedEditorView"); Ui2Test::expandedEditorView (out);
+    prv_test::runGuardSection ("macFeedback"); Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

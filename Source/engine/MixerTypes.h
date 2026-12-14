@@ -48,6 +48,10 @@ inline bool isBuiltinFx (FxType t) { return t != FxType::None && t != FxType::Pl
 // (Test Build 6, WP7) the first control an effect gained in Test Build 6 (kFxParams: none): the COMPRESSOR's DETECT / KNEE /
 // SC FILTER, the CHORUS / FLANGER / PHASER's SYNC, the FREQ SHIFTER's CARRIER. Their 0 is the effect as before: a song that
 // turns one on (fxNewControlActive) or moves one is v41
+// (Mac feedback MF-001) the MORPH FILTER's LFO SHAPE: its control 12 (index 11) - SINE (0: the LFO as before), TRIANGLE, SAW UP,
+// SAW DOWN, SQUARE, RANDOM S&H (modWaveShape's waveforms). A setting (never automated or modulated), and - as D7's TREMOLO GATE - it
+// works only in a song that has switched it on (MixerSettings::morphShapeOn): an older song's twelfth place stays inert, kept as saved
+constexpr int kMorphLfoShape = 11, kMorphLfoShapes = 6;
 inline int fxFirstNewParam (FxType t)
 {
     switch (t)
@@ -219,6 +223,9 @@ struct MixerSettings
     // (Test Build 6, D7) the song's TREMOLO GATEs work: on once one is switched on here, and in a v41 song that has one. A
     // song from before keeps whatever its TREMOLOs' unused parameters 7-12 hold inert - it plays as it did (D1's rule)
     bool         gateOn = false;
+    // (Mac feedback MF-001) the song's MORPH FILTERs play their LFO SHAPE: on once a shape is picked here, and in a v41 song that
+    // uses one (switches bit 4). A song from before keeps whatever its MORPHs' twelfth place holds inert - it plays as it did
+    bool         morphShapeOn = false;
     // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: the built-in effects that have their own smoothing for moving controls (FILTER,
     // AUTO-FILTER, MORPH ...) glide between the values modulation and automation give them each block, by a rule made for each
     // control, instead of stepping. A new song has it on; a song from before v41 has it on only when nothing moves those effects'
@@ -275,6 +282,7 @@ void     setGatePattern (float* p, uint32_t bits);
 int      gateMode (const float* p);                // 0 OFF, 1 LOOP, 2 RETRIG, 3 ONE-SHOT
 int      gateStepCount (const float* p);           // 8, 16, 32
 bool     tremoloGateOn (const FxSlot&);            // a TREMOLO with its GATE set (it works when the song's gateOn is too)
+bool     morphShapeSet (const FxSlot&);            // (MF-001) a MORPH FILTER with an LFO SHAPE other than SINE (it plays when morphShapeOn)
 constexpr uint32_t kGateDefaultPattern = 0xB6B5B6B5u;   // x.xx.xx.x.xx.x.x (16, twice): a rolling DnB chop
 
 std::string fxName (FxType);         // "REVERB"

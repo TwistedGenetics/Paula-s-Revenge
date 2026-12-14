@@ -267,6 +267,9 @@ public:
     std::atomic<int>   uiSeqPos { 0 }, uiBlock { 0 }, uiLine { 0 }, uiTempo { 125 }, uiSpeed { 6 };
     std::atomic<bool>  uiLed { false };
     std::atomic<int>   songWraps { 0 };   // counts each time the song loops back (or stops on F00)
+    // (Mac feedback MF-003) the playback mode (Mode as an int), published wherever it changes - the window lights SONG / BLOCK
+    // from this, whatever started or changed the playback (a click, a key, MIDI, the song's own end)
+    std::atomic<int>   uiMode { 0 };
     std::atomic<float> uiLevel[kMaxTracks] {};
     // live feedback: each track's sound (a ring the UI's scopes read) and a count of its notes (the flashes)
     static constexpr int kScopeLen = 2048;
@@ -505,6 +508,7 @@ private:
     const Song* song = nullptr;
     double sampleRate = 44100.0;
     Mode mode = Mode::Stopped;
+    void setMode (Mode m) { mode = m; uiMode.store ((int) m, std::memory_order_relaxed); }   // (MF-003: every change, published)
 
     Voice voices[kVoices];
 

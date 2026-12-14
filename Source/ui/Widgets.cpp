@@ -1315,10 +1315,19 @@ void PixSlider::paint (juce::Graphics& g)
         const float px = Theme::px;
         auto a = getLocalBounds().toFloat();
         const float nameH = std::min (a.getHeight() * 0.24f, px * 8.0f);   // (Test Build 6, WP4: px * 8 on every effect's cell, at either dial size)
-        M::paint::text (g, label, a.removeFromTop (nameH), T.mono (nameH * 0.78f), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
+        // (Mac feedback MF-006) a name or value wider than its place is set a little smaller to fit (never cut); otherwise as before
+        auto fitFont = [&] (const juce::String& t, float h, float room)
+        {
+            auto f = T.mono (h);
+            const float w = juce::GlyphArrangement::getStringWidth (f, t);
+            return w > room && w > 0 ? T.mono (std::max (px * 3.5f, h * room / w)) : f;
+        };
+        const auto nameRow = a.removeFromTop (nameH);
+        M::paint::text (g, label, nameRow, fitFont (label, nameH * 0.78f, nameRow.getWidth() - px), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
         auto valBox = a.removeFromBottom (nameH * 1.15f).reduced (a.getWidth() * 0.14f, 0);
         M::paint::well (g, valBox, T);
-        M::paint::text (g, format (value), valBox, T.mono (nameH * 0.74f), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
+        const auto vt = format (value);
+        M::paint::text (g, vt, valBox, fitFont (vt, nameH * 0.74f, valBox.getWidth() - px), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
         a.removeFromBottom (px * 1.5f);
         // (Test Build 6, WP4 / PG-027) the dial at dialPx units at most: a big cell no longer makes a big knob
         const float d = std::min (px * dialPx, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) * 0.9f));
@@ -1341,6 +1350,32 @@ void PixSlider::paint (juce::Graphics& g)
             const float mr = d * 0.5f + px * 0.8f;
             juce::Path mod; mod.addCentredArc (knobR.getCentreX(), knobR.getCentreY(), mr, mr, 0, ang, std::min (-start + span, ang + span * modDepth), true);
             g.setColour (T.accent); g.strokePath (mod, juce::PathStrokeType (std::max (1.5f, px * 0.6f)));
+        }
+        // (Mac feedback MF-004) live modulation: the routes' reach as a coloured arc round the dial - up, down or both ways from the
+        // knob's own value, every source together - and where the control actually is now (modNow: the engine's value, after
+        // automation, modulation and the clamp) as a marker riding on it. The pointer and the magenta arc stay the knob's own
+        // value: what you set, never written by the animation. No range (automation alone): the marker only
+        if (modLo >= 0.0f)
+        {
+            const float mr = d * 0.5f + px * 1.2f, mw = std::max (2.0f, px * 0.85f);
+            const auto mc = T.mod;
+            const float a0 = -start + span * juce::jlimit (0.0f, 1.0f, modLo), a1 = -start + span * juce::jlimit (0.0f, 1.0f, modHi);
+            const float cx = knobR.getCentreX(), cy = knobR.getCentreY();
+            if (a1 - a0 > 0.002f)
+            {
+                juce::Path range; range.addCentredArc (cx, cy, mr, mr, 0, a0, a1, true);
+                g.setColour (mc.withAlpha (isEnabled() ? 0.6f : 0.25f));
+                g.strokePath (range, juce::PathStrokeType (mw, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+            }
+            if (modNow >= 0.0f)
+            {
+                const float an = -start + span * juce::jlimit (0.0f, 1.0f, modNow);
+                const juce::Point<float> pt (cx + std::sin (an) * mr, cy - std::cos (an) * mr);
+                const float rr = mw * 1.35f;
+                g.setColour (juce::Colours::black.withAlpha (0.65f)); g.fillEllipse (pt.x - rr, pt.y - rr, rr * 2, rr * 2);
+                g.setColour (isEnabled() ? mc.brighter (0.55f) : mc.withAlpha (0.4f));
+                g.fillEllipse (pt.x - rr * 0.72f, pt.y - rr * 0.72f, rr * 1.44f, rr * 1.44f);
+            }
         }
         const auto body = knobR.reduced (th * 1.6f);
         g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3b3f47), body.getCentreX(), body.getY(), juce::Colour (0xff1c1e23), body.getCentreX(), body.getBottom(), false));

@@ -27,6 +27,12 @@ std::string modLfoTimeText (float v, bool sync);          // "OFF", "250 MS", "1
 // -1 .. 1 - and then what UNIPOLAR, DELAY / FADE (depth 0 .. 1) and OFFSET do to it. The engine and the device panel's graph
 // both use these, so the graph is the engine's wave
 float  modLfoWave (const Modulator&, double phase, float sh01);
+// (Mac feedback MF-001) the LFO waveforms by number - SINE, TRIANGLE, SAW UP (rising ramp), SAW DOWN (falling ramp), SQUARE,
+// RANDOM S&H - at phase ph (0..1), -1..1; S&H gives sh01 (0..1, the cycle's held value). One implementation, used by the
+// ModEngine's LFOs (modLfoWave) and by the MORPH FILTER's own LFO; modWaveShapeName: the names, as the LFO's SHAPE shows them
+constexpr int kModWaveShapes = 6;
+float  modWaveShape (int shape, double ph, float sh01);
+const char* modWaveShapeName (int shape);
 float  modLfoFinish (const ModExt&, float wave, float depth);
 // (WP8) what a modulator puts out over `seconds` (`points` values, evenly spaced), run by a ModEngine of its own: a note on at
 // the start, let go after gateSeconds, the song playing at bpm from its start. For the device panel's ENV graph

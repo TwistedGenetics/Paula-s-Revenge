@@ -11676,6 +11676,145 @@ static void testRenderBlockSizes()
     }
 }
 
+// ---- (Mac feedback MF-001) the MORPH FILTER's LFO SHAPE. SINE (0) is the LFO exactly as before - testFxLegacyTrace's MORPH hashes,
+// written before the change, prove it. The other five: they play, stay finite and bounded, differ from SINE and from each other,
+// repeat exactly after a reset (S&H's sequence too), keep the LFO's phase across a change of shape (the planted control: a render
+// in another shape stays far apart), follow SYNC, and the stepped ones pass their 1 ms corner (their output's largest step is
+// measured against SINE's at the same settings)
+static void testMorphLfoShapes()
+{
+    std::printf ("== (Mac feedback MF-001) MORPH FILTER: LFO SHAPE\n");
+    const double sr = 48000.0;
+    const int block = 256, total = (int) (sr * 0.5);
+    // render: `shapeAt` gives the shape for each block; out: the left channel
+    auto render = [&] (std::function<int (int blk)> shapeAt, std::vector<float>& out, bool sync = false)
+    {
+        auto fx = makeEffect (FxType::Morph);
+        fx->prepare (sr);
+        FxSlot slot; initFxSlot (slot, FxType::Morph);
+        float p[kFxParams];
+        std::copy (slot.p, slot.p + kFxParams, p);
+        p[1] = 0.5f; p[4] = 0.72f; p[6] = 0.8f; p[7] = 0.5f;   // (MORPH in the middle, a quick LFO, deep; no envelope)
+        if (sync) { p[5] = 1.0f; p[4] = 0.5f; } else p[5] = 0.0f;
+        std::vector<float> L ((size_t) block), R ((size_t) block);
+        uint32_t rng = 12345u;
+        uint64_t h = 1469598103934665603ull;
+        out.clear();
+        for (int done = 0, blk = 0; done < total; done += block, ++blk)
+        {
+            p[kMorphLfoShape] = (float) shapeAt (blk) / (float) (kMorphLfoShapes - 1);
+            for (int i = 0; i < block; ++i)
+            {
+                rng = rng * 1664525u + 1013904223u;
+                const float noise = ((float) (rng >> 8) / 16777216.0f - 0.5f) * 0.3f;
+                const float tone = 0.4f * (float) std::sin (2.0 * 3.141592653589793 * 110.0 * (done + i) / sr);
+                L[(size_t) i] = tone + noise; R[(size_t) i] = tone - noise;
+            }
+            fx->process (L.data(), R.data(), block, p, 140.0);
+            for (int i = 0; i < block; ++i)
+            {
+                uint32_t a, b; std::memcpy (&a, &L[(size_t) i], 4); std::memcpy (&b, &R[(size_t) i], 4);
+                h = (h ^ a) * 1099511628211ull; h = (h ^ b) * 1099511628211ull;
+                out.push_back (L[(size_t) i]);
+            }
+        }
+        return h;
+    };
+    auto finiteAndPeak = [] (const std::vector<float>& v, float& peak) { peak = 0; for (float x : v) { if (! std::isfinite (x)) return false; peak = std::max (peak, std::abs (x)); } return true; };
+    auto maxStep = [] (const std::vector<float>& v) { float m = 0; for (size_t i = 1; i < v.size(); ++i) m = std::max (m, std::abs (v[i] - v[i - 1])); return m; };
+    std::vector<float> outs[kMorphLfoShapes];
+    uint64_t hs[kMorphLfoShapes];
+    bool fine = true;
+    for (int sh = 0; sh < kMorphLfoShapes; ++sh)
+    {
+        hs[sh] = render ([sh] (int) { return sh; }, outs[sh]);
+        float pk = 0;
+        const bool ok = finiteAndPeak (outs[sh], pk);
+        fine &= ok && pk < 4.0f;
+        std::printf ("  %-10s finite %s, peak %.3f, largest step %.4f\n", modWaveShapeName (sh), ok ? "yes" : "NO", (double) pk, (double) maxStep (outs[sh]));
+    }
+    CHECK (fine);
+    bool distinct = true;
+    for (int a = 0; a < kMorphLfoShapes; ++a) for (int b = a + 1; b < kMorphLfoShapes; ++b) distinct &= hs[a] != hs[b];
+    CHECK (distinct);
+    // SINE: the slot's default (control 12 at 0) - a MORPH as it always was
+    {
+        FxSlot d; initFxSlot (d, FxType::Morph);
+        CHECK (d.p[kMorphLfoShape] == 0.0f && fxChoice (d.p[kMorphLfoShape], kMorphLfoShapes) == 0 && fxParams (FxType::Morph).size() == 12
+               && fxParams (FxType::Morph)[(size_t) kMorphLfoShape].name == "LFO SHAPE" && fxParamText (FxType::Morph, kMorphLfoShape, d.p) == "SINE");
+    }
+    // repeatable after a reset: S&H's sequence the same each time
+    {
+        std::vector<float> again;
+        CHECK (render ([] (int) { return 5; }, again) == hs[5]);
+    }
+    // phase continuity: SINE for the first half then TRIANGLE ends as TRIANGLE all along does (the filter's memory fades; the LFO's
+    // phase carried on); the control: SAW UP all along stays far from TRIANGLE
+    {
+        std::vector<float> tri, switched;
+        render ([] (int) { return 1; }, tri);
+        const int half = (int) (total / block) / 2;
+        render ([half] (int blk) { return blk < half ? 0 : 1; }, switched);
+        auto tailDiff = [&] (const std::vector<float>& a, const std::vector<float>& b)
+        {
+            float m = 0;
+            for (size_t i = a.size() * 4 / 5; i < a.size(); ++i) m = std::max (m, std::abs (a[i] - b[i]));
+            return m;
+        };
+        const float same = tailDiff (tri, switched), control = tailDiff (tri, outs[2]);
+        std::printf ("  phase across a change of shape: SINE then TRIANGLE vs TRIANGLE, last fifth differs by %.6f (SAW UP vs TRIANGLE: %.4f)\n", (double) same, (double) control);
+        CHECK (same < 1e-3f && control > 0.05f);
+    }
+    // SYNC: the shapes follow the tempo's division as SINE does
+    {
+        std::vector<float> s0, s4;
+        const auto h0 = render ([] (int) { return 0; }, s0, true), h4 = render ([] (int) { return 4; }, s4, true);
+        float p0 = 0, p4 = 0;
+        CHECK (h0 != h4 && h0 != hs[0] && finiteAndPeak (s0, p0) && finiteAndPeak (s4, p4) && p4 < 4.0f);
+    }
+    // the stepped shapes' 1 ms corner: their largest output step against SINE's at the same settings (no jump of the filter)
+    {
+        const float ref = maxStep (outs[0]);
+        bool calm = true;
+        for (int sh : { 2, 3, 4, 5 }) calm &= maxStep (outs[sh]) <= ref * 1.5f;
+        std::printf ("  stepped shapes' largest output step within 1.5 x SINE's (%.4f): %s\n", (double) ref, calm ? "yes" : "NO");
+        CHECK (calm);
+    }
+    // the song's switch (as D7's GATE): a MORPH whose twelfth place holds a shape plays SINE until the song has switched LFO SHAPEs
+    // on - an older song's leftover is inert; switched on, it plays the shape. Played through the mixer, as a song plays it
+    {
+        auto play = [] (float shapeValue, bool on)
+        {
+            auto s = std::make_unique<Song> (makeSong());
+            for (auto& b : s->blocks) b.lanes.clear();
+            initFxSlot (s->mixer.ch[0].inserts[0], FxType::Morph);
+            auto& sl = s->mixer.ch[0].inserts[0];
+            sl.p[4] = 0.72f; sl.p[6] = 0.8f; sl.p[kMorphLfoShape] = shapeValue;
+            s->mixer.morphShapeOn = on;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); p->playSong (0);
+            std::vector<float> L (480), R (480), all;
+            for (int i = 0; i < 150; ++i) { p->render (L.data(), R.data(), 480); all.insert (all.end(), L.begin(), L.end()); }
+            return all;
+        };
+        const auto sine = play (0.0f, false), leftover = play (0.4f, false), sineOn = play (0.0f, true), shaped = play (0.4f, true);
+        double e = 0; for (float x : sine) e += (double) x * x;
+        std::printf ("  the song's switch: a leftover shape in a song not switched on plays SINE %s; switched on, SINE as before %s, SAW UP differs %s (energy %.2f)\n",
+                     leftover == sine ? "yes" : "NO", sineOn == sine ? "yes" : "NO", shaped != sine ? "yes" : "NO", e);
+        CHECK (e > 1.0 && leftover == sine && sineOn == sine && shaped != sine);
+    }
+    // the shared waveforms: the ModEngine's LFO and the MORPH FILTER's give the same numbers (one implementation)
+    {
+        bool same = true;
+        for (int sh = 0; sh < kModWaveShapes; ++sh)
+            for (double ph : { 0.0, 0.1, 0.25, 0.49, 0.5, 0.75, 0.99 })
+            {
+                Modulator m; initModulator (m, ModSource::Lfo); m.p[0] = (float) sh / (float) (kModWaveShapes - 1);
+                same &= modLfoWave (m, ph, 0.3f) == modWaveShape (sh, ph, 0.3f);
+            }
+        CHECK (same && std::string (modWaveShapeName (2)) == "SAW UP" && std::string (modWaveShapeName (5)) == "RANDOM S&H");
+    }
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "reliability") { testSampleBoundaries(); testRenderBlockSizes(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
@@ -11819,6 +11958,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "fxtol") { testFxLegacyTrace(); testFxLegacyCrossPlatform(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }   // (Windows candidate)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modext") { testModulation(); testModExtension(); testModCapacity32(); testDeviceMods(); testTremoloGate(); testFxLegacyTrace(); testFxLegacyCrossPlatform(); testFxSmoothing(); testFxSmoothing2(); testTableFactoryLibrary(); testFxLibrary(); testTableIntegration(); testDelayHeadroom(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "audit") { testAuditEventQueues(); testAuditNonFinite(); testAuditLatency(); testAuditReturnAlign(); testAuditBounceAlign(); testAuditTimeline(); testAuditSynthLatency(); testLatencyOverLimit(); testAuditCraftyTiming(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "macfb") { testMorphLfoShapes(); testFxLegacyTrace(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }   // (Mac feedback)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ring") { testNoRinging(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "studio") { testStudioFx(); testModulation(); testModExtension(); testTremoloGate(); testEnvelopes(); testClockSync(); testPhrases(); testInstMacros(); testScopes(); testBreakTools(); testStretchSync(); testConditions(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     testAuditEventQueues();
@@ -11878,6 +12018,7 @@ int main()
     testDeviceMods();
     testFxLegacyTrace();
     testFxLegacyCrossPlatform();
+    testMorphLfoShapes();   // (Mac feedback MF-001)
     testFxSmoothing();
     testFxSmoothing2();
     testTableFactoryLibrary();

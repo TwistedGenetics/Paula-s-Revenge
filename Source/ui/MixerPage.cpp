@@ -1,5 +1,6 @@
 // Paula's Revenge - the mixer: channel strips, channel EQ page, effect editor page
 #include "MixerPage.h"
+#include "LfoShapeSelector.h"   // (Mac feedback MF-001)
 #include "Tooltips.h"
 #include "FxPresets.h"
 #include "PresetBrowser.h"
@@ -679,6 +680,15 @@ public:
         auto bottomRow = [&] { auto x = r.removeFromBottom (rowH); r.removeFromBottom (gap); return x; };
 
         nameBtn.setBounds (row());
+        // (Mac feedback MF-002) a narrow strip (POLAR's ALL 16): its name a size smaller rather than cut ("SEND A", "MASTER")
+        if (modern::appliesTo (*this))
+        {
+            const auto& T = modern::live();
+            const float room = (float) nameBtn.getWidth() - T.s (8);
+            const float w = juce::GlyphArrangement::getStringWidth (T.label (22.0f), T.caps (nameBtn.getButtonText()));
+            if (w > room && w > 0) nameBtn.getProperties().set ("prvTextH", std::max (12.0f, 22.0f * room / w));
+            else nameBtn.getProperties().remove ("prvTextH");
+        }
         auto eqRow = row();
         if (kind == Kind::Track) eqBtn.setBounds (eqRow);
         else spare.push_back ({ eqRow.toFloat(), kind == Kind::Return ? "RETURN" : "OUT" });
@@ -819,6 +829,12 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     for (int t = 0; t < kMixTracks; ++t) strips.push_back (std::make_unique<MixStrip> (*this, MixStrip::Kind::Track, t));
     stripPageBtn.onClick = [this] { stripPage = stripPage == 0 ? 1 : 0; updateVisibility(); };
     addChildComponent (stripPageBtn);
+    for (int v = 0; v < 3; ++v)
+    {
+        stripTab[v].getProperties().set ("prvTab", true);   // (POLAR's tabs: mutually exclusive, the one shown lit)
+        stripTab[v].onClick = [this, v] { setStripView (v); };
+        addChildComponent (stripTab[v]);
+    }
     for (int r = 0; r < kReturns; ++r)   strips.push_back (std::make_unique<MixStrip> (*this, MixStrip::Kind::Return, r));
     strips.push_back (std::make_unique<MixStrip> (*this, MixStrip::Kind::Master, 0));
     for (auto& s : strips) addChildComponent (*s);
@@ -1001,6 +1017,17 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     };
     addChildComponent (bypassBtn);
     addChildComponent (defaultsBtn);
+    // (Mac feedback MF-001; POLAR) the MORPH FILTER's LFO SHAPE selector: a pick is one undo step on the slot's control
+    lfoShape = std::make_unique<LfoShapeSelector>();
+    lfoShape->onPick = [this] (int shape)
+    {
+        const auto& s = proc.song.mixer.slot (fxSlot);
+        if (s.type != FxType::Morph) return;
+        if (onTouched) onTouched (fxSlot, kMorphLfoShape);
+        edit (slotOwner (fxSlot) + " MORPH FILTER LFO SHAPE " + juce::String (modWaveShapeName (shape)), false,
+              [this, shape] (MixerSettings& m) { m.slot (fxSlot).p[kMorphLfoShape] = (float) shape / (float) (kMorphLfoShapes - 1); m.morphShapeOn = true; });
+    };
+    addChildComponent (*lfoShape);
     for (int i = 0; i < kFxParams; ++i)
     {
         param[i] = std::make_unique<PixSlider> ("");
@@ -1019,6 +1046,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
                 auto& sl = proc.song.mixer.slot (fxSlot);
                 sl.p[i] = v;
                 if (i == kGateMode && tremoloGateOn (sl)) proc.song.mixer.gateOn = true;   // (Test Build 6, D7: the song's GATEs work from here)
+                if (i == kMorphLfoShape && morphShapeSet (sl)) proc.song.mixer.morphShapeOn = true;   // (MF-001: its LFO SHAPEs play from here)
             });
             refreshEffect();
         };
@@ -1429,7 +1457,8 @@ void MixerPage::endAudition (bool restore)
         const int slot = auditionSlot;
         const auto backup = auditionBackup;
         const bool gate = auditionGateOn;
-        proc.withLock ([&] { proc.song.mixer.slot (slot) = backup; proc.song.mixer.gateOn = gate; });
+        const bool morph = auditionMorphOn;
+        proc.withLock ([&] { proc.song.mixer.slot (slot) = backup; proc.song.mixer.gateOn = gate; proc.song.mixer.morphShapeOn = morph; });
         proc.updateMixerEffects();
     }
     auditionSlot = -1;
@@ -1448,10 +1477,12 @@ void MixerPage::auditionLibraryPreset (int i)
         auditionSlot = fxSlot;
         auditionBackup = proc.song.mixer.slot (fxSlot);
         auditionGateOn = proc.song.mixer.gateOn;
+        auditionMorphOn = proc.song.mixer.morphShapeOn;
     }
     // the controls only, in place: no undo step and no modulators (LOAD brings those)
     const bool typeChanged = proc.song.mixer.slot (fxSlot).type != pr.type;
-    proc.withLock ([&] { applyFxPreset (proc.song.mixer.slot (fxSlot), pr.controls()); if (tremoloGateOn (proc.song.mixer.slot (fxSlot))) proc.song.mixer.gateOn = true; });
+    proc.withLock ([&] { applyFxPreset (proc.song.mixer.slot (fxSlot), pr.controls()); if (tremoloGateOn (proc.song.mixer.slot (fxSlot))) proc.song.mixer.gateOn = true;
+                         if (morphShapeSet (proc.song.mixer.slot (fxSlot))) proc.song.mixer.morphShapeOn = true; });
     (void) typeChanged;
     proc.updateMixerEffects();
     refresh();
@@ -1490,7 +1521,8 @@ void MixerPage::applyPreset (const FxPreset& pr)
 {
     if (! isBuiltinFx (pr.type)) return;
     edit (slotOwner (fxSlot) + " " + juce::String (fxName (pr.type)) + " PRESET " + juce::String (pr.name), false,
-          [this, pr] (MixerSettings& m) { applyFxPreset (m.slot (fxSlot), pr); if (tremoloGateOn (m.slot (fxSlot))) m.gateOn = true; }, proc.song.mixer.slot (fxSlot).type != pr.type);
+          [this, pr] (MixerSettings& m) { applyFxPreset (m.slot (fxSlot), pr); if (tremoloGateOn (m.slot (fxSlot))) m.gateOn = true; if (morphShapeSet (m.slot (fxSlot))) m.morphShapeOn = true; },
+          proc.song.mixer.slot (fxSlot).type != pr.type);
     if (onStatus) onStatus (juce::String (fxName (pr.type)) + ": " + juce::String (pr.name));
     resized();
     refresh();
@@ -1793,10 +1825,19 @@ void MixerPage::updateVisibility()
     prevBtn.setVisible (! strip && ! insPage && ! mods);
     nextBtn.setVisible (! strip && ! insPage && ! mods);
     const int nt = proc.song.numTracks;
+    const bool tabs = polarStripTabs();
     if (nt <= 8) stripPage = 0;
-    stripPageBtn.setVisible (strip && nt > 8);
+    if (! tabs && stripPage > 1) stripPage = 0;   // (MF-002: ALL is POLAR's; another skin starts at 1-8)
+    stripPageBtn.setVisible (strip && nt > 8 && ! tabs);
     stripPageBtn.setButtonText (stripPage == 0 ? "TRACKS 9-" + juce::String (nt) + " " + juce::String::charToString ((juce::juce_wchar) 1)
                                                : juce::String::charToString ((juce::juce_wchar) 8) + " TRACKS 1-8");
+    for (int v = 0; v < 3; ++v)
+    {
+        stripTab[v].setVisible (strip && nt > 8 && tabs);
+        stripTab[v].setToggleState (stripPage == v, juce::dontSendNotification);
+    }
+    stripTab[1].setButtonText ("9-" + juce::String (nt));
+    stripTab[2].setButtonText ("ALL " + juce::String (nt));
     for (int i = 0; i < (int) strips.size(); ++i)
         strips[(size_t) i]->setVisible (strip && (i >= kMixTracks || stripShown (i)));
     eqGraph.setVisible (ch);
@@ -1918,6 +1959,11 @@ bool MixerPage::polarDevice() const
     return isBuiltinFx (proc.song.mixer.slot (fxSlot).type);
 }
 
+bool MixerPage::polarMorph() const
+{
+    return polarDevice() && proc.song.mixer.slot (fxSlot).type == FxType::Morph;
+}
+
 void MixerPage::refreshEffect()
 {
     const auto& s = proc.song.mixer.slot (fxSlot);
@@ -1948,7 +1994,8 @@ void MixerPage::refreshEffect()
     bool layoutChanged = false;
     for (int i = 0; i < kFxParams; ++i)
     {
-        const bool has = i < (int) ps.size() && ! ps[(size_t) i].hidden && currentPage == Page::Effect && ! browsingPlugins;   // (Test Build 6: a hidden one has its own editor)
+        const bool has = i < (int) ps.size() && ! ps[(size_t) i].hidden && currentPage == Page::Effect && ! browsingPlugins   // (Test Build 6: a hidden one has its own editor)
+                         && ! (i == kMorphLfoShape && polarMorph());   // (MF-001: POLAR's MORPH shows its LFO SHAPE as the selector)
         const bool tog = has && ps[(size_t) i].toggle;
         if (param[i]->isVisible() != (has && ! tog) || paramToggle[i]->isVisible() != tog) layoutChanged = true;
         param[i]->setVisible (has && ! tog);
@@ -1966,11 +2013,19 @@ void MixerPage::refreshEffect()
             param[i]->defaultValue = ps[(size_t) i].def;
             setTip (param[i].get(), juce::String (ps[(size_t) i].name) + "  -  " + juce::String (fxName (s.type))
                     + "\nDrag or scroll to change, SHIFT for fine.  Double-click: default.\nRight-click: automate it (draw its envelope)");
-            param[i]->setValue (s.p[i]);
+            param[i]->setValue (s.type == FxType::Morph && i == kMorphLfoShape && ! proc.song.mixer.morphShapeOn ? 0.0f : s.p[i]);   // (MF-001: inert: SINE)
             param[i]->repaint();
         }
         param[i]->setAlpha (s.bypass ? 0.5f : 1.0f);
         paramToggle[i]->setAlpha (s.bypass ? 0.5f : 1.0f);
+    }
+    {
+        // (Mac feedback MF-001) POLAR's MORPH FILTER: the LFO SHAPE selector shows the slot's control
+        const bool sel = polarMorph();
+        if (lfoShape->isVisible() != sel) layoutChanged = true;
+        lfoShape->setVisible (sel);
+        // (a song that hasn't switched LFO SHAPEs on plays SINE, whatever an older song's twelfth place holds: the selector says so)
+        if (sel) { lfoShape->setShape (proc.song.mixer.morphShapeOn ? fxChoice (s.p[kMorphLfoShape], kMorphLfoShapes) : 0); lfoShape->setDimmed (s.bypass); }
     }
     {
         // (Test Build 6, WP8) a built-in effect under POLAR: its modulation section (tabs it supports) and the GATE's steps
@@ -2197,8 +2252,19 @@ void MixerPage::tick()
                         }
                 }
             }
-            if (any && s.type != FxType::Plugin)
-                param[i]->setMod (juce::jlimit (0.0f, 1.0f, s.p[i] + lo), juce::jlimit (0.0f, 1.0f, s.p[i] + hi), juce::jlimit (0.0f, 1.0f, s.p[i] + now));
+            // (Mac feedback MF-004) where the control actually is: the value the engine gave the effect in its last block (after
+            // automation, modulation, MACROs and the clamp) - never a simulation; a slot that hasn't played lately (bypassed,
+            // switched off, the instrument silent) has no live marker. The range: the routes' reach from the knob's own value
+            const auto& me = proc.player.mixer();
+            const uint32_t age = me.uiBlocks.load (std::memory_order_relaxed) - me.uiFxEffAt[fxSlot].load (std::memory_order_relaxed);
+            const bool live = s.type != FxType::Plugin && age < 16 && me.uiFxEffAt[fxSlot].load (std::memory_order_relaxed) != 0;
+            const float eff = live ? me.uiFxEff[fxSlot][i].load (std::memory_order_relaxed) : -1.0f;
+            const bool polar = modern::appliesTo (*this) && modern::live().polar();
+            const bool moved = polar && live && std::abs (eff - s.p[i]) > 0.002f;   // (automation alone: a marker, no range)
+            if ((any || moved) && s.type != FxType::Plugin)
+                param[i]->setMod (juce::jlimit (0.0f, 1.0f, s.p[i] + lo), juce::jlimit (0.0f, 1.0f, s.p[i] + hi),
+                                  ! polar ? juce::jlimit (0.0f, 1.0f, s.p[i] + now)        // (other skins: as before)
+                                          : live ? juce::jlimit (0.0f, 1.0f, eff) : -2.0f);   // (POLAR: the engine's value; -2: none now)
             else param[i]->setMod (-1, -1, -1);
         }
     }
@@ -2736,6 +2802,13 @@ void MixerPage::resized()
         lowEndBtn.setBounds (head.removeFromRight (charsW (13))); head.removeFromRight (gap);
         duckBtn.setBounds (head.removeFromRight (charsW (4))); head.removeFromRight (gap);
         if (stripPageBtn.isVisible()) { stripPageBtn.setBounds (head.removeFromRight (charsW (12))); head.removeFromRight (gap); }
+        if (stripTab[0].isVisible())
+        {
+            // (MF-002) the three tabs side by side, where the TRACKS key was
+            head.removeFromRight (gap * 2);
+            for (int v = 2; v >= 0; --v) { stripTab[v].setBounds (head.removeFromRight (charsW (v == 2 ? 7 : 5))); if (v > 0) head.removeFromRight (gap); }
+            head.removeFromRight (gap * 2);
+        }
     }
     else
     {
@@ -2899,7 +2972,20 @@ bool MixerPage::stripShown (int track) const
 {
     const int nt = proc.song.numTracks;
     if (track < 0 || track >= nt) return false;
-    return nt <= 8 || track / 8 == stripPage;
+    return nt <= 8 || stripPage == 2 || track / 8 == stripPage;   // (MF-002: ALL - every track)
+}
+
+juce::Component* MixerPage::stripAt (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i].get() : nullptr; }
+PixButton* MixerPage::stripMuteKey (int i) const { return i >= 0 && i < (int) strips.size() ? &strips[(size_t) i]->muteBtn : nullptr; }
+
+bool MixerPage::polarStripTabs() const { return modern::appliesTo (*this) && modern::live().polar(); }
+
+void MixerPage::setStripView (int v)
+{
+    v = juce::jlimit (0, polarStripTabs() ? 2 : 1, v);
+    if (proc.song.numTracks <= 8) v = 0;
+    stripPage = v;
+    updateVisibility();
 }
 
 void MixerPage::layoutStrips (juce::Rectangle<int> r)
@@ -3179,10 +3265,31 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         const int cols = colsFor (cellW);
         fxKnobGrid = {};
         // in reading order; an on / off key takes two cells when its words need them ("THRU-ZERO: OFF"), a knob one
-        int c = 0, k = 0;
-        for (int i = 0; i < n; ++i)
+        // (Mac feedback MF-001) MORPH: the LFO SHAPE selector after LFO DEPTH - three cells, beside the LFO's other controls
+        int order[kFxParams], no = 0;
+        for (int i = 0; i < n; ++i) if (! (s.type == FxType::Morph && i == kMorphLfoShape)) order[no++] = i;
+        if (s.type == FxType::Morph && n > kMorphLfoShape)
         {
+            int at = 0;
+            while (at < no && order[at] != 6) ++at;   // (LFO DEPTH)
+            if (at >= no) order[no++] = kMorphLfoShape;
+            else { for (int j = no; j > at + 1; --j) order[j] = order[j - 1]; order[at + 1] = kMorphLfoShape; ++no; }
+        }
+        int c = 0, k = 0;
+        for (int oi = 0; oi < no; ++oi)
+        {
+            const int i = order[oi];
             if (ps[(size_t) i].hidden) continue;   // (Test Build 6: the GATE's steps have their own editor)
+            if (i == kMorphLfoShape && s.type == FxType::Morph && lfoShape->isVisible())
+            {
+                const int span = std::min (3, cols);
+                if (c + span > cols) { c = 0; ++k; }
+                const auto cell = juce::Rectangle<int> (r.getX() + c * (cellW + gap * 2), r.getY() + k * (cellH + gap * 2), cellW * span + gap * 2 * (span - 1), cellH);
+                lfoShape->setBounds (cell);
+                fxKnobGrid = fxKnobGrid.isEmpty() ? cell : fxKnobGrid.getUnion (cell);
+                c += span;
+                continue;
+            }
             const bool tog = ps[(size_t) i].toggle;
             const int span = tog && cols >= 2 && charsW (12) > cellW ? 2 : 1;
             if (c + span > cols) { c = 0; ++k; }

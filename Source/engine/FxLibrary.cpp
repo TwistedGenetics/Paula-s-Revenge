@@ -709,6 +709,7 @@ FxLibraryLoad loadFxLibraryPreset (MixerSettings& mixer, int slot, const FxLibra
     if (slot < 0 || slot >= kTotalSlots || ! isBuiltinFx (pr.type)) return res;
     applyFxPreset (mixer.slot (slot), pr.controls());
     if (tremoloGateOn (mixer.slot (slot))) mixer.gateOn = true;
+    if (morphShapeSet (mixer.slot (slot))) mixer.morphShapeOn = true;   // (Mac feedback MF-001)
     res.needed = (int) pr.mods.size();
     if (res.needed == 0) return res;
     int free = 0;

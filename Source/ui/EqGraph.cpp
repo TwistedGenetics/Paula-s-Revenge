@@ -1,6 +1,7 @@
 // Paula's Revenge - the channel EQ's graph
 #include "EqGraph.h"
 #include "Analyser.h"
+#include "modern/ModernTheme.h"
 #include "ChoiceBox.h"
 #include "../engine/Effects.h"
 #include "../engine/Utility.h"
@@ -322,8 +323,28 @@ void EqGraph::showColourMenu()
 
 void EqGraph::feedSpectrum (const float* s, int n) { analyse (s, n); repaint(); }
 
+bool EqGraph::fineShown() const { return modern::appliesTo (*this) && modern::live().polar(); }
+
 void EqGraph::analyse (const float* s, int n)
 {
+    if (fineShown())
+    {
+        // (Mac feedback MF-005) POLAR: the high-resolution analyser (SpectrumAnalyser.h) gives a column per pixel; the columns then
+        // rise at once and fall calmly, with the peak hold, as before
+        const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
+        fine.setOrder (forcedOrder >= 12 ? forcedOrder : SpectrumAnalyser::orderFor (rate));
+        if (! fine.analyse (s, n, rate, (int) cols.size(), fineDb)) return;
+        for (size_t x = 0; x < cols.size(); ++x)
+        {
+            const float m = fineDb[x];
+            auto& c = cols[x];
+            c = m > c ? m : std::max (m, c - 1.2f);
+            auto& pk = peaks[x];
+            if (c >= pk) { pk = c; holds[x] = 45; }
+            else if (--holds[x] < 0) pk = std::max (c, pk - 0.6f);
+        }
+        return;
+    }
     int size = 4096;
     while (size > n && size > 256) size /= 2;
     if (n < size) return;
@@ -398,8 +419,36 @@ void EqGraph::paint (juce::Graphics& g)
         }
     }
 
+    // (Mac feedback MF-005; POLAR) the high-resolution spectrum: a continuous trace through every column (a point per pixel), a
+    // restrained translucent fill under it fading down, the peak hold faint above - behind the EQ's curves and points
+    if (showSpectrum && ! cols.empty() && fineShown())
+    {
+        const auto sc = spectrumColourFor (spectrumColour(), sk.dark);
+        auto yOf = [&] (float dbv) { return in.getBottom() - (float) juce::jlimit (0.0, 1.0, (dbv - kSpecLow) / (kSpecHigh - kSpecLow)) * in.getHeight(); };
+        const int nc = (int) cols.size();
+        const float dx = in.getWidth() / (float) nc;
+        juce::Path trace, hold;
+        for (int x = 0; x < nc; ++x)
+        {
+            const float xx = in.getX() + ((float) x + 0.5f) * dx;
+            if (x == 0) { trace.startNewSubPath (in.getX(), yOf (cols[0])); hold.startNewSubPath (in.getX(), yOf (peaks[0])); }
+            trace.lineTo (xx, yOf (cols[(size_t) x])); hold.lineTo (xx, yOf (peaks[(size_t) x]));
+        }
+        trace.lineTo (in.getRight(), yOf (cols.back())); hold.lineTo (in.getRight(), yOf (peaks.back()));
+        auto fill = trace;
+        fill.lineTo (in.getRight(), in.getBottom()); fill.lineTo (in.getX(), in.getBottom()); fill.closeSubPath();
+        g.saveState();
+        g.reduceClipRegion (in.toNearestInt());
+        g.setGradientFill (juce::ColourGradient (sc.withAlpha (sk.dark ? 0.30f : 0.22f), 0.0f, in.getY(), sc.withAlpha (0.04f), 0.0f, in.getBottom(), false));
+        g.fillPath (fill);
+        g.setColour (sc.withAlpha (0.28f));
+        g.strokePath (hold, juce::PathStrokeType (std::max (1.0f, px * 0.3f)));
+        g.setColour (sc.withAlpha (0.9f));
+        g.strokePath (trace, juce::PathStrokeType (std::max (1.0f, px * 0.42f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.restoreState();
+    }
     // the spectrum, behind the curve: the analyser look (a smooth line, the fill fading under it, the peak hold above)
-    if (showSpectrum && ! cols.empty())
+    else if (showSpectrum && ! cols.empty())
     {
         const auto sc = spectrumColourFor (spectrumColour(), sk.dark);
         auto norm = [] (float dbv) { return (float) juce::jlimit (0.0, 1.0, (dbv - kSpecLow) / (kSpecHigh - kSpecLow)); };

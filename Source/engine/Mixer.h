@@ -71,6 +71,7 @@ public:
     {
         gateAllowed = m.gateOn;   // (Test Build 6, D7)
         smoothAllowed = m.fxSmooth;   // (WP7 / D3)
+        morphShapeAllowed = m.morphShapeOn;   // (Mac feedback MF-001)
         if (ins >= 0 && ins < kMixInstruments) runInserts (m.inst[ins], instrumentSlot (ins, 0), L, R, n, bpm);
     }
     // (v1.01) how late an instrument's own inserts give its sound back (a bypassed plug-in keeps its delay, as on a track)
@@ -93,6 +94,12 @@ public:
 
     std::atomic<int> uiFxStep[kTotalSlots] {};   // (Test Build 6, WP8) a slot's GATE step for its editor (-1 none): display only
     std::atomic<float> uiFxGr[kTotalSlots] {};   // (Test Build 6, WP7) a COMPRESSOR's most gain reduction since the UI last read it (dB, 0 or less): display only
+    // (Mac feedback MF-004) each built-in effect's controls as its last block played them - after automation, modulation, MACROs
+    // and the clamp, exactly what the effect was given - and the mixer's block count then (uiBlocks: now). The knobs' live
+    // markers read these: display only, relaxed stores from the audio thread, no locks, nothing allocated
+    std::atomic<float> uiFxEff[kTotalSlots][kFxParams] {};
+    std::atomic<uint32_t> uiFxEffAt[kTotalSlots] {};
+    std::atomic<uint32_t> uiBlocks { 0 };
     std::atomic<float> duckLowest { 1.0f };   // (v0.96) the SIDECHAIN DUCK's lowest gain since the UI last read it
     ModEngine mods;   // MODULATION (the player gives it notes and the song position)
     // (Test Build 6, D7) the song position for the effects that follow it (the TREMOLO's GATE) and MODULATION, and the notes
@@ -159,10 +166,12 @@ public:
     std::atomic<uint32_t> nonFiniteEvents { 0 };   // (NEW-003) blocks where NaN / Inf was caught and an effect reset (diagnostics, tests)
 private:
     bool slotReady (const FxSlot&, int slot) const;
+    void publishEffective (int slot, const float* p);   // (MF-004)
+    uint32_t blockCount = 0;                             // (MF-004: the audio thread's own count)
     void runInserts (const FxSlot* slots, int firstSlot, float* L, float* R, int n, double bpm);
     // (Test Build 6, D7)
     double songPpq = 0.0;
-    bool   songPlaying = false, gateAllowed = false, smoothAllowed = false;
+    bool   songPlaying = false, gateAllowed = false, smoothAllowed = false, morphShapeAllowed = false;
     int    trackNotes[kMixTracks] {}, instNotes[kMixInstruments] {}, slotNotesSeen[kTotalSlots] {};
     int    slotNoteCount (int slot) const;   // the notes of the track / instrument a slot is on (-1: a return's or the master's)
 };

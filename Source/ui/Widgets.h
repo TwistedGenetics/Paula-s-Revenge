@@ -254,7 +254,8 @@ public:
     std::function<void()> onDoubleClick;   // replaces the reset-to-default when set
     std::function<void()> onDragStart;     // e.g. to mark an undo step
     std::function<void()> onRightClick;    // set: a right-click opens this instead of moving it
-    // MODULATION: the range it's moved in and where it is now (-1 = not modulated)
+    // MODULATION: the range it's moved in and where it is now (-1 = not modulated; (Mac feedback MF-004, POLAR) modNow below 0 with a
+    // range: modulated, but no live value to show - the effect isn't playing)
     float modLo = -1, modHi = -1, modNow = -1;
     void setMod (float lo, float hi, float now)
     {

@@ -104,6 +104,139 @@ int main (int argc, char** argv)
         for (int i = 0; i < blocks; ++i) { b.clear(); proc->processBlock (b, m); if (i % 4 == 3) { ed->refreshMeters(); pump (1); } }
     };
     play (200);
+    if (const char* mf = std::getenv ("GA_MACFB"))
+    {
+        // (Mac feedback MF-001..MF-006, 14 Dec 2026) POLAR before / after: the same run on the code before (b3.1/checkpoint-7) and on
+        // the Mac candidate gives the pairs - the mixer's track views, PARAMS (filter off / on), the EQ page's spectrum fed the same
+        // test signal, the transport while SONG / BLOCK play, the MORPH FILTER page, a modulated effect - at the four sizes the
+        // brief names. Only public calls and keys found by their words, so it runs on both. GA_MACFB=<file prefix>
+        using V = PaulaProcessor::EditorState::View;
+        const juce::String pre (mf);
+        const bool after = std::getenv ("GA_MACFB_AFTER") != nullptr;
+        auto findKey = [] (juce::Component& root, std::function<bool (const juce::String&)> wanted) -> prv::ui::PixButton*
+        {
+            std::function<prv::ui::PixButton* (juce::Component&)> walk = [&] (juce::Component& c) -> prv::ui::PixButton*
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (auto* b = dynamic_cast<prv::ui::PixButton*> (ch)) if (b->isVisible() && wanted (b->getButtonText().toUpperCase())) return b;
+                    if (auto* f = walk (*ch)) return f;
+                }
+                return nullptr;
+            };
+            return walk (root);
+        };
+        auto click = [&] (juce::Component& root, std::function<bool (const juce::String&)> wanted, const char* what)
+        {
+            if (auto* b = findKey (root, wanted)) { if (b->onClick) b->onClick(); else b->triggerClick(); pump (120); return true; }
+            std::printf ("MACFB: no key for %s\n", what);
+            return false;
+        };
+        // 16 tracks, every one with a note, so all the meters move
+        proc->withLock ([&]
+        {
+            auto& s = proc->song;
+            s.numTracks = 16;
+            for (int t = 0; t < 16; ++t) { s.trackNames[(size_t) t] = juce::String ("TRK" + juce::String (t + 1)).toStdString(); }
+            for (auto& bl : s.blocks) for (int l = 0; l < 64; l += 4) for (int t = 4; t < 16; ++t) bl.at (l, t) = prv::Cell { (uint8_t) (25 + (t % 5) * 3), (uint8_t) (1 + t % 4), 0, 0 };
+        });
+        // the test signal for the EQ page: two low tones 5 Hz apart, a bass, a mid, a top, and noise
+        std::vector<float> sig (16384);
+        {
+            uint32_t rr = 99;
+            for (int i = 0; i < (int) sig.size(); ++i)
+            {
+                rr = rr * 1664525u + 1013904223u;
+                const double t = i / 48000.0, tp = 2.0 * 3.141592653589793 * t;
+                sig[(size_t) i] = (float) (0.25 * std::sin (tp * 50.0) + 0.25 * std::sin (tp * 55.0) + 0.12 * std::sin (tp * 110.0) + 0.06 * std::sin (tp * 440.0)
+                                          + 0.04 * std::sin (tp * 2500.0) + 0.02 * std::sin (tp * 9000.0) + 0.01 * ((double) (rr >> 8) / 16777216.0 - 0.5));
+            }
+        }
+        const int dims[][2] = { { 1024, 700 }, { 1280, 800 }, { 1440, 940 }, { 2560, 1440 } };
+        for (auto& d : dims)
+        {
+            const juce::String sz = juce::String (d[0]) + "x" + juce::String (d[1]);
+            ed->setSize (d[0], d[1]); pump (150);
+            // the transport: SONG playing, then BLOCK
+            st.view = V::Pattern; ed->setView (V::Pattern); ed->refreshAll(); pump (100);
+            ed->clickPlay (true); play (40); ed->refreshMeters(); pump (60);
+            shot (*ed, pre + "_transport_song_" + sz + ".png", 1.0f);
+            ed->clickPlay (false); play (20); ed->refreshMeters(); pump (60);
+            shot (*ed, pre + "_transport_block_" + sz + ".png", 1.0f);
+            proc->withLock ([&] { proc->player.playSong (0); });
+            // the mixer: tracks 1-8, 9-16 and (after) ALL 16
+            ed->setView (V::Mixer); pump (120);
+            auto& mx = ed->getMixer();
+            mx.showStrips(); play (60); ed->refreshMeters(); pump (80);
+            click (mx, [] (const juce::String& t) { return t == "1-8" || t.contains ("TRACKS 1-"); }, "tracks 1-8");
+            play (20); ed->refreshMeters(); pump (60);
+            shot (*ed, pre + "_mixer_1-8_" + sz + ".png", 1.0f);
+            click (mx, [] (const juce::String& t) { return t == "9-16" || t.contains ("TRACKS 9-"); }, "tracks 9-16");
+            play (20); ed->refreshMeters(); pump (60);
+            shot (*ed, pre + "_mixer_9-16_" + sz + ".png", 1.0f);
+            if (after && click (mx, [] (const juce::String& t) { return t.startsWith ("ALL"); }, "ALL 16"))
+            {
+                play (20); ed->refreshMeters(); pump (60);
+                shot (*ed, pre + "_mixer_all16_" + sz + ".png", 1.0f);
+                click (mx, [] (const juce::String& t) { return t == "1-8"; }, "tracks 1-8");
+            }
+            // PARAMS of the sample instrument: the filter OFF, then LOW
+            st.instrument = 0;
+            proc->withLock ([&] { proc->song.instruments[0].filter = prv::FilterType::Off; });
+            ed->setView (V::Params); ed->getParams().refresh(); pump (150);
+            shot (*ed, pre + "_params_filter_off_" + sz + ".png", 1.0f);
+            proc->withLock ([&] { auto& in = proc->song.instruments[0]; in.filter = prv::FilterType::LowPass; in.cutoff = 2400.0f; in.resonance = 0.34f; });
+            ed->getParams().refresh(); pump (150);
+            shot (*ed, pre + "_params_filter_low_" + sz + ".png", 1.0f);
+            proc->withLock ([&] { proc->song.instruments[0].filter = prv::FilterType::Off; });
+            // the instrument's EQ page with a point or two and the spectrum fed the test signal
+            proc->withLock ([&]
+            {
+                auto& eq = proc->song.instruments[0].eq;
+                eq = {};
+                eq.band[0] = { true, true, prv::EqType::HighPass, 40.0f, 0.0f, 1.0f };
+                eq.band[1] = { true, true, prv::EqType::Bell, 180.0f, -5.0f, 1.4f };
+                eq.band[2] = { true, true, prv::EqType::Bell, 900.0f, 6.0f, 0.8f };
+                eq.band[3] = { true, true, prv::EqType::HighShelf, 6000.0f, 3.0f, 1.0f };
+            });
+            ed->getInstruments().openEqFx(); pump (100);
+            mx.openInstrumentEq (0); pump (150);
+            for (int k = 0; k < 24; ++k) mx.eqGraphView().feedSpectrum (sig.data(), (int) sig.size());
+            pump (60);
+            shot (*ed, pre + "_eq_spectrum_" + sz + ".png", 1.0f);
+            shot (mx.eqGraphView(), pre + "_eqgraph_" + sz + ".png", 1.0f);
+            // the MORPH FILTER page (after: each LFO SHAPE), and a modulated effect (an LFO on MORPH and FREQ)
+            proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::Morph); });
+            proc->updateMixerEffects();
+            ed->getInstruments().openEqFx(); pump (80);
+            mx.openEffect (prv::instrumentSlot (0, 0)); pump (150);
+            shot (*ed, pre + "_morph_" + sz + ".png", 1.0f);
+            if (after)
+                for (int shp = 1; shp < 6; ++shp)
+                {
+                    proc->withLock ([&] { proc->song.mixer.slot (prv::instrumentSlot (0, 0)).p[11] = (float) shp / 5.0f; proc->song.mixer.morphShapeOn = true; });
+                    mx.refresh(); pump (80);
+                    shot (*ed, pre + "_morph_shape" + juce::String (shp) + "_" + sz + ".png", 1.0f);
+                }
+            proc->withLock ([&]
+            {
+                auto& sl = proc->song.mixer.slot (prv::instrumentSlot (0, 0));
+                sl.p[11] = 0.0f;
+                auto& m = proc->song.mixer.mods.mod[0];
+                prv::initModulator (m, prv::ModSource::Lfo);
+                m.route[0].target = prv::instrumentSlot (0, 0); m.route[0].param = 1; m.route[0].amount = 0.4f;
+                m.route[1].target = prv::instrumentSlot (0, 0); m.route[1].param = 2; m.route[1].amount = -0.25f;
+            });
+            proc->updateMixerEffects();
+            proc->withLock ([&] { proc->player.playSong (0); });
+            mx.refresh(); play (90); mx.tick(); ed->refreshMeters(); pump (80);
+            shot (*ed, pre + "_modulated_fx_" + sz + ".png", 1.0f);
+            proc->withLock ([&] { proc->song.mixer.mods.mod[0] = prv::Modulator {}; prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::None); });
+            proc->updateMixerEffects();
+            ed->setView (V::Pattern); pump (60);
+        }
+        return 0;
+    }
     if (const char* tb6 = std::getenv ("GA_TB6FX"))
     {
         // (Test Build 6, WP4 / PG-027) the built-in FX page with effects of 3 to 12 controls, at two sizes: the same run on the

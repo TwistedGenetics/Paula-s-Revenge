@@ -72,8 +72,30 @@ public:
         for (auto* s : std::initializer_list<juce::Component*> { &width, &mono, &steepBtn }) { s->setEnabled (can); s->setAlpha (can ? 1.0f : 0.4f); }
     }
 
+    // (Mac feedback MF-006; POLAR's PARAMS page) WIDTH, MONO and VOL as rotaries side by side (the FX page's dial), STEEP under MONO;
+    // off (the plug-in instrument page, other skins): the row of sliders as before
+    bool knobs = false;
+    float dialUnits = 12.0f;
+    int cellW = 0, cellH = 0;   // (knobs: the page's knob cell - WIDTH MONO over VOL STEEP, two by two)
     void resized() override
     {
+        for (auto* s : { &width, &mono, &vol }) { s->rotary = knobs; s->knob = knobs; if (knobs) s->dialPx = dialUnits; }
+        if (! knobs) steepBtn.getProperties().remove ("prvTextH");
+        if (knobs)
+        {
+            auto r = getLocalBounds();
+            const float px = Theme::px;
+            const int kg = 2 * (int) std::max (2.0f, px);
+            const int w = cellW > 0 ? cellW : (r.getWidth() - kg) / 2, h = cellH > 0 ? cellH : (r.getHeight() - kg) / 2;
+            auto top = r.removeFromTop (h); r.removeFromTop (kg);
+            width.setBounds (top.removeFromLeft (w)); top.removeFromLeft (kg);
+            mono.setBounds (top.removeFromLeft (w));
+            auto bottom = r.removeFromTop (h);
+            vol.setBounds (bottom.removeFromLeft (w)); bottom.removeFromLeft (kg);
+            steepBtn.setBounds (bottom.removeFromLeft (w).withSizeKeepingCentre (w, (int) (px * 11)));   // (MONO's slope: under MONO)
+            steepBtn.getProperties().set ("prvTextH", 16);   // (POLAR's key text a size smaller: STEEP inside a knob cell's width)
+            return;
+        }
         auto r = getLocalBounds();
         const int gap = (int) std::max (2.0f, Theme::px * 1.5f);
         const int steepW = (int) (Theme::px * 6 * 5 + Theme::px * 4);

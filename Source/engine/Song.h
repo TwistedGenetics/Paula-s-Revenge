@@ -528,6 +528,13 @@ struct Song
         for (int i = 0; i < kTotalSlots; ++i) if (tremoloGateOn (mixer.slot (i))) return true;
         return false;
     }
+    // (Mac feedback MF-001) a MORPH FILTER playing an LFO SHAPE other than SINE (the song has switched them on): v41, switches bit 4
+    bool usesMorphShape() const
+    {
+        if (! mixer.morphShapeOn) return false;
+        for (int i = 0; i < kTotalSlots; ++i) if (morphShapeSet (mixer.slot (i))) return true;
+        return false;
+    }
     // (D8) a MACRO of modulator 17-32 turned by a track's V / J knob or an AUTOMATION lane: an earlier build would read the
     // target as unknown and forget it, so such a song is v41 too
     bool usesModMacroBeyondLegacy() const
@@ -571,7 +578,7 @@ struct Song
         return false;
     }
     bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate() || usesModMacroBeyondLegacy()
-                                   || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
+                                   || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls() || usesMorphShape(); }
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {

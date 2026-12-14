@@ -474,7 +474,7 @@ void Player::playSong (int pos, int startLine)
     ledOn = song->ledFilterAtStart;
     breakLine = jumpPos = loopJumpLine = -1; rowDelayCount = 0; firstTickOfRow = true;
     rng = 0x9E3779B9u;
-    mode = Mode::Song;
+    setMode (Mode::Song);
     ++pass; lastRowOrder = -1;   // (a fresh start is a new take)
     std::fill (blockPass.begin(), blockPass.end(), 0); condBlock = condLine = condSeq = -1;
     uiSeqPos = seqPos; uiBlock = block; uiLine = line;
@@ -499,7 +499,7 @@ void Player::playBlock (int b, int startLine)
     ledOn = song->ledFilterAtStart;
     breakLine = jumpPos = loopJumpLine = -1; rowDelayCount = 0; firstTickOfRow = true;
     rng = 0x9E3779B9u;
-    mode = Mode::Block;
+    setMode (Mode::Block);
     ++pass; lastRowOrder = -1;   // (a fresh start is a new take)
     std::fill (blockPass.begin(), blockPass.end(), 0); condBlock = condLine = condSeq = -1;
     uiBlock = block; uiLine = line;
@@ -529,7 +529,7 @@ bool Player::cueBlock (int b)
     if (b == block)
     {
         queued = -1;
-        if (mode == Mode::Song) { mode = Mode::Block; uiBlock = block; }   // (it loops from here: same line, same tick)
+        if (mode == Mode::Song) { setMode (Mode::Block); uiBlock = block; }   // (it loops from here: same line, same tick)
         return true;
     }
     queueQuant = 1 << 30;   // (only the block's end)
@@ -548,7 +548,7 @@ void Player::stop()
     queued = -1;
     resetSwitches();
     for (auto& ph : phrase) ph = PhraseRun {};
-    mode = Mode::Stopped;
+    setMode (Mode::Stopped);
     // the throws close (the echoes ring on), a feedback ride goes back
     mixerEngine.endThrows();
     for (auto& t : throwLines) t = 0;
@@ -2048,7 +2048,7 @@ void Player::advanceLine()
             block = song->safeBlock (queued);
             queued = -1;
             line = 0;
-            if (mode == Mode::Song) mode = Mode::Block;
+            if (mode == Mode::Song) setMode (Mode::Block);
             breakLine = jumpPos = loopJumpLine = -1;
             uiSeqPos = seqPos; uiBlock = block; uiLine = line;
             return;

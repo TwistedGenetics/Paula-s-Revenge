@@ -431,5 +431,6 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     for (auto* c : std::initializer_list<juce::Component*> { &posLabel, &ledLabel, &volBox }) c->setVisible (false);
     setModernKeysBuffered (true);
     polarR2 = true;
+    syncPlayKeys();   // (MF-003)
     main = juce::Rectangle<float> (M, mainTop, W - 2 * M, mainBottom - mainTop).toNearestInt();
 }

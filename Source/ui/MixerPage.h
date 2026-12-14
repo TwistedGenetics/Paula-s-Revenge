@@ -78,6 +78,7 @@ class MixStrip;
 class ModPage;
 class DeviceModPanel;   // (Test Build 6, WP8)
 class GateStepEditor;
+class LfoShapeSelector;   // (Mac feedback MF-001)
 
 class MixerPage : public juce::Component
 {
@@ -196,8 +197,21 @@ private:
     PixButton closeBtn { "CLOSE" }, backBtn { "BACK" }, resetAllBtn { "RESET MIXER" }, modsBtn { "MODULATION" };
     PixButton duckBtn { "DUCK", true }, lowEndBtn { "LOW-END CHECK", true };
     PixButton stripPageBtn { "TRACKS 9-16" };   // (v0.94) more than 8 tracks: their strips 8 at a time
-    int stripPage = 0;                           // 0: tracks 1-8, 1: 9-16
+    int stripPage = 0;                           // 0: tracks 1-8, 1: 9-16, 2: all of them (POLAR's ALL 16, Mac feedback MF-002)
     bool stripShown (int track) const;
+    // (Mac feedback MF-002; POLAR) more than 8 tracks: three tabs - 1-8 | 9-16 | ALL 16 - in place of the one TRACKS key; ALL shows
+    // every track's strip at once, the returns and the master the same width beside them (routing, sends and strips as before).
+    // Other skins keep their TRACKS key and its two views
+    PixButton stripTab[3] { PixButton ("1-8", true), PixButton ("9-16", true), PixButton ("ALL 16", true) };
+    bool polarStripTabs() const;
+public:
+    void setStripView (int v);                   // 0: 1-8, 1: 9-16, 2: ALL (POLAR; another skin: 0 or 1)
+    int  stripView() const { return stripPage; }
+    PixButton& stripTabKey (int v) { return stripTab[juce::jlimit (0, 2, v)]; }   // (tests)
+    juce::Component* stripAt (int i) const;      // (tests: strip i - tracks 0-15, then the returns, then the master)
+    PixButton* stripMuteKey (int i) const;       // (tests: its M key)
+    int  stripCount() const { return (int) strips.size(); }
+private:
     bool lowEndOn = false;
     bool duckOn = false;
     std::unique_ptr<PixButton> duckFromBtn[kMixTracks], duckToBtn[kMixTracks];
@@ -266,6 +280,12 @@ private:
     PixButton bypassBtn { "BYPASS", true }, defaultsBtn { "DEFAULTS" };
     std::unique_ptr<PixSlider> param[kFxParams];
     std::unique_ptr<PixButton> paramToggle[kFxParams];
+    // (Mac feedback MF-001; POLAR) the MORPH FILTER's LFO SHAPE: a waveform selector with its preview, in place of that control's knob
+    std::unique_ptr<LfoShapeSelector> lfoShape;
+    bool polarMorph() const;   // a MORPH FILTER's page under POLAR (where the selector is shown)
+public:
+    LfoShapeSelector* lfoShapeSelector() const { return lfoShape.get(); }   // (tests)
+private:
     juce::Rectangle<float> fxInfoArea;
 
     // automation: LEARN on the effect page, the track's knobs on the channel page
@@ -309,6 +329,7 @@ private:
     int auditionSlot = -1;
     FxSlot auditionBackup;
     bool auditionGateOn = false;
+    bool auditionMorphOn = false;   // (MF-001)
     void saveMyPreset (const juce::String& name);
     juce::String effectButtonText() const { return effectBtn.getButtonText(); }   // (tests)
     Spectrum& instrumentSpectrum() { return instSpectrum; }

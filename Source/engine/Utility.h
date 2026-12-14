@@ -32,7 +32,7 @@ private:
 // latest samples. Nothing is pushed while no display wants it (source -1).
 struct AudioTap
 {
-    static constexpr int kSize = 8192;
+    static constexpr int kSize = 32768;   // (Mac feedback MF-005: room for the EQ analyser's 16384-sample window and the writer moving on)
     std::atomic<int> source { -1 };
     void push (const float* l, const float* r, int n);
     int  read (float* out, int n) const;   // the latest n (or fewer) samples, oldest first, mono

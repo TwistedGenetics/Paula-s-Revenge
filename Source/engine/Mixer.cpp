@@ -203,7 +203,8 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
             bool automated = false;
             if (s.type != FxType::Plugin) for (int i = 0; i < kFxParams; ++i) automated |= a[i] >= 0;
             const bool modded = s.type != FxType::Plugin && mods.slotModded[first + k];
-            if (automated || modded || s.type == FxType::Tremolo)
+            const bool morphInert = s.type == FxType::Morph && ! morphShapeAllowed;   // (MF-001: a song that hasn't switched LFO SHAPEs on)
+            if (automated || modded || s.type == FxType::Tremolo || morphInert)
             {
                 float p[kFxParams];
                 for (int i = 0; i < kFxParams; ++i) p[i] = a[i] >= 0 ? a[i] : s.p[i];
@@ -222,9 +223,11 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
                 // (Test Build 6, D7) the GATE's mode is the slot's own setting (never automated or modulated), and works only
                 // in a song that has switched a GATE on (an older song's leftovers stay inert)
                 if (s.type == FxType::Tremolo) p[kGateMode] = gateAllowed ? s.p[kGateMode] : 0.0f;
+                if (morphInert) p[kMorphLfoShape] = 0.0f;   // (its twelfth place inert: SINE, as it played)
                 fx[first + k]->process (L, R, n, p, bpm);
+                publishEffective (first + k, p);
             }
-            else fx[first + k]->process (L, R, n, s.p, bpm);
+            else { fx[first + k]->process (L, R, n, s.p, bpm); publishEffective (first + k, s.p); }
             if (containNonFinite (L, R, n) > 0)
             {
                 fx[first + k]->reset();
@@ -241,11 +244,20 @@ void MixerEngine::runInserts (const FxSlot* slots, int first, float* L, float* R
     }
 }
 
+void MixerEngine::publishEffective (int slot, const float* p)
+{
+    // (Mac feedback MF-004) what this block's effect was given, for the knobs' live markers (display only)
+    for (int i = 0; i < kFxParams; ++i) uiFxEff[slot][i].store (p[i], std::memory_order_relaxed);
+    uiFxEffAt[slot].store (blockCount, std::memory_order_relaxed);
+}
+
 void MixerEngine::process (const MixerSettings& m, float* const* tL, float* const* tR, int numTracks,
                            const float* exL, const float* exR, float* outL, float* outR, int n, double bpm)
 {
+    uiBlocks.store (++blockCount, std::memory_order_relaxed);   // (MF-004: the block the live markers are stamped with)
     gateAllowed = m.gateOn;   // (Test Build 6, D7)
     smoothAllowed = m.fxSmooth;   // (WP7 / D3)
+    morphShapeAllowed = m.morphShapeOn;   // (Mac feedback MF-001)
     n = std::min (n, kMaxBlock);
     std::fill (outL, outL + n, 0.0f);
     std::fill (outR, outR + n, 0.0f);

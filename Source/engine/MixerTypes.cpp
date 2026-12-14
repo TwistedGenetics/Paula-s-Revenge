@@ -1,6 +1,7 @@
 // Paula's Revenge - mixer settings, effect descriptions
 #include "MixerTypes.h"
 #include "MorphFilter.h"
+#include "Modulation.h"   // (Mac feedback MF-001: modWaveShapeName)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -277,7 +278,8 @@ const std::vector<FxParamInfo>& fxParams (FxType t)
                                                        { "LFO DEPTH", 0.4f }, { "ENV AMOUNT", 0.5f }, { "ENV SPEED", 0.4f }, { "DRIVE", 0.1f }, { "MIX", 1.0f } };
     static const std::vector<FxParamInfo> dimension { { "MODE", 0.0f }, { "WIDTH", 1.0f }, { "MIX", 1.0f } };
     static const std::vector<FxParamInfo> morphf { { "MODEL", 0.0f }, { "MORPH", 0.3f }, { "FREQ", 0.5f }, { "EMPHASIS", 0.5f }, { "LFO RATE", 0.4f }, { "SYNC", 1.0f, true },
-                                                   { "LFO DEPTH", 0.3f }, { "ENV AMOUNT", 0.5f }, { "ENV SPEED", 0.4f }, { "DRIVE", 0.0f }, { "MIX", 1.0f } };
+                                                   { "LFO DEPTH", 0.3f }, { "ENV AMOUNT", 0.5f }, { "ENV SPEED", 0.4f }, { "DRIVE", 0.0f }, { "MIX", 1.0f },
+                                                   { "LFO SHAPE", 0.0f, false, false, true } };   // (Mac feedback MF-001: 0 = SINE, the LFO as before; a setting)
     // (v0.96) PHAT CRUSHER: after CamelCrusher / CamelPhat - two distortions, a resonant low-pass, a one-knob compressor
     static const std::vector<FxParamInfo> phat { { "TUBE", 0.3f }, { "MECH", 0.0f }, { "CUTOFF", 1.0f }, { "RES", 0.2f },
                                                  { "COMPRESS", 0.3f }, { "PHAT", 0.0f, true }, { "VOLUME", 0.75f }, { "MIX", 1.0f } };
@@ -769,6 +771,7 @@ std::string fxParamText (FxType t, int i, const float* params)
             if (i == 4) return params[5] > 0.5f ? divisionName (v) : fmt ("%.2f HZ", lfoHz (v));
             if (i == 7) return fmt (v >= 0.5f ? "+%.0f%%" : "%.0f%%", 200.0 * v - 100.0);
             if (i == 8) return ms (20.0 + 980.0 * v);
+            if (i == kMorphLfoShape) return modWaveShapeName (choiceOf (v, kMorphLfoShapes));   // (MF-001)
             return pct (v);
         case FxType::Ensemble:
             if (i == 0) return kEnsembleModes[choiceOf (v, 4)];
@@ -792,6 +795,7 @@ void setGatePattern (float* p, uint32_t bits)
 }
 int gateMode (const float* p)      { return std::clamp ((int) std::lround (p[kGateMode] * 3.0f), 0, 3); }
 int gateStepCount (const float* p) { return 8 << std::clamp ((int) std::lround (p[kGateSteps] * 2.0f), 0, 2); }
+bool morphShapeSet (const FxSlot& s) { return s.type == FxType::Morph && fxChoice (s.p[kMorphLfoShape], kMorphLfoShapes) != 0; }
 bool tremoloGateOn (const FxSlot& s) { return s.type == FxType::Tremolo && gateMode (s.p) != 0; }
 
 } // namespace prv

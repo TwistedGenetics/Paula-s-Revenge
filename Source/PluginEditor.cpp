@@ -870,6 +870,15 @@ void PaulaEditor::applyOptions()
     });
 }
 
+void PaulaEditor::syncPlayKeys()
+{
+    using M = prv::Player::Mode;
+    const int m = polarR2 ? proc.player.uiMode.load (std::memory_order_relaxed) : (int) M::Stopped;
+    const bool songOn = m == (int) M::Song, blockOn = m == (int) M::Block;
+    if (playSongBtn.getToggleState() != songOn) playSongBtn.setToggleState (songOn, juce::dontSendNotification);
+    if (playBlockBtn.getToggleState() != blockOn) playBlockBtn.setToggleState (blockOn, juce::dontSendNotification);
+}
+
 void PaulaEditor::refreshAll()
 {
     auto& st = proc.editorState;
@@ -935,6 +944,7 @@ void PaulaEditor::refreshAll()
 
     editBtn.setToggleState (st.editMode, juce::dontSendNotification);
     loopBtn.setToggleState (st.loopOn, juce::dontSendNotification);
+    syncPlayKeys();
     undoBtn.setEnabled (proc.history.canUndo());
     redoBtn.setEnabled (proc.history.canRedo());
     followBtn.setToggleState (st.follow, juce::dontSendNotification);
@@ -1002,6 +1012,7 @@ void PaulaEditor::timerCallback()
     outMeter.tick();
     if (mixer.isVisible()) mixer.tickMeters();
     if ((++frame & 1) != 0) return;   // everything else, 30 times a second as before
+    syncPlayKeys();   // (MF-003: SONG / BLOCK follow the playback mode, however it changed)
     if (lane.isVisible()) { lane.tick(); if ((frame & 15) == 0) lane.repaint(); }   // (and now and then: notes typed in show up)
     if ((frame & 15) == 0)
     {

@@ -9,6 +9,8 @@
 #include "PhraseView.h"
 #include "Spectrum.h"
 
+struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
+
 namespace prv::ui
 {
 // the FILTER's picture: the instrument's own sound as a live spectrum, with the filter's curve over it
@@ -32,6 +34,7 @@ private:
 
 class ParamsPage : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests; Mac feedback MF-006)
 public:
     explicit ParamsPage (PaulaProcessor&);
     ~ParamsPage() override;
@@ -144,5 +147,23 @@ private:
     template <typename Fn> void edit (Fn&& fn);
     Instrument& inst();
     void drawEnvelope (juce::Graphics&, juce::Rectangle<float>, const Envelope&, bool active);
+
+    // (Mac feedback MF-006; POLAR) the page in the design of POLAR's built-in effects: compact rotaries with the FX page's 12-unit
+    // dial in place of the sliders, each envelope with its ADSR graph, the sections in modules with borders, POLAR's lit keys. The
+    // same controls doing the same things - ranges, defaults, units, undo and keys - only laid out and drawn anew; nothing added.
+    // Other skins: the page as before (INTERFACE_ALIGNMENT_REGISTER.md)
+    bool polar() const;
+    void layoutPolar (juce::Rectangle<int> middle);
+    void paintPolar (juce::Graphics&);
+    juce::Rectangle<float> tuneBoxP;   // (POLAR: PITCH AND TIME)
+    std::vector<PixSlider*> pageSliders();
+public:
+    bool polarLayout() const { return polarShown; }   // (tests)
+    juce::Rectangle<float> moduleArea (int i) const   // (tests: 0 VOL ENVELOPE, 1 FILTER, 2 FILTER ENVELOPE, 3 PITCH AND TIME, 4 STEREO AND VOLUME)
+    { const juce::Rectangle<float> m[] = { envBox, filterBox, fenvBox, tuneBoxP, panBox }; return m[juce::jlimit (0, 4, i)]; }
+    juce::Rectangle<float> envelopeGraph (bool filter) const { return filter ? fenvGraph : envGraph; }
+    std::vector<juce::Component*> polarControls();   // (tests: every control the POLAR page lays out)
+private:
+    bool polarShown = false;
 };
 } // namespace prv::ui

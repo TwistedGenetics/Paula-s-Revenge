@@ -167,11 +167,9 @@ float modStepValue (const Modulator& m, int i)
     return i < kModSteps ? m.steps[i] : i < kModStepsMax ? m.x.steps2[i - kModSteps] : 0.0f;
 }
 
-float modLfoWave (const Modulator& md, double ph, float sh01)
+float modWaveShape (int shape, double ph, float sh01)
 {
-    const auto& x = md.x;
-    if (x.drawn && x.numPts >= 2) return (float) (2.0 * modShapeAt (x, ph) - 1.0);   // (Test Build 6: its DRAWN wave)
-    switch (choice (md.p[0], kNumShapes))
+    switch (shape)
     {
         case 0:  return (float) std::sin (kTwoPiM * ph);
         case 1:  return (float) (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph);
@@ -180,6 +178,15 @@ float modLfoWave (const Modulator& md, double ph, float sh01)
         case 4:  return ph < 0.5 ? 1.0f : -1.0f;
         default: return sh01 * 2.0f - 1.0f;
     }
+}
+const char* modWaveShapeName (int shape) { return kShapes[std::clamp (shape, 0, kNumShapes - 1)]; }
+static_assert (kModWaveShapes == kNumShapes, "one list of waveforms");
+
+float modLfoWave (const Modulator& md, double ph, float sh01)
+{
+    const auto& x = md.x;
+    if (x.drawn && x.numPts >= 2) return (float) (2.0 * modShapeAt (x, ph) - 1.0);   // (Test Build 6: its DRAWN wave)
+    return modWaveShape (choice (md.p[0], kNumShapes), ph, sh01);   // (Mac feedback MF-001: the same waveforms, shared)
 }
 
 float modLfoFinish (const ModExt& x, float v, float depth)

@@ -4,6 +4,7 @@
 #include "MorphFilter.h"
 #include "StudioFx.h"
 #include "FxKit.h"
+#include "Modulation.h"   // (Mac feedback MF-001: the LFO waveforms, shared with the ModEngine)
 #include <array>
 
 namespace prv
@@ -1047,11 +1048,15 @@ public:
         fastCoef = (float) std::exp (-1.0 / std::max (1.0, 0.001 * sr));   // (WP7 / D3: 1 ms - only the ramps' corners)
         reset();
     }
-    void reset() override { f[0].reset(); f[1].reset(); env = 0; lfo.phase = 0; sm.unprime(); upd = 0; primed = false; }
+    void reset() override { f[0].reset(); f[1].reset(); env = 0; lfo.phase = 0; sm.unprime(); upd = 0; primed = false; shSeed = 0x2545f491u; sh = nextSh(); waveSm = 0; }
     void setEnhanced (bool e) override { enhanced = e; }
     void process (float* L, float* R, int n, const float* p, double bpm) override
     {
         const int model = fxChoice (p[0], morph::kModels);
+        // (Mac feedback MF-001) LFO SHAPE: SINE (0) is the LFO exactly as before (the same call, the same numbers); the others are
+        // the ModEngine's waveforms (modWaveShape) at the same phase, which carries on across a change of shape. A step (the SAWs'
+        // return, SQUARE, S&H) passes a 1 ms corner (fastCoef) so the filter's coefficients never jump
+        const int shape = fxChoice (p[kMorphLfoShape], kMorphLfoShapes);
         lfo.setRate (p[5] > 0.5f ? syncedHz (p[4], bpm) : lfoHz (p[4]), sr);
         // (Test Build 6, WP7 / D3) SMOOTH FX MOVES: MORPH, CUTOFF (its octaves), EMPHASIS, DRIVE and MIX moved since the last block
         // ramp there across this one behind a 1 ms smoother instead of the 30 ms one (the filter's shape is worked out every 16
@@ -1082,7 +1087,17 @@ public:
             const float m0 = sm[0].next(), oct = sm[1].next(), emph = sm[2].next(), depth = sm[3].next(), envAmt = sm[4].next(), drive = sm[5].next(), mix = sm[6].next();
             const float level = std::max (std::abs (L[k]), std::abs (R[k]));
             env = level > env ? level + (env - level) * ac : level + (env - level) * rc;
-            const double lv = lfo.sine();
+            double lv;
+            if (shape == 0) lv = lfo.sine();
+            else
+            {
+                const double ph = lfo.phase;
+                lfo.advance();
+                if (lfo.phase < ph) sh = nextSh();   // (a new cycle: S&H's next value)
+                const float w = modWaveShape (shape, ph, sh);
+                waveSm = shape == 1 ? w : w + (waveSm - w) * fastCoef;
+                lv = waveSm;
+            }
             if (upd-- <= 0)
             {
                 // (worked out every 16 samples: smooth enough for the ear, and cheap)
@@ -1106,6 +1121,11 @@ private:
     // (WP7 / D3)
     bool enhanced = false, primed = false;
     float slowCoef = 0.999f, fastCoef = 0.98f, last[5] {};   // MORPH, CUTOFF, EMPHASIS, DRIVE, MIX as the last block had them
+    // (MF-001) S&H's held value (0..1) and its sequence (the same after every reset: a render is repeatable); the stepped
+    // waveforms' 1 ms corner
+    uint32_t shSeed = 0x2545f491u;
+    float sh = 0.5f, waveSm = 0;
+    float nextSh() { shSeed = shSeed * 1664525u + 1013904223u; return (float) (shSeed >> 8) * (1.0f / 16777216.0f); }
 };
 // ================================================================ PHAT CRUSHER
 // After Camel Audio's CamelCrusher / CamelPhat: TUBE (warm, uneven-harmonic drive) and MECH (a harder, buzzier

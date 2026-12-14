@@ -1246,6 +1246,55 @@ static int fileTests()
             }
         }
     }
+    std::printf ("== COMPAT-010 (Mac feedback MF-001): the MORPH FILTER's LFO SHAPE - v41 (switches bit 4) only for a song that has switched LFO SHAPEs on and uses one; an earlier song's twelfth place inert and kept\n");
+    {
+        juce::String err;
+        auto mk = [] { auto s = std::make_unique<Song> (goldenSong()); s->mixer.fxSmooth = false;
+                       for (int i = 0; i < kTotalSlots; ++i) if (s->mixer.slot (i).type == FxType::Morph) s->mixer.slot (i).p[kMorphLfoShape] = 0.0f;   // (the golden song's own MORPH: SINE)
+                       initFxSlot (s->mixer.ch[0].inserts[0], FxType::Morph); return s; };
+        // a MORPH as it comes (SINE), switched on or not: saved as before
+        auto plain = mk();
+        plain->mixer.morphShapeOn = true;
+        CHECK (! plain->usesMorphShape() && ! plain->needsV41() && ! fxParams (FxType::Morph)[(size_t) kMorphLfoShape].target());
+        const auto a = writeSong (*plain);
+        CHECK (songFileVersion (a.getData(), a.getSize()) < 41);
+        // each other shape, switched on: v41, and back exactly - the shape and the switch
+        bool each = true;
+        for (int shape = 1; shape < kMorphLfoShapes; ++shape)
+        {
+            auto s = mk();
+            s->mixer.ch[0].inserts[0].p[kMorphLfoShape] = (float) shape / (float) (kMorphLfoShapes - 1);
+            s->mixer.morphShapeOn = true;
+            const auto f = writeSong (*s);
+            auto back = std::make_unique<Song>();
+            each &= s->usesMorphShape() && s->needsV41() && songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *back, err)
+                    && back->mixer.morphShapeOn && back->mixer.ch[0].inserts[0].type == FxType::Morph
+                    && back->mixer.ch[0].inserts[0].p[kMorphLfoShape] == s->mixer.ch[0].inserts[0].p[kMorphLfoShape];
+        }
+        CHECK (each);
+        // a shape set but the song not switched on (an older song's leftover): inert - not v41, kept as saved, read back switched off
+        {
+            auto s = mk();
+            s->mixer.ch[0].inserts[0].p[kMorphLfoShape] = 0.6f;
+            const auto f = writeSong (*s);
+            auto back = std::make_unique<Song>();
+            const bool ok = ! s->usesMorphShape() && ! s->needsV41() && songFileVersion (f.getData(), f.getSize()) < 41 && readSong (f.getData(), f.getSize(), *back, err)
+                            && ! back->mixer.morphShapeOn && back->mixer.ch[0].inserts[0].p[kMorphLfoShape] == 0.6f;
+            CHECK (ok);
+            std::printf ("     a MORPH's twelfth place set in a song that hasn't switched LFO SHAPEs on: saved as before (< v41), read back as saved and still off - %s\n", ok ? "yes" : "NO");
+        }
+        // the frozen v37 file's MORPH (its twelfth place holds 0.3125 from before there was an LFO SHAPE): read switched off, kept as saved
+        {
+            juce::MemoryBlock frozen;
+            Song back;
+            const bool ok = goldenFile().loadFileAsData (frozen) && readSong (frozen.getData(), frozen.getSize(), back, err);
+            int morphs = 0; bool kept = true;
+            for (int i = 0; i < kTotalSlots; ++i)
+                if (back.mixer.slot (i).type == FxType::Morph) { ++morphs; kept &= back.mixer.slot (i).p[kMorphLfoShape] != 0.0f; }
+            CHECK (ok && morphs > 0 && kept && ! back.mixer.morphShapeOn && ! back.usesMorphShape());
+            std::printf ("     the frozen v37 song: %d MORPH, its twelfth place kept, LFO SHAPEs off (plays SINE as it did) - %s\n", morphs, ok && kept && ! back.mixer.morphShapeOn ? "yes" : "NO");
+        }
+    }
     std::printf ("== WP12-PERSIST (Test Build 6, WP12): a song with tables, a bank table, $ / &, modulators and a lane on a built-in effect - saved, read and played the same\n");
     {
         juce::String err;

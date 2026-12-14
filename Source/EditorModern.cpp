@@ -41,6 +41,9 @@ void PaulaEditor::initModern()
     for (auto* b : { &followBtn, &viewBtn, &panelsBtn, &skinBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &grooveBtn, &radioBtn, &liveBtn })
 { b->getProperties().set ("prvTab", true); b->getProperties().set ("prvRect", true); }   // (prvRect: straight sides under POLAR, revision 2)
     loopBtn.getProperties().set ("prvKind", (int) md::KeyKind::Secondary);
+    // (Mac feedback MF-003) SONG / BLOCK lit with LOOP's glow and outline when their mode plays (syncPlayKeys: POLAR only; the kind
+    // matters only for a lit key, so the other modern skins, which never light them, look as before)
+    for (auto* b : { &playSongBtn, &playBlockBtn }) b->getProperties().set ("prvKind", (int) md::KeyKind::Secondary);
     helpBtn.getProperties().set ("prvShort", "?");
     zoomOut.getProperties().set ("prvShort", juce::String::fromUTF8 ("A\xe2\x88\x92"));
     for (auto* b : { &fileMoreBtn, &viewMoreBtn }) b->getProperties().set ("prvShort", juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
@@ -252,6 +255,7 @@ void PaulaEditor::leavePolarR2()
     if (! polarR2) return;
     polarR2 = false;
     for (auto* b : { &tempoBox, &speedBox, &octBox, &stepBox, &trkBox }) { b->noSteppers = false; b->resized(); }
+    syncPlayKeys();   // (MF-003: lit under POLAR only)
     outMeter.stacked = false;
     bankBar.inlineRow = false;
     bankBar.getProperties().remove ("prvModern");

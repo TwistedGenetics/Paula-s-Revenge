@@ -284,6 +284,9 @@ public:
     void showAbout();
     void showAudioModelMenuForTest (juce::Component* drawInside) { showAudioModelMenu (drawInside); }
     bool isPolarR2() const { return polarR2; }
+    // (Mac feedback MF-003; POLAR) SONG / BLOCK lit as LOOP is, while their playback mode runs: from the player's published mode
+    // (a click, a key, MIDI, a song that ended), never from the last click, and never both. Other skins: never lit, as before
+    void syncPlayKeys();
     // (tools and tests only) false: POLAR keeps the checkpoint 3 layout - for before / after screenshots and measurements
     inline static bool polarR2Enabled = true;
     float patternRowHeightForTest() const { return pattern.rowHeightForTest(); }

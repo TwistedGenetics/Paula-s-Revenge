@@ -3,6 +3,8 @@
 #include "ChoiceBox.h"
 #include "../engine/SampleTools.h"
 #include "../engine/MegaFilter.h"
+#include "MixerPage.h"            // (MF-006: the FX page's dial size)
+#include "modern/ModernTheme.h"
 
 namespace prv::ui
 {
@@ -581,6 +583,12 @@ void ParamsPage::resized()
     }
     r.removeFromBottom (gap * 2);
     phrases.setBounds (r);   // (PHRASES: all of the middle)
+    // (Mac feedback MF-006) POLAR: the modules and rotaries; other skins: the page as before
+    polarShown = polar();
+    if (polarShown) { layoutPolar (r); return; }
+    for (auto* sl : pageSliders()) { sl->rotary = false; sl->knob = false; }
+    utility.knobs = false;
+    for (auto* nb : { &pitchBox, &fineBox, &linesBox, &semiBox }) if (nb->noSteppers) { nb->noSteppers = false; nb->resized(); }   // (MF-006: as before)
 
     // pan and the UTILITY: two rows in a box without a title (the filter envelope above keeps its room)
     auto panRow = r.removeFromBottom (rowH * 2 + gap * 6);
@@ -728,6 +736,7 @@ void ParamsPage::paint (juce::Graphics& g)
         if (hasKeyboardFocus (true)) { g.setColour (Theme::palFor (*this).ink); g.drawRect (getLocalBounds().toFloat(), std::max (2.0f, px * 0.5f)); }
         return;
     }
+    if (polarShown) { paintPolar (g); return; }   // (MF-006)
     Theme::panelBox (g, envBox, "VOLUME", Theme::palFor (*this));
     Theme::panelBox (g, filterBox, "FILTER", Theme::palFor (*this));
     Theme::panelBox (g, fenvBox, "FILTER ENVELOPE", Theme::palFor (*this));
@@ -797,4 +806,207 @@ void ParamsPage::fitModelText()
     const juce::String full = "MODEL: " + modelName;
     modelBtn.setButtonText (modelBtn.getWidth() <= 0 || PixelFont::textWidth (full, Theme::px) + Theme::px * 6 <= (float) modelBtn.getWidth() ? full : modelName);
 }
+
+// ---- (Mac feedback MF-006; POLAR) the page in POLAR's built-in FX design
+bool ParamsPage::polar() const { return modern::appliesTo (*this) && modern::live().polar(); }
+
+std::vector<PixSlider*> ParamsPage::pageSliders()
+{
+    return { &atk, &dec, &sus, &rel, &cutoff, &reso, &envAmt, &keyTrk, &fDrive, &fMix, &fChar, &fAtk, &fDec, &fSus, &fRel, &pan };
+}
+
+std::vector<juce::Component*> ParamsPage::polarControls()
+{
+    auto v = soundControls();
+    for (auto* c : std::initializer_list<juce::Component*> { &playBtn, &resetBtn, &pluginBtn, &onBtn, &trackBox, &learnA, &learnB, &closeBtn })
+        v.push_back (c);
+    return v;
+}
+
+void ParamsPage::layoutPolar (juce::Rectangle<int> r)
+{
+    const float px = Theme::px;
+    const int rowH = (int) (px * 11);
+    const int gap = (int) std::max (2.0f, px);
+    const int title = (int) (px * 11), pad = gap * 3;
+    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
+    // the cell: the FX page's dial (MixerPage::fxDialUnits, the approved 12 units) with its name over it and its value under it,
+    // at their full size; narrower than an effect's cell (the names here are short). The modules (two bands):
+    //   VOLUME ENVELOPE (its ON key the title; the ADSR graph; ATK DEC SUS REL) | FILTER (types; MODEL, SLOPE; the seven knobs in a row)
+    //   FILTER ENVELOPE (graph; the knobs 2 x 2) | PITCH AND TIME (five rows) | STEREO AND VOLUME (AMIGA L/R over PAN; WIDTH MONO / VOL STEEP)
+    // The cells shrink together only when the page is too small for them (the dial never grows past the standard)
+    const float dialU = MixerPage::fxDialUnits;
+    float unit = px;
+    int cw = 0, ch = 0;
+    auto cells = [&] { cw = (int) (unit * std::max (dialU / 0.9f + 6.0f, 22.0f)); ch = (int) (unit * (dialU / 0.9f + 19.5f)); };
+    const int moduleTop = title + pad, kg = gap * 2;
+    const int graphMin = (int) (px * 20);
+    auto band1H = [&] { return moduleTop + rowH * 2 + gap + gap * 3 + ch + pad; };
+    auto band2H = [&] { return moduleTop + std::max ({ ch * 2 + kg, rowH * 5 + gap * 4, graphMin + gap * 2 + ch }) + pad; };
+    // PITCH AND TIME's narrowest: PITCH and FINE side by side, or TUNE TO C and BEAT SYNC (whichever is wider)
+    const int pitchMin = pad * 2 + charsW (7) * 2 + gap;   // (TUNE TO C and BEAT SYNC side by side; the knobs never shrink for its keys)
+    auto band1W = [&] { return (cw * 4 + kg * 3 + pad * 2) + gap * 3 + (cw * 7 + kg * 6 + pad * 2); };
+    auto band2W = [&] { return (cw * 4 + kg * 3 + pad * 2) + gap * 3 + pitchMin + gap * 3 + (cw * 3 + kg * 2 + pad * 2); };
+    cells();
+    for (int k = 0; k < 14 && (band1H() + gap * 3 + band2H() > r.getHeight() || band1W() > r.getWidth() || band2W() > r.getWidth()) && unit > px * 0.55f; ++k)
+    { unit *= 0.95f; cells(); }
+    for (auto* sl : pageSliders()) { sl->rotary = true; sl->knob = true; sl->dialPx = dialU * unit / px; }
+    utility.knobs = true; utility.dialUnits = dialU * unit / px;
+    utility.cellW = cw; utility.cellH = ch;
+
+    auto inside = [&] (juce::Rectangle<int> m) { return m.reduced (pad, 0).withTrimmedTop (moduleTop).withTrimmedBottom (pad); };
+    auto knobRow = [&] (juce::Rectangle<int> row, std::initializer_list<juce::Component*> comps)
+    {
+        for (auto* c : comps) { c->setBounds (row.removeFromLeft (cw).withHeight (ch)); row.removeFromLeft (kg); }
+    };
+    // any height to spare goes to the second band (its graph and rows); width to spare to FILTER and PITCH AND TIME
+    auto top = r.removeFromTop (band1H());
+    r.removeFromTop (gap * 3);
+    auto mid = r;
+
+    // ---- band 1
+    {
+        auto envM = top.removeFromLeft (cw * 4 + kg * 3 + pad * 2);
+        top.removeFromLeft (gap * 3);
+        envBox = envM.toFloat();
+        envOnBtn.setBounds (envM.withHeight (rowH).withSizeKeepingCentre (std::min (envM.getWidth() - pad * 2, charsW (14)), rowH).translated (0, pad));
+        auto in = inside (envM);
+        knobRow (in.removeFromBottom (ch), { &atk, &dec, &sus, &rel });
+        in.removeFromBottom (gap * 2);
+        envGraph = in.toFloat();
+
+        filterBox = top.toFloat();
+        auto f = inside (top);
+        auto types = f.removeFromTop (rowH); f.removeFromTop (gap);
+        const int tw = (types.getWidth() - gap * 4) / 5;
+        for (auto* b : { &fOff, &fLp, &fHp, &fBp, &fMore }) { b->setBounds (types.removeFromLeft (tw)); types.removeFromLeft (gap); }
+        auto mrow = f.removeFromTop (rowH); f.removeFromTop (gap * 3);
+        slopeBtn.setBounds (mrow.removeFromRight (std::max (tw, charsW (6)))); mrow.removeFromRight (gap);
+        modelBtn.setBounds (mrow);
+        fitModelText();
+        auto knobs = f.removeFromTop (ch);
+        knobRow (knobs, { &cutoff, &reso, &envAmt, &keyTrk, &fDrive, &fMix, &fChar });
+        // the scope (the instrument's sound and the filter's curve) beside the knobs, when the module has the width to spare
+        // (the spectrum strip under the page shows the same curve)
+        auto spare = knobs.withTrimmedLeft (cw * 7 + kg * 7);
+        filterScope.setBounds (spare.getWidth() >= charsW (18) ? spare.reduced (0, gap) : juce::Rectangle<int>());
+    }
+    filterScope.setVisible (! showingPhrases && ! filterScope.getBounds().isEmpty());
+
+    // ---- band 2: FILTER ENVELOPE (graph; ATK DEC SUS REL) | PITCH AND TIME | STEREO AND VOLUME (AMIGA L/R its title key; PAN beside
+    // WIDTH MONO / VOL STEEP)
+    {
+        const int sideW = cw * 3 + kg * 2 + pad * 2;
+        auto fenvM = mid.removeFromLeft (cw * 4 + kg * 3 + pad * 2);
+        mid.removeFromLeft (gap * 3);
+        fenvBox = fenvM.toFloat();
+        auto in = inside (fenvM);
+        knobRow (in.removeFromBottom (ch), { &fAtk, &fDec, &fSus, &fRel });
+        in.removeFromBottom (gap * 2);
+        fenvGraph = in.toFloat();
+
+        auto sideM = mid.removeFromRight (sideW);
+        mid.removeFromRight (gap * 3);
+        panBox = sideM.toFloat();
+        amigaBtn.setBounds (sideM.withHeight (rowH).withSizeKeepingCentre (sideM.getWidth() - pad * 2, rowH).translated (0, pad));
+        auto o = inside (sideM);
+        auto grid = o.withHeight (std::min (o.getHeight(), ch * 2 + kg));
+        auto col = grid.removeFromLeft (cw); grid.removeFromLeft (kg);
+        pan.setBounds (col.withSizeKeepingCentre (cw, ch));
+        utility.setBounds (grid.withWidth (cw * 2 + kg));
+
+        tuneBoxP = mid.toFloat();
+        auto t = inside (mid);
+        auto row = [&] { auto x = t.removeFromTop (rowH); t.removeFromTop (gap); return x; };
+        // (a narrow page: the boxes without their - / + keys - the number dragged, wheeled or typed, as POLAR's transport boxes - so
+        // their numbers stay readable)
+        const bool narrow = t.getWidth() < pitchBox.preferredWidth (px) + fineBox.preferredWidth (px) + gap * 2;
+        for (auto* nb : { &pitchBox, &fineBox, &linesBox, &semiBox }) if (nb->noSteppers != narrow) { nb->noSteppers = narrow; nb->resized(); nb->repaint(); }
+        auto r1 = row();
+        const int pw = pitchBox.preferredWidth (px), fw = fineBox.preferredWidth (px);
+        const float k = std::min (1.0f, (float) (r1.getWidth() - gap * 2) / (float) std::max (1, pw + fw));
+        pitchBox.setBounds (r1.removeFromLeft ((int) (pw * k))); r1.removeFromLeft (gap * 2);
+        fineBox.setBounds (r1.removeFromLeft (std::min (r1.getWidth(), (int) (fw * k))));
+        auto r2 = row();
+        const int hw = (r2.getWidth() - gap) / 2;
+        tuneBtn.setBounds (r2.removeFromLeft (hw)); r2.removeFromLeft (gap);
+        syncBtn.setBounds (r2);
+        auto r3 = row();
+        linesBox.setBounds (r3.removeFromLeft (std::min (r3.getWidth() / 2, linesBox.preferredWidth (px)))); r3.removeFromLeft (gap);
+        fitBtn.setBounds (r3);
+        auto r4 = row();
+        semiBox.setBounds (r4.removeFromRight (std::min (r4.getWidth() / 2, semiBox.preferredWidth (px)))); r4.removeFromRight (gap);
+        keepBtn.setBounds (r4);
+        keepModeBtn.setBounds ({});
+        phraseBtn.setBounds (row());
+    }
+    fxRow.setBounds ({});
+}
+
+void ParamsPage::paintPolar (juce::Graphics& g)
+{
+    namespace M = modern;
+    const auto& T = M::live();
+    const float px = Theme::px;
+    const auto& in = inst();
+    // a module: the plate darkened, the restrained accent border with its faint glow (as an effect's knobs on the FX page), the
+    // section's title centred between hairlines
+    auto module = [&] (juce::Rectangle<float> a, const juce::String& name, juce::Colour accent)
+    {
+        if (a.isEmpty()) return;
+        g.setColour (juce::Colours::black.withAlpha (0.22f));
+        g.fillRoundedRectangle (a, px * 2.0f);
+        juce::Path edge; edge.addRoundedRectangle (a, px * 2.0f);
+        M::paint::glowStroke (g, edge, accent, T.s (1), T.s (4), 0.10f);
+        g.setColour (accent.withAlpha (0.38f));
+        g.strokePath (edge, juce::PathStrokeType (std::max (1.0f, T.s (1.1f))));
+        if (name.isNotEmpty()) M::paint::sectionTitle (g, a.withHeight (px * 11).translated (0, px * 1.5f).reduced (px * 3, 0), T, T.caps (name));
+    };
+    // an ADSR graph in a well: the shape filled faintly under its line, its four corners marked; dim while the envelope is off
+    auto adsr = [&] (juce::Rectangle<float> a, const Envelope& e, bool active, juce::Colour c)
+    {
+        if (a.getHeight() < px * 8) return;
+        M::paint::well (g, a, T, true);
+        auto r = a.reduced (px * 3.0f, px * 2.5f);
+        const float hold = 0.25f * std::max (0.05f, e.attack + e.decay + e.release);
+        const float total = e.attack + e.decay + hold + e.release;
+        auto x = [&] (float t) { return r.getX() + r.getWidth() * t / total; };
+        auto y = [&] (float lv) { return r.getBottom() - r.getHeight() * lv; };
+        const juce::Point<float> p0 (x (0), y (0)), p1 (x (e.attack), y (1)), p2 (x (e.attack + e.decay), y (e.sustain)),
+                                 p3 (x (e.attack + e.decay + hold), y (e.sustain)), p4 (x (total), y (0));
+        juce::Path line; line.startNewSubPath (p0); line.lineTo (p1); line.lineTo (p2); line.lineTo (p3); line.lineTo (p4);
+        auto fill = line; fill.lineTo (p0); fill.closeSubPath();
+        const auto col = active ? c : T.muted;
+        g.setGradientFill (juce::ColourGradient (col.withAlpha (active ? 0.30f : 0.12f), 0, r.getY(), col.withAlpha (0.02f), 0, r.getBottom(), false));
+        g.fillPath (fill);
+        g.setColour (col.withAlpha (active ? 0.95f : 0.6f));
+        g.strokePath (line, juce::PathStrokeType (std::max (1.5f, px * 0.6f), juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
+        for (auto p : { p1, p2, p3 })
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillEllipse (juce::Rectangle<float> (px * 3.2f, px * 3.2f).withCentre (p));
+            g.setColour (col); g.fillEllipse (juce::Rectangle<float> (px * 2.0f, px * 2.0f).withCentre (p));
+        }
+    };
+    const auto cyan = T.onRim, violet = T.mod;
+    module (envBox, {}, cyan);   // (its title is its ON key: VOL ENVELOPE, lit while on)
+    module (filterBox, "FILTER", cyan);
+    module (fenvBox, "FILTER ENVELOPE", violet);
+    module (tuneBoxP, "PITCH AND TIME", cyan);
+    module (panBox, {}, cyan);   // (its title is its AMIGA L/R key: the pan mode; off - the PAN knob)
+    adsr (envGraph, in.volEnv, in.volEnv.on, cyan);
+    adsr (fenvGraph, in.filterEnv, in.filter != FilterType::Off, violet);
+    if (pluginMode())
+    {
+        // (where PITCH AND TIME and PAN go for a sample: what these do to a plug-in)
+        auto a = tuneBoxP.withTrimmedTop (px * 14).reduced (px * 4, px * 2);
+        M::paint::textFit (g, "ON THE PLUG-IN'S SOUND: THEY START WITH EACH NOTE", a.removeFromTop (px * 10), T, false, T.muted,
+                           juce::Justification::centredLeft, px * 7.0f);
+    }
+    if (hasKeyboardFocus (true))
+    {
+        g.setColour (T.accent.withAlpha (0.8f));
+        g.drawRect (getLocalBounds().toFloat(), std::max (2.0f, px * 0.5f));
+    }
+}
+
 } // namespace prv::ui
