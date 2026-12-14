@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **51**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **52**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 92 |
+| CONFIRMED | 93 |
 | CONFIRMED-MEASURE | 54 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 5 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **51**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 15 |
+| CORRECTED | 16 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
@@ -200,6 +200,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-049](#new-049) | ui2_test 'WORKBENCH: painting never holds the audio lock past 1 ms' failed once at 4.043 ms (Linux, both cores compiling) | L | OBSERVED | G3 | OPEN |
 | [NEW-050](#new-050) | ui2_test TB7 'DETACH with the app's window moved - its window opens over the app's window' failed once (Linux / Xvfb, window at 65, 84) | L | OBSERVED | G3 | OPEN |
 | [NEW-051](#new-051) | ui2_test (Debug, ASan + UBSan build): JUCE asserts twice that an AsyncUpdater was deleted off the message thread with an update pending, right after the TB7 VST3 section | L | OBSERVED | G3 | OPEN |
+| [NEW-052](#new-052) | The WP7 legacy-render proof (bit-exact hashes of the effects before WP7) fails natively on macOS: 65 of 67 hashes differ - the hashes were written on Linux x86-64 by GCC | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1656,6 +1657,15 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp nativeEditors (the VST3 test plug-ins PRV Test FX / SYNTH unloading); JUCE juce_AsyncUpdater.cpp:67; Source/PluginHost.cpp (where plug-ins are released)`
 - **Evidence:** TB6 candidate (14 Dec 2026): 2 x 'JUCE Assertion failure in juce_AsyncUpdater.cpp:67' between the end of nativeEditors and the next section, in the only Debug-build GUI run (Release builds compile the assertion out). No sanitizer report; every check passed (evidence/tb6_candidate/ui2_test_asan.txt). Which object and which thread are not yet known; not Test Build 6 code (the VST3 hosting is Test Build 5 / TB7).
 - **Plan:** Find the object and thread (a breakpoint on the assertion in the Debug build, the nativeEditors section alone); then decide with evidence whether a plug-in or editor is released off the message thread. No change before that.
+
+## NEW-052
+
+**The WP7 legacy-render proof (bit-exact hashes of the effects before WP7) fails natively on macOS: 65 of 67 hashes differ - the hashes were written on Linux x86-64 by GCC** · priority M · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Tests/EngineTest.cpp testFxLegacyTrace, Tests/data/fx_legacy_hashes.txt`
+- **Evidence:** Test Build 6 packaging run 49187500847 (14 Dec 2026), macOS engine.all: 'FAIL <case>: not as before' for 65 of 67 cases, '2 / 67 renders identical ... standing still with enhanced on: 2 / 22'; every other engine check passed (16 / 17 suites; profile 13 / 13). A bit-exact hash of floating-point output is specific to the compiler and CPU that wrote it (Apple clang, arm64 / x86-64 universal, FMA contraction and libm differ from Linux GCC); there is no pre-WP7 native render to compare against. The packaging steps were skipped (no Mac DMG).
+- **Plan:** Judge the hashes only where they were written (Linux x86-64, GCC) - elsewhere NOT JUDGED, never a pass - and run on every platform what can be proved there: standing still, SMOOTH FX MOVES on and off bit-identical. The legacy proof stays the Linux run's (67 / 67). A replacement packaging run.
+- **Fix:** Test Build 6 (14 Dec 2026): testFxLegacyTrace judges the hashes on Linux x86-64 / GCC only (67 / 67 there), says NOT JUDGED elsewhere, and checks on every platform that standing still SMOOTH FX MOVES on and off are bit-identical (22 / 22 on Linux, and on a clang build of the test). Native confirmation at the replacement run.
 
 ## NEW-032
 

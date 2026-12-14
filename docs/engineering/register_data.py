@@ -478,6 +478,12 @@ I('NEW-051', "ui2_test (Debug, ASan + UBSan build): JUCE asserts twice that an A
   "TB6 candidate (14 Dec 2026): 2 x 'JUCE Assertion failure in juce_AsyncUpdater.cpp:67' between the end of nativeEditors and the next section, in the only Debug-build GUI run (Release builds compile the assertion out). No sanitizer report; every check passed (evidence/tb6_candidate/ui2_test_asan.txt). Which object and which thread are not yet known; not Test Build 6 code (the VST3 hosting is Test Build 5 / TB7).",
   "Find the object and thread (a breakpoint on the assertion in the Debug build, the nativeEditors section alone); then decide with evidence whether a plug-in or editor is released off the message thread. No change before that.",
   'G3', status='OPEN', fix='')
+I('NEW-052', "The WP7 legacy-render proof (bit-exact hashes of the effects before WP7) fails natively on macOS: 65 of 67 hashes differ - the hashes were written on Linux x86-64 by GCC", 'M',
+  'Tests/EngineTest.cpp testFxLegacyTrace, Tests/data/fx_legacy_hashes.txt',
+  'CONFIRMED',
+  "Test Build 6 packaging run 49187500847 (14 Dec 2026), macOS engine.all: 'FAIL <case>: not as before' for 65 of 67 cases, '2 / 67 renders identical ... standing still with enhanced on: 2 / 22'; every other engine check passed (16 / 17 suites; profile 13 / 13). A bit-exact hash of floating-point output is specific to the compiler and CPU that wrote it (Apple clang, arm64 / x86-64 universal, FMA contraction and libm differ from Linux GCC); there is no pre-WP7 native render to compare against. The packaging steps were skipped (no Mac DMG).",
+  "Judge the hashes only where they were written (Linux x86-64, GCC) - elsewhere NOT JUDGED, never a pass - and run on every platform what can be proved there: standing still, SMOOTH FX MOVES on and off bit-identical. The legacy proof stays the Linux run's (67 / 67). A replacement packaging run.",
+  'G1', status='CORRECTED', fix="Test Build 6 (14 Dec 2026): testFxLegacyTrace judges the hashes on Linux x86-64 / GCC only (67 / 67 there), says NOT JUDGED elsewhere, and checks on every platform that standing still SMOOTH FX MOVES on and off are bit-identical (22 / 22 on Linux, and on a clang build of the test). Native confirmation at the replacement run.")
 
 # (Checkpoint 11, 11 Dec 2026) NEW-032: the Test Build 3 independent review asked for the TablePage::playingRow read noted in
 # BETA_3_1_TEST_BUILD_3.md s3.2 to be investigated and registered if source inspection confirms a thread-safety issue
@@ -618,6 +624,7 @@ CLASS_OVERRIDE = {
  "NEW-049":    ("OBSERVED", "Environment-sensitive (TB6 CP3; WP15: not reproduced in 10 runs under load; diagnostic added). Kept on record; threshold unchanged."),
  "NEW-050":    ("OBSERVED", "Environment-sensitive (TB6 WP15, Linux / Xvfb once; passes alone and in the next full run). Kept on record."),
  "NEW-051":    ("OBSERVED", "TB6 candidate (14 Dec 2026): seen in the Debug ASan GUI run only; to investigate (which object, which thread). Kept on record."),
+ "NEW-052":    ("CORRECTED", "Found by the Test Build 6 packaging run 49187500847 (macOS engine.all); the hash comparison now judges only on the platform that wrote it; native confirmation at the replacement run."),
  "NEW-048":    ("CORRECTED", "Test Build 6 Checkpoint 8 (13 Dec 2026): found by the WP12 TABLE coverage; the lane's values cleared with its commands; NEW TABLE COMMANDS only (unreleased v41); owner confirmation pending."),
  "NEW-047":    ("CORRECTED", "Test Build 6 Checkpoint 8 (13 Dec 2026): found by ui2_test TB16; one condition in PaulaEditor::setView; Linux TB16 passes; native and owner confirmation pending."),
  "NEW-046":    ("DSP-LAB", "Test Build 6 Phase 1 (12 Dec 2026): sample-rate dependence of DRIVE's RATE - measured by engineering at TB6 Checkpoint 7 (held rate = host rate / N); report only, DSP-Lab reconciliation pending."),

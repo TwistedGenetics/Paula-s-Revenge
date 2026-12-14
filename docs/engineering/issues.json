@@ -2396,6 +2396,20 @@
    "class_note": "TB6 candidate (14 Dec 2026): seen in the Debug ASan GUI run only; to investigate (which object, which thread). Kept on record."
   },
   {
+   "id": "NEW-052",
+   "title": "The WP7 legacy-render proof (bit-exact hashes of the effects before WP7) fails natively on macOS: 65 of 67 hashes differ - the hashes were written on Linux x86-64 by GCC",
+   "priority": "M",
+   "location": "Tests/EngineTest.cpp testFxLegacyTrace, Tests/data/fx_legacy_hashes.txt",
+   "disposition": "CONFIRMED",
+   "evidence": "Test Build 6 packaging run 49187500847 (14 Dec 2026), macOS engine.all: 'FAIL <case>: not as before' for 65 of 67 cases, '2 / 67 renders identical ... standing still with enhanced on: 2 / 22'; every other engine check passed (16 / 17 suites; profile 13 / 13). A bit-exact hash of floating-point output is specific to the compiler and CPU that wrote it (Apple clang, arm64 / x86-64 universal, FMA contraction and libm differ from Linux GCC); there is no pre-WP7 native render to compare against. The packaging steps were skipped (no Mac DMG).",
+   "plan": "Judge the hashes only where they were written (Linux x86-64, GCC) - elsewhere NOT JUDGED, never a pass - and run on every platform what can be proved there: standing still, SMOOTH FX MOVES on and off bit-identical. The legacy proof stays the Linux run's (67 / 67). A replacement packaging run.",
+   "gate": "G1",
+   "status": "CORRECTED",
+   "fix": "Test Build 6 (14 Dec 2026): testFxLegacyTrace judges the hashes on Linux x86-64 / GCC only (67 / 67 there), says NOT JUDGED elsewhere, and checks on every platform that standing still SMOOTH FX MOVES on and off are bit-identical (22 / 22 on Linux, and on a clang build of the test). Native confirmation at the replacement run.",
+   "class": "CORRECTED",
+   "class_note": "Found by the Test Build 6 packaging run 49187500847 (macOS engine.all); the hash comparison now judges only on the platform that wrote it; native confirmation at the replacement run."
+  },
+  {
    "id": "NEW-032",
    "title": "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)",
    "priority": "L",
