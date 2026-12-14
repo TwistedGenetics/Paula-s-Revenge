@@ -1,0 +1,12 @@
+While I complete macOS Test Build 6 owner testing, prioritise the Windows version.
+
+* Complete NEW-043 validation using the existing committed corrections.
+* Resolve the missing ASIO SDK integration, including licensing, provenance and version pinning.
+* Verify Windows audio device selection, native plugin hosting, editor focus and keyboard operation.
+* Complete Windows-specific regression and compatibility testing.
+* Investigate outstanding cross-platform DSP reference differences using justified numerical tolerances without weakening the Linux bit-exact tests.
+* Preserve all approved macOS functionality and heritage DSP.
+* Avoid unnecessary macOS rebuilds.
+* Prepare one consolidated Windows testing candidate for independent engineering review.
+
+Continue autonomously without stopping for routine approvals. Do not introduce unrelated features or merge to main.
