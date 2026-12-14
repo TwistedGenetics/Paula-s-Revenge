@@ -624,7 +624,7 @@ CLASS_OVERRIDE = {
  "NEW-049":    ("OBSERVED", "Environment-sensitive (TB6 CP3; WP15: not reproduced in 10 runs under load; diagnostic added). Kept on record; threshold unchanged."),
  "NEW-050":    ("OBSERVED", "Environment-sensitive (TB6 WP15, Linux / Xvfb once; passes alone and in the next full run). Kept on record."),
  "NEW-051":    ("OBSERVED", "TB6 candidate (14 Dec 2026): seen in the Debug ASan GUI run only; to investigate (which object, which thread). Kept on record."),
- "NEW-052":    ("CORRECTED", "Found by the Test Build 6 packaging run 49187500847 (macOS engine.all); the hash comparison now judges only on the platform that wrote it; native confirmation at the replacement run."),
+ "NEW-052":    ("CORRECTED", "Found by the Test Build 6 packaging run 49187500847 (macOS engine.all; Windows the same, 35 / 67); the hash comparison now judges only on the platform that wrote it; natively passed in the replacement run 49193381669 (engine 17 / 17 on macOS and Windows)."),
  "NEW-048":    ("CORRECTED", "Test Build 6 Checkpoint 8 (13 Dec 2026): found by the WP12 TABLE coverage; the lane's values cleared with its commands; NEW TABLE COMMANDS only (unreleased v41); owner confirmation pending."),
  "NEW-047":    ("CORRECTED", "Test Build 6 Checkpoint 8 (13 Dec 2026): found by ui2_test TB16; one condition in PaulaEditor::setView; Linux TB16 passes; native and owner confirmation pending."),
  "NEW-046":    ("DSP-LAB", "Test Build 6 Phase 1 (12 Dec 2026): sample-rate dependence of DRIVE's RATE - measured by engineering at TB6 Checkpoint 7 (held rate = host rate / N); report only, DSP-Lab reconciliation pending."),
