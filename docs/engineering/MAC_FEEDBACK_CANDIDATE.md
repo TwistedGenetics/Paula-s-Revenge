@@ -164,7 +164,7 @@ the Windows app and tests too):
 | 7 | PARAMS (MF-006) | PARAMS of a sample instrument: each knob, the filter types, TUNE TO C, BEAT SYNC, KEEP PITCH, PHRASES, AMIGA L/R, RESET ALL, LEARN A / B | Every control as before, now as knobs in modules with ADSR graphs; values and UNDO as before |
 | 8 | Sizes | Repeat 4 and 7 at a small window and full screen (Retina) | Nothing cut or overlapping; text readable |
 
-## 9. Build scope - for Jamie's approval (no build made)
+## 9. Build scope - approved (option B) and made: run 49382975310 (s11)
 
 One consolidated **Mac** test build of this candidate (owner-testing; the previous Test Build 6 kept as the fallback). The workflow
 builds Mac and Windows on an `integration/**` push; it can skip macOS (`[windows only]`) but has no way to skip Windows. Options:
@@ -194,3 +194,34 @@ Not before the Windows session has finished with Candidate 2's run (it has: 4931
 | Recheck with the latest Windows branch | `548e371`: clean trial merge; Linux ui2_test 1504 / 1504, ctest 40 / 40 | s6 |
 | Prepare the `[mac only]` workflow | Diff against `548e371`'s workflow, actionlint 0 - not applied (owner approval) | s9 |
 | Markers can't bypass full release validation | `tools/ci/check_platform_markers.py` on the workflow's own conditions: all hold; planted unsafe variant: 4 failures | s9; `platform_markers_check.txt` |
+
+## 11. Mac feedback testing build - run 49382975310 (owner-authorised 14 Dec 2026 20:16; `docs/tasks/MAC_FEEDBACK_CANDIDATE_APPROVAL.md`)
+
+The one owner-authorised Mac-only validation and packaging run. Described as an **owner-testing build**: the independent review
+accepted the candidate's Linux results; the native results below have not been reviewed yet.
+
+- Branch `integration/mac-feedback-1` at `f674ff3` = the approved `1bdc359` + the `[mac only]` workflow commit (option B). macOS job
+  only; **the Windows job skipped** (the marker working as designed). Run green, 27 min (20:17-20:44 UTC).
+- **Mandatory macOS gates - all passed (native, macos-latest runner):**
+
+| Gate | Result |
+|---|---|
+| Build (universal) | passed |
+| Engine tests (`ctest -L engine`) | **17 / 17 passed** - incl. `files.robustness` (the whole FileTest: COMPAT-010, gated v42), `engine.all` (MF-001 `testMorphLfoShapes`, MF-004 `testLiveModTelemetry`, the legacy FX cases judged by the cross-platform tolerance - the Linux hashes NOT JUDGED here, NEW-052), `heritage.baseline` |
+| Sign | ad-hoc (no Developer ID secrets - as every earlier test build) |
+| Check the app starts | passed |
+| Package (zip) and disk image | `hdiutil verify`: checksum VALID |
+| Native GUI (`ui2_test`) | **1515 / 1515 PASSED**, exit status 0 (the summary printed; the 153 `macFeedback` checks included; 11 more than Linux: the Apple AU checks) |
+
+- **Not run natively:** `app.mftelemetry` (the telemetry concurrency stress) - registered without a ctest label, so the `-L engine`
+  step did not select it (**NOT RUN** on macOS - never counted as a pass). Its Linux and TSan results stand (s2.1). Corrected on
+  `fix/macos-tb6-feedback` (labelled `engine;quick`, `ctest -N -L engine` now lists it) for the next native run; no build made for it.
+- **Profile (environment-sensitive, reported, never judged)** - `evidence/.../native_run_49382975310/lock-profile.txt`: profile 13 / 13
+  passed; the voice matrix 96 rows, **0 missed blocks**; MORPH FILTER 0.29 % of real time at 48 kHz / 256 with smoothing (0.287 off).
+- **Packages (artifacts of this run only; download from the run page; not opened or installed by this session):**
+  - `TwistedTracker-macOS-DMG` - `TwistedTracker-macOS.dmg`, 60,251,373 bytes, SHA-256 `04172d7c32d99b3963444ada8eda47fa2ba3952b27696b85a2d416caa3719e50`
+  - `TwistedTracker-macOS` - the zip, SHA-256 `4f3dd4bce08e16a003babf571d60df5207edf7a8505f5edad51d7dbf60ab343b`
+  - `native-gui-macos` (ui2_test's log and the native screenshots, the new section's included), `engine-tests-macos`
+- **Fallback:** Test Build 6 stays as it was - its packages are the artifacts of its own run, 49193381669; this run wrote only its own.
+- Owner testing: the 8-step checklist in s8.
+

@@ -1,0 +1,19 @@
+ 1/17 Test  #4: files.robustness .................   Passed   21.72 sec
+ 2/17 Test  #5: app.processor ....................   Passed   40.04 sec
+ 3/17 Test  #6: app.pb002 ........................   Passed    0.14 sec
+ 4/17 Test  #7: app.pb004 ........................   Passed    0.09 sec
+ 5/17 Test  #8: app.new022 .......................   Passed    0.02 sec
+ 6/17 Test  #9: app.new030 .......................   Passed    0.02 sec
+ 7/17 Test #10: app.new030lifetime ...............   Passed    0.43 sec
+ 8/17 Test #11: app.tablepreview .................   Passed    0.34 sec
+ 9/17 Test #12: app.stack512 .....................   Passed    0.04 sec
+10/17 Test #13: app.tablepublish .................   Passed    5.48 sec
+11/17 Test #14: app.tb6browse ....................   Passed    4.89 sec
+12/17 Test #17: study.pb008sr ....................   Passed    0.59 sec
+13/17 Test #30: instruments.integration ..........   Passed    8.13 sec
+14/17 Test #31: beta.journeys ....................   Passed   57.20 sec
+15/17 Test #32: drums.rehit ......................   Passed   16.93 sec
+16/17 Test #33: heritage.baseline ................   Passed    1.20 sec
+17/17 Test #34: engine.all .......................   Passed  178.19 sec
+100% tests passed out of 17
+Total Test time (real) = 335.46 sec
