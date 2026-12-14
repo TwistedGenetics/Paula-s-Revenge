@@ -1,0 +1,177 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+        [run guard] macFeedback: resident 9.0 MB (peak 9.0 MB)
+MF-003. BLOCK / SONG ILLUMINATION: from the actual playback mode (mouse, keyboard, the player), never both, LOOP independent; POLAR only
+  PASS  stopped: neither SONG nor BLOCK lit
+  PASS  SONG and BLOCK are drawn as LOOP is (the same key kind: its glow and outline when lit)
+  PASS  > SONG clicked: SONG lit, BLOCK not
+  PASS  > BLOCK clicked while the song plays: BLOCK lit, SONG not (never both)
+  PASS  STOP: neither lit
+  PASS  SPACE (keyboard): BLOCK lit
+  PASS  SPACE again stops: neither lit
+  PASS  SHIFT+SPACE (keyboard): SONG lit
+  PASS  the player switched to a block without a click: BLOCK lit
+  PASS  a cued block took over from the song (the player went to BLOCK mode by itself): BLOCK lit, SONG not
+  PASS  LOOP on while BLOCK plays: both lit, independently
+  PASS  STOP: LOOP stays on, SONG / BLOCK go out
+  PASS  stop and restart: SONG lit again
+  PASS  MUTATOR: SONG plays, the keys as before (unlit)
+  PASS  a retro skin (DARK): BLOCK plays, the key as before (unlit)
+MF-001. MORPH FILTER LFO SHAPE: the selector and its preview (POLAR), the slot's control, undo; other skins keep a knob
+  PASS  1024 x 700: the selector shown in the knobs' module right after LFO DEPTH (no LFO SHAPE knob), nothing overlapping 261 194 240 65
+  PASS  1024 x 700: a new MORPH: SINE (the LFO as before)
+  PASS  1024 x 700: SAW UP clicked: the control reads SAW UP (SAW UP), the song's LFO SHAPEs on, one undo step
+  PASS  1024 x 700: S&H clicked: RANDOM S&H
+  PASS  1024 x 700: UNDO: back to SAW UP, the selector following
+  PASS  1024 x 700: UNDO again: SINE, the song's switch off as it was
+  PASS  1024 x 700: the preview draws the engine's waveforms (modWaveShape)
+  PASS  1280 x 800: the selector shown in the knobs' module right after LFO DEPTH (no LFO SHAPE knob), nothing overlapping 119 233 297 82
+  PASS  1280 x 800: a new MORPH: SINE (the LFO as before)
+  PASS  1280 x 800: SAW UP clicked: the control reads SAW UP (SAW UP), the song's LFO SHAPEs on, one undo step
+  PASS  1280 x 800: S&H clicked: RANDOM S&H
+  PASS  1280 x 800: UNDO: back to SAW UP, the selector following
+  PASS  1280 x 800: UNDO again: SINE, the song's switch off as it was
+  PASS  1280 x 800: the preview draws the engine's waveforms (modWaveShape)
+  PASS  1440 x 940: the selector shown in the knobs' module right after LFO DEPTH (no LFO SHAPE knob), nothing overlapping 388 286 358 98
+  PASS  1440 x 940: a new MORPH: SINE (the LFO as before)
+  PASS  1440 x 940: SAW UP clicked: the control reads SAW UP (SAW UP), the song's LFO SHAPEs on, one undo step
+  PASS  1440 x 940: S&H clicked: RANDOM S&H
+  PASS  1440 x 940: UNDO: back to SAW UP, the selector following
+  PASS  1440 x 940: UNDO again: SINE, the song's switch off as it was
+  PASS  1440 x 940: the preview draws the engine's waveforms (modWaveShape)
+  PASS  2560 x 1440: the selector shown in the knobs' module right after LFO DEPTH (no LFO SHAPE knob), nothing overlapping 33 427 537 147
+  PASS  2560 x 1440: a new MORPH: SINE (the LFO as before)
+  PASS  2560 x 1440: SAW UP clicked: the control reads SAW UP (SAW UP), the song's LFO SHAPEs on, one undo step
+  PASS  2560 x 1440: S&H clicked: RANDOM S&H
+  PASS  2560 x 1440: UNDO: back to SAW UP, the selector following
+  PASS  2560 x 1440: UNDO again: SINE, the song's switch off as it was
+  PASS  2560 x 1440: the preview draws the engine's waveforms (modWaveShape)
+  PASS  MUTATOR: LFO SHAPE as a knob reading SQUARE (the selector is POLAR's)
+MF-002. MIXER ALL 16: three tabs, every track with the returns and the master at one width, routing unchanged, the strips working
+  PASS  1024 x 700: the tabs 1-8 | 9-16 | ALL 16 in place of the TRACKS key
+  PASS  1024 x 700: 1-8: tracks 1-8, its tab lit alone
+  PASS  1024 x 700: 9-16: tracks 9-16
+  PASS  1024 x 700: ALL 16: 16 tracks, 2 returns and the master side by side, one width (50 px), inside the page, nothing overlapping
+  ALL 16 at 1024 x 700: strip width 50 px (UI unit 2.00)
+  PASS  1024 x 700: ALL 16: track 12's M mutes track 12
+  PASS  1024 x 700: and again unmutes it
+  PASS  1024 x 700: switching the views changed nothing in the mixer (routing, sends, inserts)
+  PASS  1024 x 700: 8 tracks: no tabs, tracks 1-8
+  PASS  1280 x 800: the tabs 1-8 | 9-16 | ALL 16 in place of the TRACKS key
+  PASS  1280 x 800: 1-8: tracks 1-8, its tab lit alone
+  PASS  1280 x 800: 9-16: tracks 9-16
+  PASS  1280 x 800: ALL 16: 16 tracks, 2 returns and the master side by side, one width (63 px), inside the page, nothing overlapping
+  ALL 16 at 1280 x 800: strip width 63 px (UI unit 2.50)
+  PASS  1280 x 800: ALL 16: track 12's M mutes track 12
+  PASS  1280 x 800: and again unmutes it
+  PASS  1280 x 800: switching the views changed nothing in the mixer (routing, sends, inserts)
+  PASS  1280 x 800: 8 tracks: no tabs, tracks 1-8
+  PASS  1440 x 940: the tabs 1-8 | 9-16 | ALL 16 in place of the TRACKS key
+  PASS  1440 x 940: 1-8: tracks 1-8, its tab lit alone
+  PASS  1440 x 940: 9-16: tracks 9-16
+  PASS  1440 x 940: ALL 16: 16 tracks, 2 returns and the master side by side, one width (70 px), inside the page, nothing overlapping
+  ALL 16 at 1440 x 940: strip width 70 px (UI unit 3.00)
+  PASS  1440 x 940: ALL 16: track 12's M mutes track 12
+  PASS  1440 x 940: and again unmutes it
+  PASS  1440 x 940: switching the views changed nothing in the mixer (routing, sends, inserts)
+  PASS  1440 x 940: 8 tracks: no tabs, tracks 1-8
+  PASS  2560 x 1440: the tabs 1-8 | 9-16 | ALL 16 in place of the TRACKS key
+  PASS  2560 x 1440: 1-8: tracks 1-8, its tab lit alone
+  PASS  2560 x 1440: 9-16: tracks 9-16
+  PASS  2560 x 1440: ALL 16: 16 tracks, 2 returns and the master side by side, one width (127 px), inside the page, nothing overlapping
+  ALL 16 at 2560 x 1440: strip width 127 px (UI unit 4.50)
+  PASS  2560 x 1440: ALL 16: track 12's M mutes track 12
+  PASS  2560 x 1440: and again unmutes it
+  PASS  2560 x 1440: switching the views changed nothing in the mixer (routing, sends, inserts)
+  PASS  2560 x 1440: 8 tracks: no tabs, tracks 1-8
+  PASS  MUTATOR: the TRACKS key as before, no tabs; ALL not offered (POLAR's)
+MF-004. LIVE MODULATION ON THE ROTARIES: the range from every source, the engine's actual value as the marker, the knob's own value kept
+  PASS  two LFOs (+0.4 and -0.2, bipolar): the range 0.000 .. 0.900 (every source together, clamped)
+  PASS  the marker is the engine's value for the effect this block (0.0000)
+  PASS  the marker moves as the LFOs move the control, always where the engine has it
+  PASS  the knob's own value (pointer, magenta arc, the song) unchanged: the animation never writes back
+  PASS  one LFO bypassed: the range is the other's alone
+  PASS  the other's route removed: no range, no marker (the knob as it was)
+  PASS  FREQ automated to 0.8: the marker there (0.800), no range
+  PASS  the effect bypassed: the range stays, the marker goes (it isn't playing)
+  PASS  POLAR's rotary draws the range arc and the marker (283 pixels differ)
+  audit (rotary destinations): built-in effects' controls - modulators, MACROs, automation: the range and the engine's value (this check); PARAMS' controls - not modulation or automation destinations (their value is the engine's); the mixer strips' VOLUME / SENDS - destinations, drawn as faders and bars, not rotaries (unchanged); a plug-in's parameters - its own editor (never overlaid), no host-drawn rotary
+  PASS  MUTATOR: its marker as before (the knob's value plus the routes' outputs)
+MF-005. EQ SPECTRUM: FFT size by rate, levels, two nearby tones resolved, silence, noise, resize, output untouched; CPU and resolution measured
+  PASS  POLAR's EQ page uses the high-resolution analyser
+  PASS  the FFT size by rate: 8192 at 44.1 / 48 kHz, 16384 at 88.2 / 96 kHz (~170 ms)
+  PASS  1 kHz at -6 dBFS reads -6.64 dB (within 1 dB)
+  PASS  40 Hz and 55 Hz (15 Hz apart): resolved at 8192 (2 peak(s) 41.1 57.3 Hz, 4.3 dB between) and 16384 (2 peak(s) 40.7 55.3 Hz, 34.4 dB between); not at 4096 (2 peak(s) 35.2 61.3 Hz, 14.9 dB between)
+  PASS  silence: at the floor; white noise: every column finite
+  PASS  resized: 811 -> 563 columns, 1 kHz still -6.67 dB
+  PASS  the output with the EQ page's analyser running is identical to without it
+  PASS  MUTATOR: the EQ's spectrum as before
+  PROFILE MF-005 (this machine; one analysis = window, FFT, averaging, 1200 columns; ~30 a second):
+    44.1 kHz  N 4096  bin 10.77 Hz  window 93 ms  0.196 ms per analysis (0.59 % of a core at 30 a second)
+    44.1 kHz  N 8192  bin 5.38 Hz  window 186 ms  0.325 ms per analysis (0.97 % of a core at 30 a second)  <- chosen
+    44.1 kHz  N 16384  bin 2.69 Hz  window 372 ms  0.510 ms per analysis (1.53 % of a core at 30 a second)
+    48.0 kHz  N 4096  bin 11.72 Hz  window 85 ms  0.184 ms per analysis (0.55 % of a core at 30 a second)
+    48.0 kHz  N 8192  bin 5.86 Hz  window 171 ms  0.325 ms per analysis (0.97 % of a core at 30 a second)  <- chosen
+    48.0 kHz  N 16384  bin 2.93 Hz  window 341 ms  0.541 ms per analysis (1.62 % of a core at 30 a second)
+    96.0 kHz  N 4096  bin 23.44 Hz  window 43 ms  0.165 ms per analysis (0.49 % of a core at 30 a second)
+    96.0 kHz  N 8192  bin 11.72 Hz  window 85 ms  0.322 ms per analysis (0.97 % of a core at 30 a second)
+    96.0 kHz  N 16384  bin 5.86 Hz  window 171 ms  0.485 ms per analysis (1.45 % of a core at 30 a second)  <- chosen
+MF-006. PARAMS IN POLAR: rotaries at the FX dial, ADSR graphs, modules; every control kept, working, inside its module; other skins as before
+  PASS  1024 x 700: PARAMS laid out in POLAR's design
+  PASS  1024 x 700: 43 controls shown, each inside the page, nothing overlapping
+  PASS  1024 x 700: the sliders are rotaries, dial 12.0 units (the FX page's 12)
+  PASS  1024 x 700: VOLUME ENVELOPE, FILTER, FILTER ENVELOPE, PITCH AND TIME, STEREO AND VOLUME each hold their controls
+  PASS  1024 x 700: both envelopes have their ADSR graph in their module
+  PASS  1024 x 700: ATK to 250 ms, CUT to 1.2 kHz: the instrument follows (the same mappings), undoable
+  PASS  1024 x 700: ATK's range 1 ms .. 10 s as before
+  PASS  1024 x 700: double-click: ATK's default (5 ms)
+  PASS  1024 x 700: LOW: the filter on, its knobs lit
+  PASS  1024 x 700: OFF: the filter off, its knobs dimmed
+  PASS  1024 x 700: AMIGA L/R toggles
+  PASS  1024 x 700: RESET ALL: back to the defaults
+  PASS  1024 x 700: PHRASES... shows the phrases
+  PASS  1024 x 700: HOLD TO PLAY, LEARN A / B, PLUG-IN / MIDI OUT, TUNE TO C, KEEP PITCH, ON and TRACK all there
+  PASS  1280 x 800: PARAMS laid out in POLAR's design
+  PASS  1280 x 800: 43 controls shown, each inside the page, nothing overlapping
+  PASS  1280 x 800: the sliders are rotaries, dial 12.0 units (the FX page's 12)
+  PASS  1280 x 800: VOLUME ENVELOPE, FILTER, FILTER ENVELOPE, PITCH AND TIME, STEREO AND VOLUME each hold their controls
+  PASS  1280 x 800: both envelopes have their ADSR graph in their module
+  PASS  1280 x 800: ATK to 250 ms, CUT to 1.2 kHz: the instrument follows (the same mappings), undoable
+  PASS  1280 x 800: ATK's range 1 ms .. 10 s as before
+  PASS  1280 x 800: double-click: ATK's default (5 ms)
+  PASS  1280 x 800: LOW: the filter on, its knobs lit
+  PASS  1280 x 800: OFF: the filter off, its knobs dimmed
+  PASS  1280 x 800: AMIGA L/R toggles
+  PASS  1280 x 800: RESET ALL: back to the defaults
+  PASS  1280 x 800: PHRASES... shows the phrases
+  PASS  1280 x 800: HOLD TO PLAY, LEARN A / B, PLUG-IN / MIDI OUT, TUNE TO C, KEEP PITCH, ON and TRACK all there
+  PASS  1440 x 940: PARAMS laid out in POLAR's design
+  PASS  1440 x 940: 43 controls shown, each inside the page, nothing overlapping
+  PASS  1440 x 940: the sliders are rotaries, dial 11.4 units (the FX page's 12)
+  PASS  1440 x 940: VOLUME ENVELOPE, FILTER, FILTER ENVELOPE, PITCH AND TIME, STEREO AND VOLUME each hold their controls
+  PASS  1440 x 940: both envelopes have their ADSR graph in their module
+  PASS  1440 x 940: ATK to 250 ms, CUT to 1.2 kHz: the instrument follows (the same mappings), undoable
+  PASS  1440 x 940: ATK's range 1 ms .. 10 s as before
+  PASS  1440 x 940: double-click: ATK's default (5 ms)
+  PASS  1440 x 940: LOW: the filter on, its knobs lit
+  PASS  1440 x 940: OFF: the filter off, its knobs dimmed
+  PASS  1440 x 940: AMIGA L/R toggles
+  PASS  1440 x 940: RESET ALL: back to the defaults
+  PASS  1440 x 940: PHRASES... shows the phrases
+  PASS  1440 x 940: HOLD TO PLAY, LEARN A / B, PLUG-IN / MIDI OUT, TUNE TO C, KEEP PITCH, ON and TRACK all there
+  PASS  2560 x 1440: PARAMS laid out in POLAR's design
+  PASS  2560 x 1440: 43 controls shown, each inside the page, nothing overlapping
+  PASS  2560 x 1440: the sliders are rotaries, dial 12.0 units (the FX page's 12)
+  PASS  2560 x 1440: VOLUME ENVELOPE, FILTER, FILTER ENVELOPE, PITCH AND TIME, STEREO AND VOLUME each hold their controls
+  PASS  2560 x 1440: both envelopes have their ADSR graph in their module
+  PASS  2560 x 1440: ATK to 250 ms, CUT to 1.2 kHz: the instrument follows (the same mappings), undoable
+  PASS  2560 x 1440: ATK's range 1 ms .. 10 s as before
+  PASS  2560 x 1440: double-click: ATK's default (5 ms)
+  PASS  2560 x 1440: LOW: the filter on, its knobs lit
+  PASS  2560 x 1440: OFF: the filter off, its knobs dimmed
+  PASS  2560 x 1440: AMIGA L/R toggles
+  PASS  2560 x 1440: RESET ALL: back to the defaults
+  PASS  2560 x 1440: PHRASES... shows the phrases
+  PASS  2560 x 1440: HOLD TO PLAY, LEARN A / B, PLUG-IN / MIDI OUT, TUNE TO C, KEEP PITCH, ON and TRACK all there
+  PASS  MUTATOR: PARAMS as before (sliders)
+  PASS  DARK: PARAMS as before (sliders)
+153 / 153 PASSED (UI2_ONLY=macFeedback)

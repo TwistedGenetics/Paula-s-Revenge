@@ -1,0 +1,12 @@
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -220,6 +220,9 @@
+ 
+   windows:
+     name: Windows x64 (standalone app)
++    # (Mac feedback candidate, proposed - needs the owner's approval) the mirror of macOS's [windows only]: a push to an integration
++    # branch whose newest commit says [mac only] builds macOS alone; the marker means nothing on main, release/** or a tag
++    if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && contains(github.event.head_commit.message, '[mac only]')) }}
+     runs-on: windows-latest
+     defaults:
+       run:
