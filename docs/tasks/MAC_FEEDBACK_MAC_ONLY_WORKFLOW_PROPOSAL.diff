@@ -1,12 +1,14 @@
 --- a/.github/workflows/build.yml
 +++ b/.github/workflows/build.yml
-@@ -220,6 +220,9 @@
+@@ -220,6 +220,11 @@
  
    windows:
      name: Windows x64 (standalone app)
-+    # (Mac feedback candidate, proposed - needs the owner's approval) the mirror of macOS's [windows only]: a push to an integration
-+    # branch whose newest commit says [mac only] builds macOS alone; the marker means nothing on main, release/** or a tag
-+    if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && contains(github.event.head_commit.message, '[mac only]')) }}
++    # (Mac feedback candidate, owner approval pending) the mirror of macOS's [windows only]: a push to an integration branch whose
++    # newest commit says [mac only] builds macOS alone (the Mac owner-testing build without Windows minutes). Like [windows only] it
++    # means nothing on main, release/**, a tag, a pull request or a manual run - those always build both, and the release job (main
++    # only) needs both jobs to have passed. Both markers in one commit: Windows still builds (a push never builds nothing)
++    if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && contains(github.event.head_commit.message, '[mac only]') && ! contains(github.event.head_commit.message, '[windows only]')) }}
      runs-on: windows-latest
      defaults:
        run:

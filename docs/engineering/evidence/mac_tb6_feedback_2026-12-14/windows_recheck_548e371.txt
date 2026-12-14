@@ -1,0 +1,8 @@
+Windows-branch recheck (ChatGPT's review), 14 Dec 2026 - Linux x86-64 / GCC, this VM: NOT native validation
+trial merge, local only (branch tmp/win-recheck, deleted; nothing pushed): fix/macos-tb6-feedback 2e3ef10 + origin/b3.1/checkpoint-7 548e371
+overlap: CMakeLists.txt (their ASIO iasiodrv.h pin; ours the app.mftelemetry test) and tools/gui_audit/ui2_test.cpp (their NEW-054 settle; ours macFeedback) - auto-merged, no conflict
+--- ui2_test (full, idle, Xvfb + openbox):
+1504 / 1504 PASSED
+--- ctest (full, -j1, idle):
+100% tests passed, 0 tests failed out of 40
+Total Test time (real) = 1181.37 sec

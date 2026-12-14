@@ -1,0 +1,55 @@
+platform markers in /tmp/wf/b/.github/workflows/build.yml
+  macos   if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && contains(github.event.head_commit.message, '[windows only]')) }}
+  windows if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && contains(github.event.head_commit.message, '[mac only]') && ! contains(github.event.head_commit.message, '[windows only]')) }}
+  release if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'  needs: macos, windows
+  ok    main                   none     builds both
+  ok    main                   none     the release job runs, after both platforms
+  ok    main                   mac      builds both
+  ok    main                   mac      the release job runs, after both platforms
+  ok    main                   windows  builds both
+  ok    main                   windows  the release job runs, after both platforms
+  ok    main                   both     builds both
+  ok    main                   both     the release job runs, after both platforms
+  ok    release                none     builds both
+  ok    release                mac      builds both
+  ok    release                windows  builds both
+  ok    release                both     builds both
+  ok    tag                    none     builds both
+  ok    tag                    mac      builds both
+  ok    tag                    windows  builds both
+  ok    tag                    both     builds both
+  ok    integration            none     builds macOS Windows
+  ok    integration            mac      builds macOS
+  ok    integration            windows  builds Windows
+  ok    integration            both     builds Windows
+  ok    pull request           none     builds both
+  ok    pull request           mac      builds both
+  ok    pull request           windows  builds both
+  ok    pull request           both     builds both
+  ok    manual (main)          none     builds both
+  ok    manual (main)          none     the release job runs, after both platforms
+  ok    manual (main)          mac      builds both
+  ok    manual (main)          mac      the release job runs, after both platforms
+  ok    manual (main)          windows  builds both
+  ok    manual (main)          windows  the release job runs, after both platforms
+  ok    manual (main)          both     builds both
+  ok    manual (main)          both     the release job runs, after both platforms
+  ok    manual (integration)   none     builds both
+  ok    manual (integration)   mac      builds both
+  ok    manual (integration)   windows  builds both
+  ok    manual (integration)   both     builds both
+  ok    the release job needs both platform jobs
+  ok    the release job runs on main only and never past a failed or skipped platform (no always() / failure())
+ALL CHECKS HOLD
+
+=== planted control: the same change without the integration-branch guard (unsafe) - the checker must fail
+  FAIL  main                   mac      builds both
+  FAIL  main                   mac      the release job runs, after both platforms
+  FAIL  release                mac      builds both
+  FAIL  tag                    mac      builds both
+4 FAILED
+
+=== the Windows branch's workflow as it is (548e371): [mac only] changes nothing there
+ALL CHECKS HOLD
+
+=== actionlint: the Windows branch's workflow exit 0; with the change exit 0

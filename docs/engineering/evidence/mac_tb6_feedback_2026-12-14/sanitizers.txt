@@ -18,3 +18,20 @@ ALL PASSED
 /home/claude/scripts/plant/plant.cpp:6:47: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
 /home/claude/scripts/plant/plant.cpp:8:17: runtime error: load of address 0x502000000020 with insufficient space for an object of type 'int'
 ==13510==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000020 at pc 0x55a9dc452446 bp 0x7ffcfb2ff690 sp 0x7ffcfb2ff680
+
+=== ThreadSanitizer (ChatGPT's review: the new cross-thread display telemetry, MF-003 / MF-004) - build-tsan, GCC -fsanitize=thread, Linux (not native)
+--- prv_processor_test mf-telemetry (run idle, nothing compiling): 0 TSan reports, exit 0
+  960 reads, 195 blocks rendered; mode seen stopped 120 / song 480 / block 360; live 952
+  ok    every published value read was in range (mode 0..2, controls 0..1, finite)
+  ok    the block count and the stamp never went backwards
+  ok    the marker was live while the song played
+  ok    the published mode followed SONG, the cued block and STOP
+  ok    every rendered sample is finite
+display telemetry: PASS
+--- the first planted control (read the player's mode field without the lock): 0 reports - it showed nothing: every mode change in this test is made on the reading thread itself (stop / playSong / cueBlock under the lock), so the read is no race. Replaced (Tests/ProcessorTest.cpp).
+--- the planted control: PRV_PLANT_RACE=1 (the MORPH's own control edited without the lock while the audio thread plays it): 1 report, exit 66 - the check can fail
+WARNING: ThreadSanitizer: data race (pid=3569)
+  Read of size 4 at 0x7f575fc704a4 by thread T2:
+    #0 prv::MixerEngine::runInserts(prv::FxSlot const*, int, float*, float*, int, double) /home/claude/paula-s-revenge/Source/engine/Mixer.cpp:210
+    #1 prv::MixerEngine::process(prv::MixerSettings const&, float* const*, float* const*, int, float const*, float const*, float*, float*, int, double) /home/claude/paula-s-revenge/Source/engine/Mixer.cpp:351
+SUMMARY: ThreadSanitizer: data race /home/claude/paula-s-revenge/Source/engine/Mixer.cpp:210

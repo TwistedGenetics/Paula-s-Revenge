@@ -12,13 +12,15 @@ never native validation.
   (`before/`, `after/` - the same gui_audit run, `GA_MACFB`, on the code before and after, at 1024 x 700, 1280 x 800, 1440 x 940 and
   2560 x 1440; `poc/` before | after sheets; `ui2/` ui2_test's own shots; the test logs); POLAR-only changes IA-026..IA-031 in
   `INTERFACE_ALIGNMENT_REGISTER.md`.
-- **Decision requested** (s3): MF-001 uses one new bit of v41's switches byte, as D7's GATE does.
+- **ChatGPT's review (14 Dec 2026, 19:06)**: provisional acceptance for continued validation; its points are answered in s10 (gated
+  **v42** for MF-001, the telemetry checked against the engine and under TSan, the Windows branch rechecked, the `[mac only]` workflow
+  prepared with its release-safety check). **Owner approval needed:** v42 (s3), the layouts (s5), the build (s9).
 
 ## 1. Acceptance register (per item)
 
 | Item | What was asked | What is implemented (POLAR unless said) | Evidence (Linux) | State |
 |---|---|---|---|---|
-| **MF-001** MORPH FILTER LFO shapes | Sine, triangle, rising / falling ramp, square, S&H; a waveform preview; rate, depth, sync kept; reuse the modulation code; old songs unchanged | The slot's twelfth control **LFO SHAPE** (a setting: never automated or modulated). SINE is the LFO exactly as before (the same call); the others are the ModEngine's waveforms through **one shared function** `modWaveShape` (ModEngine's `modLfoWave` now calls it) at the same phase, carried across a change of shape; the stepped shapes pass a 1 ms corner. S&H: a repeatable sequence after each reset. **A song switch** (`MixerSettings::morphShapeOn`, v41 switches bit 4) as D7's TREMOLO GATE: a song from before plays SINE whatever its MORPH's twelfth place holds, kept as saved. POLAR: `LfoShapeSelector` - a well with three cycles drawn by `modWaveShape`, six keys with each waveform, after LFO DEPTH in the effect's module; other skins: an ordinary LFO SHAPE knob | Legacy: `fx_legacy_hashes` 67 / 67 identical (MORPH's three cases included), `mod_legacy_trace` 24600 / 24600 values identical (all six LFO shapes through the shared function); EngineTest `testMorphLfoShapes`; FileTest COMPAT-010 + COMPAT-001 (the frozen v37 file still re-writes byte for byte); ui2_test MF-001 (4 sizes); `after/after_morph_shape{1..5}_*.png` | Implemented, Linux |
+| **MF-001** MORPH FILTER LFO shapes | Sine, triangle, rising / falling ramp, square, S&H; a waveform preview; rate, depth, sync kept; reuse the modulation code; old songs unchanged | The slot's twelfth control **LFO SHAPE** (a setting: never automated or modulated). SINE is the LFO exactly as before (the same call); the others are the ModEngine's waveforms through **one shared function** `modWaveShape` (ModEngine's `modLfoWave` now calls it) at the same phase, carried across a change of shape; the stepped shapes pass a 1 ms corner. S&H: a repeatable sequence after each reset. **A song switch** (`MixerSettings::morphShapeOn`) as D7's TREMOLO GATE: a song from before plays SINE whatever its MORPH's twelfth place holds, kept as saved; a song using a new shape is **gated v42** - earlier builds refuse it (s3). POLAR: `LfoShapeSelector` - a well with three cycles drawn by `modWaveShape`, six keys with each waveform, after LFO DEPTH in the effect's module; other skins: an ordinary LFO SHAPE knob | Legacy: `fx_legacy_hashes` 67 / 67 identical (MORPH's three cases included), `mod_legacy_trace` 24600 / 24600 values identical (all six LFO shapes through the shared function); EngineTest `testMorphLfoShapes`; FileTest COMPAT-010 + COMPAT-001 (the frozen v37 file still re-writes byte for byte); ui2_test MF-001 (4 sizes); `after/after_morph_shape{1..5}_*.png` | Implemented, Linux |
 | **MF-002** ALL 16 mixer view | 1-8 \| 9-16 \| ALL 16; all 16 strips with sends and returns scaled to one width; routing, sends, meters, M / S, names, FX access kept; reference 01 the direction | Three mutually exclusive tabs in place of the TRACKS key (more than 8 tracks). ALL: the 16 track strips, both returns and the master side by side at one width; nothing in the mixer settings changes with the view; a narrow strip's name is set smaller rather than cut (SEND A, MASTER). The real app's 2 sends and 2 returns (the concept's 3 sends and EQ-curve bus are not added). Other skins: the TRACKS key and its two views | ui2_test MF-002: tabs exclusive, the shown tracks per view, one width, inside, no overlap, M on track 12 in ALL, the mixer unchanged by switching; strip width **50 px at 1024 x 700, 63 at 1280 x 800, 70 at 1440 x 940, 127 at 2560 x 1440**; `after/after_mixer_all16_*.png` | Implemented, Linux; **layout sign-off pending** |
 | **MF-003** BLOCK / SONG illumination | Lit with LOOP's glow / outline while their mode plays, keyboard too; playback unchanged | `Player` publishes its mode (`uiMode`) at every change (`setMode`: SONG, BLOCK, a cued block taking over, STOP); the window lights SONG or BLOCK from it - never from the last click, never both - with LOOP's key kind. LOOP independent. Other skins: unlit as before | ui2_test MF-003 (click, SPACE / SHIFT+SPACE, the player switched without a click, a cued block's take-over, LOOP on with and without playback, stop / restart, MUTATOR and DARK unlit) | Implemented, Linux |
 | **MF-004** Live modulation on rotaries | Coloured range arcs, the effective value animated, the original value shown separately, +/- / bipolar, several sources, bypass / removal; actual engine values; no audio-thread allocation / locking, no excess repaint | `MixerEngine` publishes each processed built-in effect's controls as the effect got them (after automation, modulation, MACROs and the clamp) with a block stamp: relaxed stores, no locks, nothing allocated. The FX page's knobs (shared POLAR rotary) draw the routes' combined reach as a violet arc round the dial and the engine's value as a marker on it; the pointer and the magenta arc stay the knob's own value (never written back); automation alone: the marker only; an effect not playing (bypassed, switched off, its instrument silent): the range, no marker. Repaint only when a value moves (as before) | ui2_test MF-004: the range from two LFOs (+0.4, -0.2), the marker equal to the engine's value block after block, the knob and the song unchanged, one bypassed, one removed, FREQ automated, the effect bypassed, the pixels drawn, MUTATOR as before; `after/after_modulated_fx_*.png` | Implemented, Linux (built-in effects; see the audit) |
@@ -40,28 +42,41 @@ draws no host rotary for them. The modulation page's and device panels' knobs se
 | ctest, the whole suite (idle machine; `ctest_full_linux.txt`) | **39 / 39 passed** (1196 s); **heritage.baseline: 152 cases, 0 changed, 0 missing, largest difference 0**; engine.all, files.robustness, app.* and the profiles included |
 | EngineTest `PRV_ONLY=macfb` (MF-001 + the legacy FX hashes) | 0 failed; **67 / 67** renders identical to the effects before WP7 |
 | EngineTest `PRV_ONLY=modext` | 0 failed; **legacy modulators 24600 / 24600 values identical**, largest difference 0 |
-| FileTest | ALL PASSED (COMPAT-010 new; COMPAT-001's frozen v37 file reads and re-writes byte for byte) |
+| FileTest | ALL PASSED (COMPAT-010: v42 gating; COMPAT-001's frozen v37 file reads and re-writes byte for byte) |
+| EngineTest `testLiveModTelemetry` (MF-004, review) | 400 / 400 blocks: the published MORPH value equal to the engine's rule (the knob plus the routes in the engine's order, clamped) - the clamp reached 143 times, where the unclamped rule is wrong (the control); SYNC flipped as the engine flips it; FREQ automated 400 / 400; stamped every block; bypassed: no stamp for 20 blocks, stamped again when on |
+| ProcessorTest `mf-telemetry` (ctest `app.mftelemetry`, review) | PASS: 960 reads against 1990 blocks on the audio thread - every value in range, stamps never backwards, the marker live, the mode following SONG, a cued block and STOP |
 
 ### 2.1 Sanitizers (`sanitizers.txt`)
 ASan + UBSan builds (`-fsanitize=address,undefined`): EngineTest `macfb` (MF-001 and the 67 legacy FX renders) and `modext` (the
 ModEngine with its legacy trace), FileTest, and ui2_test's `macFeedback` section (153 / 153) - **0 sanitizer reports in each**. The
-planted control (the same flags) reported both a UBSan signed overflow and an ASan heap-buffer-overflow. TSan was not run: the new
-cross-thread values (`Player::uiMode`, `MixerEngine::uiFxEff` / `uiFxEffAt` / `uiBlocks`) are atomics stored and loaded relaxed, with
-no locks and nothing allocated; the existing TSan suites (app.tb6browse, app.tablepublish) are unchanged.
+planted control (the same flags) reported both a UBSan signed overflow and an ASan heap-buffer-overflow. (These ran at `2ef95d2`; the
+v42 change, `49c17d8`, was not re-run under ASan.)
 
-## 3. Compatibility - decision requested (MF-001)
+**ThreadSanitizer (review)** on the new cross-thread display values (`Player::uiMode`, `MixerEngine::uiFxEff` / `uiFxEffAt` /
+`uiBlocks`; relaxed atomics, no locks, nothing allocated): `prv_processor_test mf-telemetry` (ctest `app.mftelemetry`) - the audio
+thread renders a song whose MORPH is LFO-modulated and automated while the test reads every published value as the knobs and the
+SONG / BLOCK keys do (no lock) and starts, cues and stops playback under the lock: **0 TSan reports**, every check passed. Planted
+control (`PRV_PLANT_RACE=1`: the MORPH's own control edited without the lock while it plays): **1 report** (a data race,
+`MixerEngine::runInserts`), so the check can fail. A first control - reading the player's mode without the lock - gave no report: every
+mode change in that test is made on the reading thread, so it was no race; it was replaced (`2e3ef10`) and is kept in the evidence.
 
-The LFO SHAPE is the MORPH's twelfth control, saved where every effect's controls are. A song written before it may hold anything
-there: the frozen test song `Tests/data/golden_v37.prv` has 0.3125 (SAW UP now). Two ways were possible:
-- **as WP7's new controls** - an earlier song's value read as 0: that song then plays as before, but its file no longer re-writes byte
-  for byte (COMPAT-001 would change); or
-- **as D7's TREMOLO GATE (chosen)** - a song switch, `morphShapeOn`, saved as **bit 4 of v41's switches byte**: off in every song from
-  before (the shape inert, kept as saved: the file re-writes exactly); on once a shape is picked (selector, knob, a preset holding one);
-  a song is v41 only when it is on and a MORPH uses a shape other than SINE. No new file record, no new version: one bit in v41's
-  existing byte.
+## 3. Compatibility (MF-001) - gated v42 (ChatGPT's review: older builds must not silently play it wrong)
 
-Test Build 6 (and anything built from `b3.1/checkpoint-7` before this) reads such a v41 song and plays its MORPHs with SINE (it
-doesn't know the bit or the control). **For ChatGPT / Jamie:** confirm bit 4, or ask for the other way (or for v42).
+The LFO SHAPE is the MORPH's twelfth control, saved where every effect's controls are, and works only in a song that has switched LFO
+SHAPEs on (`MixerSettings::morphShapeOn`, as D7's GATE) - so a song from before, whatever its twelfth place holds (the frozen test song
+`golden_v37.prv` has 0.3125 there), plays SINE as it did and its file re-writes byte for byte (COMPAT-001).
+
+| | v41 with a new bit (the first proposal) | **gated v42 (implemented)** |
+|---|---|---|
+| A song using a new shape, opened in Test Build 6 (reads up to v41) | **opens and plays SINE - silently wrong** | **refused: "This song was saved by a newer version."** |
+| Opened in Test Build 5 or earlier | refused (newer than v40) | refused |
+| Every other song (no new shape) | as before | as before (only such a song is v42: the gated rule) |
+| What a v42 file holds | - | v41's layout and records, plus the switches byte's bit 4 (read only in v42; a v41 file with the bit set keeps shapes off) |
+
+So a song is **v42 only when it has LFO SHAPEs switched on and a MORPH playing one other than SINE**; it may hold v41 data too (a GATE,
+modulators 17-32...), read back whole. v42 is not reserved by any unapproved proposal (searched: the TB6 reviews kept the capacity
+increase inside v41; PF-007 / PF-013 hold no version). FileTest COMPAT-010 covers each case; the two existing newer-file checks now use
+one past this build's version (v43). **A new song format version: the owner's approval before packaging.**
 
 ## 4. Performance (this VM; one core of two; environment-sensitive - reported, never judged)
 
@@ -103,11 +118,12 @@ cells are at the dial standard of that size's UI unit and the number boxes lose 
 
 ## 6. Shared code and Windows
 
-Checked again at the end (b3.1/checkpoint-7 at `548e371`): the Windows session's two commits since `ca931bc` (`f4bd394` corrections,
-`548e371` Candidate 2's results) change **one file this candidate also changes, `tools/gui_audit/ui2_test.cpp`** (their NEW-054 wait in
-TB7; this candidate's new `macFeedback` section) - a **trial merge is clean** (no conflict; not committed, not pushed). They also
-changed `CMakeLists.txt` and `.github/workflows/build.yml` (ASIO pins), which this candidate doesn't touch; the `[mac only]` proposal
-(s9) still applies to their workflow. Integration still waits for the independent compatibility review. What is shared (compiled into
+**Rechecked for the review** against the latest Windows branch (b3.1/checkpoint-7 at `548e371`, unchanged since; evidence
+`windows_recheck_548e371.txt`): their two commits since `ca931bc` (`f4bd394` corrections, `548e371` Candidate 2's results) touch no
+source file; two files overlap - `tools/gui_audit/ui2_test.cpp` (their NEW-054 wait in TB7; this candidate's `macFeedback` section) and
+`CMakeLists.txt` (their ASIO `iasiodrv.h` pin; this candidate's `app.mftelemetry` test). A local trial merge (`2e3ef10` + `548e371`;
+deleted, nothing pushed) **merges without conflict and builds**; on it, Linux (not native): **ui2_test 1504 / 1504** (their 1351 + this
+candidate's 153) and **ctest 40 / 40**. Their `build.yml` (5 lines, reporting) is what the `[mac only]` proposal (s9) is written against. Integration still waits for the independent compatibility review. What is shared (compiled into
 the Windows app and tests too):
 
 | Change | Windows implication | Regression requirement at integration |
@@ -115,7 +131,7 @@ the Windows app and tests too):
 | `Player::setMode` / `uiMode` | None in sound; one atomic | ctest (heritage 152, engine) on Windows |
 | `modWaveShape` (Modulation.cpp) | ModEngine's LFOs through it | `mod_legacy_trace` (Linux reference) + the cross-platform tolerance check |
 | MORPH LFO SHAPE (StudioFx2, MixerTypes) | SINE path unchanged; MORPH has 12 controls (was 11): any Windows check counting controls sees one more | The legacy FX hashes judge only on Linux / GCC (NEW-052): on Windows, the `fxtol` cross-platform comparison of the MORPH cases |
-| `morphShapeOn`, v41 bit 4 (Song, SongFile, Mixer) | Songs: as s3 | FileTest on Windows |
+| `morphShapeOn`; song format **v42** (gated; Song, SongFile, Mixer) | Songs: as s3 - a Windows build of `b3.1/checkpoint-7` without this candidate refuses a v42 song | FileTest on Windows |
 | `MixerEngine::uiFxEff` / `uiFxEffAt` (+12 KB of atomics) | Display only | ctest app.* timing tests (idle) |
 | `AudioTap::kSize` 8192 -> 32768 (two taps, +192 KB in the Player, heap) | Display only | None beyond ctest |
 | `PixSlider` rotary: range arc, marker, text fit | POLAR knobs everywhere (FX page too): a too-long name / value is set smaller instead of overflowing | ui2_test's POLAR FX checks (TB11 etc.) natively |
@@ -126,14 +142,14 @@ the Windows app and tests too):
 - **Not native, not reviewed, not owner-confirmed.** Native checks (macOS: Retina, the analyser's CPU, the layouts in the native GUI
   step) need a native run - **not made** (owner approval of its scope first; s9).
 - **Owner layout sign-off** on the ALL 16 and PARAMS proof-of-concept (the brief: before final layout acceptance).
-- MF-001 format choice (s3) for the reviewer / owner.
+- MF-001: song format **v42** (gated) - the owner's approval before packaging (s3).
 - MF-004 covers the built-in effects' rotaries; the strips' VOLUME / SEND modulation is not drawn (faders / bars, not rotaries).
 - MF-006: the filter scope is in the FILTER module only where it has the width (1440 x 940: beside the knobs; 1024 / 1280: the strip
   under the page shows the same curve).
 - Registers: MF-001..MF-006 are recorded here; their entries in `paula_beta_feedback.json` (generated registers) are proposed for the
   integration with `b3.1/checkpoint-7` to avoid colliding with the Windows session's register edits.
-- Sanitizers: ASan + UBSan on the engine, file and the new ui2 checks (0 reports); not the whole ui2_test or every ctest suite under
-  sanitizers, and no TSan run (s2.1).
+- Sanitizers: ASan + UBSan on the engine, file and the new ui2 checks (0 reports, at `2ef95d2`; v42 not re-run under ASan); TSan on the
+  new telemetry (0 reports; its control reports). Not the whole ui2_test or every ctest suite under sanitizers (s2.1).
 
 ## 8. Owner testing checklist (incremental: only what is new or changed; POLAR)
 
@@ -141,7 +157,7 @@ the Windows app and tests too):
 |---|---|---|---|
 | 1 | SONG / BLOCK lit (MF-003) | Click SONG, then BLOCK; press SPACE, SHIFT+SPACE; STOP; turn LOOP on with a marked loop | The key of the mode playing glows like LOOP; never both; STOP: neither; LOOP lit on its own |
 | 2 | MORPH LFO SHAPE (MF-001) | A MORPH FILTER on a track with LFO DEPTH up; click each of the six shape keys while it plays; UNDO | The preview shows the shape; the sound follows (SINE as before); UNDO goes back a shape at a time |
-| 3 | An old song with a MORPH (MF-001) | Open a song saved before this build that uses MORPH | Plays exactly as before (SINE); its selector shows SINE |
+| 3 | Songs old and new (MF-001) | Open a song saved before this build that uses MORPH; then save a song with a MORPH on SAW UP and open it in Test Build 6 | The old song plays exactly as before (its selector SINE); Test Build 6 refuses the new song ("saved by a newer version") - never plays it wrong |
 | 4 | ALL 16 (MF-002) | A 16-track song: MIXER, the tabs 1-8, 9-16, ALL 16; mute / solo / fader / pan / sends / an insert in ALL 16 | All 16 strips with SEND A, SEND B, MASTER at one width; each control works as in 1-8 / 9-16 |
 | 5 | Live modulation (MF-004) | An LFO (MODULATION) on a MORPH's MORPH and FREQ; play | A violet arc round each knob shows the reach; a dot moves where the sound is; the knob's own pointer stays where you set it |
 | 6 | EQ spectrum (MF-005) | An instrument's EQ page while a bassy break plays | A fine continuous spectrum with low notes separated; the EQ points, curves and sound as before |
@@ -154,7 +170,27 @@ One consolidated **Mac** test build of this candidate (owner-testing; the previo
 builds Mac and Windows on an `integration/**` push; it can skip macOS (`[windows only]`) but has no way to skip Windows. Options:
 - **A** - an `integration/mac-feedback-1` push as it is: Mac and Windows both build (Windows minutes too; Windows not for distribution
   from it).
-- **B** - a one-line workflow change first (the Windows job skipped on an integration push whose message has `[mac only]`, the mirror of
-  `[windows only]`; only the main-branch release job needs both, so nothing else changes): Mac only. This touches the build workflow (the
-  Windows candidate's area), so it is a diff for approval, not applied: `docs/tasks/MAC_FEEDBACK_MAC_ONLY_WORKFLOW_PROPOSAL.diff`.
+- **B** - the prepared `[mac only]` workflow change first (the Windows job skipped on an integration push whose newest commit says
+  `[mac only]`, the mirror of `[windows only]`): Mac only. Prepared against the Windows branch's workflow (`548e371`):
+  `docs/tasks/MAC_FEEDBACK_MAC_ONLY_WORKFLOW_PROPOSAL.diff` (actionlint 0). **It cannot bypass release validation**, checked by
+  `tools/ci/check_platform_markers.py`, which evaluates the workflow's own job conditions for every kind of run and marker
+  (`evidence/.../platform_markers_check.txt`): main, release/**, tags, pull requests and manual runs build both platforms whatever the
+  message says; a marker only skips the other platform on an integration branch, never both (both markers: Windows still builds); the
+  release job runs on main only and needs both jobs passed (no `always()`). Its planted control - the same change without the
+  integration-branch guard - fails 4 checks. This changes the build workflow (the Windows candidate's area): **applied only with the
+  owner's approval.**
 Not before the Windows session has finished with Candidate 2's run (it has: 49319731886 completed) and its own pushes are in.
+
+## 10. ChatGPT's review (14 Dec 2026, 19:06) - answered
+
+| Review point | Done | Where |
+|---|---|---|
+| MF-001: older builds must not silently play new MORPH shapes; v42 against the v41 bit | **Gated v42** (`49c17d8`): Test Build 6 refuses such a song instead of playing SINE; every other song as before | s3; FileTest COMPAT-010 |
+| Keep the EQ analyser configuration | Unchanged: 8192 points at 44.1 / 48 kHz, 16384 at 88.2 / 96 kHz | s4 |
+| Keep the mixer routing and the two send returns | ALL 16 is a view: both returns and the master shown with the tracks; ui2 checks at four sizes that switching views changes no slot's type or bypass and no track's two sends (level, pre / post) | s1 MF-002; ui2 macFeedback |
+| ALL 16 and PARAMS screenshots for layout acceptance | The implementation at 1024 x 700, 1280 x 800, 1440 x 940, 2560 x 1440 (Linux renders; native images come with the build) | s5; `evidence/.../after/` |
+| Live modulation indicators against the engine's values | EngineTest `testLiveModTelemetry`: 400 / 400 blocks equal to the engine's rule, clamp, SYNC, automation, bypass | s2 |
+| Concurrency and TSan for the new telemetry | TSan 0 reports; planted control 1 report | s2.1; `sanitizers.txt` |
+| Recheck with the latest Windows branch | `548e371`: clean trial merge; Linux ui2_test 1504 / 1504, ctest 40 / 40 | s6 |
+| Prepare the `[mac only]` workflow | Diff against `548e371`'s workflow, actionlint 0 - not applied (owner approval) | s9 |
+| Markers can't bypass full release validation | `tools/ci/check_platform_markers.py` on the workflow's own conditions: all hold; planted unsafe variant: 4 failures | s9; `platform_markers_check.txt` |
