@@ -23,6 +23,10 @@ permissions:
 jobs:
   macos:
     name: macOS universal (standalone app)
+    # (Windows candidate, owner 14 Dec 2026: "avoid unnecessary macOS rebuilds") a push to an integration branch whose newest
+    # commit says [windows only] builds Windows alone; every other build is unchanged, and the marker means nothing on main,
+    # release/** or a tag (so a skipped macOS job can never stand in for a release's macOS gates; the release job needs it)
+    if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && contains(github.event.head_commit.message, '[windows only]')) }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -234,37 +238,46 @@ jobs:
         with:
           arch: x64
 
-      # ASIO (v0.89): Steinberg's SDK, fetched from Steinberg at build time under their ASIO licence agreement (it isn't
-      # kept in this repository). The newest first; if Steinberg moves it, the build carries on without ASIO
+      # ASIO: Steinberg's ASIO SDK 2.3.4 (2025-10-15), pinned - the version JUCE 8.0.4 builds with (newer SDKs declare ASIOInt32).
+      # Used under Steinberg's proprietary ASIO licence agreement (owner); not kept in this repository unless the owner adds
+      # it at third_party/asiosdk-2.3.4 (then that copy is used). CMake checks the headers against the pinned hashes
+      # (CMakeLists.txt) and, on a push (a build that may be distributed), stops if ASIO is not built in (PRV_REQUIRE_ASIO).
+      # ASIO_ZIP_SHA256: the archive's SHA-256, recorded once from Steinberg's download; until then it is printed only
       - name: Get the ASIO SDK
+        env:
+          ASIO_URL: https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip
+          ASIO_ZIP_SHA256: ""
         run: |
+          if [ -f third_party/asiosdk-2.3.4/common/iasiodrv.h ]; then
+            echo "ASIO SDK 2.3.4: the repository's copy (third_party/asiosdk-2.3.4)"
+            echo "PRV_ASIO_SDK=$(cd third_party/asiosdk-2.3.4 && pwd -W)" >> "$GITHUB_ENV"
+            exit 0
+          fi
           mkdir -p asio-dl && cd asio-dl
-          # (10 Dec 2026) Steinberg's newest SDK declares its interface with ASIOInt32 pointers, which JUCE 8.0.4's ASIO code
-          # (long *) does not compile with. Each SDK is unpacked and its iasiodrv.h looked at; one like that is skipped,
-          # so the newest SDK JUCE accepts is used
-          for u in https://www.steinberg.net/asiosdk \
-                   https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip \
-                   https://download.steinberg.net/sdk_downloads/asiosdk_2.3.3_2019-06-14.zip; do
-            rm -rf try asiosdk.zip
-            curl -fsSL --retry 3 -o asiosdk.zip "$u" && unzip -tq asiosdk.zip > /dev/null 2>&1 || continue
-            mkdir try && unzip -q asiosdk.zip -d try
-            h=$(find try -name iasiodrv.h | head -1)
-            [ -n "$h" ] || { echo "::warning::ASIO SDK from $u has no iasiodrv.h - skipped"; continue; }
-            if grep -q 'ASIOInt32' "$h"; then echo "::warning::ASIO SDK from $u skipped: its interface (ASIOInt32) does not compile with JUCE 8.0.4"; grep -m1 -n 'getChannels' "$h" || true; continue; fi
-            echo "ASIO SDK from $u"
-            sdk=$(cd "$(dirname "$h")/.." && pwd -W)
-            echo "PRV_ASIO_SDK=$sdk" >> "$GITHUB_ENV"
-            echo "ASIO SDK at $sdk"
-            grep -m1 -n 'getChannels' "$h" || true
-            break
-          done
-          [ -n "$(grep PRV_ASIO_SDK "$GITHUB_ENV" || true)" ] || echo "::warning::No ASIO SDK - this build has no ASIO"
+          code=$(curl -sS -L --proto '=https' --proto-redir '=https' --retry 3 -o asiosdk.zip -w '%{http_code}' "$ASIO_URL") || echo "curl ended with status $?"
+          size=$(stat -c %s asiosdk.zip 2>/dev/null || echo 0)
+          echo "ASIO SDK download: $ASIO_URL - HTTP ${code:-none}, $size bytes"
+          if [ "$size" -gt 0 ]; then
+            sha=$(sha256sum asiosdk.zip | cut -d' ' -f1)
+            echo "ASIO SDK 2.3.4 archive SHA-256: $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -n "$ASIO_ZIP_SHA256" ] && [ "$sha" != "$ASIO_ZIP_SHA256" ]; then echo "::error title=ASIO SDK::the archive's SHA-256 is not the pinned one ($ASIO_ZIP_SHA256)"; exit 1; fi
+            if unzip -tq asiosdk.zip > /dev/null 2>&1; then
+              mkdir sdk && unzip -q asiosdk.zip -d sdk
+              h=$(find sdk -path '*common/iasiodrv.h' | head -1)
+              if [ -n "$h" ]; then echo "PRV_ASIO_SDK=$(cd "$(dirname "$h")/.." && pwd -W)" >> "$GITHUB_ENV"; exit 0; fi
+              echo "::warning title=ASIO SDK::the archive has no common/iasiodrv.h"; unzip -l asiosdk.zip | head -20
+            else
+              echo "::warning title=ASIO SDK::not a zip archive; its start:"; head -c 300 asiosdk.zip | tr -c '[:print:]\n' '.'; echo
+            fi
+          fi
+          echo "::warning title=ASIO SDK::No ASIO SDK - this build has no ASIO (a push build stops at Configure)"
 
       - name: Configure
         # the C++ runtime built in (MultiThreaded): no Visual C++ redistributable needed on the PC
         run: |
           set -o pipefail
           cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ${PRV_ASIO_SDK:+-DPRV_ASIO_SDK="$PRV_ASIO_SDK"} 2>&1 | tee configure.log
+          grep -E "^-- ASIO" configure.log | tee -a "$GITHUB_STEP_SUMMARY" || true
 
       - name: Build
         run: |
@@ -334,11 +347,14 @@ jobs:
           cp INSTALL-Windows.txt "dist/Twisted Tracker/INSTALL.txt"
           cp build/_deps/onnxruntime-src/LICENSE "dist/Twisted Tracker/ONNX Runtime LICENSE.txt" || true
           cd dist && 7z a -tzip ../TwistedTracker-Windows.zip "Twisted Tracker" > /dev/null
+          # (Windows candidate) a build without ASIO is never distributed: its package says so in its name
+          cd .. && if ! grep -q "^-- ASIO: on" configure.log; then mv TwistedTracker-Windows.zip TwistedTracker-Windows-NO-ASIO-not-for-distribution.zip; fi
+          echo "PRV_WIN_ZIP=$(ls TwistedTracker-Windows*.zip)" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: TwistedTracker-Windows
-          path: TwistedTracker-Windows.zip
+          path: ${{ env.PRV_WIN_ZIP }}
 
       # (Beta 3.1) as on the Mac: after the package is uploaded; (NEW-031) FAILED or INCOMPLETE fails this step, puts an error
       # on the run and keeps the results; the job and the run turn red (option B, owner, 11 Dec 2026). The run guard reads ui2_test.pdb
@@ -349,7 +365,7 @@ jobs:
           set -o pipefail
           JUCE="$(cygpath -m "$PWD/build/_deps/juce-src")"
           mkdir -p native-gui
-          cmake -B guibuild -S tools/gui_audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DJUCE_DIR="$JUCE" > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (Windows) NOT RUN::the test tools did not configure"; exit 1; }
+          cmake -B guibuild -S tools/gui_audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DJUCE_DIR="$JUCE" ${PRV_ASIO_SDK:+-DPRV_ASIO_SDK="$PRV_ASIO_SDK"} > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (Windows) NOT RUN::the test tools did not configure"; exit 1; }
           cmake --build guibuild -j 4 --target ui2_test gui_audit > native-gui/guibuild.log 2>&1 || { grep -iE "error [A-Z]+[0-9]+|error LNK|fatal error" native-gui/guibuild.log | sort -u | head -40; echo "::error title=Native GUI validation (Windows) NOT RUN::the test tools did not build"; exit 1; }
           # (the run guard's planted control first: an access violation on purpose must be reported as one)
           UI2_PLANT_END=access ./guibuild/ui2_test.exe native-gui/plant > native-gui/ui2_plant.txt 2>&1 && plant=0 || plant=$?
@@ -389,6 +405,13 @@ jobs:
           name: native-gui-windows
           path: native-gui
           if-no-files-found: ignore
+
+      # (Windows candidate) the distribution gate for ASIO, after every test has run: a push build without ASIO turns red (its
+      # tests and results are kept; its package is named NO-ASIO above). Pull requests may build without it
+      - name: ASIO (distribution gate)
+        if: always() && github.event_name == 'push'
+        run: |
+          if grep -q "^-- ASIO: on" configure.log; then grep "^-- ASIO: on" configure.log; else echo "::error title=ASIO (Windows)::this build has no ASIO - not for distribution (NEW-053)"; exit 1; fi
 
   # Every green build of main becomes one downloadable Release with both
   # (repo front page -> Releases), so there's no digging in Actions.
