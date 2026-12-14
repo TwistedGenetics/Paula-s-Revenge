@@ -103,9 +103,12 @@ cells are at the dial standard of that size's UI unit and the number boxes lose 
 
 ## 6. Shared code and Windows
 
-The Windows session pushed nothing to `b3.1/checkpoint-7` after `ca931bc` (checked at 17:20); **no file this candidate changes was
-changed there.** Integration still waits for the independent compatibility review. What is shared (compiled into the Windows app and
-tests too):
+Checked again at the end (b3.1/checkpoint-7 at `548e371`): the Windows session's two commits since `ca931bc` (`f4bd394` corrections,
+`548e371` Candidate 2's results) change **one file this candidate also changes, `tools/gui_audit/ui2_test.cpp`** (their NEW-054 wait in
+TB7; this candidate's new `macFeedback` section) - a **trial merge is clean** (no conflict; not committed, not pushed). They also
+changed `CMakeLists.txt` and `.github/workflows/build.yml` (ASIO pins), which this candidate doesn't touch; the `[mac only]` proposal
+(s9) still applies to their workflow. Integration still waits for the independent compatibility review. What is shared (compiled into
+the Windows app and tests too):
 
 | Change | Windows implication | Regression requirement at integration |
 |---|---|---|
