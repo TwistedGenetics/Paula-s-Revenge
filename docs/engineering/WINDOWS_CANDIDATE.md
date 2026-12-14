@@ -331,3 +331,53 @@ exercise it. Never native validation.
 3. **Send the two artifacts** from run 49276934790 (`native-gui-windows` → `ui2_test.txt`, `engine-tests-windows` →
    `engine-tests.xml`), so NEW-054 and the per-case DSP figures can be confirmed.
 4. **The ASIO licence** (`ASIO_OWNER_STEPS.md`) before any ASIO-enabled package goes out.
+
+## 15. Windows Candidate 2 - the authorised run (14 Dec 2026): ASIO built in, 2 GUI checks failed, not distributed
+- **Run** [49319731886](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/49319731886), branch
+  `integration/windows-candidate-2`, label 1.01.0-beta.3.1-win.2.
+- **Source** `ed09ba0`: code `ab71554`, workflow `d1f90e3` + `001ecac`.
+- **Authorisation** `docs/tasks/WINDOWS_CANDIDATE_2_APPROVAL.md`. macOS job skipped; no other build.
+- **Evidence** `evidence/windows_candidate_2_run_49319731886/`.
+
+| Gate | Result |
+|---|---|
+| ASIO SDK | Steinberg's 2.3.4 archive: HTTP 200, 8 910 208 bytes, **SHA-256 = the pin** (d5ebf0c2…); asio.h and asiosys.h **= the pins**; iasiodrv.h 0b7d9786… (= JUCE's bundled copy; pinned since `f4bd394`) |
+| MSVC compilation | pass, **`-- ASIO: on - ASIO SDK 2.3.4`** |
+| Engine tests | **17 / 17 pass** |
+| Cross-platform DSP (NEW-052) | **67 / 67 within tolerance: 32 bit-identical, 35 by tier (a), none by (b) or (c); largest 5.66e-07 (-128.1 dB)**. Every case's figures: `engine-tests_and_fx_tolerance.txt`. The bit-exact proof: NOT JUDGED on Windows, as designed. |
+| Lock profile | measured; saved in full (`lock-profile.txt`) |
+| Package | `TwistedTracker-Windows`, with ASIO (no NO-ASIO name); artifact 22 757 975 bytes, digest sha256:2d8a6f06a111e399d1ba392a5de0ef6a7c2e7b918a369283392af944e7c890d8 |
+| ASIO distribution gate | **pass** |
+| Native GUI (ui2_test) | **1357 / 1359 - 2 FAILED**; run guard control reported |
+
+**Native GUI, in detail:**
+- **NEW-043, keyboard after ATTACH: PASSES** (with `ab71554`). Before ATTACH, Windows' focus was in the plug-in's window, of this
+  process, while another process's window was in front. The sizing checks also pass.
+- **NEW-054: s6.7 and the five checks after it PASS.** The same pattern failed once elsewhere: TB7, *VST3 PRV Test SYNTH: its window
+  closed - the native editor back in the page: no native view*, after a fixed `pump (150)` following a posted close. Corrected at
+  `f4bd394`: `settle()`, and the page's state printed if it fails again.
+- **NEW-049: WORKBENCH "painting never holds the audio lock past 1 ms" FAILED at 47.814 ms** (MUTATOR passed). This is the
+  timing check that failed twice on Linux under load at 3-4 ms. Its "holds past 0.5 ms" line, which says whether the paint held
+  the lock or the waiting thread was descheduled, was not in the log; the workflow logs it from `f4bd394`. **Threshold
+  unchanged.** Unclassified until that line is seen, either from this run's `native-gui-windows` artifact (`ui2_test.txt`) or
+  from the next run.
+- **Section W (devices).**
+  - Offered: Windows Audio, Exclusive, Low Latency, DirectSound and **ASIO (ASIO SDK 2.3.4)**.
+  - Found: DirectSound found the runner's *Primary Sound Driver*; WASAPI and ASIO found no devices.
+  - **Opening a device: NOT RUN.** The test opens only the shared type, Windows Audio, which had no output here.
+  - **No audio hardware and no ASIO driver were tested** - that is the owner's checklist.
+
+**Distribution: none.**
+- ui2_test did not pass, a mandatory gate.
+- The ASIO licence is not yet countersigned by Steinberg.
+- No download link. The package is engineering evidence only.
+
+**Linux after the corrections:** ui2_test 1351 / 1351; the CMake pin checks pass for the official copy and stop for altered or
+non-official ones. Never native validation.
+
+**Next, needing the owner:**
+1. **A third Windows-only run** (additional expenditure): `f4bd394`, the NEW-054 TB7 correction and the logged lock holds.
+   Whether NEW-049 passes there depends on the runner. If it fails again, the logged holds say whether it is a defect or the
+   environment; its threshold is not changed either way.
+2. **The ASIO licence** (`ASIO_OWNER_STEPS.md`).
+3. *Optional:* `ui2_test.txt` from this run's `native-gui-windows` artifact, to classify NEW-049 now.

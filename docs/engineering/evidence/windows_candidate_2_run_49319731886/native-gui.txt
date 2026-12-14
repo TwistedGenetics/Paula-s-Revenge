@@ -1,0 +1,44 @@
+cmake -B guibuild -S tools/gui_audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DJUCE_DIR="$JUCE" ${PRV_ASIO_SDK:+-DPRV_ASIO_SDK="$PRV_ASIO_SDK"} > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (Windows) NOT RUN::the test tools did not configure"; exit 1; }
+cmake --build guibuild -j 4 --target ui2_test gui_audit > native-gui/guibuild.log 2>&1 || { grep -iE "error [A-Z]+[0-9]+|error LNK|fatal error" native-gui/guibuild.log | sort -u | head -40; echo "::error title=Native GUI validation (Windows) NOT RUN::the test tools did not build"; exit 1; }
+  powershell -NoProfile -Command "Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddHours(-2)} -ErrorAction SilentlyContinue | Where-Object { \$_.ProviderName -in 'Application Error','Windows Error Reporting' -and \$_.Message -match 'ui2_test' } | Select-Object -First 4 | Format-List TimeCreated,ProviderName,Message" 2>&1 | tee native-gui/ui2_events.txt | head -80 || echo "::warning title=ui2_test (Windows)::the event log could not be read"
+  else echo "::error title=PG-021 screenshots (Windows)::$f.png was not made"; fi
+run guard control: reported (exit status 139)
+  FAIL  VST3 PRV Test SYNTH: its window closed - the native editor back in the page: no native view
+  FAIL  WORKBENCH: painting never holds the audio lock past 1 ms (47.814 ms)
+1357 / 1359 PASSED - 2 FAILED
+W. AUDIO DEVICES (Windows candidate): the device types this build offers, their devices, one opened, run and closed
+  device types: Windows Audio, Windows Audio (Exclusive Mode), Windows Audio (Low Latency Mode), DirectSound, ASIO
+  PASS  Windows: Windows Audio offered
+  PASS  Windows: Windows Audio (Exclusive Mode) offered
+  PASS  Windows: Windows Audio (Low Latency Mode) offered
+  PASS  Windows: DirectSound offered
+  PASS  Windows: ASIO offered (ASIO SDK 2.3.4)
+  Windows Audio: 0 output(s), 0 input(s); default output 0
+  Windows Audio (Exclusive Mode): 0 output(s), 0 input(s); default output 0
+  Windows Audio (Low Latency Mode): 0 output(s), 0 input(s); default output 0
+  DirectSound: 1 output(s) [Primary Sound Driver], 1 input(s); default output 0
+  ASIO: 0 output(s), 0 input(s); default output 0
+  NOT RUN  opening a device: no output device here (the owner's checklist: AUDIO SETTINGS on the PC)
+        (NEW-043 before ATTACH: Windows focus: another window of this process (class JUCE_1a2758d7b13); foreground: a window of another process (class CASCADIA_HOSTING_WINDOW_CLASS); active: another window of this process (class JUCE_1a2758d7b13))
+  PASS  VST3 PRV Test FX: ATTACH - the app's window has the keyboard again
+ui2_test (Windows): FAILED, exit status 1
+MEASURE after normal_8_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after normal_16_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after bigview_16_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1440x940 pattern_h 700 rows_area 636.0 row_h 22.40 rows 28.39
+MEASURE after normal_16_tracks_arranger window 1440x940 pattern_h 373 rows_area 309.0 row_h 22.40 rows 13.79
+MEASURE after normal_16_tracks_view_full window 1440x940 pattern_h 700 rows_area 600.0 row_h 9.38 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1440x940 pattern_h 592 rows_area 492.0 row_h 15.38 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1440x940 pattern_h 592 rows_area 492.0 row_h 30.75 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1440x940 pattern_h 592 rows_area 492.0 row_h 61.50 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1440x940 pattern_h 592 rows_area 528.0 row_h 22.40 rows 23.57
+MEASURE after normal_8_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after normal_16_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after bigview_16_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1280x800 pattern_h 584 rows_area 526.4 row_h 20.16 rows 26.11
+MEASURE after normal_16_tracks_arranger window 1280x800 pattern_h 306 rows_area 248.4 row_h 20.16 rows 12.32
+MEASURE after normal_16_tracks_view_full window 1280x800 pattern_h 584 rows_area 494.0 row_h 7.72 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1280x800 pattern_h 487 rows_area 397.0 row_h 12.41 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1280x800 pattern_h 487 rows_area 397.0 row_h 24.81 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1280x800 pattern_h 487 rows_area 397.0 row_h 49.62 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1280x800 pattern_h 487 rows_area 429.4 row_h 20.16 rows 21.30

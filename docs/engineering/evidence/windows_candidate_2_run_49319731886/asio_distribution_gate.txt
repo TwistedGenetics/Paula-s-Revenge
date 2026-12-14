@@ -1,0 +1,1 @@
+-- ASIO: on - ASIO SDK 2.3.4 (D:/a/Paula-s-Revenge/Paula-s-Revenge/asio-dl/sdk/ASIOSDK); asio.h, asiosys.h as pinned; iasiodrv.h text SHA-256 0b7d9786fc77ad47dc16324629eb2ae9bff716a0edb023727df3c7ab1b59bf6d

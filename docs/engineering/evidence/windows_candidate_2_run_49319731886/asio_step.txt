@@ -1,0 +1,8 @@
+      # (the same interface test CMake makes: no ASIOInt32, getChannels declared with long)
+      if grep -q ASIOInt32 "$c/iasiodrv.h" || ! grep -q 'getChannels(long \*numInputChannels, long \*numOutputChannels)' "$c/iasiodrv.h"; then
+        echo "ASIO SDK 2.3.4 iasiodrv.h interface: not the one CMakeLists.txt expects:"; grep -n 'getChannels' "$c/iasiodrv.h"; ok=0
+ASIO SDK download: https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip - HTTP 200, 8910208 bytes
+ASIO SDK 2.3.4 archive SHA-256: d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca
+ASIO SDK 2.3.4 asio.h text SHA-256: 6d83d9b6815d21c002b055c628860e8b0a1ca94c5ae1d9d18f137e308ba98096 (CMakeLists.txt pin: 6d83d9b6815d21c002b055c628860e8b0a1ca94c5ae1d9d18f137e308ba98096)
+ASIO SDK 2.3.4 asiosys.h text SHA-256: 387fc21d036c3f39d7f74704bebb1e9cfe0bd8564ccd48088827162b06afe583 (CMakeLists.txt pin: 387fc21d036c3f39d7f74704bebb1e9cfe0bd8564ccd48088827162b06afe583)
+ASIO SDK 2.3.4 iasiodrv.h text SHA-256: 0b7d9786fc77ad47dc16324629eb2ae9bff716a0edb023727df3c7ab1b59bf6d
