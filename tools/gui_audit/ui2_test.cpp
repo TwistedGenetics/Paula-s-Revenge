@@ -2824,12 +2824,12 @@ struct Ui2Test
             // load one into the instrument's table: an independent copy, one undo step
             b->setQuery ("808 zap"); b->selectRow (0);
             const auto undo0 = r.proc->history.undoCount();
-            const auto* sel = b->selectedItem();
+            const int selIndex = b->selectedItem()->index;   // (read before LOAD: the page refills the browser's list - ASan, TB6 WP15)
             b->loadSelected(); settle();
-            const auto& want = prv::tableFactoryPresets()[(size_t) sel->index].table;
+            const auto& want = prv::tableFactoryPresets()[(size_t) selIndex].table;
             check (song.instruments[0].table == want && r.proc->history.undoCount() == undo0 + 1, "LOAD copies it into instrument 01's TABLE (ON), one undo step" + sz);
             song.instruments[0].table.rows[0].note = 5;   // (the copy is the song's: the library is untouched)
-            check (prv::tableFactoryPresets()[(size_t) sel->index].table.rows[0].note == 12, "editing the copy leaves the library as it was" + sz);
+            check (prv::tableFactoryPresets()[(size_t) selIndex].table.rows[0].note == 12, "editing the copy leaves the library as it was" + sz);
             r.proc->history.undo(); ed.refreshAll(); pump (2);
             // a table with NEW TABLE COMMANDS in a song with the switch off says so
             {
@@ -2845,7 +2845,7 @@ struct Ui2Test
             bool found = false; for (int i = 0; i < b->shownCount(); ++i) found |= b->shownItem (i)->name == "UI2 TEST TABLE" && b->shownItem (i)->mine;
             check (found, "SAVE AS MINE: it is listed under MINE" + sz);
             for (int i = 0; i < b->shownCount(); ++i) if (b->shownItem (i)->name == "UI2 TEST TABLE") { b->selectRow (i); break; }
-            if (b->selectedItem() != nullptr && b->onDelete) b->onDelete (*b->selectedItem());
+            if (b->selectedItem() != nullptr && b->onDelete) { const auto item = *b->selectedItem(); b->onDelete (item); }
             b->setCategory ("MINE");
             found = false; for (int i = 0; i < b->shownCount(); ++i) found |= b->shownItem (i)->name == "UI2 TEST TABLE";
             check (! found, "DELETE MINE removes it" + sz);

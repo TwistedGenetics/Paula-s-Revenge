@@ -436,7 +436,8 @@ if(PRV_BUILD_TESTS)
         add_custom_command(TARGET prv_engine_test POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ORT_LIB} "$<TARGET_FILE_DIR:prv_engine_test>" VERBATIM)
     endif()
     if (MSVC)
-        # the tests keep Players (~470 KB each) on the stack; Windows gives 1 MB by default
+        # the tests kept Players on the stack; Windows gives 1 MB by default. (Test Build 6 WP15: a Player is ~1 MB since D8 and an
+        # ASan run overflowed Linux's 8 MB - EngineTest's Songs and Players are on the heap now (NEW-036's rule); the size is as it was)
         target_link_options(prv_engine_test PRIVATE /STACK:16777216)
     endif()
 

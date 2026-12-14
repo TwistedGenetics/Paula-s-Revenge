@@ -66,7 +66,7 @@ static int failures = 0;
 
 static Song makeSong()
 {
-    Song s;
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
     s.name = "TEST TUNE";
     auto& sq = s.instruments[0];
     sq.name = "SQUARE";
@@ -106,8 +106,8 @@ static Song makeSong()
 
 static void testRender()
 {
-    Song s = makeSong();
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     for (int mode = 0; mode < 3; ++mode)
     {
         p.options.zeroOrderHold = mode != 2;
@@ -142,7 +142,7 @@ static void testRender()
 // (v0.95) LAYER: an instrument playing another track's notes on its own track - only where that track has none of its own
 static void testLayer()
 {
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     s.blocks[0].clear();
     s.blocks[0].lines = 16;
     s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
@@ -150,7 +150,7 @@ static void testLayer()
     s.blocks[0].at (8, 0) = Cell { kNoteOff, 0, 0, 0 };
     s.sequence = { 0 };
     s.instruments[0].layerFrom = 0; s.instruments[0].layerTrack = 3;   // instrument 1 (a looped square) plays track 1's notes on track 4
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.options.model = PaulaOptions::Model::Clean;
     p.playBlock (0);
     const int lineLen = (int) (48000 * 2.5 / 125 * 6);
@@ -199,7 +199,7 @@ static void testTableBank()
     CHECK (inList);
     // one note with &05, its instrument's table off: it plays bank table 05; & over $; an empty slot and &00: as without &
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x05 };                  // track 1: &05 -> +7
         s.blocks[0].at (0, 1) = Cell { 37, 1, kCmdBank, 0x05, kCmdTable, 0x02 }; // track 2: &05 and $02 -> & wins, +7
         s.blocks[0].at (0, 2) = Cell { 37, 1, kCmdBank, 0x06, kCmdTable, 0x02 }; // track 3: &06 has no rows -> $02, +12
@@ -208,7 +208,7 @@ static void testTableBank()
         s.blocks[0].at (0, 5) = Cell { 37, 1, kCmdBank, 0x7F };                  // track 6: &7F, a slot never filled -> no table
         const auto bankBefore = s.tableBank;
         const auto tableBefore = s.instruments[0].table;
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
         p.render (L.data(), R.data(), tickLen); p.render (L.data(), R.data(), tickLen);
@@ -225,12 +225,12 @@ static void testTableBank()
     }
     // the next note on the track picks its table again (no & carried on); a retrigger with & starts the table from row 0
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         s.tableBank[4].table.rows[2].note = 3; s.tableBank[4].table.rows[3].note = 5;
         s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x05 };
         s.blocks[0].at (1, 0) = Cell { 37, 1, 0, 0 };                // plain: its own table (off) -> none
         s.blocks[0].at (2, 0) = Cell { 37, 1, kCmdBank, 0x05 };      // again: from row 0
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
         p.render (L.data(), R.data(), tickLen - 1);
@@ -241,12 +241,12 @@ static void testTableBank()
     }
     // HOP and SPEED in a bank table: +0 +4 +7, back to the top for ever, a row every 2 ticks
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         auto& t = s.tableBank[19].table;   // &14
         s.tableBank[19].name = "MAJOR";
         t.speed = 2; t.rows[0].note = 0; t.rows[1].note = 4; t.rows[2].note = 7; t.rows[3].cmd = kCmdHop; t.rows[3].param = 0x00;
         s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x14 };
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
         p.render (L.data(), R.data(), tickLen - 1);
@@ -257,11 +257,11 @@ static void testTableBank()
     }
     // an instrument with its own table ON: & borrows a bank table for one note, the next plain note has its own again
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         s.instruments[0].table.on = true; s.instruments[0].table.speed = 1; s.instruments[0].table.rows[1].note = -5;
         s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x05 };
         s.blocks[0].at (1, 0) = Cell { 37, 1, 0, 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
         p.render (L.data(), R.data(), tickLen); p.render (L.data(), R.data(), tickLen);
@@ -273,8 +273,8 @@ static void testTableBank()
     }
     // the bank audition (the TABLE BANK page's HOLD TO PLAY): the preview voice plays bank slot 05 with instrument 1
     {
-        Song s; mk (s);
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.previewBankTable (4, 0, 37);
         std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
         p.render (L.data(), R.data(), tickLen); p.render (L.data(), R.data(), tickLen);
@@ -289,7 +289,7 @@ static void testTableBank()
     }
     // the helpers: first free slot, how many notes use a slot, & pointing at an empty slot
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         CHECK (firstFreeBankSlot (s) == 0);
         s.tableBank[0].name = "A";
         CHECK (firstFreeBankSlot (s) == 1);
@@ -300,14 +300,14 @@ static void testTableBank()
         const auto empty = emptyBankReferences (s);
         CHECK (empty.size() == 1 && empty[0] == 0x2F);
         CHECK (s.usesBankCommand() && s.needsV40());
-        Song none; CHECK (! none.needsV40() && ! none.bankUsed() && none.tableAt (kTableSourceBank) == &none.tableBank[0].table && none.tableAt (-1) == nullptr && none.tableAt (kTableSourceBank + kBankSlots) == nullptr);
+        auto noneHeap = std::make_unique<Song>(); Song& none = *noneHeap; CHECK (! none.needsV40() && ! none.bankUsed() && none.tableAt (kTableSourceBank) == &none.tableBank[0].table && none.tableAt (-1) == nullptr && none.tableAt (kTableSourceBank + kBankSlots) == nullptr);
         for (int i = 0; i < kBankSlots; ++i) s.tableBank[(size_t) i].name = "X";
         CHECK (firstFreeBankSlot (s) == -1);
     }
     // a MOD export leaves & out, like every non-ProTracker command (isProTrackerCommand above); an instrument purge keeps an
     // instrument only a bank table's $xx names, and renumbers it there
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         s.instruments[2] = s.instruments[0]; s.instruments[2].name = "THIRD";
         s.tableBank[0].name = "USES 03"; s.tableBank[0].table.rows[0].cmd = kCmdTable; s.tableBank[0].table.rows[0].param = 0x03;
         s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
@@ -327,14 +327,14 @@ static void testTables()
     };
     // an arpeggio, every tick: +0 +3 +7, then back to the top for ever (a row with only a HOP holds the pitch)
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         auto& t = s.instruments[0].table;
         t.on = true; t.speed = 1;
         t.rows[0].note = 0; t.rows[1].note = 3; t.rows[2].note = 7;
         t.rows[3].cmd = kCmdHop; t.rows[3].param = 0x00;
         CHECK (t.used() && commandChar (kCmdHop) == '>' && commandChar (kCmdTable) == '$' && commandFromChar ('$') == kCmdTable);
         s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         // (the first render's ticks are 0 and 1: tickLen - 1 samples first, then a tick per render)
         std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
@@ -346,14 +346,14 @@ static void testTables()
     }
     // VOL, a HOP that loops once more (>1y), and SPEED 2
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         auto& t = s.instruments[0].table;
         t.on = true; t.speed = 2;
         t.rows[0].vol = 0x40; t.rows[1].vol = 0x20;
         t.rows[2].cmd = kCmdHop; t.rows[2].param = 0x10;
         t.rows[3].vol = 0x10;
         s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
         p.render (L.data(), R.data(), tickLen - 1);
@@ -364,14 +364,14 @@ static void testTables()
     }
     // $xx: another instrument's table for one note; $00: none; an instrument with its table OFF: none
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         auto& t = s.instruments[0].table;
         t.on = false; t.speed = 1;
         t.rows[1].note = 12;
         s.instruments[1] = s.instruments[0]; s.instruments[1].table = InstrumentTable {};
         s.blocks[0].at (0, 0) = Cell { 37, 2, kCmdTable, 0x01 };   // instrument 2 with instrument 1's table
         s.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };              // instrument 1, its table off
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         std::vector<float> L ((size_t) tickLen), R ((size_t) tickLen);
         p.render (L.data(), R.data(), tickLen); p.render (L.data(), R.data(), tickLen);
@@ -382,12 +382,12 @@ static void testTables()
     {
         auto crossings = [&] (int semis, int speedRows, int& rowAfter6)
         {
-            Song s; mk (s);
+            auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
             auto& t = s.instruments[0].table;
             t.on = true; t.speed = speedRows;
             t.rows[0].note = semis; t.rows[15].vol = 0x40;
             s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
-            Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
             p.playBlock (0);
             std::vector<float> L ((size_t) tickLen * 6 - 1), R ((size_t) tickLen * 6 - 1);
             p.render (L.data(), R.data(), tickLen * 6 - 1);   // (ticks 0-5)
@@ -401,11 +401,11 @@ static void testTables()
     }
     // played from the keys / the TABLE page while stopped: it still steps
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         auto& t = s.instruments[0].table;
         t.on = false; t.speed = 1;
         t.rows[2].note = 5;
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.previewTable (0, 37);
         std::vector<float> L ((size_t) tickLen * 4), R ((size_t) tickLen * 4);
         p.render (L.data(), R.data(), tickLen * 4);
@@ -418,7 +418,7 @@ static void testTables()
         auto preview = [&] (bool on)
         {
             t.on = on;
-            Player q; q.setSampleRate (48000); q.setSong (&s); q.options.model = PaulaOptions::Model::Clean;
+            auto qHeap = std::make_unique<Player>(); Player& q = *qHeap; q.setSampleRate (48000); q.setSong (&s); q.options.model = PaulaOptions::Model::Clean;
             q.previewTable (0, 37);
             const bool unchanged = s.instruments[0].table.on == on;
             std::vector<float> l ((size_t) tickLen * 6), r ((size_t) tickLen * 6);
@@ -576,12 +576,12 @@ static void testMegaFilters()
 
 static void testSkipOnce()
 {
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     s.blocks[0].clear();
     s.blocks[0].lines = 8;
     s.blocks[0].at (4, 0) = Cell { 37, 1, 0, 0 };
     s.sequence = { 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.options.model = PaulaOptions::Model::Clean;
     p.playBlock (0);
     p.skipOnce (0, 0, 4);
@@ -598,11 +598,11 @@ static void testSkipOnce()
 static void testPitch()
 {
     // A looped 32-sample square at C-3 (period ~214) should be ~16574/32 = 518 Hz
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     s.blocks[0].clear();
     s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
     s.sequence = { 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.options.model = PaulaOptions::Model::Clean; p.options.zeroOrderHold = false;
     p.playBlock (0);
     std::vector<float> L (48000), R (48000);
@@ -617,13 +617,13 @@ static void testPitch()
 // (v0.94) a song using tracks 9-16 saves as a 16-channel module and loads back with 16 tracks
 static void testMod16()
 {
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     s.numTracks = 16;
     s.blocks[0].at (5, 13) = Cell { 37, 1, 0, 0 };
     std::vector<uint8_t> bytes;
     auto w = saveMOD (s, bytes);
     CHECK (w.ok && bytes.size() > 1084 && bytes[1080] == '1' && bytes[1081] == '6' && bytes[1082] == 'C' && bytes[1083] == 'H');
-    Song t;
+    auto tHeap = std::make_unique<Song>(); Song& t = *tHeap;
     auto r = loadModule (bytes, t);
     std::printf ("16-track MOD: saved %d bytes, loaded %d tracks, track 14 line 5 note %d\n", (int) bytes.size(), t.numTracks, (int) t.blocks[0].at (5, 13).note);
     CHECK (r.ok && t.numTracks == 16 && t.blocks[0].at (5, 13).note == 37);
@@ -631,12 +631,12 @@ static void testMod16()
 
 static void testModRoundTrip()
 {
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     std::vector<uint8_t> bytes;
     auto w = saveMOD (s, bytes);
     CHECK (w.ok);
     for (auto& m : w.warnings) std::printf ("  save warning: %s\n", m.c_str());
-    Song t;
+    auto tHeap = std::make_unique<Song>(); Song& t = *tHeap;
     auto r = loadModule (bytes, t);
     CHECK (r.ok);
     CHECK (t.numTracks == 8);
@@ -665,7 +665,7 @@ static void testModRoundTrip()
 static void testFuzz()
 {
     std::mt19937 rng (42);
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     std::vector<uint8_t> mod;
     saveMOD (s, mod);
     int loaded = 0;
@@ -676,12 +676,12 @@ static void testFuzz()
         const int flips = 1 + (int) (rng() % 50);
         for (int k = 0; k < flips && ! d.empty(); ++k) d[rng() % d.size()] = (uint8_t) rng();
         if (iter % 5 == 0 && d.size() >= 4) { d[0] = 'M'; d[1] = 'M'; d[2] = 'D'; d[3] = (iter % 10 == 0) ? '0' : '1'; }
-        Song t;
+        auto tHeap = std::make_unique<Song>(); Song& t = *tHeap;
         auto r = loadModule (d, t);
         if (r.ok)
         {
             ++loaded;
-            Player p; p.setSampleRate (44100); p.setSong (&t);
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (44100); p.setSong (&t);
             p.playSong();
             std::vector<float> L (4410), R (4410);
             p.render (L.data(), R.data(), 4410);
@@ -730,7 +730,7 @@ static void testMED()
     w32 (smplArr, smp);
     w32 (smp, 16); w16 (smp + 4, 0);
     for (int i = 0; i < 16; ++i) d[smp + 6 + (size_t) i] = (uint8_t) (i * 8);
-    Song t;
+    auto tHeap = std::make_unique<Song>(); Song& t = *tHeap;
     auto r = loadModule (d, t);
     for (auto& m : r.warnings) std::printf ("  med warning: %s\n", m.c_str());
     if (! r.ok) std::printf ("  med error: %s\n", r.error.c_str());
@@ -751,7 +751,7 @@ static void testStereo()
 {
     // left = square, right = silence: a stereo sample must stay stereo,
     // even on track 1 (which the Amiga panning would send hard left)
-    Song s;
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
     auto& in = s.instruments[0];
     in.data.resize (64); in.dataR.assign (64, 0);
     for (int i = 0; i < 64; ++i) in.data[(size_t) i] = (int16_t) (i < 32 ? 20000 : -20000);
@@ -760,7 +760,7 @@ static void testStereo()
     s.numTracks = 4;
     s.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };   // track 2 = Amiga right side
     s.sequence = { 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.options.model = PaulaOptions::Model::Clean;
     p.playBlock (0);
     std::vector<float> L (9600), R (9600);
@@ -805,11 +805,11 @@ static void testBalance()
     for (int tracks : { 4, 8 })
         for (int crunch = 0; crunch < 2; ++crunch)
         {
-            Song s; s.numTracks = tracks;
+            auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = tracks;
             s.instruments[0] = drum();
             for (int t = 0; t < tracks; ++t) s.blocks[0].at (0, t) = Cell { 37, 1, 0, 0 };
             s.sequence = { 0 };
-            Player p; p.setSampleRate (48000); p.setSong (&s);
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
             p.options.crunch8ch = crunch;
             p.playBlock (0);
             double eL, eR; energies (p, 24000, eL, eR);
@@ -819,9 +819,9 @@ static void testBalance()
         }
     // a single drum on track 1: default SEP (20%) must stay in both ears
     {
-        Song s; s.numTracks = 4; s.instruments[0] = drum();
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 4; s.instruments[0] = drum();
         s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 }; s.sequence = { 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.playBlock (0);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.playBlock (0);
         double eL, eR; energies (p, 24000, eL, eR);
         const double db = 10.0 * std::log10 (eL / eR);
         std::printf ("track 1 alone at default SEP: L/R %.2f dB\n", db);
@@ -847,9 +847,9 @@ static void testEightTracks()
     // a track sounds as loud in an 8-track song as in a 4-track one (no OctaMED halving)
     auto render = [] (int tracks, bool grit, int track, bool mixPath, std::vector<float>& L, std::vector<float>& R, int n = 24000)
     {
-        Song s; s.numTracks = tracks; s.instruments[0] = drum(); s.instruments[0].volume = 40;
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = tracks; s.instruments[0] = drum(); s.instruments[0].volume = 40;
         s.blocks[0].at (0, track) = Cell { 37, 1, 0, 0 }; s.sequence = { 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.options.crunch8ch = grit; p.forceMixPath = mixPath;
         p.playBlock (0);
         L.assign ((size_t) n, 0); R.assign ((size_t) n, 0);
@@ -877,10 +877,10 @@ static void testEightTracks()
     CHECK (eL > eR * 1.2);
     // eight loud tracks: the limiter keeps it from clipping
     {
-        Song s; s.numTracks = 8; s.instruments[0] = drum();
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 8; s.instruments[0] = drum();
         for (int t = 0; t < 8; ++t) s.blocks[0].at (0, t) = Cell { 37, 1, 0, 0 };
         s.sequence = { 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.master = 2.0f;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.master = 2.0f;
         p.playBlock (0);
         std::vector<float> L (24000), R (24000);
         p.render (L.data(), R.data(), 24000);
@@ -892,11 +892,11 @@ static void testEightTracks()
 
 static void testEnvelopeAndFilter()
 {
-    Song s; s.numTracks = 4; s.instruments[0] = drum();
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 4; s.instruments[0] = drum();
     s.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };
     s.blocks[0].at (4, 1) = Cell { kNoteOff, 0, 0, 0 };
     s.sequence = { 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
     // without an envelope, OFF cuts dead; at speed 6 / 125 bpm a line is 5760 samples
     const int off = 4 * 5760;
     std::vector<float> L (72000), R (72000);
@@ -951,7 +951,7 @@ static void testEnvelopeAndFilter()
 
 static void testSongOps()
 {
-    Song s;
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
     s.blocks.assign (4, Block{});
     for (int b = 0; b < 4; ++b) s.blocks[(size_t) b].at (0, 0).note = (uint8_t) (10 + b);   // mark each block
     s.sequence = { 0, 1, 2, 1, 3 };
@@ -965,7 +965,7 @@ static void testSongOps()
     for (int i = 0; i < 5; ++i) CHECK (noteAt (i) == before[(size_t) i]);   // sounds identical
     // an empty block not used in the song is the next free one
     {
-        Song t;
+        auto tHeap = std::make_unique<Song>(); Song& t = *tHeap;
         t.blocks.assign (4, Block{});
         t.blocks[0].at (0, 0).note = 10; t.blocks[2].at (5, 3).cmd = 0xC;   // block 1 and 3 empty
         t.sequence = { 0, 2, 3 };                                            // 3 is used, 1 is free
@@ -984,7 +984,7 @@ static void testSongOps()
     CHECK (noteAt (0) == before[4] && noteAt (1) == before[0]);
 
     // block limit
-    Song full; full.blocks.assign (kMaxBlocks, Block{}); full.sequence = { 0 };
+    auto fullHeap = std::make_unique<Song>(); Song& full = *fullHeap; full.blocks.assign (kMaxBlocks, Block{}); full.sequence = { 0 };
     for (auto& b : full.blocks) b.at (0, 0).note = 1;   // nothing free
     CHECK (cloneInPlace (full, 0) == -1);
 }
@@ -992,7 +992,7 @@ static void testSongOps()
 // ---------------------------------------------------------------- v0.4 tests
 static Song oneShot (std::vector<int16_t> data, bool loop = true)
 {
-    Song s; s.numTracks = 4;
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 4;
     auto& in = s.instruments[0];
     in.data = std::move (data); in.volume = 64;
     if (loop) { in.loopStart = 0; in.loopLength = (int) in.data.size(); }
@@ -1002,7 +1002,7 @@ static Song oneShot (std::vector<int16_t> data, bool loop = true)
 
 static std::vector<float> renderTrack (Song& s, int n, int sr = 48000)
 {
-    Player p; p.setSampleRate (sr); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (sr); p.setSong (&s);
     p.options.model = PaulaOptions::Model::Clean; p.options.zeroOrderHold = false; p.options.eightBit = false;
     p.options.stereoSep = 0.0f;
     p.playBlock (0);
@@ -1041,7 +1041,7 @@ static void testExtendedCommands()
 
     // second column: volume in column 1, low-pass in column 2
     {
-        Song s = oneShot (square (8, 64));
+        auto sHeap = std::make_unique<Song> (oneShot (square (8, 64))); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, 0xC, 0x40 };
         const auto open = renderTrack (s, 9600);
         s.blocks[0].at (0, 0).cmd2 = cmdLetter ('L'); s.blocks[0].at (0, 0).param2 = 0x30;
@@ -1052,7 +1052,7 @@ static void testExtendedCommands()
     }
     // chance: K00 never, KFF always
     {
-        Song s = oneShot (square (8, 64));
+        auto sHeap = std::make_unique<Song> (oneShot (square (8, 64))); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, cmdLetter ('K'), 0x00 };
         CHECK (firstSound (renderTrack (s, 4000)) < 0);
         s.blocks[0].at (0, 0).param = 0xFF;
@@ -1060,7 +1060,7 @@ static void testExtendedCommands()
     }
     // micro-move: M40 = half a line late; MC0 on line 1 = half a line early
     {
-        Song s = oneShot (square (8, 64));
+        auto sHeap = std::make_unique<Song> (oneShot (square (8, 64))); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, cmdLetter ('M'), 0x40 };
         const int late = firstSound (renderTrack (s, 2 * line));
         s.blocks[0].at (0, 0) = Cell{};
@@ -1071,7 +1071,7 @@ static void testExtendedCommands()
     }
     // gate: N03 cuts after 3 ticks (no envelope)
     {
-        Song s = oneShot (square (8, 64));
+        auto sHeap = std::make_unique<Song> (oneShot (square (8, 64))); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, cmdLetter ('N'), 3 };
         const auto v = renderTrack (s, line);
         double after = 0; for (int i = 3 * 960 + 100; i < line; ++i) after += std::abs (v[(size_t) i]);
@@ -1081,7 +1081,7 @@ static void testExtendedCommands()
     {
         std::vector<int16_t> ramp (4000);
         for (int i = 0; i < 4000; ++i) ramp[(size_t) i] = (int16_t) (i * 8);
-        Song s = oneShot (ramp, false);
+        auto sHeap = std::make_unique<Song> (oneShot (ramp, false)); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, cmdLetter ('U'), 1 };
         const auto v = renderTrack (s, 200);
         std::printf ("reverse: first sample %.3f\n", v[2]);
@@ -1091,7 +1091,7 @@ static void testExtendedCommands()
     {
         std::vector<int16_t> d (1600);
         for (int i = 0; i < 1600; ++i) d[(size_t) i] = (int16_t) ((i / 100) * 1000);
-        Song s = oneShot (d, false);
+        auto sHeap = std::make_unique<Song> (oneShot (d, false)); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, cmdLetter ('S'), 5 };
         const auto v = renderTrack (s, 6000);
         const float expect = 5000.0f / 32768.0f;
@@ -1102,7 +1102,7 @@ static void testExtendedCommands()
     }
     // micro-tune and per-instrument rate both change the pitch
     {
-        Song s = oneShot (square (32, 64));
+        auto sHeap = std::make_unique<Song> (oneShot (square (32, 64))); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
         const double base = crossingsHz (renderTrack (s, 48000), 1000, 48000, 48000);
         s.blocks[0].at (0, 0) = { 37, 1, cmdLetter ('T'), (uint8_t) (128 + 100) };   // +100 cents
@@ -1116,7 +1116,7 @@ static void testExtendedCommands()
     }
     // roll, glide, overdrive, crush, random: run and stay finite
     {
-        Song s = oneShot (square (8, 64));
+        auto sHeap = std::make_unique<Song> (oneShot (square (8, 64))); Song& s = *sHeap;
         s.instruments[1] = s.instruments[0];
         s.blocks[0].at (0, 0) = { 37, 1, cmdLetter ('R'), 0x23, cmdLetter ('O'), 0xC0 };
         s.blocks[0].at (2, 0) = { 49, 1, cmdLetter ('G'), 0x06, cmdLetter ('Z'), 4 };
@@ -1129,7 +1129,7 @@ static void testExtendedCommands()
     }
     // MOD export drops G-Z and the second column, converts rates, and says so
     {
-        Song s = oneShot (square (8, 64));
+        auto sHeap = std::make_unique<Song> (oneShot (square (8, 64))); Song& s = *sHeap;
         s.instruments[0].rate = 32000.0;
         s.blocks[0].at (0, 0) = { 37, 1, cmdLetter ('L'), 0x40, 0xC, 0x20 };
         std::vector<uint8_t> bytes;
@@ -1137,7 +1137,7 @@ static void testExtendedCommands()
         bool fx = false, rate = false;
         for (auto& m : w.warnings) { fx |= m.find ("G-Z") != std::string::npos; rate |= m.find ("rate") != std::string::npos; }
         CHECK (fx && rate);
-        Song back; CHECK (loadModule (bytes, back).ok);
+        auto backHeap = std::make_unique<Song>(); Song& back = *backHeap; CHECK (loadModule (bytes, back).ok);
         CHECK (back.blocks[0].at (0, 0).cmd == 0xC && back.blocks[0].at (0, 0).param == 0x20);   // column 2 kept as the one PT command
         CHECK (std::abs ((int) back.instruments[0].data.size() - (int) std::lround (64 / (32000.0 / kAmigaC3Rate))) <= 2);
     }
@@ -1316,7 +1316,7 @@ static void testAutomation()
 {
     // ---- V / J / Y on a plug-in effect in track 1's first insert
     {
-        Song song;
+        auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
         song.numTracks = 4;
         song.tempo = 125; song.speed = 6;
         auto& sl = song.mixer.ch[0].inserts[0];
@@ -1328,7 +1328,7 @@ static void testAutomation()
         b.at (1, 0) = { 0, 0, cmdLetter ('Y'), 0x06, cmdLetter ('J'), 0xFF };   // glides over 6 ticks
         b.at (3, 0) = { 0, 0, cmdLetter ('V'), 0x00 };                          // jumps (the Y was used up)
         std::vector<std::pair<int, float>> log;
-        Player p; p.setSampleRate (48000); p.setSong (&song);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
         p.mixer().pluginFactory = [&log] (int, const FxSlot&, double) { return std::make_unique<ParamFx> (&log); };
         p.mixer().syncEffectsNow (song.mixer);
         p.playBlock (0);
@@ -1381,7 +1381,7 @@ static void testAutomation()
 // (v1.01) CHOPPAGE's own commands on its track: Uxy holds FX pad x for y lines, 9xx that press's setting, Sxx a slice
 static void testChoppageCommands()
 {
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 2;
     auto& in = song.instruments[0];
     in.plugin = true; in.pluginKey = "BUILTIN:CHOPPAGE"; in.pluginName = "CHOPPAGE";
@@ -1391,7 +1391,7 @@ static void testChoppageCommands()
     b.at (6, 0) = { 0, 0, cmdLetter ('U'), 0x40 };                          // TAPE STOP until the next U
     b.at (9, 0) = { 0, 0, cmdLetter ('U'), 0x00, cmdLetter ('S'), 0x13 };   // let go; slice 20
     std::vector<Ev> log; long long clock = 0;
-    Player p; p.setSampleRate (48000); p.setSong (&song);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
     p.synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
     p.synths().syncNow (song, 48000);
     p.playBlock (0);
@@ -1418,7 +1418,7 @@ static void testChoppageCommands()
 
 static void testPluginInstruments()
 {
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     auto& in = song.instruments[0];
     in.plugin = true; in.pluginKey = "synth"; in.pluginName = "SYNTH"; in.bendRange = 2;
@@ -1433,7 +1433,7 @@ static void testPluginInstruments()
     b.at (7, 1) = { 41, 1, 0xE, 0x92 };                      // retrigger every 2 ticks
     b.at (8, 1) = { 43, 1, cmdLetter ('S'), 0x03 };          // sample-only command: ignored
     std::vector<Ev> log; long long clock = 0;
-    Player p; p.setSampleRate (48000); p.setSong (&song);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
     p.synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
     p.synths().syncNow (song, 48000);
     CHECK (p.synths().any());
@@ -1532,7 +1532,7 @@ static void testOnOff()
     }
     // ---- a plug-in instrument: AUTO A switches it; notes while it's off don't play
     {
-        Song song;
+        auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
         song.numTracks = 4;
         auto& in = song.instruments[0];
         in.plugin = true; in.pluginKey = "synth"; in.pluginName = "SYNTH";
@@ -1547,7 +1547,7 @@ static void testOnOff()
         b.at (8, 0) = { 43, 1, cmdLetter ('Q'), 0x00 };   // its own knob Q switches it off on this note
         b.at (10, 0) = { 45, 1, 0, 0 };                   // not played
         std::vector<Ev> log; long long clock = 0;
-        Player p; p.setSampleRate (48000); p.setSong (&song);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
         p.synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
         p.synths().syncNow (song, 48000);
         p.playBlock (0);
@@ -1602,7 +1602,7 @@ namespace
 
 static void testChords()
 {
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     auto& in = song.instruments[0];
     in.plugin = true; in.pluginKey = "synth"; in.pluginName = "SYNTH"; in.chord = true;
@@ -1615,7 +1615,7 @@ static void testChords()
     b.at (6, 0) = { 0, 0, 0x0, 0x0C };                                    // no note: arpeggio (bends) as before
     b.at (8, 0) = { 41, 1, 0xE, 0xC2 };                                   // ECx cuts the whole chord
     std::vector<Ev> log; long long clock = 0;
-    Player p; p.setSampleRate (48000); p.setSong (&song);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
     p.synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
     p.synths().syncNow (song, 48000);
     p.playBlock (0);
@@ -1672,7 +1672,7 @@ static void testChordTable()
     int filled = 0; for (int i = 1; i < kChordSlots; ++i) if (! defaultChordTable()[(size_t) i].empty()) ++filled;
     CHECK (filled >= 30 && defaultChordTable()[0].empty());
 
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     auto& in = song.instruments[0];
     in.plugin = true; in.pluginKey = "synth"; in.pluginName = "SYNTH"; in.chord = true;
@@ -1685,7 +1685,7 @@ static void testChordTable()
     b.at (4, 0) = { 37, 1, kCmdChord, 0x07 };
     b.at (6, 0) = { 37, 1, kCmdChord, 0x37 };                             // (an empty slot: just the note)
     std::vector<Ev> log; long long clock = 0;
-    Player p; p.setSampleRate (48000); p.setSong (&song);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
     p.synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
     p.synths().syncNow (song, 48000);
     const int lineLen = tickSamples() * 6;
@@ -1739,7 +1739,7 @@ static void testChordTable()
 
 static void testSampleOnOff()
 {
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     sineInstrument (song.instruments[0]);
     song.mixer.trackAuto[0][0] = { kAutoInstrumentBase, kAutoOnOff, "SINE: ON/OFF" };
@@ -1749,7 +1749,7 @@ static void testSampleOnOff()
     b.at (3, 0) = { 37, 1, 0, 0 };                     // not played
     b.at (5, 0) = { 0, 0, cmdLetter ('V'), 0x01 };     // on
     b.at (6, 0) = { 37, 1, 0, 0 };                     // plays
-    Player p; p.setSampleRate (48000); p.setSong (&song);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
     p.playBlock (0);
     std::vector<float> L (256), R (256);
     float lvl[8] {};
@@ -1843,11 +1843,11 @@ static void testLatencyOverLimit()
         }
     // a synth (instrument) later than the limit, through the Player
     {
-        Song song; song.numTracks = 1;
+        auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 1;
         auto& in = song.instruments[0]; in.plugin = true; in.pluginKey = "late"; in.pluginName = "LATE";
         song.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
         std::vector<Ev> log; long long clock = 0;
-        Player p; p.setSampleRate (48000); p.setSong (&song);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
         p.synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<LateSynth> (&log, &clock, 30000); };
         p.synths().syncNow (song, 48000);
         p.playBlock (0);
@@ -1907,13 +1907,13 @@ static void testLatency()
     {
         auto firstOut = [] (int synthLatency)
         {
-            Song song; song.numTracks = 4;
+            auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 4;
             sineInstrument (song.instruments[0]);
             auto& in = song.instruments[1];
             in.plugin = true; in.pluginKey = "synth"; in.pluginName = "SYNTH"; in.pluginOutput = 0;
             song.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
             std::vector<Ev> log; long long clock = 0;
-            Player p; p.setSampleRate (48000); p.setSong (&song);
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
             p.options.model = PaulaOptions::Model::Clean;
             p.synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<LateSynth> (&log, &clock, synthLatency); };
             p.synths().syncNow (song, 48000);
@@ -1930,13 +1930,13 @@ static void testLatency()
     {
         auto firstOut = [] (int which, bool insert)
         {
-            Song song; song.numTracks = 4;
+            auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 4;
             sineInstrument (song.instruments[0]);
             sineInstrument (song.instruments[1]);
             for (auto& t : song.mixer.ret) for (auto& x : t.inserts) x.type = FxType::None;
             if (insert) { auto& sl = song.mixer.inst[1][0]; sl.type = FxType::Plugin; sl.pluginKey = "late"; sl.pluginName = "LATE"; }
             song.blocks[0].at (0, which) = { 37, (uint8_t) (which + 1), 0, 0 };   // (instrument 1 on track 1, 2 on track 2)
-            Player p; p.setSampleRate (48000); p.setSong (&song);
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
             p.options.model = PaulaOptions::Model::Clean;
             p.mixer().pluginFactory = [] (int, const FxSlot&, double) { return std::make_unique<LateFx> (100); };
             p.mixer().syncEffectsNow (song.mixer);
@@ -1951,12 +1951,12 @@ static void testLatency()
     }
     // ---- a MIDI-out instrument with a negative delay makes the audio later
     {
-        Song song; song.numTracks = 4;
+        auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 4;
         sineInstrument (song.instruments[0]);
         auto& in = song.instruments[1];
         in.plugin = true; in.midiOut = true; in.pluginKey = "MIDI:X"; in.midiDevice = "X"; in.midiDelayMs = -10;
         song.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&song);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
         p.options.model = PaulaOptions::Model::Clean;
         p.synths().factory = [] (int, const Instrument&, double) { return std::make_unique<MidiOutSynth> (nullptr); };
         p.synths().syncNow (song, 48000);
@@ -1983,7 +1983,7 @@ namespace
 
 static void testMidiOut()
 {
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     auto setMidi = [&] (int i, const char* dev, int chan)
     {
@@ -2004,7 +2004,7 @@ static void testMidiOut()
     b.at (5, 1) = { 49, 2, 0, 0 };                                         // C-4 on the other instrument (channel 4)
     std::vector<MidiEv> log;
     std::vector<FakeSink*> sinks;
-    Player p; p.setSampleRate (48000); p.setSong (&song);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song);
     p.synths().factory = [&] (int, const Instrument&, double) { auto s = std::make_unique<FakeSink> (&log); sinks.push_back (s.get()); return std::make_unique<MidiOutSynth> (std::move (s)); };
     p.synths().syncNow (song, 48000);
     p.playBlock (0);
@@ -2077,7 +2077,7 @@ static void testMidiOut()
 // ---------------------------------------------------------------- v0.12: bounce
 static void testBounce()
 {
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     sineInstrument (song.instruments[0]);
     auto& syn = song.instruments[1];
@@ -2111,7 +2111,7 @@ static void testBounce()
     CHECK (used.size() == 1 && used[0] == 0);
     // with FX: the track's strip and its sends are in it (a reverb tail makes it longer)
     {
-        Song fx = song;
+        auto fxHeap = std::make_unique<Song> (song); Song& fx = *fxHeap;
         initFxSlot (fx.mixer.ch[0].inserts[0], FxType::Drive);
         fx.mixer.ch[0].inserts[0].p[0] = 1.0f; fx.mixer.ch[0].inserts[0].p[4] = 1.0f;
         fx.mixer.ch[0].send[0] = 1.0f;   // SEND A: a reverb
@@ -2123,7 +2123,7 @@ static void testBounce()
         CHECK (wet.left.size() > dry.left.size() + 4800 && diff > 100.0);
 
         // the four choices: no FX, the instruments' own only, the mixer's only, all
-        Song both = fx;
+        auto bothHeap = std::make_unique<Song> (fx); Song& both = *bothHeap;
         for (int i = 0; i < 2; ++i) { initFxSlot (both.mixer.inst[i][0], FxType::Drive); both.mixer.inst[i][0].p[0] = 1.0f; both.mixer.inst[i][0].p[4] = 0.3f; }
         BounceResult none, instOnly, mixOnly, all;
         CHECK (bounceRange (both, PaulaOptions {}, 48000, { 0, 4, 7, 0, 1, false, false }, none, nullptr, err));
@@ -2397,7 +2397,7 @@ static void testTableAfterOff()
     };
     auto run = [&] (Song& s, int lines, std::vector<float>& L)
     {
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         L.assign ((size_t) lineLen * (size_t) lines, 0.0f); std::vector<float> R (L.size());
         for (int k = 0; k < lines; ++k) p.render (L.data() + (size_t) k * lineLen, R.data() + (size_t) k * lineLen, lineLen);
@@ -2405,14 +2405,14 @@ static void testTableAfterOff()
     };
     // the instrument's own table: track 1 ended by OFF on line 1, track 2 never ended
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
         s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
         std::vector<float> L; run (s, 8, L);
         const double l0 = rmsOf (L, 0, lineLen), l2 = rmsOf (L, lineLen * 2, lineLen * 3), l3 = rmsOf (L, lineLen * 3, lineLen * 8);
         std::printf ("OFF then E90 / ROLL / HOP: rms line 0 %.4f, line 2 %.4f, lines 3-7 %.6f\n", l0, l2, l3);
         CHECK (l0 > 0.01 && l2 < 1e-6 && l3 < 1e-6);
-        Song on; mk (on);
+        auto onHeap = std::make_unique<Song>(); Song& on = *onHeap; mk (on);
         on.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
         std::vector<float> L2; run (on, 8, L2);
         const double k3 = rmsOf (L2, lineLen * 3, lineLen * 4);
@@ -2421,12 +2421,12 @@ static void testTableAfterOff()
     }
     // two voices at once: OFF ends only its own track's note
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
         s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
         s.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };
         std::vector<float> L; run (s, 5, L);
-        Song solo; mk (solo); solo.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };
+        auto soloHeap = std::make_unique<Song>(); Song& solo = *soloHeap; mk (solo); solo.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };
         std::vector<float> L1; run (solo, 5, L1);
         const double both = rmsOf (L, lineLen * 2, lineLen * 5), alone = rmsOf (L1, lineLen * 2, lineLen * 5);
         std::printf ("two tracks, OFF on one: lines 2-4 rms %.4f; the other track alone %.4f\n", both, alone);
@@ -2434,7 +2434,7 @@ static void testTableAfterOff()
     }
     // a TABLE BANK table (&01) the same
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         s.tableBank[0].name = "AGAIN"; s.tableBank[0].table = s.instruments[0].table; s.tableBank[0].table.on = false;
         s.instruments[0].table = InstrumentTable {};
         s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdBank, 0x01 };
@@ -2444,12 +2444,12 @@ static void testTableAfterOff()
     }
     // a release (VOL envelope on): the table's other rows still step through it; its E90 doesn't start the note again
     {
-        Song s; mk (s);
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s);
         auto& in = s.instruments[0]; in.volEnv.on = true;
         in.table.rows[2].note = 7;
         s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 };
         s.blocks[0].at (1, 0) = Cell { kNoteOff, 0, 0, 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         p.playBlock (0);
         std::vector<float> L ((size_t) lineLen), R ((size_t) lineLen);
         for (int k = 0; k < 3; ++k) p.render (L.data(), R.data(), lineLen);
@@ -2458,8 +2458,8 @@ static void testTableAfterOff()
     }
     // a live key let go, and the TABLE page's preview let go: the same
     {
-        Song s; mk (s); s.instruments[0].table.speed = 1;   // (a row a tick: E90 on row 3)
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; mk (s); s.instruments[0].table.speed = 1;   // (a row a tick: E90 on row 3)
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = PaulaOptions::Model::Clean;
         const int tick = (int) (48000 * 2.5 / 125);
         std::vector<float> L ((size_t) tick * 8), R (L.size());
         p.jamNoteOn (37, 0);
@@ -2507,11 +2507,11 @@ static void testDoubleHalve()
 
 static void testLineLoop()
 {
-    Song s = oneShot (square (100, 4800));
+    auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800))); Song& s = *sHeap;
     auto& b = s.blocks[0]; b.lines = 16;
     b.at (0, 0) = { 37, 1, 0, 0 };
     b.at (6, 1) = { 0, 0, 0xD, 0x00 };    // a pattern break inside the loop is ignored
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.setLineLoop (0, 4, 7);
     p.playBlock (0, 4);
     std::vector<float> L (960), R (960);
@@ -2545,13 +2545,13 @@ static void testPingPong()
     for (int i = 0; i < 64; ++i) ramp[(size_t) i] = (int16_t) (i * 400);
     for (bool ping : { false, true })
     {
-        Song s = oneShot (ramp);
+        auto sHeap = std::make_unique<Song> (oneShot (ramp)); Song& s = *sHeap;
         s.instruments[0].rate = 48000;   // one sample per output sample on C-3
         s.instruments[0].pingPong = ping;
         s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
         for (bool zoh : { false, true })
         {
-            Player p; p.setSampleRate (48000); p.setSong (&s);
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
             p.options.model = PaulaOptions::Model::Clean; p.options.zeroOrderHold = zoh; p.options.eightBit = false; p.options.stereoSep = 0.0f;
             p.playBlock (0);
             std::vector<float> L (2000), R (2000);
@@ -2576,7 +2576,7 @@ static void testSlices()
     // four flat slices, each louder than the one before
     std::vector<int16_t> d (4000);
     for (int i = 0; i < 4000; ++i) d[(size_t) i] = (int16_t) ((i / 1000 + 1) * 4000);
-    Song s = oneShot (d, false);
+    auto sHeap = std::make_unique<Song> (oneShot (d, false)); Song& s = *sHeap;
     auto& in = s.instruments[0];
     in.rate = 48000;
     in.slices = { 0, 1000, 2000, 3000 };
@@ -2632,7 +2632,7 @@ static void testSlices()
     // keyboard / MIDI notes follow slice to keys too
     in.slices = { 0, 1000, 2000, 3000 }; in.sliceKeys = true;
     {
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.options.model = PaulaOptions::Model::Clean; p.options.zeroOrderHold = false; p.options.eightBit = false; p.options.stereoSep = 0.0f;
         p.jamNoteOn (40, 0);   // D#3 = slice 4
         std::vector<float> L (3000), R (3000);
@@ -2644,7 +2644,7 @@ static void testSlices()
     }
     // (v0.73) a jam note below C-3 still plays a slice, and HOLD KEYS keeps a note on after its key comes up
     {
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.options.model = PaulaOptions::Model::Clean; p.options.zeroOrderHold = false; p.options.eightBit = false; p.options.stereoSep = 0.0f;
         p.jamNoteOn (13, 0);   // C-1
         std::vector<float> L (3000), R (3000);
@@ -2654,9 +2654,9 @@ static void testSlices()
         CHECK (std::abs (len - 1000) <= 20);
     }
     {
-        Song ls = oneShot (square (100, 48000));
+        auto lsHeap = std::make_unique<Song> (oneShot (square (100, 48000))); Song& ls = *lsHeap;
         ls.instruments[0].rate = 48000;
-        Player p; p.setSampleRate (48000); p.setSong (&ls);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&ls);
         p.options.model = PaulaOptions::Model::Clean; p.options.zeroOrderHold = false; p.options.eightBit = false; p.options.stereoSep = 0.0f;
         auto loud = [&] { std::vector<float> L (4800), R (4800); p.render (L.data(), R.data(), 4800); float m = 0; for (size_t i = 2400; i < L.size(); ++i) m = std::max (m, std::abs (L[i]) + std::abs (R[i])); return m; };
         p.jamNoteOn (37, 0); loud(); p.jamNoteOff (37);
@@ -2695,7 +2695,7 @@ static void testSlices()
 
 static void testNoteTranspose()
 {
-    Song s = oneShot (square (100, 4800));
+    auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800))); Song& s = *sHeap;
     s.instruments[0].rate = 48000;   // C-3 plays the square at 480 Hz
     s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
     const double base = crossingsHz (renderTrack (s, 9600), 1000, 9000, 48000);
@@ -2716,7 +2716,7 @@ static void testInstrumentLevel()
     std::vector<int16_t> dc (480, 16000);
     auto level = [&] (int instrVol, int cParam)
     {
-        Song s = oneShot (dc);
+        auto sHeap = std::make_unique<Song> (oneShot (dc)); Song& s = *sHeap;
         s.instruments[0].volume = instrVol;
         s.blocks[0].at (0, 0) = { 37, 1, (uint8_t) (cParam >= 0 ? 0xC : 0), (uint8_t) std::max (0, cParam) };
         auto v = renderTrack (s, 2000);
@@ -2728,12 +2728,12 @@ static void testInstrumentLevel()
     CHECK (std::abs (c20 / full - 0.5) < 0.02);
     CHECK (std::abs (c20half / full - 0.25) < 0.02);
     // MOD export writes C commands as they sound (C20 at VOL 32 = C10 in ProTracker)
-    Song s = oneShot (dc);
+    auto sHeap = std::make_unique<Song> (oneShot (dc)); Song& s = *sHeap;
     s.instruments[0].volume = 32;
     s.blocks[0].at (0, 0) = { 37, 1, 0xC, 0x20 };
     std::vector<uint8_t> bytes;
     CHECK (saveMOD (s, bytes).ok);
-    Song t;
+    auto tHeap = std::make_unique<Song>(); Song& t = *tHeap;
     CHECK (loadModule (bytes, t).ok);
     std::printf ("exported C20 at VOL 32 -> C%02X\n", t.blocks[0].at (0, 0).param);
     CHECK (t.blocks[0].at (0, 0).cmd == 0xC && t.blocks[0].at (0, 0).param == 0x10);
@@ -2742,11 +2742,11 @@ static void testInstrumentLevel()
 static void testBlockSwitchAndSections()
 {
     // block play: switching block keeps the line and doesn't restart
-    Song s = oneShot (square (100, 4800));
+    auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800))); Song& s = *sHeap;
     s.blocks.assign (2, Block{});
     s.blocks[1].lines = 32;
     s.sequence = { 0, 1 };
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     std::vector<float> L (5760), R (5760);   // one line
     p.playBlock (0);
     for (int k = 0; k < 10; ++k) p.render (L.data(), R.data(), 5760);
@@ -2784,7 +2784,7 @@ static void testBlockSwitchAndSections()
     }
 
     // sections
-    Song t;
+    auto tHeap = std::make_unique<Song>(); Song& t = *tHeap;
     t.blocks.assign (1, Block{}); t.blocks[0].lines = 4;
     t.sequence = { 0, 0, 0, 0, 0, 0, 0, 0 };
     t.sections = { { 2, "DROP" }, { 5, "BREAK" } };
@@ -2802,7 +2802,7 @@ static void testBlockSwitchAndSections()
 
     // section loop: song play goes round positions 2..4
     {
-        Player q; q.setSampleRate (48000); q.setSong (&t);
+        auto qHeap = std::make_unique<Player>(); Player& q = *qHeap; q.setSampleRate (48000); q.setSong (&t);
         q.setSongLoop (2, 4);
         q.playSong (0);
         std::vector<int> seen;
@@ -2822,7 +2822,7 @@ static void testBlockSwitchAndSections()
 // ---------------------------------------------------------------- v0.8 mixer
 static std::vector<float> renderMix (Song& s, int n, bool force, PaulaOptions::Model model = PaulaOptions::Model::Clean, std::vector<float>* right = nullptr)
 {
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.options.model = model; p.options.stereoSep = 0.2f;
     p.forceMixPath = force;
     p.mixer().syncEffectsNow (s.mixer);
@@ -2838,7 +2838,7 @@ static void testMixer()
     // a flat mixer sounds exactly like no mixer (4 and 8 tracks, A500, stereo panning)
     for (int tracks : { 4, 8 })
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         s.numTracks = tracks;
         std::vector<float> ra, rb;
         auto a = renderMix (s, 48000, false, PaulaOptions::Model::A500, &ra);
@@ -2859,9 +2859,9 @@ static void testMixer()
     }
 
     // one quiet square on track 1; the fader, sends and returns act on it
-    auto quiet = [] { Song s = oneShot (square (100, 4800)); s.instruments[0].volume = 16; s.blocks[0].at (0, 0) = { 37, 1, 0, 0 }; return s; };
+    auto quiet = [] { auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800))); Song& s = *sHeap; s.instruments[0].volume = 16; s.blocks[0].at (0, 0) = { 37, 1, 0, 0 }; return s; };
     {
-        Song s = quiet();
+        auto sHeap = std::make_unique<Song> (quiet()); Song& s = *sHeap;
         const double base = rmsOf (renderMix (s, 9600, true), 2000, 9600);
         s.mixer.ch[0].volumeDb = -6.0206f;
         const double half = rmsOf (renderMix (s, 9600, true), 2000, 9600);
@@ -2951,7 +2951,7 @@ static void testMixer()
     }
     // an instrument's own inserts: before the strip of the track that played its latest note
     {
-        Song s = quiet();
+        auto sHeap = std::make_unique<Song> (quiet()); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = Cell {};
         s.blocks[0].at (0, 2) = { 37, 1, 0, 0 };            // instrument 01 on track 3
         const double base = rmsOf (renderMix (s, 9600, true), 2000, 9600);
@@ -2981,7 +2981,7 @@ static void testMixer()
     }
     // a song with a delay insert keeps sounding after the note stops; the mixer runs through the Player
     {
-        Song s = quiet();
+        auto sHeap = std::make_unique<Song> (quiet()); Song& s = *sHeap;
         s.instruments[0].loopLength = 0; s.instruments[0].data.resize (480);
         initFxSlot (s.mixer.ch[0].inserts[0], FxType::Delay);
         s.mixer.ch[0].inserts[0].p[1] = 0; s.mixer.ch[0].inserts[0].p[0] = (float) (std::log (100.0) / std::log (2000.0));
@@ -3005,10 +3005,10 @@ static void testAkaiModels()
 
     auto play = [] (PaulaOptions::Model m, std::vector<int16_t> data, double rate)
     {
-        Song s = oneShot (std::move (data));
+        auto sHeap = std::make_unique<Song> (oneShot (std::move (data))); Song& s = *sHeap;
         s.instruments[0].rate = rate;
         s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.options.model = m; p.options.stereoSep = 0.0f;
         p.options.zeroOrderHold = m != PaulaOptions::Model::Clean;   // (the reference: the samples exactly as they are)
         p.playBlock (0);
@@ -3050,13 +3050,13 @@ static void testAkaiModels()
 static std::vector<float> paulaPlay (PaulaOptions::Model m, bool stepped, double sr, const std::vector<int16_t>& data,
                                      int note, int vol, int n, bool led = false)
 {
-    Song s;
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
     s.numTracks = 4;
     auto& in = s.instruments[0];
     in.data = data; in.loopStart = 0; in.loopLength = (int) data.size(); in.volume = 64;
     s.blocks[0].at (0, 0) = { (uint8_t) note, 1, 0xC, (uint8_t) vol };
     s.ledFilterAtStart = led;
-    Player p; p.setSampleRate (sr); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (sr); p.setSong (&s);
     p.options.model = m; p.options.zeroOrderHold = stepped; p.options.eightBit = false; p.options.crunch8ch = false; p.options.stereoSep = 0.0f;
     p.playBlock (0);
     std::vector<float> L ((size_t) n), R ((size_t) n);
@@ -3126,11 +3126,11 @@ static void testBlepSteps()
     }
     // 4. a note that stops: no click (the level goes down as a band-limited step too)
     {
-        Song s; s.numTracks = 4;
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 4;
         auto& in = s.instruments[0];
         in.data = std::vector<int16_t> (2000, 30000); in.volume = 64;   // a held level, not looped: it ends
         s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.options.model = PaulaOptions::Model::Clean; p.options.eightBit = false; p.options.stereoSep = 0.0f;
         p.playBlock (0);
         std::vector<float> L (12000), R (12000);
@@ -3191,13 +3191,13 @@ static void testModelFilters()
 static void testBlepCpu()
 {
     // 8 tracks of high notes, 10 seconds: the band-limited steps against plain interpolation
-    Song s; s.numTracks = 8;
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 8;
     auto& in = s.instruments[0];
     in.data = sineCycle (32); in.loopStart = 0; in.loopLength = 32; in.volume = 64;
     for (int t = 0; t < 8; ++t) s.blocks[0].at (0, t) = { (uint8_t) (61 + t), 1, 0xC, 0x30 };   // C-5 up: ~4 Paula samples a host sample
     auto timeIt = [&] (bool stepped)
     {
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.options.model = PaulaOptions::Model::A500; p.options.zeroOrderHold = stepped;
         p.playBlock (0);
         std::vector<float> L (512), R (512);
@@ -3213,7 +3213,7 @@ static void testBlepCpu()
 // CAPTURE: what was played, into pattern lines
 static void testCapture()
 {
-    Song song; song.numTracks = 4;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 4;
     song.blocks[0].at (6, 0) = { 37, 1, 0, 0 };   // (a note already there: never written over)
     std::vector<bool> offs (kMaxInstruments, false);
     offs[1] = true;                                // instrument 02 is a plug-in: its releases get OFF
@@ -3332,7 +3332,7 @@ static void testCvOut()
 
     // through the player: a CV OUT instrument in the pattern, and CV SOURCES
     {
-        Song song; song.numTracks = 8; song.tempo = 125; song.speed = 6;
+        auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 8; song.tempo = 125; song.speed = 6;
         auto& ci = song.instruments[0]; ci = in; ci.cvMapNotes.clear(); ci.cvMapVolts.clear(); ci.cvPitchOut = 3; ci.cvGateOut = 4; ci.name = "MODULAR";
         song.blocks[0].at (0, 0) = Cell { 49, 1, 0, 0 };              // C-4 (MIDI 72): 1 V
         song.blocks[0].at (0, 1) = Cell { 0, 0, prv::cmdLetter ('V'), 0x80 };   // track 2's AUTO A to half way
@@ -3345,7 +3345,7 @@ static void testCvOut()
         auto& lfo = song.cvSources[3]; lfo.kind = CvKind::Lfo; lfo.out = 8; lfo.shape = 0; lfo.beats = 1; lfo.volts = 2; lfo.low = 0;
         auto& env = song.cvSources[4]; env.kind = CvKind::Env; env.out = 9; env.track = 2; env.volts = 8; env.attack = 0.01f; env.decay = 0.1f; env.sustain = 0.5f;
         auto& kb = song.cvSources[5]; kb.kind = CvKind::Knob; kb.out = 10; kb.track = 1; kb.knob = 0; kb.low = 0; kb.volts = 10;
-        Player p; p.setSampleRate (48000);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000);
         p.synths().factory = [] (int, const Instrument& x, double) -> std::unique_ptr<PluginSynth> { return x.isCvOut() ? std::make_unique<CvOutSynth>() : nullptr; };
         p.synths().syncNow (song, 48000);
         p.synths().prepare (48000, 1024);
@@ -3473,13 +3473,13 @@ static void testRangeCentsSync()
     };
     auto energy = [] (Song& s, int n = 48000)
     {
-        Player p; p.setSampleRate (48000); p.setSong (&s); p.playBlock (0);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.playBlock (0);
         std::vector<float> L ((size_t) n), R ((size_t) n);
         p.render (L.data(), R.data(), n);
         double e = 0; for (int i = 0; i < n; ++i) e += L[(size_t) i] * L[(size_t) i];
         return e;
     };
-    Song s; s.numTracks = 8; s.instruments[0] = make(); s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 }; s.sequence = { 0 };
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 8; s.instruments[0] = make(); s.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 }; s.sequence = { 0 };
     const double whole = energy (s);
     s.instruments[0].playStart = 5000; s.instruments[0].playEnd = 15000;
     const double inside = energy (s);
@@ -3521,10 +3521,10 @@ static void testRangeCentsSync()
     }
     // a note played on the keys (the sample editor, MIDI) starts at START too
     {
-        Song k; k.numTracks = 8; k.instruments[0] = make();
+        auto kHeap = std::make_unique<Song>(); Song& k = *kHeap; k.numTracks = 8; k.instruments[0] = make();
         auto jamEnergy = [&] ()
         {
-            Player p; p.setSampleRate (48000); p.setSong (&k);
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&k);
             p.jamNoteOn (37, 0, 127);
             std::vector<float> L (24000), R (24000);
             p.render (L.data(), R.data(), 24000);
@@ -3539,10 +3539,10 @@ static void testRangeCentsSync()
     }
 
     // FINE in cents, BEAT SYNC
-    Song t; t.numTracks = 8; t.tempo = 125; t.speed = 6;
+    auto tHeap = std::make_unique<Song>(); Song& t = *tHeap; t.numTracks = 8; t.tempo = 125; t.speed = 6;
     auto& in = t.instruments[0]; in.data.assign (33148, 100); in.rate = 16574;   // 2 seconds at C-3
     t.blocks[0].at (0, 0) = Cell { 37, 1, 0, 0 }; t.sequence = { 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&t); p.playBlock (0);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&t); p.playBlock (0);
     CHECK (std::abs (p.rateFactor (in) - 16574.0 / kAmigaC3Rate) < 1e-9);
     in.cents = 100;
     CHECK (std::abs (p.rateFactor (in) / (16574.0 / kAmigaC3Rate) - std::pow (2.0, 1.0 / 12.0)) < 1e-9);
@@ -3718,7 +3718,7 @@ static void testRecorder()
 static void testCapturePasses()
 {
     // while playing, a take is one pass round the block: loops don't pile up on each other
-    Song song; song.numTracks = 4;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 4;
     std::vector<bool> offs (kMaxInstruments, false);
     offs[1] = true;   // instrument 02: a plug-in (OFFs)
     auto ev = [] (double t, int note, bool on, double line, int pass, int ins = 0)
@@ -3851,8 +3851,8 @@ static void testChordDetect()
 
     // pass counter: the player counts each time playback goes back to the start
     {
-        Song ps; ps.numTracks = 4; ps.blocks[0].lines = 4; ps.speed = 1;
-        Player pl; pl.setSampleRate (48000); pl.setSong (&ps);
+        auto psHeap = std::make_unique<Song>(); Song& ps = *psHeap; ps.numTracks = 4; ps.blocks[0].lines = 4; ps.speed = 1;
+        auto plHeap = std::make_unique<Player>(); Player& pl = *plHeap; pl.setSampleRate (48000); pl.setSong (&ps);
         pl.playBlock (0);
         const int p0 = pl.playPos().pass;
         std::vector<float> L (480), R (480);
@@ -3889,7 +3889,7 @@ static void testChordDetect()
     }
 
     // CAPTURE: notes on a plug-in played together -> one note + #xy, OFF when the last key goes
-    Song song; song.numTracks = 4;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 4;
     std::vector<bool> offs (kMaxInstruments, false);
     offs[1] = true;
     auto on = [] (double tm, int note, int ins) { CapturedNote c; c.timeMs = tm; c.note = note; c.instrument = ins; c.on = true; c.speed = 6; return c; };
@@ -4031,7 +4031,7 @@ static void testEqPointsAndUtility()
     }
     {
         // UTILITY in the player: WIDTH 0 on a stereo sample makes left = right
-        Song s = oneShot (square (100, 4800));
+        auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800))); Song& s = *sHeap;
         s.instruments[0].dataR = s.instruments[0].data;
         for (auto& v : s.instruments[0].dataR) v = (int16_t) (v / 4);
         s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
@@ -4050,7 +4050,7 @@ static void testEqPointsAndUtility()
     }
     {
         // the spectrum: an instrument's tap gets its sound while playing; the FFT finds the tone
-        Song s = oneShot (square (100, 4800));
+        auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800))); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
         auto pp = std::make_unique<Player>();   // (on the heap: a Player is big)
         Player& p = *pp; p.setSampleRate (48000); p.setSong (&s);
@@ -4096,7 +4096,7 @@ static void testInstrumentPurge()
     int purged = 0, renumberedOnly = 0;
     for (int round = 0; round < 250; ++round)
     {
-        Song s;
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
         const int span = 4 + rnd (58);                       // instruments in 01 .. span
         std::vector<int> loaded;
         for (int i = 0; i < span; ++i)
@@ -4188,7 +4188,7 @@ static void testInstrumentPurge()
             }
             return m;
         };
-        const Song original = s;
+        const auto originalHeap = std::make_unique<const Song> (s); const Song& original = *originalHeap;
         const auto plan = planInstrumentPurge (s);
         // the plan lists only instruments nothing names; what is kept closes up in order from 01
         const auto before = model (s);
@@ -4216,13 +4216,13 @@ static void testInstrumentPurge()
         // done once, nothing more to do; an old plan is refused
         const auto again = planInstrumentPurge (s);
         CHECK (again.unused.empty() && again.renumbered == 0 && ! applyInstrumentPurge (s, again));
-        Song other = original; other.blocks[0].at (1, 1).instr = (uint8_t) (plan.unused.empty() ? 63 : plan.unused.front() + 1); other.blocks[0].at (1, 1).note = 30;
+        auto otherHeap = std::make_unique<Song> (original); Song& other = *otherHeap; other.blocks[0].at (1, 1).instr = (uint8_t) (plan.unused.empty() ? 63 : plan.unused.front() + 1); other.blocks[0].at (1, 1).note = 30;
         const auto otherBefore = model (other);
         if (! plan.unused.empty()) CHECK (! applyInstrumentPurge (other, plan) && model (other) == otherBefore);   // (it is played now: the old plan would lose it)
     }
     CHECK (purged > 120 && renumberedOnly > 3);
     // the check finds what is wrong
-    Song bad; bad.blocks[0].at (0, 0).instr = 200; AutoLane l; l.target = 9999; l.param = 0; bad.blocks[0].lanes.push_back (l);
+    auto badHeap = std::make_unique<Song>(); Song& bad = *badHeap; bad.blocks[0].at (0, 0).instr = 200; AutoLane l; l.target = 9999; l.param = 0; bad.blocks[0].lanes.push_back (l);
     CHECK (checkInstrumentReferences (bad).size() == 2);
 }
 
@@ -4235,7 +4235,7 @@ static void testBlockPurge()
     int purges = 0;
     for (int round = 0; round < 300; ++round)
     {
-        Song s;
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
         const int nb = 1 + rnd (40);
         s.blocks.resize ((size_t) nb);
         for (int b = 0; b < nb; ++b)
@@ -4262,10 +4262,10 @@ static void testBlockPurge()
             return out;
         };
         const auto before = played (s);
-        const Song original = s;
+        const auto originalHeap = std::make_unique<const Song> (s); const Song& original = *originalHeap;
         for (bool onlyEmpty : { true, false })
         {
-            Song w = original;
+            auto wHeap = std::make_unique<Song> (original); Song& w = *wHeap;
             const auto plan = planBlockPurge (w, onlyEmpty);
             // the plan: everything listed is unplayed (and empty, when asked); the numbers close up in order
             std::vector<bool> used ((size_t) nb, false);
@@ -4292,22 +4292,22 @@ static void testBlockPurge()
                 if (plan.newNumber[(size_t) b] >= 0) CHECK (w.blocks[(size_t) plan.newNumber[(size_t) b]].lines == original.blocks[(size_t) b].lines && w.blocks[(size_t) plan.newNumber[(size_t) b]].name == original.blocks[(size_t) b].name);
             if (gone > 0) ++purges;
             // a plan made for another song is refused: nothing changes
-            Song other = original; other.blocks.push_back (Block {});
+            auto otherHeap = std::make_unique<Song> (original); Song& other = *otherHeap; other.blocks.push_back (Block {});
             CHECK (applyBlockPurge (other, plan) == 0 && other.blocks.size() == (size_t) nb + 1);
             // a plan that would take a block something plays is refused (the song changed after the plan was made)
             if (! plan.unused.empty())
             {
-                Song changed = original; changed.sequence.push_back (plan.unused.front());
+                auto changedHeap = std::make_unique<Song> (original); Song& changed = *changedHeap; changed.sequence.push_back (plan.unused.front());
                 CHECK (applyBlockPurge (changed, plan) == 0 && (int) changed.blocks.size() == nb);
             }
         }
     }
     CHECK (purges > 200);
     // the reference check finds what is wrong
-    Song bad; bad.blocks.resize (2); bad.sequence = { 0, 5 }; Phrase ph; ph.block = 9; bad.instruments[3].phrases.push_back (ph);
+    auto badHeap = std::make_unique<Song>(); Song& bad = *badHeap; bad.blocks.resize (2); bad.sequence = { 0, 5 }; Phrase ph; ph.block = 9; bad.instruments[3].phrases.push_back (ph);
     CHECK (checkBlockReferences (bad).size() == 2);
     // a song whose only block is unplayed-by-nothing keeps it
-    Song one; one.blocks.resize (1); one.sequence = { 0 };
+    auto oneHeap = std::make_unique<Song>(); Song& one = *oneHeap; one.blocks.resize (1); one.sequence = { 0 };
     CHECK (planBlockPurge (one).unused.empty());
 }
 
@@ -4477,7 +4477,7 @@ static void testPositionRuns()
 
 static void testCombine()
 {
-    Song s;
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
     s.blocks.resize (4);
     for (int b = 0; b < 4; ++b) { s.blocks[(size_t) b] = Block {}; s.blocks[(size_t) b].lines = 16 * (b + 1); s.blocks[(size_t) b].at (0, 0) = { (uint8_t) (10 + b), 1, 0, 0 }; }
     s.blocks[1].name = "VERSE";
@@ -4493,7 +4493,7 @@ static void testCombine()
     // the old blocks are untouched
     CHECK (s.blocks[1].lines == 32 && s.blocks[2].lines == 48);
     // too long: nothing changes
-    Song t = s;
+    auto tHeap = std::make_unique<Song> (s); Song& t = *tHeap;
     t.blocks[0].lines = 200;
     CHECK (combinePositions (t, 0, 1) == kCombineTooLong && t.sequence == s.sequence);
     CHECK (combinePositions (t, 1, 1) == -1);
@@ -4512,21 +4512,21 @@ static void testGrooveAndBreakTools()
     {
         auto onsetOf = [] (int kind, int amount)
         {
-            Song s = oneShot (square (100, 4800), false);
+            auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800), false)); Song& s = *sHeap;
             s.blocks[0].at (1, 0) = { 37, 1, 0, 0 };
             s.grooveKind = (uint8_t) kind; s.grooveAmount = amount;
             auto L = renderTrack (s, 48000);
             return firstSound (L);
         };
         const int straight = onsetOf (0, 0), swung = onsetOf ((int) GrooveKind::Swing16, 100);
-        Player p; Song s; s.tempo = 125; s.speed = 6; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.tempo = 125; s.speed = 6; p.setSampleRate (48000); p.setSong (&s);
         const double lineSamples = 48000.0 * 2.5 / 125.0 * 6;   // (6 ticks of 2.5/BPM s)
         std::printf ("groove: line 1 straight at %d, swung at %d (%.0f later; 2/3 of a line = %.0f)\n", straight, swung, (double) (swung - straight), lineSamples * 0.667);
         CHECK (straight > 0 && std::abs ((swung - straight) - lineSamples * 0.667) < 200);
     }
     // CHOP TO PATTERN
     {
-        Song s;
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
         auto& in = s.instruments[2];
         in.data.assign (16000, 1000);
         in.slices = { 0, 2000, 4000, 8000, 12000 };
@@ -4570,7 +4570,7 @@ static void testInstrumentEqAndSynthShape()
 {
     {
         // a sample instrument's EQ: a high-pass at 2 kHz takes most of a 100 Hz square away
-        Song s = oneShot (square (100, 9600));
+        auto sHeap = std::make_unique<Song> (oneShot (square (100, 9600))); Song& s = *sHeap;
         s.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
         auto peak = [] (const std::vector<float>& v) { float m = 0; for (size_t i = 2000; i < v.size(); ++i) m = std::max (m, std::abs (v[i])); return m; };
         double e0 = 0, e1 = 0;
@@ -4617,7 +4617,7 @@ static void testInstrumentEqAndSynthShape()
         for (int done = 0; done < n; done += 480) p.render (out.data() + done, R.data() + done, 480);
     };
     auto lvl = [] (const std::vector<float>& v, int at) { double e = 0; for (int i = at; i < at + 480; ++i) e += v[(size_t) i] * v[(size_t) i]; return (float) std::sqrt (e / 480); };
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     auto& in = song.instruments[0];
     in.plugin = true; in.pluginKey = "synth"; in.pluginName = "SYNTH";
@@ -7695,12 +7695,12 @@ static void testModulation()
     }
     // the player passes notes (VELOCITY) and the song position (a synced LFO moves)
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         initModulator (s.mixer.mods.mod[0], ModSource::Velocity);
         s.mixer.mods.mod[0].route[0] = { kModStripBase, 0, 0.5f, 0.5f, "TRACK 1: VOLUME" };
         initModulator (s.mixer.mods.mod[1], ModSource::Lfo);
         s.mixer.mods.mod[1].route[0] = { kModStripBase + 1, 0, 0.5f, 0.5f, "TRACK 2: VOLUME" };
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.mixer().syncEffectsNow (s.mixer);
         p.playSong();
         std::vector<float> L (4800), R (4800);
@@ -7739,7 +7739,7 @@ static void testEnvelopes()
     }
     // playing: every track's VOLUME fades out over the block
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         s.sequence = { 0 };
         for (int t = 0; t < s.numTracks; ++t)
         {
@@ -7748,7 +7748,7 @@ static void testEnvelopes()
             s.blocks[0].lanes.push_back (v);
         }
         CHECK (s.mixer.isFlat());   // (the mixer itself is untouched: the envelopes switch its path on)
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.playBlock (0);
         const int lineLen = (int) (48000 * 2.5 / 125 * 6);   // 6 ticks a line at 125
         std::vector<float> L ((size_t) lineLen * 40), R (L.size());
@@ -7768,13 +7768,13 @@ static void testEnvelopes()
         CHECK (p.uiEnvBlock.load() == -1);
         // (Test Build 4, PF-025) the same envelopes BYPASSED: kept, not played - the tracks stay at their own level to the end
         for (auto& v : s.blocks[0].lanes) v.bypass = true;
-        Player q; q.setSampleRate (48000); q.setSong (&s);
+        auto qHeap = std::make_unique<Player>(); Player& q = *qHeap; q.setSampleRate (48000); q.setSong (&s);
         q.playBlock (0);
         std::vector<float> L2 (L.size()), R2 (L.size());
         for (int k = 0; k < 40; ++k) q.render (L2.data() + (size_t) k * lineLen, R2.data() + (size_t) k * lineLen, lineLen);
         // ... exactly as the song with no envelopes at all plays
-        Song none = s; for (auto& b : none.blocks) b.lanes.clear();
-        Player n; n.setSampleRate (48000); n.setSong (&none);
+        auto noneHeap = std::make_unique<Song> (s); Song& none = *noneHeap; for (auto& b : none.blocks) b.lanes.clear();
+        auto nHeap = std::make_unique<Player>(); Player& n = *nHeap; n.setSampleRate (48000); n.setSong (&none);
         n.playBlock (0);
         std::vector<float> L3 (L.size()), R3 (L.size());
         for (int k = 0; k < 40; ++k) n.render (L3.data() + (size_t) k * lineLen, R3.data() + (size_t) k * lineLen, lineLen);
@@ -7809,8 +7809,8 @@ static void testClockSync()
     f.tick (t);
     CHECK (! f.locked (t));
     // the Player at the clock's tempo: lines last 1/4 beat
-    Song s = makeSong();
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.setBeatTempo (150.0);
     CHECK (std::abs (p.beatTempo() - 150.0) < 1e-6);
     p.setBeatTempo (0);
@@ -7826,7 +7826,7 @@ static void testClockSync()
 static void testPhrases()
 {
     std::printf ("\n== phrases\n");
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     s.blocks.resize (3);
     s.blocks[0] = Block {}; s.blocks[0].lines = 16;
     s.blocks[0].at (0, 0) = Cell { 39, 1, 0, 0 };           // D-3 on the phrase instrument
@@ -7838,7 +7838,7 @@ static void testPhrases()
     s.sequence = { 0 };
     { Phrase ph; ph.block = 2; ph.track = 1; ph.loop = true; s.instruments[0].phrases = { ph }; s.instruments[0].phrases.reserve (kMaxPhrases); }   // (reserved: P0 stays put)
     auto& P0 = s.instruments[0].phrases[0];
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.playSong (0);
     const int lineLen = (int) std::lround (48000 * 2.5 / s.tempo * s.speed);
     std::vector<float> L ((size_t) lineLen), R (L.size());
@@ -7935,7 +7935,7 @@ static void testPhrases()
     CHECK (p.previewPhraseIndex() == -1);
     // ---- CHOP TO PHRASE: 16 equal slices into a new phrase, one hit a line, TRANSPOSE off
     {
-        Song c = makeSong();
+        auto cHeap = std::make_unique<Song> (makeSong()); Song& c = *cHeap;
         auto& in = c.instruments[3];
         in = Instrument {}; in.rate = 16574; in.data.assign (16574 * 2, 1000);   // two seconds
         const double lineSec = 2.5 / 125 * 6;                                    // (a bar = 16 lines = 1.92 s: one bar)
@@ -7951,7 +7951,7 @@ static void testPhrases()
         CHECK (k2 == 1 && in.phrases[1].lpb == 8 && c.blocks[(size_t) in.phrases[1].block].lines == 32);
         // it plays: a note on the instrument runs the chopped phrase
         c.blocks[0] = Block {}; c.blocks[0].lines = 16; c.blocks[0].at (0, 0) = Cell { 37, 4, kCmdPhrase, 0x01 }; c.sequence = { 0 };
-        Player cp; cp.setSampleRate (48000); cp.setSong (&c); cp.playSong (0);
+        auto cpHeap = std::make_unique<Player>(); Player& cp = *cpHeap; cp.setSampleRate (48000); cp.setSong (&c); cp.playSong (0);
         std::vector<float> cl ((size_t) lineLen * 4), cr (cl.size());
         cp.render (cl.data(), cr.data(), (int) cl.size());
         CHECK (cp.phraseIndex (0) == 0 && cp.phraseLine (0) >= 3);
@@ -8077,10 +8077,10 @@ static void testSubSynth()
     }
     // in the song: a SUB instrument plays through the player (as a plug-in instrument does)
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         makeBuiltin (s.instruments[4], kSubKey);
         s.blocks[0] = Block {}; s.blocks[0].lines = 16; s.blocks[0].at (0, 0) = Cell { 13, 5, 0, 0 }; s.sequence = { 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
         p.synths().syncNow (s, 48000);
         p.playSong (0);
@@ -8407,7 +8407,7 @@ static void testAcidSynth()
     for (int mode = 0; mode < 2; ++mode)
         for (int col = 0; col < 2; ++col)
         {
-            Song s = makeSong();
+            auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
             makeBuiltin (s.instruments[4], kAcidKey);
             auto v = readBuiltinState (s.instruments[4]); v[SlideMode] = (float) mode; writeBuiltinState (s.instruments[4], v);
             s.blocks[0] = Block {}; s.blocks[0].lines = 16;
@@ -8418,7 +8418,7 @@ static void testAcidSynth()
                 if (col == 0) { c.cmd = 0xC; c.param = 0x40; } else { c.cmd2 = 0xC; c.param2 = 0x40; }
             }
             s.sequence = { 0 };
-            Player pl; pl.setSampleRate (48000); pl.setSong (&s);
+            auto plHeap = std::make_unique<Player>(); Player& pl = *plHeap; pl.setSampleRate (48000); pl.setSong (&s);
             pl.synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
             pl.synths().syncNow (s, 48000);
             pl.playSong (0);
@@ -8690,14 +8690,14 @@ static void testTg101()
     {
         Instrument in; makeBuiltin (in, kTg101Key);
         CHECK (in.pluginName == "TG 101" && builtinDefaults (kTg101Key).size() == (size_t) Count);
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         makeBuiltin (s.instruments[4], kTg101Key);
         auto v = readBuiltinState (s.instruments[4]); v[ArpMode] = ArpUp; v[ArpRate] = 2; writeBuiltinState (s.instruments[4], v);
         s.tempo = 125; s.speed = 6;
         s.blocks[0] = Block {}; s.blocks[0].lines = 64;
         s.blocks[0].at (0, 0) = Cell { 13, 5, 0, 0 };
         s.sequence = { 0 };
-        Player pl; pl.setSampleRate (48000); pl.setSong (&s);
+        auto plHeap = std::make_unique<Player>(); Player& pl = *plHeap; pl.setSampleRate (48000); pl.setSong (&s);
         pl.synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
         pl.synths().syncNow (s, 48000);
         pl.playSong (0);
@@ -8943,7 +8943,7 @@ static void testReeseDeep()
     {
         auto v = reesePreset (0); v[WobbleDepth] = 80; v[WobSync] = 3; v[EnvAmount] = 0; v[WobShape] = 0;
         auto a = fresh (v);
-        Song song; song.tempo = 120; song.speed = 6; a->updateSong (song);
+        auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.tempo = 120; song.speed = 6; a->updateSong (song);
         a->noteOn (36, 100, 0);
         int peaks = 0; float prev2 = 0, prev1 = 0;
         for (int b = 0; b < 200; ++b)
@@ -9058,7 +9058,7 @@ static void testSubDeep()
     // the LFO synced to 1/4 at 120 BPM on the level: two dips a second
     {
         auto v = subPreset (0); v[LfoTarget] = LLevel; v[LfoDepth] = 100; v[LfoSync] = 3;
-        auto a = fresh (v); Song song; song.tempo = 120; song.speed = 6; a->updateSong (song);
+        auto a = fresh (v); auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.tempo = 120; song.speed = 6; a->updateSong (song);
         a->noteOn (45, 100, 0); run (*a, 10);
         int dips = 0; bool low = false;
         for (int b = 0; b < 200; ++b)
@@ -9321,7 +9321,7 @@ static void testOversampling()
 // 20 seconds it's quiet. When one isn't, the control that does it is found (each setting put back in turn)
 static float ringTail (const char* key, const std::vector<float>& vals, uint32_t seed, bool stopIt)
 {
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     makeBuiltin (s.instruments[4], key);
     writeBuiltinState (s.instruments[4], vals);
     s.blocks[0] = Block {}; s.blocks[0].lines = 64;
@@ -9343,7 +9343,7 @@ static float ringTail (const char* key, const std::vector<float>& vals, uint32_t
         }
     for (int tr = 0; tr < 3; ++tr) s.blocks[0].at (57, tr) = Cell { kNoteOff, 0, 0, 0 };
     s.sequence = { 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
     p.synths().syncNow (s, 48000);
     p.playBlock (0);
@@ -9765,7 +9765,7 @@ static void testReeseSynth()
     }
     // made, saved and played in a song
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         makeBuiltin (s.instruments[4], kReeseKey);
         CHECK (s.instruments[4].name == "REESE" && s.instruments[4].isBuiltin());
         auto v = readBuiltinState (s.instruments[4]);
@@ -9773,7 +9773,7 @@ static void testReeseSynth()
         v[reese::Type] = reese::Hoover; writeBuiltinState (s.instruments[4], v);
         CHECK (readBuiltinState (s.instruments[4])[reese::Type] == reese::Hoover);
         s.blocks[0] = Block {}; s.blocks[0].lines = 16; s.blocks[0].at (0, 0) = Cell { 13, 5, 0, 0 }; s.sequence = { 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.synths().factory = [] (int, const Instrument& in, double r) { return createBuiltinSynth (in, r); };
         p.synths().syncNow (s, 48000);
         p.playSong (0);
@@ -9802,13 +9802,13 @@ static void testDubThrows()
     // a hat (a short noise burst) on line 0: with !F0 its echoes carry on after it; without, silence
     auto render = [] (uint8_t cmd, uint8_t param, Cell second, float& throwAt4, float& throwAt12)
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         s.blocks[0] = Block {}; s.blocks[0].lines = 32;
         s.blocks[0].at (0, 0) = Cell { 37, 2, cmd, param };
         s.blocks[0].at (8, 0) = second;
         s.sequence = { 0 };
         s.mixer.setUpDub();
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.mixer().syncEffectsNow (s.mixer);
         p.playSong (0);
         const int line = (int) (48000 * 2.5 / 125.0 * 6 / 6.0 * 1.0);   // (a line at 125 BPM, speed 6: 0.12 s)
@@ -9839,16 +9839,16 @@ static void testDubThrows()
     }
     // !0F rides the feedback up: longer echoes
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         s.blocks[0] = Block {}; s.blocks[0].lines = 64;
         s.blocks[0].at (0, 0) = Cell { 37, 2, kCmdDub, 0xF0 };
         s.sequence = { 0 };
         s.mixer.setUpDub();
-        Song s2 = s;
+        auto s2Heap = std::make_unique<Song> (s); Song& s2 = *s2Heap;
         s2.blocks[0].at (0, 1) = Cell { 0, 0, kCmdDub, 0x0F };
         auto tail = [] (Song& song)
         {
-            Player p; p.setSampleRate (48000); p.setSong (&song); p.mixer().syncEffectsNow (song.mixer); p.playSong (0);
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&song); p.mixer().syncEffectsNow (song.mixer); p.playSong (0);
             std::vector<float> L ((size_t) 48000 * 4), R (L.size());
             p.render (L.data(), R.data(), (int) L.size());
             return rmsOf (L, 48000 * 3, 48000 * 4);
@@ -9887,11 +9887,11 @@ static void testLiveMode()
     }
     // a launched block starts on the line it's due: the next multiple of 4 lines (a beat) here
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         s.blocks.assign (3, Block {});
         for (auto& b : s.blocks) b.lines = 16;
         s.blocks[1].at (0, 0) = Cell { 25, 1, 0, 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.playBlock (0, 0);
         const int perLine = (int) std::lround (48000 * 2.5 / s.tempo * s.speed);
         std::vector<float> L ((size_t) perLine * 2), R (L.size());
@@ -10276,13 +10276,13 @@ static void testDuckAndLowEnd()
     // in the mix: the square (track 2) is quieter just after the hit on track 1 when it ducks
     auto render = [] (bool duck, bool square)
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         s.blocks[0] = Block {}; s.blocks[0].lines = 16;
         s.blocks[0].at (0, 0) = Cell { 37, 2, 0, 0 };
         if (square) s.blocks[0].at (0, 1) = Cell { 25, 1, 0, 0 };
         s.sequence = { 0 };
         if (duck) s.mixer.setUpDuck (0, 0xFFu, 0.8f, 150.0f);
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.mixer().syncEffectsNow (s.mixer);
         p.playSong (0);
         std::vector<float> L (48000), R (L.size());
@@ -10503,7 +10503,7 @@ static void testGrainSynth()
     }
     // its settings round the instrument's state; in a song it takes its grains from another instrument's sample
     {
-        Song s = makeSong();
+        auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
         makeBuiltin (s.instruments[4], kGrainKey);
         CHECK (s.instruments[4].name == "GRANULAR" && s.instruments[4].isBuiltin());
         auto v = readBuiltinState (s.instruments[4]);
@@ -10512,7 +10512,7 @@ static void testGrainSynth()
         writeBuiltinState (s.instruments[4], v);
         CHECK (readBuiltinState (s.instruments[4])[grain::SampleSlot] == 1);
         s.blocks[0] = Block {}; s.blocks[0].lines = 16; s.blocks[0].at (0, 0) = Cell { 25, 5, 0, 0 }; s.sequence = { 0 };
-        Player p; p.setSampleRate (48000); p.setSong (&s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
         p.synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
         p.synths().syncNow (s, 48000);
         p.playSong (0);
@@ -10552,11 +10552,11 @@ static void testInstMacros()
     me.run (m.mods, 480, 120, m.instMacro);
     CHECK (std::abs (me.slotOffset[sl][1] + 0.3f) < 1e-5f);
     // an envelope on it, in a block
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     s.mixer = m;
     AutoLane l; l.target = kInstMacroBase + 2 * kInstMacros + 1; l.param = 0; l.points = { { 0, 1.0f, 0 } };
     s.blocks[0].lanes.push_back (l);
-    Player p; p.setSampleRate (48000); p.setSong (&s); p.mixer().syncEffectsNow (s.mixer);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.mixer().syncEffectsNow (s.mixer);
     p.playBlock (0);
     std::vector<float> L (4800), R (4800);
     p.render (L.data(), R.data(), 4800);
@@ -10567,12 +10567,12 @@ static void testInstMacros()
 static void testScopes()
 {
     std::printf ("\n== scopes\n");
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     s.blocks[0] = Block {}; s.blocks[0].lines = 16;
     s.blocks[0].at (0, 1) = Cell { 37, 1, 0, 0 };            // C-3 on track 2 only
     s.blocks[0].at (4, 1) = Cell { 39, 1, 0, 0 };
     s.sequence = { 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.playSong (0);
     const int lineLen = (int) std::lround (48000 * 2.5 / s.tempo * s.speed);
     std::vector<float> L ((size_t) lineLen * 6), R (L.size());
@@ -10862,13 +10862,13 @@ static void testConditions()
     CHECK (conditionPlays (0x03, 1, false) && ! conditionPlays (0x03, 2, false) && ! conditionPlays (0x04, 1, false) && conditionPlays (0x04, 5, false));
     CHECK (commandChar (kCmdCond) == '?' && commandFromChar ('?') == kCmdCond);
     // in the player: a looping block, a note on track 1 with ?24 (plays the 2nd of every 4), one on track 2 with ?01 (FILL)
-    Song s = makeSong();
+    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
     s.blocks[0] = Block {}; s.blocks[0].lines = 4;
     s.blocks[0].at (0, 0) = Cell { 37, 1, kCmdCond, 0x24 };
     s.blocks[0].at (0, 1) = Cell { 37, 1, kCmdCond, 0x01 };
     s.blocks[0].at (1, 2) = Cell { 37, 1, 0x0E, 0xE1 };   // (EE1: line 1 again - not a new pass)
     s.sequence = { 0 };
-    Player p; p.setSampleRate (48000); p.setSong (&s);
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
     p.playBlock (0);
     const int lineLen = (int) std::lround (48000 * 2.5 / s.tempo * s.speed);
     std::vector<float> L ((size_t) lineLen), R (L.size());
@@ -11051,7 +11051,7 @@ static void testAuditReturnAlign()
 static void testAuditBounceAlign()
 {
     std::printf ("\n== audit: bounce with FX lined up, tail kept (PR-AUD-024 / -025)\n");
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     auto& in = song.instruments[0];
     in.clear(); in.name = "CLICK"; in.volume = 64;
@@ -11076,7 +11076,7 @@ static void testAuditBounceAlign()
     CHECK (! res.rangeCut && ! res.tailCut);
 
     // an echo 700 ms after the click (DELAY, unsynced) - longer than the quarter-second gap the tail used to allow
-    Song echo = song;
+    auto echoHeap = std::make_unique<Song> (song); Song& echo = *echoHeap;
     echo.mixer = MixerSettings {};
     auto& d = echo.mixer.ch[0].inserts[0];
     initFxSlot (d, FxType::Delay);
@@ -11105,7 +11105,7 @@ static void testAuditTimeline()
         std::vector<double> q;
         void chunkTransport (double beats, double, bool, double) override { q.push_back (beats); }
     };
-    Song song;
+    auto songHeap = std::make_unique<Song>(); Song& song = *songHeap;
     song.numTracks = 4;
     auto& in = song.instruments[0];
     in.plugin = true; in.pluginKey = "spy"; in.pluginName = "SPY";
@@ -11175,7 +11175,7 @@ static void testAuditSynthLatency()
     // does with no ACID - before, the ACID's notes were 11 samples behind the samples
     auto clickAt = [] (bool withAcid)
     {
-        Song song; song.numTracks = 4;
+        auto songHeap = std::make_unique<Song>(); Song& song = *songHeap; song.numTracks = 4;
         auto& in = song.instruments[0];
         in.clear(); in.name = "CLICK"; in.volume = 64; in.data.assign (4000, 0); in.data[1] = 30000;
         song.blocks[0].at (0, 0) = { 37, 1, 0, 0 };
@@ -11339,7 +11339,7 @@ static void testSampleBoundaries()
     for (const auto& c : cases)
         for (const auto& m : models)
         {
-            Song s; s.numTracks = 4; s.instruments[0] = c.in; s.blocks[0].at (0, 0) = c.cell; s.sequence = { 0 };
+            auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 4; s.instruments[0] = c.in; s.blocks[0].at (0, 0) = c.cell; s.sequence = { 0 };
             for (auto& r : s.mixer.ret) for (auto& x : r.inserts) x.type = FxType::None;
             auto p = std::make_unique<Player>();
             p->setSampleRate (48000); p->options = m.o; p->setSong (&s); p->playBlock (0);
@@ -11384,7 +11384,7 @@ static void testRenderBlockSizes()
     std::printf ("\n== reliability: offline render - the same song cut into different blocks\n");
     auto make = []
     {
-        Song s; s.numTracks = 6; s.tempo = 140; s.speed = 6;
+        auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 6; s.tempo = 140; s.speed = 6;
         auto& a = s.instruments[0]; a.name = "SQ"; a.volume = 50; a.data.resize (4000);
         for (int i = 0; i < 4000; ++i) a.data[(size_t) i] = (int16_t) ((i % 37) < 18 ? 12000 : -12000);
         a.loopStart = 2000; a.loopLength = 2000;
@@ -11416,7 +11416,7 @@ static void testRenderBlockSizes()
         }
         return s;
     };
-    const Song song = make();
+    const auto songHeap = std::make_unique<const Song> (make()); const Song& song = *songHeap;
     auto render = [&] (std::function<int (int)> nextBlock, const PaulaOptions& o)
     {
         auto p = std::make_unique<Player>();
@@ -11482,7 +11482,7 @@ int main()
         const char* names[] = { "SUB", "ACID", "REESE" };
         for (int k = 0; k < 3; ++k)
         {
-            Song s;   // (a new song, as NEW makes it)
+            auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;   // (a new song, as NEW makes it)
             makeBuiltin (s.instruments[0], keys[k]);
             s.blocks[0].lines = 32;
             s.blocks[0].at (0, 0) = Cell { 13, 1, 0, 0 };    // C-2 (MIDI 36)
@@ -11530,12 +11530,12 @@ int main()
                     writeF32 (f, L.data(), L.size());
                 }
                 {
-                    Song s = makeSong();
+                    auto sHeap = std::make_unique<Song> (makeSong()); Song& s = *sHeap;
                     makeBuiltin (s.instruments[4], keys[k]);
                     s.blocks[0] = Block {}; s.blocks[0].lines = 64;
                     s.blocks[0].at (0, 0) = Cell { (uint8_t) (note - 23), 5, 0, 0 };   // (tracker note: C-1 = 1 ... MIDI 36 = C-1?)
                     s.sequence = { 0 };
-                    Player p; p.setSampleRate (sr); p.setSong (&s);
+                    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (sr); p.setSong (&s);
                     p.synths().factory = [] (int, const Instrument& in, double r) { return createBuiltinSynth (in, r); };
                     p.synths().syncNow (s, sr);
                     p.playBlock (0);

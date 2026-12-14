@@ -29,7 +29,7 @@ PresetBrowser::PresetBrowser()
     loadBtn.onClick = [this] { loadSelected(); };
     auditionBtn.onClick = [this] { auditionSelected(); };
     saveBtn.onClick = [this] { if (onSaveMine) onSaveMine(); };
-    deleteBtn.onClick = [this] { if (const auto* it = selectedItem()) if (it->mine && onDelete) onDelete (*it); };
+    deleteBtn.onClick = [this] { if (const auto* it = selectedItem()) if (it->mine && onDelete) { const Item copy = *it; onDelete (copy); } };   // (a copy: the page refills the list)
     closeBtn.onClick = [this] { if (onClose) onClose(); };
     groupBtn.onClick = [this] { setAllGroups (groupBtn.getToggleState()); };
     loadBtn.setTitle ("Load the highlighted preset");
@@ -95,8 +95,9 @@ void PresetBrowser::selectRow (int row)
     repaint (detailArea.toNearestInt());
 }
 
-void PresetBrowser::loadSelected() { if (const auto* it = selectedItem()) if (onLoad) onLoad (*it); }
-void PresetBrowser::auditionSelected() { if (auditionOn) if (const auto* it = selectedItem()) if (onAudition) onAudition (*it); }
+// (TB6 WP15, ASan: the page's answer refills the list - open() - so the callback gets a copy, never a reference into the list)
+void PresetBrowser::loadSelected() { if (const auto* it = selectedItem()) if (onLoad) { const Item copy = *it; onLoad (copy); } }
+void PresetBrowser::auditionSelected() { if (auditionOn) if (const auto* it = selectedItem()) if (onAudition) { const Item copy = *it; onAudition (copy); } }
 
 juce::String PresetBrowser::detailText() const
 {
