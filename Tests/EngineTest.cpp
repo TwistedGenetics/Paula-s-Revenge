@@ -6077,6 +6077,15 @@ static uint64_t renderFxCase (const FxTraceCase& c, bool enhanced, std::vector<f
     return h;
 }
 
+// (Test Build 6 native run 49187500847, macOS: 65 of 67 hashes differed - NEW-052) the hashes were written on Linux x86-64 by GCC,
+// from the effects before WP7; another compiler or CPU rounds floating point differently, so a bit-exact hash can judge only
+// where it was written. Elsewhere that comparison is NOT JUDGED (never a pass), and what every platform can still prove runs:
+// standing still, SMOOTH FX MOVES on and off give bit-identical output on this machine
+#if defined(__linux__) && defined(__x86_64__) && defined(__GNUC__) && ! defined(__clang__)
+static constexpr bool kFxHashesWrittenHere = true;
+#else
+static constexpr bool kFxHashesWrittenHere = false;
+#endif
 static void testFxLegacyTrace()
 {
     std::printf ("\n== WP7 / D3: the filters bit-identical to before (enhanced smoothing off; standing still: on too)\n");
@@ -6085,6 +6094,19 @@ static void testFxLegacyTrace()
         std::ofstream f (w);
         for (const auto& c : kFxTraceCases) f << c.name << " " << renderFxCase (c, false) << "\n";
         std::printf ("wrote %s\n", w);
+        return;
+    }
+    {
+        int stills = 0, stillSame = 0;
+        for (const auto& c : kFxTraceCases)
+            if (! c.moving) { ++stills; stillSame += renderFxCase (c, false) == renderFxCase (c, true); }   // (every output bit, both sides)
+        std::printf ("standing still, SMOOTH FX MOVES on and off bit-identical on this machine: %d / %d\n", stillSame, stills);
+        CHECK (stillSame == stills);
+    }
+    if (! kFxHashesWrittenHere)
+    {
+        std::printf ("  NOT JUDGED  the renders against the effects before WP7: their hashes were written on Linux x86-64 (GCC) and this\n"
+                     "              platform rounds floating point differently - the proof is the Linux run's (NEW-052); not a pass\n");
         return;
     }
     std::ifstream f (engineTestData ("fx_legacy_hashes.txt"));
