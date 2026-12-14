@@ -3592,8 +3592,10 @@ struct Ui2Test
                    "FX: audio processed through every change of presentation (" + juce::String (asTest (fxA) ? asTest (fxA)->blocks.load() - blocks0 : 0) + " blocks; s6.17)");
             // 7. its window closed by hand: the editor back in the page; DETACH opens it again
             mx.detachBtn.onClick(); pump (2);
+            // (Windows candidate 1, run 49276934790: s6.7 and the five checks after it failed on Windows; NEW-042) the close
+            // is delivered as a message (PluginWindow::closeButtonPressed posts it): waited for with settle(), never a fixed pump
             if (auto* w = pluginWindowFor (fxA)) w->closeButtonPressed();
-            pump (4);
+            settle(); pump (4);
             check (pluginWindowFor (fxA) == nullptr && shownFor (mxEd(), fxA) && ! mx.slotDetached (sA) && mx.detachBtn.getButtonText() == "DETACH",
                    "FX: its window closed with its close button - the editor back in the page, the key DETACH again (s6.7)");
             mx.detachBtn.onClick(); pump (2);
@@ -3602,7 +3604,7 @@ struct Ui2Test
             const auto stale0 = host.staleWindowCloses;
             if (auto* w = pluginWindowFor (fxA)) w->closeButtonPressed();
             mx.detachBtn.onClick();   // (ATTACH, before that close is handled)
-            pump (4);
+            settle(); pump (4);
             check (shownFor (mxEd(), fxA) && host.staleWindowCloses == stale0 + 1, "FX: a window's close handled after ATTACH - dropped as stale; the editor just attached stays (s6.20)");
 
             // ---- 8. leaving the FX page and coming back; a detached window stays while the page is left

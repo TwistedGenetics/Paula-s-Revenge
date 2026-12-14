@@ -151,14 +151,29 @@ void PluginEditorArea::setDetached (int place, bool on)
         };
         if (appInFront || (hadWindow && juce::Process::isForegroundProcess())) reclaim (this);
        #if JUCE_WINDOWS
-        // (Windows candidate) and once more when the queued messages have run: an embedded editor's own window can take the
-        // focus as it is attached to the page (the next native run's state lines say which; NEW-043). Only right after this
-        // ATTACH and only while this app is in front - a later click into the plug-in's editor keeps its keyboard
-        if (appInFront)
-            juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<juce::Component> (this), reclaim]
+        // (Windows candidate 1, run 49276934790: after ATTACH Windows' focus was in a child of the app's window - the embedded
+        // editor's own window, a JUCE window class of the plug-in's - while another process's window was in the foreground, so
+        // the reclaim above, which asks for this app to be in front, never ran; NEW-043.) The keyboard inside this app goes
+        // back to the app's window without bringing anything to the front: SetFocus on this app's own window, which Windows
+        // keeps per thread - nothing is taken from another app. Now, and once more when the queued messages have run (the
+        // editor's window can take the focus as it is attached). Only right after this ATTACH: a later click into the
+        // plug-in's editor keeps its keyboard
+        if (hadWindow)
+        {
+            auto keysBack = [] (juce::Component* area)
             {
-                if (sp != nullptr && juce::Process::isForegroundProcess()) reclaim (sp.getComponent());
+                auto* top = area != nullptr ? area->getTopLevelComponent() : nullptr;
+                auto* peer = top != nullptr && top->isOnDesktop() && top->isShowing() ? top->getPeer() : nullptr;
+                if (peer == nullptr || peer->isFocused()) return;
+                peer->grabFocus();
+                if (! top->hasKeyboardFocus (true)) top->grabKeyboardFocus();
+            };
+            keysBack (this);
+            juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<juce::Component> (this), keysBack]
+            {
+                if (sp != nullptr) keysBack (sp.getComponent());
             });
+        }
        #endif
         changed();
         return;
