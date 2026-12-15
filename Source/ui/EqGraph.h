@@ -24,7 +24,8 @@ public:
 
     void setTrack (int t);
     void setInstrument (int ins);   // edit an instrument's own EQ (its spectrum is the instrument alone)
-    void tick();                    // ~30 a second: the spectrum
+    void tick() { tickAt (juce::Time::getMillisecondCounterHiRes()); }   // ~30 a second: the spectrum
+    void tickAt (double nowMs);     // (MF-007) the same at a given time (tests: frames at a known rate, deterministic)
     void selectFirst();             // the first point (or none)
 
     // the points (also used by tests)
@@ -74,21 +75,30 @@ private:
     int dragBand = -1, hover = -1;
     bool dragMoved = false;
     float wheelAccum = 0;
-    std::vector<float> cols;        // spectrum: dB per pixel column (smoothed)
-    std::vector<float> peaks;       // peak hold, per column
-    std::vector<int>   holds;       // ticks left before a peak falls
-    std::vector<float> tapBuf = std::vector<float> (16384, 0.0f), db;   // (MF-005: up to the largest analyser's window)
+    // (MF-007) the shared ballistics (SpectrumAnalyser.h): the columns - dB per pixel column - and the peak hold, as every display
+    SpectrumBallistics ball;
+    std::vector<float>& cols = ball.cols;
+    std::vector<float>& peaks = ball.peaks;
+    std::vector<int>&   holds = ball.holds;
+    std::vector<float> db;
+    // (MF-007) what it analyses: the source's samples since it was chosen, moving on into silence when the taps stop
+    SpectrumSource source;
+    double lastFrameMs = 0;
+    bool wasHidden = true;
+    uint32_t seenSongLoads = 0;   // (MF-007: a song loaded - start again)
+    void restartSpectrum();   // (the source chosen or the page shown again: the history and the columns start again)
     // (Mac feedback MF-005; POLAR) the high-resolution analyser and its continuous trace; other skins: as before
     SpectrumAnalyser fine;
     std::vector<float> fineDb;
     bool fineShown() const;
 public:
     SpectrumAnalyser& analyser() { return fine; }   // (tests, measurements)
+    const SpectrumBallistics& ballistics() const { return ball; }   // (tests: MF-007)
+    static constexpr float kSpectrumFloorDb = -84.0f;               // (tests: MF-007 - the spectrum's floor, kSpecLow)
+    void silenceFrames (int frames, double sampleRate);            // (tests: frames of a silent player, 1/30 s each, as tick() does)
     int  forcedOrder = 0;                          // (tests, measurements: 12..14 - that FFT size whatever the rate; 0: chosen by rate)
     bool fineAnalyser() const { return fineShown(); }   // (tests: POLAR's analyser in use)
 private:
-    uint32_t lastCount = 0;
-
     AudioTap& tap();
     int  tapSource() const { return instrument >= 0 ? instrument : track; }
     void record (const juce::String& label, bool merge);

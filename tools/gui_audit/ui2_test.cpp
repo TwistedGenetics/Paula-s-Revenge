@@ -236,7 +236,7 @@ struct Ui2Test
         if (! pl.isPlaying()) { line ("        (> SONG did not start it here: seqPos " + juce::String (st.seqPos) + ", seq " + juce::String ((int) r.proc->song.sequence.size()) + ", block " + juce::String (st.block) + ")"); r.proc->withLock ([&] { pl.playSong (0); }); }
         for (int k = 0; k < 40; ++k) { r.play (4); ed.refreshMeters(); }
         line ("        (playing " + juce::String ((int) pl.isPlaying()) + ", out " + juce::String (pl.uiOutL.load(), 4) + ")");
-        float sum = 0; for (float v : ed.spectrum.bands) sum += v;
+        float sum = 0; for (float v : ed.spectrum.levels01()) sum += v;
         check (sum > 1.0f, "the spectrum shows the playing song (bands sum " + juce::String (sum, 2) + ")");
         check (ed.outMeter.l > 0.01f && ed.outMeter.r > 0.01f, "L / R meters show its level");
         float vu = 0; for (int t = 0; t < 8; ++t) vu = std::max (vu, ed.pattern.vu[t]);
@@ -5024,6 +5024,308 @@ struct Ui2Test
         }
     }
 
+
+    // ---------------------------------------------------------------- MF-007: every spectrum returns to its floor
+    // Deterministic: the player renders 1/30 s a frame (3, 3, 4 blocks of 480 at 48 kHz) and each display's frame is given its time
+    // (tickAt), so the frame count is exact; the decay is measured from the moment the output falls silent (-96 dBFS) to the
+    // display's floor - the columns, then the peak hold - and checked against the shared ballistics' own bound
+    static void mf007Spectra (const juce::File&)
+    {
+        line ("MF-007. SPECTRA: columns and peak hold return to the floor after the sound ends, on every display; tails shown, not cut on note-off; no stale or leaked frames; decay measured");
+        using V = PaulaProcessor::EditorState::View;
+        using prv::ui::SpectrumBallistics; using prv::ui::SpectrumSource;
+        const float kFrame = 1.0f / 30.0f;
+        auto secs = [&] (int frames) { return juce::String (frames * kFrame, 2) + " s"; };
+        // ---- 1. the shared ballistics alone
+        {
+            const float floorDb = -84.0f, top = -10.0f;
+            SpectrumBallistics b; b.resize (8, floorDb);
+            std::vector<float> loud (8, top), quiet (8, -400.0f);
+            b.step (loud.data(), floorDb);
+            int colAt = -1, peakAt = -1; bool held = true;
+            for (int f = 1; f <= 600 && peakAt < 0; ++f)
+            {
+                b.step (quiet.data(), floorDb);
+                if (f <= SpectrumBallistics::kHold && b.highestPeak() < top) held = false;
+                if (colAt < 0 && b.highest() <= floorDb) colAt = f;
+                if (b.atFloor (floorDb)) peakAt = f;
+            }
+            const int colBound = (int) std::ceil ((top - floorDb) / SpectrumBallistics::kFall);
+            const int peakBound = SpectrumBallistics::kHold + 1 + (int) std::ceil ((top - floorDb) / SpectrumBallistics::kPeakFall);
+            check (colAt > 0 && colAt <= colBound, "shared ballistics: the columns fall 74 dB to the floor in " + juce::String (colAt) + " frames (" + secs (colAt) + "; bound " + juce::String (colBound) + ")");
+            check (held, "the peak hold stays put for 45 frames (1.5 s) after the last rise");
+            check (peakAt > 0 && peakAt <= peakBound, "then the peak hold falls to the floor: " + juce::String (peakAt) + " frames (" + secs (peakAt) + "; bound " + juce::String (peakBound) + ")");
+            SpectrumBallistics c; c.resize (8, floorDb);
+            for (int f = 0; f < 600; ++f) c.step (loud.data(), floorDb);
+            check (! c.atFloor (floorDb) && c.highest() == top, "control: a display held on its last frame (the reported fault) stays at " + juce::String (c.highest(), 1) + " dB - the floor checks can fail");
+        }
+        // ---- 2. the shared source on a real tap
+        {
+            auto tap = std::make_unique<prv::AudioTap>();
+            SpectrumSource src;
+            std::vector<float> L (480, 0.5f), R (480, 0.5f), Z (16384, 0.0f);
+            tap->push (L.data(), R.data(), 480);
+            src.restart (tap->count());
+            const bool emptyAtStart = src.allSilent();
+            tap->push (L.data(), R.data(), 480);
+            const bool first = src.fromTap (*tap);
+            tap->push (L.data(), R.data(), 480);
+            const bool second = src.fromTap (*tap), none = src.fromTap (*tap);
+            check (emptyAtStart && ! first && second && ! none && ! src.allSilent() && src.data()[src.size() - 1] != 0.0f,
+                   "source: starts empty; the block on its way when the source changed is skipped; new samples taken; nothing new -> nothing taken");
+            int f = 0; while (! src.allSilent() && f < 100) { src.silenceFor (kFrame, 48000.0); ++f; }
+            check (src.allSilent() && f == (int) std::ceil (16384.0 / 1600.0), "nothing coming: the history moves on into silence at the real rate (" + juce::String (f) + " frames for its 16384 samples)");
+            tap->push (L.data(), R.data(), 480); src.fromTap (*tap);
+            tap->clear();
+            const bool cleared = ! src.fromTap (*tap) && src.allSilent();
+            check (cleared, "a cleared tap (a song loaded): the source starts again, empty - nothing of the old song kept");
+            src.push (L.data(), 480); src.push (Z.data(), 16384);
+            check (src.allSilent(), "silence that arrives as samples (the output while nothing plays) counts as silence");
+            src.push (L.data(), 100); src.push (Z.data(), 200);
+            check (! src.allSilent(), "control: a little sound in the history is not silence");
+        }
+        // ---- 3. every display, the real player behind it
+        Rig r (22);
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& pl = r.proc->player; auto& mx = ed.mixer;
+        const float kInsFloor = prv::ui::Spectrum::kLowDb, kEqFloor = prv::ui::EqGraph::kSpectrumFloorDb;
+        r.proc->withLock ([&]
+        {
+            auto& s = r.proc->song;
+            auto& hit = s.instruments[2]; hit.clear(); hit.name = "HIT"; hit.volume = 64; hit.data.assign (4800, 0);   // a short drum: 0.1 s
+            uint32_t rr = 3;
+            for (size_t i = 0; i < hit.data.size(); ++i) { rr = rr * 1664525u + 1013904223u; hit.data[i] = (int16_t) (std::exp (-(double) i / 700.0) * (double) ((int) (rr >> 17) - 16384)); }
+            auto& sus = s.instruments[4]; sus.clear(); sus.name = "SUSTAIN"; sus.volume = 64; sus.data.assign (4800, 0);   // a sustained bass: a looped 55 Hz-ish tone
+            for (size_t i = 0; i < sus.data.size(); ++i) sus.data[i] = (int16_t) (14000.0 * std::sin (2.0 * 3.141592653589793 * 10.0 * (double) i / 4800.0) + 3000.0 * std::sin (2.0 * 3.141592653589793 * 60.0 * (double) i / 4800.0));
+            sus.loopStart = 0; sus.loopLength = 4800;
+            sus.volEnv = prv::Envelope { true, 0.005f, 0.1f, 1.0f, 0.2f };
+            s.instruments[5] = sus; s.instruments[5].name = "LONG RELEASE"; s.instruments[5].volEnv.release = 3.0f;   // a long release
+            s.instruments[6] = hit; s.instruments[6].name = "HIT REVERB";
+            prv::initFxSlot (s.mixer.slot (prv::instrumentSlot (6, 0)), prv::FxType::Reverb);                       // a reverb tail
+            s.instruments[7] = hit; s.instruments[7].name = "HIT DELAY";
+            prv::initFxSlot (s.mixer.slot (prv::instrumentSlot (7, 0)), prv::FxType::Delay);                        // a delay tail
+        });
+        r.proc->updateMixerEffects();
+        juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+        int k = 0; double ms = 0;
+        auto frame = [&] (const std::function<void (double)>& tick)
+        {
+            float pk = 0;
+            for (int i = 0, nb = (k++ % 3 == 2 ? 4 : 3); i < nb; ++i)
+            {
+                buf.clear(); r.proc->processBlock (buf, midi);
+                pk = std::max ({ pk, buf.getMagnitude (0, 0, 480), buf.getMagnitude (1, 0, 480) });
+            }
+            ms += 1000.0 / 30.0;
+            tick (ms);
+            return pk;
+        };
+        struct Display { juce::String name; std::function<void (double)> tick; std::function<const SpectrumBallistics& ()> ball; float floorDb; std::function<void (int)> select; };
+        auto settle = [&] (Display& d) { ms = juce::Time::getMillisecondCounterHiRes() + 2000.0; d.tick (ms); for (int i = 0; i < 40; ++i) frame (d.tick); };
+        // a sound: started, held, ended; then frames until the display is at its floor
+        struct Result { float up = -1000, atSilence = -1000, peakAtSilence = -1000; int silentAt = -1, colsAt = -1, peaksAt = -1, tailFrames = 0; bool tailShown = true; bool loopHeld = true; };
+        auto run = [&] (Display& d, std::function<void()> start, int holdFrames, std::function<void()> end, bool loopCheck)
+        {
+            Result res;
+            settle (d);
+            r.proc->withLock (start);
+            for (int f = 0; f < holdFrames; ++f)
+            {
+                frame (d.tick);
+                res.up = std::max (res.up, d.ball().highest());
+                if (loopCheck && f > 8 && d.ball().highest() < d.floorDb + 20.0f) res.loopHeld = false;
+            }
+            if (end) r.proc->withLock (end);
+            int quietRun = 0;
+            for (int f = 0; f < 1500; ++f)
+            {
+                const float pk = frame (d.tick);
+                const auto& b = d.ball();
+                res.up = std::max (res.up, b.highest());
+                if (pk > 1.6e-5f) { quietRun = 0; res.silentAt = -1; ++res.tailFrames; if (pk > 1.0e-3f && b.highest() < d.floorDb + 6.0f) res.tailShown = false; continue; }
+                if (res.silentAt < 0) { res.silentAt = f; res.atSilence = b.highest(); res.peakAtSilence = b.highestPeak(); }
+                ++quietRun;
+                if (res.colsAt < 0 && b.highest() <= d.floorDb + 0.01f) res.colsAt = f - res.silentAt;
+                if (res.peaksAt < 0 && b.atFloor (d.floorDb)) { res.peaksAt = f - res.silentAt; break; }
+            }
+            return res;
+        };
+        // the bound from the shared ballistics: the tap's quarter second (8 frames), the analyser's window leaving (6), then the fall
+        auto bounds = [&] (const Result& q, float floorDb, int& colB, int& peakB)
+        {
+            colB = 8 + 6 + 2 + (int) std::ceil (std::max (0.0f, q.atSilence - floorDb) / SpectrumBallistics::kFall);
+            peakB = 8 + 6 + 2 + SpectrumBallistics::kHold + 1 + (int) std::ceil (std::max (0.0f, q.peakAtSilence - floorDb) / SpectrumBallistics::kPeakFall);
+        };
+        juce::StringArray measured;
+        auto judge = [&] (Display& d, const juce::String& what, const Result& q, bool needTail, bool loopCheck)
+        {
+            int colB = 0, peakB = 0; bounds (q, d.floorDb, colB, peakB);
+            check (q.up > d.floorDb + 20.0f, d.name + ", " + what + ": the sound is shown (up to " + juce::String (q.up - d.floorDb, 1) + " dB over the floor)");
+            if (loopCheck) check (q.loopHeld, d.name + ", " + what + ": shown all the while it loops (never falls while it sounds)");
+            if (needTail) check (q.tailShown && q.tailFrames > 10, d.name + ", " + what + ": the tail is shown while heard (" + secs (q.tailFrames) + " of it) - not cleared on the note-off or STOP");
+            check (q.silentAt >= 0 && q.colsAt >= 0 && q.colsAt <= colB, d.name + ", " + what + ": the columns at the floor " + secs (q.colsAt) + " after the output fell silent (bound " + secs (colB) + ")");
+            check (q.peaksAt >= 0 && q.peaksAt <= peakB, d.name + ", " + what + ": the peak hold at the floor " + secs (q.peaksAt) + " after (bound " + secs (peakB) + ")");
+            measured.add (d.name + " | " + what + " | " + juce::String (q.atSilence, 1) + " | " + juce::String (q.peakAtSilence, 1) + " | " + secs (q.colsAt) + " | " + secs (q.peaksAt) + " | " + secs (q.tailFrames));
+        };
+        // the displays
+        st.instrument = 0; st.view = V::Params; ed.refreshAll(); ed.resized(); pump (5);
+        auto& strip = ed.spectrum;
+        auto& band = ed.params.filterScope.spectrum();
+        auto& inst = mx.instrumentSpectrum();
+        std::vector<Display> ins {
+            { "PARAMS strip", [&] (double t) { strip.tickAt (t); }, [&]() -> const SpectrumBallistics& { return strip.ballistics(); }, kInsFloor, [&] (int i) { strip.setInstrument (i); } },
+            { "FILTER SPECTRUM band", [&] (double t) { band.tickAt (t); }, [&]() -> const SpectrumBallistics& { return band.ballistics(); }, kInsFloor, [&] (int i) { band.setInstrument (i); } },
+            { "instrument effect spectrum", [&] (double t) { inst.tickAt (t); }, [&]() -> const SpectrumBallistics& { return inst.ballistics(); }, kInsFloor, [&] (int i) { inst.setInstrument (i); } } };
+        strip.setInstrument (0);
+        check (strip.traceStyle(), "PARAMS strip (POLAR, an instrument's own): the continuous trace (no bars)");
+        auto jam = [&] (int i) { return [&pl, i] { pl.jamNoteOn (48, i, 120); }; };
+        auto off = [&pl] { pl.jamNoteOff (48); };
+        auto stopAll = [&pl] { pl.jamNoteOff (48); pl.stop(); };
+        auto scenarios = [&] (Display& d)
+        {
+            d.select (2); judge (d, "short drum", run (d, jam (2), 2, nullptr, false), false, false);
+            d.select (4); judge (d, "sustained bass", run (d, jam (4), 60, off, true), false, true);
+            d.select (5); judge (d, "long release (3 s)", run (d, jam (5), 30, off, false), true, false);
+            d.select (0); judge (d, "looping sample", run (d, jam (0), 90, off, true), false, true);
+            d.select (6); judge (d, "reverb tail after STOP", run (d, jam (6), 4, stopAll, false), true, false);
+            d.select (7); judge (d, "delay tail", run (d, jam (7), 4, off, false), true, false);
+        };
+        for (auto& d : ins) { scenarios (d); d.select (-1); }
+        // the EQ page: an instrument's EQ and a track's
+        st.view = V::Mixer; ed.instruments.openEqFx(); pump (5); mx.openInstrumentEq (0); pump (5);
+        auto& eq = mx.eqGraphView();
+        check (eq.isVisible() && eq.fineAnalyser(), "the instrument EQ page is shown (POLAR's analyser)");
+        Display eqIns { "instrument EQ", [&] (double t) { eq.tickAt (t); }, [&]() -> const SpectrumBallistics& { return eq.ballistics(); }, kEqFloor, [&] (int i) { eq.setInstrument (i); } };
+        scenarios (eqIns);
+        // ---- switching: nothing of one instrument shown on another's display (the tap is the chosen one's; a switch starts again)
+        {
+            auto& d = ins[0];
+            d.select (0); settle (d);
+            r.proc->withLock (jam (4));
+            float leak = -1000; for (int f = 0; f < 30; ++f) { frame (d.tick); leak = std::max (leak, d.ball().highest()); }
+            check (leak <= d.floorDb + 0.01f, "instrument switching: instrument 05 playing, instrument 01's display stays at its floor (" + juce::String (leak, 1) + " dB)");
+            d.select (4); for (int f = 0; f < 20; ++f) frame (d.tick);
+            const float shown = d.ball().highest();
+            d.select (0);
+            const bool atOnce = d.ball().atFloor (d.floorDb);
+            float after = -1000; for (int f = 0; f < 30; ++f) { frame (d.tick); after = std::max (after, d.ball().highest()); }
+            check (shown > d.floorDb + 20.0f && atOnce && after <= d.floorDb + 0.01f, "switched to 05 it shows (" + juce::String (shown - d.floorDb, 1) + " dB over), back to 01 while 05 still sounds: at the floor at once and after (no stale peaks)");
+            // another display taking the shared tap: this one starts again and shows nothing of the other instrument
+            d.select (0); for (int f = 0; f < 4; ++f) frame (d.tick);
+            eq.setInstrument (4); for (int f = 0; f < 10; ++f) frame (eqIns.tick);
+            float stolen = -1000; for (int f = 0; f < 10; ++f) { frame (d.tick); stolen = std::max (stolen, d.ball().highest()); }
+            check (stolen <= d.floorDb + 0.01f, "the instrument tap taken by another display (EQ of 05): instrument 01's display shows none of 05 (" + juce::String (stolen, 1) + " dB)");
+            r.proc->withLock (stopAll); for (int f = 0; f < 60; ++f) frame (d.tick);
+            d.select (-1);
+        }
+        // ---- a song load while an instrument's display shows it (the tap cleared, the count back): cleared at the next frame
+        {
+            auto& d = ins[0];
+            d.select (4); settle (d);
+            r.proc->withLock (jam (4)); for (int f = 0; f < 20; ++f) frame (d.tick);
+            const float before = d.ball().highest();
+            auto again = song();
+            r.proc->replaceSong (std::move (*again));
+            frame (d.tick);
+            check (before > d.floorDb + 20.0f && d.ball().atFloor (d.floorDb), "song loaded while the PARAMS strip showed instrument 05: its spectrum and peak hold cleared at the next frame");
+            d.select (-1);
+            // (from here the test song's own instruments: 01 AMEN BREAK, 02 REESE BASS)
+        }
+        // ---- a track's EQ: track switching; the song and STOP (its tails)
+        {
+            Display eqTrk { "track EQ", [&] (double t) { eq.tickAt (t); }, [&]() -> const SpectrumBallistics& { return eq.ballistics(); }, kEqFloor, [&] (int t) { eq.setTrack (t); } };
+            eqTrk.select (0);
+            judge (eqTrk, "song, then STOP", run (eqTrk, [&pl] { pl.playSong (0); }, 90, stopAll, true), false, true);
+            eqTrk.select (5); settle (eqTrk);
+            r.proc->withLock ([&pl] { pl.playSong (0); });
+            float silentTrack = -1000; for (int f = 0; f < 30; ++f) { frame (eqTrk.tick); silentTrack = std::max (silentTrack, eqTrk.ball().highest()); }
+            eqTrk.select (0); for (int f = 0; f < 30; ++f) frame (eqTrk.tick);
+            const float shown = eqTrk.ball().highest();
+            eqTrk.select (5);
+            const bool atOnce = eqTrk.ball().atFloor (eqTrk.floorDb);
+            float after = -1000; for (int f = 0; f < 30; ++f) { frame (eqTrk.tick); after = std::max (after, eqTrk.ball().highest()); }
+            check (silentTrack <= kEqFloor + 0.01f && shown > kEqFloor + 20.0f && atOnce && after <= kEqFloor + 0.01f,
+                   "track switching while the song plays: track 6 (empty) at its floor, track 1 shown (" + juce::String (shown - kEqFloor, 1) + " dB over), back to 6: at the floor at once and after");
+            // a song load while it shows the song: the next frame starts again (nothing of the old song)
+            eqTrk.select (0); for (int f = 0; f < 30; ++f) frame (eqTrk.tick);
+            const float before = eqTrk.ball().highest();
+            r.proc->replaceSong (std::move (*song()));
+            frame (eqTrk.tick);
+            check (before > kEqFloor + 20.0f && eqTrk.ball().atFloor (kEqFloor), "song loaded while the track EQ showed the song: its spectrum and peak hold cleared at the next frame");
+        }
+        // ---- the main strip (the output)
+        {
+            Display main { "main strip", [&] (double t) { strip.tickAt (t); }, [&]() -> const SpectrumBallistics& { return strip.ballistics(); }, kInsFloor, [&] (int) { strip.setInstrument (-1); } };
+            main.select (-1);
+            st.view = V::Pattern; ed.refreshAll(); pump (3);
+            judge (main, "song, then STOP", run (main, [&pl] { pl.playSong (0); }, 90, stopAll, true), false, true);
+            // a song load: the main strip starts again empty (nothing of the old frames), then shows only what the output still plays
+            settle (main); r.proc->withLock ([&pl] { pl.playSong (0); }); for (int f = 0; f < 30; ++f) frame (main.tick);
+            const float before = main.ball().highest();
+            r.proc->replaceSong (std::move (*song()));
+            frame (main.tick);
+            const bool atOnce = main.ball().atFloor (kInsFloor);
+            // then only what the output itself still plays (the stopped song's own fade - genuine sound, shown), to its floor after it
+            int silentAt = -1, floorAt = -1; float topAt = -1000, peakAt = -1000;
+            for (int f = 0; f < 400 && floorAt < 0; ++f)
+            {
+                const float pk = frame (main.tick);
+                if (pk > 1.6e-5f) { silentAt = -1; continue; }
+                if (silentAt < 0) { silentAt = f; topAt = main.ball().highest(); peakAt = main.ball().highestPeak(); }
+                if (main.ball().atFloor (kInsFloor)) floorAt = f - silentAt;
+            }
+            Result q; q.atSilence = topAt; q.peakAtSilence = peakAt; int colB = 0, peakB = 0; bounds (q, kInsFloor, colB, peakB);
+            check (before > kInsFloor + 20.0f && atOnce && ! pl.isPlaying() && silentAt >= 0 && floorAt >= 0 && floorAt <= peakB,
+                   "main strip: a song loaded while it played - cleared at the next frame; then only the output's own fade, silent " + secs (silentAt)
+                   + " after the load; at the floor " + secs (floorAt) + " after that (bound " + secs (peakB) + ")");
+        }
+        // ---- extended silence: at the floor it stays there and analyses nothing (no CPU spent on silence)
+        {
+            Display d = ins[0]; d.select (0);
+            settle (d);
+            for (int f = 0; f < 30; ++f) frame (d.tick);
+            const auto runs0 = strip.fine.analyses();
+            bool stayed = true; for (int f = 0; f < 900; ++f) { frame (d.tick); stayed = stayed && d.ball().atFloor (d.floorDb); }
+            const auto ran = strip.fine.analyses() - runs0;
+            check (stayed && ran == 0, "30 s of silence: the display stays at its floor and runs no analysis (" + juce::String ((int) ran) + " analyses)");
+            eq.setInstrument (0); settle (eqIns);
+            const auto e0 = eq.analyser().analyses();
+            bool eqStayed = true; for (int f = 0; f < 300; ++f) { frame (eqIns.tick); eqStayed = eqStayed && eq.ballistics().atFloor (kEqFloor); }
+            check (eqStayed && eq.analyser().analyses() == e0, "the EQ page in 10 s of silence: at its floor, no analysis (" + juce::String ((int) (eq.analyser().analyses() - e0)) + ")");
+            d.select (-1);
+        }
+        // ---- CPU (this machine; environment-sensitive: measurements, not checks)
+        {
+            Display d = ins[0]; d.select (0); settle (d);
+            r.proc->withLock (jam (0));
+            double soundMs = 0; int n = 0;
+            for (int f = 0; f < 60; ++f) { frame ([&] (double t) { const double t0 = juce::Time::getMillisecondCounterHiRes(); d.tick (t); soundMs += juce::Time::getMillisecondCounterHiRes() - t0; ++n; }); }
+            r.proc->withLock (stopAll);
+            for (int f = 0; f < 400; ++f) frame (d.tick);
+            double silentMs = 0; int m = 0;
+            for (int f = 0; f < 60; ++f) { frame ([&] (double t) { const double t0 = juce::Time::getMillisecondCounterHiRes(); d.tick (t); silentMs += juce::Time::getMillisecondCounterHiRes() - t0; ++m; }); }
+            line ("        (measured, this machine: a PARAMS strip frame " + juce::String (soundMs / n, 3) + " ms with sound (analysis " + juce::String (strip.fine.lastAnalysisMs(), 3) + " ms), "
+                  + juce::String (silentMs / m, 4) + " ms silent at the floor)");
+            d.select (-1);
+        }
+        line ("        decay measured (display | sound | columns at silence dB | peak hold at silence dB | columns to floor | peak hold to floor | tail shown):");
+        for (auto& m : measured) line ("          " + m);
+        // ---- other skins: the same ballistics and source (MUTATOR: the bars)
+        {
+            Rig q (21);
+            auto& sp = q.ed->spectrum;
+            sp.setInstrument (-1);
+            juce::AudioBuffer<float> b2 (2, 480);
+            double t = juce::Time::getMillisecondCounterHiRes() + 2000.0; sp.tickAt (t);
+            q.proc->withLock ([&] { q.proc->player.playSong (0); });
+            float up = -1000;
+            for (int f = 0; f < 60; ++f) { for (int i = 0; i < 3; ++i) { b2.clear(); q.proc->processBlock (b2, midi); } t += 1000.0 / 30.0; sp.tickAt (t); up = std::max (up, sp.ballistics().highest()); }
+            q.proc->withLock ([&] { q.proc->player.stop(); });
+            int f = 0;
+            for (; f < 900 && ! sp.ballistics().atFloor (kInsFloor); ++f) { for (int i = 0; i < 3; ++i) { b2.clear(); q.proc->processBlock (b2, midi); } t += 1000.0 / 30.0; sp.tickAt (t); }
+            check (! sp.traceStyle() && up > kInsFloor + 20.0f && f < 900, "MUTATOR main strip (bars): the song shown, at its floor " + secs (f) + " after STOP (tails included)");
+        }
+    }
+
     static void macFeedback (const juce::File& out)
     {
         macPlayKeys (out);
@@ -5033,6 +5335,7 @@ struct Ui2Test
         macSpectrum (out);
         macParams (out);
         macSeqAll16 (out);
+        mf007Spectra (out);
     }
 
     static void performance()
@@ -5199,6 +5502,7 @@ int main (int argc, char** argv)
         if (s == "audioDevices") Ui2Test::audioDevices();   // (Windows candidate)
         if (s == "audioThread") Ui2Test::audioThread();   // (TB6 WP15: the WORKBENCH timing finding, run on its own under load)
         if (s == "macFeedback") Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006)
+        if (s == "mf007Spectra") Ui2Test::mf007Spectra (out);   // (Mac feedback MF-007)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
     }

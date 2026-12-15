@@ -1068,7 +1068,8 @@ void PaulaEditor::timerCallback()
                 spectrum.overlay = [this] (juce::Graphics& g, juce::Rectangle<float> r)
                 {
                     if (proc.editorState.view != View::Params || params.phrasesShown()) return;
-                    prv::ui::FilterScope::drawCurve (g, r, proc.song.instruments[(size_t) juce::jlimit (0, prv::kMaxInstruments - 1, proc.editorState.instrument)], proc.getSampleRate());
+                    prv::ui::FilterScope::drawCurve (g, r, proc.song.instruments[(size_t) juce::jlimit (0, prv::kMaxInstruments - 1, proc.editorState.instrument)], proc.getSampleRate(),
+                                                     spectrum.axisLo(), spectrum.axisHi());   // (MF-007: on the strip's own axis)
                 };
         }
         else spectrum.overlay = nullptr;

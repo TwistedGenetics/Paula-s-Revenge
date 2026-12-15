@@ -485,6 +485,10 @@ private:
     uint8_t shapeEvt[kMaxInstruments][MixerEngine::kMaxBlock] {};
     void shapeSynth (int ins, float* L, float* R, int n);
     float tapL[MixerEngine::kMaxBlock] {}, tapR[MixerEngine::kMaxBlock] {};
+    // (MF-007) the spectrum displays' taps stay live this many samples more after the output was last heard (above -96 dBFS): a
+    // release, delay or reverb tail after the last note is analysed as it dies away, then the taps stop (the displays fall to their
+    // floor). Display only - nothing it does reaches the sound
+    int tapTail = 0;
     bool  ledBuf[MixerEngine::kMaxBlock] {};
     double samplesPerTick() const;
     void renderVoice (Voice& v, double inc, float& outL, float& outR, int ch);

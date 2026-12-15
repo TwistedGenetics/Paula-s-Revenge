@@ -85,7 +85,7 @@ public:
     }
 
     // the EQ's spectrum display: the channel it shows (source = track), after its EQ;
-    // the Player sets tapsLive while the song (or a note) plays, so the display freezes when it stops
+    // the Player sets tapsLive while the song (or a note) plays and (MF-007) while its tail is heard; the displays then fall to their floor
     AudioTap chTap;
     bool tapsLive = false;
 

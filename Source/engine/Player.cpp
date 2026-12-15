@@ -2539,8 +2539,9 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     const bool envelopes = applyEnvelopes();   // (AUTOMATION: before anything plays this chunk)
     const bool mixActive = song != nullptr && (forceMixPath || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || mixerEngine.dubEver
                                                || mixerEngine.chTap.source.load (std::memory_order_relaxed) >= 0);
-    // the EQ's spectrum display: one instrument's sound (tapIns), copied as it goes past
-    const bool tapsLive = mode != Mode::Stopped || [&]
+    // the EQ's spectrum display: one instrument's sound (tapIns), copied as it goes past - while the song or a note plays, and (MF-007)
+    // while the output is still heard after them (tails) and a quarter of a second more
+    const bool tapsLive = mode != Mode::Stopped || tapTail > 0 || [&]
     {
         for (int j = kMaxTracks; j < kVoices; ++j) if (voices[j].active) return true;
         for (const auto& js : jamSynth) if (js.note >= 0) return true;
@@ -2948,6 +2949,8 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     for (int i = 0; i < numSamples; ++i) { pkL = std::max (pkL, std::abs (left[i])); pkR = std::max (pkR, std::abs (right[i])); }
     uiOutL.store (pkL, std::memory_order_relaxed);
     uiOutR.store (pkR, std::memory_order_relaxed);
+    // (MF-007) the taps' tail: renewed while the output is heard (-96 dBFS), then counted down
+    tapTail = std::max (pkL, pkR) > 1.6e-5f ? (int) (0.25 * sampleRate) : std::max (0, tapTail - numSamples);
     uiLed = ledOn;
     uiSpeed = speed; uiTempo = tempo;
 }

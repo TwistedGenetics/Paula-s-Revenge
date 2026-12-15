@@ -18,14 +18,27 @@ namespace prv::ui
 class FilterScope : public juce::Component
 {
 public:
-    explicit FilterScope (PaulaProcessor& p) : proc (p), spec (p) { addAndMakeVisible (spec); spec.setInterceptsMouseClicks (false, false); setInterceptsMouseClicks (false, false); }
+    explicit FilterScope (PaulaProcessor& p) : proc (p), spec (p)
+    {
+        addAndMakeVisible (spec); spec.setInterceptsMouseClicks (false, false); setInterceptsMouseClicks (false, false);
+        // (MF-007) the filter's curve drawn by the spectrum itself, in its plot and on its axis; in POLAR's FILTER SPECTRUM band the
+        // words (model, type, cutoff) are in the band's header instead
+        spec.overlay = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        {
+            drawCurve (g, r, proc.song.instruments[(size_t) juce::jlimit (0, kMaxInstruments - 1, proc.editorState.instrument)], proc.getSampleRate(),
+                       spec.axisLo(), spec.axisHi(), ! spec.traceStyle());
+        };
+    }
     void resized() override { spec.setBounds (getLocalBounds()); }
     void tick (int instrument) { spec.setInstrument (instrument); spec.tick(); repaint(); }
     void release() { spec.setInstrument (-1); }
-    void paintOverChildren (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override {}
     static float response (FilterType, float cutoffHz, float resonance, float hz);   // the filter's gain at hz (tests too)
-    // the instrument's filter curve (and a line at the cutoff) over a spectrum's bars, with what it is in words
-    static void drawCurve (juce::Graphics&, juce::Rectangle<float> bars, const Instrument&, double sampleRate);
+    // the instrument's filter curve (and a line at the cutoff) over a spectrum, on its frequency axis (lo .. hi), with what it is in
+    // words at the top right (label)
+    static void drawCurve (juce::Graphics&, juce::Rectangle<float> bars, const Instrument&, double sampleRate, double lo = 40.0, double hi = 16000.0,
+                           bool label = true);
+    static juce::String curveLabel (const Instrument&);   // (MF-007) "PAULA SVF LOW 2.4K" / "FILTER OFF"
     Spectrum& spectrum() { return spec; }
 private:
     PaulaProcessor& proc;

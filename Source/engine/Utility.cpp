@@ -86,7 +86,8 @@ int AudioTap::read (float* out, int n) const
 
 void AudioTap::clear()
 {
-    std::fill (ring, ring + kSize, 0.0f);
+    // (MF-007) the count alone: read() never gives more than was written since, so the old samples are never read again - and a
+    // song load's locked section stays as short as it was (no 128 KB fill inside the audio lock)
     written.store (0, std::memory_order_release);
 }
 

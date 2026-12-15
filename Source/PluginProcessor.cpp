@@ -331,6 +331,11 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
         player.mixer().apply (changes, oldEffects);
         player.synths().apply (synthChanges, oldSynths);
         player.songReplaced();   // (NEW-029 study only: nothing unless a study tool switched it on)
+        // (MF-007) the spectrum displays' taps start again empty: nothing of the last song shows in the new one's displays (they see
+        // the count go back and start again)
+        player.insTap.clear();
+        player.mixer().chTap.clear();
+        songLoads.fetch_add (1);
     }
     // (PR-AUD-018) the undo history is the message thread's alone (the audio never reads it): freeing it - possibly a
     // lot of memory - no longer happens while the audio waits for the lock
@@ -359,6 +364,9 @@ void PaulaProcessor::exchangeSong (prv::Song& other)
         player.resetSwitches();
         player.mixer().apply (changes, oldEffects);
         player.synths().apply (synthChanges, oldSynths);
+        player.insTap.clear();             // (MF-007: as replaceSong - a whole song exchanged starts the displays again empty)
+        player.mixer().chTap.clear();
+        songLoads.fetch_add (1);
     }
 }
 

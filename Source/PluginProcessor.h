@@ -282,6 +282,7 @@ public:
 
     // mono copy of the output for the spectrum display (message thread reads)
     int readScope (float* dest, int maxSamples);
+    std::atomic<uint32_t> songLoads { 0 };   // (MF-007) counted on the message thread at each song load or exchange: the spectrum displays start again empty
     // System Exclusive that came in (an Akai S1000's answers): the message thread takes them one at a time
     bool readSysex (std::vector<uint8_t>& msg);
     void pushSysex (const uint8_t* data, int length);   // (the audio thread; tests)

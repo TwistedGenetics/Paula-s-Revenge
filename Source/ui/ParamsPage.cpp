@@ -49,19 +49,24 @@ float FilterScope::response (FilterType t, float fc, float res, float hz)
     return (float) h;
 }
 
-void FilterScope::paintOverChildren (juce::Graphics& g)
+juce::String FilterScope::curveLabel (const Instrument& in)
 {
-    const auto& in = proc.song.instruments[(size_t) juce::jlimit (0, kMaxInstruments - 1, proc.editorState.instrument)];
-    drawCurve (g, getLocalBounds().toFloat().reduced (Theme::px * 2), in, proc.getSampleRate());
+    const bool on = in.filter != FilterType::Off;
+    return ! on ? juce::String ("FILTER OFF")
+                : (in.filterModel > 0 ? juce::String (filterModelName (in.filterModel)) + " " : juce::String())
+                  + juce::String (filterIsCharModel (in.filterModel) ? "" : in.filter == FilterType::LowPass ? "LOW " : in.filter == FilterType::HighPass ? "HIGH " : in.filter == FilterType::BandPass ? "BAND "
+                                  : in.filter == FilterType::Notch ? "NOTCH " : in.filter == FilterType::Peak ? "PEAK " : "ALL PASS ")
+                  + (in.cutoff < 1000.0f ? juce::String (juce::roundToInt (in.cutoff)) + "HZ" : juce::String (in.cutoff / 1000.0f, 1) + "K");
 }
 
-void FilterScope::drawCurve (juce::Graphics& g, juce::Rectangle<float> r, const Instrument& in, double sampleRate)
+void FilterScope::drawCurve (juce::Graphics& g, juce::Rectangle<float> r, const Instrument& in, double sampleRate, double loHz, double hiHz, bool label)
 {
     const auto& sk = Theme::skin;
     const float px = Theme::px;
-    // the spectrum's own frequency scale: 40 Hz to 16 kHz, logarithmic; 0 dB two thirds of the way up, +12 at the top, -36 at the foot
+    // the spectrum's own frequency scale: loHz (40 Hz; MF-007: 20 Hz in POLAR's trace) to 16 kHz, logarithmic; 0 dB two thirds of
+    // the way up, +12 at the top, -36 at the foot
     const double rate = sampleRate > 0 ? sampleRate : 48000.0;
-    const double lo = 40.0, hi = std::min (16000.0, rate * 0.45);
+    const double lo = loHz, hi = std::min (hiHz, rate * 0.45);
     auto yOf = [&] (float gain) { const float db = juce::jlimit (-36.0f, 12.0f, juce::Decibels::gainToDecibels (gain, -60.0f)); return r.getBottom() - (db + 36.0f) / 48.0f * r.getHeight(); };
     juce::Path p;
     const int steps = std::max (32, (int) r.getWidth() / 3);
@@ -99,12 +104,8 @@ void FilterScope::drawCurve (juce::Graphics& g, juce::Rectangle<float> r, const 
         g.fillRect (x, r.getY(), std::max (1.0f, px * 0.4f), r.getHeight());
     }
     // what it is, at the top right
-    const juce::String t = ! on ? juce::String ("FILTER OFF")
-                         : (in.filterModel > 0 ? juce::String (filterModelName (in.filterModel)) + " " : juce::String())
-                           + juce::String (filterIsCharModel (in.filterModel) ? "" : in.filter == FilterType::LowPass ? "LOW " : in.filter == FilterType::HighPass ? "HIGH " : in.filter == FilterType::BandPass ? "BAND "
-                                           : in.filter == FilterType::Notch ? "NOTCH " : in.filter == FilterType::Peak ? "PEAK " : "ALL PASS ")
-                           + (in.cutoff < 1000.0f ? juce::String (juce::roundToInt (in.cutoff)) + "HZ" : juce::String (in.cutoff / 1000.0f, 1) + "K");
-    if (r.getHeight() >= PixelFont::textHeight (px) * 2)
+    const juce::String t = curveLabel (in);
+    if (label && r.getHeight() >= PixelFont::textHeight (px) * 2)
     {
         auto box = juce::Rectangle<float> (PixelFont::textWidth (t, px) + px * 4, PixelFont::textHeight (px) + px * 3).withPosition (r.getRight() - PixelFont::textWidth (t, px) - px * 4, r.getY());
         g.setColour (sk.bg);
@@ -1119,7 +1120,14 @@ void ParamsPage::paintPolar (juce::Graphics& g)
             g.setColour (juce::Colours::white.withAlpha (active ? 0.85f : 0.35f)); g.fillEllipse (juce::Rectangle<float> (rr * 0.9f, rr * 0.9f).withCentre (p));
         }
     };
-    module (scopeBox, "SPECTRUM", cyan);
+    module (scopeBox, "FILTER SPECTRUM", cyan);
+    if (! scopeBox.isEmpty())
+    {
+        // (MF-007: as the approved mockup) the filter - model, type, cutoff - at the band header's right, in its colour
+        auto hdr = scopeBox.withHeight (S (42 * c)).reduced (S (14 * c), 0);
+        M::paint::text (g, FilterScope::curveLabel (in), hdr, T.label (std::max (17.0f, 22.0f * c)), in.filter != FilterType::Off ? cyan : T.muted,
+                        juce::Justification::centredRight);
+    }
     module (filterBox, "FILTER", cyan);
     module (fenvBox, "FILTER ENVELOPE", violet);
     module (panBox, "VOLUME", cyan);

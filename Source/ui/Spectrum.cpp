@@ -13,45 +13,62 @@ Spectrum::Spectrum (PaulaProcessor& p) : proc (p)
     setOpaque (true);
 }
 
-void Spectrum::feed (const float* samples, int n)
+// (MF-007) the shared analyser (the EQ page's), its source and its ballistics. The main strip: the output, as it comes; an
+// instrument's view: its tap - only what that instrument played since it was chosen (nothing of another instrument's sound), and
+// when the player falls silent (its taps stop once nothing is heard, after every release, delay and reverb tail) the history moves
+// on into silence, so the columns and the peak hold fall to the floor instead of holding the last frame
+double Spectrum::axisLo() const { return traceStyle() ? 20.0 : 40.0; }
+double Spectrum::axisHi() const
 {
-    for (int i = 0; i < n; ++i) { ring[(size_t) ringPos] = samples[i]; ringPos = (ringPos + 1) % kSize; }
+    const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
+    return std::min (16000.0, rate * 0.45);
+}
+bool Spectrum::traceStyle() const { return onlyInstrument >= 0 && modern::appliesTo (*this) && modern::live().polar(); }
+int Spectrum::columns() const { return traceStyle() ? std::max (16, (int) plotArea().getWidth()) : kBands; }
+
+void Spectrum::restart()
+{
+    source.restart (onlyInstrument >= 0 ? proc.player.insTap.count() : 0);
+    seenSongLoads = proc.songLoads.load();
+    ball.clear (kLowDb);
+    fine.reset();
+    lastFrameMs = 0;
 }
 
-void Spectrum::analyse()
+void Spectrum::analyseNow()
 {
-    for (int i = 0; i < kSize; ++i) work[(size_t) i] = ring[(size_t) ((ringPos + i) % kSize)];
-    std::fill (work.begin() + kSize, work.end(), 0.0f);
-    window.multiplyWithWindowingTable (work.data(), (size_t) kSize);
-    fft.performFrequencyOnlyForwardTransform (work.data(), true);
-
     const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
-    const double lo = 40.0, hi = std::min (16000.0, rate * 0.45);
-    for (int b = 0; b < kBands; ++b)
-    {
-        const double f1 = lo * std::pow (hi / lo, b / (double) kBands);
-        const double f2 = lo * std::pow (hi / lo, (b + 1) / (double) kBands);
-        const int i1 = juce::jlimit (1, kSize / 2 - 1, (int) (f1 * kSize / rate));
-        const int i2 = juce::jlimit (i1 + 1, kSize / 2, (int) (f2 * kSize / rate) + 1);
-        float m = 0;
-        if (i2 - i1 <= 1)
-        {
-            // narrower than a bin (the lows): read between the bins at the band's middle, so the line stays smooth
-            const double fb = std::sqrt (f1 * f2) * kSize / rate;
-            const int b0 = juce::jlimit (1, kSize / 2 - 2, (int) fb);
-            const float t = (float) (fb - b0);
-            m = work[(size_t) b0] * (1.0f - t) + work[(size_t) b0 + 1] * t;
-        }
-        else
-            for (int i = i1; i < i2; ++i) m = std::max (m, work[(size_t) i]);
-        const float db = juce::Decibels::gainToDecibels (m / (kSize * 0.25f), -72.0f);
-        // gentle upward tilt so the highs show, then -60..-6 dB fills the strip
-        const float tilt = 3.0f * (float) std::log2 (std::max (1.0, f1 / 200.0));
-        const float v = juce::jlimit (0.0f, 1.0f, (db + tilt + 60.0f) / 54.0f);
-        bands[b] = std::max (v, bands[b] * 0.86f);   // (up at once, down smoothly)
-        if (bands[b] >= peaks[b]) { peaks[b] = bands[b]; peakHold[b] = 18; }
-        else if (--peakHold[b] < 0) peaks[b] = std::max (0.0f, peaks[b] - 0.03f);
-    }
+    const int n = columns();
+    if ((int) ball.cols.size() != n) ball.resize (n, kLowDb);
+    fine.setOrder (SpectrumAnalyser::orderFor (rate));
+    if (fine.analyse (source.data(), source.size(), rate, n, dbCols, axisLo(), axisHi()))
+        ball.step (dbCols.data(), kLowDb);
+}
+
+void Spectrum::feed (const float* samples, int n)
+{
+    source.push (samples, n);
+    analyseNow();
+}
+
+void Spectrum::silenceFrames (int frames, double sampleRate)
+{
+    for (int i = 0; i < frames; ++i) { source.silenceFor (1.0 / 30.0, sampleRate); analyseNow(); }
+    repaint();
+}
+
+std::vector<float> Spectrum::peaks01() const
+{
+    std::vector<float> v (ball.peaks.size());
+    for (size_t i = 0; i < v.size(); ++i) v[i] = juce::jlimit (0.0f, 1.0f, (ball.peaks[i] - kLowDb) / (kHighDb - kLowDb));
+    return v;
+}
+
+std::vector<float> Spectrum::levels01() const
+{
+    std::vector<float> v (ball.cols.size());
+    for (size_t i = 0; i < v.size(); ++i) v[i] = juce::jlimit (0.0f, 1.0f, (ball.cols[i] - kLowDb) / (kHighDb - kLowDb));
+    return v;
 }
 
 void Spectrum::setInstrument (int ins)
@@ -61,28 +78,37 @@ void Spectrum::setInstrument (int ins)
     if (onlyInstrument >= 0 && tap.source.load() == onlyInstrument) tap.source.store (-1);
     onlyInstrument = ins;
     if (ins >= 0) tap.source.store (ins);
-    lastTapCount = 0;
-    std::fill (ring.begin(), ring.end(), 0.0f);
-    std::fill (std::begin (bands), std::end (bands), 0.0f);
-    std::fill (std::begin (peaks), std::end (peaks), 0.0f);
+    restart();
     repaint();
 }
 
-void Spectrum::tick()
+void Spectrum::tickAt (double now)
 {
     const int got = proc.readScope (incoming.data(), (int) incoming.size());   // (always drained)
+    // a song loaded: nothing of the old one shown - start again empty (its output, an instrument's sound)
+    if (proc.songLoads.load() != seenSongLoads) { restart(); lastFrameMs = now; repaint(); return; }
+    // (not ticked for a while - hidden, another page: start again rather than show what came while it wasn't looking)
+    const bool resumed = lastFrameMs > 0 && now - lastFrameMs > 500.0;
+    const double dt = lastFrameMs > 0 ? (now - lastFrameMs) / 1000.0 : 1.0 / 30.0;
+    lastFrameMs = now;
+    const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
+    bool fresh = false;
     if (onlyInstrument >= 0)
     {
         auto& tap = proc.player.insTap;
-        tap.source.store (onlyInstrument);
-        const uint32_t c = tap.count();
-        if (c == lastTapCount) { repaint(); return; }   // (stopped: it stays as it was)
-        lastTapCount = c;
-        const int n = tap.read (incoming.data(), kSize);
-        feed (incoming.data(), n);
+        // the tap taken over by another display, or shown again: start again (nothing of that shown here)
+        if (tap.source.load() != onlyInstrument || resumed) { tap.source.store (onlyInstrument); restart(); lastFrameMs = now; repaint(); return; }
+        fresh = source.fromTap (tap);
     }
-    else feed (incoming.data(), got);
-    analyse();
+    else
+    {
+        if (resumed) { restart(); lastFrameMs = now; }
+        source.push (incoming.data(), got);
+        fresh = got > 0;
+    }
+    if (! fresh) source.silenceFor (dt, rate);
+    if (source.allSilent() && ball.atFloor (kLowDb) && (int) ball.cols.size() == columns()) return;   // (silent, at the floor: nothing to do)
+    analyseNow();
     repaint();
 }
 
@@ -94,8 +120,68 @@ bool Spectrum::barsStyle()
 bool Spectrum::isModernStyle() const { return modern::appliesTo (*this); }
 void Spectrum::setBarsStyle (bool on) { prv::prefs().setValue ("spectrumBars", on); prv::prefs().saveIfNeeded(); }
 
+juce::Rectangle<float> Spectrum::plotArea() const
+{
+    const auto& t = modern::live();
+    auto inner = getLocalBounds().toFloat().reduced (t.s (12), t.s (8));
+    // (the trace view: the dB scale's numbers left of it and the frequencies under it, where the height has room for them)
+    if (traceStyle() && inner.getHeight() >= t.s (90)) inner = inner.withTrimmedLeft (t.s (34)).withTrimmedBottom (t.s (18));
+    return inner;
+}
+
+// (MF-007; POLAR) an instrument's own spectrum as the approved mockup and the EQ page: a frequency grid (octaves, 20 Hz .. 16 kHz)
+// with the filter's dB scale, the shared continuous trace with its translucent fill and faint peak hold (the EQ page's painter), the
+// filter's curve over it (the overlay: its own scale, drawn in silence too) and which instrument it is
+void Spectrum::paintTraceView (juce::Graphics& g)
+{
+    const auto& t = modern::live();
+    auto r = getLocalBounds().toFloat();
+    modern::paint::well (g, r, t, true);
+    const auto plot = plotArea();
+    const bool labels = plot.getX() > r.getX() + t.s (20);
+    const double lo = axisLo(), hi = axisHi();
+    auto xOf = [&] (double hz) { return plot.getX() + plot.getWidth() * (float) (std::log (hz / lo) / std::log (hi / lo)); };
+    // the filter's scale (as its curve: +12 at the top, -36 at the foot)
+    auto yOfDb = [&] (float db) { return plot.getBottom() - (db + 36.0f) / 48.0f * plot.getHeight(); };
+    const auto gridMinor = t.text.withAlpha (0.06f), gridMajor = t.text.withAlpha (0.12f);
+    const std::pair<double, const char*> octaves[] = { { 31.5, "31" }, { 63.0, "63" }, { 125.0, "125" }, { 250.0, "250" }, { 500.0, "500" },
+                                                       { 1000.0, "1K" }, { 2000.0, "2K" }, { 4000.0, "4K" }, { 8000.0, "8K" }, { 16000.0, "16K" } };
+    for (auto& [hz, name] : octaves)
+        if (hz > lo && hz <= hi) { g.setColour (hz == 1000.0 ? gridMajor : gridMinor); g.fillRect (xOf (hz), plot.getY(), 1.0f, plot.getHeight()); }
+    for (float db : { 12.0f, 0.0f, -12.0f, -24.0f })
+    { g.setColour (db == 0.0f ? gridMajor : gridMinor); g.fillRect (plot.getX(), yOfDb (db), plot.getWidth(), 1.0f); }
+    if (labels)
+    {
+        const auto f = t.mono (11.5f);
+        for (float db : { 12.0f, 0.0f, -12.0f, -24.0f, -36.0f })
+            modern::paint::text (g, db > 0 ? "+" + juce::String ((int) db) : juce::String ((int) db),
+                                 juce::Rectangle<float> (r.getX() + t.s (4), yOfDb (db) - t.s (8), plot.getX() - r.getX() - t.s (10), t.s (16)),
+                                 f, t.muted, juce::Justification::centredRight);
+        float lastRight = -1e9f;
+        auto freqLabel = [&] (double hz, const juce::String& s)
+        {
+            const float w = juce::GlyphArrangement::getStringWidth (f, s) + t.s (6);
+            const float x = juce::jlimit (plot.getX(), plot.getRight() - w, xOf (hz) - w * 0.5f);
+            if (x < lastRight + t.s (4)) return;   // (no room beside the one before: left out)
+            modern::paint::text (g, s, juce::Rectangle<float> (x, plot.getBottom() + t.s (2), w, t.s (16)), f, t.muted, juce::Justification::centred);
+            lastRight = x + w;
+        };
+        freqLabel (lo, juce::String ((int) lo));
+        for (auto& [hz, name] : octaves) if (hz > lo * 1.3 && hz <= hi) freqLabel (hz, name);
+    }
+    // the live spectrum (the shared painter: the EQ page's trace, fill and peak hold), behind the filter's curve
+    paintSpectrumTrace (g, plot, ball.cols, ball.peaks, kLowDb, kHighDb, t.accent, true, Theme::px);
+    if (overlay) overlay (g, plot);
+    const juce::String txt = "INSTRUMENT " + juce::String::toHexString (onlyInstrument + 1).toUpperCase().paddedLeft ('0', 2) + " ONLY";
+    const auto lf = t.label (16);
+    auto box = juce::Rectangle<float> (juce::GlyphArrangement::getStringWidth (lf, txt) + t.s (14), t.s (22)).withPosition (plot.getX(), plot.getY() + t.s (4));   // (from the plot's edge: no stub of the curve beside it)
+    g.setColour (t.screen.withAlpha (0.85f)); g.fillRoundedRectangle (box, t.s (3));
+    modern::paint::text (g, txt, box, lf, t.text, juce::Justification::centred);
+}
+
 void Spectrum::paintModern (juce::Graphics& g)
 {
+    if (traceStyle()) { paintTraceView (g); return; }   // (MF-007; POLAR: an instrument's own view)
     const auto& t = modern::live();
     auto r = getLocalBounds().toFloat();
     modern::paint::well (g, r, t, true);
@@ -103,13 +189,15 @@ void Spectrum::paintModern (juce::Graphics& g)
     if (barsStyle())
     {
         // the 104 analysis bands gathered into as many bars as the strip holds at the approved bar width (the loudest of each)
-        const int n = juce::jlimit (16, kBands, (int) ((inner.getWidth() + t.s (3)) / t.s (17)));
+        const auto lv = levels01(), pk01 = peaks01();
+        const int nb = (int) lv.size();
+        const int n = juce::jlimit (std::min (16, nb), std::max (1, nb), (int) ((inner.getWidth() + t.s (3)) / t.s (17)));
         float bv[kBands], pv[kBands];
-        for (int i = 0; i < n; ++i)
+        for (int i = 0; i < n && i < kBands; ++i)
         {
-            const int a = i * kBands / n, b = std::max (a + 1, (i + 1) * kBands / n);
+            const int a = i * nb / n, b = std::max (a + 1, (i + 1) * nb / n);
             bv[i] = pv[i] = 0;
-            for (int k = a; k < b; ++k) { bv[i] = std::max (bv[i], bands[k]); pv[i] = std::max (pv[i], peaks[k]); }
+            for (int k = a; k < b && k < nb; ++k) { bv[i] = std::max (bv[i], lv[(size_t) k]); pv[i] = std::max (pv[i], pk01[(size_t) k]); }
         }
         auto tk = t;
         if (prv::prefs().containsKey ("spectrumColour"))   // (a colour picked: the bars in it)
@@ -121,7 +209,7 @@ void Spectrum::paintModern (juce::Graphics& g)
     }
     else
     {
-        const std::vector<float> lv (std::begin (bands), std::end (bands)), pk (std::begin (peaks), std::end (peaks));
+        const std::vector<float> lv = levels01(), pk = peaks01();
         const bool picked = prv::prefs().containsKey ("spectrumColour");
         drawAnalyser (g, inner, lv, pk, [&] (float x01) { return picked ? meters::spectrum (juce::roundToInt (x01 * (kBands - 1)), kBands)
                                                                           : t.specFrom.interpolatedWith (t.specTo, x01); });
@@ -163,7 +251,7 @@ void Spectrum::paint (juce::Graphics& g)
     }
     // the analyser: a smooth line, the fill fading under it, the peak hold above (in the spectrum's colour, or RAINBOW)
     {
-        const std::vector<float> lv (std::begin (bands), std::end (bands)), pk (std::begin (peaks), std::end (peaks));
+        const std::vector<float> lv = levels01(), pk = peaks01();
         drawAnalyser (g, inner, lv, pk, [] (float x01) { return meters::spectrum (juce::roundToInt (x01 * (kBands - 1)), kBands); });
     }
     g.setColour (sk.dim);

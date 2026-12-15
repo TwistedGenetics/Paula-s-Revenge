@@ -1850,6 +1850,102 @@ static int tb6BrowseStress (int rounds)
     return bad == 0 ? 0 : 1;
 }
 
+// (Mac feedback MF-007) the spectrum displays' taps after STOP: an instrument's reverb tail is still sound - the tap keeps it coming
+// while the output is heard (the previous build stopped it with the last voice, so a tail never reached the displays and they held
+// their last frame); a quarter of a second after the output falls silent (-96 dBFS) the tap stops, and the displays fall to their
+// floor. A song load clears both taps (the displays start again with nothing of the old song). Nothing allocated or locked on the
+// audio thread in those blocks (plain build; a sanitizer build keeps its own allocator: counts NOT TAKEN)
+static int mf007TapTail()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::setvbuf (stdout, nullptr, _IONBF, 0);
+    std::printf ("MF-007 spectrum taps: a reverb tail after STOP, the tap's stop in silence, a song load (%s)\n", kSanitizer);
+    auto proc = std::make_unique<PaulaProcessor>();
+    const int B = 256;
+    proc->prepareToPlay (48000, B);
+    int bad = 0;
+    auto report = [&] (const juce::String& what, bool ok) { std::printf ("  %s  %s\n", ok ? "ok  " : "FAIL", what.toRawUTF8()); bad += ok ? 0 : 1; };
+    const int ti = 2;
+    proc->withLock ([&]
+    {
+        auto& in = proc->song.instruments[(size_t) ti]; in.clear(); in.name = "HIT"; in.volume = 64; in.data.assign (4800, 0);   // (0.1 s)
+        for (size_t i = 0; i < in.data.size(); ++i) in.data[i] = (int16_t) (16000.0 * std::sin ((double) i * 0.05) * std::exp (-(double) i / 1200.0));
+        prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (ti, 0)), prv::FxType::Reverb);
+    });
+    proc->updateMixerEffects();
+    auto& tap = proc->player.insTap;
+    tap.source.store (ti);
+    juce::AudioBuffer<float> buf (2, B); juce::MidiBuffer midi;
+    long allocs = 0, locks = 0;
+    auto block = [&] (bool counted)
+    {
+        buf.clear();
+        const long a0 = allocations.load();
+#if defined(__GLIBC__)
+        const long l0 = mutexLocks.load();
+#endif
+        tracking = counted;
+        proc->processBlock (buf, midi);
+        tracking = false;
+        if (counted) allocs += allocations.load() - a0;
+#if defined(__GLIBC__)
+        if (counted) locks += mutexLocks.load() - l0;
+#endif
+        return std::max (buf.getMagnitude (0, 0, B), buf.getMagnitude (1, 0, B));
+    };
+    for (int i = 0; i < 16; ++i) block (false);
+    const uint32_t idle = tap.count();
+    for (int i = 0; i < 16; ++i) block (false);
+    report ("nothing playing: the tap is not written (count " + juce::String ((int) idle) + " -> " + juce::String ((int) tap.count()) + ")", tap.count() == idle);
+    proc->withLock ([&] { proc->player.jamNoteOn (48, ti, 120); });
+    for (int i = 0; i < 12; ++i) block (false);
+    proc->withLock ([&] { proc->player.jamNoteOff (48); proc->player.stop(); });   // (the note gone, STOP: only the reverb's tail sounds)
+    for (int i = 0; i < 40; ++i) block (false);                                    // (0.2 s: every voice has ended)
+    // the tail: each block the output is clearly heard (above -80 dBFS), the tap must take it
+    int heard = 0, takenWhileHeard = 0, silentFrom = -1, lastWritten = -1, n = 0;
+    float tailTop = 0.0f;
+    const int maxBlocks = 48000 * 40 / B;   // (40 s at most)
+    for (; n < maxBlocks; ++n)
+    {
+        const uint32_t before = tap.count();
+        const float pk = block (true);
+        tailTop = std::max (tailTop, pk);
+        const bool wrote = tap.count() != before;
+        if (wrote) lastWritten = n;
+        if (pk > 1.0e-4f) { ++heard; takenWhileHeard += wrote ? 1 : 0; silentFrom = -1; }
+        else if (pk <= 1.6e-5f) { if (silentFrom < 0) silentFrom = n; }
+        else silentFrom = -1;
+        if (silentFrom >= 0 && n - silentFrom > 400) break;   // (2 s of silence after it)
+    }
+    const double tailSec = silentFrom >= 0 ? (double) silentFrom * B / 48000.0 : -1.0;
+    report ("after STOP the reverb tail is heard (" + juce::String (heard) + " blocks above -80 dBFS, its top " + juce::String (juce::Decibels::gainToDecibels (tailTop), 1)
+            + " dBFS) and the tap took every one of them (" + juce::String (takenWhileHeard) + ")", heard > 20 && takenWhileHeard == heard);
+    const int grace = (int) std::ceil (0.25 * 48000.0 / B) + 1;
+    report ("the output silent (-96 dBFS) " + juce::String (tailSec, 2) + " s after the tail began: the tap stopped "
+            + juce::String (silentFrom >= 0 && lastWritten >= 0 ? (double) (lastWritten - silentFrom + 1) * B / 48000.0 : -1.0, 3) + " s later (0.25 s and a block at most)",
+            silentFrom >= 0 && lastWritten >= silentFrom && lastWritten - silentFrom + 1 <= grace);
+    const uint32_t stopped = tap.count();
+    for (int i = 0; i < 200; ++i) block (true);
+    report ("and stays stopped in silence (1 s more: count unchanged)", tap.count() == stopped);
+#if defined(PRV_SANITIZED)
+    std::printf ("  NOT TAKEN  allocations and locks on the audio thread (a sanitizer build)\n");
+#else
+    report ("on the audio thread in the " + juce::String (n + 201) + " tail and silence blocks: " + juce::String (allocs) + " allocations, " + juce::String (locks) + " blocking locks",
+            allocs == 0 && locks == 0);
+#endif
+    // a song load clears both taps: a display's count goes back and it starts again with nothing of the old song
+    proc->player.mixer().chTap.source.store (0);
+    proc->withLock ([&] { proc->player.jamNoteOn (48, ti, 120); });
+    for (int i = 0; i < 12; ++i) block (false);
+    const bool hadIns = tap.count() > 0;
+    auto fresh = std::make_unique<prv::Song>();
+    proc->replaceSong (std::move (*fresh));
+    report ("a song load clears the instrument and channel taps (count " + juce::String ((int) tap.count()) + ", " + juce::String ((int) proc->player.mixer().chTap.count()) + ")",
+            hadIns && tap.count() == 0 && proc->player.mixer().chTap.count() == 0);
+    std::printf ("MF-007 taps: %s\n", bad == 0 ? "ALL PASSED" : "FAILED");
+    return bad == 0 ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "defect-new-022") return defectNew022();
@@ -1858,6 +1954,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "new030-holds") return new030Holds (argc > 2 ? std::max (3, std::atoi (argv[2])) : 30);
     if (argc > 1 && std::string (argv[1]) == "stack-512") return stack512();
     if (argc > 1 && std::string (argv[1]) == "tb6-browse") return tb6BrowseStress (argc > 2 ? std::max (10, std::atoi (argv[2])) : 120);
+    if (argc > 1 && std::string (argv[1]) == "mf007-taps") return mf007TapTail();   // (Mac feedback MF-007)
     if (argc > 1 && std::string (argv[1]) == "mf-telemetry") return macTelemetryStress (argc > 2 ? std::max (10, std::atoi (argv[2])) : 160);   // (Mac feedback MF-003 / MF-004)
     if (argc > 1 && std::string (argv[1]) == "table-publish") return tablePublishStress (argc > 2 ? std::max (50, std::atoi (argv[2])) : 1500);
     if (argc > 1 && std::string (argv[1]) == "table-preview") return tablePreviewStress (argc > 2 ? std::max (6, std::atoi (argv[2])) : 120);

@@ -76,9 +76,7 @@ void EqGraph::setInstrument (int ins)
     instrument = juce::jlimit (0, kMaxInstruments - 1, ins);
     track = instrument % 8;   // (its colour)
     proc.player.insTap.source.store (isVisible() ? instrument : -1);
-    std::fill (cols.begin(), cols.end(), (float) kSpecLow);
-    std::fill (peaks.begin(), peaks.end(), (float) kSpecLow);
-    lastCount = 0;
+    restartSpectrum();
     selectFirst();
 }
 
@@ -88,9 +86,7 @@ void EqGraph::setTrack (int t)
     instrument = -1;
     track = juce::jlimit (0, kMixTracks - 1, t);
     proc.player.mixer().chTap.source.store (isVisible() ? track : -1);
-    std::fill (cols.begin(), cols.end(), (float) kSpecLow);
-    std::fill (peaks.begin(), peaks.end(), (float) kSpecLow);
-    lastCount = 0;
+    restartSpectrum();
     selectFirst();
 }
 
@@ -104,16 +100,26 @@ void EqGraph::selectFirst()
 void EqGraph::visibilityChanged()
 {
     auto& t = tap();
-    if (isVisible()) t.source.store (tapSource());
+    if (isVisible()) { t.source.store (tapSource()); restartSpectrum(); }
     else if (t.source.load() == tapSource()) t.source.store (-1);
+}
+
+// (MF-007) a source chosen, or the page shown again: the history starts empty from the tap's count now (nothing written before -
+// another instrument's or track's sound, or this one's from long ago - is analysed), the columns and peak hold at the floor, the
+// analyser's average forgotten
+void EqGraph::restartSpectrum()
+{
+    source.restart (tap().count());
+    seenSongLoads = proc.songLoads.load();
+    ball.clear ((float) kSpecLow);
+    fine.reset();
+    lastFrameMs = 0;
 }
 
 void EqGraph::resized()
 {
     plot = getLocalBounds().toFloat().reduced (Theme::px * 2);
-    cols.assign ((size_t) std::max (1, (int) plot.getWidth()), (float) kSpecLow);
-    peaks.assign (cols.size(), (float) kSpecLow);
-    holds.assign (cols.size(), 0);
+    ball.resize (std::max (1, (int) plot.getWidth()), (float) kSpecLow);   // (MF-007: the shared ballistics' columns, peak hold and holds together)
 }
 
 // ---- mapping: 20 Hz .. 20 kHz across, -18 .. +18 dB up
@@ -321,7 +327,7 @@ void EqGraph::showColourMenu()
     showMenu ("SPECTRUM COLOUR", items);
 }
 
-void EqGraph::feedSpectrum (const float* s, int n) { analyse (s, n); repaint(); }
+void EqGraph::feedSpectrum (const float* s, int n) { source.push (s, n); analyse (source.data(), source.size()); repaint(); }   // (MF-007: into the history, as the tap's samples)
 
 bool EqGraph::fineShown() const { return modern::appliesTo (*this) && modern::live().polar(); }
 
@@ -334,15 +340,7 @@ void EqGraph::analyse (const float* s, int n)
         const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
         fine.setOrder (forcedOrder >= 12 ? forcedOrder : SpectrumAnalyser::orderFor (rate));
         if (! fine.analyse (s, n, rate, (int) cols.size(), fineDb)) return;
-        for (size_t x = 0; x < cols.size(); ++x)
-        {
-            const float m = fineDb[x];
-            auto& c = cols[x];
-            c = m > c ? m : std::max (m, c - 1.2f);
-            auto& pk = peaks[x];
-            if (c >= pk) { pk = c; holds[x] = 45; }
-            else if (--holds[x] < 0) pk = std::max (c, pk - 0.6f);
-        }
+        ball.step (fineDb.data(), (float) kSpecLow);   // (MF-007: the shared ballistics - the same numbers as before)
         return;
     }
     int size = 4096;
@@ -352,6 +350,7 @@ void EqGraph::analyse (const float* s, int n)
     const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
     const double binHz = rate / size;
     const int w = (int) cols.size();
+    std::vector<float> m01 ((size_t) w);
     for (int x = 0; x < w; ++x)
     {
         // 1/6-octave smoothing: the average power over a band around the column's frequency
@@ -365,26 +364,34 @@ void EqGraph::analyse (const float* s, int n)
         for (int i = i1; i <= i2; ++i) pw += std::pow (10.0, db[(size_t) i] / 10.0);
         float m = (float) (10.0 * std::log10 (std::max (1e-12, pw / (i2 - i1 + 1))));
         m += 4.5f * (float) std::log2 (fc / 1000.0);
-        auto& c = cols[(size_t) x];
-        c = m > c ? m : std::max (m, c - 1.2f);            // up at once, down calmly (~36 dB a second)
-        auto& pk = peaks[(size_t) x];
-        if (c >= pk) { pk = c; holds[(size_t) x] = 45; }   // peak hold: 1.5 s, then it falls
-        else if (--holds[(size_t) x] < 0) pk = std::max (c, pk - 0.6f);
+        m01[(size_t) x] = m;
     }
+    ball.step (m01.data(), (float) kSpecLow);   // (MF-007: up at once, down calmly, the peak hold - shared by every display)
 }
 
-void EqGraph::tick()
+void EqGraph::tickAt (double now)
 {
     // (visible all the way up: isShowing() also wants a window on screen)
-    for (auto* c = static_cast<juce::Component*> (this); c->getParentComponent() != nullptr; c = c->getParentComponent()) if (! c->isVisible()) return;
-    if (! showSpectrum) return;
+    for (auto* c = static_cast<juce::Component*> (this); c->getParentComponent() != nullptr; c = c->getParentComponent()) if (! c->isVisible()) { wasHidden = true; return; }
+    if (! showSpectrum) { wasHidden = true; return; }
     auto& tp = tap();
-    if (tp.source.load() != tapSource()) { tp.source.store (tapSource()); return; }
-    const uint32_t c = tp.count();
-    if (c == lastCount) return;   // (stopped: it stays as it was)
-    lastCount = c;
-    const int got = tp.read (tapBuf.data(), (int) tapBuf.size());
-    analyse (tapBuf.data(), got);
+    // (MF-007) the tap taken over by another display, or this page shown again: start again (nothing of that analysed here)
+    if (tp.source.load() != tapSource() || wasHidden) { tp.source.store (tapSource()); restartSpectrum(); wasHidden = false; return; }
+    if (proc.songLoads.load() != seenSongLoads) { restartSpectrum(); lastFrameMs = now; repaint(); return; }   // (a song loaded: nothing of the old one)
+    // what came since the last frame - or, nothing (the player silent: its taps stop once nothing is heard, after every tail), the
+    // history moves on into silence and the display falls to its floor (it no longer stays as it was)
+    const double dt = lastFrameMs > 0 ? (now - lastFrameMs) / 1000.0 : 1.0 / 30.0;
+    lastFrameMs = now;
+    const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
+    if (! source.fromTap (tp)) source.silenceFor (dt, rate);
+    if (source.allSilent() && ball.atFloor ((float) kSpecLow)) return;   // (silent and at the floor: nothing to do)
+    analyse (source.data(), source.size());
+    repaint();
+}
+
+void EqGraph::silenceFrames (int frames, double sampleRate)
+{
+    for (int i = 0; i < frames; ++i) { source.silenceFor (1.0 / 30.0, sampleRate); analyse (source.data(), source.size()); }
     repaint();
 }
 
@@ -423,29 +430,8 @@ void EqGraph::paint (juce::Graphics& g)
     // restrained translucent fill under it fading down, the peak hold faint above - behind the EQ's curves and points
     if (showSpectrum && ! cols.empty() && fineShown())
     {
-        const auto sc = spectrumColourFor (spectrumColour(), sk.dark);
-        auto yOf = [&] (float dbv) { return in.getBottom() - (float) juce::jlimit (0.0, 1.0, (dbv - kSpecLow) / (kSpecHigh - kSpecLow)) * in.getHeight(); };
-        const int nc = (int) cols.size();
-        const float dx = in.getWidth() / (float) nc;
-        juce::Path trace, hold;
-        for (int x = 0; x < nc; ++x)
-        {
-            const float xx = in.getX() + ((float) x + 0.5f) * dx;
-            if (x == 0) { trace.startNewSubPath (in.getX(), yOf (cols[0])); hold.startNewSubPath (in.getX(), yOf (peaks[0])); }
-            trace.lineTo (xx, yOf (cols[(size_t) x])); hold.lineTo (xx, yOf (peaks[(size_t) x]));
-        }
-        trace.lineTo (in.getRight(), yOf (cols.back())); hold.lineTo (in.getRight(), yOf (peaks.back()));
-        auto fill = trace;
-        fill.lineTo (in.getRight(), in.getBottom()); fill.lineTo (in.getX(), in.getBottom()); fill.closeSubPath();
-        g.saveState();
-        g.reduceClipRegion (in.toNearestInt());
-        g.setGradientFill (juce::ColourGradient (sc.withAlpha (sk.dark ? 0.30f : 0.22f), 0.0f, in.getY(), sc.withAlpha (0.04f), 0.0f, in.getBottom(), false));
-        g.fillPath (fill);
-        g.setColour (sc.withAlpha (0.28f));
-        g.strokePath (hold, juce::PathStrokeType (std::max (1.0f, px * 0.3f)));
-        g.setColour (sc.withAlpha (0.9f));
-        g.strokePath (trace, juce::PathStrokeType (std::max (1.0f, px * 0.42f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.restoreState();
+        // (MF-007: the shared painter - the instruments' filter spectrum draws with it too)
+        paintSpectrumTrace (g, in, cols, peaks, kSpecLow, kSpecHigh, spectrumColourFor (spectrumColour(), sk.dark), sk.dark, px);
     }
     // the spectrum, behind the curve: the analyser look (a smooth line, the fill fading under it, the peak hold above)
     else if (showSpectrum && ! cols.empty())

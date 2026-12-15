@@ -37,7 +37,7 @@ struct AudioTap
     void push (const float* l, const float* r, int n);
     int  read (float* out, int n) const;   // the latest n (or fewer) samples, oldest first, mono
     uint32_t count() const { return written.load (std::memory_order_acquire); }
-    void clear();
+    void clear();   // (MF-007) starts again: the count back to 0 - nothing written before is read again (constant time)
 private:
     float ring[kSize] {};
     std::atomic<uint32_t> written { 0 };

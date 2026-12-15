@@ -104,6 +104,73 @@ int main (int argc, char** argv)
         for (int i = 0; i < blocks; ++i) { b.clear(); proc->processBlock (b, m); if (i % 4 == 3) { ed->refreshMeters(); pump (1); } }
     };
     play (200);
+    if (const char* mf7 = std::getenv ("GA_MF007"))
+    {
+        // (MF-007) the spectrum displays after the sound stops - the same run on the code before and after gives the pairs: PARAMS'
+        // filter spectrum, the instrument's EQ and the main strip, while a note of instrument 01 plays and after 3 s of silence (the
+        // player stopped, nothing sounding: no blocks, its taps still; the screen's timers running)
+        using V = PaulaProcessor::EditorState::View;
+        const juce::String pre (mf7);
+        auto& st2 = proc->editorState;
+        juce::AudioBuffer<float> b (2, 480); juce::MidiBuffer m;
+        auto render = [&] (int blocks) { for (int i = 0; i < blocks; ++i) { b.clear(); proc->processBlock (b, m); if (i % 3 == 2) { ed->refreshMeters(); pump (30); } } };
+        auto note = [&]
+        {
+            proc->withLock ([&] { proc->player.stop(); proc->player.jamNoteOn (37, 0); });
+            render (60);
+            proc->withLock ([&] { proc->player.jamNoteOff (37); });
+            render (30);
+        };
+        const int dims[][2] = { { 1440, 940 }, { 2560, 1440 } };
+        for (auto& d : dims)
+        {
+            const juce::String sz = juce::String (d[0]) + "x" + juce::String (d[1]);
+            ed->setSize (d[0], d[1]); pump (150);
+            st2.instrument = 0;
+            proc->withLock ([&] { auto& in = proc->song.instruments[0]; in.filter = prv::FilterType::LowPass; in.cutoff = 2400.0f; in.resonance = 0.34f; });
+            ed->setView (V::Params); ed->getParams().refresh(); pump (150);
+            note(); shot (*ed, pre + "_params_playing_" + sz + ".png", 1.0f);
+            pump (3000); shot (*ed, pre + "_params_silence3s_" + sz + ".png", 1.0f);
+            ed->getInstruments().openEqFx(); pump (100);
+            auto& mx = ed->getMixer();
+            mx.openInstrumentEq (0); pump (150);
+            note(); shot (*ed, pre + "_eq_playing_" + sz + ".png", 1.0f);
+            pump (3000); shot (*ed, pre + "_eq_silence3s_" + sz + ".png", 1.0f);
+            ed->setView (V::Pattern); ed->refreshAll(); pump (150);
+            note(); shot (*ed, pre + "_pattern_playing_" + sz + ".png", 1.0f);
+            pump (3000); shot (*ed, pre + "_pattern_silence3s_" + sz + ".png", 1.0f);
+        }
+        // (after the change) PARAMS while the note is held, at every size; with PANELS off (its FILTER SPECTRUM band), held and 3 s after
+        auto clickKey = [&] (const juce::String& text)
+        {
+            std::function<bool (juce::Component&)> find = [&] (juce::Component& c)
+            {
+                if (auto* bt = dynamic_cast<juce::Button*> (&c)) if (bt->isVisible() && bt->getButtonText() == text) { bt->triggerClick(); return true; }
+                for (auto* ch : c.getChildren()) if (find (*ch)) return true;
+                return false;
+            };
+            const bool found = find (*ed); pump (150); return found;
+        };
+        auto held = [&] { proc->withLock ([&] { proc->player.stop(); proc->player.jamNoteOn (37, 0); }); render (60); };
+        auto release = [&] { proc->withLock ([&] { proc->player.jamNoteOff (37); }); render (30); };
+        const int all[][2] = { { 1024, 700 }, { 1280, 800 }, { 1440, 940 }, { 2560, 1440 } };
+        for (auto& d : all)
+        {
+            const juce::String sz = juce::String (d[0]) + "x" + juce::String (d[1]);
+            ed->setSize (d[0], d[1]); pump (150);
+            ed->setView (V::Params); ed->getParams().refresh(); pump (150);
+            held(); shot (*ed, pre + "_params_held_" + sz + ".png", 1.0f); release();
+            if (d[0] == 1440 || d[0] == 2560)
+            {
+                if (! clickKey ("PANELS")) std::printf ("(PANELS key not found)\n");
+                ed->setView (V::Params); ed->getParams().refresh(); pump (150);
+                held(); shot (*ed, pre + "_params_nopanels_held_" + sz + ".png", 1.0f); release();
+                pump (3000); shot (*ed, pre + "_params_nopanels_silence3s_" + sz + ".png", 1.0f);
+                clickKey ("PANELS");
+            }
+        }
+        return 0;
+    }
     if (const char* mf = std::getenv ("GA_MACFB"))
     {
         // (Mac feedback MF-001..MF-006, 14 Dec 2026) POLAR before / after: the same run on the code before (b3.1/checkpoint-7) and on
