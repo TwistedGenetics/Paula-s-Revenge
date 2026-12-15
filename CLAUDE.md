@@ -147,3 +147,9 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   platform layout differences (NEW-043, TB6 wrap).
 - A build the owner asks for before the independent review is recorded as owner-authorised and described as an owner-testing
   build, never as reviewed (Test Builds 3-6, TB6 wrap).
+- Platform markers (`[mac only]` / `[windows only]`) only skip the other platform on an `integration/**` push; main, `release/**`,
+  tags and pull requests always build both, and a marker never bypasses full release validation (ChatGPT, Mac feedback review).
+- A new ctest suite meant to run natively gets the `engine` label: the native step runs `ctest -L engine` (app.mftelemetry was
+  missed natively once).
+- A parallel session works on its own branch with its own records, never overwrites another session's TASK.md, and integrates only
+  after the compatibility review.
