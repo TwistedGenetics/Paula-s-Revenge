@@ -26,6 +26,7 @@ never native validation.
 | **MF-004** Live modulation on rotaries | Coloured range arcs, the effective value animated, the original value shown separately, +/- / bipolar, several sources, bypass / removal; actual engine values; no audio-thread allocation / locking, no excess repaint | `MixerEngine` publishes each processed built-in effect's controls as the effect got them (after automation, modulation, MACROs and the clamp) with a block stamp: relaxed stores, no locks, nothing allocated. The FX page's knobs (shared POLAR rotary) draw the routes' combined reach as a violet arc round the dial and the engine's value as a marker on it; the pointer and the magenta arc stay the knob's own value (never written back); automation alone: the marker only; an effect not playing (bypassed, switched off, its instrument silent): the range, no marker. Repaint only when a value moves (as before) | ui2_test MF-004: the range from two LFOs (+0.4, -0.2), the marker equal to the engine's value block after block, the knob and the song unchanged, one bypassed, one removed, FREQ automated, the effect bypassed, the pixels drawn, MUTATOR as before; `after/after_modulated_fx_*.png` | Implemented, Linux (built-in effects; see the audit) |
 | **MF-005** High-resolution EQ spectrum | Continuous, log-mapped, fine detail, accurate low end, translucent fill, smooth curves, bands kept; 4096 / 8192 / 16384 evaluated; no interpolation of the old spectrum; CPU and resolution measured; before / after | `SpectrumAnalyser`: Hann, a frame each display frame over the latest N (overlapped ~80 % at 48 kHz), 0 dB = a full-scale sine, power averaged per bin (up quickly, down slower), a column per pixel - several bins: the highest (peak-preserving); under a bin (the low end): the cubic through the real bins round it - then the +4.5 dB / octave tilt as before. **N by rate: 8192 at 44.1 / 48 kHz, 16384 at 88.2 / 96 kHz** (~170 ms window). Drawn as a continuous trace with a restrained translucent fill and the peak hold faint above, behind the EQ's own curves and points (unchanged). The EQ's processing untouched | ui2_test MF-005: 1 kHz at -6 dBFS reads -6.6 dB (Hann scalloping, < 1 dB); **40 / 55 Hz resolved at 8192 and 16384, not at 4096** (peaks found, each within half a bin, >= 3 dB between); silence at the floor; noise finite; resize; **output identical with the analyser running**; MUTATOR as before; the profile (s4); `poc/MF005_eq_spectrum_1440.png` | Implemented, Linux |
 | **MF-006** PARAMS modernisation | Rotaries at the 12-unit standard; ADSR graphs; modules; every existing function kept; EQ / FX stay separate; references 02 / 05 | Five modules - **VOLUME ENVELOPE** (its VOL ENVELOPE key the title; the ADSR graph; ATK DEC SUS REL), **FILTER** (OFF LOW HIGH BAND MORE; MODEL, SLOPE; CUT RES AMT KEY DRV MIX CHAR in a row; the filter scope beside them where the width allows), **FILTER ENVELOPE** (graph; four knobs), **PITCH AND TIME** (PITCH, FINE, TUNE TO C, BEAT SYNC, LINES, STRETCH..., KEEP PITCH, SEMI, PHRASES...), **STEREO AND VOLUME** (AMIGA L/R its title key; PAN beside WIDTH MONO / VOL STEEP). The FX page's dial (12 units) - cells shrink together only when the page is too small; a narrow page drops the number boxes' - / + keys (dragged, wheeled or typed, as POLAR's transport boxes). HOLD TO PLAY, RESET ALL, PLUG-IN / MIDI OUT, ON, TRACK, LEARN A / B, CLOSE as before. Nothing added (no synth features, LFOs, EQ or FX here). Other skins: the page as before | ui2_test MF-006 (4 sizes): every control shown, inside the page, nothing overlapping; rotaries at 12 units (11.4 at 1440 x 940); each module holds its controls; the graphs; ATK / CUT mappings, ranges (1 ms .. 10 s), double-click default, LOW / OFF dimming, AMIGA L/R, RESET ALL, PHRASES; MUTATOR and DARK as before; `after/after_params_filter_{off,low}_*.png` | Implemented, Linux; **layout sign-off pending** |
+| **MF-007** Spectrum analysers: stale levels and peaks; FILTER spectrum modernised | Decay continues after the last voice, tails kept, the floor reached in silence; the peak hold falls; stale data cleared on an instrument, track or song change, nothing leaking between them; never cleared on a note-off; the FILTER spectrum in the EQ page's rendering (continuous trace, fill, grid, log scale, resolution, decay), the cyan filter curve independent; every analyser audited; deterministic tests; screenshots; decay and CPU measured; no new PRE / POST / DECAY keys | One shared analyser, source and ballistics for every display (s14); the player's taps kept live through tails; POLAR's instrument spectrum as the EQ page's trace | ui2_test MF-007 (121 checks; s14.6); `app.mf007taps` (6, with a control on the previous rule); s14.4 decay table; `mf007_spectrum/` | Implemented, Linux |
 
 **MF-004 audit (rotary destinations).** Built-in effects' controls are moved by modulators, instrument MACROs and automation: done
 (the FX page and every effect). PARAMS' controls are not modulation or automation destinations in the engine (only the instrument's
@@ -324,3 +325,170 @@ An **owner-testing build**: the R2 corrections have not had the independent revi
   60,283,864 bytes, SHA-256 `aa780a0168569a37bc8d9bce6df54c7d5eb57086c9ff571a90f3ae23df0fba51`; `native-gui-macos` (the native screenshots).
 - Fallbacks kept: the first Mac feedback build (run 49382975310) and Test Build 6 (run 49193381669) - this run wrote only its own artifacts.
 - Owner testing: the checklist in 12.6. MF-002 and MF-006 stay visually unaccepted until the owner accepts them.
+
+
+## 14. MF-007 - spectrum analysers held their last frame; the FILTER spectrum modernised (owner, 15 Dec 2026 00:23 and 00:25)
+
+One consolidated correction (IA-035). No build started for it: it goes into the next authorised Mac testing candidate.
+
+### 14.1 What the owner saw and why (from the code)
+
+Spectrum levels and peak marks stayed on screen after an instrument stopped, on the FILTER spectrum and the EQ pages. Five causes:
+
+1. **The frame froze.** `Spectrum::tick` and `EqGraph::tick` returned early when the tap had nothing new ("stopped: it stays as it
+   was"), so the last frame - its columns and its peak marks - stayed indefinitely.
+2. **Tails never arrived.** The player wrote its taps only while the song played, a jam voice sounded or a note was held
+   (`tapsLive`). After STOP or the last voice the taps stopped at once, so a release, delay or reverb tail was never analysed.
+3. **Leaks on a switch.** The EQ page didn't reset the analyser's power average when its instrument or track changed.
+4. **A shared tap.** The instrument tap is shared. A display that came back after another display had used it analysed that
+   other source's samples.
+5. **A song load cleared nothing.** The displays kept the old song's frame.
+
+### 14.2 The correction
+
+- **One analyser, one source, one set of ballistics for every display** (`SpectrumAnalyser.h`). These are the EQ page's (MF-005,
+  unchanged): FFT 8192 at 44.1 / 48 kHz (16384 at 88.2 / 96 kHz), Hann, power averaging, a column per pixel, +4.5 dB/oct tilt.
+  - `SpectrumSource` takes only the tap's new samples. With nothing new, it moves the history on into silence at the real rate
+    (silence that arrives as samples counts as silence).
+  - `SpectrumBallistics`: up at once, down 1.2 dB a frame, the peak hold 45 frames (1.5 s) then 0.6 dB a frame, never under the
+    floor. These are the EQ page's values, now shared, so every display decays the same way.
+  - Displays covered: the main strip, PARAMS' strip and its FILTER SPECTRUM band, the instrument effect page, the instrument and
+    track EQ pages.
+- **Tails reach the displays.** The player keeps its taps live while the output is heard (peak above -96 dBFS) and 0.25 s more
+  (`Player::tapTail`, from the output peaks it already measures). This is two integer operations on the audio thread: no
+  allocation, no lock, no change to the sound. A note-off never clears anything. The tail is sound and is shown until it ends.
+- **Starting again empty.** A display starts again (history, average, columns and peak hold) when:
+  - its instrument or track is chosen,
+  - its page is shown again,
+  - another display takes the shared tap,
+  - or a song is loaded or exchanged. The taps are cleared in the load's locked section by resetting their count (constant
+    time), and `PaulaProcessor::songLoads` is counted on the message thread.
+- **POLAR: the FILTER spectrum in the EQ page's rendering** (the mockup as the visual reference).
+  - An instrument's own spectrum is the EQ page's continuous trace with its translucent fill and faint peak hold (the same painter,
+    `paintSpectrumTrace`), over an octave grid from 20 Hz to 16 kHz. The dB and frequency labels appear where the height allows.
+  - The cyan filter curve is drawn over it, on the same axis, in silence too, with its model / type / cutoff at the right. The
+    "INSTRUMENT nn ONLY" label sits at the top left, and the band is titled FILTER SPECTRUM.
+  - No PRE / POST / DECAY / PEAK HOLD / SPECTRUM keys were added.
+  - The approved PARAMS layout, the filter's DSP, the envelopes, the EQ's processing, the song format and heritage are unchanged.
+- MUTATOR and the other skins keep their bars and line in look, on the same source and ballistics.
+
+### 14.3 Audit - every spectrum-based display
+
+| Display | Before | Now |
+|---|---|---|
+| PARAMS strip and FILTER SPECTRUM band (POLAR) | bars and white peak marks, held after the sound | the EQ page's trace; falls to the floor; tails; clears on a switch or a load |
+| Instrument effect page (`instSpectrum`) | as PARAMS (a `Spectrum`) | as PARAMS |
+| Instrument EQ, track EQ (`EqGraph`) | held; no average reset on a switch | shared source and ballistics; restarts on a switch, a return or a load |
+| Main strip (the output) | fed every block (froze only without blocks) | shared source and ballistics; clears on a song load |
+| SEND A / B, MASTER EQ | not applicable: no EQ page (their strips show RETURN / OUT) | - |
+| VISUALS page, LOW-END CHECK | not spectrum displays (an animation; text advice) | unchanged |
+
+### 14.4 Measured decay (Linux ui2_test MF-007; deterministic: frames of 1/30 s, the real player behind each display)
+
+From the moment the output fell silent (-96 dBFS) to the display's floor. The bound is the shared ballistics' own: the tap's
+0.25 s, the analyser's window leaving, then the fall. Every row passed its bound.
+
+| Display | Sound | Columns to floor | Peak hold to floor | Tail shown while heard (others: the brief end of the sound) |
+|---|---|---|---|---|
+| PARAMS strip | short drum | 0.83 s | 3.33 s | - (0.23 s) |
+| PARAMS strip | sustained bass | 1.20 s | 3.97 s | - (0.27 s) |
+| PARAMS strip | long release (3 s) | 0.60 s | 2.43 s | 3.07 s |
+| PARAMS strip | looping sample | 1.03 s | 3.80 s | - (0.17 s) |
+| PARAMS strip | reverb tail after STOP | 0.00 s | 2.27 s | 1.70 s |
+| PARAMS strip | delay tail | 0.00 s | 1.83 s | 1.07 s |
+| FILTER SPECTRUM band | short drum | 0.80 s | 3.27 s | - (0.23 s) |
+| FILTER SPECTRUM band | sustained bass | 1.17 s | 3.83 s | - (0.27 s) |
+| FILTER SPECTRUM band | long release (3 s) | 0.57 s | 2.47 s | 3.10 s |
+| FILTER SPECTRUM band | looping sample | 1.00 s | 3.50 s | - (0.17 s) |
+| FILTER SPECTRUM band | reverb tail after STOP | 0.00 s | 2.20 s | 1.67 s |
+| FILTER SPECTRUM band | delay tail | 0.00 s | 1.90 s | 1.10 s |
+| instrument effect spectrum | short drum | 0.83 s | 3.37 s | - (0.23 s) |
+| instrument effect spectrum | sustained bass | 1.17 s | 3.83 s | - (0.27 s) |
+| instrument effect spectrum | long release (3 s) | 0.57 s | 2.50 s | 3.07 s |
+| instrument effect spectrum | looping sample | 0.93 s | 3.40 s | - (0.17 s) |
+| instrument effect spectrum | reverb tail after STOP | 0.00 s | 2.27 s | 1.70 s |
+| instrument effect spectrum | delay tail | 0.00 s | 1.90 s | 1.10 s |
+| instrument EQ | short drum | 0.80 s | 3.30 s | - (0.23 s) |
+| instrument EQ | sustained bass | 1.20 s | 3.97 s | - (0.27 s) |
+| instrument EQ | long release (3 s) | 0.57 s | 2.40 s | 3.10 s |
+| instrument EQ | looping sample | 0.97 s | 3.67 s | - (0.17 s) |
+| instrument EQ | reverb tail after STOP | 0.00 s | 2.13 s | 1.70 s |
+| instrument EQ | delay tail | 0.00 s | 1.87 s | 1.07 s |
+| track EQ | song, then STOP | 0.87 s | 3.67 s | - (0.40 s) |
+| main strip | song, then STOP | 1.07 s | 3.90 s | - (0.40 s) |
+
+- Shared ballistics alone: 74 dB down in **62 frames (2.07 s)**. The peak hold stays 45 frames, then falls: **169 frames (5.63 s)**.
+- Control: a display held on its last frame (the reported fault) stays up, so these checks can fail.
+
+### 14.5 CPU and the audio thread
+
+- GUI, this machine (environment-sensitive, never judged): a PARAMS strip frame with sound **0.185 ms** (analysis 0.173 ms);
+  silent at the floor **0.0024 ms**.
+  - In silence at the floor no analysis runs at all (checked: 0 analyses in 30 s on PARAMS, 0 in 10 s on the EQ page).
+- Audio thread: `app.mf007taps` (plain build) counted **0 allocations and 0 blocking locks** over 934 tail and silence blocks.
+  - The existing RT sweep and lock profile still cover `processBlock`.
+
+### 14.6 Tests (Linux, this VM - not native validation)
+
+- `ui2_test` MF-007 (in `macFeedback`, so it runs natively in the next build): **121 / 121**.
+  - Shared ballistics, with a control.
+  - The source on a real tap: the skipped block, new samples only, silence at the real rate, a cleared tap, silence as
+    samples, with a control.
+  - Each of six displays with a short drum, sustained bass, a long release (3 s), a looping sample, a reverb tail after STOP and
+    a delay tail. For each: shown while it sounds; the tail shown, not cut on note-off; the columns and peak hold reach the floor
+    within the bound.
+  - Instrument switching and track switching: no leak, at the floor at once.
+  - Another display taking the tap.
+  - Song loads: the PARAMS strip, the track EQ and the main strip are cleared at the next frame.
+  - 30 s of silence.
+  - MUTATOR's bars.
+- `app.mf007taps` (ctest, labelled `engine;quick`, so it runs natively): **6 / 6**.
+  - After STOP the reverb tail is heard for 246 blocks and the tap takes every one.
+  - The output falls silent 1.77 s after the tail began; the tap stops 0.251 s later and stays stopped.
+  - 0 allocations and 0 locks.
+  - A song load clears both taps.
+  - **Control:** on the previous tap rule the same test FAILS: the tap took **0 of the 246** audible tail blocks
+    (`mf007_spectrum/control_previous_tap_rule.txt`).
+- Full regression: s14.9.
+
+### 14.7 Screenshots (`evidence/mac_tb6_feedback_2026-12-14/mf007_spectrum/`)
+
+Before: the previous code. After: MF-007. The same scenario on both: a note of instrument 01, a screenshot just after it, and
+another 3 s later with the player silent.
+
+- `mf007_params_spectrum_1440.png` and `_2560.png`: the PARAMS filter spectrum.
+- `mf007_eq_spectrum_1440.png`: the instrument EQ page.
+- `mf007_main_strip_1440.png`: the main strip.
+- `after_params_held_*` at 1024 x 700, 1280 x 800, 1440 x 940 and 2560 x 1440, plus PANELS off.
+
+At standard window sizes PARAMS has no spare height for its FILTER SPECTRUM band, so the strip under PARAMS is its filter
+spectrum. The band appears on taller windows.
+
+### 14.8 Owner testing checklist - MF-007 (only what is new; POLAR)
+
+| # | Test | Expected |
+|---|---|---|
+| 1 | PARAMS: play a note of an instrument with a filter, then let it stop | The spectrum is a continuous trace with a soft fill (as the EQ page), the cyan filter curve over it; after the sound ends the trace and its faint peak line fall to the bottom within a few seconds and stay there |
+| 2 | Same with a reverb or delay on the instrument, press STOP while it rings | The tail stays visible while you hear it, then falls to the floor; nothing is left on screen |
+| 3 | Instrument EQ and a track's EQ page, play then stop | Same: falls to the floor after the sound; no peak marks left |
+| 4 | While one instrument plays, look at another instrument's PARAMS or EQ; switch instruments or tracks | Nothing of the other instrument appears; on a switch the old picture is gone at once |
+| 5 | Load a song while a spectrum shows the old one | The old picture is gone at the next frame |
+| 6 | A long, looping or sustained sound | The spectrum stays up for as long as it sounds and only falls after it ends |
+
+### 14.9 Regression and delivery
+
+Linux, this VM - not native validation (`mf007_spectrum/regression.txt`):
+
+- `ui2_test` full run, idle: **1683 / 1683 PASSED** (1562 before MF-007; +121).
+- `ctest` full run, idle: **41 / 41** (1075 s), including `app.mf007taps` and `heritage.baseline`: **152 cases, 0 changed**.
+- After the last engine change (`AudioTap::clear` resets only the count, so the load's locked section stays as short as before:
+  no 128 KB fill inside the audio lock), rebuilt and rerun: `app.processor`, `app.mf007taps`, `profile.lockholds`,
+  `heritage.baseline` and `engine.all` all passed, and MF-007 passed 121 / 121 with the same decay table.
+- Natively, the next authorised Mac build runs MF-007 inside `ui2_test` and `app.mf007taps` in the engine step (labelled
+  `engine;quick`).
+
+MF-007 changes shared code (the player's taps, `AudioTap`, the spectrum displays), not only POLAR's look. Windows takes it only
+through the reviewed integration, where its own gates run; a Mac-only build marks its tip `[mac only]` when that build is authorised.
+
+**No build has been started for MF-007.** It is committed to `fix/macos-tb6-feedback` for the next authorised Mac testing
+candidate (the owner's instruction: no separate paid build). The last Mac testing build (run 49418381697) does not contain it.

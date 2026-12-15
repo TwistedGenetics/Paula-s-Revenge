@@ -1,0 +1,58 @@
+MF-007 regression (Linux, this VM - not native validation), 15 Dec 2026
+
+ui2_test, full run (nothing else compiling; Xvfb + openbox): 1683 / 1683 PASSED
+  - of which MF-007 (mf007Spectra, in macFeedback): 121 / 121
+ctest, full run (idle): 100% tests passed, 0 tests failed out of 41; Total Test time (real) = 1074.78 sec
+   1/41 Test  #1: lab.smoke ........................   Passed    0.01 sec
+   2/41 Test  #2: lab.calibrate ....................   Passed    1.61 sec
+   3/41 Test  #3: lab.gate .........................   Passed    8.75 sec
+   4/41 Test  #4: files.robustness .................   Passed   30.41 sec
+   5/41 Test  #5: app.processor ....................   Passed   42.19 sec
+   6/41 Test  #6: app.pb002 ........................   Passed    0.12 sec
+   7/41 Test  #7: app.pb004 ........................   Passed    0.10 sec
+   8/41 Test  #8: app.new022 .......................   Passed    0.03 sec
+   9/41 Test  #9: app.new030 .......................   Passed    0.04 sec
+  10/41 Test #10: app.new030lifetime ...............   Passed    0.46 sec
+  11/41 Test #11: app.tablepreview .................   Passed    0.09 sec
+  12/41 Test #12: app.stack512 .....................   Passed    0.01 sec
+  13/41 Test #13: app.tablepublish .................   Passed    0.61 sec
+  14/41 Test #14: app.tb6browse ....................   Passed    0.54 sec
+  15/41 Test #15: app.mf007taps ....................   Passed    0.13 sec
+  16/41 Test #16: app.mftelemetry ..................   Passed    0.40 sec
+  17/41 Test #17: profile.new030holds ..............   Passed    0.84 sec
+  18/41 Test #18: study.pb008sr ....................   Passed    0.87 sec
+  19/41 Test #19: study.new029 .....................   Passed    0.45 sec
+  20/41 Test #20: profile.lockholds ................   Passed    2.11 sec
+  21/41 Test #21: profile.aud018 ...................   Passed   23.64 sec
+  22/41 Test #22: profile.activetail ...............   Passed   12.75 sec
+  23/41 Test #23: profile.endguard .................   Passed   10.58 sec
+  24/41 Test #24: profile.audition .................   Passed   21.15 sec
+  25/41 Test #25: profile.fxcost ...................   Passed   47.07 sec
+  26/41 Test #26: profile.new027 ...................   Passed    3.57 sec
+  27/41 Test #27: profile.matrix ...................   Passed   34.69 sec
+  28/41 Test #28: profile.modcap16 .................   Passed    0.63 sec
+  29/41 Test #29: profile.modcap32 .................   Passed    0.81 sec
+  30/41 Test #30: profile.modcap64 .................   Passed    1.27 sec
+  31/41 Test #31: instruments.integration ..........   Passed    6.35 sec
+  32/41 Test #32: beta.journeys ....................   Passed   73.65 sec
+  33/41 Test #33: drums.rehit ......................   Passed   22.94 sec
+  34/41 Test #34: heritage.baseline ................   Passed    2.86 sec
+  35/41 Test #35: engine.all .......................   Passed  400.82 sec
+  36/41 Test #36: engine.helix .....................   Passed   54.83 sec
+  37/41 Test #37: engine.tg101 .....................   Passed    0.62 sec
+  38/41 Test #38: engine.ring ......................   Passed  123.44 sec
+  39/41 Test #39: engine.studio ....................   Passed   27.64 sec
+  40/41 Test #40: engine.audit .....................   Passed    1.58 sec
+  41/41 Test #41: engine.modext ....................   Passed  114.10 sec
+
+After the last engine change (AudioTap::clear resets the count only - constant time inside the song load's lock), rebuilt and rerun:
+  1/5 Test  #5: app.processor ....................   Passed   41.46 sec
+  2/5 Test #15: app.mf007taps ....................   Passed    0.13 sec
+  3/5 Test #20: profile.lockholds ................   Passed    2.08 sec
+  4/5 Test #34: heritage.baseline ................   Passed    2.07 sec
+  5/5 Test #35: engine.all .......................   Passed  413.51 sec
+  100% tests passed, 0 tests failed out of 5
+  heritage.baseline: heritage baseline: 152 cases, 0 changed, 0 missing; largest difference 0
+  ui2_test UI2_ONLY=mf007Spectra: 121 / 121 PASSED (UI2_ONLY=mf007Spectra) (decay table identical to the full run's)
+
+Control (the previous tap rule, built temporarily and restored): control_previous_tap_rule.txt - app.mf007taps FAILS (the tap took 0 of 246 audible tail blocks)

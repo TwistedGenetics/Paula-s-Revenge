@@ -1,0 +1,151 @@
+        [run guard] mf007Spectra: resident 9.4 MB (peak 9.4 MB)
+MF-007. SPECTRA: columns and peak hold return to the floor after the sound ends, on every display; tails shown, not cut on note-off; no stale or leaked frames; decay measured
+  PASS  shared ballistics: the columns fall 74 dB to the floor in 62 frames (2.07 s; bound 62)
+  PASS  the peak hold stays put for 45 frames (1.5 s) after the last rise
+  PASS  then the peak hold falls to the floor: 169 frames (5.63 s; bound 170)
+  PASS  control: a display held on its last frame (the reported fault) stays at -10.0 dB - the floor checks can fail
+  PASS  source: starts empty; the block on its way when the source changed is skipped; new samples taken; nothing new -> nothing taken
+  PASS  nothing coming: the history moves on into silence at the real rate (11 frames for its 16384 samples)
+  PASS  a cleared tap (a song loaded): the source starts again, empty - nothing of the old song kept
+  PASS  silence that arrives as samples (the output while nothing plays) counts as silence
+  PASS  control: a little sound in the history is not silence
+  PASS  PARAMS strip (POLAR, an instrument's own): the continuous trace (no bars)
+  PASS  PARAMS strip, short drum: the sound is shown (up to 36.3 dB over the floor)
+  PASS  PARAMS strip, short drum: the columns at the floor 0.83 s after the output fell silent (bound 1.37 s)
+  PASS  PARAMS strip, short drum: the peak hold at the floor 3.33 s after (bound 4.10 s)
+  PASS  PARAMS strip, sustained bass: the sound is shown (up to 49.3 dB over the floor)
+  PASS  PARAMS strip, sustained bass: shown all the while it loops (never falls while it sounds)
+  PASS  PARAMS strip, sustained bass: the columns at the floor 1.20 s after the output fell silent (bound 1.73 s)
+  PASS  PARAMS strip, sustained bass: the peak hold at the floor 3.97 s after (bound 4.83 s)
+  PASS  PARAMS strip, long release (3 s): the sound is shown (up to 49.3 dB over the floor)
+  PASS  PARAMS strip, long release (3 s): the tail is shown while heard (3.07 s of it) - not cleared on the note-off or STOP
+  PASS  PARAMS strip, long release (3 s): the columns at the floor 0.60 s after the output fell silent (bound 1.13 s)
+  PASS  PARAMS strip, long release (3 s): the peak hold at the floor 2.43 s after (bound 3.53 s)
+  PASS  PARAMS strip, looping sample: the sound is shown (up to 45.7 dB over the floor)
+  PASS  PARAMS strip, looping sample: shown all the while it loops (never falls while it sounds)
+  PASS  PARAMS strip, looping sample: the columns at the floor 1.03 s after the output fell silent (bound 1.57 s)
+  PASS  PARAMS strip, looping sample: the peak hold at the floor 3.80 s after (bound 4.63 s)
+  PASS  PARAMS strip, reverb tail after STOP: the sound is shown (up to 42.8 dB over the floor)
+  PASS  PARAMS strip, reverb tail after STOP: the tail is shown while heard (1.70 s of it) - not cleared on the note-off or STOP
+  PASS  PARAMS strip, reverb tail after STOP: the columns at the floor 0.00 s after the output fell silent (bound 0.53 s)
+  PASS  PARAMS strip, reverb tail after STOP: the peak hold at the floor 2.27 s after (bound 4.33 s)
+  PASS  PARAMS strip, delay tail: the sound is shown (up to 32.6 dB over the floor)
+  PASS  PARAMS strip, delay tail: the tail is shown while heard (1.07 s of it) - not cleared on the note-off or STOP
+  PASS  PARAMS strip, delay tail: the columns at the floor 0.00 s after the output fell silent (bound 0.53 s)
+  PASS  PARAMS strip, delay tail: the peak hold at the floor 1.83 s after (bound 3.80 s)
+  PASS  FILTER SPECTRUM band, short drum: the sound is shown (up to 34.8 dB over the floor)
+  PASS  FILTER SPECTRUM band, short drum: the columns at the floor 0.80 s after the output fell silent (bound 1.33 s)
+  PASS  FILTER SPECTRUM band, short drum: the peak hold at the floor 3.27 s after (bound 4.03 s)
+  PASS  FILTER SPECTRUM band, sustained bass: the sound is shown (up to 48.2 dB over the floor)
+  PASS  FILTER SPECTRUM band, sustained bass: shown all the while it loops (never falls while it sounds)
+  PASS  FILTER SPECTRUM band, sustained bass: the columns at the floor 1.17 s after the output fell silent (bound 1.70 s)
+  PASS  FILTER SPECTRUM band, sustained bass: the peak hold at the floor 3.83 s after (bound 4.77 s)
+  PASS  FILTER SPECTRUM band, long release (3 s): the sound is shown (up to 48.2 dB over the floor)
+  PASS  FILTER SPECTRUM band, long release (3 s): the tail is shown while heard (3.10 s of it) - not cleared on the note-off or STOP
+  PASS  FILTER SPECTRUM band, long release (3 s): the columns at the floor 0.57 s after the output fell silent (bound 1.10 s)
+  PASS  FILTER SPECTRUM band, long release (3 s): the peak hold at the floor 2.47 s after (bound 3.43 s)
+  PASS  FILTER SPECTRUM band, looping sample: the sound is shown (up to 45.7 dB over the floor)
+  PASS  FILTER SPECTRUM band, looping sample: shown all the while it loops (never falls while it sounds)
+  PASS  FILTER SPECTRUM band, looping sample: the columns at the floor 1.00 s after the output fell silent (bound 1.53 s)
+  PASS  FILTER SPECTRUM band, looping sample: the peak hold at the floor 3.50 s after (bound 4.57 s)
+  PASS  FILTER SPECTRUM band, reverb tail after STOP: the sound is shown (up to 42.1 dB over the floor)
+  PASS  FILTER SPECTRUM band, reverb tail after STOP: the tail is shown while heard (1.67 s of it) - not cleared on the note-off or STOP
+  PASS  FILTER SPECTRUM band, reverb tail after STOP: the columns at the floor 0.00 s after the output fell silent (bound 0.53 s)
+  PASS  FILTER SPECTRUM band, reverb tail after STOP: the peak hold at the floor 2.20 s after (bound 4.27 s)
+  PASS  FILTER SPECTRUM band, delay tail: the sound is shown (up to 31.9 dB over the floor)
+  PASS  FILTER SPECTRUM band, delay tail: the tail is shown while heard (1.10 s of it) - not cleared on the note-off or STOP
+  PASS  FILTER SPECTRUM band, delay tail: the columns at the floor 0.00 s after the output fell silent (bound 0.53 s)
+  PASS  FILTER SPECTRUM band, delay tail: the peak hold at the floor 1.90 s after (bound 3.87 s)
+  PASS  instrument effect spectrum, short drum: the sound is shown (up to 36.8 dB over the floor)
+  PASS  instrument effect spectrum, short drum: the columns at the floor 0.83 s after the output fell silent (bound 1.37 s)
+  PASS  instrument effect spectrum, short drum: the peak hold at the floor 3.37 s after (bound 4.13 s)
+  PASS  instrument effect spectrum, sustained bass: the sound is shown (up to 48.2 dB over the floor)
+  PASS  instrument effect spectrum, sustained bass: shown all the while it loops (never falls while it sounds)
+  PASS  instrument effect spectrum, sustained bass: the columns at the floor 1.17 s after the output fell silent (bound 1.70 s)
+  PASS  instrument effect spectrum, sustained bass: the peak hold at the floor 3.83 s after (bound 4.77 s)
+  PASS  instrument effect spectrum, long release (3 s): the sound is shown (up to 48.2 dB over the floor)
+  PASS  instrument effect spectrum, long release (3 s): the tail is shown while heard (3.07 s of it) - not cleared on the note-off or STOP
+  PASS  instrument effect spectrum, long release (3 s): the columns at the floor 0.57 s after the output fell silent (bound 1.10 s)
+  PASS  instrument effect spectrum, long release (3 s): the peak hold at the floor 2.50 s after (bound 3.47 s)
+  PASS  instrument effect spectrum, looping sample: the sound is shown (up to 45.6 dB over the floor)
+  PASS  instrument effect spectrum, looping sample: shown all the while it loops (never falls while it sounds)
+  PASS  instrument effect spectrum, looping sample: the columns at the floor 0.93 s after the output fell silent (bound 1.47 s)
+  PASS  instrument effect spectrum, looping sample: the peak hold at the floor 3.40 s after (bound 4.63 s)
+  PASS  instrument effect spectrum, reverb tail after STOP: the sound is shown (up to 43.6 dB over the floor)
+  PASS  instrument effect spectrum, reverb tail after STOP: the tail is shown while heard (1.70 s of it) - not cleared on the note-off or STOP
+  PASS  instrument effect spectrum, reverb tail after STOP: the columns at the floor 0.00 s after the output fell silent (bound 0.53 s)
+  PASS  instrument effect spectrum, reverb tail after STOP: the peak hold at the floor 2.27 s after (bound 4.33 s)
+  PASS  instrument effect spectrum, delay tail: the sound is shown (up to 32.0 dB over the floor)
+  PASS  instrument effect spectrum, delay tail: the tail is shown while heard (1.10 s of it) - not cleared on the note-off or STOP
+  PASS  instrument effect spectrum, delay tail: the columns at the floor 0.00 s after the output fell silent (bound 0.53 s)
+  PASS  instrument effect spectrum, delay tail: the peak hold at the floor 1.90 s after (bound 3.87 s)
+  PASS  the instrument EQ page is shown (POLAR's analyser)
+  PASS  instrument EQ, short drum: the sound is shown (up to 35.6 dB over the floor)
+  PASS  instrument EQ, short drum: the columns at the floor 0.80 s after the output fell silent (bound 1.33 s)
+  PASS  instrument EQ, short drum: the peak hold at the floor 3.30 s after (bound 4.07 s)
+  PASS  instrument EQ, sustained bass: the sound is shown (up to 49.3 dB over the floor)
+  PASS  instrument EQ, sustained bass: shown all the while it loops (never falls while it sounds)
+  PASS  instrument EQ, sustained bass: the columns at the floor 1.20 s after the output fell silent (bound 1.73 s)
+  PASS  instrument EQ, sustained bass: the peak hold at the floor 3.97 s after (bound 4.83 s)
+  PASS  instrument EQ, long release (3 s): the sound is shown (up to 49.3 dB over the floor)
+  PASS  instrument EQ, long release (3 s): the tail is shown while heard (3.10 s of it) - not cleared on the note-off or STOP
+  PASS  instrument EQ, long release (3 s): the columns at the floor 0.57 s after the output fell silent (bound 1.10 s)
+  PASS  instrument EQ, long release (3 s): the peak hold at the floor 2.40 s after (bound 3.50 s)
+  PASS  instrument EQ, looping sample: the sound is shown (up to 44.8 dB over the floor)
+  PASS  instrument EQ, looping sample: shown all the while it loops (never falls while it sounds)
+  PASS  instrument EQ, looping sample: the columns at the floor 0.97 s after the output fell silent (bound 1.50 s)
+  PASS  instrument EQ, looping sample: the peak hold at the floor 3.67 s after (bound 4.57 s)
+  PASS  instrument EQ, reverb tail after STOP: the sound is shown (up to 40.7 dB over the floor)
+  PASS  instrument EQ, reverb tail after STOP: the tail is shown while heard (1.70 s of it) - not cleared on the note-off or STOP
+  PASS  instrument EQ, reverb tail after STOP: the columns at the floor 0.00 s after the output fell silent (bound 0.53 s)
+  PASS  instrument EQ, reverb tail after STOP: the peak hold at the floor 2.13 s after (bound 4.20 s)
+  PASS  instrument EQ, delay tail: the sound is shown (up to 32.6 dB over the floor)
+  PASS  instrument EQ, delay tail: the tail is shown while heard (1.07 s of it) - not cleared on the note-off or STOP
+  PASS  instrument EQ, delay tail: the columns at the floor 0.00 s after the output fell silent (bound 0.53 s)
+  PASS  instrument EQ, delay tail: the peak hold at the floor 1.87 s after (bound 3.80 s)
+  PASS  instrument switching: instrument 05 playing, instrument 01's display stays at its floor (-84.0 dB)
+  PASS  switched to 05 it shows (49.3 dB over), back to 01 while 05 still sounds: at the floor at once and after (no stale peaks)
+  PASS  the instrument tap taken by another display (EQ of 05): instrument 01's display shows none of 05 (-84.0 dB)
+  PASS  song loaded while the PARAMS strip showed instrument 05: its spectrum and peak hold cleared at the next frame
+  PASS  track EQ, song, then STOP: the sound is shown (up to 50.4 dB over the floor)
+  PASS  track EQ, song, then STOP: shown all the while it loops (never falls while it sounds)
+  PASS  track EQ, song, then STOP: the columns at the floor 0.87 s after the output fell silent (bound 1.40 s)
+  PASS  track EQ, song, then STOP: the peak hold at the floor 3.67 s after (bound 4.90 s)
+  PASS  track switching while the song plays: track 6 (empty) at its floor, track 1 shown (43.5 dB over), back to 6: at the floor at once and after
+  PASS  song loaded while the track EQ showed the song: its spectrum and peak hold cleared at the next frame
+  PASS  main strip, song, then STOP: the sound is shown (up to 51.8 dB over the floor)
+  PASS  main strip, song, then STOP: shown all the while it loops (never falls while it sounds)
+  PASS  main strip, song, then STOP: the columns at the floor 1.07 s after the output fell silent (bound 1.60 s)
+  PASS  main strip, song, then STOP: the peak hold at the floor 3.90 s after (bound 4.90 s)
+  PASS  main strip: a song loaded while it played - cleared at the next frame; then only the output's own fade, silent 0.23 s after the load; at the floor 1.77 s after that (bound 2.50 s)
+  PASS  30 s of silence: the display stays at its floor and runs no analysis (0 analyses)
+  PASS  the EQ page in 10 s of silence: at its floor, no analysis (0)
+        (measured, this machine: a PARAMS strip frame 0.200 ms with sound (analysis 0.190 ms), 0.0040 ms silent at the floor)
+        decay measured (display | sound | columns at silence dB | peak hold at silence dB | columns to floor | peak hold to floor | tail shown):
+          PARAMS strip | short drum | -54.8 | -47.7 | 0.83 s | 3.33 s | 0.23 s
+          PARAMS strip | sustained bass | -41.1 | -34.7 | 1.20 s | 3.97 s | 0.27 s
+          PARAMS strip | long release (3 s) | -62.6 | -58.1 | 0.60 s | 2.43 s | 3.07 s
+          PARAMS strip | looping sample | -47.6 | -38.3 | 1.03 s | 3.80 s | 0.17 s
+          PARAMS strip | reverb tail after STOP | -84.0 | -43.6 | 0.00 s | 2.27 s | 1.70 s
+          PARAMS strip | delay tail | -84.0 | -53.2 | 0.00 s | 1.83 s | 1.07 s
+          FILTER SPECTRUM band | short drum | -55.9 | -49.2 | 0.80 s | 3.27 s | 0.23 s
+          FILTER SPECTRUM band | sustained bass | -42.1 | -35.9 | 1.17 s | 3.83 s | 0.27 s
+          FILTER SPECTRUM band | long release (3 s) | -64.7 | -59.7 | 0.57 s | 2.47 s | 3.10 s
+          FILTER SPECTRUM band | looping sample | -48.5 | -39.2 | 1.00 s | 3.50 s | 0.17 s
+          FILTER SPECTRUM band | reverb tail after STOP | -84.0 | -44.9 | 0.00 s | 2.20 s | 1.67 s
+          FILTER SPECTRUM band | delay tail | -84.0 | -52.1 | 0.00 s | 1.90 s | 1.10 s
+          instrument effect spectrum | short drum | -54.3 | -47.2 | 0.83 s | 3.37 s | 0.23 s
+          instrument effect spectrum | sustained bass | -42.2 | -35.9 | 1.17 s | 3.83 s | 0.27 s
+          instrument effect spectrum | long release (3 s) | -63.6 | -59.2 | 0.57 s | 2.50 s | 3.07 s
+          instrument effect spectrum | looping sample | -50.4 | -38.4 | 0.93 s | 3.40 s | 0.17 s
+          instrument effect spectrum | reverb tail after STOP | -84.0 | -43.4 | 0.00 s | 2.27 s | 1.70 s
+          instrument effect spectrum | delay tail | -84.0 | -52.0 | 0.00 s | 1.90 s | 1.10 s
+          instrument EQ | short drum | -55.4 | -48.4 | 0.80 s | 3.30 s | 0.23 s
+          instrument EQ | sustained bass | -41.0 | -34.7 | 1.20 s | 3.97 s | 0.27 s
+          instrument EQ | long release (3 s) | -63.6 | -58.6 | 0.57 s | 2.40 s | 3.10 s
+          instrument EQ | looping sample | -49.8 | -39.2 | 0.97 s | 3.67 s | 0.17 s
+          instrument EQ | reverb tail after STOP | -84.0 | -46.1 | 0.00 s | 2.13 s | 1.70 s
+          instrument EQ | delay tail | -84.0 | -52.9 | 0.00 s | 1.87 s | 1.07 s
+          track EQ | song, then STOP | -53.7 | -33.6 | 0.87 s | 3.67 s | 0.40 s
+          main strip | song, then STOP | -46.6 | -33.5 | 1.07 s | 3.90 s | 0.40 s
+  PASS  MUTATOR main strip (bars): the song shown, at its floor 3.97 s after STOP (tails included)

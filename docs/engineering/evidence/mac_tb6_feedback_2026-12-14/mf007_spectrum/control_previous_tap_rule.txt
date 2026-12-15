@@ -1,0 +1,8 @@
+MF-007 spectrum taps: a reverb tail after STOP, the tap's stop in silence, a song load (a plain build (no sanitizer))
+  ok    nothing playing: the tap is not written (count 0 -> 0)
+  FAIL  after STOP the reverb tail is heard (246 blocks above -80 dBFS, its top -30.0 dBFS) and the tap took every one of them (0)
+  ok    the output silent (-96 dBFS) 1.77 s after the tail began: the tap stopped -1.000 s later (0.25 s and a block at most)
+  ok    and stays stopped in silence (1 s more: count unchanged)
+  ok    on the audio thread in the 934 tail and silence blocks: 0 allocations, 0 blocking locks
+  ok    a song load clears the instrument and channel taps (count 0, 0)
+MF-007 taps: FAILED
