@@ -492,3 +492,35 @@ through the reviewed integration, where its own gates run; a Mac-only build mark
 
 **No build has been started for MF-007.** It is committed to `fix/macos-tb6-feedback` for the next authorised Mac testing
 candidate (the owner's instruction: no separate paid build). The last Mac testing build (run 49418381697) does not contain it.
+
+## 15. Mac feedback testing build R3 - run 49445325025 (owner-authorised 15 Dec 2026 02:06 / 02:11; `docs/tasks/MAC_FEEDBACK_R3_APPROVAL.md`)
+
+The one owner-authorised consolidated Mac-only run: every R2 correction and MF-007. An **owner-testing build**: the independent
+review supported MF-007's Linux results; the native results below have not been reviewed yet. This replaces s14.9's "no build".
+
+- `integration/mac-feedback-3` at `eca0bfa` = `3173331` (MF-007) + documents + the build label. Tip marked `[mac only]`: macOS job
+  only, the Windows job skipped. Run green, 27 min (02:16-02:43 UTC).
+- **Label `beta.3.1-mac.3`** (CMakeLists.txt; a routine build-configuration correction, nothing else in the code changed). R1 and R2
+  carried `beta.3.1-test.3`, so an installed R3 would have shared R2's autosave and crash-recovery folder (`Autosave::folderFor`).
+  R3 has its own; R2's recovery copies stay with R2.
+- Before the push: a Clang 18 syntax check of the files MF-007 changed (clean) and `check_platform_markers.py` (all checks hold).
+
+| Mandatory macOS gate (native, macos-15) | Result |
+|---|---|
+| Build (universal) | passed |
+| Engine tests (`ctest -L engine`) | **19 / 19** - `app.mf007taps` natively for the first time; `app.mftelemetry`, `files.robustness`, `engine.all`, `heritage.baseline` |
+| Sign | ad-hoc (no Developer ID secrets - as every earlier test build) |
+| Check the app starts (the workflow's step: both architectures, the bundled ONNX Runtime and its path) | passed |
+| Package and disk image | `hdiutil verify`: checksum VALID |
+| Native GUI (`ui2_test`) | **1694 / 1694 PASSED**, exit status 0 (the summary printed; 11 more than Linux, as in R2) |
+
+- Profile (environment-sensitive, never judged; `evidence/.../native_run_49445325025/lock-profile.txt`): 13 / 13 ran. Voice matrix,
+  128 rows: 0 missed blocks at 44.1 / 48 / 96 kHz; 11 at 192 kHz with 32-sample blocks (flood 10, 400 ms tails 1; worst 154.8 %).
+  The same area as before (R2: 31, worst 243.4 %; R1: 1, 126.0 %). s11's "96 rows, 0 missed" is R1's 44.1-96 kHz rows.
+- Packages (artifacts of this run, kept to 15 Mar 2027; not opened or installed by this session): `TwistedTracker-macOS-DMG` -
+  `TwistedTracker-macOS.dmg`, 60,299,261 bytes, SHA-256 `ac8229af77b8d3abab64908f42d64f243ae2931a728f63c610acafe9be25ee0b`;
+  `TwistedTracker-macOS` (zip), SHA-256 `409a11328c6f07dff2c2e8fc4704217eb726877e337e0757466ced063f2451c3`; `native-gui-macos`
+  (the native screenshots and ui2_test's log, with the native MF-007 decay table: not read here); `engine-tests-macos`.
+- Fallbacks kept: R2 (run 49418381697), R1 (run 49382975310), Test Build 6 (run 49193381669) - this run wrote only its own artifacts.
+- **Owner testing: MF-007's checklist, s14.8.** R2's checklist (s12.6) applies to this build too where not done yet. MF-002, MF-006,
+  IA-034 and MF-007 stay unaccepted until the owner accepts them.
