@@ -396,12 +396,12 @@ int main (int argc, char** argv)
                                       mx.fxDialNow, dp.dialNow(), dp.roomless() ? "no room" : dp.graphAbove() ? "graph over" : dp.graph().isVisible() ? "graph beside" : "no graph",
                                       (dp.getBounds().toString() + " | mixer " + mx.getBounds().toString() + " | " + mx.fxLayoutTier).toRawUTF8());
                         shot (*ed, pre + "_item01mod_" + nm + "_" + tn + "_" + sz + ".png", 1.0f);
-                        if (std::getenv ("GA_PW_EXPAND") != nullptr)
+                        if (std::getenv ("GA_PW_EXPAND") != nullptr && ! dp.fullyShown())
                         {
-                            // (item 1 proposal B for review: the section on the whole page while a modulator is shown)
-                            prv::ui::MixerPage::fxModsExpandPoc = true; mx.resized(); pump (60);
+                            // (item 1, owner option B: EXPAND - the section on the whole FX page; the effect's knobs back with its key)
+                            dp.moreKey().onClick(); pump (60);
                             shot (*ed, pre + "_item01expand_" + nm + "_" + tn + "_" + sz + ".png", 1.0f);
-                            prv::ui::MixerPage::fxModsExpandPoc = false; mx.resized(); pump (30);
+                            mx.fxBackKey().onClick(); pump (30);
                         }
                     }
                     for (auto tab : { prv::DeviceTab::Env1, prv::DeviceTab::Lfo1 }) { dp.selectTab (tab); dp.removeModulator(); }

@@ -5361,7 +5361,7 @@ struct Ui2Test
             auto& dp = mx.deviceModPanel();
             const juce::String sz = " (" + juce::String (size.x) + " x " + juce::String (size.y) + ")";
             const int slot = prv::instrumentSlot (0, 0);
-            int layouts = 0, withMods = 0, onTop = 0, fallback = 0, shrunk = 0, bare = 0, noRoomN = 0, compactN = 0;
+            int layouts = 0, withMods = 0, onTop = 0, fallback = 0, shrunk = 0, bare = 0, noRoomN = 0, compactN = 0, together = 0, expandedN = 0;
             float dMin = 99.0f, dMax = 0.0f, fxMin = 99.0f, fxMax = 0.0f;
             juce::StringArray bad;
             auto fail = [&] (const juce::String& what) { if (bad.size() < 8) bad.add (what); else if (bad.size() == 8) bad.add ("..."); };
@@ -5434,7 +5434,7 @@ struct Ui2Test
                         if (dp.compactRow())
                         {
                             ++compactN;
-                            if (! dp.moreKey().isVisible()) fail (at + ": one row without MORE...");
+                            if (! dp.moreKey().isVisible()) fail (at + ": one row without EXPAND");
                         }
                         if (dp.roomless()) ++noRoomN;
                         else if (! dp.graph().isVisible()) ++bare;
@@ -5446,6 +5446,40 @@ struct Ui2Test
                         const int most = std::max ((int) (prv::ui::Theme::px * DP::kGraphMaxH), dp.graphAbove() ? 0 : ctl.getHeight());
                         if (dp.graph().isVisible() && g.getHeight() > most + 2) fail (at + ": graph over its maximum " + g.toString());
                     }
+                    // (item 1, owner option B, PW CP2 review) everything on the screen together - or EXPAND: the section on the whole FX page,
+                    // all of it whole, graph included; the tab and the effect kept; nothing's value changed; "< ... CONTROLS" brings the knobs back
+                    if (dp.fullyShown()) { ++together; return; }
+                    const auto tab0 = dp.tab();
+                    const auto slot0 = r.proc->song.mixer.slot (slot);
+                    const auto mods0 = r.proc->song.mixer.mods;
+                    if (dp.moreKey().isVisible()) dp.moreKey().onClick(); else dp.expandIfCramped();
+                    pump (2);
+                    ++expandedN;
+                    const juce::String ex = at + " EXPANDED";
+                    if (! mx.fxModsExpandedShown()) { fail (ex + ": did not expand"); return; }
+                    if (! dp.fullyShown()) fail (ex + ": still not whole (" + juce::String (dp.compactRow() ? "one row" : dp.roomless() ? "no room" : "cramped") + ", section "
+                                                 + dp.getBounds().toString() + ")");
+                    if (dp.modulator() >= 0 && dp.graph().mode() != prv::ui::ModGraph::Mode::None && ! dp.graph().isVisible()) fail (ex + ": its graph not shown");
+                    if (! mx.getLocalBounds().contains (dp.getBounds())) fail (ex + ": section outside the page");
+                    {
+                        std::vector<juce::Component*> ps;
+                        for (auto* c : dp.getChildren()) if (c->isVisible() && ! c->getBounds().isEmpty()) ps.push_back (c);
+                        for (auto* c : ps) if (! dp.getLocalBounds().contains (c->getBounds())) fail (ex + ": '" + c->getName() + "' outside the section");
+                        for (size_t i = 0; i < ps.size(); ++i) for (size_t j = i + 1; j < ps.size(); ++j)
+                            if (ps[i]->getBounds().intersects (ps[j]->getBounds())) fail (ex + ": '" + ps[i]->getName() + "' over '" + ps[j]->getName() + "'");
+                    }
+                    for (int i = 0; i < n; ++i) if (! mx.param[i]->getBounds().isEmpty() && mx.param[i]->isVisible() && mx.param[i]->getBounds().intersects (dp.getBounds())) fail (ex + ": a knob under the section");
+                    auto& back = mx.fxBackKey();
+                    if (! back.isVisible() || ! mx.getLocalBounds().contains (back.getBounds()) || back.getBounds().intersects (dp.getBounds()) || ! back.getButtonText().contains (nm))
+                        fail (ex + ": no way back ('" + back.getButtonText() + "' " + back.getBounds().toString() + ")");
+                    if (dp.tab() != tab0 || dp.slot() != slot) fail (ex + ": the tab or the effect changed");
+                    if (! (r.proc->song.mixer.slot (slot) == slot0) || ! (r.proc->song.mixer.mods == mods0)) fail (ex + ": a value changed");
+                    back.onClick(); pump (2);
+                    if (mx.fxModsExpandedShown() || back.isVisible()) fail (ex + ": still expanded after '< ... CONTROLS'");
+                    for (int i = 0; i < n; ++i)
+                        if (! prv::fxParams (t)[(size_t) i].hidden && ! prv::fxParams (t)[(size_t) i].toggle && mx.param[i]->isVisible() && mx.param[i]->getBounds().isEmpty())
+                            fail (ex + ": knob " + juce::String (i + 1) + " not back");
+                    if (dp.tab() != tab0 || ! (r.proc->song.mixer.slot (slot) == slot0) || ! (r.proc->song.mixer.mods == mods0)) fail (ex + ": back - the tab or a value changed");
                 };
                 checkLayout ("(no modulator)");
                 const auto targets = prv::deviceTargets (t);
@@ -5466,9 +5500,10 @@ struct Ui2Test
             }
             line ("    " + sz + ": " + juce::String (layouts) + " layouts (" + juce::String (withMods) + " with a modulator): effect dial " + juce::String (fxMin, 1) + " - "
                   + juce::String (fxMax, 1) + " units (" + juce::String (shrunk) + " shrunk with the window), modulation dial " + juce::String (dMin, 1) + " - " + juce::String (dMax, 1)
-                  + ", graph over the knobs in " + juce::String (onTop) + ", knobs without their graph in " + juce::String (bare) + ", one row + MORE... in "
-                  + juce::String (compactN) + ", no room for the knobs in " + juce::String (noRoomN));
-            check (bad.isEmpty() && layouts > 26, "item 1: every built-in effect, with each modulation tab, laid out whole - inside the page, nothing over anything, dials and graphs within D1's limits, header keys whole" + sz
+                  + ", graph over the knobs in " + juce::String (onTop) + ", knobs without their graph in " + juce::String (bare) + ", one row + EXPAND in "
+                  + juce::String (compactN) + ", no room for the knobs in " + juce::String (noRoomN) + "; whole together " + juce::String (together) + ", expanded (option B) "
+                  + juce::String (expandedN));
+            check (bad.isEmpty() && layouts > 26, "item 1: every built-in effect, with each modulation tab, laid out whole - inside the page, nothing over anything, dials and graphs within D1's limits, header keys whole; where not all fits, EXPAND shows all of it (graph included) and '< ... CONTROLS' brings the knobs back, tab and values unchanged" + sz
                    + (bad.isEmpty() ? juce::String() : ": " + bad.joinIntoString ("; ")));
         }
     }

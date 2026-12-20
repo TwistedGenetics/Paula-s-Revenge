@@ -763,6 +763,9 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     devMods = std::make_unique<DeviceModPanel> (proc, *this);
     devMods->onStatus = [this] (const juce::String& t) { if (onStatus) onStatus (t); };
     devMods->onOpenModPage = [this] (int m) { showMods (m); };
+    devMods->onExpand = [this] { setFxModsExpanded (true); };   // (item 1, option B)
+    fxBackBtn.onClick = [this] { setFxModsExpanded (false); };
+    addChildComponent (fxBackBtn);
     addChildComponent (*devMods);
     addChildComponent (*modPage);
     modsBtn.onClick = [this] { showMods(); };
@@ -1801,6 +1804,7 @@ int MixerPage::stepMixerSlot (int slot, int dir) const
 
 void MixerPage::openEffect (int slot)
 {
+    if (juce::jlimit (0, kTotalSlots - 1, slot) != fxSlot) fxModsExpanded = false;   // (item 1: another effect opens with its knobs)
     fxSlot = juce::jlimit (0, kTotalSlots - 1, slot);
     browsingPlugins = false;
     // LEARN is for the slot's own track, or the pattern's current track for returns / the master
@@ -1874,6 +1878,7 @@ void MixerPage::updateVisibility()
     for (int i = 0; i < kFxParams; ++i) { param[i]->setVisible (false); paramToggle[i]->setVisible (false); }
     devMods->setVisible (false);   // (WP8: refreshEffect shows it on a built-in effect's page)
     lfoShape->setVisible (false);  // (NEW-055: so is MF-001's LFO SHAPE selector - it stayed on the EQ page after a MORPH FILTER)
+    fxBackBtn.setVisible (false);  // (item 1, option B: shown again by layoutModsExpanded when the section has the whole FX page)
     resized();
     updateEditorArea();
     repaint();
@@ -3168,7 +3173,45 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
 
 float MixerPage::fxDialUnits = 12.0f;   // (Test Build 6, WP4 / D4 option B - superseded by Production Workflow D1, 20 Dec 2026: kept as the
                                         // historical size, and for the GA_FXDIAL study shots; the layout uses kFxDialMin..kFxDialMax)
-bool MixerPage::fxModsExpandPoc = false;   // (item 1 proposal B, shots only - never set by the app)
+void MixerPage::setFxModsExpanded (bool on)
+{
+    if (on == fxModsExpanded) return;
+    fxModsExpanded = on;
+    resized();
+    if (onStatus) onStatus (fxModsExpandedNow ? "MODULATION ON THE WHOLE FX PAGE - " + fxBackBtn.getButtonText() + " (ABOVE) BRINGS THE EFFECT'S KNOBS BACK"
+                          : on ? juce::String ("THE MODULATION FITS BESIDE THE EFFECT'S KNOBS HERE") : juce::String ("THE EFFECT'S KNOBS AND ITS MODULATION"));
+}
+
+void MixerPage::layoutModsExpanded (juce::Rectangle<int> page)
+{
+    // (Production Workflow item 1, owner option B, PW CP2 review) where the modulation section can't show all of the modulator's controls
+    // beside / under the effect's knobs, EXPAND (or a click on a tab / ADD there) gives it the whole FX workspace: the effect's knobs
+    // step aside - their values untouched - and "< <EFFECT> CONTROLS" in the description row brings them back. Where both fit, both
+    // are shown and nothing expands. The tab and the effect stay as they were.
+    fxModsExpandedNow = false;
+    fxBackBtn.setVisible (false);
+    if (! fxModsExpanded || ! devMods->isVisible()) return;
+    if (devMods->collapsed()) { fxModsExpanded = false; return; }   // (folding the section is a way back too)
+    devMods->resized();
+    if (devMods->fullyShown()) return;                               // (everything fits together: no need)
+    for (int i = 0; i < kFxParams; ++i) { param[i]->setBounds ({}); paramToggle[i]->setBounds ({}); }
+    lfoShape->setBounds ({});
+    grMeterArea = {}; fxKnobGrid = {};
+    devMods->setDialCap (DeviceModPanel::kModDialMax);
+    devMods->setBounds (page.withHeight (std::min (page.getHeight(), std::max (devMods->preferredHeight(), devMods->heightFor (page.getWidth())))));
+    fxModsExpandedNow = true;
+    // the way back, in the description row: "< FILTER CONTROLS"
+    const float px = Theme::px;
+    const juce::String name = juce::String (fxName (proc.song.mixer.slot (fxSlot).type));
+    fxBackBtn.setButtonText ("< " + name + " CONTROLS");
+    const int w = std::min ((int) fxInfoArea.getWidth() * 2 / 3, (int) (px * 5.2f * (float) (name.length() + 11) + px * 8));
+    auto info = fxInfoArea.toNearestInt();
+    fxBackBtn.setBounds (info.removeFromRight (w));
+    fxInfoArea = info.withTrimmedRight ((int) std::max (2.0f, px * 1.5f) * 2).toFloat();
+    fxBackBtn.setVisible (true);
+    fxBackBtn.toFront (false);
+}
+
 bool MixerPage::fxDialFixed = false;    // (before / after shots only: true lays effects out as D4-B did - never set by the app)
 
 void MixerPage::layoutEffect (juce::Rectangle<int> r)
@@ -3310,16 +3353,6 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         };
         const auto page = r;
         const bool mods = devMods->isVisible();
-        if (fxModsExpandPoc && mods && devMods->modulator() >= 0)
-        {
-            // (proposal B, shots only) the effect's knobs out of the way, the modulation section on the whole page
-            for (int i = 0; i < kFxParams; ++i) { param[i]->setBounds ({}); paramToggle[i]->setBounds ({}); }
-            lfoShape->setBounds ({});
-            grMeterArea = {}; fxKnobGrid = {};
-            devMods->setDialCap (DeviceModPanel::kModDialMax);
-            devMods->setBounds (page.withHeight (std::min (page.getHeight(), std::max (devMods->preferredHeight(), devMods->heightFor (page.getWidth())))));
-            return;
-        }
         const int modsPref = mods ? devMods->preferredHeight() : 0, modsGap = gap * 3 + (int) (px * 3);
         // under the knobs (as before), the modulation section taking at most half the page's height ...
         // (item 1: never less than the least that shows its controls - half the page can be less than that)
@@ -3436,6 +3469,7 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
             const auto side = page.withTrimmedLeft (areaW + gap * 4);
             // (D1, item 1) up to what it uses at this width: its knobs and graph grow with the room (DeviceModPanel::heightFor)
             devMods->setBounds (side.withHeight (std::min (side.getHeight(), std::max (modsPref, devMods->heightFor (side.getWidth())))));
+            layoutModsExpanded (page);
             return;
         }
         auto below = page.withTop (fxKnobGrid.isEmpty() ? page.getY() : fxKnobGrid.getBottom() + gap * 3);
@@ -3444,6 +3478,7 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
             below.removeFromTop ((int) (px * 3));   // (clear of the module border)
             devMods->setBounds (below.withHeight (std::min (below.getHeight(), devMods->heightFor (below.getWidth()))));   // (D1: with the room it has)
         }
+        layoutModsExpanded (page);
         return;
     }
     for (int i = 0; i < n; ++i) { param[i]->rotary = false; param[i]->knob = false; }

@@ -24,12 +24,12 @@ DeviceModPanel::DeviceModPanel (PaulaProcessor& p, MixerPage& m) : proc (p), mix
         tabBtn[i] = std::make_unique<PixButton> (deviceTabName ((DeviceTab) i), true);
         tabBtn[i]->setClickingTogglesState (false);
         tabBtn[i]->textScale = 0.8f;
-        tabBtn[i]->onClick = [this, i] { selectTab ((DeviceTab) i); };
+        tabBtn[i]->onClick = [this, i] { selectTab ((DeviceTab) i); expandIfCramped(); };   // (item 1, option B)
         addChildComponent (*tabBtn[i]);
     }
     for (auto* b : { &bypassBtn, &modBtn, &foldBtn, &addBtn, &pageBtn, &moreBtn }) { b->textScale = 0.8f; addChildComponent (*b); }
-    moreBtn.setName ("MORE");
-    moreBtn.onClick = [this] { if (onOpenModPage && modulator() >= 0) onOpenModPage (modulator()); };
+    moreBtn.setName ("EXPAND");
+    moreBtn.onClick = [this] { if (onExpand) onExpand(); };   // (item 1, option B: the section on the whole FX page)
     bypassBtn.setClickingTogglesState (false);
     bypassBtn.onClick = [this]
     {
@@ -63,7 +63,7 @@ DeviceModPanel::DeviceModPanel (PaulaProcessor& p, MixerPage& m) : proc (p), mix
     addChildComponent (*gate);
     gateTabBtn.textScale = 0.8f;
     gateTabBtn.setClickingTogglesState (false);
-    gateTabBtn.onClick = [this] { selectGateTab(); };
+    gateTabBtn.onClick = [this] { selectGateTab(); expandIfCramped(); };
     addChildComponent (gateTabBtn);
     graphView = std::make_unique<ModGraph>();
     graphView->onEdit = [this] (const juce::String& label, bool merge, std::function<void (Modulator&)> fn) { editMod (label, merge, fn); };
@@ -419,7 +419,7 @@ void DeviceModPanel::showAddMenu()
             for (const auto& r : proc.song.mixer.mods.mod[m].route) has |= r.valid() && r.target == fxSlot && r.param == param;
             if (has) continue;
         }
-        items.push_back ({ paramName (param), [safe, param, m] { if (safe) { if (m >= 0) safe->addTarget (param); else safe->addModulator (param); } } });
+        items.push_back ({ paramName (param), [safe, param, m] { if (safe) { if (m >= 0) safe->addTarget (param); else safe->addModulator (param); safe->expandIfCramped(); } } });
     }
     if (items.empty()) { say ("IT MOVES EVERY CONTROL OF THIS EFFECT ALREADY"); return; }
     showMenu (m >= 0 ? "WHAT ELSE SHOULD MOD " + juce::String (m + 1) + " MOVE?" : "WHAT SHOULD " + juce::String (deviceTabName (curTab)) + " MOVE?", std::move (items));
@@ -712,7 +712,7 @@ void DeviceModPanel::resized()
         auto& b = *tabBtn[(int) t];
         b.setBounds (head.removeFromLeft (std::min (head.getWidth(), charsW (b.getButtonText().length(), 0.8f)))); head.removeFromLeft (gap);
     }
-    infoArea = {}; emptyArea = {}; gateInfo = {}; noRoom = false; compact = false;
+    infoArea = {}; emptyArea = {}; gateInfo = {}; noRoom = false; compact = false; cramped = false;
     moreBtn.setVisible (false);
     if (folded || shownTabs.empty()) return;
     r.removeFromTop ((int) (px * 3));
@@ -723,11 +723,13 @@ void DeviceModPanel::resized()
     {
         // the GATE's steps across the body (taller with the room, 26 to 60 units), the hint under them
         const int gateH = juce::jlimit ((int) (px * 26), std::max ((int) (px * 26), (int) (px * 60)), body.getHeight() - rowH - gap * 2);
+        cramped = body.getHeight() < (int) (px * 26) + gap * 2 + rowH;
         gate->setBounds (body.removeFromTop (gateH));
         body.removeFromTop (gap * 2);
         gateInfo = body.removeFromTop (rowH).toFloat();
         return;
     }
+    if (modulator() < 0) cramped = body.getHeight() < rowH;
     if (modulator() < 0)
     {
         auto row = body.removeFromTop (rowH);
@@ -810,7 +812,23 @@ void DeviceModPanel::resized()
         graphView->setBounds (body.removeFromLeft (graphW).withHeight (graphH));
         body.removeFromLeft (gap * 3);
     }
-    else body = body.withTrimmedLeft (std::max (0, (body.getWidth() - gridW) / 2)).withWidth (std::min (body.getWidth(), gridW));
+    else
+    {
+        // the knobs alone: with a graph to show, the section isn't whole (item 1, CP2 review: every graph reachable) - EXPAND at the
+        // right where it fits, and a click on a tab expands too
+        if (hasGraph)
+        {
+            cramped = true;
+            const int moreW = (int) (px * 5.2f * 7 * 0.8f + px * 4);
+            if (body.getWidth() - gridW >= moreW + gap * 4)
+            {
+                moreBtn.setBounds (body.removeFromRight (moreW).withHeight (rowH));
+                moreBtn.setVisible (true);
+                body.removeFromRight (gap * 2);
+            }
+        }
+        body = body.withTrimmedLeft (std::max (0, (body.getWidth() - gridW) / 2)).withWidth (std::min (body.getWidth(), gridW));
+    }
     int c = 0, k = 0;
     auto cellAt = [&] (int idx) { return juce::Rectangle<int> (body.getX() + (idx % cols) * (cw + gap), body.getY() + (idx / cols) * (ch + gap), cw, ch); };
     juce::ignoreUnused (k);
@@ -870,7 +888,7 @@ void DeviceModPanel::paint (juce::Graphics& g)
         M::paint::textFit (g, "CLICK: OPEN / SHUT   DRAG: PAINT   RIGHT-CLICK: COPY, PASTE, RESET, INVERT, SHIFT",
                            gateInfo, T, true, T.muted, juce::Justification::centredLeft, px * 6.0f);
     if (! emptyArea.isEmpty() && noRoom)
-        M::paint::textFit (g, "NO ROOM HERE FOR ITS CONTROLS: A BIGGER WINDOW, OR MORE... FOR ALL OF THEM ON THE MODULATION PAGE",
+        M::paint::textFit (g, "NO ROOM HERE FOR ITS CONTROLS: EXPAND SHOWS THEM ALL ON THE WHOLE FX PAGE",
                            emptyArea, T, true, T.muted, juce::Justification::centredLeft, px * 5.5f);
     else if (! emptyArea.isEmpty() && emptyText.isNotEmpty())
         M::paint::textFit (g, emptyText, emptyArea, T, true, T.muted, juce::Justification::centredLeft, px * 5.5f);

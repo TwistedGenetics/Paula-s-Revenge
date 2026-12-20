@@ -35,7 +35,7 @@ public:
     static int bodyUnits();                  // the body's height in UI units (Theme::px) at the reference 12-unit dial: the least it asks for
     // (Production Workflow D1, item 1) the section adapts to the room the page gives it: its knobs between these sizes, the graph
     // taking the rest - beside the knobs (as before) or, with the height for it, over them (concept A)
-    static constexpr float kModDialMin = 10.0f, kModDialMax = 16.0f, kGraphMinW = 60.0f, kGraphMinH = 22.0f, kGraphTopMinH = 36.0f, kGraphMaxH = 72.0f,
+    static constexpr float kModDialMin = 10.0f, kModDialMax = 16.0f, kGraphMinW = 48.0f, kGraphMinH = 22.0f, kGraphTopMinH = 36.0f, kGraphMaxH = 72.0f,
                            kGraphRowW = 40.0f;   // (the one-row section's graph: at least this wide)
     int  heightFor (int width) const;        // the height it uses at this width: its controls with all the room they want
     int  rowHeight() const;                  // the least for one row of its smallest knobs (the short section's MORE... row)
@@ -43,7 +43,12 @@ public:
     float dialNow() const { return dialUnits; }   // (tests) the knobs' dial now, in UI units
     bool graphAbove() const { return graphOnTop; }
     bool roomless() const { return noRoom; }
-    bool compactRow() const { return compact; }   // (tests) a short section: one row - the graph, the knobs that fit, MORE... (item 1)
+    bool compactRow() const { return compact; }   // (tests) a short section: one row - the graph, the knobs that fit, EXPAND (item 1)
+    // (item 1, owner option B, PW CP2 review) whether everything the tab shows is on the screen whole; if not, a click on a tab, ADD or
+    // EXPAND asks the page (onExpand) to give the section the whole FX workspace
+    bool fullyShown() const { return ! folded && ! shownTabs.empty() && ! compact && ! noRoom && ! cramped; }
+    void expandIfCramped() { if (! fullyShown() && onExpand) onExpand(); }
+    std::function<void()> onExpand;
     PixButton& moreKey() { return moreBtn; }  // (tests) no room even for the smallest knobs: they're hidden, a line says where they are
     int  minimumHeight() const;              // the least that shows the controls: two rows of the smallest knobs (D1)
 
@@ -103,7 +108,8 @@ private:
     bool gateShown = false, onGate = false, gateWasShown = false;
     float dialUnits = 12.0f;                 // (D1) the knobs' dial now (resized())
     bool graphOnTop = false, noRoom = false, compact = false;
-    PixButton moreBtn { "MORE..." };         // (item 1, a short section) all of the modulator's controls: the MODULATION page
+    PixButton moreBtn { "EXPAND" };          // (item 1, option B) a short section: all of the modulator's controls on the whole FX page
+    bool cramped = false;                    // (resized) the body has no room for what the tab shows (ADD, the GATE's steps)
     int lastWant = -1;                       // (refresh) the height it last wanted (heightFor)
     float dialCap = kModDialMax;             // (D1: consistent sizes) the effect's own dial now - the section's knobs no larger
     enum class Arr { Top, Side, Bare, Row, NoRoom };
