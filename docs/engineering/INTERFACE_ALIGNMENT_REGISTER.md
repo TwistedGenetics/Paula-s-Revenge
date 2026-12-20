@@ -2,8 +2,13 @@
 
 App branding: Twisted Tracker. Required by the owner's **POLAR-first** decision (ChatGPT's Checkpoint 8 review §4,
 10 Dec 2026; GOVERNANCE.md): every POLAR-specific interface change that must eventually reach the other skins is listed here,
-so the consolidated pre-release alignment (ROADMAP.md) can bring MUTATOR, the heritage variants and the 21 retro skins into
-functional alignment with POLAR **while keeping each skin's own visual identity**. CHOPPAGE stays unchanged unless authorised.
+so the post-main-stage deferred appearance programme (ROADMAP.md) can bring DARK III SILVER and GRAPHITE into
+functional alignment with POLAR, with Modern and Heritage instrument presentations for all three themes. The owner
+superseded the earlier all-skins modernisation plan on 20 Dec 2026. **POLAR only now.** The existing MUT/HER/RET
+target labels and entries below are preserved as historical scope; reconcile each in the later appearance programme
+against the retained themes, and document equivalent coverage or explicit supersession of obsolete appearance-only
+targets, not false completion. Existing skins remain usable until validated replacement and approved retirement.
+CHOPPAGE stays unchanged unless authorised.
 
 Hand-maintained (not generated). Add a row whenever a POLAR-only GUI change is made; never delete a row (mark it Done with the
 commit when the alignment programme carries it out). Shared functionality, DSP, reliability and compatibility changes do not

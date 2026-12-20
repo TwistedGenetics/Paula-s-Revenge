@@ -20,18 +20,24 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   App branding: **Twisted Tracker**, unchanged (logo, title graphics, executable, install identity, bundle IDs, project
   compatibility). Keep this project distinct from Twisted-PolyEnd-Tracker (separate firmware). Fix misleading headings only in
   documents being updated anyway; never rewrite history just for naming.
-- **POLAR-first.** POLAR is the sole interface for new GUI development until the consolidated pre-release interface
-  alignment programme: new GUI features, layouts and interface corrections go into POLAR only; POLAR is the owner-testing,
-  screenshot and documentation skin. Shared functionality, DSP, security, reliability and compatibility stay
-  skin-independent and reusable. Other skins keep working: nothing removed, no regressions, existing MUTATOR work kept.
-  Log every POLAR-only change in docs/engineering/INTERFACE_ALIGNMENT_REGISTER.md. CHOPPAGE unchanged unless authorised.
-  Don't ask the owner about deferred skin-specific design matters (MUTATOR M1 / M2, retro PAN) while POLAR is in development.
+- **POLAR-first; deferred appearance programme (owner direction, 20 Dec 2026).** POLAR is the sole active GUI
+  development, owner-testing, screenshot and documentation skin through Beta 3.1, 4, 5 and 6. Do not implement skin
+  modernisation, colour-customisation infrastructure or removal now. After the main stages, the deferred appearance
+  programme retains POLAR as implemented, DARK III SILVER and DARK III GRAPHITE, each with independently selectable
+  Modern/Heritage built-in instrument/plugin presentation. All app colour roles are configurable; Heritage plugin panels
+  retain their fixed colours and hosted third-party editors remain untouched. This supersedes the wider skin alignment plan.
+  Shared functionality, DSP, security, reliability and compatibility remain skin-independent. Other skins keep working now;
+  no regressions or premature removal; existing MUTATOR work and CHOPPAGE are protected. Log POLAR-only changes in
+  docs/engineering/INTERFACE_ALIGNMENT_REGISTER.md. Do not ask about deferred skin design matters now.
+  See docs/engineering/ROADMAP.md and docs/design/deferred-appearance/README.md; future implementation and retirement
+  require the normal independent review/owner gates, not a scope expansion in the current task.
 - **Incremental owner testing.** Each owner-testing build carries a short checklist of only what is new, changed,
   corrected or directly affected, with What's New and an expected result per test. Previously accepted functionality is not
   manually tested again unless a later change directly affects it or a regression is suspected. Full manual acceptance only
   at major milestones and release candidates. Automated coverage never shrinks.
 - **Interface alignment register.** Preserve docs/engineering/INTERFACE_ALIGNMENT_REGISTER.md: never delete an entry; mark
-  one done only when the alignment programme carries it out.
+  one done only when the alignment programme carries it out. Historical targets for retired skins may later be recorded
+  as superseded, with a reason and retained-theme coverage; never mislabel them Done.
 - **Manual programme.** The integrated illustrated manual and documentation automation (PF-024,
   DOCUMENTATION_AUTOMATION_SPEC.md) stays on docs/engineering/ROADMAP.md.
 - **Heritage.** Protect all existing heritage DSP behaviour and the reference renders (the Heritage DSP Protection rule below).

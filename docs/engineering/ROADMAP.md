@@ -6,7 +6,7 @@ integrate: production DSP, architecture migration, format changes and merges to 
 (GOVERNANCE.md).
 
 **Interface policy: POLAR-first** (owner decision, 10 Dec 2026). New GUI features, layouts and corrections go into POLAR
-only until the pre-release interface alignment; every POLAR-only change is logged in
+only through Beta 6 and until the deferred appearance programme is explicitly started; every POLAR-only change is logged in
 [INTERFACE_ALIGNMENT_REGISTER.md](INTERFACE_ALIGNMENT_REGISTER.md). Shared functionality, DSP, security, reliability and
 compatibility stay reusable across skins.
 
@@ -54,7 +54,7 @@ in the register's order, then one consolidated candidate for independent review 
 - Improve workflow consistency; consolidate navigation
 - Resolve outstanding POLAR interface issues
 - Capture substantially finalised screenshots
-- Prepare the consolidated interface alignment specification
+- Record outstanding POLAR interface alignment requirements for the deferred appearance programme (documentation only)
 - PW: adaptive FX interfaces (item 1, D1); mixer interface; instrument activity (22 / 54); reused-block indicators (43); navigation consistency (HOME, FOLLOW, NOTES); Twisted Drum Lab interface once its POC is approved (34)
 
 ## Beta 6 — architecture and documentation
@@ -66,13 +66,31 @@ in the register's order, then one consolidated candidate for independent review 
 - Complete the illustrated manual; integrated searchable HELP; PDF manual (PF-024)
 - PW: reviewed subgroup routing architecture (items 10-13, 39); complete PDC / VDC and the STUDIO / PERFORMANCE / DIAGNOSTIC modes (55, D16); instrument output gain stage (29); reviewed project storage architecture (6, 7, 46, 47); expanded compatibility and performance testing. Cloud notes, illustrated feedback (45) and Drum Lab prototyping may start earlier in parallel
 
-## Pre-release interface alignment (once POLAR is substantially complete)
+## Deferred appearance programme — after Beta 3.1, 4, 5 and 6; before release candidate
 
-- Align MUTATOR, retro skin and heritage skin functionality with POLAR, preserving each skin's visual identity
-- Implement every applicable entry of INTERFACE_ALIGNMENT_REGISTER.md (including MUTATOR M1–M7 and the deferred
-  M1 / M2 and retro PAN decisions)
-- Verify every supported skin; justified skin-specific owner acceptance (including the MUTATOR tests deferred from Test Build 2)
-- CHOPPAGE unchanged unless authorised
+**Owner direction, 20 Dec 2026: DEFERRED.** Finish the main stages first. POLAR alone is the active GUI target.
+Do not implement new themes, the colour editor, skin conversion or retirement during the current programme.
+The appearance programme supersedes the earlier plan to modernise all existing skins.
+
+- Retain three app themes: **POLAR (current appearance), DARK III SILVER, DARK III GRAPHITE**. Each supports
+  independently selectable **Modern** and **Heritage** built-in instrument/plugin presentation (six combinations).
+- Bring both DARK III variants to the completed POLAR standard for navigation, layout, responsiveness, accessibility,
+  functionality and all applicable interface alignment requirements. Keep their distinctive Silver/Graphite styling.
+- Settings: customise all app colour roles (including modern built-in plugin controls); named palettes, live preview,
+  defaults/reset, save/load, validated import/export and persistent preferences. Heritage plugin-panel colours remain fixed;
+  hosted third-party plugin editors are never recoloured or scaled. Appearance is independent of audio model, DSP and song data.
+- Reconcile every historical [interface alignment entry](INTERFACE_ALIGNMENT_REGISTER.md) against the retained themes;
+  preserve the records, including MUTATOR M1–M7 and retro PAN decisions. Record applicable work or superseded
+  appearance-only targets with reasons; never falsely mark an unimplemented item Done.
+- Keep all current skins usable throughout the main stages; in the deferred phase, retire the other app skins only
+  after equivalent functionality, deterministic migration/fallback of old preferences and six-combination validation.
+  No removal of instruments, plugins or the shared MUTATOR DSP work (PF-009); CHOPPAGE stays unchanged unless authorised.
+- Native Mac and Windows acceptance, minimum/maximum/resized-window checks, colour contrast/readability, stable focus,
+  no audio/heritage-render regression, persistence, project compatibility, before/after screenshots and final documentation.
+  Follow the existing review and owner approval gates before implementation, retirement and consolidated packaging.
+- Visual reference: [interactive approved concepts](../design/deferred-appearance/Paula_Approved_Appearance_Concepts.html)
+  and [appearance specification](../design/deferred-appearance/README.md). Visual study only; POLAR remains as implemented.
+  [Claude continuation and deferred appearance handover](../tasks/PW_CONTINUATION_AND_DEFERRED_APPEARANCE_2026-12-20.md).
 
 ## Release candidate
 

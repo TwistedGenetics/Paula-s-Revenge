@@ -42,6 +42,7 @@ restating these rules.
 | 20 Dec 2026 | **D1 supersedes TB6 D4 option B for built-in FX interfaces** (owner, option 1, 20:26): dials, graphs, envelopes and spacing adapt to the available space; fewer parameters - larger, more accessible controls; complex effects smaller where necessary; consistent POLAR styling, alignment and readability; sensible minimum and maximum sizes; concept A as the visual reference; CLAUDE.md and the roadmap updated, D4-B kept as history | Owner | PG-028 (PDF item 1) unblocked; POC screenshots before integration |
 | 20 Dec 2026 | **Item 1's adaptive FX layout (PG-028 POC) approved** as shown (2056 x 1224 contact sheet: few-control effects large and beside the modulation section; complex effects at the minimum on a short window, the modulation header kept on the page); **item 26: the song name stays on the main bar** - the window's title bar loses the song and block | Owner (20:59) | PG-028 may be integrated after independent review; PG-035 done on `pw/programme` |
 | 20 Dec 2026 | **PW Checkpoint 1 independent review (ChatGPT): provisionally accepted**; continue the whole programme (docs/tasks/PW_CP1_INDEPENDENT_REVIEW.md, word for word): complete item 1 (modulation graphs, validation of every effect / tab / size), item 55 measured with a VDC architecture for review before any engine change, item 38 reproduced and tested, item 17's verification list with the engine suite and sanitisers, the proposed IDs registered, architecture for subgroups / slots / mod-to-mod / reorder / bounce / archives / Drum Lab / activity / reused blocks; no paid build without the owner's approval; no merge to main; one consolidated candidate for review before packaging | ChatGPT (engineering authority), relayed by the owner | Checkpoint 2: docs/engineering/PRODUCTION_WORKFLOW_CHECKPOINT_2.md |
+| 20 Dec 2026 | **Deferred appearance programme**: owner approves POLAR (unchanged), DARK III SILVER and DARK III GRAPHITE, each with Modern and Heritage built-in instrument/plugin presentation; colour customisation for all app themes, with Heritage panels fixed. Only work on POLAR now; carry out appearance work after the main stages (Beta 3.1–6), before RC. Supersedes the previous all-skins modernisation direction; retain old skins until replacements have been validated and migration/retirement approved. | Owner | ROADMAP.md; docs/design/deferred-appearance/README.md; docs/tasks/PW_CONTINUATION_AND_DEFERRED_APPEARANCE_2026-12-20.md |
 
 ## Standing delegated engineering authority (owner, 14 Dec 2026)
 Recorded at the owner's request (docs/tasks/WINDOWS_CANDIDATE_2_APPROVAL.md) so that later sessions do not ask again for permissions
@@ -65,14 +66,18 @@ These stand for every later task, review and chat until the owner changes them. 
 
 1. **Naming.** Paula's Revenge is the engineering project name. Twisted Tracker remains the commercial application branding.
    This project is kept distinct from the Twisted-PolyEnd-Tracker firmware development.
-2. **POLAR-first.** POLAR is the sole interface for new GUI development until the consolidated pre-release interface alignment
-   programme. Other skins keep working; nothing is removed.
+2. **POLAR-first (updated 20 Dec 2026).** POLAR is the sole active interface through Beta 3.1, 4, 5 and 6.
+   Other skins keep working now; nothing is removed while the main stages are underway. The deferred appearance programme
+   replaces wider skin modernisation: POLAR, DARK III SILVER and DARK III GRAPHITE, each with independent Modern/Heritage
+   instrument/plugin presentation; configurable app colours, fixed Heritage plugin-panel colours. Any other skin retirement
+   occurs only in that later programme, subject to compatibility/validation and the normal approval gates.
 3. **Incremental owner testing.** Previously accepted functionality is not manually tested again unless a later change
    directly affects it or a regression is suspected. Each owner build carries a checklist of only what is new, changed,
    corrected or directly affected. Automated regression coverage is not reduced.
 4. **The deferred interface alignment register** ([INTERFACE_ALIGNMENT_REGISTER.md](INTERFACE_ALIGNMENT_REGISTER.md)) is
    preserved. Every POLAR-only change is logged there and no entry is deleted; an entry is marked done only when the alignment
-   programme carries it out.
+   programme carries it out. Historical appearance targets may later be explicitly superseded with reasons and retained-theme
+   coverage, never deleted or incorrectly marked Done.
 5. **The integrated illustrated manual and documentation automation programme** (PF-024; DOCUMENTATION_AUTOMATION_SPEC.md)
    stays on the roadmap ([ROADMAP.md](ROADMAP.md)).
 6. **Heritage DSP protection.** All existing heritage DSP behaviour and the reference renders (152 today) are protected
