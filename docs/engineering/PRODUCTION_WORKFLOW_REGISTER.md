@@ -29,7 +29,7 @@ evidence, and nothing is deleted.
 
 | PDF | Requirement (short) | WP | Class | Existing IDs | New ID | Pri | Stage | Depends on | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | Adaptive FX control sizes (D1) | PW02 | EXT, POC | PG-027, PG-022, PG-024, TB6 WP4 / WP8 | PG-028 *proposed* | P1 | B3.1 (POC) / B5 | owner approval of the POC; PW04 item 15 | **POC implemented** (Linux; TB11 13 / 13); awaiting owner approval of the POC |
+| 1 | Adaptive FX control sizes (D1) | PW02 | EXT, POC | PG-027, PG-022, PG-024, TB6 WP4 / WP8 | PG-028 *proposed* | P1 | B3.1 (POC) / B5 | owner approval of the POC; PW04 item 15 | POC implemented (Linux; TB11 13 / 13); **POC approved by the owner (20 Dec 2026, 20:59)**; next: the modulation section's graphs / envelopes; independent review, native |
 | 2 | Morph Filter LFO SHAPE shown on the EQ page | PW04 | **REG** (MF-001) | MF-001 (`2ef95d2`) | **NEW-055** | P0 | B3.1 | - | **Reproduced (Linux), corrected, automated tests passed (Linux)**; native / review / owner pending |
 | 3 | LOAD / EDIT / PARAMS selected outline like EQ / FX | PW02 | EXC | PG-024, PG-022 | (PG-024 extended) | P1 | B3.1 | - | **Implemented, automated tests passed (Linux)**; native / review / owner pending |
 | 4 | Clear zero-amplitude line in the waveform editor | PW02 | EXC | existing faint line under the wave | PG-029 *proposed* | P1 | B3.1 | - | **Implemented, automated tests passed (Linux)**; native / review / owner pending |
@@ -45,7 +45,7 @@ evidence, and nothing is deleted.
 | 14 | EQ hover: Hz, note, cents, dB | PW04 | NEW | - | PF-036 *proposed* | P1 | B3.1 / B4 | - | Audit done (only point hover today) |
 | 15 | Four instrument FX slots | PW04 | ARCH, EXT | - (kInserts = 3, shared with the mixer) | PF-037 *proposed* | P2 | B4 | item 10 (one slot migration); format review | Audit done |
 | 16 + 50 | Song section jump: IMMEDIATE / END OF BLOCK (D11) | PW07 | NEW | PF-003, PR-AUD-019 | PF-038 *proposed* | P2 | B4 | PW01 (audible position) | Not started |
-| 17 | Replacing a sample resets envelope / Amiga / settings | PW03 | REPRO, possible REG | - | PB-011 *proposed* | P0 | B3.1 | - | Not started (reproduction first) |
+| 17 | Replacing a sample resets envelope / Amiga / settings | PW03 | EXC (not a regression) | - | PB-011 *proposed* | P0 | B3.1 | review of the field classification (loop / slices / stretch) | **Root cause found in the source** (whole instrument replaced); correction designed, not yet made |
 | 18 | Popup drawn under the red outline | PW02 | EXC | PB-002 / PB-010 (the outline) | PG-032 *proposed* | P1 | B3.1 | - | Reproduced from the owner image |
 | 19 | (blank in the PDF) | - | - | - | - | - | - | - | Kept blank |
 | 20 | CLEAR BLOCK in block edit menu, right-click, hamburger, commands | PW06 | EXT | Block panel right-click already has CLEAR BLOCK (Panels.cpp); PG-005 | PF-039 *proposed* | P1 | B3.1 | - | Audit done |
@@ -54,12 +54,12 @@ evidence, and nothing is deleted.
 | 23 + 49 | Instrument-column selection, batch change, transpose | PW06 | EXT | PatternEditor column selection | PF-041 *proposed* | P1 | B4 | PW07 (undo / song data) | Not started |
 | 24 | Non-destructive note mute | PW06 | NEW, ARCH (format) | - | PF-042 *proposed* | P2 | B4 | format proposal review | Not started |
 | 25 | Animated genome logo (setting, reduced motion) | PW02 | NEW | PF-010 (branding) | PG-034 *proposed* | P3 | B5 | - | Not started |
-| 26 | Remove the track name from the title bar | PW02 | EXC, POC (interpretation) | PF-010, PF-019 (title status) | PG-035 *proposed* | P2 | B3.1 | owner: which title (see checkpoint s19) | Audit done |
+| 26 | Remove the track name from the title bar | PW02 | EXC | PF-010, PF-019 (title status) | PG-035 *proposed* | P2 | B3.1 | - | **Implemented** (owner 20 Dec: the window title only; the song name stays on the main bar); compiled; no automated check (the window title is the standalone app's); native / owner pending |
 | 27 | Triplets: selected notes + per-track grid (D7) | PW06 | NEW, ARCH | - | PF-043 *proposed* | P3 | B4 | timing-resolution study; format review | Not started |
 | 28 | MONO / POLY per instrument (D6) | PW03 | NEW | PB-008 (voice replacement study) | PF-044 *proposed* | P2 | B4 | Player owner (Stream C); format review | Not started |
 | 29 | Instrument volume = final instrument output after EQ / FX | PW05 | EXC, REPRO | - | PB-012 *proposed* | P1 | B3.1 (audit) / B4 | gain-stage migration review; DSP-Lab | Audit done (gain applied at the voice) |
 | 30 | Replace sample opens the original sample's folder | PW03 | EXT | - | PG-036 *proposed* | P1 | B3.1 | - | Not started |
-| 31 + 52 | AUTO INST toggle, default OFF (D13) | PW03 | EXC | existing FOLLOW INSTRUMENT (pref `followInstrument`, default ON, in the CAPTURE menu) | PG-037 *proposed* | P1 | B3.1 | - | Audit done |
+| 31 + 52 | AUTO INST toggle, default OFF (D13) | PW03 | EXC | existing FOLLOW INSTRUMENT (pref `followInstrument`, default ON, in the CAPTURE menu) | PG-037 *proposed* | P1 | B3.1 | - | **Implemented, automated tests passed (Linux)**; native / review / owner pending |
 | 32 | Note-triggered FX envelopes from MIDI / keyboard audition; AUTO by instrument | PW09 | EXC | TB6 ModEngine; "WHOSE NOTES TRIGGER IT?" (DeviceModPanel) | PB-013 *proposed* | P1 | B4 | Player note events (Stream C) | Audit done |
 | 33 | Modulator-to-modulator routing, knob right-click, automate mod params (D8) | PW09 | EXT, ARCH | PF-012, PF-025 / PF-026, PF-028, ModRoute | PF-045 *proposed* | P2 | B4 | 32-modulator capacity; review | Not started |
 | 34 | Twisted Drum Lab (D9, D10) | PW10 | NEW, POC | - | PF-046 *proposed* | P3 (research now) | B5 | owner POC approval; PW08 bounce | Concept E received |
@@ -124,9 +124,10 @@ no marker moves. ui2_test PW: a silent stereo sample shows one line per lane (pl
 **18 - PG-032.** Owner image p07_18: the SEQUENCE panel's red edit / focus outline is painted over the arrangement menu. Audit the
 outline's painter (drawn above children) against the menu's z-order.
 **25 - PG-034.** Logo painted static. GUI-timer animation, setting, stops when hidden / minimised / reduced motion.
-**26 - PG-035.** Two titles exist: the in-app title strip's centred song capsule (EditorPolarR2: `"\"" + song name + "\""`, the
-unsaved dot) and the OS window title (StandaloneApp: `Twisted Tracker - <song> * [BLOCK 003: NAME]`). Which "track name" the owner
-means is asked (checkpoint s19); the owner's screenshots show the in-app strip only.
+**26 - PG-035.** Two titles existed: the main bar's centred song box (EditorPolarR2, with the unsaved dot) and the window title
+(StandaloneApp: `Twisted Tracker - <song> * [BLOCK 003: NAME]`). Owner, 20 Dec 2026 (20:59): keep the song name on the main bar -
+so the window title now reads `Twisted Tracker` only (song and block gone); the main bar's song box, naming and unsaved state are
+unchanged. Skin-independent (the window's own title), so no IA entry.
 **37 - PG-038.** Today EDIT on draws a red outline round the focused panels (owner image p17_51), not round the recording track.
 **44 - PG-040.** FOLLOW is in the bottom row (owner image p07_18). Moves beside LOOP in the transport row; shortcuts unchanged.
 **51 - PG-042.** 16 CH headers cut names to the column (owner image p17_51); tooltip + scroll of the selected / hovered name.
@@ -136,15 +137,26 @@ audible position.
 
 ### PW03 - Instrument workflow
 
-**17 - PB-011.** Reproduce first: load a sample over an instrument with AMP ENV on and a non-Amiga model, compare every instrument
-field before / after (a deterministic test of SongOps / the load path). Possible regression; no assumption until reproduced.
+**17 - PB-011.** Root cause (source, `SampleBrowser::loadSelected`): loading a sample into a sample instrument imports it into a new
+`Instrument` and **swaps the whole instrument** (`std::swap (song.instruments[idx], in)`), so every setting returns to a new
+instrument's defaults - AMP ENV off (`volEnv` off) and AMIGA L/R on (`amigaPan = true`), exactly the owner's report - and also the
+filter and its envelope, volume, pan, tuning, TABLE, the instrument's own EQ and UTILITY, its knobs and phrases. The instrument's
+FX survive (they live in the mixer's slots). Not a regression: it has always been so (GRANULAR and PAD already keep their
+settings). Correction designed: a sample instrument that already has a sample keeps every setting; only the sample's own data is
+replaced (data / dataR, rate / natRate, name, the file's loop); START / END, the loop and the slices belonged to the old sample -
+they are cleared and the status line names what was cleared (one UNDO brings all back); BEAT SYNC / stretch settings kept, the
+rendered stretch cache dropped. An empty slot, a synth or a plug-in still gets a new instrument (item 57's workflow). For review
+before it is made (the loop / slice / stretch rules are product behaviour).
 **22 + 54 - PG-033.** Song-wide usage (a scan of blocks), current-block usage, triggering (`uiTrackInstr`, `uiNotes`), sounding
 (voice state through VDC), selection: five states (concept D). POC before integration.
 **28 - PF-044.** No per-instrument voice mode today. Default POLY = today's playback; MONO steals per instrument; FX tails stay.
 **30 - PG-036.** Sample browser start folder: to read the instrument's source path; fallbacks for missing / moved / embedded.
-**31 + 52 - PG-037.** FOLLOW INSTRUMENT exists (PatternEditor: a click on any column of a non-empty cell picks its instrument;
-pref `followInstrument`, default **ON**, toggled only from the CAPTURE menu). D13: AUTO INST key beside FULL VEL / NOTE-OFFS,
-default **OFF**; with it off, a click on the instrument-number digits still selects that instrument, a click on the note does not.
+**31 + 52 - PG-037.** FOLLOW INSTRUMENT existed (a click on any column of a non-empty cell picked its instrument; pref
+`followInstrument`, default **ON**, only in the CAPTURE / View menus). Done (D13): **AUTO INST**, a new setting (`autoInst`, default
+**off** for everyone; the old key is no longer read); off - a click on the note keeps the instrument, a click on its number (`07`)
+picks it; on - as FOLLOW INSTRUMENT was. POLAR: an AUTO INST key beside NOTE-OFFS (IA-039; the MASTER meter 13 % of the row so no
+key moves into MORE); every skin: the CAPTURE menu and the View menu's Auto Instrument; manual updated. ui2_test PW (POLAR and
+MUTATOR): default off, the key, the two clicks off, the click on.
 **41 - PF-049.** No instrument solo; must work by instrument identity across tracks and restore mixer mute / solo.
 **57 - PF-057.** Shared non-destructive replacement workflow with item 17; undoable; summary of what can't be kept.
 

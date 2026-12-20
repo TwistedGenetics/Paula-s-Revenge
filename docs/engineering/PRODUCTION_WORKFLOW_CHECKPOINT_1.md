@@ -210,7 +210,7 @@ D1-D16 (brief s3) and, this session, **D1 supersedes D4-B** (option 1, 20 Dec 20
 
 ## 19. Genuinely unresolved decisions
 
-1. **Item 26 - which "track name" goes from which title bar.** Two candidates: (a) the in-app title strip's centred song name
+1. *(Answered by the owner, 20 Dec 2026, 20:59: the song name stays on the main bar; done - s20b.)* **Item 26 - which "track name" goes from which title bar.** Two candidates: (a) the in-app title strip's centred song name
    capsule ("AMEN DREAD" with the unsaved dot), or (b) the window title (`Twisted Tracker - <song> * [BLOCK 003: NAME]`, the
    macOS / Windows title bar), whose block name changes as you move. The owner calls songs "tracks", and his screenshots show
    only the in-app strip. Proposal: (b) drop the song and block from the window title, keep "Twisted Tracker"; leave (a), which
@@ -245,3 +245,19 @@ D1-D16 (brief s3) and, this session, **D1 supersedes D4-B** (option 1, 20 Dec 20
 - Screenshots: `docs/design/production-workflow/PW02_polar_interface/poc/` and `PW04_fx_eq_workflow/poc/` (READMEs there).
 - **Not done**: anything native (no build started - the next scheduled build carries these, after review); DSP-Lab (no audio
   change); owner confirmation. None of this is in an owner build.
+
+### 20b. After the owner's answers (20 Dec 2026, 20:59)
+
+Owner: **item 1's POC approved; item 26 - the song name stays on the main bar** (GOVERNANCE.md decisions log).
+
+| Item | ID | Change | Evidence |
+|---|---|---|---|
+| 26 | PG-035 | the window title is `Twisted Tracker` only (was `Twisted Tracker - <song> * [BLOCK nnn: NAME]`); the main bar's song box unchanged | compiled (`StandaloneApp.cpp`); no automated check (the standalone window isn't in the test harness) |
+| 31 / 52 | PG-037 | **AUTO INST**: new setting `autoInst`, off by default (D13); off - only a click on a note's instrument number picks the instrument; on - FOLLOW INSTRUMENT as before; POLAR key beside NOTE-OFFS (IA-039), the CAPTURE menu and the View menu's Auto Instrument in every skin; manual (index / print) updated | ui2_test PW (POLAR, MUTATOR); `PW03_instrument_workflow/poc/` |
+| 17 | PB-011 | **root cause found, not yet corrected**: the load replaces the whole instrument (register item detail); correction designed - the loop / slice / stretch rules go to the reviewer first | source |
+
+### 20c. Linux results after 20b
+
+**ui2_test full run: 1713 / 1713 PASSED** (`evidence/pw_2026-12-20/ui2_test_linux_full_2.txt`; the PW section now 27 checks, with
+AUTO INST in POLAR and MUTATOR). Idle machine, Xvfb + openbox. Not native; nothing built for the owner.
+

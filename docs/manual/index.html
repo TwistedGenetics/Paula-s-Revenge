@@ -231,7 +231,7 @@ p.tip { border-left: 4px solid var(--on); padding-left: 12px; }
       <tr><td>A CHORDS slot</td><td>Copy, paste, clear (all the picked slots), colour, play, record chords, note</td></tr>
       <tr><td>Any level meter: the bar at the right of each track, the L / R meter, the mixer's meters</td><td>Their colour, one for all of them: green, amber, cyan, red, blue, pink, cream / black, or each track's colour (kept for next time)</td></tr>
       <tr><td>The spectrum strip</td><td>Its colour: the same choices, or rainbow (the track colours, as it starts)</td></tr>
-      <tr><td><span class="b">EDIT</span></td><td>Recording: note-offs in step entry, detect chords, capture, NOTE-OFFS, FULL VEL, FOLLOW INSTRUMENT, QUANTISE</td></tr>
+      <tr><td><span class="b">EDIT</span></td><td>Recording: note-offs in step entry, detect chords, capture, NOTE-OFFS, FULL VEL, AUTO INST, QUANTISE</td></tr>
       <tr><td><span class="b">DARK</span></td><td>The skins, and CRT</td></tr>
       <tr><td>A HELP page</td><td>Copy the chapter, or all of HELP</td></tr>
     </tbody>
@@ -410,7 +410,7 @@ p.tip { border-left: 4px solid var(--on); padding-left: 12px; }
     <li><b>Legato:</b> let go of a key as (or just after) the next one goes down and no <code>OFF</code> is written &mdash; the next note ends the old one by itself. The OFF never lands on the next note, and the next note isn't pushed onto another track. CAPTURE does the same.</li>
     <li><span class="b">NOTE-OFFS</span> in the title bar (also right-click EDIT, and <b>Record Note-Offs</b> in the View menu) switches note-off recording off altogether: live, step entry and CAPTURE then write notes only.</li>
     <li><span class="b">FULL VEL</span> in the title bar (also right-click EDIT, and <b>Full Velocity</b> in the View menu) ignores how hard you hit a MIDI keyboard: every note plays and records at full velocity (127).</li>
-    <li><b>FOLLOW INSTRUMENT</b> (on to start with; right-click EDIT, or the View menu): clicking a note in the pattern &mdash; its note, instrument or effect columns &mdash; picks its instrument in the INSTRUMENTS list. A cell without an instrument number uses the last one above it on that track; an empty cell changes nothing.</li>
+    <li><b>AUTO INST</b> (off to start with; the AUTO INST key beside NOTE-OFFS under POLAR, right-click EDIT, or the View menu's Auto Instrument): <b>off</b> &mdash; a click on a note's instrument number (the <span class="b">07</span> of <span class="b">C-3 07</span>) picks that instrument in the INSTRUMENTS list, a click on the note or its effects changes nothing; <b>on</b> &mdash; clicking a note in the pattern &mdash; its note, instrument or effect columns &mdash; picks its instrument. With it on, a cell without an instrument number uses the last one above it on that track; an empty cell changes nothing.</li>
   </ul>
   <p>These switches are remembered.</p>
   <h3>FOLLOW and the arrows</h3>
