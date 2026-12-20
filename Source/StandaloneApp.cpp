@@ -640,8 +640,20 @@ private:
                + ", " + juce::String (dev->getActiveOutputChannels().countNumberOfSetBits()) + " outputs, " + juce::String (dev->getActiveInputChannels().countNumberOfSetBits()) + " inputs";
     }
 
+    // (Production Workflow item 55, VDC) the device's own delay for the play line: its output latency + one buffer (the block rendered
+    // now is heard after the one playing). Display only; native validation: the device's figure against a loopback capture
+    void publishDeviceLatency()
+    {
+        auto* proc = holder != nullptr ? dynamic_cast<PaulaProcessor*> (holder->processor.get()) : nullptr;
+        if (proc == nullptr) return;
+        auto* dev = holder->deviceManager.getCurrentAudioDevice();
+        proc->deviceOutLatency.store (dev != nullptr ? std::max (0, dev->getOutputLatencyInSamples()) + std::max (0, dev->getCurrentBufferSizeSamples()) : 0,
+                                      std::memory_order_relaxed);
+    }
+
     void changeListenerCallback (juce::ChangeBroadcaster*) override
     {
+        publishDeviceLatency();
         prv::Diagnostics::get().log ("AUDIO DEVICE CHANGED: " + describeAudio());
         if (follower == nullptr) return;
         follower->deviceChanged();
@@ -650,6 +662,7 @@ private:
     // the system can switch its output at any time: look twice a second (a cheap query)
     void timerCallback() override
     {
+        publishDeviceLatency();   // (item 55: a cheap query, twice a second)
         if (follower != nullptr) follower->check();
         // the window's title: the app's name only (Production Workflow item 26, owner 20 Dec 2026 - PG-035): the song and the
         // block no longer in the window's title bar. The song's name, and whether it is saved, stay on the main bar's song box

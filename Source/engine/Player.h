@@ -216,6 +216,11 @@ public:
     // (v1.01) the track the cursor is on (the editor keeps it up to date): a plug-in or built-in instrument on AUTO
     // plays the notes you play on the keys out of this track's strip, and starts out there; -1 = none
     std::atomic<int> jamTrack { -1 };
+    // (Production Workflow, PW CP2 review s3: live audition) a sample instrument's keys (computer keyboard / MIDI) go through the selected
+    // track's strip - its effects, level, sends and delay compensation - as a plug-in instrument's do; DIRECT AUDITION (an app setting)
+    // keeps them out of the mixer's tracks, as before. Each key voice has one path. The sample browser's preview is separate (unchanged)
+    std::atomic<bool> directAudition { false };
+    int keysTrackNow() const;                                 // the track the keys play through now (-1: direct)
     double rateFactor (const Instrument&) const;   // how fast a sample plays at C-3 (its rate, cents, BEAT SYNC)
     // an instrument switched on/off: by its ON button, or by an automation knob while playing
     bool instrumentIsOn (int instrument) const;
@@ -281,7 +286,25 @@ public:
     std::atomic<int>   uiJamInstr[kJamVoices] {};
     std::atomic<int>   uiTrackInstr[kMaxTracks] {};         // the instrument each track last played (-1 none)
 
+    // (Production Workflow item 55, VDC - PW CP2 review s2) the position as it is HEARD, kept apart from the scheduling position
+    // (uiSeqPos / uiBlock / uiLine above, which lead by the delay compensation and by one tick). Each row's first sample is stamped on
+    // a sample clock (samples rendered since this Player was made; int64: 3 million years at 192 kHz) into a history of kPosRing rows
+    // - 40 s at the fastest row rate (255 BPM, speed 1: 102 rows a second), far more than the largest compensated latency (the
+    // mixer's alignment, 65,535 samples a track) plus a device's. STOP is stamped too. Written by the audio thread, or under the
+    // processor's lock (stop); read on any thread without a lock (a sequence number per entry: a torn read is rejected)
+    static constexpr int kPosRing = 4096;
+    struct ShownPos { bool valid = false, playing = false; int seqPos = 0, block = 0, line = 0; int64_t clock = 0; };
+    ShownPos shownAt (int64_t audibleClock) const;           // the row that was playing at that clock (audibleClock: on this clock)
+    int64_t sampleClock() const { return clockPublished.load (std::memory_order_acquire); }   // the end of what has been rendered
+    uint64_t positionStamps() const { return posCount.load (std::memory_order_acquire); }      // (tests) rows stamped so far
+
 private:
+    struct PosStamp { std::atomic<uint64_t> seq { 0 }; std::atomic<int64_t> clock { 0 }; std::atomic<int32_t> seqPos { 0 }, block { 0 }, line { 0 }, playing { 0 }; };
+    PosStamp posRing[kPosRing];
+    std::atomic<uint64_t> posCount { 0 };
+    std::atomic<int64_t> clockPublished { 0 };
+    int64_t clockTotal = 0, chunkClock = 0;                  // (the audio thread's: rendered so far; this chunk's first sample)
+    void stampPosition (int64_t clock, int seq, int blk, int ln, bool playing);
     struct Voice
     {
         int  instr = -1;            // instrument index

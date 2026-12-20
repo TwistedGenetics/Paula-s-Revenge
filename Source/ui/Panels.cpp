@@ -753,7 +753,7 @@ void SequencePanel::refresh()
     st.seqPos = juce::jlimit (0, (int) proc.song.sequence.size() - 1, st.seqPos);
     list.selected = st.seqPos;
     if (wholeBtn.getToggleState()) layoutList();   // (more positions: perhaps another column)
-    list.playing = proc.player.getMode() == Player::Mode::Song ? proc.player.uiSeqPos.load() : -1;
+    list.playing = proc.player.getMode() == Player::Mode::Song ? proc.shownPosition().seqPos : -1;
     list.follow (list.playing >= 0 ? list.playing : st.seqPos);   // (the list follows the song as it plays - not while you scroll it)
     syncSectionLoop (proc);
     loopSectBtn.setToggleState (st.sectionLoop, juce::dontSendNotification);

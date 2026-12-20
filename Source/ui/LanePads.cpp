@@ -56,7 +56,7 @@ int ArrangeLane::visibleColumns() const
 
 int ArrangeLane::currentPos() const
 {
-    if (proc.player.isPlaying() && proc.player.getMode() == Player::Mode::Song) return proc.player.uiSeqPos.load();
+    if (proc.player.isPlaying() && proc.player.getMode() == Player::Mode::Song) return proc.shownPosition().seqPos;
     return proc.editorState.seqPos;
 }
 
@@ -103,7 +103,7 @@ void ArrangeLane::tick()
 {
     const int pos = currentPos();
     const bool playing = proc.player.isPlaying();
-    const int key = pos * 4096 + (playing ? proc.player.uiLine.load() : 0) + (playing ? 1 << 30 : 0);
+    const int key = pos * 4096 + (playing ? proc.shownPosition().line : 0) + (playing ? 1 << 30 : 0);
     if (key == lastKey) return;
     lastKey = key;
     keepVisible (pos);
@@ -213,7 +213,7 @@ void ArrangeLane::paint (juce::Graphics& g)
             g.drawRoundedRectangle (juce::Rectangle<float> (x + gapX * 0.5f, hh - gapY, cw - gapX, (float) nT * rowH + gapY * 2), rad + 1.0f, std::max (1.5f, px * 0.6f));
             if (playing)
             {
-                const float frac = (float) proc.player.uiLine.load() / (float) lines;
+                const float frac = (float) proc.shownPosition().line / (float) lines;
                 const float phx = std::round (x + gapX + (cw - gapX * 2) * juce::jlimit (0.0f, 1.0f, frac));
                 g.setColour (sk.text);
                 g.fillRect (phx, hh, std::max (1.0f, px * 0.5f), (float) nT * rowH);

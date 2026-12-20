@@ -5776,42 +5776,66 @@ struct Ui2Test
             r.proc->updateMixerEffects();
             const int B = 32;   // (block size: the measurement's resolution, 0.67 ms)
             juce::AudioBuffer<float> buf (2, B); juce::MidiBuffer midi;
+            // lineAt: the scheduling position (uiLine) reaches line 16; soundAt: the click is heard; shownAt (VDC, PW CP2 review s2): the
+            // play line the screen draws (the heard position) reaches it; rawAt (the control): the same history read without compensation
+            int shownAt = -1, rawAt = -1;
             auto measure = [&] (int& lineAt, int& soundAt)
             {
                 r.proc->withLock ([&] { r.proc->player.stop(); });
                 for (int k = 0; k < 400; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }   // (the latency's delay emptied)
                 r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
-                lineAt = soundAt = -1;
-                for (int k = 0; k < 3000 && soundAt < 0; ++k)
+                lineAt = soundAt = shownAt = rawAt = -1;
+                for (int k = 0; k < 5000 && (soundAt < 0 || shownAt < 0); ++k)
                 {
                     buf.clear(); r.proc->processBlock (buf, midi);
                     if (lineAt < 0 && r.proc->player.uiLine.load() >= 16) lineAt = k * B;
                     for (int i = 0; i < B && soundAt < 0; ++i) if (std::abs (buf.getSample (0, i)) > 0.02f) soundAt = k * B + i;
+                    const auto heard = r.proc->player.shownAt (r.proc->audibleClock (false));
+                    if (shownAt < 0 && heard.valid && heard.playing && heard.line >= 16) shownAt = k * B + B;
+                    const auto raw = r.proc->player.shownAt (r.proc->player.sampleClock());
+                    if (rawAt < 0 && raw.valid && raw.playing && raw.line >= 16) rawAt = k * B + B;
                 }
                 r.proc->withLock ([&] { r.proc->player.stop(); });
             };
-            auto keyToSound = [&]
+            // (PW CP2 review s3, live audition) the keys play through the selected track (track 1 here) unless DIRECT AUDITION is on
+            r.proc->player.jamTrack.store (0);
+            float keyPeak = 0.0f;
+            auto keyToSound = [&] (bool direct)
             {
+                r.proc->player.directAudition.store (direct);
                 for (int k = 0; k < 400; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
                 r.proc->withLock ([&] { r.proc->player.jamNoteOn (25, 0); });
-                int at = -1;
-                for (int k = 0; k < 3000 && at < 0; ++k)
+                int at = -1; keyPeak = 0.0f;
+                for (int k = 0; k < 3000 && (at < 0 || k * B < at + 400); ++k)
                 {
                     buf.clear(); r.proc->processBlock (buf, midi);
-                    for (int i = 0; i < B && at < 0; ++i) if (std::abs (buf.getSample (0, i)) > 0.02f) at = k * B + i;
+                    for (int i = 0; i < B; ++i)
+                    {
+                        const float v = std::abs (buf.getSample (0, i));
+                        if (at < 0 && v > 0.02f) at = k * B + i;
+                        if (at >= 0) keyPeak = std::max (keyPeak, v);
+                    }
                 }
                 r.proc->withLock ([&] { r.proc->player.jamAllOff(); });
+                r.proc->player.directAudition.store (false);
                 return at;
             };
             auto ms = [] (int smp) { return juce::String (smp / 48.0, 1) + " ms"; };
             int line0 = -1, sound0 = -1;
             measure (line0, sound0);
-            const int key0 = keyToSound();
+            const int key0 = keyToSound (false);
+            const float peakTrack0 = keyPeak;
+            const int keyDirect0 = keyToSound (true);
+            const float peakDirect0 = keyPeak;
             const int off0 = sound0 - line0;
             line ("  PW item 55 measurement (Linux, offline, 48 kHz, " + juce::String (B) + "-sample blocks; the audio device's own latency is not included - native only):");
             line ("    no plug-in: compensated latency " + juce::String (r.proc->player.mixer().totalLatency()) + "; line 16 shown at sample " + juce::String (line0) + ", heard at "
                   + juce::String (sound0) + " - display leads by " + juce::String (off0) + " (" + ms (off0) + "); key to sound " + juce::String (key0) + " (" + ms (key0) + ")");
-            bool made = line0 >= 0 && sound0 >= 0 && key0 >= 0, agree = true, keyAgree = true;
+            bool made = line0 >= 0 && sound0 >= 0 && key0 >= 0 && keyDirect0 >= 0, agree = true, keyAgree = true;
+            juce::String keyTable;
+            float peakTrackMix = 0.0f, peakDirectMix = 0.0f;
+            bool vdcOk = std::abs (shownAt - sound0) <= B, controlFails = true;   // (no plug-in: the 23-sample latency is under a block)
+            juce::String vdcTable = "none " + juce::String (shownAt - sound0);
             juce::String table;
             struct Place { const char* name; int slot; };
             for (auto pl : { Place { "master insert", prv::masterSlot (0) }, Place { "instrument 01 insert (the one playing)", prv::instrumentSlot (0, 0) },
@@ -5826,11 +5850,18 @@ struct Ui2Test
                 const int lat = r.proc->player.mixer().totalLatency();
                 int ln = -1, snd = -1;
                 measure (ln, snd);
-                const int key = keyToSound();
+                const int key = keyToSound (false);
+                const float pkT = keyPeak;
+                const int keyDirect = keyToSound (true);
+                if (pl.slot == prv::trackSlot (1, 0)) { peakTrackMix = pkT; peakDirectMix = keyPeak; }   // (a mixer in use: the key on the track's path)
                 const int off = snd - ln;
+                vdcOk = vdcOk && shownAt >= 0 && std::abs (shownAt - snd) <= B;              // (the play line drawn with the sound)
+                controlFails = controlFails && rawAt >= 0 && rawAt - snd < -B * 4;          // (uncompensated, it would lead by the latency)
+                vdcTable << "; " << pl.name << " " << (shownAt - snd) << " (uncompensated " << (rawAt - snd) << ")";
                 made = made && chosen >= 0 && r.proc->pluginAt (pl.slot) != nullptr && ln >= 0 && snd >= 0 && key >= 0;
                 agree = agree && lat >= 3765 && std::abs ((off - off0) - lat) <= B;
-                keyAgree = keyAgree && std::abs ((key - key0) - lat) <= B;
+                keyAgree = keyAgree && std::abs ((key - key0) - lat) <= B;   // (through the selected track: the song's own delay)
+                keyTable << pl.name << " " << (key - key0) << " / direct " << (keyDirect - keyDirect0) << "; ";
                 line ("    " + juce::String (pl.name) + " reporting 3765: compensated latency " + juce::String (lat) + "; display leads the sound by " + juce::String (off)
                       + " (" + ms (off) + ", " + juce::String ((off / 48.0) / 88.24, 2) + " of a 16th at 170 BPM); key to sound " + juce::String (key) + " (" + ms (key) + ")");
                 table << pl.name << " " << lat << "/" << off << "/" << key << "; ";
@@ -5838,11 +5869,35 @@ struct Ui2Test
                 r.proc->updateMixerEffects(); pump (3);
                 for (int k = 0; k < 50; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
             }
+            // the device's latency and the manual calibration move the drawn line later by exactly what they say (display only)
+            {
+                mx.openEffect (prv::masterSlot (0)); pump (3);
+                chooseTestEffect (mx, "PW LATENCY FX");
+                for (int k = 0; k < 200 && r.proc->pluginAt (prv::masterSlot (0)) == nullptr; ++k) pump (5);
+                r.proc->updateMixerEffects();
+                for (int k = 0; k < 50; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
+                r.proc->deviceOutLatency.store (480); r.proc->visualOffsetMs.store (10);   // (a 480-sample device, +10 ms = 480 samples)
+                int ln = -1, snd = -1;
+                measure (ln, snd);
+                const int late = shownAt - snd;
+                r.proc->deviceOutLatency.store (0); r.proc->visualOffsetMs.store (0);
+                vdcTable << "; device 480 + calibration 10 ms: " << late;
+                vdcOk = vdcOk && std::abs (late - 960) <= B;
+                r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (prv::masterSlot (0)), prv::FxType::None); });
+                r.proc->updateMixerEffects(); pump (3);
+            }
+            line ("    VDC (drawn play line - sound, samples): " + vdcTable);
+            check (vdcOk, "item 55 VDC: the play line drawn reaches the row when it is heard - within a block, wherever the latency is, with no latency too (the "
+                          "one-tick lead gone); a device latency and the calibration move it by exactly their amount (" + vdcTable + ")");
+            check (controlFails, "item 55 VDC control: the same history read without the compensation leads by the latency (so the check above can fail)");
             check (made, "item 55 measurement made (the latency plug-in at the master, instrument, track and return inserts; every onset found)");
             check (agree, "item 55 / NEW-056 confirmed by measurement: wherever the latency is, the display leads the sound by the whole compensated latency"
                           " (latency / display lead / key to sound, samples: " + table + ")");
-            line (juce::String ("    (finding, not a pass / fail: a key's sound ") + (keyAgree ? "waits the whole compensated latency at every place" : "does not wait the same at every place - see the rows")
-                  + "; PERFORMANCE mode's design must decide which of it a live key can skip)");
+            line ("    keys (added delay through track 1 / direct, samples): " + keyTable + " peak through the track " + juce::String (peakTrack0, 3) + ", direct " + juce::String (peakDirect0, 3));
+            check (keyAgree, "live audition (PW CP2 review s3): a key through the selected track waits exactly what that track's notes wait, wherever the latency is ("
+                             + keyTable + ")");
+            check (peakTrackMix > 0.5f * peakDirectMix && peakTrackMix < 1.5f * peakDirectMix && peakTrack0 > 0.5f * peakDirect0 && peakTrack0 < 1.5f * peakDirect0,
+                   "live audition: one path per key - through the track it is not doubled (peak " + juce::String (peakTrackMix, 3) + " / direct " + juce::String (peakDirectMix, 3) + ")");
         }
         // item 38 (PB-010 reopened): a click in the INSTRUMENTS list gives it the keyboard; its arrows pick instruments and never move
         // the pattern; Left / Right / Tab do nothing there; Return gives the page the keyboard back; Space still plays (the window's)

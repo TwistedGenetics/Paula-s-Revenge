@@ -645,6 +645,22 @@ int PaulaProcessor::readScope (float* dest, int maxSamples)
     return got;
 }
 
+int64_t PaulaProcessor::audibleClock (bool betweenBlocks) const
+{
+    int64_t a = player.sampleClock();
+    const double rate = std::max (1.0, currentRate);
+    if (betweenBlocks)
+    {
+        // (the screen draws between blocks: the time since the last one, never past its length)
+        const double since = juce::Time::getMillisecondCounterHiRes() - vdcBlockMs.load (std::memory_order_relaxed);
+        a += (int64_t) juce::jlimit (0.0, (double) vdcBlockLen.load (std::memory_order_relaxed), since * rate / 1000.0);
+    }
+    a -= player.latencySamples();                                                       // delay compensation (PDC)
+    a -= deviceOutLatency.load (std::memory_order_relaxed);                              // the device (native)
+    a -= (int64_t) std::llround (visualOffsetMs.load (std::memory_order_relaxed) * rate / 1000.0);   // the manual calibration
+    return a;
+}
+
 void PaulaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     // (PR-AUD-002) a host block longer than prepareToPlay said: rendered in prepared-size pieces, each with its own MIDI
@@ -814,6 +830,7 @@ void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiB
         }
     }
     renderTo (n);
+    vdcBlockMs.store (blockMs, std::memory_order_relaxed); vdcBlockLen.store (n, std::memory_order_relaxed);   // (item 55, VDC)
     lowEnd.process (scratchL.get(), scratchR.get(), n);
     clockSamples += n;
     if (followClock.load (std::memory_order_relaxed) && ! clockIn.locked (clockSamples / std::max (1.0, currentRate))) clockBpm.store (0.0f, std::memory_order_relaxed);

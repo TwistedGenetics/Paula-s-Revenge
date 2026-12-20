@@ -83,6 +83,14 @@ bool Player::isSynthVoice (const Voice& v) const
     return song != nullptr && v.instr >= 0 && v.instr < kMaxInstruments && song->instruments[(size_t) v.instr].isPlugin();
 }
 
+int Player::keysTrackNow() const
+{
+    if (song == nullptr || directAudition.load (std::memory_order_relaxed)) return -1;
+    const int nt = std::clamp (song->numTracks, 1, kMaxTracks);
+    const int jt = jamTrack.load (std::memory_order_relaxed);
+    return jt >= 0 && jt < nt && ! mute[jt].load (std::memory_order_relaxed) ? jt : -1;   // (a muted track: direct, so the key is heard)
+}
+
 int Player::synthOutputTrack (int i) const
 {
     if (song == nullptr || i < 0 || i >= kMaxInstruments) return 0;
@@ -548,6 +556,7 @@ void Player::stop()
     queued = -1;
     resetSwitches();
     for (auto& ph : phrase) ph = PhraseRun {};
+    if (mode != Mode::Stopped) stampPosition (clockTotal, seqPos, block, line, false);   // (item 55, VDC: heard until here)
     setMode (Mode::Stopped);
     // the throws close (the echoes ring on), a feedback ride goes back
     mixerEngine.endThrows();
@@ -732,6 +741,7 @@ void Player::doTick()
     if (tick == 0 && firstTickOfRow)
     {
         processRow(); rowSeq = seqPos; rowBlock = block; rowLine = line; rowTicks = 0;
+        stampPosition (chunkClock + chunkPos, rowSeq, rowBlock, rowLine, true);   // (item 55, VDC: this row's first sample)
         // back to an earlier row (the end of the song or block, loop lines, a jump back): a new pass
         const long order = (long) rowSeq * 4096L + rowLine;
         if (lastRowOrder >= 0 && order < lastRowOrder) ++pass;
@@ -2381,9 +2391,11 @@ void Player::render (float* left, float* right, int numSamples)
         const int n = std::min (numSamples - done, MixerEngine::kMaxBlock);
         cv.base = done;
         renderChunk (left + done, right + done, n);
+        clockTotal += n;                                    // (item 55, VDC: the sample clock)
         live.process (left + done, right + done, n, (double) uiTempo.load());   // (LIVE MODE's held effects: a pass-through when none)
         done += n;
     }
+    clockPublished.store (clockTotal, std::memory_order_release);   // (item 55, VDC)
     publishTailStats();   // (DSP-Lab round 15: seven relaxed stores a block, for Diagnostics)
     // (NEW-032, approved at the Checkpoint 12 review) each voice's table source and row for the TABLE page, as relaxed atomics:
     // the page reads these, never the voices
@@ -2493,8 +2505,54 @@ void Player::updateSynths (int numSamples)
     mixerEngine.setExtraDelay ((int) std::lround (lead * sampleRate / 1000.0));
 }
 
+void Player::stampPosition (int64_t clock, int seq, int blk, int ln, bool playing)
+{
+    // (item 55, VDC) one writer at a time: the audio thread, or a call under the processor's lock (which the audio thread also holds)
+    const uint64_t n = posCount.load (std::memory_order_relaxed);
+    auto& e = posRing[n % (uint64_t) kPosRing];
+    e.seq.store (2 * n + 1, std::memory_order_relaxed);      // (odd: being written)
+    std::atomic_thread_fence (std::memory_order_release);
+    e.clock.store (clock, std::memory_order_relaxed);
+    e.seqPos.store (seq, std::memory_order_relaxed); e.block.store (blk, std::memory_order_relaxed); e.line.store (ln, std::memory_order_relaxed);
+    e.playing.store (playing ? 1 : 0, std::memory_order_relaxed);
+    e.seq.store (2 * n + 2, std::memory_order_release);
+    posCount.store (n + 1, std::memory_order_release);
+}
+
+Player::ShownPos Player::shownAt (int64_t audibleClock) const
+{
+    // newest first: the latest row whose first sample is heard by then. Before the first row of a start is heard, that start's row
+    // (the display waits on it rather than showing the stop). Entries the writer may be reusing (the oldest) are not read
+    ShownPos out, later;
+    const uint64_t n = posCount.load (std::memory_order_acquire);
+    const uint64_t keep = (uint64_t) kPosRing - 64;
+    for (uint64_t k = n; k > 0 && n - k < keep; --k)
+    {
+        const uint64_t idx = k - 1;
+        const auto& e = posRing[idx % (uint64_t) kPosRing];
+        const uint64_t s1 = e.seq.load (std::memory_order_acquire);
+        if (s1 != 2 * idx + 2) break;                        // (overwritten or being written: nothing older is trustworthy)
+        ShownPos p;
+        p.clock = e.clock.load (std::memory_order_relaxed);
+        p.seqPos = e.seqPos.load (std::memory_order_relaxed); p.block = e.block.load (std::memory_order_relaxed); p.line = e.line.load (std::memory_order_relaxed);
+        p.playing = e.playing.load (std::memory_order_relaxed) != 0;
+        std::atomic_thread_fence (std::memory_order_acquire);
+        if (e.seq.load (std::memory_order_relaxed) != s1) break;
+        p.valid = true;
+        if (p.clock <= audibleClock)
+        {
+            if (! p.playing && later.valid && later.playing) return later;   // (stopped, and a start not heard yet: its first row)
+            return p;
+        }
+        later = p;
+    }
+    if (later.valid) return later;                          // (nothing heard yet: the first row scheduled)
+    return out;
+}
+
 void Player::renderChunk (float* left, float* right, int numSamples)
 {
+    chunkClock = clockTotal;
     if (options.model != lastModel) updateFilters();
     if (options.usesBlep() != blepWasOn)
     {
@@ -2539,6 +2597,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     const bool envelopes = applyEnvelopes();   // (AUTOMATION: before anything plays this chunk)
     const bool mixActive = song != nullptr && (forceMixPath || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || mixerEngine.dubEver
                                                || mixerEngine.chTap.source.load (std::memory_order_relaxed) >= 0);
+    const int keysTrack = keysTrackNow();   // (live audition, once a chunk; a flat mixer: nothing on the track to hear, so as before)
     // the EQ's spectrum display: one instrument's sound (tapIns), copied as it goes past - while the song or a note plays, and (MF-007)
     // while the output is still heard after them (tails) and a quarter of a second more
     const bool tapsLive = mode != Mode::Stopped || tapTail > 0 || [&]
@@ -2763,7 +2822,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         };
 
         // preview (jam) notes
-        float jl = 0, jr = 0;
+        float jl = 0, jr = 0, kl = 0, kr = 0;   // (kl / kr: the keys going through the selected track's strip - live audition)
         for (int j = kMaxTracks; j < kVoices; ++j)
         {
             const float p = isFixed[j] ? fixedPos[j] : 0.0f;
@@ -2774,7 +2833,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             if (const int vi = chainOf (j); vi >= 0) { instL[vi][i] += vl; instR[vi][i] += vr; }
             else
             {
-                jl += vl; jr += vr;
+                if (mixActive && keysTrack >= 0) { kl += vl; kr += vr; } else { jl += vl; jr += vr; }
                 if (tapIns >= 0 && voices[j].instr == tapIns) { tapL[i] += vl; tapR[i] += vr; }
             }
         }
@@ -2804,6 +2863,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 }
                 trkL[t][i] = tl; trkR[t][i] = tr;
             }
+            if (keysTrack >= 0) { trkL[keysTrack][i] += kl; trkR[keysTrack][i] += kr; }   // (live audition: the selected track's strip)
             jamL[i] = jl; jamR[i] = jr;
             ledBuf[i] = ledOn;
             continue;

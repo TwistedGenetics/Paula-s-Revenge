@@ -91,7 +91,7 @@ void BreakPage::tick()
 {
     // (the cursor's block can change under us: the grid follows it)
     static int lastBlock = -1, lastPlayLine = -1;
-    const int line = proc.player.isPlaying() ? proc.player.uiLine.load() : -1;
+    const int line = proc.player.isPlaying() ? proc.shownPosition().line : -1;
     if (proc.editorState.block != lastBlock || line != lastPlayLine) { lastBlock = proc.editorState.block; lastPlayLine = line; repaint (gridArea.toNearestInt().expanded (4)); }
 }
 
@@ -764,7 +764,8 @@ void BreakPage::paintGrid (juce::Graphics& g)
     const int rows = (b.lines + 15) / 16;
     auto in = gridArea.reduced (px);
     const float cw = in.getWidth() / 16.0f, ch = std::min (px * 12, in.getHeight() / std::max (1, rows));
-    const int playLine = proc.player.isPlaying() && proc.player.uiBlock.load() == blk ? proc.player.uiLine.load() : -1;
+    const auto heard = proc.shownPosition();   // (item 55, VDC)
+    const int playLine = proc.player.isPlaying() && heard.block == blk ? heard.line : -1;
     for (int l = 0; l < b.lines; ++l)
     {
         auto cell = juce::Rectangle<float> (in.getX() + (l % 16) * cw, in.getY() + (l / 16) * ch, cw, ch).reduced (px * 0.5f);

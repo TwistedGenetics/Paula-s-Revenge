@@ -175,7 +175,7 @@ void ArrangePage::paintMap (juce::Graphics& g)
             g.fillRect (in.getX() + p * colW, mapArea.getY(), std::max (1.0f, px * 0.5f), mapArea.getHeight());
         }
     }
-    const int playPos = proc.player.getMode() == Player::Mode::Song ? proc.player.uiSeqPos.load() : -1;
+    const int playPos = proc.player.getMode() == Player::Mode::Song ? proc.shownPosition().seqPos : -1;
     if (playPos >= 0 && playPos < n)
     {
         g.setColour (sk.text);
@@ -242,7 +242,7 @@ void ArrangePage::paint (juce::Graphics& g)
     g.fillRect (listArea);
     const int n = (int) proc.song.sequence.size();
     const float rh = rowH();
-    const int playPos = proc.player.getMode() == Player::Mode::Song ? proc.player.uiSeqPos.load() : -1;
+    const int playPos = proc.player.getMode() == Player::Mode::Song ? proc.shownPosition().seqPos : -1;
     g.saveState();
     g.reduceClipRegion (listArea.toNearestInt());
     for (int i = 0; i <= visibleRows(); ++i)

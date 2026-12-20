@@ -104,8 +104,9 @@ void LivePage::padDown (int pad)
         auto& st = proc.editorState;
         if (st.editMode && proc.player.isPlaying())
         {
-            const int blk = proc.song.safeBlock (proc.player.uiBlock.load());
-            const int line = std::clamp (proc.player.uiLine.load(), 0, proc.song.blocks[(size_t) blk].lines - 1);
+            const auto heard = proc.shownPosition();   // (item 55, VDC)
+            const int blk = proc.song.safeBlock (heard.block);
+            const int line = std::clamp (heard.line, 0, proc.song.blocks[(size_t) blk].lines - 1);
             proc.history.block (blk, "LIVE: SLICE", true);
             proc.withLock ([&]
             {
@@ -170,7 +171,7 @@ void LivePage::tick()
         if (b != lastBlock || (lastLine >= 0 && l < lastLine)) recBlocks.push_back (b);
         lastBlock = b; lastLine = l;
     }
-    if (proc.player.isPlaying()) proc.editorState.block = proc.player.uiBlock.load();
+    if (proc.player.isPlaying()) proc.editorState.block = proc.shownPosition().block;   // (item 55, VDC; REC ARRANGE above keeps the scheduled block)
     repaint();
 }
 
@@ -235,7 +236,7 @@ void LivePage::paint (juce::Graphics& g)
     PixelFont::drawLeft (g, padMode == Blocks ? "PADS: KEYS 1-4 Q-R A-F Z-V. A PAD LAUNCHES ITS BLOCK, IT LOOPS UNTIL THE NEXT"
                                               : "PADS: KEYS 1-4 Q-R A-F Z-V. EDIT ON + PLAYING: THE SLICES GO INTO THE PATTERN",
                          hintArea, px, pal.ink);
-    const int playing = proc.player.isPlaying() ? proc.player.uiBlock.load() : -1;
+    const int playing = proc.player.isPlaying() ? proc.shownPosition().block : -1;
     const int queued = proc.player.queuedBlock();
     const auto& ins = proc.song.instruments[(size_t) proc.editorState.instrument];
     for (int pad = 0; pad < 16; ++pad)

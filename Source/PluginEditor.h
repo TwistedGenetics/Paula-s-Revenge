@@ -456,6 +456,7 @@ private:
     int   recLastInst[prv::kMaxInstruments][prv::kInstrumentKnobs];
     bool  recPass = false;           // this pass has an undo step already
     float targetValue (const prv::AutoTarget&);   // a learned control's value now (-1 = can't tell)
+    void  setDirectAudition (bool);   // (PW CP2 review s3: live audition)
     void  recordValue (int track, char letter, float value, int& lastWritten);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PaulaEditor)

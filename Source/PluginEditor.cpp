@@ -218,6 +218,28 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
 
     // ---- transport
     // SONG / BLOCK: play - and back to the main page (the pattern) from whatever page is open
+    // (Production Workflow item 55, VDC) right-click SONG: the play line's timing - what delays the sound, and the manual calibration
+    proc.visualOffsetMs.store (juce::jlimit (-50, 150, prv::prefs().getIntValue ("visualOffsetMs", 0)), std::memory_order_relaxed);
+    proc.player.directAudition.store (prv::prefs().getBoolValue ("directAudition", false));   // (PW CP2 review s3: live audition)
+    playSongBtn.onRightClick = [this]
+    {
+        const double rate = std::max (1.0, proc.getSampleRate());
+        auto ms = [rate] (int smp) { return juce::String (smp * 1000.0 / rate, 1) + " MS"; };
+        const int pdc = proc.player.latencySamples(), dev = proc.deviceOutLatency.load(), cal = proc.visualOffsetMs.load();
+        const int offsets[] = { -20, -10, 0, 10, 20, 30, 50, 75, 100, 150 };
+        juce::StringArray items;
+        items.add ("THE PLAY LINE FOLLOWS THE SOUND: DELAY COMPENSATION " + ms (pdc) + " + DEVICE " + ms (dev) + " + CALIBRATION " + juce::String (cal) + " MS");
+        for (int o : offsets) items.add (juce::String (o == cal ? "> " : "") + "CALIBRATION " + (o > 0 ? "+" : "") + juce::String (o) + " MS" + (o == 0 ? " (NONE)" : ""));
+        juce::Component::SafePointer<PaulaEditor> safe (this);
+        choice.show (*this, "DISPLAY TIMING", items, [safe, offsets] (int a)
+        {
+            if (safe == nullptr || a < 1 || a > (int) std::size (offsets)) return;
+            const int o = offsets[a - 1];
+            safe->proc.visualOffsetMs.store (o, std::memory_order_relaxed);
+            prv::prefs().setValue ("visualOffsetMs", o); prv::prefs().saveIfNeeded();
+            safe->setStatus ("PLAY LINE CALIBRATION " + juce::String (o > 0 ? "+" : "") + juce::String (o) + " MS (DISPLAY ONLY - THE SOUND IS UNCHANGED)");
+        });
+    };
     playSongBtn.onClick  = [this, &st]
     {
         // (PG-012) SONG pressed twice quickly: the song from its first position (once: from the position selected, as before)
@@ -260,7 +282,9 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
                                            prv::ui::PatternEditor::recordNoteOffs() ? "NOTE-OFFS: ON (TURN OFF - NO OFFS RECORDED AT ALL)" : "NOTE-OFFS: OFF (TURN ON)",
                                            proc.fullVelocity.load() ? "FULL VEL: ON (TURN OFF - USE THE KEYBOARD'S VELOCITY)" : "FULL VEL: OFF (TURN ON - EVERY NOTE AT 127)",
                                            prv::ui::PatternEditor::followInstrument() ? "AUTO INST: ON (TURN OFF)" : "AUTO INST: OFF (TURN ON - CLICKING A NOTE PICKS ITS INSTRUMENT)",
-                                           "QUANTISE: " + quantiseName (prv::ui::PatternEditor::captureQuantise()) + " (CHANGE...)" },
+                                           "QUANTISE: " + quantiseName (prv::ui::PatternEditor::captureQuantise()) + " (CHANGE...)",
+                                           proc.player.directAudition.load() ? "KEYS: DIRECT AUDITION (CHANGE TO: THROUGH THE SELECTED TRACK'S EFFECTS)"
+                                                                             : "KEYS: THROUGH TRACK " + juce::String (st.track + 1) + "'S EFFECTS (CHANGE TO: DIRECT AUDITION)" },
                      [safe] (int a)
         {
             if (safe == nullptr) return;
@@ -283,6 +307,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             else if (a == 4) safe->setFullVelocity (! safe->proc.fullVelocity.load());
             else if (a == 5) safe->setFollowInstrument (! prv::ui::PatternEditor::followInstrument());
             else if (a == 6) juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseCaptureQuantise(); });   // (after this box has closed)
+            else if (a == 7) safe->setDirectAudition (! safe->proc.player.directAudition.load());
         });
     };
     loopBtn.onClick      = [this] { pattern.setLoopOn (loopBtn.getToggleState()); pattern.grabKeyboardFocus(); refreshAll(); };
@@ -1137,7 +1162,7 @@ void PaulaEditor::timerCallback()
     }
     auto& st = proc.editorState;
     const bool playing = proc.player.isPlaying();
-    const int seqNow = proc.player.uiSeqPos.load();
+    const int seqNow = proc.shownPosition().seqPos;   // (item 55, VDC)
     if (playing != lastPlaying || (playing && seqNow != lastSeq))
     {
         const bool stopped = lastPlaying && ! playing;
@@ -3552,6 +3577,17 @@ float PaulaEditor::targetValue (const prv::AutoTarget& t)
         return t.param < ps.size() ? ps[t.param]->getValue() : -1.0f;
     }
     return -1.0f;
+}
+
+void PaulaEditor::setDirectAudition (bool on)
+{
+    // (Production Workflow, PW CP2 review s3) where the keys are heard: through the selected track's strip (its effects, level, sends
+    // and delay compensation - as a plug-in instrument's keys), or DIRECT AUDITION (outside the tracks, as before). An app setting:
+    // no song changes. The sample browser's preview is always direct
+    proc.player.directAudition.store (on);
+    prv::prefs().setValue ("directAudition", on); prv::prefs().saveIfNeeded();
+    setStatus (on ? "KEYS: DIRECT AUDITION - THE TRACKS' EFFECTS ARE NOT HEARD ON WHAT YOU PLAY (RIGHT-CLICK EDIT TO CHANGE)"
+                  : "KEYS: THROUGH TRACK " + juce::String (proc.editorState.track + 1) + "'S EFFECTS - THE SELECTED TRACK, AS ITS NOTES (RIGHT-CLICK EDIT TO CHANGE)");
 }
 
 void PaulaEditor::recordValue (int track, char letter, float value, int& lastWritten)

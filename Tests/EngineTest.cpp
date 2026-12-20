@@ -1,4 +1,5 @@
 #include <tuple>
+#include <thread>
 #include <limits>
 #include <map>
 #include <array>
@@ -41,6 +42,7 @@
 #include "engine/StretchSync.h"
 #include "engine/ModuleIO.h"
 #include "engine/SongOps.h"
+#include "engine/RoutingGraph.h"
 #include "engine/Commands.h"
 #include "engine/TimeStretch.h"
 #include "engine/Slicer.h"
@@ -11471,6 +11473,163 @@ static bool writeF32 (const std::string& path, const float* data, size_t n)
 // don't fit, 9xx offsets at and past the end, reverse (Uxx) at the edges, START / END at the edges, the smallest
 // ping-pong loop, a right side of another length, the highest note on the smallest loop. Nothing here changes sound:
 // each case is played and checked for finite, bounded output and for sounding / falling silent where it must.
+// (Production Workflow PW05, PW CP2 review s5) the isolated routing prototype (Source/engine/RoutingGraph.h): one destination per
+// channel, groups, sends pre / post, loops refused, delay compensation at every summing point, the compiled graph's lifetime across
+// threads (PRV_ONLY=routing; run under ASan / TSan for the lifetime part)
+static void testRoutingPrototype()
+{
+    using namespace prv::routing;
+    std::printf ("\n== PW05 routing prototype (isolated: nothing in the app uses it)\n");
+    Graph g;
+    std::string why;
+    auto orderOk = [] (const Graph& gr, const Compiled& c)
+    {
+        std::array<int, kNodes> at {};
+        for (int i = 0; i < kNodes; ++i) at[(size_t) c.order[(size_t) i]] = i;
+        bool ok = true;
+        for (int n = 0; n < kNodes; ++n) gr.forEachEdge (n, [&] (int to, int) { ok = ok && at[(size_t) n] < at[(size_t) to]; });
+        return ok;
+    };
+    // the default: every channel straight to the master, nothing late
+    auto c0 = g.compile (1);
+    CHECK (orderOk (g, c0) && c0.total == 0 && c0.order[kNodes - 1] == kMaster);
+    // one destination: a track to group 1, group 1 to group 2, group 2 to the master
+    CHECK (g.setDestination (0, kGroupBase + 0) && g.setDestination (kGroupBase + 0, kGroupBase + 1));
+    CHECK (! g.setDestination (kGroupBase + 1, kGroupBase + 0, &why) && why.find ("BACK INTO ITSELF") != std::string::npos);   // (a loop)
+    CHECK (! g.setDestination (kGroupBase + 2, kGroupBase + 2, &why));                                                   // (itself)
+    CHECK (! g.setDestination (kMaster, kGroupBase + 0) && ! g.setDestination (1, 3));                                   // (master; a track)
+    CHECK (g.node (kGroupBase + 1).dest == kMaster);                                                                     // (refused: unchanged)
+    // sends: pre / post per send; a loop through a return refused (group 3 -> return 1 -> group 3)
+    CHECK (g.setSend (1, 0, true, true, 0.5f) && g.node (1).send[0].pre && g.setSend (2, 1, true, false, 0.7f) && ! g.node (2).send[1].pre);
+    CHECK (g.setDestination (kReturnBase + 0, kGroupBase + 3));
+    CHECK (! g.setSend (kGroupBase + 3, 0, true, false, 0.5f, &why));
+    CHECK (! g.hasCycle());
+    // delay compensation: track 1 (100) -> group 1 (50) -> group 2 -> master; track 3 (0) -> master; return 2 (300) from track 3's send
+    Graph p;
+    p.setLatency (0, 100); p.setDestination (0, kGroupBase + 0);
+    p.setLatency (kGroupBase + 0, 50); p.setDestination (kGroupBase + 0, kGroupBase + 1);
+    p.setSend (2, 1, true, false, 1.0f); p.setLatency (kReturnBase + 1, 300);
+    const auto c = p.compile (2);
+    std::printf ("  arrivals: track 1 %d, group 1 %d, group 2 %d, return 2 %d, master %d; delays: track 3 -> master %d, group 2 -> master %d, track 3 -> return 2 %d\n",
+                 c.arrival[0], c.arrival[kGroupBase], c.arrival[kGroupBase + 1], c.arrival[kReturnBase + 1], c.total, c.destDelay[2], c.destDelay[kGroupBase + 1], c.sendDelay[2][1]);
+    CHECK (orderOk (p, c));
+    CHECK (c.arrival[0] == 100 && c.arrival[kGroupBase] == 150 && c.arrival[kGroupBase + 1] == 150 && c.arrival[kReturnBase + 1] == 300 && c.total == 300);
+    CHECK (c.destDelay[2] == 300 && c.destDelay[kGroupBase + 1] == 150 && c.destDelay[kReturnBase + 1] == 0 && c.sendDelay[2][1] == 0);
+    // every input of every summing point lines up: arrival + edge delay is the same for all of a node's inputs
+    bool aligned = true;
+    for (int to = 0; to < kNodes; ++to)
+    {
+        int want = -1;
+        for (int n = 0; n < kNodes; ++n)
+            p.forEachEdge (n, [&] (int t2, int s) { if (t2 != to) return; const int at = c.arrival[(size_t) n] + (s < 0 ? c.destDelay[(size_t) n] : c.sendDelay[(size_t) n][(size_t) s]);
+                                                      if (want < 0) want = at; else aligned = aligned && at == want; });
+    }
+    CHECK (aligned);
+    // the compiled graph across threads: the audio thread reads the newest while the message thread publishes and frees old ones
+    Publisher pub;
+    std::atomic<bool> stopFlag { false };
+    std::atomic<long> reads { 0 };
+    std::thread audio ([&]
+    {
+        long sum = 0;
+        while (! stopFlag.load())
+            if (const auto* cc = pub.acquire()) { for (int i = 0; i < kNodes; ++i) sum += cc->order[(size_t) i] + cc->arrival[(size_t) i]; reads.fetch_add (1); }
+        if (sum == 42) std::printf (" ");
+    });
+    const bool plantUaf = std::getenv ("PRV_PLANT_ROUTING") != nullptr && std::string (std::getenv ("PRV_PLANT_ROUTING")) == "uaf";
+    for (uint64_t v = 1; v <= 20000; ++v)
+    {
+        auto cg = std::make_unique<Compiled> (p.compile (v)); pub.publish (std::move (cg));
+        if (plantUaf) pub.collectIgnoringAcknowledgement();   // (planted control: ASan must see the audio thread read a freed graph)
+    }
+    stopFlag.store (true); audio.join();
+    pub.collect();
+    std::printf ("  20000 graphs published while the audio thread read %ld times; %zu still kept\n", reads.load(), pub.keptCount());
+    CHECK (pub.keptCount() >= 1 && pub.keptCount() < 20000);
+}
+
+// (Production Workflow item 55, VDC - PW CP2 review s2) the heard position: every row's first sample on the sample clock; stop, seek,
+// loop, a tempo change, the history wrapping, a start not heard yet (PRV_ONLY=vdc)
+static void testVisualDelayCompensation()
+{
+    std::printf ("\n== item 55: the heard position (rows stamped on the sample clock)\n");
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
+    s.tempo = 125; s.speed = 6; s.numTracks = 4;
+    s.blocks.assign (2, Block {}); s.blocks[0].lines = 64; s.blocks[1].lines = 16;
+    s.blocks[0].at (32, 1) = Cell { 0, 0, 0xF, 0xFA };   // tempo 125 -> 250 at line 32
+    s.sequence = { 0, 1 };
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
+    std::vector<float> L (480), R (480);
+    CHECK (! p.shownAt (0).valid);                        // (nothing played: nothing to show)
+    // the rows' clocks: every row's first sample, read back on the clock it was stamped at
+    struct Row { int64_t clock; int block, line; };
+    std::vector<Row> rows;
+    p.playSong (0, 0);
+    for (int k = 0; k < 400; ++k)
+    {
+        p.render (L.data(), R.data(), 480);
+        const int64_t end = p.sampleClock();
+        // the newest stamps of this block, found by asking for the row heard at each sample of it
+        for (int64_t c = end - 480; c < end; ++c)
+        {
+            const auto a = p.shownAt (c);
+            if (a.valid && (rows.empty() || a.clock != rows.back().clock)) rows.push_back ({ a.clock, a.block, a.line });
+        }
+    }
+    // at 125 BPM speed 6, 48 kHz: a row is 6 x 960 = 5,760 samples; from line 32 at 250 BPM: 2,880
+    bool spacing = rows.size() > 30, order = true;
+    for (size_t i = 1; i < rows.size() && i < 64; ++i)
+    {
+        const int64_t d = rows[i].clock - rows[i - 1].clock;
+        const int64_t want = rows[i - 1].line < 32 && rows[i - 1].block == 0 ? 5760 : 2880;
+        spacing = spacing && std::llabs (d - want) <= 1;
+        order = order && (rows[i].line == rows[i - 1].line + 1 || (rows[i].line == 0 && rows[i].block != rows[i - 1].block));
+    }
+    std::printf ("  %d rows read back; first at clock %lld (line %d)\n", (int) rows.size(), rows.empty() ? -1LL : (long long) rows[0].clock, rows.empty() ? -1 : rows[0].line);
+    CHECK (! rows.empty() && rows[0].clock == 0 && rows[0].line == 0);   // (the first row: the first sample rendered)
+    CHECK (spacing);                                     // (each row where its first sample is; the tempo change moves the spacing)
+    CHECK (order);                                       // (line after line, the next block from 0)
+    // a row boundary: one sample before it, the row before
+    if (rows.size() > 5)
+    {
+        CHECK (p.shownAt (rows[5].clock).line == rows[5].line);
+        CHECK (p.shownAt (rows[5].clock - 1).line == rows[4].line);
+    }
+    // stop: heard until the stop's clock, then stopped
+    const int64_t stopAt = p.sampleClock();
+    p.stop();
+    p.render (L.data(), R.data(), 480);
+    CHECK (! p.shownAt (stopAt).playing);
+    CHECK (p.shownAt (stopAt - 1).playing);
+    // a start not heard yet (the delay compensation still holding it): its first row, not the stop
+    const int64_t before = p.sampleClock();
+    p.playSong (0, 40);                                  // (a seek: from line 40)
+    p.render (L.data(), R.data(), 480);
+    const auto early = p.shownAt (before - 100);         // (before the start's first sample: stopped, a start waiting - its row shown)
+    const auto start = p.shownAt (before + 10);
+    CHECK (start.valid && start.playing && start.line == 40 && start.clock == before);
+    CHECK (early.valid && early.playing && early.line == 40);
+    // a block that loops: line 0 again where it starts again
+    p.stop(); p.playBlock (1, 0);
+    for (int k = 0; k < 400; ++k) p.render (L.data(), R.data(), 480);
+    int wraps = 0, last = -1;
+    for (int64_t c = p.sampleClock() - 400 * 480; c < p.sampleClock(); c += 480) { const int l = p.shownAt (c).line; if (last >= 0 && l < last) ++wraps; last = l; }
+    std::printf ("  a 16-line block looped %d times in the last 400 blocks\n", wraps);
+    CHECK (wraps >= 2);
+    // the history wrapping: more than kPosRing rows (speed 1, 255 BPM: a row each 470 samples)
+    s.speed = 1; s.tempo = 255;
+    p.stop(); p.playBlock (0, 0);
+    const uint64_t n0 = p.positionStamps();
+    std::vector<float> L2 (4800), R2 (4800);
+    while (p.positionStamps() - n0 < (uint64_t) Player::kPosRing + 500) p.render (L2.data(), R2.data(), 4800);
+    const int64_t end = p.sampleClock();
+    const auto now = p.shownAt (end), old = p.shownAt (end - 48000);   // (a second ago: far inside the history)
+    const auto ancient = p.shownAt (0);                // (before the history: the oldest row still kept, never a torn one)
+    std::printf ("  %llu rows stamped; now line %d, a second ago line %d (clock %lld), the oldest kept at clock %lld\n",
+                 (unsigned long long) p.positionStamps(), now.line, old.line, (long long) old.clock, (long long) ancient.clock);
+    CHECK (now.valid && old.valid && ancient.valid && old.clock <= end - 48000 && end - 48000 - old.clock < 480 && ancient.clock > 0);
+}
+
 // (Production Workflow item 17, PB-011; CP1 review: "no active-voice lifetime, memory or audio-thread safety regressions") a sample
 // replaced while voices play it - a track note and a key - long by short, mono by stereo and back, a looped one, a sliced one with
 // slice keys, every playback model; the old sample's data freed straight after the swap, as the app frees it after the lock. Run it
@@ -11950,6 +12109,8 @@ static void testLiveModTelemetry()
 
 int main()
 {
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "routing") { testRoutingPrototype(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "vdc") { testVisualDelayCompensation(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "samplereplace") { testSampleReplaceWhilePlaying(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "reliability") { testSampleBoundaries(); testRenderBlockSizes(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "helix") { testHelix(); testCrafty(); std::printf (failures == 0 ? "\nALL PASSED\n" : "\nFAILED\n"); return failures == 0 ? 0 : 1; }
@@ -12227,6 +12388,8 @@ int main()
     test8SVX();
     testFuzz();
     testSampleReplaceWhilePlaying();   // (Production Workflow item 17)
+    testVisualDelayCompensation();     // (Production Workflow item 55, VDC)
+    testRoutingPrototype();            // (PW05 isolated routing prototype)
     testSampleBoundaries();
     testRenderBlockSizes();
     std::printf (failures ? "%d FAILURES\n" : "ALL PASSED\n", failures);

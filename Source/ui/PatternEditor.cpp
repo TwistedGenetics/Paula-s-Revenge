@@ -390,7 +390,7 @@ void PatternEditor::scrollView (int lines)
 
 void PatternEditor::showPlayLine()
 {
-    const int line = proc.player.isPlaying() ? proc.player.uiLine.load() : st.line;
+    const int line = proc.player.isPlaying() ? proc.shownPosition().line : st.line;   // (item 55, VDC: the line heard)
     const float maxTop = (float) std::max (0, blockLines() - fullRows());
     viewTop = juce::jlimit (0.0f, maxTop, (float) (line - (int) std::floor (fullRows() * 0.4f)));
     repaint();
@@ -399,7 +399,7 @@ void PatternEditor::showPlayLine()
 int PatternEditor::playLineOffScreen() const
 {
     if (! proc.player.isPlaying()) return 0;
-    const int line = proc.player.uiLine.load();
+    const int line = proc.shownPosition().line;
     if ((float) line < viewTop) return -1;
     if ((float) line >= viewTop + (float) fullRows()) return 1;
     return 0;
@@ -1053,8 +1053,9 @@ void PatternEditor::paint (juce::Graphics& g)
     PixelFont::TextList lnAccent, lnMuted;   // (modern: the cursor's line number in the accent, the grid's muted)
 
     bool playing = proc.player.isPlaying();
-    int playBlock = proc.player.uiBlock.load();
-    int playLine  = proc.player.uiLine.load();
+    const auto shownNow = proc.shownPosition();   // (item 55, VDC: the play line where the sound is, not where it's scheduled)
+    int playBlock = shownNow.block;
+    int playLine  = shownNow.line;
     if (playLineOverride)
     {
         // (a phrase: the line its owner says is playing)
@@ -1401,11 +1402,12 @@ void PatternEditor::tick()
     const int waiting = proc.player.queuedBlock();
     if (proc.player.isPlaying() && st.follow && ! (waiting >= 0 && waiting == st.block))
     {
-        const int b = proc.player.uiBlock.load(), l = proc.player.uiLine.load();
+        const auto heard = proc.shownPosition();   // (item 55, VDC: FOLLOW goes with the sound)
+        const int b = heard.block, l = heard.line;
         if (b != st.block || l != st.line)
         {
             st.block = b; st.line = l;
-            if (proc.player.getMode() == Player::Mode::Song) st.seqPos = proc.player.uiSeqPos.load();
+            if (proc.player.getMode() == Player::Mode::Song) st.seqPos = heard.seqPos;
             changed();
         }
     }
@@ -1427,8 +1429,9 @@ void PatternEditor::tick()
     // the play-line marker: redraw whenever the playing line moves (with FOLLOW off, or on
     // silent tracks, nothing else would - the marker looked stuck while the song played on)
     const bool playingNow = proc.player.isPlaying();
-    const int playBlockNow = playingNow ? proc.player.uiBlock.load() : -1;
-    const int playLineNow  = playingNow ? proc.player.uiLine.load() : -1;
+    const auto heardNow = proc.shownPosition();   // (item 55, VDC)
+    const int playBlockNow = playingNow ? heardNow.block : -1;
+    const int playLineNow  = playingNow ? heardNow.line : -1;
     if (playBlockNow != lastPlayBlock || playLineNow != lastPlayLine) dirty = true;
     if (playLineOverride)
     {

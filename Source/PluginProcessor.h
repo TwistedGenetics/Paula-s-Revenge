@@ -61,6 +61,19 @@ public:
     prv::PluginHost pluginHost;   // (before the player: plug-ins in the mixer go first)
     prv::MidiOutHost midiHost;
     prv::Player player;
+    // (Production Workflow item 55, VDC - PW CP2 review s2) what the screen shows as playing: the row being HEARD. Display only - no
+    // audio, meter, export or bounce reads it. audible = the sample clock rendered so far (+ the time since that block, at most one
+    // block) - the mixer's compensated latency - the device's output latency (+ its buffer; set by the app, 0 offline) - the manual
+    // calibration (ms, app setting "visualOffsetMs", -50 .. +150). The scheduling position stays in player.uiSeqPos / uiBlock / uiLine
+    std::atomic<int> deviceOutLatency { 0 };                 // samples (the standalone app: the device's output latency + its buffer)
+    std::atomic<int> visualOffsetMs { 0 };                   // the manual calibration
+    int64_t audibleClock (bool betweenBlocks = true) const;
+    prv::Player::ShownPos shownPosition() const
+    {
+        auto p = player.shownAt (audibleClock (true));
+        if (! p.valid) { p.seqPos = player.uiSeqPos.load(); p.block = player.uiBlock.load(); p.line = player.uiLine.load(); p.playing = player.isPlaying(); }
+        return p;
+    }
     prv::LowEndCheck lowEnd;      // the mixer's LOW-END CHECK: hears the master output (report() from any thread)
 
     // the song changes under the audio lock: keep what's inside short (swap things in; build, copy and free outside).
@@ -292,6 +305,8 @@ public:
     int sppPos = 0, sppLine = 0;                 // where CONTINUE starts (the last Song Position Pointer)
 private:
     double currentRate = 44100.0;
+    std::atomic<double> vdcBlockMs { 0.0 };                  // (item 55) when the last block was rendered, and its length
+    std::atomic<int> vdcBlockLen { 0 };
     juce::HeapBlock<float> scratchL, scratchR;
     juce::HeapBlock<float> inL, inR;   // the input (SAMPLE)
     juce::HeapBlock<float> vMonL, vMonR, vDecL, vDecR;   // SAMPLE through a vintage sampler: heard / recorded
