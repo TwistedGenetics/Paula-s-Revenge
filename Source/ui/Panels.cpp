@@ -1747,8 +1747,11 @@ void InstrumentPanel::loadSample()
         if (! importSample (file, in, err)) { self.status ("ERROR: " + err); return; }
         const int idx = self.proc.editorState.instrument;
         self.proc.history.instrument (idx, "LOAD SAMPLE");
-        self.proc.withLock ([&] { self.proc.player.jamAllOff(); std::swap (self.proc.song.instruments[(size_t) idx], in); });
-        self.status ("LOADED " + file.getFileName().toUpperCase() + " INTO " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2));
+        // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; the message is made outside the lock)
+        const std::string gone = prv::sampleLoadClears (self.proc.song.instruments[(size_t) idx]);
+        self.proc.withLock ([&] { self.proc.player.jamAllOff(); prv::loadSampleInto (self.proc.song.instruments[(size_t) idx], in); });
+        self.status ("LOADED " + file.getFileName().toUpperCase() + " INTO " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2)
+                     + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
         self.changed();
     });
 }

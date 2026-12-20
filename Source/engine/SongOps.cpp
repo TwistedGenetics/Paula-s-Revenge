@@ -646,4 +646,29 @@ std::vector<int> emptyBankReferences (const Song& song)
     for (int i = 0; i < kBankSlots; ++i) if (named[(size_t) i] && ! song.tableBank[(size_t) i].table.used()) out.push_back (i);
     return out;
 }
+
+std::string sampleLoadClears (const Instrument& target)
+{
+    if (! target.hasData() || target.isPlugin()) return {};   // (a new instrument: nothing of the old one is "cleared")
+    std::string gone;
+    auto say = [&gone] (const std::string& w) { gone += (gone.empty() ? "" : ", ") + w; };
+    if (target.hasRange()) say ("START / END");
+    if (target.isLooped()) say ("LOOP");
+    if (! target.slices.empty()) say (std::to_string (target.slices.size()) + (target.slices.size() == 1 ? " SLICE" : " SLICES"));
+    return gone;
+}
+
+void loadSampleInto (Instrument& target, Instrument& in)
+{
+    if (! target.hasData() || target.isPlugin()) { std::swap (target, in); return; }   // (a new instrument)
+    std::swap (target.data, in.data);
+    std::swap (target.dataR, in.dataR);
+    std::swap (target.name, in.name);
+    target.rate = in.rate;
+    target.natRate = in.natRate;
+    target.playStart = 0; target.playEnd = 0;
+    target.loopStart = in.loopStart; target.loopLength = in.loopLength;   // (the new file's own loop, if it has one)
+    std::swap (target.slices, in.slices);                                  // (`in` has none: the old ones leave with it)
+    std::swap (target.stretchSrc, in.stretchSrc);                          // (the old source and render leave; STRETCH refits)
+}
 } // namespace prv

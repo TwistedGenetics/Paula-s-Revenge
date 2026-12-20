@@ -5348,7 +5348,7 @@ struct Ui2Test
     // Checks named by the PDF item and the engineering ID (docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md)
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037)");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011)");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -5447,6 +5447,68 @@ struct Ui2Test
             check (found && st.instrument == 2, sk + "AUTO INST on: a click on C-3 picks its instrument 03 (now " + juce::String (st.instrument + 1) + ")");
             ed.setFollowInstrument (false);
             prv::prefs().removeValue ("autoInst");
+        }
+        // item 17 (PB-011): a sample loaded over a sample instrument keeps its settings; the old sample's START / END, loop and slices
+        // are cleared and named; one UNDO brings everything back; an empty slot still gets a new instrument
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& st = r.proc->editorState;
+            // a WAV to load: 30 000 samples of a 220 Hz sine, mono, 44.1 kHz (a length unlike the rig's sample)
+            const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_pw17");
+            dir.deleteRecursively(); dir.createDirectory();
+            const auto wav = dir.getChildFile ("NEW_SAMPLE.wav");
+            {
+                juce::WavAudioFormat fmt;
+                std::unique_ptr<juce::AudioFormatWriter> w (fmt.createWriterFor (new juce::FileOutputStream (wav), 44100.0, 1, 16, {}, 0));
+                juce::AudioBuffer<float> b (1, 30000);
+                for (int i = 0; i < 30000; ++i) b.setSample (0, i, 0.5f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * i / 44100.0));
+                if (w != nullptr) w->writeFromAudioSampleBuffer (b, 0, 30000);
+            }
+            // instrument 01 (the rig's sample) with the owner's kind of settings, and things of the old sample
+            r.proc->withLock ([&]
+            {
+                auto& a = r.proc->song.instruments[0];
+                a.volEnv.on = true; a.volEnv.attack = 0.02f; a.amigaPan = false; a.pan = 90; a.filter = prv::FilterType::LowPass; a.cutoff = 1800.0f;
+                a.volume = 20; a.transpose = 3; a.finetune = -2; a.cents = 11; a.table.on = true; a.table.rows[0].note = 12;
+                a.eq.band[0] = { true, true, prv::EqType::Bell, 300.0f, -4.0f, 1.0f }; a.utilWidth = 1.4f; a.sliceKeys = true;
+                a.playStart = 100; a.playEnd = 30000; a.loopStart = 200; a.loopLength = 4000; a.slices = { 0, 5000, 10000 };
+            });
+            const auto before = r.proc->song.instruments[0];
+            st.instrument = 0; ed.refreshAll();
+            auto& br = ed.browser;
+            br.setDirectory (dir); pump (5);
+            int at = -1;
+            for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file == wav) at = i;
+            br.selected = std::max (0, at);
+            const bool loaded = at >= 0 && br.loadSelected();
+            pump (2);
+            const auto& a = r.proc->song.instruments[0];
+            const bool kept = a.volEnv.on && std::abs (a.volEnv.attack - 0.02f) < 1e-6f && ! a.amigaPan && a.pan == 90 && a.filter == prv::FilterType::LowPass
+                              && a.cutoff == 1800.0f && a.volume == 20 && a.transpose == 3 && a.finetune == -2 && a.cents == 11 && a.table.on
+                              && a.table.rows[0].note == 12 && a.eq.band[0].used && a.eq.band[0].gain == -4.0f && a.utilWidth == 1.4f && a.sliceKeys;
+            check (loaded && kept, "item 17: a sample loaded over instrument 01 keeps AMP ENV on, AMIGA L/R off and its pan, the filter, volume, tuning, TABLE, EQ, UTILITY, slice keys"
+                   + juce::String (loaded ? "" : " (not loaded: entry " + juce::String (at) + ")"));
+            check (loaded && (int) a.data.size() != (int) before.data.size() && a.data != before.data && a.name == "NEW_SAMPLE" && a.playStart == 0 && a.playEnd == 0
+                   && ! a.isLooped() && a.slices.empty(),
+                   "item 17: the sample itself is the new one (" + juce::String ((int) a.data.size()) + " samples, " + juce::String (a.name) + "); START / END, loop, slices cleared");
+            r.proc->history.undo(); pump (2);
+            const auto& u = r.proc->song.instruments[0];
+            check (u.data == before.data && u.slices == before.slices && u.loopStart == 200 && u.loopLength == 4000 && u.playStart == 100 && u.name == before.name,
+                   "item 17: one UNDO brings back the old sample, its START / END, loop and 3 slices");
+            // the engine function itself: what it says was cleared; an empty slot gets the new instrument whole
+            prv::Instrument t = before, in2;
+            in2.data.assign (1000, 1); in2.name = "X"; in2.rate = 22050.0; in2.natRate = 22050.0;
+            const auto said = prv::sampleLoadClears (t);
+            prv::loadSampleInto (t, in2);
+            check (said == "START / END, LOOP, 3 SLICES" && in2.data == before.data && in2.slices == before.slices,
+                   "item 17: loadSampleInto names what it cleared (" + juce::String (said) + ") and hands the old sample back for freeing after the lock");
+            prv::Instrument empty, in3;
+            empty.volEnv.on = true;   // (an empty slot: no sample)
+            in3.data.assign (500, 2); in3.name = "Y";
+            const auto said3 = prv::sampleLoadClears (empty);
+            prv::loadSampleInto (empty, in3);
+            check (said3.empty() && empty.name == "Y" && ! empty.volEnv.on && empty.amigaPan, "item 17: an empty slot gets a new instrument (its defaults), as before");
+            dir.deleteRecursively();
         }
         // item 4: the zero line - a silent stereo sample; POLAR draws a light line across each channel's lane (the wave is cyan / blue)
         for (int skin : { 22 })

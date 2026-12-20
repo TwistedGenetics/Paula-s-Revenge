@@ -150,5 +150,16 @@ int convertChordFlags (Song& song);
 int firstFreeBankSlot (const Song& song);
 int bankUses (const Song& song, int slot);
 std::vector<int> emptyBankReferences (const Song& song);
+
+// (Production Workflow item 17, PB-011; owner 20 Dec 2026) a loaded sample into an instrument. A sample instrument that
+// already has a sample keeps every setting (AMP ENV, AMIGA L/R and pan, filter and its envelope, volume, tuning, BEAT SYNC /
+// STRETCH settings, TABLE, its EQ and UTILITY, knobs, phrases, slice settings ...): only the sample itself changes - its data,
+// rate and name, and the new file's own loop. What belonged to the old sample is cleared: START / END, the old loop, the slices
+// and the rendered stretch (STRETCH fits the new sample again). An empty slot, a synth or a plug-in instrument gets the new
+// instrument whole, as before. Call under the audio lock: it only moves and swaps (nothing is allocated or freed there) - the
+// old sample's data leaves in `in`, to be freed after the lock
+void loadSampleInto (Instrument& target, Instrument& in);
+// ... and, called before it (outside the lock: it builds a string), what that load will clear, for the status line ("" = nothing)
+std::string sampleLoadClears (const Instrument& target);
 } // namespace prv
 

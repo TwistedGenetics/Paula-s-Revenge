@@ -10,6 +10,7 @@ namespace prv::ui
 {
 class SampleBrowser : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     explicit SampleBrowser (PaulaProcessor&);
     ~SampleBrowser() override;

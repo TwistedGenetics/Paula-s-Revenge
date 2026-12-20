@@ -2,6 +2,7 @@
 #include "SampleBrowser.h"
 #include "../engine/BuiltinSynths.h"
 #include "../engine/PadSynth.h"
+#include "../engine/SongOps.h"   // (PW item 17: loadSampleInto)
 #include "../SongFile.h"
 #include "../Prefs.h"
 
@@ -318,10 +319,14 @@ bool SampleBrowser::loadSelected()
         return true;
     }
     proc.history.instrument (idx, "LOAD SAMPLE");
-    proc.withLock ([&] { proc.player.jamAllOff(); std::swap (proc.song.instruments[(size_t) idx], in); });
+    // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; what it clears is worked out first,
+    // outside the lock - only moves and swaps happen under it)
+    const std::string gone = prv::sampleLoadClears (proc.song.instruments[(size_t) idx]);
+    proc.withLock ([&] { proc.player.jamAllOff(); prv::loadSampleInto (proc.song.instruments[(size_t) idx], in); });
     if (onStatus) onStatus ("LOADED " + e.file.getFileName().toUpperCase() + " INTO "
                             + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2)
-                            + (proc.song.instruments[(size_t) idx].isStereo() ? " (STEREO)" : ""));
+                            + (proc.song.instruments[(size_t) idx].isStereo() ? " (STEREO)" : "")
+                            + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
     if (onLoaded) onLoaded();
     return true;
 }
