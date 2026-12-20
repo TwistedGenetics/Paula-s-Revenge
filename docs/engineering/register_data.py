@@ -501,6 +501,14 @@ I('NEW-054', "Windows: ui2_test's TB5 s6.7 check and the five after it failed - 
   "ui2_test waits for the posted close with settle() (s6.7, s6.20): ab71554. Linux 1351 / 1351. Native confirmation at the next authorised Windows run; if it still fails, the artifact's state classifies it.",
   'G3', status='OPEN', fix='ab71554')
 
+# (Production Workflow Programme, 20 Dec 2026) NEW-056: owner PDF item 55 - what the screen shows vs what is heard
+I('NEW-056', "The pattern's playing line, the arranger and the meters follow the line being scheduled, not the line being heard: with plug-in latency (a master insert such as FASTERMASTER, 78.3 ms) the display runs ahead of the sound; the same latency sits between a key and its sound", 'H',
+  'Source/engine/Player.h (uiLine / uiSeqPos / uiBlock); Source/engine/Mixer.h (PDC: trackAlign, totalLatency); the GUI\'s playing-position readers',
+  'CONFIRMED-MEASURE',
+  "Owner PDF item 55 and image p18 (FASTERMASTER 78.3 ms, compensated). Source: Player publishes uiLine when the audio thread schedules the line; nothing subtracts the compensated latency (Mixer::totalLatency, the master's inserts included) or the device's output latency. To be measured: the offset between the scheduled line and its audible onset with a known-latency master insert, and the key-to-sound path (PRODUCTION_WORKFLOW_CHECKPOINT_2.md).",
+  "Measure first (deterministic engine-level test, then native device latency in the next scheduled build); then the reviewed VDC design (timestamped positions, STUDIO / PERFORMANCE / DIAGNOSTIC, manual offset; D16) - no engine change before the review.",
+  'G2', status='OPEN', fix='')
+
 # (Production Workflow Programme, 20 Dec 2026) NEW-055: owner PDF item 2 (17 Dec 2026), the Mac feedback R3 build
 I('NEW-055', "POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrument's EQ page after its FX page - drawn over the EQ graph until another effect's page was opened", 'M',
   'Source/ui/MixerPage.cpp (MixerPage::updateVisibility; refreshEffect)',
@@ -648,6 +656,7 @@ CLASS_OVERRIDE = {
  "NEW-049":    ("OBSERVED", "Environment-sensitive (TB6 CP3; WP15: not reproduced in 10 runs under load; diagnostic added). Kept on record; threshold unchanged."),
  "NEW-050":    ("OBSERVED", "Environment-sensitive (TB6 WP15, Linux / Xvfb once; passes alone and in the next full run). Kept on record."),
  "NEW-051":    ("OBSERVED", "TB6 candidate (14 Dec 2026): seen in the Debug ASan GUI run only; to investigate (which object, which thread). Kept on record."),
+ "NEW-056":    ("INVESTIGATE", "Production Workflow Programme (20 Dec 2026): owner PDF item 55. PW checkpoint 2: measured on Linux (ui2_test PW item 55) - the display leads the sound by the compensated latency plus one tick; keys skip track inserts / alignment. VDC architecture proposed for review (PW_ITEM55_TIMING_ARCHITECTURE.md); no engine change; native NOT RUN."),
  "NEW-055":    ("CORRECTED", "Production Workflow Programme (20 Dec 2026): owner PDF item 2, a regression from MF-001; reproduced on Linux and corrected on pw/programme (one line in MixerPage::updateVisibility); Linux ui2_test PW checks; native confirmation and owner confirmation pending (not in any build yet)."),
  "NEW-054":    ("INVESTIGATE", "Windows candidate 1 (run 49276934790): corrected in the test at ab71554 (settle, NEW-042); waits on the next authorised Windows run."),
  "NEW-053":    ("INVESTIGATE", "Windows candidate (14 Dec 2026): found reading run 49193381669's Windows log. The CMake pin is in the candidate; the workflow change and the licence wait on the owner (WINDOWS_CANDIDATE.md s4). Run 49276934790: the cause found - Steinberg\'s versioned download WORKED (HTTP 200, 8910208 bytes, starting PK, SHA-256 d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca); unzip on the windows-2025-vs2026 image called it \'not a zip\', so ASIO was off, the package was named NO-ASIO and the distribution gate failed the run as designed. Correction (7-Zip, the hash recorded): proposals/WINDOWS_CANDIDATE_2_asio_7zip_build_yml.patch, for the owner\'s approval (a workflow change)."),

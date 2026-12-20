@@ -16,7 +16,10 @@ new, changed, corrected or directly affected; full manual acceptance only at maj
 **Production Workflow Programme** (owner, 17 Dec 2026; [brief](../tasks/PRODUCTION_WORKFLOW_PROGRAMME_2026-12-17.md),
 [register](PRODUCTION_WORKFLOW_REGISTER.md)): PW01-PW12 for the owner PDF's items 1-57, decisions D1-D16, added to the stages
 below (marked PW) without replacing anything. **Interface rule change (owner, 20 Dec 2026):** built-in FX controls adapt to the
-space (D1), superseding TB6 D4 option B's single 12-unit dial (kept as history in GOVERNANCE.md).
+space (D1), superseding TB6 D4 option B's single 12-unit dial (kept as history in GOVERNANCE.md). **Checkpoint 2 (20 Dec 2026)**:
+item 1's modulation section (owner decision pending: proposal B), item 55 measured with a VDC proposal, architecture proposals for
+review (PW_ITEM55_TIMING_ARCHITECTURE.md, PW_ARCHITECTURE_PROPOSALS_CP2.md); next: the review, the owner's choices, the remaining items
+in the register's order, then one consolidated candidate for independent review before any packaging run.
 
 ## Beta 3.1 — current
 

@@ -1,0 +1,18 @@
+== ASan + UBSan (GCC 13, Debug -O1, -fsanitize=address,undefined, UBSan not recoverable), prv_engine_test PRV_ONLY=samplereplace, 20 Dec 2026
+-- clean run:
+
+== item 17: a sample replaced while it plays (voices, keys, loops, slices, mono / stereo)
+  18 replacements while playing
+
+0 checks failed
+
+-- planted control PRV_PLANT_SAMPLEREPLACE=uaf (expected: AddressSanitizer heap-use-after-free):
+==8149==ERROR: AddressSanitizer: heap-use-after-free on address 0x534000000800 at pc 0x55569db6f603 bp 0x7ffde07377b0 sp 0x7ffde07377a0
+SUMMARY: AddressSanitizer: heap-use-after-free /home/claude/paula-s-revenge/Tests/EngineTest.cpp:11529 in testSampleReplaceWhilePlaying
+
+-- PRV_ONLY=reliability (sample playback boundaries every model; render block sizes) under the same build:
+== reliability: sample playback boundaries, every playback model
+== reliability: offline render - the same song cut into different blocks
+0 checks failed
+EXIT 0
+sanitizer reports: 0

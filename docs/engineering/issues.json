@@ -2438,6 +2438,20 @@
    "class_note": "Windows candidate 1 (run 49276934790): corrected in the test at ab71554 (settle, NEW-042); waits on the next authorised Windows run."
   },
   {
+   "id": "NEW-056",
+   "title": "The pattern's playing line, the arranger and the meters follow the line being scheduled, not the line being heard: with plug-in latency (a master insert such as FASTERMASTER, 78.3 ms) the display runs ahead of the sound; the same latency sits between a key and its sound",
+   "priority": "H",
+   "location": "Source/engine/Player.h (uiLine / uiSeqPos / uiBlock); Source/engine/Mixer.h (PDC: trackAlign, totalLatency); the GUI's playing-position readers",
+   "disposition": "CONFIRMED-MEASURE",
+   "evidence": "Owner PDF item 55 and image p18 (FASTERMASTER 78.3 ms, compensated). Source: Player publishes uiLine when the audio thread schedules the line; nothing subtracts the compensated latency (Mixer::totalLatency, the master's inserts included) or the device's output latency. To be measured: the offset between the scheduled line and its audible onset with a known-latency master insert, and the key-to-sound path (PRODUCTION_WORKFLOW_CHECKPOINT_2.md).",
+   "plan": "Measure first (deterministic engine-level test, then native device latency in the next scheduled build); then the reviewed VDC design (timestamped positions, STUDIO / PERFORMANCE / DIAGNOSTIC, manual offset; D16) - no engine change before the review.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "Production Workflow Programme (20 Dec 2026): owner PDF item 55. PW checkpoint 2: measured on Linux (ui2_test PW item 55) - the display leads the sound by the compensated latency plus one tick; keys skip track inserts / alignment. VDC architecture proposed for review (PW_ITEM55_TIMING_ARCHITECTURE.md); no engine change; native NOT RUN."
+  },
+  {
    "id": "NEW-055",
    "title": "POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrument's EQ page after its FX page - drawn over the EQ graph until another effect's page was opened",
    "priority": "M",

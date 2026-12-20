@@ -2,13 +2,13 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **55**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **56**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
 | CONFIRMED | 96 |
-| CONFIRMED-MEASURE | 54 |
+| CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 5 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **55**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 89 |
+| OPEN | 90 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -203,6 +203,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-052](#new-052) | The WP7 legacy-render proof (bit-exact hashes of the effects before WP7) fails natively on macOS: 65 of 67 hashes differ - the hashes were written on Linux x86-64 by GCC | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-053](#new-053) | Windows builds have had no ASIO since Test Build 4: none of the workflow's three Steinberg downloads yields a usable SDK, and the SDK is neither pinned nor verified | H | CONFIRMED | G1 | OPEN |
 | [NEW-054](#new-054) | Windows: ui2_test's TB5 s6.7 check and the five after it failed - the plug-in window's close is posted as a message, and the test waited a fixed 4 ms for it | M | CONFIRMED | G3 | OPEN |
+| [NEW-056](#new-056) | The pattern's playing line, the arranger and the meters follow the line being scheduled, not the line being heard: with plug-in latency (a master insert such as FASTERMASTER, 78.3 ms) the display runs ahead of the sound; the same latency sits between a key and its sound | H | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-055](#new-055) | POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrument's EQ page after its FX page - drawn over the EQ graph until another effect's page was opened | M | CONFIRMED | G3 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
@@ -1686,6 +1687,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Run 49276934790 (Windows): FAIL s6.7 ('its window closed with its close button - the editor back in the page, the key DETACH again'), then '... and DETACH opens its window again', s6.20, s6.8, the detached-window-stays check and s6.10 - each needs the state s6.7 should have left. Passed on Windows in run 49193381669 and on Linux. PluginWindow::closeButtonPressed posts the close (callAsync); the test then ran pump (4) - a fixed wait, which the NEW-042 rule excludes. Classified from the code and the log's FAIL lines; the full ui2_test.txt (native-gui-windows artifact) not yet read.
 - **Plan:** ui2_test waits for the posted close with settle() (s6.7, s6.20): ab71554. Linux 1351 / 1351. Native confirmation at the next authorised Windows run; if it still fails, the artifact's state classifies it.
 - **Fix:** ab71554
+
+## NEW-056
+
+**The pattern's playing line, the arranger and the meters follow the line being scheduled, not the line being heard: with plug-in latency (a master insert such as FASTERMASTER, 78.3 ms) the display runs ahead of the sound; the same latency sits between a key and its sound** · priority H · CONFIRMED-MEASURE · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.h (uiLine / uiSeqPos / uiBlock); Source/engine/Mixer.h (PDC: trackAlign, totalLatency); the GUI's playing-position readers`
+- **Evidence:** Owner PDF item 55 and image p18 (FASTERMASTER 78.3 ms, compensated). Source: Player publishes uiLine when the audio thread schedules the line; nothing subtracts the compensated latency (Mixer::totalLatency, the master's inserts included) or the device's output latency. To be measured: the offset between the scheduled line and its audible onset with a known-latency master insert, and the key-to-sound path (PRODUCTION_WORKFLOW_CHECKPOINT_2.md).
+- **Plan:** Measure first (deterministic engine-level test, then native device latency in the next scheduled build); then the reviewed VDC design (timestamped positions, STUDIO / PERFORMANCE / DIAGNOSTIC, manual offset; D16) - no engine change before the review.
 
 ## NEW-055
 

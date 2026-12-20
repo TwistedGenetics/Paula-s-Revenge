@@ -1,0 +1,74 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+        [run guard] productionWorkflow: resident 9.5 MB (peak 9.5 MB)
+PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured)
+  PASS  1024 x 700: item 2: the MORPH FILTER's FX page shows its LFO SHAPE selector (MF-001 kept)
+  PASS  1024 x 700: item 2 / NEW-055: then the EQ page - the LFO SHAPE selector is not on it (eqView 1, selector 0 293 224 270 61)
+  PASS  1024 x 700: item 2: back on the MORPH FILTER's FX page the selector is shown again
+  PASS  1440 x 940: item 2: the MORPH FILTER's FX page shows its LFO SHAPE selector (MF-001 kept)
+  PASS  1440 x 940: item 2 / NEW-055: then the EQ page - the LFO SHAPE selector is not on it (eqView 1, selector 0 422 325 391 87)
+  PASS  1440 x 940: item 2: back on the MORPH FILTER's FX page the selector is shown again
+  PASS  POLAR: item 3: LOAD pressed (view 2): lit keys LOAD EDIT PARAMS EQ FX = 10000, expected 10000
+  PASS  POLAR: item 3: EDIT pressed (view 1): lit keys LOAD EDIT PARAMS EQ FX = 01000, expected 01000
+  PASS  POLAR: item 3: PARAMS pressed (view 3): lit keys LOAD EDIT PARAMS EQ FX = 00100, expected 00100
+  PASS  POLAR: item 3: back on the pattern no instrument key is lit (00000, view 0, page key 3 for view 3)
+  PASS  MUTATOR: item 3: LOAD pressed (view 2): lit keys LOAD EDIT PARAMS EQ FX = 00000, expected 00000
+  PASS  MUTATOR: item 3: EDIT pressed (view 1): lit keys LOAD EDIT PARAMS EQ FX = 00000, expected 00000
+  PASS  MUTATOR: item 3: PARAMS pressed (view 3): lit keys LOAD EDIT PARAMS EQ FX = 00000, expected 00000
+  PASS  MUTATOR: item 3: back on the pattern no instrument key is lit (00000, view 0, page key 3 for view 3)
+  PASS  POLAR: items 31 / 52: AUTO INST is off by default
+  PASS  POLAR: the AUTO INST key beside NOTE-OFFS, unlit 781 60 108 40
+  PASS  POLAR: AUTO INST off: a click on C-3 keeps instrument 01 (now 1)
+  PASS  POLAR: AUTO INST off: a click on its 03 picks instrument 03 (now 3)
+  PASS  POLAR: AUTO INST turned on (the setting and the key)
+  PASS  POLAR: AUTO INST on: a click on C-3 picks its instrument 03 (now 3)
+  PASS  MUTATOR: items 31 / 52: AUTO INST is off by default
+  PASS  MUTATOR: no AUTO INST key (the CAPTURE / View menus have it) 0 0 0 0
+  PASS  MUTATOR: AUTO INST off: a click on C-3 keeps instrument 01 (now 1)
+  PASS  MUTATOR: AUTO INST off: a click on its 03 picks instrument 03 (now 3)
+  PASS  MUTATOR: AUTO INST turned on (the setting and the key)
+  PASS  MUTATOR: AUTO INST on: a click on C-3 picks its instrument 03 (now 3)
+  PASS  item 17: a sample loaded over instrument 01 keeps AMP ENV on, AMIGA L/R off and its pan, the filter, volume, tuning, TABLE, EQ, UTILITY, slice keys
+  PASS  item 17: the sample itself is the new one (30000 samples, NEW_SAMPLE); START / END, loop, slices cleared
+  PASS  item 17: one UNDO brings back the old sample, its START / END, loop and 3 slices
+  PASS  item 17: loadSampleInto names what it cleared (START / END, LOOP, 3 SLICES) and hands the old sample back for freeing after the lock
+  PASS  item 17: an empty slot gets a new instrument (its defaults), as before
+  PASS  item 17: the instrument's knob (MIDI / automation) assignment, its CCs, a modulation route to its insert and the insert itself kept
+  PASS  item 17: the new file's own loop (smpl chunk 1000-20999) taken: loop 1000 + 20000
+  PASS  item 17: STRETCH kept (32 lines, CLASSIC); the old render dropped on load and made again from the new (stereo) sample (source 26000)
+  PASS  item 17: mono -> stereo: the instrument is stereo, both channels 26000
+  PASS  item 17: stereo -> mono: the right channel gone, 24000 samples
+  PASS  item 17: UNDO gives back the whole instrument as it was before the load (stereo data, name, loop, rate, settings)
+  PASS  item 17: loading a sample while the song plays it: playback goes on, the output finite
+  PW item 55 measurement (Linux, offline, 48 kHz, 32-sample blocks; the audio device's own latency is not included - native only):
+    no plug-in: compensated latency 23; line 16 shown at sample 91168, heard at 92184 - display leads by 1016 (21.2 ms); key to sound 2 (0.0 ms)
+    master insert reporting 3765: compensated latency 3788; display leads the sound by 4781 (99.6 ms, 1.13 of a 16th at 170 BPM); key to sound 3767 (78.5 ms)
+    instrument 01 insert (the one playing) reporting 3765: compensated latency 3765; display leads the sound by 4758 (99.1 ms, 1.12 of a 16th at 170 BPM); key to sound 3767 (78.5 ms)
+    track 1 insert (the one playing) reporting 3765: compensated latency 3788; display leads the sound by 4781 (99.6 ms, 1.13 of a 16th at 170 BPM); key to sound 2 (0.0 ms)
+    track 2 insert (silent track) reporting 3765: compensated latency 3788; display leads the sound by 4781 (99.6 ms, 1.13 of a 16th at 170 BPM); key to sound 2 (0.0 ms)
+    return 1 insert reporting 3765: compensated latency 3788; display leads the sound by 4781 (99.6 ms, 1.13 of a 16th at 170 BPM); key to sound 3767 (78.5 ms)
+  PASS  item 55 measurement made (the latency plug-in at the master, instrument, track and return inserts; every onset found)
+  PASS  item 55 / NEW-056 confirmed by measurement: wherever the latency is, the display leads the sound by the whole compensated latency (latency / display lead / key to sound, samples: master insert 3788/4781/3767; instrument 01 insert (the one playing) 3765/4758/3767; track 1 insert (the one playing) 3788/4781/2; track 2 insert (silent track) 3788/4781/2; return 1 insert 3788/4781/3767; )
+    (finding, not a pass / fail: a key's sound does not wait the same at every place - see the rows; PERFORMANCE mode's design must decide which of it a live key can skip)
+  PASS  POLAR: item 38: a click on instrument 03 in the list gives the INSTRUMENTS list the keyboard (focus 4, instrument 3)
+  PASS  POLAR: item 38: Down, Down, Up pick instrument 04; the pattern's cursor stays on line 10, track 2 (line 10, track 2)
+  PASS  POLAR: item 38: Left, Right, Tab in the list move nothing in the pattern (track 2, column 0)
+  PASS  POLAR: item 38: End / Home: the last instrument / the first; the pattern unmoved
+  PASS  POLAR: item 38: Space is not the list's (play / stop stay the window's)
+  PASS  POLAR: item 38: Return gives the page the keyboard back (focus 0)
+  PASS  POLAR: item 38: back on the page, Down moves the pattern's cursor again (line 11)
+  PASS  MUTATOR: item 38: a click on instrument 03 in the list gives the INSTRUMENTS list the keyboard (focus 4, instrument 3)
+  PASS  MUTATOR: item 38: Down, Down, Up pick instrument 04; the pattern's cursor stays on line 10, track 2 (line 10, track 2)
+  PASS  MUTATOR: item 38: Left, Right, Tab in the list move nothing in the pattern (track 2, column 0)
+  PASS  MUTATOR: item 38: End / Home: the last instrument / the first; the pattern unmoved
+  PASS  MUTATOR: item 38: Space is not the list's (play / stop stay the window's)
+  PASS  MUTATOR: item 38: Return gives the page the keyboard back (focus 0)
+  PASS  MUTATOR: item 38: back on the page, Down moves the pattern's cursor again (line 11)
+  PASS  1024 x 700: item 18: the open menu over the SEQUENCE list's focus line - no focus line drawn across the menu (0 of 59 points the line's colour; menu 248 138 528 424, list 7 142 423 184)
+  PASS  item 18: with the menu closed the focus line is there again
+  PASS  1280 x 800: item 18: the open menu over the SEQUENCE list's focus line - no focus line drawn across the menu (0 of 69 points the line's colour; menu 508 34 263 732, list 7 142 524 214)
+  PASS  item 18: with the menu closed the focus line is there again
+  PASS  1440 x 940: item 18: the open menu over the SEQUENCE list's focus line - no focus line drawn across the menu (0 of 88 points the line's colour; menu 563 72 314 796, list 8 158 582 271)
+  PASS  item 18: with the menu closed the focus line is there again
+  PASS  item 18: at least one window size where the menu reaches over the focus line (3)
+  PASS  POLAR: item 4: a silent stereo sample shows a light zero line in each lane (2 lines, 4 rows, snapshot 811 x 592)
+62 / 62 PASSED (UI2_ONLY=productionWorkflow)

@@ -24,21 +24,26 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Automated validation complete | 1 |
 | PB | Awaiting independent verification | 5 |
 | PB | Closed | 2 |
+| PB | Correction implemented | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
+| PB | Triaged | 4 |
 | PF | Automated validation complete | 3 |
 | PF | Awaiting independent verification | 16 |
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
+| PF | Deferred | 1 |
 | PF | In development | 1 |
-| PF | Triaged | 4 |
-| PG | Automated validation complete | 5 |
+| PF | Reproduction pending | 1 |
+| PF | Triaged | 31 |
+| PG | Automated validation complete | 8 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
-| PG | Correction implemented | 1 |
-| PG | Triaged | 1 |
-| **All** | | **65** |
+| PG | Correction implemented | 2 |
+| PG | In development | 1 |
+| PG | Triaged | 12 |
+| **All** | | **115** |
 
 ## Bugs (PB)
 
@@ -53,7 +58,12 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-007 | 2026-12-09 | Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'During page looping, prevent the view from resizing when moving the selection between tracks, notes and FX columns. Apply consistent behaviour to all skins.' | Reproduced and corrected. The command help strip is shown only while the cursor is on an FX column, and in a block view (FULL, 1/2, 1/4, 1/8) the rows share out the height left after it - so every row, and on the modern skins the text, changed size each time the cursor crossed between the note and FX columns. All skins. A block view now keeps the strip's room at all times; the scrolling view is unchanged. | 1.01.0-beta.3 / macOS (as far as stated) | PatternEditor | unknown | unknown | PF-004, PF-005 | Beta 3.1 | Awaiting independent verification | none | ui2_test (rows and text the same size over 7 columns of 3 tracks, page loop on) | Pending | Pending |
 | PB-008 | 2026-12-09 | Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Clicking at the beginning of triggered samples.' (Phase B: 'Establish reproducible evidence before changing DSP. Distinguish unwanted clicks from intentional drum attacks and vintage playback characteristics. Do not automatically smooth or correct intentional Amiga, Akai or 8-bit characteristics.') \| Beta 3.1 Checkpoint 2 Engineering Review, 9 Dec 2026 (owner findings, as given there): clicking when stopping or changing samples during auditioning; enabling the instrument envelope removes the audition termination click; clicking when samples overlap or retrigger on the same sequencer channel, even with the envelope enabled; not experienced in Ableton. 'Do not assume that the incoming sample attack is the cause.' \| Checkpoint 4 Engineering Review, 9 Dec 2026 (owner finding as given there): 'audible clicks occur at the end of each sample in the listening examples.' | Root cause established from the source and reproduced by measurement (checkpoint 3; PB_008_VOICE_REPLACEMENT_EVIDENCE.md). NOTHING IN THE APP'S SOUND IS CHANGED. The click is the old sound ending, not the new one starting. (1) Sequencer: a track has one sample voice; a new note takes it over at once - the old sample stops where it is, with no release, and the amp envelope is restarted from zero, so the envelope cannot help (measured identical on and off: step 138x the sound's own, click -30.1 dB, CLEAN; A500 default 26.5x, -43.9 dB). (2) Note-off: envelope OFF cuts (138x); envelope ON releases (0.92x, clean). (3) Keyboard audition, key released: envelope OFF 20.4x, ON 1.00x - the owner's finding. (4) Sample browser / sample editor audition: a separate player with no fade anywhere: stop, another sample or pause 104x, -28.1 dB. Study prototype, off and unreachable in the app (Player::setTailStudy; heritage 152/152 unchanged with it off): the cut sound continues in a preallocated spare slot and fades. Raised cosine: 0.5 ms 9.0x / -63.9 dB, 1 ms 4.5x / -72.9 dB, 2 ms 2.3x / -81.8 dB, 5 ms 1.09x / -90.9 dB. Incoming note unchanged to 3e-8 and on the same sample. Peak build-up, worst in-phase case: 0 dB to 0.5 ms, +0.95 dB at 1 ms, +3.2 dB at 2 ms, +4.8 dB at 5 ms. No allocation; block size makes no difference. Earlier finding kept (checkpoint 1): a sample that starts at zero starts with no added step in any model; one that does not start at zero starts with its own step. Not done: real percussion, chopped breaks and the owner's samples (engineering has none it may use); an Ableton Simpler comparison (no Ableton here); any listening by the owner; DSP-Lab's review. Candidate for review: 1 ms raised cosine, CLEAN only, optional, off by default; 0.5 ms if no build-up at all is required. Audition smoothing proposed separately (section 5 of the document). \| Checkpoint 4 (PB_008_VOICE_REPLACEMENT_EVIDENCE.md section 9): the 0.5 ms raised-cosine outgoing release evaluated first, against 0.25 / 1 / 2 / 3 ms and linear, over 6 pitches x 24 cut phases x 4 incoming sounds (4 032 renders). Exact in every render: identical before the cut and after the fade, and in between differs from today only by the old sound times a falling gain - the incoming note's samples and timing are today's. 0.5 ms: kick and snare peaks unchanged (0.00 dB), 2 ms level +0.8 / +1.2 dB; click removed above about 200 Hz, reduced by about 34 dB below, but a 41-55 Hz sub still ends 16-24 dB above its own edge (1 ms: 9-15 dB, at +0.7 / +2.9 dB on kick / snare peaks). Any fade adds +5.5 dB of sample peak for a sound that peaks in its first samples (hi-hat, a high note retriggered in phase), at every length. The first run's metrics were flawed (onset check, absolute click, peak reference) and were corrected before reporting; its output is kept. Production unchanged. \| Checkpoint 5 (section 10): the clicks heard at the end of each listening example were in the files - many ended (the checkpoint 4 set also began) while the sound was still playing; corrected (faded file edges, the event in the middle, the cut truly at the crest, sub-bass pairs) and the old files kept, marked superseded; the measurements were identical. The product's own natural termination measured: CLEAN ends a one-shot on a hard step when its data stops away from zero (+20 to +40 dB over the sound's own edge); A500 / S950 about +8 dB at 0.8 full scale. Note-off with nothing following: 5 ms removes the edge even at 41 Hz, no overlap cost. The +5.5 dB overlap peaks come from the first samples after the cut at any length; a pre-roll release (simulated) removes them entirely with the incoming note untouched, but needs sequencer look-ahead. No universal length proposed. Production unchanged; not in the owner-testing build. | 1.01.0-beta.3 / macOS (as far as stated) | Player sample voices (Player.cpp: triggerNoteInner, releaseVoice, jamNoteOn); PaulaProcessor preview player (startPreview / stopPreview) | unknown | unknown | PB-005, PB-006 | Beta 3.1 | Reproduced | none | none (measurement tools, not tests: prv_voice_replace_study, prv_trigger_study). heritage.baseline shows the study switch changes nothing when off. | Not started | Not started |
 | PB-009 | 2026-12-09 | Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Suspected deterioration in Amiga 8-bit playback.' | Investigated, not reproduced, nothing changed. (1) Source: between Private Beta 1 (a9ab385) and this branch, git diff over Source/engine and Source/dsp lists seven files - DrumSynth (the re-hit tails), Mixer (which effects are cleared when a song loads), Song.h (track names) and SongOps (editing). The player and every sample playback path are byte-identical to Beta 1. (2) Renders: the 152 heritage reference renders (A500 / A1200 / A4000 / CLEAN with STEPPED, 8-BIT, 8CH GRIT, LED; S950 / S1000), made on 1 Dec 2026, are unchanged to the last bit on Linux and within -100 dBFS on macOS and Windows in the Beta 3 build. So the engine plays 8-bit Amiga material as Beta 1 did. Not excluded, and not checkable from here: a setting that differs on the owner's machine (model, STEPPED, 8-BIT, 8CH GRIT, LED, the mixer or master effects in the song), the audio device's sample rate, or a comparison against a memory of an earlier build. Needed from the owner: the song, the settings shown on the bottom row, and if possible a RENDER WAV from Beta 3 and from the earlier beta that sounded right. \| Checkpoint 3 (prv_amiga8_study; evidence/beta3_1_cp3_2026-12-09/amiga8_study.txt): still not reproduced. Nine setups (A500 / A1200 / A4000 / CLEAN; STEPPED, smooth, LED, 8CH GRIT, volume 32, envelope on) x four materials x device rates 44.1 / 48 / 88.2 / 96 / 192 kHz: level moves by at most 0.08 dB with the device rate; the 4-10 kHz share by at most 0.9 dB (1.7 dB with 8CH GRIT on a bass loop); the 8-bit residue by 0.3 dB or less (2.3 dB with 8CH GRIT on the bass loop, 0.2 dB of it between 44.1 and 48 kHz). Live (the app's audio callback, blocks of 64 / 256 / 1024) against offline (the player in one call): 81 comparisons, not one sample differs. So neither the device rate, the block size nor live against offline changes 8-bit playback beyond those figures. What the settings themselves do is large and intended (LED: -10 dB at 4-10 kHz; 8CH GRIT: a residue of -33 dB on drum hits). Still needed from the owner to go further: the song, the bottom-row settings, the device rate, and if possible a RENDER WAV from Beta 3 and from the build that sounded right. | 1.01.0-beta.3 / macOS (as far as stated) | Player (Paula models) | unknown | unknown | HERITAGE_DSP_POLICY | Beta 3.1 | Not reproducible | none | ctest heritage.baseline (existing) | Not started | Not started |
-| PB-010 | 2026-12-11 | GitHub issue #5, 'Bug - Automation list arrow keys leak to sequencer; application-wide keyboard focus audit' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md). | AUTOMATION list (the strip under the pattern): Up / Down moved the SEQUENCE list. Confirmed by reading (b3.1/checkpoint-7): AutomationPanel::keyPressed had no arrow branch and returned false; a click in the strip did not change the window's focus section (PaulaEditor::FocusClicks maps only SEQUENCE, ARRANGER, BLOCK, INSTRUMENTS, the pattern and the page), so with the SEQUENCE list focused before, the window gave the key to it (PaulaEditor::keyPressed: 'the key landed on the window: it is the section's'). Related, same route: Delete with no point picked would take a SEQUENCE position out (undoable), and with the page focused it would reach the pattern. Application-wide audit to follow (audit matrix in the Test Build 4 report). Audit done (PB_010_FOCUS_AUDIT.md): three further routes confirmed and corrected - keys from a plug-in's window reached a side section last clicked (Backspace took a position out), the NOTES panel let Delete / Tab / arrows / note keys through to the pattern, and Tab from a name box moved the pattern's track; Cmd keys from a name box to a side section recorded as possible, not changed. | 1.01.0-beta.3.1-test.3 / macOS (owner); Windows to follow | AutomationPanel::keyPressed, PaulaEditor::FocusClicks | Major | unknown | none | Beta 3.1 Test Build 4 | Automated validation complete | b3.1/checkpoint-7 e1d1b98 | ui2_test K. KEYBOARD FOCUS (skins 0, 21, 22): the SEQUENCE-then-AUTOMATION click route, Down / Up / Home / End / Page Up, Delete / Left / Right / Tab stopping in the strip, the empty AUTOMATED ONLY list, the pattern getting its keys back; keys sent the way the peer sends them (the component, then its parents). 15 of the 21 checks fail without the correction (evidence/tb4_2026-12-11/pb010_before.txt, pb010_after.txt); the audited routes: 6 checks (6 fail before; pb010_audit_routes_before.txt / _after.txt) | Pending | Pending (Test Build 4) |
+| PB-010 | 2026-12-11 | GitHub issue #5, 'Bug - Automation list arrow keys leak to sequencer; application-wide keyboard focus audit' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md). | AUTOMATION list (the strip under the pattern): Up / Down moved the SEQUENCE list. Confirmed by reading (b3.1/checkpoint-7): AutomationPanel::keyPressed had no arrow branch and returned false; a click in the strip did not change the window's focus section (PaulaEditor::FocusClicks maps only SEQUENCE, ARRANGER, BLOCK, INSTRUMENTS, the pattern and the page), so with the SEQUENCE list focused before, the window gave the key to it (PaulaEditor::keyPressed: 'the key landed on the window: it is the section's'). Related, same route: Delete with no point picked would take a SEQUENCE position out (undoable), and with the page focused it would reach the pattern. Application-wide audit to follow (audit matrix in the Test Build 4 report). Audit done (PB_010_FOCUS_AUDIT.md): three further routes confirmed and corrected - keys from a plug-in's window reached a side section last clicked (Backspace took a position out), the NOTES panel let Delete / Tab / arrows / note keys through to the pattern, and Tab from a name box moved the pattern's track; Cmd keys from a name box to a side section recorded as possible, not changed. | 1.01.0-beta.3.1-test.3 / macOS (owner); Windows to follow | AutomationPanel::keyPressed, PaulaEditor::FocusClicks | Major | unknown | none | Beta 3.1 Test Build 4 | Correction implemented | b3.1/checkpoint-7 e1d1b98 | ui2_test K. KEYBOARD FOCUS (skins 0, 21, 22): the SEQUENCE-then-AUTOMATION click route, Down / Up / Home / End / Page Up, Delete / Left / Right / Tab stopping in the strip, the empty AUTOMATED ONLY list, the pattern getting its keys back; keys sent the way the peer sends them (the component, then its parents). 15 of the 21 checks fail without the correction (evidence/tb4_2026-12-11/pb010_before.txt, pb010_after.txt); the audited routes: 6 checks (6 fail before; pb010_audit_routes_before.txt / _after.txt) | Pending | Pending (Test Build 4) |
+| PB-011 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 17: 'loading a sample sets the amp env off and sets the amiga on ... No setting should change when a sample is replaced' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 17 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | SampleBrowser::loadSelected, InstrumentPanel::loadSample, SongOps loadSampleInto | unknown | P0 | PF-057 | Beta 3.1 | Automated validation complete | fd403fa | ui2_test PW item 17 | Pending | Pending |
+| PB-012 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 29: 'The instrument volume seems to not work as desired ... it really control the final volume leaving the instrument after eq and FX' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 29 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player voice gain, instrument chain | unknown | P1 | unknown | Beta 3.1 / Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PB-013 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 32: 'When auditing sounds using keyboard/midi this isn't triggering the envelopes ... source of note triggering should be set to auto' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 32 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | ModEngine note triggers, jam notes, DeviceModPanel | unknown | P1 | PF-028 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PB-014 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 35: 'Adding vst/au to favourites shouldn't jump to start of list every time' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 35 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PluginSearchBar / plug-in list | unknown | P1 | unknown | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PB-015 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 39: 'The track vu meter should be the same as the mixer vu meter' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 39 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Mixer::trackPeak, pattern header meter | unknown | P1 | unknown | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
 
 ### PB-001
 
@@ -132,8 +142,48 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Reproduction:** Click the SEQUENCE list, then a row of the AUTOMATION list; press Up / Down.
 - **Expected:** Up / Down move the AUTOMATION list's selection; nothing else moves.
 - **Actual:** The SEQUENCE list's position moved.
-- **Notes:** Test Build 4 WP2. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change.
-- **History:** 2026-12-11 Reported (GitHub issue #5 (owner, 11 Dec 2026).); 2026-12-11 Approved for implementation (Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP2): in the consolidated Test Build 4, subject to validation; no separate build.); 2026-12-11 Automated validation complete (b3.1/checkpoint-7 e1d1b98; ui2_test 843 / 843 on Linux (15 fail before the correction). Native route on macOS / Windows in Test Build 4; not resolved until the owner confirms it. The application-wide audit matrix (issue #5) is still to come.); 2026-12-11 Automated validation complete (Application-wide audit (PB_010_FOCUS_AUDIT.md); plug-in window, NOTES and name-box Tab routes corrected; ui2_test 864 / 864 on Linux. Native route and owner confirmation in Test Build 4.)
+- **Notes:** Test Build 4 WP2. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change. Reopened 20 Dec 2026 (owner PDF item 38, Production Workflow Programme).
+- **History:** 2026-12-11 Reported (GitHub issue #5 (owner, 11 Dec 2026).); 2026-12-11 Approved for implementation (Owner's Test Build 4 brief (11 Dec 2026, TASK.md s3 / s5 WP2): in the consolidated Test Build 4, subject to validation; no separate build.); 2026-12-11 Automated validation complete (b3.1/checkpoint-7 e1d1b98; ui2_test 843 / 843 on Linux (15 fail before the correction). Native route on macOS / Windows in Test Build 4; not resolved until the owner confirms it. The application-wide audit matrix (issue #5) is still to come.); 2026-12-11 Automated validation complete (Application-wide audit (PB_010_FOCUS_AUDIT.md); plug-in window, NOTES and name-box Tab routes corrected; ui2_test 864 / 864 on Linux. Native route and owner confirmation in Test Build 4.); 2026-12-20 Correction implemented (Reopened by owner PDF item 38 (17 Dec 2026): arrows in the INSTRUMENTS list moved the sequencer - the list now keeps the keyboard (FocusSection::Instruments); pw/programme; ui2_test PW item 38); 2026-12-20 Correction implemented (PW checkpoint 2: INSTRUMENTS list part tested (Linux, planted control fails); the audit of the other areas (menus, lists, editors, plug-in windows) continues before validation)
+
+### PB-011
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 17.
+- **History:** 2026-12-17 Reported (owner PDF item 17); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-20 Automated validation complete (pw/programme fd403fa); 2026-12-20 Automated validation complete (PW checkpoint 2: CP1 review verification list covered by ui2_test; engine test replacing samples while they play: ASan / UBSan clean, planted use-after-free reported (evidence/pw_2026-12-20/sanitizers_item17.txt))
+
+### PB-012
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 29.
+- **History:** 2026-12-17 Reported (owner PDF item 29); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PB-013
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 32.
+- **History:** 2026-12-17 Reported (owner PDF item 32); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PB-014
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 35.
+- **History:** 2026-12-17 Reported (owner PDF item 35); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PB-015
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 39.
+- **History:** 2026-12-17 Reported (owner PDF item 39); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
 
 ## Feature requests (PF)
 
@@ -167,6 +217,35 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-026 | 2026-12-11 | GitHub issue #4, 'Feature Update 2 - Recorded plug-in automation visible and editable in AUTOMATION' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md). | Recorded AU / VST3 gestures shown and editable in AUTOMATION beside drawn envelopes, with the right block / track / instrument / instance / parameter; no double application of a command and an envelope; existing tracker-command playback kept. Issue's source reading: REC AUTO + EDIT learned gestures write V / J or L / Q / H / W tracker commands, not envelopes; the route of the owner's FEEDBACK dial to be reproduced before any change; no silent conversion of commands and no format change without approval. | 1.01.0-beta.3.1-test.3 / macOS (owner); Windows to follow | AutomationPanel, Player (V / J / L / Q / H / W), learn / REC AUTO, PluginHost | unknown | unknown | none | Beta 3.1 Test Build 4 | Automated validation complete | 13ee3fc | ui2_test TB1: REC AUTO writes points in the block playing (one undo step a pass), a knob-learned control is never written as an envelope too, nothing when stopped | Pending | Pending (Test Build 4) |
 | PF-027 | 2026-12-11 | GitHub issue #7, 'Feature Update 4 - Global indexed TABLE BANK and per-note table selection' (owner, 11 Dec 2026; the issue text is the owner's requirement and acceptance). Test Build 4 brief s3 (TASK.md). | Song-global TABLE BANK, slots 01-FF, named and categorised, searchable; the existing 16-row editor, presets and engine reused; add / edit / clone / rename / delete, import / export of a table or a bank, copy between instrument and bank, undo / redo; stable indexes. A distinct new FX command selects a bank table for one note (the voice only; TABLE ON untouched; later notes unaffected); $xx and $00 unchanged. Engineering audit (11 Dec, TB4 plan s3): every 0-F, G-Z and #?@!$> code is taken; &xx approved by the owner (11 Dec; internal code 44, clear of PF-007's reserved 42 and PF-013's proposed 43; PF-013's proposed & REVERB THROW needs another symbol); saving the bank needs a song-format increment (owner approval before activation). | 1.01.0-beta.3.1-test.3 / macOS (owner); Windows to follow | Song.h (bank, command 42), Player (table selection), SongFile.cpp, SongOps.cpp, TablePage, CommandPicker, Commands.cpp | unknown | unknown | none | Beta 3.1 Test Build 4 | Automated validation complete | 841e490, 0d87b66 | EngineTest testTableBank (& per note, & over $, empty / missing slots, nothing written, retrigger, HOP / SPEED, own table ON kept, audition, helpers, purge); FileTest COMPAT-004 (v40 gated, round trip, bytes unchanged without it, 42 / 43 dropped, & in a v39 file ignored, v41 refused, long names cut); ui2_test TB | Pending | Pending (Test Build 4) |
 | PF-028 | 2026-12-12 | Beta 3.1 Test Build 6 - TABLE & FX modernisation programme (TASK.md, WP1-WP15, 12 Dec 2026): unified TABLE / sequencer command entry, expanded TABLE commands, standardised compact POLAR FX devices with coloured borders, editable LFOs / envelopes / followers / step modulation for compatible effects, effect upgrades, 512 factory TABLE presets, 512 factory FX presets, preset browsing, TABLE-FX-modulation integration, help, DSP-Lab validation, regression; heritage and song compatibility preserved; one consolidated Test Build 6. | Phase 1 (inventory and specifications) done: BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md - command matrix (A 29 / B 2 / C 13 / D 14; no new command code), execution order, FX audit (25 effects, 116 factory presets), modulation built on the existing ModEngine (no second framework), POLAR device standard, risks, decisions D1-D7. Findings NEW-044 / NEW-045 / NEW-046. | 1.01.0-beta.3.1-test.5 / macOS (owner); Windows to follow | Source/engine (Commands, Player, Modulation, Effects, StudioFx*), Source/ui (TablePage, MixerPage, CommandPicker, Widgets) | unknown | unknown | NEW-044, NEW-045, NEW-046, PG-027, PF-013, PF-027 | Beta 3.1 Test Build 6 | In development | unknown | unknown | Pending | Pending |
+| PF-029 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 5: 'Right click on fx should bring up options, one should be clear/delete fx, there should also be all the usual copy/delete/paste' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 5 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerPage FX slot tabs | unknown | P1 | PF-025, PF-047 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PF-030 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 6: 'ways of setting where default locations of where user items are saved ... to a separate folder, drive, usb' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 6 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Settings, file locations | unknown | P2 | PF-019, PF-031, PF-052 | Beta 6 | Triaged | unknown | unknown | Pending | Pending |
+| PF-031 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 7: 'an export bundle where the whole project is saved ... the current dmg ... samples ... user instruments ... presets' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 7 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Project archive (COLLECT ALL & SAVE) | unknown | P2 | PF-011, PF-015, PF-016, PF-019; D5 | Beta 6 | Triaged | unknown | unknown | Pending | Pending |
+| PF-032 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 8: 'When I bounce a AU/VST track to audio I want options ... 1 ... 2 ... 3 ...' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 8 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Bounce (PaulaEditor::askBounce / bounceSelection) | unknown | P2 | PR-AUD-024, PR-AUD-025; D4 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-033 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 9: 'move around tracks on the sequencer window and have them renumber' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 9 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor, Song, mixer slot ranges | unknown | P2 | PF-008 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-034 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 10: 'Mixer tracks need 8 inserts (including the main out)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 10 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerTypes (kInserts, slot numbering) | unknown | P2 | PF-037, PF-035 | Beta 6 | Triaged | unknown | unknown | Pending | Pending |
+| PF-035 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 13: '8 sub groups buttons (2 rows) on each of the tracks just under pan ... a new page with The 8 subgroups 2 x effects sends and the master' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 13 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Mixer routing graph, GROUPS page | unknown | P2 | PR-AUD-013; D2, D3 | Beta 6 | Triaged | unknown | unknown | Pending | Pending |
+| PF-036 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 14: 'Hovering over the eq waveform ... a box with the frequency, associated notes and db' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 14 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EqGraph | unknown | P1 | unknown | Beta 3.1 / Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-037 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 15: 'I want 4 slots for fx in the fx page' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 15 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerTypes (instrument slots), MixerPage | unknown | P2 | PF-034 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-038 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 16, 50: 'When playing the song I want to be able to skip to sections by clicking the sections in the top window / song should continue from any selected block after the end of its current block' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 16, 50 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player (queued jump), ArrangeLane | unknown | P2 | PF-003, PR-AUD-019; D11 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-039 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 20: 'a clear block in the block edit menu, the right click action and the hamburger menu' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 20 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Block panel EDIT menu, hamburger, command registry | unknown | P1 | PG-005 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PF-040 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 21: 'keyboard shortcuts for the missing actions in program' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 21 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Command registry, tools/make_shortcuts.py | unknown | P2 | PB-010 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 23, 49: 'select the instrument lane separate ... change instrument ... up/down arrows / batch change an instrument from a selection or shift notes up and down (transpose)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 23, 49 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor selection | unknown | P1 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 24: 'mute single or groups of notes - right click mute and have a key command' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 24 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Song (cell data), PatternEditor, Player | unknown | P2 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 27: 'Triplets option for any single lane from right click menu' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 27 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Timing / pattern representation | unknown | P3 | D7 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-044 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 28: 'a button in params somewhere which sets the instrument to mono/poly. This stops any tails over lapping' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 28 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player voices, ParamsPage | unknown | P2 | PB-008; D6 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-045 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 33: 'Right clicking any fx knob should also have ... a modulation source ... envelopes, lfo's and steppers should have other modulators as their destinations' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 33 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | ModEngine, DeviceModPanel, AUTOMATION | unknown | P2 | PF-012, PF-025, PF-026, PF-028; D8 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-046 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 34: 'an instrument like an fl studio style sequencer (but in Polar theme) ... up to 16 samples ... 8 pages ... export' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 34 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Twisted Drum Lab (new) | unknown | P3 | D9, D10 | Beta 5 | Triaged | unknown | unknown | Pending | Pending |
+| PF-047 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 36: 'I need the option to delete a plugin from a slot if not needed' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 36 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerPage slot | unknown | P1 | PF-029 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PF-048 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 40: 'a bypass on the eq page to do a/b ... save different eq's' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 40 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EqGraph, ChannelEq | unknown | P2 | D12 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-049 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 41: 'a solo button on the instrument panel (next to loop)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 41 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | InstrumentPanel, Player | unknown | P2 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-050 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 42: 'Clone in place should also work on multiple selected blocks' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 42 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | SequencePanel::cloneInPlace | unknown | P2 | PF-016, PG-005 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-051 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 45: 'The feedback and bug reporting should have image import ... Feedback all songs needs to be relabelled Bugs & Requests' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 45 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | NotesPanel (FEEDBACK NOTES) | unknown | P2 | PF-022 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-052 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 47: 'some way of adding to the track note when im on the train ... dropbox ... the note file' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 47 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Project folders, Song Notes.md sidecar | unknown | P2 | PF-021, PF-019, PF-020; D14 | Beta 6 | Triaged | unknown | unknown | Pending | Pending |
+| PF-053 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 47: '(Twisted Companion, the PDF's mobile concept)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 47 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Mobile companion (later) | unknown | P3 | PF-052; D14 (cloud folders and notes first) | after Beta 6 | Deferred | unknown | unknown | Pending | Pending |
+| PF-054 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 48: 'I want fill for the fx and notes ... two values and have them fade ... hh velocity changes every other hit' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 48 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor fill | unknown | P2 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-055 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 55: 'The audio doesn't match what I'm seeing on the screen ... a delay when pressing midi keyboard ... plugin delay compensation' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 55 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player positions, Mixer PDC, VDC (STUDIO / PERFORMANCE / DIAGNOSTIC) | unknown | P0 | NEW-056; PR-AUD-001/008/012/013/019/025/026/032; D16 | Beta 3.1 (audit) / Beta 6 | Reproduction pending | unknown | unknown | Pending | Pending |
+| PF-056 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 56: 'a running time clock in top right by CPU so I can see how long my track is' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 56 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 title row | unknown | P2 | D15 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-057 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 57: 'Right click option on instruments to replace instrument but keep FX, levels, and eq settings' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 57 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | InstrumentPanel menu, SongOps | unknown | P2 | PB-011 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 
 ### PF-001
 
@@ -392,6 +471,238 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** Decisions D1-D7 outstanding (Phase 1 s9). Test Build 5 kept as fallback.
 - **History:** 2026-12-12 Reported (TB6 brief); 2026-12-12 Approved for implementation (Owner brief (TASK.md, Governance): 'The owner authorises investigation and implementation within the approved scope and existing engineering restrictions.'); 2026-12-12 In development (Phase 1 complete (docs only)); 2026-12-13 In development (Checkpoint 1 (BETA_3_1_TB6_CHECKPOINT_1.md): WP4, WP1, WP2 test, WP13 list; code 5a0b43c; D1-D7 open); 2026-12-13 In development (TB6 Checkpoint 1 review: D1-D7 decided; Checkpoint 2 (d48253f): D1 NEW TABLE COMMANDS, D2 v41, D4 12 units)
 
+### PF-029
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 5.
+- **History:** 2026-12-17 Reported (owner PDF item 5); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-030
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 6.
+- **History:** 2026-12-17 Reported (owner PDF item 6); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-031
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 7.
+- **History:** 2026-12-17 Reported (owner PDF item 7); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-032
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 8.
+- **History:** 2026-12-17 Reported (owner PDF item 8); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-033
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 9.
+- **History:** 2026-12-17 Reported (owner PDF item 9); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-034
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 10.
+- **History:** 2026-12-17 Reported (owner PDF item 10); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-035
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 13.
+- **History:** 2026-12-17 Reported (owner PDF item 13); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-036
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 14.
+- **History:** 2026-12-17 Reported (owner PDF item 14); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-037
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 15.
+- **History:** 2026-12-17 Reported (owner PDF item 15); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-038
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 16, 50.
+- **History:** 2026-12-17 Reported (owner PDF item 16, 50); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-039
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 20.
+- **History:** 2026-12-17 Reported (owner PDF item 20); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-040
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 21.
+- **History:** 2026-12-17 Reported (owner PDF item 21); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-041
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 23, 49.
+- **History:** 2026-12-17 Reported (owner PDF item 23, 49); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-042
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 24.
+- **History:** 2026-12-17 Reported (owner PDF item 24); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-043
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 27.
+- **History:** 2026-12-17 Reported (owner PDF item 27); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-044
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 28.
+- **History:** 2026-12-17 Reported (owner PDF item 28); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-045
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 33.
+- **History:** 2026-12-17 Reported (owner PDF item 33); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-046
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 34.
+- **History:** 2026-12-17 Reported (owner PDF item 34); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-047
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 36.
+- **History:** 2026-12-17 Reported (owner PDF item 36); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-048
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 40.
+- **History:** 2026-12-17 Reported (owner PDF item 40); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-049
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 41.
+- **History:** 2026-12-17 Reported (owner PDF item 41); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-050
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 42.
+- **History:** 2026-12-17 Reported (owner PDF item 42); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-051
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 45.
+- **History:** 2026-12-17 Reported (owner PDF item 45); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-052
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 47.
+- **History:** 2026-12-17 Reported (owner PDF item 47); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-053
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 47.
+- **History:** 2026-12-17 Reported (owner PDF item 47); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-20 Deferred (pw/programme)
+
+### PF-054
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 48.
+- **History:** 2026-12-17 Reported (owner PDF item 48); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-055
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 55.
+- **History:** 2026-12-17 Reported (owner PDF item 55); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-20 Reproduction pending (pw/programme)
+
+### PF-056
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 56.
+- **History:** 2026-12-17 Reported (owner PDF item 56); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PF-057
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 57.
+- **History:** 2026-12-17 Reported (owner PDF item 57); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
 ## GUI and usability (PG)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -423,6 +734,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG-025 | 2026-12-12 | Test Build 4 owner feedback s3 (TASK.md, 12 Dec 2026): 'The owner wants the same native plugin editor functionality available for AU/VST3 instrument plugins as for AU/VST3 effects plugins. Extend the existing POLAR instrument plugin page to support native embedded editors.' Linked to PG-022 / GitHub issue #6. | POLAR plug-in instrument page (SynthPage): the instrument's native editor embedded in the page when the instrument is loaded or selected, the right one when switching instruments; DETACH / ATTACH as on the FX page (outlined cyan, right of the CHANGE PLUG-IN row); its own floating window, in front of the app; the editor's own size and proportions, resized by a resizable plug-in, too big for the page -> its own window (never stretched or cropped); MIDI, notes, automation and modulation unchanged; audio uninterrupted. Same shared mechanism as the FX page (Source/ui/PluginEditorArea, PluginHost::Presenter). To make room, the page's KNOBS L Q H W and TRACK AUTO A / B rows fold behind a KNOBS AND AUTO key and are shown in place of the editor when opened (LEARN there shows the plug-in in its window). EDIT on a plug-in instrument (POLAR) opens this page. The page is drawn as a POLAR module with the editor in a recessed panel. Other skins, built-in synths and CHOPPAGE unchanged. | 1.01.0-beta.3.1-test.4 / macOS (owner); Windows to follow | Source/ui/SynthPage, Source/ui/PluginEditorArea (shared with the FX page), PluginHost (Presenter, windows), PluginEditor (EDIT on a plug-in instrument) | unknown | unknown | PG-022 (issue #6), NEW-037, NEW-038 | Beta 3.1, the next consolidated owner-feedback build | Automated validation complete | 97deb8b | ui2_test TB6 (in-process test instruments: editor at once, switching instruments, DETACH / ATTACH x10 with the same processor and settings, notes embedded and detached, KNOBS AND AUTO with LEARN, FX and instrument editors together, window sizes, a song loaded while detached, shutdown); TB7 natively (Apple DLSMusicDevice AU and the VST3 test instrument: native view in the page, detached window in front) | Pending | Pending (next consolidated build) |
 | PG-026 | 2026-12-12 | Checkpoint 13 independent review (12 Dec 2026): 'The current FX editor area of approximately 823 x 256 at 1440 x 940 is likely too restrictive for many commercial plugins. Improve the usable native editor workspace within the existing POLAR pages. Investigate collapsible nonessential controls and a reversible expanded plugin-editor view. Preserve access to all existing controls, including macros, LEARN, modulation and signal-path information. Maintain the approved visual design and existing normal page layout. Never stretch or crop native third-party plugin interfaces. Do not introduce a wider interface redesign.' Linked to PG-022 / PG-025 / issue #6. | An EXPAND key (illuminated toggle) on the POLAR FX page (beside DETACH, in that row's free room) and the POLAR instrument plug-in page (in the title row's free room). FX expanded: the EFFECT / PRESETS / PLUG-IN, BYPASS / DEFAULTS, LEARN / MODULATE rows and the instrument spectrum fold away; BYPASS moves into the DETACH row; slots, DETACH, MACROs and SIGNAL PATH stay; editor area 823 x 256 -> 823 x 457 at 1440 x 940. Instrument expanded: the info lines, OUTPUT / BEND, FILTER AND ENVELOPES, UTILITY, its FX row and BACK TO A SAMPLE / CHORDS fold away; ON beside EXPAND; KNOBS AND AUTO still shows its rows; 823 x 263 -> 823 x 526. EXPAND again restores the page exactly (every control's place and visibility); the setting is kept while the app runs (not saved in songs). Hosted editors are still never stretched, cropped or scaled. | 1.01.0-beta.3.1-test.4 / macOS (owner); Windows to follow | Source/ui/MixerPage (setEditorExpanded, hideForExpanded, layoutFxChrome / layoutEffect), Source/ui/SynthPage (setEditorExpanded, layoutKnobRows) | unknown | unknown | PG-022, PG-025 | Beta 3.1 Test Build 5 | Automated validation complete | ccc9ed8 | ui2_test TB9 (10 checks): EXPAND present and off; FX and instrument areas grow (457 / 526 high); kept controls inside, none over the editor; folded controls hidden; an editor too big for the normal page fits expanded at its own size; BYPASS and ON work from their new places; the view stays across slots and leaving the page; EXPAND off restores every control's place and visibility exactly; EXPAND does not take room from CHANGE PLUG-IN / KNOBS AND AUTO / DETACH | Pending | Pending (Test Build 5) |
 | PG-027 | 2026-12-12 | TABLE & FX modernisation brief (TASK.md WP4, 12 Dec 2026): 'The built-in FX interfaces currently have inconsistent knob sizes and layouts between effects. Some devices use excessively large rotary controls. The owner dislikes this oversized appearance and requires a compact, consistent professional interface. The owner particularly likes the coloured modular borders used throughout the POLAR synthesizer interface.' | Root cause (Phase 1 s5): MixerPage::layoutEffect's POLAR branch divides the page width by the parameter count (max 6 columns) and PixSlider::paint draws the dial at 0.9 x the cell's smaller side, so the dial size follows the number of parameters. Planned: one shared POLAR FX device component - one dial size from the UI unit only (19 units = the POLAR synth dial, or the brief's 36 px = 12 units: owner decision D4 from screenshots), fixed header, wrapping rows, restrained per-type accent borders (D5); other skins unchanged (IA register). | 1.01.0-beta.3.1-test.5 / macOS (owner); Windows to follow | Source/ui/MixerPage.cpp layoutEffect (POLAR branch); Source/ui/Widgets.cpp PixSlider::paint (rotary) | unknown | unknown | PG-022, PF-028 | Beta 3.1 Test Build 6 | Correction implemented | 5a0b43c, d48253f | ui2_test TB11 (every effect 12 units, 36 px at 1440 x 940, rows, no overlap, accents) at 3 sizes; screenshots evidence/tb6_2026-12-12/shots/wp4_final_* | Pending | Pending |
+| PG-028 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 1: 'the dials / envelopes on the params page ... fit on the fx page instead of the current smaller ones ... the whole screen is utilised' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 1 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Source/ui/MixerPage.cpp layoutEffect (POLAR); DeviceModPanel | unknown | P1 | PG-027, PG-022, PG-024; D1 (supersedes TB6 D4-B) | Beta 3.1 / Beta 5 | In development | bea79a3 | ui2_test TB11 (D1 rule) | Pending | Pending |
+| PG-029 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 4: 'I need to see a clearer middle line (zero crossing) on the waveform in the instrument editor' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 4 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Source/ui/SampleEditor.cpp paintLane | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | bea79a3 | ui2_test PW item 4 | Pending | Pending |
+| PG-030 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 11: 'The mixer should follow the naming of the sequencer tracks, double clicking on its name should allow me to change its name and not open the eq page' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 11 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerPage strip names | unknown | P1 | PG-006, PG-019 | Beta 3.1 / Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PG-031 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 12: 'Mixer eq page should only show the eq and nothing else (like the instrument eq page does)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 12 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerPage channel EQ view | unknown | P1 | PG-021, PG-022 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PG-032 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 18: 'The popup box shows the red line on top, this should sit in front of this box' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 18 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PaulaEditor::paintOverChildren (focus line), ChoiceBox | unknown | P1 | PB-002, PB-010 | Beta 3.1 | Automated validation complete | unknown | ui2_test PW item 18 | Pending | Pending |
+| PG-033 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 22, 54: 'the associated tracks that have the instrument being used in them should have a blue around the instrument header / showing which instruments are being triggered' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 22, 54 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor headers, InstrumentPanel list | unknown | P2 | unknown | Beta 5 | Triaged | unknown | unknown | Pending | Pending |
+| PG-034 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 25: 'Twisted genetics geneome to change colour and move like the screen saver in mutator plugin' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 25 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Title logo | unknown | P3 | PF-010 | Beta 5 | Triaged | unknown | unknown | Pending | Pending |
+| PG-035 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 26: 'I want the track name removed from the title bar' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 26 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | StandaloneApp window title | unknown | P2 | PF-010, PF-019 | Beta 3.1 | Correction implemented | unknown | unknown | Pending | Pending |
+| PG-036 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 30: 'Swapping out a sample should take you to the same directory as the original sample loaded' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 30 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | SampleBrowser start folder | unknown | P1 | PB-011 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PG-037 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 31, 52: 'Selecting the note shouldn't automatically select the sample/instrument ... only if you select the instrument number / an on/off button on the top menu by full vel and note offs' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 31, 52 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor click, AUTO INST key | unknown | P1 | D13 | Beta 3.1 | Automated validation complete | b620202 | ui2_test PW items 31 / 52 | Pending | Pending |
+| PG-038 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 37: 'When record enable I would like the current track to have a red flashing out line ... an on off setting' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 37 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor | unknown | P2 | PG-032 | Beta 3.1 / Beta 5 | Triaged | unknown | unknown | Pending | Pending |
+| PG-039 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 43: 'some way of knowing if the blocks are being used else somewhere else in the song' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 43 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Sequence list, ARRANGER | unknown | P2 | PF-050 | Beta 5 | Triaged | unknown | unknown | Pending | Pending |
+| PG-040 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 44: 'Follow need to move to the top by loop' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 44 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PG-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 46: 'Track notes needs to have its own button in the main screen next to edit in the block section' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 46 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Block panel, NotesPanel | unknown | P1 | PF-021 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PG-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 51: 'In 16 channel view the track names should scroll' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 51 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor headers | unknown | P2 | PF-008, PG-019 | Beta 3.1 / Beta 5 | Triaged | unknown | unknown | Pending | Pending |
+| PG-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 53: 'I need a button that takes me back to the Home Screen, place it by the mixer button on top tab' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 53 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
 
 ### PG-001
 
@@ -614,7 +941,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Test Build 4 addendum (no separate build). POLAR-first; IA-014. Linking the addendum from issue #6 needs a GitHub write, which this environment refuses: for Jamie / ChatGPT.
-- **History:** 2026-12-11 Reported (Owner, 11 Dec 2026 (17:38): Feature Update 5 pack and message.); 2026-12-11 Approved for implementation (Owner-approved for the consolidated Test Build 4 (pack README: addendum to issue #6 / PG-022).); 2026-12-11 In development (Shared POLAR painters restyled on b3.1/checkpoint-7; tests TB3.); 2026-12-11 Automated validation complete (Linux: ui2_test 1031 / 1031 (TB3: state sheet, contrast, focus, outline, lit page keys, hit areas, other skins), ctest 20 / 20 (heritage unchanged); screenshots evidence/tb4_2026-12-11/fu5/. Native DPI and real plug-in pages at the build.)
+- **History:** 2026-12-11 Reported (Owner, 11 Dec 2026 (17:38): Feature Update 5 pack and message.); 2026-12-11 Approved for implementation (Owner-approved for the consolidated Test Build 4 (pack README: addendum to issue #6 / PG-022).); 2026-12-11 In development (Shared POLAR painters restyled on b3.1/checkpoint-7; tests TB3.); 2026-12-11 Automated validation complete (Linux: ui2_test 1031 / 1031 (TB3: state sheet, contrast, focus, outline, lit page keys, hit areas, other skins), ctest 20 / 20 (heritage unchanged); screenshots evidence/tb4_2026-12-11/fu5/. Native DPI and real plug-in pages at the build.); 2026-12-20 Automated validation complete (Extended by owner PDF item 3: LOAD / EDIT / PARAMS lit like EQ / FX (pw/programme bea79a3; IA-036; ui2_test PW item 3))
 
 ### PG-025
 
@@ -639,6 +966,134 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** unknown
 - **Notes:** BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s5, s9 D4 / D5.
 - **History:** 2026-12-12 Reported (TB6 brief WP4); 2026-12-12 Triaged (Phase 1: root cause by reading; design standard s5); 2026-12-13 Correction implemented (TB6 Checkpoint 1: one dial size (19 units default; 12 shown for D4), wrapping grid, accent module border (IA-017); Linux only); 2026-12-13 Correction implemented (D4 option B (owner): 12 units, d48253f; D5 accents approved; Linux only, owner confirmation pending)
+
+### PG-028
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 1.
+- **History:** 2026-12-17 Reported (owner PDF item 1); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-20 In development (pw/programme bea79a3); 2026-12-20 In development (PW checkpoint 2: the modulation section adapts (knobs 10-16 units, capped at the effect size; graph over / beside; one row + MORE...; nothing cut off); validation over every built-in effect x tab x 5 sizes (Linux 5 / 5) shows no room for both on the instrument FX page at 1024-2056 - proposal B for owner decision)
+
+### PG-029
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 4.
+- **History:** 2026-12-17 Reported (owner PDF item 4); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-20 Automated validation complete (pw/programme bea79a3)
+
+### PG-030
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 11.
+- **History:** 2026-12-17 Reported (owner PDF item 11); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-031
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 12.
+- **History:** 2026-12-17 Reported (owner PDF item 12); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-032
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 18.
+- **History:** 2026-12-17 Reported (owner PDF item 18); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-20 Correction implemented (pw/programme); 2026-12-20 Automated validation complete (ui2_test PW item 18 (Linux): the focus line no longer crosses an open choice list at the owner sizes; planted control fails; full ui2_test 1753 / 1753. Native and owner pending (PW checkpoint 2))
+
+### PG-033
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 22, 54.
+- **History:** 2026-12-17 Reported (owner PDF item 22, 54); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-034
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 25.
+- **History:** 2026-12-17 Reported (owner PDF item 25); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-035
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 26.
+- **History:** 2026-12-17 Reported (owner PDF item 26); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-20 Correction implemented (pw/programme)
+
+### PG-036
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 30.
+- **History:** 2026-12-17 Reported (owner PDF item 30); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-037
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 31, 52.
+- **History:** 2026-12-17 Reported (owner PDF item 31, 52); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-20 Automated validation complete (pw/programme b620202)
+
+### PG-038
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 37.
+- **History:** 2026-12-17 Reported (owner PDF item 37); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-039
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 43.
+- **History:** 2026-12-17 Reported (owner PDF item 43); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-040
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 44.
+- **History:** 2026-12-17 Reported (owner PDF item 44); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-041
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 46.
+- **History:** 2026-12-17 Reported (owner PDF item 46); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-042
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 51.
+- **History:** 2026-12-17 Reported (owner PDF item 51); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+
+### PG-043
+
+- **Reproduction:** unknown
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Production Workflow Programme; PDF item 53.
+- **History:** 2026-12-17 Reported (owner PDF item 53); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
 
 ## Performance (PP)
 
