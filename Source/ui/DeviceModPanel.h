@@ -31,6 +31,7 @@ public:
     bool collapsed() const { return folded; }
     void setCollapsed (bool);
     int  preferredHeight() const;            // the header alone when folded, else the header and the body
+    int  preferredWidth() const;             // (PG-028) the narrowest it can be with every header key whole (tabs, BYPASS, MOD, fold)
     static int bodyUnits();                  // the body's height in UI units (Theme::px)
 
     DeviceTab tab() const { return curTab; }

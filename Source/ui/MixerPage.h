@@ -340,10 +340,16 @@ private:
     std::vector<juce::PluginDescription> pluginChoices;
     bool browsingPlugins = false;
     juce::Rectangle<float> pluginInfoArea, listStatusArea;
-    // (Test Build 6, WP4 / PG-027; POLAR) the built-in effects' knobs: one dial size for every effect, in UI units (Theme::px,
-    // the app's display scaling), never from how many controls an effect has; fxKnobGrid: where they are (the module border)
+    // (POLAR) the built-in effects' knobs, in UI units (Theme::px, the app's display scaling). Production Workflow D1 (owner,
+    // 20 Dec 2026; supersedes TB6 D4 option B's one 12-unit size): adaptive - the largest dial between kFxDialMin and kFxDialMax
+    // units that lets the effect's controls fit the page beside its modulation section; fxDialNow: the size used last (units);
+    // fxKnobGrid: where they are (the module border)
 public:
-    static float fxDialUnits;
+    static float fxDialUnits;   // (historical D4-B size; GA_FXDIAL study shots only)
+    static bool fxDialFixed;    // (gui_audit's before / after shots only: the D4-B layout; never set by the app)
+    static constexpr float kFxDialMin = 10.0f, kFxDialMax = 26.0f;
+    float fxDialNow = 12.0f;
+    bool fxModsBeside = false;  // (PG-028) the modulation section beside the knobs (concept A), not under them
 private:
     juce::Rectangle<int> fxKnobGrid;
     // (Test Build 6, WP7; POLAR) the COMPRESSOR's gain reduction meter: a cell after its controls; what it shows (dB, falling back)

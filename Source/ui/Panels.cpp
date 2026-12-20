@@ -2245,9 +2245,15 @@ int InstrumentPanel::chopToPattern (int r)
     changed();
     return placed;
 }
-void InstrumentPanel::showPageKeys (bool eq, bool fx)
+void InstrumentPanel::showPageKeys (bool load, bool edit, bool params, bool eq, bool fx)
 {
     if (eqOnlyBtn.getToggleState() != eq) eqOnlyBtn.setToggleState (eq, juce::dontSendNotification);
     if (fxOnlyBtn.getToggleState() != fx) fxOnlyBtn.setToggleState (fx, juce::dontSendNotification);
+    // (Production Workflow item 3, PG-024 extended) POLAR: LOAD, EDIT and PARAMS lit like EQ and FX while their page is up -
+    // one key at most. The other skins keep these keys unlit, as before (INTERFACE_ALIGNMENT_REGISTER)
+    const bool polar = modern::appliesTo (*this) && modern::live().polar();
+    const std::pair<PixButton*, bool> keys[] = { { &loadBtn, polar && load }, { &editBtn, polar && edit }, { &paramsBtn, polar && params } };
+    for (auto& k : keys)
+        if (k.first->getToggleState() != k.second) k.first->setToggleState (k.second, juce::dontSendNotification);
 }
 } // namespace prv::ui

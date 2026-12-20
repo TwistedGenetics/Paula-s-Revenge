@@ -790,6 +790,15 @@ void SampleEditor::paintLane (juce::Graphics& g, juce::Rectangle<float> lane, co
             prevY = y;
         }
     }
+    // (Production Workflow item 4, PG-029) POLAR: the zero (silence) line drawn clearly over the wave, in each channel's lane,
+    // at every zoom - so a cut point can be seen against it. Nothing else moves; the other skins keep their line under the wave
+    if (modern::appliesTo (*this) && modern::live().polar())
+    {
+        const auto& T = modern::live();
+        const float th = std::max (1.0f, std::round (T.s (1.5f)));
+        g.setColour (T.text.withAlpha (0.82f));
+        g.fillRect (lane.getX(), std::round (mid - th * 0.5f), lane.getWidth(), th);
+    }
 }
 
 void SampleEditor::paint (juce::Graphics& g)

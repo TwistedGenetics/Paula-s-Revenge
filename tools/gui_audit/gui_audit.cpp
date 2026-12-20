@@ -314,6 +314,115 @@ int main (int argc, char** argv)
         }
         return 0;
     }
+    if (const char* pw = std::getenv ("GA_PW"))
+    {
+        // (Production Workflow Programme, 20 Dec 2026) POLAR before / after for the first PW corrections - the same run on the base
+        // (495575e, Mac feedback R3's code) and on pw/programme. Only public calls and keys found by their words, so it runs on both.
+        //   item 2  (NEW-055): an instrument's FX page with a MORPH FILTER, then its EQ page (the owner's sequence)
+        //   item 3  (PG-024): the instrument panel's keys with LOAD's, EDIT's and PARAMS's page up
+        //   item 4  (PG-029): a stereo sample in the sample editor, whole and zoomed in
+        // GA_PW=<file prefix>
+        using V = PaulaProcessor::EditorState::View;
+        const juce::String pre (pw);
+        // (no window on a desktop here: isShowing() is false everywhere, so "shown" = it and its parents visible)
+        auto shown = [] (juce::Component& c) { for (auto* p = &c; p->getParentComponent() != nullptr; p = p->getParentComponent()) if (! p->isVisible()) return false; return true; };
+        auto findKey = [shown] (juce::Component& root, std::function<bool (const juce::String&)> wanted) -> prv::ui::PixButton*
+        {
+            std::function<prv::ui::PixButton* (juce::Component&)> walk = [&] (juce::Component& c) -> prv::ui::PixButton*
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (auto* b = dynamic_cast<prv::ui::PixButton*> (ch)) if (shown (*b) && wanted (b->getButtonText().toUpperCase())) return b;
+                    if (auto* f = walk (*ch)) return f;
+                }
+                return nullptr;
+            };
+            return walk (root);
+        };
+        auto click = [&] (juce::Component& root, std::function<bool (const juce::String&)> wanted, const char* what)
+        {
+            if (auto* b = findKey (root, wanted)) { if (b->onClick) b->onClick(); else b->triggerClick(); pump (150); return true; }
+            std::printf ("PW: no key for %s\n", what);
+            return false;
+        };
+        auto& mx = ed->getMixer();
+        auto& ins = ed->getInstruments();
+        st.instrument = 0;
+        ed->setView (V::Pattern); ed->refreshAll(); pump (120);
+        // item 2: FX page -> MORPH FILTER in slot 1 -> the EQ key
+        proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::Morph); });
+        proc->updateMixerEffects();
+        click (ins, [] (const juce::String& t) { return t == "FX"; }, "FX");
+        mx.openEffect (prv::instrumentSlot (0, 0)); pump (200);
+        shot (*ed, pre + "_item02_1_fx_morph.png", 1.0f);
+        click (ins, [] (const juce::String& t) { return t == "EQ"; }, "EQ");
+        pump (200);
+        shot (*ed, pre + "_item02_2_eq_after_morph.png", 1.0f);
+        if (! mx.getBounds().isEmpty()) shot (mx, pre + "_item02_2_eq_after_morph_page.png", 1.0f);
+        proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::None); });
+        proc->updateMixerEffects();
+        // item 1 (PG-028, D1): built-in effects from 3 to 12 controls, D4-B's fixed 12 units (before) and D1's adaptive sizes
+        // (after), at three window sizes. GA_PW_FIXED=1 draws the "before" with the same build
+        {
+            const bool fixed = std::getenv ("GA_PW_FIXED") != nullptr;
+            prv::ui::MixerPage::fxDialFixed = fixed;
+            const prv::FxType kinds[] = { prv::FxType::Dimension, prv::FxType::Filter, prv::FxType::Compressor, prv::FxType::PhatCrusher,
+                                          prv::FxType::Morph, prv::FxType::Vast };
+            const int dims[][2] = { { 1024, 700 }, { 1440, 940 }, { 1728, 1117 }, { 2056, 1224 }, { 2560, 1440 } };   // (1728 x 1117: a 16-inch MacBook Pro's default; 2056 x 1224: the owner's window in the PDF)
+            for (auto& dd : dims)
+            {
+                ed->setSize (dd[0], dd[1]); pump (150);
+                const juce::String sz = juce::String (dd[0]) + "x" + juce::String (dd[1]);
+                for (auto t : kinds)
+                {
+                    proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), t); });
+                    proc->updateMixerEffects();
+                    ed->setView (V::Pattern); pump (40);
+                    click (ins, [] (const juce::String& tt) { return tt == "FX"; }, "FX");
+                    mx.openEffect (prv::instrumentSlot (0, 0)); pump (200);
+                    juce::String nm (prv::fxName (t)); nm = nm.replaceCharacter (' ', '_');
+                    std::fprintf (stderr, "PW item 1 %s %s: dial %.1f units\n", nm.toRawUTF8(), sz.toRawUTF8(), mx.fxDialNow);
+                    shot (*ed, pre + "_item01_" + nm + "_" + sz + ".png", 1.0f);
+                }
+            }
+            prv::ui::MixerPage::fxDialFixed = false;
+            proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::None); });
+            proc->updateMixerEffects();
+            ed->setSize (1440, 940); pump (150);
+            if (std::getenv ("GA_PW_ITEM1_ONLY") != nullptr) return 0;
+        }
+        // item 3: the keys with each instrument page up (EQ / FX for comparison)
+        const std::pair<const char*, const char*> keys[] = { { "LOAD", "load" }, { "EDIT", "edit" }, { "PARAMS", "params" }, { "EQ", "eq" }, { "FX", "fx" } };
+        for (auto& k : keys)
+        {
+            ed->setView (V::Pattern); pump (80);
+            const juce::String want (k.first);
+            click (ins, [want] (const juce::String& t) { return t == want; }, k.first);
+            ed->refreshAll(); pump (250);
+            std::fprintf (stderr, "PW item 3 %s: panel %s, showing %d\n", k.first, ins.getBounds().toString().toRawUTF8(), (int) ins.isShowing());
+            if (! ins.getBounds().isEmpty()) shot (ins, pre + "_item03_keys_" + juce::String (k.second) + ".png", 2.0f);
+            shot (*ed, pre + "_item03_window_" + juce::String (k.second) + ".png", 1.0f);
+        }
+        // item 4: a stereo sample (the right channel the left one, later and quieter), whole and zoomed in
+        proc->withLock ([&]
+        {
+            auto& a = proc->song.instruments[0];
+            a.dataR.assign (a.data.size(), 0);
+            for (size_t i = 0; i < a.data.size(); ++i) a.dataR[i] = (int16_t) (a.data[(i + 700) % a.data.size()] / 2);
+        });
+        ed->setView (V::SampleEdit); ed->refreshAll(); pump (250);
+        shot (*ed, pre + "_item04_1_stereo_whole.png", 1.0f);
+        auto& se = ed->getSampleEditor();
+        for (int z = 0; z < 7; ++z) if (! click (se, [] (const juce::String& t) { return t == "ZOOM +"; }, "ZOOM +")) break;
+        pump (150);
+        shot (*ed, pre + "_item04_2_stereo_zoomed.png", 1.0f);
+        for (int z = 0; z < 5; ++z) if (! click (se, [] (const juce::String& t) { return t == "ZOOM +"; }, "ZOOM +")) break;
+        pump (150);
+        shot (*ed, pre + "_item04_3_stereo_samples.png", 1.0f);
+        proc->withLock ([&] { proc->song.instruments[0].dataR.clear(); });
+        ed->setView (V::Pattern); pump (60);
+        return 0;
+    }
     if (const char* tb6 = std::getenv ("GA_TB6FX"))
     {
         // (Test Build 6, WP4 / PG-027) the built-in FX page with effects of 3 to 12 controls, at two sizes: the same run on the

@@ -40,6 +40,7 @@
 #include <thread>
 #include <atomic>
 #include <set>
+#include <map>
 
 static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
 // (NEW-042) until every message posted before this point has been handled - e.g. a click from Button::triggerClick, which
@@ -2453,19 +2454,22 @@ struct Ui2Test
         }
     }
 
-    // (Test Build 6, WP4 / PG-027, D4 option B) one knob size for every built-in effect: 12 units (36 px at 1440 x 940), never
-    // larger for an effect with fewer controls; the grid in rows, nothing overlapping, inside the page; the accent module round it
+    // (Test Build 6, WP4 / PG-027; rule changed by Production Workflow D1, owner 20 Dec 2026, superseding D4 option B's one 12-unit
+    // size) adaptive knobs: one size within an effect, between kFxDialMin and kFxDialMax units, an effect with fewer controls never
+    // smaller than one with more (DIMENSION's 3 larger than VAST's 12 at 1440 x 940); nothing overlapping, inside the page, clear of
+    // the modulation section; the accent module round it
     static void fxDeviceStandard()
     {
-        line ("TB11. BUILT-IN FX DEVICE STANDARD (Test Build 6, WP4 / PG-027, D4 option B): one 12-unit knob for every effect, rows, accents");
+        line ("TB11. BUILT-IN FX DEVICE STANDARD (WP4 / PG-027; Production Workflow D1 / PG-028): adaptive knobs within limits, rows, accents");
         for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2560, 1440 } })
         {
             Rig r (22, size.x, size.y);
             auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer();
             const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
             float dial = -1.0f; int cellW = -1, cellH = -1;
-            bool same = true, apart = true, inside = true, framed = true;
+            bool same = true, apart = true, inside = true, framed = true, limits = true, clearOfMods = true;
             int rowsVast = 0;
+            std::map<prv::FxType, float> unitsOf;
             for (auto t : { prv::FxType::Dimension, prv::FxType::Filter, prv::FxType::Flanger, prv::FxType::DubDelay, prv::FxType::Vast })
             {
                 r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (prv::instrumentSlot (0, 0)), t); });
@@ -2475,6 +2479,7 @@ struct Ui2Test
                 mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);
                 std::vector<juce::Rectangle<int>> boxes;
                 std::set<int> tops;
+                dial = -1.0f;   // (one size within an effect)
                 const int n = (int) prv::fxParams (t).size();
                 for (int i = 0; i < n; ++i)
                 {
@@ -2490,12 +2495,21 @@ struct Ui2Test
                 }
                 for (size_t i = 0; i < boxes.size(); ++i) for (size_t j = i + 1; j < boxes.size(); ++j) apart = apart && ! boxes[i].intersects (boxes[j]);
                 framed = framed && ! mx.fxKnobGrid.isEmpty();
+                if (mx.devMods->isVisible()) clearOfMods = clearOfMods && ! mx.devMods->getBounds().intersects (mx.fxKnobGrid);
                 if (t == prv::FxType::Vast) rowsVast = (int) tops.size();
+                const float units = dial / prv::ui::Theme::px;
+                unitsOf[t] = units;
+                limits = limits && units <= prv::ui::MixerPage::kFxDialMax + 0.01f && units >= prv::ui::MixerPage::kFxDialMin * 0.5f - 0.01f;
             }
-            const float unitsNow = dial / prv::ui::Theme::px;
-            check (same && std::abs (unitsNow - 12.0f) < 0.01f, "every effect's knobs the same size: 12 units (" + juce::String (dial, 1) + " px here), DIMENSION's 3 as VAST's 12" + sz);
-            if (size.x == 1440) check (std::abs (dial - 36.0f) < 0.5f, "at 1440 x 940 the dial is 36 px (D4, option B)" + sz);
-            check (apart && inside && framed && rowsVast >= 2, "controls in rows (VAST on " + juce::String (rowsVast) + "), none overlapping, all inside the page, a module round them" + sz);
+            juce::String table;
+            for (auto& [t, u] : unitsOf) table << juce::String (prv::fxName (t)) << " " << juce::String (u, 1) << "  ";
+            check (same && limits, "each effect's knobs one size, every effect between " + juce::String (prv::ui::MixerPage::kFxDialMin * 0.5f, 0) + " (window-shrunk minimum) and "
+                   + juce::String (prv::ui::MixerPage::kFxDialMax, 0) + " units: " + table + sz);
+            check (unitsOf[prv::FxType::Dimension] >= unitsOf[prv::FxType::Filter] - 0.01f && unitsOf[prv::FxType::Filter] >= unitsOf[prv::FxType::Vast] - 0.01f,
+                   "fewer controls, knobs never smaller (DIMENSION >= FILTER >= VAST): " + table + sz);
+            if (size.x == 1440) check (unitsOf[prv::FxType::Dimension] > unitsOf[prv::FxType::Vast] + 0.4f && unitsOf[prv::FxType::Dimension] > 12.0f,
+                                       "at 1440 x 940 DIMENSION's 3 knobs are larger than VAST's 12 and than D4-B's old 12 units (D1): " + table + sz);
+            check (apart && inside && framed && clearOfMods && rowsVast >= 1, "controls in rows (VAST on " + juce::String (rowsVast) + "), none overlapping, all inside the page, clear of the modulation section, a module round them" + sz);
             check (prv::ui::MixerPage::fxAccent (prv::FxType::Delay, juce::Colours::cyan) != prv::ui::MixerPage::fxAccent (prv::FxType::Reverb, juce::Colours::cyan)
                    && prv::ui::MixerPage::fxAccent (prv::FxType::Filter, juce::Colours::cyan) == juce::Colours::cyan,
                    "the module accents differ by kind (delays blue, reverbs violet; filters the POLAR cyan)" + sz);
@@ -4495,8 +4509,12 @@ struct Ui2Test
             const bool shown = sel != nullptr && sel->isVisible() && ! sel->getBounds().isEmpty() && ! mx.param[prv::kMorphLfoShape]->isVisible()
                                && mx.fxKnobGrid.contains (sel->getBounds()) && mx.param[6]->isVisible() && after;
             juce::String what;
-            check (shown && macClean (mx, what), sz + "the selector shown in the knobs' module right after LFO DEPTH (no LFO SHAPE knob), nothing overlapping" + what
-                   + (sel ? " " + sel->getBounds().toString() : juce::String()));
+            const bool clean = macClean (mx, what);   // (before the message is built: argument order is unspecified, so the overlaps are printed)
+            check (shown && clean, sz + "the selector shown in the knobs' module right after LFO DEPTH (no LFO SHAPE knob), nothing overlapping" + what
+                   + (sel ? " " + sel->getBounds().toString() : juce::String()) + " (LFO DEPTH " + dp.toString() + ", first knob " + mx.param[0]->getBounds().toString()
+                   + ", module " + mx.fxKnobGrid.toString() + ", after " + juce::String ((int) after)
+                   + (sel ? ", visible " + juce::String ((int) sel->isVisible()) : juce::String()) + ", LFO SHAPE knob " + juce::String ((int) mx.param[prv::kMorphLfoShape]->isVisible())
+                   + ", depth shown " + juce::String ((int) mx.param[6]->isVisible()) + ")");
             if (sel == nullptr) continue;
             check (sel->shape() == 0, sz + "a new MORPH: SINE (the LFO as before)");
             // a click on the third key (SAW UP): the slot's control, one undo step
@@ -5326,6 +5344,97 @@ struct Ui2Test
         }
     }
 
+    // ---------------------------------------------------------------- PW: the Production Workflow Programme (owner PDF of 17 Dec 2026)
+    // Checks named by the PDF item and the engineering ID (docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md)
+    static void productionWorkflow (const juce::File& out)
+    {
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029)");
+        using V = PaulaProcessor::EditorState::View;
+        // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
+        // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
+        for (auto& d : kMacSizes)
+        {
+            if (d[0] != 1024 && d[0] != 1440) continue;
+            Rig r (22, d[0], d[1]);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
+            const int slot = prv::instrumentSlot (0, 0);
+            r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (slot), prv::FxType::Morph); });
+            r.proc->updateMixerEffects();
+            r.proc->editorState.instrument = 0; ed.refreshAll();
+            ed.instruments.fxOnlyBtn.onClick(); pump (5);
+            mx.openEffect (slot); pump (5);
+            auto* sel = mx.lfoShapeSelector();
+            check (sel != nullptr && sel->isVisible(), sz + "item 2: the MORPH FILTER's FX page shows its LFO SHAPE selector (MF-001 kept)");
+            ed.instruments.eqOnlyBtn.onClick(); pump (5); ed.timerCallback(); ed.timerCallback(); pump (2);
+            check (mx.eqView() && sel != nullptr && ! sel->isVisible(),
+                   sz + "item 2 / NEW-055: then the EQ page - the LFO SHAPE selector is not on it (eqView " + juce::String ((int) mx.eqView())
+                   + ", selector " + (sel != nullptr ? juce::String ((int) sel->isVisible()) + " " + sel->getBounds().toString() : juce::String ("none")) + ")");
+            if (d[0] == 1440) snapTo (ed, out, "pw_item02_eq_after_morph.png");
+            ed.instruments.fxOnlyBtn.onClick(); pump (5);
+            mx.openEffect (slot); pump (5);
+            check (sel != nullptr && sel->isVisible() && ! sel->getBounds().isEmpty(), sz + "item 2: back on the MORPH FILTER's FX page the selector is shown again");
+            ed.setView (V::Pattern); pump (2);
+        }
+        // item 3: LOAD / EDIT / PARAMS lit like EQ / FX while their page is up (POLAR); one key at most; MUTATOR unchanged
+        for (int skin : { 22, 21 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& ins = ed.instruments;
+            r.proc->editorState.instrument = 0; ed.refreshAll();
+            const bool polar = skin == 22;
+            const juce::String sk = polar ? "POLAR: " : "MUTATOR: ";
+            auto lit = [&]
+            {
+                juce::String t;
+                for (auto* b : { &ins.loadBtn, &ins.editBtn, &ins.paramsBtn, &ins.eqOnlyBtn, &ins.fxOnlyBtn }) t << (b->getToggleState() ? "1" : "0");
+                return t;
+            };
+            const std::pair<prv::ui::PixButton*, juce::String> keys[] = { { &ins.loadBtn, "10000" }, { &ins.editBtn, "01000" }, { &ins.paramsBtn, "00100" } };
+            for (auto& k : keys)
+            {
+                ed.setView (V::Pattern); pump (2); ed.timerCallback(); ed.timerCallback();
+                k.first->onClick(); pump (5); ed.timerCallback(); ed.timerCallback(); pump (2);
+                const juce::String want = polar ? k.second : juce::String ("00000");
+                check (lit() == want, sk + "item 3: " + k.first->getButtonText() + " pressed (view " + juce::String ((int) r.proc->editorState.view)
+                       + "): lit keys LOAD EDIT PARAMS EQ FX = " + lit() + ", expected " + want);
+            }
+            ed.setView (V::Pattern); pump (2); ed.timerCallback(); ed.timerCallback();
+            check (lit() == "00000", sk + "item 3: back on the pattern no instrument key is lit (" + lit() + ", view " + juce::String ((int) r.proc->editorState.view)
+                   + ", page key " + juce::String (ed.pageKey) + " for view " + juce::String ((int) ed.pageKeyView) + ")");
+        }
+        // item 4: the zero line - a silent stereo sample; POLAR draws a light line across each channel's lane (the wave is cyan / blue)
+        for (int skin : { 22 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed;
+            r.proc->withLock ([&]
+            {
+                auto& a = r.proc->song.instruments[0];
+                a.data.assign (20000, 0); a.dataR.assign (20000, 0); a.loopStart = 0; a.loopLength = 0;
+            });
+            r.proc->editorState.instrument = 0; ed.refreshAll();
+            ed.setView (V::SampleEdit); pump (5);
+            auto& se = ed.sampleEditor;
+            const auto img = se.createComponentSnapshot (se.getLocalBounds(), true, 1.0f);
+            const int x0 = img.getWidth() / 4, x1 = img.getWidth() * 3 / 4;
+            int lightRows = 0, bands = 0; bool inBand = false;
+            for (int y = 0; y < img.getHeight(); ++y)
+            {
+                int light = 0;
+                for (int x = x0; x < x1; ++x) { const auto c = img.getPixelAt (x, y); if (c.getRed() > 150 && c.getGreen() > 150 && c.getBlue() > 150) ++light; }
+                const bool row = light > (x1 - x0) * 8 / 10;
+                if (row) ++lightRows;
+                if (row && ! inBand) ++bands;
+                inBand = row;
+            }
+            check (bands >= 2, "POLAR: item 4: a silent stereo sample shows a light zero line in each lane (" + juce::String (bands) + " lines, "
+                   + juce::String (lightRows) + " rows, snapshot " + juce::String (img.getWidth()) + " x " + juce::String (img.getHeight()) + ")");
+            snapTo (ed, out, "pw_item04_zero_lines.png");
+            ed.setView (V::Pattern); pump (2);
+        }
+    }
+
     static void macFeedback (const juce::File& out)
     {
         macPlayKeys (out);
@@ -5503,6 +5612,8 @@ int main (int argc, char** argv)
         if (s == "audioThread") Ui2Test::audioThread();   // (TB6 WP15: the WORKBENCH timing finding, run on its own under load)
         if (s == "macFeedback") Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006)
         if (s == "mf007Spectra") Ui2Test::mf007Spectra (out);   // (Mac feedback MF-007)
+        if (s == "productionWorkflow") Ui2Test::productionWorkflow (out);   // (Production Workflow Programme)
+        if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
     }
@@ -5542,6 +5653,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("instrumentBackgroundLoad"); Ui2Test::instrumentBackgroundLoad();
     prv_test::runGuardSection ("expandedEditorView"); Ui2Test::expandedEditorView (out);
     prv_test::runGuardSection ("macFeedback"); Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
+    prv_test::runGuardSection ("productionWorkflow"); Ui2Test::productionWorkflow (out);   // (Production Workflow Programme, 20 Dec 2026)
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

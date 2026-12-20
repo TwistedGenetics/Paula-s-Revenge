@@ -430,6 +430,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     {
         const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
         setView (in.isMidiOut() ? View::MidiOut : in.isCvOut() ? View::CvOut : in.isPlugin() ? View::Synth : View::Params);
+        notePageKey (3);
     };
     sequence.openArrange = [this] { setView (View::Pattern); setLane (true); };   // (Beta 3.1: the ARRANGER, not the SONG VIEW page)
     sequence.openBlock = [this] { setFocusSection (PaulaProcessor::FocusSection::Page); if (proc.editorState.view != View::Pattern) setView (View::Pattern); pattern.grabKeyboardFocus(); };
@@ -508,8 +509,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     blockPanel.returnFocus = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
     blockPanel.onHalve = [this] { pattern.halveBlock(); };
     pattern.onMoveSequence = [this] (int d) { sequence.moveSelected (d); };
-    instruments.openBrowser = [this] { setView (View::Browser); };
-    instruments.openSource = [this] (int kind) { openLoad (kind); };
+    instruments.openBrowser = [this] { setView (View::Browser); notePageKey (1); };
+    instruments.openSource = [this] (int kind) { openLoad (kind); notePageKey (1); };
     for (int k = 0; k < 5; ++k)
     {
         static const int kindOfTab[5] = { 0, 4, 1, 2, 3 };   // SAMPLES, SYNTHS, VST / AU, MIDI OUT, CV OUT
@@ -533,6 +534,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         else if (in.isPlugin() && synthPage.embedsEditor()) { setView (View::Synth); synthPage.openWindow(); }   // (POLAR, PG-025: its editor in its page)
         else if (in.isPlugin()) synthPage.openWindow();
         else setView (View::SampleEdit);
+        notePageKey (2);
     };
     sampleEditor.onChanged = [this] { instruments.refresh(); };
     sampleEditor.onClose = [this] { setView (View::Pattern); };
@@ -1089,7 +1091,15 @@ void PaulaEditor::timerCallback()
     if (breakPage.isVisible()) breakPage.tick();
     if (tablePage.isVisible()) tablePage.tick();
     // (Feature Update 5) the instrument's EQ / FX key lit while its page is up (changed only when it changes)
-    instruments.showPageKeys (proc.editorState.view == View::Mixer && mixer.eqView(), proc.editorState.view == View::Mixer && mixer.fxView());
+    // (Production Workflow item 3) ... and LOAD / EDIT / PARAMS: the key that opened the page up now, else the page's own key
+    {
+        const auto v = proc.editorState.view;
+        const bool keyed = pageKey != 0 && v == pageKeyView;
+        instruments.showPageKeys (keyed ? pageKey == 1 : v == View::Browser,
+                                  keyed ? pageKey == 2 : (v == View::SampleEdit || v == View::Engine),
+                                  keyed ? pageKey == 3 : v == View::Params,
+                                  v == View::Mixer && mixer.eqView(), v == View::Mixer && mixer.fxView());
+    }
     if (livePage.isVisible()) livePage.tick();
     if (stemsPanel.isVisible()) stemsPanel.repaint();
     radioBtn.setToggleState (proc.editorState.view == View::Radio || proc.radio.state() != prv::RadioPlayer::State::Stopped, juce::dontSendNotification);
@@ -1744,6 +1754,17 @@ void PaulaEditor::showLoadMenu()
             default: break;
         }
     });
+}
+
+// (Production Workflow item 3) which instrument key (1 LOAD, 2 EDIT, 3 PARAMS) opened the page that is up - so one key is lit
+// when two keys open the same page (a plug-in's, a MIDI-out's). Only an instrument page counts; another view clears it
+void PaulaEditor::notePageKey (int key)
+{
+    const auto v = proc.editorState.view;
+    const bool page = v == View::Browser || v == View::SampleEdit || v == View::Engine || v == View::Params
+                   || v == View::Synth || v == View::MidiOut || v == View::CvOut;
+    pageKey = page ? key : 0;
+    pageKeyView = v;
 }
 
 void PaulaEditor::openLoad (int kind)

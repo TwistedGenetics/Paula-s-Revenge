@@ -99,6 +99,20 @@ int DeviceModPanel::preferredHeight() const
     return (int) (px * 4) + (folded ? head : head + (int) (px * 3) + (int) (px * (float) bodyUnits()));   // (+ the border's inset)
 }
 
+int DeviceModPanel::preferredWidth() const
+{
+    // the header's keys as resized() sizes them, with its gaps and the border's inset
+    const float px = Theme::px;
+    const int gap = (int) std::max (2.0f, px * 1.5f);
+    auto charsW = [px] (int chars, float scale) { return (int) (px * 5.2f * chars * scale + px * 4); };
+    int w = (int) (px * 6) + charsW (1, 1.0f) + gap;
+    if (modBtn.isVisible()) w += charsW (6, 0.8f) + gap;
+    if (bypassBtn.isVisible()) w += charsW (6, 0.8f) + gap * 2;
+    if (gateShown) w += charsW (10, 0.8f) + gap * 2;
+    for (auto t : shownTabs) w += charsW (tabBtn[(int) t]->getButtonText().length(), 0.8f) + gap;
+    return w;
+}
+
 void DeviceModPanel::setCollapsed (bool f)
 {
     if (f == folded) return;
