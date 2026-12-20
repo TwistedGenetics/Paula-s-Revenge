@@ -45,7 +45,7 @@ evidence, and nothing is deleted.
 | 14 | EQ hover: Hz, note, cents, dB | PW04 | NEW | - | PF-036 *proposed* | P1 | B3.1 / B4 | - | Audit done (only point hover today) |
 | 15 | Four instrument FX slots | PW04 | ARCH, EXT | - (kInserts = 3, shared with the mixer) | PF-037 *proposed* | P2 | B4 | item 10 (one slot migration); format review | Audit done |
 | 16 + 50 | Song section jump: IMMEDIATE / END OF BLOCK (D11) | PW07 | NEW | PF-003, PR-AUD-019 | PF-038 *proposed* | P2 | B4 | PW01 (audible position) | Not started |
-| 17 | Replacing a sample resets envelope / Amiga / settings | PW03 | EXC (not a regression) | - | PB-011 *proposed* | P0 | B3.1 | review of the field classification (loop / slices / stretch) | **Root cause found in the source** (whole instrument replaced); correction designed, not yet made |
+| 17 | Replacing a sample resets envelope / Amiga / settings | PW03 | EXC (not a regression) | - | PB-011 *proposed* | P0 | B3.1 | - | **Implemented, automated tests passed (Linux)** (owner approved the clearing rule 20 Dec); native / review / owner pending |
 | 18 | Popup drawn under the red outline | PW02 | EXC | PB-002 / PB-010 (the outline) | PG-032 *proposed* | P1 | B3.1 | - | Reproduced from the owner image |
 | 19 | (blank in the PDF) | - | - | - | - | - | - | - | Kept blank |
 | 20 | CLEAR BLOCK in block edit menu, right-click, hamburger, commands | PW06 | EXT | Block panel right-click already has CLEAR BLOCK (Panels.cpp); PG-005 | PF-039 *proposed* | P1 | B3.1 | - | Audit done |
@@ -142,11 +142,15 @@ audible position.
 instrument's defaults - AMP ENV off (`volEnv` off) and AMIGA L/R on (`amigaPan = true`), exactly the owner's report - and also the
 filter and its envelope, volume, pan, tuning, TABLE, the instrument's own EQ and UTILITY, its knobs and phrases. The instrument's
 FX survive (they live in the mixer's slots). Not a regression: it has always been so (GRANULAR and PAD already keep their
-settings). Correction designed: a sample instrument that already has a sample keeps every setting; only the sample's own data is
-replaced (data / dataR, rate / natRate, name, the file's loop); START / END, the loop and the slices belonged to the old sample -
-they are cleared and the status line names what was cleared (one UNDO brings all back); BEAT SYNC / stretch settings kept, the
-rendered stretch cache dropped. An empty slot, a synth or a plug-in still gets a new instrument (item 57's workflow). For review
-before it is made (the loop / slice / stretch rules are product behaviour).
+settings). Owner, 20 Dec 2026 (21:10): approved the rule below. Done: `prv::loadSampleInto` (SongOps) - a sample instrument that
+already has a sample keeps every setting; only the sample's own data is replaced (data / dataR, rate / natRate, name, the file's
+loop); START / END, the old loop and the slices belonged to the old sample - cleared, and the status line names what was cleared
+(`sampleLoadClears`, worked out outside the audio lock: under it only moves and swaps; the old data is freed after it); one UNDO
+brings everything back; BEAT SYNC / STRETCH settings kept, the rendered stretch dropped (refreshStretches refits the new sample).
+Both load paths (the sample browser, the instrument panel's file chooser). An empty slot, a synth or a plug-in still gets a new
+instrument (item 57's workflow). ui2_test PW: settings kept through the browser, the sample replaced, UNDO, the cleared list, the
+empty slot (planted control: with the whole-instrument swap back, 2 checks fail). ctest not run (an added function only; the
+engine's playback code is unchanged).
 **22 + 54 - PG-033.** Song-wide usage (a scan of blocks), current-block usage, triggering (`uiTrackInstr`, `uiNotes`), sounding
 (voice state through VDC), selection: five states (concept D). POC before integration.
 **28 - PF-044.** No per-instrument voice mode today. Default POLY = today's playback; MONO steals per instrument; FX tails stay.

@@ -261,3 +261,14 @@ Owner: **item 1's POC approved; item 26 - the song name stays on the main bar** 
 **ui2_test full run: 1713 / 1713 PASSED** (`evidence/pw_2026-12-20/ui2_test_linux_full_2.txt`; the PW section now 27 checks, with
 AUTO INST in POLAR and MUTATOR). Idle machine, Xvfb + openbox. Not native; nothing built for the owner.
 
+### 20d. Item 17 (owner, 20 Dec 2026, 21:10: "no that's fine" - clear the old sample's loop, START / END and slices, say so, UNDO)
+
+| Item | ID | Change | Evidence |
+|---|---|---|---|
+| 17 | PB-011 | `prv::loadSampleInto` / `sampleLoadClears` (SongOps): replacing a sample keeps every instrument setting; the old sample's START / END, loop and slices cleared and named in the status line; UNDO restores; the stretch refits; an empty slot / synth / plug-in gets a new instrument as before; both load paths | ui2_test PW (5 checks; planted control: 2 fail with the old swap) |
+
+### 20e. Linux results after 20d
+
+**ui2_test full run: 1718 / 1718 PASSED** (`evidence/pw_2026-12-20/ui2_test_linux_full_3.txt`; PW section 32 checks). Idle machine.
+Not native; nothing built for the owner.
+
