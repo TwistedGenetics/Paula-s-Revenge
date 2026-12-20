@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **54**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **55**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 95 |
+| CONFIRMED | 96 |
 | CONFIRMED-MEASURE | 54 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 5 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **54**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 88 |
+| OPEN | 89 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -203,6 +203,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-052](#new-052) | The WP7 legacy-render proof (bit-exact hashes of the effects before WP7) fails natively on macOS: 65 of 67 hashes differ - the hashes were written on Linux x86-64 by GCC | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-053](#new-053) | Windows builds have had no ASIO since Test Build 4: none of the workflow's three Steinberg downloads yields a usable SDK, and the SDK is neither pinned nor verified | H | CONFIRMED | G1 | OPEN |
 | [NEW-054](#new-054) | Windows: ui2_test's TB5 s6.7 check and the five after it failed - the plug-in window's close is posted as a message, and the test waited a fixed 4 ms for it | M | CONFIRMED | G3 | OPEN |
+| [NEW-055](#new-055) | POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrument's EQ page after its FX page - drawn over the EQ graph until another effect's page was opened | M | CONFIRMED | G3 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1685,6 +1686,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Run 49276934790 (Windows): FAIL s6.7 ('its window closed with its close button - the editor back in the page, the key DETACH again'), then '... and DETACH opens its window again', s6.20, s6.8, the detached-window-stays check and s6.10 - each needs the state s6.7 should have left. Passed on Windows in run 49193381669 and on Linux. PluginWindow::closeButtonPressed posts the close (callAsync); the test then ran pump (4) - a fixed wait, which the NEW-042 rule excludes. Classified from the code and the log's FAIL lines; the full ui2_test.txt (native-gui-windows artifact) not yet read.
 - **Plan:** ui2_test waits for the posted close with settle() (s6.7, s6.20): ab71554. Linux 1351 / 1351. Native confirmation at the next authorised Windows run; if it still fails, the artifact's state classifies it.
 - **Fix:** ab71554
+
+## NEW-055
+
+**POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrument's EQ page after its FX page - drawn over the EQ graph until another effect's page was opened** · priority M · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/ui/MixerPage.cpp (MixerPage::updateVisibility; refreshEffect)`
+- **Evidence:** Owner PDF item 2 and image p02_02 (docs/design/production-workflow/PW04_fx_eq_workflow/original/): the LFO SHAPE selector over instrument 31's EQ graph. Regression from Mac feedback MF-001 (2ef95d2): the selector is shown and hidden only in refreshEffect(); the page switch (updateVisibility) hides the effect's dials, toggles and modulation section but not the selector, so after a MORPH FILTER's FX page it stayed on the EQ page; opening another effect's page ran refreshEffect() and hid it - the owner's 'it goes if you select another fx'. Reproduced on Linux with gui_audit GA_PW (the owner's sequence) on 495575e.
+- **Plan:** updateVisibility hides the selector with the other effect controls; refreshEffect shows it again on a MORPH FILTER's FX page. No DSP change. ui2_test PW section: the owner's exact sequence (FX page, MORPH FILTER, EQ page: no selector; back on the FX page: the selector again) at 1024 x 700 and 1440 x 940. Before / after: docs/design/production-workflow/PW04_fx_eq_workflow/poc/.
 
 ## NEW-032
 

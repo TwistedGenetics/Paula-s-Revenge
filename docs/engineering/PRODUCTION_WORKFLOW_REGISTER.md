@@ -1,0 +1,229 @@
+# Production Workflow Register (PW01-PW12)
+
+Programme: [docs/tasks/PRODUCTION_WORKFLOW_PROGRAMME_2026-12-17.md](../tasks/PRODUCTION_WORKFLOW_PROGRAMME_2026-12-17.md) (owner-approved
+brief, 17 Dec 2026; decisions D1-D16). Owner PDF and images: [docs/design/production-workflow/](../design/production-workflow/README.md).
+First checkpoint: [PRODUCTION_WORKFLOW_CHECKPOINT_1.md](PRODUCTION_WORKFLOW_CHECKPOINT_1.md).
+
+**This file is the permanent map from the owner PDF's item numbers (1-57) to engineering IDs.** The PDF number never changes
+meaning; item 19 is blank and stays blank. Hand-maintained (unlike the generated registers): an item's row changes only with
+evidence, and nothing is deleted.
+
+## How to read it
+
+- **Class** (brief s2): EX existing functionality · EXC existing, needs correction · REG regression · EXT extension of an existing
+  feature · NEW new feature · ARCH architectural change · REPRO requires reproduction · POC requires design / proof-of-concept
+  approval · BLK blocked by a dependency or decision · AIV awaiting independent verification · AOA awaiting owner acceptance.
+  An item can carry several.
+- **Existing IDs**: what the source and registers already hold (checked on `pw/programme`, base `495575e` = the Mac feedback R3
+  code, the build the owner is most likely testing). Mapped, never merged: their histories stay where they are.
+- **New ID**: `NEW-0xx` for engineering defects (register_data.py); `PB-` / `PF-` / `PG-` for owner bugs / features / GUI items
+  (paula_beta_feedback.json). IDs marked *proposed* are reserved here and enter the generated registers once the independent
+  review accepts this mapping (so a reviewer's re-grouping doesn't leave orphans). Searched before reserving: the highest in use
+  are PB-010, PF-028, PG-027, NEW-054 (both `b3.1/checkpoint-7` and this branch).
+- **Status** (brief s18): Not started · Audit done · Reproduced · Implemented · Compiled · Automated tests passed (Linux) · Native
+  tests passed · Independently verified · Owner accepted. Linux results are never native validation.
+- **Pri**: P0 critical investigation / regression the owner hits now · P1 workflow blocker · P2 planned feature · P3 later / research.
+- **Stage** (brief s17): B3.1 · B4 · B5 · B6 · PRE (pre-release) · RC.
+
+## Summary
+
+| PDF | Requirement (short) | WP | Class | Existing IDs | New ID | Pri | Stage | Depends on | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Adaptive FX control sizes (D1) | PW02 | EXT, POC | PG-027, PG-022, PG-024, TB6 WP4 / WP8 | PG-028 *proposed* | P1 | B3.1 (POC) / B5 | owner approval of the POC; PW04 item 15 | **POC implemented** (Linux; TB11 13 / 13); awaiting owner approval of the POC |
+| 2 | Morph Filter LFO SHAPE shown on the EQ page | PW04 | **REG** (MF-001) | MF-001 (`2ef95d2`) | **NEW-055** | P0 | B3.1 | - | **Reproduced (Linux), corrected, automated tests passed (Linux)**; native / review / owner pending |
+| 3 | LOAD / EDIT / PARAMS selected outline like EQ / FX | PW02 | EXC | PG-024, PG-022 | (PG-024 extended) | P1 | B3.1 | - | **Implemented, automated tests passed (Linux)**; native / review / owner pending |
+| 4 | Clear zero-amplitude line in the waveform editor | PW02 | EXC | existing faint line under the wave | PG-029 *proposed* | P1 | B3.1 | - | **Implemented, automated tests passed (Linux)**; native / review / owner pending |
+| 5 | FX slot right-click menu (copy / cut / paste / clear ...) | PW04 | EXT | PF-025 (automation menu) | PF-029 *proposed* | P1 | B3.1 | item 36; PW09 (modulation entry) | Audit done |
+| 6 | User-configurable storage locations | PW11 | NEW | PF-019 (autosave settings) | PF-030 *proposed* | P2 | B6 | PW11 architecture review | Not started |
+| 7 | COLLECT ALL & SAVE / project bundle (installer, D5) | PW11 | NEW, ARCH | PF-011, PF-015 / PF-016, PF-019 | PF-031 *proposed* | P2 | B6 | items 6, 47; installer provenance | Not started |
+| 8 | Three bounce modes A / B / C (D4) | PW08 | EXT | existing BOUNCE (highlighted notes -> new instrument, 4 FX choices); PR-AUD-024 / 025 | PF-032 *proposed* | P2 | B4 | PW03 item 57 (shared replacement); PW01 latency trim | Audit done |
+| 9 | Drag tracks to reorder (all references move) | PW07 | NEW, ARCH | PF-008 | PF-033 *proposed* | P2 | B4 | PW05 (routing refs), PW09 (mod targets) | Not started |
+| 10 | Eight inserts per mixer channel, master included | PW05 | ARCH, NEW | - (kInserts = 3) | PF-034 *proposed* | P2 | B6 | slot-numbering migration (s4 of the checkpoint) | Audit done |
+| 11 | Shared track names; double-click mixer name = rename | PW05 | EXT | PG-006, PG-019 | PG-030 *proposed* | P1 | B3.1 / B4 | - | Not started |
+| 12 | Mixer EQ page shows only EQ | PW04 | EXC | PG-021, PG-022 | PG-031 *proposed* | P1 | B3.1 | - | Reproduced from the owner image |
+| 13 | Eight subgroups, GROUPS page, single destination, no cycles (D2, D3) | PW05 | ARCH, NEW, POC | pre / post send toggle exists (`sendPre`); PR-AUD-013 | PF-035 *proposed* | P2 | B6 | PW01 routing graph; independent review | Audit done |
+| 14 | EQ hover: Hz, note, cents, dB | PW04 | NEW | - | PF-036 *proposed* | P1 | B3.1 / B4 | - | Audit done (only point hover today) |
+| 15 | Four instrument FX slots | PW04 | ARCH, EXT | - (kInserts = 3, shared with the mixer) | PF-037 *proposed* | P2 | B4 | item 10 (one slot migration); format review | Audit done |
+| 16 + 50 | Song section jump: IMMEDIATE / END OF BLOCK (D11) | PW07 | NEW | PF-003, PR-AUD-019 | PF-038 *proposed* | P2 | B4 | PW01 (audible position) | Not started |
+| 17 | Replacing a sample resets envelope / Amiga / settings | PW03 | REPRO, possible REG | - | PB-011 *proposed* | P0 | B3.1 | - | Not started (reproduction first) |
+| 18 | Popup drawn under the red outline | PW02 | EXC | PB-002 / PB-010 (the outline) | PG-032 *proposed* | P1 | B3.1 | - | Reproduced from the owner image |
+| 19 | (blank in the PDF) | - | - | - | - | - | - | - | Kept blank |
+| 20 | CLEAR BLOCK in block edit menu, right-click, hamburger, commands | PW06 | EXT | Block panel right-click already has CLEAR BLOCK (Panels.cpp); PG-005 | PF-039 *proposed* | P1 | B3.1 | - | Audit done |
+| 21 | Missing keyboard shortcuts: audit and inventory | PW06 | EXT | tools/make_shortcuts.py, command registry | PF-040 *proposed* | P2 | B4 | item 38 focus policy | Not started |
+| 22 + 54 | Instrument usage highlight + activity indicators | PW03 | NEW, POC | - | PG-033 *proposed* | P2 | B5 | PW01 (VDC for "sounding") | Concept D received |
+| 23 + 49 | Instrument-column selection, batch change, transpose | PW06 | EXT | PatternEditor column selection | PF-041 *proposed* | P1 | B4 | PW07 (undo / song data) | Not started |
+| 24 | Non-destructive note mute | PW06 | NEW, ARCH (format) | - | PF-042 *proposed* | P2 | B4 | format proposal review | Not started |
+| 25 | Animated genome logo (setting, reduced motion) | PW02 | NEW | PF-010 (branding) | PG-034 *proposed* | P3 | B5 | - | Not started |
+| 26 | Remove the track name from the title bar | PW02 | EXC, POC (interpretation) | PF-010, PF-019 (title status) | PG-035 *proposed* | P2 | B3.1 | owner: which title (see checkpoint s19) | Audit done |
+| 27 | Triplets: selected notes + per-track grid (D7) | PW06 | NEW, ARCH | - | PF-043 *proposed* | P3 | B4 | timing-resolution study; format review | Not started |
+| 28 | MONO / POLY per instrument (D6) | PW03 | NEW | PB-008 (voice replacement study) | PF-044 *proposed* | P2 | B4 | Player owner (Stream C); format review | Not started |
+| 29 | Instrument volume = final instrument output after EQ / FX | PW05 | EXC, REPRO | - | PB-012 *proposed* | P1 | B3.1 (audit) / B4 | gain-stage migration review; DSP-Lab | Audit done (gain applied at the voice) |
+| 30 | Replace sample opens the original sample's folder | PW03 | EXT | - | PG-036 *proposed* | P1 | B3.1 | - | Not started |
+| 31 + 52 | AUTO INST toggle, default OFF (D13) | PW03 | EXC | existing FOLLOW INSTRUMENT (pref `followInstrument`, default ON, in the CAPTURE menu) | PG-037 *proposed* | P1 | B3.1 | - | Audit done |
+| 32 | Note-triggered FX envelopes from MIDI / keyboard audition; AUTO by instrument | PW09 | EXC | TB6 ModEngine; "WHOSE NOTES TRIGGER IT?" (DeviceModPanel) | PB-013 *proposed* | P1 | B4 | Player note events (Stream C) | Audit done |
+| 33 | Modulator-to-modulator routing, knob right-click, automate mod params (D8) | PW09 | EXT, ARCH | PF-012, PF-025 / PF-026, PF-028, ModRoute | PF-045 *proposed* | P2 | B4 | 32-modulator capacity; review | Not started |
+| 34 | Twisted Drum Lab (D9, D10) | PW10 | NEW, POC | - | PF-046 *proposed* | P3 (research now) | B5 | owner POC approval; PW08 bounce | Concept E received |
+| 35 | Plugin favourite resets the browser scroll | PW04 | EXC, REPRO | PluginSearchBar (favourites) | PB-014 *proposed* | P1 | B3.1 | - | Not started |
+| 36 | Remove a plugin from a slot | PW04 | EXT | "EMPTY (NO EFFECT)" in the effect menu | PF-047 *proposed* | P1 | B3.1 | item 5 | Audit done |
+| 37 | Red (optionally flashing) outline on the recording track | PW02 | EXT | edit-mode red panel outline | PG-038 *proposed* | P2 | B3.1 / B5 | item 18 (outline layering) | Not started |
+| 38 | Keyboard focus: each area consumes its own keys | PW06 | **REG / EXC** | **PB-010 reopened**, PB-002 extended | (PB-010) | P0 | B3.1 | - | Not started (reproduction first) |
+| 39 | Track meter vs mixer meter disagree | PW05 | EXC, REPRO | Mixer::trackPeak | PB-015 *proposed* | P1 | B3.1 (audit) | PW01 (meter timing) | Not started |
+| 40 | EQ bypass, A / B, named presets (D12) | PW04 | NEW | per-band ON, EQ FLAT exist | PF-048 *proposed* | P2 | B4 | format review (A/B state saved) | Audit done |
+| 41 | Instrument SOLO by instrument identity | PW03 | NEW | - | PF-049 *proposed* | P2 | B4 | Player / Mixer (Stream C) | Not started |
+| 42 | Clone in Place for several selected positions | PW07 | EXT | SequencePanel::cloneInPlace, PF-016, PG-005 | PF-050 *proposed* | P2 | B4 | - | Audit done |
+| 43 | Reused-block indicators (link, xN, occurrences) | PW07 | NEW, POC | - | PG-039 *proposed* | P2 | B5 | - | Concept C received |
+| 44 | FOLLOW moves to the top transport beside LOOP | PW02 | EXC | FOLLOW key in the bottom row | PG-040 *proposed* | P1 | B3.1 | - | Audit done |
+| 45 | BUGS & REQUESTS: numbered entries, images, ZIP export | PW12 | EXT | PF-022 (FEEDBACK NOTES) | PF-051 *proposed* | P2 | B4 (may start early) | PW11 file locations | Not started |
+| 46 | NOTES button next to EDIT in the BLOCK section | PW11 | EXT | PF-021 (SONG NOTES) | PG-041 *proposed* | P1 | B3.1 | - | Not started |
+| 47 | Optional cloud project folders + remote Song Notes.md (D14) | PW11 | NEW, ARCH | PF-021, PF-019, PF-020 (preview format) | PF-052 *proposed*; companion PF-053 *proposed, deferred (D14)* | P2 | B6 (may start early) | architecture review | Not started |
+| 48 | Fill operations (notes and FX) | PW06 | EXT | "FILL WITH THE FIRST NOTE, EVERY..." (selection menu) | PF-054 *proposed* | P2 | B4 | - | Audit done |
+| 49 | (combined with 23) | PW06 | - | - | PF-041 | - | - | - | see 23 |
+| 50 | (combined with 16) | PW07 | - | - | PF-038 | - | - | - | see 16 |
+| 51 | 16-channel track names scroll | PW02 | EXT | PF-008, PG-019 | PG-042 *proposed* | P2 | B3.1 / B5 | - | Not started |
+| 52 | (combined with 31) | PW03 | - | - | PG-037 | - | - | - | see 31 |
+| 53 | HOME button beside MIXER | PW02 | NEW | - | PG-043 *proposed* | P1 | B3.1 | - | Not started |
+| 54 | (combined with 22) | PW03 | - | - | PG-033 | - | - | - | see 22 |
+| 55 | Display vs audible position; key-to-sound latency; PDC / VDC (D16) | PW01 | REPRO, ARCH | PR-AUD-001 / 008 / 012 / 013 / 019 / 025 / 026 / 032 | **NEW-056** (investigation) *proposed*; PF-055 (VDC + modes) *proposed* | **P0** | B3.1 (audit) / B6 | PW05 routing graph | Audit begun (lead below) |
+| 56 | Playback clock CURRENT / TOTAL (D15) | PW02 | NEW | PR-AUD-019 | PF-056 *proposed* | P2 | B4 | PW01 (audible position) | Not started |
+| 57 | REPLACE INSTRUMENT - KEEP SETTINGS | PW03 | NEW | PF-011 | PF-057 *proposed* | P2 | B4 | item 17 (shared workflow) | Not started |
+
+56 non-blank requirements: 52 rows of their own plus 4 combined (50 -> 16, 52 -> 31, 54 -> 22, 49 -> 23). Every PDF number 1-57 has
+a row. Reserved: PB-011..PB-015, PF-029..PF-057, PG-028..PG-043, NEW-055 (registered), NEW-056.
+
+## Item detail
+
+Each entry: what the source shows today (audit), reproduction, what will prove it, and the review / native / owner state. "Not
+started" items have their audit plan only.
+
+### PW01 - Audio timing, PDC and visual synchronisation
+
+**55 - NEW-056 / PF-055.** Audit lead (source, not yet measured): the GUI's playing line is `Player::uiLine` (`uiSeqPos`, `uiBlock`),
+published when the audio thread *processes* the line - the scheduling position. Plug-in delay compensation (`Mixer`: tracks
+aligned to the slowest, returns per PR-AUD-013, `totalLatency()` includes the master's inserts) delays the *sound*; nothing
+subtracts that latency, or the device's output latency, from what the display shows. With FASTERMASTER on a master insert
+(78.3 ms, owner image p18), the display would run about 78 ms + the device buffer ahead of the audio - 0.89 of a sixteenth at
+170 BPM (88.24 ms). The same master latency sits between a key press and its sound. This is the first hypothesis to test, not a
+finding. Reproduction plan: checkpoint s11. Tests: deterministic timestamp tests (scheduled vs audible position with a fake
+latency), physical capture natively later. Review: architecture review required (VDC + modes). Native: NOT RUN. Owner: -.
+
+### PW02 - POLAR interface refinements
+
+**1 - PG-028.** `MixerPage::layoutEffect` laid built-in FX controls at one dial size (PG-027; D4 option B). Owner, 20 Dec 2026
+(option 1): **D1 supersedes D4-B** - CLAUDE.md, GOVERNANCE.md, ROADMAP.md updated, D4-B kept as history. POC on `pw/programme`:
+dial 10-26 units, the largest that fits; the modulation section beside the knobs (concept A), under them, or keeping its header
+on a crowded page; balanced rows, spread columns; `DeviceModPanel::preferredWidth` so its header keys stay whole. Tests: TB11
+rewritten to D1's rule (13 / 13 Linux). Screenshots: `docs/design/production-workflow/PW02_polar_interface/poc/` (before = D4-B
+drawn by the same build). Next: the modulation section's graphs / envelopes; owner approval of the POC before integration.
+**3 - PG-024 extended.** The instrument panel's EQ / FX keys showed the selected state; LOAD / EDIT / PARAMS didn't (owner images
+p01, p02_03). Done (POLAR only, IA-036): `showPageKeys (load, edit, params, eq, fx)`; the key that opened the page (EDIT and
+PARAMS both open a plug-in's or a MIDI-out's page) else the page's own key; one at most. ui2_test PW: POLAR lit as expected,
+MUTATOR unlit, none on the pattern.
+**4 - PG-029.** A zero line existed (`sk.rule`, 1 px) but was painted **under** the wave and nearly invisible in POLAR (owner image
+p03_04). Done (POLAR only, IA-037): a light line (text colour, 82 %, ~1.5 units) over the wave in each channel's lane, every zoom;
+no marker moves. ui2_test PW: a silent stereo sample shows one line per lane (planted control: 0 lines without the change).
+**18 - PG-032.** Owner image p07_18: the SEQUENCE panel's red edit / focus outline is painted over the arrangement menu. Audit the
+outline's painter (drawn above children) against the menu's z-order.
+**25 - PG-034.** Logo painted static. GUI-timer animation, setting, stops when hidden / minimised / reduced motion.
+**26 - PG-035.** Two titles exist: the in-app title strip's centred song capsule (EditorPolarR2: `"\"" + song name + "\""`, the
+unsaved dot) and the OS window title (StandaloneApp: `Twisted Tracker - <song> * [BLOCK 003: NAME]`). Which "track name" the owner
+means is asked (checkpoint s19); the owner's screenshots show the in-app strip only.
+**37 - PG-038.** Today EDIT on draws a red outline round the focused panels (owner image p17_51), not round the recording track.
+**44 - PG-040.** FOLLOW is in the bottom row (owner image p07_18). Moves beside LOOP in the transport row; shortcuts unchanged.
+**51 - PG-042.** 16 CH headers cut names to the column (owner image p17_51); tooltip + scroll of the selected / hovered name.
+**53 - PG-043.** No HOME key; to sit beside MIXER (top row) and return to the main tracker page without stopping playback.
+**56 - PF-056.** No clock; CURRENT / TOTAL beside CPU; total from the arrangement and tempo map; the current time follows PW01's
+audible position.
+
+### PW03 - Instrument workflow
+
+**17 - PB-011.** Reproduce first: load a sample over an instrument with AMP ENV on and a non-Amiga model, compare every instrument
+field before / after (a deterministic test of SongOps / the load path). Possible regression; no assumption until reproduced.
+**22 + 54 - PG-033.** Song-wide usage (a scan of blocks), current-block usage, triggering (`uiTrackInstr`, `uiNotes`), sounding
+(voice state through VDC), selection: five states (concept D). POC before integration.
+**28 - PF-044.** No per-instrument voice mode today. Default POLY = today's playback; MONO steals per instrument; FX tails stay.
+**30 - PG-036.** Sample browser start folder: to read the instrument's source path; fallbacks for missing / moved / embedded.
+**31 + 52 - PG-037.** FOLLOW INSTRUMENT exists (PatternEditor: a click on any column of a non-empty cell picks its instrument;
+pref `followInstrument`, default **ON**, toggled only from the CAPTURE menu). D13: AUTO INST key beside FULL VEL / NOTE-OFFS,
+default **OFF**; with it off, a click on the instrument-number digits still selects that instrument, a click on the note does not.
+**41 - PF-049.** No instrument solo; must work by instrument identity across tracks and restore mixer mute / solo.
+**57 - PF-057.** Shared non-destructive replacement workflow with item 17; undoable; summary of what can't be kept.
+
+### PW04 - FX and EQ workflow
+
+**2 - NEW-055 (regression).** The LFO SHAPE selector (MF-001, `2ef95d2`) is shown / hidden only by `MixerPage::refreshEffect()`.
+The page switch hid the effect's dials and the modulation section but not the selector, so after a MORPH FILTER's FX page the
+EQ page still showed it; picking another effect ran `refreshEffect()` and hid it - exactly the owner's description (p02_02).
+Reproduced on Linux (gui_audit, base `495575e`). Corrected: `updateVisibility` hides it too (one line; no DSP). ui2_test PW: the
+owner's exact sequence at 1024 x 700 and 1440 x 940, and the selector back on the FX page (planted control: fails without the
+line).
+**5 - PF-029.** No slot-tab context menu today; PF-025's automation entries are kept and listed separately from "clear effect".
+**12 - PG-031.** Owner image p05_12: the mixer channel's EQ view keeps INSERTS / SENDS AND FADER / AUTOMATION KNOBS beside the
+graph (MixerPage `insPage && ! eqView()` paths); the instrument EQ page (PG-022) already hides them. Same rule for the mixer.
+**14 - PF-036.** `EqGraph::mouseMove` only tracks point hover; a readout box (Hz, note, cents, curve dB, spectrum dB) is new.
+**15 - PF-037.** `kInserts = 3` is shared by instrument and mixer slots, and slot numbers are global and saved in songs
+(automation, modulation): a fourth slot can't renumber existing ones. Joint migration with item 10 (checkpoint s4, s15).
+**35 - PB-014.** Reproduce in the plug-in browser (PluginSearchBar): starring an entry rebuilds the list.
+**36 - PF-047.** The effect menu has "EMPTY (NO EFFECT)"; a direct REMOVE on the slot (and in item 5's menu) is new; latency,
+automation and modulation references handled.
+**40 - PF-048.** Per-band ON and EQ FLAT exist; whole-EQ bypass, A / B and named presets are new (A / B state saved: format review).
+
+### PW05 - Mixer, subgroups and gain structure
+
+**10 - PF-034 / 13 - PF-035.** Today: tracks -> EQ -> 3 inserts -> pre sends -> fader -> post sends -> master; 2 returns, master 3
+inserts (MixerTypes.h). Pre / post send toggle already exists per send (`sendPre`), so D3 is partly in place. Subgroups, the
+GROUPS page and 8 inserts need the reviewed routing graph (checkpoint s12).
+**11 - PG-030.** Mixer channel names vs sequencer names; double-click on a mixer name opens EQ today (to verify in MixerPage).
+**29 - PB-012.** The instrument VOL is applied at the voice (`Player.cpp`: `in.volume / 64` in the voice gain), *before* the
+instrument's EQ and inserts, so a compressor / drive / limiter after it can bring the level back up - consistent with the owner's
+report. The required stage (after EQ / FX) changes old songs' gain structure: opt-in per song or an equivalent-gain migration,
+measured before / after (DSP-Lab).
+**39 - PB-015.** `Mixer::trackPeak` and the tracker header meter: tap points to compare.
+
+### PW06 - Sequencer editing and keyboard focus
+
+**20 - PF-039.** CLEAR BLOCK exists in the Block panel's right-click (with undo, `history.block`); add it to the block EDIT menu, the
+hamburger menu and the command registry; warn when the block plays at several positions.
+**21 - PF-040.** Command inventory from the registry (tools/make_shortcuts.py) with conflicts; proposals reviewed.
+**23 + 49 - PF-041.** Instrument-column-only selection and batch operations; pitch / instrument independence.
+**24 - PF-042.** No note-mute representation today; a format proposal before persistence.
+**27 - PF-043.** Timing-resolution study first (lines, speed, ticks, delay commands).
+**38 - PB-010 reopened.** The owner still sees arrows in the INSTRUMENTS list move the sequencer cursor. Reproduce with ui2_test
+focus routing; extend PB_010_FOCUS_AUDIT.md to every area in the brief's list.
+**48 - PF-054.** Existing "FILL WITH THE FIRST NOTE, EVERY..." in the highlighted-notes menu; extend with constant / ramp / nth /
+alternate / random, note / instrument / volume / FX columns, preview and undo.
+
+### PW07 - Arrangement and block management
+
+**9 - PF-033.** Atomic track remap across every track-indexed field (notes, names, mixer strip, EQ, inserts' slot numbers,
+automation, sends, ducking, MIDI maps, modulation targets). Slot numbers are positional (tracks 1-8 first, 9-16 after the
+instruments): a remap table, not a rename.
+**16 + 50 - PF-038.** Queued jump in the Player (immediate / end of block), shown in the arranger; song playback continues.
+**42 - PF-050.** `SequencePanel::cloneInPlace` works on one position; extend to the selection.
+**43 - PG-039.** Usage count per block across positions; link symbol + xN + tooltip; POC (concept C).
+
+### PW08 - Bouncing and resampling
+
+**8 - PF-032.** Existing: BOUNCE THE HIGHLIGHTED NOTES -> a new sample instrument with NO FX / INSTRUMENT FX / MIXER FX / ALL FX, then
+"AND THEN?" (slice, granular, crunch, reverse, stretch). Mode A ~ INSTRUMENT FX ONLY with an explicit scope; B adds copying the
+instrument's EQ / FX / plug-in states; C (replace in place, notes -> one trigger) is new and must detect use outside the scope.
+
+### PW09 - Modulation and automation expansion
+
+**32 - PB-013.** Trigger sources today: NOTES FROM ANY TRACK / TRACK 1-16 (DeviceModPanel). Audition (jam) notes go through a
+separate path; whether they reach `Mixer::noteHit` / `ModEngine::noteOn` is the first thing to check. AUTO = by instrument identity.
+**33 - PF-045.** ModRoute targets parameters; modulator parameters as targets, cycle prevention, evaluation order.
+
+### PW10 - Twisted Drum Lab
+
+**34 - PF-046.** Research and isolated prototype only; no song-format integration before the owner approves the POC
+(checkpoint s14).
+
+### PW11 - Project storage, archives and cloud notes
+
+**6 - PF-030**, **7 - PF-031**, **46 - PG-041**, **47 - PF-052 (+ PF-053 companion, deferred).** One architecture (checkpoint s13).
+SONG NOTES (PF-021) is kept in the song today (up to 20 000 characters); FEEDBACK NOTES (PF-022) is one app-wide text file.
+
+### PW12 - Illustrated bug and feature reporting
+
+**45 - PF-051.** Extends PF-022: rename to BUGS & REQUESTS, numbered entries, image attachments as files with stable IDs, ZIP export
+verified before success; never uploads anything.

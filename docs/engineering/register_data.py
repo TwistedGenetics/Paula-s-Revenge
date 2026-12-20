@@ -501,6 +501,14 @@ I('NEW-054', "Windows: ui2_test's TB5 s6.7 check and the five after it failed - 
   "ui2_test waits for the posted close with settle() (s6.7, s6.20): ab71554. Linux 1351 / 1351. Native confirmation at the next authorised Windows run; if it still fails, the artifact's state classifies it.",
   'G3', status='OPEN', fix='ab71554')
 
+# (Production Workflow Programme, 20 Dec 2026) NEW-055: owner PDF item 2 (17 Dec 2026), the Mac feedback R3 build
+I('NEW-055', "POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrument's EQ page after its FX page - drawn over the EQ graph until another effect's page was opened", 'M',
+  'Source/ui/MixerPage.cpp (MixerPage::updateVisibility; refreshEffect)',
+  'CONFIRMED',
+  "Owner PDF item 2 and image p02_02 (docs/design/production-workflow/PW04_fx_eq_workflow/original/): the LFO SHAPE selector over instrument 31's EQ graph. Regression from Mac feedback MF-001 (2ef95d2): the selector is shown and hidden only in refreshEffect(); the page switch (updateVisibility) hides the effect's dials, toggles and modulation section but not the selector, so after a MORPH FILTER's FX page it stayed on the EQ page; opening another effect's page ran refreshEffect() and hid it - the owner's 'it goes if you select another fx'. Reproduced on Linux with gui_audit GA_PW (the owner's sequence) on 495575e.",
+  "updateVisibility hides the selector with the other effect controls; refreshEffect shows it again on a MORPH FILTER's FX page. No DSP change. ui2_test PW section: the owner's exact sequence (FX page, MORPH FILTER, EQ page: no selector; back on the FX page: the selector again) at 1024 x 700 and 1440 x 940. Before / after: docs/design/production-workflow/PW04_fx_eq_workflow/poc/.",
+  'G3', status='OPEN', fix='')
+
 # (Checkpoint 11, 11 Dec 2026) NEW-032: the Test Build 3 independent review asked for the TablePage::playingRow read noted in
 # BETA_3_1_TEST_BUILD_3.md s3.2 to be investigated and registered if source inspection confirms a thread-safety issue
 I('NEW-032', "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)", 'L',
@@ -640,6 +648,7 @@ CLASS_OVERRIDE = {
  "NEW-049":    ("OBSERVED", "Environment-sensitive (TB6 CP3; WP15: not reproduced in 10 runs under load; diagnostic added). Kept on record; threshold unchanged."),
  "NEW-050":    ("OBSERVED", "Environment-sensitive (TB6 WP15, Linux / Xvfb once; passes alone and in the next full run). Kept on record."),
  "NEW-051":    ("OBSERVED", "TB6 candidate (14 Dec 2026): seen in the Debug ASan GUI run only; to investigate (which object, which thread). Kept on record."),
+ "NEW-055":    ("CORRECTED", "Production Workflow Programme (20 Dec 2026): owner PDF item 2, a regression from MF-001; reproduced on Linux and corrected on pw/programme (one line in MixerPage::updateVisibility); Linux ui2_test PW checks; native confirmation and owner confirmation pending (not in any build yet)."),
  "NEW-054":    ("INVESTIGATE", "Windows candidate 1 (run 49276934790): corrected in the test at ab71554 (settle, NEW-042); waits on the next authorised Windows run."),
  "NEW-053":    ("INVESTIGATE", "Windows candidate (14 Dec 2026): found reading run 49193381669's Windows log. The CMake pin is in the candidate; the workflow change and the licence wait on the owner (WINDOWS_CANDIDATE.md s4). Run 49276934790: the cause found - Steinberg\'s versioned download WORKED (HTTP 200, 8910208 bytes, starting PK, SHA-256 d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca); unzip on the windows-2025-vs2026 image called it \'not a zip\', so ASIO was off, the package was named NO-ASIO and the distribution gate failed the run as designed. Correction (7-Zip, the hash recorded): proposals/WINDOWS_CANDIDATE_2_asio_7zip_build_yml.patch, for the owner\'s approval (a workflow change)."),
  "NEW-052":    ("CORRECTED", "Found by the Test Build 6 packaging run 49187500847 (macOS engine.all; Windows the same, 35 / 67); the hash comparison now judges only on the platform that wrote it; natively passed in the replacement run 49193381669 (engine 17 / 17 on macOS and Windows). Windows candidate (14 Dec 2026): judged across platforms too - testFxLegacyCrossPlatform compares each render with the reference renders written on Linux x86-64 / GCC while all 67 hashes matched (Tests/data/fx_legacy_renders.f32) within a stated tolerance (|d| <= 1e-5, or isolated decisions: <= 0.5 % of samples and the difference >= 80 dB down); the bit-exact hash check unchanged (WINDOWS_CANDIDATE.md s5)."),

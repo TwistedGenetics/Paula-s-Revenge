@@ -129,8 +129,12 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   fail without one.
 - A change that could alter how a saved song sounds is opt-in per song: detect whether a song can be affected and keep its
   old playback unless the owner turns the new behaviour on; new modulation is off for legacy songs (TB6 D1 / D3).
-- Built-in FX controls use one dial size for every effect: 12 POLAR units (~36 px at 1440 x 940; D4 option B), never sized
-  from the parameter count (more controls on more rows); never applied to hosted plug-in editors.
+- Built-in FX controls adapt to the space (Production Workflow D1, owner 20 Dec 2026, option 1 - **supersedes TB6 D4 option B**):
+  dials, graphs, envelopes and spacing fill the available page; an effect with fewer controls gets larger controls, a complex
+  one smaller where it must; every size between a fixed minimum and maximum; consistent POLAR styling, alignment and
+  readability; concept A (docs/design/production-workflow/PW02_polar_interface/concept/) is the visual reference. Never
+  applied to hosted plug-in editors. *Historical (superseded, kept for traceability):* TB6 D4 option B, 13 Dec 2026 - one dial
+  size for every effect, 12 POLAR units (~36 px at 1440 x 940), never sized from the parameter count.
 - Parameter smoothing is specific to each DSP algorithm (no universal constant) and serves enhanced modulation; intentional
   vintage degradation and tape pitch movement are character, not defects (TB6 D3).
 - A saved choice parameter keeps its number of choices: new options go into new parameters or settings, never by re-mapping

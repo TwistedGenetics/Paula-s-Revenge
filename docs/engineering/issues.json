@@ -2438,6 +2438,20 @@
    "class_note": "Windows candidate 1 (run 49276934790): corrected in the test at ab71554 (settle, NEW-042); waits on the next authorised Windows run."
   },
   {
+   "id": "NEW-055",
+   "title": "POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrument's EQ page after its FX page - drawn over the EQ graph until another effect's page was opened",
+   "priority": "M",
+   "location": "Source/ui/MixerPage.cpp (MixerPage::updateVisibility; refreshEffect)",
+   "disposition": "CONFIRMED",
+   "evidence": "Owner PDF item 2 and image p02_02 (docs/design/production-workflow/PW04_fx_eq_workflow/original/): the LFO SHAPE selector over instrument 31's EQ graph. Regression from Mac feedback MF-001 (2ef95d2): the selector is shown and hidden only in refreshEffect(); the page switch (updateVisibility) hides the effect's dials, toggles and modulation section but not the selector, so after a MORPH FILTER's FX page it stayed on the EQ page; opening another effect's page ran refreshEffect() and hid it - the owner's 'it goes if you select another fx'. Reproduced on Linux with gui_audit GA_PW (the owner's sequence) on 495575e.",
+   "plan": "updateVisibility hides the selector with the other effect controls; refreshEffect shows it again on a MORPH FILTER's FX page. No DSP change. ui2_test PW section: the owner's exact sequence (FX page, MORPH FILTER, EQ page: no selector; back on the FX page: the selector again) at 1024 x 700 and 1440 x 940. Before / after: docs/design/production-workflow/PW04_fx_eq_workflow/poc/.",
+   "gate": "G3",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Production Workflow Programme (20 Dec 2026): owner PDF item 2, a regression from MF-001; reproduced on Linux and corrected on pw/programme (one line in MixerPage::updateVisibility); Linux ui2_test PW checks; native confirmation and owner confirmation pending (not in any build yet)."
+  },
+  {
    "id": "NEW-032",
    "title": "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)",
    "priority": "L",

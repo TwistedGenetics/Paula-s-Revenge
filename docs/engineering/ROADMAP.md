@@ -13,6 +13,11 @@ compatibility stay reusable across skins.
 **Owner testing: incremental** (owner decision, 10 Dec 2026). Each owner-testing build has a short checklist of what is
 new, changed, corrected or directly affected; full manual acceptance only at major milestones and release candidates.
 
+**Production Workflow Programme** (owner, 17 Dec 2026; [brief](../tasks/PRODUCTION_WORKFLOW_PROGRAMME_2026-12-17.md),
+[register](PRODUCTION_WORKFLOW_REGISTER.md)): PW01-PW12 for the owner PDF's items 1-57, decisions D1-D16, added to the stages
+below (marked PW) without replacing anything. **Interface rule change (owner, 20 Dec 2026):** built-in FX controls adapt to the
+space (D1), superseding TB6 D4 option B's single 12-unit dial (kept as history in GOVERNANCE.md).
+
 ## Beta 3.1 — current
 
 - POLAR-only GUI development
@@ -26,6 +31,7 @@ new, changed, corrected or directly affected; full manual acceptance only at maj
 - Documentation architecture specification
 - Deferred interface alignment register
 - Consolidated Test Build 3 (scope approved first)
+- PW: reproduce and correct owner-reported regressions (NEW-055 item 2, PB-011 item 17, PB-010 item 38); the PDC / display timing audit (NEW-056, item 55); keyboard focus; sample-replacement preservation; POLAR corrections (items 3, 4, 18, 26, 37, 44, 51, 53); plug-in browser and slot management (items 35, 36, 5); AUTO INST (items 31 / 52); continue Windows validation
 
 ## Beta 4 — functional development
 
@@ -37,6 +43,7 @@ new, changed, corrected or directly affected; full manual acceptance only at maj
 - Outstanding approved functionality
 - POLAR-only interface development
 - Incremental feature documentation
+- PW: sequencer editing tools (items 20, 21, 23 / 49, 24, 27, 48); instrument workflows (28, 41, 57); EQ and FX extensions (14, 15, 40); modulation (32, 33); bounce modes A / B / C (8); arrangement operations (9, 16 / 50, 42); playback clock (56)
 
 ## Beta 5 — POLAR interface completion
 
@@ -45,6 +52,7 @@ new, changed, corrected or directly affected; full manual acceptance only at maj
 - Resolve outstanding POLAR interface issues
 - Capture substantially finalised screenshots
 - Prepare the consolidated interface alignment specification
+- PW: adaptive FX interfaces (item 1, D1); mixer interface; instrument activity (22 / 54); reused-block indicators (43); navigation consistency (HOME, FOLLOW, NOTES); Twisted Drum Lab interface once its POC is approved (34)
 
 ## Beta 6 — architecture and documentation
 
@@ -53,6 +61,7 @@ new, changed, corrected or directly affected; full manual acceptance only at maj
 - Performance optimisation
 - Extended compatibility testing
 - Complete the illustrated manual; integrated searchable HELP; PDF manual (PF-024)
+- PW: reviewed subgroup routing architecture (items 10-13, 39); complete PDC / VDC and the STUDIO / PERFORMANCE / DIAGNOSTIC modes (55, D16); instrument output gain stage (29); reviewed project storage architecture (6, 7, 46, 47); expanded compatibility and performance testing. Cloud notes, illustrated feedback (45) and Drum Lab prototyping may start earlier in parallel
 
 ## Pre-release interface alignment (once POLAR is substantially complete)
 
@@ -81,3 +90,4 @@ new, changed, corrected or directly affected; full manual acceptance only at maj
 | PB-009 | Amiga playback investigation (with DSP-Lab) | Investigation now |
 | — | Plug-in hosting validation | Beta 4 / release candidate |
 | — | Instrument workflow validation | Beta 4 / release candidate |
+| PW01-PW12 | Production Workflow Programme (owner PDF items 1-57): every item in PRODUCTION_WORKFLOW_REGISTER.md | Beta 3.1 to Beta 6, as above |
