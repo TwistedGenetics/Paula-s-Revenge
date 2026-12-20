@@ -277,9 +277,10 @@ public:
     void recordNote (int note, double timeMs, const Player::PlayPos* at = nullptr);   // a played note, EDIT on (tests call it too); at: where playback was
     void recordRelease (int note, const Player::PlayPos& pos);   // (tests call it too)
     static bool detectChords();                                  // DETECT CHORDS (prefs, on by default)
-    static bool followInstrument();                              // FOLLOW INSTRUMENT: a click on a note picks its instrument (prefs, on)
+    static bool followInstrument();                              // AUTO INST: a click on a note picks its instrument (prefs, off - D13); off: only its number
     static void setFollowInstrument (bool);
     int  followInstrumentAt (int line, int track) const;         // what a click there picks: the cell's instrument (its own, else the last above); -1 = an empty cell
+    int  numberInstrumentAt (int line, int track) const;         // (AUTO INST off) the instrument number written in the cell; -1 = none
     std::function<void (int instrument)> onFollowInstrument;
     juce::Point<float> cellCentre (int line, int track, int column) const   // (tests) where a cell is drawn now
     {

@@ -517,7 +517,7 @@ public:
         else if (id == cmdSeparation) info.setInfo ("Stereo Separation...", "How far the Amiga layout spreads the tracks left and right (SEP)", "View", 0);
         else if (id == cmdFollowInstr)
         {
-            info.setInfo ("Follow Instrument", "Clicking a note in the pattern picks its instrument in the list", "View", 0);
+            info.setInfo ("Auto Instrument (AUTO INST)", "On: clicking a note picks its instrument. Off: only a click on its instrument number does", "View", 0);
             info.setTicked (prv::ui::PatternEditor::followInstrument());
         }
         else if (id == cmdFollowOutput)
@@ -651,17 +651,10 @@ private:
     void timerCallback() override
     {
         if (follower != nullptr) follower->check();
-        // the window's title: the app and the song (its file's name), * when not saved
-        if (window != nullptr && holder != nullptr)
-            if (auto* proc = dynamic_cast<PaulaProcessor*> (holder->processor.get()))
-            {
-                // ... and the block being edited, by its name when it has one
-                const int b = proc->song.safeBlock (proc->editorState.block);
-                const juce::String bn = juce::String (proc->song.blocks[(size_t) b].name).trim().toUpperCase();
-                const juce::String t = juce::String ("Twisted Tracker") + " - " + juce::String (proc->song.name) + (proc->history.isDirty() ? " *" : "")
-                                     + "  [BLOCK " + juce::String (b).paddedLeft ('0', 3) + (bn.isNotEmpty() ? ": " + bn : juce::String()) + "]";
-                if (window->getName() != t) window->setName (t);
-            }
+        // the window's title: the app's name only (Production Workflow item 26, owner 20 Dec 2026 - PG-035): the song and the
+        // block no longer in the window's title bar. The song's name, and whether it is saved, stay on the main bar's song box
+        // (where the song is named); before, this read "Twisted Tracker - <song> * [BLOCK nnn: NAME]"
+        if (window != nullptr && window->getName() != "Twisted Tracker") window->setName ("Twisted Tracker");
     }
 
     void toggleFullScreen()

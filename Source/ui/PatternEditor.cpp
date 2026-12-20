@@ -1966,9 +1966,14 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
         else openCommandMenu (line, track, group);
         return;
     }
-    // FOLLOW INSTRUMENT: clicking a note (or its commands) picks its instrument in the list
-    if (followInstrument() && onFollowInstrument)
-        if (const int ins = followInstrumentAt (line, track); ins >= 0) onFollowInstrument (ins);
+    // AUTO INST on: clicking a note (or its commands) picks its instrument in the list (FOLLOW INSTRUMENT as it was).
+    // Off (the default, D13): only a click on the instrument number (columns 1-2) picks it - C-3 07: C-3 no, 07 instrument 07
+    if (onFollowInstrument)
+    {
+        const bool onNumber = column == 1 || column == 2;
+        const int ins = followInstrument() ? followInstrumentAt (line, track) : onNumber ? numberInstrumentAt (line, track) : -1;
+        if (ins >= 0) onFollowInstrument (ins);
+    }
     // (v0.79) ALT+DRAG: move the highlighted notes - or just the note clicked - somewhere else; ALT+SHIFT+DRAG copies
     if (e.mods.isAltDown() && ! e.mods.isCommandDown())
     {
@@ -3086,8 +3091,19 @@ juce::String PatternEditor::setCondition (uint8_t param)
     return m;
 }
 
-bool PatternEditor::followInstrument()          { return prv::prefs().getBoolValue ("followInstrument", true); }
-void PatternEditor::setFollowInstrument (bool on) { prv::prefs().setValue ("followInstrument", on); prv::prefs().saveIfNeeded(); }
+// AUTO INST (Production Workflow items 31 / 52, D13: off by default). It replaces FOLLOW INSTRUMENT's setting ("followInstrument",
+// on by default, no longer read), so every user starts with it off as the owner decided
+bool PatternEditor::followInstrument()          { return prv::prefs().getBoolValue ("autoInst", false); }
+void PatternEditor::setFollowInstrument (bool on) { prv::prefs().setValue ("autoInst", on); prv::prefs().saveIfNeeded(); }
+
+int PatternEditor::numberInstrumentAt (int line, int track) const
+{
+    // the instrument number written in this cell (none: -1) - what a click on its two digits picks with AUTO INST off
+    const auto& b = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)];
+    if (track < 0 || track >= kMaxTracks || line < 0 || line >= b.lines) return -1;
+    const int n = (int) b.at (line, track).instr;
+    return n >= 1 && n <= kMaxInstruments ? n - 1 : -1;
+}
 
 int PatternEditor::followInstrumentAt (int line, int track) const
 {

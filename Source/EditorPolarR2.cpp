@@ -358,7 +358,8 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     // ---- command row: the commands at the left, MASTER (dial, value, L / R) at the right
     {
         auto row = fileRow;
-        const float meterW = juce::jlimit (S (130), S (250), row.getWidth() * 0.17f);
+        // (PW items 31 / 52: the meter 13 % of the row, not 17 %, so AUTO INST joins FULL VEL / NOTE-OFFS / CAPTURE without pushing them into MORE)
+        const float meterW = juce::jlimit (S (130), S (250), row.getWidth() * 0.13f);
         outMeter.stacked = true;
         outMeter.setBounds (row.removeFromRight (meterW).reduced (0, S (3)).toNearestInt()); row.removeFromRight (S (14));
         mr.masterVal = row.removeFromRight (S (66));
@@ -366,7 +367,8 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         masterDial.setBounds (row.removeFromRight (S (44)).expanded (0, S (2)).toNearestInt()); row.removeFromRight (S (6));
         mr.masterText = row.removeFromRight (S (86)); row.removeFromRight (S (16));
         placeKeys ({ { &menuBtn, 43, 100 }, { &newBtn, 64, 90 }, { &loadBtn, 70, 90 }, { &saveBtn, 68, 90 }, { &saveAsBtn, 92, 80 },
-                     { &undoBtn, 74, 85 }, { &redoBtn, 70, 85 }, { nullptr, 14, 100 }, { &fullVelBtn, 96, 40 }, { &noteOffsBtn, 112, 50 }, { &captureBtn, 96, 45 } },
+                     { &undoBtn, 74, 85 }, { &redoBtn, 70, 85 }, { nullptr, 14, 100 }, { &fullVelBtn, 96, 40 }, { &noteOffsBtn, 112, 50 }, { &autoInstBtn, 108, 48 },
+                     { &captureBtn, 96, 45 } },
                    row, scale, gap, 92, fileMoreBtn, fileOverflow, false);
         for (auto* b : { &saveModBtn, &renderWavBtn, &exportSamplesBtn, &zoomOut, &zoomIn }) b->setVisible (false);   // (in the menu)
     }

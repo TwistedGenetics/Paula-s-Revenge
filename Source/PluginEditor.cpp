@@ -68,6 +68,10 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     noteOffsBtn.onClick = [this] { setNoteOffs (noteOffsBtn.getToggleState()); };
     fullVelBtn.setToggleState (proc.fullVelocity.load(), juce::dontSendNotification);
     noteOffsBtn.setToggleState (prv::ui::PatternEditor::recordNoteOffs(), juce::dontSendNotification);
+    autoInstBtn.onClick = [this] { setFollowInstrument (autoInstBtn.getToggleState()); };
+    autoInstBtn.setToggleState (prv::ui::PatternEditor::followInstrument(), juce::dontSendNotification);
+    autoInstBtn.setTooltip ("AUTO INST - ON: CLICKING A NOTE PICKS ITS INSTRUMENT. OFF: ONLY A CLICK ON THE INSTRUMENT NUMBER DOES");
+    addChildComponent (autoInstBtn);   // (POLAR's command row shows it; the other skins: the CAPTURE menu's entry)
     helpBtn.onClick = [this] { toggleHelp(); };
     help.onClose = [this] { setView (helpReturn == View::Help ? View::Pattern : helpReturn); };
     help.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -255,7 +259,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
                                            "CAPTURE WHAT I PLAYED (CMD+R)",
                                            prv::ui::PatternEditor::recordNoteOffs() ? "NOTE-OFFS: ON (TURN OFF - NO OFFS RECORDED AT ALL)" : "NOTE-OFFS: OFF (TURN ON)",
                                            proc.fullVelocity.load() ? "FULL VEL: ON (TURN OFF - USE THE KEYBOARD'S VELOCITY)" : "FULL VEL: OFF (TURN ON - EVERY NOTE AT 127)",
-                                           prv::ui::PatternEditor::followInstrument() ? "FOLLOW INSTRUMENT: ON (TURN OFF)" : "FOLLOW INSTRUMENT: OFF (TURN ON)",
+                                           prv::ui::PatternEditor::followInstrument() ? "AUTO INST: ON (TURN OFF)" : "AUTO INST: OFF (TURN ON - CLICKING A NOTE PICKS ITS INSTRUMENT)",
                                            "QUANTISE: " + quantiseName (prv::ui::PatternEditor::captureQuantise()) + " (CHANGE...)" },
                      [safe] (int a)
         {
@@ -1352,6 +1356,7 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
 
 void PaulaEditor::resized()
 {
+    autoInstBtn.setVisible (false);   // (POLAR's command row shows it again; every other skin leaves it hidden)
     // (UI-4, MUTATOR / POLAR) a built-in synth's page is laid out beside the side panels; if even its smallest knobs don't fit
     // there (MORPH's and GRAIN's pages at 1440 x 940), it takes the window's width instead, as the mixer does - every control
     // stays reachable. Decided afresh on every layout (a bigger window brings the panels back); the retro skins never do this.
@@ -1977,8 +1982,9 @@ void PaulaEditor::setSeparation (float v)
 void PaulaEditor::setFollowInstrument (bool on)
 {
     prv::ui::PatternEditor::setFollowInstrument (on);
-    setStatus (on ? "FOLLOW INSTRUMENT: CLICKING A NOTE PICKS ITS INSTRUMENT IN THE LIST"
-                  : "FOLLOW INSTRUMENT OFF: CLICKING A NOTE LEAVES THE INSTRUMENT AS IT IS");
+    autoInstBtn.setToggleState (on, juce::dontSendNotification);
+    setStatus (on ? "AUTO INST: CLICKING A NOTE PICKS ITS INSTRUMENT IN THE LIST"
+                  : "AUTO INST OFF: ONLY A CLICK ON A NOTE'S INSTRUMENT NUMBER PICKS THE INSTRUMENT");
 }
 
 void PaulaEditor::setNoteOffs (bool on)

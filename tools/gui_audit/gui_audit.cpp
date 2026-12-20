@@ -421,6 +421,9 @@ int main (int argc, char** argv)
         shot (*ed, pre + "_item04_3_stereo_samples.png", 1.0f);
         proc->withLock ([&] { proc->song.instruments[0].dataR.clear(); });
         ed->setView (V::Pattern); pump (60);
+        // items 31 / 52: the main window's command row with AUTO INST (off) beside NOTE-OFFS
+        ed->resized(); pump (120);
+        shot (*ed, pre + "_item31_main.png", 1.0f);
         return 0;
     }
     if (const char* tb6 = std::getenv ("GA_TB6FX"))

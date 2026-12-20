@@ -5348,7 +5348,7 @@ struct Ui2Test
     // Checks named by the PDF item and the engineering ID (docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md)
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029)");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037)");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -5402,6 +5402,51 @@ struct Ui2Test
             ed.setView (V::Pattern); pump (2); ed.timerCallback(); ed.timerCallback();
             check (lit() == "00000", sk + "item 3: back on the pattern no instrument key is lit (" + lit() + ", view " + juce::String ((int) r.proc->editorState.view)
                    + ", page key " + juce::String (ed.pageKey) + " for view " + juce::String ((int) ed.pageKeyView) + ")");
+        }
+        // items 31 / 52 (PG-037, D13): AUTO INST - off by default; off: a click on the note leaves the instrument, a click on its
+        // number picks it; on: a click on the note picks it (FOLLOW INSTRUMENT as before); the POLAR key, hidden in MUTATOR
+        for (int skin : { 22, 21 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& pe = ed.pattern; auto& st = r.proc->editorState;
+            const juce::String sk = skin == 22 ? "POLAR: " : "MUTATOR: ";
+            prv::prefs().removeValue ("autoInst");   // (a user who never chose: D13's default)
+            check (! prv::ui::PatternEditor::followInstrument(), sk + "items 31 / 52: AUTO INST is off by default");
+            st.view = V::Pattern; ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (3);
+            check (skin == 22 ? (ed.autoInstBtn.isVisible() && ! ed.autoInstBtn.getToggleState() && ! ed.autoInstBtn.getBounds().isEmpty()
+                                 && ed.autoInstBtn.getX() > ed.noteOffsBtn.getRight() && ed.autoInstBtn.getBounds().getCentreY() == ed.noteOffsBtn.getBounds().getCentreY())
+                              : ! ed.autoInstBtn.isVisible(),
+                   sk + (skin == 22 ? "the AUTO INST key beside NOTE-OFFS, unlit " : "no AUTO INST key (the CAPTURE / View menus have it) ") + ed.autoInstBtn.getBounds().toString());
+            // a note with instrument 03 on track 1, line 2; the list on instrument 01
+            r.proc->withLock ([&] { auto& b = r.proc->song.blocks[(size_t) r.proc->song.safeBlock (st.block)]; b.at (2, 0) = prv::Cell { 25, 3, 0, 0 }; });
+            st.instrument = 0; st.track = 0; ed.refreshAll(); pump (2);
+            auto pointFor = [&] (int line, int track, int column) -> juce::Point<float>
+            {
+                for (float y = 0; y < (float) pe.getHeight(); y += 1.0f)
+                    for (float x = 0; x < (float) pe.getWidth(); x += 2.0f)
+                    {
+                        int l = 0, t = 0, c = 0;
+                        if (pe.cellAt ({ x, y }, l, t, c) && l == line && t == track && c == column) return { x + 1.0f, y };
+                    }
+                return { -1.0f, -1.0f };
+            };
+            pe.updateView (false);
+            const auto onNote = pointFor (2, 0, 0), onNumber = pointFor (2, 0, 2);
+            const bool found = onNote.x >= 0 && onNumber.x >= 0;
+            if (found) { pe.mouseDown (mouseAt (pe, onNote)); pe.mouseUp (mouseAt (pe, onNote)); pump (2); }
+            check (found && st.instrument == 0, sk + "AUTO INST off: a click on C-3 keeps instrument 01 (now " + juce::String (st.instrument + 1) + ")");
+            if (found) { pe.mouseDown (mouseAt (pe, onNumber)); pe.mouseUp (mouseAt (pe, onNumber)); pump (2); }
+            check (found && st.instrument == 2, sk + "AUTO INST off: a click on its 03 picks instrument 03 (now " + juce::String (st.instrument + 1) + ")");
+            st.instrument = 0; ed.refreshAll(); pump (2);
+            if (skin == 22) { ed.autoInstBtn.setToggleState (true, juce::dontSendNotification); ed.autoInstBtn.onClick(); }
+            else ed.setFollowInstrument (true);
+            pump (2);
+            check (prv::ui::PatternEditor::followInstrument() && ed.autoInstBtn.getToggleState(), sk + "AUTO INST turned on (the setting and the key)");
+            pe.updateView (false);
+            if (found) { pe.mouseDown (mouseAt (pe, onNote)); pe.mouseUp (mouseAt (pe, onNote)); pump (2); }
+            check (found && st.instrument == 2, sk + "AUTO INST on: a click on C-3 picks its instrument 03 (now " + juce::String (st.instrument + 1) + ")");
+            ed.setFollowInstrument (false);
+            prv::prefs().removeValue ("autoInst");
         }
         // item 4: the zero line - a silent stereo sample; POLAR draws a light line across each channel's lane (the wave is cyan / blue)
         for (int skin : { 22 })

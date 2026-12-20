@@ -217,7 +217,8 @@ private:
 
     // title bar
     PixButton newBtn { "NEW" }, loadBtn { "LOAD" }, saveBtn { "SAVE" }, saveAsBtn { "SAVE AS" };
-    PixButton fullVelBtn { "FULL VEL", true }, noteOffsBtn { "NOTE-OFFS", true };   // (SAVE MOD / RENDER WAV / EXPORT SAMPLES: the File menu)
+    PixButton fullVelBtn { "FULL VEL", true }, noteOffsBtn { "NOTE-OFFS", true };
+    PixButton autoInstBtn { "AUTO INST", true };   // (Production Workflow items 31 / 52, D13; POLAR's command row)   // (SAVE MOD / RENDER WAV / EXPORT SAMPLES: the File menu)
     PixButton undoBtn { "UNDO" }, redoBtn { "REDO" }, helpBtn { "HELP", true };
     PixButton zoomOut { "A-" }, zoomIn { "A+" };
 
