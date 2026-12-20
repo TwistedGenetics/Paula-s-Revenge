@@ -11471,6 +11471,79 @@ static bool writeF32 (const std::string& path, const float* data, size_t n)
 // don't fit, 9xx offsets at and past the end, reverse (Uxx) at the edges, START / END at the edges, the smallest
 // ping-pong loop, a right side of another length, the highest note on the smallest loop. Nothing here changes sound:
 // each case is played and checked for finite, bounded output and for sounding / falling silent where it must.
+// (Production Workflow item 17, PB-011; CP1 review: "no active-voice lifetime, memory or audio-thread safety regressions") a sample
+// replaced while voices play it - a track note and a key - long by short, mono by stereo and back, a looped one, a sliced one with
+// slice keys, every playback model; the old sample's data freed straight after the swap, as the app frees it after the lock. Run it
+// under ASan / UBSan (PRV_ONLY=samplereplace): a voice that kept a pointer into the old data reads freed memory
+static void testSampleReplaceWhilePlaying()
+{
+    std::printf ("\n== item 17: a sample replaced while it plays (voices, keys, loops, slices, mono / stereo)\n");
+    auto mk = [] (int n, bool stereo, int seed)
+    {
+        Instrument in; in.name = "REPL"; in.volume = 64; in.rate = 22050; in.data.resize ((size_t) n);
+        uint32_t r = (uint32_t) seed;
+        for (int i = 0; i < n; ++i) { r = r * 1664525u + 1013904223u; in.data[(size_t) i] = (int16_t) ((int) (r >> 18) - 8192); }
+        if (stereo) { in.dataR = in.data; for (auto& v : in.dataR) v = (int16_t) (v / 2); }
+        return in;
+    };
+    struct Case { const char* name; int oldN; bool oldStereo; int newN; bool newStereo; bool loop; bool sliced; };
+    const Case cases[] = { { "long mono by short mono", 60000, false, 300, false, false, false },
+                           { "long mono by short stereo", 60000, false, 300, true, false, false },
+                           { "long stereo by short mono", 60000, true, 300, false, false, false },
+                           { "looped by short (the loop cleared)", 60000, false, 200, false, true, false },
+                           { "sliced, slice keys, by short", 60000, false, 400, true, false, true },
+                           { "short by long", 400, true, 60000, false, true, false } };
+    const PaulaOptions::Model models[] = { PaulaOptions::Model::A500, PaulaOptions::Model::Clean, PaulaOptions::Model::S1000 };
+    int runs = 0;
+    for (const auto& c : cases)
+        for (auto model : models)
+        {
+            auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
+            s.tempo = 125; s.speed = 6; s.numTracks = 4;
+            s.instruments[0] = mk (c.oldN, c.oldStereo, 7);
+            auto& a = s.instruments[0];
+            if (c.loop) { a.loopStart = 1000 % std::max (1, c.oldN / 2); a.loopLength = std::max (2, c.oldN / 2); }
+            if (c.sliced) { a.slices = { 0, 15000, 30000, 45000 }; a.sliceKeys = true; }
+            a.playStart = c.oldN > 2000 ? 1000 : 0; a.playEnd = c.oldN > 2000 ? c.oldN - 1000 : 0;
+            s.blocks.assign (1, Block {}); s.blocks[0].lines = 64;
+            for (int l = 0; l < 64; l += 16) for (int t = 0; t < 3; ++t) s.blocks[0].at (l + t, t) = Cell { (uint8_t) (25 + t), 1, 0, 0 };
+            s.sequence = { 0 };
+            auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.model = model;
+            p.playSong (0, 0);
+            std::vector<float> L (256), R (256);
+            bool finite = true;
+            for (int k = 0; k < 40; ++k) { p.render (L.data(), R.data(), 256); for (int i = 0; i < 256; ++i) finite &= std::isfinite (L[(size_t) i]) && std::isfinite (R[(size_t) i]); }
+            p.jamNoteOn (c.sliced ? 27 : 37, 0);   // (a key on it too: a slice key on the sliced one)
+            for (int k = 0; k < 4; ++k) p.render (L.data(), R.data(), 256);
+            {
+                // the app: jamAllOff and the swap under the lock, the old data freed after it - here straight away
+                auto incoming = std::make_unique<Instrument> (mk (c.newN, c.newStereo, 11));
+                if (c.newN > 2000) { incoming->loopStart = 500; incoming->loopLength = 1500; }
+                p.jamAllOff();
+                const int16_t* oldData = s.instruments[0].data.data();
+                loadSampleInto (s.instruments[0], *incoming);
+                incoming.reset();   // (the old sample's buffers: gone)
+                // (planted control, PRV_PLANT_SAMPLEREPLACE=uaf: read the old sample after it is freed - what a voice that kept a
+                // pointer into it would do; ASan must report a heap-use-after-free here, or this check can't see the bug it's for)
+                if (const char* pl = std::getenv ("PRV_PLANT_SAMPLEREPLACE"); pl != nullptr && std::string (pl) == "uaf" && oldData != nullptr)
+                    std::printf ("  planted read: %d\n", (int) *(volatile const int16_t*) oldData);
+            }
+            const auto& b = s.instruments[0];
+            const bool kept = b.name == "REPL" && b.slices.empty() && b.playStart == 0 && b.playEnd == 0 && (int) b.data.size() == c.newN
+                              && b.isStereo() == c.newStereo && (c.newN > 2000 ? b.loopStart == 500 : b.loopLength <= 2 || ! b.isLooped());
+            for (int k = 0; k < 400; ++k)
+            {
+                if (k == 50) p.jamNoteOn (37, 0);
+                p.render (L.data(), R.data(), 256);
+                for (int i = 0; i < 256; ++i) finite &= std::isfinite (L[(size_t) i]) && std::isfinite (R[(size_t) i]);
+            }
+            if (! (finite && kept)) std::printf ("  item 17: %s (model %d): finite %d, settings %d\n", c.name, (int) model, (int) finite, (int) kept);
+            CHECK (finite && kept);   // (plays on, finite; the new sample's own loop; START / END and slices cleared)
+            ++runs;
+        }
+    std::printf ("  %d replacements while playing\n", runs);
+}
+
 static void testSampleBoundaries()
 {
     std::printf ("\n== reliability: sample playback boundaries, every playback model\n");
@@ -11877,6 +11950,7 @@ static void testLiveModTelemetry()
 
 int main()
 {
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "samplereplace") { testSampleReplaceWhilePlaying(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "reliability") { testSampleBoundaries(); testRenderBlockSizes(); std::printf ("\n%d checks failed\n", failures); return failures ? 1 : 0; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "helix") { testHelix(); testCrafty(); std::printf (failures == 0 ? "\nALL PASSED\n" : "\nFAILED\n"); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "tg101") { testTg101(); std::printf (failures == 0 ? "\nALL PASSED\n" : "\nFAILED\n"); return failures == 0 ? 0 : 1; }
@@ -12152,6 +12226,7 @@ int main()
     testModRoundTrip();
     test8SVX();
     testFuzz();
+    testSampleReplaceWhilePlaying();   // (Production Workflow item 17)
     testSampleBoundaries();
     testRenderBlockSizes();
     std::printf (failures ? "%d FAILURES\n" : "ALL PASSED\n", failures);

@@ -60,7 +60,8 @@ struct TestParam : juce::AudioPluginInstance::HostedParameter
 class TestPlugin : public juce::AudioPluginInstance
 {
 public:
-    struct Kind { juce::String name; bool instrument = false; int w = 640, h = 360; bool resizable = false; juce::Colour colour { 0xff305070 }; };
+    struct Kind { juce::String name; bool instrument = false; int w = 640, h = 360; bool resizable = false; juce::Colour colour { 0xff305070 };
+                  int latency = 0; };   // (Production Workflow item 55: an effect that reports this latency and delays its audio by it)
 
     explicit TestPlugin (const Kind& k)
         : juce::AudioPluginInstance (k.instrument ? BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true)
@@ -71,6 +72,7 @@ public:
         ++TestPluginCounters::instancesAlive; ++TestPluginCounters::instancesMade;
         auto g = std::make_unique<TestParam> ("gain", "Gain", 0.5f); gain = g.get(); addHostedParameter (std::move (g));
         auto t = std::make_unique<TestParam> ("tone", "Tone", 0.25f); tone = t.get(); addHostedParameter (std::move (t));
+        if (! k.instrument && k.latency > 0) setLatencySamples (k.latency);
     }
     ~TestPlugin() override { --TestPluginCounters::instancesAlive; }
 
@@ -85,7 +87,7 @@ public:
     }
     void fillInPluginDescription (juce::PluginDescription& d) const override { d = describe (kind); }
     const juce::String getName() const override { return kind.name; }
-    void prepareToPlay (double sr, int) override { rate = sr; }
+    void prepareToPlay (double sr, int) override { rate = sr; if (kind.latency > 0) { delayLine.setSize (2, kind.latency); delayLine.clear(); delayPos = 0; } }
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& l) const override
     {
@@ -95,6 +97,22 @@ public:
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
     {
         blocks.fetch_add (1, std::memory_order_relaxed);
+        if (! kind.instrument && kind.latency > 0 && delayLine.getNumSamples() == kind.latency)
+        {
+            // (item 55) exactly kind.latency samples late, as the latency it reports
+            b.applyGain (2.0f * gain->get());
+            for (int i = 0; i < b.getNumSamples(); ++i)
+            {
+                for (int c = 0; c < std::min (2, b.getNumChannels()); ++c)
+                {
+                    const float in = b.getSample (c, i);
+                    b.setSample (c, i, delayLine.getSample (c, delayPos));
+                    delayLine.setSample (c, delayPos, in);
+                }
+                delayPos = (delayPos + 1) % kind.latency;
+            }
+            return;
+        }
         if (! kind.instrument) { b.applyGain (2.0f * gain->get()); return; }
         for (const auto meta : m)
         {
@@ -140,6 +158,8 @@ public:
     std::atomic<int> blocks { 0 }, notesOn { 0 };
     int held = -1;
     double phase = 0, rate = 48000;
+    juce::AudioBuffer<float> delayLine;   // (item 55) the latency's delay
+    int delayPos = 0;
 };
 
 // The format. Plug-ins named "...ASYNC..." load only in the background (an AUv3's way): a synchronous load says so and fails;

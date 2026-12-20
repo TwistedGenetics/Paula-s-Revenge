@@ -438,7 +438,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     sequence.openArrange = [this] { setView (View::Pattern); setLane (true); };   // (Beta 3.1: the ARRANGER, not the SONG VIEW page)
     sequence.openBlock = [this] { setFocusSection (PaulaProcessor::FocusSection::Page); if (proc.editorState.view != View::Pattern) setView (View::Pattern); pattern.grabKeyboardFocus(); };
-    blockPanel.toPage = lane.toPage = [this] { setFocusSection (PaulaProcessor::FocusSection::Page); };
+    blockPanel.toPage = lane.toPage = instruments.toPage = [this] { setFocusSection (PaulaProcessor::FocusSection::Page); };
     addMouseListener (&focusClicks, true);   // (every click in the window: which section it was in)
     focusClicks.ed = this;
     instruments.openLoadMenu = [this] { showLoadMenu(); };
@@ -729,6 +729,7 @@ juce::Component* PaulaEditor::focusComponent()
         case PaulaProcessor::FocusSection::Sequence: return &sequence;
         case PaulaProcessor::FocusSection::Arranger: return &lane;
         case PaulaProcessor::FocusSection::Block:    return &blockPanel;
+        case PaulaProcessor::FocusSection::Instruments: return &instruments;
         case PaulaProcessor::FocusSection::Page:     break;
     }
     return nullptr;
@@ -747,6 +748,7 @@ void PaulaEditor::setFocusSection (PaulaProcessor::FocusSection f)
         repaint();
         if (f == PaulaProcessor::FocusSection::Sequence) setStatus ("SEQUENCE LIST: DELETE TAKES THE POSITION OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY, PASTE AND THE ARROWS WORK HERE; RETURN GOES BACK TO THE PATTERN");
         if (f == PaulaProcessor::FocusSection::Arranger) setStatus ("ARRANGER: DELETE TAKES THE POSITION OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY, PASTE AND THE ARROWS WORK HERE; RETURN GOES BACK TO THE PATTERN");
+        if (f == PaulaProcessor::FocusSection::Instruments) setStatus ("INSTRUMENTS: UP / DOWN, PAGE UP / DOWN, HOME / END PICK THE INSTRUMENT - THE PATTERN STAYS WHERE IT IS; NOTES STILL GO TO THE PAGE; RETURN OR A CLICK ON THE PAGE GIVES IT THE KEYBOARD BACK");
         if (f == PaulaProcessor::FocusSection::Block)    setStatus ("BLOCK: DELETE ASKS BEFORE DELETING THE BLOCK ITSELF - COPY, CUT, PASTE AND THE ARROWS WORK ON BLOCKS HERE; RETURN GOES BACK TO THE PATTERN");
     }
 }
@@ -763,6 +765,10 @@ void PaulaEditor::FocusClicks::mouseDown (const juce::MouseEvent& e)
     if (in (ed->sequence))        ed->setFocusSection (F::Sequence);
     else if (in (ed->lane))       ed->setFocusSection (F::Arranger);
     else if (in (ed->blockPanel)) ed->setFocusSection (F::Block);
+    // (Production Workflow item 38, PB-010 reopened; owner: "each window needs its own focus") a click in the INSTRUMENTS list
+    // gives it the keyboard: its arrows pick instruments and never move the pattern; the keys it doesn't use (notes, Delete ...)
+    // still go to the page. Its keys (LOAD, EDIT ...) and controls under the list leave the keyboard where it was
+    else if (in (ed->instruments.listComponent())) ed->setFocusSection (F::Instruments);
     else if (in (ed->instruments) || in (ed->pattern)) ed->setFocusSection (F::Page);
     // (PB-010, Test Build 4) the AUTOMATION strip under the pattern: the keyboard is the page's (it was left with the SEQUENCE
     // list, BLOCK or ARRANGER if one had it, and the keys the strip didn't use went there)
@@ -778,6 +784,9 @@ void PaulaEditor::paintOverChildren (juce::Graphics& g)
     if (auto* sec = focusComponent())
         if (sec->isVisible())
         {
+            // (Production Workflow item 18, PG-032) never over an open menu / question: the line was drawn over the children,
+            // the arrangement position menu included (owner image p07_18)
+            if (const auto menu = choice.panelInParent(); ! menu.isEmpty()) g.excludeClipRegion (menu);
             const float t = 2.0f;
             g.setColour (prv::ui::Theme::skin.hot);
             g.drawRect (sec->getBounds().toFloat(), t);

@@ -3168,6 +3168,7 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
 
 float MixerPage::fxDialUnits = 12.0f;   // (Test Build 6, WP4 / D4 option B - superseded by Production Workflow D1, 20 Dec 2026: kept as the
                                         // historical size, and for the GA_FXDIAL study shots; the layout uses kFxDialMin..kFxDialMax)
+bool MixerPage::fxModsExpandPoc = false;   // (item 1 proposal B, shots only - never set by the app)
 bool MixerPage::fxDialFixed = false;    // (before / after shots only: true lays effects out as D4-B did - never set by the app)
 
 void MixerPage::layoutEffect (juce::Rectangle<int> r)
@@ -3309,25 +3310,53 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         };
         const auto page = r;
         const bool mods = devMods->isVisible();
+        if (fxModsExpandPoc && mods && devMods->modulator() >= 0)
+        {
+            // (proposal B, shots only) the effect's knobs out of the way, the modulation section on the whole page
+            for (int i = 0; i < kFxParams; ++i) { param[i]->setBounds ({}); paramToggle[i]->setBounds ({}); }
+            lfoShape->setBounds ({});
+            grMeterArea = {}; fxKnobGrid = {};
+            devMods->setDialCap (DeviceModPanel::kModDialMax);
+            devMods->setBounds (page.withHeight (std::min (page.getHeight(), std::max (devMods->preferredHeight(), devMods->heightFor (page.getWidth())))));
+            return;
+        }
         const int modsPref = mods ? devMods->preferredHeight() : 0, modsGap = gap * 3 + (int) (px * 3);
         // under the knobs (as before), the modulation section taking at most half the page's height ...
-        const int stackModsH = mods ? std::min (modsPref, std::max (page.getHeight() / 2, (int) (px * 15))) + modsGap : 0;
+        // (item 1: never less than the least that shows its controls - half the page can be less than that)
+        const int stackModsH = mods ? std::min (modsPref, std::max ({ page.getHeight() / 2, (int) (px * 15), devMods->minimumHeight() })) + modsGap : 0;
         float dStack = 0.0f, dSide = 0.0f;
         const bool okStack = ! fxDialFixed && bestDial (page.getWidth(), page.getHeight() - stackModsH, dStack);
         // ... or beside them (concept A), the modulation section at the right at its full height, when the page is wide enough
         const int modW = std::max ({ (int) (px * 140), page.getWidth() * 40 / 100, mods ? devMods->preferredWidth() : 0 });
         const int sideW = page.getWidth() - modW - gap * 4;
-        const bool okSide = ! fxDialFixed && mods && sideW >= (int) (px * 38) && bestDial (sideW, std::min (page.getHeight(), std::max (modsPref, page.getHeight() * 2 / 3)), dSide);
+        // (the knobs within two thirds of the page's height, as the approved item 1 proof; item 1 validation: where they can't, the
+        // whole height - beside the section they take nothing from it)
+        const bool okSide = ! fxDialFixed && mods && sideW >= (int) (px * 38)
+                            && (bestDial (sideW, std::min (page.getHeight(), std::max (modsPref, page.getHeight() * 2 / 3)), dSide)
+                                || bestDial (sideW, page.getHeight(), dSide));
         fxModsBeside = okSide && (! okStack || dSide > dStack + 0.01f);
         int cellW = 0, cellH = 0, widest = 1;
         float unit = px, dial = kFxDialMin;
+        // ... else under them with the least the section needs to show its controls (two rows of its smallest knobs: item 1) ...
+        float dLeast = 0.0f;
+        const int leastModsH = mods ? devMods->minimumHeight() + modsGap : 0;
+        const bool okLeast = ! fxDialFixed && mods && ! okStack && ! okSide && bestDial (page.getWidth(), page.getHeight() - leastModsH, dLeast);
         // ... else (a crowded page) the knobs first, the modulation section keeping at least its header under them, as before D1
         float dCrowd = 0.0f;
         const int crowdModsH = mods ? (int) (px * 15) + modsGap : 0;
-        const bool okCrowd = ! fxDialFixed && ! okStack && ! okSide && bestDial (page.getWidth(), page.getHeight() - crowdModsH, dCrowd);
+        const bool okCrowd = ! fxDialFixed && ! okStack && ! okSide && ! okLeast && bestDial (page.getWidth(), page.getHeight() - crowdModsH, dCrowd);
         if (fxModsBeside) { dial = dSide; areaW = sideW; cellFor (unit, dial, cellW, cellH); }
         else if (okStack) { dial = dStack; cellFor (unit, dial, cellW, cellH); }
-        else if (okCrowd) { dial = dCrowd; cellFor (unit, dial, cellW, cellH); }
+        else if (okLeast) { dial = dLeast; cellFor (unit, dial, cellW, cellH); }
+        else if (okCrowd)
+        {
+            // (item 1) a modulator on the section's tab: the knobs as large as leaves the section one row of its knobs (graph, knobs,
+            // MORE...), else at the minimum - the section having all that is left
+            float dRow = 0.0f;
+            const bool withMod = devMods->modulator() >= 0;
+            dial = ! withMod ? dCrowd : bestDial (page.getWidth(), page.getHeight() - devMods->rowHeight() - modsGap, dRow) ? dRow : kFxDialMin;
+            cellFor (unit, dial, cellW, cellH);
+        }
         else
         {
             // no room even at the minimum: the minimum (D4-B's 12 units for the before / after shots) and, as before, every cell
@@ -3342,6 +3371,10 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
             if (need > r.getHeight() && need > 0) { unit = px * std::max (0.5f, (float) r.getHeight() / (float) need); cellFor (unit, dial, cellW, cellH); }
         }
         fxDialNow = dial * unit / px;
+        devMods->setDialCap (std::max (DeviceModPanel::kModDialMin, fxDialNow));   // (D1: the section's knobs never larger than these)
+        fxLayoutTier = juce::String (fxModsBeside ? "beside" : okStack ? "stack" : okLeast ? "least" : okCrowd ? "crowd" : "minimum") + " page " + page.toString()
+                       + " modsPref " + juce::String (modsPref) + " stackModsH " + juce::String (stackModsH) + " leastModsH " + juce::String (leastModsH)
+                       + " dials " + juce::String (dStack, 1) + "/" + juce::String (dSide, 1) + "/" + juce::String (dLeast, 1) + "/" + juce::String (dCrowd, 1);
         r = r.withWidth (areaW);
         const int toggleW = cellW;   // (an on / off key's span is decided on this, here and in rowsFor)
         int cols = colsFor (cellW);
@@ -3401,14 +3434,15 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         {
             // (PG-028, concept A) beside the knobs: the page's right part, from the knobs' top, at its full body
             const auto side = page.withTrimmedLeft (areaW + gap * 4);
-            devMods->setBounds (side.withHeight (std::min (side.getHeight(), modsPref)));
+            // (D1, item 1) up to what it uses at this width: its knobs and graph grow with the room (DeviceModPanel::heightFor)
+            devMods->setBounds (side.withHeight (std::min (side.getHeight(), std::max (modsPref, devMods->heightFor (side.getWidth())))));
             return;
         }
         auto below = page.withTop (fxKnobGrid.isEmpty() ? page.getY() : fxKnobGrid.getBottom() + gap * 3);
         if (devMods->isVisible())
         {
             below.removeFromTop ((int) (px * 3));   // (clear of the module border)
-            devMods->setBounds (below.withHeight (std::min (below.getHeight(), devMods->preferredHeight())));
+            devMods->setBounds (below.withHeight (std::min (below.getHeight(), devMods->heightFor (below.getWidth()))));   // (D1: with the room it has)
         }
         return;
     }

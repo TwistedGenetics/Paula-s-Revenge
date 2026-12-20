@@ -157,7 +157,7 @@ public:
     // editor state that should survive closing the window / reloading the set
     // (PB-002, Beta 3.1) which section the keyboard edits: the page (pattern, mixer ...), or a side section that was clicked.
     // Delete, Backspace, cut, copy, paste and the arrows act inside that section and never reach another.
-    enum class FocusSection { Page, Sequence, Arranger, Block };
+    enum class FocusSection { Page, Sequence, Arranger, Block, Instruments };   // (Instruments: Production Workflow item 38, PB-010 reopened)
     struct EditorState
     {
         FocusSection focus = FocusSection::Page;

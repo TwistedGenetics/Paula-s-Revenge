@@ -382,7 +382,30 @@ int main (int argc, char** argv)
                     mx.openEffect (prv::instrumentSlot (0, 0)); pump (200);
                     juce::String nm (prv::fxName (t)); nm = nm.replaceCharacter (' ', '_');
                     std::fprintf (stderr, "PW item 1 %s %s: dial %.1f units\n", nm.toRawUTF8(), sz.toRawUTF8(), mx.fxDialNow);
-                    shot (*ed, pre + "_item01_" + nm + "_" + sz + ".png", 1.0f);
+                    if (std::getenv ("GA_PW_MODS") == nullptr) { shot (*ed, pre + "_item01_" + nm + "_" + sz + ".png", 1.0f); continue; }
+                    // (CP1 review: the modulation section's graphs and knobs adapt too) the effect with an LFO 1, then an ENV 1 as well
+                    auto& dp = mx.deviceModPanel();
+                    const auto targets = prv::deviceTargets (t);
+                    if (targets.empty() || ! dp.isVisible()) continue;
+                    for (auto tab : { prv::DeviceTab::Lfo1, prv::DeviceTab::Env1 })
+                    {
+                        dp.selectTab (tab); pump (20);
+                        dp.addModulator (targets[0]); pump (120);
+                        juce::String tn (prv::deviceTabName (tab)); tn = tn.removeCharacters (" ");
+                        std::fprintf (stderr, "PW item 1 %s %s %s: effect dial %.1f, modulation dial %.1f, %s, section %s\n", nm.toRawUTF8(), sz.toRawUTF8(), tn.toRawUTF8(),
+                                      mx.fxDialNow, dp.dialNow(), dp.roomless() ? "no room" : dp.graphAbove() ? "graph over" : dp.graph().isVisible() ? "graph beside" : "no graph",
+                                      (dp.getBounds().toString() + " | mixer " + mx.getBounds().toString() + " | " + mx.fxLayoutTier).toRawUTF8());
+                        shot (*ed, pre + "_item01mod_" + nm + "_" + tn + "_" + sz + ".png", 1.0f);
+                        if (std::getenv ("GA_PW_EXPAND") != nullptr)
+                        {
+                            // (item 1 proposal B for review: the section on the whole page while a modulator is shown)
+                            prv::ui::MixerPage::fxModsExpandPoc = true; mx.resized(); pump (60);
+                            shot (*ed, pre + "_item01expand_" + nm + "_" + tn + "_" + sz + ".png", 1.0f);
+                            prv::ui::MixerPage::fxModsExpandPoc = false; mx.resized(); pump (30);
+                        }
+                    }
+                    for (auto tab : { prv::DeviceTab::Env1, prv::DeviceTab::Lfo1 }) { dp.selectTab (tab); dp.removeModulator(); }
+                    pump (40);
                 }
             }
             prv::ui::MixerPage::fxDialFixed = false;

@@ -1908,7 +1908,7 @@ struct Ui2Test
             check (followEq && followFx && mx.showsInstrument() && mx.channelInstrument() == 0,
                    "POLAR: picking another instrument in the panel takes the page to it (its EQ / FX, or the same insert); Esc then goes to that instrument's EQ / FX");
             // ---- live adjustment during playback; one undo step; redo
-            r.proc->withLock ([&] { r.proc->player.playSong (0); });
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
             r.play (20);
             mx.eqGraph.selected = 0; mx.refresh(); pump (5);
             mx.ptGain.setValue (prv::ui::mixmap::gainToSlider (-3.0f), true);
@@ -5346,9 +5346,135 @@ struct Ui2Test
 
     // ---------------------------------------------------------------- PW: the Production Workflow Programme (owner PDF of 17 Dec 2026)
     // Checks named by the PDF item and the engineering ID (docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md)
+    // (Production Workflow item 1 / PG-028, CP1 review: "layout validation for every built-in effect, including all modulation tabs
+    // and supported sizes") every built-in effect at every size the owner uses, with no modulator and with one on each tab
+    static void fxLayoutValidation()
+    {
+        line ("PW1. ITEM 1 LAYOUT VALIDATION (D1): every built-in effect x every modulation tab x 1024 / 1440 / 1728 / 2056 / 2560 wide");
+        using DP = prv::ui::DeviceModPanel;
+        auto charsW = [] (int chars, float scale) { const float px = prv::ui::Theme::px; return (int) (px * 5.2f * chars * scale + px * 4); };
+        for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 1728, 1117 }, juce::Point<int> { 2056, 1224 },
+                           juce::Point<int> { 2560, 1440 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer();
+            auto& dp = mx.deviceModPanel();
+            const juce::String sz = " (" + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            const int slot = prv::instrumentSlot (0, 0);
+            int layouts = 0, withMods = 0, onTop = 0, fallback = 0, shrunk = 0, bare = 0, noRoomN = 0, compactN = 0;
+            float dMin = 99.0f, dMax = 0.0f, fxMin = 99.0f, fxMax = 0.0f;
+            juce::StringArray bad;
+            auto fail = [&] (const juce::String& what) { if (bad.size() < 8) bad.add (what); else if (bad.size() == 8) bad.add ("..."); };
+            for (int ti = 1; ti < (int) prv::FxType::Count; ++ti)
+            {
+                const auto t = (prv::FxType) ti;
+                if (! prv::isBuiltinFx (t)) continue;
+                r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (slot), t); });
+                r.proc->updateMixerEffects();
+                // (as the owner gets there: the instrument panel's FX key - the page with its TRACK row, macros and signal path)
+                st.instrument = 0; ed.setView (PaulaProcessor::EditorState::View::Pattern); ed.refreshAll(); pump (2);
+                ed.getInstruments().fxOnlyBtn.onClick(); pump (3);
+                mx.openEffect (slot); pump (3);
+                const juce::String nm = prv::fxName (t);
+                auto checkLayout = [&] (const juce::String& state)
+                {
+                    ++layouts;
+                    const juce::String at = nm + " " + state;
+                    // the effect's own controls: inside the page, apart, clear of the modulation section, the dial within D1's limits
+                    std::vector<juce::Rectangle<int>> boxes;
+                    const int n = (int) prv::fxParams (t).size();
+                    for (int i = 0; i < n; ++i)
+                    {
+                        if (prv::fxParams (t)[(size_t) i].hidden) continue;
+                        const bool tog = prv::fxParams (t)[(size_t) i].toggle;
+                        juce::Component* c = tog ? (juce::Component*) mx.paramToggle[i].get() : (juce::Component*) mx.param[i].get();
+                        if (c == nullptr || ! c->isVisible()) continue;
+                        boxes.push_back (c->getBounds());
+                        if (! mx.getLocalBounds().contains (c->getBounds()) || c->getBounds().isEmpty()) fail (at + ": control " + juce::String (i + 1) + " outside the page");
+                        if (dp.isVisible() && c->getBounds().intersects (dp.getBounds())) fail (at + ": control " + juce::String (i + 1) + " under the modulation section");
+                    }
+                    for (size_t i = 0; i < boxes.size(); ++i) for (size_t j = i + 1; j < boxes.size(); ++j)
+                        if (boxes[i].intersects (boxes[j])) fail (at + ": controls overlap");
+                    fxMin = std::min (fxMin, mx.fxDialNow); fxMax = std::max (fxMax, mx.fxDialNow);
+                    if (mx.fxDialNow > prv::ui::MixerPage::kFxDialMax + 0.01f) fail (at + ": dial over the maximum");
+                    if (mx.fxDialNow < prv::ui::MixerPage::kFxDialMin - 0.01f) ++shrunk;
+                    if (! dp.isVisible()) return;
+                    if (! mx.getLocalBounds().contains (dp.getBounds())) fail (at + ": modulation section outside the page");
+                    // the section's own parts: inside it, apart, whole
+                    std::vector<juce::Component*> parts;
+                    for (auto* c : dp.getChildren()) if (c->isVisible() && ! c->getBounds().isEmpty()) parts.push_back (c);
+                    for (auto* c : parts)
+                        if (! dp.getLocalBounds().contains (c->getBounds()))
+                            fail (at + ": '" + c->getName() + "' " + c->getBounds().toString() + " outside the section " + dp.getLocalBounds().toString() + " (px "
+                                  + juce::String (prv::ui::Theme::px, 2) + ", dial " + juce::String (dp.dialNow(), 1) + (dp.graphAbove() ? ", graph over" : ", graph beside")
+                                  + ", " + juce::String (dp.knobNames().size()) + " knobs, " + juce::String (dp.keyNames().size()) + " keys)");
+                    for (size_t i = 0; i < parts.size(); ++i) for (size_t j = i + 1; j < parts.size(); ++j)
+                        if (parts[i]->getBounds().intersects (parts[j]->getBounds()))
+                            fail (at + ": '" + parts[i]->getName() + "' over '" + parts[j]->getName() + "' " + parts[i]->getBounds().toString() + " / " + parts[j]->getBounds().toString());
+                    for (auto* c : parts)
+                        if (auto* b = dynamic_cast<prv::ui::PixButton*> (c))
+                            if (c->getY() < (int) (prv::ui::Theme::px * 14) && b->getWidth() < charsW (b->getButtonText().length(), b->textScale) - 1)
+                                fail (at + ": header key '" + b->getButtonText() + "' cut (" + juce::String (b->getWidth()) + " px)");
+                    if (dp.modulator() >= 0 && ! dp.collapsed())
+                    {
+                        ++withMods;
+                        const float d = dp.dialNow();
+                        const bool fb = std::abs (d - prv::ui::MixerPage::fxDialUnits) < 0.01f && ! dp.graphAbove()
+                                        && dp.graph().getHeight() < (int) (prv::ui::Theme::px * DP::kGraphMinH);
+                        if (fb) ++fallback;
+                        if (dp.graphAbove()) ++onTop;
+                        dMin = std::min (dMin, d); dMax = std::max (dMax, d);
+                        if (d < DP::kModDialMin - 0.01f || d > DP::kModDialMax + 0.01f) fail (at + ": mod dial " + juce::String (d, 1) + " outside its limits");
+                        for (auto& kn : dp.knobNames())
+                            if (auto* k = dp.knobNamed (kn); k != nullptr && k->isVisible() && std::abs (k->dialPx - d) > 0.01f) fail (at + ": knob " + kn + " not the section's size");
+                        const auto g = dp.graph().getBounds();
+                        if (dp.roomless() && std::getenv ("UI2_DEBUG") != nullptr)
+                            std::printf ("DBG noroom %s %s: section %s, mixer %s, heightFor %d, %s\n", at.toRawUTF8(), sz.toRawUTF8(), dp.getBounds().toString().toRawUTF8(), mx.getBounds().toString().toRawUTF8(),
+                                         dp.heightFor (dp.getWidth()), mx.fxLayoutTier.toRawUTF8());
+                        if (dp.compactRow())
+                        {
+                            ++compactN;
+                            if (! dp.moreKey().isVisible()) fail (at + ": one row without MORE...");
+                        }
+                        if (dp.roomless()) ++noRoomN;
+                        else if (! dp.graph().isVisible()) ++bare;
+                        else if (! fb && (g.getWidth() < (int) (prv::ui::Theme::px * (dp.compactRow() ? DP::kGraphRowW : DP::kGraphMinW)) - 1 || g.getHeight() < (int) (prv::ui::Theme::px * DP::kGraphMinH) - 1))
+                            fail (at + ": graph too small " + g.toString());
+                        // (beside the knobs the graph may be as tall as their rows; over them, at most kGraphMaxH)
+                        juce::Rectangle<int> ctl;
+                        for (auto* c : parts) if (c != &dp.graph() && c->getY() > (int) (prv::ui::Theme::px * 14)) ctl = ctl.isEmpty() ? c->getBounds() : ctl.getUnion (c->getBounds());
+                        const int most = std::max ((int) (prv::ui::Theme::px * DP::kGraphMaxH), dp.graphAbove() ? 0 : ctl.getHeight());
+                        if (dp.graph().isVisible() && g.getHeight() > most + 2) fail (at + ": graph over its maximum " + g.toString());
+                    }
+                };
+                checkLayout ("(no modulator)");
+                const auto targets = prv::deviceTargets (t);
+                if (! dp.isVisible() || targets.empty()) continue;
+                // (LFO 2 / ENV 2 only once there is an LFO 1 / ENV 1: each tab's modulator stays while the next is added - the section
+                // with one, then with all of them - and they come off again at the end)
+                const auto tabsNow = std::vector<prv::DeviceTab> (dp.tabs());
+                for (auto tab : tabsNow)
+                {
+                    dp.selectTab (tab); pump (1);
+                    if (! dp.addModulator (targets[0])) { fail (nm + ": no modulator added on tab " + juce::String (prv::deviceTabName (tab))); continue; }
+                    pump (2);
+                    checkLayout ("tab " + juce::String (prv::deviceTabName (tab)));
+                }
+                for (auto it = tabsNow.rbegin(); it != tabsNow.rend(); ++it) { dp.selectTab (*it); dp.removeModulator(); }
+                pump (2);
+                if (r.proc->song.mixer.mods.firstFree() != 0) fail (nm + ": modulators left behind");
+            }
+            line ("    " + sz + ": " + juce::String (layouts) + " layouts (" + juce::String (withMods) + " with a modulator): effect dial " + juce::String (fxMin, 1) + " - "
+                  + juce::String (fxMax, 1) + " units (" + juce::String (shrunk) + " shrunk with the window), modulation dial " + juce::String (dMin, 1) + " - " + juce::String (dMax, 1)
+                  + ", graph over the knobs in " + juce::String (onTop) + ", knobs without their graph in " + juce::String (bare) + ", one row + MORE... in "
+                  + juce::String (compactN) + ", no room for the knobs in " + juce::String (noRoomN));
+            check (bad.isEmpty() && layouts > 26, "item 1: every built-in effect, with each modulation tab, laid out whole - inside the page, nothing over anything, dials and graphs within D1's limits, header keys whole" + sz
+                   + (bad.isEmpty() ? juce::String() : ": " + bad.joinIntoString ("; ")));
+        }
+    }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011)");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured)");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -5510,6 +5636,250 @@ struct Ui2Test
             check (said3.empty() && empty.name == "Y" && ! empty.volEnv.on && empty.amigaPan, "item 17: an empty slot gets a new instrument (its defaults), as before");
             dir.deleteRecursively();
         }
+        // item 17, the review's verification list (PW CP1 review s3): MIDI / modulation assignments, the new file's loop, the stretch
+        // made again, UNDO of the whole instrument, mono <-> stereo, a load while the song plays
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& br = ed.browser;
+            const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_pw17b");
+            dir.deleteRecursively(); dir.createDirectory();
+            auto writeWav = [&] (const juce::String& name, int len, int chans, bool loop)
+            {
+                const auto f = dir.getChildFile (name);
+                juce::StringPairArray meta;
+                if (loop) { meta.set ("MidiUnityNote", "60"); meta.set ("NumSampleLoops", "1"); meta.set ("Loop0Type", "0"); meta.set ("Loop0Start", "1000"); meta.set ("Loop0End", "20999"); }
+                juce::WavAudioFormat fmt;
+                std::unique_ptr<juce::AudioFormatWriter> w (fmt.createWriterFor (new juce::FileOutputStream (f), 44100.0, (unsigned) chans, 16, meta, 0));
+                juce::AudioBuffer<float> b (chans, len);
+                for (int c = 0; c < chans; ++c) for (int i = 0; i < len; ++i) b.setSample (c, i, 0.4f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * (110.0 * (c + 1)) * i / 44100.0));
+                if (w != nullptr) w->writeFromAudioSampleBuffer (b, 0, len);
+                return f;
+            };
+            const auto looped = writeWav ("LOOPED.wav", 30000, 1, true), stereo = writeWav ("STEREO.wav", 26000, 2, false), mono = writeWav ("MONO.wav", 24000, 1, false);
+            auto load = [&] (const juce::File& f)
+            {
+                br.setDirectory (dir); pump (3);
+                int at = -1;
+                for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file == f) at = i;
+                if (at < 0) return false;
+                br.selected = at;
+                return br.loadSelected();
+            };
+            st.instrument = 0; ed.refreshAll();
+            r.proc->withLock ([&]
+            {
+                auto& a = r.proc->song.instruments[0];
+                a.knobs[0].target = prv::kAutoInstrumentBase + 0; a.knobs[0].param = 1; a.knobs[0].name = "TEST KNOB";
+                a.midiCC[0] = 21; a.loopStart = 200; a.loopLength = 4000;
+                auto& m = r.proc->song.mixer.mods.mod[0];
+                prv::initModulator (m, prv::ModSource::Lfo);
+                m.route[0].target = prv::instrumentSlot (0, 0); m.route[0].param = 1; m.route[0].amount = 0.3f;
+                prv::initFxSlot (r.proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::Filter);
+            });
+            r.proc->updateMixerEffects();
+            const bool l1 = load (looped);
+            const auto& a = r.proc->song.instruments[0];
+            const auto& m = r.proc->song.mixer.mods.mod[0];
+            check (l1 && a.knobs[0].target == prv::kAutoInstrumentBase && a.knobs[0].param == 1 && a.midiCC[0] == 21 && m.route[0].target == prv::instrumentSlot (0, 0)
+                   && m.route[0].amount == 0.3f && r.proc->song.mixer.slot (prv::instrumentSlot (0, 0)).type == prv::FxType::Filter,
+                   "item 17: the instrument's knob (MIDI / automation) assignment, its CCs, a modulation route to its insert and the insert itself kept");
+            check (l1 && a.loopStart == 1000 && a.loopLength == 20000, "item 17: the new file's own loop (smpl chunk 1000-20999) taken: loop " + juce::String (a.loopStart) + " + " + juce::String (a.loopLength));
+            // stretch: a stretched instrument keeps its STRETCH settings; the render is made again from the new sample
+            r.proc->withLock ([&] { auto& x = r.proc->song.instruments[0]; x.syncLines = 32; x.stretchMode = 1; });
+            for (int k = 0; k < 4; ++k) r.proc->refreshStretches();
+            const bool stretched = ! a.stretchSrc.empty() && a.stretchSrc.data.size() == 30000;
+            const bool l2 = load (stereo);
+            const bool cleared = a.stretchSrc.empty() && a.syncLines == 32 && a.stretchMode == 1;
+            for (int k = 0; k < 4; ++k) r.proc->refreshStretches();
+            check (stretched && l2 && cleared && ! a.stretchSrc.empty() && a.stretchSrc.data.size() == 26000 && a.stretchSrc.dataR.size() == 26000,
+                   "item 17: STRETCH kept (32 lines, CLASSIC); the old render dropped on load and made again from the new (stereo) sample (source " + juce::String ((int) a.stretchSrc.data.size()) + ")");
+            r.proc->withLock ([&] { auto& x = r.proc->song.instruments[0]; x.syncLines = 0; x.stretchMode = 0; });
+            for (int k = 0; k < 4; ++k) r.proc->refreshStretches();
+            check (a.isStereo() && a.data.size() == 26000, "item 17: mono -> stereo: the instrument is stereo, both channels " + juce::String ((int) a.data.size()));
+            const auto beforeMono = r.proc->song.instruments[0];
+            const bool l3 = load (mono);
+            check (l3 && ! a.isStereo() && a.dataR.empty() && a.data.size() == 24000, "item 17: stereo -> mono: the right channel gone, " + juce::String ((int) a.data.size()) + " samples");
+            r.proc->history.undo(); pump (2);
+            const auto& u = r.proc->song.instruments[0];
+            check (u.data == beforeMono.data && u.dataR == beforeMono.dataR && u.name == beforeMono.name && u.loopStart == beforeMono.loopStart && u.loopLength == beforeMono.loopLength
+                   && u.playStart == beforeMono.playStart && u.slices == beforeMono.slices && u.volEnv == beforeMono.volEnv && u.knobs[0].target == beforeMono.knobs[0].target
+                   && u.midiCC[0] == beforeMono.midiCC[0] && u.rate == beforeMono.rate && u.natRate == beforeMono.natRate && u.volume == beforeMono.volume,
+                   "item 17: UNDO gives back the whole instrument as it was before the load (stereo data, name, loop, rate, settings)");
+            // a load while the song plays the instrument: playing on, the output finite, no crash (ASan / TSan runs check the memory)
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            bool finite = true;
+            for (int k = 0; k < 40; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
+            const bool l4 = load (looped);
+            for (int k = 0; k < 80; ++k)
+            {
+                buf.clear(); r.proc->processBlock (buf, midi);
+                for (int c = 0; c < 2; ++c) for (int i = 0; i < 480; ++i) finite &= std::isfinite (buf.getSample (c, i));
+            }
+            check (l4 && finite && r.proc->player.isPlaying(), "item 17: loading a sample while the song plays it: playback goes on, the output finite");
+            r.proc->withLock ([&] { r.proc->player.stop(); r.proc->song.mixer.mods.mod[0] = prv::Modulator {}; });
+            dir.deleteRecursively();
+        }
+        // item 55 (NEW-056): MEASUREMENT, not a correction - where the display's playing line is against the sound, with and without a
+        // master insert that reports 3765 samples of latency (78.4 ms at 48 kHz, as the owner's FASTERMASTER), and a key's sound
+        {
+            using namespace prv_test;
+            Rig r (22);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            addTestPlugins (r.proc->pluginHost, { { "PW LATENCY FX", false, 480, 220, false, juce::Colour (0xff304050), 3765 } });
+            r.proc->withLock ([&]
+            {
+                auto& sg = r.proc->song;
+                auto& a = sg.instruments[0];
+                a = prv::Instrument {}; a.name = "CLICK"; a.data.assign (24000, 0);
+                for (int i = 0; i < 200; ++i) a.data[(size_t) i] = 20000;
+                a.rate = 48000.0; a.natRate = 48000.0; a.volume = 64;
+                for (auto& bl : sg.blocks) bl.clear();
+                sg.blocks[0].at (16, 0).note = 25; sg.blocks[0].at (16, 0).instr = 1;
+                sg.tempo = 125; sg.speed = 6; sg.sequence = { 0 };
+            });
+            r.proc->updateMixerEffects();
+            const int B = 32;   // (block size: the measurement's resolution, 0.67 ms)
+            juce::AudioBuffer<float> buf (2, B); juce::MidiBuffer midi;
+            auto measure = [&] (int& lineAt, int& soundAt)
+            {
+                r.proc->withLock ([&] { r.proc->player.stop(); });
+                for (int k = 0; k < 400; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }   // (the latency's delay emptied)
+                r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+                lineAt = soundAt = -1;
+                for (int k = 0; k < 3000 && soundAt < 0; ++k)
+                {
+                    buf.clear(); r.proc->processBlock (buf, midi);
+                    if (lineAt < 0 && r.proc->player.uiLine.load() >= 16) lineAt = k * B;
+                    for (int i = 0; i < B && soundAt < 0; ++i) if (std::abs (buf.getSample (0, i)) > 0.02f) soundAt = k * B + i;
+                }
+                r.proc->withLock ([&] { r.proc->player.stop(); });
+            };
+            auto keyToSound = [&]
+            {
+                for (int k = 0; k < 400; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
+                r.proc->withLock ([&] { r.proc->player.jamNoteOn (25, 0); });
+                int at = -1;
+                for (int k = 0; k < 3000 && at < 0; ++k)
+                {
+                    buf.clear(); r.proc->processBlock (buf, midi);
+                    for (int i = 0; i < B && at < 0; ++i) if (std::abs (buf.getSample (0, i)) > 0.02f) at = k * B + i;
+                }
+                r.proc->withLock ([&] { r.proc->player.jamAllOff(); });
+                return at;
+            };
+            auto ms = [] (int smp) { return juce::String (smp / 48.0, 1) + " ms"; };
+            int line0 = -1, sound0 = -1;
+            measure (line0, sound0);
+            const int key0 = keyToSound();
+            const int off0 = sound0 - line0;
+            line ("  PW item 55 measurement (Linux, offline, 48 kHz, " + juce::String (B) + "-sample blocks; the audio device's own latency is not included - native only):");
+            line ("    no plug-in: compensated latency " + juce::String (r.proc->player.mixer().totalLatency()) + "; line 16 shown at sample " + juce::String (line0) + ", heard at "
+                  + juce::String (sound0) + " - display leads by " + juce::String (off0) + " (" + ms (off0) + "); key to sound " + juce::String (key0) + " (" + ms (key0) + ")");
+            bool made = line0 >= 0 && sound0 >= 0 && key0 >= 0, agree = true, keyAgree = true;
+            juce::String table;
+            struct Place { const char* name; int slot; };
+            for (auto pl : { Place { "master insert", prv::masterSlot (0) }, Place { "instrument 01 insert (the one playing)", prv::instrumentSlot (0, 0) },
+                             Place { "track 1 insert (the one playing)", prv::trackSlot (0, 0) }, Place { "track 2 insert (silent track)", prv::trackSlot (1, 0) },
+                             Place { "return 1 insert", prv::returnSlot (0, 0) } })
+            {
+                mx.openEffect (pl.slot); pump (3);
+                const int chosen = chooseTestEffect (mx, "PW LATENCY FX");
+                for (int k = 0; k < 200 && r.proc->pluginAt (pl.slot) == nullptr; ++k) pump (5);
+                r.proc->updateMixerEffects();
+                for (int k = 0; k < 50; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
+                const int lat = r.proc->player.mixer().totalLatency();
+                int ln = -1, snd = -1;
+                measure (ln, snd);
+                const int key = keyToSound();
+                const int off = snd - ln;
+                made = made && chosen >= 0 && r.proc->pluginAt (pl.slot) != nullptr && ln >= 0 && snd >= 0 && key >= 0;
+                agree = agree && lat >= 3765 && std::abs ((off - off0) - lat) <= B;
+                keyAgree = keyAgree && std::abs ((key - key0) - lat) <= B;
+                line ("    " + juce::String (pl.name) + " reporting 3765: compensated latency " + juce::String (lat) + "; display leads the sound by " + juce::String (off)
+                      + " (" + ms (off) + ", " + juce::String ((off / 48.0) / 88.24, 2) + " of a 16th at 170 BPM); key to sound " + juce::String (key) + " (" + ms (key) + ")");
+                table << pl.name << " " << lat << "/" << off << "/" << key << "; ";
+                r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (pl.slot), prv::FxType::None); });
+                r.proc->updateMixerEffects(); pump (3);
+                for (int k = 0; k < 50; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
+            }
+            check (made, "item 55 measurement made (the latency plug-in at the master, instrument, track and return inserts; every onset found)");
+            check (agree, "item 55 / NEW-056 confirmed by measurement: wherever the latency is, the display leads the sound by the whole compensated latency"
+                          " (latency / display lead / key to sound, samples: " + table + ")");
+            line (juce::String ("    (finding, not a pass / fail: a key's sound ") + (keyAgree ? "waits the whole compensated latency at every place" : "does not wait the same at every place - see the rows")
+                  + "; PERFORMANCE mode's design must decide which of it a live key can skip)");
+        }
+        // item 38 (PB-010 reopened): a click in the INSTRUMENTS list gives it the keyboard; its arrows pick instruments and never move
+        // the pattern; Left / Right / Tab do nothing there; Return gives the page the keyboard back; Space still plays (the window's)
+        for (int skin : { 22, 21 })
+        {
+            Rig r (skin);
+            auto& ed = *r.ed; auto& st = r.proc->editorState;
+            using F = PaulaProcessor::FocusSection;
+            const juce::String sk = skin == 22 ? "POLAR: " : "MUTATOR: ";
+            st.view = V::Pattern; ed.setView (V::Pattern); ed.refreshAll(); pump (3);
+            st.line = 10; st.track = 1; st.column = 0; st.instrument = 0; ed.refreshAll();
+            auto& list = ed.instruments.list;
+            const auto e = mouseAt (list, { 8.0f, 8.0f });
+            ed.focusClicks.mouseDown (e);
+            if (list.onClick) list.onClick (2, e);
+            pump (2);
+            check (st.focus == F::Instruments && st.instrument == 2, sk + "item 38: a click on instrument 03 in the list gives the INSTRUMENTS list the keyboard (focus "
+                   + juce::String ((int) st.focus) + ", instrument " + juce::String (st.instrument + 1) + ")");
+            auto key = [&] (int code) { ed.keyPressed (juce::KeyPress (code)); pump (1); };
+            key (juce::KeyPress::downKey); key (juce::KeyPress::downKey); key (juce::KeyPress::upKey);
+            check (st.instrument == 3 && st.line == 10 && st.track == 1, sk + "item 38: Down, Down, Up pick instrument 04; the pattern's cursor stays on line 10, track 2 (line "
+                   + juce::String (st.line) + ", track " + juce::String (st.track + 1) + ")");
+            key (juce::KeyPress::leftKey); key (juce::KeyPress::rightKey); key (juce::KeyPress::tabKey);
+            check (st.line == 10 && st.track == 1 && st.column == 0 && st.instrument == 3, sk + "item 38: Left, Right, Tab in the list move nothing in the pattern (track "
+                   + juce::String (st.track + 1) + ", column " + juce::String (st.column) + ")");
+            key (juce::KeyPress::endKey);
+            const int last = st.instrument;
+            key (juce::KeyPress::homeKey);
+            check (last == prv::kMaxInstruments - 1 && st.instrument == 0 && st.line == 10, sk + "item 38: End / Home: the last instrument / the first; the pattern unmoved");
+            check (! ed.instruments.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)), sk + "item 38: Space is not the list's (play / stop stay the window's)");
+            key (juce::KeyPress::returnKey);
+            check (st.focus == F::Page, sk + "item 38: Return gives the page the keyboard back (focus " + juce::String ((int) st.focus) + ")");
+            key (juce::KeyPress::downKey);
+            check (st.line == 11 && st.instrument == 0, sk + "item 38: back on the page, Down moves the pattern's cursor again (line " + juce::String (st.line) + ")");
+        }
+        // item 18 (PG-032): a menu is never painted over by the focus line of the section that has the keyboard (at the sizes where
+        // the centred menu reaches over the SEQUENCE list's edge, as in the owner's image p07_18)
+        int crossings = 0;
+        for (auto& d : kMacSizes)
+        {
+            Rig r (22, d[0], d[1]);
+            auto& ed = *r.ed;
+            using F = PaulaProcessor::FocusSection;
+            ed.setView (V::Pattern); ed.refreshAll(); pump (3);
+            ed.setFocusSection (F::Sequence); pump (2);
+            std::vector<prv::ui::MenuItem> items;
+            for (int i = 0; i < 14; ++i) items.push_back ({ "MENU ITEM " + juce::String (i + 1), [] {} });
+            prv::ui::showMenu ("POSITION 029: BLOCK 038", std::move (items));
+            pump (5);
+            const auto panel = ed.choice.panelInParent(), seq = ed.sequence.getBounds();
+            const int x = seq.getRight() - 1;   // (the focus line's right side)
+            const bool crosses = panel.getX() < x && panel.getRight() > x && panel.getBottom() > seq.getY() && panel.getY() < seq.getBottom();
+            const auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f);
+            int y0 = std::max (panel.getY() + 4, seq.getY() + 4), y1 = std::min (panel.getBottom() - 4, seq.getBottom() - 4), red = 0, n = 0;
+            const auto hot = prv::ui::Theme::skin.hot;
+            for (int y = y0; y < y1; y += 3, ++n)
+            {
+                const auto c = img.getPixelAt (x, y);
+                if (std::abs (c.getRed() - hot.getRed()) < 24 && std::abs (c.getGreen() - hot.getGreen()) < 24 && std::abs (c.getBlue() - hot.getBlue()) < 24) ++red;
+            }
+            if (! crosses) { ed.choice.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (2); continue; }   // (the menu clear of the list here)
+            ++crossings;
+            check (n > 5 && red == 0, juce::String (d[0]) + " x " + juce::String (d[1]) + ": item 18: the open menu over the SEQUENCE list's focus line - no focus line drawn across the menu ("
+                   + juce::String (red) + " of " + juce::String (n) + " points the line's colour; menu " + panel.toString() + ", list " + seq.toString() + ")");
+            snapTo (ed, out, "pw_item18_menu_over_focus_line_" + juce::String (d[0]) + ".png");
+            ed.choice.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (2);
+            // the line itself is still drawn where no menu is
+            const auto img2 = ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f);
+            const auto c2 = img2.getPixelAt (x, seq.getCentreY());
+            check (std::abs (c2.getRed() - hot.getRed()) < 24 && std::abs (c2.getGreen() - hot.getGreen()) < 24, "item 18: with the menu closed the focus line is there again");
+        }
+        check (crossings > 0, "item 18: at least one window size where the menu reaches over the focus line (" + juce::String (crossings) + ")");
         // item 4: the zero line - a silent stereo sample; POLAR draws a light line across each channel's lane (the wave is cyan / blue)
         for (int skin : { 22 })
         {
@@ -5720,6 +6090,7 @@ int main (int argc, char** argv)
         if (s == "macFeedback") Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006)
         if (s == "mf007Spectra") Ui2Test::mf007Spectra (out);   // (Mac feedback MF-007)
         if (s == "productionWorkflow") Ui2Test::productionWorkflow (out);   // (Production Workflow Programme)
+        if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
@@ -5761,6 +6132,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("expandedEditorView"); Ui2Test::expandedEditorView (out);
     prv_test::runGuardSection ("macFeedback"); Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
     prv_test::runGuardSection ("productionWorkflow"); Ui2Test::productionWorkflow (out);   // (Production Workflow Programme, 20 Dec 2026)
+    prv_test::runGuardSection ("fxLayoutValidation"); Ui2Test::fxLayoutValidation();         // (Production Workflow item 1, CP1 review)
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

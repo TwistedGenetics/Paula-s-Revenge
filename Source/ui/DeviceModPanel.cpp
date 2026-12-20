@@ -11,8 +11,9 @@ namespace
 {
     juce::String amountText (float a) { const int v = juce::roundToInt (a * 100); return (v > 0 ? "+" : "") + juce::String (v) + "%"; }
     juce::String pct (float v) { return juce::String (juce::roundToInt (v * 100)) + "%"; }
-    float cellW (float px) { return px * std::max (MixerPage::fxDialUnits / 0.9f + 6.0f, 38.0f); }   // (the effect grid's cell: WP4 / D4)
-    float cellH (float px) { return px * (MixerPage::fxDialUnits / 0.9f + 19.5f); }
+    // (the effect grid's cell, as WP4 sized it, for a dial of d units; D1: d adapts between kModDialMin and kModDialMax)
+    float cellW (float px, float d = MixerPage::fxDialUnits) { return px * std::max (d / 0.9f + 6.0f, 38.0f); }
+    float cellH (float px, float d = MixerPage::fxDialUnits) { return px * (d / 0.9f + 19.5f); }
 }
 
 DeviceModPanel::DeviceModPanel (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
@@ -26,7 +27,9 @@ DeviceModPanel::DeviceModPanel (PaulaProcessor& p, MixerPage& m) : proc (p), mix
         tabBtn[i]->onClick = [this, i] { selectTab ((DeviceTab) i); };
         addChildComponent (*tabBtn[i]);
     }
-    for (auto* b : { &bypassBtn, &modBtn, &foldBtn, &addBtn, &pageBtn }) { b->textScale = 0.8f; addChildComponent (*b); }
+    for (auto* b : { &bypassBtn, &modBtn, &foldBtn, &addBtn, &pageBtn, &moreBtn }) { b->textScale = 0.8f; addChildComponent (*b); }
+    moreBtn.setName ("MORE");
+    moreBtn.onClick = [this] { if (onOpenModPage && modulator() >= 0) onOpenModPage (modulator()); };
     bypassBtn.setClickingTogglesState (false);
     bypassBtn.onClick = [this]
     {
@@ -97,6 +100,95 @@ int DeviceModPanel::preferredHeight() const
     const int head = (int) (px * 11);
     if (shownTabs.empty()) return 0;
     return (int) (px * 4) + (folded ? head : head + (int) (px * 3) + (int) (px * (float) bodyUnits()));   // (+ the border's inset)
+}
+
+DeviceModPanel::Layout DeviceModPanel::plan (int W, int H) const
+{
+    // (D1, item 1) the knobs' dial adapts to the room, between kModDialMin and kModDialMax. Concept A first: the graph (at least
+    // kGraphTopMinH) over knobs no smaller than the reference 12 units, on one or two rows. Then, the largest dial that keeps a
+    // graph: over the knobs (one or two rows), at their left (two rows as before, one, three), over more rows (a narrow section
+    // beside the effect's knobs), at the left of more. Then the same with the keys as one strip under the knobs instead of two to a
+    // cell (a wide, short section). No room for a graph at any size: the knobs alone. Not even for them: none of them.
+    const float px = Theme::px;
+    const int gap = (int) std::max (2.0f, px * 1.5f);
+    const bool hasGraph = graphView->mode() != ModGraph::Mode::None;
+    int stripW = 0;
+    for (int i = 0; i < nKeys; ++i) stripW += (int) (px * 5.2f * (float) keys[i].b->getButtonText().length() * 0.8f + px * 4) + (i > 0 ? gap : 0);
+    const int stripH = (int) (px * 11) + gap;
+    Layout out;
+    auto spanW = [gap] (int n, int w) { return n * w + (n - 1) * gap; };
+    auto attempt = [&] (Arr a, float d, int rws, bool strip)
+    {
+        if (out.arr != Arr::NoRoom || (strip && nKeys == 0)) return;
+        const int cells = std::max (1, strip ? nKnobs : nKnobs + (nKeys + 1) / 2);
+        if (rws > cells) return;
+        const int w = (int) cellW (px, d), h = (int) cellH (px, d), cols = (cells + rws - 1) / rws;
+        const int gw = std::max (spanW (cols, w), strip ? stripW : 0), gh = spanW (rws, h) + (strip ? stripH : 0);
+        const bool ok = a == Arr::Top  ? gw <= W && H - gh - gap * 3 >= (int) (px * kGraphTopMinH)
+                      : a == Arr::Side ? gh <= H && W - gw - gap * 3 >= (int) (px * kGraphMinW)
+                                       : gw <= W && gh <= H;
+        if (ok) out = { a, d, w, h, cols, rws, strip };
+    };
+    if (hasGraph)
+    {
+        for (float d = dialCap; d >= MixerPage::fxDialUnits - 0.01f; d -= 0.5f) { attempt (Arr::Top, d, 1, false); attempt (Arr::Top, d, 2, false); }
+        for (float d = dialCap; d >= kModDialMin - 0.01f; d -= 0.5f)
+        {
+            attempt (Arr::Top, d, 1, false); attempt (Arr::Top, d, 2, false);
+            attempt (Arr::Side, d, 2, false); attempt (Arr::Side, d, 1, false); attempt (Arr::Side, d, 3, false);
+            for (int rws = 3; rws <= 6; ++rws) attempt (Arr::Top, d, rws, false);
+            attempt (Arr::Side, d, 4, false); attempt (Arr::Side, d, 5, false);
+        }
+        for (float d = dialCap; d >= kModDialMin - 0.01f; d -= 0.5f)
+            for (int rws = 1; rws <= 3; ++rws) { attempt (Arr::Top, d, rws, true); attempt (Arr::Side, d, rws, true); }
+    }
+    for (float d = dialCap; d >= kModDialMin - 0.01f; d -= 0.5f)
+        for (int rws = 1; rws <= 6; ++rws) { attempt (Arr::Bare, d, rws, false); attempt (Arr::Bare, d, rws, true); }
+    // a short section (the page has no more room): one row - the graph, the knobs that fit (the route's AMOUNT first), MORE... for
+    // the rest on the MODULATION page. The largest dial that still shows four knobs (or all of them), else the smallest
+    if (out.arr == Arr::NoRoom && nKnobs > 0)
+    {
+        const int moreW = (int) (px * 5.2f * 7 * 0.8f + px * 4);
+        const int graphPart = hasGraph ? (int) (px * kGraphRowW) + gap * 3 : 0;
+        for (float d = dialCap; d >= kModDialMin - 0.01f && out.arr == Arr::NoRoom; d -= 0.5f)
+        {
+            const int w = (int) cellW (px, d), h = (int) cellH (px, d);
+            if (h > H) continue;
+            const int fit = std::min (nKnobs, (W - graphPart - moreW - gap * 2 + gap) / (w + gap));
+            if (fit >= std::min (nKnobs, 4) || (d < kModDialMin + 0.01f && fit >= 1)) out = { Arr::Row, d, w, h, fit, 1 };
+        }
+    }
+    out.stripW = stripW;
+    return out;
+}
+
+int DeviceModPanel::heightFor (int width) const
+{
+    // (D1) the height this section uses at this width: its controls laid out with all the height they could want - the graph at
+    // kGraphMaxH over them where that's the plan - and never less than the page's minimum (preferredHeight)
+    const float px = Theme::px;
+    if (shownTabs.empty() || folded || modulator() < 0 || onGateTab()) return preferredHeight();
+    const int gap = (int) std::max (2.0f, px * 1.5f);
+    const auto lay = plan (width - (int) (px * 6), 100000);
+    if (lay.arr == Arr::NoRoom) return preferredHeight();
+    const int grid = lay.rows * lay.ch + (lay.rows - 1) * gap + (lay.strip ? (int) (px * 11) + gap : 0);
+    const int body = lay.arr == Arr::Top ? (int) (px * kGraphMaxH) + gap * 3 + grid : grid;
+    return std::max (preferredHeight(), (int) (px * 4) + (int) (px * 11) + (int) (px * 3) + body);
+}
+
+int DeviceModPanel::rowHeight() const
+{
+    const float px = Theme::px;
+    if (shownTabs.empty() || folded) return preferredHeight();
+    return std::min (preferredHeight(), (int) (px * 4) + (int) (px * 11) + (int) (px * 3) + (int) cellH (px, kModDialMin));
+}
+
+int DeviceModPanel::minimumHeight() const
+{
+    const float px = Theme::px;
+    if (shownTabs.empty() || folded) return preferredHeight();
+    const int gap = (int) std::max (2.0f, px * 1.5f);
+    return std::min (preferredHeight(), (int) (px * 4) + (int) (px * 11) + (int) (px * 3) + 2 * (int) cellH (px, kModDialMin) + gap);
 }
 
 int DeviceModPanel::preferredWidth() const
@@ -358,7 +450,7 @@ void DeviceModPanel::addKnob (const juce::String& name, float value, std::functi
     k.s->bipolar = bipolar;
     k.s->defaultValue = def;
     k.s->setValue (value);
-    k.s->dialPx = MixerPage::fxDialUnits;
+    k.s->dialPx = dialUnits;   // (D1: resized() sets the size the room allows)
     k.set = std::move (set);
     k.route = route;
 }
@@ -557,6 +649,11 @@ void DeviceModPanel::refresh()
     addBtn.setVisible (canAdd);
     addBtn.setButtonText ("ADD " + juce::String (deviceTabName (curTab)) + "...");
     pageBtn.setVisible (body && m < 0 && ! onGateTab() && proc.song.mixer.mods.firstFree() < 0);
+    // (item 1) the room it wants changed (a modulator added or removed, another tab): the page lays itself out again
+    const int want = heightFor (std::max (1, getWidth())) * 2 + (m >= 0 ? 1 : 0);   // (and whether there is a modulator: the page's tier)
+    const bool relayout = want != lastWant && lastWant >= 0 && getParentComponent() != nullptr;
+    lastWant = want;
+    if (relayout) getParentComponent()->resized();   // (its bounds may stay the same: resized() below lays out the new controls)
     resized();
     repaint();
 }
@@ -615,14 +712,18 @@ void DeviceModPanel::resized()
         auto& b = *tabBtn[(int) t];
         b.setBounds (head.removeFromLeft (std::min (head.getWidth(), charsW (b.getButtonText().length(), 0.8f)))); head.removeFromLeft (gap);
     }
-    infoArea = {}; emptyArea = {}; gateInfo = {};
+    infoArea = {}; emptyArea = {}; gateInfo = {}; noRoom = false; compact = false;
+    moreBtn.setVisible (false);
     if (folded || shownTabs.empty()) return;
     r.removeFromTop ((int) (px * 3));
-    auto body = r.withHeight (std::min (r.getHeight(), (int) (px * (float) bodyUnits())));
+    // (D1, item 1) the body has all the height the page gave the section (at least bodyUnits(), the page's minimum)
+    auto body = r;
+    graphOnTop = false;
     if (onGateTab())
     {
-        // the GATE's steps across the body, the hint under them
-        gate->setBounds (body.removeFromTop ((int) (px * 26)));
+        // the GATE's steps across the body (taller with the room, 26 to 60 units), the hint under them
+        const int gateH = juce::jlimit ((int) (px * 26), std::max ((int) (px * 26), (int) (px * 60)), body.getHeight() - rowH - gap * 2);
+        gate->setBounds (body.removeFromTop (gateH));
         body.removeFromTop (gap * 2);
         gateInfo = body.removeFromTop (rowH).toFloat();
         return;
@@ -637,19 +738,94 @@ void DeviceModPanel::resized()
         if (! addBtn.isVisible() && pageBtn.isVisible()) emptyArea = juce::Rectangle<int> (body.getX(), getLocalBounds().getY() + rowH + (int) (px * 3), body.getWidth(), rowH).toFloat();
         return;
     }
-    // the controls in the effect grid's cells (12 units, 2 rows); keys two to a cell; the graph has the rest on the left
-    const int cw = (int) cellW (px), ch = (int) cellH (px);
-    const int keyCells = (nKeys + 1) / 2;
-    const int cells = nKnobs + keyCells;
-    const int cols = std::max (1, (cells + 1) / 2);
-    const int gridW = cols * cw + (cols - 1) * gap;
-    const int graphW = std::max ((int) (px * 60), body.getWidth() - gridW - gap * 3);
-    graphView->setBounds (body.removeFromLeft (graphW));
-    body.removeFromLeft (gap * 3);
+    // the controls in the effect grid's cells; keys two to a cell. (D1, item 1) Their dial adapts to the room, between kModDialMin
+    // and kModDialMax - the largest that keeps the graph: over the knobs (concept A; one row, else two) with a graph of at least
+    // kGraphTopMinH, else at the knobs' left (two rows as before, else one, else three) at least kGraphMinW wide. No room for a graph
+    // at any size: the knobs alone. No room for them either: none of them shown half cut off - a line says where they are.
+    const auto lay = plan (body.getWidth(), body.getHeight());
+    const auto arr = lay.arr;
+    const int cw = lay.cw, ch = lay.ch, cols = lay.cols, rows = lay.rows;
+    const bool hasGraph = graphView->mode() != ModGraph::Mode::None;
+    dialUnits = lay.dial;
+    auto spanW = [gap] (int n, int w) { return n * w + (n - 1) * gap; };
+    graphOnTop = arr == Arr::Top;
+    noRoom = arr == Arr::NoRoom;
+    compact = arr == Arr::Row;
+    graphView->setVisible (hasGraph && (arr == Arr::Top || arr == Arr::Side || arr == Arr::Row));
+    // (Row: the route's AMOUNT knobs first, then the modulator's own, as many as fit; no keys - MORE... has them all)
+    int order[kKnobs], no = 0;
+    for (int i = 0; i < nKnobs; ++i) if (knobs[i].route >= 0) order[no++] = i;
+    for (int i = 0; i < nKnobs; ++i) if (knobs[i].route < 0) order[no++] = i;
+    const int shownKnobs = compact ? cols : nKnobs;
+    for (int i = 0; i < kKnobs; ++i) knobs[i].s->setVisible (false);
+    for (int k = 0; k < (noRoom ? 0 : shownKnobs); ++k) knobs[order[k]].s->setVisible (true);
+    for (int i = 0; i < kKeys; ++i) keys[i].b->setVisible (! noRoom && ! compact && i < nKeys);
+    moreBtn.setVisible (compact);
+    if (noRoom)
+    {
+        // (the header stays: MOD n opens the MODULATION page, where every control of it is; with a line's room, MORE... too)
+        if (body.getHeight() >= rowH)
+        {
+            auto line = body.removeFromTop (rowH);
+            const int moreW = (int) (px * 5.2f * 7 * 0.8f + px * 4);
+            moreBtn.setBounds (line.removeFromRight (moreW));
+            moreBtn.setVisible (true);
+            line.removeFromRight (gap * 2);
+            emptyArea = line.toFloat();
+        }
+        return;
+    }
+    for (int i = 0; i < nKnobs; ++i) if (knobs[i].s->dialPx != dialUnits) { knobs[i].s->dialPx = dialUnits; knobs[i].s->repaint(); }
+    if (compact)
+    {
+        // one row: the graph at the left (the room the knobs and MORE... leave), the knobs, MORE... at the right
+        const int moreW = (int) (px * 5.2f * 7 * 0.8f + px * 4);
+        const int knobsW = spanW (cols, cw);
+        auto row = body.withHeight (ch);
+        if (graphView->isVisible())
+        {
+            graphView->setBounds (row.removeFromLeft (std::max ((int) (px * kGraphRowW), row.getWidth() - knobsW - moreW - gap * 5)));
+            row.removeFromLeft (gap * 3);
+        }
+        for (int k = 0; k < cols; ++k) { knobs[order[k]].s->setBounds (row.removeFromLeft (cw)); row.removeFromLeft (gap); }
+        row.removeFromLeft (gap);
+        moreBtn.setBounds (row.removeFromLeft (moreW).withSizeKeepingCentre (moreW, rowH));
+        return;
+    }
+    const int stripH = lay.strip ? rowH + gap : 0;
+    const int gridW = std::max (spanW (cols, cw), lay.strip ? lay.stripW : 0), gridH = spanW (rows, ch) + stripH;
+    if (arr == Arr::Top)
+    {
+        // concept A: the graph across the top (at most kGraphMaxH), the knobs centred under it
+        const int graphH = std::min ((int) (px * kGraphMaxH), body.getHeight() - gridH - gap * 3);
+        graphView->setBounds (body.removeFromTop (graphH));
+        body.removeFromTop (gap * 3);
+        body = body.withTrimmedLeft (std::max (0, (body.getWidth() - gridW) / 2)).withWidth (std::min (body.getWidth(), gridW));
+    }
+    else if (arr == Arr::Side)
+    {
+        // the graph at the left, the body's height (at least the knobs' rows, at most kGraphMaxH beyond them)
+        const int graphW = body.getWidth() - gridW - gap * 3;
+        const int graphH = std::min (body.getHeight(), std::max (gridH, (int) (px * kGraphMaxH)));
+        graphView->setBounds (body.removeFromLeft (graphW).withHeight (graphH));
+        body.removeFromLeft (gap * 3);
+    }
+    else body = body.withTrimmedLeft (std::max (0, (body.getWidth() - gridW) / 2)).withWidth (std::min (body.getWidth(), gridW));
     int c = 0, k = 0;
     auto cellAt = [&] (int idx) { return juce::Rectangle<int> (body.getX() + (idx % cols) * (cw + gap), body.getY() + (idx / cols) * (ch + gap), cw, ch); };
     juce::ignoreUnused (k);
     for (int i = 0; i < nKnobs; ++i) knobs[i].s->setBounds (cellAt (c++));
+    if (lay.strip)
+    {
+        // the keys in one strip under the knobs, each as wide as its name
+        auto row = juce::Rectangle<int> (body.getX(), body.getY() + spanW (rows, ch) + gap, gridW, rowH);
+        for (int i = 0; i < nKeys; ++i)
+        {
+            keys[i].b->setBounds (row.removeFromLeft ((int) (px * 5.2f * (float) keys[i].b->getButtonText().length() * 0.8f + px * 4)));
+            row.removeFromLeft (gap);
+        }
+        return;
+    }
     for (int i = 0; i < nKeys; i += 2)
     {
         const auto cell = cellAt (c++);
@@ -693,7 +869,10 @@ void DeviceModPanel::paint (juce::Graphics& g)
     if (! gateInfo.isEmpty())
         M::paint::textFit (g, "CLICK: OPEN / SHUT   DRAG: PAINT   RIGHT-CLICK: COPY, PASTE, RESET, INVERT, SHIFT",
                            gateInfo, T, true, T.muted, juce::Justification::centredLeft, px * 6.0f);
-    if (! emptyArea.isEmpty() && emptyText.isNotEmpty())
+    if (! emptyArea.isEmpty() && noRoom)
+        M::paint::textFit (g, "NO ROOM HERE FOR ITS CONTROLS: A BIGGER WINDOW, OR MORE... FOR ALL OF THEM ON THE MODULATION PAGE",
+                           emptyArea, T, true, T.muted, juce::Justification::centredLeft, px * 5.5f);
+    else if (! emptyArea.isEmpty() && emptyText.isNotEmpty())
         M::paint::textFit (g, emptyText, emptyArea, T, true, T.muted, juce::Justification::centredLeft, px * 5.5f);
 }
 } // namespace prv::ui

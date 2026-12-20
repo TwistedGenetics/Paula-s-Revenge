@@ -263,6 +263,8 @@ public:
     // Delete never clears an instrument (CLEAR is the right-click's).
     std::function<void()> returnFocus;
     std::function<void (const juce::KeyPress&)> keyToPage;
+    std::function<void()> toPage;   // (Production Workflow item 38) Return / Esc in the list: the page has the keyboard again
+    juce::Component& listComponent() { return list; }   // (item 38: a click in it gives the INSTRUMENTS section the keyboard)
     void refresh();
     void paint (juce::Graphics&) override;
     void resized() override;

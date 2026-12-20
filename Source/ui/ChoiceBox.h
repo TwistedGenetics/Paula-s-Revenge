@@ -110,6 +110,9 @@ public:
         return true;   // (nothing else while it's up)
     }
     int highlighted() const { return cursor; }   // (tests)
+    // (Production Workflow item 18, PG-032) the panel itself (title and answers), in the parent's coordinates: what the window must
+    // never paint over (its focus line is painted over the children)
+    juce::Rectangle<int> panelInParent() const { return isVisible() ? box.toNearestInt().expanded (2) + getPosition() : juce::Rectangle<int>(); }
     void mouseDown (const juce::MouseEvent& e) override { if (! box.contains (e.position)) finish (-1); }
 
 private:

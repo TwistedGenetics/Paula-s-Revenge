@@ -1605,7 +1605,9 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
     {
         st.instrument = r;
         proc.jamInstrument = r;
-        if (returnFocus) returnFocus(); else grabKeyboardFocus();   // (PB-002: the keyboard stays with the page being edited)
+        // (Production Workflow item 38: the list keeps the keyboard - the window's click listener makes it the INSTRUMENTS section;
+        // before, PB-002 sent it back to the page, so the arrows moved the pattern's cursor)
+        grabKeyboardFocus();
         if (e.mods.isPopupMenu()) { changed(); showInstrumentMenu (r); return; }
         if (e.mods.isAltDown()) proc.withLock ([&] { proc.player.jamNoteOn (37, r); });
         changed();
@@ -1678,13 +1680,24 @@ bool InstrumentPanel::keyPressed (const juce::KeyPress& k)
         if (keyToPage) keyToPage (k);
         return true;
     }
-    if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey)
+    if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey || code == juce::KeyPress::pageUpKey || code == juce::KeyPress::pageDownKey
+        || code == juce::KeyPress::homeKey || code == juce::KeyPress::endKey)
     {
-        st.instrument = juce::jlimit (0, kMaxInstruments - 1, st.instrument + (code == juce::KeyPress::upKey ? -1 : 1));
+        // (Production Workflow item 38) the list's own navigation: Up / Down one, Page Up / Down a list's height, Home / End
+        const int page = std::max (1, list.shownRows() - 1);
+        int to = st.instrument;
+        if (code == juce::KeyPress::upKey) --to; else if (code == juce::KeyPress::downKey) ++to;
+        else if (code == juce::KeyPress::pageUpKey) to -= page; else if (code == juce::KeyPress::pageDownKey) to += page;
+        else if (code == juce::KeyPress::homeKey) to = 0; else to = kMaxInstruments - 1;
+        st.instrument = juce::jlimit (0, kMaxInstruments - 1, to);
         proc.jamInstrument = st.instrument;
         changed();
         return true;
     }
+    if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey || code == juce::KeyPress::tabKey) return true;   // (navigation the list has no use for: never the pattern's)
+    if (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey) { if (toPage) toPage(); return true; }   // (the page has the keyboard again)
+    if (code == juce::KeyPress::spaceKey) return false;   // (play / stop: the window's, as from any section)
+    if (keyToPage) { keyToPage (k); return true; }   // (notes and the rest: the page's, as before - picking an instrument then typing notes works)
     return false;   // (everything else: the window's keys)
 }
 

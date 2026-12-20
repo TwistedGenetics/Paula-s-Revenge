@@ -347,8 +347,11 @@ private:
 public:
     static float fxDialUnits;   // (historical D4-B size; GA_FXDIAL study shots only)
     static bool fxDialFixed;    // (gui_audit's before / after shots only: the D4-B layout; never set by the app)
+    static bool fxModsExpandPoc;   // (gui_audit's item 1 proposal shots only - option B for review: the modulation section takes the page
+                                   //  while a modulator is shown; never set by the app)
     static constexpr float kFxDialMin = 10.0f, kFxDialMax = 26.0f;
     float fxDialNow = 12.0f;
+    juce::String fxLayoutTier;   // (tests) how the last built-in effect page was laid out (item 1)
     bool fxModsBeside = false;  // (PG-028) the modulation section beside the knobs (concept A), not under them
 private:
     juce::Rectangle<int> fxKnobGrid;
