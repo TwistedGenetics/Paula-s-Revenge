@@ -1,8 +1,8 @@
 // Paula's Revenge - (Production Workflow items 10 / 13; CP7 review decisions 2 and 4; mixer stage 5) the GROUPS page (POLAR): the 8
 // subgroups as strips - name (double-click renames), destination (the master or another group; a loop is refused with the reason),
-// MUTE, fader, balance, sends A / B with PRE, meter, how many tracks reach it - and every track's destination underneath. Each change
-// is one undo step. Opened from the mixer (GROUPS key) and the command list. Group solo, inserts and the strips' own destination keys
-// follow in later stages (the review's sequence).
+// MUTE, 8 inserts (mixer stage 6: all 8 where they fit with a useful fader, else as many as fit and "+n" to show the rest), fader, balance,
+// sends A / B with PRE, meter, how many tracks reach it - and every track's destination underneath. Each change is one undo step. Opened
+// from the mixer (GROUPS key) and the command list. MUTE | SOLO (mixer stage 9: DAW-style through the groups, MuteSolo.h).
 #pragma once
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
@@ -10,6 +10,7 @@
 #include "modern/ModernTheme.h"
 #include "ChoiceBox.h"
 #include "Widgets.h"
+#include "FxSlotMenu.h"
 
 namespace prv::ui
 {
@@ -30,6 +31,7 @@ public:
     std::function<void()> onClosed;
     std::function<void (const juce::String&)> onStatus;
     std::function<void()> onChanged;   // (the mixer shows the song again)
+    std::function<void (int slot)> onOpenEffect, onSlotMenu;   // (mixer stage 6) an insert's effect page / its right-click menu (the mixer's)
 
     void open() { setVisible (true); toFront (true); startTimerHz (30); grabKeyboardFocus(); repaint(); }
     void close() { stopTimer(); nameEd.setVisible (false); setVisible (false); if (onClosed) onClosed(); }
@@ -58,6 +60,15 @@ public:
         const bool on = ! proc.song.mixer.group[g].mute;
         change ("GROUP " + juce::String (g + 1) + (on ? " MUTED" : " UNMUTED"), [g, on] (MixerSettings& m) { m.group[g].mute = on; });
     }
+    // (mixer stage 9) a group's SOLO: the tracks reaching it heard (straight in or through groups), the rest silent; its path on to the
+    // master and the returns stay heard. A click: that group alone (again: no solo); CMD / CTRL adds or removes it. Not saved, as track SOLO
+    void toggleSolo (int g, bool additive)
+    {
+        proc.muteSolo.toggleGroupSolo (g, additive);
+        proc.applyMuteSolo();
+        say ("GROUP " + juce::String (g + 1) + (proc.muteSolo.groupSolo[g] ? " SOLO - THE TRACKS REACHING IT ARE HEARD" : " SOLO OFF"));
+        if (onChanged) onChanged();
+    }
     void togglePre (int g, int r)
     {
         const bool on = ! proc.song.mixer.group[g].sendPre[r];
@@ -68,6 +79,19 @@ public:
     {
         const auto nm = name.trim().toUpperCase().substring (0, 24).toStdString();
         change ("GROUP " + juce::String (g + 1) + (nm.empty() ? juce::String (" NAME CLEARED") : " NAMED " + juce::String (nm)), [g, nm] (MixerSettings& m) { m.group[g].name = nm; });
+    }
+    void toggleInsertBypass (int g, int k)
+    {
+        if (proc.song.mixer.group[g].inserts[k].type == FxType::None) return;
+        const bool off = ! proc.song.mixer.group[g].inserts[k].bypass;
+        change ("GROUP " + juce::String (g + 1) + " INSERT " + juce::String (k + 1) + (off ? " BYPASSED" : " ON"), [g, k, off] (MixerSettings& m) { m.group[g].inserts[k].bypass = off; });
+    }
+    void showAllInserts (bool open) { insOpen = open; repaint(); }   // (+n / LESS; tests)
+    bool allInsertsShown() const { return insOpen; }
+    static juce::String insertText (const FxSlot& sl, int k)
+    {
+        const juce::String t = sl.type == FxType::None ? juce::String ("---") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase().substring (0, 10) : juce::String (fxShortName (sl.type));
+        return juce::String (k + 1) + " " + t;
     }
     // the destinations a group may take, each with why not when it can't (shown in the menu; picking one says the reason)
     std::vector<std::pair<int, juce::String>> destChoices (int g) const
@@ -85,7 +109,13 @@ public:
     }
 
     // ---- layout (also read by the tests)
-    struct Strip { juce::Rectangle<float> name, dest, mute, fader, meter, level, pan, send[kReturns], pre[kReturns]; };
+    struct Strip
+    {
+        juce::Rectangle<float> name, dest, mute, solo, fader, meter, level, pan, send[kReturns], pre[kReturns];
+        juce::Rectangle<float> ins[kChannelInserts], more;   // (stage 6) the inserts shown (empty rectangles: hidden) and "+n" / LESS
+        int shown = kChannelInserts;                          // how many fit without "+n" (all 8: no "+n")
+        bool aside = false;                                   // all 8 open where they don't fit: balance and sends stepped aside
+    };
     Strip stripRect (int g) const
     {
         const auto& t = modern::live();
@@ -96,14 +126,33 @@ public:
         s.name = c.removeFromTop (row); c.removeFromTop (gap);
         s.dest = c.removeFromTop (row); c.removeFromTop (gap);
         s.mute = c.removeFromTop (row); c.removeFromTop (gap);
-        for (int r = kReturns - 1; r >= 0; --r)
+        s.solo = s.mute.removeFromRight ((s.mute.getWidth() - gap) / 2); s.mute.removeFromRight (gap);   // (stage 9: MUTE | SOLO)
+        // (stage 6) the inserts in a column beside the fader and meter, sharing their height: all 8 where they fit, else as many as fit
+        // and "+n" - which shows all 8 on every group's strip, the balance and sends stepping aside while they're open (LESS folds them)
+        const float insRow = t.s (34), insGap = t.s (4);
+        const float lower = kReturns * (barRow + gap) + barRow + gap + t.s (24) + gap;
+        const int fitBeside = std::max (0, (int) ((c.getHeight() - lower + insGap) / (insRow + insGap)));
+        const bool all = fitBeside >= kChannelInserts;
+        s.shown = all ? kChannelInserts : std::max (1, fitBeside - 1);
+        s.aside = ! all && insOpen;   // (the balance and sends step aside)
+        if (! s.aside)
         {
-            auto sr = c.removeFromBottom (barRow); c.removeFromBottom (gap);
-            s.pre[r] = sr.removeFromRight (t.s (58)).withTrimmedTop (barRow - row); sr.removeFromRight (gap);
-            s.send[r] = sr;
+            for (int r = kReturns - 1; r >= 0; --r)
+            {
+                auto sr = c.removeFromBottom (barRow); c.removeFromBottom (gap);
+                s.pre[r] = sr.removeFromRight (t.s (58)).withTrimmedTop (barRow - row); sr.removeFromRight (gap);
+                s.send[r] = sr;
+            }
+            s.pan = c.removeFromBottom (barRow); c.removeFromBottom (gap);
         }
-        s.pan = c.removeFromBottom (barRow); c.removeFromBottom (gap);
         s.level = c.removeFromBottom (t.s (24));   // (the dB and the track count, under the fader)
+        c.removeFromBottom (gap);
+        {
+            auto col = c.removeFromRight (c.getWidth() * 0.56f); c.removeFromRight (gap);
+            const int showing = all || insOpen ? kChannelInserts : s.shown;
+            for (int k = 0; k < showing; ++k) { s.ins[k] = col.removeFromTop (insRow); col.removeFromTop (insGap); }
+            if (! all) s.more = col.removeFromTop (insRow);
+        }
         s.meter = c.removeFromRight (t.s (14)); c.removeFromRight (gap);
         s.fader = c;
         return s;
@@ -146,6 +195,18 @@ public:
             modern::paint::key (g, s.name, t, gs.name.empty() ? "GROUP " + juce::String (gi + 1) : juce::String (gs.name), fed, modern::KeyKind::Normal, {}, t.s (21));
             modern::paint::key (g, s.dest, t, "TO " + (gs.dest == 0 ? juce::String ("MASTER") : "G" + juce::String (gs.dest)), false, modern::KeyKind::Secondary, {}, t.s (21));
             modern::paint::key (g, s.mute, t, "MUTE", gs.mute, modern::KeyKind::Record, {}, t.s (21));
+            modern::paint::key (g, s.solo, t, "SOLO", proc.muteSolo.groupSolo[gi], modern::KeyKind::Secondary, {}, t.s (21));
+            int hiddenFx = 0;
+            for (int k = 0; k < kChannelInserts; ++k)
+            {
+                const auto& sl = gs.inserts[k];
+                if (s.ins[k].isEmpty()) { hiddenFx += sl.type != FxType::None; continue; }
+                modern::paint::key (g, s.ins[k], t, insertText (sl, k), sl.active(), modern::KeyKind::Normal, {}, t.s (19));
+                paintKeyBadge (g, s.ins[k], fxSlotBadge (proc.song, groupSlot (gi, k)), t.accent);
+            }
+            if (! s.more.isEmpty())
+                modern::paint::key (g, s.more, t, insOpen ? juce::String ("LESS") : "+" + juce::String (kChannelInserts - s.shown) + (hiddenFx > 0 ? " (" + juce::String (hiddenFx) + ")" : juce::String()),
+                                    ! insOpen && hiddenFx > 0, modern::KeyKind::Secondary, {}, t.s (19));
             modern::paint::fader (g, s.fader, t, faderDbToPos (gs.volumeDb), faderDbToPos (0.0f), {}, false);
             modern::paint::meter (g, s.meter, t, shownLevel[gi], shownLevel[gi], t.sliderTo);
             // (a label over each bar, never on its handle)
@@ -156,8 +217,8 @@ public:
                 g.drawText (text, top.reduced (t.s (4), 0), juce::Justification::centredLeft, true);
                 modern::paint::hslider (g, row, t, v, {});
             };
-            labelled (s.pan, (float) gs.pan / 255.0f, "BALANCE " + panText (gs.pan));
-            for (int r = 0; r < kReturns; ++r)
+            if (! s.aside) labelled (s.pan, (float) gs.pan / 255.0f, "BALANCE " + panText (gs.pan));
+            for (int r = 0; r < kReturns && ! s.aside; ++r)
             {
                 labelled (s.send[r], gs.send[r], juce::String ("SEND ") + (char) ('A' + r) + " " + juce::String ((int) std::lround (gs.send[r] * 100)) + "%");
                 modern::paint::key (g, s.pre[r], t, "PRE", gs.sendPre[r], modern::KeyKind::Secondary, {}, t.s (19));
@@ -193,6 +254,17 @@ public:
             if (s.name.contains (p)) { if (e.getNumberOfClicks() >= 2) startRename (gi); return; }
             if (s.dest.contains (p)) { showDestMenu (gi); return; }
             if (s.mute.contains (p)) { toggleMute (gi); return; }
+            if (s.solo.contains (p)) { toggleSolo (gi, e.mods.isCommandDown() || e.mods.isCtrlDown()); return; }
+            if (s.more.contains (p)) { insOpen = ! insOpen; repaint(); return; }   // (every group together: the faders stay level)
+            for (int k = 0; k < kChannelInserts; ++k)
+                if (s.ins[k].contains (p))
+                {
+                    const int slot = groupSlot (gi, k);
+                    if (e.mods.isPopupMenu()) { if (onSlotMenu) onSlotMenu (slot); }
+                    else if (e.mods.isShiftDown()) toggleInsertBypass (gi, k);
+                    else if (onOpenEffect) onOpenEffect (slot);
+                    return;
+                }
             for (int r = 0; r < kReturns; ++r)
             {
                 if (s.pre[r].contains (p)) { togglePre (gi, r); return; }
@@ -251,6 +323,8 @@ private:
     juce::String said;
     Drag drag;
     float shownLevel[kGroups] {};
+    bool insOpen = false;   // (stage 6) "+n" pressed: all 8 inserts shown on every group's strip
+    int64_t meterClock = 0;   // (stages 10 / 11)
 
     void begin (int g, int what, const juce::String& label) { proc.history.mixer (label); drag.group = g; drag.what = what; drag.label = label; }
     void say (const juce::String& s) { said = s; if (onStatus) onStatus (s); repaint(); }
@@ -258,6 +332,7 @@ private:
     {
         proc.history.mixer (what);
         proc.withLock ([&] { fn (proc.song.mixer); });
+        proc.applyMuteSolo();   // (stage 9: a destination changed - what a group SOLO reaches may have too)
         say (what);
         if (onChanged) onChanged();
     }
@@ -299,12 +374,9 @@ private:
     }
     void timerCallback() override
     {
-        auto& mx = proc.player.mixer();
-        for (int gi = 0; gi < kGroups; ++gi)
-        {
-            const float lvl = mx.groupPeak[gi].exchange (0.0f);
-            shownLevel[gi] = std::max (lvl, shownLevel[gi] * 0.85f);
-        }
+        // (stages 10 / 11) the shared meters as heard now: each group after its fader
+        const auto hm = proc.heardMeters (meterClock);
+        for (int gi = 0; gi < kGroups; ++gi) shownLevel[gi] = std::max (hm.group[gi], shownLevel[gi] * 0.85f);
         repaint();
     }
 };

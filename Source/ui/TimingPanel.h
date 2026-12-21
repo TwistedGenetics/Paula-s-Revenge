@@ -8,6 +8,7 @@
 #include "../Diagnostics.h"
 #include "modern/ModernTheme.h"
 #include "Widgets.h"
+#include "MixerPage.h"
 
 namespace prv::ui
 {
@@ -35,7 +36,13 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     out.push_back ({ "DEVICE", "BUFFER", buf > 0 ? both (buf) : juce::String ("NOT KNOWN (NO DEVICE OPEN - A TEST OR A HOST)") });
     out.push_back ({ "DEVICE", "OUTPUT LATENCY IT REPORTS", buf > 0 || rep > 0 ? both (rep) : juce::String ("NOT KNOWN") });
     out.push_back ({ "DEVICE", "USED FOR THE PLAY LINE", both (dev) + (buf > 0 ? " (REPORTED + ONE BUFFER - NATIVE CHECK: NOT COUNTED TWICE)" : juce::String()) });
+    out.push_back ({ "DEVICE", "INPUT LATENCY IT REPORTS", proc.deviceInLatency.load() > 0 || buf > 0 ? both (proc.deviceInLatency.load()) : juce::String ("NOT KNOWN") });
     out.push_back ({ "DEVICE", "VISUAL CALIBRATION", juce::String (cal) + " MS (RIGHT-CLICK SONG)" });
+    // (D16) the mode, what a key played now waits for, a buffer for playing
+    out.push_back ({ "MODE", "MODE", proc.performing() ? juce::String ("PERFORMANCE (KEYS DIRECT; THE TRACKS STAY LINED UP)") : juce::String ("STUDIO (FULL DELAY COMPENSATION)") });
+    out.push_back ({ "MODE", "PLAYING LATENCY (A KEY NOW)", both (proc.playingLatencySamples()) + (pl.directAudition.load() ? " - DIRECT: THE SLOWEST INSTRUMENT + THE DEVICE" : " - THROUGH A TRACK: THE COMPENSATION + THE DEVICE") });
+    out.push_back ({ "MODE", "BUFFER FOR PLAYING", proc.bufferAdvice() });
+    if (proc.performing()) out.push_back ({ "MODE", "EFFECTS OUT WHILE PERFORMING", proc.perfSkippedIds.empty() ? juce::String ("NONE") : juce::String ((int) proc.perfSkippedIds.size()) + " (BACK WHEN YOU LEAVE PERFORMANCE)" });
     // processing
     const auto c = Diagnostics::get().counts();
     out.push_back ({ "PROCESSING", "LOAD", juce::String (c.avgLoad * 100.0, 0) + "% AVERAGE, " + juce::String (c.maxLoad * 100.0, 0) + "% AT MOST" });
@@ -50,8 +57,21 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     for (int i = 0; i < kMixInstruments; ++i)
         if (const int l = mx.instrumentLatency (m, i); l > 0)
             out.push_back ({ "DELAY COMPENSATION", "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " (ITS OWN EFFECTS)", both (l) });
-    if (const int r = mx.trackStemOffset() - mx.returnStemOffset(); r > 0) out.push_back ({ "DELAY COMPENSATION", "SEND RETURNS", both (r) });
+    // (mixer stages 6 / 11) each group with its own latency and when its output is ready; where the master and the returns line up
+    for (int g = 0; g < kGroups; ++g)
+        if (const int l = mx.groupLatency (g); l > 0 || mx.groupArrival (g) > 0)
+            out.push_back ({ "DELAY COMPENSATION", "GROUP " + juce::String (g + 1) + (m.group[g].name.empty() ? juce::String() : " " + juce::String (m.group[g].name)),
+                             both (l) + " ITS OWN, READY AT " + both (mx.groupArrival (g)) });
+    if (mx.routeMasterLatency() > 0) out.push_back ({ "DELAY COMPENSATION", "GROUPS INTO THE MASTER LINED UP AT", both (mx.routeMasterLatency()) });
+    if (mx.routeSendLatency() > 0) out.push_back ({ "DELAY COMPENSATION", "SENDS INTO THE RETURNS LINED UP AT", both (mx.routeSendLatency()) });
+    if (const int r = mx.trackStemOffset() - mx.returnStemOffset(); r > 0) out.push_back ({ "DELAY COMPENSATION", "SEND RETURNS (AND GROUPS)", both (r) });
     if (const int ma = mx.returnStemOffset(); ma > 0) out.push_back ({ "DELAY COMPENSATION", "MASTER", both (ma) });
+    // uncompensated: effects later than compensation can follow (counted by the mixer), and effects taken out while performing
+    {
+        const int over = mx.latencyOverLimit();
+        out.push_back ({ "DELAY COMPENSATION", "UNCOMPENSATED", over > 0 ? juce::String (over) + " - THE LATEST " + both (mx.latencyOverLimitWorst()) + " (OVER THE LIMIT: OUT OF TIME BY THE DIFFERENCE)"
+                                                                       : juce::String ("NONE") });
+    }
     int effects = 0;
     for (int slot = 0; slot < kTotalSlots; ++slot)
     {
@@ -61,7 +81,8 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
         const auto& s = m.slot (slot);
         const juce::String name = s.type == FxType::Plugin ? juce::String (s.pluginName).toUpperCase() : juce::String (fxName (s.type));
         const int used = mx.slotLatency (slot);
-        out.push_back ({ "DELAY COMPENSATION", "EFFECT " + name + " (SLOT " + juce::String (slot) + ")", both (reported) + (used < reported ? "  - OVER THE LIMIT: " + both (used) + " COMPENSATED" : juce::String()) });
+        out.push_back ({ "DELAY COMPENSATION", "EFFECT " + name + " (" + MixerPage::slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1) + ")",
+                         both (reported) + " REPORTED, " + (used < reported ? "OVER THE LIMIT: " + both (used) : both (used)) + " COMPENSATED" });
     }
     if (effects == 0) out.push_back ({ "DELAY COMPENSATION", "EFFECTS", "NONE REPORTS A DELAY" });
     return out;

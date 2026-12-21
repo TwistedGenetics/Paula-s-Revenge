@@ -372,6 +372,37 @@ int main (int argc, char** argv)
             for (int k = 0; k < 150; ++k) { buf.clear(); proc->processBlock (buf, midi); }
             ed->openTiming(); pump (300);
             shot (*ed, pre + "_d16_timing_1440x940.png", 1.0f);
+            if (std::getenv ("GA_PW_MODES") != nullptr)
+            {
+                // (CP11: mixer stages 6 / 11 and the D16 modes) a track through a group with an effect 1 ms late, track 1 with one 50 ms late (a
+                // stand-in plug-in: the page shows what effects report); STUDIO, then PERFORMANCE with that one taken out
+                struct LateFxGa : prv::Effect
+                {
+                    int lat; prv::DelayLine d; explicit LateFxGa (int l) : lat (l) { d.setMax (4096); }
+                    void prepare (double) override {} void reset() override {}
+                    void process (float* L, float* R, int n, const float*, double) override { d.process (L, R, n, lat); }
+                    int latency() const override { return lat; }
+                };
+                ed->getTiming().close();
+                proc->player.mixer().pluginFactory = [] (int, const prv::FxSlot& s, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<LateFxGa> (s.pluginKey == "slow" ? 2400 : 48); };
+                proc->withLock ([&]
+                {
+                    auto& m = proc->song.mixer;
+                    auto& a = m.ch[0].inserts[5]; a.type = prv::FxType::Plugin; a.pluginKey = "slow"; a.pluginName = "LINEAR EQ";
+                    prv::mixroute::setTrackDest (m, 1, 1); m.group[0].name = "DRUMS";
+                    auto& b = m.group[0].inserts[0]; b.type = prv::FxType::Plugin; b.pluginKey = "fast"; b.pluginName = "BUS COMP";
+                });
+                proc->updateMixerEffects();
+                for (int k = 0; k < 40; ++k) { buf.clear(); proc->processBlock (buf, midi); }
+                ed->openTiming(); pump (300);
+                shot (*ed, pre + "_d16_timing_studio_1440x940.png", 1.0f);
+                ed->getTiming().close();
+                ed->setLatencyMode (true, true);
+                for (int k = 0; k < 40; ++k) { buf.clear(); proc->processBlock (buf, midi); }
+                ed->openTiming(); pump (300);
+                shot (*ed, pre + "_d16_timing_performance_1440x940.png", 1.0f);
+                ed->setLatencyMode (false, false);
+            }
             proc->withLock ([&] { proc->player.stop(); });
             return 0;
         }
@@ -404,6 +435,66 @@ int main (int argc, char** argv)
                 pump (200);
                 shot (*ed, pre + "_groups_2_page_" + size + ".png", 1.0f);
                 ed->getGroups().close(); pump (50);
+            }
+            proc->withLock ([&] { proc->player.stop(); });
+            return 0;
+        }
+        if (std::getenv ("GA_PW_INS") != nullptr)
+        {
+            // (mixer stage 6) 8 inserts per mixer channel, 4 per instrument: the stage-5 scene (GA_PW_GROUPS) with effects in the new slots -
+            // track 1 inserts 1, 2, 5, 8 (8 automated: A; 2 modulated: M), track 2 all 8, DRUMS (group 1) 1 and 6, return A 4, master 7,
+            // instrument 01 insert 4 - while the song plays, at four window sizes: the strips folded and with "+n" open, the GROUPS page both
+            // ways, a track's channel page and an instrument's FX page
+            using T = prv::FxType;
+            proc->withLock ([&]
+            {
+                auto& m = proc->song.mixer;
+                prv::mixroute::setTrackDest (m, 0, 1); prv::mixroute::setTrackDest (m, 1, 1); prv::mixroute::setTrackDest (m, 2, 3);
+                prv::mixroute::setGroupDest (m, 0, 2);
+                m.group[0].name = "DRUMS"; m.group[0].volumeDb = -3.0f; m.group[0].send[0] = 0.3f;
+                m.group[1].name = "BUS"; m.group[2].name = "BASS"; m.group[2].mute = true; m.group[2].pan = 90;
+                proc->song.trackNames[0] = "AMEN"; proc->song.trackNames[1] = "KICK"; proc->song.trackNames[2] = "REESE";
+                const T t1[] = { T::Compressor, T::Drive, T::None, T::None, T::Filter, T::None, T::None, T::Reverb };
+                const T t2[] = { T::Filter, T::Drive, T::Compressor, T::Chorus, T::Phaser, T::Flanger, T::Delay, T::Space };
+                for (int k = 0; k < prv::kChannelInserts; ++k) { prv::initFxSlot (m.ch[0].inserts[k], t1[k]); prv::initFxSlot (m.ch[1].inserts[k], t2[k]); }
+                prv::initFxSlot (m.group[0].inserts[0], T::Compressor); prv::initFxSlot (m.group[0].inserts[5], T::Space);
+                prv::initFxSlot (m.ret[0].inserts[3], T::Chorus); prv::initFxSlot (m.master.inserts[6], T::MultiTap);
+                prv::initFxSlot (m.inst[0][3], T::Morph);
+                prv::AutoLane l; l.target = prv::trackSlot (0, 7); l.param = 0; l.points = { { 0.0f, 0.4f, 0.0f }, { 1.0f, 0.8f, 0.0f } };
+                proc->song.blocks[0].lanes.push_back (l);
+                prv::initModulator (m.mods.mod[0], prv::ModSource::Lfo);
+                m.mods.mod[0].route[0] = { prv::trackSlot (0, 1), 0, 0.3f, 0.5f, "AMEN DRIVE" };
+            });
+            proc->updateMixerEffects();
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            proc->withLock ([&] { proc->player.playSong (0, 0); });
+            for (auto dd : { juce::Point<int> { 1280, 800 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 1920, 1200 }, juce::Point<int> { 2560, 1440 } })
+            {
+                const juce::String size = juce::String (dd.x) + "x" + juce::String (dd.y);
+                ed->setSize (dd.x, dd.y); ed->setView (V::Mixer); ed->getMixer().opened(); ed->getMixer().resized(); pump (100);
+                ed->getMixer().setInsertsOpen (false); ed->getMixer().refresh();
+                for (int k = 0; k < 40; ++k) { buf.clear(); proc->processBlock (buf, midi); }
+                pump (150);
+                shot (*ed, pre + "_ins8_1_mixer_" + size + ".png", 1.0f);
+                ed->getMixer().setInsertsOpen (true); pump (100);
+                shot (*ed, pre + "_ins8_2_mixer_all8_" + size + ".png", 1.0f);
+                ed->getMixer().setInsertsOpen (false); pump (50);
+                ed->openGroups(); pump (100);
+                ed->getGroups().showAllInserts (false);
+                ed->getGroups().toggleSolo (0, false);   // (stage 9: DRUMS soloed - its tracks heard, the rest silent)
+                for (int k = 0; k < 20; ++k) { buf.clear(); proc->processBlock (buf, midi); }
+                pump (150);
+                shot (*ed, pre + "_ins8_3_groups_" + size + ".png", 1.0f);
+                ed->getGroups().toggleSolo (0, false);
+                ed->getGroups().showAllInserts (true); pump (100);
+                shot (*ed, pre + "_ins8_4_groups_all8_" + size + ".png", 1.0f);
+                ed->getGroups().showAllInserts (false);
+                ed->getGroups().close(); pump (50);
+                ed->getMixer().openChannel (0); pump (150);
+                shot (*ed, pre + "_ins8_5_channel_trk1_" + size + ".png", 1.0f);
+                ed->getMixer().openEffect (prv::instrumentSlot (0, 3)); pump (150);
+                shot (*ed, pre + "_ins8_6_instrument_fx4_" + size + ".png", 1.0f);
+                ed->setView (V::Pattern); pump (50);
             }
             proc->withLock ([&] { proc->player.stop(); });
             return 0;

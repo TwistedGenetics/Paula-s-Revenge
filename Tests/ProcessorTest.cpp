@@ -1228,7 +1228,7 @@ static int defectNew030()
         prv::prepareInstrument (f, r);
         frees = 0; tracking = true;
         reference.instruments[(size_t) r] = std::move (f.instrument);
-        for (int k = 0; k < prv::kInserts; ++k) reference.mixer.inst[r][k] = f.fx[k];
+        for (int k = 0; k < prv::kInstInserts; ++k) reference.mixer.inst[r][k] = f.fx[k];
         for (int k = 0; k < prv::kInstMacros; ++k) reference.mixer.instMacro[r][k] = f.macros[k];
         tracking = false; refFrees = frees.load();
     }
@@ -1464,7 +1464,7 @@ static int new030Holds (int reps)
                     if (mode == 0)
                     {
                         proc->song.instruments[(size_t) r] = std::move (f.instrument);
-                        for (int i = 0; i < prv::kInserts; ++i) proc->song.mixer.inst[r][i] = f.fx[i];
+                        for (int i = 0; i < prv::kInstInserts; ++i) proc->song.mixer.inst[r][i] = f.fx[i];
                         for (int i = 0; i < prv::kInstMacros; ++i) proc->song.mixer.instMacro[r][i] = f.macros[i];
                     }
                     else prv::placeInstrument (proc->song, r, f);
@@ -2379,7 +2379,7 @@ int main (int argc, char** argv)
         for (int t = 0; t < 16; ++t)
         {
             s.mixer.ch[t].send[0] = 0.3f; s.mixer.ch[t].send[1] = 0.2f;
-            for (int k = 0; k < prv::kInserts; ++k)
+            for (int k = 0; k < prv::kLegacyInserts; ++k)   // (the three each track had when this test was written: its reference unchanged)
             {
                 auto type = (prv::FxType) fx;
                 if (type == prv::FxType::Plugin) type = (prv::FxType) ++fx;

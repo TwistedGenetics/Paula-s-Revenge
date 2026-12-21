@@ -939,6 +939,28 @@ void PixButton::drawIcon (juce::Graphics& g, Icon icon, float x, float y, float 
 
 namespace { float pressShift() { return std::max (1.0f, Theme::snap (Theme::px * 0.34f)); } }
 
+// (mixer stage 6) "prvBadge": a short mark in the key's top-right corner - an insert's A (automated) / M (modulated) - on an accent pill,
+// big enough to read (at least 11 px), dark type on it for contrast
+void PixButton::paintBadge (juce::Graphics& g, juce::Rectangle<float> b) const
+{
+    if (! getProperties().contains ("prvBadge")) return;
+    paintKeyBadge (g, b, getProperties()["prvBadge"].toString(), modern::appliesTo (*this) ? modern::live().accent : Theme::skin.accentMod);
+}
+
+void paintKeyBadge (juce::Graphics& g, juce::Rectangle<float> b, const juce::String& text, juce::Colour acc)
+{
+    if (text.isEmpty()) return;
+    const float h = juce::jlimit (13.0f, 24.0f, b.getHeight() * 0.55f);
+    const juce::Font f (juce::FontOptions (h * 0.86f, juce::Font::bold));
+    const float w = juce::GlyphArrangement::getStringWidth (f, text) + h * 0.6f;
+    const auto pill = juce::Rectangle<float> (b.getRight() - w - h * 0.15f, b.getY() + h * 0.12f, w, h);
+    g.setColour (acc);
+    g.fillRoundedRectangle (pill, h * 0.3f);
+    g.setColour (acc.getPerceivedBrightness() > 0.55f ? juce::Colour (0xff1a1a1a) : juce::Colours::white);
+    g.setFont (f);
+    g.drawText (text, pill, juce::Justification::centred, false);
+}
+
 void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
     if (modern::appliesTo (*this))
@@ -968,6 +990,7 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
         if (getProperties().contains ("prvTab") && getProperties().contains ("prvRect") && t.polar()) modern::paint::key (g, b, t, text, getToggleState(), modern::KeyKind::Normal, st, th);
         else if (getProperties().contains ("prvTab")) modern::paint::tab (g, b, t, text, getToggleState(), st);
         else modern::paint::key (g, b, t, text, getToggleState(), kind, st, th);
+        paintBadge (g, b);
         return;
     }
     if (! decorate && Theme::panelSkinFor (*this) != nullptr)

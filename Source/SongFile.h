@@ -35,12 +35,12 @@ void writeSongChunks (juce::OutputStream&, const std::vector<SongChunk>&);
 ChunkReadResult readSongChunks (juce::InputStream&, const std::set<std::string>& known);
 
 // ---- instrument files (.prvi, v0.74): one instrument with everything that goes with it - its sample or synth
-// (a VST / AU's state too), EQ, its three inserts, its MACRO knobs, phrases, slices, chords - written as a song
+// (a VST / AU's state too), EQ, its inserts, its MACRO knobs, phrases, slices, chords - written as a song
 // that has only that instrument (in slot 01), so it reads with all the song format's care.
 struct InstrumentFile
 {
     Instrument instrument;
-    FxSlot fx[kInserts];
+    FxSlot fx[kInstInserts];   // (4 since mixer stage 6)
     InstMacro macros[kInstMacros];
 };
 juce::MemoryBlock writeInstrument (const Song& song, int index);

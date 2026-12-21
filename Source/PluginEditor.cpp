@@ -243,10 +243,13 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         items.add ("THE PLAY LINE FOLLOWS THE SOUND: DELAY COMPENSATION " + ms (pdc) + " + DEVICE " + ms (dev) + " + CALIBRATION " + juce::String (cal) + " MS");
         for (int o : offsets) items.add (juce::String (o == cal ? "> " : "") + "CALIBRATION " + (o > 0 ? "+" : "") + juce::String (o) + " MS" + (o == 0 ? " (NONE)" : ""));
         items.add ("DIAGNOSTIC: TIMING AND LATENCY...");   // (D16)
+        items.add (proc.performing() ? "MODE: PERFORMANCE (CHANGE TO STUDIO - FULL DELAY COMPENSATION, EVERYTHING BACK)"
+                                     : "MODE: STUDIO (CHANGE TO PERFORMANCE - THE LEAST PLAYING LATENCY...)");   // (D16)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "DISPLAY TIMING", items, [safe, offsets] (int a)
         {
             if (safe != nullptr && a == (int) std::size (offsets) + 1) { safe->openTiming(); return; }
+            if (safe != nullptr && a == (int) std::size (offsets) + 2) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseLatencyMode(); }); return; }
             if (safe == nullptr || a < 1 || a > (int) std::size (offsets)) return;
             const int o = offsets[a - 1];
             safe->proc.visualOffsetMs.store (o, std::memory_order_relaxed);
@@ -722,7 +725,7 @@ void PaulaEditor::automateControl (int target, int param)
 {
     auto& st = proc.editorState;
     if (prv::isTrackSlot (target)) st.track = prv::trackOfSlot (target);
-    else if (prv::isInstrumentSlot (target)) st.instrument = (target - prv::kMixerSlots) / prv::kInserts;
+    else if (prv::isInstrumentSlot (target)) st.instrument = prv::instrumentOfSlot (target);
     else if (target >= prv::kModStripBase && target < prv::kModStripBase + prv::kMixTracks) st.track = target - prv::kModStripBase;
     else if (target >= prv::kAutoInstrumentBase && target < prv::kAutoInstrumentBase + prv::kMaxInstruments) st.instrument = target - prv::kAutoInstrumentBase;
     st.track = juce::jlimit (0, std::max (0, proc.song.numTracks - 1), st.track);
@@ -1062,6 +1065,9 @@ void PaulaEditor::timerCallback()
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
     if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
     if ((frame & 1) == 0) tickActivity();   // (items 22 + 54, POLAR: 30 times a second)
+    // (mixer stage 9) while anything is soloed, what it reaches follows the song's routing as it is now (an UNDO, a load, a destination
+    // changed anywhere): worked out again 7.5 times a second - only flags that change are written
+    if ((frame & 7) == 2 && proc.muteSolo.anySolo()) proc.applyMuteSolo();
     if ((frame & 7) == 4 && sequence.notesBtn.isVisible())   // (item 46: NOTES lit while the song's notes are open, however they were opened)
         sequence.notesBtn.setToggleState (notes.isOpen() && ! notes.showingFeedback(), juce::dontSendNotification);
     // FILL: while F2 is held (or latched with Shift+F2, or the BREAK page's FILL)
@@ -2626,6 +2632,7 @@ void PaulaEditor::startSaving (const juce::File& file)
         const bool sources = std::any_of (proc.song.instruments.begin(), proc.song.instruments.end(), [] (const prv::Instrument& in) { return ! in.sourcePath.empty(); });
         if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
         else if (proc.song.mixer.routingUsed()) { why = " - IT USES MIXER GROUPS: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before groups)"; }
+        else if (proc.song.mixer.usesNewInserts()) { why = " - IT USES MORE INSERTS (4-8 ON A CHANNEL, A GROUP'S, AN INSTRUMENT'S 4TH): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before more inserts)"; }
         else { why = " - AN EFFECT WAS MOVED, OR ONE'S AUTOMATION IS KEPT APART FROM A NEW ONE: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before effect ids)"; }
     }
     else if (proc.song.hasNotes()) { now = 39; why = " - IT HAS SONG NOTES: THIS FILE WON'T OPEN IN BETA 1, 2 OR 3"; keepAs = " (before notes)"; }
@@ -3465,6 +3472,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ "CLEAR BLOCK... (THE CURRENT BLOCK'S NOTES; THE BLOCK STAYS)", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.clearBlockAsk(); } });   // (item 20)
     out.push_back ({ "DIAGNOSTIC: TIMING AND LATENCY (POSITIONS, DEVICE, DELAY COMPENSATION, MISSED DEADLINES)", {}, "VIEW", [safe] { if (safe) safe->openTiming(); } });   // (D16)
     out.push_back ({ "GROUPS: THE 8 MIXER GROUPS AND EVERY TRACK'S DESTINATION", {}, "MIXER", [safe] { if (safe) safe->openGroups(); } });   // (mixer stage 5)
+    out.push_back ({ "MODE: STUDIO / PERFORMANCE (THE LEAST PLAYING LATENCY WHILE PERFORMING)", {}, "VIEW", [safe] { if (safe) safe->chooseLatencyMode(); } });   // (D16)
     out.push_back ({ "PURGE UNUSED BLOCKS...", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.purgeUnusedBlocks(); } });
     out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });
@@ -3676,9 +3684,56 @@ void PaulaEditor::openGroups()
         groups.onClosed = [this] { mixer.refresh(); pattern.grabKeyboardFocus(); };
         groups.onStatus = [this] (const juce::String& m) { setStatus (m); };
         groups.onChanged = [this] { mixer.refresh(); };
+        // (mixer stage 6) a group's insert: its effect on the mixer's effect page (the GROUPS page closes; BACK returns to the mixer), or the
+        // shared FX-slot menu
+        groups.onOpenEffect = [this] (int slot) { groups.close(); setView (View::Mixer); mixer.openEffect (slot); };
+        groups.onSlotMenu = [this] (int slot) { mixer.slotMenu (slot); };
     }
     if (auto* page = pageComponent()) groups.setBounds (page->getBounds());
     groups.open();
+}
+
+// (Production Workflow D16) STUDIO / PERFORMANCE. Entering PERFORMANCE: the keys straight out (DIRECT); if effects add more than 5 ms, asks
+// whether to take them out while performing (named; they come back on leaving) - never without the owner's choice. Leaving: everything back
+void PaulaEditor::chooseLatencyMode()
+{
+    if (proc.performing()) { setLatencyMode (false, false); return; }
+    const auto slow = proc.highLatencySlots();
+    if (slow.empty()) { setLatencyMode (true, false); return; }
+    const double rate = std::max (1.0, proc.getSampleRate());
+    juce::StringArray names;
+    for (int sl : slow)
+    {
+        const auto& fx = proc.song.mixer.slot (sl);
+        const int lat = proc.player.mixer().effectAt (sl) != nullptr ? proc.player.mixer().effectAt (sl)->latency() : 0;
+        names.add (prv::ui::MixerPage::slotOwner (sl) + " " + (fx.type == prv::FxType::Plugin ? juce::String (fx.pluginName).toUpperCase() : juce::String (prv::fxName (fx.type)))
+                   + " (" + juce::String (lat * 1000.0 / rate, 1) + " MS)");
+    }
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    choice.show (*this, "PERFORMANCE: " + juce::String ((int) slow.size()) + " EFFECT" + (slow.size() == 1 ? "" : "S") + " ADD MORE THAN 5 MS - " + names.joinIntoString (", "),
+                 { "TAKE THEM OUT WHILE PERFORMING (THEY COME BACK WHEN YOU LEAVE PERFORMANCE)", "KEEP THEM (THE TRACKS STAY AS LATE AS THEY ARE)", "CANCEL" },
+                 [safe] (int a) { if (safe != nullptr && (a == 0 || a == 1)) safe->setLatencyMode (true, a == 0); });
+}
+
+void PaulaEditor::setLatencyMode (bool performance, bool takeOutHighLatency)
+{
+    const double rate = std::max (1.0, proc.getSampleRate());
+    auto ms = [rate] (int smp) { return juce::String (smp * 1000.0 / rate, 1) + " MS"; };
+    if (performance)
+    {
+        proc.enterPerformance (takeOutHighLatency);
+        const int out = (int) proc.perfSkippedIds.size();
+        setStatus ("PERFORMANCE: KEYS DIRECT (NOT THROUGH THE TRACK'S EFFECTS) - PLAYING LATENCY " + ms (proc.playingLatencySamples())
+                   + (out > 0 ? " - " + juce::String (out) + " EFFECT" + (out == 1 ? "" : "S") + " OUT WHILE PERFORMING" : juce::String()) + " - " + proc.bufferAdvice());
+    }
+    else
+    {
+        const int back = (int) proc.perfSkippedIds.size();
+        proc.leavePerformance();
+        setStatus ("STUDIO: FULL DELAY COMPENSATION, THE SCREEN WITH WHAT'S HEARD" + (back > 0 ? " - " + juce::String (back) + " EFFECT" + (back == 1 ? "" : "S") + " BACK IN THE SOUND" : juce::String())
+                   + " - KEYS " + (proc.player.directAudition.load() ? "DIRECT" : "THROUGH THE TRACK'S EFFECTS") + " AS BEFORE");
+    }
+    mixer.refresh();
 }
 
 void PaulaEditor::openTiming()

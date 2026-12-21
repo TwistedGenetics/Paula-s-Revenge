@@ -138,7 +138,7 @@ public:
     InsView instrumentView() const { return insView; }
     bool eqView() const;
     bool fxView() const;
-    int  fxTab() const { return isInstrumentSlot (fxSlot) ? (fxSlot - kMixerSlots) % kInserts : -1; }
+    int  fxTab() const { return isInstrumentSlot (fxSlot) ? insertOfSlot (fxSlot) : -1; }
     void setSignalPathOpen (bool open);
     bool signalPathOpen() const { return sigOpen; }
     void setDetached (bool detach);        // the selected plug-in's editor: its own window (true) or in the page
@@ -162,6 +162,13 @@ public:
     std::function<void()> onInstrumentPageChanged;   // an instrument's own page came up or went (the window lays out again)
     int  channelInstrument() const { return chInstrument; }   // (-1: a mixer track)
     void openEffect (int slot);
+    // (mixer stage 6) the strips' inserts: all 8 shown in every strip ("+n") or as many as fit with a useful fader (LESS)
+    bool insertsOpen() const { return insOpen; }
+    void setInsertsOpen (bool open);
+    const prv::Player::Meters& heardMeters() const { return heard; }   // (stages 10 / 11: this frame's shared meters)
+    // (tests) a strip's insert keys (in order; hidden ones too) and its "+n" / LESS key - the strips in shown order (tracks, returns, master)
+    std::vector<PixButton*> stripInsertKeys (int strip);
+    PixButton* stripMoreKey (int strip);
     void replaceEffect (int slot);   // (Production Workflow items 5 + 36) its page, then the effect list (another effect in its place)
     void effectPresets (int slot);   // ... its page, then its PRESET menu (save / load)
     void slotMenu (int slot);                   // (items 5 + 36) the shared FX-slot right-click menu (strips, channel inserts, effect tabs)
@@ -254,7 +261,7 @@ private:
     // (Test Build 4) the FX page
     InsView insView = InsView::Combined;
     bool sigOpen = true;
-    PixButton fxTabBtn[kInserts] { PixButton ("1", true), PixButton ("2", true), PixButton ("3", true) };
+    PixButton fxTabBtn[kInstInserts] { PixButton ("1", true), PixButton ("2", true), PixButton ("3", true), PixButton ("4", true) };
     PixButton detachBtn { "DETACH" }, sigPathBtn { "SIGNAL PATH" };
     PixButton expandBtn { "EXPAND", true };   // (Checkpoint 13 review: the expanded editor view; lit while on)
     bool expanded = false;
@@ -280,7 +287,15 @@ private:
 public:
     EqGraph& eqGraphView() { return eqGraph; }   // (tests)
 private:
-    PixButton chInsert[kInserts] { PixButton ("---"), PixButton ("---"), PixButton ("---") };
+    PixButton chInsert[kChannelInserts] { PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---") };
+    int chInsertCols = 1;   // (mixer stage 6: the channel page's inserts in two columns where 8 don't fit in one)
+    bool insOpen = false;   // (mixer stage 6: "+n" pressed)
+    prv::Player::Meters heard;   // (stages 10 / 11)
+    int64_t meterClock = 0;
+public:
+    PixButton& channelInsertKey (int k) { return chInsert[juce::jlimit (0, kChannelInserts - 1, k)]; }   // (tests)
+    int channelInsertColumns() const { return chInsertCols; }
+private:
     PixSlider chSend[kSends] { PixSlider ("SEND A"), PixSlider ("SEND B") };
     PixButton chPre[kSends] { PixButton ("PRE", true), PixButton ("PRE", true) };
     PixSlider chFader { "FADER" };

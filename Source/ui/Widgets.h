@@ -145,11 +145,15 @@ struct Theme
     }
 };
 
+// (mixer stage 6) a short mark on a key's top-right corner (an insert's A / M), readable and high-contrast
+void paintKeyBadge (juce::Graphics&, juce::Rectangle<float> key, const juce::String& text, juce::Colour accent);
+
 class PixButton : public juce::Button
 {
 public:
     explicit PixButton (const juce::String& buttonText, bool toggle = false);
     void paintButton (juce::Graphics&, bool over, bool down) override;
+    void paintBadge (juce::Graphics&, juce::Rectangle<float>) const;   // (mixer stage 6: "prvBadge")
     float textScale = 1.0f;
     // lit with a colour when on: a stripe along its foot (Theme::skin.accentRec for recording,
     // accentMod for learning / modulating, accentSel for the page you're on); transparent = none

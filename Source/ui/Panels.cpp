@@ -2286,7 +2286,7 @@ void InstrumentPanel::showLoadInstrument (int r)
 }
 
 // ---- right-click on an instrument
-namespace { Instrument instrumentClip; FxSlot instrumentFxClip[kInserts]; bool haveInstrumentClip = false; }
+namespace { Instrument instrumentClip; FxSlot instrumentFxClip[kInstInserts]; bool haveInstrumentClip = false; }
 
 // (v0.95) LAYER: this instrument plays every note of one track, on a track of its own (with its own mixer strip)
 void InstrumentPanel::showLayerMenu (int r)
@@ -2355,21 +2355,21 @@ void InstrumentPanel::showInstrumentMenu (int r)
         if (safe == nullptr) return;
         auto& self = *safe;
         Instrument copy = in;
-        FxSlot fxCopy[kInserts];
-        for (int k = 0; k < kInserts; ++k) fxCopy[k] = fx[k];   // (its own inserts go with it)
+        FxSlot fxCopy[kInstInserts];
+        for (int k = 0; k < kInstInserts; ++k) fxCopy[k] = fx[k];   // (its own inserts go with it)
         self.proc.history.instrument (idx, what);
         self.proc.withLock ([&]
         {
             self.proc.player.jamAllOff();
             std::swap (self.proc.song.instruments[(size_t) idx], copy);
-            for (int k = 0; k < kInserts; ++k) std::swap (self.proc.song.mixer.inst[idx][k], fxCopy[k]);
+            for (int k = 0; k < kInstInserts; ++k) std::swap (self.proc.song.mixer.inst[idx][k], fxCopy[k]);
         });
         self.proc.updateMixerEffects();   // (plug-in instruments: load / drop their plug-in)
         self.changed();
     };
     showMenu ("INSTRUMENT " + name, {
         { "COPY", [safe, r] { if (safe == nullptr) return; instrumentClip = safe->proc.song.instruments[(size_t) r];
-                               for (int k = 0; k < kInserts; ++k) instrumentFxClip[k] = safe->proc.song.mixer.inst[r][k];
+                               for (int k = 0; k < kInstInserts; ++k) instrumentFxClip[k] = safe->proc.song.mixer.inst[r][k];
                                haveInstrumentClip = true;
                                safe->status ("INSTRUMENT " + juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2) + " COPIED"); } },
         { "PASTE", [safe, r, put] { if (safe == nullptr) return; if (! haveInstrumentClip) { safe->status ("NOTHING COPIED YET"); return; }
@@ -2382,8 +2382,8 @@ void InstrumentPanel::showInstrumentMenu (int r)
                 {
                     const auto& in = song.instruments[(size_t) i];
                     if (i == r || in.hasData() || in.isPlugin() || ! in.name.empty()) continue;
-                    FxSlot fx[kInserts];
-                    for (int k = 0; k < kInserts; ++k) fx[k] = song.mixer.inst[r][k];
+                    FxSlot fx[kInstInserts];
+                    for (int k = 0; k < kInstInserts; ++k) fx[k] = song.mixer.inst[r][k];
                     put (i, song.instruments[(size_t) r], fx, "DUPLICATE INSTRUMENT");
                     safe->proc.editorState.instrument = i;
                     safe->status ("DUPLICATED TO INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2));

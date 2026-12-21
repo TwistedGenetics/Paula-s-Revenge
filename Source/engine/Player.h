@@ -264,6 +264,7 @@ public:
 
     // samples the whole output is late by (plug-in delays, MIDI-out lead)
     int latencySamples() const { return mixerEngine.totalLatency(); }
+    int instrumentsLate() const { return uiInstLate.load (std::memory_order_relaxed); }   // (D16: the slowest instrument's own delay - keys played DIRECT wait for it)
     // (PR-AUD-008) effects / synths / tracks later than delay compensation can follow (it clamps them): how many, the worst
     int latencyOverLimit() const      { return mixerEngine.latencyOverLimit(); }
     int latencyOverLimitWorst() const { return mixerEngine.latencyOverLimitWorst(); }
@@ -282,6 +283,7 @@ public:
     std::atomic<uint32_t> uiScopeWrite { 0 };              // where the next sample goes (all tracks)
     std::atomic<int> uiNotes[kMaxTracks] {};
     std::atomic<float> uiOutL { 0.0f }, uiOutR { 0.0f };   // output peaks of the last block
+    std::atomic<int> uiInstLate { 0 };                     // (D16) instrumentsLate()
     std::atomic<int>   uiJamPos[kJamVoices] {};             // jam voice positions (-1 = silent), for playheads
     std::atomic<int>   uiJamInstr[kJamVoices] {};
     std::atomic<int>   uiTrackInstr[kMaxTracks] {};         // the instrument each track last played (-1 none)
@@ -308,6 +310,16 @@ public:
     struct Activity { bool valid = false; uint64_t sounding = 0, triggered = 0; };
     // sounding: in the chunk heard at audibleClock; triggered: any note start heard within flashSamples before it (and at it)
     Activity activityAt (int64_t audibleClock, int64_t flashSamples) const;
+    // (mixer stages 10 / 11; item 39; CP10 review s2-3) ONE set of meters for every view - the pattern's track meters, the mixer's strips,
+    // the GROUPS page - each channel measured at one point: a track after its strip (EQ, inserts, fader; with the mixer flat: its sum, the
+    // same thing), a group after its fader, a return after its fader, the output after everything; and a track's input (before its strip)
+    // kept apart, so an overload inside a channel isn't hidden or mistaken for one at its output. Each rendered chunk's peaks, stamped on the
+    // sample clock with how long each point is before the output (its delay compensation still to come): meterSpan gives the loudest of
+    // each heard between two OUTPUT clocks (what's coming out of the speakers then), so a meter moves with the sound, not ahead of it
+    static constexpr int kMeterRing = 4096;
+    struct Meters { bool valid = false; float track[kMaxTracks] {}, trackIn[kMaxTracks] {}, group[kGroups] {}, ret[kReturns] {}, outL = 0.0f, outR = 0.0f; };
+    Meters meterSpan (int64_t fromOutClock, int64_t toOutClock) const;
+    uint64_t meterStamps() const { return meterCount.load (std::memory_order_acquire); }   // (tests)
     bool actPlantCounter = false;   // (planted control only - Tests/EngineTest.cpp PRV_PLANT_ACTIVITY=counter: SOUNDING from note-ons)
     uint64_t actPlantHeld = 0;      // (the planted control's count: an instrument "sounds" from its first note-on)
 
@@ -325,6 +337,17 @@ private:
     void markTriggered (int instr) { if (instr >= 0 && instr < kMaxInstruments) chunkTriggered |= (uint64_t) 1 << instr; }
     void markSounding (int instr, float l, float r) { if (instr >= 0 && instr < kMaxInstruments && (std::abs (l) > kActivityFloor || std::abs (r) > kActivityFloor)) chunkSounding |= (uint64_t) 1 << instr; }
     void stampActivity (int64_t clock);
+    struct MeterStamp
+    {
+        std::atomic<uint64_t> seq { 0 }; std::atomic<int64_t> clock { 0 }; std::atomic<int32_t> len { 0 };
+        std::atomic<int32_t> offTrack { 0 }, offIn { 0 }, offRet { 0 }, offGroup[kGroups] {};
+        std::atomic<float> track[kMaxTracks] {}, trackIn[kMaxTracks] {}, group[kGroups] {}, ret[kReturns] {}, outL { 0 }, outR { 0 };
+    };
+    std::unique_ptr<MeterStamp[]> meterRing { new MeterStamp[kMeterRing] };   // (on the heap: ~1 MB; made with the Player, never on the audio thread)
+    std::atomic<uint64_t> meterCount { 0 };
+    float chunkTrackPk[kMaxTracks] {}, chunkTrackInPk[kMaxTracks] {};   // (the audio thread's: this chunk's, from renderChunk)
+    bool  chunkMixed = false;
+    void stampMeters (int64_t clock, const float* L, const float* R, int n);
     struct Voice
     {
         int  instr = -1;            // instrument index

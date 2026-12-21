@@ -372,7 +372,7 @@ public:
             g.fillRectList (line);
         };
         nameBtn.onRightClick = [this] { stripMenu(); };
-        for (int k2 = 0; k2 < kInserts; ++k2)
+        for (int k2 = 0; k2 < kChannelInserts; ++k2)
         {
             slotBtn[k2].onClick = [this, k2]
             {
@@ -383,6 +383,9 @@ public:
             slotBtn[k2].onRightClick = [this, k2] { slotMenu (slotIndex (k2)); };
             addAndMakeVisible (slotBtn[k2]);
         }
+        // (mixer stage 6) where all 8 inserts don't fit: "+n" shows the rest in every strip (the faders give up the room) and LESS folds them
+        moreBtn.onClick = [this] { page.setInsertsOpen (! page.insertsOpen()); };   // (all the strips together: their faders stay level)
+        addChildComponent (moreBtn);
         for (int s = 0; s < kSends; ++s)
         {
             send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
@@ -466,14 +469,15 @@ public:
                                                                   : "\nClick: open its channel (EQ, inserts, sends, fader, automation).\n") : "\n")
                           + "Right-click: copy / paste / reset the strip" + (kind == Kind::Track ? juce::String (", open the channel") : juce::String()));
         setTip (&eqBtn, who + " EQ\nClick: open the channel and its EQ curve (drawn faintly here when not flat)");
-        for (int k2 = 0; k2 < kInserts; ++k2)
+        setTip (&moreBtn, who + " - MORE INSERTS\nClick: show all 8 inserts in every strip (the faders get shorter); LESS folds them again.\nLit: an effect is in one of this strip's hidden ones");
+        for (int k2 = 0; k2 < kChannelInserts; ++k2)
             setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: choose or edit its effect.  SHIFT-click: bypass.\nRight-click: open, copy / paste, bypass, clear");
         for (int s2 = 0; s2 < kSends; ++s2)
             setTip (&send[s2], who + juce::String (" SEND ") + (char) ('A' + s2) + "\nHow much goes to the SEND " + (char) ('A' + s2) + " bus.  Drag to change, double-click: off");
         setTip (&pan, who + " PAN\nDrag to place it." + (kind == Kind::Track ? juce::String ("  AUTO: the song's own panning (the Amiga channel layout and its commands).  Double-click: AUTO") : juce::String()));
         setTip (&fader, who + " LEVEL (dB)\nDrag the fader.  The meter beside it: right-click for meter colours");
         setTip (&muteBtn, who + " MUTE");
-        setTip (&soloBtn, who + " SOLO (only the soloed tracks heard)");
+        setTip (&soloBtn, who + " SOLO\nClick: this track alone (again: no solo). CMD / CTRL-click: add it to (or take it from) the soloed ones.\nIts groups and the master stay heard; the MUTEs come back as they were");
     }
 
     int slotIndex (int k) const
@@ -523,9 +527,10 @@ public:
             const auto want = namesShared() && own.isNotEmpty() ? own.toUpperCase() : "TRK " + juce::String (index + 1);
             if (nameBtn.getButtonText() != want) { nameBtn.setButtonText (want); resized(); }
         }
-        for (int k = 0; k < kInserts; ++k)
+        for (int k = 0; k < kChannelInserts; ++k)
         {
             const auto& s = m.slot (slotIndex (k));
+            setSlotBadge (slotBtn[k], fxSlotBadge (proc.song, slotIndex (k)));
             juce::String t = fxShortName (s.type);
             if (s.type == FxType::Plugin)
             {
@@ -537,6 +542,13 @@ public:
             slotBtn[k].setButtonText (t);
             slotBtn[k].setAlpha (s.type != FxType::None && s.bypass ? 0.45f : 1.0f);
             slotBtn[k].setToggleState (s.active(), juce::dontSendNotification);
+        }
+        if (shownSlots < kChannelInserts)
+        {
+            int hiddenFx = 0;
+            for (int k = shownSlots; k < kChannelInserts; ++k) hiddenFx += m.slot (slotIndex (k)).type != FxType::None;
+            moreBtn.setButtonText (expanded ? "LESS" : "+" + juce::String (kChannelInserts - shownSlots) + (hiddenFx > 0 ? " (" + juce::String (hiddenFx) + ")" : juce::String()));
+            moreBtn.setToggleState (! expanded && hiddenFx > 0, juce::dontSendNotification);
         }
         if (kind == Kind::Track)
         {
@@ -570,38 +582,33 @@ public:
     void refreshMutes()
     {
         if (kind != Kind::Track) return;
-        auto& pl = page.processor().player;
-        const int nt = page.processor().song.numTracks;
-        const bool muted = pl.mute[index].load();
-        bool solo = ! muted;
-        for (int t = 0; t < nt; ++t) if (t != index && ! pl.mute[t].load()) solo = false;
+        const auto& ms = page.processor().muteSolo;   // (mixer stage 9: the user's own MUTE and SOLO)
+        const bool muted = ms.trackMute[index], solo = ms.trackSolo[index];
         if (muteBtn.getToggleState() != muted) muteBtn.setToggleState (muted, juce::dontSendNotification);
         if (soloBtn.getToggleState() != solo) soloBtn.setToggleState (solo, juce::dontSendNotification);
     }
 
     void tick()
     {
-        auto& proc = page.processor();
-        auto& mx = proc.player.mixer();
+        // (stages 10 / 11) the shared meters, heard now: a track after its strip (as the pattern's track meter), a return after its fader,
+        // the output after everything
+        const auto& hm = page.heardMeters();
         if (kind == Kind::Track)
         {
-            // the mixer's post-fader peak, or the track's level when the mixer is flat (not in use)
-            float lvl = mx.trackPeak[index].exchange (0.0f);
-            if (lvl == 0.0f && proc.song.mixer.isFlat() && ! proc.player.mute[index].load())
-                lvl = proc.player.uiLevel[index].load();
+            const float lvl = index < kMaxTracks ? hm.track[index] : 0.0f;
             fader.setLevels (lvl, lvl);
             refreshMutes();
+            // (item 39) an overload at the strip's INPUT (before its EQ, inserts and fader) shown apart from one at its output: "IN" for 2 s
+            const bool was = inOver > 0;
+            if (index < kMaxTracks && hm.trackIn[index] > 1.0f) inOver = 120; else if (inOver > 0) --inOver;
+            if (was != (inOver > 0)) repaint (dbArea.toNearestInt().expanded (2));
         }
         else if (kind == Kind::Return)
         {
-            const float lvl = mx.returnPeak[index].exchange (0.0f);
+            const float lvl = hm.ret[index];
             fader.setLevels (lvl, lvl);
         }
-        else
-        {
-            mx.masterPeakL.exchange (0.0f); mx.masterPeakR.exchange (0.0f);
-            fader.setLevels (proc.player.uiOutL.load(), proc.player.uiOutR.load());
-        }
+        else fader.setLevels (hm.outL, hm.outR);
     }
 
     void paint (juce::Graphics& g) override
@@ -620,6 +627,7 @@ public:
             M::paint::well (g, dbArea, T, true);
             M::paint::text (g, FaderMeter::dbText (currentDb()), dbArea, T.mono (std::min (dbArea.getHeight() * 0.7f, px * 7.0f)), T.accent,
                             juce::Justification::centred);
+            if (inOver > 0) paintKeyBadge (g, dbArea, "IN", juce::Colour (0xffe03a3a));   // (item 39: the channel's input overloaded)
             for (auto& [area, text] : spare)
                 M::paint::text (g, T.caps (text), area, T.labelLight (px * 6.5f), T.muted, juce::Justification::centred, T.letterSpacing);
             return;
@@ -716,15 +724,41 @@ public:
         if (kind == Kind::Track) eqBtn.setBounds (eqRow);
         else spare.push_back ({ eqRow.toFloat(), kind == Kind::Return ? "RETURN" : "OUT" });
         r.removeFromTop (gap);
-        for (auto& b : slotBtn) b.setBounds (row());
+        // (mixer stage 6; CP7 review decision 3) all 8 inserts where they fit with a useful fader (at least 5 rows tall) under them;
+        // else as many as fit, at least 3, and "+n" for the rest - which shows all 8 here until LESS (the sends and pan step aside
+        // while they're open if the fader would otherwise vanish)
+        {
+            const int lowerRows = kSends + 1, bottomRows = 2, minFader = rowH * 5;
+            const int room = r.getHeight() - (lowerRows + bottomRows) * (rowH + gap) - gap - minFader;
+            const int fit = std::max (0, room / (rowH + gap));
+            fitsAll = fit >= kChannelInserts;
+            expanded = ! fitsAll && page.insertsOpen();
+            shownSlots = fitsAll ? kChannelInserts : std::max (kLegacyInserts, fit - 1);
+            const int showing = expanded ? kChannelInserts : shownSlots;
+            const bool aside = expanded && r.getHeight() - (showing + 1 + bottomRows) * (rowH + gap) < rowH * 3 + (lowerRows) * (rowH + gap);
+            for (int k = 0; k < kChannelInserts; ++k)
+            {
+                slotBtn[k].setVisible (k < showing);
+                if (k < showing) slotBtn[k].setBounds (row());
+            }
+            moreBtn.setVisible (! fitsAll);
+            if (! fitsAll) moreBtn.setBounds (row());
+            sendsAside = aside;
+        }
         r.removeFromTop (gap);
         for (int s = 0; s < kSends; ++s)
         {
+            send[s].setVisible (kind == Kind::Track && ! sendsAside);
+            if (sendsAside) continue;
             auto sr = row();
             if (kind == Kind::Track) send[s].setBounds (sr);
         }
-        auto panRow = row();
-        if (kind != Kind::Master) pan.setBounds (panRow);
+        pan.setVisible (kind != Kind::Master && ! sendsAside);
+        if (! sendsAside)
+        {
+            auto panRow = row();
+            if (kind != Kind::Master) pan.setBounds (panRow);
+        }
 
         auto ms = bottomRow();
         if (kind == Kind::Track)
@@ -744,7 +778,11 @@ public:
     const int index;
     PixButton nameBtn { "" }, eqBtn { "EQ" };
     std::unique_ptr<juce::TextEditor> nameEdit;   // (item 11)
-    PixButton slotBtn[kInserts] { PixButton ("---"), PixButton ("---"), PixButton ("---") };
+    PixButton slotBtn[kChannelInserts] { PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---") };
+    PixButton moreBtn { "+5" };      // (mixer stage 6)
+    int  inOver = 0;                 // (item 39: frames left showing an input overload)
+    bool expanded = false, fitsAll = true, sendsAside = false;
+    int  shownSlots = kChannelInserts;
     MiniBar send[kSends] { MiniBar ("A"), MiniBar ("B") };
     MiniBar pan { "PAN" };
     FaderMeter fader;
@@ -837,8 +875,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         if (currentPage == Page::Channel) openChannel ((chTrack + proc.song.numTracks - 1) % proc.song.numTracks);
         else if (currentPage == Page::Effect)
         {
-            // (an instrument's inserts go round its own three; the mixer's go round the mixer)
-            if (isInstrumentSlot (fxSlot)) { const int b = fxSlot - fxSlot % kInserts + (kMixerSlots % kInserts); openEffect (b + ((fxSlot - b) + kInserts - 1) % kInserts); }
+            // (an instrument's inserts go round its own four; the mixer's go round the mixer)
+            if (isInstrumentSlot (fxSlot)) openEffect (instrumentSlot (instrumentOfSlot (fxSlot), (insertOfSlot (fxSlot) + kInstInserts - 1) % kInstInserts));
             else openEffect (stepMixerSlot (fxSlot, -1));
         }
     };
@@ -847,7 +885,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         if (currentPage == Page::Channel) openChannel ((chTrack + 1) % proc.song.numTracks);
         else if (currentPage == Page::Effect)
         {
-            if (isInstrumentSlot (fxSlot)) { const int b = fxSlot - fxSlot % kInserts + (kMixerSlots % kInserts); openEffect (b + ((fxSlot - b) + 1) % kInserts); }
+            if (isInstrumentSlot (fxSlot)) openEffect (instrumentSlot (instrumentOfSlot (fxSlot), (insertOfSlot (fxSlot) + 1) % kInstInserts));
             else openEffect (stepMixerSlot (fxSlot, +1));
         }
     };
@@ -917,7 +955,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         refreshPoint();
     };
     addChildComponent (eqFlatBtn);
-    for (int k = 0; k < kInserts; ++k)
+    for (int k = 0; k < kChannelInserts; ++k)
     {
         chInsert[k].onClick = [this, k]
         {
@@ -992,7 +1030,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     editPluginBtn.onClick = [this]
     {
         if (auto* pe = proc.pluginAt (fxSlot))
-            proc.pluginHost.openEditor (pe->instance(), slotOwner (fxSlot) + " INSERT " + juce::String (fxSlot % kInserts + 1) + ": "
+            proc.pluginHost.openEditor (pe->instance(), slotOwner (fxSlot) + " INSERT " + juce::String (insertOfSlot (fxSlot) + 1) + ": "
                                                + juce::String (proc.song.mixer.slot (fxSlot).pluginName));
         else if (onStatus) onStatus ("THIS PLUG-IN ISN'T LOADED - PICK ANOTHER WITH PLUG-IN...");
     };
@@ -1112,8 +1150,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         addChildComponent (*param[i]);
         addChildComponent (*paramToggle[i]);
     }
-    // (Test Build 4, PG-022) the FX page: its three slots, DETACH / ATTACH, SIGNAL PATH, the plug-in's editor in the page
-    for (int k = 0; k < kInserts; ++k)
+    // (Test Build 4, PG-022) the FX page: its slots (4 since mixer stage 6), DETACH / ATTACH, SIGNAL PATH, the plug-in's editor in the page
+    for (int k = 0; k < kInstInserts; ++k)
     {
         fxTabBtn[k].setClickingTogglesState (false);
         fxTabBtn[k].onClick = [this, k] { if (chInstrument >= 0) openInstrumentFx (chInstrument, k); };
@@ -1142,7 +1180,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     };
     editorArea.titleFor = [this] (int slot)
     {
-        return slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1) + ": " + juce::String (proc.song.mixer.slot (slot).pluginName);
+        return slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1) + ": " + juce::String (proc.song.mixer.slot (slot).pluginName);
     };
     editorArea.onStateChanged = [this]
     {
@@ -1205,7 +1243,7 @@ void MixerPage::showMacroMenu (int k)
     juce::Component::SafePointer<MixerPage> safe (this);
     std::vector<MenuItem> items;
     // add: one of the instrument's own effects, then its control
-    for (int s = 0; s < kInserts; ++s)
+    for (int s = 0; s < kInstInserts; ++s)
     {
         const int slot = instrumentSlot (ins, s);
         const auto& fs = proc.song.mixer.slot (slot);
@@ -1274,11 +1312,15 @@ void MixerPage::modulate()
 
 juce::String MixerPage::slotOwner (int slot)
 {
-    if (isInstrumentSlot (slot)) return "INSTRUMENT " + juce::String::toHexString ((slot - kMixerSlots) / kInserts + 1).toUpperCase().paddedLeft ('0', 2);
-    if (isTrackSlot (slot)) return "TRACK " + juce::String (trackOfSlot (slot) + 1);
-    slot -= kTrackSlots;
-    if (slot < kReturnSlots) return juce::String ("SEND ") + (char) ('A' + slot / kInserts);
-    return "MASTER";
+    const auto p = slotPlace (slot);   // (mixer stage 6: the groups' too, and inserts 4-8)
+    switch (p.owner)
+    {
+        case SlotOwner::Instrument: return "INSTRUMENT " + juce::String::toHexString (p.index + 1).toUpperCase().paddedLeft ('0', 2);
+        case SlotOwner::Track:      return "TRACK " + juce::String (p.index + 1);
+        case SlotOwner::Return:     return juce::String ("SEND ") + (char) ('A' + p.index);
+        case SlotOwner::Group:      return "GROUP " + juce::String (p.index + 1);
+        default:                    return "MASTER";
+    }
 }
 
 void MixerPage::setTrackPan (int track, int pan, bool merge)
@@ -1290,18 +1332,17 @@ void MixerPage::setTrackPan (int track, int pan, bool merge)
 
 void MixerPage::toggleMute (int track)
 {
-    auto& m = proc.player.mute[track];
-    m = ! m.load();
+    proc.muteSolo.toggleMute (track);   // (mixer stage 9: the track's own MUTE, kept apart from SOLO)
+    proc.applyMuteSolo();
     refresh();
 }
 
 void MixerPage::toggleSolo (int track)
 {
-    // solo: mute everything else (or unmute all if already soloed) - as on the track headers
-    auto& pl = proc.player;
-    bool soloed = ! pl.mute[track].load();
-    for (int t = 0; t < kMaxTracks; ++t) if (t != track && ! pl.mute[t].load()) soloed = false;
-    for (int t = 0; t < kMaxTracks; ++t) pl.mute[t] = soloed ? false : (t != track);
+    // (mixer stage 9) SOLO, as on the track headers: that track alone (again: no solo); CMD / CTRL adds or removes it. Through groups,
+    // DAW-style: its groups and the master stay heard; leaving SOLO brings the MUTEs back as they were (MuteSolo.h)
+    proc.muteSolo.toggleTrackSolo (track, juce::ModifierKeys::currentModifiers.isCommandDown() || juce::ModifierKeys::currentModifiers.isCtrlDown());
+    proc.applyMuteSolo();
     refresh();
 }
 
@@ -1318,7 +1359,7 @@ void MixerPage::toggleBypass (int slot)
 std::vector<MenuItem> MixerPage::slotMenuItems (int slot)
 {
     // (Production Workflow items 5 + 36) the shared FX-slot menu for a slot shown on this page (the channel's inserts, the effect tabs)
-    const juce::String who = slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1);
+    const juce::String who = slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1);
     juce::Component::SafePointer<MixerPage> safe (this);
     FxSlotMenuHooks h;
     h.open = [safe] (int sl) { if (safe != nullptr) safe->openEffect (sl); };
@@ -1329,7 +1370,7 @@ std::vector<MenuItem> MixerPage::slotMenuItems (int slot)
     h.changed = [safe] { if (safe != nullptr) safe->refresh(); };
     return fxSlotMenuItems (proc, slot, who, std::move (h));
 }
-void MixerPage::slotMenu (int slot) { showMenu (slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1), slotMenuItems (slot)); }
+void MixerPage::slotMenu (int slot) { showMenu (slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1), slotMenuItems (slot)); }
 
 void MixerPage::replaceEffect (int slot) { openEffect (slot); showEffectMenu(); }   // (items 5 + 36: the slot menu's REPLACE...)
 void MixerPage::effectPresets (int slot) { openEffect (slot); showPresetMenu(); }   // (... and PRESETS)
@@ -1352,7 +1393,7 @@ void MixerPage::showEffectMenu()
     }
     groups.push_back ({ "PLUG-IN (VST3 / AU)...", [safe] { if (safe) safe->showPluginList (true); } });
     groups.push_back ({ "EMPTY (NO EFFECT)", [safe] { if (safe) safe->chooseType (FxType::None); } });
-    showMenu ("EFFECT FOR " + slotOwner (fxSlot) + " INSERT " + juce::String (fxSlot % kInserts + 1), std::move (groups));
+    showMenu ("EFFECT FOR " + slotOwner (fxSlot) + " INSERT " + juce::String (insertOfSlot (fxSlot) + 1), std::move (groups));
 }
 
 void MixerPage::showPresetMenu()
@@ -1429,7 +1470,7 @@ void MixerPage::fillFxBrowser()
     }
     juce::StringArray cats;
     for (const auto& c : fxLibraryCategories()) cats.add (c);
-    fxBrowser->open ("FX PRESETS - " + slotOwner (fxSlot) + " INSERT " + juce::String (fxSlot % kInserts + 1) + (isBuiltinFx (type) ? " (" + juce::String (fxName (type)) + ")" : juce::String()),
+    fxBrowser->open ("FX PRESETS - " + slotOwner (fxSlot) + " INSERT " + juce::String (insertOfSlot (fxSlot) + 1) + (isBuiltinFx (type) ? " (" + juce::String (fxName (type)) + ")" : juce::String()),
                      std::move (items), cats, true, isBuiltinFx (type) ? juce::String (fxName (type)) : juce::String());
     if (! isBuiltinFx (type)) fxBrowser->setAllGroups (true);
 }
@@ -1593,7 +1634,7 @@ void MixerPage::setSlotType (int slot, FxType t)
     const auto& s = proc.song.mixer.slot (slot);
     browsingPlugins = false;
     if (s.type == t) { resized(); refresh(); return; }
-    edit (slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1) + " " + juce::String (fxName (t)), false,
+    edit (slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1) + " " + juce::String (fxName (t)), false,
           [slot, t] (MixerSettings& m) { initFxSlot (m.slot (slot), t); }, true);
     resized();
     refresh();
@@ -1647,11 +1688,11 @@ void MixerPage::openInstrumentFx (int ins, int insert)
     if (insert < 0)
     {
         insert = 0;
-        for (int k = 0; k < kInserts; ++k) if (proc.song.mixer.inst[ins][k].type != FxType::None) { insert = k; break; }
+        for (int k = 0; k < kInstInserts; ++k) if (proc.song.mixer.inst[ins][k].type != FxType::None) { insert = k; break; }
     }
     chInstrument = ins;
     insView = InsView::Fx;
-    openEffect (instrumentSlot (ins, juce::jlimit (0, kInserts - 1, insert)));
+    openEffect (instrumentSlot (ins, juce::jlimit (0, kInstInserts - 1, insert)));
     effectReturn = Page::Channel;
 }
 
@@ -1705,9 +1746,10 @@ void MixerPage::refreshFxChrome()
     // removed (they were only set when the page opened: a plug-in just loaded was still "1: EMPTY", with no DETACH)
     const bool fxPage = fxView();
     if (fxPage)
-        for (int k = 0; k < kInserts; ++k)
+        for (int k = 0; k < kInstInserts; ++k)
         {
             const auto& sl = proc.song.mixer.inst[chInstrument][k];
+            setSlotBadge (fxTabBtn[k], fxSlotBadge (proc.song, instrumentSlot (chInstrument, k)));
             fxTabBtn[k].setButtonText (juce::String (k + 1) + ": " + (sl.type == FxType::None ? juce::String ("EMPTY") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase() : juce::String (fxName (sl.type))));
             fxTabBtn[k].setToggleState (k == fxTab(), juce::dontSendNotification);
             fxTabBtn[k].onAccent = k == fxTab() ? Theme::skin.accentSel : juce::Colours::transparentBlack;
@@ -1725,8 +1767,8 @@ void MixerPage::layoutFxChrome (juce::Rectangle<int>& r)
     const float px = Theme::px;
     const int rowH = (int) (px * 11), gap = (int) std::max (2.0f, px * 1.5f);
     auto tabs = r.removeFromTop (rowH + (int) (px * 3));
-    const int tw = (tabs.getWidth() - gap * 2 * (kInserts - 1)) / kInserts;
-    for (int k = 0; k < kInserts; ++k) { fxTabBtn[k].setBounds (tabs.removeFromLeft (tw)); tabs.removeFromLeft (gap * 2); }
+    const int tw = (tabs.getWidth() - gap * 2 * (kInstInserts - 1)) / kInstInserts;
+    for (int k = 0; k < kInstInserts; ++k) { fxTabBtn[k].setBounds (tabs.removeFromLeft (tw)); tabs.removeFromLeft (gap * 2); }
     r.removeFromTop (gap * 2);
     if (detachBtn.isVisible())
     {
@@ -1765,7 +1807,7 @@ void MixerPage::paintSignalPath (juce::Graphics& g)
     struct Stage { juce::String name; bool on; };
     std::vector<Stage> st { { in.isPlugin() ? "PLUG-IN" : "SAMPLE", true }, { "FILTER", in.volEnv.on || in.filter != FilterType::Off },
                             { "UTILITY", in.hasUtility() }, { "EQ", in.hasEq() } };
-    for (int k = 0; k < kInserts; ++k) { const auto& sl = proc.song.mixer.inst[chInstrument][k]; st.push_back ({ "FX " + juce::String (k + 1), sl.active() }); }
+    for (int k = 0; k < kInstInserts; ++k) { const auto& sl = proc.song.mixer.inst[chInstrument][k]; st.push_back ({ "FX " + juce::String (k + 1), sl.active() }); }
     st.push_back ({ "MIXER", true });
     const float px = Theme::px, arrowW = px * 8;
     const float w = (sigPathArea.getWidth() - arrowW * (float) (st.size() - 1)) / (float) st.size();
@@ -1794,10 +1836,10 @@ void MixerPage::followInstrument (int ins)
 {
     ins = juce::jlimit (0, kMaxInstruments - 1, ins);
     if (showsInstrument()) { if (chInstrument != ins) openInstrument (ins); }
-    else if (currentPage == Page::Effect && isInstrumentSlot (fxSlot) && (fxSlot - kMixerSlots) / kInserts != ins)
+    else if (currentPage == Page::Effect && isInstrumentSlot (fxSlot) && instrumentOfSlot (fxSlot) != ins)
     {
         chInstrument = ins;   // (BACK / Esc from the insert: this instrument's EQ / FX page)
-        openEffect (instrumentSlot (ins, fxSlot % kInserts));
+        openEffect (instrumentSlot (ins, insertOfSlot (fxSlot)));
     }
 }
 
@@ -1841,13 +1883,32 @@ void MixerPage::openChannel (int track)
 int MixerPage::stepMixerSlot (int slot, int dir) const
 {
     std::vector<int> order;
-    for (int t = 0; t < proc.song.numTracks; ++t) for (int k = 0; k < kInserts; ++k) order.push_back (trackSlot (t, k));
-    for (int r = 0; r < kReturns; ++r) for (int k = 0; k < kInserts; ++k) order.push_back (returnSlot (r, k));
-    for (int k = 0; k < kInserts; ++k) order.push_back (masterSlot (k));
+    for (int t = 0; t < proc.song.numTracks; ++t) for (int k = 0; k < kChannelInserts; ++k) order.push_back (trackSlot (t, k));
+    // (mixer stage 6) the groups' in a song that uses groups (or has an effect on one)
+    for (int g = 0; g < kGroups; ++g)
+        if (proc.song.mixer.routingUsed() || proc.song.mixer.group[g].anyInsert())
+            for (int k = 0; k < kChannelInserts; ++k) order.push_back (groupSlot (g, k));
+    for (int r = 0; r < kReturns; ++r) for (int k = 0; k < kChannelInserts; ++k) order.push_back (returnSlot (r, k));
+    for (int k = 0; k < kChannelInserts; ++k) order.push_back (masterSlot (k));
     const auto it = std::find (order.begin(), order.end(), slot);
     const int i = it == order.end() ? 0 : (int) (it - order.begin());
     const int n = (int) order.size();
     return order[(size_t) (((i + dir) % n + n) % n)];
+}
+
+std::vector<PixButton*> MixerPage::stripInsertKeys (int strip)
+{
+    std::vector<PixButton*> out;
+    if (strip < 0 || strip >= (int) strips.size()) return out;
+    for (auto& b : strips[(size_t) strip]->slotBtn) out.push_back (&b);
+    return out;
+}
+PixButton* MixerPage::stripMoreKey (int strip) { return strip >= 0 && strip < (int) strips.size() ? &strips[(size_t) strip]->moreBtn : nullptr; }
+
+void MixerPage::setInsertsOpen (bool open)
+{
+    insOpen = open;
+    for (auto& st : strips) { st->resized(); st->refresh(); }
 }
 
 void MixerPage::openEffect (int slot)
@@ -1906,15 +1967,15 @@ void MixerPage::updateVisibility()
     if (! fx) { instSpectrum.setVisible (false); instSpectrum.setInstrument (-1); }
     for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &eqSpecBtn, &ptFreq, &ptGain, &ptQ, &eqFlatBtn })
         c->setVisible (ch);
-    for (auto& b : chInsert) b.setVisible (ch && ! eqView());
+    for (int k = 0; k < kChannelInserts; ++k) chInsert[k].setVisible (ch && ! eqView() && (chInstrument < 0 || k < kInstInserts));   // (an instrument has 4)
     for (auto& s : chSend) s.setVisible (ch && ! insPage);
     for (auto& b : chPre) b.setVisible (ch && ! insPage);
     chFader.setVisible (ch && ! insPage);
     chClearA.setVisible (ch && ! insPage); chClearB.setVisible (ch && ! insPage);
     const bool fxPage = fxView();
-    if (fxPage) chInstrument = (fxSlot - kMixerSlots) / kInserts;   // (the MACROs are this instrument's)
+    if (fxPage) chInstrument = instrumentOfSlot (fxSlot);   // (the MACROs are this instrument's)
     for (int k = 0; k < kInstMacros; ++k) { macroBar[k]->setVisible ((insPage && ! eqView()) || fxPage); macroBtn[k]->setVisible ((insPage && ! eqView()) || fxPage); }
-    for (int k = 0; k < kInserts; ++k) fxTabBtn[k].setVisible (fxPage);
+    for (int k = 0; k < kInstInserts; ++k) fxTabBtn[k].setVisible (fxPage);
     sigPathBtn.setVisible (fxPage);
     refreshFxChrome();
     learner.cancel();
@@ -1990,9 +2051,11 @@ void MixerPage::refreshChannel()
     else if (eqGraph.track != chTrack || eqGraph.instrument >= 0) eqGraph.setTrack (chTrack);
     if (eqGraph.selected >= 0 && ! curEq().band[eqGraph.selected].used) eqGraph.selectFirst();
     refreshPoint();
-    for (int k = 0; k < kInserts; ++k)
+    for (int k = 0; k < kChannelInserts; ++k)
     {
+        if (chInstrument >= 0 && k >= kInstInserts) { chInsert[k].setVisible (false); continue; }   // (an instrument has 4)
         const auto& s = chInstrument >= 0 ? proc.song.mixer.inst[chInstrument][k] : c.inserts[k];
+        setSlotBadge (chInsert[k], fxSlotBadge (proc.song, chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (chTrack, k)));   // (stage 6: A / M)
         chInsert[k].setButtonText (juce::String (k + 1) + ": " + (s.type == FxType::None ? juce::String ("EMPTY")
                                    : s.type == FxType::Plugin ? juce::String (s.pluginName) : juce::String (fxName (s.type)))
                                    + (s.type != FxType::None && s.bypass ? " (OFF)" : ""));
@@ -2155,7 +2218,7 @@ void MixerPage::choosePlugin (int row)
     const std::string key = prv::PluginHost::keyFor (d);
     const std::string name = d.name.toUpperCase().toStdString();
     browsingPlugins = false;
-    edit (slotOwner (fxSlot) + " INSERT " + juce::String (fxSlot % kInserts + 1) + " " + juce::String (name), false,
+    edit (slotOwner (fxSlot) + " INSERT " + juce::String (insertOfSlot (fxSlot) + 1) + " " + juce::String (name), false,
           [this, key, name] (MixerSettings& m)
           {
               auto& sl = m.slot (fxSlot);
@@ -2241,9 +2304,13 @@ void MixerPage::finishLearn (int param)
 
 void MixerPage::tickMeters()
 {
-    // 60 frames a second: the strips' meters
+    // 60 frames a second: the strips' meters - the shared meters as heard now (stages 10 / 11: the pattern's track meters read the same)
     if (currentPage == Page::Strips)
+    {
+        heard = proc.heardMeters (meterClock);
         for (auto& s : strips) if (s->isVisible()) s->tick();
+    }
+    else meterClock = proc.audibleClock (true) + proc.player.latencySamples();
 }
 
 void MixerPage::tick()
@@ -2274,7 +2341,7 @@ void MixerPage::tick()
         if (currentPage == Page::Channel) eqGraph.tick();
         if (currentPage == Page::Effect && instSpectrum.isVisible())
         {
-            instSpectrum.setInstrument ((fxSlot - kMixerSlots) / kInserts);
+            instSpectrum.setInstrument (instrumentOfSlot (fxSlot));
             instSpectrum.tick();
         }
         // keep the meters from holding stale peaks while another page is up
@@ -2317,7 +2384,7 @@ void MixerPage::tick()
             }
             if (isInstrumentSlot (fxSlot))
             {
-                const int ins = (fxSlot - kMixerSlots) / kInserts;
+                const int ins = instrumentOfSlot (fxSlot);
                 for (int k = 0; k < kInstMacros; ++k)
                 {
                     const auto& im = proc.song.mixer.instMacro[ins][k];
@@ -2471,12 +2538,12 @@ juce::String MixerPage::pageTitle() const
         case Page::Effect:
             if (insetInWindow())   // (PG-021: one of the instrument's own pages, not the MIXER's)
             {
-                const int ins = (fxSlot - kMixerSlots) / kInserts;
+                const int ins = instrumentOfSlot (fxSlot);
                 return "INSTRUMENT " + juce::String::toHexString (ins + 1).toUpperCase().paddedLeft ('0', 2) + " "
                      + juce::String (proc.song.instruments[(size_t) juce::jlimit (0, kMaxInstruments - 1, ins)].name).toUpperCase()
-                     + " - INSERT " + juce::String (fxSlot % kInserts + 1);
+                     + " - INSERT " + juce::String (insertOfSlot (fxSlot) + 1);
             }
-            return "MIXER - " + slotOwner (fxSlot) + " INSERT " + juce::String (fxSlot % kInserts + 1);
+            return "MIXER - " + slotOwner (fxSlot) + " INSERT " + juce::String (insertOfSlot (fxSlot) + 1);
         case Page::Mods:    return "MIXER - MODULATION";
         default:
         {
@@ -3143,11 +3210,24 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
     auto right = r.removeFromRight (inset ? std::min (charsW (30), std::max (r.getWidth() / 3, charsW (26)))
                                           : std::min (charsW (30), r.getWidth() / 3));
     r.removeFromRight (gap * 2);
-    chInsertsBox = right.removeFromTop (titleH + (rowH + gap) * kInserts + gap * 2).toFloat();
+    // (mixer stage 6) 8 inserts on a track's page, 4 on an instrument's: one column where they fit with everything under them, else two
+    // columns of half as many rows (every slot still a full key)
     {
+        const int rows = chInstrument >= 0 ? kInstInserts : kChannelInserts;
+        const int under = chInstrument >= 0 ? (titleH + (int) (px * 11) * 7 + gap * 4) + (titleH + (rowH + gap) * kInstMacros + gap * 2) + (titleH + (rowH + gap) * 2 + gap * 2) + gap * 6
+                                            : (titleH + (rowH + gap) * 3 + gap * 2) + (titleH + (rowH + gap) * 2 + gap * 2) + gap * 4;
+        const int fit = (right.getHeight() - under - titleH - gap * 2) / (rowH + gap);
+        chInsertCols = fit >= rows ? 1 : 2;
+        const int perCol = (rows + chInsertCols - 1) / chInsertCols;
+        chInsertsBox = right.removeFromTop (titleH + (rowH + gap) * perCol + gap * 2).toFloat();
         auto in = chInsertsBox.toNearestInt().reduced (gap);
         in.removeFromTop (titleH);
-        for (auto& b : chInsert) { b.setBounds (in.removeFromTop (rowH)); in.removeFromTop (gap); }
+        const int colW = chInsertCols == 1 ? in.getWidth() : (in.getWidth() - gap) / 2;
+        for (int k = 0; k < kChannelInserts; ++k)
+        {
+            const int col = k / perCol, row = k % perCol;
+            chInsert[k].setBounds (in.getX() + col * (colW + gap), in.getY() + row * (rowH + gap), colW, rowH);
+        }
     }
     right.removeFromTop (gap * 2);
     if (chInstrument >= 0)

@@ -279,7 +279,7 @@ void PatternEditor::setTrackCount (int n)
     if (n == was) return;
     proc.history.settings (n > was ? "ADD A TRACK" : "TAKE A TRACK AWAY");
     proc.withLock ([&] { proc.song.numTracks = n; });
-    if (n < was) for (int t = n; t < was; ++t) proc.player.mute[t] = false;
+    if (n < was) { proc.muteSolo.dropTracksFrom (n); proc.applyMuteSolo(); for (int t = n; t < was; ++t) proc.player.mute[t] = false; }   // (mixer stage 9)
     st.track = juce::jlimit (0, n - 1, n > was ? n - 1 : st.track);
     if (onStatus) onStatus (n > was ? "TRACK " + juce::String (n) + " ADDED - " + juce::String (n) + " TRACKS" + (n >= kMaxTracks ? " (THE MOST)" : "")
                                     : "TRACK " + juce::String (was) + " TAKEN AWAY (ITS NOTES ARE KEPT - ADD IT BACK TO HAVE THEM) - " + juce::String (n) + " TRACKS");
@@ -899,14 +899,12 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
     const auto& t = modern::live();
     auto S = [&] (float v) { return t.s (v); };
     const int nVis = visibleTracks(), first = firstTrack();
-    int unmuted = 0;
-    for (int k = 0; k < proc.song.numTracks; ++k) if (! proc.player.mute[k].load()) ++unmuted;
     for (int s = 0; s < nVis; ++s)
     {
         const int tr = first + s;
         auto h = headerRect (s);
-        const bool muted = proc.player.mute[tr].load();
-        const bool solo = ! muted && unmuted == 1 && proc.song.numTracks > 1;
+        const bool muted = proc.player.mute[tr].load();       // (heard or not)
+        const bool solo = proc.muteSolo.trackSolo[tr];        // (mixer stage 9: its own SOLO)
         const auto col = t.trackColour[tr % 8];
         modern::paint::key (g, h, t, {}, false, modern::KeyKind::Normal, {});
         if (! muted && flash[tr] > 0.02f)
@@ -975,7 +973,7 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         }
         // M and S: lit when that track is muted / is the only one playing
         const float kh = allTracksShown() ? 12.0f : (t.polar() ? 15 : 12);
-        if (! muteRect (s).isEmpty()) modern::paint::key (g, muteRect (s), t, "M", muted, modern::KeyKind::Record, {}, kh);
+        if (! muteRect (s).isEmpty()) modern::paint::key (g, muteRect (s), t, "M", proc.muteSolo.trackMute[tr], modern::KeyKind::Record, {}, kh);   // (stage 9: its own MUTE)
         if (! soloRect (s).isEmpty()) modern::paint::key (g, soloRect (s), t, "S", solo, modern::KeyKind::Secondary, {}, kh);
         // (PG-018) no PAN here any more: panning (AUTO included) is the mixer's, and songs, commands and automation keep theirs
         if (t.polar() && ((instrTracks >> tr) & 1u) != 0)
@@ -1499,9 +1497,11 @@ void PatternEditor::tick()
     }
     // (item 51) a name scrolling in a header: the header redrawn 30 times a second while it does (one or two names - not all of them)
     if (marqueeShown && (recordFlashTick++ & 1) == 0) repaint (0, 0, getWidth(), (int) std::ceil (headerH()));
+    // (stages 10 / 11; item 39) the shared meters as heard now: the track after its strip - the same values as the mixer's strip meters
+    const auto hm = proc.heardMeters (meterClock);
     for (int t = 0; t < kMaxTracks; ++t)
     {
-        const float lv = proc.player.uiLevel[t].load();
+        const float lv = hm.track[t];
         const float nv = std::max (lv, vu[t] * 0.906f);   // (60 frames a second)
         if (std::abs (nv - vu[t]) > 0.004f) dirty = true;
         vu[t] = nv < 0.002f ? 0.0f : nv;
@@ -2009,15 +2009,12 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
         }
         if (slot >= 0 && slot < nVis)
         {
-            auto& m = proc.player.mute[first + slot];
+            // (mixer stage 9) MUTE and SOLO kept apart (MuteSolo.h): SOLO is that track alone (again: no solo), CMD / CTRL adds or removes
+            // it; its groups and the master stay heard; leaving SOLO brings the MUTEs back as they were
             if (e.mods.isRightButtonDown() || e.mods.isAltDown() || (isModern() && soloRect (slot).contains (e.position)))
-            {
-                // solo: mute everything else (or unmute all if already soloed)
-                bool soloed = ! m.load();
-                for (int t = 0; t < kMaxTracks; ++t) if (t != first + slot && ! proc.player.mute[t].load()) soloed = false;
-                for (int t = 0; t < kMaxTracks; ++t) proc.player.mute[t] = soloed ? false : (t != first + slot);
-            }
-            else m = ! m.load();
+                proc.muteSolo.toggleTrackSolo (first + slot, e.mods.isCommandDown() || e.mods.isCtrlDown());
+            else proc.muteSolo.toggleMute (first + slot);
+            proc.applyMuteSolo();
             repaint();
         }
         return;

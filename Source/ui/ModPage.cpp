@@ -318,7 +318,7 @@ void ModPage::showTargetMenu()
         if (s.type == FxType::None) continue;
         if (isTrackSlot (slot) && trackOfSlot (slot) >= proc.song.numTracks) continue;
         ++listed;
-        const juce::String owner = MixerPage::slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1) + ": "
+        const juce::String owner = MixerPage::slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1) + ": "
                                  + (s.type == FxType::Plugin ? juce::String (s.pluginName).toUpperCase() : juce::String (fxName (s.type)));
         groups.push_back ({ owner + "...", [add, slot, owner, &pr]
         {

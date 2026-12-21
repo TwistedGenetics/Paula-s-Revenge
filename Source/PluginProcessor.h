@@ -11,6 +11,7 @@
 #include "engine/ClockSync.h"
 #include "engine/Recorder.h"
 #include "engine/LowEnd.h"
+#include "engine/MuteSolo.h"
 #include "History.h"
 #include "PluginUndo.h"
 #include "PluginHost.h"
@@ -68,12 +69,22 @@ public:
     std::atomic<int> deviceOutLatency { 0 };                 // samples (the standalone app: the device's output latency + its buffer)
     std::atomic<int> visualOffsetMs { 0 };                   // the manual calibration
     std::atomic<int> deviceReportedLatency { 0 }, deviceBuffer { 0 };   // (D16 DIAGNOSTIC) deviceOutLatency's two parts, shown apart
+    std::atomic<int> deviceInLatency { 0 };                                 // (D16 DIAGNOSTIC) what the device reports for its input
     int64_t audibleClock (bool betweenBlocks = true) const;
     prv::Player::ShownPos shownPosition() const
     {
         auto p = player.shownAt (audibleClock (true));
         if (! p.valid) { p.seqPos = player.uiSeqPos.load(); p.block = player.uiBlock.load(); p.line = player.uiLine.load(); p.playing = player.isPlaying(); }
         return p;
+    }
+    // (mixer stages 10 / 11) the shared meters as they are heard now: the loudest of each since the clock a view last showed (it keeps its
+    // own). The output's clock - the meters' points carry their own delay compensation still to come (Player::meterSpan)
+    prv::Player::Meters heardMeters (int64_t& lastShown) const
+    {
+        const int64_t now = audibleClock (true) + player.latencySamples();
+        auto m = player.meterSpan (lastShown, now);
+        lastShown = now;
+        return m;
     }
     prv::LowEndCheck lowEnd;      // the mixer's LOW-END CHECK: hears the master output (report() from any thread)
 
@@ -124,6 +135,35 @@ public:
     // effect pasted into that same song MOVES (its id and automation follow); anywhere else it is a new effect with a new id
     static uint64_t nextSongInstance() { static std::atomic<uint64_t> n { 0 }; return ++n; }
     uint64_t songInstance = nextSongInstance();
+    // (mixer stage 9) MUTE and SOLO, DAW-style through the groups (MuteSolo.h): the user's choices; applyMuteSolo() works out what each
+    // track plays (the Player's mute flags) - after any change to them, to the tracks' or groups' destinations, or to the track count
+    // (Production Workflow D16) STUDIO (full delay compensation, the screen with what's heard - the default, every start) or PERFORMANCE
+    // (the keys straight out - DIRECT - for the least playing latency; the song's tracks stay lined up; with consent, effects later than
+    // kPerfHighLatencyMs taken out while performing - by their identity, so another effect put in their slot is never taken out - and put
+    // back on leaving). Nothing about the sound changes without the owner choosing it; leaving restores the keys and the effects
+    static constexpr double kPerfHighLatencyMs = 5.0;
+    std::atomic<int> latencyMode { 0 };                  // 0 STUDIO, 1 PERFORMANCE
+    // (message thread) the effects taken out with consent: each by its id and what it is (an id a slot gives again to another effect
+    // put there is never mistaken for it)
+    struct PerfSkip { uint32_t id = 0; prv::FxType type = prv::FxType::None; std::string key; };
+    std::vector<PerfSkip> perfSkippedIds;
+    bool perfDirectBefore = false;                       // the keys' DIRECT setting before PERFORMANCE
+    bool performing() const { return latencyMode.load() == 1; }
+    std::vector<int> highLatencySlots();                 // effects reporting more than kPerfHighLatencyMs now
+    void enterPerformance (bool takeOutHighLatency);
+    void leavePerformance();
+    void refreshPerformanceSkip();                       // (after any change to the effects: the mask follows the effects' ids)
+    int  playingLatencySamples() const;                  // what a key played now waits for: the device, and the tracks' or instruments' delay
+    juce::String bufferAdvice() const;                   // a buffer size for playing, against the one in use
+    prv::MuteSolo muteSolo;
+    void applyMuteSolo()
+    {
+        for (int t = 0; t < prv::kMaxTracks; ++t)
+        {
+            const bool s = t < song.numTracks ? muteSolo.silent (song.mixer, t) : false;
+            if (player.mute[t].load() != s) player.mute[t] = s;
+        }
+    }
     // Replace the whole song (loading). Stops playback.
     juce::StringArray refreshStretches();       // STRETCH: refit stretched instruments to the tempo (message thread)
     void replaceSong (prv::Song&& newSong);

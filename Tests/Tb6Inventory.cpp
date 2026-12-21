@@ -187,8 +187,8 @@ int main (int argc, char** argv)
         int tracks = kMixTracks, slots = kTotalSlots, targets = 0;
         for (int ti = 1; ti < (int) FxType::Count; ++ti) if (isBuiltinFx ((FxType) ti)) for (const auto& pi : fxParams ((FxType) ti)) targets += pi.target();
         o << "\n(The table's rows are destinations; read \"yes\" as: a modulator of that source can be routed there.)\n\n"
-          << "- Effect slots: " << slots << " (" << kInserts << " inserts each: tracks 1-" << tracks << ", " << kReturns << " returns, the master, "
-          << kMixInstruments << " instruments); built-in effect controls offered as targets: " << targets << " across the built-in effects.\n"
+          << "- Effect slots: " << slots << " (" << kChannelInserts << " inserts on each of tracks 1-" << tracks << ", " << kReturns << " returns, " << kGroups << " groups and the master; "
+          << kInstInserts << " on each of " << kMixInstruments << " instruments); built-in effect controls offered as targets: " << targets << " across the built-in effects.\n"
           << "- A MACRO is a source (its knob, moved by hand or by its automation lane), not a destination of the modulators.\n"
           << "- Instrument MACRO knobs (" << kInstMacros << " each, " << kInstMacroRoutes << " routes) route to the same effect controls.\n"
           << "- Not targets: a control marked **set** or **hidden** in FX_CAPABILITY_MATRIX.md (the GATE's mode and steps).\n"

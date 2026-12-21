@@ -25,17 +25,13 @@ inline bool&   fxSlotClipHeld() { static bool h = false; return h; }
 inline bool&   fxSlotClipCut()  { static bool c = false; return c; }   // (mixer stage 1: the clipboard's effect was CUT - pasting it once moves it)
 inline uint64_t& fxSlotClipSong() { static uint64_t s = 0; return s; }   // (CP8 review A: the song it was cut or copied from - PaulaProcessor::songInstance)
 
-// the slots that belong with this one (the same track, send, master or instrument), in order
+// the slots that belong with this one (the same track, send, group, master or instrument), in order - 8 on a mixer channel, 4 on an
+// instrument (mixer stage 6)
 inline std::vector<int> fxSlotSiblings (int slot)
 {
     std::vector<int> out;
-    for (int k = 0; k < kInserts; ++k)
-    {
-        if (isTrackSlot (slot)) out.push_back (trackSlot (trackOfSlot (slot), k));
-        else if (isInstrumentSlot (slot)) out.push_back (instrumentSlot ((slot - kMixerSlots) / kInserts, k));
-        else if (slot >= kTrackSlots && slot < kTrackSlots + kReturnSlots) out.push_back (returnSlot ((slot - kTrackSlots) / kInserts, k));
-        else out.push_back (masterSlot (k));
-    }
+    const auto p = slotPlace (slot);
+    for (int k = 0; k < insertCount (p.owner); ++k) out.push_back (slotNumber (p.owner, p.index, k));
     return out;
 }
 
@@ -55,6 +51,22 @@ inline FxSlotRefs fxSlotRefs (const Song& song, int slot, bool leftOver = false)
     for (const auto& m : mx.mods.mod) for (const auto& rt : m.route) if (fxSlotRefMatches (mx, slot, rt.target, rt.fxId, leftOver)) ++r.routes;
     for (const auto& in : mx.instMacro) for (const auto& k : in) for (const auto& rt : k.route) if (fxSlotRefMatches (mx, slot, rt.target, rt.fxId, leftOver)) ++r.routes;
     return r;
+}
+// (mixer stage 6) the slot key's mark: A = its effect is automated (a lane or an AUTO knob), M = modulated (a modulator or MACRO route)
+inline juce::String fxSlotBadge (const Song& song, int slot)
+{
+    if (slot < 0 || slot >= kTotalSlots || song.mixer.slot (slot).type == FxType::None) return {};
+    const auto r = fxSlotRefs (song, slot);
+    juce::String b;
+    if (r.lanes + r.knobs > 0) b << "A";
+    if (r.routes > 0) b << "M";
+    return b;
+}
+inline void setSlotBadge (juce::Component& key, const juce::String& badge)
+{
+    if (key.getProperties()["prvBadge"].toString() == badge) return;
+    if (badge.isEmpty()) key.getProperties().remove ("prvBadge"); else key.getProperties().set ("prvBadge", badge);
+    key.repaint();
 }
 // clear them (the lanes go; knobs and routes are emptied)
 inline void clearFxSlotRefs (Song& song, int slot, bool leftOver, bool automation, bool modulation)
@@ -144,11 +156,11 @@ inline std::vector<MenuItem> fxSlotMenuItems (PaulaProcessor& proc, int slot, co
             {
                 int to = -1;
                 for (int other : fxSlotSiblings (slot)) if (other != slot && proc.song.mixer.slot (other).type == FxType::None && to < 0) to = other;
-                if (to < 0) { say ("NO FREE SLOT BESIDE " + who + " - ALL " + juce::String (kInserts) + " ARE IN USE"); return; }
+                if (to < 0) { say ("NO FREE SLOT BESIDE " + who + " - ALL " + juce::String (insertCount (slotPlace (slot).owner)) + " ARE IN USE"); return; }
                 proc.capturePluginStates();
                 FxSlot c = proc.song.mixer.slot (slot);
                 c.fxId = 0;   // (mixer stage 1: a copy - a new effect with its own id; the automation stays with the original)
-                change (who + " DUPLICATED INTO SLOT " + juce::String (to % kInserts + 1), [to, c] (MixerSettings& m) { m.slot (to) = c; });
+                change (who + " DUPLICATED INTO SLOT " + juce::String (insertOfSlot (to) + 1), [to, c] (MixerSettings& m) { m.slot (to) = c; });
             } });
         if (isBuiltinFx (s.type))
             items.push_back ({ "RESET ITS SETTINGS", [slot, who, change]

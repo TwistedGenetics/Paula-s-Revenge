@@ -3344,7 +3344,7 @@ struct Ui2Test
             r.proc->updateMixerEffects();
             ip.fxOnlyBtn.onClick(); pump (4);
             bool tabs = true;
-            for (int k = 0; k < prv::kInserts; ++k) tabs = tabs && mx.fxTabBtn[k].isVisible() && mx.getLocalBounds().contains (mx.fxTabBtn[k].getBounds());
+            for (int k = 0; k < prv::kInstInserts; ++k) tabs = tabs && mx.fxTabBtn[k].isVisible() && mx.getLocalBounds().contains (mx.fxTabBtn[k].getBounds());
             check (st.view == V::Mixer && mx.fxView() && mx.fxTab() == 1 && tabs && mx.fxTabBtn[1].getToggleState() && mx.fxTabBtn[0].getButtonText().contains ("EMPTY"),
                    "FX: three slots across the top, the first one holding an effect picked (2: DELAY)" + sz);
             int knobs = 0; bool knobsOk = true;
@@ -6511,7 +6511,7 @@ struct Ui2Test
             {
                 auto& sg = proc.song;
                 sg.blocks.resize (32);
-                for (int t = 0; t < prv::kMixTracks; ++t) for (int k = 0; k < prv::kInserts; ++k) prv::initFxSlot (sg.mixer.slot (prv::trackSlot (t, k)), prv::FxType::Filter);
+                for (int t = 0; t < prv::kMixTracks; ++t) for (int k = 0; k < prv::kChannelInserts; ++k) prv::initFxSlot (sg.mixer.slot (prv::trackSlot (t, k)), prv::FxType::Filter);   // (stage 6: all 8)
                 for (auto& b : sg.blocks) { b.lanes.clear(); for (int i = 0; i < 40; ++i) { prv::AutoLane l; l.target = prv::trackSlot (i % 16, i % 3); l.param = i % 6; l.points = { { 0.0f, 0.5f, 0.0f } }; b.lanes.push_back (l); } }
                 for (int m = 0; m < prv::kMods; ++m) { prv::initModulator (sg.mixer.mods.mod[m], prv::ModSource::Lfo); for (int k = 0; k < prv::kModRoutes; ++k) sg.mixer.mods.mod[m].route[k] = { prv::trackSlot ((m + k) % 16, k % 3), k % 6, 0.3f, 0.5f, "X" }; }
             });
@@ -6540,6 +6540,203 @@ struct Ui2Test
             std::printf ("  (lock holds, Linux, measured not judged natively: %s)\n", holds.joinIntoString (", ").toRawUTF8());
             check (worst < 5.0, "CP8 review s3: identity work in a large song holds the audio lock briefly - worst " + juce::String (worst, 3) + " ms (" + holds.joinIntoString (", ")
                                 + "); the budget here 5 ms on Linux - the native figures come from the next authorised build's profile");
+        }
+        // mixer stage 6 (CP7 review decision 3, CP10 review s2): 8 inserts on the strips - all 8 where they fit with a useful fader, else as many
+        // as fit and "+n" (lit with how many hidden ones hold an effect), which opens all 8 on every strip and LESS folds; every key opens its
+        // own slot and has the shared menu; A / M marks; the channel page 8, an instrument's 4; the GROUPS page's 8 the same way
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            ed.setSize (1440, 940);
+            proc.withLock ([&]
+            {
+                auto& m = proc.song.mixer;
+                prv::initFxSlot (m.ch[0].inserts[0], prv::FxType::Compressor);
+                prv::initFxSlot (m.ch[0].inserts[6], prv::FxType::MultiTap);
+                prv::initFxSlot (m.ch[1].inserts[7], prv::FxType::Phaser);
+                prv::initFxSlot (m.group[0].inserts[5], prv::FxType::Space);
+                prv::initFxSlot (m.inst[0][3], prv::FxType::Drive);
+                prv::AutoLane l; l.target = prv::trackSlot (0, 6); l.param = 1; l.points = { { 0.0f, 0.5f, 0.0f } };
+                proc.song.blocks[0].lanes.push_back (l);
+                prv::initModulator (m.mods.mod[0], prv::ModSource::Lfo);
+                m.mods.mod[0].route[0] = { prv::trackSlot (1, 7), 0, 0.3f, 0.5f, "PHASER" };
+            });
+            proc.updateMixerEffects();
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); ed.mixer.setInsertsOpen (false); ed.mixer.refresh(); pump (5);
+            auto inPage = [&] (juce::Component& c) { return c.isVisible() && ed.mixer.getLocalBounds().contains (ed.mixer.getLocalArea (&c, c.getLocalBounds())); };
+            auto shownKeys = [&] (int strip) { int n = 0; for (auto* b : ed.mixer.stripInsertKeys (strip)) n += b->isVisible(); return n; };
+            auto* more = ed.mixer.stripMoreKey (0);
+            const int folded = shownKeys (0);
+            const bool foldOk = folded >= 3 && folded < 8 && more != nullptr && inPage (*more) && more->getButtonText() == "+" + juce::String (8 - folded) + " (1)" && more->getToggleState();
+            juce::String why; why << "1440 x 940: " << folded << " shown, key '" << (more != nullptr ? more->getButtonText() : "?") << "'";
+            if (more != nullptr) { more->triggerClick(); pump (3); }
+            bool allOpen = true;
+            for (int st = 0; st < 19; ++st) if (ed.mixer.stripInsertKeys (st).size() == 8) { int vis = 0; for (auto* b : ed.mixer.stripInsertKeys (st)) vis += b->isVisible() && inPage (*b); allOpen = allOpen && (st >= proc.song.numTracks && st < 16 ? true : vis == 8); }
+            const auto keys0 = ed.mixer.stripInsertKeys (0), keys1 = ed.mixer.stripInsertKeys (1);
+            const bool marks = keys0[6]->getProperties()["prvBadge"].toString() == "A" && keys1[7]->getProperties()["prvBadge"].toString() == "M"
+                               && keys0[0]->getProperties()["prvBadge"].toString().isEmpty() && more != nullptr && more->getButtonText() == "LESS";
+            why << "; open: all 8 on every strip " << (allOpen ? "yes" : "NO") << ", marks " << keys0[6]->getProperties()["prvBadge"].toString() << "/" << keys1[7]->getProperties()["prvBadge"].toString();
+            // every key opens its own slot
+            bool opens = true;
+            for (int k = 0; k < 8; ++k)
+            {
+                ed.mixer.showStrips(); ed.mixer.setInsertsOpen (true); pump (2);
+                auto* b = ed.mixer.stripInsertKeys (0)[(size_t) k];
+                if (b->onClick) b->onClick(); else b->triggerClick();
+                pump (2);
+                opens = opens && ed.mixer.currentPage == prv::ui::MixerPage::Page::Effect && ed.mixer.fxSlot == prv::trackSlot (0, k);
+            }
+            ed.mixer.showStrips(); pump (2);
+            bool menu = false;
+            for (auto& it : ed.mixer.slotMenuItems (prv::trackSlot (0, 7))) menu = menu || it.name.startsWith ("DUPLICATE") || it.name.contains ("EFFECT") || it.name.contains ("PASTE");
+            // the shared clipboard across the 8: CUT track 1's insert 7 (automated), PASTE into track 3's insert 8 - moved, its id and lane with it
+            const uint32_t id7 = proc.song.mixer.slot (prv::trackSlot (0, 6)).fxId;
+            auto runItem = [&] (int slot, const juce::String& start) { for (auto& it : ed.mixer.slotMenuItems (slot)) if (it.name.startsWith (start)) { it.action(); pump (2); return true; } return false; };
+            const bool cutPaste = runItem (prv::trackSlot (0, 6), "CUT EFFECT") && runItem (prv::trackSlot (2, 7), "PASTE EFFECT")
+                                  && proc.song.mixer.slot (prv::trackSlot (2, 7)).type == prv::FxType::MultiTap && proc.song.mixer.slot (prv::trackSlot (2, 7)).fxId == id7
+                                  && proc.song.mixer.slot (prv::trackSlot (0, 6)).type == prv::FxType::None
+                                  && proc.song.blocks[0].lanes.back().target == prv::trackSlot (2, 7) && proc.song.blocks[0].lanes.back().fxId == id7;
+            proc.history.undo(); proc.history.undo(); ed.refreshAll(); pump (3);
+            const bool undone = proc.song.mixer.slot (prv::trackSlot (0, 6)).type == prv::FxType::MultiTap && proc.song.blocks[0].lanes.back().target == prv::trackSlot (0, 6);
+            why << "; CUT insert 7 -> PASTE track 3 insert 8: " << (cutPaste ? "moved with its lane" : "NO") << ", undone " << (undone ? "yes" : "NO");
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); ed.mixer.showStrips(); ed.mixer.setInsertsOpen (true); pump (3);
+            if (more != nullptr) { more->triggerClick(); pump (3); }
+            const bool lessOk = shownKeys (0) == folded;
+            // a taller window: all 8 fit - no "+n"
+            ed.setSize (1440, 1500); ed.mixer.resized(); pump (5);
+            const bool tallAll = shownKeys (0) == 8 && ! more->isVisible();
+            why << "; at 1440 x 1500: " << shownKeys (0) << " shown";
+            ed.setSize (1440, 940); pump (5);
+            // the channel page: 8 keys in the page; an instrument's: 4
+            ed.mixer.openChannel (0); pump (3);
+            bool ch8 = true; for (int k = 0; k < 8; ++k) ch8 = ch8 && inPage (ed.mixer.channelInsertKey (k));
+            ch8 = ch8 && ed.mixer.channelInsertKey (6).getProperties()["prvBadge"].toString() == "A" && ed.mixer.channelInsertKey (6).getButtonText().contains ("MULTI");
+            ed.mixer.openInstrumentFx (0, 3); pump (3);
+            const bool ins4 = ed.mixer.fxSlot == prv::instrumentSlot (0, 3);
+            why << "; channel page 8 keys " << (ch8 ? "yes" : "NO") << " (" << ed.mixer.channelInsertColumns() << " column(s)), instrument insert 4 " << (ins4 ? "opens" : "NO");
+            // the instrument row (PARAMS): 4 keys, the 4th opens its slot
+            ed.setView (PaulaProcessor::EditorState::View::Pattern); pump (3);
+            auto& row = ed.params.effectsRow();
+            row.refresh(); pump (2);
+            int opened = -1; auto keep = row.onOpen; row.onOpen = [&opened] (int sl) { opened = sl; };
+            row.slotButton (3).triggerClick(); pump (2);
+            row.onOpen = keep;
+            const bool row4 = opened == prv::instrumentSlot (proc.editorState.instrument, 3) && row.slotButton (3).getButtonText().startsWith ("4 ");
+            // the GROUPS page: as many as fit and "+n"; open, all 8 in the page; a click opens the group's slot on the mixer's effect page
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); pump (3);
+            ed.openGroups(); pump (3);
+            auto& gp = ed.getGroups();
+            gp.showAllInserts (false); pump (2);
+            const auto s0 = gp.stripRect (0);
+            const bool gFold = s0.shown < 8 && ! s0.more.isEmpty() && gp.getLocalBounds().toFloat().contains (s0.more) && ! s0.fader.isEmpty() && s0.fader.getHeight() > 100;
+            gp.showAllInserts (true); pump (2);
+            const auto s1 = gp.stripRect (0);
+            bool gAll = true; for (int k = 0; k < 8; ++k) gAll = gAll && ! s1.ins[k].isEmpty() && gp.getLocalBounds().toFloat().contains (s1.ins[k]);
+            gp.mouseDown (mouseAt (gp, s1.ins[5].getCentre())); gp.mouseUp (mouseAt (gp, s1.ins[5].getCentre())); pump (3);
+            const bool gOpens = ! gp.isOpen() && ed.mixer.currentPage == prv::ui::MixerPage::Page::Effect && ed.mixer.fxSlot == prv::groupSlot (0, 5);
+            why << "; GROUPS: folded " << s0.shown << " + key, fader " << (int) s0.fader.getHeight() << " px, open all 8 " << (gAll ? "yes" : "NO") << ", a click opens group 1 insert 6 " << (gOpens ? "yes" : "NO");
+            check (foldOk && allOpen && marks && opens && menu && cutPaste && undone && lessOk && tallAll && ch8 && ins4 && row4 && gFold && gAll && gOpens,
+                   "mixer stage 6: 8 inserts - the strips fold to what fits with '+n' (lit: hidden effects), open all 8 together and fold back; each of the 8 keys opens its "
+                   "slot; the shared menu, CUT / PASTE across them (id and lane move, one undo each); A / M marks; all 8 in a tall window; the channel page's 8, an instrument's 4th; the instrument row's 4; the GROUPS page the same (" + why + ")");
+        }
+        // mixer stage 9: MUTE and SOLO through groups from the views - the GROUPS page's SOLO hears the tracks reaching the group (nested too),
+        // the mixer's S is exclusive and CMD adds, a MUTE comes back after SOLO; stages 10 / 11: the pattern's track meters and the mixer's
+        // strips read the same shared meters
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            ed.setSize (1440, 940);
+            proc.withLock ([&]
+            {
+                auto& m = proc.song.mixer;
+                prv::mixroute::setTrackDest (m, 0, 1); prv::mixroute::setTrackDest (m, 2, 2); prv::mixroute::setGroupDest (m, 1, 1);
+            });
+            const int nt = proc.song.numTracks;
+            auto heardSet = [&] { juce::String h; for (int t = 0; t < nt; ++t) if (! proc.player.mute[t].load()) h << (t + 1) << " "; return h.trim(); };
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); pump (3);
+            ed.openGroups(); pump (3);
+            auto& gp = ed.getGroups();
+            const auto st = gp.stripRect (0);
+            gp.mouseDown (mouseAt (gp, st.solo.getCentre())); gp.mouseUp (mouseAt (gp, st.solo.getCentre())); pump (2);
+            const juce::String g1 = heardSet();   // (tracks 1 and 3: 3 through G2 into G1)
+            gp.mouseDown (mouseAt (gp, st.solo.getCentre())); gp.mouseUp (mouseAt (gp, st.solo.getCentre())); pump (2);
+            const juce::String none = heardSet();
+            gp.close(); pump (2);
+            // the mixer: MUTE track 2, S track 4 (exclusive), S track 4 again: track 2's MUTE back
+            ed.mixer.toggleMute (1); ed.mixer.toggleSolo (3); const juce::String solo4 = heardSet();
+            ed.mixer.toggleSolo (3); const juce::String back = heardSet();
+            ed.mixer.toggleMute (1);
+            const bool mixOk = g1 == "1 3" && none.contains ("1 2 3 4") && solo4 == "4" && back.startsWith ("1 3 4") && ! back.contains ("2 ");
+            // stages 10 / 11: the pattern's track meter and the mixer strip read the same shared meters (one point per channel)
+            proc.withLock ([&] { proc.player.playSong (0, 0); });
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            for (int k = 0; k < 60; ++k) { buf.clear(); proc.processBlock (buf, midi); }
+            int64_t a = 0, b = 0;
+            const auto ma = proc.heardMeters (a), mb = proc.heardMeters (b);   // (two views, each from the start: the same values)
+            bool same = true; for (int t = 0; t < nt; ++t) same = same && ma.track[t] == mb.track[t];
+            float loud = 0; for (int t = 0; t < nt; ++t) loud = std::max (loud, ma.track[t]);
+            proc.withLock ([&] { proc.player.stop(); });
+            check (mixOk && same && loud > 0.0f,
+                   "mixer stage 9: GROUPS SOLO hears the tracks reaching the group (G1: tracks '" + g1 + "', nested 3 included), again: all ('" + none + "'); mixer S exclusive ('"
+                   + solo4 + "'), the MUTE back after it ('" + back + "'); stages 10 / 11: every view's track meters from the one shared, heard source (loudest " + juce::String (loud, 3) + ")");
+        }
+        // D16 STUDIO / PERFORMANCE: PERFORMANCE plays the keys DIRECT and, only when chosen, takes effects later than 5 ms out (by identity:
+        // another effect put in that slot stays in), dropping the compensation; leaving puts everything back as it was. DIAGNOSTIC shows the
+        // mode, the playing latency, a buffer for playing, each group's latency and what's uncompensated
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            struct LateFxUi : prv::Effect
+            {
+                int lat; prv::DelayLine d; explicit LateFxUi (int l) : lat (l) { d.setMax (8192); }
+                void prepare (double) override {} void reset() override {}
+                void process (float* L, float* R, int n, const float*, double) override { d.process (L, R, n, lat); }
+                int latency() const override { return lat; }
+            };
+            auto keepFactory = proc.player.mixer().pluginFactory;
+            proc.player.mixer().pluginFactory = [] (int, const prv::FxSlot& s, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<LateFxUi> (s.pluginKey == "late" ? 2400 : 10); };
+            const int slot = prv::trackSlot (0, 4);
+            proc.withLock ([&]
+            {
+                auto& sl = proc.song.mixer.slot (slot); sl.type = prv::FxType::Plugin; sl.pluginKey = "late"; sl.pluginName = "LATE ONE";
+                prv::mixroute::setTrackDest (proc.song.mixer, 1, 1);
+                auto& gs = proc.song.mixer.group[0].inserts[2]; gs.type = prv::FxType::Plugin; gs.pluginKey = "short"; gs.pluginName = "SHORT";
+            });
+            proc.updateMixerEffects();
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            auto run = [&] { for (int k = 0; k < 4; ++k) { buf.clear(); proc.processBlock (buf, midi); } };
+            run();
+            const bool directBefore = proc.player.directAudition.load();
+            const int studioLat = proc.player.latencySamples(), studioPlay = proc.playingLatencySamples();
+            const auto slow = proc.highLatencySlots();
+            ed.setLatencyMode (true, true); run();
+            const bool perfOk = proc.performing() && proc.player.directAudition.load() && proc.player.mixer().performanceSkipped (slot) && proc.player.latencySamples() < studioLat
+                                && proc.playingLatencySamples() < studioPlay;
+            const int perfLat = proc.player.latencySamples();
+            // another effect into that slot (a new identity): never taken out
+            proc.withLock ([&] { auto& sl = proc.song.mixer.slot (slot); sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "short"; sl.pluginName = "OTHER"; });
+            proc.updateMixerEffects(); run();
+            const bool identity = ! proc.player.mixer().performanceSkipped (slot);
+            proc.history.undo(); proc.withLock ([&] { auto& sl = proc.song.mixer.slot (slot); sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "late"; sl.pluginName = "LATE ONE"; });
+            proc.updateMixerEffects(); run();
+            // DIAGNOSTIC while performing
+            const auto lines = prv::ui::timingReport (proc);
+            auto has = [&] (const juce::String& label, const juce::String& in) { for (const auto& l : lines) if (l.label.contains (label) && l.value.contains (in)) return true; return false; };
+            const bool diag = has ("MODE", "PERFORMANCE") && has ("PLAYING LATENCY", "SAMPLES") && has ("BUFFER FOR PLAYING", "") && has ("GROUP 1", "ITS OWN") && has ("UNCOMPENSATED", "NONE")
+                              && has ("INPUT LATENCY", "");
+            // leaving: everything back
+            ed.setLatencyMode (false, false); run();
+            const bool back = ! proc.performing() && proc.player.directAudition.load() == directBefore && ! proc.player.mixer().performanceSkipped (slot) && proc.player.latencySamples() == studioLat;
+            // PERFORMANCE keeping the effects (no consent to take them out): only the keys change
+            ed.setLatencyMode (true, false); run();
+            const bool kept = proc.performing() && ! proc.player.mixer().performanceSkipped (slot) && proc.player.latencySamples() == studioLat;
+            ed.setLatencyMode (false, false); run();
+            proc.player.mixer().pluginFactory = keepFactory;
+            juce::String why; why << "studio " << studioLat << " (playing " << studioPlay << "), slow effects " << (int) slow.size() << ", performing " << perfLat << ", identity kept " << (identity ? "yes" : "NO")
+                                  << ", DIAGNOSTIC " << (diag ? "yes" : "NO") << ", back " << (back ? "yes" : "NO") << ", kept without consent " << (kept ? "yes" : "NO");
+            check (slow.size() == 1 && perfOk && identity && diag && back && kept,
+                   "D16: STUDIO / PERFORMANCE - keys DIRECT, effects later than 5 ms out only when chosen (by identity), the compensation drops; leaving restores everything; DIAGNOSTIC: mode, "
+                   "playing latency, buffer, groups, uncompensated, the input (" + why + ")");
         }
         // item 11 (POLAR): the mixer's track name is the pattern's; a double-click on it types the name (not EQ), both show it at once
         {

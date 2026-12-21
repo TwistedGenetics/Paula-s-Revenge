@@ -1,10 +1,12 @@
 // Paula's Revenge - mixer settings stored in the song (plain C++)
 //
-// Signal flow: instrument -> its 3 inserts -> the track it plays on: EQ -> 3 inserts -> pre-fader sends -> fader -> post-fader sends -> master
-// Two return buses (SEND A / B) with 3 inserts each, and a master bus with 3 inserts,
+// Signal flow: instrument -> its 4 inserts -> the track it plays on: EQ -> 8 inserts -> pre-fader sends -> fader -> post-fader sends -> its
+// destination (the master, or one of 8 groups: 8 inserts, sends, fader, destination). Two return buses (SEND A / B) with 8 inserts each, and a
+// master bus with 8 inserts (3 of each before mixer stage 6),
 // followed by the machine's output stage (Amiga / Akai) in the Player.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -14,28 +16,91 @@ namespace prv
 {
 constexpr int kMixTracks = 16;     // = kMaxTracks
 constexpr int kOldMixTracks = 8;   // (the slot numbers of tracks 1-8 come first; tracks 9-16's after the instruments')
-constexpr int kInserts   = 3;
+// (Production Workflow item 10, mixer stage 6; CP7 review decision 3) 8 inserts on every mixer channel - tracks, returns, groups, master -
+// and 4 on every instrument. The first 3 of each are the inserts every song before stage 6 has: their slot numbers and their records
+// in the song are the old ones. The rest have new numbers after all of those (nothing saved is renumbered) and are saved in the
+// REQUIRED chunk INS8, written only when one of them holds an effect
+constexpr int kLegacyInserts  = 3;
+constexpr int kChannelInserts = 8;
+constexpr int kInstInserts    = 4;
+constexpr int kMoreInserts    = kChannelInserts - kLegacyInserts;   // a channel's inserts 4-8
 constexpr int kSends     = 2;
 constexpr int kReturns   = 2;
+constexpr int kGroups    = 8;      // (mixer stage 5) the subgroups
 constexpr int kFxParams  = 12;     // (a slot's own record in the song keeps the first 6; v24 adds the rest)
 constexpr int kFxSavedParams = 6;
 // slot numbering across the whole mixer: tracks 1-8, then returns, then master, then the instruments', then tracks 9-16
 // (the numbers are in songs - automation, modulation - so the ones from before 16 tracks stay where they were)
-constexpr int kTrackSlots  = kOldMixTracks * kInserts;   // tracks 1-8's
-constexpr int kReturnSlots = kReturns * kInserts;
-constexpr int kMixerSlots  = kTrackSlots + kReturnSlots + kInserts;   // the mixer's own slots
+constexpr int kTrackSlots  = kOldMixTracks * kLegacyInserts;   // tracks 1-8's
+constexpr int kReturnSlots = kReturns * kLegacyInserts;
+constexpr int kMixerSlots  = kTrackSlots + kReturnSlots + kLegacyInserts;   // the mixer's own slots
 // each instrument has its own inserts too, before the strip of the track it plays on
 constexpr int kMixInstruments  = 63;   // = kMaxInstruments
-constexpr int kInstrumentSlots = kMixInstruments * kInserts;
+constexpr int kInstrumentSlots = kMixInstruments * kLegacyInserts;
 constexpr int kExtraTrackSlots = kMixerSlots + kInstrumentSlots;   // where tracks 9-16's start
-constexpr int kTotalSlots  = kExtraTrackSlots + (kMixTracks - kOldMixTracks) * kInserts;
-inline int trackSlot (int track, int k)  { return track < kOldMixTracks ? track * kInserts + k : kExtraTrackSlots + (track - kOldMixTracks) * kInserts + k; }
-inline bool isTrackSlot (int slot)       { return (slot >= 0 && slot < kTrackSlots) || (slot >= kExtraTrackSlots && slot < kTotalSlots); }
-inline int trackOfSlot (int slot)        { return slot < kTrackSlots ? slot / kInserts : kOldMixTracks + (slot - kExtraTrackSlots) / kInserts; }   // (a track slot)
-inline int returnSlot (int ret, int k)   { return kTrackSlots + ret * kInserts + k; }
-inline int masterSlot (int k)            { return kTrackSlots + kReturnSlots + k; }
-inline int instrumentSlot (int ins, int k) { return kMixerSlots + ins * kInserts + k; }
-inline bool isInstrumentSlot (int slot)  { return slot >= kMixerSlots && slot < kExtraTrackSlots; }
+constexpr int kLegacySlots = kExtraTrackSlots + (kMixTracks - kOldMixTracks) * kLegacyInserts;   // every slot number before stage 6 (246)
+// (stage 6) the new slots, after those: every track's inserts 4-8, the returns' 4-8, the master's 4-8, the groups' 1-8, the instruments' 4th
+constexpr int kXTrackBase  = kLegacySlots;
+constexpr int kXReturnBase = kXTrackBase + kMixTracks * kMoreInserts;
+constexpr int kXMasterBase = kXReturnBase + kReturns * kMoreInserts;
+constexpr int kGroupSlotBase   = kXMasterBase + kMoreInserts;
+constexpr int kXInstBase   = kGroupSlotBase + kGroups * kChannelInserts;
+constexpr int kTotalSlots  = kXInstBase + kMixInstruments * (kInstInserts - kLegacyInserts);   // (468; targets of other kinds start at 1000)
+static_assert (kTotalSlots < 1000, "slot numbers must stay below kAutoInstrumentBase");
+
+enum class SlotOwner : uint8_t { None = 0, Track, Return, Master, Group, Instrument };
+struct SlotPlace { SlotOwner owner = SlotOwner::None; int index = 0, k = 0; };   // whose slot, which one of them (track / return / group / instrument number), which insert
+inline int insertCount (SlotOwner o) { return o == SlotOwner::Instrument ? kInstInserts : o == SlotOwner::None ? 0 : kChannelInserts; }
+// the slot number of an owner's insert k (-1: none)
+inline int slotNumber (SlotOwner o, int i, int k)
+{
+    if (k < 0 || k >= insertCount (o)) return -1;
+    switch (o)
+    {
+        case SlotOwner::Track:
+            if (i < 0 || i >= kMixTracks) return -1;
+            if (k >= kLegacyInserts) return kXTrackBase + i * kMoreInserts + k - kLegacyInserts;
+            return i < kOldMixTracks ? i * kLegacyInserts + k : kExtraTrackSlots + (i - kOldMixTracks) * kLegacyInserts + k;
+        case SlotOwner::Return:
+            if (i < 0 || i >= kReturns) return -1;
+            return k < kLegacyInserts ? kTrackSlots + i * kLegacyInserts + k : kXReturnBase + i * kMoreInserts + k - kLegacyInserts;
+        case SlotOwner::Master:
+            return k < kLegacyInserts ? kTrackSlots + kReturnSlots + k : kXMasterBase + k - kLegacyInserts;
+        case SlotOwner::Group:
+            return i < 0 || i >= kGroups ? -1 : kGroupSlotBase + i * kChannelInserts + k;
+        case SlotOwner::Instrument:
+            if (i < 0 || i >= kMixInstruments) return -1;
+            return k < kLegacyInserts ? kMixerSlots + i * kLegacyInserts + k : kXInstBase + i * (kInstInserts - kLegacyInserts) + k - kLegacyInserts;
+        default: return -1;
+    }
+}
+// whose a slot number is (owner None: not a slot)
+inline SlotPlace slotPlace (int s)
+{
+    SlotPlace p;
+    if (s < 0 || s >= kTotalSlots) return p;
+    if (s < kTrackSlots) return { SlotOwner::Track, s / kLegacyInserts, s % kLegacyInserts };
+    if (s < kTrackSlots + kReturnSlots) return { SlotOwner::Return, (s - kTrackSlots) / kLegacyInserts, (s - kTrackSlots) % kLegacyInserts };
+    if (s < kMixerSlots) return { SlotOwner::Master, 0, s - kTrackSlots - kReturnSlots };
+    if (s < kExtraTrackSlots) return { SlotOwner::Instrument, (s - kMixerSlots) / kLegacyInserts, (s - kMixerSlots) % kLegacyInserts };
+    if (s < kLegacySlots) return { SlotOwner::Track, kOldMixTracks + (s - kExtraTrackSlots) / kLegacyInserts, (s - kExtraTrackSlots) % kLegacyInserts };
+    if (s < kXReturnBase) return { SlotOwner::Track, (s - kXTrackBase) / kMoreInserts, kLegacyInserts + (s - kXTrackBase) % kMoreInserts };
+    if (s < kXMasterBase) return { SlotOwner::Return, (s - kXReturnBase) / kMoreInserts, kLegacyInserts + (s - kXReturnBase) % kMoreInserts };
+    if (s < kGroupSlotBase) return { SlotOwner::Master, 0, kLegacyInserts + s - kXMasterBase };
+    if (s < kXInstBase) return { SlotOwner::Group, (s - kGroupSlotBase) / kChannelInserts, (s - kGroupSlotBase) % kChannelInserts };
+    return { SlotOwner::Instrument, s - kXInstBase, kLegacyInserts };
+}
+inline bool isLegacySlot (int slot)      { return slot >= 0 && slot < kLegacySlots; }   // (its record is in the song's mixer section)
+inline int trackSlot (int track, int k)  { return slotNumber (SlotOwner::Track, track, k); }
+inline bool isTrackSlot (int slot)       { return slotPlace (slot).owner == SlotOwner::Track; }
+inline int trackOfSlot (int slot)        { return slotPlace (slot).index; }   // (a track slot)
+inline int returnSlot (int ret, int k)   { return slotNumber (SlotOwner::Return, ret, k); }
+inline int masterSlot (int k)            { return slotNumber (SlotOwner::Master, 0, k); }
+inline int groupSlot (int g, int k)      { return slotNumber (SlotOwner::Group, g, k); }
+inline int instrumentSlot (int ins, int k) { return slotNumber (SlotOwner::Instrument, ins, k); }
+inline bool isInstrumentSlot (int slot)  { return slotPlace (slot).owner == SlotOwner::Instrument; }
+inline int instrumentOfSlot (int slot)   { return slotPlace (slot).index; }   // (an instrument slot)
+inline int insertOfSlot (int slot)       { return slotPlace (slot).k; }
 
 // (new types go at the end: the numbers are in the songs)
 enum class FxType : uint8_t { None = 0, Filter, Drive, Compressor, Delay, Reverb, Chorus, Plugin,
@@ -167,7 +232,7 @@ struct ChannelStrip
 {
     float     volumeDb = 0.0f;          // fader, -60 (off) .. +6 dB
     ChannelEq eq;
-    FxSlot    inserts[kInserts];
+    FxSlot    inserts[kChannelInserts];
     float     send[kSends] {};          // 0..1
     bool      sendPre[kSends] {};       // pre-fader sends
 };
@@ -177,13 +242,13 @@ struct ReturnStrip
     float  volumeDb = 0.0f;
     int    pan = 128;                   // 0..255, 128 = centre (balance)
     bool   mute = false;
-    FxSlot inserts[kInserts];
+    FxSlot inserts[kChannelInserts];
 };
 
 struct MasterStrip
 {
     float  volumeDb = 0.0f;
-    FxSlot inserts[kInserts];
+    FxSlot inserts[kChannelInserts];
 };
 
 // What an automation knob moves: a parameter of a mixer slot's effect, or of a
@@ -220,7 +285,6 @@ struct DuckSettings
 // fader, balance, mute, two sends (pre / post) and one destination - the master or another group (nested; loops refused, MixRouting.h).
 // Every track has one destination (trackDest: 0 = the master, g + 1 = group g). A song whose tracks all go to the master and whose
 // groups are untouched plays and is saved exactly as before; its groups are silent.
-constexpr int kGroups = 8;
 struct GroupStrip
 {
     std::string name;
@@ -230,11 +294,13 @@ struct GroupStrip
     int   dest = 0;                      // 0 = the master, g + 1 = group g
     float send[kReturns] { 0.0f, 0.0f };
     bool  sendPre[kReturns] { false, false };
+    FxSlot inserts[kChannelInserts];     // (mixer stage 6) - not part of isDefault: they are saved in INS8, not ROUT
+    bool anyInsert() const { for (const auto& s : inserts) if (s.type != FxType::None) return true; return false; }
     bool isDefault() const { return name.empty() && volumeDb == 0.0f && pan == 128 && ! mute && dest == 0 && send[0] == 0.0f && send[1] == 0.0f && ! sendPre[0] && ! sendPre[1]; }
     bool operator== (const GroupStrip& o) const
     {
         return name == o.name && volumeDb == o.volumeDb && pan == o.pan && mute == o.mute && dest == o.dest && send[0] == o.send[0] && send[1] == o.send[1]
-               && sendPre[0] == o.sendPre[0] && sendPre[1] == o.sendPre[1];
+               && sendPre[0] == o.sendPre[0] && sendPre[1] == o.sendPre[1] && std::equal (std::begin (inserts), std::end (inserts), std::begin (o.inserts));
     }
 };
 
@@ -245,10 +311,12 @@ struct MixerSettings
     GroupStrip   group[kGroups];             // (mixer stage 5) the subgroups
     bool routed() const { for (int d : trackDest) if (d != 0) return true; return false; }   // anything going through a group?
     bool routingUsed() const { if (routed()) return true; for (const auto& g : group) if (! g.isDefault()) return true; return false; }   // anything to save
+    // (mixer stage 6) an effect in a slot numbered after the old ones (a channel's inserts 4-8, a group's, an instrument's 4th): saved in INS8
+    bool usesNewInserts() const { for (int i = kLegacySlots; i < kTotalSlots; ++i) if (slot (i).type != FxType::None) return true; return false; }
     ReturnStrip  ret[kReturns];
     MasterStrip  master;
     AutoTarget   trackAuto[kMixTracks][kTrackKnobs];   // each track's AUTO A (V) and AUTO B (J)
-    FxSlot       inst[kMixInstruments][kInserts];      // each instrument's own inserts
+    FxSlot       inst[kMixInstruments][kInstInserts];  // each instrument's own inserts (4 since stage 6)
     ModSettings  mods;                                  // MODULATION: 32 modulators (D8) and their routes
     InstMacro    instMacro[kMixInstruments][kInstMacros];   // each instrument's 4 MACRO knobs
     DuckSettings duck;                                  // (v0.96) the SIDECHAIN DUCK

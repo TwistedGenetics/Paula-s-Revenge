@@ -356,7 +356,7 @@ namespace
     {
         if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros) return (target - kInstMacroBase) / kInstMacros;
         if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments) return target - kAutoInstrumentBase;
-        if (isInstrumentSlot (target)) return (target - kMixerSlots) / kInserts;
+        if (isInstrumentSlot (target)) return instrumentOfSlot (target);   // (stage 6: its 4th insert too)
         return -1;
     }
     int movedTarget (int target, const std::vector<int>& to)
@@ -366,7 +366,7 @@ namespace
         const int n = to[(size_t) i];
         if (target >= kInstMacroBase) return kInstMacroBase + n * kInstMacros + (target - kInstMacroBase) % kInstMacros;
         if (target >= kAutoInstrumentBase) return kAutoInstrumentBase + n;
-        return instrumentSlot (n, (target - kMixerSlots) % kInserts);
+        return instrumentSlot (n, insertOfSlot (target));
     }
     int grainSource (const Instrument& in)   // (0-based; -1: not a GRANULAR playing a sample slot)
     {
@@ -464,7 +464,7 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)
     eachTarget (song, [&] (int& target, int) { target = movedTarget (target, to); });
     // 4: the instruments, their inserts and MACROs, to their new places; the places left are empty
     std::array<Instrument, kMaxInstruments> ins;
-    std::vector<std::array<FxSlot, kInserts>> fx ((size_t) kMixInstruments);
+    std::vector<std::array<FxSlot, kInstInserts>> fx ((size_t) kMixInstruments);
     std::vector<std::array<InstMacro, kInstMacros>> mac ((size_t) kMixInstruments);
     for (int i = 0; i < kMaxInstruments; ++i)
     {
@@ -473,14 +473,14 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)
         ins[(size_t) n] = std::move (song.instruments[(size_t) i]);
         if (i < kMixInstruments && n < kMixInstruments)
         {
-            for (int k = 0; k < kInserts; ++k) fx[(size_t) n][(size_t) k] = song.mixer.inst[i][k];
+            for (int k = 0; k < kInstInserts; ++k) fx[(size_t) n][(size_t) k] = song.mixer.inst[i][k];
             for (int k = 0; k < kInstMacros; ++k) mac[(size_t) n][(size_t) k] = song.mixer.instMacro[i][k];
         }
     }
     song.instruments = std::move (ins);
     for (int i = 0; i < kMixInstruments; ++i)
     {
-        for (int k = 0; k < kInserts; ++k) song.mixer.inst[i][k] = fx[(size_t) i][(size_t) k];
+        for (int k = 0; k < kInstInserts; ++k) song.mixer.inst[i][k] = fx[(size_t) i][(size_t) k];
         for (int k = 0; k < kInstMacros; ++k) song.mixer.instMacro[i][k] = mac[(size_t) i][(size_t) k];
     }
     return true;

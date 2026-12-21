@@ -271,6 +271,42 @@ namespace
         return mixroute::valid (m, &why);
     }
 
+    // (v43, mixer stage 6) INS8: the effects in the new slots. Every record whole and in range, each slot once, a known effect in each -
+    // else false (the song is refused: its sound would be missing an effect)
+    bool applyInserts (const juce::MemoryBlock& body, Song& s, std::string& why)
+    {
+        juce::MemoryInputStream r (body, false);
+        auto need = [&r] (int64_t n) { return r.getNumBytesRemaining() >= n; };
+        why = "its extra inserts can't be read";
+        if (! need (3)) return false;
+        if (r.readByte() != 1) { why = "its extra inserts are in a layout this version doesn't know"; return false; }
+        const int n = (int) (uint16_t) r.readShortBigEndian();
+        if (n > kTotalSlots - kLegacySlots) return false;
+        std::set<int> seen;
+        for (int k = 0; k < n; ++k)
+        {
+            if (! need (2 + 2 + kFxSavedParams * 4 + (kFxParams - kFxSavedParams) * 4)) return false;
+            const int slot = (int) (uint16_t) r.readShortBigEndian();
+            if (slot < kLegacySlots || slot >= kTotalSlots || ! seen.insert (slot).second) { why = "an extra insert's slot is out of range or given twice"; return false; }
+            const int typeByte = (int) (uint8_t) r.readByte();
+            r.setPosition (r.getPosition() - 1);
+            FxSlot sl;
+            readSlot (r, sl, 43);
+            if (typeByte == 0 || typeByte >= (int) FxType::Count) { why = "an extra insert holds an effect this version doesn't know"; return false; }
+            if (sl.type == FxType::None) return false;   // (a plug-in record cut short)
+            if (! need ((kFxParams - kFxSavedParams) * 4)) return false;
+            for (int q = kFxSavedParams; q < kFxParams; ++q)
+            {
+                const float f = r.readFloatBigEndian();
+                if (! std::isfinite (f) || f < 0.0f || f > 1.0f) { why = "an extra insert's setting is out of range"; return false; }
+                sl.p[q] = f;
+            }
+            sl.fxId = 0;
+            s.mixer.slot (slot) = sl;
+        }
+        return r.getNumBytesRemaining() == 0;
+    }
+
     // (v43) FXID: every effect's id (each effect once, in a slot that has one) and every target's; anything that doesn't fit: false
     bool applyFxIds (const juce::MemoryBlock& body, Song& s)
     {
@@ -357,7 +393,7 @@ static void writeStrip (juce::MemoryOutputStream& raw, const ChannelStrip& c)
         raw.writeByte ((char) ((b.used ? 1 : 0) | (b.on ? 2 : 0))); raw.writeByte ((char) b.type);
         raw.writeFloatBigEndian (b.freq); raw.writeFloatBigEndian (b.gain); raw.writeFloatBigEndian (b.q);
     }
-    for (const auto& sl : c.inserts) writeSlot (raw, sl);
+    for (int k = 0; k < kLegacyInserts; ++k) writeSlot (raw, c.inserts[k]);   // (mixer stage 6: inserts 4-8 are in INS8)
     for (int k = 0; k < kSends; ++k) { raw.writeFloatBigEndian (c.send[k]); raw.writeByte (c.sendPre[k] ? 1 : 0); }
 }
 
@@ -461,10 +497,10 @@ juce::MemoryBlock writeSong (const Song& songIn)
             raw.writeFloatBigEndian (r.volumeDb);
             raw.writeShortBigEndian ((short) r.pan);
             raw.writeByte (r.mute ? 1 : 0);
-            for (const auto& sl : r.inserts) writeSlot (raw, sl);
+            for (int k = 0; k < kLegacyInserts; ++k) writeSlot (raw, r.inserts[k]);
         }
         raw.writeFloatBigEndian (m.master.volumeDb);
-        for (const auto& sl : m.master.inserts) writeSlot (raw, sl);
+        for (int k = 0; k < kLegacyInserts; ++k) writeSlot (raw, m.master.inserts[k]);
     }
     // v9: automation knobs and plug-in instruments
     for (int t = 0; t < kOldMixTracks; ++t) for (const auto& k : song.mixer.trackAuto[t]) writeTarget (raw, k);
@@ -525,10 +561,10 @@ juce::MemoryBlock writeSong (const Song& songIn)
     // v16: each instrument's own inserts (only the ones in use)
     {
         int used = 0;
-        for (int i = 0; i < kMixInstruments; ++i) for (const auto& sl : song.mixer.inst[i]) if (sl.type != FxType::None) ++used;
+        for (int i = 0; i < kMixInstruments; ++i) for (int k = 0; k < kLegacyInserts; ++k) if (song.mixer.inst[i][k].type != FxType::None) ++used;   // (the 4th: INS8)
         raw.writeShortBigEndian ((short) used);
         for (int i = 0; i < kMixInstruments; ++i)
-            for (int k = 0; k < kInserts; ++k)
+            for (int k = 0; k < kLegacyInserts; ++k)
                 if (song.mixer.inst[i][k].type != FxType::None) { raw.writeByte ((char) i); raw.writeByte ((char) k); writeSlot (raw, song.mixer.inst[i][k]); }
     }
     // v17: the blocks' names
@@ -616,9 +652,9 @@ juce::MemoryBlock writeSong (const Song& songIn)
     {
         const auto extra = [] (const FxSlot& sl) { for (int i = kFxSavedParams; i < kFxParams; ++i) if (sl.p[i] != 0.0f) return true; return false; };
         int used = 0;
-        for (int i = 0; i < kTotalSlots; ++i) if (extra (song.mixer.slot (i))) ++used;
+        for (int i = 0; i < kLegacySlots; ++i) if (extra (song.mixer.slot (i))) ++used;   // (mixer stage 6: the new slots keep all 12 in INS8)
         raw.writeShortBigEndian ((short) used);
-        for (int i = 0; i < kTotalSlots; ++i)
+        for (int i = 0; i < kLegacySlots; ++i)
         {
             const auto& sl = song.mixer.slot (i);
             if (! extra (sl)) continue;
@@ -922,6 +958,25 @@ juce::MemoryBlock writeSong (const Song& songIn)
             longStr (srcp, in.sourceRel);
         }
         std::vector<SongChunk> chunks;   // (REQUIRED ones first)
+        // "INS8" (REQUIRED; mixer stage 6): the effects in the slots numbered after the old ones - a channel's inserts 4-8, a group's, an
+        // instrument's 4th: layout 1, how many, then each one's slot number, its record (as in the mixer section) and its controls 7-12.
+        // Written before FXID (whose ids cover them); a reader that doesn't know it would play the song without them, so it refuses it
+        if (song.mixer.usesNewInserts())
+        {
+            juce::MemoryOutputStream c;
+            c.writeByte (1);
+            std::vector<int> used;
+            for (int i = kLegacySlots; i < kTotalSlots; ++i) if (song.mixer.slot (i).type != FxType::None) used.push_back (i);
+            c.writeShortBigEndian ((short) used.size());
+            for (int i : used)
+            {
+                const auto& sl = song.mixer.slot (i);
+                c.writeShortBigEndian ((short) i);
+                writeSlot (c, sl);
+                for (int k = kFxSavedParams; k < kFxParams; ++k) c.writeFloatBigEndian (sl.p[k]);
+            }
+            chunks.push_back ({ "INS8", true, c.getMemoryBlock() });
+        }
         // "FXID" (REQUIRED; mixer stage 1): the effects' ids and their targets' - only when they aren't the legacy mapping (a moved
         // effect, a removed one's automation kept beside a new effect): read without it, automation could reach the wrong effect
         if (! fxid::legacyOnly (song))
@@ -1009,7 +1064,7 @@ juce::MemoryBlock writeInstrument (const Song& song, int index)
     moveOwnSampleSlot (t.instruments[0], index, 0);
     if (index < kMixInstruments)
     {
-        for (int k = 0; k < kInserts; ++k) t.mixer.inst[0][k] = song.mixer.inst[index][k];
+        for (int k = 0; k < kInstInserts; ++k) t.mixer.inst[0][k] = song.mixer.inst[index][k];
         for (int k = 0; k < kInstMacros; ++k) t.mixer.instMacro[0][k] = song.mixer.instMacro[index][k];
     }
     return writeSong (t);
@@ -1022,7 +1077,7 @@ bool readInstrument (const void* data, size_t size, InstrumentFile& out, juce::S
     const auto& in = t.instruments[0];
     if (! in.hasData() && ! in.isPlugin() && in.name.empty()) { error = "THERE'S NO INSTRUMENT IN IT"; return false; }
     out.instrument = in;
-    for (int k = 0; k < kInserts; ++k) out.fx[k] = t.mixer.inst[0][k];
+    for (int k = 0; k < kInstInserts; ++k) out.fx[k] = t.mixer.inst[0][k];
     for (int k = 0; k < kInstMacros; ++k) out.macros[k] = t.mixer.instMacro[0][k];
     return true;
 }
@@ -1057,7 +1112,7 @@ void placeInstrument (Song& song, int index, InstrumentFile& f)
     swap (song.instruments[(size_t) index], f.instrument);
     if (index < kMixInstruments)
     {
-        for (int k = 0; k < kInserts; ++k) swap (song.mixer.inst[index][k], f.fx[k]);
+        for (int k = 0; k < kInstInserts; ++k) swap (song.mixer.inst[index][k], f.fx[k]);
         for (int k = 0; k < kInstMacros; ++k) swap (song.mixer.instMacro[index][k], f.macros[k]);
     }
 }
@@ -1087,7 +1142,7 @@ static void readStrip (juce::MemoryInputStream& in, ChannelStrip& c, int version
             c.eq.band[k] = eqBandFromOld (k, on, f, g, q);
         }
     }
-    for (auto& sl : c.inserts) readSlot (in, sl, version);
+    for (int k = 0; k < kLegacyInserts; ++k) readSlot (in, c.inserts[k], version);   // (mixer stage 6: inserts 4-8 from INS8)
     for (int k = 0; k < kSends; ++k) { c.send[k] = readFloat (in, 0.0f, 1.0f, 0.0f); c.sendPre[k] = in.readByte() != 0; }
 }
 
@@ -1283,10 +1338,10 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             r.volumeDb = readFloat (in, -60.0f, 6.0f, 0.0f);
             r.pan = juce::jlimit (0, 255, (int) in.readShortBigEndian());
             r.mute = in.readByte() != 0;
-            for (auto& sl : r.inserts) readSlot (in, sl, version);
+            for (int k = 0; k < kLegacyInserts; ++k) readSlot (in, r.inserts[k], version);
         }
         m.master.volumeDb = readFloat (in, -60.0f, 6.0f, 0.0f);
-        for (auto& sl : m.master.inserts) readSlot (in, sl, version);
+        for (int k = 0; k < kLegacyInserts; ++k) readSlot (in, m.master.inserts[k], version);
     }
     if (version >= 9 && ! in.isExhausted())
     {
@@ -1383,7 +1438,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 const int k = (int) (uint8_t) in.readByte();
                 FxSlot sl;
                 readSlot (in, sl, version);
-                if (i < kMixInstruments && k < kInserts) s.mixer.inst[i][k] = sl;
+                if (i < kMixInstruments && k < kLegacyInserts) s.mixer.inst[i][k] = sl;
             }
         }
         if (version >= 17 && ! in.isExhausted())
@@ -1513,7 +1568,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 const int i = (int) (uint16_t) in.readShortBigEndian();
                 float v[kFxParams - kFxSavedParams];
                 for (auto& f : v) f = readFloat (in, 0.0f, 1.0f, 0.0f);
-                if (i < kTotalSlots) std::copy (std::begin (v), std::end (v), s.mixer.slot (i).p + kFxSavedParams);
+                if (i < kLegacySlots) std::copy (std::begin (v), std::end (v), s.mixer.slot (i).p + kFxSavedParams);
             }
         }
         if (version >= 25 && ! in.isExhausted())
@@ -1895,14 +1950,20 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     {
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FXID" || ch.tag == "ROUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
+        for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
+            if (ch.tag == "INS8")
+            {
+                std::string why;
+                if (! applyInserts (ch.data, s, why)) { error = juce::String ("This song's file is damaged: ") + why + "."; return false; }
+            }
         for (const auto& ch : res.chunks)
         {
             if (ch.tag == "SRCP" && ! applySourcePaths (ch.data, s)) note = "WHERE ITS SAMPLES CAME FROM COULDN'T BE READ (LEFT OUT - THE SAMPLES ARE IN THE SONG)";

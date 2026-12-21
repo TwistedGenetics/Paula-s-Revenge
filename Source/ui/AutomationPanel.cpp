@@ -192,17 +192,24 @@ void AutomationPanel::rebuildList()
         for (int i = 0; i < (int) ps.size(); ++i)
             if (ps[(size_t) i].target()) add (slot, i, prefix + juce::String (fxShortName (s.type)) + " " + juce::String (ps[(size_t) i].name));   // (Test Build 6: not the GATE's steps)
     };
-    for (int k = 0; k < kInserts; ++k) addSlot (trackSlot (t, k), juce::String (k + 1) + " ");
+    for (int k = 0; k < kChannelInserts; ++k) addSlot (trackSlot (t, k), juce::String (k + 1) + " ");
+    // (mixer stage 6) the inserts of the group this track goes to, and of the groups that one goes through
+    {
+        const auto& mx = proc.song.mixer;
+        int d = t >= 0 && t < kMixTracks ? mx.trackDest[t] : 0;
+        for (int hop = 0; d > 0 && d <= kGroups && hop < kGroups; ++hop, d = mx.group[d - 1].dest)
+            for (int k = 0; k < kChannelInserts; ++k) addSlot (groupSlot (d - 1, k), "G" + juce::String (d) + " ");
+    }
     // (v0.86) the send buses' and the master's inserts, whichever track
     for (int r = 0; r < kReturns; ++r)
-        for (int k = 0; k < kInserts; ++k) addSlot (returnSlot (r, k), juce::String (r == 0 ? "BUS A " : "BUS B "));
-    for (int k = 0; k < kInserts; ++k) addSlot (masterSlot (k), "MASTER ");
+        for (int k = 0; k < kChannelInserts; ++k) addSlot (returnSlot (r, k), juce::String (r == 0 ? "BUS A " : "BUS B "));
+    for (int k = 0; k < kChannelInserts; ++k) addSlot (masterSlot (k), "MASTER ");
     // the instrument being played: its own inserts, and a plug-in's own parameters
     const int ins = juce::jlimit (0, kMaxInstruments - 1, proc.editorState.instrument);
     const juce::String insName = "I" + juce::String::toHexString (ins + 1).toUpperCase().paddedLeft ('0', 2) + " ";
     for (int k = 0; k < kInstMacros; ++k)
         if (proc.song.mixer.instMacro[ins][k].routes() > 0) add (kInstMacroBase + ins * kInstMacros + k, 0, insName + "MACRO " + juce::String (k + 1));
-    for (int k = 0; k < kInserts; ++k) addSlot (instrumentSlot (ins, k), insName);
+    for (int k = 0; k < kInstInserts; ++k) addSlot (instrumentSlot (ins, k), insName);
     // a MIDI-out instrument's GEAR: every control, by name (sent to the synth as the lane moves)
     {
         const auto& in = proc.song.instruments[(size_t) ins];

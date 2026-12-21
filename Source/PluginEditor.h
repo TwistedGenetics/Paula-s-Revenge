@@ -362,6 +362,8 @@ public:
     prv::ui::GroupsPanel& getGroups() { return groups; }
     void openGroups();
     void openTiming();   // (D16 DIAGNOSTIC: the timing and latency page over the current page)
+    void chooseLatencyMode();   // (D16) STUDIO <-> PERFORMANCE (asks before taking any effect out)
+    void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)
     void setAutosaveOn (bool);
     prv::ui::TrackBankBar& getBankBar() { return bankBar; }

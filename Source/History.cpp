@@ -31,8 +31,8 @@ History::Entry History::capture (Kind kind, int index) const
             // every caller gets it, so UNDO of BACK TO A SAMPLE, CLEAR or LOAD INSTRUMENT brings the plug-in back as it was
             if (e.inst->isPlugin())
                 if (auto* sy = proc.synthAt (e.index)) e.inst->pluginState = sy->state();
-            e.instFx = std::make_shared<std::array<prv::FxSlot, prv::kInserts>>();
-            for (int k = 0; k < prv::kInserts; ++k) (*e.instFx)[(size_t) k] = song.mixer.inst[e.index][k];
+            e.instFx = std::make_shared<std::array<prv::FxSlot, prv::kInstInserts>>();
+            for (int k = 0; k < prv::kInstInserts; ++k) (*e.instFx)[(size_t) k] = song.mixer.inst[e.index][k];
             if (e.index < prv::kMixInstruments)
             {
                 e.instMacro = std::make_shared<std::array<prv::InstMacro, prv::kInstMacros>>();
@@ -199,7 +199,7 @@ void History::apply (Entry& e)
             {
                 proc.player.jamAllOff();
                 std::swap (song.instruments[(size_t) e.index], *e.inst);
-                if (e.instFx) for (int k = 0; k < prv::kInserts; ++k) std::swap (song.mixer.inst[e.index][k], (*e.instFx)[(size_t) k]);
+                if (e.instFx) for (int k = 0; k < prv::kInstInserts; ++k) std::swap (song.mixer.inst[e.index][k], (*e.instFx)[(size_t) k]);
                 if (e.instMacro) for (int k = 0; k < prv::kInstMacros; ++k) std::swap (song.mixer.instMacro[e.index][k], (*e.instMacro)[(size_t) k]);
             });
             st.instrument = e.index;

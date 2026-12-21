@@ -1,4 +1,5 @@
 #include <tuple>
+#include <cstdlib>
 #include <thread>
 #include <limits>
 #include <map>
@@ -28,6 +29,8 @@
 #include "engine/LowEnd.h"
 #include "engine/GearMaps.h"
 #include "engine/DeviceMods.h"
+#include "engine/MuteSolo.h"
+#include "engine/FxIdentity.h"
 #include "engine/FactoryTables.h"
 #include "engine/FxLibrary.h"
 #include "engine/AkaiSysex.h"
@@ -68,6 +71,21 @@ using namespace prv;
 
 static int failures = 0;
 #define CHECK(cond) do { if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } } while (0)
+
+// (mixer stages 6 / 11) every allocation on a thread while it counts (the audio-thread checks: process() must allocate nothing)
+static thread_local bool tAllocCount = false;
+static std::atomic<long> gTestAllocs { 0 };
+void* operator new (std::size_t n)
+{
+    if (tAllocCount) gTestAllocs.fetch_add (1, std::memory_order_relaxed);
+    if (void* p = std::malloc (n == 0 ? 1 : n)) return p;
+    throw std::bad_alloc();
+}
+void* operator new[] (std::size_t n) { return operator new (n); }
+void operator delete (void* p) noexcept { std::free (p); }
+void operator delete[] (void* p) noexcept { std::free (p); }
+void operator delete (void* p, std::size_t) noexcept { std::free (p); }
+void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
 
 static Song makeSong()
 {
@@ -4133,7 +4151,7 @@ static void testInstrumentPurge()
             for (int n = rnd (3); n > 0; --n)
             {
                 AutoLane lane; const int i = pick(), k = rnd (4);
-                lane.target = k == 0 ? instrumentSlot (i, rnd (kInserts)) : k == 1 ? kAutoInstrumentBase + i : k == 2 ? kInstMacroBase + i * kInstMacros + rnd (kInstMacros) : rnd (kMixerSlots);
+                lane.target = k == 0 ? instrumentSlot (i, rnd (kInstInserts)) : k == 1 ? kAutoInstrumentBase + i : k == 2 ? kInstMacroBase + i * kInstMacros + rnd (kInstMacros) : rnd (kMixerSlots);
                 lane.param = rnd (5); lane.points.push_back ({ 1.0f, 0.3f });
                 b.lanes.push_back (lane);
             }
@@ -4159,7 +4177,7 @@ static void testInstrumentPurge()
         {
             if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros) return "macro " + std::to_string ((target - kInstMacroBase) % kInstMacros) + " of " + x.instruments[(size_t) ((target - kInstMacroBase) / kInstMacros)].name;
             if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments) return "instrument " + x.instruments[(size_t) (target - kAutoInstrumentBase)].name;
-            if (isInstrumentSlot (target)) return "insert " + std::to_string ((target - kMixerSlots) % kInserts) + " of " + x.instruments[(size_t) ((target - kMixerSlots) / kInserts)].name;
+            if (isInstrumentSlot (target)) return "insert " + std::to_string (insertOfSlot (target)) + " of " + x.instruments[(size_t) instrumentOfSlot (target)].name;
             return "other " + std::to_string (target);
         };
         auto model = [&] (const Song& x)
@@ -12386,10 +12404,579 @@ static void testLiveModTelemetry()
     CHECK (std::atomic<float>::is_always_lock_free && std::atomic<uint32_t>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
 }
 
+
+// ---- (Production Workflow mixer stage 6; CP7 review decision 3; CP10 review s2) 8 inserts on every mixer channel - tracks, returns, groups,
+// the master - and 4 on every instrument: the slot numbers (old ones unchanged, new ones after them, each slot once), every built-in effect and
+// a plug-in in every new kind of slot, the order 1..8, nothing allocated on the audio thread (PRV_ONLY=inserts8)
+static void testMixerInserts8()
+{
+    std::printf ("\n== mixer stage 6: 8 inserts per mixer channel (tracks, returns, groups, master), 4 per instrument\n");
+    // a) numbering
+    std::set<int> seen;
+    bool unique = true, inverse = true;
+    auto cover = [&] (SlotOwner o, int count)
+    {
+        for (int i = 0; i < count; ++i)
+            for (int k = 0; k < insertCount (o); ++k)
+            {
+                const int sn = slotNumber (o, i, k);
+                unique = unique && sn >= 0 && sn < kTotalSlots && seen.insert (sn).second;
+                const auto p = slotPlace (sn);
+                const bool ok = p.owner == o && p.index == i && p.k == k && isLegacySlot (sn) == (o != SlotOwner::Group && k < kLegacyInserts);   // (a group's are all new)
+                if (! ok && inverse) std::printf ("  slot %d: owner %d/%d index %d/%d insert %d/%d\n", sn, (int) p.owner, (int) o, p.index, i, p.k, k);
+                inverse = inverse && ok;
+            }
+    };
+    cover (SlotOwner::Track, kMixTracks); cover (SlotOwner::Return, kReturns); cover (SlotOwner::Master, 1); cover (SlotOwner::Group, kGroups); cover (SlotOwner::Instrument, kMixInstruments);
+    bool legacy = true;   // (the numbers every song before stage 6 holds: as they were)
+    for (int t = 0; t < kMixTracks; ++t) for (int k = 0; k < 3; ++k) legacy = legacy && trackSlot (t, k) == (t < 8 ? t * 3 + k : 222 + (t - 8) * 3 + k);
+    for (int r = 0; r < kReturns; ++r) for (int k = 0; k < 3; ++k) legacy = legacy && returnSlot (r, k) == 24 + r * 3 + k;
+    for (int k = 0; k < 3; ++k) legacy = legacy && masterSlot (k) == 30 + k;
+    for (int i = 0; i < kMixInstruments; ++i) for (int k = 0; k < 3; ++k) legacy = legacy && instrumentSlot (i, k) == 33 + i * 3 + k;
+    std::printf ("  slots: %d (old %d, new %d), each once: %s, each knows its owner: %s, old numbers unchanged: %s\n", kTotalSlots, kLegacySlots,
+                 kTotalSlots - kLegacySlots, unique ? "yes" : "NO", inverse ? "yes" : "NO", legacy ? "yes" : "NO");
+    CHECK (unique && inverse && legacy && (int) seen.size() == kTotalSlots && kTotalSlots == 468 && kLegacySlots == 246);
+    CHECK (slotPlace (-1).owner == SlotOwner::None && slotPlace (kTotalSlots).owner == SlotOwner::None && slotNumber (SlotOwner::Instrument, 0, 4) == -1 && slotNumber (SlotOwner::Group, 8, 0) == -1);
+
+    // b) every built-in effect runs in every new kind of slot (stamped by its live marker): a track's 8th, a return's 4th, the master's 8th,
+    // a group's 1st and 8th (a track routed through it), an instrument's 4th
+    auto noise = [] (std::vector<float>& v, uint32_t& seed) { for (auto& x : v) { seed = seed * 1664525u + 1013904223u; x = ((seed >> 9) / 4194304.0f - 1.0f) * 0.3f; } };
+    struct Pos { const char* name; int slot; bool group, inst; };
+    const Pos pos[] = { { "track 1 insert 8", trackSlot (0, 7), false, false }, { "track 12 insert 6", trackSlot (11, 5), false, false },
+                        { "return A insert 4", returnSlot (0, 3), false, false }, { "master insert 8", masterSlot (7), false, false },
+                        { "group 1 insert 1", groupSlot (0, 0), true, false }, { "group 8 insert 8", groupSlot (7, 7), true, false },
+                        { "instrument 05 insert 4", instrumentSlot (4, 3), false, true } };
+    int ran = 0, tried = 0; std::string missed;
+    for (int ti = 1; ti < (int) FxType::Count; ++ti)
+    {
+        const auto type = (FxType) ti;
+        if (! isBuiltinFx (type)) continue;
+        for (const auto& ps : pos)
+        {
+            MixerEngine mx; mx.prepare (48000);
+            MixerSettings m;
+            initFxSlot (m.slot (ps.slot), type);
+            if (ps.group) { const int g = slotPlace (ps.slot).index; CHECK (mixroute::setTrackDest (m, 0, g + 1)); }
+            if (slotPlace (ps.slot).owner == SlotOwner::Return) m.ch[0].send[0] = 0.5f;
+            mx.syncEffectsNow (m);
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (512)), TR (kMixTracks, std::vector<float> (512));
+            std::vector<float> oL (512), oR (512);
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            uint32_t seed = 7;
+            for (int blk = 0; blk < 4; ++blk)
+            {
+                for (int t = 0; t < kMixTracks; ++t) { noise (TL[(size_t) t], seed); noise (TR[(size_t) t], seed); }
+                if (ps.inst) mx.processInstrument (m, 4, pl[0], pr[0], 512, 120.0);
+                else mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), 512, 120.0);
+            }
+            ++tried;
+            if (mx.uiFxEffAt[ps.slot].load() > 0 || (ps.inst && mx.hasEffect (ps.slot))) ++ran; else missed += std::string (" ") + fxName (type) + "@" + ps.name;
+        }
+    }
+    // (an instrument's chain has no block stamp of its own: its effect exists and the instrument path ran it - checked by sound below)
+    std::printf ("  every built-in effect in every new kind of slot: %d of %d ran%s\n", ran, tried, missed.c_str());
+    CHECK (ran == tried && tried > 100);
+
+    // c) a plug-in in every new kind of slot: made by the factory, its sound in the output (it halves the level)
+    struct HalfFx : Effect
+    {
+        void prepare (double) override {} void reset() override {}
+        void process (float* L, float* R, int n, const float*, double) override { for (int i = 0; i < n; ++i) { L[i] *= 0.5f; R[i] *= 0.5f; } }
+    };
+    int plugOk = 0;
+    for (const auto& ps : pos)
+    {
+        MixerEngine mx; mx.prepare (48000);
+        MixerSettings m;
+        for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {};   // (no reverb / delay: the level is the plug-in's)
+        auto& sl = m.slot (ps.slot); sl.type = FxType::Plugin; sl.pluginKey = "half"; sl.pluginName = "HALF";
+        if (ps.group) CHECK (mixroute::setTrackDest (m, 0, slotPlace (ps.slot).index + 1));
+        if (slotPlace (ps.slot).owner == SlotOwner::Return) { m.ch[0].send[0] = 1.0f; m.ch[0].sendPre[0] = true; m.ch[0].volumeDb = -60.0f; }   // (only the return heard)
+        int made = 0;
+        mx.pluginFactory = [&made] (int, const FxSlot&, double) { ++made; return std::make_unique<HalfFx>(); };
+        mx.syncEffectsNow (m);
+        std::vector<float> a (512, 0.4f), b (512, 0.4f), oL (512), oR (512);
+        float lvl = 0.0f;
+        if (ps.inst) { mx.processInstrument (m, 4, a.data(), b.data(), 512, 120.0); lvl = a[100]; }
+        else
+        {
+            const int track = slotPlace (ps.slot).owner == SlotOwner::Track ? slotPlace (ps.slot).index : 0;
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (512, 0.0f)), TR (kMixTracks, std::vector<float> (512, 0.0f));
+            TL[(size_t) track].assign (512, 0.4f); TR[(size_t) track].assign (512, 0.4f);
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), 512, 120.0);
+            lvl = oL[100];
+        }
+        const bool ok = made == 1 && std::abs (lvl - 0.2f) < 1e-4f;
+        plugOk += ok;
+        if (! ok) std::printf ("  plug-in at %s: made %d, level %.5f (want 0.2)\n", ps.name, made, lvl);
+    }
+    std::printf ("  a plug-in in every new kind of slot: %d of %d made and heard\n", plugOk, (int) std::size (pos));
+    CHECK (plugOk == (int) std::size (pos));
+
+    // d) the order is 1..8: insert 3 doubles, insert 7 clips at 0.5 -> clip (2x); the other way round would be 2 x clip (x)
+    {
+        struct DoubleFx : Effect { void prepare (double) override {} void reset() override {} void process (float* L, float* R, int n, const float*, double) override { for (int i = 0; i < n; ++i) { L[i] *= 2; R[i] *= 2; } } };
+        struct ClipFx : Effect { void prepare (double) override {} void reset() override {} void process (float* L, float* R, int n, const float*, double) override { for (int i = 0; i < n; ++i) { L[i] = std::clamp (L[i], -0.5f, 0.5f); R[i] = std::clamp (R[i], -0.5f, 0.5f); } } };
+        MixerEngine mx; mx.prepare (48000);
+        MixerSettings m;
+        for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {};
+        for (int k : { 2, 6 }) { auto& sl = m.ch[0].inserts[k]; sl.type = FxType::Plugin; sl.pluginKey = k == 2 ? "double" : "clip"; sl.pluginName = sl.pluginKey; }
+        mx.pluginFactory = [] (int, const FxSlot& s, double) -> std::unique_ptr<Effect> { if (s.pluginKey == "double") return std::make_unique<DoubleFx>(); return std::make_unique<ClipFx>(); };
+        mx.syncEffectsNow (m);
+        std::vector<float> a (512, 0.4f), b (512, 0.4f), oL (512), oR (512);
+        float* tl[1] = { a.data() }; float* tr[1] = { b.data() };
+        mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 512, 120.0);
+        std::printf ("  order: insert 3 (x2) then insert 7 (clip 0.5) on 0.4 -> %.3f (want 0.5; the other order would give 0.8)\n", oL[10]);
+        CHECK (std::abs (oL[10] - 0.5f) < 1e-6f);
+    }
+
+    // e) nothing allocated on the audio thread: every channel's 8 inserts filled, groups nested, the instruments' 4th
+    {
+        MixerEngine mx; mx.prepare (48000);
+        MixerSettings m;
+        const FxType kinds[] = { FxType::Filter, FxType::Drive, FxType::Compressor, FxType::Chorus, FxType::Phaser, FxType::Delay, FxType::Space, FxType::Tremolo };
+        for (int t = 0; t < kMixTracks; ++t) for (int k = 0; k < kChannelInserts; ++k) initFxSlot (m.ch[t].inserts[k], kinds[(t + k) % 8]);
+        for (int g = 0; g < kGroups; ++g) for (int k = 0; k < kChannelInserts; ++k) initFxSlot (m.group[g].inserts[k], kinds[(g + k) % 8]);
+        for (int r = 0; r < kReturns; ++r) for (int k = 0; k < kChannelInserts; ++k) initFxSlot (m.ret[r].inserts[k], kinds[(r + k + 3) % 8]);
+        for (int k = 0; k < kChannelInserts; ++k) initFxSlot (m.master.inserts[k], kinds[k]);
+        for (int t = 0; t < kMixTracks; ++t) CHECK (mixroute::setTrackDest (m, t, 1 + t % 4));
+        CHECK (mixroute::setGroupDest (m, 0, 5) && mixroute::setGroupDest (m, 4, 6));
+        for (int t = 0; t < kMixTracks; ++t) m.ch[t].send[t % 2] = 0.3f;
+        for (int i = 0; i < kMixInstruments; ++i) initFxSlot (m.inst[i][3], FxType::Drive);
+        mx.syncEffectsNow (m);
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (512)), TR (kMixTracks, std::vector<float> (512));
+        std::vector<float> oL (512), oR (512), iL (512), iR (512);
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        uint32_t seed = 3;
+        auto block = [&]
+        {
+            for (int t = 0; t < kMixTracks; ++t) { noise (TL[(size_t) t], seed); noise (TR[(size_t) t], seed); }
+            noise (iL, seed); noise (iR, seed);
+            mx.processInstrument (m, 9, iL.data(), iR.data(), 512, 120.0);
+            mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), 512, 120.0);
+        };
+        for (int k = 0; k < 4; ++k) block();   // (warmed up)
+        gTestAllocs = 0; tAllocCount = true;
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int k = 0; k < 50; ++k) block();
+        const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count() / 50.0;
+        tAllocCount = false;
+        bool finite = true; for (float v : oL) finite = finite && std::isfinite (v);
+        std::printf ("  a full mixer (16 x 8 track inserts, 8 x 8 group, 2 x 8 return, 8 master, 63 instrument 4ths; nested groups): %ld allocations in 50 blocks,"
+                     " %.3f ms a 512-sample block (Linux, this machine: a measurement, not a limit), output finite %s\n", gTestAllocs.load(), ms, finite ? "yes" : "NO");
+        CHECK (gTestAllocs.load() == 0 && finite);
+        // the planted control: the counter sees an allocation made where it counts
+        gTestAllocs = 0; tAllocCount = true; { auto* v = new std::vector<float> (16); delete v; } tAllocCount = false;
+        CHECK (gTestAllocs.load() >= 1);
+    }
+}
+
+// ---- (mixer stages 6 / 11; CP10 review s3) a routed song's delay compensation: lined up at every summing point - a group's input, the master,
+// the returns - through nested groups, parallel groups, sends and returns, track and master inserts; following a latency change during
+// playback; a path starting afresh (routing switched on, the mixer reset) never plays old audio; reported per group; nothing allocated.
+// Planted controls (MixerEngine::plantRoute): no lining up, and no forgetting - each must fail the check it stands for (PRV_ONLY=routepdc)
+static void testRoutePdc()
+{
+    std::printf ("\n== mixer stages 6 / 11: delay compensation through groups, nested and parallel, sends and returns\n");
+    constexpr int n = 512;
+    auto latePlug = [] (FxSlot& sl, int lat) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = "late" + std::to_string (lat); sl.pluginName = "LATE"; };
+    auto factory = [] (int, const FxSlot& s, double) -> std::unique_ptr<Effect> { return std::make_unique<LateFx> (std::stoi (s.pluginKey.substr (4))); };
+    // clicks at sample 0 on the tracks given; the output's nonzero samples (index -> value) over two blocks
+    auto clicks = [&] (MixerEngine& mx, const MixerSettings& m, std::vector<int> on, int blocks = 2)
+    {
+        std::map<int, float> got;
+        for (int b = 0; b < blocks; ++b)
+        {
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n, 0.0f)), TR (kMixTracks, std::vector<float> (n, 0.0f));
+            if (b == 0) for (int t : on) { TL[(size_t) t][0] = 1.0f; TR[(size_t) t][0] = 1.0f; }
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            std::vector<float> oL (n), oR (n);
+            mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+            for (int i = 0; i < n; ++i) if (std::abs (oL[(size_t) i]) > 1e-6f) got[b * n + i] = oL[(size_t) i];
+        }
+        return got;
+    };
+    auto show = [] (const std::map<int, float>& g) { std::string o; for (auto& [i, v] : g) o += " " + std::to_string (i) + ":" + std::to_string (v).substr (0, 4); return o.empty() ? std::string (" (silence)") : o; };
+    auto one = [] (const std::map<int, float>& g, int at, float sum) { return g.size() == 1 && g.count (at) == 1 && std::abs (g.at (at) - sum) < 1e-5f; };
+    auto fresh = [&] (MixerEngine& mx, MixerSettings& m) { mx.prepare (48000); mx.pluginFactory = factory; for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {}; };
+
+    // 1. a track through a group with a plug-in 100 late, another straight to the master: one click, at 100
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        latePlug (m.group[0].inserts[4], 100);
+        mx.syncEffectsNow (m);
+        auto g = clicks (mx, m, { 0, 1 });
+        std::printf ("  1. track 1 -> group 1 (100 late), track 2 -> master:%s; group 1 latency %d, ready at %d, the master's merge %d, total %d\n",
+                     show (g).c_str(), mx.groupLatency (0), mx.groupArrival (0), mx.routeMasterLatency(), mx.totalLatency());
+        CHECK (one (g, 100, 2.0f) && mx.groupLatency (0) == 100 && mx.groupArrival (0) == 100 && mx.routeMasterLatency() == 100 && mx.totalLatency() == 100);
+        // planted control 1: nothing lined up - the two clicks apart (the check above must fail)
+        MixerEngine bad; MixerSettings m2 = m; fresh (bad, m2); bad.plantRoute = 1; bad.syncEffectsNow (m2);
+        auto gb = clicks (bad, m2, { 0, 1 });
+        std::printf ("     planted control (no lining up):%s - %s\n", show (gb).c_str(), one (gb, 100, 2.0f) ? "NOT CAUGHT" : "caught");
+        CHECK (! one (gb, 100, 2.0f));
+    }
+    // 2. nested: track 1 -> group 2 (50) -> group 1 (70) -> master; track 2 -> group 1; track 3 -> master: all at 120
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        CHECK (mixroute::setTrackDest (m, 0, 2) && mixroute::setGroupDest (m, 1, 1) && mixroute::setTrackDest (m, 1, 1));
+        latePlug (m.group[1].inserts[0], 50); latePlug (m.group[0].inserts[7], 70);
+        mx.syncEffectsNow (m);
+        auto g = clicks (mx, m, { 0, 1, 2 });
+        std::printf ("  2. nested (track 1 -> G2 50 -> G1 70 -> master, track 2 -> G1, track 3 -> master):%s\n", show (g).c_str());
+        CHECK (one (g, 120, 3.0f) && mx.groupArrival (1) == 50 && mx.groupArrival (0) == 120);
+    }
+    // 3. parallel: track 1 -> group 1 (100), track 2 -> group 2 (300), both groups -> master: at 300
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        CHECK (mixroute::setTrackDest (m, 0, 1) && mixroute::setTrackDest (m, 1, 2));
+        latePlug (m.group[0].inserts[2], 100); latePlug (m.group[1].inserts[5], 300);
+        mx.syncEffectsNow (m);
+        auto g = clicks (mx, m, { 0, 1 });
+        std::printf ("  3. parallel (G1 100, G2 300):%s\n", show (g).c_str());
+        CHECK (one (g, 300, 2.0f));
+    }
+    // 4. sends: group 1 (200 late, track 1 in it) sends all of it pre-fader to return A; track 2 sends to return A and goes to the master;
+    //    return A 30 late. Everything - dry and returned - at 230
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        latePlug (m.group[0].inserts[1], 200);
+        m.group[0].send[0] = 1.0f; m.group[0].sendPre[0] = true;
+        m.ch[1].send[0] = 1.0f; m.ch[1].sendPre[0] = true;
+        latePlug (m.ret[0].inserts[6], 30);
+        mx.syncEffectsNow (m);
+        auto g = clicks (mx, m, { 0, 1 });
+        std::printf ("  4. sends (G1 200 -> return A, track 2 -> return A; return A 30):%s; the returns' merge %d, total %d\n", show (g).c_str(), mx.routeSendLatency(), mx.totalLatency());
+        CHECK (one (g, 230, 4.0f) && mx.routeSendLatency() == 200 && mx.totalLatency() == 230);
+    }
+    // 5. a track insert's latency (insert 8, 40) and a group's (100), a master insert's (insert 8, 25): at 165
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        latePlug (m.ch[0].inserts[7], 40); latePlug (m.group[0].inserts[0], 100); latePlug (m.master.inserts[7], 25);
+        mx.syncEffectsNow (m);
+        auto g = clicks (mx, m, { 0, 1, 5 });
+        std::printf ("  5. track 1 insert 8 (40) -> G1 (100); tracks 2 and 6 -> master; master insert 8 (25):%s; total %d\n", show (g).c_str(), mx.totalLatency());
+        CHECK (one (g, 165, 3.0f) && mx.totalLatency() == 165);
+    }
+    // 6. a latency change while it plays (the group's plug-in replaced by one 250 late): the clicks after it line up again, one at a time
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        latePlug (m.group[0].inserts[3], 100);
+        mx.syncEffectsNow (m);
+        auto g1 = clicks (mx, m, { 0, 1 });
+        latePlug (m.group[0].inserts[3], 250);
+        mx.syncEffectsNow (m);
+        clicks (mx, m, {}, 2);   // (what was in flight comes out)
+        auto g2 = clicks (mx, m, { 0, 1 });
+        std::printf ("  6. latency 100 -> 250 while playing: before%s; after%s\n", show (g1).c_str(), show (g2).c_str());
+        CHECK (one (g1, 100, 2.0f) && one (g2, 250, 2.0f));
+    }
+    // 7. routing switched off and on again: the path starts afresh - nothing it held from before comes out (planted control: it does)
+    for (int plant : { 0, 2 })
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m); mx.plantRoute = plant;
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        latePlug (m.group[0].inserts[0], 300);
+        mx.syncEffectsNow (m);
+        // a click late in the block on track 2 (to the master, waiting 300 for group 1): still in its line when routing goes off
+        {
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n, 0.0f)), TR (kMixTracks, std::vector<float> (n, 0.0f));
+            TL[1][(size_t) n - 10] = 1.0f; TR[1][(size_t) n - 10] = 1.0f;
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            std::vector<float> oL (n), oR (n);
+            mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+        }
+        auto off = m; off.trackDest[0] = 0;
+        clicks (mx, off, {}, 1);   // (routing off for a block: the old click stays in the line; group 1 plays on, empty)
+        auto g = clicks (mx, m, {}, 2);   // (on again: silence in, so silence out)
+        std::printf ("  7. routing off and on again%s:%s - %s\n", plant ? " (planted control: not forgotten)" : "", show (g).c_str(),
+                     g.empty() ? "nothing old played" : (plant ? "caught" : "OLD AUDIO PLAYED"));
+        if (plant == 0) CHECK (g.empty()); else CHECK (! g.empty());
+    }
+    // 8. the mixer reset (the transport stopped / a jump): nothing old afterwards
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        latePlug (m.group[0].inserts[0], 300);
+        mx.syncEffectsNow (m);
+        {
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n, 0.0f)), TR (kMixTracks, std::vector<float> (n, 0.0f));
+            TL[1][(size_t) n - 10] = 1.0f;   // (track 2 to the master: waits 300 in its line)
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            std::vector<float> oL (n), oR (n);
+            mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+        }
+        mx.reset();
+        // (the group's plug-in keeps its own memory - a plug-in's; the mixer's lines are what's under test: the plug-in reset too here)
+        auto g = clicks (mx, m, {}, 2);
+        std::printf ("  8. after a reset:%s\n", show (g).c_str());
+        CHECK (g.empty());
+    }
+    // 9. nothing allocated while routed paths line up
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        CHECK (mixroute::setTrackDest (m, 0, 2) && mixroute::setGroupDest (m, 1, 1) && mixroute::setTrackDest (m, 1, 3));
+        latePlug (m.group[1].inserts[0], 50); latePlug (m.group[0].inserts[7], 70); latePlug (m.group[2].inserts[3], 400);
+        m.group[0].send[1] = 0.5f; m.ch[3].send[0] = 0.5f;
+        mx.syncEffectsNow (m);
+        clicks (mx, m, { 0 });
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n, 0.1f)), TR (kMixTracks, std::vector<float> (n, 0.1f));
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        std::vector<float> oL (n), oR (n);
+        gTestAllocs = 0; tAllocCount = true;
+        for (int k = 0; k < 40; ++k) mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+        tAllocCount = false;
+        std::printf ("  9. routed and lining up for 40 blocks: %ld allocations\n", gTestAllocs.load());
+        CHECK (gTestAllocs.load() == 0);
+    }
+    // 10. a song with no routing: none of this - its paths as before (the hash check in routinglegacy), its reported figures unchanged
+    {
+        MixerEngine mx; MixerSettings m; fresh (mx, m);
+        latePlug (m.group[0].inserts[0], 300);   // (an effect on a group nothing reaches: silent, and delays nothing)
+        mx.syncEffectsNow (m);
+        auto g = clicks (mx, m, { 0 });
+        std::printf ("  10. no routing, an effect on an unused group:%s, total %d\n", show (g).c_str(), mx.totalLatency());
+        CHECK (one (g, 0, 1.0f) && mx.totalLatency() == 0 && mx.routeMasterLatency() == 0);
+    }
+}
+
+
+// ---- (mixer stage 9; CP7 review decision 2; CP10 review s2) MUTE and SOLO through the groups, DAW-style: the whole table
+// (docs/engineering/MIXER_MUTE_SOLO.md) - each case's heard tracks from the model, and the same heard at the output through the mixer
+// (each track a click of its own size, so the sum names them; return A hears track 6's send) (PRV_ONLY=mutesolo)
+static void testMuteSolo()
+{
+    std::printf ("\n== mixer stage 9: MUTE and SOLO through groups (DAW-style) - the interaction table\n");
+    MixerSettings m;
+    for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {};   // (returns pass what they hear, unchanged)
+    // t1 -> G1, t2 -> G1, t3 -> G2 -> G1 (nested), t4 -> master, t5 -> G3 (muted), t6 -> master and 100% pre to return A
+    CHECK (mixroute::setTrackDest (m, 0, 1) && mixroute::setTrackDest (m, 1, 1) && mixroute::setTrackDest (m, 2, 2) && mixroute::setGroupDest (m, 1, 1)
+           && mixroute::setTrackDest (m, 4, 3));
+    m.group[2].mute = true;
+    m.ch[5].send[0] = 1.0f; m.ch[5].sendPre[0] = true;
+    struct Case { const char* name; std::function<void (MuteSolo&, MixerSettings&)> act; std::vector<int> heard; float out; };
+    const std::vector<Case> cases = {
+        { "no solo, no MUTE (track 5 silenced by its group's MUTE)", [] (MuteSolo&, MixerSettings&) {}, { 0, 1, 2, 3, 4, 5 }, 1 + 2 + 4 + 8 + 0 + 32 + 32 },
+        { "solo track 1 (into G1)", [] (MuteSolo& s, MixerSettings&) { s.toggleTrackSolo (0, false); }, { 0 }, 1 },
+        { "solo track 3 (G2 -> G1 -> master kept)", [] (MuteSolo& s, MixerSettings&) { s.toggleTrackSolo (2, false); }, { 2 }, 4 },
+        { "solo G1 (tracks 1, 2 and 3 through G2)", [] (MuteSolo& s, MixerSettings&) { s.toggleGroupSolo (0, false); }, { 0, 1, 2 }, 7 },
+        { "solo G2 (nested: track 3)", [] (MuteSolo& s, MixerSettings&) { s.toggleGroupSolo (1, false); }, { 2 }, 4 },
+        { "solo G3 (muted group: its track heard by SOLO, silenced by the group's MUTE)", [] (MuteSolo& s, MixerSettings&) { s.toggleGroupSolo (2, false); }, { 4 }, 0 },
+        { "solo track 4 + CMD solo G2", [] (MuteSolo& s, MixerSettings&) { s.toggleTrackSolo (3, false); s.toggleGroupSolo (1, true); }, { 2, 3 }, 12 },
+        { "mute track 2 + solo G1", [] (MuteSolo& s, MixerSettings&) { s.toggleMute (1); s.toggleGroupSolo (0, false); }, { 0, 2 }, 5 },
+        { "mute track 1 + solo track 1 (MUTE wins)", [] (MuteSolo& s, MixerSettings&) { s.toggleMute (0); s.toggleTrackSolo (0, false); }, {}, 0 },
+        { "solo track 6 (its send's return stays heard)", [] (MuteSolo& s, MixerSettings&) { s.toggleTrackSolo (5, false); }, { 5 }, 64 },
+        { "solo track 1, then solo track 4 (exclusive)", [] (MuteSolo& s, MixerSettings&) { s.toggleTrackSolo (0, false); s.toggleTrackSolo (3, false); }, { 3 }, 8 },
+        { "mute track 2, solo track 4, solo track 4 again (no solo: the MUTE back)", [] (MuteSolo& s, MixerSettings&) { s.toggleMute (1); s.toggleTrackSolo (3, false); s.toggleTrackSolo (3, false); }, { 0, 2, 3, 4, 5 }, 77 },
+        { "solo track 1, CMD solo track 2, CMD solo track 1 (additive)", [] (MuteSolo& s, MixerSettings&) { s.toggleTrackSolo (0, false); s.toggleTrackSolo (1, true); s.toggleTrackSolo (0, true); }, { 1 }, 2 },
+        { "solo G1, then track 4 routed into G1", [] (MuteSolo& s, MixerSettings& mm) { s.toggleGroupSolo (0, false); mixroute::setTrackDest (mm, 3, 1); }, { 0, 1, 2, 3 }, 15 },
+        { "solo G2, then G2 sent to the master (track 3 still heard, G1 not needed)", [] (MuteSolo& s, MixerSettings& mm) { s.toggleGroupSolo (1, false); mixroute::setGroupDest (mm, 1, 0); }, { 2 }, 4 },
+    };
+    int ok = 0;
+    for (const auto& c : cases)
+    {
+        MixerSettings mm = m;
+        MuteSolo ms;
+        c.act (ms, mm);
+        std::vector<int> heard;
+        for (int t = 0; t < 6; ++t) if (! ms.silent (mm, t)) heard.push_back (t);
+        MixerEngine mx; mx.prepare (48000); mx.syncEffectsNow (mm);
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (64, 0.0f)), TR (kMixTracks, std::vector<float> (64, 0.0f));
+        for (int t : heard) { TL[(size_t) t][0] = (float) (1 << t); TR[(size_t) t][0] = (float) (1 << t); }   // (a muted track plays nothing - the Player's part)
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        std::vector<float> oL (64), oR (64);
+        mx.process (mm, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), 64, 120.0);
+        const bool right = heard == c.heard && std::abs (oL[0] - c.out) < 1e-4f;
+        ok += right;
+        std::string hs; for (int t : heard) hs += " " + std::to_string (t + 1);
+        std::printf ("  %-78s heard:%-12s out %5.1f (want %5.1f) %s\n", c.name, hs.empty() ? " none" : hs.c_str(), oL[0], c.out, right ? "ok" : "WRONG");
+    }
+    std::printf ("  %d of %d cases right\n", ok, (int) cases.size());
+    CHECK (ok == (int) cases.size());
+    // the planted control: a rule that doesn't follow the routing (only soloed tracks heard - a group's SOLO reaching nothing) must fail the table
+    {
+        int oldRight = 0;
+        for (const auto& c : cases)
+        {
+            MixerSettings mm = m; MuteSolo ms; c.act (ms, mm);
+            std::vector<int> heard;
+            for (int t = 0; t < 6; ++t) if (! ms.trackMute[t] && (! ms.anySolo() || ms.trackSolo[t])) heard.push_back (t);
+            oldRight += heard == c.heard;
+        }
+        std::printf ("  planted control (SOLO not following the groups): %d of %d cases right - %s\n", oldRight, (int) cases.size(), oldRight < (int) cases.size() ? "caught" : "NOT CAUGHT");
+        CHECK (oldRight < (int) cases.size());
+    }
+}
+
+
+// ---- (mixer stages 10 / 11; item 39; CP10 review s2-3) ONE set of meters for every view, heard when it's shown: each channel at one
+// point (a track after its strip, a group / return after its fader, the output); a track's input kept apart (an overload inside a channel
+// shown, not mistaken for one at its output); each value placed on the output's clock - a meter lights with the sound it measures, not
+// ahead of it by the delay compensation still to come (planted control: the old per-block meter leads the sound) (PRV_ONLY=meters)
+static void testSharedMeters()
+{
+    std::printf ("\n== mixer stages 10 / 11: shared meters - one point per channel, an input overload apart, lined up with what's heard\n");
+    struct GainFx : Effect
+    {
+        float g; explicit GainFx (float x) : g (x) {}
+        void prepare (double) override {} void reset() override {}
+        void process (float* L, float* R, int n, const float*, double) override { for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; } }
+    };
+    auto song = std::make_unique<Song> (makeSong());
+    for (auto& b : song->blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) b.at (l, t) = Cell {};
+    song->blocks[0].at (4, 0) = Cell { 25, 1, 0, 0 };   // (one held note on track 1, from line 4)
+    auto& m = song->mixer;
+    for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {};
+    // track 1: instrument 1's own insert x4 (the track's input over 0 dBFS), its strip's insert x0.1 (its output well under), -6 dB fader;
+    // the master's insert 8 a plug-in 2400 samples late
+    auto plug = [] (FxSlot& sl, const char* key) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = key; sl.pluginName = key; };
+    plug (m.inst[0][3], "x4"); plug (m.ch[0].inserts[7], "x0.1"); plug (m.master.inserts[7], "late");
+    m.ch[0].volumeDb = -6.0f;
+    auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (song.get());
+    p->mixer().pluginFactory = [] (int, const FxSlot& s, double) -> std::unique_ptr<Effect>
+    {
+        if (s.pluginKey == "late") return std::make_unique<LateFx> (2400);
+        return std::make_unique<GainFx> (s.pluginKey == "x4" ? 4.0f : 0.1f);
+    };
+    p->mixer().syncEffectsNow (song->mixer);
+    p->playBlock (0);
+    const int n = 256;
+    std::vector<float> L (n), R (n);
+    int64_t prev = 0;
+    int firstMeter = -1, firstOut = -1, firstOldMeter = -1;
+    float maxTrack = 0, maxStripPeak = 0, maxIn = 0;
+    for (int b = 0; b < 200; ++b)
+    {
+        p->render (L.data(), R.data(), n);
+        const int64_t now = p->sampleClock();
+        const auto hm = p->meterSpan (prev, now);   // (offline: the output's clock is the sample clock)
+        prev = now;
+        float out = 0; for (int i = 0; i < n; ++i) out = std::max (out, std::abs (L[(size_t) i]));
+        if (firstOut < 0 && out > 1e-3f) firstOut = b;
+        if (firstMeter < 0 && hm.track[0] > 1e-3f) firstMeter = b;
+        if (firstOldMeter < 0 && p->mixer().trackPeak[0].load() > 1e-3f) firstOldMeter = b;   // (the old meter: this block's peak as it is rendered)
+        maxStripPeak = std::max (maxStripPeak, p->mixer().trackPeak[0].exchange (0.0f));
+        maxTrack = std::max (maxTrack, hm.track[0]); maxIn = std::max (maxIn, hm.trackIn[0]);
+    }
+    // (the tail of the last blocks: what's still to be heard)
+    for (int b = 0; b < 20; ++b) { p->render (L.data(), R.data(), n); const int64_t now = p->sampleClock(); const auto hm = p->meterSpan (prev, now); prev = now; maxTrack = std::max (maxTrack, hm.track[0]); maxIn = std::max (maxIn, hm.trackIn[0]); }
+    std::printf ("  track 1: input peak %.2f (over 0 dBFS: shown apart), output after its strip %.3f; the mixer strip's own peak %.3f (the same point: %s)\n",
+                 maxIn, maxTrack, maxStripPeak, std::abs (maxTrack - maxStripPeak) < 1e-6f ? "yes" : "NO");
+    CHECK (maxIn > 1.0f && maxTrack < 0.5f && maxTrack > 0.01f && std::abs (maxTrack - maxStripPeak) < 1e-6f);
+    std::printf ("  the master 2400 samples late: the sound first heard in block %d, the shared track meter lit in block %d, the old meter in block %d\n", firstOut, firstMeter, firstOldMeter);
+    CHECK (firstOut >= 0 && firstMeter == firstOut);
+    // planted control: the old meter (lit as rendered) leads the sound by the master's 2400 samples (~9 blocks of 256) - the check above would fail
+    CHECK (firstOldMeter >= 0 && firstOut - firstOldMeter >= 8);
+    std::printf ("  planted control (the old meter): %d blocks ahead of the sound - %s\n", firstOut - firstOldMeter, firstOut - firstOldMeter >= 8 ? "caught" : "NOT CAUGHT");
+    // a group's meter after its fader, a muted track reads nothing, meters stamped every chunk
+    {
+        auto sg = std::make_unique<Song> (makeSong());
+        for (auto& r : sg->mixer.ret) for (auto& x : r.inserts) x = FxSlot {};
+        CHECK (mixroute::setTrackDest (sg->mixer, 0, 1) && mixroute::setTrackDest (sg->mixer, 1, 1));
+        sg->mixer.group[0].volumeDb = -60.0f;   // (the group's fader down: its meter, after it, silent)
+        auto q = std::make_unique<Player>(); q->setSampleRate (48000); q->setSong (sg.get()); q->mixer().syncEffectsNow (sg->mixer); q->playBlock (0);
+        q->mute[1] = true;
+        int64_t pv = 0; float g0 = 0, t0 = 0, t1 = 0;
+        const uint64_t before = q->meterStamps();
+        for (int b = 0; b < 100; ++b) { q->render (L.data(), R.data(), n); const auto hm = q->meterSpan (pv, q->sampleClock()); pv = q->sampleClock(); g0 = std::max (g0, hm.group[0]); t0 = std::max (t0, hm.track[0]); t1 = std::max (t1, hm.track[1]); }
+        const uint64_t stamps = q->meterStamps() - before;
+        std::printf ("  group 1 (fader -60 dB) meter %.4f; track 1 %.3f; track 2 (muted) %.4f; chunks stamped %llu of 100\n", g0, t0, t1, (unsigned long long) stamps);
+        CHECK (g0 == 0.0f && t0 > 0.01f && t1 == 0.0f && stamps == 100);
+    }
+}
+
+
+// ---- (mixer stages 12 / 13; CP10 review s2) automation and modulation reach the new slots - a group's insert, a track's 8th, the master's
+// 8th, an instrument's 4th - and stay with their effect (FX ids) through a move into a new slot (PRV_ONLY=stage12; the full song saved and
+// reopened: FileTest COMPAT-016)
+static void testNewSlotTargets()
+{
+    std::printf ("\n== mixer stages 12 / 13: automation and modulation on the new slots, following their effect\n");
+    struct Pos { const char* name; int slot; bool group; };
+    const Pos pos[] = { { "group 3 insert 8", groupSlot (2, 7), true }, { "track 1 insert 8", trackSlot (0, 7), false }, { "master insert 8", masterSlot (7), false } };
+    int autoOk = 0, modOk = 0;
+    for (const auto& ps : pos)
+    {
+        MixerEngine mx; mx.prepare (48000);
+        MixerSettings m;
+        initFxSlot (m.slot (ps.slot), FxType::Filter);
+        if (ps.group) CHECK (mixroute::setTrackDest (m, 0, slotPlace (ps.slot).index + 1));
+        mx.syncEffectsNow (m);
+        std::vector<float> a (256, 0.1f), b (256, 0.1f), oL (256), oR (256);
+        float* tl[1] = { a.data() }; float* tr[1] = { b.data() };
+        // automation: the control as the lane sets it
+        mx.setAutomation (ps.slot, 0, 0.123f);
+        mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 256, 120.0);
+        autoOk += std::abs (mx.uiFxEff[ps.slot][0].load() - 0.123f) < 1e-6f;
+        // modulation: an LFO routed there moves it from its setting
+        MixerEngine mx2; mx2.prepare (48000);
+        MixerSettings m2 = m;
+        initModulator (m2.mods.mod[0], ModSource::Lfo);
+        m2.mods.mod[0].route[0] = { ps.slot, 0, 0.8f, 0.5f, "X" };
+        mx2.syncEffectsNow (m2);
+        float lo = 1.0f, hi = 0.0f;
+        for (int k = 0; k < 200; ++k)
+        {
+            std::fill (a.begin(), a.end(), 0.1f); std::fill (b.begin(), b.end(), 0.1f);
+            mx2.process (m2, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 256, 120.0);
+            const float v = mx2.uiFxEff[ps.slot][0].load(); lo = std::min (lo, v); hi = std::max (hi, v);
+        }
+        modOk += hi - lo > 0.1f;
+        std::printf ("  %s: automated to %.3f (want 0.123); modulated %.3f .. %.3f\n", ps.name, mx.uiFxEff[ps.slot][0].load(), lo, hi);
+    }
+    CHECK (autoOk == 3 && modOk == 3);
+    // an instrument's 4th insert automated (the instrument's chain)
+    {
+        MixerEngine mx; mx.prepare (48000);
+        MixerSettings m; initFxSlot (m.inst[2][3], FxType::Filter);
+        mx.syncEffectsNow (m);
+        std::vector<float> a (256, 0.1f), b (256, 0.1f);
+        mx.setAutomation (instrumentSlot (2, 3), 0, 0.321f);
+        mx.processInstrument (m, 2, a.data(), b.data(), 256, 120.0);
+        std::printf ("  instrument 03 insert 4: automated to %.3f\n", mx.uiFxEff[instrumentSlot (2, 3)][0].load());
+        CHECK (std::abs (mx.uiFxEff[instrumentSlot (2, 3)][0].load() - 0.321f) < 1e-6f);
+    }
+    // a lane and a route follow their effect moved from an old slot into a new one (ids), and stay away from a new effect put where it was
+    {
+        Song sg;
+        initFxSlot (sg.mixer.slot (trackSlot (1, 0)), FxType::Delay);
+        AutoLane l; l.target = trackSlot (1, 0); l.param = 2; l.points = { AutoPoint { 0.0f, 0.5f, 0.0f } };
+        sg.blocks[0].lanes.push_back (l);
+        initModulator (sg.mixer.mods.mod[1], ModSource::Lfo);
+        sg.mixer.mods.mod[1].route[0] = { trackSlot (1, 0), 1, 0.4f, 0.5f, "D" };
+        fxid::ensure (sg);
+        const uint32_t id = sg.mixer.slot (trackSlot (1, 0)).fxId;
+        fxid::move (sg, trackSlot (1, 0), trackSlot (1, 6));
+        initFxSlot (sg.mixer.slot (trackSlot (1, 0)), FxType::Chorus);
+        fxid::ensure (sg);
+        const bool follows = sg.blocks[0].lanes[0].target == trackSlot (1, 6) && sg.blocks[0].lanes[0].fxId == id && sg.mixer.mods.mod[1].route[0].target == trackSlot (1, 6)
+                             && fxid::live (sg.mixer, trackSlot (1, 6), id) && sg.mixer.slot (trackSlot (1, 0)).fxId != id;
+        std::printf ("  an effect moved from track 2 insert 1 to its insert 7: its lane and route with it, the new effect at insert 1 free of them: %s\n", follows ? "yes" : "NO");
+        CHECK (follows);
+    }
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "stage12") { testNewSlotTargets(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meters") { testSharedMeters(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "mutesolo") { testMuteSolo(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "inserts8") { testMixerInserts8(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "routepdc") { testRoutePdc(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "routinglegacy") { testMixerRoutingLegacy(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "routing") { testRoutingPrototype(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "vdc") { testVisualDelayCompensation(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -12673,6 +13260,11 @@ int main()
     testVisualDelayCompensation();     // (Production Workflow item 55, VDC)
     testRoutingPrototype();            // (PW05 isolated routing prototype)
     testMixerRoutingLegacy();          // (CP7 review mixer stages 3-5: legacy bit-identical, groups, nesting, loops)
+    testMixerInserts8();               // (mixer stage 6: 8 / 4 inserts)
+    testRoutePdc();                    // (mixer stages 6 / 11: compensation through groups)
+    testMuteSolo();                    // (mixer stage 9: MUTE / SOLO through groups)
+    testSharedMeters();                // (mixer stages 10 / 11: shared, heard meters)
+    testNewSlotTargets();              // (mixer stages 12 / 13: automation / modulation on the new slots; a full song saved and reopened)
     testSongTimeline();                // (Production Workflow item 56)
     testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();

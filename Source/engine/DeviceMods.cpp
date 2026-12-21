@@ -7,12 +7,11 @@ namespace prv
 {
 namespace
 {
-    // the track whose inserts a slot is (-1: an instrument's, a return's, the master's)
+    // the track whose inserts a slot is (-1: an instrument's, a return's, a group's, the master's)
     int slotTrack (int slot)
     {
-        if (slot >= 0 && slot < kTrackSlots) return slot / kInserts;
-        if (slot >= kExtraTrackSlots && slot < kTotalSlots) return kOldMixTracks + (slot - kExtraTrackSlots) / kInserts;
-        return -1;
+        const auto p = slotPlace (slot);   // (mixer stage 6: inserts 4-8 too)
+        return p.owner == SlotOwner::Track ? p.index : -1;
     }
     bool movesSlot (const Modulator& md, int slot)
     {

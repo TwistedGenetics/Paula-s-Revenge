@@ -2416,6 +2416,7 @@ void Player::render (float* left, float* right, int numSamples)
         stampActivity (clockTotal);                         // (items 22 + 54: what each instrument did in this chunk)
         clockTotal += n;                                    // (item 55, VDC: the sample clock)
         live.process (left + done, right + done, n, (double) uiTempo.load());   // (LIVE MODE's held effects: a pass-through when none)
+        stampMeters (clockTotal - n, left + done, right + done, n);   // (stages 10 / 11: the shared meters, after everything)
         done += n;
     }
     clockPublished.store (clockTotal, std::memory_order_release);   // (item 55, VDC)
@@ -2481,7 +2482,7 @@ void Player::alignInstruments (int nt)
         if (instChain[ins] && ! skipInstrumentFx)
         {
             l += mixerEngine.instrumentLatency (song->mixer, ins);
-            for (int k = 0; k < kInserts && ins < kMixInstruments; ++k)
+            for (int k = 0; k < kInstInserts && ins < kMixInstruments; ++k)
                 if (const int r = mixerEngine.slotLatencyReported (instrumentSlot (ins, k)); r > MixerEngine::kMaxSlotDelay) { ++over; overWorst = std::max (overWorst, r); }
         }
         if (said > MixerEngine::kMaxSlotDelay || l > MixerEngine::kMaxSlotDelay) { ++over; overWorst = std::max ({ overWorst, said, l }); }
@@ -2493,6 +2494,7 @@ void Player::alignInstruments (int nt)
     mixerEngine.instOverWorst.store (overWorst, std::memory_order_relaxed);
     for (int t = 0; t < kMaxTracks; ++t) { sampleDelay[t] = late; mixerEngine.setInputLatency (t, late); }
     for (int ins = 0; ins < kMaxInstruments; ++ins) instPad[ins] = late - instLate[ins];
+    uiInstLate.store (late, std::memory_order_relaxed);   // (D16: what keys played straight out (DIRECT) still wait for)
 }
 
 void Player::updateSynths (int numSamples)
@@ -2540,6 +2542,77 @@ void Player::stampPosition (int64_t clock, int seq, int blk, int ln, bool playin
     e.playing.store (playing ? 1 : 0, std::memory_order_relaxed);
     e.seq.store (2 * n + 2, std::memory_order_release);
     posCount.store (n + 1, std::memory_order_release);
+}
+
+void Player::stampMeters (int64_t clock, const float* L, const float* R, int n)
+{
+    // (stages 10 / 11) one writer: the audio thread. Each value with how far before the output it was measured - a track's output waits for
+    // the groups, returns and master after it; its input also for its own inserts and the tracks' lining up; a group's for what follows it
+    float pl = 0.0f, pr = 0.0f;
+    for (int i = 0; i < n; ++i) { pl = std::max (pl, std::abs (L[i])); pr = std::max (pr, std::abs (R[i])); }
+    const uint64_t k = meterCount.load (std::memory_order_relaxed);
+    auto& e = meterRing[k % (uint64_t) kMeterRing];
+    e.seq.store (2 * k + 1, std::memory_order_relaxed);
+    std::atomic_thread_fence (std::memory_order_release);
+    e.clock.store (clock, std::memory_order_relaxed);
+    e.len.store (n, std::memory_order_relaxed);
+    const int after = chunkMixed ? mixerEngine.trackStemOffset() : 0;
+    e.offTrack.store (after, std::memory_order_relaxed);
+    e.offIn.store (chunkMixed ? mixerEngine.totalLatency() : 0, std::memory_order_relaxed);
+    e.offRet.store (chunkMixed ? mixerEngine.returnStemOffset() : 0, std::memory_order_relaxed);
+    for (int g = 0; g < kGroups; ++g)
+    {
+        e.offGroup[g].store (chunkMixed ? std::max (0, after - mixerEngine.groupArrival (g)) : 0, std::memory_order_relaxed);
+        e.group[g].store (chunkMixed ? mixerEngine.blockGroupPeak (g) : 0.0f, std::memory_order_relaxed);
+    }
+    for (int t = 0; t < kMaxTracks; ++t)
+    {
+        e.track[t].store (chunkTrackPk[t], std::memory_order_relaxed);
+        e.trackIn[t].store (chunkTrackInPk[t], std::memory_order_relaxed);
+    }
+    for (int r = 0; r < kReturns; ++r) e.ret[r].store (chunkMixed ? mixerEngine.blockReturnPeak (r) : 0.0f, std::memory_order_relaxed);
+    e.outL.store (pl, std::memory_order_relaxed); e.outR.store (pr, std::memory_order_relaxed);
+    e.seq.store (2 * k + 2, std::memory_order_release);
+    meterCount.store (k + 1, std::memory_order_release);
+}
+
+Player::Meters Player::meterSpan (int64_t from, int64_t to) const
+{
+    // newest first: every chunk whose output reaches (from, to] - each value placed at its chunk's clock + its offset; entries the writer
+    // may be reusing are not read. The loudest of each over that span (a frame between two screen refreshes)
+    Meters out;
+    if (to <= from) from = to - 1;
+    const uint64_t n = meterCount.load (std::memory_order_acquire);
+    const uint64_t keep = (uint64_t) kMeterRing - 64;
+    auto within = [&] (int64_t c, int len, int off) { const int64_t a = c + off; return a < to && a + len > from; };
+    for (uint64_t k = n; k > 0 && n - k < keep; --k)
+    {
+        const uint64_t idx = k - 1;
+        const auto& e = meterRing[idx % (uint64_t) kMeterRing];
+        const uint64_t s1 = e.seq.load (std::memory_order_acquire);
+        if (s1 != 2 * idx + 2) break;
+        const int64_t c = e.clock.load (std::memory_order_relaxed);
+        const int len = e.len.load (std::memory_order_relaxed);
+        const int offT = e.offTrack.load (std::memory_order_relaxed), offI = e.offIn.load (std::memory_order_relaxed), offR = e.offRet.load (std::memory_order_relaxed);
+        Meters m;
+        for (int t = 0; t < kMaxTracks; ++t) { m.track[t] = e.track[t].load (std::memory_order_relaxed); m.trackIn[t] = e.trackIn[t].load (std::memory_order_relaxed); }
+        int offG[kGroups];
+        for (int g = 0; g < kGroups; ++g) { m.group[g] = e.group[g].load (std::memory_order_relaxed); offG[g] = e.offGroup[g].load (std::memory_order_relaxed); }
+        for (int r = 0; r < kReturns; ++r) m.ret[r] = e.ret[r].load (std::memory_order_relaxed);
+        m.outL = e.outL.load (std::memory_order_relaxed); m.outR = e.outR.load (std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_acquire);
+        if (e.seq.load (std::memory_order_relaxed) != s1) break;
+        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o);
+        if (c + len + maxOff <= from) break;   // (everything in this chunk was heard before the span: nothing older is in it)
+        bool any = false;
+        if (within (c, len, offT)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.track[t] = std::max (out.track[t], m.track[t]); }
+        if (within (c, len, offI)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.trackIn[t] = std::max (out.trackIn[t], m.trackIn[t]); }
+        for (int g = 0; g < kGroups; ++g) if (within (c, len, offG[g])) { any = true; out.group[g] = std::max (out.group[g], m.group[g]); }
+        if (within (c, len, offR)) { any = true; for (int r = 0; r < kReturns; ++r) out.ret[r] = std::max (out.ret[r], m.ret[r]); }
+        if (within (c, len, 0)) { any = true; out.outL = std::max (out.outL, m.outL); out.outR = std::max (out.outR, m.outR); }
+        out.valid = out.valid || any;
+    }
+    return out;
 }
 
 void Player::stampActivity (int64_t clock)
@@ -3052,7 +3125,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             if (stemAlign == nullptr)
             {
                 stemAlign = std::make_unique<StemAlign>();
-                for (auto& d : stemAlign->line) d.setMax (MixerEngine::kMaxTrackDelay + MixerEngine::kMaxSlotDelay * kInserts);
+                for (auto& d : stemAlign->line) d.setMax (MixerEngine::kMaxRouteDelay + 2 * MixerEngine::kMaxSlotDelay * kChannelInserts);   // (stage 6: 8 return and 8 master inserts, and a routed song's lining up)
                 stemAlign->l.assign ((size_t) MixerEngine::kMaxBlock, 0.0f); stemAlign->r.assign ((size_t) MixerEngine::kMaxBlock, 0.0f);
             }
             const int tOff = mixerEngine.trackStemOffset(), rOff = mixerEngine.returnStemOffset();
@@ -3074,8 +3147,11 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     if (tapIns >= 0) insTap.push (tapL, tapR, numSamples);
 
     uiScopeWrite.store (scopeBase + (uint32_t) numSamples, std::memory_order_relaxed);
+    chunkMixed = mixActive;   // (stages 10 / 11: the shared meters - a track's output after its strip; with the mixer flat, its sum is that)
     for (int t = 0; t < kMaxTracks; ++t)
     {
+        chunkTrackInPk[t] = peaks[t];
+        chunkTrackPk[t] = mixActive && t < kMixTracks ? mixerEngine.blockTrackPeak (t) : peaks[t];
         uiLevel[t].store (peaks[t], std::memory_order_relaxed);
         uiTrackInstr[t].store (voices[t].instr, std::memory_order_relaxed);
     }

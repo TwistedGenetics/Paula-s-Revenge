@@ -33,16 +33,18 @@ void MixerSettings::initReturns()
 
 FxSlot& MixerSettings::slot (int i)
 {
-    if (i < kTrackSlots) return ch[i / kInserts].inserts[i % kInserts];
-    if (i >= kExtraTrackSlots) { const int j = std::min (i - kExtraTrackSlots, (kMixTracks - kOldMixTracks) * kInserts - 1); return ch[kOldMixTracks + j / kInserts].inserts[j % kInserts]; }
-    if (i >= kMixerSlots)
+    // (mixer stage 6: slotPlace knows the old numbers and the new; a number that is no slot gives the last instrument's last insert,
+    // as before - callers check the range)
+    const auto p = slotPlace (i);
+    switch (p.owner)
     {
-        const int j = std::min (i - kMixerSlots, kInstrumentSlots - 1);
-        return inst[j / kInserts][j % kInserts];
+        case SlotOwner::Track:      return ch[p.index].inserts[p.k];
+        case SlotOwner::Return:     return ret[p.index].inserts[p.k];
+        case SlotOwner::Master:     return master.inserts[p.k];
+        case SlotOwner::Group:      return group[p.index].inserts[p.k];
+        case SlotOwner::Instrument: return inst[p.index][p.k];
+        default:                    return inst[kMixInstruments - 1][kInstInserts - 1];
     }
-    i -= kTrackSlots;
-    if (i < kReturnSlots) return ret[i / kInserts].inserts[i % kInserts];
-    return master.inserts[std::clamp (i - kReturnSlots, 0, kInserts - 1)];
 }
 
 const FxSlot& MixerSettings::slot (int i) const { return const_cast<MixerSettings*> (this)->slot (i); }
@@ -51,7 +53,7 @@ bool MixerSettings::setUpDub()
 {
     const MixerSettings fresh;
     bool asNew = true, empty = true;
-    for (int k = 0; k < kInserts; ++k)
+    for (int k = 0; k < kChannelInserts; ++k)
     {
         asNew = asNew && ret[1].inserts[k] == fresh.ret[1].inserts[k];
         empty = empty && ret[1].inserts[k].type == FxType::None;

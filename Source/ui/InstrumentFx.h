@@ -1,7 +1,7 @@
-// Paula's Revenge - an instrument's own effects: 3 insert slots (the mixer's built-in effects or
+// Paula's Revenge - an instrument's own effects: 4 insert slots (3 before mixer stage 6; the mixer's built-in effects or
 // a VST3 / AU plug-in) that its sound goes through before the strip of the track it plays on.
 // A row on the instrument's pages; clicking a slot opens it on the mixer's effect page. EQ (and
-// the FX label) open the instrument's EQ AND EFFECTS page: its own EQ points and these 3 slots.
+// the FX label) open the instrument's EQ AND EFFECTS page: its own EQ points and these 4 slots.
 #pragma once
 #include "FxSlotMenu.h"   // (Production Workflow items 5 + 36)
 
@@ -17,7 +17,7 @@ class InstrumentFxRow : public juce::Component
 public:
     explicit InstrumentFxRow (PaulaProcessor& p) : proc (p)
     {
-        for (int k = 0; k < kInserts; ++k)
+        for (int k = 0; k < kInstInserts; ++k)
         {
             auto& b = slots[k];
             b.onClick = [this, k] { if (onOpen) onOpen (instrumentSlot (instrument(), k)); };
@@ -50,9 +50,10 @@ public:
     void refresh()
     {
         const int i = instrument();
-        for (int k = 0; k < kInserts; ++k)
+        for (int k = 0; k < kInstInserts; ++k)
         {
             const auto& s = proc.song.mixer.inst[i][k];
+            setSlotBadge (slots[k], fxSlotBadge (proc.song, instrumentSlot (i, k)));   // (stage 6: A / M)
             slots[k].setButtonText (slotText (s, k));
             slots[k].setToggleState (s.active(), juce::dontSendNotification);
         }
@@ -80,8 +81,8 @@ public:
         const int gap = (int) std::max (2.0f, px);
         if (showEq) { eqBtn.setBounds (r.removeFromLeft ((int) (px * 6 * 3 + px * 4))); r.removeFromLeft (gap * 2); }
         labelArea = r.removeFromLeft ((int) (px * 6 * 3 + px * 2));
-        const int w = (r.getWidth() - gap * (kInserts - 1)) / kInserts;
-        for (int k = 0; k < kInserts; ++k) { slots[k].setBounds (r.removeFromLeft (w)); r.removeFromLeft (gap); }
+        const int w = (r.getWidth() - gap * (kInstInserts - 1)) / kInstInserts;
+        for (int k = 0; k < kInstInserts; ++k) { slots[k].setBounds (r.removeFromLeft (w)); r.removeFromLeft (gap); }
     }
 
 private:
@@ -89,8 +90,9 @@ private:
     PixButton eqBtn { "EQ", true };
 public:
     PixButton& eqButton() { return eqBtn; }   // (tests)
+    PixButton& slotButton (int k) { return slots[juce::jlimit (0, kInstInserts - 1, k)]; }   // (tests)
 private:
-    PixButton slots[kInserts] { PixButton ("1 ---", true), PixButton ("2 ---", true), PixButton ("3 ---", true) };
+    PixButton slots[kInstInserts] { PixButton ("1 ---", true), PixButton ("2 ---", true), PixButton ("3 ---", true), PixButton ("4 ---", true) };
     juce::Rectangle<int> labelArea;
     int slotIndex = 0;
 

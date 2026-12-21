@@ -219,9 +219,80 @@ struct InstancesChangedNotice
 };
 }
 
+// ---- (Production Workflow D16) STUDIO / PERFORMANCE
+std::vector<int> PaulaProcessor::highLatencySlots()
+{
+    std::vector<int> out;
+    const double rate = std::max (1.0, currentRate);
+    const int limit = (int) std::lround (kPerfHighLatencyMs * rate / 1000.0);
+    auto& mx = player.mixer();
+    for (int s = 0; s < prv::kTotalSlots; ++s)
+        if (song.mixer.slot (s).type != prv::FxType::None && mx.hasEffect (s))
+            if (const auto* e = mx.effectAt (s); e != nullptr && e->latency() > limit) out.push_back (s);
+    return out;
+}
+
+void PaulaProcessor::refreshPerformanceSkip()
+{
+    bool skip[prv::kTotalSlots] {};
+    bool any = false;
+    if (performing())
+        for (int s = 0; s < prv::kTotalSlots; ++s)
+        {
+            const auto& fx = song.mixer.slot (s);
+            if (fx.fxId == 0) continue;
+            for (const auto& k : perfSkippedIds)
+                if (k.id == fx.fxId && k.type == fx.type && k.key == fx.pluginKey) { skip[s] = true; any = true; }
+        }
+    bool same = true;
+    for (int s = 0; s < prv::kTotalSlots && same; ++s) same = player.mixer().performanceSkipped (s) == skip[s];
+    if (! same) withLock ([&] { player.mixer().setPerformanceSkip (any ? skip : nullptr); });
+}
+
+void PaulaProcessor::enterPerformance (bool takeOutHighLatency)
+{
+    if (! performing()) perfDirectBefore = player.directAudition.load();
+    perfSkippedIds.clear();
+    if (takeOutHighLatency)
+    {
+        withLock ([this] { prv::fxid::ensure (song); });
+        for (int s : highLatencySlots()) { const auto& fx = song.mixer.slot (s); perfSkippedIds.push_back ({ fx.fxId, fx.type, fx.pluginKey }); }
+    }
+    latencyMode = 1;
+    player.directAudition.store (true);   // (the keys straight out: the least latency)
+    refreshPerformanceSkip();
+}
+
+void PaulaProcessor::leavePerformance()
+{
+    if (! performing()) return;
+    latencyMode = 0;
+    perfSkippedIds.clear();
+    player.directAudition.store (perfDirectBefore);
+    refreshPerformanceSkip();
+}
+
+int PaulaProcessor::playingLatencySamples() const
+{
+    // a key played DIRECT waits only for the slowest instrument's own delay; through a track, for the whole compensation; the device on top
+    const int engine = player.directAudition.load() ? player.instrumentsLate() : player.latencySamples();
+    return engine + deviceOutLatency.load (std::memory_order_relaxed);
+}
+
+juce::String PaulaProcessor::bufferAdvice() const
+{
+    const int buf = deviceBuffer.load (std::memory_order_relaxed);
+    const double rate = std::max (1.0, currentRate);
+    const int want = rate > 60000.0 ? 256 : 128;   // (about 2.7 ms: a key feels immediate)
+    if (buf <= 0) return "THE BUFFER ISN'T KNOWN HERE (NO DEVICE OPEN)";
+    if (buf <= want) return "BUFFER " + juce::String (buf) + " - GOOD FOR PLAYING";
+    return "BUFFER " + juce::String (buf) + " (" + juce::String (buf * 1000.0 / rate, 1) + " MS) - FOR PLAYING, " + juce::String (want) + " OR LESS (IF THE COMPUTER KEEPS UP WITHOUT DROPOUTS)";
+}
+
 void PaulaProcessor::updateMixerEffects()
 {
     withLock ([this] { prv::fxid::ensure (song); });   // (mixer stage 1: a new effect's id, copies told apart, new targets bound)
+    if (performing() || ! perfSkippedIds.empty()) refreshPerformanceSkip();   // (D16: by identity - another effect in a skipped one's slot is never taken out)
     InstancesChangedNotice notice { pluginHost };
     std::vector<std::unique_ptr<prv::Effect>> old;
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
@@ -303,6 +374,7 @@ private:
 void PaulaProcessor::replaceSong (prv::Song&& newSong)
 {
     songInstance = nextSongInstance();   // (CP8 review A: another song - a CUT effect from the last one pastes as a new effect)
+    perfSkippedIds.clear();              // (D16: ids are a song's own)
     InstancesChangedNotice notice { pluginHost, true, true };   // (after the old song's plug-ins have gone)
     std::vector<std::unique_ptr<prv::Effect>> oldEffects;   // declared first: freed after the lock is released
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
@@ -333,6 +405,7 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
         player.resetSwitches();
         player.mixer().apply (changes, oldEffects);
         player.synths().apply (synthChanges, oldSynths);
+        player.mixer().setPerformanceSkip (nullptr);   // (D16: the effects taken out were the last song's - none of this one's)
         player.songReplaced();   // (NEW-029 study only: nothing unless a study tool switched it on)
         // (MF-007) the spectrum displays' taps start again empty: nothing of the last song shows in the new one's displays (they see
         // the count go back and start again)

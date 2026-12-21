@@ -651,6 +651,7 @@ private:
                                       std::memory_order_relaxed);
         proc->deviceReportedLatency.store (dev != nullptr ? std::max (0, dev->getOutputLatencyInSamples()) : 0, std::memory_order_relaxed);   // (D16 DIAGNOSTIC)
         proc->deviceBuffer.store (dev != nullptr ? std::max (0, dev->getCurrentBufferSizeSamples()) : 0, std::memory_order_relaxed);
+        proc->deviceInLatency.store (dev != nullptr ? std::max (0, dev->getInputLatencyInSamples()) : 0, std::memory_order_relaxed);   // (D16 DIAGNOSTIC)
     }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override

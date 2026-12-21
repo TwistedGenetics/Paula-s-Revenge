@@ -316,6 +316,7 @@ public:
     static void setCaptureQuantise (int lines);
 private:
     float vu[prv::kMaxTracks] {};
+    int64_t meterClock = 0;   // (stages 10 / 11: the shared meters' clock last shown)
     // LIVE FEEDBACK: each track's scope (under its header) and a flash on each new note
     float flash[prv::kMaxTracks] {};
     int   notesSeen[prv::kMaxTracks] {};

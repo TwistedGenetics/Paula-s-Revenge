@@ -32,7 +32,9 @@ public:
 
     // The same in two steps, so slow work (loading plug-ins) happens outside the audio lock:
     // plan() makes and prepares the new effects; apply() (under the lock) swaps them in.
-    struct Pending { int slot; FxType type; std::string key; std::unique_ptr<Effect> fx; };
+    // (mixer stage 6) line: the slot's delay line (a bypassed effect keeps its delay), made here the first time the slot gets an effect -
+    // only slots that have held one carry the memory (128 KB each), never allocated on the audio thread
+    struct Pending { int slot; FxType type; std::string key; std::unique_ptr<Effect> fx; std::unique_ptr<DelayLine> line {}; };
     std::vector<Pending> plan (const MixerSettings&, bool reloadAll = false) const;
     void apply (std::vector<Pending>&, std::vector<std::unique_ptr<Effect>>& old);
     void invalidate (int slot) { if (slot >= 0 && slot < kTotalSlots) fxKey[slot] = "\x01"; }   // force a reload
@@ -72,14 +74,14 @@ public:
         gateAllowed = m.gateOn;   // (Test Build 6, D7)
         smoothAllowed = m.fxSmooth;   // (WP7 / D3)
         morphShapeAllowed = m.morphShapeOn;   // (Mac feedback MF-001)
-        if (ins >= 0 && ins < kMixInstruments) runInserts (m.inst[ins], instrumentSlot (ins, 0), L, R, n, bpm);
+        if (ins >= 0 && ins < kMixInstruments) runInserts (m.inst[ins], SlotOwner::Instrument, ins, L, R, n, bpm);
     }
     // (v1.01) how late an instrument's own inserts give its sound back (a bypassed plug-in keeps its delay, as on a track)
     int instrumentLatency (const MixerSettings& m, int ins) const
     {
         if (ins < 0 || ins >= kMixInstruments) return 0;
         int lat = 0;
-        for (int k = 0; k < kInserts; ++k)
+        for (int k = 0; k < kInstInserts; ++k)
             if (m.inst[ins][k].type != FxType::None && slotReady (m.inst[ins][k], instrumentSlot (ins, k))) lat += slotLatency (instrumentSlot (ins, k));
         return lat;
     }
@@ -92,6 +94,10 @@ public:
     // meters (peaks since the UI last read them)
     std::atomic<float> trackPeak[kMixTracks] {}, returnPeak[kReturns] {}, masterPeakL { 0 }, masterPeakR { 0 };
     std::atomic<float> groupPeak[kGroups] {};   // (mixer stage 5) after each group's fader
+    // (stages 10 / 11) this block's peaks at the same points (the audio thread's; the Player stamps them for the shared meters)
+    float blockTrackPeak (int t) const { return t >= 0 && t < kMixTracks ? blkTrack[t] : 0.0f; }
+    float blockGroupPeak (int g) const { return g >= 0 && g < kGroups ? blkGroup[g] : 0.0f; }
+    float blockReturnPeak (int r) const { return r >= 0 && r < kReturns ? blkReturn[r] : 0.0f; }
 
     std::atomic<int> uiFxStep[kTotalSlots] {};   // (Test Build 6, WP8) a slot's GATE step for its editor (-1 none): display only
     std::atomic<float> uiFxGr[kTotalSlots] {};   // (Test Build 6, WP7) a COMPRESSOR's most gain reduction since the UI last read it (dB, 0 or less): display only
@@ -120,6 +126,10 @@ public:
     static constexpr int kMaxTrackDelay = 65535, kMaxSlotDelay = 16383;
     void setInputLatency (int track, int samples) { if (track >= 0 && track < kMixTracks) inputLat[track] = std::max (0, samples); }
     void setExtraDelay (int samples) { extraDelay = std::clamp (samples, 0, kMaxTrackDelay / 2); }
+    // (Production Workflow D16 PERFORMANCE, with the owner's consent) high-latency effects taken out of the sound while performing:
+    // passed straight through, adding no delay (so the compensation drops), and put back as they were on leaving. Set under the audio lock
+    void setPerformanceSkip (const bool* skip) { for (int i = 0; i < kTotalSlots; ++i) perfSkip[i] = skip != nullptr && skip[i]; }
+    bool performanceSkipped (int slot) const { return slot >= 0 && slot < kTotalSlots && perfSkip[slot]; }
     int  slotLatency (int slot) const;                          // the effect's latency (0 = none / empty), at most kMaxSlotDelay
     int  slotLatencyReported (int slot) const;                  // (PR-AUD-008) what the effect says, before that limit
     // (PR-AUD-008) effects in use this block whose latency was over what compensation can delay (kMaxSlotDelay a slot,
@@ -127,10 +137,21 @@ public:
     int  latencyOverLimit() const { return uiOverLimit.load (std::memory_order_relaxed); }   // (latencyWarningText says it)
     int  latencyOverLimitWorst() const { return uiOverLimitWorst.load (std::memory_order_relaxed); }
     int  trackLatency (int t) const { return t >= 0 && t < kMixTracks ? uiTrackLat[t].load (std::memory_order_relaxed) : 0; }
+    int  groupLatency (int g) const { return g >= 0 && g < kGroups ? uiGroupLat[g].load (std::memory_order_relaxed) : 0; }   // (stage 6: its own inserts')
+    // (stages 6 / 11) a routed song's compensation, after the tracks' own alignment: when a group's output is ready (its slowest input + its
+    // inserts), when everything reaching the master directly is lined up, and when everything reaching the returns is (samples)
+    int  groupArrival (int g) const { return g >= 0 && g < kGroups ? uiGroupOut[g].load (std::memory_order_relaxed) : 0; }
+    int  routeMasterLatency() const { return uiRouteMaster.load (std::memory_order_relaxed); }
+    int  routeSendLatency() const { return uiRouteSends.load (std::memory_order_relaxed); }
+    static constexpr int kMaxRouteDelay = 32767;   // the most one routed path is delayed to line up (more is clamped and reported)
+    // (planted controls only - Tests/EngineTest.cpp PRV_ONLY=routepdc: the faults the routed paths' compensation exists to prevent -
+    // 1: no lining up on routed paths, 2: a routed path started without forgetting what it held. Never set by the app)
+    int plantRoute = 0;
     int  totalLatency() const { return uiTotalLat.load (std::memory_order_relaxed); }   // everything, return and master included
     // (PR-AUD-025) where the stems come out relative to the master: a track waits for the slowest return and the
     // master's effects, a return for the master's effects (renders delay the stems by these so all of them line up)
-    int  trackStemOffset() const { return uiReturnLat.load (std::memory_order_relaxed) + uiMasterLat.load (std::memory_order_relaxed); }
+    // (stages 6 / 11: a routed song's tracks wait for its groups too - uiStemTrack is everything after a track's own alignment)
+    int  trackStemOffset() const { return uiStemTrack.load (std::memory_order_relaxed); }
     int  returnStemOffset() const { return uiMasterLat.load (std::memory_order_relaxed); }
     // the returns' output (after their faders) from the last process(), for stems
     const float* returnLeft (int r) const { return sendL[r].data(); }
@@ -152,7 +173,7 @@ private:
     int   autoOn[kTotalSlots];                 // automated on/off: -1 = follow BYPASS, 0 = off, 1 = on
     std::vector<float> sendL[kReturns], sendR[kReturns];
     std::vector<float> groupL[kGroups], groupR[kGroups];   // (mixer stage 3) what each group hears this block
-    DelayLine slotDelay[kTotalSlots];      // a bypassed plug-in keeps its delay
+    std::unique_ptr<DelayLine> slotDelay[kTotalSlots];   // a bypassed plug-in keeps its delay (made with the slot's first effect; none on instruments')
     DelayLine trackAlign[kMixTracks];
     // (PR-AUD-013) the returns' effects can be late too: the dry mix waits for the slowest return, and each faster
     // return for the difference, so a send comes back lined up with its source
@@ -160,6 +181,14 @@ private:
     int inputLat[kMixTracks] {};
     int extraDelay = 0;
     std::atomic<int> uiTrackLat[kMixTracks] {}, uiTotalLat { 0 }, uiReturnLat { 0 }, uiMasterLat { 0 };
+    std::atomic<int> uiGroupLat[kGroups] {}, uiGroupOut[kGroups] {}, uiRouteMaster { 0 }, uiRouteSends { 0 }, uiStemTrack { 0 };
+    // (stages 6 / 11) a routed song's compensation lines: each track into its destination, each group into its destination, each group's
+    // sends, and the tracks' sends into the returns. Allocated once here; forget() (instant) when routing starts or the mixer is reset
+    CompLine routeTrack[kMixTracks], routeGroupOut[kGroups], routeGroupSend[kGroups], routeRetIn[kReturns];
+    std::vector<float> scrL, scrR;
+    bool routedLast = false;
+    float blkTrack[kMixTracks] {}, blkGroup[kGroups] {}, blkReturn[kReturns] {};
+    bool  perfSkip[kTotalSlots] {};   // (D16 PERFORMANCE)
     std::atomic<int> uiOverLimit { 0 }, uiOverLimitWorst { 0 };   // (PR-AUD-008)
 public:
     std::atomic<int> instOverLimit { 0 }, instOverWorst { 0 };     // (PR-AUD-008: the Player's instrument chains and synths)
@@ -168,9 +197,11 @@ public:
     std::atomic<uint32_t> nonFiniteEvents { 0 };   // (NEW-003) blocks where NaN / Inf was caught and an effect reset (diagnostics, tests)
 private:
     bool slotReady (const FxSlot&, int slot) const;
+    void forgetRoutes();
     void publishEffective (int slot, const float* p);   // (MF-004)
     uint32_t blockCount = 0;                             // (MF-004: the audio thread's own count)
-    void runInserts (const FxSlot* slots, int firstSlot, float* L, float* R, int n, double bpm);
+    // an owner's inserts in order (mixer stage 6: their slot numbers needn't be consecutive - slotNumber gives each one's)
+    void runInserts (const FxSlot* slots, SlotOwner who, int index, float* L, float* R, int n, double bpm);
     // (Test Build 6, D7)
     double songPpq = 0.0;
     bool   songPlaying = false, gateAllowed = false, smoothAllowed = false, morphShapeAllowed = false;

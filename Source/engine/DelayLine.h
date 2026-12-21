@@ -41,4 +41,26 @@ private:
     std::vector<float> l, r;
     int mask = 0, w = 0;
 };
+
+// (Production Workflow mixer stages 6 / 11) a compensation line on a routed path (a track into its group, a group into its destination,
+// the sends): like DelayLine, but forget() is instant - a sample not written since is read as silence - so the audio thread can start a
+// path afresh (routing switched on, the transport reset) without clearing the buffer or ever playing old audio from it
+struct CompLine
+{
+    void setMax (int maxDelay) { line.setMax (maxDelay); written = 0; }   // allocates: outside the audio thread
+    int maxDelay() const { return line.maxDelay(); }
+    void forget() { written = 0; }
+    void process (float* L, float* R, int n, int delay)
+    {
+        delay = std::clamp (delay, 0, line.maxDelay());
+        const int fresh = std::max (0, delay - written);   // the first `fresh` samples out are from before forget(): silence
+        line.process (L, R, n, delay);
+        for (int i = 0; i < n && i < fresh; ++i) { L[i] = 0.0f; R[i] = 0.0f; }
+        written = std::min (written + n, line.maxDelay() + 1);
+    }
+
+private:
+    DelayLine line;
+    int written = 0;
+};
 } // namespace prv

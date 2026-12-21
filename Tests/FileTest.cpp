@@ -93,7 +93,7 @@ static Song goldenSong()
     {
         // (values exact in binary: a compiler that fuses a * b + c - clang on Apple Silicon does - gets the same bits)
         s.mixer.ch[t].send[0] = (float) t / 16.0f; s.mixer.ch[t].send[1] = (float) (16 - t) / 32.0f; s.mixer.ch[t].sendPre[1] = t % 2 == 0;
-        auto& sl = s.mixer.slot (trackSlot (t, t % kInserts));
+        auto& sl = s.mixer.slot (trackSlot (t, t % kLegacyInserts));
         sl.type = (FxType) (1 + (t * 5) % ((int) FxType::Count - 1));
         if (sl.type == FxType::Plugin) sl.type = FxType::Morph;
         for (int q = 0; q < kFxParams; ++q) sl.p[q] = (float) ((q * 7 + t * 3) % 17) / 16.0f;
@@ -1644,6 +1644,129 @@ static int fileTests()
                      "removed + new filter: v%d, old automation kept but silent %s (control, redirected: audible %s); copy gets its own id; damaged FXID refused %d of %d - %s%s\n",
                      vLegacy, vMoved, aMoved == aAt4 ? "yes" : "NO", controlSees ? "yes" : "NO", vRep, aReplaced == aBare ? "yes" : "NO", redirectSeen ? "yes" : "NO",
                      refused, tried, fails.isEmpty() ? "all as specified" : "FAILED: ", fails.joinIntoString ("; ").toRawUTF8());
+    }
+    std::printf ("== COMPAT-016 (mixer stage 6): 8 inserts per mixer channel, 4 per instrument - the new slots' effects in a REQUIRED INS8 chunk (v43), written only when one holds an effect; read back the same and played the same; an older reader refuses the song; damaged INS8 refused\n");
+    {
+        juce::String err;
+        // a song with effects only in the old slots: written as before (not v43)
+        auto old3 = std::make_unique<Song> (goldenSong());
+        initFxSlot (old3->mixer.slot (trackSlot (0, 2)), FxType::Drive);
+        const auto f3 = writeSong (*old3);
+        const bool asBefore = songFileVersion (f3.getData(), f3.getSize()) < 43 && ! old3->mixer.usesNewInserts();
+        CHECK (asBefore);
+        // the new slots: a track's 8th (controls 7-12 set), another's 5th (a plug-in with its state), a return's 4th, the master's 6th,
+        // a group's 1st and another's 8th (bypassed), an instrument's 4th; an automation lane on the track's 8th
+        auto song = std::make_unique<Song> (goldenSong());
+        for (auto& b : song->blocks) b.lanes.clear();
+        auto& m = song->mixer;
+        const int sT8 = trackSlot (0, 7), sT12 = trackSlot (11, 4), sR = returnSlot (1, 3), sM = masterSlot (5), sG3 = groupSlot (2, 0), sG8 = groupSlot (7, 7), sI = instrumentSlot (4, 3);
+        initFxSlot (m.slot (sT8), FxType::Reverb); for (int q = kFxSavedParams; q < kFxParams; ++q) m.slot (sT8).p[q] = 0.1f * (float) (q - 5);
+        { auto& pl = m.slot (sT12); pl.type = FxType::Plugin; pl.pluginKey = "VST3|/x/half.vst3|42"; pl.pluginName = "HALF"; pl.pluginState = { 1, 2, 3, 250, 0, 7 }; }
+        initFxSlot (m.slot (sR), FxType::Chorus); initFxSlot (m.slot (sM), FxType::MultiTap); initFxSlot (m.slot (sG3), FxType::Compressor);
+        initFxSlot (m.slot (sG8), FxType::Drive); m.slot (sG8).bypass = true; initFxSlot (m.slot (sI), FxType::Morph);
+        CHECK (mixroute::setTrackDest (m, 0, 3));
+        AutoLane ln; ln.target = sT8; ln.param = 2; ln.points = { AutoPoint { 0.0f, 0.7f, 0.0f } };
+        song->blocks[0].lanes = { ln };
+        fxid::ensure (*song);
+        const auto f8 = writeSong (*song);
+        auto back = std::make_unique<Song>();
+        const bool v43 = songFileVersion (f8.getData(), f8.getSize()) == 43 && readSong (f8.getData(), f8.getSize(), *back, err);
+        bool same = v43;
+        for (int i = 0; i < kTotalSlots && v43; ++i) same = same && back->mixer.slot (i) == m.slot (i);
+        same = same && v43 && back->blocks[0].lanes.size() == 1 && back->blocks[0].lanes[0].target == sT8 && fxid::live (back->mixer, sT8, back->blocks[0].lanes[0].fxId);
+        CHECK (v43 && same);
+        // an effect moved into a new slot keeps its id (FXID) and its automation
+        auto moved = std::make_unique<Song> (*song);
+        const uint32_t idT8 = moved->mixer.slot (sT8).fxId;
+        fxid::move (*moved, sT8, trackSlot (0, 4));
+        const auto fm = writeSong (*moved);
+        auto backM = std::make_unique<Song>();
+        const bool movedOk = readSong (fm.getData(), fm.getSize(), *backM, err) && backM->mixer.slot (trackSlot (0, 4)).fxId == idT8 && backM->mixer.slot (sT8).type == FxType::None
+                             && backM->blocks[0].lanes[0].target == trackSlot (0, 4) && backM->blocks[0].lanes[0].fxId == idT8;
+        CHECK (movedOk);
+        // played the same after reopening (built-in effects only: the plug-in slot isn't loaded here)
+        auto playable = std::make_unique<Song> (*song); playable->mixer.slot (sT12) = FxSlot {};
+        auto playBack = std::make_unique<Song>();
+        const auto fpb = writeSong (*playable);
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playBlock (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 100; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        const bool played = readSong (fpb.getData(), fpb.getSize(), *playBack, err) && render (*playable) == render (*playBack);
+        CHECK (played);
+        // an older reader (one that doesn't know INS8): refused as saved by a newer version - never played without its effects
+        const juce::MemoryBlock raw = unpack (f8);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "INS8", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        bool olderRefuses = false;
+        if (at != std::string::npos)
+        {
+            juce::MemoryBlock d (raw); static_cast<uint8_t*> (d.getData())[at + 3] = '9';   // (INS9: a chunk this reader doesn't know, as INS8 is to an older one)
+            const auto pk = pack (d.getData(), d.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            olderRefuses = ! readSong (pk.getData(), pk.getSize(), *into, e) && e.contains ("newer version");
+        }
+        CHECK (olderRefuses);
+        int refused = 0, tried = 0; juce::StringArray fails;
+        auto tamper = [&] (const char* what, std::function<void (uint8_t* body, uint8_t* header)> fn)
+        {
+            if (at == std::string::npos) return;
+            ++tried;
+            juce::MemoryBlock d (raw);
+            auto* b = static_cast<uint8_t*> (d.getData());
+            const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+            fn (b + at + 13, b + at);
+            const uint32_t crc = songChunkCrc (b + at + 13, len);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            const auto packed = pack (d.getData(), d.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            const bool ok = readSong (packed.getData(), packed.getSize(), *into, e);
+            if (! ok && e.contains ("damaged")) ++refused; else fails.add (juce::String (what) + ": " + (ok ? juce::String ("READ AS VALID") : e));
+        };
+        // body: u8 layout, u16 count, then each {u16 slot, its record (type, bypass, 6 x f32, a plug-in's key / name / state), 6 x f32}; the
+        // first record is the track's 8th (a REVERB: 52 bytes), the second the plug-in
+        auto put16 = [] (uint8_t* p, int v) { p[0] = (uint8_t) (v >> 8); p[1] = (uint8_t) v; };
+        auto putF = [] (uint8_t* p, float f) { uint32_t u; std::memcpy (&u, &f, 4); p[0] = (uint8_t) (u >> 24); p[1] = (uint8_t) (u >> 16); p[2] = (uint8_t) (u >> 8); p[3] = (uint8_t) u; };
+        tamper ("a layout this version doesn't know", [&] (uint8_t* d, uint8_t*) { d[0] = 2; });
+        tamper ("a count past the new slots", [&] (uint8_t* d, uint8_t*) { put16 (d + 1, 0xFFFF); });
+        tamper ("a count one more than its records", [&] (uint8_t* d, uint8_t*) { put16 (d + 1, ((d[1] << 8) | d[2]) + 1); });
+        tamper ("an old slot's number (5)", [&] (uint8_t* d, uint8_t*) { put16 (d + 3, 5); });
+        tamper ("a slot past the last (511)", [&] (uint8_t* d, uint8_t*) { put16 (d + 3, 511); });
+        tamper ("the same slot twice", [&] (uint8_t* d, uint8_t*) { put16 (d + 3 + 52, (d[3] << 8) | d[4]); });
+        tamper ("an effect this version doesn't know (200)", [&] (uint8_t* d, uint8_t*) { d[5] = 200; });
+        tamper ("no effect (type 0)", [&] (uint8_t* d, uint8_t*) { d[5] = 0; });
+        tamper ("a control 7-12 not a number", [&] (uint8_t* d, uint8_t*) { putF (d + 31, std::numeric_limits<float>::quiet_NaN()); });
+        tamper ("a control 7-12 out of range (1.5)", [&] (uint8_t* d, uint8_t*) { putF (d + 35, 1.5f); });
+        tamper ("INS8 marked optional", [&] (uint8_t*, uint8_t* h) { h[4] = 0; });
+        CHECK (refused == tried && tried == 11);
+        // (stage 13) a full song: every one of the 468 slots with a built-in effect (controls 7-12 set), saved, reopened, the same; its time
+        double wMs = 0, rMs = 0; int fullBytes = 0;
+        bool fullSame = false;
+        {
+            auto full = std::make_unique<Song> (goldenSong());
+            const FxType kinds[] = { FxType::Filter, FxType::Drive, FxType::Compressor, FxType::Chorus, FxType::Phaser, FxType::Delay, FxType::Space, FxType::Tremolo };
+            for (int i = 0; i < kTotalSlots; ++i) { initFxSlot (full->mixer.slot (i), kinds[i % 8]); full->mixer.slot (i).p[7] = 0.25f; }
+            fxid::ensure (*full);
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            const auto data = writeSong (*full);
+            const auto t1 = juce::Time::getMillisecondCounterHiRes();
+            auto backF = std::make_unique<Song>(); juce::String e2;
+            fullSame = readSong (data.getData(), data.getSize(), *backF, e2);
+            const auto t2 = juce::Time::getMillisecondCounterHiRes();
+            for (int i = 0; i < kTotalSlots && fullSame; ++i) fullSame = backF->mixer.slot (i) == full->mixer.slot (i);
+            wMs = t1 - t0; rMs = t2 - t1; fullBytes = (int) data.getSize();
+        }
+        CHECK (fullSame);
+        std::printf ("     every slot filled (%d): written %.1f ms (%d bytes), read %.1f ms, the same %s (Linux, this machine: measured, not judged)\n", kTotalSlots, wMs, fullBytes, rMs, fullSame ? "yes" : "NO");
+        std::printf ("     old slots only: as before %s; new slots read back the same %s, moved into a new slot keeps its id %s, played the same %s; an older reader refuses %s; damaged INS8 refused %d of %d%s%s\n",
+                     asBefore ? "yes" : "NO", same ? "yes" : "NO", movedOk ? "yes" : "NO", played ? "yes" : "NO", olderRefuses ? "yes" : "NO", refused, tried,
+                     fails.isEmpty() ? "" : " - NOT REFUSED: ", fails.joinIntoString ("; ").toRawUTF8());
     }
     std::printf ("== COMPAT-015 (CP8 review B): FXID read strictly - duplicate lane or effect records, ids past the allocator's, a target mapped to an effect in another slot (it would be redirected on a move), FXID or ROUT marked optional: refused as damaged; a valid moved effect with a kept orphan reads back\n");
     {
