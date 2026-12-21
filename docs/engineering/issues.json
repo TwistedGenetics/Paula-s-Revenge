@@ -2448,8 +2448,8 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "INVESTIGATE",
-   "class_note": "Production Workflow Programme (20 Dec 2026): owner PDF item 55. PW checkpoint 2: measured on Linux (ui2_test PW item 55) - the display leads the sound by the compensated latency plus one tick; keys skip track inserts / alignment. VDC architecture proposed for review (PW_ITEM55_TIMING_ARCHITECTURE.md); no engine change; native NOT RUN."
+   "class": "CORRECTED",
+   "class_note": "Production Workflow Programme: owner PDF item 55. CP2: measured (the display led the sound by the compensated latency plus one tick; keys skipped track inserts / alignment). CP3 (PW CP2 review s2 / s3): VDC - rows stamped on a sample clock, the display reads the heard row (PDC + device + calibration), scheduling kept apart; sample keys through the selected track (DIRECT AUDITION option). Linux: the drawn line within a block of the sound at every latency placement, controls fail as they should. Native device latency NOT RUN; owner confirmation pending."
   },
   {
    "id": "NEW-055",

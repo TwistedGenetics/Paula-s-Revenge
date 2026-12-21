@@ -96,6 +96,12 @@ Pure UI: the sequence list and arranger count how many sequence positions use ea
 than once ("x3"), so an edit's reach is visible; editing a reused block can offer CLONE IN PLACE first (exists). No engine or format
 change. Tests: counts for a known sequence; the mark follows edits and undo.
 
+## 9a. Outcome of the review (PW CP2 review, 20 Dec 2026)
+Identifier architecture approved (s0-s2; isolated routing prototype first - done: Source/engine/RoutingGraph.h, CP3 s5); mod-to-mod:
+**ordered evaluation with dependency checks and cycle refusal**, not a one-block delay (D8); track reorder: **option A**; bounce: D4 kept -
+a bounced instrument never mutes or replaces notes by itself; activity: five distinct states (selected, used in the song, used in this
+block, triggered, sounding - sounding from the voices). Keys enter the graph at the selected track (live audition, CP3 s4).
+
 ## 10. Review questions
 1. Identity rule (s0) and the sparse ranges for groups (s1) and inserts 4-8 (s2): approve the numbering approach.
 2. Mod-to-mod (s3): one-block delay vs ordered evaluation.

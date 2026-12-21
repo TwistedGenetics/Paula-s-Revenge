@@ -19,7 +19,10 @@ below (marked PW) without replacing anything. **Interface rule change (owner, 20
 space (D1), superseding TB6 D4 option B's single 12-unit dial (kept as history in GOVERNANCE.md). **Checkpoint 2 (20 Dec 2026)**:
 item 1's modulation section (owner decision pending: proposal B), item 55 measured with a VDC proposal, architecture proposals for
 review (PW_ITEM55_TIMING_ARCHITECTURE.md, PW_ARCHITECTURE_PROPOSALS_CP2.md); next: the review, the owner's choices, the remaining items
-in the register's order, then one consolidated candidate for independent review before any packaging run.
+in the register's order, then one consolidated candidate for independent review before any packaging run. **Checkpoint 3 (20 Dec
+2026, after the CP2 review)**: item 1 option B, VDC, live audition and the isolated routing prototype done on Linux; next PERFORMANCE /
+DIAGNOSTIC modes, routing integration (8 inserts, 4 instrument inserts, 8 groups), ordered mod-to-mod (D8), track reorder (option A),
+bounce (D4), the five activity states.
 
 ## Beta 3.1 — current
 

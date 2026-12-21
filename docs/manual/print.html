@@ -273,7 +273,8 @@ pre.pat { font-size: 10pt; padding: 2.5mm 4mm; break-inside: avoid; }
       <tr><td>A CHORDS slot</td><td>Copy, paste, clear (all the picked slots), colour, play, record chords, note</td></tr>
       <tr><td>Any level meter: the bar at the right of each track, the L / R meter, the mixer's meters</td><td>Their colour, one for all of them: green, amber, cyan, red, blue, pink, cream / black, or each track's colour (kept for next time)</td></tr>
       <tr><td>The spectrum strip</td><td>Its colour: the same choices, or rainbow (the track colours, as it starts)</td></tr>
-      <tr><td><span class="b">EDIT</span></td><td>Recording: note-offs in step entry, detect chords, capture, NOTE-OFFS, FULL VEL, AUTO INST, QUANTISE</td></tr>
+      <tr><td><span class="b">EDIT</span></td><td>Recording: note-offs in step entry, detect chords, capture, NOTE-OFFS, FULL VEL, AUTO INST, QUANTISE; <b>KEYS</b>: what you play goes through the selected track's effects (as its notes do), or DIRECT AUDITION (outside the tracks)</td></tr>
+      <tr><td><span class="b">&#9654; SONG</span></td><td>Display timing: the play line follows what you hear (the delay compensation and the audio device are allowed for); what each adds, and a calibration offset (&minus;20 to +150 ms) if the line still looks early or late. Display only: the sound doesn't change</td></tr>
       <tr><td><span class="b">DARK</span></td><td>The skins, and CRT</td></tr>
       <tr><td>A HELP page</td><td>Copy the chapter, or all of HELP</td></tr>
     </tbody>
@@ -1795,6 +1796,7 @@ track 2:  060 C-3 02 S04 ?01 R1A</pre>
     <li><b>Targets:</b> <span class="b">ADD TARGET...</span> lists the tracks' VOLUME and SENDS and every effect in the song. Or press <span class="b on">MODULATE</span> on an effect page and move a control: the selected modulator gets it. Click a target for TURN IT THE OTHER WAY, GO TO THE EFFECT or REMOVE.</li>
     <li>A modulated slider shows an orange band for its range and a line where it is now. Your setting stays put; modulation moves the sound around it.</li>
     <li>Saved in the song (v0.36 or later) and undoable. VOLUME and SENDS glide; switches flip past the middle.</li>
+    <li><b>An effect's own modulation section</b> (POLAR, under or beside the effect's knobs: LFO 1 / 2, ENV 1 / 2, FOLLOWER, STEP): its knobs and graph size themselves to the room. Where there isn't room for all of a modulator's controls beside the effect's, <span class="b">EXPAND</span> (or a click on a tab) gives the section the whole effect page; <span class="b">&lt; <i>EFFECT</i> CONTROLS</span> in the description row (or folding the section) brings the effect's knobs back. Nothing changes value when you switch.</li>
   </ul>
 </section>
 

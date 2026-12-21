@@ -1,0 +1,8 @@
+== PW checkpoint 3 sanitizers (GCC 13, Debug -O1), 20 Dec 2026
+-- ASan + UBSan PRV_ONLY=routing: 0 reports; 0 checks failed
+-- ASan + UBSan PRV_ONLY=vdc: 0 reports; 0 checks failed
+-- ASan + UBSan PRV_ONLY=samplereplace: 0 reports; 0 checks failed
+-- planted PRV_PLANT_ROUTING=uaf (freeing a graph the audio thread may hold):
+==2887==ERROR: AddressSanitizer: heap-use-after-free on address 0x5160000207a8 at pc 0x55b9a88e91d9 bp 0x7f15b4ffecb0 sp 0x7f15b4ffeca0
+SUMMARY: AddressSanitizer: heap-use-after-free /home/claude/paula-s-revenge/Tests/EngineTest.cpp:11536 in operator()
+-- TSan PRV_ONLY=routing (a reader thread against 20,000 publishes): 0 reports; 0 checks failed

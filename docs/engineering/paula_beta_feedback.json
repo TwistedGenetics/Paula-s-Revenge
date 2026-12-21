@@ -3699,7 +3699,7 @@
       "release_priority": "P1",
       "related_finding": "PG-027, PG-022, PG-024; D1 (supersedes TB6 D4-B)",
       "target_release": "Beta 3.1 / Beta 5",
-      "status": "In development",
+      "status": "Automated validation complete",
       "corrective_commit": "bea79a3",
       "regression_test": "ui2_test TB11 (D1 rule)",
       "independent_verification": "Pending",
@@ -3725,6 +3725,11 @@
           "date": "2026-12-20",
           "status": "In development",
           "note": "PW checkpoint 2: the modulation section adapts (knobs 10-16 units, capped at the effect size; graph over / beside; one row + MORE...; nothing cut off); validation over every built-in effect x tab x 5 sizes (Linux 5 / 5) shows no room for both on the instrument FX page at 1024-2056 - proposal B for owner decision"
+        },
+        {
+          "date": "2026-12-20",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 3: option B (approved by the PW CP2 review, relayed by the owner) implemented - EXPAND / < EFFECT CONTROLS; validation repeated in place and expanded over every built-in effect x tab x 5 sizes (Linux 5 / 5, planted control fails). Native and owner pending"
         }
       ]
     },
@@ -5394,7 +5399,7 @@
       "release_priority": "P0",
       "related_finding": "NEW-056; PR-AUD-001/008/012/013/019/025/026/032; D16",
       "target_release": "Beta 3.1 (audit) / Beta 6",
-      "status": "Reproduction pending",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5415,6 +5420,16 @@
           "date": "2026-12-20",
           "status": "Reproduction pending",
           "note": "pw/programme"
+        },
+        {
+          "date": "2026-12-20",
+          "status": "Approved for implementation",
+          "note": "PW Checkpoint 2 independent review s2 (VDC: approved direction) and s3 / s4 (live audition, PERFORMANCE / DIAGNOSTIC), relayed by the owner on 20 Dec 2026 (docs/tasks/PW_CP2_INDEPENDENT_REVIEW.md)"
+        },
+        {
+          "date": "2026-12-20",
+          "status": "In development",
+          "note": "PW checkpoint 3: VDC implemented on Linux (rows on a sample clock; the display reads the heard row; calibration; device latency from the app); live audition through the selected track with DIRECT AUDITION; PERFORMANCE / DIAGNOSTIC modes next; native device validation pending"
         }
       ]
     },

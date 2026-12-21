@@ -2,7 +2,9 @@
 
 PDF item 55 (PW01; NEW-056 investigation, PF-055 proposal; owner decision D16). Written 20 Dec 2026 for ChatGPT's independent
 engineering review (PW Checkpoint 1 review, s3 "Item 55"). **No engine change has been made.** Everything below the measurement is
-a proposal for review; nothing in it is implemented.
+a proposal for review; nothing in it is implemented. **Update, Checkpoint 3 (20 Dec 2026):** the PW CP2 review approved the direction;
+s3.1 (VDC) and the live-audition decision (F3: keys through the selected track, DIRECT AUDITION) are implemented on Linux -
+PRODUCTION_WORKFLOW_CHECKPOINT_3.md s3-s4. PERFORMANCE / DIAGNOSTIC are next.
 
 ## 1. What was measured (Linux, offline, deterministic)
 

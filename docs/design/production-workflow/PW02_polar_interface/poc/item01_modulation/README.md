@@ -1,15 +1,14 @@
-# Item 1 (PG-028) - the device modulation section: now and proposal B (Checkpoint 2, 20 Dec 2026)
+# Item 1 (PG-028) - the device modulation section: in place and EXPAND (option B)
 
 POLAR, `gui_audit` on Linux (`GA_PW`, `GA_PW_MODS`, `GA_PW_EXPAND`), the instrument FX page opened with the instrument panel's FX
 key, an LFO 1 added on the section (it moves the effect's first control).
 
-- `item01_modulation_now_vs_proposalB.png` - contact sheet: FILTER at 1440 x 940 and COMPRESSOR at 2056 x 1224, the build now (left)
-  and proposal B (right).
-- `after_item01mod_<EFFECT>_LFO1_<size>.png` - the build now: the section adapts (one row + MORE... where it is short; a line and
-  MORE... where even that does not fit; the header alone below a line's height). Nothing is drawn cut off.
-- `after_item01expand_<EFFECT>_LFO1_<size>.png` - **proposal B, for the owner's decision**: while a modulator is shown the section
-  takes the page (graph, every knob and key); the effect's knobs return when the section is folded. Drawn with a shots-only flag
-  (`MixerPage::fxModsExpandPoc`) that the app never sets.
-
-The reason (Checkpoint 2 s7): the instrument FX page leaves about 92 units of height for the effect; one row of the effect's knobs,
-the section's header and one row of its knobs fill it.
+- Checkpoint 2 (20 Dec 2026) proposed option B; the PW CP2 review approved it (docs/tasks/PW_CP2_INDEPENDENT_REVIEW.md s1).
+- `item01_modulation_inplace_vs_expand.png` - contact sheet: FILTER at 1440 x 940 and COMPRESSOR at 2056 x 1224, the section in place
+  (left) and after EXPAND (right).
+- `after_item01mod_<EFFECT>_LFO1_<size>.png` - in place: everything together where it fits; otherwise one row + EXPAND, a line +
+  EXPAND, or the header alone (a click on a tab expands). Nothing is drawn cut off.
+- `after_item01expand_<EFFECT>_LFO1_<size>.png` - EXPAND: the section on the whole FX workspace (graph, every knob and key); the
+  effect's knobs step aside with their values untouched; `< <EFFECT> CONTROLS` in the description row brings them back; the tab and
+  the effect are kept. Folding the section is a way back too.
+- Validation: ui2_test `fxLayoutValidation` - every built-in effect x every modulation tab x 5 sizes, in place and expanded.
