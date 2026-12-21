@@ -1,0 +1,28 @@
+
+== CP11 review A: routing and latency changed while playing - the whole transition, impulse by impulse and on a tone
+  1 a track moves G1 (100) -> G2 (400) -> G1                     34 impulses: steady 14/14 exact; at a change whole 34, split by its fades 0, skipped (none allowed) 0; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0216 (allowed 0.0524); planted hard switch 0.0216 (the same here: nothing to switch)
+  2 a track moves G1 (100) -> the master -> G1                   34 impulses: steady 14/14 exact; at a change whole 34, split by its fades 0, skipped (none allowed) 0; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0216 (allowed 0.0524); planted hard switch 0.2095 - caught
+  3 a group moves between parents G1 (100) -> G2 (400) -> G1     34 impulses: steady 14/14 exact; at a change whole 28, split by its fades 6, skipped (a shorter mix) 0; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0221 (allowed 0.0524); planted hard switch 0.3751 - caught
+  4 nested restructured (G2 -> G1 becomes G1 -> G2, and back)    34 impulses: steady 14/14 exact; at a change whole 29, split by its fades 5, skipped (none allowed) 0; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0259 (allowed 0.0524); planted hard switch 0.5731 - caught
+  5 a plug-in's latency rises (G1: 100 -> 700)                   25 impulses: steady 15/15 exact; at a change whole 21, split by its fades 4, skipped (none allowed) 0; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0144 (allowed 0.0349); planted hard switch 0.3002 - caught
+  6 a plug-in's latency falls (G1: 700 -> 100)                   25 impulses: steady 15/15 exact; at a change whole 18, split by its fades 0, skipped (a shorter mix) 7; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0144 (allowed 0.0349); planted hard switch 0.2836 - caught
+  7 a plug-in inserted (track 1, 400), replaced (100), removed   43 impulses: steady 12/12 exact; at a change whole 32, split by its fades 3, skipped (a shorter mix) 8; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0145 (allowed 0.0349); planted hard switch 0.9025 - caught
+  8 PERFORMANCE: G1's 400 taken out, put back                    34 impulses: steady 14/14 exact; at a change whole 25, split by its fades 3, skipped (a shorter mix) 6; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0144 (allowed 0.0349); planted hard switch 0.4855 - caught
+  9 undo / redo of a move (G1 (100) <-> G2 (400), four times)    52 impulses: steady 12/12 exact; at a change whole 52, split by its fades 0, skipped (none allowed) 0; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0216 (allowed 0.0524); planted hard switch 0.0216 (the same here: nothing to switch)
+  10 routing switched off with audio in flight (G1 400), then on 34 impulses: steady 14/14 exact; at a change whole 28, split by its fades 6, skipped (a shorter mix) 0; duplicated 0, stale 0, missing 0
+                                                                 tone: largest step 0.0249 (allowed 0.0349); planted hard switch 0.4400 - caught
+  11 a latent effect bypassed and back (track 2, 400)            43 impulses: steady 12/12 exact; at a change whole 43, split by its fades 0, skipped (none allowed) 0; duplicated 0, stale 0, missing 0 | planted stale BYPASS line: caught
+                                                                 tone: largest step 0.0144 (allowed 0.0349); planted hard switch 0.0144 (the same here: nothing to switch)
+  11 of 11 cases right (392 impulse runs, each analysed whole); planted controls caught 9 of 9; allocations while processing 0
+  12. a group left with its tail: after the track moved its echoes ring on - 0.6000 0.3600 0.2160 0.1296 0.0778 0.0467 (0.6, 0.36, 0.216, ... : they die away as they would have)
+
+0 checks failed

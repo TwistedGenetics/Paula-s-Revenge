@@ -1,0 +1,7 @@
+
+== CP11 review B: the shared meters while delays change - the meter against the rendered output, every screen frame
+  423 screen frames (227 with sound): heard but dark 0, lit in silence 0; within a handover or a latency change's transition (allowed, defined): dark 8, lit 13
+  planted control (the scan ending at a newer chunk's delay): heard but dark 15 - caught
+  against the reference read (every entry, delays rising and falling): 0 of 2240 spans differ (planted control, the old scan: 139 - caught)
+
+0 checks failed

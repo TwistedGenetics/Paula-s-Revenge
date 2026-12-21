@@ -1,0 +1,5 @@
+== mixer routing (CP7 review stages 3-5): a song with no routing plays bit-identically; groups, nesting, mute, sends, loops
+  render hash 3c4c1b36663f5659 (before: 3c4c1b36663f5659), peak 0.356
+  groups set up, none routed: identical; routed (Linux float rounding): unity 3e-08, -6 dB 4.5e-08, nested 4.5e-08, muted 0, group send 3e-08 (control, -6 dB vs none: 0.129); loops refused (its groups route the signal back into themselves)
+
+0 checks failed

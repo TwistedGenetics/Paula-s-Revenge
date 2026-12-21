@@ -1,0 +1,16 @@
+
+== mixer stages 6 / 11: delay compensation through groups, nested and parallel, sends and returns
+  1. track 1 -> group 1 (100 late), track 2 -> master: 100:2.00; group 1 latency 100, ready at 100, the master's merge 100, total 100
+     planted control (no lining up): 0:1.00 100:1.00 - caught
+  2. nested (track 1 -> G2 50 -> G1 70 -> master, track 2 -> G1, track 3 -> master): 120:3.00
+  3. parallel (G1 100, G2 300): 300:2.00
+  4. sends (G1 200 -> return A, track 2 -> return A; return A 30): 230:4.00; the returns' merge 200, total 230
+  5. track 1 insert 8 (40) -> G1 (100); tracks 2 and 6 -> master; master insert 8 (25): 165:3.00; total 165
+  6. latency 100 -> 250 while playing: before 100:2.00; after 250:2.00
+  7. routed path stopped with audio in it, then running again: (silence) - nothing old played
+  7. routed path stopped with audio in it, then running again (planted control: not forgotten): 290:1.00 - caught
+  8. after a reset: (silence)
+  9. routed and lining up for 40 blocks: 0 allocations
+  10. no routing, an effect on an unused group: 0:1.00, total 0
+
+0 checks failed

@@ -4884,7 +4884,7 @@
       "release_priority": "P2",
       "related_finding": "PF-012, PF-025, PF-026, PF-028; D8",
       "target_release": "Beta 4",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4900,6 +4900,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "PW CP5 / CP6 independent review (docs/tasks/PW_CP5_CP6_INDEPENDENT_REVIEW.md, C: ordered modulator-to-modulator routing, cycles rejected, compatible parameters, 32 modulators, automation, buffer-size consistency, existing behaviour kept) and the PW CP11 independent review (docs/tasks/PW_CP11_INDEPENDENT_REVIEW.md, priority 1), relayed by the owner"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 12 (D8): modulators move each other's continuous controls and route AMOUNTs (run in dependency order, circles refused / ignored); right-click on a modulator's knob and on any effect knob (a new LFO / ENV / STEPPER or a modulator in the song); M mark; AUTOMATION lanes and V / J knobs on modulators' controls; REQUIRED MODM (v43) only when used; undo / redo (Linux; native NOT RUN; owner confirmation pending)"
         }
       ]
     },
@@ -5100,6 +5110,11 @@
           "date": "2026-12-21",
           "status": "Triaged",
           "note": "PW checkpoint 11 (item 39, mixer stage 10): one shared meter source - the pattern's track meters and the mixer strips read the same values (a track after its strip); its input kept apart (IN mark: an overload inside the channel); lined up with what is heard. Implemented and tested on Linux - owner confirmation pending (not resolved until the owner confirms)"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Triaged",
+          "note": "PW checkpoint 12 (CP11 review B, NEW-058): the shared meters' history read no longer misses older chunks heard later after the latency falls or a route hands over; compared with the rendered output every frame through routing / latency / PERFORMANCE / stop / jump / buffer-size changes (Linux). Owner confirmation pending (not resolved until the owner confirms)"
         }
       ]
     },

@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **56**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **59**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 96 |
+| CONFIRMED | 99 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 5 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **56**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 90 |
+| OPEN | 93 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -205,6 +205,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-054](#new-054) | Windows: ui2_test's TB5 s6.7 check and the five after it failed - the plug-in window's close is posted as a message, and the test waited a fixed 4 ms for it | M | CONFIRMED | G3 | OPEN |
 | [NEW-056](#new-056) | The pattern's playing line, the arranger and the meters follow the line being scheduled, not the line being heard: with plug-in latency (a master insert such as FASTERMASTER, 78.3 ms) the display runs ahead of the sound; the same latency sits between a key and its sound | H | CONFIRMED-MEASURE | G2 | OPEN |
 | [NEW-055](#new-055) | POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrument's EQ page after its FX page - drawn over the EQ graph until another effect's page was opened | M | CONFIRMED | G3 | OPEN |
+| [NEW-057](#new-057) | Routing and latency changed while playing: compensation lines switched their delay or destination at once - audio already in flight could be duplicated, played stale into another destination, dropped, or clicked; an effect inserted, removed or replaced, or taken out by PERFORMANCE, switched at once; a latent effect's BYPASS line held stale audio | H | CONFIRMED | G2 | OPEN |
+| [NEW-058](#new-058) | The shared meters' history scan ended at a newer chunk's delay: after the latency fell or a route handed over, older chunks heard later were missed - the meter went dark while their sound was heard | M | CONFIRMED | G2 | OPEN |
+| [NEW-059](#new-059) | The Player skipped the mixer as soon as the settings alone no longer needed it: routing switched off, or a latent effect removed, cut the audio still on its way and a group's or return's ringing tail | M | CONFIRMED | G2 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1703,6 +1706,30 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/ui/MixerPage.cpp (MixerPage::updateVisibility; refreshEffect)`
 - **Evidence:** Owner PDF item 2 and image p02_02 (docs/design/production-workflow/PW04_fx_eq_workflow/original/): the LFO SHAPE selector over instrument 31's EQ graph. Regression from Mac feedback MF-001 (2ef95d2): the selector is shown and hidden only in refreshEffect(); the page switch (updateVisibility) hides the effect's dials, toggles and modulation section but not the selector, so after a MORPH FILTER's FX page it stayed on the EQ page; opening another effect's page ran refreshEffect() and hid it - the owner's 'it goes if you select another fx'. Reproduced on Linux with gui_audit GA_PW (the owner's sequence) on 495575e.
 - **Plan:** updateVisibility hides the selector with the other effect controls; refreshEffect shows it again on a MORPH FILTER's FX page. No DSP change. ui2_test PW section: the owner's exact sequence (FX page, MORPH FILTER, EQ page: no selector; back on the FX page: the selector again) at 1024 x 700 and 1440 x 940. Before / after: docs/design/production-workflow/PW04_fx_eq_workflow/poc/.
+
+## NEW-057
+
+**Routing and latency changed while playing: compensation lines switched their delay or destination at once - audio already in flight could be duplicated, played stale into another destination, dropped, or clicked; an effect inserted, removed or replaced, or taken out by PERFORMANCE, switched at once; a latent effect's BYPASS line held stale audio** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/DelayLine.h (XLine); Source/engine/Mixer.cpp (process: handovers, orderForHandovers, carries; runInserts / finishFade: slot fades; apply / collectFaded); Source/engine/Player.cpp (mixActive)`
+- **Evidence:** CP11 independent review, correction A (21 Dec 2026). Reproduced with PRV_ONLY=transitions before the correction (the hard switch, kept as the planted control): steps of 0.21 - 0.90 on a 0.25 tone in 8 of 11 cases, impulses duplicated / stale / missing.
+- **Plan:** XLine: latency changes pause / skip with 256-sample raised-cosine crossfades; routing changes hand over where the audio in flight has passed (old way before, new way after); slot fades for insert / remove / replace / PERFORMANCE (effects freed off the audio thread); BYPASS lines and latent effects kept current; reversed nested groups' handovers put off until the old delivery ends. Defined in MIXER_TRANSITIONS.md. Tests: transitions (392 impulse runs + tones, planted controls), routepdc, inserts8, routinglegacy hash unchanged.
+
+## NEW-058
+
+**The shared meters' history scan ended at a newer chunk's delay: after the latency fell or a route handed over, older chunks heard later were missed - the meter went dark while their sound was heard** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp (Player::stampMeters, Player::meterSpan); Source/engine/Player.h (MeterStamp::reach, meterCut)`
+- **Evidence:** CP11 independent review, correction B (21 Dec 2026). PRV_ONLY=meterhistory with the old scan as the planted control: 15 screen frames heard but dark; 139 of 2,240 random spans differ from a full read with delays rising and falling.
+- **Plan:** Each stamp carries the running latest time anything of it or any older chunk is heard; the scan ends only past that. A mixer reset cuts the history. Defined tolerances during transitions in MIXER_TRANSITIONS.md section 5.
+
+## NEW-059
+
+**The Player skipped the mixer as soon as the settings alone no longer needed it: routing switched off, or a latent effect removed, cut the audio still on its way and a group's or return's ringing tail** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp (mixActive); Source/engine/Mixer.cpp (MixerEngine::holdsAudio)`
+- **Evidence:** Found while testing correction B (21 Dec 2026): a track moved out of a 3000-sample latent group as its note stopped - the 3000 samples on their way were not heard (output fell to the hardware model's residue at once).
+- **Plan:** The mixer keeps running while it holds audio: routed audio in flight, a transition, a slot's fade, a group's or return's tail above -120 dB. Legacy songs that never use the mixer are unchanged (it holds nothing).
 
 ## NEW-032
 

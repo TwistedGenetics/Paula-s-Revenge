@@ -1,0 +1,14 @@
+
+== D8: modulator links - order, controls and AMOUNTs moved, circles refused / ignored, automation
+  1. a route's AMOUNT moved by a modulator numbered after it: offset 0.4000 (0.4000: run after the one moving it)
+  2. a control (VALUE) moved: offset 0.4500 (0.4500)
+  3. a chain backwards (9 -> 5 -> 2): offset 0.3000 (0.3000)
+  4. a circle: refused when editing yes; played anyway: 1 link ignored, the result the same every time yes (0.7500)
+  5. an LFO's RATE moved to 0.5 / automated to 0.5 / set to 0.5: largest difference 0.000000 / 0.000000 (the same wave)
+  6. a route's AMOUNT automated: 0.5000 (0.5000), released: -0.8000 (-0.8000)
+  7. no links: bit-identical to a run that had one for a block and lost it yes
+  8. allocations while running with links: 0
+  10. a RATE moved by another LFO, at 128 / 256 / 480 / 512 against 64: largest difference 0.000000 over 100 points (the same wave); planted control (once a block): 0.1408 - caught
+  9. an AUTOMATION lane on MOD 1's RATE while playing: 0.650 (0.650)
+
+0 checks failed

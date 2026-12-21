@@ -517,6 +517,26 @@ I('NEW-055', "POLAR: the MORPH FILTER's LFO SHAPE selector stayed on the instrum
   "updateVisibility hides the selector with the other effect controls; refreshEffect shows it again on a MORPH FILTER's FX page. No DSP change. ui2_test PW section: the owner's exact sequence (FX page, MORPH FILTER, EQ page: no selector; back on the FX page: the selector again) at 1024 x 700 and 1440 x 940. Before / after: docs/design/production-workflow/PW04_fx_eq_workflow/poc/.",
   'G3', status='OPEN', fix='')
 
+# (Production Workflow Programme, 21 Dec 2026) NEW-057 / NEW-058 / NEW-059: the CP11 independent review's corrections A and B
+I('NEW-057', "Routing and latency changed while playing: compensation lines switched their delay or destination at once - audio already in flight could be duplicated, played stale into another destination, dropped, or clicked; an effect inserted, removed or replaced, or taken out by PERFORMANCE, switched at once; a latent effect's BYPASS line held stale audio", 'H',
+  'Source/engine/DelayLine.h (XLine); Source/engine/Mixer.cpp (process: handovers, orderForHandovers, carries; runInserts / finishFade: slot fades; apply / collectFaded); Source/engine/Player.cpp (mixActive)',
+  'CONFIRMED',
+  "CP11 independent review, correction A (21 Dec 2026). Reproduced with PRV_ONLY=transitions before the correction (the hard switch, kept as the planted control): steps of 0.21 - 0.90 on a 0.25 tone in 8 of 11 cases, impulses duplicated / stale / missing.",
+  "XLine: latency changes pause / skip with 256-sample raised-cosine crossfades; routing changes hand over where the audio in flight has passed (old way before, new way after); slot fades for insert / remove / replace / PERFORMANCE (effects freed off the audio thread); BYPASS lines and latent effects kept current; reversed nested groups' handovers put off until the old delivery ends. Defined in MIXER_TRANSITIONS.md. Tests: transitions (392 impulse runs + tones, planted controls), routepdc, inserts8, routinglegacy hash unchanged.",
+  'G2', status='OPEN', fix='')
+I('NEW-058', "The shared meters' history scan ended at a newer chunk's delay: after the latency fell or a route handed over, older chunks heard later were missed - the meter went dark while their sound was heard", 'M',
+  'Source/engine/Player.cpp (Player::stampMeters, Player::meterSpan); Source/engine/Player.h (MeterStamp::reach, meterCut)',
+  'CONFIRMED',
+  "CP11 independent review, correction B (21 Dec 2026). PRV_ONLY=meterhistory with the old scan as the planted control: 15 screen frames heard but dark; 139 of 2,240 random spans differ from a full read with delays rising and falling.",
+  "Each stamp carries the running latest time anything of it or any older chunk is heard; the scan ends only past that. A mixer reset cuts the history. Defined tolerances during transitions in MIXER_TRANSITIONS.md section 5.",
+  'G2', status='OPEN', fix='')
+I('NEW-059', "The Player skipped the mixer as soon as the settings alone no longer needed it: routing switched off, or a latent effect removed, cut the audio still on its way and a group's or return's ringing tail", 'M',
+  'Source/engine/Player.cpp (mixActive); Source/engine/Mixer.cpp (MixerEngine::holdsAudio)',
+  'CONFIRMED',
+  "Found while testing correction B (21 Dec 2026): a track moved out of a 3000-sample latent group as its note stopped - the 3000 samples on their way were not heard (output fell to the hardware model's residue at once).",
+  "The mixer keeps running while it holds audio: routed audio in flight, a transition, a slot's fade, a group's or return's tail above -120 dB. Legacy songs that never use the mixer are unchanged (it holds nothing).",
+  'G2', status='OPEN', fix='')
+
 # (Checkpoint 11, 11 Dec 2026) NEW-032: the Test Build 3 independent review asked for the TablePage::playingRow read noted in
 # BETA_3_1_TEST_BUILD_3.md s3.2 to be investigated and registered if source inspection confirms a thread-safety issue
 I('NEW-032', "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)", 'L',
@@ -656,6 +676,9 @@ CLASS_OVERRIDE = {
  "NEW-049":    ("OBSERVED", "Environment-sensitive (TB6 CP3; WP15: not reproduced in 10 runs under load; diagnostic added). Kept on record; threshold unchanged."),
  "NEW-050":    ("OBSERVED", "Environment-sensitive (TB6 WP15, Linux / Xvfb once; passes alone and in the next full run). Kept on record."),
  "NEW-051":    ("OBSERVED", "TB6 candidate (14 Dec 2026): seen in the Debug ASan GUI run only; to investigate (which object, which thread). Kept on record."),
+ "NEW-057":    ("CORRECTED", "CP11 independent review correction A (21 Dec 2026, PW Checkpoint 12): XLine handovers / pauses / skips, slot fades, BYPASS lines kept current, reversed nested groups. Linux: PRV_ONLY=transitions 11 / 11 cases, 392 impulse runs, tones, planted controls caught; legacy hash unchanged. Native NOT RUN; owner listening test pending (native checklist)."),
+ "NEW-058":    ("CORRECTED", "CP11 independent review correction B (21 Dec 2026, PW Checkpoint 12): meter history ends by the running latest; reset cut. Linux: PRV_ONLY=meterhistory 0 frames heard-but-dark / lit-in-silence outside the defined windows; 0 of 2,240 spans differ from a full read (old scan 139). Native NOT RUN."),
+ "NEW-059":    ("CORRECTED", "Found while testing correction B (21 Dec 2026, PW Checkpoint 12): the mixer keeps running while it holds audio. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-056":    ("CORRECTED", "Production Workflow Programme: owner PDF item 55. CP2: measured (the display led the sound by the compensated latency plus one tick; keys skipped track inserts / alignment). CP3 (PW CP2 review s2 / s3): VDC - rows stamped on a sample clock, the display reads the heard row (PDC + device + calibration), scheduling kept apart; sample keys through the selected track (DIRECT AUDITION option). Linux: the drawn line within a block of the sound at every latency placement, controls fail as they should. Native device latency NOT RUN; owner confirmation pending."),
  "NEW-055":    ("CORRECTED", "Production Workflow Programme (20 Dec 2026): owner PDF item 2, a regression from MF-001; reproduced on Linux and corrected on pw/programme (one line in MixerPage::updateVisibility); Linux ui2_test PW checks; native confirmation and owner confirmation pending (not in any build yet)."),
  "NEW-054":    ("INVESTIGATE", "Windows candidate 1 (run 49276934790): corrected in the test at ab71554 (settle, NEW-042); waits on the next authorised Windows run."),
