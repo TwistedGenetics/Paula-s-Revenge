@@ -2858,6 +2858,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     for (int i = 0; i < numSamples; ++i)
     {
         chunkPos = i;
+        mixerEngine.mods.notePos = i;   // (CP12 review B: where in the block a note comes, for linked modulators)
         if (phrase[kPreviewRun].instr >= 0 && song != nullptr) stepPhrase (kPreviewRun);   // (a phrase played from its editor)
         if (mode == Mode::Stopped && song != nullptr)
         {
@@ -3121,6 +3122,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     }
 
     chunkPos = 0;
+    mixerEngine.mods.notePos = numSamples;   // (a note from here until the mixer runs: at the block's end; the engine's run sets 0 again)
     // samples on a track wait for its plug-in instrument's latency
     if (mixActive)
         for (int t = 0; t < nt; ++t)

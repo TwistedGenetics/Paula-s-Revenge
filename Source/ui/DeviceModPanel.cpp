@@ -476,7 +476,7 @@ bool DeviceModPanel::linkFrom (int from, int param)
 {
     const int m = modulator();
     auto& mods = proc.song.mixer.mods;
-    if (m < 0 || from < 0 || from >= kMods || ! mods.mod[from].on() || mods.linkWouldCycle (from, m) || ! modModulatable (mods.mod[m].source, param)) return false;
+    if (m < 0 || from < 0 || from >= kMods || ! mods.mod[from].on() || mods.linkWouldCycle (from, m) || ! modLinkable (mods.mod[m].source, param)) return false;
     int free = -1;
     for (int k = 0; k < kModRoutes && free < 0; ++k) if (! mods.mod[from].route[k].valid()) free = k;
     if (free < 0) { say ("MOD " + juce::String (from + 1) + " HAS NO ROUTE FREE (8 IN USE)"); return false; }
@@ -694,7 +694,7 @@ void DeviceModPanel::configureControls (const Modulator& md, int m)
     {
         if (knobs[i].route >= 0) { knobs[i].modParam = kModParams + knobs[i].route; continue; }
         for (int q = 0; q < (int) ps.size(); ++q)
-            if (ps[(size_t) q].name == knobs[i].s->getName().toStdString() && modModulatable (src, q)) knobs[i].modParam = q;
+            if (ps[(size_t) q].name == knobs[i].s->getName().toStdString() && modLinkable (src, q)) knobs[i].modParam = q;
     }
     juce::ignoreUnused (m);
 }

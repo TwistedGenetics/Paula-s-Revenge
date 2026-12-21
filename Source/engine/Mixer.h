@@ -47,6 +47,19 @@ public:
     // thread's, read between its own blocks)
     bool holdsAudio() const;
     bool fadedToCollect() const { return fadedDone.load (std::memory_order_relaxed) > 0; }
+    bool changesDeferred() const { return deferredChanges; }   // (CP12 review A: changes that waited for a slot's fade - sync again)
+    void clearDeferred() { deferredChanges = false; }
+    // (CP12 review A) transitions that had to wait for capacity, and how long; links ignored in a circle; deliveries carried a block -
+    // the DIAGNOSTIC page (published by the audio thread each block)
+    struct TransitionStats { int lineDeferrals = 0, slotDeferrals = 0, carries = 0, linksIgnored = 0, waitingNow = 0; int64_t longestWait = 0; };
+    TransitionStats transitionStats() const
+    {
+        TransitionStats t;
+        t.lineDeferrals = uiLineDeferrals.load (std::memory_order_relaxed); t.slotDeferrals = uiSlotDeferrals.load (std::memory_order_relaxed);
+        t.carries = uiCarries.load (std::memory_order_relaxed); t.linksIgnored = mods.uiLinksIgnored.load (std::memory_order_relaxed);
+        t.waitingNow = uiWaitingNow.load (std::memory_order_relaxed); t.longestWait = uiLongestWait.load (std::memory_order_relaxed);
+        return t;
+    }
     void invalidate (int slot) { if (slot >= 0 && slot < kTotalSlots) fxKey[slot] = "\x01"; }   // force a reload
 
     // makes the effect for a plug-in slot (null = not available: the slot passes audio through)
@@ -138,7 +151,7 @@ public:
     void setExtraDelay (int samples) { extraDelay = std::clamp (samples, 0, kMaxTrackDelay / 2); }
     // (Production Workflow D16 PERFORMANCE, with the owner's consent) high-latency effects taken out of the sound while performing:
     // passed straight through, adding no delay (so the compensation drops), and put back as they were on leaving. Set under the audio lock
-    void setPerformanceSkip (const bool* skip) { for (int i = 0; i < kTotalSlots; ++i) perfSkip[i] = skip != nullptr && skip[i]; }
+    void setPerformanceSkip (const bool* skip) { for (int i = 0; i < kTotalSlots; ++i) perfSkip[i] = skip != nullptr && skip[i]; perfSkipChanged = true; }
     bool performanceSkipped (int slot) const { return slot >= 0 && slot < kTotalSlots && perfSkip[slot]; }
     int  slotLatency (int slot) const;                          // the effect's latency (0 = none / empty), at most kMaxSlotDelay
     int  slotLatencyReported (int slot) const;                  // (PR-AUD-008) what the effect says, before that limit
@@ -157,7 +170,9 @@ public:
     // (planted controls only - Tests/EngineTest.cpp PRV_ONLY=routepdc: the faults the routed paths' compensation exists to prevent -
     // 1: no lining up on routed paths, 2: a routed path started without forgetting what it held. Never set by the app)
     int plantRoute = 0;              // (3: every compensation line switches its delay at once - the hard switch XLine replaces)
-    bool plantHardSet = false;
+    bool plantHardSet = false, plantDropSet = false;
+    bool plantDropOldest = false;    // (planted control only - PRV_ONLY=transitionstress: lines drop their oldest tap when full, as before CP12 review A)
+    bool plantCutFades = false;      // (planted control only - PRV_ONLY=transitionstress: a slot's new change cuts its fade short, as before CP12 review A)
     bool plantBypassFeed = false;    // (planted control only - PRV_ONLY=transitions: a latent effect's BYPASS line and its own pipeline left stale)
     int  totalLatency() const { return uiTotalLat.load (std::memory_order_relaxed); }   // everything, return and master included
     // (PR-AUD-025) where the stems come out relative to the master: a track waits for the slowest return and the
@@ -213,7 +228,21 @@ private:
         float p[kFxParams] {};           // (what the old effect was given)
         bool done = false;               // (faded out: `old` waits to be collected)
     };
-    static constexpr int kSlotFades = 8;
+    static constexpr int kSlotFades = 16;
+    bool deferredChanges = false, perfSkipChanged = false;
+    int  slotFadeDeferrals = 0;
+    std::atomic<int> uiLineDeferrals { 0 }, uiSlotDeferrals { 0 }, uiCarries { 0 }, uiWaitingNow { 0 };
+    std::atomic<int64_t> uiLongestWait { 0 };
+    int  freeFade() const;
+    bool slotCounts (const FxSlot& s, int slot) const;
+    bool    slotWaiting[kTotalSlots] {};          // (CP12 review A: a change to it waits - it plays on as it was)
+    int64_t mixSamples = 0;                       // (CP12 review A: samples processed - how long changes waited)
+    int64_t slotWaitFrom[kTotalSlots] {};         // (when a slot's change began waiting, + 1; 0: not waiting)
+    int64_t perfWaitFrom = 0, longestSlotWait = 0;
+    uint8_t waitOn[kTotalSlots] {};
+    float   waitP[kTotalSlots][kFxParams] {};
+    void takePerformanceSkips();
+    void publishTransitionStats();
     SlotFade slotFades[kSlotFades];
     int8_t   fadeOf[kTotalSlots];        // (which fade a slot has, -1 none)
     uint8_t  slotWasMode[kTotalSlots] {};

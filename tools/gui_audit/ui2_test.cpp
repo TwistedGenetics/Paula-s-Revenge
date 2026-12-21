@@ -7128,7 +7128,10 @@ struct Ui2Test
             auto has = [&] (const juce::String& a, const juce::String& b) { for (auto& x : got) if (x.contains (a) && x.contains (b)) return true; return false; };
             const bool lines = has ("SCHEDULING (THE ENGINE)", "POSITION 000") && has ("AUDIBLE (THE SCREEN)", "BLOCK") && has ("AUDIBLE BEHIND SCHEDULING", "COMPENSATION + DEVICE + CALIBRATION")
                                && has ("OUTPUT LATENCY IT REPORTS", "256 SAMPLES") && has ("BUFFER", "512 SAMPLES") && has ("USED FOR THE PLAY LINE", "768 SAMPLES")
-                               && has ("VISUAL CALIBRATION", "10 MS") && has ("DELAY COMPENSATION | IN TOTAL", "SAMPLES") && has ("MISSED DEADLINES", "") && has ("LOAD", "AVERAGE");
+                               && has ("VISUAL CALIBRATION", "10 MS") && has ("DELAY COMPENSATION | IN TOTAL", "SAMPLES") && has ("MISSED DEADLINES", "") && has ("LOAD", "AVERAGE")
+                               // (CP12 review A) the transition capacity's figures
+                               && has ("TRANSITIONS | CHANGES THAT WAITED (LINES / EFFECT SLOTS)", "0 / 0") && has ("TRANSITIONS | LONGEST WAIT", "MS")
+                               && has ("TRANSITIONS | MODULATOR LINKS IGNORED", "0") && has ("TRANSITIONS | GROUP DELIVERIES CARRIED A BLOCK", "0");
             const bool shown = tp.isOpen() && tp.getBounds() == ed.pageComponent()->getBounds();
             tp.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
             const bool closed = ! tp.isOpen();
@@ -7136,7 +7139,8 @@ struct Ui2Test
             proc.deviceReportedLatency.store (0); proc.deviceBuffer.store (0); proc.deviceOutLatency.store (0); proc.visualOffsetMs.store (0);
             check (lines && shown && closed && proc.history.changeId() == before,
                    "D16 DIAGNOSTIC: the timing page shows the scheduling and audible positions, the device's reported latency (256) and buffer (512) apart and "
-                   "their sum used (768), the calibration, the delay compensation, load and missed deadlines; read only; Esc closes (" + got.joinIntoString (" / ").substring (0, 400) + ")");
+                   "their sum used (768), the calibration, the delay compensation, load and missed deadlines, the transition capacity's figures (CP12 review A); "
+                   "read only; Esc closes (" + got.joinIntoString (" / ").substring (0, 400) + ")");
         }
         // items 44 / 53 / 56 (POLAR): FOLLOW in the transport row beside LOOP, HOME beside MIXER, the playback clock left of CPU
         for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })

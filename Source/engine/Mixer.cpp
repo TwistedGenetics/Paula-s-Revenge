@@ -39,19 +39,26 @@ MixerEngine::MixerEngine()
 
 int MixerEngine::slotLatency (int slot) const
 {
-    if (slot < 0 || slot >= kTotalSlots || fx[slot] == nullptr || perfSkip[slot]) return 0;   // (D16: a skipped effect adds no delay)
+    if (slot < 0 || slot >= kTotalSlots || fx[slot] == nullptr || perfSkipWas[slot]) return 0;   // (D16: a skipped effect adds no delay - as in effect)
     return std::clamp (fx[slot]->latency(), 0, kMaxSlotDelay);
 }
 
 int MixerEngine::slotLatencyReported (int slot) const
 {
-    if (slot < 0 || slot >= kTotalSlots || fx[slot] == nullptr || perfSkip[slot]) return 0;
+    if (slot < 0 || slot >= kTotalSlots || fx[slot] == nullptr || perfSkipWas[slot]) return 0;
     return std::max (0, fx[slot]->latency());
 }
 
 bool MixerEngine::slotReady (const FxSlot& s, int slot) const
 {
     return fx[slot] && fxType[slot] == s.type && (s.type != FxType::Plugin || fxKey[slot] == s.pluginKey);
+}
+
+// (CP12 review A) does a slot's effect count (its latency, its processing): as set - or, while a change to it waits, the one it has
+bool MixerEngine::slotCounts (const FxSlot& s, int slot) const
+{
+    if (slotWaiting[slot]) return fx[slot] != nullptr;
+    return s.type != FxType::None && slotReady (s, slot);
 }
 
 void MixerEngine::prepare (double sampleRate)
@@ -97,6 +104,8 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& e : eq) e.reset();
     for (int i = 0; i < kTotalSlots; ++i) if (fx[i] && ! skip[i]) fx[i]->reset();
+    for (auto& w : slotWaitFrom) w = 0;   // (CP12 review A: a change still waiting starts its wait again from here)
+    perfWaitFrom = 0;
     for (auto& f : slotFades)   // (CP11 review A: a reset ends every fade - nothing of before plays after it)
         if (f.slot >= 0)
         {
@@ -145,14 +154,31 @@ std::vector<MixerEngine::Pending> MixerEngine::plan (const MixerSettings& m, boo
 void MixerEngine::apply (std::vector<Pending>& changes, std::vector<std::unique_ptr<Effect>>& old, bool fade)
 {
     collectFaded (old);
+    deferredChanges = false;
+    std::fill (std::begin (slotWaiting), std::end (slotWaiting), false);
+    std::vector<Pending> waiting;
     for (auto& p : changes)
     {
         // (CP11 review A) a strip's effect changed while playing: what it played fades out as the new one fades in
         const auto owner = slotPlace (p.slot).owner;
-        std::unique_ptr<Effect> was = std::move (fx[p.slot]);
         // (only a slot that played in the last block: one that hasn't played since it was last changed - nothing playing, a song just
         // set up - simply takes the new effect)
-        if (fade && ! plantSlotFade && owner != SlotOwner::Instrument && owner != SlotOwner::None && slotSeenAt[p.slot] == blockCount)
+        const bool fading = fade && ! plantSlotFade && owner != SlotOwner::Instrument && owner != SlotOwner::None && slotSeenAt[p.slot] == blockCount;
+        // (CP12 review A) a slot still fading from its last change, or no fade free: this change waits (made at the next sync - the
+        // editor's timer asks: changesDeferred) - never forced, never cutting a fade short
+        if (fading && ! plantCutFades && (fadeOf[p.slot] >= 0 || freeFade() < 0))
+        {
+            // (meanwhile the slot plays on exactly as it is: its effect, on or bypassed as it was, with the controls it last had)
+            slotWaiting[p.slot] = true;
+            waitOn[p.slot] = slotWasMode[p.slot];
+            for (int i = 0; i < kFxParams; ++i) waitP[p.slot][i] = uiFxEff[p.slot][i].load (std::memory_order_relaxed);
+            if (slotWaitFrom[p.slot] == 0) slotWaitFrom[p.slot] = mixSamples + 1;
+            waiting.push_back (std::move (p)); ++slotFadeDeferrals; deferredChanges = true;
+            continue;
+        }
+        if (slotWaitFrom[p.slot] != 0) { longestSlotWait = std::max (longestSlotWait, mixSamples + 1 - slotWaitFrom[p.slot]); slotWaitFrom[p.slot] = 0; }
+        std::unique_ptr<Effect> was = std::move (fx[p.slot]);
+        if (fading)
             startFade (p.slot, slotWasMode[p.slot] == 1 ? std::move (was) : nullptr, false, slotWasMode[p.slot], slotWasLat[p.slot], &old);
         if (was) old.push_back (std::move (was));
         fx[p.slot] = std::move (p.fx);
@@ -162,7 +188,52 @@ void MixerEngine::apply (std::vector<Pending>& changes, std::vector<std::unique_
         for (auto& a : autoParam[p.slot]) a = -1.0f;
         autoOn[p.slot] = -1;
     }
-    changes.clear();
+    changes = std::move (waiting);   // (what waits goes back to the caller - freed off the audio thread; planned again next sync)
+}
+
+int MixerEngine::freeFade() const
+{
+    for (int i = 0; i < kSlotFades; ++i) if (slotFades[i].slot < 0 && ! slotFades[i].old) return i;
+    return -1;
+}
+
+// (CP12 review A) PERFORMANCE taking effects out / putting them back: made at the start of a block (before the latencies are added up), a
+// slot at a time - one still fading from an earlier change waits for it to finish, never cut short
+void MixerEngine::publishTransitionStats()
+{
+    int deferrals = 0, waiting = 0; int64_t longest = 0;
+    auto add = [&] (const XLine& d) { deferrals += d.deferrals; waiting += d.waiting() ? 1 : 0; longest = std::max (longest, d.maxDeferral); };
+    for (bool w : slotWaiting) waiting += w ? 1 : 0;   // (and the slots: effects changes, PERFORMANCE)
+    waiting += perfSkipChanged ? 1 : 0;
+    for (const auto& d : trackAlign) add (d);
+    add (dryAlign);
+    for (const auto& d : returnAlign) add (d);
+    for (const auto& d : routeTrack) add (d);
+    for (const auto& d : routeGroupOut) add (d);
+    for (const auto& d : routeGroupSend) add (d);
+    for (const auto& d : routeRetIn) add (d);
+    uiLineDeferrals.store (deferrals, std::memory_order_relaxed);
+    uiWaitingNow.store (waiting, std::memory_order_relaxed);
+    uiLongestWait.store (std::max (longest, longestSlotWait), std::memory_order_relaxed);   // (lines and slots: the longest any change waited)
+    uiSlotDeferrals.store (slotFadeDeferrals, std::memory_order_relaxed);
+    uiCarries.store (orderCarries, std::memory_order_relaxed);
+}
+
+void MixerEngine::takePerformanceSkips()
+{
+    if (! perfSkipChanged) return;
+    bool still = false;
+    for (int sn = 0; sn < kTotalSlots; ++sn)
+    {
+        if (perfSkip[sn] == perfSkipWas[sn]) continue;
+        if (! plantCutFades && (fadeOf[sn] >= 0 || (! plantSlotFade && slotSeenAt[sn] + 1 == blockCount && freeFade() < 0))) { still = true; ++slotFadeDeferrals; continue; }
+        if (! perfSkip[sn] && fx[sn]) fx[sn]->reset();   // (put back: it starts afresh)
+        if (! plantSlotFade && slotSeenAt[sn] + 1 == blockCount) startFade (sn, nullptr, true, slotWasMode[sn], slotWasLat[sn], nullptr);
+        perfSkipWas[sn] = perfSkip[sn];
+    }
+    perfSkipChanged = still;
+    if (still && perfWaitFrom == 0) perfWaitFrom = mixSamples + 1;
+    if (! still && perfWaitFrom != 0) { longestSlotWait = std::max (longestSlotWait, mixSamples + 1 - perfWaitFrom); perfWaitFrom = 0; }
 }
 
 void MixerEngine::startFade (int slot, std::unique_ptr<Effect> was, bool self, int oldMode, int oldLat, std::vector<std::unique_ptr<Effect>>* freeNow)
@@ -263,18 +334,31 @@ void MixerEngine::runInserts (const FxSlot* slots, SlotOwner who, int index, flo
         const int sn = slotNumber (who, index, k);
         // (D16 PERFORMANCE, with consent: straight through, no delay - back when performing ends). (CP11 review A) taken out or put back
         // while playing, it crossfades; put back, it starts afresh (nothing it held from before it was taken out plays)
-        const bool skipNow = perfSkip[sn];
-        if (skipNow != perfSkipWas[sn])
-        {
-            if (! skipNow && fx[sn]) fx[sn]->reset();
-            if (! plantSlotFade && slotSeenAt[sn] + 1 == blockCount) startFade (sn, nullptr, true, slotWasMode[sn], slotWasLat[sn], nullptr);
-            perfSkipWas[sn] = skipNow;
-        }
+        const bool skipNow = perfSkipWas[sn];   // (CP12 review A: the state in effect - takePerformanceSkips makes the change)
         SlotFade* fade = fadeOf[sn] >= 0 ? &slotFades[fadeOf[sn]] : nullptr;
         if (fade != nullptr && fade->k < XLine::kEdge) { std::copy (L, L + n, fadeInL); std::copy (R, R + n, fadeInR); }
         int mode = 0, modeLat = 0;
         bool lineFed = false;
         if (skipNow) { finishFade (fade, sn, s, mode, modeLat, lineFed, L, R, n, bpm); continue; }
+        if (slotWaiting[sn] && fx[sn])
+        {
+            // (CP12 review A) a change to this slot waits for its fade: it plays on as it was
+            const int lat = slotLatency (sn);
+            if (waitOn[sn] == 1)
+            {
+                if (slotDelay[sn] != nullptr && lat > 0) { slotDelay[sn]->write (L, R, n); lineFed = true; }
+                fx[sn]->process (L, R, n, waitP[sn], bpm);
+                mode = 1; modeLat = lat;
+            }
+            else if (waitOn[sn] == 2 && lat > 0 && slotDelay[sn] != nullptr)
+            {
+                std::copy (L, L + n, fxScrL); std::copy (R, R + n, fxScrR);
+                fx[sn]->process (fxScrL, fxScrR, n, waitP[sn], bpm);
+                slotDelay[sn]->process (L, R, n, lat); lineFed = true; mode = 2; modeLat = lat;
+            }
+            finishFade (fade, sn, s, mode, modeLat, lineFed, L, R, n, bpm);
+            continue;
+        }
         // (an effect that hasn't been created yet for a new type is skipped)
         const int ov = autoOn[sn];
         const bool on = ov >= 0 ? (ov == 1 && s.type != FxType::None) : s.active();
@@ -454,6 +538,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                            const float* exL, const float* exR, float* outL, float* outR, int n, double bpm)
 {
     uiBlocks.store (++blockCount, std::memory_order_relaxed);   // (MF-004: the block the live markers are stamped with)
+    takePerformanceSkips();   // (CP12 review A: before the latencies are added up)
+    mixSamples += n;
     gateAllowed = m.gateOn;   // (Test Build 6, D7)
     smoothAllowed = m.fxSmooth;   // (WP7 / D3)
     morphShapeAllowed = m.morphShapeOn;   // (Mac feedback MF-001)
@@ -480,7 +566,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     {
         lat[t] = inputLat[t];
         for (int k = 0; k < kChannelInserts; ++k)
-            if (m.ch[t].inserts[k].type != FxType::None && slotReady (m.ch[t].inserts[k], trackSlot (t, k))) { lat[t] += slotLatency (trackSlot (t, k)); note (trackSlot (t, k)); }
+            if (slotCounts (m.ch[t].inserts[k], trackSlot (t, k))) { lat[t] += slotLatency (trackSlot (t, k)); note (trackSlot (t, k)); }
         if (lat[t] + extraDelay > kMaxTrackDelay) { ++overLimit; overWorst = std::max (overWorst, lat[t] + extraDelay); }
         maxLat = std::max (maxLat, lat[t]);
         uiTrackLat[t].store (lat[t], std::memory_order_relaxed);
@@ -499,6 +585,16 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         for (auto& d : routeGroupOut) d.plantHardSwitch = plantHardSet;
         for (auto& d : routeGroupSend) d.plantHardSwitch = plantHardSet;
         for (auto& d : routeRetIn) d.plantHardSwitch = plantHardSet;
+    }
+    if (plantDropOldest != plantDropSet)   // (planted control: the capacity rule before CP12 review A)
+    {
+        plantDropSet = plantDropOldest;
+        for (auto* d : { &dryAlign, &returnAlign[0], &returnAlign[1] }) d->plantDropOldest = plantDropSet;
+        for (auto& d : trackAlign) d.plantDropOldest = plantDropSet;
+        for (auto& d : routeTrack) d.plantDropOldest = plantDropSet;
+        for (auto& d : routeGroupOut) d.plantDropOldest = plantDropSet;
+        for (auto& d : routeGroupSend) d.plantDropOldest = plantDropSet;
+        for (auto& d : routeRetIn) d.plantDropOldest = plantDropSet;
     }
     const bool validRoutes = mixroute::valid (m);
     const bool routed = m.routed() && validRoutes;
@@ -540,7 +636,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         {
             gFed[g] = mixroute::fed (m, g);
             for (int k = 0; k < kChannelInserts; ++k)
-                if (m.group[g].inserts[k].type != FxType::None && slotReady (m.group[g].inserts[k], groupSlot (g, k))) { gLat[g] += slotLatency (groupSlot (g, k)); note (groupSlot (g, k)); }
+                if (slotCounts (m.group[g].inserts[k], groupSlot (g, k))) { gLat[g] += slotLatency (groupSlot (g, k)); note (groupSlot (g, k)); }
         }
         for (int oi = 0; oi < gCount; ++oi)
         {
@@ -591,7 +687,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         for (int r = 0; r < kReturns; ++r)
         {
             int rl = 0;
-            for (int k = 0; k < kChannelInserts; ++k) if (m.ret[r].inserts[k].type != FxType::None && slotReady (m.ret[r].inserts[k], returnSlot (r, k))) { rl += slotLatency (returnSlot (r, k)); note (returnSlot (r, k)); }
+            for (int k = 0; k < kChannelInserts; ++k) if (slotCounts (m.ret[r].inserts[k], returnSlot (r, k))) { rl += slotLatency (returnSlot (r, k)); note (returnSlot (r, k)); }
             retLat[r] = rl;
             after = std::max (after, rl);
         }
@@ -600,7 +696,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         after = finalAt;
         if (finalAt > kMaxTrackDelay) { ++overLimit; overWorst = std::max (overWorst, finalAt); }   // (the dry mix and the returns can't wait longer than that)
         int ml = 0;
-        for (int k = 0; k < kChannelInserts; ++k) if (m.master.inserts[k].type != FxType::None && slotReady (m.master.inserts[k], masterSlot (k))) { ml += slotLatency (masterSlot (k)); note (masterSlot (k)); }
+        for (int k = 0; k < kChannelInserts; ++k) if (slotCounts (m.master.inserts[k], masterSlot (k))) { ml += slotLatency (masterSlot (k)); note (masterSlot (k)); }
         after += ml;
         uiReturnLat.store (retMax, std::memory_order_relaxed);
         uiMasterLat.store (ml, std::memory_order_relaxed);
@@ -792,6 +888,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     }
 
     runInserts (m.master.inserts, SlotOwner::Master, 0, outL, outR, n, bpm);
+    publishTransitionStats();
     const float g = dbToGain (m.master.volumeDb);
     for (int i = 0; i < n; ++i) { outL[i] *= g; outR[i] *= g; }
     float pl = 0, pr = 0;

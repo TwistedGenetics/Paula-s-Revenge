@@ -62,7 +62,8 @@ private:
 // (CP11 review A) a compensation line whose delay - and, for a route line, whose destination - can change while it plays.
 // Steady, it is exactly a DelayLine (bit for bit). It reads its history through up to kTaps taps, each covering a stretch of its input
 // (by input sample number) with raised-cosine edges, so every change is a crossfade over kEdge samples and every input sample comes out
-// once in total weight - never twice, never stale. Two kinds of change:
+// once in total weight - never twice, never stale - however quickly the changes follow one another (a tap's gain is the difference of its
+// two edges, so neighbouring taps always add up to one). Two kinds of change:
 //  - a LATENCY change (set (delay, dest, -1)): longer by D - the output PAUSES: the old read position fades out, D samples later the new one
 //    fades in from exactly where the old one stopped (edge samples come out in two parts summing to the original); shorter by D - it SKIPS
 //    D samples, the old read position crossfading into the new. (A change of destination this way takes the whole content along.)
@@ -70,15 +71,27 @@ private:
 //    changed has passed): everything before that point still goes where it was going at its old delay, everything after goes to the new
 //    destination at the new delay, crossfaded over the kEdge samples after the point
 //  - forget(): nothing written before plays again (the route lines when routing starts afresh); the first delay after it is taken as is
-//  - more overlapping changes than kTaps: the oldest still finishing is dropped (counted: drops)
+//  - (CP12 review A) capacity: kTaps taps. A change arriving while every tap is still busy is never forced in (no tap is ever dropped): it
+//    WAITS, and the line keeps doing what it was doing. Changes arriving meanwhile fold into the one waiting (the latest delay and place;
+//    a routing change's handover from the earliest point asked, but never before what the line has already read - so nothing twice). It
+//    is made, as an ordinary change, the first block a tap is free (each finishes within its delay plus kEdge). Counted: deferrals, the
+//    longest wait (maxDeferral, samples) - the DIAGNOSTIC page shows the mixer's totals
+// the raised-cosine table, made when the program starts (never on the audio thread)
+struct XEdgeTable
+{
+    static constexpr int kEdge = 256;
+    float v[kEdge];
+    XEdgeTable() { for (int i = 0; i < kEdge; ++i) v[i] = (float) (0.5 - 0.5 * std::cos (3.14159265358979323846 * (i + 0.5) / kEdge)); }
+};
+inline const XEdgeTable xEdgeTable {};
+
 struct XLine
 {
-    static constexpr int kEdge = 256;   // (5.3 ms at 48 kHz)
-    static constexpr int kTaps = 4;
+    static constexpr int kEdge = XEdgeTable::kEdge;   // (5.3 ms at 48 kHz)
+    static constexpr int kTaps = 8;
     static float edgeIn (int k)          // a raised cosine, 0 .. 1 over kEdge; edgeIn (k) + (1 - edgeIn (k)) = 1 at every k
     {
-        static const struct T { float v[kEdge]; T() { for (int i = 0; i < kEdge; ++i) v[i] = (float) (0.5 - 0.5 * std::cos (3.14159265358979323846 * (i + 0.5) / kEdge)); } } t;
-        return t.v[std::clamp (k, 0, kEdge - 1)];
+        return xEdgeTable.v[std::clamp (k, 0, kEdge - 1)];
     }
     void setMax (int maxDelay)   // allocates: outside the audio thread
     {
@@ -90,27 +103,61 @@ struct XLine
     }
     int maxDelay() const { return mask; }
     void clear() { std::fill (l.begin(), l.end(), 0.0f); std::fill (r.begin(), r.end(), 0.0f); forget(); }
-    void forget() { pos = 0; nTaps = 0; fresh = true; }
+    void forget() { pos = 0; nTaps = 0; fresh = true; pendingOn = false; }
     int  delay() const { return cur; }
     int  dest() const { return curDest; }
     // still crossfading (or handing over), or a tap still to start
-    bool inTransition() const { return nTaps > 1 || (nTaps == 1 && (taps[0].to != kOpen || taps[0].from + kEdge > pos - taps[0].delay)); }
-    int  drops = 0;
-    // (planted control only - Tests/EngineTest.cpp PRV_ONLY=transitions: the hard switch this line exists to replace)
+    bool inTransition() const { return pendingOn || nTaps > 1 || (nTaps == 1 && (taps[0].to != kOpen || taps[0].from + kEdge > pos - taps[0].delay)); }
+    int  busyTaps() const { return nTaps; }
+    bool waiting() const { return pendingOn; }               // (a change waiting for a free tap)
+    int  deferrals = 0;                                      // (changes that had to wait)
+    int64_t maxDeferral = 0;                                 // (the longest wait, samples)
+    int  drops = 0;                                          // (planted control only: taps dropped)
+    // (planted controls only - Tests/EngineTest.cpp PRV_ONLY=transitions / transitionstress: the hard switch this line exists to replace;
+    // the pre-CP12-review capacity rule, dropping the oldest tap when all are busy)
     bool plantHardSwitch = false;
+    bool plantDropOldest = false;
 
     // the delay (and destination) from now; `at` < 0: a latency change (pause / skip), else a routing change handing over `at` samples on
     void set (int delay, int dst, int at)
     {
         if (l.empty()) return;
         delay = std::clamp (delay, 0, mask);
-        if (fresh || nTaps == 0) { nTaps = 0; add ({ delay, dst, kAll, kOpen }); cur = delay; curDest = dst; fresh = false; return; }
+        if (fresh || nTaps == 0) { nTaps = 0; add ({ delay, dst, kAll, kOpen }); cur = delay; curDest = dst; fresh = false; pendingOn = false; return; }
+        if (pendingOn)
+        {
+            // (a change already waiting: this one folds into it - the latest delay and place, the earliest handover)
+            pDelay = delay; pDest = dst;
+            if (at >= 0) pAt = pAt < 0 ? pos + at : std::min (pAt, pos + at);
+            if (pDelay == cur && pDest == curDest) { pendingOn = false; maxDeferral = std::max (maxDeferral, pos - pSince); }   // (back where it is: nothing to change - its wait counted)
+            else tryPending();
+            return;
+        }
         if (delay == cur && dst == curDest) return;
         if (plantHardSwitch) { nTaps = 0; add ({ delay, dst, kAll, kOpen }); cur = delay; curDest = dst; return; }
-        if (at >= 0)
+        if (nTaps >= kTaps && ! plantDropOldest)
+        {
+            pendingOn = true; pDelay = delay; pDest = dst; pAt = at >= 0 ? pos + at : -1; pSince = pos; ++deferrals;
+            return;
+        }
+        change (delay, dst, at >= 0 ? pos + at : -1);
+    }
+
+private:
+    void tryPending()
+    {
+        if (! pendingOn || nTaps >= kTaps) return;
+        pendingOn = false;
+        maxDeferral = std::max (maxDeferral, pos - pSince);
+        // (a handover from the earliest point asked - but never before what has been read already: nothing plays twice)
+        change (pDelay, pDest, pAt < 0 ? -1 : std::max (pAt, pos));
+    }
+    void change (int delay, int dst, int64_t bAbs)
+    {
+        if (bAbs >= 0)
         {
             // everything from input sample b on: to the new place at the new delay (what comes before it: as it was going)
-            const int64_t b = pos + at;
+            const int64_t b = bAbs;
             int k = 0;
             for (int i = 0; i < nTaps; ++i)
             {
@@ -135,12 +182,18 @@ struct XLine
         }
         cur = delay; curDest = dst;
     }
+    bool pendingOn = false;
+    int  pDelay = 0, pDest = 0;
+    int64_t pAt = -1, pSince = 0;
+
+public:
 
     // in place, one destination: L / R delayed by `delay` (a latency change if it differs)
     void process (float* L, float* R, int n, int delay)
     {
         if (l.empty()) return;
         set (delay, curDest, -1);
+        tryPending();
         if (steady())
         {
             const int d = taps[0].delay;
@@ -168,6 +221,7 @@ struct XLine
     void route (const float* L, const float* R, int n, float* const* busL, float* const* busR)
     {
         if (l.empty() || nTaps == 0) return;
+        tryPending();
         if (steady())
         {
             const int d = taps[0].delay;
@@ -233,11 +287,15 @@ private:
     // where tap t reads now (-1: nothing), and with what gain
     int read (const Tap& t, float& g) const
     {
+        // (CP12 review A) the gain is the difference of two edges, F (u - from) - F (u - to): consecutive taps share their boundary, so
+        // their gains add up to exactly 1 however close the changes come - even closer than kEdge, where a product of the two edges
+        // would not (and the same as that product wherever the boundaries are at least kEdge apart)
         const int64_t u = pos - t.delay;
         if (u < 0 || u < t.from || u >= t.to + kEdge) return -1;
-        g = 1.0f;
-        if (t.from != kAll && u < t.from + kEdge) g *= edgeIn ((int) (u - t.from));
-        if (u >= t.to) g *= 1.0f - edgeIn ((int) (u - t.to));
+        const float in = t.from == kAll || u >= t.from + kEdge ? 1.0f : edgeIn ((int) (u - t.from));
+        const float out = u < t.to ? 0.0f : edgeIn ((int) (u - t.to));
+        g = in - out;
+        if (g <= 0.0f) return -1;
         return (w - t.delay) & mask;
     }
     void retire()
@@ -248,7 +306,7 @@ private:
     }
     void add (const Tap& t)
     {
-        if (nTaps == kTaps) { for (int i = 1; i < kTaps; ++i) taps[i - 1] = taps[i]; --nTaps; ++drops; }
+        if (nTaps == kTaps) { for (int i = 1; i < kTaps; ++i) taps[i - 1] = taps[i]; --nTaps; ++drops; }   // (only the planted control gets here)
         taps[nTaps++] = t;
     }
     std::vector<float> l, r;

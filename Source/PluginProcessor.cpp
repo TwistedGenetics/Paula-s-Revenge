@@ -293,6 +293,8 @@ juce::String PaulaProcessor::bufferAdvice() const
 // (never on the audio thread), and the editors told as when they were swapped out
 void PaulaProcessor::collectFadedEffects()
 {
+    // (CP12 review A) changes that waited for a slot's fade (or a free one): made now
+    if (player.mixer().changesDeferred()) { player.mixer().clearDeferred(); updateMixerEffects(); }
     if (! player.mixer().fadedToCollect()) return;
     InstancesChangedNotice notice { pluginHost };
     std::vector<std::unique_ptr<prv::Effect>> old;

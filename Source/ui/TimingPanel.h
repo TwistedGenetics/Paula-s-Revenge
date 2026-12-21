@@ -43,6 +43,16 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     out.push_back ({ "MODE", "PLAYING LATENCY (A KEY NOW)", both (proc.playingLatencySamples()) + (pl.directAudition.load() ? " - DIRECT: THE SLOWEST INSTRUMENT + THE DEVICE" : " - THROUGH A TRACK: THE COMPENSATION + THE DEVICE") });
     out.push_back ({ "MODE", "BUFFER FOR PLAYING", proc.bufferAdvice() });
     if (proc.performing()) out.push_back ({ "MODE", "EFFECTS OUT WHILE PERFORMING", proc.perfSkippedIds.empty() ? juce::String ("NONE") : juce::String ((int) proc.perfSkippedIds.size()) + " (BACK WHEN YOU LEAVE PERFORMANCE)" });
+    // (CP12 review A) changes made while playing that had to wait for the mixer's transition capacity (never forced, never dropped)
+    {
+        const auto ts = pl.mixer().transitionStats();
+        const double rate = std::max (1.0, proc.getSampleRate());
+        out.push_back ({ "TRANSITIONS", "CHANGES THAT WAITED (LINES / EFFECT SLOTS)", juce::String (ts.lineDeferrals) + " / " + juce::String (ts.slotDeferrals)
+                         + (ts.waitingNow > 0 ? " - " + juce::String (ts.waitingNow) + " WAITING NOW" : juce::String()) });
+        out.push_back ({ "TRANSITIONS", "LONGEST WAIT", juce::String (1000.0 * (double) ts.longestWait / rate, 1) + " MS" });
+        out.push_back ({ "TRANSITIONS", "MODULATOR LINKS IGNORED (A CIRCLE IN THE FILE)", juce::String (ts.linksIgnored) });
+        out.push_back ({ "TRANSITIONS", "GROUP DELIVERIES CARRIED A BLOCK", juce::String (ts.carries) });
+    }
     // processing
     const auto c = Diagnostics::get().counts();
     out.push_back ({ "PROCESSING", "LOAD", juce::String (c.avgLoad * 100.0, 0) + "% AVERAGE, " + juce::String (c.maxLoad * 100.0, 0) + "% AT MOST" });

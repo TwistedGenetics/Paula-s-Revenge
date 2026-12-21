@@ -372,6 +372,10 @@ int main (int argc, char** argv)
             for (int k = 0; k < 150; ++k) { buf.clear(); proc->processBlock (buf, midi); }
             ed->openTiming(); pump (300);
             shot (*ed, pre + "_d16_timing_1440x940.png", 1.0f);
+            // (CP12 review A) further down the page: the TRANSITIONS rows and PROCESSING (the arrow keys scroll it)
+            for (int k = 0; k < 12; ++k) ed->getTiming().keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+            pump (100);
+            shot (*ed, pre + "_d16_timing_scrolled_1440x940.png", 1.0f);
             if (std::getenv ("GA_PW_MODES") != nullptr)
             {
                 // (CP11: mixer stages 6 / 11 and the D16 modes) a track through a group with an effect 1 ms late, track 1 with one 50 ms late (a

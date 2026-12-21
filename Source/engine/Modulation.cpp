@@ -77,13 +77,47 @@ const std::vector<FxParamInfo>& modParams (ModSource s)
     }
 }
 
-bool modModulatable (ModSource s, int i)
+namespace
+{
+bool modModulatableByName (ModSource s, int i)
 {
     if (i >= kModParams && i < kModModParams) return s != ModSource::Off;   // (a route's AMOUNT)
     const auto& ps = modParams (s);
     if (i < 0 || i >= (int) ps.size()) return false;
     const auto& nm = ps[(size_t) i].name;
     return ! ps[(size_t) i].toggle && nm != "NOTES FROM" && nm != "TRACK" && nm != "STEPS" && nm != "SHAPE";
+}
+// (CP12 review A / D3) the two rules as a table, built when the program starts - never on the audio thread, no names compared there
+struct ModRules
+{
+    bool autoOk[(int) ModSource::Count][kModModParams] {}, linkOk[(int) ModSource::Count][kModModParams] {};
+    ModRules()
+    {
+        for (int s = 0; s < (int) ModSource::Count; ++s)
+            for (int i = 0; i < kModModParams; ++i)
+            {
+                const auto src = (ModSource) s;
+                autoOk[s][i] = modModulatableByName (src, i);
+                // (CP12 review D3) another modulator moves continuous controls only: never a switch (SYNC, RETRIG, LOOP, ONE-SHOT), a
+                // mode or a choice (SHAPE, NOTES FROM, TRACK, STEPS - as for automation), nor a note choice (KEY's LOW / HIGH NOTE,
+                // which automation can set)
+                const auto& ps = modParams (src);
+                const bool note = i < (int) ps.size() && (ps[(size_t) i].name == "LOW NOTE" || ps[(size_t) i].name == "HIGH NOTE");
+                linkOk[s][i] = autoOk[s][i] && ! note;
+            }
+    }
+};
+const ModRules modRules;
+} // namespace
+
+bool modModulatable (ModSource s, int i)
+{
+    return (int) s >= 0 && (int) s < (int) ModSource::Count && i >= 0 && i < kModModParams && modRules.autoOk[(int) s][i];
+}
+
+bool modLinkable (ModSource s, int i)
+{
+    return (int) s >= 0 && (int) s < (int) ModSource::Count && i >= 0 && i < kModModParams && modRules.linkOk[(int) s][i];
 }
 
 std::string modLinkParamName (const ModSettings& s, int mod, int i)
@@ -338,12 +372,21 @@ void ModEngine::reset()
         out[m] = 0; phase[m] = 0; holdPpq[m] = -1; sh[m] = 0.5f; target[m] = 0; env[m] = 0; glideOut[m] = 0;
         lastStep[m] = -1; retrigged[m] = false; seenSerial[m] = 0; macroAuto[m] = -1.0f;
         for (auto& a : paramAuto[m]) a = -1.0f;
+        for (auto& a : paramPrev[m]) a = -1.0f;
+        for (auto& a : paramAt[m]) a = 0;
+        macroPrev[m] = -1.0f; macroAt[m] = 0;
         for (auto& o : linkOff[m]) o = 0.0f;
+        modClock = gridDone = 0; startPending = false;
         uiOut[m].store (0.0f, std::memory_order_relaxed);
         // (Test Build 6) idle until triggered: envelopes at rest, one-shots and MSEGs at their ends
         lastSrc[m] = ModSource::Off; trigAge[m] = 0; stageAge[m] = 0; msegPos[m] = 1.0; shotDone[m] = true; relPending[m] = false; envStage[m] = 0; envVal[m] = 0;
     }
-    for (int t = 0; t <= kMixTracks; ++t) { noteOfTrack[t] = 37; velOfTrack[t] = 1.0f; noteSerial[t] = 0; held[t] = 0; prevSerial[t] = 0; }
+    for (int t = 0; t <= kMixTracks; ++t)
+    {
+        noteOfTrack[t] = 37; velOfTrack[t] = 1.0f; noteSerial[t] = 0; held[t] = 0; prevSerial[t] = 0;
+        noteAt[t] = gateAt[t] = 0; notePrev[t] = 37; velPrev[t] = 1.0f; heldPrev[t] = 0;
+    }
+    notePos = 0;
     for (auto& in : instMacroAuto) for (auto& v : in) v = -1.0f;
     for (auto& l : level) l = 0;
     std::memset (slotModded, 0, sizeof slotModded);
@@ -357,18 +400,30 @@ void ModEngine::noteOn (int track, int note, float vel)
     // the track's own (if it's one), and ANY TRACK
     for (int t : { track >= 0 && track < kMixTracks ? track : (int) kMixTracks, (int) kMixTracks })
     {
+        markNote (t);
         noteOfTrack[t] = note; velOfTrack[t] = std::clamp (vel, 0.0f, 1.0f); ++noteSerial[t];
         if (t == kMixTracks) break;
     }
     // (Test Build 6) the gate: a track holds one note at a time; the played keys are counted
-    if (track >= 0 && track < kMixTracks) held[track] = 1;
+    const int g = track >= 0 && track < kMixTracks ? track : (int) kMixTracks;
+    markGate (g);
+    if (g < kMixTracks) held[g] = 1;
     else held[kMixTracks] = std::min (held[kMixTracks] + 1, 1 << 16);
 }
 
 void ModEngine::noteOff (int track)
 {
+    markGate (track >= 0 && track < kMixTracks ? track : (int) kMixTracks);
     if (track >= 0 && track < kMixTracks) held[track] = 0;
     else held[kMixTracks] = std::max (held[kMixTracks] - 1, 0);
+}
+
+bool ModEngine::gateOpenAt (int from, int64_t at) const
+{
+    auto h = [&] (int t) { return at < gateAt[t] ? heldPrev[t] : held[t]; };
+    if (from >= 0 && from < kMixTracks) return h (from) > 0;
+    for (int t = 0; t <= kMixTracks; ++t) if (h (t) > 0) return true;
+    return false;
 }
 
 bool ModEngine::gateOpen (int from) const
@@ -385,12 +440,24 @@ void ModEngine::setInstMacro (int ins, int k, float v)
 
 void ModEngine::setMacro (int m, float v)
 {
-    if (m >= 0 && m < kMods) macroAuto[m] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
+    if (m >= 0 && m < kMods)
+    {
+        const int64_t now = modClock + notePos;
+        if (macroAt[m] != now) macroPrev[m] = macroAuto[m];
+        macroAt[m] = now;
+        macroAuto[m] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
+    }
 }
 
 void ModEngine::setParamAuto (int m, int param, float v)
 {
-    if (m >= 0 && m < kMods && param >= 0 && param < kModModParams) paramAuto[m][param] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
+    if (m >= 0 && m < kMods && param >= 0 && param < kModModParams)
+    {
+        const int64_t now = modClock + notePos;
+        if (paramAt[m][param] != now) paramPrev[m][param] = paramAuto[m][param];
+        paramAt[m][param] = now;
+        paramAuto[m][param] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
+    }
 }
 
 void ModEngine::listen (int track, const float* L, const float* R, int n)
@@ -406,7 +473,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     const double bps = std::max (20.0, bpm) / 60.0;
     double dt = (double) n / sr;
     bool started = isPlaying && ! wasPlaying;
-    if (! isPlaying && wasPlaying) for (int t = 0; t < kMixTracks; ++t) held[t] = 0;   // (Test Build 6: STOP lets go of the tracks' notes)
+    if (! isPlaying && wasPlaying) for (int t = 0; t < kMixTracks; ++t) { notePos = 0; markGate (t); held[t] = 0; }   // (Test Build 6: STOP lets go of the tracks' notes)
     // (D8) modulator links: every modulator runs after the ones moving it (index order otherwise - a song with no links runs exactly as
     // before); its controls move by what those added this block (and by their automation). A link into a circle is ignored
     bool links = false, autos = false;
@@ -415,10 +482,15 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     for (int m = 0; m < kMods && ! autos; ++m) for (float a : paramAuto[m]) if (a >= 0.0f) { autos = true; break; }
     for (int m = 0; m < kMods; ++m) order[m] = m;
     int ignored = 0;
-    if (links || autos) std::memset (linkOff, 0, sizeof linkOff);
-    // (D8; CP5 / CP6 review C) with links, the modulators work in steps of kLinkStep samples whatever the buffer, so a rate one moves
-    // advances the same at every buffer size; without links once a block, exactly as before
-    const int stepLen = links && ! plantBlockRate ? kLinkStep : n;
+    bool stepped = false;
+    // (D8; CP5 / CP6 and CP12 review B) with links, the modulators work in whole steps of kLinkStep samples on one fixed grid of the
+    // engine's own sample count - computed when the block reaches a step, so up to kLinkStep - 1 samples ahead of the block's end - and
+    // nothing about them depends on how the host or the tracker's ticks split the audio into blocks: a rate one moves advances the same,
+    // a note triggers at the first step at or after it. Without links: once a block, exactly as before
+    const bool grid = links && ! plantBlockRate;
+    modClock += n;
+    startPending = startPending || started;
+    const int stepLen = grid ? kLinkStep : n;
     if (links)
     {
         int indeg[kMods] {};
@@ -441,16 +513,23 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
         for (int m = 0; m < kMods; ++m) if (! placed[m]) order[k++] = m;
     }
     for (int i = 0; i < kMods; ++i) orderPos[order[i]] = i;
-    for (int done = 0; done < n; done += stepLen)
+    // (no grid: once a block - over what the grid hadn't already run ahead into, when links were just removed)
+    const int64_t blockFrom = std::max (gridDone, modClock - n);
+    bool firstStep = true;
+    for (int done = 0; grid ? gridDone < modClock : firstStep; done += stepLen)
     {
-    if (done > 0)
-    {
-        dt = (double) std::min (stepLen, n - done) / sr;
-        started = false;
-        std::memset (linkOff, 0, sizeof linkOff);
-        ignored = 0;
-    }
-    else if (links) dt = (double) std::min (stepLen, n) / sr;
+    dt = (double) (grid ? kLinkStep : (int) std::max<int64_t> (0, modClock - blockFrom)) / sr;
+    // (CP12 review B) with the grid, this step: from stepAt to stepAt + kLinkStep, its value the one at its end - notes and gates as they
+    // were at its start, the song's position at its end (from where the block ends, at the song's tempo)
+    const int64_t stepAt = grid && ! plantNoteAtBlock ? gridDone : INT64_MAX;
+    const double ppqNow = grid ? songPpq + (double) (gridDone + kLinkStep - modClock) * std::max (0.0, bpm) / 60.0 / sr : songPpq;
+    started = startPending; startPending = false;   // (a start counts once, at the first step computed after it)
+    // (what the links add is a step's own: cleared for each step computed, and kept as it was by a block that computes none)
+    if (grid) { std::memcpy (outPrev, out, sizeof out); std::memcpy (linkPrev, linkOff, sizeof linkOff); }
+    if (links || autos) std::memset (linkOff, 0, sizeof linkOff);
+    ignored = 0;
+    firstStep = false; stepped = true;
+    if (grid) gridDone += kLinkStep;
     for (int oi = 0; oi < kMods; ++oi)
     {
         const int m = order[oi];
@@ -469,15 +548,17 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
             {
                 pe[i] = md.p[i];
                 if (! modModulatable (md.source, i)) continue;
-                const float base = paramAuto[m][i] >= 0.0f ? paramAuto[m][i] : md.p[i];
-                pe[i] = std::clamp (base + linkOff[m][i], 0.0f, 1.0f);
+                const float pa = autoAt (m, i, stepAt);
+                const float base = pa >= 0.0f ? pa : md.p[i];
+                pe[i] = std::clamp (base + (modLinkable (md.source, i) ? linkOff[m][i] : 0.0f), 0.0f, 1.0f);
             }
             p = pe;
         }
         const int from = modNotesFrom (md);
         const int nt = from < 0 ? kMixTracks : from;
-        const bool gotNote = freshNew ? noteSerial[nt] != prevSerial[nt] : noteSerial[nt] != seenSerial[m];
-        seenSerial[m] = noteSerial[nt];
+        const bool due = noteAt[nt] <= stepAt;   // (without the grid always: as before)
+        const bool gotNote = due && (freshNew ? noteSerial[nt] != prevSerial[nt] : noteSerial[nt] != seenSerial[m]);
+        if (due) seenSerial[m] = noteSerial[nt];
         float v = 0;
         switch (md.source)
         {
@@ -499,7 +580,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                 else if (sync && isPlaying && ! retrig)
                 {
                     // locked to the song position
-                    const double cyc = songPpq / beats;
+                    const double cyc = ppqNow / beats;
                     wrapped = std::floor (cyc) != holdPpq[m];
                     holdPpq[m] = std::floor (cyc);
                     phase[m] = cyc - std::floor (cyc);
@@ -549,7 +630,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                     else if (! shotDone[m]) { phase[m] += bps / beats * dt; if (phase[m] >= steps) shotDone[m] = true; }
                     pos = shotDone[m] ? (double) (steps - 1) : phase[m];
                 }
-                else if (isPlaying && ! retrig) pos = songPpq / beats;
+                else if (isPlaying && ! retrig) pos = ppqNow / beats;
                 else
                 {
                     if (retrig && gotNote) phase[m] = 0;
@@ -586,7 +667,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                 bool wrapped = false;
                 if (sync && isPlaying)
                 {
-                    const double cyc = std::floor (songPpq / beats);
+                    const double cyc = std::floor (ppqNow / beats);
                     wrapped = cyc != holdPpq[m];
                     holdPpq[m] = cyc;
                 }
@@ -604,18 +685,18 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
             case ModSource::Key:
             {
                 const int lo = noteOf (p[0]), hi = noteOf (p[1]);
-                const int note = noteOfTrack[nt];
+                const int note = due ? noteOfTrack[nt] : notePrev[nt];
                 v = hi == lo ? (note >= lo ? 1.0f : 0.0f) : std::clamp ((float) (note - lo) / (float) (hi - lo), 0.0f, 1.0f);
                 break;
             }
-            case ModSource::Velocity: v = velOfTrack[nt]; break;
-            case ModSource::Macro:    v = macroAuto[m] >= 0 ? macroAuto[m] : p[0]; break;
+            case ModSource::Velocity: v = due ? velOfTrack[nt] : velPrev[nt]; break;
+            case ModSource::Macro:    { const float ma = stepAt < macroAt[m] ? macroPrev[m] : macroAuto[m]; v = ma >= 0 ? ma : p[0]; break; }
             case ModSource::Env:
             {
                 // (Test Build 6) ADSR: attack (a straight rise from where it is, so a retrigger never jumps), decay and
                 // release exponential (each done in its time), sustain while the note is held (GATE) - ONE-SHOT goes on to
                 // its release after the decay. A note that ends during the attack finishes the attack first.
-                const bool oneShot = p[5] > 0.5f, gate = gateOpen (from);
+                const bool oneShot = p[5] > 0.5f, gate = gateOpenAt (from, stepAt);
                 if (freshNew) { envStage[m] = 0; envVal[m] = 0.0f; stageAge[m] = 0; relPending[m] = false; }
                 if (gotNote) { envStage[m] = 1; stageAge[m] = 0; relPending[m] = false; }
                 if (! oneShot && ! gate)
@@ -667,11 +748,11 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                 const double len = std::max (1e-4, sync ? beats / bps : modMsegSeconds (p[0]));
                 if (freshNew) msegPos[m] = 1.0;
                 if (retrig ? gotNote : started) msegPos[m] = 0.0;
-                if (loop && sync && isPlaying && ! retrig) { const double c = songPpq / beats; msegPos[m] = c - std::floor (c); }
+                if (loop && sync && isPlaying && ! retrig) { const double c = ppqNow / beats; msegPos[m] = c - std::floor (c); }
                 else
                 {
                     const double adv = dt / len;
-                    const bool hold = ! loop && x.sustainPt >= 0 && x.sustainPt < x.numPts && gateOpen (from);
+                    const bool hold = ! loop && x.sustainPt >= 0 && x.sustainPt < x.numPts && gateOpenAt (from, stepAt);
                     const double ts = hold ? (double) x.pts[x.sustainPt].t : 2.0;
                     if (hold && msegPos[m] <= ts) msegPos[m] = std::min (msegPos[m] + adv, ts);
                     else msegPos[m] += adv;
@@ -692,15 +773,19 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                 if (! r.valid() || ! isModModTarget (r.target) || r.param < 0 || r.param >= kModModParams) continue;
                 const int t = r.target - kModModBase;
                 if (orderPos[t] <= orderPos[m]) { ++ignored; continue; }
-                linkOff[t][r.param] += v * effAmount (m, (int) (&r - md.route), r.amount, links || autos);
+                linkOff[t][r.param] += v * effAmount (m, (int) (&r - md.route), r.amount, links || autos, nullptr, stepAt);
             }
     }
     }   // (the steps)
-    uiLinksIgnored.store (ignored, std::memory_order_relaxed);
+    if (! grid) gridDone = modClock;
+    if (stepped) uiLinksIgnored.store (ignored, std::memory_order_relaxed);
+    notePos = 0;   // (the next notes: from where the next block starts)
     wasPlaying = isPlaying;
     for (int t = 0; t <= kMixTracks; ++t) prevSerial[t] = noteSerial[t];
 
-    // what the routes add
+    // what the routes add. (CP12 review B) With the grid: at the block's last sample - between the step before and the last step computed
+    // (that one up to kLinkStep - 1 samples ahead), so what is applied doesn't lead by however far the steps ran ahead of this block
+    const float frac = grid && ! plantLead ? 1.0f - (float) (gridDone - modClock) / (float) kLinkStep : 1.0f;
     std::memset (slotModded, 0, sizeof slotModded);
     std::memset (slotOffset, 0, sizeof slotOffset);
     for (auto& st : stripMul) for (auto& x : st) x = 1.0f;
@@ -713,7 +798,14 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
         {
             if (! r.valid()) continue;
             if (r.target < kTotalSlots && fxGone (r.target, r.fxId)) continue;   // (its effect gone: not redirected)
-            const float v = out[m] * effAmount (m, (int) (&r - md.route), r.amount, links || autos);
+            const int rk = (int) (&r - md.route);
+            const int64_t lastAt = grid && ! plantNoteAtBlock ? gridDone - kLinkStep : INT64_MAX;   // (the last step's start)
+            float v = out[m] * effAmount (m, rk, r.amount, links || autos, nullptr, lastAt);
+            if (grid && frac < 1.0f)
+            {
+                const float vp = outPrev[m] * effAmount (m, rk, r.amount, true, linkPrev, lastAt == INT64_MAX ? lastAt : lastAt - kLinkStep);
+                v = vp + (v - vp) * frac;
+            }
             if (r.target < kTotalSlots)
             {
                 if (r.param < kFxParams) { slotOffset[r.target][r.param] += v; slotModded[r.target] = true; }

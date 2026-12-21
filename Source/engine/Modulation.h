@@ -13,7 +13,8 @@ namespace prv
 std::string modSourceName (ModSource);                    // "LFO", "FOLLOWER" ...
 const std::vector<FxParamInfo>& modParams (ModSource);
 // (D8) can a modulator link (or an automation lane) move this control: its continuous knobs, not its switches or choices
-bool modModulatable (ModSource, int param);
+bool modModulatable (ModSource, int param);              // (D8) automation can set it: not a switch, mode or choice
+bool modLinkable (ModSource, int param);                 // (D8, CP12 review D3) another modulator can move it: continuous controls only
 std::string modLinkParamName (const ModSettings&, int mod, int param);   // "RATE", "ROUTE 2 AMOUNT"
 std::string modParamText (ModSource, int i, const float* p);
 void initModulator (Modulator&, ModSource);               // the source with its defaults (routes kept)
@@ -57,7 +58,8 @@ public:
     // ---- from the player (audio thread)
     void noteOn (int track, int note, float velocity01);
     void noteOff (int track);                              // (Test Build 6: an ENV's / MSEG's gate) a track's note ends (OFF, a cut); -1 a played key
-    void keysOff() { held[kMixTracks] = 0; }               // (Test Build 6) no played key held
+    void keysOff() { markGate (kMixTracks); held[kMixTracks] = 0; }   // (Test Build 6) no played key held
+    int  notePos = 0;                                      // (CP12 review B) where in the coming block the notes now arriving are (set by the player)
     void setTransport (double ppq, bool playing) { songPpq = ppq; isPlaying = playing; }
     void setMacro (int mod, float v01);                    // V / J on a MACRO (-1 = back to its knob)
     // (D8) automation on a modulator's control (param < kModParams: its knob, 0 .. 1; else a route's AMOUNT, 0 .. 1 = -1 .. 1; -1 = back)
@@ -102,19 +104,35 @@ private:
     float macroAuto[kMods];
 public:
     bool plantBlockRate = false;                           // (planted control only - PRV_ONLY=modlinks: links once a block, the buffer-size drift)
-private:
+    bool plantLead = false, plantNoteAtBlock = false;      // (planted controls only - PRV_ONLY=modbuffers: the last step applied as it is, up to
+                                                           // 31 samples early; notes seen by whatever step the block computes)
     static constexpr int kLinkStep = 32;                   // (D8) with links: the modulators' step (0.7 ms at 48 kHz), any buffer size
+private:
+    int64_t modClock = 0, gridDone = 0;                    // (D8, CP12 review B) samples run, and how far the steps have been computed
+    bool    startPending = false;
+public:
+    int64_t aheadSamples() const { return gridDone - modClock; }   // (tests: how far the steps run ahead of the last block - 0 without links)
+private:
     float paramAuto[kMods][kModModParams];                 // (D8) -1: none
     // (D8) a route's AMOUNT this block: as set, or its automation, moved by the links to it (-1 .. 1)
-    float effAmount (int m, int k, float amount, bool any) const
+    float effAmount (int m, int k, float amount, bool any, const float (*lo)[kModModParams] = nullptr, int64_t at = INT64_MAX) const
     {
         if (! any) return amount;
         const int i = kModParams + k;
-        const float base = paramAuto[m][i] >= 0.0f ? paramAuto[m][i] * 2.0f - 1.0f : amount;
-        const float off = linkOff[m][i];
-        return off == 0.0f && paramAuto[m][i] < 0.0f ? amount : std::clamp (base + 2.0f * off, -1.0f, 1.0f);
+        const float pa = autoAt (m, i, at);
+        const float base = pa >= 0.0f ? pa * 2.0f - 1.0f : amount;
+        const float off = (lo != nullptr ? lo : linkOff)[m][i];
+        return off == 0.0f && pa < 0.0f ? amount : std::clamp (base + 2.0f * off, -1.0f, 1.0f);
     }
+    // (CP12 review B) automation on a modulator's control, as it was at a step's start (with links; INT64_MAX: as it is now)
+    float   paramPrev[kMods][kModModParams];
+    int64_t paramAt[kMods][kModModParams];
+    float   macroPrev[kMods];
+    int64_t macroAt[kMods];
+    float autoAt (int m, int i, int64_t at) const { return at < paramAt[m][i] ? paramPrev[m][i] : paramAuto[m][i]; }
     float linkOff[kMods][kModModParams] {};                // (D8) what the modulators before it add to its controls this block
+    float outPrev[kMods] {}, linkPrev[kMods][kModModParams] {};   // (CP12 review B) the step before the last one computed: what the routes
+                                                               // apply is between the two, at the block's own last sample
     int   order[kMods] {}, orderPos[kMods] {};
     float instMacroAuto[kMixInstruments][kInstMacros];
     // (Test Build 6, ModEngine extension) ENV / MSEG / one-shots / LFO DELAY and FADE
@@ -125,6 +143,14 @@ private:
     ModSource lastSrc[kMods] {};                           // the source each one had last block (a new ENV / MSEG ignores notes from before it)
     int    prevSerial[kMixTracks + 1] {};                  // the notes counted at the end of the last block (what "this block's notes" are)
     int    held[kMixTracks + 1] {};                        // each track's note held (OFF lets go); [kMixTracks] the played keys held
+    // (CP12 review B) when the latest note / gate change came (the engine's sample count), and what was there before it: with links the
+    // steps see a note, its KEY / VELOCITY and its gate from the first step starting at or after it - not from the block it came in
+    int64_t noteAt[kMixTracks + 1] {}, gateAt[kMixTracks + 1] {};
+    int     notePrev[kMixTracks + 1] {}, heldPrev[kMixTracks + 1] {};
+    float   velPrev[kMixTracks + 1] {};
+    void    markNote (int t) { const int64_t now = modClock + notePos; if (noteAt[t] != now) { notePrev[t] = noteOfTrack[t]; velPrev[t] = velOfTrack[t]; } noteAt[t] = now; }
+    void    markGate (int t) { const int64_t now = modClock + notePos; if (gateAt[t] != now) heldPrev[t] = held[t]; gateAt[t] = now; }
+    bool    gateOpenAt (int from, int64_t at) const;
     bool   gateOpen (int from) const;
     uint32_t rng = 0x2545F491u;
     float random01() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng >> 8) * (1.0f / 16777216.0f); }
