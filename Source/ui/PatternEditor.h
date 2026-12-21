@@ -10,7 +10,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 
 namespace prv::ui
 {
-class PatternEditor : public juce::Component
+class PatternEditor : public juce::Component, public juce::TooltipClient   // (item 51: a header's whole name)
 {
     friend class TrackBankBar;
     friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
@@ -62,6 +62,8 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseMove (const juce::MouseEvent&) override;   // (item 51: which header the mouse is over)
+    void mouseExit (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;
     void focusLost (FocusChangeType) override;
@@ -285,6 +287,13 @@ public:
     static bool followInstrument();                              // AUTO INST: a click on a note picks its instrument (prefs, off - D13); off: only its number
     // (Production Workflow item 37, PG-038, POLAR) while EDIT is on, the track being recorded has a red outline round its header and
     // column - flashing (pref "recordFlash", on unless turned off) or steady. Apart from the cursor (cyan), MUTE and SOLO
+    // (Production Workflow item 51, PG-042, POLAR) 16 CH: a track's own name that doesn't fit - the selected or hovered track's scrolls
+    // (a pause, slowly to its end, a pause, back to its start), the others show their start cut with ".."; the header's tooltip
+    // has the whole name. What a header's name row shows, and how far it has scrolled (tests and paint share it)
+    struct ShownName { juce::String text; float offset = 0; bool scrolling = false, cut = false; };
+    ShownName shownTrackName (int slot, double nowSeconds) const;
+    juce::String getTooltip() override;
+    int hoveredHeaderTrack() const { return hoverHeaderTrack; }
     static bool recordFlash();
     static void setRecordFlash (bool on);
     juce::Rectangle<float> recordOutlineRect() const;            // (empty: none shown - EDIT off, another skin, the track not in view)
@@ -346,6 +355,8 @@ private:
     int firstTrack() const;
     uint32_t instrTracks = 0;   // (item 22)
     juce::Rectangle<float> lastRecordOutline;   // (item 37)
+    int hoverHeaderTrack = -1;                  // (item 51) the track whose header the mouse is over (-1: none)
+    mutable bool marqueeShown = false;          // (item 51) a name scrolled in the last paint: the header is redrawn while it does
     int recordFlashTick = 0;
     float fontPx() const;
     void placeArrows();

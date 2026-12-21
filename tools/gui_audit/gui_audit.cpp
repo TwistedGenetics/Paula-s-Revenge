@@ -362,6 +362,24 @@ int main (int argc, char** argv)
         proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::None); });
         proc->updateMixerEffects();
         // items 44 / 53 / 56 (CP5): the main screen with FOLLOW beside LOOP, HOME beside MIXER and the clock left of CPU (3 s in)
+        if (std::getenv ("GA_PW_51") != nullptr)
+        {
+            // (item 51) 16 CH with long names of their own: track 3 (selected) scrolling, the others cut
+            proc->withLock ([&]
+            {
+                auto& sg = proc->song; sg.numTracks = 16;
+                const char* nm[] = { "AMEN BREAK", "REESE BASS", "REESE BASSLINE DELUXE", "STABS", "", "AMBIENT PADS FOREVER", "", "KICK", "", "", "", "VOCAL CHOPS HIGH" };
+                for (int k = 0; k < 12; ++k) sg.trackNames[(size_t) k] = nm[k];
+            });
+            for (auto dd : { juce::Point<int> { 2560, 1440 }, juce::Point<int> { 1440, 940 } })
+            {
+                ed->setSize (dd.x, dd.y); ed->setView (V::Pattern); proc->editorState.track = 2;
+                ed->getPattern().setAllTracks (prv::ui::PatternEditor::kAll16Ch); ed->refreshAll(); ed->resized();
+                pump (2600);   // (into the scroll)
+                shot (*ed, pre + "_item51_16ch_" + juce::String (dd.x) + "x" + juce::String (dd.y) + ".png", 1.0f);
+            }
+            return 0;
+        }
         if (std::getenv ("GA_PW_NAMES") != nullptr)
         {
             // (items 46 / 11) NOTES beside EDIT on the main view (1440 and 2056); the mixer showing the tracks' own names (1440)

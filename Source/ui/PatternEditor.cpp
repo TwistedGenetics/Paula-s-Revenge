@@ -838,8 +838,61 @@ bool PatternEditor::setInstrumentTracks (uint32_t tracks)
     return true;
 }
 
+PatternEditor::ShownName PatternEditor::shownTrackName (int slot, double now) const
+{
+    ShownName out;
+    if (! isModern() || ! modern::live().polar() || ! tightTracks() || ! nameRow() || slot < 0 || slot >= visibleTracks()) return out;
+    const auto& t = modern::live();
+    const int tr = firstTrack() + slot;
+    const auto own = juce::String (proc.song.trackNames[(size_t) tr]);
+    if (own.isEmpty()) return out;                                    // ("TRACK 12" cut says nothing: the number shows)
+    const auto nr = nameRowRect (slot);
+    const auto whole = t.caps (own);
+    auto fit = t.label (18);
+    if (const float w = juce::GlyphArrangement::getStringWidth (fit, whole); w > nr.getWidth()) fit = fit.withHorizontalScale (std::max (0.82f, nr.getWidth() / w));
+    const float w = juce::GlyphArrangement::getStringWidth (fit, whole);
+    if (w <= nr.getWidth()) return out;                               // (it fits: drawn whole, as before)
+    if (tr == st.track || tr == hoverHeaderTrack)
+    {
+        // a pause at its start, slowly to its end (28 units a second), a pause, then its start again
+        const float over = w - nr.getWidth() + t.s (2);
+        const double speed = t.s (28), travel = over / speed, pause = 1.5;
+        const double ph = std::fmod (std::max (0.0, now), pause + travel + pause);
+        out.text = whole;
+        out.offset = ph < pause ? 0.0f : ph < pause + travel ? (float) ((ph - pause) * speed) : over;
+        out.scrolling = true;
+        return out;
+    }
+    juce::String cut = whole;
+    while (cut.length() > 1 && juce::GlyphArrangement::getStringWidth (fit, cut + "..") > nr.getWidth()) cut = cut.dropLastCharacters (1);
+    if (cut.trim().length() >= 2) { out.text = cut.trimEnd() + ".."; out.cut = true; }
+    return out;
+}
+
+juce::String PatternEditor::getTooltip()
+{
+    // (item 51, POLAR) over a header: the track's whole name
+    if (hoverHeaderTrack < 0 || ! isModern() || ! modern::live().polar()) return {};
+    const auto own = juce::String (proc.song.trackNames[(size_t) hoverHeaderTrack]);
+    return "TRACK " + juce::String (hoverHeaderTrack + 1) + (own.isNotEmpty() ? ": " + own.toUpperCase() : juce::String());
+}
+
+void PatternEditor::mouseMove (const juce::MouseEvent& e)
+{
+    int now = -1;
+    if (e.position.y < headerH())
+        for (int s = 0; s < visibleTracks(); ++s) if (headerRect (s).contains (e.position)) now = firstTrack() + s;
+    if (now != hoverHeaderTrack) { hoverHeaderTrack = now; repaint (0, 0, getWidth(), (int) std::ceil (headerH())); }
+}
+
+void PatternEditor::mouseExit (const juce::MouseEvent&)
+{
+    if (hoverHeaderTrack >= 0) { hoverHeaderTrack = -1; repaint (0, 0, getWidth(), (int) std::ceil (headerH())); }
+}
+
 void PatternEditor::paintModernHeader (juce::Graphics& g)
 {
+    marqueeShown = false;
     // (UI-2) as approved in UI-1: each track a key with an LED in its colour, its name, M and S, AUTO / pan and its bar,
     // a lit line at its foot; BLK and the block number in the corner, the page of tracks under it
     // (PG-018 / PG-019, Beta 3.1) no pan bar; in the normal view the lower row shows the name, the top row the number
@@ -885,6 +938,17 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
             // (16 CH: a name that doesn't fit whole is left out - "TR" says nothing; the number above it does)
             if (! (tightTracks() && full.length() < fullLen))
                 modern::paint::text (g, full, nr, fit, muted ? t.muted : t.text, juce::Justification::centredLeft);
+            else if (const auto sn = shownTrackName (s, juce::Time::getMillisecondCounterHiRes() / 1000.0); sn.text.isNotEmpty())
+            {
+                // (item 51, POLAR) a name of its own: scrolling (the selected or hovered track) or its start cut with ".."
+                g.saveState();
+                g.reduceClipRegion (nr.toNearestInt());
+                const float w = juce::GlyphArrangement::getStringWidth (fit, sn.text) + S (2);
+                modern::paint::text (g, sn.text, juce::Rectangle<float> (nr.getX() - sn.offset, nr.getY(), std::max (w, nr.getWidth()), nr.getHeight()), fit,
+                                     muted ? t.muted : t.text, juce::Justification::centredLeft);
+                g.restoreState();
+                if (sn.scrolling) marqueeShown = true;
+            }
             name = juce::String (tr + 1);
         }
         while (! nameRow() && ! muted && own.isNotEmpty() && name.length() > 3 && juce::GlyphArrangement::getStringWidth (nf, name) > nameArea.getWidth()) name = name.dropLastCharacters (1);
@@ -1433,6 +1497,8 @@ void PatternEditor::tick()
         if (ro != lastRecordOutline) { repaint (lastRecordOutline.getSmallestIntegerContainer().expanded (8)); repaint (ro.getSmallestIntegerContainer().expanded (8)); lastRecordOutline = ro; }
         else if (! ro.isEmpty() && recordFlash() && (++recordFlashTick & 3) == 0) repaint (ro.getSmallestIntegerContainer().expanded (8));
     }
+    // (item 51) a name scrolling in a header: the header redrawn 30 times a second while it does (one or two names - not all of them)
+    if (marqueeShown && (recordFlashTick++ & 1) == 0) repaint (0, 0, getWidth(), (int) std::ceil (headerH()));
     for (int t = 0; t < kMaxTracks; ++t)
     {
         const float lv = proc.player.uiLevel[t].load();

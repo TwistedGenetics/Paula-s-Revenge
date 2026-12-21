@@ -5510,7 +5510,7 @@ struct Ui2Test
     }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -6478,6 +6478,47 @@ struct Ui2Test
             check (offNone && onTrack && red > (int) (ro.getWidth() * 0.5f) && steady && flashing && outOfView && mutNone,
                    "item 37: EDIT on - a red outline round the recorded track's header and column only (" + ro.toString() + ", " + juce::String (red)
                    + " red pixels along its top), steady or flashing (" + juce::String (lo, 2) + " - " + juce::String (hi, 2) + ") as set; EDIT off, out of view, MUTATOR: none");
+        }
+        // item 51 (POLAR, 16 CH): a long name of its own scrolls on the selected or hovered track (a pause, to its end, a pause), the others
+        // show their start cut with ".."; names that fit and "TRACK n" as before; the header's tooltip has the whole name; MUTATOR: as before
+        {
+            Rig r (22, 2560, 1440);   // (wide enough for a cut name's first letters; at 1440 x 940 a 16 CH name row holds two or three)
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& pat = ed.pattern;
+            r.proc->withLock ([&]
+            {
+                auto& s = r.proc->song; s.numTracks = 16;
+                s.trackNames[2] = "REESE BASSLINE DELUXE"; s.trackNames[5] = "AMBIENT PADS FOREVER"; s.trackNames[7] = "KICK";
+            });
+            st.track = 2; pat.setAllTracks (prv::ui::PatternEditor::kAll16Ch); ed.refreshAll(); ed.resized(); pump (5);
+            const bool tight = pat.tightTracks() && pat.visibleTracks() == 16;
+            const auto a = pat.shownTrackName (2, 0.5), b = pat.shownTrackName (2, 2.5), c = pat.shownTrackName (2, 60.0 + 0.2);
+            const auto cut = pat.shownTrackName (5, 1.0), fits = pat.shownTrackName (7, 1.0), plain = pat.shownTrackName (9, 1.0);
+            pat.mouseMove (mouseAt (pat, pat.headerRect (5).getCentre()));
+            const auto hov = pat.shownTrackName (5, 2.5);
+            const auto tip = pat.getTooltip();
+            auto img = pat.createComponentSnapshot (pat.getLocalBounds(), true, 1.0f);
+            const bool redraws = pat.marqueeShown;
+            pat.mouseExit (mouseAt (pat, { -5.0f, -5.0f }));
+            const bool hoverGone = pat.hoveredHeaderTrack() < 0 && pat.getTooltip().isEmpty();
+            pat.setAllTracks (prv::ui::PatternEditor::kAllOff); ed.refreshAll(); ed.resized(); pump (3);
+            const bool normalAsBefore = pat.shownTrackName (2, 2.5).text.isEmpty();
+            Rig m (21);
+            m.proc->withLock ([&] { m.proc->song.numTracks = 16; m.proc->song.trackNames[2] = "REESE BASSLINE DELUXE"; });
+            m.proc->editorState.track = 2; m.ed->refreshAll(); pump (3);
+            const bool mutNone = m.ed->pattern.shownTrackName (2, 2.5).text.isEmpty();
+            // at 1440 x 940: a name row too narrow for two letters and ".." shows no cut name (the number above it does), as before
+            Rig n (22);
+            n.proc->withLock ([&] { n.proc->song.numTracks = 16; n.proc->song.trackNames[5] = "AMBIENT PADS FOREVER"; });
+            n.proc->editorState.track = 2; n.ed->pattern.setAllTracks (prv::ui::PatternEditor::kAll16Ch); n.ed->refreshAll(); n.ed->resized(); pump (3);
+            const auto narrow = n.ed->pattern.shownTrackName (5, 1.0);
+            const bool narrowOk = narrow.text.isEmpty() || (narrow.cut && narrow.text.endsWith ("..") && narrow.text.length() >= 4);
+            const juce::String why = "tight " + juce::String ((int) tight) + ", offsets " + juce::String (a.offset, 1) + " / " + juce::String (b.offset, 1) + " / " + juce::String (c.offset, 1)
+                                   + ", cut '" + cut.text + "' (1440: '" + narrow.text + "'), hovered " + juce::String ((int) hov.scrolling) + " " + juce::String (hov.offset, 1) + ", tip '" + tip + "'";
+            check (tight && a.scrolling && a.offset == 0.0f && b.offset > 0.0f && c.text == "REESE BASSLINE DELUXE" && cut.cut && cut.text.endsWith ("..") && ! cut.scrolling
+                   && fits.text.isEmpty() && plain.text.isEmpty() && hov.scrolling && hov.offset > 0.0f && tip == "TRACK 6: AMBIENT PADS FOREVER" && redraws && hoverGone
+                   && normalAsBefore && mutNone && narrowOk,
+                   "item 51: 16 CH - the selected track's long name scrolls (pauses at its start), a hovered one too, the others cut with '..'; names that fit "
+                   "and TRACK n as before; the tooltip has the whole name; the header redrawn only while one scrolls; other views and MUTATOR as before (" + why + ")");
         }
         // items 44 / 53 / 56 (POLAR): FOLLOW in the transport row beside LOOP, HOME beside MIXER, the playback clock left of CPU
         for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })
