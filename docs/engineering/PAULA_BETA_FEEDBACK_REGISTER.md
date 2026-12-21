@@ -987,7 +987,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 11.
-- **History:** 2026-12-17 Reported (owner PDF item 11); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 6 (POLAR): the mixer strips show the song's track names (the pattern's); click picks the track, double-click renames inline (one undo), EQ opens the channel; MUTATOR unchanged; ui2_test (Linux))
+- **History:** 2026-12-17 Reported (owner PDF item 11); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 6 (POLAR): the mixer strips show the song's track names (the pattern's); click picks the track, double-click renames inline (one undo), EQ opens the channel; MUTATOR unchanged; ui2_test (Linux)); 2026-12-21 Automated validation complete (PW checkpoint 7 (owner-approved 21 Dec): the arranger's block-preview lanes name the tracks (tooltip) - one name in the pattern, mixer and arranger; ui2_test (Linux))
 
 ### PG-031
 
@@ -1011,7 +1011,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 22, 54. POLAR proof of concept (owner approval before final integration, as the brief asks).
-- **History:** 2026-12-17 Reported (owner PDF item 22, 54); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 6: POLAR proof - the five states kept apart (selected; tracks in the song / in this block; triggered ring; sounding lamp at the heard time from the Player's output, not note-ons); the selected instrument's track headers and banks outlined; engine PRV_ONLY=activity (planted counter control fails 4 checks), ui2_test PW (Linux). Owner approval pending.)
+- **History:** 2026-12-17 Reported (owner PDF item 22, 54); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 6: POLAR proof - the five states kept apart (selected; tracks in the song / in this block; triggered ring; sounding lamp at the heard time from the Player's output, not note-ons); the selected instrument's track headers and banks outlined; engine PRV_ONLY=activity (planted counter control fails 4 checks), ui2_test PW (Linux). Owner approval pending.); 2026-12-21 Automated validation complete (PW checkpoint 7: POLAR proof owner-approved 21 Dec and integrated; release tail and held note tested; planted counter control fails 5 checks (Linux))
 
 ### PG-034
 
@@ -1035,7 +1035,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 30.
-- **History:** 2026-12-17 Reported (owner PDF item 30); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 6: replacing a sample opens the browser where it was loaded from in this session, on its file; folder gone: the last folder, said; stale after another sample; the path is not saved in the song (a format change, for review); ui2_test (Linux))
+- **History:** 2026-12-17 Reported (owner PDF item 30); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 6: replacing a sample opens the browser where it was loaded from in this session, on its file; folder gone: the last folder, said; stale after another sample; the path is not saved in the song (a format change, for review); ui2_test (Linux)); 2026-12-21 Automated validation complete (PW checkpoint 7 (owner decision 21 Dec: kept in the song): the origin saved as v43 (gated, tagged chunk SRCP) - full path + path from the song's folder; reopen, project folder moved, folder gone, undo, embedded / cleared; FileTest COMPAT-011, ui2_test (Linux))
 
 ### PG-037
 
