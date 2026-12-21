@@ -14279,6 +14279,7 @@ int main()
     testAuditBounceAlign();
     testAuditTimeline();
     testAuditSynthLatency();
+    testLatencyOverLimit();            // (CP13 review s4: in engine.all too, so the native build runs it - it was only in PRV_ONLY=audit / engine.audit)
     testAuditCraftyTiming();
     testDoubleHalve();
     testScopes();
