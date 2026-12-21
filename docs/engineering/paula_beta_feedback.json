@@ -3789,7 +3789,7 @@
       "release_priority": "P1",
       "related_finding": "PF-025, PF-047",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -3805,6 +3805,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "Owner PDF of 17 Dec 2026 and the Production Workflow brief (approved programme); owner instruction of 21 Dec 2026: proceed with Checkpoint 5 and the remaining approved roadmap requirements"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6: one FX-slot menu on the strips' inserts, the channel inserts, the effect tabs and the instrument FX row (one clipboard): OPEN, REPLACE, BYPASS, COPY / CUT / PASTE, DUPLICATE, RESET, PRESETS, MODULATION, CLEAR ITS AUTOMATION / MODULATION (effect stays), REMOVE; one undo each; ui2_test (Linux)"
         }
       ]
     },
@@ -3999,7 +4009,7 @@
       "release_priority": "P1",
       "related_finding": "PG-006, PG-019",
       "target_release": "Beta 3.1 / Beta 4",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4015,6 +4025,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6 (POLAR): the mixer strips show the song's track names (the pattern's); click picks the track, double-click renames inline (one undo), EQ opens the channel; MUTATOR unchanged; ui2_test (Linux)"
         }
       ]
     },
@@ -4104,7 +4119,7 @@
       "release_priority": "P1",
       "related_finding": "unknown",
       "target_release": "Beta 3.1 / Beta 4",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4120,6 +4135,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "Owner PDF of 17 Dec 2026 and the Production Workflow brief (approved programme); owner instruction of 21 Dec 2026: proceed with Checkpoint 5 and the remaining approved roadmap requirements"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6 (POLAR): over an EQ graph - Hz, note and cents (A4 = 440), the curve's gain and, apart, the spectrum's level (untilted); inside the graph; ui2_test (Linux)"
         }
       ]
     },
@@ -4371,7 +4396,7 @@
       "category": "GUI",
       "app_version": "1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it)",
       "os": "macOS (owner)",
-      "component": "PatternEditor headers, InstrumentPanel list",
+      "component": "PatternEditor headers, TrackBankBar, InstrumentPanel list, Player activity (VDC clock), SongOps instrumentUsage",
       "reproduction": "unknown",
       "expected": "unknown",
       "actual": "unknown",
@@ -4379,12 +4404,12 @@
       "release_priority": "P2",
       "related_finding": "unknown",
       "target_release": "Beta 5",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Production Workflow Programme; PDF item 22, 54.",
+      "notes": "Production Workflow Programme; PDF item 22, 54. POLAR proof of concept (owner approval before final integration, as the brief asks).",
       "history": [
         {
           "date": "2026-12-17",
@@ -4395,6 +4420,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6: POLAR proof - the five states kept apart (selected; tracks in the song / in this block; triggered ring; sounding lamp at the heard time from the Player's output, not note-ons); the selected instrument's track headers and banks outlined; engine PRV_ONLY=activity (planted counter control fails 4 checks), ui2_test PW (Linux). Owner approval pending."
         }
       ]
     },
@@ -4664,7 +4694,7 @@
       "release_priority": "P1",
       "related_finding": "PB-011",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4680,6 +4710,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6: replacing a sample opens the browser where it was loaded from in this session, on its file; folder gone: the last folder, said; stale after another sample; the path is not saved in the song (a format change, for review); ui2_test (Linux)"
         }
       ]
     },
@@ -4844,7 +4879,7 @@
       "release_priority": "P1",
       "related_finding": "unknown",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4860,6 +4895,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6: a favourite added / removed keeps the plug-in list in place (the same plug-in at the top, anchored on one that does not move), the selection and the search - instrument and effect browsers; ui2_test with a control showing the old refresh jumps (Linux)"
         }
       ]
     },
@@ -4879,7 +4919,7 @@
       "release_priority": "P1",
       "related_finding": "PF-029",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4895,6 +4935,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "Owner PDF of 17 Dec 2026 and the Production Workflow brief (approved programme); owner instruction of 21 Dec 2026: proceed with Checkpoint 5 and the remaining approved roadmap requirements"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6: REMOVE THE PLUG-IN / EFFECT in the FX-slot menu - the slot empties, the plug-in is released by the mixer rebuild, its automation / modulation stay (counted, clearable from the same menu); one undo; ui2_test (Linux)"
         }
       ]
     },
@@ -4914,7 +4964,7 @@
       "release_priority": "P2",
       "related_finding": "PG-032",
       "target_release": "Beta 3.1 / Beta 5",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4930,6 +4980,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6 (POLAR): red outline round the recorded track's header and column while EDIT is on; flashing (default) or steady from EDIT's right-click (pref recordFlash); ui2_test with pixels (Linux)"
         }
       ]
     },
@@ -5204,7 +5259,7 @@
       "release_priority": "P1",
       "related_finding": "PF-021",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5220,6 +5275,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 6: NOTES beside EDIT in POLAR's sequence panel opens SONG NOTES (PF-021), lit while open; no room (1024 wide): SONG NOTES leads EDIT's menu; ui2_test (Linux)"
         }
       ]
     },

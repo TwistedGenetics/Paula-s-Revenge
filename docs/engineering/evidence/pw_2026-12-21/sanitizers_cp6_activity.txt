@@ -1,0 +1,29 @@
+== ASan/UBSan (GCC 13, Debug -O1) PRV_ONLY=activity
+
+== items 22 + 54: instrument usage and activity (selected / song / block / triggered / sounding)
+  usage: 01 1/1, 02 6/2/4, 03 4, 05 4/0, 07 8, 08 0
+  01 LOOP: line 0 trig 1 snd 1, line 6 trig 0 snd 1, after OFF snd 0
+  02 one-shot: +20 ms trig 1 snd 1, +104 ms trig 0 snd 0
+  03 volume 0: trig 1 snd 0; 04 muted track: trig 1 snd 0; 06 SUB: trig 1 snd 1; 08 never: 0
+  keys (stopped): 01 trig 1 snd 1
+  concurrent: 134584172 reads while 3000 chunks rendered, 134584172 answered
+
+0 checks failed
+ASAN EXIT 0
+
+== TSan PRV_ONLY=activity
+
+== items 22 + 54: instrument usage and activity (selected / song / block / triggered / sounding)
+  usage: 01 1/1, 02 6/2/4, 03 4, 05 4/0, 07 8, 08 0
+  01 LOOP: line 0 trig 1 snd 1, line 6 trig 0 snd 1, after OFF snd 0
+  02 one-shot: +20 ms trig 1 snd 1, +104 ms trig 0 snd 0
+  03 volume 0: trig 1 snd 0; 04 muted track: trig 1 snd 0; 06 SUB: trig 1 snd 1; 08 never: 0
+  keys (stopped): 01 trig 1 snd 1
+  concurrent: 22112424 reads while 3000 chunks rendered, 22112424 answered
+
+0 checks failed
+TSAN EXIT 0
+
+== planted controls (the builds can fail): PRV_PLANT_ROUTING=uaf PRV_ONLY=routing
+TSan: exit 66, 9 ThreadSanitizer warnings
+ASan: exit 1, 1 AddressSanitizer error
