@@ -4010,6 +4010,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 9: stages 3-5 on Linux - track destinations and 8 groups in the mixer (MixRouting.h: one destination each, nesting, loops refused with the reason); a song without routing on the unchanged path (render hash equal to the mixer before the work, Linux x86-64 GCC); required ROUT chunk only when used; GROUPS page (POLAR); EngineTest routinglegacy, FileTest COMPAT-014, ui2_test"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 10 (CP8 review A, B): FX ids per song - a CUT pastes as a move only into its own song; FXID read strictly (duplicates, missing records, ids past the limit, cross-slot mappings refused); new targets bound to the chosen effect at once; lock holds under 0.5 ms in a large song (Linux)"
         }
       ]
     },
@@ -4140,6 +4145,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 9: stages 3-5 on Linux - track destinations and 8 groups in the mixer (MixRouting.h: one destination each, nesting, loops refused with the reason); a song without routing on the unchanged path (render hash equal to the mixer before the work, Linux x86-64 GCC); required ROUT chunk only when used; GROUPS page (POLAR); EngineTest routinglegacy, FileTest COMPAT-014, ui2_test"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 10: groups unchanged since checkpoint 9; ROUT marked optional refused; identity groundwork corrected (CP8 review A / B) (Linux)"
         }
       ]
     },
@@ -4765,6 +4775,11 @@
           "date": "2026-12-21",
           "status": "Automated validation complete",
           "note": "PW checkpoint 7 (owner decision 21 Dec: kept in the song): the origin saved as v43 (gated, tagged chunk SRCP) - full path + path from the song's folder; reopen, project folder moved, folder gone, undo, embedded / cleared; FileTest COMPAT-011, ui2_test (Linux)"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 10 (CP8 review C): the older file's copy is checked byte for byte before a format-upgrading save; a failed or different copy is removed, the original kept, SAVE AS offered (planted faults on Linux; native storage check pending)"
         }
       ]
     },
