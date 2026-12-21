@@ -96,6 +96,8 @@ void Player::routeKeysOf (int instr)
     if (song == nullptr || instr < 0 || instr >= kMaxInstruments) return;
     const int nt = std::clamp (song->numTracks, 1, kMaxTracks);
     if (mode != Mode::Stopped && synthBySong[instr] && synthTrack[instr] < nt) return;   // (the song is playing it: keys sound there too)
+    // no track selected (no editor - the engine on its own, the tests): as before, the instrument's own track (synthOutputTrack)
+    if (jamTrack.load (std::memory_order_relaxed) < 0 && ! directAudition.load (std::memory_order_relaxed)) { synthDirect[instr] = false; return; }
     const int kt = keysTrackNow();
     synthDirect[instr] = kt < 0;
     if (kt >= 0) synthTrack[instr] = kt;
