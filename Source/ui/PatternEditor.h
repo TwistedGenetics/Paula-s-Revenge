@@ -86,6 +86,7 @@ public:
 
     // the track VU meters: one colour, chosen by right-clicking a meter (kept on this computer)
     std::function<void()> onVuMenu, onSpectrumMenu;
+    std::function<void()> onClearBlock;   // (item 20: the block panel's CLEAR BLOCK..., asking first)
     std::function<bool (int note, bool on)> onInputNote;   // MIDI keyboard notes; true = taken (not recorded here)
     static juce::StringArray vuColourNames();
     static int  vuColourChoice();

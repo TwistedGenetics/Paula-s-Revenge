@@ -222,6 +222,10 @@ public:
     void renameBlock();
     // (PF-016) PURGE UNUSED BLOCKS: the preview and the question; applyPurge does it (also tests). Returns the blocks deleted.
     void purgeUnusedBlocks();
+    // (Production Workflow item 20) CLEAR BLOCK: the current block's notes and commands cleared - the block itself, its lines, name
+    // and its places in the song stay. Asks first (and says where else the song plays it); one undo step
+    void clearBlockAsk();
+    void clearBlockNow (int block);
     int  applyPurge (bool onlyEmpty);
     juce::Rectangle<int> titleArea() const;
     juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)

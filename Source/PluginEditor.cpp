@@ -326,6 +326,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         pattern.grabKeyboardFocus();
     };
     blockPanel.onGridMenu = [this] { chooseGrid(); };
+    pattern.onClearBlock = [this] { blockPanel.clearBlockAsk(); };   // (Production Workflow item 20)
     // (PF-004 / PF-005) VIEW: click steps SCROLL > FULL > 1/2 > 1/4 > 1/8; right-click picks one, and LOOP PAGE
     blockPanel.onPageView = [this]
     {
@@ -3385,6 +3386,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ "SONG NOTES (KEPT IN THE SONG)...", {}, "SONG", [safe] { if (safe) safe->openNotes (false); } });
     out.push_back ({ "FEEDBACK NOTES: BUGS, REQUESTS, SUGGESTIONS (KEPT FOR EVERY SONG)...", {}, "APP", [safe] { if (safe) safe->openNotes (true); } });
     out.push_back ({ autosaveOn() ? "AUTOSAVE: ON - SWITCH IT OFF" : "AUTOSAVE: OFF - SWITCH IT ON", {}, "APP", [safe] { if (safe) safe->setAutosaveOn (! safe->autosaveOn()); } });
+    out.push_back ({ "CLEAR BLOCK... (THE CURRENT BLOCK'S NOTES; THE BLOCK STAYS)", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.clearBlockAsk(); } });   // (item 20)
     out.push_back ({ "PURGE UNUSED BLOCKS...", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.purgeUnusedBlocks(); } });
     out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });

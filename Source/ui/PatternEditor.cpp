@@ -1957,6 +1957,7 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
                     }) },
                 { "INSERT A LINE", act ([] (PatternEditor& p) { p.insertLine(); }) },
                 { "DELETE THE LINE", act ([] (PatternEditor& p) { p.deleteLine(); }) },
+                { "CLEAR BLOCK...", act ([] (PatternEditor& p) { if (p.onClearBlock) p.onClearBlock(); }) },   // (Production Workflow item 20)
                 { "EFFECT COMMANDS...", act ([line, track] (PatternEditor& p) { p.openCommandMenu (line, track, 1); }) },
                 { "VU METER COLOUR...", act ([] (PatternEditor& p) { if (p.onVuMenu) p.onVuMenu(); }) },
                 { "SPECTRUM COLOUR...", act ([] (PatternEditor& p) { if (p.onSpectrumMenu) p.onSpectrumMenu(); }) },

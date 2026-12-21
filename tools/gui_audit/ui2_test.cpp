@@ -5509,7 +5509,7 @@ struct Ui2Test
     }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -6046,6 +6046,37 @@ struct Ui2Test
             r.proc->withLock ([&] { pl.jamAllOff(); pl.stop(); });
             line ("    the song's REESE alone RMS " + juce::String (songAlone, 4) + ", with a key on it (quiet track selected) " + juce::String (withKey, 4));
             check (songAlone > 0.005 && withKey > songAlone * 0.7, "live audition: a key on an instrument the song is playing leaves the song's notes on their track");
+        }
+        // item 20: CLEAR BLOCK - asks first, says where else the song plays the block, clears its notes and commands only, one undo
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            r.proc->withLock ([&] { song.sequence = { 0, 1, 0, 2, 0 }; song.blocks[0].name = "VERSE"; });
+            st.block = 0; ed.refreshAll(); pump (3);
+            const int lines0 = song.blocks[0].lines, nBlocks = (int) song.blocks.size();
+            auto notes = [&] (int b) { int n = 0; const auto& bl = song.blocks[(size_t) b]; for (int l = 0; l < bl.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) n += ! bl.at (l, t).isEmpty(); return n; };
+            const int before = notes (0), other = notes (1);
+            auto saved = prv::ui::menuHook(); juce::StringArray asked; juce::String title; std::function<void (int)> answer;
+            prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };
+            ed.blockPanel.clearBlockAsk(); pump (2);
+            const bool warned = title.contains ("3 POSITIONS (000, 002, 004)") && title.contains ("VERSE") && asked.size() == 2 && notes (0) == before;
+            if (answer) answer (1); pump (2);
+            const bool cancelled = notes (0) == before;
+            ed.blockPanel.clearBlockAsk(); if (answer) answer (0); pump (2);
+            const bool cleared = notes (0) == 0 && song.blocks[0].lines == lines0 && song.blocks[0].name == "VERSE" && (int) song.blocks.size() == nBlocks
+                                 && song.sequence == std::vector<int> ({ 0, 1, 0, 2, 0 }) && notes (1) == other;
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            const bool undone = notes (0) == before;
+            // the other ways in: the pattern's right-click (track / line menu) and the main menu's command list
+            title = {}; if (ed.pattern.onClearBlock) ed.pattern.onClearBlock(); pump (2);
+            const bool viaPattern = title.startsWith ("CLEAR BLOCK 000");
+            bool inList = false;
+            for (auto& a : ed.paletteItems()) inList = inList || a.name.startsWith ("CLEAR BLOCK");
+            prv::ui::menuHook() = saved;
+            check (warned && cancelled && cleared && undone && viaPattern && inList && before > 0,
+                   "item 20: CLEAR BLOCK asks first and names the song's 3 positions of the block; CANCEL clears nothing; CLEAR empties its notes and "
+                   "commands only (lines, name, the block and the song's positions stay; other blocks untouched); one undo brings them back; also on the "
+                   "pattern's right-click and in the command list (" + title.upToFirstOccurrenceOf ("?", true, false) + ")");
         }
         // items 44 / 53 / 56 (POLAR): FOLLOW in the transport row beside LOOP, HOME beside MIXER, the playback clock left of CPU
         for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })

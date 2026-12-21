@@ -1278,6 +1278,39 @@ void BlockPanel::askDeleteBlock()
               + " (TO TAKE A POSITION OUT OF THE SONG AND KEEP THE BLOCK: DELETE IN THE SEQUENCE LIST OR THE ARRANGER)", std::move (items));
 }
 
+void BlockPanel::clearBlockAsk()
+{
+    const int b = proc.song.safeBlock (proc.editorState.block);
+    std::vector<int> at;
+    for (int i = 0; i < (int) proc.song.sequence.size(); ++i) if (proc.song.sequence[(size_t) i] == b) at.push_back (i);
+    const auto& blk = proc.song.blocks[(size_t) b];
+    const juce::String what = "BLOCK " + juce::String (b).paddedLeft ('0', 3) + (blk.name.empty() ? juce::String() : " " + juce::String (blk.name).toUpperCase());
+    juce::String where;
+    if (at.size() > 1)
+    {
+        juce::StringArray ps;
+        for (size_t i = 0; i < at.size() && i < 8; ++i) ps.add (juce::String (at[i]).paddedLeft ('0', 3));
+        where = " THE SONG PLAYS IT AT " + juce::String ((int) at.size()) + " POSITIONS (" + ps.joinIntoString (", ") + (at.size() > 8 ? ", ..." : "")
+                + "): ALL OF THEM WILL PLAY IT EMPTY.";
+    }
+    else if (at.size() == 1) where = " THE SONG PLAYS IT AT POSITION " + juce::String (at[0]).paddedLeft ('0', 3) + ".";
+    else where = " THE SONG DOESN'T PLAY IT.";
+    juce::Component::SafePointer<BlockPanel> safe (this);
+    std::vector<MenuItem> items;
+    items.push_back ({ "CLEAR ITS NOTES AND COMMANDS (UNDO BRINGS THEM BACK)", [safe, b] { if (safe != nullptr) safe->clearBlockNow (b); } });
+    items.push_back ({ "CANCEL (NOTHING CLEARED)", [safe, what] { if (safe != nullptr && safe->onStatus) safe->onStatus (what + ": NOT CLEARED"); } });
+    showMenu ("CLEAR " + what + "?" + where + " (THE BLOCK, ITS LINES AND NAME STAY - TO REMOVE THE BLOCK: DELETE BLOCK)", std::move (items));
+}
+
+void BlockPanel::clearBlockNow (int b)
+{
+    b = proc.song.safeBlock (b);
+    proc.history.block (b, "CLEAR BLOCK");
+    proc.withLock ([&] { auto& blk = proc.song.blocks[(size_t) b]; for (int l = 0; l < blk.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) blk.at (l, t) = Cell {}; });
+    changed();
+    if (onStatus) onStatus ("BLOCK " + juce::String (b).paddedLeft ('0', 3) + " CLEARED (CMD+Z: UNDO)");
+}
+
 void BlockPanel::showBlockMenu()
 {
     const int b = proc.song.safeBlock (proc.editorState.block);
@@ -1287,12 +1320,7 @@ void BlockPanel::showBlockMenu()
         { "COPY BLOCK", act ([] (BlockPanel& p) { if (p.onCopyBlock) p.onCopyBlock (false); }) },
         { "CUT BLOCK", act ([] (BlockPanel& p) { if (p.onCopyBlock) p.onCopyBlock (true); }) },
         { "PASTE TO BLOCK (THE COPIED BLOCK'S CONTENTS INTO THIS ONE)", act ([] (BlockPanel& p) { if (p.onPasteBlock) p.onPasteBlock(); }) },
-        { "CLEAR BLOCK", act ([b] (BlockPanel& p)
-            {
-                p.proc.history.block (b, "CLEAR BLOCK");
-                p.proc.withLock ([&] { auto& blk = p.proc.song.blocks[(size_t) b]; for (int l = 0; l < blk.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) blk.at (l, t) = Cell {}; });
-                p.changed();
-            }) },
+        { "CLEAR BLOCK...", act ([] (BlockPanel& p) { p.clearBlockAsk(); }) },
         { "DUPLICATE BLOCK", act ([] (BlockPanel& p) { p.cloneBtn.onClick(); }) },
         { "NEW BLOCK", act ([] (BlockPanel& p) { p.newBtn.onClick(); }) },
         { "DELETE BLOCK", act ([] (BlockPanel& p) { p.delBtn.onClick(); }) },
@@ -1386,7 +1414,7 @@ void BlockPanel::resized()
         modernKey (moreBtn, row2.removeFromLeft (S (82)), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
         moreBtn.onClick = [this]
         {
-            popupOf (moreBtn, { { "DELETE BLOCK", [this] { delBtn.onClick(); } }, { "NUM - (SWAP WITH THE BLOCK BEFORE)", [this] { numDownBtn.onClick(); } },
+            popupOf (moreBtn, { { "CLEAR BLOCK... (ITS NOTES; THE BLOCK STAYS)", [this] { clearBlockAsk(); } }, { "DELETE BLOCK", [this] { delBtn.onClick(); } }, { "NUM - (SWAP WITH THE BLOCK BEFORE)", [this] { numDownBtn.onClick(); } },
                                 { "NUM + (SWAP WITH THE BLOCK AFTER)", [this] { numUpBtn.onClick(); } }, { "PURGE UNUSED BLOCKS...", [this] { purgeUnusedBlocks(); } } });
         };
         for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (false);
