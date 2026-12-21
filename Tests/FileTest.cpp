@@ -1645,6 +1645,72 @@ static int fileTests()
                      vLegacy, vMoved, aMoved == aAt4 ? "yes" : "NO", controlSees ? "yes" : "NO", vRep, aReplaced == aBare ? "yes" : "NO", redirectSeen ? "yes" : "NO",
                      refused, tried, fails.isEmpty() ? "all as specified" : "FAILED: ", fails.joinIntoString ("; ").toRawUTF8());
     }
+    std::printf ("== COMPAT-015 (CP8 review B): FXID read strictly - duplicate lane or effect records, ids past the allocator's, a target mapped to an effect in another slot (it would be redirected on a move), FXID or ROUT marked optional: refused as damaged; a valid moved effect with a kept orphan reads back\n");
+    {
+        juce::String err;
+        auto song = std::make_unique<Song> (goldenSong());
+        for (auto& b : song->blocks) { b.lanes.clear(); }
+        for (auto& m : song->mixer.mods.mod) m = Modulator {};
+        const int a = trackSlot (0, 0), a3 = trackSlot (0, 2), bSlot = trackSlot (1, 0);
+        initFxSlot (song->mixer.slot (a), FxType::Filter);
+        initFxSlot (song->mixer.slot (bSlot), FxType::Delay);
+        AutoLane l1; l1.target = a; l1.param = 3; l1.points = { AutoPoint { 0.0f, 1.0f, 0.0f } };
+        AutoLane l2; l2.target = bSlot; l2.param = 1; l2.points = { AutoPoint { 0.0f, 0.5f, 0.0f } };
+        song->blocks[0].lanes = { l1, l2 };
+        fxid::ensure (*song);
+        fxid::move (*song, a, a3);                                   // (moved: FXID is written)
+        const uint32_t idA = song->mixer.slot (a3).fxId, idB = song->mixer.slot (bSlot).fxId;
+        auto back = std::make_unique<Song>();
+        const auto good = writeSong (*song);
+        const bool readsBack = readSong (good.getData(), good.getSize(), *back, err) && back->mixer.slot (a3).fxId == idA && back->blocks[0].lanes[0].target == a3
+                               && back->blocks[0].lanes[0].fxId == idA && back->blocks[0].lanes[1].fxId == idB;
+        CHECK (readsBack);
+        const juce::MemoryBlock raw = unpack (good);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "FXID", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        int refused = 0, tried = 0; juce::StringArray fails;
+        auto tamper = [&] (const char* what, std::function<void (uint8_t* body, uint8_t* header)> fn, const char* reasonHas = "damaged")
+        {
+            if (at == std::string::npos) return;
+            ++tried;
+            juce::MemoryBlock d (raw);
+            auto* b = static_cast<uint8_t*> (d.getData());
+            const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+            fn (b + at + 13, b + at);
+            const uint32_t crc = songChunkCrc (b + at + 13, len);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            const auto packed = pack (d.getData(), d.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            const bool ok = readSong (packed.getData(), packed.getSize(), *into, e);
+            if (! ok && e.contains (reasonHas)) ++refused; else fails.add (juce::String (what) + ": " + (ok ? juce::String ("READ AS VALID") : e));
+        };
+        // body: u16 effects {u16 slot, u32 id}..., u32 lanes {u32 block, u16 lane, u32 id}..., then the knobs', routes', macros' ids (u32 each)
+        auto lanesAt = [] (const uint8_t* d) { const int n = (d[0] << 8) | d[1]; return (size_t) (2 + 6 * n); };
+        auto put32 = [] (uint8_t* p, uint32_t v) { p[0] = (uint8_t) (v >> 24); p[1] = (uint8_t) (v >> 16); p[2] = (uint8_t) (v >> 8); p[3] = (uint8_t) v; };
+        tamper ("a duplicate lane record (lane 2's record names lane 1)", [&] (uint8_t* d, uint8_t*) { const size_t L = lanesAt (d) + 4; std::memcpy (d + L + 10, d + L, 6); });
+        tamper ("a duplicate effect id", [&] (uint8_t* d, uint8_t*) { std::memcpy (d + 2 + 6 + 2, d + 2 + 2, 4); });
+        tamper ("an effect id past the allocator's (0xFFFFFFFF)", [&] (uint8_t* d, uint8_t*) { put32 (d + 2 + 2, 0xFFFFFFFFu); });
+        tamper ("a lane's id past the allocator's", [&] (uint8_t* d, uint8_t*) { const size_t L = lanesAt (d) + 4; put32 (d + L + 6, 0x7FFFFFFFu); });
+        tamper ("a lane mapped to another slot's effect (redirect on a move)", [&] (uint8_t* d, uint8_t*) { const size_t L = lanesAt (d) + 4; put32 (d + L + 6, idB); });
+        tamper ("a missing lane record (count one short)", [&] (uint8_t* d, uint8_t*) { const size_t L = lanesAt (d); put32 (d + L, 1); });
+        // (marked optional: the section's own counts / order catch it first - "out of order"; the reader's FXID / ROUT check stands behind that)
+        tamper ("FXID marked optional", [&] (uint8_t*, uint8_t* h) { h[4] = 0; });
+        CHECK (refused == tried && tried == 7);
+        // the kept orphan (a removed effect's lane) reads back kept and silent - not activated
+        auto orphan = std::make_unique<Song> (*song);
+        orphan->mixer.slot (bSlot) = FxSlot {};
+        initFxSlot (orphan->mixer.slot (bSlot), FxType::Reverb);
+        fxid::ensure (*orphan);
+        auto backO = std::make_unique<Song>();
+        const auto fo = writeSong (*orphan);
+        const bool orphanKept = readSong (fo.getData(), fo.getSize(), *backO, err) && backO->blocks[0].lanes[1].fxId == idB
+                                && ! fxid::live (backO->mixer, bSlot, backO->blocks[0].lanes[1].fxId) && backO->mixer.slot (bSlot).fxId != idB;
+        CHECK (orphanKept);
+        std::printf ("     valid moved effect reads back %s; damaged FXID refused %d of %d%s%s; a kept orphan reads back silent %s\n", readsBack ? "yes" : "NO", refused, tried,
+                     fails.isEmpty() ? "" : " - NOT REFUSED: ", fails.joinIntoString ("; ").toRawUTF8(), orphanKept ? "yes" : "NO");
+    }
     std::printf ("== COMPAT-014 (CP7 review decision 4, mixer stages 3-5): groups and destinations - written only when used (REQUIRED ROUT, v43), read back the same and played the same; damaged routing refused, never changed\n");
     {
         juce::String err;

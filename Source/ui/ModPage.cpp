@@ -1,5 +1,6 @@
 // Paula's Revenge - the MODULATION page (see ModPage.h)
 #include "ModPage.h"
+#include "../engine/FxIdentity.h"
 #include "MixerPage.h"
 #include "ChoiceBox.h"
 #include "../engine/Modulation.h"
@@ -217,7 +218,8 @@ void ModPage::addRoute (ModRoute r)
     int free = -1;
     for (int k = 0; k < kModRoutes; ++k)
     {
-        if (md.route[k].valid() && md.route[k].target == r.target && md.route[k].param == r.param) { free = -2; break; }
+        if (md.route[k].valid() && md.route[k].target == r.target && md.route[k].param == r.param
+            && (r.target >= kTotalSlots || fxid::ofCurrent (proc.song.mixer, r.target, md.route[k].fxId))) { free = -2; break; }   // (CP8 review B: a removed effect's route isn't this one's)
         if (free == -1 && ! md.route[k].valid()) free = k;
     }
     if (free == -2) { if (onStatus) onStatus ("MOD " + juce::String (sel + 1) + " ALREADY MOVES " + juce::String (r.name)); return; }
@@ -225,6 +227,7 @@ void ModPage::addRoute (ModRoute r)
     // a level from a FOLLOWER turns a track down (ducking); everything else swings by half
     if (r.target >= kModStripBase && md.source == ModSource::Follower && r.param == 0) r.amount = -1.0f;
     const bool wasOff = ! md.on();
+    proc.withLock ([&] { r.fxId = fxid::bindNow (proc.song, r.target); });   // (CP8 review B: bound to the effect chosen now)
     edit ("MOD " + juce::String (sel + 1) + " > " + juce::String (r.name), false, [free, r, wasOff] (Modulator& m)
     {
         if (wasOff) initModulator (m, ModSource::Lfo);

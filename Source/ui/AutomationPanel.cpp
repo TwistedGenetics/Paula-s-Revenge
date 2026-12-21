@@ -6,11 +6,22 @@
 #include "ModPage.h"
 #include "MixerPage.h"
 #include "../engine/Modulation.h"
+#include "../engine/FxIdentity.h"
 #include "PatternEditor.h"
 
 namespace prv::ui
 {
 std::vector<AutoPoint> AutomationPanel::clip;
+
+// (CP8 review B) the lane this panel shows and edits for a target: the current effect's - never one a removed or replaced effect left
+// on the slot (that one is kept, silent, until its effect is back or it is cleared from the FX-slot menu)
+AutoLane* AutomationPanel::curLane (Block& b, int target, int param) const
+{
+    for (auto& l : b.lanes)
+        if (l.target == target && l.param == param && (target >= kTotalSlots || fxid::ofCurrent (proc.song.mixer, target, l.fxId))) return &l;
+    return nullptr;
+}
+const AutoLane* AutomationPanel::curLane (const Block& b, int target, int param) const { return curLane (const_cast<Block&> (b), target, param); }
 
 namespace
 {
@@ -90,7 +101,7 @@ AutomationPanel::AutomationPanel (PaulaProcessor& p) : proc (p)
     {
         if (r < 0 || r >= (int) list.size()) return juce::String();
         const auto* b = block() >= 0 ? &proc.song.blocks[(size_t) block()] : nullptr;
-        const auto* l = b ? b->lane (list[(size_t) r].target, list[(size_t) r].param) : nullptr;
+        const auto* l = b ? curLane (*b, list[(size_t) r].target, list[(size_t) r].param) : nullptr;
         juce::ignoreUnused (l);
         return "  " + list[(size_t) r].shortName;   // (Test Build 4: the star is drawn in the gutter, cyan or grey: getRowStar)
     };
@@ -98,7 +109,7 @@ AutomationPanel::AutomationPanel (PaulaProcessor& p) : proc (p)
     targetList.getRowStar = [this] (int r)
     {
         if (r < 0 || r >= (int) list.size() || block() < 0) return juce::Colours::transparentBlack;
-        const auto* l = proc.song.blocks[(size_t) block()].lane (list[(size_t) r].target, list[(size_t) r].param);
+        const auto* l = curLane (proc.song.blocks[(size_t) block()], list[(size_t) r].target, list[(size_t) r].param);
         if (l == nullptr || l->points.empty()) return juce::Colours::transparentBlack;
         return l->bypass ? bypassedStar() : activeStar();
     };
@@ -139,7 +150,7 @@ int AutomationPanel::lines() const { return block() >= 0 ? std::max (1, proc.son
 const AutoLane* AutomationPanel::lane() const
 {
     if (block() < 0 || selRow < 0 || selRow >= (int) list.size()) return nullptr;
-    return proc.song.blocks[(size_t) block()].lane (list[(size_t) selRow].target, list[(size_t) selRow].param);
+    return curLane (proc.song.blocks[(size_t) block()], list[(size_t) selRow].target, list[(size_t) selRow].param);
 }
 
 // ---------------------------------------------------------------- the list
@@ -155,7 +166,7 @@ void AutomationPanel::rebuildList()
         Target x { target, param, fullName (proc, target, param), shortName };
         if (automatedOnly)
         {
-            const auto* l = b ? b->lane (target, param) : nullptr;
+            const auto* l = b ? curLane (*b, target, param) : nullptr;
             if (l == nullptr || l->points.empty()) return;
         }
         for (const auto& w : words) if (! x.name.contains (w) && ! x.shortName.contains (w)) return;
@@ -298,10 +309,11 @@ AutoLane& AutomationPanel::laneForEdit (const juce::String& what, bool merge)
     proc.history.block (block(), "AUTOMATION " + what, merge);
     auto& b = proc.song.blocks[(size_t) block()];
     const auto& tg = list[(size_t) selRow];
-    if (auto* l = b.lane (tg.target, tg.param)) return *l;
+    if (auto* l = curLane (b, tg.target, tg.param)) return *l;
     proc.withLock ([&]
     {
         AutoLane l; l.target = tg.target; l.param = tg.param; l.shape = newShape; l.name = tg.name.toStdString();
+        l.fxId = fxid::bindNow (proc.song, tg.target);   // (CP8 review B: bound to the effect chosen now - never passed on by a REPLACE)
         b.lanes.push_back (l);
     });
     return b.lanes.back();
@@ -346,14 +358,14 @@ void AutomationPanel::pasteLane()
 
 bool AutomationPanel::laneBypassed (int target, int param) const
 {
-    const auto* l = block() >= 0 ? proc.song.blocks[(size_t) block()].lane (target, param) : nullptr;
+    const auto* l = block() >= 0 ? curLane (proc.song.blocks[(size_t) block()], target, param) : nullptr;
     return l != nullptr && l->bypass;
 }
 
 bool AutomationPanel::setLaneBypass (int target, int param, bool bypass)
 {
     if (block() < 0) return false;
-    auto* l = proc.song.blocks[(size_t) block()].lane (target, param);
+    auto* l = curLane (proc.song.blocks[(size_t) block()], target, param);
     if (l == nullptr || l->points.empty() || l->bypass == bypass) return false;
     proc.history.block (block(), bypass ? "AUTOMATION BYPASS" : "AUTOMATION ENABLE", false);
     proc.withLock ([&] { l->bypass = bypass; });   // (the player skips it from its next block; the control goes back to its own setting)
@@ -365,7 +377,7 @@ bool AutomationPanel::setLaneBypass (int target, int param, bool bypass)
 
 bool AutomationPanel::clearLaneFor (int target, int param)
 {
-    if (block() < 0 || proc.song.blocks[(size_t) block()].lane (target, param) == nullptr) return false;
+    if (block() < 0 || curLane (proc.song.blocks[(size_t) block()], target, param) == nullptr) return false;
     proc.history.block (block(), "AUTOMATION CLEAR", false);
     std::vector<AutoLane> gone;   // (freed after the lock)
     proc.withLock ([&]
@@ -383,7 +395,7 @@ bool AutomationPanel::clearLaneFor (int target, int param)
 std::vector<MenuItem> AutomationPanel::laneMenuItems (int target, int param, std::function<void()> goTo)
 {
     std::vector<MenuItem> items;
-    const auto* l = block() >= 0 ? proc.song.blocks[(size_t) block()].lane (target, param) : nullptr;
+    const auto* l = block() >= 0 ? curLane (proc.song.blocks[(size_t) block()], target, param) : nullptr;
     if (l == nullptr || l->points.empty()) return items;
     if (goTo) items.push_back ({ "EDIT ITS AUTOMATION (THIS BLOCK)", goTo });
     if (l->bypass) items.push_back ({ "ENABLE ITS AUTOMATION (PLAY IT AGAIN)", [this, target, param] { setLaneBypass (target, param, false); } });
@@ -427,10 +439,11 @@ bool AutomationPanel::recordPoint (int target, int param, float value, const juc
     auto& blk = proc.song.blocks[(size_t) b];
     proc.withLock ([&]
     {
-        auto* l = blk.lane (target, param);
+        auto* l = curLane (blk, target, param);
         if (l == nullptr)
         {
             AutoLane nl; nl.target = target; nl.param = param; nl.shape = AutoShape::Lines; nl.name = name.toStdString();
+            nl.fxId = fxid::bindNow (proc.song, target);   // (CP8 review B)
             blk.lanes.push_back (std::move (nl));
             l = &blk.lanes.back();
         }
@@ -588,7 +601,7 @@ void AutomationPanel::mouseDrag (const juce::MouseEvent& e)
     if (drag == Drag::None || selRow < 0 || block() < 0) return;
     auto& b = proc.song.blocks[(size_t) block()];
     const auto& tg = list[(size_t) selRow];
-    auto* l = b.lane (tg.target, tg.param);
+    auto* l = curLane (b, tg.target, tg.param);
     if (l == nullptr && drag != Drag::Line) return;
     const bool fine = e.mods.isShiftDown();
     if (drag == Drag::Point && l != nullptr && dragPoint >= 0 && dragPoint < (int) l->points.size())

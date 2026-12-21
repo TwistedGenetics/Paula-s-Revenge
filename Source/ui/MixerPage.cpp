@@ -1184,7 +1184,7 @@ void MixerPage::addMacroTarget (int k, int slot, int param)
     int free = -1;
     for (int j = 0; j < kInstMacroRoutes; ++j)
     {
-        if (im.route[j].valid() && im.route[j].target == slot && im.route[j].param == param) return;
+        if (im.route[j].valid() && im.route[j].target == slot && im.route[j].param == param && fxid::ofCurrent (proc.song.mixer, slot, im.route[j].fxId)) return;
         if (free < 0 && ! im.route[j].valid()) free = j;
     }
     if (free < 0) { if (onStatus) onStatus ("MACRO " + juce::String (k + 1) + " HAS 4 TARGETS - REMOVE ONE FIRST"); return; }
@@ -1193,6 +1193,7 @@ void MixerPage::addMacroTarget (int k, int slot, int param)
     const auto vals = slotParamValues (slot);
     r.base = param < (int) vals.size() ? vals[(size_t) param] : 0.5f;
     r.name = ModPage::targetName (proc, slot, param).toStdString();
+    proc.withLock ([&] { r.fxId = fxid::bindNow (proc.song, slot); });   // (CP8 review B: bound to the effect chosen now)
     edit ("INSTRUMENT MACRO " + juce::String (k + 1) + " > " + juce::String (r.name), false, [ins, k, free, r] (MixerSettings& m) { m.instMacro[ins][k].route[free] = r; });
     if (onStatus) onStatus ("MACRO " + juce::String (k + 1) + " NOW TURNS " + juce::String (r.name) + " (UP FROM WHERE IT'S SET)");
 }

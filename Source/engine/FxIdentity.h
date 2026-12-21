@@ -19,6 +19,8 @@
 namespace prv::fxid
 {
 inline uint32_t legacy (int slot) { return (uint32_t) slot + 1; }
+// (CP8 review B) the largest id a song may hold - a file with a larger one is damaged; the allocator never goes past it
+constexpr uint32_t kMaxFxId = 0x3FFFFFFFu;
 
 template <typename Fn> void eachTarget (Song& s, Fn&& fn)   // fn (int& slot, uint32_t& id) for every target that names an effect slot
 {
@@ -47,7 +49,10 @@ inline uint32_t fresh (const Song& s, int slot)
     if (u.count (legacy (slot)) == 0) return legacy (slot);
     uint32_t top = (uint32_t) kTotalSlots;
     for (auto id : u) top = std::max (top, id);
-    return top + 1;
+    if (top < kMaxFxId) return top + 1;
+    // (CP8 review B: never past kMaxFxId - the lowest id above the legacy range nobody holds; a song holds far fewer ids than that range)
+    for (uint32_t id = (uint32_t) kTotalSlots + 1; id <= kMaxFxId; ++id) if (u.count (id) == 0) return id;
+    return 0;
 }
 
 // a song read without ids: the legacy mapping - every effect slot + 1, every target bound to its slot's id
@@ -93,6 +98,16 @@ inline bool consistent (const Song& s)
         if (fx.fxId == 0 || ! seen.insert (fx.fxId).second) return false;
     }
     return true;
+}
+
+// (CP8 review B) a target the user points at an effect now: bound at once to that effect (given its id now if it has none yet), so a
+// later REPLACE or REMOVE can never pass the target on to another effect. 0: the slot holds no effect (or isn't an effect slot)
+inline uint32_t bindNow (Song& s, int slot)
+{
+    if (slot < 0 || slot >= kTotalSlots || s.mixer.slot (slot).type == FxType::None) return 0;
+    auto& fx = s.mixer.slot (slot);
+    if (fx.fxId == 0) fx.fxId = fresh (s, slot);
+    return fx.fxId;
 }
 
 // does a target on this slot belong to the effect there now (or to none in particular)? - else it is a removed / replaced effect's

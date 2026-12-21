@@ -162,6 +162,12 @@ public:
     void waitForSave();                               // a save still being written: wait for it (quitting, loading)
     // (CP7 review s2B, tests) a failure planted in the older file's copy before a newer-format save (the copy's file given): true = fail
     static std::function<bool (const juce::File&)>& backupFaultHook() { static std::function<bool (const juce::File&)> h; return h; }
+    // (CP8 review C; tests) after the copy reports success, before it is checked: a planted fault in what was written (a flipped byte,
+    // a short copy) - the byte-for-byte check must catch it
+    static std::function<void (const juce::File&)>& backupTamperHook() { static std::function<void (const juce::File&)> h; return h; }
+    // (CP8 review C) the two files hold exactly the same bytes - read side by side a megabyte at a time (never the whole file in memory);
+    // false when either can't be read through
+    static bool sameBytes (const juce::File& a, const juce::File& b);
     void finishSaving() { waitForSave(); finishPendingSave(); }   // (tests: and its result now)
     bool isSaving() const { return saving; }
     // SHARED FOLDER: songs shared between computers through Dropbox / iCloud / OneDrive

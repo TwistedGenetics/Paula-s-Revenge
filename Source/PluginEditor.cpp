@@ -2592,6 +2592,22 @@ bool PaulaEditor::writeSongTo (const juce::File& file, bool checkChanged)
     return true;
 }
 
+bool PaulaEditor::sameBytes (const juce::File& a, const juce::File& b)
+{
+    if (! a.existsAsFile() || ! b.existsAsFile() || a.getSize() != b.getSize()) return false;
+    juce::FileInputStream ia (a), ib (b);
+    if (! ia.openedOk() || ! ib.openedOk()) return false;
+    constexpr int kChunk = 1 << 20;
+    juce::HeapBlock<char> ba (kChunk), bb (kChunk);
+    for (;;)
+    {
+        const int na = ia.read (ba.get(), kChunk), nb = ib.read (bb.get(), kChunk);
+        if (na != nb || na < 0) return false;
+        if (na == 0) return ia.isExhausted() && ib.isExhausted();
+        if (std::memcmp (ba.get(), bb.get(), (size_t) na) != 0) return false;
+    }
+}
+
 void PaulaEditor::startSaving (const juce::File& file)
 {
     waitForSave();
@@ -2621,17 +2637,24 @@ void PaulaEditor::startSaving (const juce::File& file)
         if (was > 0 && was < now)
         {
             const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + keepAs, ".prv", false);
+            // (copied and checked here on the message thread with no audio lock held: the sound never waits for the disk)
             const bool injected = backupFaultHook() && backupFaultHook() (keep);
             const bool copied = ! injected && file.copyFileTo (keep);
-            // (checked: there, as long as the original, and still the older version)
-            const bool kept = copied && keep.existsAsFile() && keep.getSize() == file.getSize() && prv::songFileVersion (keep) == was;
+            if (copied && backupTamperHook()) backupTamperHook() (keep);
+            // (CP8 review C: checked byte for byte against the original - a size and a version alone can't tell a damaged copy - and still
+            // the older version)
+            const bool identical = copied && keep.existsAsFile() && sameBytes (file, keep);
+            const bool kept = identical && prv::songFileVersion (keep) == was;
             if (! kept)
             {
-                if (copied || keep.existsAsFile()) keep.deleteFile();   // (a part-copy is not a backup)
-                prv::Diagnostics::get().log ("SAVE STOPPED: COULDN'T KEEP THE OLDER FILE " + file.getFullPathName() + " AS " + keep.getFileName());
+                if (keep.existsAsFile()) keep.deleteFile();   // (a part-copy or a damaged one is not a backup)
+                prv::Diagnostics::get().log ("SAVE STOPPED: " + juce::String (copied ? "THE COPY OF " : "COULDN'T COPY ") + file.getFullPathName() + " AS " + keep.getFileName()
+                                             + (copied ? " DIDN'T MATCH IT" : ""));
                 lastSaveOk = false;
-                setStatus ("NOT SAVED: " + file.getFileName().toUpperCase() + " IS IN AN OLDER FORMAT AND ITS COPY COULDN'T BE KEPT (NO PERMISSION, NO ROOM, "
-                           "OR THE DRIVE IS GONE) - THE FILE IS UNCHANGED. USE SAVE AS TO SAVE UNDER ANOTHER NAME");
+                setStatus ("NOT SAVED: " + file.getFileName().toUpperCase() + " IS IN AN OLDER FORMAT AND "
+                           + (copied ? juce::String ("ITS COPY DIDN'T MATCH IT BYTE FOR BYTE (THE DISK OR THE DRIVE MAY BE FAILING)")
+                                     : juce::String ("ITS COPY COULDN'T BE MADE (NO PERMISSION, NO ROOM, OR THE DRIVE IS GONE)"))
+                           + " - THE FILE IS UNCHANGED. USE SAVE AS TO SAVE UNDER ANOTHER NAME OR ON ANOTHER DRIVE");
                 return;
             }
             newerFormatNote << "; THE FILE AS IT WAS IS KEPT AS " << keep.getFileName().toUpperCase();

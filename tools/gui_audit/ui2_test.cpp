@@ -6374,6 +6374,25 @@ struct Ui2Test
             const bool interrupted = unchanged() && kept.size() == 1 && keptBytes == original;
             why.add ("interrupted save: " + juce::String (interrupted ? "original and copy intact" : "NOT INTACT"));
             for (auto& f : kept) f.deleteFile();
+            // 5. (CP8 review C) a copy the system reported good but that came out different - one byte flipped, the same size and still the
+            // older version (what the CP8 check looked at): caught byte for byte, not saved, removed. Control: size + version alone accepted it
+            bool sizeAndVersionPassed = false;
+            PaulaEditor::backupTamperHook() = [&sizeAndVersionPassed, &song, was] (const juce::File& keep)
+            {
+                juce::MemoryBlock m; keep.loadFileAsData (m);
+                auto* b = static_cast<uint8_t*> (m.getData()); b[m.getSize() / 2] ^= 0x40;
+                keep.replaceWithData (m.getData(), m.getSize());
+                sizeAndVersionPassed = keep.getSize() == song.getSize() && prv::songFileVersion (keep) == was;
+            };
+            ed.writeSongTo (song, false); ed.waitForSave(); ed.finishSaving();
+            const bool flipped = unchanged() && copies() == 0 && ed.statusLabel.getText().contains ("DIDN'T MATCH") && ed.statusLabel.getText().contains ("SAVE AS");
+            why.add ("flipped byte: " + juce::String (flipped ? "caught" : "NOT CAUGHT") + (sizeAndVersionPassed ? " (size + version alone passed it)" : " (control didn't apply)"));
+            // 6. a short copy (the disk filled part-way - planted): caught, removed
+            PaulaEditor::backupTamperHook() = [] (const juce::File& keep) { juce::MemoryBlock m; keep.loadFileAsData (m); keep.replaceWithData (m.getData(), m.getSize() / 3); };
+            ed.writeSongTo (song, false); ed.waitForSave(); ed.finishSaving();
+            const bool shortCopy = unchanged() && copies() == 0 && ed.statusLabel.getText().contains ("NOT SAVED");
+            why.add ("short copy: " + juce::String (shortCopy ? "caught" : "NOT CAUGHT"));
+            PaulaEditor::backupTamperHook() = nullptr;
             // 4. all well: the copy kept (byte for byte, still the older version - it opens in Mac R3), the song saved as v43
             ed.writeSongTo (song, false); ed.waitForSave(); ed.finishSaving();
             const auto kept2 = dir.findChildFiles (juce::File::findFiles, false, "*before sample folders*");
@@ -6381,9 +6400,146 @@ struct Ui2Test
             const bool good = kept2.size() == 1 && kb == original && prv::songFileVersion (kept2[0]) == was && prv::songFileVersion (song) == 43;
             why.add ("good: " + juce::String (good ? "copy kept, v43 saved" : "NOT AS EXPECTED"));
             dir.deleteRecursively();
-            check (was > 0 && was < 43 && refused && partGone && interrupted && good,
+            check (was > 0 && was < 43 && refused && partGone && interrupted && good && flipped && sizeAndVersionPassed && shortCopy,
                    "CP7 review s2B: an older file is only replaced after its copy is made and checked - a failed or part copy: not saved, the file unchanged, "
                    "SAVE AS offered; a save interrupted after the copy: both intact; all well: the older copy kept byte for byte (" + why.joinIntoString ("; ") + ")");
+        }
+        // CP8 review A: the FX clipboard knows which song an effect came from - a CUT pasted into the same song moves it (id and automation
+        // follow); into another song (another window, NEW SONG / a song loaded, the same file reopened) it is a new effect with a new id, never
+        // joined to that song's targets holding the same number; a second paste, and a paste after UNDO, are copies
+        {
+            Rig r (22), other (22);
+            auto setUp = [] (PaulaProcessor& pr, bool orphanWithSameId)
+            {
+                pr.withLock ([&]
+                {
+                    auto& sg = pr.song;
+                    prv::initFxSlot (sg.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter);
+                    prv::AutoLane l; l.target = prv::trackSlot (0, 0); l.param = 3; l.points = { { 0.0f, 1.0f, 0.0f }, { 15.0f, 0.0f, 0.0f } };
+                    sg.blocks[0].lanes.clear(); sg.blocks[0].lanes.push_back (l);
+                });
+                pr.updateMixerEffects();   // (the lane bound to the filter's id)
+                if (orphanWithSameId) { pr.withLock ([&] { pr.song.mixer.slot (prv::trackSlot (0, 0)) = prv::FxSlot {}; }); pr.updateMixerEffects(); }   // (its effect gone: the lane kept, silent)
+            };
+            const int s0 = prv::trackSlot (0, 0), s2 = prv::trackSlot (0, 2), s4 = prv::trackSlot (1, 0);
+            auto run = [] (Rig& rg, int slot, const juce::String& starts) { for (auto& x : rg.ed->mixer.slotMenuItems (slot)) if (x.name.startsWith (starts)) { x.action(); pump (2); return true; } return false; };
+            auto laneLive = [] (PaulaProcessor& pr) { const auto& l = pr.song.blocks[0].lanes[0]; return prv::fxid::live (pr.song.mixer, l.target, l.fxId); };
+            setUp (*r.proc, false);
+            setUp (*other.proc, true);   // (the other song: a lane whose effect is gone, holding the same id number as r's filter)
+            const uint32_t id0 = r.proc->song.mixer.slot (s0).fxId;
+            const bool sameNumber = other.proc->song.blocks[0].lanes[0].fxId == id0;
+            // 1. same song: CUT, PASTE -> moved (same id), the lane follows and plays
+            run (r, s0, "CUT EFFECT"); run (r, s2, "PASTE EFFECT");
+            const bool moved = r.proc->song.mixer.slot (s2).fxId == id0 && r.proc->song.blocks[0].lanes[0].target == s2 && laneLive (*r.proc);
+            // 2. a second paste: a copy (a new id), the lane stays with the first
+            run (r, s4, "PASTE EFFECT");
+            const bool second = r.proc->song.mixer.slot (s4).fxId != id0 && r.proc->song.mixer.slot (s4).fxId != 0 && r.proc->song.blocks[0].lanes[0].target == s2;
+            // 3. CUT in r, PASTE in the other window's song: a new id - the other song's orphan lane with that number stays silent
+            run (r, s2, "CUT EFFECT");
+            // control: the CP8 rule alone (a CUT effect whose id no effect in the song holds) would have MOVED it into the other song - and woken
+            // that song's orphan lane holding the same number
+            bool oldRuleWouldMove = prv::ui::fxSlotClipCut() && prv::ui::fxSlotClip().fxId == id0;
+            for (int i = 0; i < prv::kTotalSlots; ++i) if (other.proc->song.mixer.slot (i).fxId == id0) oldRuleWouldMove = false;
+            run (other, prv::trackSlot (0, 1), "PASTE EFFECT");
+            const auto& om = other.proc->song.mixer;
+            const bool otherNew = om.slot (prv::trackSlot (0, 1)).fxId != 0 && om.slot (prv::trackSlot (0, 1)).fxId != id0 && ! laneLive (*other.proc)
+                                  && other.proc->song.blocks[0].lanes[0].target == s0;
+            // 4. CUT in r, NEW SONG in r (replaceSong), PASTE: a new id
+            r.proc->history.undo(); r.ed->refreshAll(); pump (2);   // (the CUT undone: the filter back at s2 with its id)
+            const bool undoBack = r.proc->song.mixer.slot (s2).fxId == id0;
+            run (r, s2, "CUT EFFECT");
+            const auto songBefore = r.proc->songInstance;
+            { auto fresh = std::make_unique<prv::Song> (r.proc->song); r.proc->replaceSong (std::move (*fresh)); r.ed->refreshAll(); pump (2); }   // (the same song's contents, opened again)
+            run (r, prv::trackSlot (0, 1), "PASTE EFFECT");
+            const auto& rm = r.proc->song.mixer;
+            const bool reopenedNew = r.proc->songInstance != songBefore && rm.slot (prv::trackSlot (0, 1)).fxId != id0 && ! laneLive (*r.proc);
+            // 5. CUT, UNDO (the effect back with its id), PASTE: a copy - the effect is there already
+            const uint32_t id4 = r.proc->song.mixer.slot (s4).fxId;   // (the copy pasted at 2)
+            run (r, s4, "CUT EFFECT");
+            r.proc->history.undo(); r.ed->refreshAll(); pump (2);
+            run (r, prv::trackSlot (2, 0), "PASTE EFFECT");
+            const uint32_t backAt4 = r.proc->song.mixer.slot (s4).fxId, pastedId = r.proc->song.mixer.slot (prv::trackSlot (2, 0)).fxId;
+            const bool afterUndo = id4 != 0 && pastedId != 0 && pastedId != id4 && backAt4 == id4;
+            const juce::String why = juce::String ("same number in the other song ") + (sameNumber ? "yes" : "NO") + "; moved " + (moved ? "yes" : "NO") + ", second paste a copy "
+                                   + (second ? "yes" : "NO") + ", into the other song a new id, its orphan silent " + (otherNew ? "yes" : "NO") + " (control - the id-only rule would have moved it: " + (oldRuleWouldMove ? "yes" : "NO") + "), undo back " + (undoBack ? "yes" : "NO")
+                                   + ", reopened: new id " + (reopenedNew ? "yes" : "NO") + ", after undo a copy " + (afterUndo ? "yes" : "NO")
+                                   + " (" + juce::String ((int) id4) + " / " + juce::String ((int) backAt4) + " / " + juce::String ((int) pastedId) + ")";
+            check (sameNumber && moved && second && otherNew && oldRuleWouldMove && undoBack && reopenedNew && afterUndo,
+                   "CP8 review A: the FX clipboard keeps an effect's identity only within its own song (" + why + ")");
+        }
+        // CP8 review B: a target pointed at an effect now is bound to it at once - a modulation route and an automation lane made for a new
+        // effect on a slot where a removed effect left its own: each bound to the new one and played; the removed one's kept and silent; then
+        // a REPLACE: the new routes / lanes don't pass to the replacement
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            const int s0 = prv::trackSlot (0, 0);
+            proc.withLock ([&]
+            {
+                prv::initFxSlot (proc.song.mixer.slot (s0), prv::FxType::Filter);
+                prv::AutoLane l; l.target = s0; l.param = 3; l.points = { { 0.0f, 1.0f, 0.0f } }; proc.song.blocks[0].lanes.clear(); proc.song.blocks[0].lanes.push_back (l);
+            });
+            proc.updateMixerEffects();
+            const uint32_t oldId = proc.song.mixer.slot (s0).fxId;
+            for (auto& x : ed.mixer.slotMenuItems (s0)) if (x.name.startsWith ("REMOVE THE EFFECT")) { x.action(); break; }
+            proc.withLock ([&] { prv::initFxSlot (proc.song.mixer.slot (s0), prv::FxType::Filter); });   // (a new filter, put in directly: no id yet)
+            // a route made now (the MOD page) and a lane made now (the automation panel) - before any mixer update has bound anything
+            auto& mp = ed.mixer.modPageView();
+            prv::ModRoute route; route.target = s0; route.param = 1; route.amount = 0.5f; route.name = "TRACK 1 FILTER: CUTOFF";
+            mp.addRoute (route);
+            uint32_t routeId = 0; for (auto& md : proc.song.mixer.mods.mod) for (auto& rt : md.route) if (rt.valid() && rt.target == s0 && rt.param == 1) routeId = rt.fxId;
+            auto& ap = ed.automation;
+            ap.list = { { s0, 3, "TRACK 1 FILTER: MIX", "MIX" } }; ap.selRow = 0;
+            auto& lane = ap.laneForEdit ("TEST", false);
+            const uint32_t newId = proc.song.mixer.slot (s0).fxId;
+            const bool bound = newId != 0 && newId != oldId && routeId == newId && lane.fxId == newId && proc.song.blocks[0].lanes.size() == 2
+                               && prv::fxid::live (proc.song.mixer, s0, lane.fxId) && ! prv::fxid::live (proc.song.mixer, s0, proc.song.blocks[0].lanes[0].fxId);
+            // REPLACE (another effect in the slot): neither the new route nor the new lane passes to it
+            proc.withLock ([&] { prv::initFxSlot (proc.song.mixer.slot (s0), prv::FxType::Delay); proc.song.mixer.slot (s0).fxId = 0; });
+            proc.updateMixerEffects();
+            bool routeLive = false; for (auto& md : proc.song.mixer.mods.mod) for (auto& rt : md.route) if (rt.valid() && rt.target == s0 && rt.param == 1) routeLive = prv::fxid::live (proc.song.mixer, s0, rt.fxId);
+            const bool notPassed = ! routeLive && ! prv::fxid::live (proc.song.mixer, s0, proc.song.blocks[0].lanes[1].fxId) && proc.song.mixer.slot (s0).fxId != newId;
+            check (bound && notPassed, "CP8 review B: a route and a lane made for a new effect beside a removed one's kept lane: bound to the new effect at once and live, the "
+                                       "removed one's silent; a REPLACE then passes neither on (" + juce::String ((int) oldId) + " / " + juce::String ((int) newId) + ")");
+        }
+        // CP8 review s3: how long identity work holds the audio lock in a large song (32 blocks x 40 lanes, every track insert filled, 32
+        // modulators x 8 routes): ensure, a CUT + PASTE move, a REMOVE, the save's ensure - each hold measured by the lock's own timer
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            proc.withLock ([&]
+            {
+                auto& sg = proc.song;
+                sg.blocks.resize (32);
+                for (int t = 0; t < prv::kMixTracks; ++t) for (int k = 0; k < prv::kInserts; ++k) prv::initFxSlot (sg.mixer.slot (prv::trackSlot (t, k)), prv::FxType::Filter);
+                for (auto& b : sg.blocks) { b.lanes.clear(); for (int i = 0; i < 40; ++i) { prv::AutoLane l; l.target = prv::trackSlot (i % 16, i % 3); l.param = i % 6; l.points = { { 0.0f, 0.5f, 0.0f } }; b.lanes.push_back (l); } }
+                for (int m = 0; m < prv::kMods; ++m) { prv::initModulator (sg.mixer.mods.mod[m], prv::ModSource::Lfo); for (int k = 0; k < prv::kModRoutes; ++k) sg.mixer.mods.mod[m].route[k] = { prv::trackSlot ((m + k) % 16, k % 3), k % 6, 0.3f, 0.5f, "X" }; }
+            });
+            proc.updateMixerEffects();
+            juce::StringArray holds; double worst = 0;
+            // (the lock records every hold longer than kHoldReportMs (0.5 ms) by where it was taken: an operation that adds none held it for
+            // less; one that adds some held it at most as long as that holder's longest)
+            auto timed = [&] (const juce::String& what, std::function<void()> fn)
+            {
+                std::map<std::pair<const char*, int>, int64_t> before;
+                for (const auto& h : prv::Diagnostics::get().holders()) before[{ h.file, h.line }] = h.count;
+                fn();
+                double ms = 0; int longHolds = 0;
+                for (const auto& h : prv::Diagnostics::get().holders())
+                    if (h.count > before[{ h.file, h.line }]) { longHolds += (int) (h.count - before[{ h.file, h.line }]); ms = std::max (ms, h.maxMs); }
+                worst = std::max (worst, ms);
+                holds.add (what + (longHolds == 0 ? juce::String (" < 0.5 ms") : " " + juce::String (longHolds) + " over 0.5 ms, at most " + juce::String (ms, 2) + " ms"));
+            };
+            timed ("ensure", [&] { proc.withLock ([&] { prv::fxid::ensure (proc.song); }); });
+            timed ("cut", [&] { for (auto& x : ed.mixer.slotMenuItems (prv::trackSlot (3, 1))) if (x.name.startsWith ("CUT EFFECT")) { x.action(); break; } });
+            timed ("paste (move)", [&] { for (auto& x : ed.mixer.slotMenuItems (prv::trackSlot (3, 1))) if (x.name.startsWith ("PASTE EFFECT")) { x.action(); break; } });
+            timed ("remove", [&] { for (auto& x : ed.mixer.slotMenuItems (prv::trackSlot (5, 0))) if (x.name.startsWith ("REMOVE THE EFFECT")) { x.action(); break; } });
+            const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("pw_locks_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)) + ".prv");
+            timed ("save", [&] { ed.writeSongTo (f, false); ed.waitForSave(); ed.finishSaving(); });
+            f.deleteFile();
+            std::printf ("  (lock holds, Linux, measured not judged natively: %s)\n", holds.joinIntoString (", ").toRawUTF8());
+            check (worst < 5.0, "CP8 review s3: identity work in a large song holds the audio lock briefly - worst " + juce::String (worst, 3) + " ms (" + holds.joinIntoString (", ")
+                                + "); the budget here 5 ms on Linux - the native figures come from the next authorised build's profile");
         }
         // item 11 (POLAR): the mixer's track name is the pattern's; a double-click on it types the name (not EQ), both show it at once
         {

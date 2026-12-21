@@ -82,6 +82,8 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
 
+    AutoLane* curLane (Block&, int target, int param) const;               // (CP8 review B: the current effect's lane)
+    const AutoLane* curLane (const Block&, int target, int param) const;
 private:
     PaulaProcessor& proc;
     PixList targetList;

@@ -23,6 +23,7 @@ struct FxSlotMenuHooks
 inline FxSlot& fxSlotClip()     { static FxSlot c; return c; }
 inline bool&   fxSlotClipHeld() { static bool h = false; return h; }
 inline bool&   fxSlotClipCut()  { static bool c = false; return c; }   // (mixer stage 1: the clipboard's effect was CUT - pasting it once moves it)
+inline uint64_t& fxSlotClipSong() { static uint64_t s = 0; return s; }   // (CP8 review A: the song it was cut or copied from - PaulaProcessor::songInstance)
 
 // the slots that belong with this one (the same track, send, master or instrument), in order
 inline std::vector<int> fxSlotSiblings (int slot)
@@ -104,10 +105,10 @@ inline std::vector<MenuItem> fxSlotMenuItems (PaulaProcessor& proc, int slot, co
         items.push_back ({ s.bypass ? "BYPASS OFF (ON AGAIN)" : "BYPASS ON", [&proc, slot, who, change]
             { const bool b = ! proc.song.mixer.slot (slot).bypass; change (who + (b ? " BYPASSED" : " ON"), [slot, b] (MixerSettings& m) { m.slot (slot).bypass = b; }); } });
         items.push_back ({ "COPY EFFECT", [&proc, slot, who, say]
-            { proc.capturePluginStates(); fxSlotClip() = proc.song.mixer.slot (slot); fxSlotClipHeld() = true; fxSlotClipCut() = false; say (who + " COPIED"); } });
+            { proc.capturePluginStates(); fxSlotClip() = proc.song.mixer.slot (slot); fxSlotClipHeld() = true; fxSlotClipCut() = false; fxSlotClipSong() = proc.songInstance; say (who + " COPIED"); } });
         items.push_back ({ "CUT EFFECT", [&proc, slot, who, change]
             { proc.withLock ([&] { fxid::ensure (proc.song); });   // (mixer stage 1: every target bound before it goes, so they follow its paste)
-              proc.capturePluginStates(); fxSlotClip() = proc.song.mixer.slot (slot); fxSlotClipHeld() = true; fxSlotClipCut() = true;
+              proc.capturePluginStates(); fxSlotClip() = proc.song.mixer.slot (slot); fxSlotClipHeld() = true; fxSlotClipCut() = true; fxSlotClipSong() = proc.songInstance;
               change ("CUT " + who + " (UNDO PUTS IT BACK)", [slot] (MixerSettings& m) { m.slot (slot) = FxSlot {}; }); } });
     }
     items.push_back ({ fxSlotClipHeld() ? "PASTE EFFECT (" + (fxSlotClip().type == FxType::Plugin ? juce::String (fxSlotClip().pluginName).toUpperCase() : juce::String (fxName (fxSlotClip().type))) + ")"
@@ -118,9 +119,12 @@ inline std::vector<MenuItem> fxSlotMenuItems (PaulaProcessor& proc, int slot, co
             FxSlot c = fxSlotClip();
             const bool missing = c.type == FxType::Plugin && ! fxPluginKnown (proc, c.pluginKey);
             // (mixer stage 1) a CUT effect pasted while no effect has its id: it MOVED - its id kept, its automation and modulation follow it
-            // here; otherwise (a copy, or pasted twice) a new effect: a new id, the original's automation stays with the original
+            // here; otherwise (a copy, or pasted twice) a new effect: a new id, the original's automation stays with the original.
+            // (CP8 review A) only into the SAME song it was cut from: ids are a song's own, so in another song (another file, NEW SONG, the
+            // same file opened again) the paste is always a new effect - never joined to that song's targets that happen to hold the number
             bool moved = false;
-            if (c.fxId != 0) { for (int i = 0; i < kTotalSlots && ! moved; ++i) moved = proc.song.mixer.slot (i).fxId == c.fxId; moved = ! moved && fxSlotClipCut(); }
+            if (c.fxId != 0 && fxSlotClipCut() && fxSlotClipSong() == proc.songInstance)
+            { for (int i = 0; i < kTotalSlots && ! moved; ++i) moved = proc.song.mixer.slot (i).fxId == c.fxId; moved = ! moved; }
             if (! moved) c.fxId = 0;
             proc.history.wholeSong ("PASTE INTO " + who);
             proc.withLock ([&]

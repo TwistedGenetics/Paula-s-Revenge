@@ -119,6 +119,11 @@ public:
     std::atomic<int> lastCcNumber { -1 }, ccSerial { 0 };
     void reloadInstrumentPlugin (int instrument);
 
+    // (CP8 review A) which song is open: a number no other song (loaded, new, reopened - in this or another window) has had in this run
+    // of the app. Effect ids are unique within a song only, so the FX clipboard keeps the number of the song an effect was cut from: a CUT
+    // effect pasted into that same song MOVES (its id and automation follow); anywhere else it is a new effect with a new id
+    static uint64_t nextSongInstance() { static std::atomic<uint64_t> n { 0 }; return ++n; }
+    uint64_t songInstance = nextSongInstance();
     // Replace the whole song (loading). Stops playback.
     juce::StringArray refreshStretches();       // STRETCH: refit stretched instruments to the tempo (message thread)
     void replaceSong (prv::Song&& newSong);

@@ -302,6 +302,7 @@ private:
 
 void PaulaProcessor::replaceSong (prv::Song&& newSong)
 {
+    songInstance = nextSongInstance();   // (CP8 review A: another song - a CUT effect from the last one pastes as a new effect)
     InstancesChangedNotice notice { pluginHost, true, true };   // (after the old song's plug-ins have gone)
     std::vector<std::unique_ptr<prv::Effect>> oldEffects;   // declared first: freed after the lock is released
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;

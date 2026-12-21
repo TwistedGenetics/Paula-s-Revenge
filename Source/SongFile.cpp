@@ -284,18 +284,19 @@ namespace
         {
             const int slot = (int) (uint16_t) r.readShortBigEndian();
             const uint32_t id = (uint32_t) r.readIntBigEndian();
-            if (slot >= kTotalSlots || id == 0 || s.mixer.slot (slot).type == FxType::None || ! ids.insert (id).second || ! slots.insert (slot).second) return false;
+            if (slot >= kTotalSlots || id == 0 || id > fxid::kMaxFxId || s.mixer.slot (slot).type == FxType::None || ! ids.insert (id).second || ! slots.insert (slot).second) return false;
             s.mixer.slot (slot).fxId = id;
         }
         for (int i = 0; i < kTotalSlots; ++i) if (s.mixer.slot (i).type != FxType::None && slots.count (i) == 0) return false;   // (an effect without its id)
         const int lanes = r.readIntBigEndian();
         int have = 0; for (const auto& b : s.blocks) have += (int) b.lanes.size();
         if (lanes != have || ! need ((int64_t) lanes * 10)) return false;
+        std::set<std::pair<int, int>> laneSeen;   // (CP8 review B: each lane once - a second record for one lane means another is missing)
         for (int k = 0; k < lanes; ++k)
         {
             const int bi = r.readIntBigEndian(), li = (int) (uint16_t) r.readShortBigEndian();
             const uint32_t id = (uint32_t) r.readIntBigEndian();
-            if (bi < 0 || bi >= (int) s.blocks.size() || li >= (int) s.blocks[(size_t) bi].lanes.size()) return false;
+            if (bi < 0 || bi >= (int) s.blocks.size() || li >= (int) s.blocks[(size_t) bi].lanes.size() || id > fxid::kMaxFxId || ! laneSeen.insert ({ bi, li }).second) return false;
             s.blocks[(size_t) bi].lanes[(size_t) li].fxId = id;
         }
         const int64_t rest = ((int64_t) kMixTracks * kTrackKnobs + (int64_t) kMods * kModRoutes + (int64_t) kMixInstruments * kInstMacros * kInstMacroRoutes) * 4;
@@ -303,7 +304,17 @@ namespace
         for (auto& t : s.mixer.trackAuto) for (auto& k : t) k.fxId = (uint32_t) r.readIntBigEndian();
         for (auto& m : s.mixer.mods.mod) for (auto& rt : m.route) rt.fxId = (uint32_t) r.readIntBigEndian();
         for (auto& in : s.mixer.instMacro) for (auto& k : in) for (auto& rt : k.route) rt.fxId = (uint32_t) r.readIntBigEndian();
-        return true;
+        // (CP8 review B) no mapping that could redirect: a target holding an effect's id must be on that effect's slot (a target whose id
+        // names an effect in another slot would follow it there on a later move - damaged, not a kept orphan); no id past the allocator's
+        std::map<uint32_t, int> slotOf;
+        for (int i = 0; i < kTotalSlots; ++i) if (s.mixer.slot (i).fxId != 0) slotOf[s.mixer.slot (i).fxId] = i;
+        bool ok = true;
+        fxid::eachTarget (s, [&] (int& tslot, uint32_t& id)
+        {
+            if (id > fxid::kMaxFxId) ok = false;
+            else if (id != 0) if (auto it = slotOf.find (id); it != slotOf.end() && it->second != tslot) ok = false;
+        });
+        return ok;
     }
 
     // (v43) SRCP: where samples came from. A chunk that doesn't read whole is left out (it is optional), never half-applied
@@ -1889,6 +1900,9 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
+        for (const auto& ch : res.chunks)
+            if ((ch.tag == "FXID" || ch.tag == "ROUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+            { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)
         {
             if (ch.tag == "SRCP" && ! applySourcePaths (ch.data, s)) note = "WHERE ITS SAMPLES CAME FROM COULDN'T BE READ (LEFT OUT - THE SAMPLES ARE IN THE SONG)";
