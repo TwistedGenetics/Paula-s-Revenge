@@ -1,0 +1,205 @@
+Test project /home/claude/build
+      Start  1: lab.smoke
+ 1/24 Test  #1: lab.smoke ........................   Passed    0.00 sec
+      Start  2: lab.calibrate
+ 2/24 Test  #2: lab.calibrate ....................   Passed    1.22 sec
+      Start  3: lab.gate
+ 3/24 Test  #3: lab.gate .........................   Passed    8.74 sec
+      Start  4: files.robustness
+ 4/24 Test  #4: files.robustness .................   Passed   37.55 sec
+      Start  5: app.processor
+ 5/24 Test  #5: app.processor ....................   Passed   41.49 sec
+      Start  6: app.pb002
+ 6/24 Test  #6: app.pb002 ........................   Passed    0.09 sec
+      Start  7: app.pb004
+ 7/24 Test  #7: app.pb004 ........................   Passed    0.10 sec
+      Start  8: app.new022
+ 8/24 Test  #8: app.new022 .......................   Passed    0.03 sec
+      Start  9: app.new030
+ 9/24 Test  #9: app.new030 .......................   Passed    0.03 sec
+      Start 10: app.new030lifetime
+10/24 Test #10: app.new030lifetime ...............   Passed   15.68 sec
+      Start 11: app.tablepreview
+11/24 Test #11: app.tablepreview .................   Passed   11.39 sec
+      Start 12: app.stack512
+12/24 Test #12: app.stack512 .....................   Passed    0.01 sec
+      Start 13: app.tablepublish
+13/24 Test #13: app.tablepublish .................   Passed    0.59 sec
+      Start 14: app.tb6browse
+14/24 Test #14: app.tb6browse ....................   Passed    0.87 sec
+      Start 15: app.mf007taps
+15/24 Test #15: app.mf007taps ....................   Passed    0.12 sec
+      Start 16: app.mftelemetry
+16/24 Test #16: app.mftelemetry ..................   Passed    0.44 sec
+      Start 17: profile.new030holds
+17/24 Test #17: profile.new030holds ..............   Passed    1.00 sec
+      Start 18: study.pb008sr
+18/24 Test #18: study.pb008sr ....................   Passed    0.75 sec
+      Start 19: study.new029
+19/24 Test #19: study.new029 .....................   Passed    0.41 sec
+      Start 20: profile.lockholds
+20/24 Test #20: profile.lockholds ................   Passed    2.07 sec
+      Start 21: profile.aud018
+21/24 Test #21: profile.aud018 ...................   Passed   78.79 sec
+      Start 22: profile.activetail
+22/24 Test #22: profile.activetail ...............   Passed   12.53 sec
+      Start 23: profile.endguard
+23/24 Test #23: profile.endguard .................   Passed    9.70 sec
+      Start 24: profile.audition
+24/24 Test #24: profile.audition .................   Passed   20.39 sec
+
+100% tests passed, 0 tests failed out of 24
+
+Label Time Summary:
+engine     = 109.15 sec*proc (14 tests)
+lab        =   9.96 sec*proc (3 tests)
+profile    = 124.91 sec*proc (7 tests)
+quick      = 117.13 sec*proc (14 tests)
+
+Total Test time (real) = 244.03 sec
+Test project /home/claude/build
+      Start 25: profile.fxcost
+ 1/10 Test #25: profile.fxcost ...................   Passed   46.25 sec
+      Start 26: profile.new027
+ 2/10 Test #26: profile.new027 ...................   Passed    3.14 sec
+      Start 27: profile.matrix
+ 3/10 Test #27: profile.matrix ...................   Passed   35.34 sec
+      Start 28: profile.modcap16
+ 4/10 Test #28: profile.modcap16 .................   Passed    0.69 sec
+      Start 29: profile.modcap32
+ 5/10 Test #29: profile.modcap32 .................   Passed    0.97 sec
+      Start 30: profile.modcap64
+ 6/10 Test #30: profile.modcap64 .................   Passed    1.46 sec
+      Start 31: instruments.integration
+ 7/10 Test #31: instruments.integration ..........   Passed    6.74 sec
+      Start 32: beta.journeys
+ 8/10 Test #32: beta.journeys ....................***Failed   70.27 sec
+Paula's Revenge - private-beta user journeys (Tests/JourneyTest.cpp), working in /tmp/prv-journey
+
+== JUNGLE 170: the user journey
+  PASS plays: rms -9.0 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved JUNGLE 170.prv (473011 bytes)
+  PASS reopened
+  PASS reopened project matches: 2 blocks, sequence of 4, tempo 170, instrument 1 'BREAK 170'
+  PASS after reopening it plays the same: rms -9.03 vs -9.03 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered JUNGLE 170.wav: 26.1 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (7520222 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== SPEED GARAGE 134: the user journey
+  PASS plays: rms -9.5 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved SPEED GARAGE 134.prv (14248 bytes)
+  PASS reopened
+  PASS reopened project matches: 1 blocks, sequence of 2, tempo 134, instrument 1 '909'
+  PASS after reopening it plays the same: rms -9.46 vs -9.46 dBFS; largest sample difference 0 (bit-identical)
+  PASS rendered SPEED GARAGE 134.wav: 17.1 s, peak -0.9 dBFS
+  PASS rendering twice gives the same file (4915166 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== DEEP HOUSE 122: the user journey
+  PASS plays: rms -8.9 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved DEEP HOUSE 122.prv (1412 bytes)
+  PASS reopened
+  PASS reopened project matches: 2 blocks, sequence of 6, tempo 122, instrument 1 '808'
+  PASS after reopening it plays the same: rms -8.92 vs -8.92 dBFS; largest sample difference 0 (bit-identical)
+  FAIL rendered DEEP HOUSE 122.wav: 99.9 s, peak -0.9 dBFS DEEP HOUSE 122.wav DIDN'T READ BACK AS WRITTEN (DISK FULL OR REMOVED?) DEEP HOUSE 122 (again).wav DIDN'T READ BACK AS WRITTEN (DISK FULL OR REMOVED?)
+  PASS rendering twice gives the same file (28778462 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== TECH HOUSE 126: the user journey
+  PASS plays: rms -9.2 dBFS, peak -0.9 dBFS, finite 1
+  PASS saved TECH HOUSE 126.prv (1131 bytes)
+  PASS reopened
+  PASS reopened project matches: 2 blocks, sequence of 4, tempo 126, instrument 1 '909'
+  PASS after reopening it plays the same: rms -9.20 vs -9.20 dBFS; largest sample difference 0 (bit-identical)
+  FAIL rendered TECH HOUSE 126.wav: 33.2 s, peak -0.9 dBFS TECH HOUSE 126.wav DIDN'T READ BACK AS WRITTEN (DISK FULL OR REMOVED?) TECH HOUSE 126 (again).wav DIDN'T READ BACK AS WRITTEN (DISK FULL OR REMOVED?)
+  PASS rendering twice gives the same file (9560030 bytes)
+  PASS autosave written twice; 2 recovery copies offered; the newest loads as the song
+
+== project integrity
+  PASS missing VST3 instrument + missing AU insert: the project still plays (rms -9.1 dBFS), finite
+  PASS the missing plug-in is reported: "NOT INSTALLED ON THIS COMPUTER"
+  PASS a project with missing plug-ins saves ()
+  PASS after the save their keys and settings are byte-for-byte as they were (300 + 777 bytes): ready for the computer that has them
+  PASS the vocal's sample removed: the rest of the project plays (rms -9.2 dBFS), finite
+  PASS an empty file: refused in 0 ms - "Couldn't read BAD.prv"
+  PASS 3 bytes: refused in 0 ms - "Not a Twisted Tracker (Paula's Revenge) song file."
+  PASS 4 KB of noise: refused in 0 ms - "Not a Twisted Tracker (Paula's Revenge) song file."
+  PASS a WAV renamed .prv: refused in 0 ms - "Not a Twisted Tracker (Paula's Revenge) song file."
+  PASS the jungle project cut off at 10.0 %: opened flagged INCOMPLETE, as an unsaved song in 1 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 50.0 %: opened flagged INCOMPLETE, as an unsaved song in 3 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 90.0 %: opened flagged INCOMPLETE, as an unsaved song in 4 ms - "THIS FILE ENDS EARLY (CUT OFF, OR STILL BEING COPIED OR SYNCED): WHAT COULD BE READ IS OPE"
+  PASS the jungle project cut off at 99.9 %: refused in 5 ms - "The automation / plug-in instrument part of this song is damaged."
+  PASS a song saved by a newer version (format 99): refused in 3 ms - "This song was saved by a newer version."
+
+== stress: rates, block sizes, variable blocks, repeated transport and loads (JUNGLE 170)
+  PASS 44.1 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 48.0 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 88.2 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS 96.0 kHz, blocks 64..1024 play (rms dBFS by block size: 64:-8.8 128:-8.8 256:-8.8 512:-8.8 1024:-8.8)
+  PASS a different block size every block (1..2048): rms -8.9 dBFS, finite
+  PASS 200 stop / play / jump operations: finite; silent within 3 s of the last stop (no stuck notes)
+  PASS 20 project loads while playing: finite throughout
+  PASS the rate changed 5 times on one playing processor (44.1 -> 96 -> 48 -> 88.2 -> 44.1 -> 96): plays each time ( 96.0k:-9.1 48.0k:-9.0 88.2k:-9.1 44.1k:-9.4 96.0k:-9.2)
+  PASS two 10-minute stereo samples in the project play (rms -9.2 dBFS)
+  FAIL and save (186.5 MB file, 8973 ms) and reload sample-exact
+
+53 / 56 checks passed - FAILURES
+
+      Start 33: drums.rehit
+ 9/10 Test #33: drums.rehit ......................   Passed   22.73 sec
+      Start 34: heritage.baseline
+10/10 Test #34: heritage.baseline ................   Passed    2.17 sec
+
+90% tests passed, 1 tests failed out of 10
+
+Label Time Summary:
+engine     = 101.91 sec*proc (4 tests)
+profile    =  87.85 sec*proc (6 tests)
+quick      =  31.64 sec*proc (3 tests)
+
+Total Test time (real) = 189.77 sec
+
+The following tests FAILED:
+	 32 - beta.journeys (Failed)
+Errors while running CTest
+Test project /home/claude/build
+    Start 32: beta.journeys
+1/1 Test #32: beta.journeys ....................   Passed   72.62 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+engine    =  72.62 sec*proc (1 test)
+
+Total Test time (real) =  72.62 sec
+Test project /home/claude/build
+    Start 35: engine.all
+1/1 Test #35: engine.all .......................   Passed  437.91 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+engine    = 437.91 sec*proc (1 test)
+
+Total Test time (real) = 437.91 sec
+Test project /home/claude/build
+    Start 36: engine.helix
+1/6 Test #36: engine.helix .....................   Passed   55.09 sec
+    Start 37: engine.tg101
+2/6 Test #37: engine.tg101 .....................   Passed    0.62 sec
+    Start 38: engine.ring
+3/6 Test #38: engine.ring ......................   Passed  124.22 sec
+    Start 39: engine.studio
+4/6 Test #39: engine.studio ....................   Passed   27.33 sec
+    Start 40: engine.audit
+5/6 Test #40: engine.audit .....................   Passed    1.58 sec
+    Start 41: engine.modext
+6/6 Test #41: engine.modext ....................   Passed  113.40 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Label Time Summary:
+quick    = 322.23 sec*proc (6 tests)
+
+Total Test time (real) = 322.23 sec

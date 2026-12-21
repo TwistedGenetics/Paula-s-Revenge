@@ -3909,7 +3909,7 @@
       "release_priority": "P2",
       "related_finding": "PR-AUD-024, PR-AUD-025; D4",
       "target_release": "Beta 4",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -3925,6 +3925,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "PW CP12 independent review (docs/tasks/PW_CP12_INDEPENDENT_REVIEW.md), priority 2: non-destructive bounce and resampling, a new instrument without changing the sequencer, multi-lane export, rendered audio export, track and group rendering, PDC-aware, correct tails, accurate boundaries, mixer processing options, originals preserved, bounce matching live playback with tests (D4)"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 13, part 1: stems per group, bounces through groups, bounce = live playback tests (Linux; native NOT RUN); modes A / B / C next"
         }
       ]
     },
