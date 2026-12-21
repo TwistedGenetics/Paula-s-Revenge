@@ -22,7 +22,8 @@ review (PW_ITEM55_TIMING_ARCHITECTURE.md, PW_ARCHITECTURE_PROPOSALS_CP2.md); nex
 in the register's order, then one consolidated candidate for independent review before any packaging run. **Checkpoint 3 (20 Dec
 2026, after the CP2 review)**: item 1 option B, VDC, live audition and the isolated routing prototype done on Linux; next PERFORMANCE /
 DIAGNOSTIC modes, routing integration (8 inserts, 4 instrument inserts, 8 groups), ordered mod-to-mod (D8), track reorder (option A),
-bounce (D4), the five activity states.
+bounce (D4), the five activity states. **Checkpoint 4 (21 Dec 2026, after the CP3 review)**: live audition consistent across
+instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; native VDC checks wait for the next authorised build.
 
 ## Beta 3.1 — current
 

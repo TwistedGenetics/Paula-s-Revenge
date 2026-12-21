@@ -5430,6 +5430,11 @@
           "date": "2026-12-20",
           "status": "In development",
           "note": "PW checkpoint 3: VDC implemented on Linux (rows on a sample clock; the display reads the heard row; calibration; device latency from the app); live audition through the selected track with DIRECT AUDITION; PERFORMANCE / DIAGNOSTIC modes next; native device validation pending"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 4: live audition consistent (sample / built-in / hosted, keys / MIDI; held notes keep their track; DIRECT AUDITION alike; the song-played synth limitation documented); VDC Linux checks; PERFORMANCE / DIAGNOSTIC next; native NOT RUN"
         }
       ]
     },
