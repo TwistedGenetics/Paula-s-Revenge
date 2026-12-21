@@ -361,6 +361,21 @@ int main (int argc, char** argv)
         if (! mx.getBounds().isEmpty()) shot (mx, pre + "_item02_2_eq_after_morph_page.png", 1.0f);
         proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::None); });
         proc->updateMixerEffects();
+        // items 44 / 53 / 56 (CP5): the main screen with FOLLOW beside LOOP, HOME beside MIXER and the clock left of CPU (3 s in)
+        if (std::getenv ("GA_PW_TOP") != nullptr)
+        {
+            for (auto dd : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })
+            {
+                ed->setSize (dd.x, dd.y); ed->setView (V::Pattern); pump (150);
+                juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+                proc->withLock ([&] { proc->player.playSong (0, 0); });
+                for (int k = 0; k < 300; ++k) { buf.clear(); proc->processBlock (buf, midi); }
+                pump (200);   // (the editor's timer draws the clock)
+                shot (*ed, pre + "_items44_53_56_" + juce::String (dd.x) + "x" + juce::String (dd.y) + ".png", 1.0f);
+                proc->withLock ([&] { proc->player.stop(); });
+            }
+            return 0;
+        }
         // item 1 (PG-028, D1): built-in effects from 3 to 12 controls, D4-B's fixed 12 units (before) and D1's adaptive sizes
         // (after), at three window sizes. GA_PW_FIXED=1 draws the "before" with the same build
         {

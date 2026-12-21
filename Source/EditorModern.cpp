@@ -236,6 +236,7 @@ void PaulaEditor::layoutModernChrome (juce::Rectangle<int>& main)
     {
         auto row = viewRow;
         auto status = row.removeFromRight (std::min (S (360), row.getWidth() * 0.3f));
+        followBtn.getProperties().set ("prvTab", true); followBtn.getProperties().set ("prvRect", true); followBtn.getProperties().remove ("prvKind");   // (POLAR moves it, item 44)
         placeRow ({ { &followBtn, 100, 95 }, { &viewBtn, 112, 80 }, { &panelsBtn, 100, 70 }, { &skinBtn, 120, 90 }, { &specBtn, 124, 85 }, { &fx2Btn, 68, 60 },
                     { &autoBtn, 140, 75 }, { &recAutoBtn, 112, 50 }, { &grooveBtn, 98, 40 }, { &radioBtn, 86, 30 }, { &liveBtn, 72, 35 } },
                   row, scale, S (8), viewMoreBtn, viewOverflow);
@@ -394,6 +395,9 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
     else if (! autosaveOn())
         md::paint::text (g, "AUTOSAVE OFF", juce::Rectangle<float> (mr.songBox.getRight() + S (16), mr.cpu.getY(), mr.cpu.getX() - mr.songBox.getRight() - S (28), mr.cpu.getHeight()),
                          t.polar() ? t.label (21) : t.label (16), t.amber, juce::Justification::centredRight);
+    // (Production Workflow item 56, D15) POLAR's playback clock: the time heard / one pass of the song or of the block playing
+    if (polarR2 && ! mr.clock.isEmpty())
+        md::paint::text (g, clockShown, mr.clock, t.label (21), proc.player.isPlaying() ? t.text : t.muted, juce::Justification::centredRight);
     // CPU (D2)
     {
         const int c = cpuPercent();
@@ -448,6 +452,11 @@ void PaulaEditor::tickModern()
     // the CPU figure and the song's name / unsaved dot: repainted when they change
     const int c = cpuPercent();
     if (c != cpuShown) { cpuShown = c; repaint (mr.cpu.toNearestInt().expanded (2)); }
+    if (polarR2)
+    {
+        const auto txt = clockText();
+        if (txt != clockShown) { clockShown = txt; repaint (mr.clock.toNearestInt().expanded (2)); }
+    }
     const juce::String song = juce::String (proc.song.name) + (proc.history.isDirty() ? "*" : "");
     if (song != songShown)
     {
@@ -460,4 +469,35 @@ void PaulaEditor::tickModern()
     // TRK follows the cursor; its range the song's tracks
     trkBox.setRange (1, proc.song.numTracks);
     trkBox.setValue (proc.editorState.track + 1);
+}
+
+juce::String PaulaEditor::clockText() const
+{
+    // (Production Workflow item 56, D15) CURRENT / TOTAL: where the sound is (VDC: the row heard) against one pass of the song - or, in
+    // BLOCK play, of the block. Worked out from the song's tempo, speed and timing commands (prv::songTimeline), twice a second.
+    // A song that jumps back for ever says LOOP; one that stops on F00 says END
+    auto* self = const_cast<PaulaEditor*> (this);
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const bool playing = proc.player.isPlaying();
+    const bool blockMode = playing && proc.player.getMode() == prv::Player::Mode::Block;
+    const auto heard = proc.shownPosition();
+    const int blk = blockMode ? heard.block : proc.editorState.block;
+    if (now - clockComputedMs > 500.0 || (blockMode && blk != clockBlockOf))
+    {
+        self->clockSong = prv::songTimeline (proc.song);
+        self->clockBlock = prv::songTimeline (proc.song, proc.song.safeBlock (blk));
+        self->clockBlockOf = blk;
+        self->clockComputedMs = now;
+    }
+    auto mmss = [] (double s)
+    {
+        const int t = std::max (0, (int) std::floor (s + 1e-6));
+        return juce::String (t / 60).paddedLeft ('0', 2) + ":" + juce::String (t % 60).paddedLeft ('0', 2);
+    };
+    const auto& tl = blockMode ? clockBlock : clockSong;
+    double cur = 0.0;
+    if (playing) cur = blockMode ? tl.at (0, heard.line) : tl.at (heard.seqPos, heard.line);
+    else cur = tl.at (proc.editorState.seqPos, proc.editorState.line);
+    const juce::String tail = tl.end == prv::SongTimeline::End::JumpedBack ? " LOOP" : tl.end == prv::SongTimeline::End::Stopped ? " END" : "";
+    return (blockMode ? "BLOCK " : "") + mmss (std::max (0.0, cur)) + " / " + mmss (tl.total) + tail;
 }

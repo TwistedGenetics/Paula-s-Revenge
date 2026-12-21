@@ -350,8 +350,9 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     }
     helpBtn.setBounds (juce::Rectangle<float> (W - M - S (38), S (8), S (38), S (36)).toNearestInt());
     mr.cpu = { W - M - S (38) - S (104), S (8), S (96), S (36) };
+    mr.clock = { mr.cpu.getX() - S (172), S (8), S (164), S (36) };   // (Production Workflow item 56: the playback clock, left of CPU)
     statusLabel.modernLines = 2;
-    statusLabel.setBounds (juce::Rectangle<float> (mr.songBox.getRight() + S (14), S (4), mr.cpu.getX() - mr.songBox.getRight() - S (22), S (44)).toNearestInt());
+    statusLabel.setBounds (juce::Rectangle<float> (mr.songBox.getRight() + S (14), S (4), mr.clock.getX() - mr.songBox.getRight() - S (22), S (44)).toNearestInt());
     // AUTOSAVE OFF (PF-019): left of the song, where the status read-out is not
     mr.autosaveNote = { mr.songBox.getX() - S (190), S (8), S (178), S (36) };
 
@@ -377,14 +378,17 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     {
         auto row = transport;
         const bool banksWanted = st.view == View::Pattern && bankBar.wanted();
-        const std::pair<PixButton*, float> play[] = { { &playSongBtn, 82 }, { &playBlockBtn, 92 }, { &stopBtn, 76 }, { &editBtn, 72 }, { &loopBtn, 68 } };
+        // (Production Workflow item 44) FOLLOW beside LOOP; (item 53) HOME beside MIXER
+        followBtn.getProperties().set ("prvTab", false); followBtn.getProperties().set ("prvRect", false);
+        followBtn.getProperties().set ("prvKind", (int) md::KeyKind::Secondary);   // (a transport key, as LOOP)
+        const std::pair<PixButton*, float> play[] = { { &playSongBtn, 82 }, { &playBlockBtn, 92 }, { &stopBtn, 76 }, { &editBtn, 72 }, { &loopBtn, 68 }, { &followBtn, 86 } };
         const std::tuple<NumberBox*, float, float> boxes[] = { { &tempoBox, 46, 60 }, { &speedBox, 44, 48 }, { &octBox, 44, 48 }, { &stepBox, 52, 48 } };
-        const float banksW = 330, trkLabel = 44, trkWell = 56, mixerW = 92;
+        const float banksW = 330, trkLabel = 44, trkWell = 56, mixerW = 92, homeW = 76;
         float want = 0;
         for (auto& [b, w] : play) want += w + 7;
         want += 12;
         for (auto& [b, lw, w] : boxes) want += lw + w + 14;
-        want += mixerW + 10 + (banksWanted ? banksW + 10 : 0) + trkLabel + trkWell;
+        want += mixerW + 10 + homeW + 10 + (banksWanted ? banksW + 10 : 0) + trkLabel + trkWell;
         const float k = juce::jlimit (0.7f, 1.0f, row.getWidth() / S (want));
         auto K = [&] (float v) { return S (v) * k; };
         for (auto& [b, w] : play) { b->setBounds (row.removeFromLeft (K (w)).toNearestInt()); row.removeFromLeft (K (7)); }
@@ -397,6 +401,8 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
             b->resized();
         }
         mixerBtn.setBounds (row.removeFromLeft (K (mixerW)).toNearestInt()); row.removeFromLeft (K (10));
+        homeBtn.setVisible (true);
+        homeBtn.setBounds (row.removeFromLeft (K (homeW)).toNearestInt()); row.removeFromLeft (K (10));
         trkBox.noSteppers = true;
         trkBox.modernLabelW = K (trkLabel);
         trkBox.setVisible (true);
@@ -416,7 +422,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         updateAudioKeyText();
         audioBtn.setVisible (true);
         std::vector<Item> items = { { &audioBtn, 178, 100 },
-                                    { &followBtn, 92, 95 }, { &viewBtn, 98, 80 }, { &panelsBtn, 90, 70 }, { &skinBtn, 84, 90 }, { &specBtn, 108, 85 }, { &fx2Btn, 56, 60 },
+                                    { &viewBtn, 98, 80 }, { &panelsBtn, 90, 70 }, { &skinBtn, 84, 90 }, { &specBtn, 108, 85 }, { &fx2Btn, 56, 60 },
                                     { &autoBtn, 130, 75 }, { &recAutoBtn, 102, 50 },
                                     { &tableNavBtn, 76, 100 },   // (PG-023) TABLE: a permanent key, never put into MORE
                                     { &radioBtn, 80, 100 } };   // (PG-016) RADIO: a permanent key again, never put into MORE

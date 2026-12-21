@@ -159,6 +159,25 @@ std::vector<int> emptyBankReferences (const Song& song);
 // instrument whole, as before. Call under the audio lock: it only moves and swaps (nothing is allocated or freed there) - the
 // old sample's data leaves in `in`, to be freed after the lock
 void loadSampleInto (Instrument& target, Instrument& in);
+
+// (Production Workflow item 56, D15) the song's timeline: when each line starts in one pass of the song (or of a block played on its
+// own) and how long that pass lasts - from the song's tempo / speed and what the patterns do to them (Fxx speed / tempo, F00 stop,
+// Bxx jump, Dxx break, E6x line loops, EEx row delay), as the Player plays them. A pass ends where the Player wraps (the end of the
+// sequence, or a jump back) or stops (F00). Computed on the message thread from a song copy or under no lock (it only reads).
+struct SongTimeline
+{
+    enum class End { Finished, Wrapped, JumpedBack, Stopped, TooLong };
+    double total = 0.0;                                   // seconds, one pass
+    End end = End::Finished;
+    int jumpBackTo = -1;                                  // (JumpedBack) the position it goes back to: it loops from there for ever
+    std::vector<std::vector<double>> lineStart;           // [position][line] the first time the line starts (-1: not reached)
+    double at (int seqPos, int line) const
+    {
+        if (seqPos < 0 || seqPos >= (int) lineStart.size() || line < 0 || line >= (int) lineStart[(size_t) seqPos].size()) return -1.0;
+        return lineStart[(size_t) seqPos][(size_t) line];
+    }
+};
+SongTimeline songTimeline (const Song& song, int onlyBlock = -1);   // onlyBlock >= 0: that block looping on its own (BLOCK play)
 // ... and, called before it (outside the lock: it builds a string), what that load will clear, for the status line ("" = nothing)
 std::string sampleLoadClears (const Instrument& target);
 } // namespace prv

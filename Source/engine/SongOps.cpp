@@ -671,4 +671,86 @@ void loadSampleInto (Instrument& target, Instrument& in)
     std::swap (target.slices, in.slices);                                  // (`in` has none: the old ones leave with it)
     std::swap (target.stretchSrc, in.stretchSrc);                          // (the old source and render leave; STRETCH refits)
 }
+
+
+SongTimeline songTimeline (const Song& song, int onlyBlock)
+{
+    SongTimeline tl;
+    const bool blockOnly = onlyBlock >= 0;
+    const int seqLen = blockOnly ? 1 : (int) song.sequence.size();
+    if (seqLen == 0 || song.blocks.empty()) return tl;
+    auto blockAt = [&] (int pos) { return song.safeBlock (blockOnly ? onlyBlock : song.sequence[(size_t) pos]); };
+    tl.lineStart.resize ((size_t) seqLen);
+    for (int p = 0; p < seqLen; ++p) tl.lineStart[(size_t) p].assign ((size_t) song.blocks[(size_t) blockAt (p)].lines, -1.0);
+    const int nt = std::clamp (song.numTracks, 1, kMaxTracks);
+    double t = 0.0;
+    int tempo = std::max (1, song.tempo), speed = std::max (1, song.speed);
+    int seqPos = 0, line = 0;
+    int loopRow[kMaxTracks] = {}, loopCount[kMaxTracks] = {};
+    for (long rows = 0; ; ++rows)
+    {
+        if (rows > 2000000) { tl.end = SongTimeline::End::TooLong; break; }   // (a guard: no real song plays two million lines)
+        const auto& blk = song.blocks[(size_t) blockAt (seqPos)];
+        const int lines = std::max (1, blk.lines);
+        line = std::clamp (line, 0, lines - 1);
+        auto& ls = tl.lineStart[(size_t) seqPos];
+        if (line < (int) ls.size() && ls[(size_t) line] < 0) ls[(size_t) line] = t;
+        int jumpPos = -1, breakLine = -1, loopJump = -1, rowDelay = 0;
+        bool stop = false;
+        for (int ch = 0; ch < nt; ++ch)
+        {
+            const auto& cell = blk.at (line, ch);
+            for (int k = 0; k < 2; ++k)
+            {
+                const int cmd = k == 0 ? cell.cmd : cell.cmd2, param = k == 0 ? cell.param : cell.param2;
+                const int x = param >> 4, y = param & 15;
+                switch (cmd)
+                {
+                    case 0xB: jumpPos = param; break;
+                    case 0xD: breakLine = x * 10 + y; break;
+                    case 0xE:
+                        if (x == 0x6)
+                        {
+                            if (y == 0) loopRow[ch] = line;
+                            else if (loopCount[ch] == 0) { loopCount[ch] = y; loopJump = loopRow[ch]; }
+                            else if (--loopCount[ch] > 0) loopJump = loopRow[ch];
+                        }
+                        else if (x == 0xE) rowDelay = y;
+                        break;
+                    case 0xF:
+                        if (param == 0) stop = true;
+                        else if (param < 0x20) speed = param; else tempo = param;
+                        break;
+                    default: break;
+                }
+            }
+        }
+        if (stop) { tl.end = SongTimeline::End::Stopped; break; }   // (F00: the Player stops at once, at the start of this line)
+        t += (double) speed * (1 + rowDelay) * 2.5 / (double) std::max (1, tempo);
+        // the next line, as Player::advanceLine
+        if (loopJump >= 0) { line = std::clamp (loopJump, 0, lines - 1); continue; }
+        if (jumpPos >= 0 || breakLine >= 0)
+        {
+            const int prev = seqPos;
+            int next = blockOnly ? 0 : (jumpPos >= 0 ? jumpPos : seqPos + 1);
+            if (next >= seqLen || next < 0) next = 0;
+            line = breakLine >= 0 ? std::clamp (breakLine, 0, song.blocks[(size_t) blockAt (next)].lines - 1) : 0;
+            if (blockOnly || next <= prev)
+            {
+                tl.end = next == 0 && line == 0 ? SongTimeline::End::Wrapped : SongTimeline::End::JumpedBack;
+                if (tl.end == SongTimeline::End::JumpedBack) tl.jumpBackTo = next;
+                break;
+            }
+            seqPos = next;
+            continue;
+        }
+        if (++line >= lines)
+        {
+            line = 0;
+            if (++seqPos >= seqLen) { tl.end = SongTimeline::End::Finished; break; }
+        }
+    }
+    tl.total = t;
+    return tl;
+}
 } // namespace prv

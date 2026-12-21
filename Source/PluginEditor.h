@@ -3,6 +3,7 @@
 struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 
 #include <JuceHeader.h>
+#include "engine/SongOps.h"
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -218,7 +219,7 @@ private:
     // title bar
     PixButton newBtn { "NEW" }, loadBtn { "LOAD" }, saveBtn { "SAVE" }, saveAsBtn { "SAVE AS" };
     PixButton fullVelBtn { "FULL VEL", true }, noteOffsBtn { "NOTE-OFFS", true };
-    PixButton autoInstBtn { "AUTO INST", true };   // (Production Workflow items 31 / 52, D13; POLAR's command row)   // (SAVE MOD / RENDER WAV / EXPORT SAMPLES: the File menu)
+    PixButton autoInstBtn { "AUTO INST", true };   // (item 44: FOLLOW sits in POLAR's transport row beside LOOP)   // (Production Workflow items 31 / 52, D13; POLAR's command row)   // (SAVE MOD / RENDER WAV / EXPORT SAMPLES: the File menu)
     PixButton undoBtn { "UNDO" }, redoBtn { "REDO" }, helpBtn { "HELP", true };
     PixButton zoomOut { "A-" }, zoomIn { "A+" };
 
@@ -255,7 +256,7 @@ private:
     PixButton menuBtn { juce::String::fromUTF8 ("\xe2\x98\xb0") }, saveModBtn { "SAVE MOD" }, renderWavBtn { "RENDER WAV" }, exportSamplesBtn { "EXPORT SAMPLES" };
     PixButton fileMoreBtn { "MORE" }, viewMoreBtn { "MORE" };
     NumberBox trkBox { "TRK", 1, 16, 1 };
-    struct ModernRects { juce::Rectangle<float> title, songBox, cpu, sepText, sepVal, volText, volVal, patternPlate, masterText, masterVal, autosaveNote; } mr;
+    struct ModernRects { juce::Rectangle<float> title, songBox, cpu, clock, sepText, sepVal, volText, volVal, patternPlate, masterText, masterVal, autosaveNote; } mr;
     // (POLAR Design A, revision 2 - approved 9 Dec 2026; POLAR only until the owner has reviewed it) the master volume as a
     // dial beside its meters, the playback model as a dropdown, the grouped menu on the three-bar key
     struct MasterDial : public juce::Component
@@ -304,6 +305,15 @@ private:
     prv::ui::TipWindow tips { this };   // (Beta 2: tooltips under the modern / heritage skins only)
     bool modernUi = false;                                // (the last layout was the modern one)
     int cpuShown = -1;                                    // (the CPU figure as drawn: repaint when it changes)
+    // (Production Workflow item 56, D15) POLAR's playback clock beside CPU: the time heard / one pass of the song (or the block played)
+    juce::String clockText() const;
+    juce::String clockShown;
+    prv::SongTimeline clockSong, clockBlock;
+    int clockBlockOf = -1;
+    double clockComputedMs = 0.0;
+public:
+    PixButton homeBtn { "HOME" };                         // (Production Workflow item 53: POLAR's transport row, beside MIXER)
+private:
     juce::String songShown;                               // (the song's name and unsaved dot as drawn)
     void initModern();
     void layoutModernChrome (juce::Rectangle<int>& main);
@@ -457,6 +467,9 @@ private:
     bool  recPass = false;           // this pass has an undo step already
     float targetValue (const prv::AutoTarget&);   // a learned control's value now (-1 = can't tell)
     void  setDirectAudition (bool);   // (PW CP2 review s3: live audition)
+public:
+    void  goHome();                   // (Production Workflow item 53: HOME)
+private:
     void  recordValue (int track, char letter, float value, int& lastWritten);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PaulaEditor)

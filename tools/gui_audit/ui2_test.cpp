@@ -5509,7 +5509,7 @@ struct Ui2Test
     }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured)");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -6046,6 +6046,60 @@ struct Ui2Test
             r.proc->withLock ([&] { pl.jamAllOff(); pl.stop(); });
             line ("    the song's REESE alone RMS " + juce::String (songAlone, 4) + ", with a key on it (quiet track selected) " + juce::String (withKey, 4));
             check (songAlone > 0.005 && withKey > songAlone * 0.7, "live audition: a key on an instrument the song is playing leaves the song's notes on their track");
+        }
+        // items 44 / 53 / 56 (POLAR): FOLLOW in the transport row beside LOOP, HOME beside MIXER, the playback clock left of CPU
+        for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& st = r.proc->editorState;
+            const juce::String sz = " (" + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            ed.setView (V::Pattern); ed.resized(); pump (3);
+            auto midY = [] (juce::Component& c) { return c.getBounds().getCentreY(); };
+            const int rightLimit = ed.bankBar.isVisible() ? ed.bankBar.getX() : ed.trkBox.getX();
+            const bool followRow = ed.followBtn.isVisible() && std::abs (midY (ed.followBtn) - midY (ed.loopBtn)) <= 2 && ed.followBtn.getX() >= ed.loopBtn.getRight()
+                                   && ed.followBtn.getRight() <= ed.tempoBox.getX();
+            const bool homeRow = ed.homeBtn.isVisible() && std::abs (midY (ed.homeBtn) - midY (ed.mixerBtn)) <= 2 && ed.homeBtn.getX() >= ed.mixerBtn.getRight()
+                                 && ed.homeBtn.getRight() <= rightLimit && ed.homeBtn.getButtonText() == "HOME";
+            const bool notInBottom = ed.followBtn.getY() < ed.viewBtn.getY() - ed.viewBtn.getHeight();
+            // FOLLOW works as before: its key and Cmd+F
+            const bool f0 = st.follow;
+            ed.followBtn.triggerClick(); settle();
+            const bool f1 = st.follow;
+            ed.keyPressed (juce::KeyPress ('f', juce::ModifierKeys::commandModifier, 0));
+            const bool f2 = st.follow;
+            check (followRow && homeRow && notInBottom && f1 != f0 && f2 == f0,
+                   "items 44 / 53: FOLLOW in the transport row beside LOOP (out of the bottom row), HOME beside MIXER; FOLLOW's key and Cmd+F still toggle it" + sz);
+            // HOME from the mixer while playing: the tracker's main screen, still playing
+            ed.setView (V::Mixer); pump (3);
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+            ed.homeBtn.triggerClick(); settle();
+            check (st.view == V::Pattern && r.proc->player.isPlaying(), "item 53: HOME from the mixer - the pattern view, the song still playing" + sz);
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+            // the clock: "mm:ss / mm:ss", the total one pass of the song, the current time moving with what is heard
+            const auto tl = prv::songTimeline (r.proc->song);
+            ed.clockComputedMs = 0.0;
+            const auto stopped = ed.clockText();
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+            for (int k = 0; k < 600; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }   // (6 s)
+            const auto playing = ed.clockText();
+            r.proc->withLock ([&] { r.proc->player.stop(); r.proc->player.playBlock (0, 0); });
+            const auto block = ed.clockText();
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+            const int tot = (int) std::floor (tl.total + 1e-6);
+            const juce::String totS = juce::String (tot / 60).paddedLeft ('0', 2) + ":" + juce::String (tot % 60).paddedLeft ('0', 2);
+            const bool clockOk = ! ed.mr.clock.isEmpty() && ed.mr.clock.getRight() <= ed.mr.cpu.getX() && stopped.endsWith (" / " + totS)
+                                 && playing.startsWith ("00:0") && playing != stopped && playing.endsWith (totS) && block.startsWith ("BLOCK ");
+            check (clockOk, "item 56: the clock left of CPU - '" + stopped + "' stopped, '" + playing + "' after 6 s playing (the total "
+                            + juce::String (tl.total, 2) + " s), '" + block + "' in BLOCK play" + sz);
+        }
+        // the other skins: no HOME key, FOLLOW where it was (MUTATOR's bottom row as a tab)
+        {
+            Rig r (21);
+            auto& ed = *r.ed;
+            ed.resized(); pump (3);
+            check (! ed.homeBtn.isVisible() && ed.followBtn.getProperties()["prvTab"] == juce::var (true) && ed.mr.clock.isEmpty(),
+                   "items 44 / 53 / 56 are POLAR's: MUTATOR keeps FOLLOW as it was, no HOME key, no clock");
         }
         // item 38 (PB-010 reopened): a click in the INSTRUMENTS list gives it the keyboard; its arrows pick instruments and never move
         // the pattern; Left / Right / Tab do nothing there; Return gives the page the keyboard back; Space still plays (the window's)

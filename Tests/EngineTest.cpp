@@ -11473,6 +11473,64 @@ static bool writeF32 (const std::string& path, const float* data, size_t n)
 // don't fit, 9xx offsets at and past the end, reverse (Uxx) at the edges, START / END at the edges, the smallest
 // ping-pong loop, a right side of another length, the highest note on the smallest loop. Nothing here changes sound:
 // each case is played and checked for finite, bounded output and for sounding / falling silent where it must.
+// (Production Workflow item 56, D15) the song's timeline against the Player: every line's start time in one pass, worked out from the
+// tempo, speed and the timing commands, equals where the Player starts that line (its stamps on the sample clock) (PRV_ONLY=timeline)
+static void testSongTimeline()
+{
+    std::printf ("\n== item 56: the song's timeline (CURRENT / TOTAL) against the Player\n");
+    auto check1 = [] (Song& s, const char* name, SongTimeline::End wantEnd)
+    {
+        const auto tl = songTimeline (s);
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
+        p.playSong (0, 0);
+        std::vector<float> L (480), R (480);
+        const long total = (long) std::ceil (tl.total * 48000.0) + 48000;
+        int checked = 0, worst = 0;
+        std::set<std::pair<int, int>> seen;
+        for (long done = 0; done < total && p.isPlaying(); done += 480)
+        {
+            p.render (L.data(), R.data(), 480);
+            for (int64_t c = p.sampleClock() - 480; c < p.sampleClock(); ++c)
+            {
+                const auto a = p.shownAt (c);
+                if (! a.valid || ! a.playing || a.clock != c) continue;
+                if (! seen.insert ({ a.seqPos, a.line }).second) continue;   // (the first time each line starts)
+                const double want = tl.at (a.seqPos, a.line);
+                if (want < 0) continue;
+                worst = std::max (worst, (int) std::llabs ((long long) std::llround (want * 48000.0) - c));
+                ++checked;
+            }
+        }
+        std::printf ("  %s: %d lines checked, worst %d samples apart; total %.3f s, end %d\n", name, checked, worst, tl.total, (int) tl.end);
+        CHECK (checked > 10 && worst <= 2 && tl.end == wantEnd);
+        return tl;
+    };
+    // plain: 2 blocks of 64 lines at 125 BPM, speed 6: 128 x 0.12 s
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
+    s.tempo = 125; s.speed = 6; s.numTracks = 4;
+    s.blocks.assign (2, Block {}); s.blocks[0].lines = 64; s.blocks[1].lines = 64; s.sequence = { 0, 1 };
+    const auto t0 = check1 (s, "plain", SongTimeline::End::Finished);
+    CHECK (std::abs (t0.total - 15.36) < 1e-9 && std::abs (t0.at (1, 0) - 7.68) < 1e-9);
+    // tempo 250 from line 32, speed 3 from block 1, a row delay (EE2) at line 40, a line loop (E60 at 8, E62 at 11), a break (D10) in block 1
+    s.blocks[0].at (32, 1) = Cell { 0, 0, 0xF, 0xFA };
+    s.blocks[0].at (40, 2) = Cell { 0, 0, 0xE, 0xE2 };
+    s.blocks[0].at (8, 3) = Cell { 0, 0, 0xE, 0x60 }; s.blocks[0].at (11, 3) = Cell { 0, 0, 0xE, 0x62 };
+    s.blocks[1].at (0, 0) = Cell { 0, 0, 0xF, 0x03 };
+    s.blocks[1].at (20, 0) = Cell { 0, 0, 0xD, 0x10 };
+    s.blocks.push_back (Block {}); s.blocks[2].lines = 32; s.sequence = { 0, 1, 2 };
+    check1 (s, "tempo, speed, row delay, line loop, break", SongTimeline::End::Finished);
+    // a jump back (B01 at the end of position 2): loops from position 1 for ever
+    s.blocks[2].at (31, 0) = Cell { 0, 0, 0xB, 0x01 };
+    const auto tj = check1 (s, "jump back", SongTimeline::End::JumpedBack);
+    CHECK (tj.jumpBackTo == 1);
+    // F00 stops it
+    s.blocks[2].at (31, 0) = Cell { 0, 0, 0xF, 0x00 };
+    check1 (s, "F00", SongTimeline::End::Stopped);
+    // a block on its own (BLOCK play)
+    const auto tb = songTimeline (s, 0);
+    CHECK (tb.lineStart.size() == 1 && tb.total > 0 && tb.at (0, 63) > tb.at (0, 0));
+}
+
 // (Production Workflow PW05, PW CP2 review s5) the isolated routing prototype (Source/engine/RoutingGraph.h): one destination per
 // channel, groups, sends pre / post, loops refused, delay compensation at every summing point, the compiled graph's lifetime across
 // threads (PRV_ONLY=routing; run under ASan / TSan for the lifetime part)
@@ -12126,6 +12184,7 @@ static void testLiveModTelemetry()
 
 int main()
 {
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "routing") { testRoutingPrototype(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "vdc") { testVisualDelayCompensation(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "samplereplace") { testSampleReplaceWhilePlaying(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -12407,6 +12466,7 @@ int main()
     testSampleReplaceWhilePlaying();   // (Production Workflow item 17)
     testVisualDelayCompensation();     // (Production Workflow item 55, VDC)
     testRoutingPrototype();            // (PW05 isolated routing prototype)
+    testSongTimeline();                // (Production Workflow item 56)
     testSampleBoundaries();
     testRenderBlockSizes();
     std::printf (failures ? "%d FAILURES\n" : "ALL PASSED\n", failures);

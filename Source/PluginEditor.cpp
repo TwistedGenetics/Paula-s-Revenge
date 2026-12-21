@@ -72,6 +72,12 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     autoInstBtn.setToggleState (prv::ui::PatternEditor::followInstrument(), juce::dontSendNotification);
     autoInstBtn.setTooltip ("AUTO INST - ON: CLICKING A NOTE PICKS ITS INSTRUMENT. OFF: ONLY A CLICK ON THE INSTRUMENT NUMBER DOES");
     addChildComponent (autoInstBtn);   // (POLAR's command row shows it; the other skins: the CAPTURE menu's entry)
+    // (Production Workflow item 53) HOME: back to the tracker's main screen - the pattern with its panels - from any page; the song
+    // and playback carry on
+    homeBtn.setTooltip ("HOME - BACK TO THE TRACKER'S MAIN SCREEN (THE SONG KEEPS PLAYING)");
+    homeBtn.getProperties().set ("prvModern", true);
+    homeBtn.onClick = [this] { goHome(); };
+    addChildComponent (homeBtn);
     helpBtn.onClick = [this] { toggleHelp(); };
     help.onClose = [this] { setView (helpReturn == View::Help ? View::Pattern : helpReturn); };
     help.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -1391,6 +1397,8 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
 void PaulaEditor::resized()
 {
     autoInstBtn.setVisible (false);   // (POLAR's command row shows it again; every other skin leaves it hidden)
+    homeBtn.setVisible (false);       // (item 53: POLAR's transport row shows it again)
+    mr.clock = {};                    // (item 56: POLAR's title bar sets it again)
     // (UI-4, MUTATOR / POLAR) a built-in synth's page is laid out beside the side panels; if even its smallest knobs don't fit
     // there (MORPH's and GRAIN's pages at 1440 x 940), it takes the window's width instead, as the mixer does - every control
     // stays reachable. Decided afresh on every layout (a bigger window brings the panels back); the retro skins never do this.
@@ -3577,6 +3585,15 @@ float PaulaEditor::targetValue (const prv::AutoTarget& t)
         return t.param < ps.size() ? ps[t.param]->getValue() : -1.0f;
     }
     return -1.0f;
+}
+
+void PaulaEditor::goHome()
+{
+    // (item 53) the tracker's main screen: the pattern view, its panels and the pattern taking the keys; playback is not touched
+    if (proc.editorState.view != View::Pattern) setView (View::Pattern);
+    refreshAll();
+    pattern.grabKeyboardFocus();
+    setStatus ("HOME: THE TRACKER" + juce::String (proc.player.isPlaying() ? " (STILL PLAYING)" : ""));
 }
 
 void PaulaEditor::setDirectAudition (bool on)
