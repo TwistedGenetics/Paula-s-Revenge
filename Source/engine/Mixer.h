@@ -188,6 +188,12 @@ public:
     // the returns' output (after their faders) from the last process(), for stems
     const float* returnLeft (int r) const { return sendL[r].data(); }
     const float* returnRight (int r) const { return sendR[r].data(); }
+    // (Production Workflow PW08) each group's output (after its inserts and fader) from the last process(), for stems, and how much it
+    // waits to line up with the master; whether the groups ran
+    const float* groupLeft (int g) const { return groupL[g].data(); }
+    const float* groupRight (int g) const { return groupR[g].data(); }
+    int  groupStemOffset (int g) const { return g >= 0 && g < kGroups ? uiGroupStem[g].load (std::memory_order_relaxed) : 0; }
+    bool groupsRan() const { return groupsLiveLast; }   // (the groups ran in the last process(): their outputs are this block's)
 
 private:
     double sr = 48000.0;
@@ -214,6 +220,7 @@ private:
     int extraDelay = 0;
     std::atomic<int> uiTrackLat[kMixTracks] {}, uiTotalLat { 0 }, uiReturnLat { 0 }, uiMasterLat { 0 };
     std::atomic<int> uiGroupLat[kGroups] {}, uiGroupOut[kGroups] {}, uiRouteMaster { 0 }, uiRouteSends { 0 }, uiStemTrack { 0 };
+    std::atomic<int> uiGroupStem[kGroups] {};   // (PW08: a group's stem offset)
     // (stages 6 / 11) a routed song's compensation lines: each track into its destination, each group into its destination, each group's
     // sends, and the tracks' sends into the returns. Allocated once here; forget() (instant) when routing starts or the mixer is reset
     XLine routeTrack[kMixTracks], routeGroupOut[kGroups], routeGroupSend[kGroups], routeRetIn[kReturns];

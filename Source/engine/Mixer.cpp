@@ -750,6 +750,9 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         uiReturnLat.store (retMax, std::memory_order_relaxed);
         uiMasterLat.store (ml, std::memory_order_relaxed);
         uiStemTrack.store (after, std::memory_order_relaxed);   // (no routing: the slowest return + the master's, as always)
+        // (Production Workflow PW08, CP12 review priority 2) a group's stem - its output after its fader - lined up with the master: what
+        // comes after it (its way to the master, the slowest return, the master's inserts); 0 for a group not running
+        for (int g = 0; g < kGroups; ++g) uiGroupStem[g].store (groupsLive ? std::max (0, finalAt - gOut[g]) + ml : 0, std::memory_order_relaxed);
         uiTotalLat.store (std::min (maxLat + extraDelay, kMaxTrackDelay) + after, std::memory_order_relaxed);
     }
     uiOverLimit.store (overLimit + instOverLimit.load (std::memory_order_relaxed), std::memory_order_relaxed);

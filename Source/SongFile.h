@@ -97,6 +97,6 @@ std::vector<int> usedCvOutputs (const Song&);
 // an instrument's sample as a 16-bit WAV (stereo kept) at the rate C-3 plays it at
 bool writeInstrumentWav (const Instrument&, const juce::File&, juce::String& error);
 juce::File stemFolderFor (const juce::File& file);
-juce::String stemFileName (int stem);          // "01 TRACK 1.wav", "09 SEND A.wav", "11 MASTER.wav"
+juce::String stemFileName (int stem);          // "01 TRACK 1.wav", "17 SEND A.wav", "19 MASTER.wav", "20 GROUP 1.wav" (PW08)
 std::vector<bool> usedTracks (const Song&);     // tracks with notes (or a plug-in instrument's output)
 } // namespace prv

@@ -744,6 +744,66 @@ static int fileTests()
        #endif
     }
 
+    // ---- (Production Workflow PW08, CP12 review priority 2) STEMS with groups: a routed song's groups each get a stem (after their faders,
+    // lined up with the master); the master keeps its file number; what reaches the master - the tracks not routed, the groups that
+    // reach the master, the returns - adds up to the master stem (Clean, no master effects, below the safety limiter)
+    std::printf ("== PW08: stems with groups - a stem per group fed, named after the master; the parts that reach the master add up to it\n");
+    {
+        Song s = testSong();
+        s.numTracks = 4;
+        auto& in2 = s.instruments[1]; in2.name = "TWO"; in2.data.resize (3000);
+        for (int i = 0; i < 3000; ++i) in2.data[(size_t) i] = (int16_t) std::lround (std::sin (i * 0.05) * 12000.0 * (1.0 - i / 3000.0));
+        s.blocks.assign (1, Block {}); s.blocks[0].lines = 16;
+        for (int l = 0; l < 16; l += 4) { s.blocks[0].at (l, 0) = Cell { 25, 1, 0, 0 }; s.blocks[0].at (l + 1, 1) = Cell { 30, 2, 0, 0 }; s.blocks[0].at (l + 2, 2) = Cell { 37, 2, 0, 0 }; }
+        s.sequence = { 0 };
+        for (auto& r : s.mixer.ret) for (auto& x : r.inserts) x = FxSlot {};
+        initFxSlot (s.mixer.slot (returnSlot (0, 0)), FxType::Filter);
+        s.mixer.ch[0].send[0] = 0.3f;
+        s.mixer.trackDest[1] = 1; s.mixer.trackDest[2] = 2; s.mixer.group[1].dest = 1;   // (track 2 into group 1, track 3 into group 2 into group 1)
+        initFxSlot (s.mixer.group[0].inserts[0], FxType::Delay);
+        s.mixer.group[0].volumeDb = -4.0f; s.mixer.group[1].volumeDb = -2.0f;
+        fxid::ensure (s);
+        PaulaOptions opt; opt.model = PaulaOptions::Model::Clean;
+        auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-stems-groups");
+        d.deleteRecursively(); d.createDirectory();
+        const auto out = d.getChildFile ("MIX.wav");
+        juce::String err;
+        const bool ok = renderSongToWav (s, opt, 48000.0, out, err, nullptr, nullptr, true);
+        const auto folder = stemFolderFor (out);
+        auto read = [] (const juce::File& f, std::vector<float>& l, std::vector<float>& r)
+        {
+            std::unique_ptr<juce::AudioFormatReader> rd;
+            if (auto inS = f.createInputStream()) rd.reset (juce::WavAudioFormat().createReaderFor (inS.release(), true));
+            if (rd == nullptr) return false;
+            juce::AudioBuffer<float> b (2, (int) rd->lengthInSamples);
+            rd->read (&b, 0, (int) rd->lengthInSamples, 0, true, true);
+            l.assign (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples()); r.assign (b.getReadPointer (1), b.getReadPointer (1) + b.getNumSamples());
+            return true;
+        };
+        const bool names = folder.getChildFile ("19 MASTER.wav").existsAsFile() && folder.getChildFile ("20 GROUP 1.wav").existsAsFile()
+                           && folder.getChildFile ("21 GROUP 2.wav").existsAsFile() && ! folder.getChildFile ("22 GROUP 3.wav").exists()
+                           && stemFileName (Player::kStems - 1) == "19 MASTER.wav" && stemFileName (Player::kGroupStem0) == "20 GROUP 1.wav";
+        std::vector<float> mL, mR, sumL, sumR, l, r;
+        bool readOk = ok && read (folder.getChildFile ("19 MASTER.wav"), mL, mR);
+        sumL.assign (mL.size(), 0.0f); sumR.assign (mR.size(), 0.0f);
+        for (const char* f : { "01 TRACK 1.wav", "17 SEND A.wav", "18 SEND B.wav", "20 GROUP 1.wav" })
+        {
+            readOk = readOk && read (folder.getChildFile (f), l, r) && l.size() == mL.size();
+            for (size_t i = 0; readOk && i < l.size(); ++i) { sumL[i] += l[i]; sumR[i] += r[i]; }
+        }
+        float dd = 0, pk = 0;
+        for (size_t i = 0; readOk && i < mL.size(); ++i) { dd = std::max ({ dd, std::abs (sumL[i] - mL[i]), std::abs (sumR[i] - mR[i]) }); pk = std::max (pk, std::abs (mL[i])); }
+        // planted: group 2 (nested into group 1) added as well - counted twice
+        float dp = 0;
+        if (readOk && read (folder.getChildFile ("21 GROUP 2.wav"), l, r))
+            for (size_t i = 0; i < l.size() && i < mL.size(); ++i) dp = std::max (dp, std::abs (sumL[i] + l[i] - mL[i]));
+        std::printf ("  render %s; files: 19 MASTER, 20 GROUP 1, 21 GROUP 2 (no 22) %s; track 1 + sends + group 1 against the master: largest difference %.1e at a peak of %.2f\n"
+                     "  (allowed 1e-4: 24-bit files); planted (the nested group counted too): %.3f - %s\n",
+                     ok ? "ok" : err.toRawUTF8(), names ? "yes" : "NO", dd, pk, dp, dp > 0.01f ? "caught" : "NOT CAUGHT");
+        CHECK (ok && names && readOk && dd < 1e-4f && pk > 0.02f && dp > 0.01f);
+        d.deleteRecursively();
+    }
+
     std::printf ("== COMPAT-002 (Beta 3): track names - file version 38 only for a song that has them; without, still 37\n");
     {
         Song plain = goldenSong();

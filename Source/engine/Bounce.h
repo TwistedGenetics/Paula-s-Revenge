@@ -29,7 +29,8 @@ std::vector<int> instrumentsInRange (const Song&, const BounceRange&);
 // Plays just those lines of those tracks (from the range's first line, at the tempo and speed
 // set there) and records them. Without the mixer: the tracks before their mixer strips. With it: after their
 // strips (EQ, inserts, fader) plus what they send to SEND A / B through the returns (the master's
-// inserts and the machine's output stage aren't in it). After the last line, plug-in notes and
+// inserts and the machine's output stage aren't in it); a track routed into a group through that group (its inserts and fader,
+// nested groups' too - PW08), lined up with the master as the live mix is. After the last line, plug-in notes and
 // looped samples are let go and it records on until quiet (-80 dB for 0.25 s, at most 10 s).
 bool bounceRange (const Song&, const PaulaOptions&, double sampleRate, const BounceRange&, BounceResult&,
                   std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory,

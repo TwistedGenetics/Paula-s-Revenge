@@ -1,6 +1,7 @@
 // Paula's Revenge - bouncing a highlighted part of the pattern to audio
 #include <memory>
 #include "Bounce.h"
+#include "MixRouting.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -31,16 +32,14 @@ namespace
 
     struct Collect : Player::StemTap
     {
-        int t0 = 0, t1 = 0;
-        bool returns = false;
+        bool want[Player::kStems] {};   // (the stems that make the bounce: tracks, returns, groups - PW08)
         std::vector<float>* L = nullptr;
         std::vector<float>* R = nullptr;
         size_t base = 0;   // where this render() call starts
         size_t fill[Player::kStems] {};
         void add (int stem, const float* l, const float* r, int n) override
         {
-            const bool isReturn = stem >= kMaxTracks && stem < kMaxTracks + kReturns;
-            if (! ((stem >= t0 && stem <= t1) || (returns && isReturn))) return;
+            if (stem < 0 || stem >= Player::kStems || ! want[stem]) return;
             const size_t at = base + fill[stem];
             if (L->size() < at + (size_t) n) { L->resize (at + (size_t) n, 0.0f); R->resize (at + (size_t) n, 0.0f); }
             for (int i = 0; i < n; ++i) { (*L)[at + (size_t) i] += l[i]; (*R)[at + (size_t) i] += r[i]; }
@@ -149,7 +148,17 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
     for (int t = 0; t < kMaxTracks; ++t) p.mute[t] = t < r.track0 || t > r.track1;
 
     Collect tap;
-    tap.t0 = r.track0; tap.t1 = r.track1; tap.returns = r.withFx;
+    // (Production Workflow PW08, CP12 review priority 2) with the mixer: a track routed into a group is heard through it - the bounce takes
+    // the output of the group that reaches the master (its effects and fader, nested groups' too) instead of the track before it; the
+    // other tracks are muted, so the group carries only the range's. Dry, or with the routing not valid: the tracks themselves
+    const bool routed = r.withFx && s.mixer.routed() && mixroute::valid (s.mixer);
+    for (int t = r.track0; t <= r.track1; ++t)
+    {
+        int g = routed ? s.mixer.trackDest[t] : 0, hops = 0;
+        while (g > 0 && g <= kGroups && s.mixer.group[g - 1].dest != 0 && hops++ <= kGroups) g = s.mixer.group[g - 1].dest;
+        if (g > 0 && g <= kGroups) tap.want[Player::kGroupStem0 + g - 1] = true; else tap.want[t] = true;
+    }
+    if (r.withFx) for (int k = 0; k < kReturns; ++k) tap.want[kMaxTracks + k] = true;
     tap.L = &out.left; tap.R = &out.right;
     p.stemTap = &tap;
     const int block = 1024;

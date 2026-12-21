@@ -3261,6 +3261,15 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 stemAlign->line[kMaxTracks + r].process (stemAlign->l.data(), stemAlign->r.data(), numSamples, rOff);
                 stemTap->add (kMaxTracks + r, stemAlign->l.data(), stemAlign->r.data(), numSamples);
             }
+            // (Production Workflow PW08, CP12 review priority 2) each group's output, lined up with the master - while the groups run
+            if (mixerEngine.groupsRan())
+                for (int g = 0; g < kGroups; ++g)
+                {
+                    std::copy_n (mixerEngine.groupLeft (g), numSamples, stemAlign->l.data());
+                    std::copy_n (mixerEngine.groupRight (g), numSamples, stemAlign->r.data());
+                    stemAlign->line[kGroupStem0 + g].process (stemAlign->l.data(), stemAlign->r.data(), numSamples, mixerEngine.groupStemOffset (g));
+                    stemTap->add (kGroupStem0 + g, stemAlign->l.data(), stemAlign->r.data(), numSamples);
+                }
         }
     }
     if (stemTap != nullptr && ! stemsBeforeMixer) stemTap->add (kStems - 1, left, right, numSamples);

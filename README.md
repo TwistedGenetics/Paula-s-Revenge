@@ -240,7 +240,7 @@ Highlight some notes (drag over them; it can cover several tracks), then right-c
 
 * **NO FX** — just the instruments' sound (with their UTILITY and own EQ), before their own effects and the tracks' mixer strips. Use it when the new sample will play through the same effects.
 * **INSTRUMENT FX ONLY** — through the instruments' own inserts (see Instrument EQ and effects), but not the mixer.
-* **MIXER FX ONLY** — after the tracks' strips (EQ, inserts and fader), plus what they send to SEND A / B, so a reverb or delay tail is in it; the instruments' own effects are left out.
+* **MIXER FX ONLY** — after the tracks' strips (EQ, inserts and fader), plus what they send to SEND A / B, so a reverb or delay tail is in it; a track routed into a group is taken through that group (its effects and fader, and the groups it goes on into), as you hear it; the instruments' own effects are left out.
 * **ALL FX** — both: the instruments' own effects, then the mixer.
 
 The master's inserts and the Paula / Akai output stage are never in it. The new instrument's name says which (`BOUNCE T1`, `BOUNCE+IFX`, `BOUNCE+MFX`, `BOUNCE+FX`).
@@ -753,7 +753,7 @@ Neither mode alters the samples; switch back to A500/A1200/A4000/CLEAN any time.
 **RENDER WAV** asks **SONG** or **STEMS**:
 
 * **SONG** writes the song once through as a 24-bit stereo WAV, mixer and all.
-* **STEMS** makes a folder next to the name you pick (`<name> STEMS`) with one 24-bit WAV per used track (after its EQ, inserts and fader), SEND A, SEND B and the master: `01 TRACK 1.wav` … `16 TRACK 16.wav`, `17 SEND A.wav`, `18 SEND B.wav`, `19 MASTER.wav`. Every file starts at the same moment and is the same length, so they line up when you drop them into Ableton. (The machine's output stage — A500 filter, LED and so on — is only on the master.)
+* **STEMS** makes a folder next to the name you pick (`<name> STEMS`) with one 24-bit WAV per used track (after its EQ, inserts and fader), SEND A, SEND B and the master: `01 TRACK 1.wav` … `16 TRACK 16.wav`, `17 SEND A.wav`, `18 SEND B.wav`, `19 MASTER.wav` — and, for a song with groups, one per group something is routed into (after its effects and fader): `20 GROUP 1.wav` … `27 GROUP 8.wav` (a routed track's own file is before its group). Every file starts at the same moment and is the same length, so they line up when you drop them into Ableton. (The machine's output stage — A500 filter, LED and so on — is only on the master.)
 * After the song ends, the render carries on until everything has been quiet (below −90 dB) for a second, up to 20 seconds, so reverb and delay tails aren't cut off.
 * Plug-in delay is taken off the start, so the render starts on the beat.
 * MIDI-out instruments play hardware, so they can't be in a WAV: the render finishes without them and the status line says which ones were left out. (Record the hardware back in, or sample it.)

@@ -2322,7 +2322,9 @@ juce::String stemFileName (int stem)
 {
     if (stem < kMaxTracks) return juce::String (stem + 1).paddedLeft ('0', 2) + " TRACK " + juce::String (stem + 1) + ".wav";
     if (stem < kMaxTracks + kReturns) return juce::String (stem + 1).paddedLeft ('0', 2) + " SEND " + juce::String::charToString ((juce::juce_wchar) ('A' + stem - kMaxTracks)) + ".wav";
-    return juce::String (stem + 1).paddedLeft ('0', 2) + " MASTER.wav";
+    // (the master keeps its number - 19 - as before groups had stems; the groups' come after it: 20 GROUP 1 ... 27 GROUP 8 - PW08)
+    if (stem < Player::kGroupStem0 + kGroups) return juce::String (kMaxTracks + kReturns + 2 + (stem - Player::kGroupStem0)).paddedLeft ('0', 2) + " GROUP " + juce::String (stem - Player::kGroupStem0 + 1) + ".wav";
+    return juce::String (kMaxTracks + kReturns + 1).paddedLeft ('0', 2) + " MASTER.wav";
 }
 
 std::function<bool (WavStep)>& wavFaultHook() { static std::function<bool (WavStep)> f; return f; }
@@ -2435,6 +2437,14 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
         const auto used = usedTracks (song);
         for (int t = 0; t < kMaxTracks; ++t) if (used[(size_t) t]) stemList.push_back (t);
         for (int r = 0; r < kReturns; ++r) stemList.push_back (kMaxTracks + r);
+        // (Production Workflow PW08, CP12 review priority 2) the groups something is routed into, each after its fader
+        for (int g = 0; g < kGroups; ++g)
+        {
+            bool fed = false;
+            for (int t = 0; t < song.numTracks && t < kMaxTracks; ++t) fed = fed || song.mixer.trackDest[t] == g + 1;
+            for (int h = 0; h < kGroups; ++h) fed = fed || song.mixer.group[h].dest == g + 1;
+            if (fed && mixroute::valid (song.mixer)) stemList.push_back (Player::kGroupStem0 + g);
+        }
         stemList.push_back (Player::kStems - 1);
     }
     else stemList.push_back (Player::kStems - 1);

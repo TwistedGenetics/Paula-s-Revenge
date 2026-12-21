@@ -14004,12 +14004,117 @@ static void testTrackOrder()
     CHECK (gd < 1e-5f && gp > 1e-3f);
 }
 
+// ---- (Production Workflow PW08, CP12 review priority 2) a bounce against live playback: the highlighted lines of two tracks with the
+// mixer (a 300-sample latent plug-in on one track's insert, an echo on the other's, a send into return B's filter); and the same tracks
+// routed into groups (one nested) with a 700-sample latent plug-in and a fader on the group the master hears. The bounce must be the
+// live output with the other tracks muted, lined up by the latency the live output has, from the range's first note to the end of the
+// tails, within the rounding of summing the parts in another order. Planted: no latency trim; the routed tracks taken before their
+// groups (PRV_ONLY=bouncelive)
+static void testBounceLive()
+{
+    std::printf ("\n== PW08: a bounce against live playback - the mixer, latent plug-ins, an echo's tail, a return, groups (nested), lined up\n");
+    struct Late : Effect
+    {
+        int lat; DelayLine d;
+        explicit Late (int l) : lat (l) { d.setMax (4096); }
+        void prepare (double) override {}
+        void reset() override { d.clear(); }
+        void process (float* L, float* R, int n, const float*, double) override { d.process (L, R, n, lat); }
+        int latency() const override { return lat; }
+    };
+    auto factory = [] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<Late> (sl.pluginKey == "late700" ? 700 : 300); };
+    auto build = [] (bool routed)
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        s->numTracks = 8;
+        for (auto& b : s->blocks) b.clear();
+        // one-shot sounds (a bounce lets go of looped ones at its end; live would hold them)
+        auto shot = [] (Instrument& in, double hz, int len)
+        {
+            in.clear(); in.name = "SHOT"; in.data.resize ((size_t) len);
+            for (int i = 0; i < len; ++i) in.data[(size_t) i] = (int16_t) std::lround (std::sin (i * 2.0 * kPi * hz / 16726.0) * 18000.0 * (1.0 - (double) i / len));
+            in.volume = 64;
+        };
+        shot (s->instruments[0], 220.0, 6000); shot (s->instruments[1], 330.0, 4000);
+        for (int l = 0; l < 16; l += 4) { s->blocks[0].at (l, 0) = Cell { 25, 1, 0, 0 }; s->blocks[0].at (l + 2, 1) = Cell { 30, 2, 0, 0 }; }
+        for (int l = 0; l < 64; l += 8) s->blocks[0].at (l, 2) = Cell { 37, 1, 0, 0 };   // (another track: out of the range, muted)
+        for (auto& r : s->mixer.ret) for (auto& x : r.inserts) x = FxSlot {};
+        auto& m = s->mixer;
+        { auto& sl = m.slot (trackSlot (0, 0)); sl.type = FxType::Plugin; sl.pluginKey = "late300"; sl.pluginName = "LATE"; }
+        initFxSlot (m.slot (trackSlot (1, 1)), FxType::Delay);
+        m.ch[1].send[1] = 0.4f;
+        initFxSlot (m.slot (returnSlot (1, 0)), FxType::Filter);
+        if (routed)
+        {
+            m.trackDest[0] = 1; m.trackDest[1] = 2; m.group[1].dest = 1;   // (track 1 into group 1; track 2 into group 2, which goes into group 1)
+            auto& gs = m.group[0].inserts[0]; gs.type = FxType::Plugin; gs.pluginKey = "late700"; gs.pluginName = "LATE";
+            m.group[0].volumeDb = -3.0f;
+        }
+        fxid::ensure (*s);
+        return s;
+    };
+    PaulaOptions opt; opt.model = PaulaOptions::Model::Clean;
+    int casesRight = 0, planted = 0;
+    for (int routed : { 0, 1 })
+    {
+        auto song = build (routed == 1);
+        // live: the song played, the tracks outside the range muted
+        auto pl = std::make_unique<Player>(); pl->options = opt; pl->setSampleRate (48000); pl->setSong (song.get());
+        pl->mixer().pluginFactory = factory; pl->mixer().syncEffectsNow (song->mixer);
+        for (int t = 0; t < kMaxTracks; ++t) pl->mute[t] = t > 1;
+        pl->playBlock (0);
+        std::vector<float> L (512), R (512), live;
+        const int liveN = 48000 * 6;
+        while ((int) live.size() < 2 * liveN) { pl->render (L.data(), R.data(), 512); for (int i = 0; i < 512; ++i) { live.push_back (L[(size_t) i]); live.push_back (R[(size_t) i]); } }
+        const int lat = pl->latencySamples();
+        // the bounce: lines 0-15 of tracks 1-2, with the mixer and the instruments' effects
+        BounceRange br; br.block = 0; br.line0 = 0; br.line1 = 15; br.track0 = 0; br.track1 = 1; br.withFx = true; br.instrumentFx = true;
+        BounceResult res; std::string err;
+        const bool ok = bounceRange (*song, opt, 48000, br, res, nullptr, err, factory);
+        float d = 0, pk = 0, dNoTrim = 0;
+        size_t n = std::min (res.left.size(), (size_t) (liveN - lat));
+        for (size_t i = 0; ok && i < n; ++i)
+        {
+            const float a = live[(size_t) (2 * ((int) i + lat))], b = live[(size_t) (2 * ((int) i + lat)) + 1];
+            d = std::max ({ d, std::abs (res.left[i] - a), std::abs (res.right[i] - b) });
+            pk = std::max (pk, std::abs (a));
+            dNoTrim = std::max (dNoTrim, std::abs (res.left[i] - live[2 * i]));
+        }
+        // boundaries: the first sound together; after the bounce's end the live output quiet (the tails are in the bounce)
+        auto firstAbove = [] (const std::vector<float>& v, size_t step, float th) { for (size_t i = 0; i < v.size(); i += step) if (std::abs (v[i]) > th) return (long) (i / step); return -1L; };
+        const long fb = firstAbove (res.left, 1, 1e-4f), fl = firstAbove (live, 2, 1e-4f);
+        float after = 0;
+        for (size_t i = res.left.size() + (size_t) lat; i < (size_t) liveN && i < res.left.size() + (size_t) lat + 24000; ++i) after = std::max (after, std::abs (live[2 * i]));
+        // planted (routed): the tracks taken before their groups - the bounce of the same song with the groups' effects and faders left out
+        float dGroups = 0;
+        if (routed)
+        {
+            auto flat = std::make_unique<Song> (*song);
+            flat->mixer.group[0].inserts[0] = FxSlot {}; flat->mixer.group[0].volumeDb = 0.0f;
+            BounceResult r2; std::string e2;
+            if (bounceRange (*flat, opt, 48000, br, r2, nullptr, e2, factory))
+                for (size_t i = 0; i < std::min (r2.left.size(), n); ++i) dGroups = std::max (dGroups, std::abs (r2.left[i] - live[(size_t) (2 * ((int) i + lat))]));
+        }
+        const bool right = ok && d < 1e-5f && pk > 0.05f && fb >= 0 && fl - lat == fb && after < 1e-4f && n > 48000;
+        casesRight += right;
+        planted += (dNoTrim > 0.01f) + (routed ? dGroups > 0.01f : 0);
+        std::printf ("  %s: latency %d; bounce %.2f s against live: largest difference %.2e (allowed 1e-5) at a peak of %.3f; first sound bounce %ld = live %ld - %d %s;\n"
+                     "    live after the bounce's end %.1e (its tails in the bounce); planted no trim %.3f%s\n",
+                     routed ? "routed through groups (nested; 700-sample plug-in, -3 dB)" : "tracks with the mixer (300-sample plug-in, echo, return)", lat,
+                     (double) res.left.size() / 48000.0, d, pk, fb, fl, lat, fl - lat == fb ? "yes" : "NO", after, dNoTrim,
+                     routed ? ("; planted before the groups " + std::to_string (dGroups)).c_str() : "");
+    }
+    std::printf ("  %d of 2 cases right; planted controls caught %d of 3\n", casesRight, planted);
+    CHECK (casesRight == 2 && planted == 3);
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitions") { testRoutingTransitions(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitionstress") { testTransitionStress(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modlinks") { testModLinks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -14313,6 +14418,7 @@ int main()
     testModLinks();                    // (D8: modulators moving modulators)
     testModBuffers();                  // (CP12 review B: linked modulation whatever the block partition)
     testTrackOrder();                  // (Production Workflow item 9: track order in the engine)
+    testBounceLive();                  // (PW08: a bounce against live playback)
     testSongTimeline();                // (Production Workflow item 56)
     testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();

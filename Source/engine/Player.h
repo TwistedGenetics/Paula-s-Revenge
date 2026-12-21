@@ -241,8 +241,8 @@ public:
         return a >= 0 && a < kMaxInstruments && b >= 0 && b < kInstrumentKnobs ? instLanes[a][b].cur : -1.0f;
     }
 
-    // stem renders: called after each block with every track (0..7, after its fader), the two
-    // returns (8, 9) and the master (10)
+    // stem renders: called after each block with every track (0..15, after its fader), the two returns (16, 17), the eight groups
+    // (18..25, after their faders - Production Workflow PW08, only while the groups run) and the master (26)
     struct StemTap
     {
         virtual ~StemTap() = default;
@@ -258,13 +258,14 @@ public:
     TransportListener* transportListener = nullptr;
     // (PR-AUD-025) renders only: the stems delayed so every one lines up with the master (made the first time a render
     // taps stems - never on the audio thread, which has no stem tap)
-    struct StemAlign { DelayLine line[kMaxTracks + kReturns]; std::vector<float> l, r; };
+    struct StemAlign { DelayLine line[kMaxTracks + kReturns + kGroups]; std::vector<float> l, r; };
     std::unique_ptr<StemAlign> stemAlign;
     bool stemsBeforeMixer = false;   // bounces: the tracks before their mixer strips (no master)
     bool skipInstrumentFx = false;   // bounces: the instruments' own inserts left out
     // bounces: the range has ended - plug-in notes and looped samples are let go (one-shots ring on)
     void releaseForTail();
-    static constexpr int kStems = kMaxTracks + kReturns + 1;
+    static constexpr int kStems = kMaxTracks + kReturns + kGroups + 1;
+    static constexpr int kGroupStem0 = kMaxTracks + kReturns;   // (PW08) group g's stem: kGroupStem0 + g
 
     // samples the whole output is late by (plug-in delays, MIDI-out lead)
     int latencySamples() const { return mixerEngine.totalLatency(); }
