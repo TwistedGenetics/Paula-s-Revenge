@@ -80,7 +80,7 @@ evidence, and nothing is deleted.
 | 48 | Fill operations (notes and FX) | PW06 | EXT | "FILL WITH THE FIRST NOTE, EVERY..." (selection menu) | PF-054 | P2 | B4 | - | Audit done |
 | 49 | (combined with 23) | PW06 | - | - | PF-041 | - | - | - | see 23 |
 | 50 | (combined with 16) | PW07 | - | - | PF-038 | - | - | - | see 16 |
-| 51 | 16-channel track names scroll | PW02 | EXT | PF-008, PG-019 | PG-042 | P2 | B3.1 / B5 | - | Not started |
+| 51 | 16-channel track names scroll | PW02 | EXT | PF-008, PG-019 | PG-042 | P2 | B3.1 / B5 | - | **Implemented, automated tests passed (Linux)** (after CP6, POLAR): the selected / hovered long name scrolls with pauses, the others cut with ".." where two letters fit; tooltip with the whole name; native / owner pending |
 | 52 | (combined with 31) | PW03 | - | - | PG-037 | - | - | - | see 31 |
 | 53 | HOME button beside MIXER | PW02 | NEW | - | PG-043 | P1 | B3.1 | - | **Implemented (CP5, POLAR), automated tests passed (Linux)**: HOME beside MIXER - the pattern view and its panels from any page; playback untouched. Native / review / owner pending |
 | 54 | (combined with 22) | PW03 | - | - | PG-033 | - | - | - | see 22 |

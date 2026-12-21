@@ -5409,7 +5409,7 @@
       "release_priority": "P2",
       "related_finding": "PF-008, PG-019",
       "target_release": "Beta 3.1 / Beta 5",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5425,6 +5425,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW (after checkpoint 6, POLAR): 16 CH - the selected / hovered long name scrolls with pauses, the others cut with \"..\" where two letters fit; tooltip with the whole name; header redrawn only while scrolling; ui2_test (Linux)"
         }
       ]
     },

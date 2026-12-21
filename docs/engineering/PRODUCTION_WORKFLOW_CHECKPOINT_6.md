@@ -127,3 +127,9 @@ its destination).
    allocation, no lock); its cost is in the CPU of the next native build's profile (NOT RUN here).
 2. The shared slot menu now also serves MUTATOR and the retro skins (shared functionality; their menus gained lines).
 3. Item 30's origin is lost when the song is reopened (see decision 1).
+
+## Addendum (after the CP6 commit) - item 51
+Item 51 (PG-042, POLAR): in 16 CH the selected / hovered track's long name of its own scrolls (pauses at both ends), the others show
+their start cut with ".." where two letters fit; the header's tooltip has the whole name; only the header is redrawn, only while a name
+scrolls. Screenshots `docs/design/production-workflow/PW02_polar_interface/poc/item51/`. Tests: ui2_test PW **95 / 95**; full suites in
+`evidence/pw_2026-12-21/*_cp7_item51.txt`.

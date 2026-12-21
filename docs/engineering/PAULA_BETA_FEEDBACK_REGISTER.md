@@ -36,11 +36,11 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Deferred | 1 |
 | PF | In development | 2 |
 | PF | Triaged | 26 |
-| PG | Automated validation complete | 16 |
+| PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
 | PG | Correction implemented | 3 |
-| PG | Triaged | 4 |
+| PG | Triaged | 3 |
 | **All** | | **115** |
 
 ## Bugs (PB)
@@ -746,7 +746,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG-039 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 43: 'some way of knowing if the blocks are being used else somewhere else in the song' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 43 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Sequence list, ARRANGER | unknown | P2 | PF-050 | Beta 5 | Correction implemented | unknown | unknown | Pending | Pending |
 | PG-040 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 44: 'Follow need to move to the top by loop' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 44 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PG-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 46: 'Track notes needs to have its own button in the main screen next to edit in the block section' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 46 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Block panel, NotesPanel | unknown | P1 | PF-021 | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
-| PG-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 51: 'In 16 channel view the track names should scroll' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 51 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor headers | unknown | P2 | PF-008, PG-019 | Beta 3.1 / Beta 5 | Triaged | unknown | unknown | Pending | Pending |
+| PG-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 51: 'In 16 channel view the track names should scroll' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 51 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor headers | unknown | P2 | PF-008, PG-019 | Beta 3.1 / Beta 5 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PG-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 53: 'I need a button that takes me back to the Home Screen, place it by the mixer button on top tab' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 53 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 
 ### PG-001
@@ -1083,7 +1083,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 51.
-- **History:** 2026-12-17 Reported (owner PDF item 51); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 51); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW (after checkpoint 6, POLAR): 16 CH - the selected / hovered long name scrolls with pauses, the others cut with ".." where two letters fit; tooltip with the whole name; header redrawn only while scrolling; ui2_test (Linux))
 
 ### PG-043
 
