@@ -117,7 +117,7 @@ private:
     Layout plan (int bodyW, int bodyH) const;   // (D1) the arrangement and dial for a body of this size
     juce::Rectangle<float> gateInfo;
     // the controls: knobs and keys, laid out as the effect's own grid (12 units); what each one does is set by refresh()
-    struct Knob { std::unique_ptr<PixSlider> s; std::function<void (float, bool)> set; int route = -1; };
+    struct Knob { std::unique_ptr<PixSlider> s; std::function<void (float, bool)> set; int route = -1; int modParam = -1; };   // (D8: which control - links)
     struct Key  { std::unique_ptr<PixButton> b; std::function<void()> click; };
     static constexpr int kKnobs = 12, kKeys = 8;
     Knob knobs[kKnobs];
@@ -128,6 +128,19 @@ private:
     void say (const juce::String&);
     void edit (const juce::String& label, bool merge, std::function<void (ModSettings&)> fn);
     void editMod (const juce::String& label, bool merge, std::function<void (Modulator&)> fn);
+    // (Production Workflow D8) right-click on a modulator's knob: another modulator moves it (never one that it moves, directly or not)
+    void showKnobMenu (int knob);
+    std::vector<juce::String> lastMenu;   // (tests: knobMenuItems)
+public:
+    bool menuQuiet = false;               // (tests: knobMenuItems lists without opening the menu)
+private:
+public:
+    bool linkFrom (int fromMod, int param);         // (D8; tests) modulator fromMod moves this one's control `param`; false: refused
+    bool unlinkFrom (int fromMod, int param);
+    int  knobModParam (const juce::String& name) const;   // (tests) the control a knob shows (-1 none)
+    bool knobLinked (const juce::String& name) const;     // (tests) its M mark: a modulator moves it
+    juce::StringArray knobMenuItems (const juce::String& name);   // (tests) what its right-click offers
+private:
     void configureControls (const Modulator&, int m);
     void addKnob (const juce::String& name, float value, std::function<juce::String (float)> fmt, std::function<void (float, bool)> set, bool bipolar = false, float def = 0.5f, int route = -1);
     void addKey (const juce::String& name, bool on, std::function<void()> click);

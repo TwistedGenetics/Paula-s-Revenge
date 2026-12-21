@@ -7293,6 +7293,73 @@ struct Ui2Test
             snapTo (ed, out, "pw_item04_zero_lines.png");
             ed.setView (V::Pattern); pump (2);
         }
+        // (D8, item 33) modulators moving modulators, from a knob's right-click: offered only by a modulator it doesn't move (no circles),
+        // the M mark when linked, one undo step, undone and redone
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            auto& dp = mx.deviceModPanel();
+            const int slot = prv::trackSlot (0, 0);
+            r.proc->withLock ([&]
+            {
+                auto& sg = r.proc->song;
+                prv::initFxSlot (sg.mixer.slot (slot), prv::FxType::Filter);
+                auto& mods = sg.mixer.mods;
+                mods.mod[0].source = prv::ModSource::Lfo; mods.mod[0].p[1] = 0.4f;
+                { prv::ModRoute q; q.target = slot; q.param = 0; q.amount = 0.5f; q.name = "TRACK 1 FILTER: CUTOFF"; mods.mod[0].route[0] = q; }
+                mods.mod[1].source = prv::ModSource::Macro; mods.mod[1].p[0] = 0.5f;
+                mods.mod[3].source = prv::ModSource::Lfo;                                   // (moved by mod 1's LFO: can't move it back)
+                { prv::ModRoute q; q.target = prv::kModModBase + 3; q.param = 1; q.amount = 0.3f; q.name = "MOD 4: RATE"; mods.mod[0].route[1] = q; }
+                mods.mod[4].source = prv::ModSource::Env;
+            });
+            r.proc->updateMixerEffects();
+            ed.setView (V::Mixer); pump (2);
+            mx.openEffect (slot); pump (3);
+            dp.selectTab (prv::DeviceTab::Lfo1); pump (3);
+            dp.menuQuiet = true;
+            const auto items = dp.knobMenuItems ("RATE");
+            const bool offers = items.contains ("MOD 2 (MACRO) MOVES IT") && items.contains ("MOD 5 (ENV) MOVES IT");
+            bool noCircle = true;
+            for (const auto& it : items) noCircle = noCircle && ! it.startsWith ("MOD 4 ");
+            check (dp.knobModParam ("RATE") == 1 && offers && noCircle,
+                   "POLAR: D8: right-click on an LFO's RATE offers the modulators that may move it (MOD 2, MOD 5) and not one it moves (MOD 4: a circle) - " + items.joinIntoString (" / "));
+            snapTo (ed, out, "pw_d8_before_link.png");
+            const int stepsBefore = r.proc->history.undoCount();
+            const bool linked = dp.linkFrom (1, 1);
+            ed.refreshAll(); pump (3);
+            const auto& rt = r.proc->song.mixer.mods.mod[1].route[0];
+            check (linked && rt.target == prv::kModModBase + 0 && rt.param == 1 && dp.knobLinked ("RATE") && r.proc->history.undoCount() == stepsBefore + 1,
+                   "POLAR: D8: MOD 2 now moves MOD 1's RATE - one undo step, the RATE knob marked M");
+            check (! dp.linkFrom (3, 1), "POLAR: D8: a link that would close a circle (MOD 4 moving MOD 1, which moves it) is refused");
+            snapTo (ed, out, "pw_d8_link_marked.png");
+            r.proc->history.undo(); ed.refreshAll(); pump (3);
+            const bool undone = ! r.proc->song.mixer.mods.mod[1].route[0].valid() && ! dp.knobLinked ("RATE");
+            r.proc->history.redo(); ed.refreshAll(); pump (3);
+            const bool redone = r.proc->song.mixer.mods.mod[1].route[0].target == prv::kModModBase + 0 && dp.knobLinked ("RATE");
+            check (undone && redone, "POLAR: D8: the link undone (gone, no M) and redone (back, M)");
+            const auto after = dp.knobMenuItems ("RATE");
+            check (after.contains ("MOD 2 STOPS MOVING IT"), "POLAR: D8: the right-click then offers MOD 2 STOPS MOVING IT");
+            dp.unlinkFrom (1, 1); ed.refreshAll(); pump (2);
+            check (! r.proc->song.mixer.mods.mod[1].route[0].valid() && ! dp.knobLinked ("RATE"), "POLAR: D8: STOPS MOVING IT removes the link");
+            // (item 33) an effect knob's right-click: a modulation source - a new one on this effect, or one already in the song
+            auto names = [&] (int param) { juce::StringArray a; for (const auto& it : mx.modulationItems (slot, param)) a.add (it.name); return a; };
+            const auto res = names (1);   // (the FILTER's CUTOFF: nothing moves it yet)
+            const bool srcOffered = res.contains ("A NEW LFO MOVES IT") && res.contains ("A NEW ENV MOVES IT") && res.contains ("A NEW STEPPER MOVES IT")
+                                    && res.contains ("MOD 2 (MACRO) MOVES IT TOO") && res.contains ("MOD 1 (LFO) MOVES IT TOO");
+            check (srcOffered, "POLAR: D8 item 33: an effect knob's right-click offers modulation sources (a new LFO / ENV / STEPPER, the song's modulators) - " + res.joinIntoString (" / "));
+            for (const auto& it : mx.modulationItems (slot, 1)) if (it.name == "MOD 2 (MACRO) MOVES IT TOO") it.action();
+            ed.refreshAll(); pump (2);
+            bool moved = false;
+            for (const auto& q : r.proc->song.mixer.mods.mod[1].route) moved = moved || (q.valid() && q.target == slot && q.param == 1);
+            const auto res2 = names (1);
+            check (moved && res2.contains ("MOD 2 (MACRO) STOPS MOVING IT"), "POLAR: D8 item 33: MOD 2 now moves the CUTOFF, and the menu offers STOPS MOVING IT");
+            const int modsBefore = r.proc->song.mixer.mods.used();
+            for (const auto& it : mx.modulationItems (slot, 2)) if (it.name == "A NEW ENV MOVES IT") it.action();
+            ed.refreshAll(); pump (3);
+            const int envMod = prv::deviceModulator (r.proc->song.mixer.mods, slot, prv::DeviceTab::Env1);
+            check (r.proc->song.mixer.mods.used() == modsBefore + 1 && envMod >= 0 && r.proc->song.mixer.mods.mod[envMod].route[0].param == 2,
+                   "POLAR: D8 item 33: A NEW ENV MOVES IT - a new ENV on the effect's ENV 1 tab moving its RESO");
+        }
     }
 
     static void macFeedback (const juce::File& out)

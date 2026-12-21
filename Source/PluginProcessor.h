@@ -108,6 +108,7 @@ public:
 
     // Make the mixer's effect objects match song.mixer (message thread; call after
     // changing an effect type, loading, undo).
+    void collectFadedEffects();   // (CP11 review A: effects faded out after being removed / replaced, freed off the audio thread)
     void updateMixerEffects();
     // Copy each loaded plug-in's own settings into the song (before saving, rendering, undo steps)
     void capturePluginStates();

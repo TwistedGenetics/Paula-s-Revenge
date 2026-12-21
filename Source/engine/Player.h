@@ -319,6 +319,8 @@ public:
     static constexpr int kMeterRing = 4096;
     struct Meters { bool valid = false; float track[kMaxTracks] {}, trackIn[kMaxTracks] {}, group[kGroups] {}, ret[kReturns] {}, outL = 0.0f, outR = 0.0f; };
     Meters meterSpan (int64_t fromOutClock, int64_t toOutClock) const;
+    Meters meterSpanReference (int64_t fromOutClock, int64_t toOutClock) const;   // (tests only: every entry kept, no early end)
+    bool meterPlantOldScan = false;   // (planted control only - PRV_ONLY=meterhistory: the scan before CP11 review B, ending at a newer chunk's delay)
     uint64_t meterStamps() const { return meterCount.load (std::memory_order_acquire); }   // (tests)
     bool actPlantCounter = false;   // (planted control only - Tests/EngineTest.cpp PRV_PLANT_ACTIVITY=counter: SOUNDING from note-ons)
     uint64_t actPlantHeld = 0;      // (the planted control's count: an instrument "sounds" from its first note-on)
@@ -341,10 +343,14 @@ private:
     {
         std::atomic<uint64_t> seq { 0 }; std::atomic<int64_t> clock { 0 }; std::atomic<int32_t> len { 0 };
         std::atomic<int32_t> offTrack { 0 }, offIn { 0 }, offRet { 0 }, offGroup[kGroups] {};
+        std::atomic<int64_t> reach { 0 };   // (CP11 review B) the latest any value of this chunk or an older one is heard: the scan's end
         std::atomic<float> track[kMaxTracks] {}, trackIn[kMaxTracks] {}, group[kGroups] {}, ret[kReturns] {}, outL { 0 }, outR { 0 };
     };
     std::unique_ptr<MeterStamp[]> meterRing { new MeterStamp[kMeterRing] };   // (on the heap: ~1 MB; made with the Player, never on the audio thread)
     std::atomic<uint64_t> meterCount { 0 };
+    int64_t  meterReach = INT64_MIN / 4;                  // (the audio thread's running latest, for MeterStamp::reach)
+    std::atomic<int64_t> meterCut { INT64_MIN / 4 };      // (the mixer last reset here: nothing measured before it is heard after it)
+    uint32_t mixerResetsSeen = 0;
     float chunkTrackPk[kMaxTracks] {}, chunkTrackInPk[kMaxTracks] {};   // (the audio thread's: this chunk's, from renderChunk)
     bool  chunkMixed = false;
     void stampMeters (int64_t clock, const float* L, const float* R, int n);
@@ -485,12 +491,21 @@ private:
     float synthL[MixerEngine::kMaxBlock] {}, synthR[MixerEngine::kMaxBlock] {};
     const Cell* chordSource = nullptr;          // (a delayed note: the cell its 0xy came from)
     // latency: samples on a track wait for its plug-in instrument
-    DelayLine sampleAlign[kMaxTracks];
+    XLine sampleAlign[kMaxTracks];   // (CP11 review A: latency changes while playing are defined transitions - DelayLine.h, XLine)
     int  sampleDelay[kMaxTracks] {};
     // (v1.01) each plug-in instrument / instrument with its own inserts: how late its sound comes (the plug-in's latency
     // plus its inserts'), and how much more it waits so it lines up with the slowest thing on its track
-    DelayLine instAlign[kMaxInstruments];
+    XLine instAlign[kMaxInstruments];
     int  instLate[kMaxInstruments] {}, instPad[kMaxInstruments] {};
+    // (CP11 review A) an instrument's line not run in the last chunk (its chain or synth idle) starts afresh when it runs again - it never
+    // plays what it held from before
+    uint64_t chunkNo = 0, instAlignAt[kMaxInstruments] {};
+    void alignInstrument (int ins, float* L, float* R, int n)
+    {
+        if (instAlignAt[ins] + 1 != chunkNo) instAlign[ins].forget();
+        instAlignAt[ins] = chunkNo;
+        instAlign[ins].process (L, R, n, instPad[ins]);
+    }
     void alignInstruments (int numTracks);
     // MIDI clock
     double ppq = 0;                              // song position in beats

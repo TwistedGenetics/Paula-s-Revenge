@@ -2,6 +2,8 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace prv
@@ -37,30 +39,223 @@ struct DelayLine
         }
     }
 
+    // (CP11 review A) history kept current without reading it: a bypassed effect's line is written while the effect plays, so switching
+    // it to BYPASS continues with the audio just played, never with what the line held from long before
+    void write (const float* L, const float* R, int n)
+    {
+        if (l.empty()) return;
+        for (int i = 0; i < n; ++i) { l[(size_t) w] = L[i]; r[(size_t) w] = R[i]; w = (w + 1) & mask; }
+    }
+    // (CP11 review A) the last n samples written (this block), read `delay` behind - for a crossfade from an old latency
+    void readBack (float* L, float* R, int n, int delay) const
+    {
+        if (l.empty()) { std::fill (L, L + n, 0.0f); std::fill (R, R + n, 0.0f); return; }
+        delay = std::clamp (delay, 0, mask);
+        for (int i = 0; i < n; ++i) { const int rd = (w - n + i - delay) & mask; L[i] = l[(size_t) rd]; R[i] = r[(size_t) rd]; }
+    }
+
 private:
     std::vector<float> l, r;
     int mask = 0, w = 0;
 };
 
-// (Production Workflow mixer stages 6 / 11) a compensation line on a routed path (a track into its group, a group into its destination,
-// the sends): like DelayLine, but forget() is instant - a sample not written since is read as silence - so the audio thread can start a
-// path afresh (routing switched on, the transport reset) without clearing the buffer or ever playing old audio from it
-struct CompLine
+// (CP11 review A) a compensation line whose delay - and, for a route line, whose destination - can change while it plays.
+// Steady, it is exactly a DelayLine (bit for bit). It reads its history through up to kTaps taps, each covering a stretch of its input
+// (by input sample number) with raised-cosine edges, so every change is a crossfade over kEdge samples and every input sample comes out
+// once in total weight - never twice, never stale. Two kinds of change:
+//  - a LATENCY change (set (delay, dest, -1)): longer by D - the output PAUSES: the old read position fades out, D samples later the new one
+//    fades in from exactly where the old one stopped (edge samples come out in two parts summing to the original); shorter by D - it SKIPS
+//    D samples, the old read position crossfading into the new. (A change of destination this way takes the whole content along.)
+//  - a ROUTING change (set (delay, dest, at)): a HANDOVER `at` input samples from now (where the audio already on its way when the routing
+//    changed has passed): everything before that point still goes where it was going at its old delay, everything after goes to the new
+//    destination at the new delay, crossfaded over the kEdge samples after the point
+//  - forget(): nothing written before plays again (the route lines when routing starts afresh); the first delay after it is taken as is
+//  - more overlapping changes than kTaps: the oldest still finishing is dropped (counted: drops)
+struct XLine
 {
-    void setMax (int maxDelay) { line.setMax (maxDelay); written = 0; }   // allocates: outside the audio thread
-    int maxDelay() const { return line.maxDelay(); }
-    void forget() { written = 0; }
+    static constexpr int kEdge = 256;   // (5.3 ms at 48 kHz)
+    static constexpr int kTaps = 4;
+    static float edgeIn (int k)          // a raised cosine, 0 .. 1 over kEdge; edgeIn (k) + (1 - edgeIn (k)) = 1 at every k
+    {
+        static const struct T { float v[kEdge]; T() { for (int i = 0; i < kEdge; ++i) v[i] = (float) (0.5 - 0.5 * std::cos (3.14159265358979323846 * (i + 0.5) / kEdge)); } } t;
+        return t.v[std::clamp (k, 0, kEdge - 1)];
+    }
+    void setMax (int maxDelay)   // allocates: outside the audio thread
+    {
+        int size = 1;
+        while (size < maxDelay + 1) size <<= 1;
+        l.assign ((size_t) size, 0.0f); r.assign ((size_t) size, 0.0f);
+        mask = size - 1; w = 0;
+        forget();
+    }
+    int maxDelay() const { return mask; }
+    void clear() { std::fill (l.begin(), l.end(), 0.0f); std::fill (r.begin(), r.end(), 0.0f); forget(); }
+    void forget() { pos = 0; nTaps = 0; fresh = true; }
+    int  delay() const { return cur; }
+    int  dest() const { return curDest; }
+    // still crossfading (or handing over), or a tap still to start
+    bool inTransition() const { return nTaps > 1 || (nTaps == 1 && (taps[0].to != kOpen || taps[0].from + kEdge > pos - taps[0].delay)); }
+    int  drops = 0;
+    // (planted control only - Tests/EngineTest.cpp PRV_ONLY=transitions: the hard switch this line exists to replace)
+    bool plantHardSwitch = false;
+
+    // the delay (and destination) from now; `at` < 0: a latency change (pause / skip), else a routing change handing over `at` samples on
+    void set (int delay, int dst, int at)
+    {
+        if (l.empty()) return;
+        delay = std::clamp (delay, 0, mask);
+        if (fresh || nTaps == 0) { nTaps = 0; add ({ delay, dst, kAll, kOpen }); cur = delay; curDest = dst; fresh = false; return; }
+        if (delay == cur && dst == curDest) return;
+        if (plantHardSwitch) { nTaps = 0; add ({ delay, dst, kAll, kOpen }); cur = delay; curDest = dst; return; }
+        if (at >= 0)
+        {
+            // everything from input sample b on: to the new place at the new delay (what comes before it: as it was going)
+            const int64_t b = pos + at;
+            int k = 0;
+            for (int i = 0; i < nTaps; ++i)
+            {
+                if (taps[i].from >= b && taps[i].from != kAll) continue;   // (it would only have started after the point: gone)
+                if (taps[i].to > b) taps[i].to = b;
+                taps[k++] = taps[i];
+            }
+            nTaps = k;
+            add ({ delay, dst, b, kOpen });
+        }
+        else
+        {
+            if (dst != curDest) for (int i = 0; i < nTaps; ++i) taps[i].dest = dst;
+            Tap* m = nullptr;
+            for (int i = 0; i < nTaps; ++i) if (taps[i].to == kOpen) m = &taps[i];
+            if (m == nullptr) { add ({ delay, dst, pos - delay, kOpen }); cur = delay; curDest = dst; return; }
+            const int64_t stop = pos - m->delay;           // (the next sample the old read position would play)
+            const int64_t from = std::max (m->from, pos - std::min (m->delay, delay));
+            if (stop < m->from && m->from != kAll) { *m = taps[nTaps - 1]; --nTaps; }   // (it hadn't started: gone)
+            else m->to = stop;
+            add ({ delay, dst, from, kOpen });
+        }
+        cur = delay; curDest = dst;
+    }
+
+    // in place, one destination: L / R delayed by `delay` (a latency change if it differs)
     void process (float* L, float* R, int n, int delay)
     {
-        delay = std::clamp (delay, 0, line.maxDelay());
-        const int fresh = std::max (0, delay - written);   // the first `fresh` samples out are from before forget(): silence
-        line.process (L, R, n, delay);
-        for (int i = 0; i < n && i < fresh; ++i) { L[i] = 0.0f; R[i] = 0.0f; }
-        written = std::min (written + n, line.maxDelay() + 1);
+        if (l.empty()) return;
+        set (delay, curDest, -1);
+        if (steady())
+        {
+            const int d = taps[0].delay;
+            for (int i = 0; i < n; ++i)
+            {
+                l[(size_t) w] = L[i]; r[(size_t) w] = R[i];
+                if (pos >= d) { L[i] = l[(size_t) ((w - d) & mask)]; R[i] = r[(size_t) ((w - d) & mask)]; }
+                else { L[i] = 0.0f; R[i] = 0.0f; }
+                w = (w + 1) & mask; ++pos;
+            }
+            return;
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            l[(size_t) w] = L[i]; r[(size_t) w] = R[i];
+            float ol = 0.0f, orr = 0.0f;
+            for (int k = 0; k < nTaps; ++k) { float g; const int at = read (taps[k], g); if (at >= 0) { ol += g * l[(size_t) at]; orr += g * r[(size_t) at]; } }
+            L[i] = ol; R[i] = orr;
+            w = (w + 1) & mask; ++pos;
+        }
+        retire();
+    }
+
+    // to its destinations (busL / busR [dest], added into), as set()
+    void route (const float* L, const float* R, int n, float* const* busL, float* const* busR)
+    {
+        if (l.empty() || nTaps == 0) return;
+        if (steady())
+        {
+            const int d = taps[0].delay;
+            float* oL = busL[taps[0].dest];
+            float* oR = busR[taps[0].dest];
+            for (int i = 0; i < n; ++i)
+            {
+                l[(size_t) w] = L[i]; r[(size_t) w] = R[i];
+                if (pos >= d) { oL[i] += l[(size_t) ((w - d) & mask)]; oR[i] += r[(size_t) ((w - d) & mask)]; }
+                w = (w + 1) & mask; ++pos;
+            }
+            return;
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            l[(size_t) w] = L[i]; r[(size_t) w] = R[i];
+            for (int k = 0; k < nTaps; ++k)
+            {
+                float g; const int at = read (taps[k], g);
+                if (at >= 0) { busL[taps[k].dest][i] += g * l[(size_t) at]; busR[taps[k].dest][i] += g * r[(size_t) at]; }
+            }
+            w = (w + 1) & mask; ++pos;
+        }
+        retire();
+    }
+    // the destinations it delivers to in the next n samples (bit d: destination d) - for the order the groups run in
+    unsigned activeDests (int n) const
+    {
+        unsigned b = 0;
+        for (int k = 0; k < nTaps; ++k)
+        {
+            const int64_t u0 = pos - taps[k].delay, u1 = u0 + n;   // (reads [u0, u1))
+            const int64_t lo = std::max<int64_t> (taps[k].from == kAll ? 0 : taps[k].from, 0), hi = taps[k].to == kOpen ? kOpen : taps[k].to + kEdge;
+            if (u1 > lo && u0 < hi) b |= 1u << taps[k].dest;
+        }
+        return b;
+    }
+
+    // the destination its newest tap would start delivering to within the next n samples (-1: none) - and putting that start off by n
+    // (with the end of what it takes over from), so a handover that would close a circle of deliveries between two groups waits a block
+    int startingDest (int n) const
+    {
+        const Tap* m = open();
+        if (m == nullptr || m->from == kAll) return -1;
+        const int64_t u0 = pos - m->delay;
+        return m->from >= u0 && m->from < u0 + n ? m->dest : -1;
+    }
+    void postpone (int by)
+    {
+        Tap* m = open();
+        if (m == nullptr || m->from == kAll) return;
+        for (int i = 0; i < nTaps; ++i) if (&taps[i] != m && taps[i].to == m->from) taps[i].to += by;
+        m->from += by;
     }
 
 private:
-    DelayLine line;
-    int written = 0;
+    static constexpr int64_t kOpen = INT64_MAX / 4, kAll = INT64_MIN / 4;
+
+    struct Tap { int delay = 0, dest = 0; int64_t from = kAll, to = kOpen; };   // reads input samples [from, to + kEdge), raised-cosine edges
+    Tap* open() { for (int i = 0; i < nTaps; ++i) if (taps[i].to == kOpen) return &taps[i]; return nullptr; }
+    const Tap* open() const { for (int i = 0; i < nTaps; ++i) if (taps[i].to == kOpen) return &taps[i]; return nullptr; }
+    bool steady() const { return nTaps == 1 && taps[0].to == kOpen && (taps[0].from == kAll || taps[0].from + kEdge <= pos - taps[0].delay); }
+    // where tap t reads now (-1: nothing), and with what gain
+    int read (const Tap& t, float& g) const
+    {
+        const int64_t u = pos - t.delay;
+        if (u < 0 || u < t.from || u >= t.to + kEdge) return -1;
+        g = 1.0f;
+        if (t.from != kAll && u < t.from + kEdge) g *= edgeIn ((int) (u - t.from));
+        if (u >= t.to) g *= 1.0f - edgeIn ((int) (u - t.to));
+        return (w - t.delay) & mask;
+    }
+    void retire()
+    {
+        int k = 0;
+        for (int i = 0; i < nTaps; ++i) if (! (taps[i].to != kOpen && pos - taps[i].delay >= taps[i].to + kEdge)) taps[k++] = taps[i];
+        nTaps = k;
+    }
+    void add (const Tap& t)
+    {
+        if (nTaps == kTaps) { for (int i = 1; i < kTaps; ++i) taps[i - 1] = taps[i]; --nTaps; ++drops; }
+        taps[nTaps++] = t;
+    }
+    std::vector<float> l, r;
+    int mask = 0, w = 0;
+    int64_t pos = 0;   // (input samples written since forget)
+    Tap taps[kTaps];
+    int nTaps = 0, cur = 0, curDest = 0;
+    bool fresh = true;
 };
 } // namespace prv

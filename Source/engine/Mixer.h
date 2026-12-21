@@ -36,7 +36,17 @@ public:
     // only slots that have held one carry the memory (128 KB each), never allocated on the audio thread
     struct Pending { int slot; FxType type; std::string key; std::unique_ptr<Effect> fx; std::unique_ptr<DelayLine> line {}; };
     std::vector<Pending> plan (const MixerSettings&, bool reloadAll = false) const;
-    void apply (std::vector<Pending>&, std::vector<std::unique_ptr<Effect>>& old);
+    // `fade` (CP11 review A): an effect inserted, removed or replaced while playing crossfades (its old output fading out as the new
+    // fades in, a pause or a skip by the latency it changes) - false where everything changes at once (a song replaced: reset follows)
+    void apply (std::vector<Pending>&, std::vector<std::unique_ptr<Effect>>& old, bool fade = true);
+    // (CP11 review A) effects removed or replaced that finished fading out, handed over to be freed (the message thread, under the lock)
+    void collectFaded (std::vector<std::unique_ptr<Effect>>& old);
+    uint32_t resetCount() const { return resets.load (std::memory_order_relaxed); }   // (CP11 review B: the shared meters' history cut)
+    // (CP11 review A) audio still on its way or ringing inside the mixer - routed audio in flight, a transition, a slot's fade, a group's or
+    // return's tail: the Player keeps running the mixer until it has all come out, even once the settings alone need no mixer (the audio
+    // thread's, read between its own blocks)
+    bool holdsAudio() const;
+    bool fadedToCollect() const { return fadedDone.load (std::memory_order_relaxed) > 0; }
     void invalidate (int slot) { if (slot >= 0 && slot < kTotalSlots) fxKey[slot] = "\x01"; }   // force a reload
 
     // makes the effect for a plug-in slot (null = not available: the slot passes audio through)
@@ -146,7 +156,9 @@ public:
     static constexpr int kMaxRouteDelay = 32767;   // the most one routed path is delayed to line up (more is clamped and reported)
     // (planted controls only - Tests/EngineTest.cpp PRV_ONLY=routepdc: the faults the routed paths' compensation exists to prevent -
     // 1: no lining up on routed paths, 2: a routed path started without forgetting what it held. Never set by the app)
-    int plantRoute = 0;
+    int plantRoute = 0;              // (3: every compensation line switches its delay at once - the hard switch XLine replaces)
+    bool plantHardSet = false;
+    bool plantBypassFeed = false;    // (planted control only - PRV_ONLY=transitions: a latent effect's BYPASS line and its own pipeline left stale)
     int  totalLatency() const { return uiTotalLat.load (std::memory_order_relaxed); }   // everything, return and master included
     // (PR-AUD-025) where the stems come out relative to the master: a track waits for the slowest return and the
     // master's effects, a return for the master's effects (renders delay the stems by these so all of them line up)
@@ -174,21 +186,59 @@ private:
     std::vector<float> sendL[kReturns], sendR[kReturns];
     std::vector<float> groupL[kGroups], groupR[kGroups];   // (mixer stage 3) what each group hears this block
     std::unique_ptr<DelayLine> slotDelay[kTotalSlots];   // a bypassed plug-in keeps its delay (made with the slot's first effect; none on instruments')
-    DelayLine trackAlign[kMixTracks];
+    XLine trackAlign[kMixTracks];   // (CP11 review A: delay changes while playing are defined transitions - DelayLine.h, XLine)
     // (PR-AUD-013) the returns' effects can be late too: the dry mix waits for the slowest return, and each faster
     // return for the difference, so a send comes back lined up with its source
-    DelayLine dryAlign, returnAlign[kReturns];
+    XLine dryAlign, returnAlign[kReturns];
     int inputLat[kMixTracks] {};
     int extraDelay = 0;
     std::atomic<int> uiTrackLat[kMixTracks] {}, uiTotalLat { 0 }, uiReturnLat { 0 }, uiMasterLat { 0 };
     std::atomic<int> uiGroupLat[kGroups] {}, uiGroupOut[kGroups] {}, uiRouteMaster { 0 }, uiRouteSends { 0 }, uiStemTrack { 0 };
     // (stages 6 / 11) a routed song's compensation lines: each track into its destination, each group into its destination, each group's
     // sends, and the tracks' sends into the returns. Allocated once here; forget() (instant) when routing starts or the mixer is reset
-    CompLine routeTrack[kMixTracks], routeGroupOut[kGroups], routeGroupSend[kGroups], routeRetIn[kReturns];
+    XLine routeTrack[kMixTracks], routeGroupOut[kGroups], routeGroupSend[kGroups], routeRetIn[kReturns];
     std::vector<float> scrL, scrR;
-    bool routedLast = false;
+    bool routePathLast = false;   // (the routed path ran last block: its lines hold audio still on its way)
     float blkTrack[kMixTracks] {}, blkGroup[kGroups] {}, blkReturn[kReturns] {};
+    float fxScrL[kMaxBlock] {}, fxScrR[kMaxBlock] {};   // (CP11 review A: a switched-off latent effect runs on a copy)
     bool  perfSkip[kTotalSlots] {};   // (D16 PERFORMANCE)
+    // (CP11 review A) a slot's effect changed while playing (inserted, removed, replaced, PERFORMANCE out / back): its old output -
+    // straight through (0), its effect (1), or its BYPASS line (2), at its old latency - fades out as the new one fades in
+    struct SlotFade
+    {
+        int slot = -1;                   // (-1: free)
+        std::unique_ptr<Effect> old;     // (an effect removed or replaced, kept until it has faded out - then freed off the audio thread)
+        bool self = false;               // (the slot's own effect: PERFORMANCE)
+        int oldMode = 0, oldLat = 0, k = 0;
+        float p[kFxParams] {};           // (what the old effect was given)
+        bool done = false;               // (faded out: `old` waits to be collected)
+    };
+    static constexpr int kSlotFades = 8;
+    SlotFade slotFades[kSlotFades];
+    int8_t   fadeOf[kTotalSlots];        // (which fade a slot has, -1 none)
+    uint8_t  slotWasMode[kTotalSlots] {};
+    int      slotWasLat[kTotalSlots] {};
+    bool     perfSkipWas[kTotalSlots] {};
+    uint64_t slotSeenAt[kTotalSlots];   // (the block a slot last played in)
+    bool     groupsLiveLast = false;
+    bool     freshStart = true;
+    std::atomic<int> fadedDone { 0 };
+    std::atomic<uint32_t> resets { 0 };
+    float fadeInL[kMaxBlock] {}, fadeInR[kMaxBlock] {}, fadeOldL[kMaxBlock] {}, fadeOldR[kMaxBlock] {};
+    float* busL[1 + kGroups] {}; float* busR[1 + kGroups] {};
+    void startFade (int slot, std::unique_ptr<Effect> old, bool self, int oldMode, int oldLat, std::vector<std::unique_ptr<Effect>>* freeNow);
+    // (CP11 review A) routing changes while playing: what the last block had, and what a handover delivers to a group that has already run
+    int  lastTrackDest[kMixTracks] {}, lastGroupDest[kGroups] {}, lastGOut[kGroups] {}, lastAlign = 0;
+    float carryL[kGroups][kMaxBlock] {}, carryR[kGroups][kMaxBlock] {};
+    bool carried[kGroups] {};
+    void orderForHandovers (int n, int (&ord)[kGroups], int count);
+public:
+    int  orderCarries = 0;   // (blocks a handover had to carry to the next block - test / DIAGNOSTIC)
+private:
+    void finishFade (SlotFade* f, int slot, const FxSlot& s, int mode, int modeLat, bool lineFed, float* L, float* R, int n, double bpm);
+public:
+    bool plantSlotFade = false;          // (planted control only - PRV_ONLY=transitions: changes switch at once, as before the review)
+private:
     std::atomic<int> uiOverLimit { 0 }, uiOverLimitWorst { 0 };   // (PR-AUD-008)
 public:
     std::atomic<int> instOverLimit { 0 }, instOverWorst { 0 };     // (PR-AUD-008: the Player's instrument chains and synths)

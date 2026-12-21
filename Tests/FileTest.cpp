@@ -1768,6 +1768,117 @@ static int fileTests()
                      asBefore ? "yes" : "NO", same ? "yes" : "NO", movedOk ? "yes" : "NO", played ? "yes" : "NO", olderRefuses ? "yes" : "NO", refused, tried,
                      fails.isEmpty() ? "" : " - NOT REFUSED: ", fails.joinIntoString ("; ").toRawUTF8());
     }
+    // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with
+    // every route's place; read back the same (links in their places, the other routes too) and played the same; an older reader refuses;
+    // damaged MODM refused; a lane on a modulator's control without MODM refused
+    std::printf ("== COMPAT-017 (D8): modulator links - a REQUIRED MODM chunk (v43) only when used; read back the same, played the same; an older reader refuses; damaged MODM refused\n");
+    {
+        juce::String err;
+        auto plain = std::make_unique<Song> (goldenSong());
+        auto& pm = plain->mixer.mods.mod[0];
+        pm.source = ModSource::Macro; pm.p[0] = 0.7f;
+        initFxSlot (plain->mixer.slot (trackSlot (0, 0)), FxType::Filter);
+        { ModRoute r; r.target = trackSlot (0, 0); r.param = 0; r.amount = 0.5f; r.name = "TRACK 1 FILTER: CUTOFF"; pm.route[0] = r; }
+        fxid::ensure (*plain);
+        const auto fp = writeSong (*plain);
+        const juce::MemoryBlock rawP = unpack (fp);
+        bool noModm = true;
+        for (size_t k = 0; k + 4 <= rawP.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (rawP.getData()) + k, "MODM", 4) == 0) noModm = false;
+        const bool unusedAsBefore = noModm && ! plain->usesModLinkTargets();
+        CHECK (unusedAsBefore);
+        // links: mod 6 (an LFO) moves mod 1's route AMOUNT (its route 2: a hole before it, at route 1) and mod 3's RATE; mod 3 (an LFO) moves
+        // mod 1's VALUE; an automation lane on mod 3's PHASE; a track's V knob on mod 6's RATE
+        auto song = std::make_unique<Song> (*plain);
+        auto& mods = song->mixer.mods;
+        { ModRoute r; r.target = trackSlot (0, 0); r.param = 1; r.amount = -0.25f; r.name = "TRACK 1 FILTER: RES"; mods.mod[0].route[2] = r; }
+        mods.mod[2].source = ModSource::Lfo; mods.mod[2].p[1] = 0.4f;
+        mods.mod[5].source = ModSource::Lfo; mods.mod[5].p[1] = 0.6f;
+        auto link = [&] (int from, int k, int to, int param, float amt) { ModRoute r; r.target = kModModBase + to; r.param = param; r.amount = amt; r.name = "MOD LINK"; mods.mod[from].route[k] = r; };
+        link (5, 0, 0, kModParams + 2, 0.5f);
+        link (5, 3, 2, 1, -0.3f);
+        link (2, 1, 0, 0, 0.2f);
+        { ModRoute r; r.target = kModStripBase + 1; r.param = 0; r.amount = 0.4f; r.name = "TRACK 2: VOLUME"; mods.mod[2].route[0] = r; }
+        CHECK (! mods.linkWouldCycle (5, 2) && mods.linkWouldCycle (0, 5) && mods.linkWouldCycle (2, 5) && mods.linkWouldCycle (3, 3));
+        for (auto& b : song->blocks) b.lanes.clear();
+        AutoLane ln; ln.target = kModModBase + 2; ln.param = 4; ln.points = { AutoPoint { 0.0f, 0.3f, 0.0f } };
+        song->blocks[0].lanes = { ln };
+        song->mixer.trackAuto[0][0] = AutoTarget { kModModBase + 5, 1, "MOD 6 RATE" };
+        fxid::ensure (*song);
+        const auto fl = writeSong (*song);
+        auto back = std::make_unique<Song>();
+        const bool v43 = songFileVersion (fl.getData(), fl.getSize()) == 43 && readSong (fl.getData(), fl.getSize(), *back, err);
+        const bool same = v43 && back->mixer.mods == song->mixer.mods && back->blocks[0].lanes.size() == 1 && back->blocks[0].lanes[0].target == kModModBase + 2
+                          && back->blocks[0].lanes[0].param == 4 && back->mixer.trackAuto[0][0].target == kModModBase + 5;
+        CHECK (same);
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playBlock (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 100; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        const bool played = v43 && render (*song) == render (*back);
+        CHECK (played);
+        const juce::MemoryBlock raw = unpack (fl);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "MODM", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        bool olderRefuses = false;
+        if (at != std::string::npos)
+        {
+            juce::MemoryBlock d (raw); static_cast<uint8_t*> (d.getData())[at + 3] = 'X';   // (MODX: unknown here, as MODM is to an older reader)
+            const auto pk = pack (d.getData(), d.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            olderRefuses = ! readSong (pk.getData(), pk.getSize(), *into, e) && e.contains ("newer version");
+        }
+        CHECK (olderRefuses);
+        int refused = 0, tried = 0; juce::StringArray fails;
+        auto tamper = [&] (const char* what, std::function<void (uint8_t* body, uint8_t* header)> fn)
+        {
+            if (at == std::string::npos) return;
+            ++tried;
+            juce::MemoryBlock d (raw);
+            auto* b = static_cast<uint8_t*> (d.getData());
+            const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+            fn (b + at + 13, b + at);
+            const uint32_t crc = songChunkCrc (b + at + 13, len);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            const auto packed = pack (d.getData(), d.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            const bool ok = readSong (packed.getData(), packed.getSize(), *into, e);
+            if (! ok && e.contains ("damaged")) ++refused; else fails.add (juce::String (what) + ": " + (ok ? juce::String ("READ AS VALID") : e));
+        };
+        // body: u8 layout, u8 count, then per modulator {u8 mod, u8 places, u8 links, each link: i32 target, i32 control, f32, f32, name};
+        // in order: mod 1 (places 0b101, no links: bytes 2-4), mod 3 (places 0b11, links 0b10: bytes 5-7, its link from byte 8), mod 6
+        auto put32 = [] (uint8_t* p, int v) { p[0] = (uint8_t) (v >> 24); p[1] = (uint8_t) (v >> 16); p[2] = (uint8_t) (v >> 8); p[3] = (uint8_t) v; };
+        tamper ("a layout this version doesn't know", [&] (uint8_t* d, uint8_t*) { d[0] = 2; });
+        tamper ("more modulators than there are", [&] (uint8_t* d, uint8_t*) { d[1] = 40; });
+        tamper ("a modulator past the last (40)", [&] (uint8_t* d, uint8_t*) { d[2] = 40; });
+        tamper ("a modulator not in use (mod 32)", [&] (uint8_t* d, uint8_t*) { d[2] = 31; });
+        tamper ("a link where no route is", [&] (uint8_t* d, uint8_t*) { d[4] = (uint8_t) (d[4] | 0x80); });
+        tamper ("places not matching its routes", [&] (uint8_t* d, uint8_t*) { d[3] = (uint8_t) (d[3] | 0x40); });
+        tamper ("a link to itself", [&] (uint8_t* d, uint8_t*) { put32 (d + 8, kModModBase + 2); });   // (mod 3's link aimed at mod 3)
+        tamper ("a link to no modulator", [&] (uint8_t* d, uint8_t*) { put32 (d + 8, 3000); });
+        tamper ("a control past the last", [&] (uint8_t* d, uint8_t*) { put32 (d + 12, kModModParams); });
+        tamper ("MODM marked optional", [&] (uint8_t*, uint8_t* h) { h[4] = 0; });
+        CHECK (refused == tried && tried == 10);
+        // a lane on a modulator's control, but no MODM (the chunk renamed away into an optional unknown one): damaged
+        bool laneWithout = false;
+        if (at != std::string::npos)
+        {
+            juce::MemoryBlock d (raw); auto* b = static_cast<uint8_t*> (d.getData());
+            b[at + 3] = 'X'; b[at + 4] = 0;   // (MODX, optional: left out by this reader)
+            const auto pk = pack (d.getData(), d.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            laneWithout = ! readSong (pk.getData(), pk.getSize(), *into, e) && e.contains ("damaged");
+        }
+        CHECK (laneWithout);
+        std::printf ("     not used: no MODM, as before %s; links in their places, lane and V knob read back the same %s, played the same %s; an older reader refuses %s; damaged MODM refused %d of %d%s%s; a modulator's control moved with no MODM refused %s\n",
+                     unusedAsBefore ? "yes" : "NO", same ? "yes" : "NO", played ? "yes" : "NO", olderRefuses ? "yes" : "NO", refused, tried,
+                     fails.isEmpty() ? "" : " - NOT REFUSED: ", fails.joinIntoString ("; ").toRawUTF8(), laneWithout ? "yes" : "NO");
+    }
     std::printf ("== COMPAT-015 (CP8 review B): FXID read strictly - duplicate lane or effect records, ids past the allocator's, a target mapped to an effect in another slot (it would be redirected on a move), FXID or ROUT marked optional: refused as damaged; a valid moved effect with a kept orphan reads back\n");
     {
         juce::String err;

@@ -77,7 +77,7 @@ DeviceModPanel::DeviceModPanel (PaulaProcessor& p, MixerPage& m) : proc (p), mix
         // (each change: history.mixer (label, merge = true) - a new undo step unless the last one is this knob's, under a second
         // old: so a drag is one step)
         s.onChange = [this, i] (float v) { if (knobs[i].set) knobs[i].set (v, true); };
-        s.onRightClick = [this, i] { if (knobs[i].route >= 0) showRouteMenu (knobs[i].route); };
+        s.onRightClick = [this, i] { if (knobs[i].modParam >= 0 || knobs[i].route >= 0) showKnobMenu (i); };   // (D8: links too)
         addChildComponent (s);
     }
     for (int i = 0; i < kKeys; ++i)
@@ -453,6 +453,103 @@ void DeviceModPanel::addKnob (const juce::String& name, float value, std::functi
     k.s->dialPx = dialUnits;   // (D1: resized() sets the size the room allows)
     k.set = std::move (set);
     k.route = route;
+    k.modParam = -1;
+}
+
+// (Production Workflow D8) which of the modulator's controls each knob shows: its continuous knobs by name, a route's AMOUNT by its route
+int DeviceModPanel::knobModParam (const juce::String& name) const
+{
+    for (int i = 0; i < nKnobs; ++i) if (knobs[i].s->getName() == name) return knobs[i].modParam;
+    return -1;
+}
+
+bool DeviceModPanel::knobLinked (const juce::String& name) const
+{
+    const int m = const_cast<DeviceModPanel*> (this)->modulator(), p = knobModParam (name);
+    if (m < 0 || p < 0) return false;
+    for (const auto& md : proc.song.mixer.mods.mod)
+        if (md.on()) for (const auto& r : md.route) if (r.valid() && r.target == kModModBase + m && r.param == p) return true;
+    return false;
+}
+
+bool DeviceModPanel::linkFrom (int from, int param)
+{
+    const int m = modulator();
+    auto& mods = proc.song.mixer.mods;
+    if (m < 0 || from < 0 || from >= kMods || ! mods.mod[from].on() || mods.linkWouldCycle (from, m) || ! modModulatable (mods.mod[m].source, param)) return false;
+    int free = -1;
+    for (int k = 0; k < kModRoutes && free < 0; ++k) if (! mods.mod[from].route[k].valid()) free = k;
+    if (free < 0) { say ("MOD " + juce::String (from + 1) + " HAS NO ROUTE FREE (8 IN USE)"); return false; }
+    const auto name = "MOD " + juce::String (m + 1) + ": " + juce::String (modLinkParamName (mods, m, param));
+    edit ("MOD " + juce::String (from + 1) + " MOVES " + name, false, [from, free, m, param, name] (ModSettings& s)
+    {
+        ModRoute r; r.target = kModModBase + m; r.param = param; r.amount = 0.5f; r.base = 0.5f; r.name = name.toStdString();
+        s.mod[from].route[free] = r;
+    });
+    say ("MOD " + juce::String (from + 1) + " NOW MOVES " + name + " (AMOUNT ON THE MODULATION PAGE)");
+    return true;
+}
+
+bool DeviceModPanel::unlinkFrom (int from, int param)
+{
+    const int m = modulator();
+    if (m < 0 || from < 0 || from >= kMods) return false;
+    int at = -1;
+    for (int k = 0; k < kModRoutes; ++k) { const auto& r = proc.song.mixer.mods.mod[from].route[k]; if (r.valid() && r.target == kModModBase + m && r.param == param) at = k; }
+    if (at < 0) return false;
+    edit ("MOD " + juce::String (from + 1) + " NO LONGER MOVES MOD " + juce::String (m + 1), false, [from, at] (ModSettings& s) { s.mod[from].route[at] = ModRoute {}; });
+    return true;
+}
+
+juce::StringArray DeviceModPanel::knobMenuItems (const juce::String& name)
+{
+    juce::StringArray out;
+    for (int i = 0; i < nKnobs; ++i)
+        if (knobs[i].s->getName() == name)
+        {
+            lastMenu.clear();
+            showKnobMenu (i);
+            for (const auto& it : lastMenu) out.add (it);
+        }
+    return out;
+}
+
+void DeviceModPanel::showKnobMenu (int i)
+{
+    const int m = modulator();
+    if (m < 0 || i < 0 || i >= nKnobs) return;
+    const int param = knobs[i].modParam, route = knobs[i].route;
+    juce::Component::SafePointer<DeviceModPanel> safe (this);
+    std::vector<MenuItem> items;
+    if (route >= 0)
+    {
+        const auto& r = proc.song.mixer.mods.mod[m].route[route];
+        if (r.valid())
+        {
+            items.push_back ({ "TURN IT THE OTHER WAY (POLARITY)", [safe, route] { if (safe) safe->invertRoute (route); } });
+            for (float a : { 1.0f, 0.5f, 0.25f, -0.25f, -0.5f, -1.0f })
+                items.push_back ({ "AMOUNT " + amountText (a), [safe, route, a] { if (safe) safe->setRouteAmount (route, a, false); } });
+            items.push_back ({ "REMOVE THIS TARGET", [safe, route] { if (safe) safe->removeRoute (route); } });
+        }
+    }
+    if (param >= 0)
+    {
+        // (D8) another modulator moves this control - only one it doesn't move itself (no circles); one already moving it can stop
+        const auto& mods = proc.song.mixer.mods;
+        for (int f = 0; f < kMods; ++f)
+        {
+            if (f == m || ! mods.mod[f].on()) continue;
+            bool already = false;
+            for (const auto& r : mods.mod[f].route) already = already || (r.valid() && r.target == kModModBase + m && r.param == param);
+            if (already) items.push_back ({ "MOD " + juce::String (f + 1) + " STOPS MOVING IT", [safe, f, param] { if (safe) safe->unlinkFrom (f, param); } });
+            else if (! mods.linkWouldCycle (f, m)) items.push_back ({ "MOD " + juce::String (f + 1) + " (" + juce::String (modSourceName (mods.mod[f].source)) + ") MOVES IT", [safe, f, param] { if (safe) safe->linkFrom (f, param); } });
+        }
+    }
+    if (items.empty()) items.push_back ({ "NO OTHER MODULATOR CAN MOVE IT (ONLY ONES IT DOESN'T MOVE)", [] {} });
+    for (const auto& it : items) lastMenu.push_back (it.name);
+    const auto title = knobs[i].s->getName() + " (MOD " + juce::String (m + 1) + ")";
+    if (menuQuiet) return;
+    showMenu (title, std::move (items));
 }
 
 void DeviceModPanel::addKey (const juce::String& name, bool on, std::function<void()> click)
@@ -590,6 +687,15 @@ void DeviceModPanel::configureControls (const Modulator& md, int m)
         if (other > 0) items.push_back ({ "IT MOVES " + juce::String (other) + " MORE ELSEWHERE: THE MODULATION PAGE", [safe, mm] { if (safe && safe->onOpenModPage) safe->onOpenModPage (mm); } });
         showMenu ("MOD " + juce::String (mm + 1) + " MOVES", std::move (items));
     });
+    // (D8) which control each knob shows - a continuous knob of the modulator's (by name), a route's AMOUNT (by its route): another
+    // modulator can move it (right-click), and it shows the M mark when one does
+    const auto& ps = modParams (src);
+    for (int i = 0; i < nKnobs; ++i)
+    {
+        if (knobs[i].route >= 0) { knobs[i].modParam = kModParams + knobs[i].route; continue; }
+        for (int q = 0; q < (int) ps.size(); ++q)
+            if (ps[(size_t) q].name == knobs[i].s->getName().toStdString() && modModulatable (src, q)) knobs[i].modParam = q;
+    }
     juce::ignoreUnused (m);
 }
 
@@ -865,6 +971,14 @@ void DeviceModPanel::paintOverChildren (juce::Graphics& g)
         const auto& b = *tabBtn[(int) t];
         if (! b.isVisible() || deviceModulator (proc.song.mixer.mods, fxSlot, t) < 0) continue;
         M::paint::led (g, { (float) b.getRight() - px * 3.0f, (float) b.getY() + px * 3.0f }, px * 2.4f, T, true, T.mod, 0.9f);
+    }
+    // (D8) a knob another modulator moves: its M mark (as an insert's), top right
+    for (int i = 0; i < nKnobs; ++i)
+    {
+        const auto& s = *knobs[i].s;
+        if (! s.isVisible() || knobs[i].modParam < 0 || ! knobLinked (s.getName())) continue;
+        const auto r = s.getBounds().toFloat();
+        paintKeyBadge (g, r.withSizeKeepingCentre (r.getWidth(), r.getHeight()), "M", T.accent);
     }
 }
 

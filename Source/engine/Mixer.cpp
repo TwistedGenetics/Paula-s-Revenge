@@ -25,6 +25,8 @@ MixerEngine::MixerEngine()
     for (int r = 0; r < kReturns; ++r) { sendL[r].assign (kMaxBlock, 0.0f); sendR[r].assign (kMaxBlock, 0.0f); }
     for (int g = 0; g < kGroups; ++g) { groupL[g].assign (kMaxBlock, 0.0f); groupR[g].assign (kMaxBlock, 0.0f); }
     duckGain.assign (kMaxBlock, 1.0f);
+    std::fill (std::begin (fadeOf), std::end (fadeOf), (int8_t) -1);
+    std::fill (std::begin (slotSeenAt), std::end (slotSeenAt), ~(uint64_t) 0);
     for (auto& d : trackAlign) d.setMax (kMaxTrackDelay);
     dryAlign.setMax (kMaxTrackDelay);
     for (auto& d : returnAlign) d.setMax (kMaxTrackDelay);
@@ -95,9 +97,17 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& e : eq) e.reset();
     for (int i = 0; i < kTotalSlots; ++i) if (fx[i] && ! skip[i]) fx[i]->reset();
+    for (auto& f : slotFades)   // (CP11 review A: a reset ends every fade - nothing of before plays after it)
+        if (f.slot >= 0)
+        {
+            fadeOf[f.slot] = -1; f.slot = -1;
+            if (f.old) { f.done = true; fadedDone.fetch_add (1, std::memory_order_relaxed); }
+        }
     dryAlign.clear();
     for (auto& d : returnAlign) d.clear();
     forgetRoutes();
+    freshStart = true;
+    resets.fetch_add (1, std::memory_order_relaxed);   // (CP11 review A: the next block starts from nothing - no transition from what was before)
 }
 
 void MixerEngine::forgetRoutes()
@@ -132,11 +142,19 @@ std::vector<MixerEngine::Pending> MixerEngine::plan (const MixerSettings& m, boo
     return out;
 }
 
-void MixerEngine::apply (std::vector<Pending>& changes, std::vector<std::unique_ptr<Effect>>& old)
+void MixerEngine::apply (std::vector<Pending>& changes, std::vector<std::unique_ptr<Effect>>& old, bool fade)
 {
+    collectFaded (old);
     for (auto& p : changes)
     {
-        if (fx[p.slot]) old.push_back (std::move (fx[p.slot]));
+        // (CP11 review A) a strip's effect changed while playing: what it played fades out as the new one fades in
+        const auto owner = slotPlace (p.slot).owner;
+        std::unique_ptr<Effect> was = std::move (fx[p.slot]);
+        // (only a slot that played in the last block: one that hasn't played since it was last changed - nothing playing, a song just
+        // set up - simply takes the new effect)
+        if (fade && ! plantSlotFade && owner != SlotOwner::Instrument && owner != SlotOwner::None && slotSeenAt[p.slot] == blockCount)
+            startFade (p.slot, slotWasMode[p.slot] == 1 ? std::move (was) : nullptr, false, slotWasMode[p.slot], slotWasLat[p.slot], &old);
+        if (was) old.push_back (std::move (was));
         fx[p.slot] = std::move (p.fx);
         if (p.line != nullptr && slotDelay[p.slot] == nullptr) slotDelay[p.slot] = std::move (p.line);   // (a pointer moved: nothing allocated here)
         fxType[p.slot] = p.type;
@@ -145,6 +163,44 @@ void MixerEngine::apply (std::vector<Pending>& changes, std::vector<std::unique_
         autoOn[p.slot] = -1;
     }
     changes.clear();
+}
+
+void MixerEngine::startFade (int slot, std::unique_ptr<Effect> was, bool self, int oldMode, int oldLat, std::vector<std::unique_ptr<Effect>>* freeNow)
+{
+    auto end = [&] (SlotFade& f)
+    {
+        if (f.slot >= 0) fadeOf[f.slot] = -1;
+        f.slot = -1;
+        if (! f.old) return;
+        if (freeNow != nullptr) freeNow->push_back (std::move (f.old));
+        else { f.done = true; fadedDone.fetch_add (1, std::memory_order_relaxed); }   // (the audio thread frees nothing: collected later)
+    };
+    if (fadeOf[slot] >= 0) end (slotFades[fadeOf[slot]]);   // (a fade still running: it ends here)
+    int fi = -1;
+    for (int i = 0; i < kSlotFades && fi < 0; ++i) if (slotFades[i].slot < 0 && ! slotFades[i].old) fi = i;
+    if (fi < 0) { if (was && freeNow != nullptr) freeNow->push_back (std::move (was)); return; }   // (all busy: this one switches at once)
+    auto& f = slotFades[fi];
+    f.slot = slot; f.old = std::move (was); f.self = self; f.oldMode = oldMode; f.oldLat = oldLat; f.k = 0; f.done = false;
+    for (int i = 0; i < kFxParams; ++i) f.p[i] = uiFxEff[slot][i].load (std::memory_order_relaxed);
+    fadeOf[slot] = (int8_t) fi;
+}
+
+bool MixerEngine::holdsAudio() const
+{
+    if (routePathLast) return true;
+    for (const auto& f : slotFades) if (f.slot >= 0) return true;
+    for (const auto& d : trackAlign) if (d.delay() != 0 || d.inTransition()) return true;
+    if (dryAlign.delay() != 0 || dryAlign.inTransition()) return true;
+    for (const auto& d : returnAlign) if (d.delay() != 0 || d.inTransition()) return true;
+    for (float v : blkGroup) if (v > 1.0e-6f) return true;    // (-120 dB: a tail still dying away)
+    for (float v : blkReturn) if (v > 1.0e-6f) return true;
+    return false;
+}
+
+void MixerEngine::collectFaded (std::vector<std::unique_ptr<Effect>>& old)
+{
+    for (auto& f : slotFades) if (f.slot < 0 && f.old) { old.push_back (std::move (f.old)); f.done = false; }
+    fadedDone.store (0, std::memory_order_relaxed);
 }
 
 void MixerEngine::syncEffects (const MixerSettings& m, std::vector<std::unique_ptr<Effect>>& old)
@@ -205,7 +261,20 @@ void MixerEngine::runInserts (const FxSlot* slots, SlotOwner who, int index, flo
     {
         const FxSlot& s = slots[k];
         const int sn = slotNumber (who, index, k);
-        if (perfSkip[sn]) continue;   // (D16 PERFORMANCE, with consent: straight through, no delay - back when performing ends)
+        // (D16 PERFORMANCE, with consent: straight through, no delay - back when performing ends). (CP11 review A) taken out or put back
+        // while playing, it crossfades; put back, it starts afresh (nothing it held from before it was taken out plays)
+        const bool skipNow = perfSkip[sn];
+        if (skipNow != perfSkipWas[sn])
+        {
+            if (! skipNow && fx[sn]) fx[sn]->reset();
+            if (! plantSlotFade && slotSeenAt[sn] + 1 == blockCount) startFade (sn, nullptr, true, slotWasMode[sn], slotWasLat[sn], nullptr);
+            perfSkipWas[sn] = skipNow;
+        }
+        SlotFade* fade = fadeOf[sn] >= 0 ? &slotFades[fadeOf[sn]] : nullptr;
+        if (fade != nullptr && fade->k < XLine::kEdge) { std::copy (L, L + n, fadeInL); std::copy (R, R + n, fadeInR); }
+        int mode = 0, modeLat = 0;
+        bool lineFed = false;
+        if (skipNow) { finishFade (fade, sn, s, mode, modeLat, lineFed, L, R, n, bpm); continue; }
         // (an effect that hasn't been created yet for a new type is skipped)
         const int ov = autoOn[sn];
         const bool on = ov >= 0 ? (ov == 1 && s.type != FxType::None) : s.active();
@@ -217,12 +286,23 @@ void MixerEngine::runInserts (const FxSlot* slots, SlotOwner who, int index, flo
         if (on && ready && s.type != FxType::Plugin) { fx[sn]->setTransport (songPpq, songPlaying, noteHit); fx[sn]->setEnhanced (smoothAllowed); }
         if (! on && ready)
         {
-            // switched off or bypassed: the audio still waits as long as the effect would make it
+            // switched off or bypassed: the audio still waits as long as the effect would make it.
+            // (CP11 review A) a latent effect keeps running on a copy of its input (its output unused), so switched on again it carries on
+            // from the audio just played - never from what it held when it was switched off; its BYPASS line likewise hears it all
             const int lat = slotLatency (sn);
-            if (lat > 0 && slotDelay[sn] != nullptr) slotDelay[sn]->process (L, R, n, lat);
+            if (lat > 0 && ! plantBypassFeed && s.type != FxType::None)
+            {
+                std::copy (L, L + n, fxScrL); std::copy (R, R + n, fxScrR);
+                fx[sn]->process (fxScrL, fxScrR, n, s.p, bpm);
+            }
+            if (lat > 0 && slotDelay[sn] != nullptr) { slotDelay[sn]->process (L, R, n, lat); lineFed = true; mode = 2; modeLat = lat; }
         }
         if (on && ready)
         {
+            // (CP11 review A) a latent effect's bypass line hears what the effect hears: switched to BYPASS it carries on from the audio
+            // just played, never from what it held from an earlier bypass
+            if (slotDelay[sn] != nullptr && slotLatency (sn) > 0 && ! plantBypassFeed) { slotDelay[sn]->write (L, R, n); lineFed = true; }
+            mode = 1; modeLat = slotLatency (sn);
             const float* a = autoParam[sn];
             bool automated = false;
             if (s.type != FxType::Plugin) for (int i = 0; i < kFxParams; ++i) automated |= a[i] >= 0;
@@ -265,7 +345,102 @@ void MixerEngine::runInserts (const FxSlot* slots, SlotOwner who, int index, flo
             const float gr = fx[sn]->gainReductionDb();
             if (gr < uiFxGr[sn].load (std::memory_order_relaxed)) uiFxGr[sn].store (gr, std::memory_order_relaxed);
         }
+        finishFade (fade, sn, s, mode, modeLat, lineFed, L, R, n, bpm);
     }
+}
+
+// (CP11 review A) a slot whose effect changed while playing: its old output (straight through, its old effect, or its BYPASS line at the
+// old latency - from this block's input) fades out over kEdge samples as the new one fades in; a longer latency pauses (the new output
+// waits the difference, then fades in), a shorter one skips. Afterwards the slot is exactly as it would be without the change
+void MixerEngine::finishFade (SlotFade* f, int sn, const FxSlot&, int mode, int modeLat, bool lineFed, float* L, float* R, int n, double bpm)
+{
+    slotWasMode[sn] = (uint8_t) mode;
+    slotWasLat[sn] = modeLat;
+    slotSeenAt[sn] = blockCount;
+    if (f == nullptr) return;
+    // the new effect starts empty: its output means something after its latency (newStart); the old one plays what it already holds up to
+    // then (or all of it, if the new one is slower: a pause by the difference), then they crossfade - a skip by the difference if shorter
+    constexpr int E = XLine::kEdge;
+    const int newStart = mode == 0 ? 0 : modeLat;
+    const int oldEnd = std::min (f->oldLat, newStart);
+    if (f->k < oldEnd + E)
+    {
+        Effect* oldFx = f->oldMode != 1 ? nullptr : (f->self ? fx[sn].get() : f->old.get());
+        if (f->oldMode == 2 && slotDelay[sn] != nullptr)
+        {
+            if (! lineFed) slotDelay[sn]->write (fadeInL, fadeInR, n);
+            slotDelay[sn]->readBack (fadeOldL, fadeOldR, n, f->oldLat);
+        }
+        else
+        {
+            std::copy (fadeInL, fadeInL + n, fadeOldL); std::copy (fadeInR, fadeInR + n, fadeOldR);
+            if (oldFx != nullptr) oldFx->process (fadeOldL, fadeOldR, n, f->p, bpm);
+        }
+    }
+    for (int i = 0; i < n; ++i)
+    {
+        const int kk = f->k + i;
+        const float go = kk < oldEnd ? 1.0f : (kk < oldEnd + E ? 1.0f - XLine::edgeIn (kk - oldEnd) : 0.0f);
+        const float gn = kk < newStart ? 0.0f : (kk < newStart + E ? XLine::edgeIn (kk - newStart) : 1.0f);
+        L[i] = gn * L[i] + (go > 0.0f ? go * fadeOldL[i] : 0.0f);
+        R[i] = gn * R[i] + (go > 0.0f ? go * fadeOldR[i] : 0.0f);
+    }
+    f->k += n;
+    if (f->k >= std::max (oldEnd, newStart) + E)
+    {
+        fadeOf[sn] = -1; f->slot = -1;
+        if (f->old) { f->done = true; fadedDone.fetch_add (1, std::memory_order_relaxed); }   // (freed off the audio thread: collectFaded)
+    }
+}
+
+// (CP11 review A) the order the groups run in: the routing's (every group after the groups feeding it), unless a route line delivers this
+// block to a group that order runs earlier (a handover still delivering to an old destination) - then an order that has every group after
+// everything delivering to it, keeping the routing's order otherwise. Where none exists (two groups that swapped places, both delivering to
+// each other in the same block), the routing's order stays and what reaches a group that has already run arrives at the start of the
+// next block (carried; defined in MIXER_TRANSITIONS.md)
+void MixerEngine::orderForHandovers (int n, int (&ord)[kGroups], int count)
+{
+    // two groups that swapped places, one still delivering to the other as the other starts delivering to it: the new delivery waits
+    // (its handover put off a block at a time, what it takes over from carrying on meanwhile) until the old one has finished
+    for (int pass = 0; pass < kGroups; ++pass)
+    {
+        bool moved = false;
+        for (int g = 0; g < kGroups; ++g)
+        {
+            const int d = routeGroupOut[g].startingDest (n);
+            if (d < 1 || d - 1 == g) continue;
+            if ((routeGroupOut[d - 1].activeDests (n) >> (g + 1)) & 1u) { routeGroupOut[g].postpone (n); moved = true; }
+        }
+        if (! moved) break;
+    }
+    bool before[kGroups][kGroups] {};   // (before[a][b]: a delivers to b this block)
+    for (int g = 0; g < kGroups; ++g)
+    {
+        const unsigned d = routeGroupOut[g].activeDests (n);
+        for (int x = 1; x <= kGroups; ++x) if (((d >> x) & 1u) && x - 1 != g) before[g][x - 1] = true;
+    }
+    int pos[kGroups] {};
+    for (int i = 0; i < count; ++i) pos[ord[i]] = i;
+    bool fine = true;
+    for (int a = 0; a < kGroups; ++a) for (int b = 0; b < kGroups; ++b) if (before[a][b] && pos[a] > pos[b]) fine = false;
+    if (fine) return;
+    int out[kGroups] {}, k = 0;
+    bool placed[kGroups] {};
+    while (k < count)
+    {
+        int pick = -1;
+        for (int i = 0; i < count && pick < 0; ++i)
+        {
+            const int g = ord[i];
+            if (placed[g]) continue;
+            bool free = true;
+            for (int a = 0; a < kGroups && free; ++a) if (before[a][g] && ! placed[a]) free = false;
+            if (free) pick = g;
+        }
+        if (pick < 0) { ++orderCarries; return; }   // (a circle: the routing's order, carried)
+        placed[pick] = true; out[k++] = pick;
+    }
+    for (int i = 0; i < count; ++i) ord[i] = out[i];
 }
 
 void MixerEngine::publishEffective (int slot, const float* p)
@@ -315,15 +490,46 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     // inserts, everything reaching the master directly waits for the slowest of those (routeM), and everything reaching the returns for the
     // slowest group (routeS) - so tracks, groups and returns arrive together at every merge. A song with no routing never takes this path:
     // routeM = routeS = 0 and the sum below is the one it always had
+    if (plantRoute == 3 || plantHardSet)   // (planted control: the hard switch, on every compensation line)
+    {
+        plantHardSet = plantRoute == 3;
+        for (auto* d : { &dryAlign, &returnAlign[0], &returnAlign[1] }) d->plantHardSwitch = plantHardSet;
+        for (auto& d : trackAlign) d.plantHardSwitch = plantHardSet;
+        for (auto& d : routeTrack) d.plantHardSwitch = plantHardSet;
+        for (auto& d : routeGroupOut) d.plantHardSwitch = plantHardSet;
+        for (auto& d : routeGroupSend) d.plantHardSwitch = plantHardSet;
+        for (auto& d : routeRetIn) d.plantHardSwitch = plantHardSet;
+    }
     const bool validRoutes = mixroute::valid (m);
     const bool routed = m.routed() && validRoutes;
+    // (CP11 review A) the routed path runs while anything is routed, and after routing is switched off until every one of its lines has
+    // come down to no delay (its transitions done): audio on its way is never dropped. At no delay the routed path and the direct one
+    // are the same sum, so the switch back is seamless; a song that never routes never takes it (the sum it always had)
+    bool linesBusy = false;
+    if (! routed && routePathLast)
+    {
+        for (const auto& d : routeTrack) linesBusy = linesBusy || d.delay() != 0 || d.dest() != 0 || d.inTransition();
+        for (const auto& d : routeGroupOut) linesBusy = linesBusy || d.delay() != 0 || d.inTransition();
+        for (const auto& d : routeGroupSend) linesBusy = linesBusy || d.delay() != 0 || d.inTransition();
+        for (const auto& d : routeRetIn) linesBusy = linesBusy || d.delay() != 0 || d.inTransition();
+    }
+    const bool routePath = validRoutes && (routed || linesBusy);
     // (a group with an effect keeps playing while nothing reaches it - its tail dies away as a bus's does, and it never resumes with
     // sound it held from before; a song with no group effects and no routing never processes a group: the sum it always had)
     bool anyGroupFx = false;
     for (const auto& gs : m.group) anyGroupFx = anyGroupFx || gs.anyInsert();
-    const bool groupsLive = (routed || anyGroupFx) && validRoutes;
-    if (routed && ! routedLast && plantRoute != 2) forgetRoutes();   // (a path starting afresh plays nothing old)
-    routedLast = routed;
+    const bool groupsLive = (routePath || anyGroupFx) && validRoutes;
+    // (CP11 review A) the routed path starting (again): its track and send lines start afresh - nothing they held from before plays - from
+    // where the direct path was (no delay, to the master), so the change to the routing's own delays below pauses / hands over like any
+    // other. The groups' lines start afresh only if the groups weren't running
+    if (routePath && ! routePathLast && plantRoute != 2)
+    {
+        for (auto& d : routeTrack) { d.forget(); if (! freshStart) d.set (0, 0, -1); }
+        for (auto& d : routeRetIn) { d.forget(); if (! freshStart) d.set (0, 0, -1); }
+        if (! groupsLiveLast) { for (auto& d : routeGroupOut) d.forget(); for (auto& d : routeGroupSend) d.forget(); }
+    }
+    groupsLiveLast = groupsLive;
+    routePathLast = routePath;
     int gLat[kGroups] {}, gIn[kGroups] {}, gOut[kGroups] {}, routeM = 0, routeS = 0;
     bool gFed[kGroups] {};
     int gOrd[kGroups] {}, gCount = 0;
@@ -348,6 +554,33 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         }
         if (plantRoute == 1) { routeM = routeS = 0; for (int g = 0; g < kGroups; ++g) gIn[g] = gOut[g] = 0; }   // (planted control: nothing lined up)
     }
+    // (CP11 review A) the routing changed this block: every route line hands over where the audio already on its way has passed it (the
+    // tracks' alignment, then each group's own arrival), so what was played before the change finishes the way it was going and what is
+    // played from now takes the new way, crossfaded. A change of latency alone pauses / skips instead (XLine)
+    bool routingChanged = false;
+    for (int t = 0; t < kMixTracks; ++t) routingChanged = routingChanged || m.trackDest[t] != lastTrackDest[t];
+    for (int g = 0; g < kGroups; ++g) routingChanged = routingChanged || m.group[g].dest != lastGroupDest[g];
+    if (freshStart) routingChanged = false;   // (playing from nothing: the routing as it is)
+    freshStart = false;
+    const int alignNow = std::min (maxLat + extraDelay, kMaxTrackDelay);
+    const int hoTrack = routingChanged && plantRoute != 3 ? lastAlign : -1;
+    int pOrd[kGroups] {};   // (the order the groups run in: the routing's, unless a handover needs another)
+    for (int i = 0; i < gCount; ++i) pOrd[i] = gOrd[i];
+    if (groupsLive && routePath)
+    {
+        for (int g = 0; g < kGroups; ++g)
+        {
+            const auto& gs = m.group[g];
+            const int destIn = gs.dest == 0 ? routeM : gIn[std::clamp (gs.dest, 1, kGroups) - 1];
+            const int ho = routingChanged && plantRoute != 3 ? lastAlign + lastGOut[g] : -1;
+            routeGroupOut[g].set (destIn - gOut[g], std::clamp (gs.dest, 0, kGroups), ho);
+            routeGroupSend[g].set (routeS - gOut[g], 0, ho);
+        }
+        orderForHandovers (n, pOrd, gCount);
+    }
+    for (int t = 0; t < kMixTracks; ++t) lastTrackDest[t] = m.trackDest[t];
+    for (int g = 0; g < kGroups; ++g) { lastGroupDest[g] = m.group[g].dest; lastGOut[g] = gOut[g]; }
+    lastAlign = alignNow;
     for (int g = 0; g < kGroups; ++g) { uiGroupLat[g].store (gLat[g], std::memory_order_relaxed); uiGroupOut[g].store (gOut[g], std::memory_order_relaxed); }
     uiRouteMaster.store (routeM, std::memory_order_relaxed);
     uiRouteSends.store (routeS, std::memory_order_relaxed);
@@ -418,6 +651,17 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
 
     // (mixer stage 3) where each track goes: the master as always, or a group (a song with no routing never takes this path)
     if (groupsLive) for (int gi = 0; gi < kGroups; ++gi) { std::fill (groupL[gi].begin(), groupL[gi].begin() + n, 0.0f); std::fill (groupR[gi].begin(), groupR[gi].begin() + n, 0.0f); }
+    busL[0] = outL; busR[0] = outR;
+    for (int gi = 0; gi < kGroups; ++gi) { busL[1 + gi] = groupL[gi].data(); busR[1 + gi] = groupR[gi].data(); }
+    // (CP11 review A) what a handover delivered after its group had already run last block arrives now (see orderForHandovers)
+    if (groupsLive)
+        for (int gi = 0; gi < kGroups; ++gi)
+            if (carried[gi])
+            {
+                for (int i = 0; i < n; ++i) { groupL[gi][(size_t) i] += carryL[gi][i]; groupR[gi][(size_t) i] += carryR[gi][i]; }
+                std::fill (carryL[gi], carryL[gi] + kMaxBlock, 0.0f); std::fill (carryR[gi], carryR[gi] + kMaxBlock, 0.0f);
+                carried[gi] = false;
+            }
     for (int t = 0; t < numTracks && t < kMixTracks; ++t)
     {
         const auto& c = m.ch[t];
@@ -425,7 +669,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         float* R = tR[t];
         float* toL = outL;
         float* toR = outR;
-        if (routed && m.trackDest[t] != 0) { toL = groupL[m.trackDest[t] - 1].data(); toR = groupR[m.trackDest[t] - 1].data(); }
+        if (routePath && m.trackDest[t] != 0) { toL = groupL[m.trackDest[t] - 1].data(); toR = groupR[m.trackDest[t] - 1].data(); }
         if (c.eq.anyOn()) eq[t].process (L, R, n, c.eq);
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == t) chTap.push (L, R, n);
         runInserts (c.inserts, SlotOwner::Track, t, L, R, n, bpm);
@@ -465,7 +709,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             }
             throwNow[t] = tn < 0.0001f && throwTo[t] == 0.0f ? 0.0f : tn;
         }
-        if (! routed)
+        if (! routePath)
         {
             if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; toL[i] += L[i]; toR[i] += R[i]; }
             else
@@ -487,9 +731,9 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 const float a = mulOld[0], b = mulNew[0];
                 for (int i = 0; i < n; ++i) { const float gg = g * (a + (b - a) * (i + 1) * inv); L[i] *= gg; R[i] *= gg; }
             }
-            std::copy (L, L + n, scrL.begin()); std::copy (R, R + n, scrR.begin());
-            routeTrack[t].process (scrL.data(), scrR.data(), n, m.trackDest[t] == 0 ? routeM : gIn[m.trackDest[t] - 1]);
-            for (int i = 0; i < n; ++i) { toL[i] += scrL[(size_t) i]; toR[i] += scrR[(size_t) i]; }
+            // (CP11 review A) moved to another destination: what its line holds still reaches where it was going; from now, the new one
+            routeTrack[t].set (m.trackDest[t] == 0 ? routeM : gIn[std::clamp (m.trackDest[t], 1, kGroups) - 1], std::clamp (m.trackDest[t], 0, kGroups), hoTrack);
+            routeTrack[t].route (L, R, n, busL, busR);
         }
         for (int k = 0; k < kModStripParams; ++k) mulOld[k] = mulNew[k];
         blkTrack[t] = peakInto (trackPeak[t], L, R, n);
@@ -500,10 +744,10 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     // group's output for its destination's slowest input - so everything lines up wherever it meets (stages 6 / 11)
     if (groupsLive)
     {
-        if (routed) for (int r = 0; r < kReturns; ++r) routeRetIn[r].process (sendL[r].data(), sendR[r].data(), n, routeS);
+        if (routePath) for (int r = 0; r < kReturns; ++r) { routeRetIn[r].set (routeS, 0, hoTrack); routeRetIn[r].process (sendL[r].data(), sendR[r].data(), n, routeS); }
         for (int oi = 0; oi < gCount; ++oi)
         {
-            const int gi = gOrd[oi];
+            const int gi = pOrd[oi];
             const auto& gs = m.group[gi];
             float* L = groupL[gi].data();
             float* R = groupR[gi].data();
@@ -522,10 +766,11 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
             blkGroup[gi] = peakInto (groupPeak[gi], L, R, n);
             const int destIn = gs.dest == 0 ? routeM : gIn[gs.dest - 1];
-            routeGroupOut[gi].process (L, R, n, destIn - gOut[gi]);
-            float* dL = gs.dest == 0 ? outL : groupL[gs.dest - 1].data();
-            float* dR = gs.dest == 0 ? outR : groupR[gs.dest - 1].data();
-            for (int i = 0; i < n; ++i) { dL[i] += L[i]; dR[i] += R[i]; }
+            if (! routePath) routeGroupOut[gi].set (destIn - gOut[gi], std::clamp (gs.dest, 0, kGroups), -1);   // (groups with effects, nothing routed)
+            const unsigned ad = routeGroupOut[gi].activeDests (n);
+            for (int x = 0; x < kGroups; ++x) if (((ad >> (x + 1)) & 1u) && busL[1 + x] == carryL[x]) carried[x] = true;
+            routeGroupOut[gi].route (L, R, n, busL, busR);
+            busL[1 + gi] = carryL[gi]; busR[1 + gi] = carryR[gi];   // (it has run: anything for it from here arrives next block)
         }
     }
 

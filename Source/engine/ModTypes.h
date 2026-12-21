@@ -68,6 +68,15 @@ constexpr int kModStripParams = 3;
 // an automation knob (V / J) can turn a MACRO: AutoTarget { kModMacroBase + mod, 0 }
 constexpr int kModMacroBase = 3000;
 
+// (Production Workflow D8) a modulator moving another modulator: target = kModModBase + the modulator moved; param 0 .. 5 its knobs
+// (the continuous ones: modModulatable), 6 .. 13 the AMOUNTS of its 8 routes. The engine runs every modulator after the ones moving
+// it; a link that would close a circle is refused when editing (linkWouldCycle) and, should a file hold one, ignored when playing.
+// A song with any (or an automation lane / knob on a modulator's control) is saved with the REQUIRED chunk MODM (v43): earlier builds
+// refuse it rather than play it without them
+constexpr int kModModBase = 5000;
+constexpr int kModModParams = kModParams + kModRoutes;
+inline bool isModModTarget (int target) { return target >= kModModBase && target < kModModBase + kMods; }
+
 struct ModRoute
 {
     int   target = -1, param = -1;
@@ -124,5 +133,27 @@ struct ModSettings
     int used() const { int n = 0; for (const auto& m : mod) n += m.on(); return n; }
     int firstFree() const { for (int i = 0; i < kMods; ++i) if (! mod[i].on() && mod[i].routes() == 0) return i; return -1; }
     bool operator== (const ModSettings& o) const { for (int i = 0; i < kMods; ++i) if (! (mod[i] == o.mod[i])) return false; return true; }
+    // (D8) modulator links: any at all; and would a link from modulator `from` to modulator `to` close a circle (`to` already moving
+    // `from`, directly or through others - or the same one)
+    bool usesModLinks() const { for (const auto& m : mod) for (const auto& r : m.route) if (r.valid() && isModModTarget (r.target)) return true; return false; }
+    bool linkWouldCycle (int from, int to) const
+    {
+        if (from == to) return true;
+        bool seen[kMods] {};
+        int stack[kMods], n = 0;
+        stack[n++] = to; seen[to] = true;
+        while (n > 0)
+        {
+            const int m = stack[--n];
+            for (const auto& r : mod[m].route)
+            {
+                if (! r.valid() || ! isModModTarget (r.target)) continue;
+                const int t = r.target - kModModBase;
+                if (t == from) return true;
+                if (! seen[t]) { seen[t] = true; stack[n++] = t; }
+            }
+        }
+        return false;
+    }
 };
 } // namespace prv

@@ -71,6 +71,7 @@ namespace
     juce::String fullName (PaulaProcessor& proc, int target, int param)
     {
         if (target >= kModMacroBase && target < kModMacroBase + kMods) return "MOD " + juce::String (target - kModMacroBase + 1) + " MACRO";
+        if (isModModTarget (target)) return "MOD " + juce::String (target - kModModBase + 1) + " " + juce::String (modLinkParamName (proc.song.mixer.mods, target - kModModBase, param));   // (D8)
         if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros)
             return "INSTRUMENT " + juce::String::toHexString ((target - kInstMacroBase) / kInstMacros + 1).toUpperCase().paddedLeft ('0', 2)
                  + " MACRO " + juce::String ((target - kInstMacroBase) % kInstMacros + 1);
@@ -235,6 +236,15 @@ void AutomationPanel::rebuildList()
     }
     for (int m = 0; m < kMods; ++m)
         if (proc.song.mixer.mods.mod[m].source == ModSource::Macro) add (kModMacroBase + m, 0, "MOD " + juce::String (m + 1) + " MACRO");
+    // (D8) the modulators' own controls that can move: their continuous knobs and their routes' AMOUNTS
+    for (int m = 0; m < kMods; ++m)
+    {
+        const auto& md = proc.song.mixer.mods.mod[m];
+        if (! md.on()) continue;
+        for (int i = 0; i < kModModParams; ++i)
+            if (modModulatable (md.source, i) && (i < kModParams || md.route[i - kModParams].valid()))
+                add (kModModBase + m, i, "MOD " + juce::String (m + 1) + " " + juce::String (modLinkParamName (proc.song.mixer.mods, m, i)));
+    }
     // stay on the same control if it's still there
     selRow = 0;
     for (int i = 0; i < (int) list.size(); ++i) if (list[(size_t) i].target == keep.target && list[(size_t) i].param == keep.param) selRow = i;

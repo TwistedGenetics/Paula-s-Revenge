@@ -1279,22 +1279,34 @@ static void testPluginSlots()
     changes = mx.plan (m);
     CHECK (changes.size() == 1);
     mx.apply (changes, old);
+    // (CP11 review A) replaced while playing: the old one fades out as the new one fades in (kEdge samples), then it is handed back to be
+    // freed off the audio thread
+    CHECK (old.empty() && alive == 2 && ! mx.fadedToCollect());
+    std::fill (L.begin(), L.end(), 0.25f); std::fill (R.begin(), R.end(), 0.25f);
+    mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 64, 120);
+    CHECK (oL[10] > 0.125f && oL[10] < 0.5f);   // (between the two, crossfading)
+    for (int b = 0; b < 3; ++b) { std::fill (L.begin(), L.end(), 0.25f); std::fill (R.begin(), R.end(), 0.25f); mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 64, 120); }
+    CHECK (mx.fadedToCollect());
+    mx.collectFaded (old);
     CHECK (old.size() == 1);
     old.clear();
-    CHECK (alive == 1);
+    CHECK (alive == 1 && ! mx.fadedToCollect());
     std::fill (L.begin(), L.end(), 0.25f); std::fill (R.begin(), R.end(), 0.25f);
     mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 64, 120);
     CHECK (std::abs (oL[10] - 0.5f) < 1e-6f);
-    // reloadAll / invalidate make a fresh one
+    // reloadAll / invalidate make a fresh one (a song replaced: everything at once, no fades)
     mx.invalidate (0);
-    changes = mx.plan (m); CHECK (changes.size() == 1); mx.apply (changes, old); old.clear();
-    changes = mx.plan (m, true); CHECK (changes.size() == 3);   /* + the two returns' effects */ mx.apply (changes, old); old.clear();
+    changes = mx.plan (m); CHECK (changes.size() == 1); mx.apply (changes, old, false); old.clear();
+    changes = mx.plan (m, true); CHECK (changes.size() == 3);   /* + the two returns' effects */ mx.apply (changes, old, false); old.clear();
     CHECK (alive == 1);
     // a missing plug-in: the slot passes audio through, and isn't retried every time
     sl.pluginKey = "missing";
     mx.syncEffectsNow (m);
-    CHECK (alive == 0 && mx.effectAt (0) == nullptr);
+    CHECK (alive == 1 && mx.effectAt (0) == nullptr);   // (CP11 review A: the one it had fades out first)
     CHECK (mx.plan (m).empty());
+    for (int b = 0; b < 4; ++b) { std::fill (L.begin(), L.end(), 0.25f); std::fill (R.begin(), R.end(), 0.25f); mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 64, 120); }
+    mx.syncEffectsNow (m);   // (nothing to change: the faded one is freed)
+    CHECK (alive == 0 && mx.effectAt (0) == nullptr);
     std::fill (L.begin(), L.end(), 0.25f); std::fill (R.begin(), R.end(), 0.25f);
     mx.process (m, tl, tr, 1, nullptr, nullptr, oL.data(), oR.data(), 64, 120);
     CHECK (std::abs (oL[10] - 0.25f) < 1e-6f);
@@ -12679,7 +12691,9 @@ static void testRoutePdc()
         std::printf ("  6. latency 100 -> 250 while playing: before%s; after%s\n", show (g1).c_str(), show (g2).c_str());
         CHECK (one (g1, 100, 2.0f) && one (g2, 250, 2.0f));
     }
-    // 7. routing switched off and on again: the path starts afresh - nothing it held from before comes out (planted control: it does)
+    // 7. (CP11 review A) the routed path stopped at once with audio in its lines (routing made invalid - a loop - so it can't drain), then
+    // running again: it starts afresh - nothing it held from before comes out (planted control: it does). (Switched off normally, the
+    // routed path drains first: PRV_ONLY=transitions, case 12)
     for (int plant : { 0, 2 })
     {
         MixerEngine mx; MixerSettings m; fresh (mx, m); mx.plantRoute = plant;
@@ -12695,10 +12709,10 @@ static void testRoutePdc()
             std::vector<float> oL (n), oR (n);
             mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
         }
-        auto off = m; off.trackDest[0] = 0;
-        clicks (mx, off, {}, 1);   // (routing off for a block: the old click stays in the line; group 1 plays on, empty)
-        auto g = clicks (mx, m, {}, 2);   // (on again: silence in, so silence out)
-        std::printf ("  7. routing off and on again%s:%s - %s\n", plant ? " (planted control: not forgotten)" : "", show (g).c_str(),
+        auto off = m; off.group[1].dest = 1; off.group[0].dest = 2;   // (a loop: the routing can't run - the direct path at once)
+        clicks (mx, off, {}, 2);   // (the old click stays in the idle line)
+        auto g = clicks (mx, m, {}, 2);   // (running again: silence in, so silence out)
+        std::printf ("  7. routed path stopped with audio in it, then running again%s:%s - %s\n", plant ? " (planted control: not forgotten)" : "", show (g).c_str(),
                      g.empty() ? "nothing old played" : (plant ? "caught" : "OLD AUDIO PLAYED"));
         if (plant == 0) CHECK (g.empty()); else CHECK (! g.empty());
     }
@@ -12968,10 +12982,520 @@ static void testNewSlotTargets()
     }
 }
 
+
+// ---- (CP11 review A) routing and latency CHANGED WHILE PLAYING, the whole transition captured (no sample discarded): tracks moving between
+// groups and to the master, a group between parents, nested restructuring, a plug-in's latency rising and falling, a plug-in inserted,
+// replaced and removed, PERFORMANCE in and out, undo / redo of routing, routing switched off with audio in flight, a latent effect
+// bypassed and back, a group left with its tail. Every case runs
+//  - once per impulse (each run holds that one uniquely sized impulse - a quiet one before, during and after each change, some in flight in
+//    the compensation lines and plug-ins when it happens): it comes out in total weight exactly once (never more - no duplication; never
+//    less - nothing missing - except where the change shortens the mix, which skips; defined), within its transition, and exactly on time
+//    with nothing else when no change is near it (no stale audio);
+//  - with a continuous tone on every track it uses: no step between samples larger than the tones' own plus what the fades allow;
+//  - planted controls: everything switching at once (the pre-review hard switch: a click), and a latent effect's BYPASS line and pipeline
+//    not kept current (stale audio). The defined behaviour: docs/engineering/MIXER_TRANSITIONS.md (PRV_ONLY=transitions)
+namespace
+{
+    struct VarLateFx : Effect   // (a plug-in whose latency can change while it plays: its own pipeline pauses / skips, crossfaded)
+    {
+        int* lat; XLine d;
+        explicit VarLateFx (int* l) : lat (l) { d.setMax (8192); }
+        void prepare (double) override {} void reset() override { d.clear(); }
+        void process (float* L, float* R, int n, const float*, double) override { d.process (L, R, n, *lat); }
+        int latency() const override { return *lat; }
+    };
+    struct TailFx : Effect   // (a feedback echo: a tail that rings on after its input stops)
+    {
+        std::vector<float> hist = std::vector<float> (4096, 0.0f), histR = std::vector<float> (4096, 0.0f);
+        int hw = 0;
+        void prepare (double) override {} void reset() override { std::fill (hist.begin(), hist.end(), 0.0f); std::fill (histR.begin(), histR.end(), 0.0f); }
+        void process (float* L, float* R, int n, const float*, double) override
+        {
+            for (int i = 0; i < n; ++i)   // y = x + 0.6 * y[n - 300]
+            {
+                L[i] += 0.6f * hist[(size_t) ((hw - 300) & 4095)]; R[i] += 0.6f * histR[(size_t) ((hw - 300) & 4095)];
+                hist[(size_t) hw] = L[i]; histR[(size_t) hw] = R[i]; hw = (hw + 1) & 4095;
+            }
+        }
+    };
+}
+static void testRoutingTransitions()
+{
+    std::printf ("\n== CP11 review A: routing and latency changed while playing - the whole transition, impulse by impulse and on a tone\n");
+    constexpr int n = 256, kBlocks = 160;
+    int latA = 100, latB = 400;   // (the variable plug-ins' latencies: the cases change them)
+    struct Change { int block; std::function<void (MixerEngine&, MixerSettings&)> fn; };
+    struct Case { const char* name; std::function<void (MixerSettings&)> setup; std::vector<Change> changes; std::vector<int> tracks; bool mayLose; };
+    auto plugA = [] (FxSlot& sl) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = "A"; sl.pluginName = "A"; };
+    auto plugB = [] (FxSlot& sl) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = "B"; sl.pluginName = "B"; };
+    auto sync = [] (MixerEngine& mx, MixerSettings& mm) { mx.syncEffectsNow (mm); };
+    const std::vector<Case> cases = {
+        { "1 a track moves G1 (100) -> G2 (400) -> G1", [&] (MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); plugA (m.group[0].inserts[0]); plugB (m.group[1].inserts[0]); mixroute::setTrackDest (m, 2, 2); },
+          { { 40, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 2); } }, { 100, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); } } }, { 0, 1, 2 }, false },
+        { "2 a track moves G1 (100) -> the master -> G1", [&] (MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); plugA (m.group[0].inserts[0]); mixroute::setTrackDest (m, 2, 1); },
+          { { 40, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 0); } }, { 100, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); } } }, { 0, 1, 2 }, false },
+        { "3 a group moves between parents G1 (100) -> G2 (400) -> G1", [&] (MixerSettings& m) { mixroute::setTrackDest (m, 0, 3); mixroute::setGroupDest (m, 2, 1); plugA (m.group[0].inserts[0]); plugB (m.group[1].inserts[0]); mixroute::setTrackDest (m, 1, 1); },
+          { { 40, [] (MixerEngine&, MixerSettings& m) { mixroute::setGroupDest (m, 2, 2); } }, { 100, [] (MixerEngine&, MixerSettings& m) { mixroute::setGroupDest (m, 2, 1); } } }, { 0, 1, 3 }, true },
+        { "4 nested restructured (G2 -> G1 becomes G1 -> G2, and back)", [&] (MixerSettings& m) { mixroute::setTrackDest (m, 0, 2); mixroute::setGroupDest (m, 1, 1); plugA (m.group[0].inserts[0]); plugB (m.group[1].inserts[0]); mixroute::setTrackDest (m, 1, 1); },
+          { { 40, [] (MixerEngine&, MixerSettings& m) { mixroute::setGroupDest (m, 1, 0); mixroute::setGroupDest (m, 0, 2); } }, { 100, [] (MixerEngine&, MixerSettings& m) { mixroute::setGroupDest (m, 0, 0); mixroute::setGroupDest (m, 1, 1); } } }, { 0, 1, 2 }, false },
+        { "5 a plug-in's latency rises (G1: 100 -> 700)", [&] (MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); plugA (m.group[0].inserts[0]); },
+          { { 40, [&] (MixerEngine&, MixerSettings&) { latA = 700; } } }, { 0, 1 }, false },
+        { "6 a plug-in's latency falls (G1: 700 -> 100)", [&] (MixerSettings& m) { latA = 700; mixroute::setTrackDest (m, 0, 1); plugA (m.group[0].inserts[0]); },
+          { { 40, [&] (MixerEngine&, MixerSettings&) { latA = 100; } } }, { 0, 1 }, true },
+        { "7 a plug-in inserted (track 1, 400), replaced (100), removed", [&] (MixerSettings&) {},
+          { { 40, [plugB] (MixerEngine&, MixerSettings& m) { plugB (m.ch[0].inserts[7]); } }, { 80, [plugA] (MixerEngine&, MixerSettings& m) { plugA (m.ch[0].inserts[7]); } },
+            { 120, [] (MixerEngine&, MixerSettings& m) { m.ch[0].inserts[7] = FxSlot {}; } } }, { 0, 1 }, true },
+        { "8 PERFORMANCE: G1's 400 taken out, put back", [&] (MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); plugB (m.group[0].inserts[2]); },
+          { { 40, [] (MixerEngine& mx, MixerSettings&) { bool sk[kTotalSlots] {}; sk[groupSlot (0, 2)] = true; mx.setPerformanceSkip (sk); } },
+            { 100, [] (MixerEngine& mx, MixerSettings&) { mx.setPerformanceSkip (nullptr); } } }, { 0, 1 }, true },
+        { "9 undo / redo of a move (G1 (100) <-> G2 (400), four times)", [&] (MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); plugA (m.group[0].inserts[0]); plugB (m.group[1].inserts[0]); mixroute::setTrackDest (m, 2, 2); },
+          { { 30, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 2); } }, { 60, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); } },
+            { 90, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 2); } }, { 120, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); } } }, { 0, 1, 2 }, false },
+        { "10 routing switched off with audio in flight (G1 400), then on", [&] (MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); plugB (m.group[0].inserts[0]); },
+          { { 40, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 0); } }, { 100, [] (MixerEngine&, MixerSettings& m) { mixroute::setTrackDest (m, 0, 1); } } }, { 0, 1 }, true },
+        { "11 a latent effect bypassed and back (track 2, 400)", [&] (MixerSettings& m) { plugB (m.ch[1].inserts[0]); },
+          { { 40, [] (MixerEngine&, MixerSettings& m) { m.ch[1].inserts[0].bypass = true; } }, { 70, [] (MixerEngine&, MixerSettings& m) { m.ch[1].inserts[0].bypass = false; } },
+            { 100, [] (MixerEngine&, MixerSettings& m) { m.ch[1].inserts[0].bypass = true; } } }, { 0, 1 }, false },
+    };
+    // one run: the output (left), the total latency per block; plants: 1 everything at once, 2 the BYPASS line / pipeline stale
+    auto run = [&] (const Case& c, int plant, int impTrack, int impAt, float amp, bool tone, std::vector<float>& out, std::vector<int>& totalAt, long& allocs)
+    {
+        latA = 100; latB = 400;
+        MixerEngine mx; mx.prepare (48000);
+        mx.pluginFactory = [&] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (sl.pluginKey == "A" ? &latA : &latB); };
+        mx.plantRoute = plant == 1 ? 3 : 0; mx.plantSlotFade = plant == 1; mx.plantBypassFeed = plant == 2;
+        MixerSettings m;
+        for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {};
+        c.setup (m);
+        sync (mx, m);
+        out.clear(); totalAt.clear();
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n)), TR (kMixTracks, std::vector<float> (n));
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        std::vector<float> oL (n), oR (n);
+        for (int b = 0; b < kBlocks; ++b)
+        {
+            for (const auto& ch : c.changes) if (ch.block == b) { ch.fn (mx, m); sync (mx, m); }
+            for (int t = 0; t < kMixTracks; ++t) { std::fill (TL[(size_t) t].begin(), TL[(size_t) t].end(), 0.0f); std::fill (TR[(size_t) t].begin(), TR[(size_t) t].end(), 0.0f); }
+            for (int i = 0; i < n; ++i)
+            {
+                const int at = b * n + i;
+                if (! tone && at == impAt) { TL[(size_t) impTrack][(size_t) i] = amp; TR[(size_t) impTrack][(size_t) i] = amp; }
+                if (tone) for (int t : c.tracks) { const float v = 0.25f * (float) std::sin (2.0 * 3.14159265358979 * 220.0 * at / 48000.0); TL[(size_t) t][(size_t) i] = v; TR[(size_t) t][(size_t) i] = v; }
+            }
+            gTestAllocs = 0; tAllocCount = true;
+            mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+            tAllocCount = false; allocs += gTestAllocs.load();
+            out.insert (out.end(), oL.begin(), oL.end());
+            totalAt.push_back (mx.totalLatency());
+        }
+    };
+    int casesOk = 0, plantsCaught = 0, plants = 0, impulsesAll = 0;
+    long allocs = 0;
+    std::vector<float> out, ref; std::vector<int> totalAt;
+    for (const auto& c : cases)
+    {
+        // the impulses: one every 2400 samples (walking phase, the tracks in turn), and around each change - some in flight when it happens
+        std::vector<int> ats;
+        for (int k = 0; k * 2400 + 211 < kBlocks * n - 4000; ++k) ats.push_back (k * 2400 + (k * 37) % 211);
+        for (const auto& ch : c.changes) for (int d : { -650, -300, -100, -1, 0, 50, 200, 300, 600 }) ats.push_back (ch.block * n + d);
+        int whole = 0, split = 0, skipped = 0, steadyOk = 0, steady = 0, dup = 0, stale = 0, missing = 0, plantFeedBad = 0;
+        for (size_t e = 0; e < ats.size(); ++e)
+        {
+            const int s0 = ats[e], track = c.tracks[e % c.tracks.size()];
+            const float a = 0.3f + 0.001f * (float) e;   // (each its own size)
+            for (int plant : { 0, 2 })
+            {
+                run (c, plant, track, s0, a, false, out, totalAt, allocs);
+                double sum = 0; int spikes = 0, firstAt = -1, lastAt = -1;
+                for (int q = 0; q < (int) out.size(); ++q) if (std::abs (out[(size_t) q]) > 1e-7f) { sum += std::abs (out[(size_t) q]); ++spikes; if (firstAt < 0) firstAt = q; lastAt = q; }
+                bool near = false; int maxT = 0;
+                for (const auto& ch : c.changes) near = near || (s0 >= ch.block * n - 1200 && s0 <= ch.block * n + XLine::kEdge + 1200);
+                for (int T : totalAt) maxT = std::max (maxT, T);
+                const int T0 = totalAt[(size_t) (s0 / n)];
+                const bool wholeSum = std::abs (sum - a) < a * 2e-4;
+                const bool wrongTime = firstAt >= 0 && (firstAt < s0 || lastAt > s0 + maxT + 2 * XLine::kEdge + 1000);
+                bool good;
+                if (! near) good = spikes == 1 && firstAt == s0 + T0 && wholeSum;
+                else good = ! wrongTime && sum <= a * 1.0002 && (wholeSum || c.mayLose);
+                if (plant == 2) { plantFeedBad += ! good; continue; }
+                ++impulsesAll;
+                if (! near) { ++steady; steadyOk += good; if (! good) { if (sum > a * 1.0002) ++dup; else if (sum < a * 0.9998) ++missing; else ++stale; } }
+                if (near && plant == 0 && std::getenv ("PRV_TRANS_SPIKES")) { std::printf ("    (%s: impulse at %d (T %d -> %d):", c.name, s0, T0, totalAt.back()); for (int q = 0; q < (int) out.size(); ++q) if (std::abs (out[(size_t) q]) > 1e-7f) std::printf (" %+d:%.3f", q - s0, out[(size_t) q] / a); std::printf (")\n"); }
+                if (! good && std::getenv ("PRV_TRANS_DEBUG")) std::printf ("    (impulse at %d on track %d: %d spikes from %d to %d, total %.5f of %.5f, expected at %d)\n", s0, track + 1, spikes, firstAt, lastAt, sum, a, s0 + T0);
+                else
+                {
+                    if (sum > a * 1.0002) ++dup; else if (wrongTime) ++stale; else if (wholeSum) ++(spikes == 1 ? whole : split); else if (c.mayLose) ++skipped; else ++missing;
+                }
+            }
+        }
+        const bool impOk = steadyOk == steady && dup == 0 && stale == 0 && missing == 0;
+        const bool bypassCase = std::string (c.name).rfind ("11", 0) == 0;
+        if (bypassCase) { ++plants; plantsCaught += plantFeedBad > 0; }
+        std::printf ("  %-62s %2d impulses: steady %2d/%2d exact; at a change whole %d, split by its fades %d, skipped (%s) %d; duplicated %d, stale %d, missing %d%s\n",
+                     c.name, (int) ats.size(), steadyOk, steady, whole, split, c.mayLose ? "a shorter mix" : "none allowed", skipped, dup, stale, missing,
+                     bypassCase ? (plantFeedBad > 0 ? " | planted stale BYPASS line: caught" : " | planted stale BYPASS line: NOT CAUGHT") : "");
+        // the tone: the largest step between samples; each track's tone can reach the output through two paths at once in a transition,
+        // each fading at most pi / kEdge per sample - so the bound: tracks x (2 x its own step + its level x pi / kEdge)
+        const double own = 0.25 * 2.0 * 3.14159265358979 * 220.0 / 48000.0;
+        const double bound = (double) c.tracks.size() * (2.0 * own + 0.25 * 3.14159265358979 / XLine::kEdge);
+        double worst[2] = { 0, 0 }; bool differs = false;
+        for (int plant : { 0, 1 })
+        {
+            run (c, plant, 0, -1, 0, true, out, totalAt, allocs);
+            for (size_t q = 1; q < out.size(); ++q) worst[plant] = std::max (worst[plant], (double) std::abs (out[q] - out[q - 1]));
+            if (plant == 0) ref = out;
+            else for (size_t q = 0; q < out.size(); ++q) differs = differs || std::abs (out[q] - ref[q]) > 1e-3f;
+        }
+        if (std::getenv ("PRV_TRANS_DEBUG"))
+        {
+            run (c, 0, 0, -1, 0, true, out, totalAt, allocs);
+            size_t wq = 1; for (size_t q = 1; q < out.size(); ++q) if (std::abs (out[q] - out[q - 1]) > std::abs (out[wq] - out[wq - 1])) wq = q;
+            std::printf ("    (largest step at sample %d: block %d + %d)\n", (int) wq, (int) wq / n, (int) wq % n);
+        }
+        const bool toneOk = worst[0] <= bound;
+        if (differs) { ++plants; plantsCaught += worst[1] > bound; }
+        std::printf ("  %-62s tone: largest step %.4f (allowed %.4f)%s; planted hard switch %.4f%s\n", "", worst[0], bound, toneOk ? "" : " - CLICK",
+                     worst[1], differs ? (worst[1] > bound ? " - caught" : " - NOT CAUGHT") : " (the same here: nothing to switch)");
+        casesOk += impOk && toneOk;
+    }
+    std::printf ("  %d of %d cases right (%d impulse runs, each analysed whole); planted controls caught %d of %d; allocations while processing %ld\n",
+                 casesOk, (int) cases.size(), impulsesAll, plantsCaught, plants, allocs);
+    CHECK (casesOk == (int) cases.size());
+    CHECK (plants >= 6 && plantsCaught == plants);
+    CHECK (allocs == 0);
+
+    // 12. a group left with its tail: G1 (a feedback echo) fed by track 1; track 1 moved to the master - G1's echoes ring on and die away
+    {
+        MixerEngine mx; mx.prepare (48000);
+        mx.pluginFactory = [] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<TailFx>(); };
+        MixerSettings m; for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {};
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        auto& sl = m.group[0].inserts[0]; sl.type = FxType::Plugin; sl.pluginKey = "tail"; sl.pluginName = "TAIL";
+        mx.syncEffectsNow (m);
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n, 0.0f)), TR (kMixTracks, std::vector<float> (n, 0.0f));
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        std::vector<float> oL (n), oR (n), echoes;
+        TL[0][10] = 1.0f; TR[0][10] = 1.0f;
+        mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+        TL[0][10] = 0.0f; TR[0][10] = 0.0f;
+        mixroute::setTrackDest (m, 0, 0);   // (G1 fed by nothing now)
+        for (int b = 0; b < 20; ++b) { mx.process (m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0); echoes.insert (echoes.end(), oL.begin(), oL.end()); }
+        std::vector<float> peaks;
+        for (size_t q = 0; q < echoes.size(); ++q) if (std::abs (echoes[q]) > 1e-4f) peaks.push_back (std::abs (echoes[q]));
+        std::printf ("  12. a group left with its tail: after the track moved its echoes ring on -");
+        for (size_t k = 0; k < peaks.size() && k < 6; ++k) std::printf (" %.4f", peaks[k]);
+        std::printf (" (0.6, 0.36, 0.216, ... : they die away as they would have)\n");
+        CHECK (peaks.size() >= 6 && std::abs (peaks[0] - 0.6f) < 1e-4f && std::abs (peaks[1] - 0.36f) < 1e-4f && std::abs (peaks[2] - 0.216f) < 1e-4f);
+    }
+}
+
+// ---- (CP11 review B) the shared meters' history while the delays change: a track whose notes stop just as its route or latency changes -
+// its sound still on its way is heard after the change, and its meter must show it then (the scan once ended at a newer chunk's smaller
+// delay and missed it). Track 1's notes (two lines on, two off) through group 1's plug-in; at the changes: moved to the master and back
+// (handovers), the plug-in's latency down and up, PERFORMANCE in and out, a second latent effect inserted, the transport stopped and
+// started again, a jump back; render sizes 64 / 256 / 480 / 512 in turn. Every render: the meter over exactly that output (one screen
+// frame) against the output itself - lit while heard, dark while silent; a meter chunk's own length of lit after the sound ends is its
+// granularity. Around the latency changes alone (a pause / skip) a chunk on its way is shown at the delay it was measured with: allowed
+// there, counted (MIXER_TRANSITIONS.md). Planted control: the old scan (PRV_ONLY=meterhistory)
+static void testMeterHistory()
+{
+    std::printf ("\n== CP11 review B: the shared meters while delays change - the meter against the rendered output, every screen frame\n");
+    int latA = 3000, latB = 1500;
+    struct Run { int darkHeard = 0, litSilent = 0, tolDark = 0, tolLit = 0, frames = 0, heardFrames = 0; };
+    auto runOnce = [&] (bool plantOld) -> Run
+    {
+        latA = 3000;
+        auto song = std::make_unique<Song> (makeSong());
+        for (auto& b : song->blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) b.at (l, t) = Cell {};
+        for (int l = 0; l < 64; l += 4) { song->blocks[0].at (l, 0) = Cell { 25, 1, 0, 0 }; song->blocks[0].at (l + 2, 0) = Cell { kNoteOff, 0, 0, 0 }; }
+        auto& m = song->mixer;
+        for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {};
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        auto plug = [] (FxSlot& sl, const char* key) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = key; sl.pluginName = key; };
+        plug (m.group[0].inserts[0], "A");
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (song.get());
+        p->options.model = PaulaOptions::Model::Clean;   // (the output is the mixer's: no hardware model's filters ringing on after it)
+        song->ledFilterAtStart = false;
+        p->meterPlantOldScan = plantOld;
+        p->mixer().pluginFactory = [&] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (sl.pluginKey == "A" ? &latA : &latB); };
+        p->mixer().syncEffectsNow (m);
+        p->playBlock (0);
+        constexpr int kLine = 5760;   // (125 BPM, speed 6, 48 kHz)
+        struct Ev { int at; bool latencyOnly; std::function<void()> fn; };
+        const std::vector<Ev> evs = {
+            { 2 * kLine,  false, [&] { mixroute::setTrackDest (m, 0, 0); } },                                          // (note off: to the master - 3000 still on its way)
+            { 4 * kLine,  false, [&] { mixroute::setTrackDest (m, 0, 1); } },                                          // (back into group 1)
+            { 6 * kLine,  true,  [&] { latA = 500; } },                                                                // (note off: the latency falls)
+            { 8 * kLine,  true,  [&] { latA = 2500; } },                                                               // (and rises)
+            { 10 * kLine, true,  [&] { bool sk[kTotalSlots] {}; sk[groupSlot (0, 0)] = true; p->mixer().setPerformanceSkip (sk); } },
+            { 12 * kLine, true,  [&] { p->mixer().setPerformanceSkip (nullptr); } },
+            { 14 * kLine, true,  [&] { plug (m.group[0].inserts[1], "B"); p->mixer().syncEffectsNow (m); } },        // (note off: a second latent effect)
+            { 18 * kLine, false, [&] { p->stop(); } },                                                                 // (the transport stopped: tails on their way)
+            { 19 * kLine, false, [&] { p->playBlock (0, 8); } },                                                       // (started again further on)
+            { 21 * kLine, false, [&] { mixroute::setTrackDest (m, 0, 0); } },
+        };
+        const int sizes[] = { 64, 256, 480, 512 };
+        std::vector<float> L (512), R (512);
+        int64_t prev = p->sampleClock();
+        const int64_t start = prev;
+        size_t next = 0;
+        struct Frame { int at, n; bool heard, shown; float out, meter; int firstLoud, lastLoud; };
+        std::vector<Frame> frames;
+        for (int k = 0; prev - start < 24 * kLine; ++k)
+        {
+            const int at = (int) (prev - start);
+            while (next < evs.size() && evs[next].at <= at) evs[next++].fn();
+            const int n = sizes[k % 4];
+            p->render (L.data(), R.data(), n);
+            const int64_t now = p->sampleClock();
+            const auto hm = p->meterSpan (prev, now);
+            float out = 0; int firstLoud = -1, lastLoud = -1;
+            for (int i = 0; i < n; ++i) { const float v = std::abs (L[(size_t) i]); out = std::max (out, v); if (v > 1e-4f) { if (firstLoud < 0) firstLoud = at + i; lastLoud = at + i; } }
+            frames.push_back ({ at, n, out > 1e-4f, hm.track[0] > 1e-4f, out, hm.track[0], firstLoud, lastLoud });
+            prev = now;
+        }
+        // tolerances: a meter chunk is up to 512 samples long, its loudest placed over all of it - lit up to that far from the sound, either
+        // side. A routing change's handover crossfades kEdge samples heard partly the old way while shown the new (the change lands at the
+        // next frame, up to 512 later). A latency change alone pauses / skips: a chunk on its way is shown at the delay it was measured with
+        Run r;
+        for (size_t f = 0; f < frames.size(); ++f)
+        {
+            const auto& fr = frames[f];
+            bool tolLat = false, tolRoute = false;
+            for (const auto& e : evs)
+            {
+                if (e.latencyOnly && fr.at >= e.at && fr.at < e.at + 3000 + 2500 + XLine::kEdge + 1024) tolLat = true;
+                if (! e.latencyOnly && fr.at >= e.at && fr.at < e.at + XLine::kEdge + 1024) tolRoute = true;
+            }
+            ++r.frames; r.heardFrames += fr.heard;
+            bool nearSound = false;
+            for (const auto& g : frames) if (g.heard && g.lastLoud >= fr.at - 512 && g.firstLoud < fr.at + fr.n + 512) nearSound = true;
+            if (fr.heard && ! fr.shown) ++(tolLat || tolRoute ? r.tolDark : r.darkHeard);
+            if (fr.shown && ! fr.heard && ! nearSound) ++(tolLat ? r.tolLit : r.litSilent);
+            if (std::getenv ("PRV_METER_DEBUG") && ! plantOld && fr.heard != fr.shown)
+                std::printf ("    (at %d +%d: out %.5f, meter %.5f%s)\n", fr.at, fr.n, fr.out, fr.meter, tolLat ? ", in a latency transition" : tolRoute ? ", in a handover" : "");
+        }
+        return r;
+    };
+    const Run a = runOnce (false), b = runOnce (true);
+    std::printf ("  %d screen frames (%d with sound): heard but dark %d, lit in silence %d; within a handover or a latency change's transition (allowed, defined): dark %d, lit %d\n",
+                 a.frames, a.heardFrames, a.darkHeard, a.litSilent, a.tolDark, a.tolLit);
+    std::printf ("  planted control (the scan ending at a newer chunk's delay): heard but dark %d - %s\n", b.darkHeard, b.darkHeard > 0 ? "caught" : "NOT CAUGHT");
+    CHECK (a.heardFrames > 100 && a.darkHeard == 0 && a.litSilent == 0);
+    CHECK (b.darkHeard > 0);
+
+    // the history read against a straightforward reference (every entry, no early end): stamps written with delays falling and rising
+    {
+        auto song = std::make_unique<Song> (makeSong());
+        for (auto& r : song->mixer.ret) for (auto& x : r.inserts) x = FxSlot {};
+        auto& sl = song->mixer.ch[0].inserts[7]; sl.type = FxType::Plugin; sl.pluginKey = "A"; sl.pluginName = "A";   // (track 1: a latency that keeps changing)
+        int lat = 3000;
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (song.get());
+        p->mixer().pluginFactory = [&] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&lat); };
+        p->mixer().syncEffectsNow (song->mixer);
+        std::mt19937 rng (7);
+        int mism = 0, mismOld = 0, checks = 0;
+        std::vector<float> L (512), R (512);
+        p->playBlock (0);
+        const int lats[] = { 3000, 0, 2000, 500, 4000, 100 };
+        for (int k = 0; k < 600; ++k)
+        {
+            if (k % 37 == 0) lat = lats[(k / 37) % 6];
+            if (k % 53 == 0) CHECK (mixroute::setTrackDest (song->mixer, 1, (k / 53) % 2));   // (and track 2 in and out of group 1)
+            const int n = 64 + (int) (rng() % 449);
+            p->render (L.data(), R.data(), n);
+            if (k < 40) continue;
+            const int64_t now = p->sampleClock();
+            for (int q = 0; q < 4; ++q)
+            {
+                const int64_t to = now - (int64_t) (rng() % 4000), from = to - 1 - (int64_t) (rng() % 1500);
+                p->meterPlantOldScan = false; const auto x = p->meterSpan (from, to);
+                p->meterPlantOldScan = true; const auto y = p->meterSpan (from, to);
+                p->meterPlantOldScan = false;
+                const auto ref = p->meterSpanReference (from, to);
+                ++checks;
+                auto same = [] (const Player::Meters& u, const Player::Meters& v)
+                {
+                    bool eq = u.outL == v.outL && u.outR == v.outR && u.valid == v.valid;
+                    for (int t = 0; t < kMaxTracks; ++t) eq = eq && u.track[t] == v.track[t] && u.trackIn[t] == v.trackIn[t];
+                    for (int g = 0; g < kGroups; ++g) eq = eq && u.group[g] == v.group[g];
+                    for (int r = 0; r < kReturns; ++r) eq = eq && u.ret[r] == v.ret[r];
+                    return eq;
+                };
+                mism += ! same (x, ref);
+                mismOld += ! same (y, ref);
+            }
+        }
+        std::printf ("  against the reference read (every entry, delays rising and falling): %d of %d spans differ (planted control, the old scan: %d - %s)\n",
+                     mism, checks, mismOld, mismOld > 0 ? "caught" : "NOT CAUGHT");
+        CHECK (mism == 0 && mismOld > 0);
+    }
+}
+
+// ---- (Production Workflow D8) modulators moving modulators: every modulator runs after the ones moving it (whatever their numbers), a
+// link into a circle is refused when editing and ignored when playing, links move continuous controls and route AMOUNTs, automation moves
+// them too; nothing changes for a song without links (the legacy renders' hashes elsewhere: routinglegacy, mod-ext legacy) (PRV_ONLY=modlinks)
+static void testModLinks()
+{
+    std::printf ("\n== D8: modulator links - order, controls and AMOUNTs moved, circles refused / ignored, automation\n");
+    auto fresh = [] { auto e = std::make_unique<ModEngine>(); e->prepare (48000); e->reset(); return e; };
+    const int slot = trackSlot (0, 0);
+    auto macro = [] (Modulator& md, float v) { md.source = ModSource::Macro; md.p[0] = v; };
+    auto toSlot = [&] (Modulator& md, int k, int param, float amt) { ModRoute r; r.target = slot; r.param = param; r.amount = amt; md.route[k] = r; };
+    auto link = [] (Modulator& md, int k, int to, int param, float amt) { ModRoute r; r.target = kModModBase + to; r.param = param; r.amount = amt; md.route[k] = r; };
+    // 1. mod 6 (MACRO 0.6) moves mod 3's route AMOUNT (0.1) by 0.25: 0.1 + 2 x 0.6 x 0.25 = 0.4 - though mod 3 comes first by number
+    {
+        ModSettings s;
+        macro (s.mod[2], 1.0f); toSlot (s.mod[2], 0, 0, 0.1f);
+        macro (s.mod[5], 0.6f); link (s.mod[5], 0, 2, kModParams + 0, 0.25f);
+        auto e = fresh(); e->run (s, 256, 120.0);
+        const float got = e->slotOffset[slot][0];
+        std::printf ("  1. a route's AMOUNT moved by a modulator numbered after it: offset %.4f (0.4000: run after the one moving it)\n", got);
+        CHECK (std::abs (got - 0.4f) < 1e-5f);
+    }
+    // 2. mod 1 (MACRO 0.5) moves mod 2's VALUE (0.2) by 0.5: 0.45 reaches its target
+    {
+        ModSettings s;
+        macro (s.mod[0], 0.5f); link (s.mod[0], 0, 1, 0, 0.5f);
+        macro (s.mod[1], 0.2f); toSlot (s.mod[1], 0, 1, 1.0f);
+        auto e = fresh(); e->run (s, 256, 120.0);
+        std::printf ("  2. a control (VALUE) moved: offset %.4f (0.4500)\n", e->slotOffset[slot][1]);
+        CHECK (std::abs (e->slotOffset[slot][1] - 0.45f) < 1e-5f);
+    }
+    // 3. a chain of three, numbered backwards (mod 9 moves mod 5 moves mod 2): each in turn
+    {
+        ModSettings s;
+        macro (s.mod[8], 1.0f); link (s.mod[8], 0, 4, 0, 0.2f);
+        macro (s.mod[4], 0.1f); link (s.mod[4], 0, 1, 0, 1.0f);
+        macro (s.mod[1], 0.0f); toSlot (s.mod[1], 0, 2, 1.0f);
+        auto e = fresh(); e->run (s, 256, 120.0);
+        std::printf ("  3. a chain backwards (9 -> 5 -> 2): offset %.4f (0.3000)\n", e->slotOffset[slot][2]);
+        CHECK (std::abs (e->slotOffset[slot][2] - 0.3f) < 1e-5f);
+    }
+    // 4. circles: refused when editing (linkWouldCycle); in a song that has one anyway (a damaged file), one link of it ignored, counted
+    {
+        ModSettings s;
+        macro (s.mod[0], 0.5f); macro (s.mod[1], 0.5f);
+        link (s.mod[0], 0, 1, 0, 0.5f);
+        const bool refused = s.linkWouldCycle (1, 0) && s.linkWouldCycle (0, 0) && ! s.linkWouldCycle (0, 1);
+        link (s.mod[1], 0, 0, 0, 0.5f);   // (as a damaged file might hold it)
+        toSlot (s.mod[1], 1, 3, 1.0f);
+        auto e = fresh(); e->run (s, 256, 120.0);
+        const float a = e->slotOffset[slot][3];
+        auto e2 = fresh(); e2->run (s, 256, 120.0);
+        std::printf ("  4. a circle: refused when editing %s; played anyway: %d link ignored, the result the same every time %s (%.4f)\n",
+                     refused ? "yes" : "NO", e->uiLinksIgnored.load(), a == e2->slotOffset[slot][3] ? "yes" : "NO", a);
+        CHECK (refused && e->uiLinksIgnored.load() == 1 && a == e2->slotOffset[slot][3]);
+    }
+    // 5. an LFO's RATE moved by a constant equals that RATE set (the same wave), and automation on it equals the knob there
+    {
+        ModSettings a, b, c;
+        a.mod[3].source = ModSource::Lfo; a.mod[3].p[1] = 0.3f; toSlot (a.mod[3], 0, 0, 1.0f);
+        b = a; b.mod[3].p[1] = 0.5f;
+        macro (a.mod[0], 0.5f); link (a.mod[0], 0, 3, 1, 0.4f);   // (0.3 + 0.5 x 0.4 = 0.5)
+        auto ea = fresh(), eb = fresh(), ec = fresh();
+        c = a; c.mod[0] = Modulator {};   // (no link: its RATE automated to 0.5 instead)
+        ec->setParamAuto (3, 1, 0.5f);
+        float worstAB = 0, worstAC = 0;
+        for (int k = 0; k < 400; ++k)
+        {
+            ea->run (a, 128, 120.0); eb->run (b, 128, 120.0); ec->run (c, 128, 120.0);
+            worstAB = std::max (worstAB, std::abs (ea->slotOffset[slot][0] - eb->slotOffset[slot][0]));
+            worstAC = std::max (worstAC, std::abs (ec->slotOffset[slot][0] - eb->slotOffset[slot][0]));
+        }
+        std::printf ("  5. an LFO's RATE moved to 0.5 / automated to 0.5 / set to 0.5: largest difference %.6f / %.6f (the same wave)\n", worstAB, worstAC);
+        CHECK (worstAB < 1e-5f && worstAC < 1e-5f);
+    }
+    // 6. a route AMOUNT automated: 0.75 of the lane = +0.5
+    {
+        ModSettings s; macro (s.mod[7], 1.0f); toSlot (s.mod[7], 2, 4, -0.8f);
+        auto e = fresh(); e->setParamAuto (7, kModParams + 2, 0.75f); e->run (s, 256, 120.0);
+        const float on = e->slotOffset[slot][4];
+        e->setParamAuto (7, kModParams + 2, -1.0f); e->run (s, 256, 120.0);
+        std::printf ("  6. a route's AMOUNT automated: %.4f (0.5000), released: %.4f (-0.8000)\n", on, e->slotOffset[slot][4]);
+        CHECK (std::abs (on - 0.5f) < 1e-5f && std::abs (e->slotOffset[slot][4] + 0.8f) < 1e-6f);
+    }
+    // 7. no links, no automation: exactly as before (the same engine run twice against one with a link set elsewhere then removed)
+    {
+        ModSettings s; s.mod[0].source = ModSource::Lfo; s.mod[0].p[1] = 0.45f; toSlot (s.mod[0], 0, 0, 0.7f);
+        s.mod[9].source = ModSource::Random; s.mod[9].p[0] = 0.6f; toSlot (s.mod[9], 0, 1, 0.3f);
+        auto e1 = fresh(), e2 = fresh();
+        ModSettings withLink = s; macro (withLink.mod[20], 0.0f); link (withLink.mod[20], 0, 9, 0, 0.0f);   // (a link, then removed)
+        bool same = true;
+        for (int k = 0; k < 300; ++k)
+        {
+            e1->run (s, 200, 128.0);
+            e2->run (k == 10 ? withLink : s, 200, 128.0);
+            if (k > 10) same = same && e1->slotOffset[slot][0] == e2->slotOffset[slot][0] && e1->slotOffset[slot][1] == e2->slotOffset[slot][1];
+        }
+        std::printf ("  7. no links: bit-identical to a run that had one for a block and lost it %s\n", same ? "yes" : "NO");
+        CHECK (same);
+    }
+    // 8. no allocation while running with links
+    {
+        ModSettings s; macro (s.mod[1], 0.3f); link (s.mod[1], 0, 0, 0, 0.5f); macro (s.mod[0], 0.1f); toSlot (s.mod[0], 0, 0, 1.0f);
+        auto e = fresh(); e->run (s, 64, 120.0);
+        gTestAllocs = 0; tAllocCount = true;
+        for (int k = 0; k < 100; ++k) e->run (s, 64, 120.0);
+        tAllocCount = false;
+        std::printf ("  8. allocations while running with links: %ld\n", gTestAllocs.load());
+        CHECK (gTestAllocs.load() == 0);
+    }
+    // 10. (CP5 / CP6 review C) consistency across buffer sizes: an LFO whose RATE another LFO moves, run 4 s at 64 / 128 / 256 / 480 / 512,
+    // sampled every 7680 samples (a multiple of every size) against 64. With links the modulators work in 32-sample steps whatever the
+    // buffer (every size here a multiple of 32): the same wave exactly. Planted control: once a block, as without links - it drifts
+    {
+        ModSettings s;
+        s.mod[0].source = ModSource::Lfo; s.mod[0].p[1] = 0.62f; link (s.mod[0], 0, 1, 1, 0.3f);
+        s.mod[1].source = ModSource::Lfo; s.mod[1].p[1] = 0.55f; toSlot (s.mod[1], 0, 5, 1.0f);
+        auto trace = [&] (int n, bool plant)
+        {
+            auto e = fresh(); e->plantBlockRate = plant; std::vector<float> v;
+            for (int t = 0; t < 192000; t += n) { e->run (s, n, 120.0); if ((t + n) % 7680 == 0) v.push_back (e->slotOffset[slot][5]); }
+            return v;
+        };
+        float worst[2] = { 0, 0 }; int compared = 0;
+        for (int plant : { 0, 1 })
+        {
+            const auto ref = trace (64, plant);
+            for (int n : { 128, 256, 480, 512 })
+            {
+                const auto v = trace (n, plant);
+                for (size_t i = 0; i < std::min (v.size(), ref.size()); ++i) { worst[plant] = std::max (worst[plant], std::abs (v[i] - ref[i])); compared += plant == 0; }
+            }
+        }
+        std::printf ("  10. a RATE moved by another LFO, at 128 / 256 / 480 / 512 against 64: largest difference %.6f over %d points (the same wave); "
+                     "planted control (once a block): %.4f - %s\n", worst[0], compared, worst[1], worst[1] > 0.01f ? "caught" : "NOT CAUGHT");
+        CHECK (compared > 80 && worst[0] < 1e-5f && worst[1] > 0.01f);
+    }
+    // 9. an AUTOMATION lane and a track's V knob on modulators' controls reach them while playing (and are let go of when the lane goes)
+    {
+        auto song = std::make_unique<Song> (makeSong());
+        auto& mods = song->mixer.mods;
+        mods.mod[0].source = ModSource::Lfo; mods.mod[0].p[1] = 0.2f;
+        initFxSlot (song->mixer.slot (slot), FxType::Filter);
+        { ModRoute r; r.target = slot; r.param = 0; r.amount = 0.5f; mods.mod[0].route[0] = r; }
+        AutoLane ln; ln.target = kModModBase + 0; ln.param = 1; ln.points = { AutoPoint { 0.0f, 0.65f, 0.0f } };
+        song->blocks[0].lanes = { ln };
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (song.get());
+        p->mixer().syncEffectsNow (song->mixer); p->playBlock (0);
+        std::vector<float> L (256), R (256);
+        for (int k = 0; k < 8; ++k) p->render (L.data(), R.data(), 256);
+        const float laneVal = p->mixer().mods.paramAutomation (0, 1);
+        std::printf ("  9. an AUTOMATION lane on MOD 1's RATE while playing: %.3f (0.650)\n", laneVal);
+        CHECK (std::abs (laneVal - 0.65f) < 1e-4f);
+    }
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitions") { testRoutingTransitions(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modlinks") { testModLinks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meterhistory") { testMeterHistory(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "stage12") { testNewSlotTargets(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meters") { testSharedMeters(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "mutesolo") { testMuteSolo(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -13265,6 +13789,9 @@ int main()
     testMuteSolo();                    // (mixer stage 9: MUTE / SOLO through groups)
     testSharedMeters();                // (mixer stages 10 / 11: shared, heard meters)
     testNewSlotTargets();              // (mixer stages 12 / 13: automation / modulation on the new slots; a full song saved and reopened)
+    testRoutingTransitions();          // (CP11 review A: changes while playing)
+    testMeterHistory();                // (CP11 review B: the meters while delays change)
+    testModLinks();                    // (D8: modulators moving modulators)
     testSongTimeline();                // (Production Workflow item 56)
     testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();

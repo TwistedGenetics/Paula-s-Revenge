@@ -1092,6 +1092,7 @@ void PaulaEditor::timerCallback()
     if ((frame & 15) == 0)
     {
         // STRETCH: refit stretched instruments when the tempo or LINES changed (about 4 times a second)
+        proc.collectFadedEffects();   // (CP11 review A: effects that finished fading out, freed here)
         const auto said = proc.refreshStretches();
         if (! said.isEmpty()) { setStatus (said[said.size() - 1]); instruments.repaint(); if (params.isVisible()) params.refresh(); }
     }
@@ -2633,6 +2634,7 @@ void PaulaEditor::startSaving (const juce::File& file)
         if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
         else if (proc.song.mixer.routingUsed()) { why = " - IT USES MIXER GROUPS: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before groups)"; }
         else if (proc.song.mixer.usesNewInserts()) { why = " - IT USES MORE INSERTS (4-8 ON A CHANNEL, A GROUP'S, AN INSTRUMENT'S 4TH): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before more inserts)"; }
+        else if (proc.song.usesModLinkTargets()) { why = " - ITS MODULATORS MOVE EACH OTHER (OR A KNOB / LANE MOVES ONE): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before modulator links)"; }
         else { why = " - AN EFFECT WAS MOVED, OR ONE'S AUTOMATION IS KEPT APART FROM A NEW ONE: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before effect ids)"; }
     }
     else if (proc.song.hasNotes()) { now = 39; why = " - IT HAS SONG NOTES: THIS FILE WON'T OPEN IN BETA 1, 2 OR 3"; keepAs = " (before notes)"; }

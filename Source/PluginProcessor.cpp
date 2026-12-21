@@ -289,6 +289,17 @@ juce::String PaulaProcessor::bufferAdvice() const
     return "BUFFER " + juce::String (buf) + " (" + juce::String (buf * 1000.0 / rate, 1) + " MS) - FOR PLAYING, " + juce::String (want) + " OR LESS (IF THE COMPUTER KEEPS UP WITHOUT DROPOUTS)";
 }
 
+// (CP11 review A) effects that finished fading out after being removed or replaced while playing: freed here, on the message thread
+// (never on the audio thread), and the editors told as when they were swapped out
+void PaulaProcessor::collectFadedEffects()
+{
+    if (! player.mixer().fadedToCollect()) return;
+    InstancesChangedNotice notice { pluginHost };
+    std::vector<std::unique_ptr<prv::Effect>> old;
+    withLock ([&] { player.mixer().collectFaded (old); });
+    notice.any = ! old.empty();
+}
+
 void PaulaProcessor::updateMixerEffects()
 {
     withLock ([this] { prv::fxid::ensure (song); });   // (mixer stage 1: a new effect's id, copies told apart, new targets bound)
@@ -298,7 +309,7 @@ void PaulaProcessor::updateMixerEffects()
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;
     auto changes = player.mixer().plan (song.mixer);   // (loads plug-ins: outside the lock)
     auto synthChanges = player.synths().plan (song, currentRate);
-    if (changes.empty() && synthChanges.empty()) return;
+    if (changes.empty() && synthChanges.empty()) { collectFadedEffects(); return; }
     notice.any = true;
     withLock ([&] { player.mixer().apply (changes, old); player.synths().apply (synthChanges, oldSynths); });
     // `old` is freed here, outside the audio lock
@@ -403,7 +414,7 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
         player.mixer().resetExcept (changes);   // (PR-AUD-001 rank 2: not the old effects apply() is about to swap out)
         player.mixer().clearAutomation();
         player.resetSwitches();
-        player.mixer().apply (changes, oldEffects);
+        player.mixer().apply (changes, oldEffects, false);   // (CP11 review A: a song replaced - everything at once)
         player.synths().apply (synthChanges, oldSynths);
         player.mixer().setPerformanceSkip (nullptr);   // (D16: the effects taken out were the last song's - none of this one's)
         player.songReplaced();   // (NEW-029 study only: nothing unless a study tool switched it on)
@@ -438,7 +449,7 @@ void PaulaProcessor::exchangeSong (prv::Song& other)
         player.mixer().resetExcept (changes);
         player.mixer().clearAutomation();
         player.resetSwitches();
-        player.mixer().apply (changes, oldEffects);
+        player.mixer().apply (changes, oldEffects, false);   // (CP11 review A: a song exchanged - everything at once)
         player.synths().apply (synthChanges, oldSynths);
         player.insTap.clear();             // (MF-007: as replaceSong - a whole song exchanged starts the displays again empty)
         player.mixer().chTap.clear();

@@ -174,6 +174,8 @@ juce::String ModPage::targetName (PaulaProcessor& proc, int target, int param)
 {
     if (target >= kModStripBase && target < kModStripBase + kMixTracks)
         return "TRACK " + juce::String (target - kModStripBase + 1) + ": " + (param == 0 ? "VOLUME" : param == 1 ? "SEND A" : "SEND B");
+    if (isModModTarget (target))   // (D8) another modulator's control
+        return "MOD " + juce::String (target - kModModBase + 1) + ": " + juce::String (modLinkParamName (proc.song.mixer.mods, target - kModModBase, param));
     if (target < 0 || target >= kTotalSlots) return "-";
     const auto& s = proc.song.mixer.slot (target);
     if (s.type == FxType::Plugin)

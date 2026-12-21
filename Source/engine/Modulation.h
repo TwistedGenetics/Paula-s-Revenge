@@ -12,6 +12,9 @@ namespace prv
 {
 std::string modSourceName (ModSource);                    // "LFO", "FOLLOWER" ...
 const std::vector<FxParamInfo>& modParams (ModSource);
+// (D8) can a modulator link (or an automation lane) move this control: its continuous knobs, not its switches or choices
+bool modModulatable (ModSource, int param);
+std::string modLinkParamName (const ModSettings&, int mod, int param);   // "RATE", "ROUTE 2 AMOUNT"
 std::string modParamText (ModSource, int i, const float* p);
 void initModulator (Modulator&, ModSource);               // the source with its defaults (routes kept)
 bool modBipolar (ModSource);                              // swings both ways (LFO, RANDOM)
@@ -57,6 +60,10 @@ public:
     void keysOff() { held[kMixTracks] = 0; }               // (Test Build 6) no played key held
     void setTransport (double ppq, bool playing) { songPpq = ppq; isPlaying = playing; }
     void setMacro (int mod, float v01);                    // V / J on a MACRO (-1 = back to its knob)
+    // (D8) automation on a modulator's control (param < kModParams: its knob, 0 .. 1; else a route's AMOUNT, 0 .. 1 = -1 .. 1; -1 = back)
+    void setParamAuto (int mod, int param, float v01);
+    std::atomic<int> uiLinksIgnored { 0 };                 // (D8) links in a circle, ignored this block (a damaged file; never by editing)
+    float paramAutomation (int mod, int param) const { return mod >= 0 && mod < kMods && param >= 0 && param < kModModParams ? paramAuto[mod][param] : -1.0f; }   // (tests)
     // ---- from the mixer: each track's sound this block (before its EQ), then run
     void listen (int track, const float* L, const float* R, int n);
     void run (const ModSettings&, int n, double bpm, const InstMacro (*instMacros)[kInstMacros] = nullptr);
@@ -93,6 +100,22 @@ private:
     int   noteSerial[kMixTracks + 1] {}, seenSerial[kMods] {};
     float level[kMixTracks] {};                            // each track's peak this block
     float macroAuto[kMods];
+public:
+    bool plantBlockRate = false;                           // (planted control only - PRV_ONLY=modlinks: links once a block, the buffer-size drift)
+private:
+    static constexpr int kLinkStep = 32;                   // (D8) with links: the modulators' step (0.7 ms at 48 kHz), any buffer size
+    float paramAuto[kMods][kModModParams];                 // (D8) -1: none
+    // (D8) a route's AMOUNT this block: as set, or its automation, moved by the links to it (-1 .. 1)
+    float effAmount (int m, int k, float amount, bool any) const
+    {
+        if (! any) return amount;
+        const int i = kModParams + k;
+        const float base = paramAuto[m][i] >= 0.0f ? paramAuto[m][i] * 2.0f - 1.0f : amount;
+        const float off = linkOff[m][i];
+        return off == 0.0f && paramAuto[m][i] < 0.0f ? amount : std::clamp (base + 2.0f * off, -1.0f, 1.0f);
+    }
+    float linkOff[kMods][kModModParams] {};                // (D8) what the modulators before it add to its controls this block
+    int   order[kMods] {}, orderPos[kMods] {};
     float instMacroAuto[kMixInstruments][kInstMacros];
     // (Test Build 6, ModEngine extension) ENV / MSEG / one-shots / LFO DELAY and FADE
     double trigAge[kMods] {}, stageAge[kMods] {}, msegPos[kMods] {};

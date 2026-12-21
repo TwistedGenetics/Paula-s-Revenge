@@ -588,7 +588,16 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets(); }
+    // (Production Workflow D8) modulators moving each other, or a V / J knob or AUTOMATION lane on a modulator's control: the REQUIRED
+    // chunk MODM (v43) - an earlier build refuses such a song rather than play it without them
+    bool usesModLinkTargets() const
+    {
+        if (mixer.mods.usesModLinks()) return true;
+        for (const auto& tr : mixer.trackAuto) for (const auto& t : tr) if (isModModTarget (t.target)) return true;
+        for (const auto& b : blocks) for (const auto& l : b.lanes) if (isModModTarget (l.target)) return true;
+        return false;
+    }
     bool fxIdsLegacy() const;   // (mixer stage 1: prv::fxid::legacyOnly - every effect's id the legacy one, so no FXID chunk is needed)
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const

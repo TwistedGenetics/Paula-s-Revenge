@@ -302,6 +302,7 @@ void Player::applyLane (int kind, int a, int b, float v)
         if (t.target < kTotalSlots && ! fxid::live (song->mixer, t.target, t.fxId)) return;   // (mixer stage 1: its effect gone - not redirected)
         if (t.target < kAutoInstrumentBase) mixerEngine.setAutomation (t.target, t.param, v);
         else if (t.target >= kModMacroBase && t.target < kModMacroBase + kMods) mixerEngine.mods.setMacro (t.target - kModMacroBase, v);   // a MACRO
+        else if (isModModTarget (t.target)) mixerEngine.mods.setParamAuto (t.target - kModModBase, t.param, v);   // (D8) a modulator's control
         else if (t.target >= kInstMacroBase && t.target < kInstMacroBase + kMixInstruments * kInstMacros)
             mixerEngine.mods.setInstMacro ((t.target - kInstMacroBase) / kInstMacros, (t.target - kInstMacroBase) % kInstMacros, v);   // an instrument's MACRO
         else if (t.param == kAutoOnOff) setInstrumentOn (t.target - kAutoInstrumentBase, autoValueOn (v) ? 1 : 0);
@@ -320,6 +321,7 @@ void Player::releaseEnvelope (int target, int param)
     if (target >= 0 && target < kTotalSlots) mixerEngine.releaseAutomation (target, param);
     else if (target >= kModStripBase && target < kModStripBase + kMixTracks) mixerEngine.setStripAutomation (target - kModStripBase, param, -1.0f);
     else if (target >= kModMacroBase && target < kModMacroBase + kMods) mixerEngine.mods.setMacro (target - kModMacroBase, -1.0f);
+    else if (isModModTarget (target)) mixerEngine.mods.setParamAuto (target - kModModBase, param, -1.0f);   // (D8)
     else if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros)
         mixerEngine.mods.setInstMacro ((target - kInstMacroBase) / kInstMacros, (target - kInstMacroBase) % kInstMacros, -1.0f);
     else if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments && param >= 0 && param < 512)   // (512 up: a GEAR control, sent by MIDI)
@@ -351,6 +353,7 @@ bool Player::applyEnvelopes()
             }
             else if (l.target >= kModStripBase && l.target < kModStripBase + kMixTracks) mixerEngine.setStripAutomation (l.target - kModStripBase, l.param, v);
             else if (l.target >= kModMacroBase && l.target < kModMacroBase + kMods) mixerEngine.mods.setMacro (l.target - kModMacroBase, v);
+            else if (isModModTarget (l.target)) mixerEngine.mods.setParamAuto (l.target - kModModBase, l.param, v);   // (D8)
             else if (l.target >= kInstMacroBase && l.target < kInstMacroBase + kMixInstruments * kInstMacros)
                 mixerEngine.mods.setInstMacro ((l.target - kInstMacroBase) / kInstMacros, (l.target - kInstMacroBase) % kInstMacros, v);
             else if (l.target >= kAutoInstrumentBase && l.target < kAutoInstrumentBase + kMaxInstruments)
@@ -2572,6 +2575,19 @@ void Player::stampMeters (int64_t clock, const float* L, const float* R, int n)
     }
     for (int r = 0; r < kReturns; ++r) e.ret[r].store (chunkMixed ? mixerEngine.blockReturnPeak (r) : 0.0f, std::memory_order_relaxed);
     e.outL.store (pl, std::memory_order_relaxed); e.outR.store (pr, std::memory_order_relaxed);
+    // (CP11 review B) how late anything of this chunk - or of any older one - is heard: the reader stops only past all of it. A newer
+    // chunk can be heard before an older one (the latency fell, or a route handed over): the latest so far, never this chunk's alone.
+    // The mixer reset (a song replaced): nothing measured before is heard after - placed no later than here
+    if (mixerEngine.resetCount() != mixerResetsSeen)
+    {
+        mixerResetsSeen = mixerEngine.resetCount();
+        meterCut.store (clock, std::memory_order_relaxed);
+        meterReach = std::min (meterReach, clock);
+    }
+    int maxOff = std::max ({ e.offTrack.load (std::memory_order_relaxed), e.offIn.load (std::memory_order_relaxed), e.offRet.load (std::memory_order_relaxed) });
+    for (int g = 0; g < kGroups; ++g) maxOff = std::max (maxOff, e.offGroup[g].load (std::memory_order_relaxed));
+    meterReach = std::max (meterReach, clock + n + maxOff);
+    e.reach.store (meterReach, std::memory_order_relaxed);
     e.seq.store (2 * k + 2, std::memory_order_release);
     meterCount.store (k + 1, std::memory_order_release);
 }
@@ -2579,12 +2595,22 @@ void Player::stampMeters (int64_t clock, const float* L, const float* R, int n)
 Player::Meters Player::meterSpan (int64_t from, int64_t to) const
 {
     // newest first: every chunk whose output reaches (from, to] - each value placed at its chunk's clock + its offset; entries the writer
-    // may be reusing are not read. The loudest of each over that span (a frame between two screen refreshes)
+    // may be reusing are not read. The loudest of each over that span (a frame between two screen refreshes).
+    // (CP11 review B) the scan ends only where nothing older can still be heard in the span (MeterStamp::reach: the latest of that chunk
+    // and every older one) - a newer chunk's own delay is no limit, since after the latency falls (or a route hands over) older chunks are
+    // heard later than newer ones. Nothing measured before the mixer last reset is placed after it (meterCut)
     Meters out;
     if (to <= from) from = to - 1;
     const uint64_t n = meterCount.load (std::memory_order_acquire);
     const uint64_t keep = (uint64_t) kMeterRing - 64;
-    auto within = [&] (int64_t c, int len, int off) { const int64_t a = c + off; return a < to && a + len > from; };
+    const int64_t cut = meterCut.load (std::memory_order_relaxed);
+    auto within = [&] (int64_t c, int len, int off)
+    {
+        const int64_t a = c + off;
+        int64_t b = a + len;
+        if (c < cut && ! meterPlantOldScan) b = std::min (b, cut);
+        return a < to && b > from && b > a;
+    };
     for (uint64_t k = n; k > 0 && n - k < keep; --k)
     {
         const uint64_t idx = k - 1;
@@ -2594,6 +2620,7 @@ Player::Meters Player::meterSpan (int64_t from, int64_t to) const
         const int64_t c = e.clock.load (std::memory_order_relaxed);
         const int len = e.len.load (std::memory_order_relaxed);
         const int offT = e.offTrack.load (std::memory_order_relaxed), offI = e.offIn.load (std::memory_order_relaxed), offR = e.offRet.load (std::memory_order_relaxed);
+        const int64_t reach = e.reach.load (std::memory_order_relaxed);
         Meters m;
         for (int t = 0; t < kMaxTracks; ++t) { m.track[t] = e.track[t].load (std::memory_order_relaxed); m.trackIn[t] = e.trackIn[t].load (std::memory_order_relaxed); }
         int offG[kGroups];
@@ -2603,7 +2630,58 @@ Player::Meters Player::meterSpan (int64_t from, int64_t to) const
         std::atomic_thread_fence (std::memory_order_acquire);
         if (e.seq.load (std::memory_order_relaxed) != s1) break;
         int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o);
-        if (c + len + maxOff <= from) break;   // (everything in this chunk was heard before the span: nothing older is in it)
+        if (meterPlantOldScan ? c + len + maxOff <= from : reach <= from) break;   // (nothing of this chunk or an older one is heard in the span)
+        if (! meterPlantOldScan && c + len <= cut && cut <= from) break;          // (all before the mixer's reset: none of it heard since)
+        bool any = false;
+        if (within (c, len, offT)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.track[t] = std::max (out.track[t], m.track[t]); }
+        if (within (c, len, offI)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.trackIn[t] = std::max (out.trackIn[t], m.trackIn[t]); }
+        for (int g = 0; g < kGroups; ++g) if (within (c, len, offG[g])) { any = true; out.group[g] = std::max (out.group[g], m.group[g]); }
+        if (within (c, len, offR)) { any = true; for (int r = 0; r < kReturns; ++r) out.ret[r] = std::max (out.ret[r], m.ret[r]); }
+        if (within (c, len, 0)) { any = true; out.outL = std::max (out.outL, m.outL); out.outR = std::max (out.outR, m.outR); }
+        out.valid = out.valid || any;
+    }
+    return out;
+}
+
+Player::Meters Player::meterSpanReference (int64_t from, int64_t to) const
+{
+    // newest first: every chunk whose output reaches (from, to] - each value placed at its chunk's clock + its offset; entries the writer
+    // may be reusing are not read. The loudest of each over that span (a frame between two screen refreshes).
+    // (CP11 review B) the scan ends only where nothing older can still be heard in the span (MeterStamp::reach: the latest of that chunk
+    // and every older one) - a newer chunk's own delay is no limit, since after the latency falls (or a route hands over) older chunks are
+    // heard later than newer ones. Nothing measured before the mixer last reset is placed after it (meterCut)
+    Meters out;
+    if (to <= from) from = to - 1;
+    const uint64_t n = meterCount.load (std::memory_order_acquire);
+    const uint64_t keep = (uint64_t) kMeterRing - 64;
+    const int64_t cut = meterCut.load (std::memory_order_relaxed);
+    auto within = [&] (int64_t c, int len, int off)
+    {
+        const int64_t a = c + off;
+        int64_t b = a + len;
+        if (c < cut) b = std::min (b, cut);
+        return a < to && b > from && b > a;
+    };
+    for (uint64_t k = n; k > 0 && n - k < keep; --k)
+    {
+        const uint64_t idx = k - 1;
+        const auto& e = meterRing[idx % (uint64_t) kMeterRing];
+        const uint64_t s1 = e.seq.load (std::memory_order_acquire);
+        if (s1 != 2 * idx + 2) break;
+        const int64_t c = e.clock.load (std::memory_order_relaxed);
+        const int len = e.len.load (std::memory_order_relaxed);
+        const int offT = e.offTrack.load (std::memory_order_relaxed), offI = e.offIn.load (std::memory_order_relaxed), offR = e.offRet.load (std::memory_order_relaxed);
+        const int64_t reach = e.reach.load (std::memory_order_relaxed);
+        Meters m;
+        for (int t = 0; t < kMaxTracks; ++t) { m.track[t] = e.track[t].load (std::memory_order_relaxed); m.trackIn[t] = e.trackIn[t].load (std::memory_order_relaxed); }
+        int offG[kGroups];
+        for (int g = 0; g < kGroups; ++g) { m.group[g] = e.group[g].load (std::memory_order_relaxed); offG[g] = e.offGroup[g].load (std::memory_order_relaxed); }
+        for (int r = 0; r < kReturns; ++r) m.ret[r] = e.ret[r].load (std::memory_order_relaxed);
+        m.outL = e.outL.load (std::memory_order_relaxed); m.outR = e.outR.load (std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_acquire);
+        if (e.seq.load (std::memory_order_relaxed) != s1) break;
+        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o);
+        (void) reach; (void) maxOff;   // (the reference: no early end)
         bool any = false;
         if (within (c, len, offT)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.track[t] = std::max (out.track[t], m.track[t]); }
         if (within (c, len, offI)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.trackIn[t] = std::max (out.trackIn[t], m.trackIn[t]); }
@@ -2692,6 +2770,7 @@ Player::ShownPos Player::shownAt (int64_t audibleClock) const
 void Player::renderChunk (float* left, float* right, int numSamples)
 {
     chunkClock = clockTotal;
+    ++chunkNo;   // (CP11 review A: which instrument lines ran in the last chunk)
     if (options.model != lastModel) updateFilters();
     if (options.usesBlep() != blepWasOn)
     {
@@ -2734,8 +2813,10 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         }
     // (and while the EQ's spectrum shows a channel: it's taken from the channel's strip)
     const bool envelopes = applyEnvelopes();   // (AUTOMATION: before anything plays this chunk)
+    // (CP11 review A) and while the mixer still holds audio on its way or a tail ringing (routing just switched off, a latent effect just
+    // removed, a group or return left with its tail): it comes out, never cut off when the settings alone stop needing the mixer
     const bool mixActive = song != nullptr && (forceMixPath || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || mixerEngine.dubEver
-                                               || mixerEngine.chTap.source.load (std::memory_order_relaxed) >= 0);
+                                               || mixerEngine.chTap.source.load (std::memory_order_relaxed) >= 0 || mixerEngine.holdsAudio());
     // the EQ's spectrum display: one instrument's sound (tapIns), copied as it goes past - while the song or a note plays, and (MF-007)
     // while the output is still heard after them (tails) and a quarter of a second more
     const bool tapsLive = mode != Mode::Stopped || tapTail > 0 || [&]
@@ -3068,7 +3149,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 for (int i = 0; i < numSamples; ++i) { instL[ins][i] += synthL[i] * g; instR[ins][i] += synthR[i] * g; }
                 continue;
             }
-            instAlign[ins].process (synthL, synthR, numSamples, instPad[ins]);   // (lined up with the slowest thing on its track)
+            alignInstrument (ins, synthL, synthR, numSamples);   // (lined up with the slowest thing on its track)
             if (ins == tapIns) for (int i = 0; i < numSamples; ++i) { tapL[i] += synthL[i] * g; tapR[i] += synthR[i] * g; }
             if (direct) { for (int i = 0; i < numSamples; ++i) { jamL[i] += synthL[i] * g; jamR[i] += synthR[i] * g; } continue; }
             float pk = 0;
@@ -3094,7 +3175,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             if (in.hasUtility()) util[ins].process (instL[ins], instR[ins], numSamples, in.utilWidth, in.utilMonoHz, in.utilSteep);
             if (in.hasEq()) instEq[ins].process (instL[ins], instR[ins], numSamples, in.eq);
             if (! skipInstrumentFx) mixerEngine.processInstrument (song->mixer, ins, instL[ins], instR[ins], numSamples, bpm);
-            instAlign[ins].process (instL[ins], instR[ins], numSamples, instPad[ins]);   // (lined up with the slowest thing on its track)
+            alignInstrument (ins, instL[ins], instR[ins], numSamples);   // (lined up with the slowest thing on its track)
             if (ins == tapIns) { std::copy (instL[ins], instL[ins] + numSamples, tapL); std::copy (instR[ins], instR[ins] + numSamples, tapR); }
             const int t = synthOutputTrack (ins);
             if (synthDirect[ins]) { for (int i = 0; i < numSamples; ++i) { jamL[i] += instL[ins][i]; jamR[i] += instR[ins][i]; } continue; }   // (live audition)

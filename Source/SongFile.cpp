@@ -77,7 +77,8 @@ namespace
         if (! readLong (in, nm, 1 << 12)) return false;
         t.name.assign (nm.begin(), nm.end());
         const bool macro = (t.target >= kModMacroBase && t.target < kModMacroBase + kMods)
-                        || (t.target >= kInstMacroBase && t.target < kInstMacroBase + kMixInstruments * kInstMacros);
+                        || (t.target >= kInstMacroBase && t.target < kInstMacroBase + kMixInstruments * kInstMacros)
+                        || (isModModTarget (t.target) && t.param >= 0 && t.param < kModModParams);   // (D8: only with MODM - checked after reading)
         if (! macro && (t.target < -1 || t.target >= kAutoInstrumentBase + kMaxInstruments || (t.target >= kTotalSlots && t.target < kAutoInstrumentBase) || t.param < -1))
             t = AutoTarget {};
         return true;
@@ -273,6 +274,51 @@ namespace
 
     // (v43, mixer stage 6) INS8: the effects in the new slots. Every record whole and in range, each slot once, a known effect in each -
     // else false (the song is refused: its sound would be missing an effect)
+    // (D8) MODM: every record whole and in range, each modulator once and in use, its routes' places matching what the mixer section
+    // gave it, each link to another modulator's control
+    bool applyModLinks (const juce::MemoryBlock& body, Song& s, std::string& why)
+    {
+        juce::MemoryInputStream r (body, false);
+        auto need = [&r] (int64_t n) { return r.getNumBytesRemaining() >= n; };
+        why = "its modulator links can't be read";
+        if (! need (2)) return false;
+        if (r.readByte() != 1) { why = "its modulator links are in a layout this version doesn't know"; return false; }
+        const int count = (int) (uint8_t) r.readByte();
+        if (count > kMods) return false;
+        bool seen[kMods] {};
+        for (int n = 0; n < count; ++n)
+        {
+            if (! need (3)) return false;
+            const int m = (int) (uint8_t) r.readByte(), pos = (int) (uint8_t) r.readByte(), links = (int) (uint8_t) r.readByte();
+            if (m >= kMods || seen[m]) { why = "a modulator's links are in it twice, or for none"; return false; }
+            seen[m] = true;
+            auto& md = s.mixer.mods.mod[m];
+            if (! md.on() || (links & ~pos) != 0) { why = "a modulator's links don't fit it"; return false; }
+            int plain = 0;
+            for (int k = 0; k < kModRoutes; ++k) plain += ((pos >> k) & 1) && ! ((links >> k) & 1);
+            for (int k = 0; k < kModRoutes; ++k) if (md.route[k].valid() != (k < plain)) { why = "a modulator's routes don't match its links"; return false; }
+            ModRoute placed[kModRoutes];
+            for (int k = 0, j = 0; k < kModRoutes; ++k) if (((pos >> k) & 1) && ! ((links >> k) & 1)) placed[k] = md.route[j++];
+            for (int k = 0; k < kModRoutes; ++k)
+            {
+                if (! ((links >> k) & 1)) continue;
+                if (! need (16)) return false;
+                ModRoute lr;
+                lr.target = r.readIntBigEndian(); lr.param = r.readIntBigEndian();
+                lr.amount = readFloat (r, -1.0f, 1.0f, 0.0f); lr.base = readFloat (r, 0.0f, 1.0f, 0.5f);
+                std::vector<uint8_t> nm;
+                if (! readLong (r, nm, 1 << 12)) return false;
+                lr.name.assign (nm.begin(), nm.end());
+                if (! isModModTarget (lr.target) || lr.target - kModModBase == m || lr.param < 0 || lr.param >= kModModParams)
+                { why = "a modulator link aims at no modulator's control"; return false; }
+                placed[k] = lr;
+            }
+            for (int k = 0; k < kModRoutes; ++k) md.route[k] = placed[k];
+        }
+        if (r.getNumBytesRemaining() != 0) { why = "its modulator links have something after them"; return false; }
+        return true;
+    }
+
     bool applyInserts (const juce::MemoryBlock& body, Song& s, std::string& why)
     {
         juce::MemoryInputStream r (body, false);
@@ -676,10 +722,13 @@ juce::MemoryBlock writeSong (const Song& songIn)
             raw.writeByte ((char) i); raw.writeByte ((char) md.source);
             for (float v : md.p) raw.writeFloatBigEndian (v);
             for (float v : md.steps) raw.writeFloatBigEndian (v);
-            raw.writeByte ((char) md.routes());
+            // (D8) a modulator link isn't written here - MODM holds it, with every route's place
+            int plain = 0;
+            for (const auto& r : md.route) plain += r.valid() && ! isModModTarget (r.target);
+            raw.writeByte ((char) plain);
             for (const auto& r : md.route)
             {
-                if (! r.valid()) continue;
+                if (! r.valid() || isModModTarget (r.target)) continue;
                 raw.writeIntBigEndian (r.target); raw.writeIntBigEndian (r.param);
                 raw.writeFloatBigEndian (r.amount); raw.writeFloatBigEndian (r.base);
                 writeLong (raw, r.name.data(), r.name.size());
@@ -976,6 +1025,39 @@ juce::MemoryBlock writeSong (const Song& songIn)
                 for (int k = kFxSavedParams; k < kFxParams; ++k) c.writeFloatBigEndian (sl.p[k]);
             }
             chunks.push_back ({ "INS8", true, c.getMemoryBlock() });
+        }
+        // "MODM" (REQUIRED; Production Workflow D8): modulators moving each other - layout 1, how many modulators, then for each one in use
+        // with routes: its number, where its routes are (a bit each), which of them are links, and each link (target, control, amount,
+        // base, name). Also the mark that the song has a V / J knob or AUTOMATION lane on a modulator's control: without it, a reader
+        // would play the song with none of that, so one that doesn't know it refuses it
+        if (song.usesModLinkTargets())
+        {
+            juce::MemoryOutputStream c;
+            c.writeByte (1);
+            std::vector<int> mods;
+            for (int i = 0; i < kMods; ++i) if (song.mixer.mods.mod[i].on() && song.mixer.mods.mod[i].routes() > 0) mods.push_back (i);
+            c.writeByte ((char) mods.size());
+            for (int i : mods)
+            {
+                const auto& md = song.mixer.mods.mod[i];
+                int pos = 0, links = 0;
+                for (int k = 0; k < kModRoutes; ++k)
+                {
+                    if (! md.route[k].valid()) continue;
+                    pos |= 1 << k;
+                    if (isModModTarget (md.route[k].target)) links |= 1 << k;
+                }
+                c.writeByte ((char) i); c.writeByte ((char) pos); c.writeByte ((char) links);
+                for (int k = 0; k < kModRoutes; ++k)
+                {
+                    if (! ((links >> k) & 1)) continue;
+                    const auto& r = md.route[k];
+                    c.writeIntBigEndian (r.target); c.writeIntBigEndian (r.param);
+                    c.writeFloatBigEndian (r.amount); c.writeFloatBigEndian (r.base);
+                    writeLong (c, r.name.data(), r.name.size());
+                }
+            }
+            chunks.push_back ({ "MODM", true, c.getMemoryBlock() });
         }
         // "FXID" (REQUIRED; mixer stage 1): the effects' ids and their targets' - only when they aren't the legacy mapping (a moved
         // effect, a removed one's automation kept beside a new effect): read without it, automation could reach the wrong effect
@@ -1945,18 +2027,18 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             s.mixer.mods.mod[i].x = x;
         }
     }
-    bool chunksTruncated = false, haveFxIds = false;
+    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false;
     if (version >= 43)
     {
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -1967,6 +2049,12 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         for (const auto& ch : res.chunks)
         {
             if (ch.tag == "SRCP" && ! applySourcePaths (ch.data, s)) note = "WHERE ITS SAMPLES CAME FROM COULDN'T BE READ (LEFT OUT - THE SAMPLES ARE IN THE SONG)";
+            if (ch.tag == "MODM")
+            {
+                std::string why;
+                if (haveModLinks || ! applyModLinks (ch.data, s, why)) { error = juce::String ("This song's file is damaged: ") + (haveModLinks ? std::string ("its modulator links are in it twice") : why) + "."; return false; }
+                haveModLinks = true;
+            }
             if (ch.tag == "ROUT")
             {
                 std::string why;
@@ -1980,6 +2068,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         }
         s.loadNote = note.toStdString();
     }
+    // (D8) a modulator's control as a target, with no MODM: not a file this version writes - damaged
+    if (! haveModLinks && s.usesModLinkTargets()) { error = "This song's file is damaged: it moves a modulator's control but has no modulator links."; return false; }
     if (version < 13)
     {
         // chords are #xy now (0xy is an arpeggio again): convert the old ones so they sound the same

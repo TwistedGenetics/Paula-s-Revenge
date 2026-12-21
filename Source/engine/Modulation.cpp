@@ -77,6 +77,23 @@ const std::vector<FxParamInfo>& modParams (ModSource s)
     }
 }
 
+bool modModulatable (ModSource s, int i)
+{
+    if (i >= kModParams && i < kModModParams) return s != ModSource::Off;   // (a route's AMOUNT)
+    const auto& ps = modParams (s);
+    if (i < 0 || i >= (int) ps.size()) return false;
+    const auto& nm = ps[(size_t) i].name;
+    return ! ps[(size_t) i].toggle && nm != "NOTES FROM" && nm != "TRACK" && nm != "STEPS" && nm != "SHAPE";
+}
+
+std::string modLinkParamName (const ModSettings& s, int mod, int i)
+{
+    if (mod < 0 || mod >= kMods) return {};
+    if (i >= kModParams && i < kModModParams) return "ROUTE " + std::to_string (i - kModParams + 1) + " AMOUNT";
+    const auto& ps = modParams (s.mod[mod].source);
+    return i >= 0 && i < (int) ps.size() ? ps[(size_t) i].name : std::string();
+}
+
 std::string modParamText (ModSource s, int i, const float* p)
 {
     const auto& ps = modParams (s);
@@ -320,6 +337,8 @@ void ModEngine::reset()
     {
         out[m] = 0; phase[m] = 0; holdPpq[m] = -1; sh[m] = 0.5f; target[m] = 0; env[m] = 0; glideOut[m] = 0;
         lastStep[m] = -1; retrigged[m] = false; seenSerial[m] = 0; macroAuto[m] = -1.0f;
+        for (auto& a : paramAuto[m]) a = -1.0f;
+        for (auto& o : linkOff[m]) o = 0.0f;
         uiOut[m].store (0.0f, std::memory_order_relaxed);
         // (Test Build 6) idle until triggered: envelopes at rest, one-shots and MSEGs at their ends
         lastSrc[m] = ModSource::Off; trigAge[m] = 0; stageAge[m] = 0; msegPos[m] = 1.0; shotDone[m] = true; relPending[m] = false; envStage[m] = 0; envVal[m] = 0;
@@ -369,6 +388,11 @@ void ModEngine::setMacro (int m, float v)
     if (m >= 0 && m < kMods) macroAuto[m] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
 }
 
+void ModEngine::setParamAuto (int m, int param, float v)
+{
+    if (m >= 0 && m < kMods && param >= 0 && param < kModModParams) paramAuto[m][param] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
+}
+
 void ModEngine::listen (int track, const float* L, const float* R, int n)
 {
     if (track < 0 || track >= kMixTracks) return;
@@ -380,11 +404,56 @@ void ModEngine::listen (int track, const float* L, const float* R, int n)
 void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*instMacros)[kInstMacros])
 {
     const double bps = std::max (20.0, bpm) / 60.0;
-    const double dt = (double) n / sr;
-    const bool started = isPlaying && ! wasPlaying;
+    double dt = (double) n / sr;
+    bool started = isPlaying && ! wasPlaying;
     if (! isPlaying && wasPlaying) for (int t = 0; t < kMixTracks; ++t) held[t] = 0;   // (Test Build 6: STOP lets go of the tracks' notes)
-    for (int m = 0; m < kMods; ++m)
+    // (D8) modulator links: every modulator runs after the ones moving it (index order otherwise - a song with no links runs exactly as
+    // before); its controls move by what those added this block (and by their automation). A link into a circle is ignored
+    bool links = false, autos = false;
+    for (int m = 0; m < kMods && ! links; ++m)
+        if (s.mod[m].on()) for (const auto& r : s.mod[m].route) if (r.valid() && isModModTarget (r.target)) { links = true; break; }
+    for (int m = 0; m < kMods && ! autos; ++m) for (float a : paramAuto[m]) if (a >= 0.0f) { autos = true; break; }
+    for (int m = 0; m < kMods; ++m) order[m] = m;
+    int ignored = 0;
+    if (links || autos) std::memset (linkOff, 0, sizeof linkOff);
+    // (D8; CP5 / CP6 review C) with links, the modulators work in steps of kLinkStep samples whatever the buffer, so a rate one moves
+    // advances the same at every buffer size; without links once a block, exactly as before
+    const int stepLen = links && ! plantBlockRate ? kLinkStep : n;
+    if (links)
     {
+        int indeg[kMods] {};
+        for (int m = 0; m < kMods; ++m)
+            if (s.mod[m].on() && ! s.mod[m].x.bypass)
+                for (const auto& r : s.mod[m].route)
+                    if (r.valid() && isModModTarget (r.target) && r.target - kModModBase != m) ++indeg[r.target - kModModBase];
+        bool placed[kMods] {};
+        int k = 0;
+        while (k < kMods)
+        {
+            int pick = -1;
+            for (int m = 0; m < kMods && pick < 0; ++m) if (! placed[m] && indeg[m] == 0) pick = m;
+            if (pick < 0) break;   // (what is left is in a circle)
+            placed[pick] = true; order[k++] = pick;
+            if (s.mod[pick].on() && ! s.mod[pick].x.bypass)
+                for (const auto& r : s.mod[pick].route)
+                    if (r.valid() && isModModTarget (r.target) && r.target - kModModBase != pick) --indeg[r.target - kModModBase];
+        }
+        for (int m = 0; m < kMods; ++m) if (! placed[m]) order[k++] = m;
+    }
+    for (int i = 0; i < kMods; ++i) orderPos[order[i]] = i;
+    for (int done = 0; done < n; done += stepLen)
+    {
+    if (done > 0)
+    {
+        dt = (double) std::min (stepLen, n - done) / sr;
+        started = false;
+        std::memset (linkOff, 0, sizeof linkOff);
+        ignored = 0;
+    }
+    else if (links) dt = (double) std::min (stepLen, n) / sr;
+    for (int oi = 0; oi < kMods; ++oi)
+    {
+        const int m = order[oi];
         const auto& md = s.mod[m];
         if (! md.on()) { out[m] = 0; lastSrc[m] = ModSource::Off; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }
         if (md.x.bypass) { out[m] = 0; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }   // (WP8: BYPASS - nothing moved, routes kept)
@@ -392,7 +461,19 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
         // played before it was on (the legacy sources keep their first-block behaviour)
         const bool freshNew = lastSrc[m] != md.source && (md.source == ModSource::Env || md.source == ModSource::Mseg);
         lastSrc[m] = md.source;
+        float pe[kModParams];
         const float* p = md.p;
+        if (links || autos)
+        {
+            for (int i = 0; i < kModParams; ++i)
+            {
+                pe[i] = md.p[i];
+                if (! modModulatable (md.source, i)) continue;
+                const float base = paramAuto[m][i] >= 0.0f ? paramAuto[m][i] : md.p[i];
+                pe[i] = std::clamp (base + linkOff[m][i], 0.0f, 1.0f);
+            }
+            p = pe;
+        }
         const int from = modNotesFrom (md);
         const int nt = from < 0 ? kMixTracks : from;
         const bool gotNote = freshNew ? noteSerial[nt] != prevSerial[nt] : noteSerial[nt] != seenSerial[m];
@@ -604,7 +685,18 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
         }
         out[m] = v;
         uiOut[m].store (v, std::memory_order_relaxed);
+        // (D8) its links: added to the controls of the modulators after it (one before it - only in a circle - is not moved)
+        if (links)
+            for (const auto& r : md.route)
+            {
+                if (! r.valid() || ! isModModTarget (r.target) || r.param < 0 || r.param >= kModModParams) continue;
+                const int t = r.target - kModModBase;
+                if (orderPos[t] <= orderPos[m]) { ++ignored; continue; }
+                linkOff[t][r.param] += v * effAmount (m, (int) (&r - md.route), r.amount, links || autos);
+            }
     }
+    }   // (the steps)
+    uiLinksIgnored.store (ignored, std::memory_order_relaxed);
     wasPlaying = isPlaying;
     for (int t = 0; t <= kMixTracks; ++t) prevSerial[t] = noteSerial[t];
 
@@ -621,7 +713,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
         {
             if (! r.valid()) continue;
             if (r.target < kTotalSlots && fxGone (r.target, r.fxId)) continue;   // (its effect gone: not redirected)
-            const float v = out[m] * r.amount;
+            const float v = out[m] * effAmount (m, (int) (&r - md.route), r.amount, links || autos);
             if (r.target < kTotalSlots)
             {
                 if (r.param < kFxParams) { slotOffset[r.target][r.param] += v; slotModded[r.target] = true; }

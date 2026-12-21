@@ -1145,6 +1145,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
             const int slot = fxSlot;
             std::vector<MenuItem> items { { "AUTOMATE (DRAW ITS ENVELOPE)", [this, slot, i] { if (onAutomate) onAutomate (slot, i); } } };
             if (automationItems) for (auto& m : automationItems (slot, i)) items.push_back (std::move (m));
+            for (auto& m : modulationItems (slot, i)) items.push_back (std::move (m));   // (D8, item 33: a modulation source too)
             showMenu (juce::String (ps[(size_t) i].name), std::move (items));
         };
         addChildComponent (*param[i]);
@@ -2234,6 +2235,55 @@ void MixerPage::choosePlugin (int row)
         if (proc.pluginLoaded (fxSlot)) onStatus (juce::String (name) + (fxView() ? " LOADED - ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)" : " LOADED - OPEN PLUG-IN WINDOW TO EDIT IT"));
         else onStatus (juce::String (name) + ": " + proc.pluginHost.lastError (key));
     }
+}
+
+// (Production Workflow D8, item 33) an effect knob's right-click: a modulation source - a new LFO / ENV / STEPPER on this effect's
+// modulation section (its first free tab of that kind), or a modulator already in the song moving it too; one moving it can stop
+std::vector<MenuItem> MixerPage::modulationItems (int slot, int param)
+{
+    std::vector<MenuItem> items;
+    if (slot < 0 || slot >= kTotalSlots || devMods == nullptr) return items;
+    const auto& mods = proc.song.mixer.mods;
+    const auto& sl = proc.song.mixer.slot (slot);
+    juce::Component::SafePointer<MixerPage> safe (this);
+    const bool free = mods.firstFree() >= 0;
+    for (auto pair : { std::pair<DeviceTab, DeviceTab> { DeviceTab::Lfo1, DeviceTab::Lfo2 }, std::pair<DeviceTab, DeviceTab> { DeviceTab::Env1, DeviceTab::Env2 },
+                       std::pair<DeviceTab, DeviceTab> { DeviceTab::Step, DeviceTab::Step } })
+    {
+        DeviceTab tab = pair.first;
+        if (deviceModulator (mods, slot, tab) >= 0) tab = pair.second;
+        if (! free || deviceModulator (mods, slot, tab) >= 0) continue;
+        items.push_back ({ "A NEW " + juce::String (modSourceName (deviceTabSource (tab))) + " MOVES IT", [safe, slot, tab, param]
+        {
+            if (! safe || safe->fxSlot != slot) return;
+            safe->devMods->selectTab (tab);
+            safe->devMods->addModulator (param, 0.5f);
+        } });
+    }
+    for (int m = 0; m < kMods; ++m)
+    {
+        const auto& md = mods.mod[m];
+        if (! md.on()) continue;
+        bool moves = false;
+        for (const auto& r : md.route) moves = moves || (r.valid() && r.target == slot && r.param == param);
+        const juce::String who = "MOD " + juce::String (m + 1) + " (" + juce::String (modSourceName (md.source)) + ")";
+        if (moves)
+            items.push_back ({ who + " STOPS MOVING IT", [safe, m, slot, param]
+            {
+                if (! safe) return;
+                safe->editMixer ("MOD " + juce::String (m + 1) + " NO LONGER MOVES IT", false, [m, slot, param] (MixerSettings& ms)
+                {
+                    for (auto& r : ms.mods.mod[m].route) if (r.valid() && r.target == slot && r.param == param) r = ModRoute {};
+                });
+            } });
+        else if (md.routes() < kModRoutes)
+            items.push_back ({ who + " MOVES IT TOO", [safe, m, slot, param, name = deviceRouteName (slotOwner (slot).toStdString(), sl.type, param)]
+            {
+                if (! safe) return;
+                safe->editMixer ("MOD " + juce::String (m + 1) + " TARGET ADDED", false, [m, slot, param, name] (MixerSettings& ms) { addDeviceRoute (ms.mods.mod[m], slot, param, 0.5f, name); });
+            } });
+    }
+    return items;
 }
 
 // ---------------------------------------------------------------- automation LEARN
