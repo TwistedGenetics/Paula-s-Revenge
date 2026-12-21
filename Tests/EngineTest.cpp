@@ -11533,7 +11533,10 @@ static void testRoutingPrototype()
     {
         long sum = 0;
         while (! stopFlag.load())
+        {
             if (const auto* cc = pub.acquire()) { for (int i = 0; i < kNodes; ++i) sum += cc->order[(size_t) i] + cc->arrival[(size_t) i]; reads.fetch_add (1); }
+            pub.release();
+        }
         if (sum == 42) std::printf (" ");
     });
     const bool plantUaf = std::getenv ("PRV_PLANT_ROUTING") != nullptr && std::string (std::getenv ("PRV_PLANT_ROUTING")) == "uaf";
@@ -11546,6 +11549,20 @@ static void testRoutingPrototype()
     pub.collect();
     std::printf ("  20000 graphs published while the audio thread read %ld times; %zu still kept\n", reads.load(), pub.keptCount());
     CHECK (pub.keptCount() >= 1 && pub.keptCount() < 20000);
+    // (PW CP3 review s4) lifecycle: published while stopped / with the device gone (no block running, no acknowledgement): only the
+    // newest kept; versions only rise; a restart takes the newest; nothing freed while a block holds it
+    Publisher quiet;
+    for (uint64_t v = 1; v <= 5000; ++v) quiet.publish (std::make_unique<Compiled> (p.compile (v)));
+    CHECK (quiet.keptCount() == 1 && quiet.newestVersion() == 5000);                     // (bounded with no audio thread)
+    CHECK (! quiet.publish (std::make_unique<Compiled> (p.compile (4999))) && ! quiet.publish (std::make_unique<Compiled> (p.compile (5000))));
+    const auto* held = quiet.acquire();                                                   // (a block starts: the device back)
+    for (uint64_t v = 5001; v <= 5100; ++v) quiet.publish (std::make_unique<Compiled> (p.compile (v)));
+    CHECK (held != nullptr && held->version == 5000 && quiet.keptCount() == 101);          // (the held one and the newer, while it runs)
+    quiet.release();
+    quiet.collect();
+    CHECK (quiet.keptCount() == 1);                                                       // (block over: back to the newest)
+    const auto* again = quiet.acquire(); quiet.release();
+    CHECK (again != nullptr && again->version == 5100);
 }
 
 // (Production Workflow item 55, VDC - PW CP2 review s2) the heard position: every row's first sample on the sample clock; stop, seek,

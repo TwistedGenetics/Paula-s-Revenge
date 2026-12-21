@@ -308,6 +308,7 @@ private:
     struct Voice
     {
         int  instr = -1;            // instrument index
+        int  keyRoute = -1;         // (a key voice, live audition) the track it plays through, fixed at its note-on (-1: direct)
         bool active = false;
         double pos = 0;             // position in samples
         int  note = 0;
@@ -430,6 +431,12 @@ private:
     bool cvTrig[kMaxTracks] {}, cvRel[kMaxTracks] {}, cvWasPlaying = false;
     float cvKnobA[kMaxTracks] {}, cvKnobB[kMaxTracks] {};
     int  synthTrack[kMaxInstruments] {};        // the track that played the instrument's latest note (AUTO output; its inserts' output)
+    // (live audition, PW CP3 review s3) an instrument with one shared processor - a built-in synth, a plug-in, an instrument with its
+    // own inserts: its whole output goes one way. synthDirect: out of the tracks (its latest note was a key with DIRECT AUDITION, or
+    // the selected track muted); synthBySong: its latest track came from the song's notes (while the song plays, a key doesn't move
+    // it - that would move the song's notes too; a second processor for the keys is not made)
+    bool synthDirect[kMaxInstruments] {}, synthBySong[kMaxInstruments] {};
+    void routeKeysOf (int instr);
     struct JamSynth { int note = -1, instr = -1, midi = -1; };
     JamSynth jamSynth[16];
     float synthL[MixerEngine::kMaxBlock] {}, synthR[MixerEngine::kMaxBlock] {};

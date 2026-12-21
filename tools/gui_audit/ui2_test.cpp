@@ -5899,6 +5899,154 @@ struct Ui2Test
             check (peakTrackMix > 0.5f * peakDirectMix && peakTrackMix < 1.5f * peakDirectMix && peakTrack0 > 0.5f * peakDirect0 && peakTrack0 < 1.5f * peakDirect0,
                    "live audition: one path per key - through the track it is not doubled (peak " + juce::String (peakTrackMix, 3) + " / direct " + juce::String (peakDirectMix, 3) + ")");
         }
+        // (PW CP3 review s2) VDC on Linux: a sample-rate change; a plug-in latency changing while it plays; the calibration kept as a setting
+        {
+            using namespace prv_test;
+            prv::prefs().setValue ("visualOffsetMs", 30);
+            Rig r (22);
+            const bool calLoaded = r.proc->visualOffsetMs.load() == 30;
+            prv::prefs().setValue ("visualOffsetMs", 0); prv::prefs().saveIfNeeded();
+            r.proc->visualOffsetMs.store (0);
+            auto& mx = r.ed->mixer;
+            addTestPlugins (r.proc->pluginHost, { { "PW LATENCY FX", false, 480, 220, false, juce::Colour (0xff304050), 3765 } });
+            r.proc->withLock ([&]
+            {
+                auto& sg = r.proc->song;
+                auto& a = sg.instruments[0];
+                a = prv::Instrument {}; a.name = "CLICK"; a.data.assign (24000, 0);
+                for (int i = 0; i < 200; ++i) a.data[(size_t) i] = 20000;
+                a.rate = 48000.0; a.natRate = 48000.0; a.volume = 64;
+                for (auto& bl : sg.blocks) bl.clear();
+                for (int l = 0; l < 64; l += 8) sg.blocks[0].at (l, 0) = prv::Cell { 25, 1, 0, 0 };   // (a click every 8 lines)
+                sg.tempo = 125; sg.speed = 6; sg.sequence = { 0 };
+            });
+            // at 44.1 kHz (the device changed rate): the drawn line with the sound
+            r.proc->prepareToPlay (44100, 480);
+            const int B = 32;
+            juce::AudioBuffer<float> buf (2, B); juce::MidiBuffer midi;
+            // every click: (sound - the drawn line reaching its row), in samples
+            auto clicks = [&] (int blocks, std::vector<int>& errs, std::function<void (int)> during)
+            {
+                errs.clear();
+                int lastShown = -1, shownAt = -1, row = -1;
+                long t = 0;
+                for (int k = 0; k < blocks; ++k)
+                {
+                    if (during) during (k);
+                    buf.clear(); r.proc->processBlock (buf, midi);
+                    const auto h = r.proc->player.shownAt (r.proc->audibleClock (false));
+                    if (h.valid && h.playing && h.line % 8 == 0 && h.line != lastShown) { shownAt = (int) (t + B); row = h.line; }
+                    if (h.valid) lastShown = h.line;
+                    for (int i = 0; i < B; ++i)
+                        if (std::abs (buf.getSample (0, i)) > 0.02f && row >= 0 && shownAt >= 0) { errs.push_back ((int) (t + i) - shownAt); row = -1; shownAt = -1; break; }
+                    t += B;
+                }
+            };
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+            std::vector<int> e44;
+            clicks (44100 * 6 / B, e44, nullptr);
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+            bool rateOk = e44.size() >= 5;
+            for (int e : e44) rateOk = rateOk && std::abs (e) <= B;
+            r.proc->prepareToPlay (48000, 480);
+            // a latency plug-in put on the master while it plays: after the change, each click again within a block
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+            std::vector<int> eLat;
+            clicks (48000 * 8 / B, eLat, [&] (int k)
+            {
+                if (k != 48000 * 2 / B) return;
+                mx.openEffect (prv::masterSlot (0)); pump (3);
+                chooseTestEffect (mx, "PW LATENCY FX");
+                for (int j = 0; j < 200 && r.proc->pluginAt (prv::masterSlot (0)) == nullptr; ++j) pump (5);
+                r.proc->updateMixerEffects();
+            });
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+            juce::String latErrs;
+            for (int e : eLat) latErrs << e << " ";
+            bool latOk = eLat.size() >= 4;
+            for (size_t i = eLat.size() >= 2 ? eLat.size() - 2 : 0; i < eLat.size(); ++i) latOk = latOk && std::abs (eLat[i]) <= B;   // (the last clicks, settled)
+            juce::String rateErrs;
+            for (int e : e44) rateErrs << e << " ";
+            line ("    VDC at 44.1 kHz (sound - drawn line, samples, per click): " + rateErrs + "; a 3,765-sample plug-in added on the master while playing: " + latErrs);
+            check (rateOk && latOk && calLoaded, "item 55 VDC: right after a change to 44.1 kHz; settled again after a latency plug-in is added while playing; the calibration "
+                                                 "kept as a setting (" + juce::String (calLoaded ? "loaded" : "NOT loaded") + ")");
+        }
+        // (PW CP3 review s3) live audition alike for a sample instrument and a built-in synth, from the keys and from MIDI: through the
+        // selected track by default (a quiet track is heard quiet), DIRECT AUDITION out of the tracks; a held note keeps its track when
+        // another is selected; a muted selected track - direct; a song playing a synth keeps its notes where they are when a key is played
+        {
+            Rig r (22);
+            auto& pl = r.proc->player;
+            r.proc->withLock ([&]
+            {
+                auto& sg = r.proc->song;
+                sg.mixer.ch[1].volumeDb = -60.0f;   // (track 2: as quiet as a fader goes)
+                for (auto& bl : sg.blocks) bl.clear();
+                sg.blocks[0].at (0, 2) = prv::Cell { 25, 2, 0, 0 };   // (the REESE on track 3: one note held through the block)
+                sg.sequence = { 0 }; sg.numTracks = 8;
+            });
+            r.proc->updateMixerEffects();
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            auto run = [&] (int blocks) { float pk = 0; double sum = 0; long n = 0;
+                for (int k = 0; k < blocks; ++k) { buf.clear(); r.proc->processBlock (buf, midi); midi.clear();
+                    for (int i = 0; i < 480; ++i) { const float v = buf.getSample (0, i); pk = std::max (pk, std::abs (v)); sum += v * v; ++n; } }
+                return std::make_pair (pk, std::sqrt (sum / std::max (1L, n))); };
+            auto settleQuiet = [&] { r.proc->withLock ([&] { pl.jamAllOff(); }); run (300); };
+            auto keyPeak = [&] (int instr, int track, bool direct, bool viaMidi)
+            {
+                settleQuiet();
+                pl.jamTrack.store (track); pl.directAudition.store (direct);
+                if (viaMidi) { r.proc->jamInstrument.store (instr); midi.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0); }
+                else r.proc->withLock ([&] { pl.jamNoteOn (37, instr); });
+                const float pk = run (40).first;
+                pl.directAudition.store (false);
+                return pk;
+            };
+            juce::String table;
+            bool alike = true;
+            for (int instr : { 0, 1 })
+                for (bool viaMidi : { false, true })
+                {
+                    const float loud = keyPeak (instr, 0, false, viaMidi), quiet = keyPeak (instr, 1, false, viaMidi), direct = keyPeak (instr, 1, true, viaMidi);
+                    table << (instr == 0 ? "sample" : "REESE") << (viaMidi ? " MIDI" : " keys") << ": track 1 " << juce::String (loud, 3) << ", quiet track 2 "
+                          << juce::String (quiet, 4) << ", direct " << juce::String (direct, 3) << "; ";
+                    alike = alike && loud > 0.02f && quiet < loud * 0.05f && direct > loud * 0.5f;
+                }
+            line ("    live audition (output peaks): " + table);
+            check (alike, "live audition alike for a sample instrument and a built-in synth, keys and MIDI: through the selected track (quiet on a quiet track), "
+                          "DIRECT AUDITION out of the tracks (" + table + ")");
+            // a held note keeps its track when another track is selected (sample and synth)
+            bool held = true;
+            for (int instr : { 0, 1 })
+            {
+                settleQuiet();
+                pl.jamTrack.store (0);
+                r.proc->withLock ([&] { pl.jamNoteOn (37, instr); });
+                const float before = run (20).first;
+                pl.jamTrack.store (1);
+                const float after = run (20).first;
+                held = held && before > 0.02f && after > before * 0.3f;
+                table = table + "held " + juce::String (instr) + ": " + juce::String (before, 3) + " -> " + juce::String (after, 3) + "; ";
+            }
+            // a muted selected track: the key is heard (direct)
+            settleQuiet();
+            pl.mute[1].store (true);
+            const float mutedSel = keyPeak (0, 1, false, false);
+            pl.mute[1].store (false);
+            check (held && mutedSel > 0.02f, "live audition: a held note stays on its track when another is selected; a muted selected track - the key is heard direct ("
+                   + table + "muted selected " + juce::String (mutedSel, 3) + ")");
+            // the song playing the REESE on track 3: a key on it with the quiet track selected doesn't move the song's notes
+            settleQuiet();
+            r.proc->withLock ([&] { pl.playSong (0, 0); });
+            run (100);
+            const double songAlone = run (200).second;
+            pl.jamTrack.store (1);
+            r.proc->withLock ([&] { pl.jamNoteOn (49, 1); });
+            const double withKey = run (200).second;
+            r.proc->withLock ([&] { pl.jamAllOff(); pl.stop(); });
+            line ("    the song's REESE alone RMS " + juce::String (songAlone, 4) + ", with a key on it (quiet track selected) " + juce::String (withKey, 4));
+            check (songAlone > 0.005 && withKey > songAlone * 0.7, "live audition: a key on an instrument the song is playing leaves the song's notes on their track");
+        }
         // item 38 (PB-010 reopened): a click in the INSTRUMENTS list gives it the keyboard; its arrows pick instruments and never move
         // the pattern; Left / Right / Tab do nothing there; Return gives the page the keyboard back; Space still plays (the window's)
         for (int skin : { 22, 21 })

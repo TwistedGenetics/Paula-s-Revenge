@@ -134,28 +134,38 @@ private:
 };
 
 // (audio-thread ownership) the message thread publishes a compiled graph; the audio thread takes the newest at the start of a block
-// and holds it for the block; a graph the audio thread may still hold is never freed: the message thread frees only those older than
-// the one the audio thread last said it has (acknowledged). No lock, no allocation and no freeing on the audio thread
+// (acquire) and lets go at its end (release). A graph the audio thread may hold is never freed:
+//  - while a block is running, only graphs older than the one it acknowledged (the one it took) are freed;
+//  - while no block is running (stopped, the device gone, between blocks), every graph but the newest is freed - the next block can
+//    only take the newest (a Dekker-style handshake: the audio thread marks the block before it reads the pointer; the message thread
+//    publishes before it reads the mark; both sequentially consistent).
+// So the memory kept is bounded even with no acknowledgement at all (stopped, the device disconnected): the newest, plus those published
+// during one running block. Versions must rise; an older or equal one is refused. No lock, no allocation and no freeing on the audio
+// thread. Shutdown: the owner stops the audio (no block running) before destroying the publisher, which frees what is left.
 class Publisher
 {
 public:
     // (message thread)
-    void publish (std::unique_ptr<Compiled> c)
+    bool publish (std::unique_ptr<Compiled> c)
     {
+        if (c == nullptr || c->version <= lastVersion) return false;   // (versions only rise)
+        lastVersion = c->version;
         Compiled* raw = c.get();
         kept.push_back (std::move (c));
-        latest.store (raw, std::memory_order_release);
+        latest.store (raw, std::memory_order_seq_cst);
         collect();
+        return true;
     }
     void collect()
     {
-        // free every graph older than the one the audio thread is known to hold now (and never the newest)
-        const uint64_t held = acknowledged.load (std::memory_order_acquire);
-        const Compiled* newest = latest.load (std::memory_order_acquire);
+        const Compiled* newest = latest.load (std::memory_order_seq_cst);
+        const bool running = inBlock.load (std::memory_order_seq_cst);
+        const uint64_t held = acknowledged.load (std::memory_order_seq_cst);
         kept.erase (std::remove_if (kept.begin(), kept.end(), [&] (const std::unique_ptr<Compiled>& p)
-                    { return p.get() != newest && p->version < held; }), kept.end());
+                    { return p.get() != newest && (! running || p->version < held); }), kept.end());
     }
     size_t keptCount() const { return kept.size(); }
+    uint64_t newestVersion() const { return lastVersion; }
     // (planted control only - Tests/EngineTest.cpp PRV_PLANT_ROUTING=uaf: the bug this class exists to prevent, freeing a graph the
     // audio thread may still hold; ASan must report it)
     void collectIgnoringAcknowledgement()
@@ -163,16 +173,20 @@ public:
         const Compiled* newest = latest.load (std::memory_order_acquire);
         kept.erase (std::remove_if (kept.begin(), kept.end(), [&] (const std::unique_ptr<Compiled>& p) { return p.get() != newest; }), kept.end());
     }
-    // (audio thread) the graph for this block
+    // (audio thread) the graph for this block, then let go at its end
     const Compiled* acquire()
     {
-        const Compiled* c = latest.load (std::memory_order_acquire);
-        if (c != nullptr) acknowledged.store (c->version, std::memory_order_release);
+        inBlock.store (true, std::memory_order_seq_cst);
+        const Compiled* c = latest.load (std::memory_order_seq_cst);
+        if (c != nullptr) acknowledged.store (c->version, std::memory_order_seq_cst);
         return c;
     }
+    void release() { inBlock.store (false, std::memory_order_seq_cst); }
 private:
     std::vector<std::unique_ptr<Compiled>> kept;
+    uint64_t lastVersion = 0;
     std::atomic<const Compiled*> latest { nullptr };
     std::atomic<uint64_t> acknowledged { 0 };
+    std::atomic<bool> inBlock { false };
 };
 } // namespace prv::routing
