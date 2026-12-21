@@ -23,7 +23,7 @@ in the register's order, then one consolidated candidate for independent review 
 2026, after the CP2 review)**: item 1 option B, VDC, live audition and the isolated routing prototype done on Linux; next PERFORMANCE /
 DIAGNOSTIC modes, routing integration (8 inserts, 4 instrument inserts, 8 groups), ordered mod-to-mod (D8), track reorder (option A),
 bounce (D4), the five activity states. **Checkpoint 4 (21 Dec 2026, after the CP3 review)**: live audition consistent across
-instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; native VDC checks wait for the next authorised build. **Checkpoint 5 (21 Dec 2026)**: items 20, 43 (proof), 44, 53, 56 on Linux. **Checkpoint 6 (21 Dec 2026)**: items 22 + 54 (proof), 46, 35, 30, 11, 5 + 36, 14 on Linux.
+instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; native VDC checks wait for the next authorised build. **Checkpoint 5 (21 Dec 2026)**: items 20, 43 (proof), 44, 53, 56 on Linux. **Checkpoint 6 (21 Dec 2026)**: items 22 + 54 (proof), 46, 35, 30, 11, 5 + 36, 14, 37 and then 51 on Linux. **CP5 / CP6 review (21 Dec, docs/tasks/PW_CP5_CP6_INDEPENDENT_REVIEW.md)**: provisionally accepted; items 30 (persistent source paths, gated), 11, 22 + 54 and 43 approved; next priorities A routing (8 groups, 8 inserts, 4 instrument inserts, GROUPS page), B STUDIO / PERFORMANCE / DIAGNOSTIC, C mod-to-mod, D track reorder, E bounce, then every remaining PW01-PW12 item.
 
 ## Beta 3.1 — current
 
