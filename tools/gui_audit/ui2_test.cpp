@@ -5509,7 +5509,7 @@ struct Ui2Test
     }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -6077,6 +6077,33 @@ struct Ui2Test
                    "item 20: CLEAR BLOCK asks first and names the song's 3 positions of the block; CANCEL clears nothing; CLEAR empties its notes and "
                    "commands only (lines, name, the block and the song's positions stay; other blocks untouched); one undo brings them back; also on the "
                    "pattern's right-click and in the command list (" + title.upToFirstOccurrenceOf ("?", true, false) + ")");
+        }
+        // item 43 (POLAR): a block the song plays more than once - a chain link and its count in the sequence list, a tooltip naming the
+        // other positions, SHOW ALL OCCURRENCES and GO TO ITS NEXT OCCURRENCE; the other skins unchanged
+        {
+            bool polarOk = false, mutOk = false;
+            juce::String why;
+            for (int skin : { 22, 21 })
+            {
+                Rig r (skin);
+                auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+                r.proc->withLock ([&] { song.sequence = { 0, 1, 0, 2, 0 }; });
+                st.seqPos = 0; ed.refreshAll(); pump (3);
+                auto& lst = ed.sequence.list;
+                const auto b0 = lst.getRowBadge (0), b1 = lst.getRowBadge (1), b4 = lst.getRowBadge (4);
+                const auto tip = lst.getRowTooltip (2);
+                if (skin == 22)
+                {
+                    ed.sequence.nextOccurrence(); const int p1 = st.seqPos;
+                    ed.sequence.nextOccurrence(); const int p2 = st.seqPos;
+                    ed.sequence.nextOccurrence(); const int p3 = st.seqPos;
+                    polarOk = b0 == "x3" && b1.isEmpty() && b4 == "x3" && tip.contains ("PLAYED 3 TIMES") && tip.contains ("ALSO AT 000, 004") && p1 == 2 && p2 == 4 && p3 == 0;
+                    why = "badges '" + b0 + "' / '" + b1 + "' / '" + b4 + "', next " + juce::String (p1) + " " + juce::String (p2) + " " + juce::String (p3) + "; " + tip;
+                }
+                else mutOk = b0.isEmpty() && b4.isEmpty();
+            }
+            check (polarOk && mutOk, "item 43: POLAR's sequence list marks a reused block (chain link, x3), its tooltip names the other positions, GO TO ITS NEXT "
+                                     "OCCURRENCE goes round them; MUTATOR unchanged (" + why + ")");
         }
         // items 44 / 53 / 56 (POLAR): FOLLOW in the transport row beside LOOP, HOME beside MIXER, the playback clock left of CPU
         for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })

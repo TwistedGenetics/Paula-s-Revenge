@@ -157,6 +157,17 @@ void PixList::paint (juce::Graphics& g)
                 }
             }
             PixelFont::addText (isRowDim (row) ? dim : text, getRowNumber (row), numberX, ty, px);
+            if (const auto badge = getRowBadge ? getRowBadge (row) : juce::String(); badge.isNotEmpty())
+            {
+                // (item 43) a chain link, then "x3", in the accent colour, after the block number
+                const float bx = numberX + PixelFont::textWidth (getRowNumber (row), px) + px * 3;
+                const float lh = px * 3.2f, lw = px * 5.0f, cy = rr.getCentreY();
+                g.setColour (Theme::skin.hot);
+                const float sw = std::max (1.0f, px * 0.7f);
+                g.drawRoundedRectangle (bx, cy - lh * 0.5f - px * 0.6f, lw, lh, lh * 0.5f, sw);
+                g.drawRoundedRectangle (bx + lw * 0.55f, cy - lh * 0.5f + px * 0.6f, lw, lh, lh * 0.5f, sw);
+                PixelFont::draw (g, badge, bx + lw * 1.55f + px * 1.5f, ty, px, Theme::skin.hot);
+            }
         }
         else if (getRowName && tagZoneX >= 0)
         {
@@ -427,6 +438,40 @@ void PixList::ensureVisible (int row)
 }
 
 // =========================================================================== Sequence
+std::vector<int> SequencePanel::occurrencesOf (int pos) const
+{
+    std::vector<int> out;
+    if (pos < 0 || pos >= (int) proc.song.sequence.size()) return out;
+    const int b = proc.song.sequence[(size_t) pos];
+    for (int i = 0; i < (int) proc.song.sequence.size(); ++i) if (proc.song.sequence[(size_t) i] == b) out.push_back (i);
+    return out;
+}
+
+void SequencePanel::showOccurrences()
+{
+    // (item 43) the positions that play this block, highlighted from the first to the last and said in the status line
+    const int pos = proc.editorState.seqPos;
+    const auto at = occurrencesOf (pos);
+    if (at.empty()) return;
+    juce::StringArray ps;
+    for (int p : at) ps.add (juce::String (p).paddedLeft ('0', 3));
+    if (onStatus) onStatus ("BLOCK " + juce::String (proc.song.sequence[(size_t) pos]).paddedLeft ('0', 3) + (at.size() > 1 ? " IS PLAYED AT " : " IS PLAYED ONLY AT ")
+                            + ps.joinIntoString (", ") + (at.size() > 1 ? " - GO TO ITS NEXT OCCURRENCE: RIGHT-CLICK" : ""));
+    list.repaint();
+}
+
+void SequencePanel::nextOccurrence()
+{
+    const int pos = proc.editorState.seqPos;
+    const auto at = occurrencesOf (pos);
+    if (at.size() < 2) { showOccurrences(); return; }
+    int next = at.front();
+    for (int p : at) if (p > pos) { next = p; break; }
+    selectPosition (next);
+    if (onStatus) onStatus ("POSITION " + juce::String (next).paddedLeft ('0', 3) + ": THE SAME BLOCK (" + juce::String ((int) (std::find (at.begin(), at.end(), next) - at.begin()) + 1)
+                            + " OF " + juce::String ((int) at.size()) + ")");
+}
+
 SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc (p), changed (std::move (c))
 {
     auto& st = proc.editorState;
@@ -445,6 +490,8 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             auto act = [safe] (std::function<void (SequencePanel&)> f) { return [safe, f] { if (safe != nullptr) f (*safe); }; };
             return {
                 { "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)", act ([] (SequencePanel& s) { s.cloneInPlace(); }) },
+                { "SHOW ALL OCCURRENCES OF THIS BLOCK", act ([] (SequencePanel& s) { s.showOccurrences(); }) },        // (item 43)
+                { "GO TO ITS NEXT OCCURRENCE", act ([] (SequencePanel& s) { s.nextOccurrence(); }) },
                 { "COMBINE INTO ONE BLOCK", act ([] (SequencePanel& s) { s.combineSelection(); }) },
                 { safe->proc.editorState.selectionLoop ? "LOOP SELECTION: OFF" : "LOOP SELECTION", act ([] (SequencePanel& s) { s.setLoopSelection (! s.proc.editorState.selectionLoop); }) },
             };
@@ -506,6 +553,23 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     {
         if (r < 0 || r >= (int) proc.song.sequence.size()) return juce::String();
         return juce::String (proc.song.sequence[(size_t) r]).paddedLeft ('0', 3);
+    };
+    // (Production Workflow item 43, POLAR) a block the song plays more than once: a chain link and its count; the tooltip says where
+    list.getRowBadge = [this] (int r) -> juce::String
+    {
+        if (! modern::live().polar() || r < 0 || r >= (int) proc.song.sequence.size()) return {};
+        const int n = (int) std::count (proc.song.sequence.begin(), proc.song.sequence.end(), proc.song.sequence[(size_t) r]);
+        return n > 1 ? "x" + juce::String (n) : juce::String();
+    };
+    list.getRowTooltip = [this] (int r) -> juce::String
+    {
+        if (r < 0 || r >= (int) proc.song.sequence.size()) return {};
+        const auto others = occurrencesOf (r);
+        if (others.size() < 2) return {};
+        juce::StringArray ps;
+        for (int p : others) if (p != r) ps.add (juce::String (p).paddedLeft ('0', 3));
+        return "BLOCK " + juce::String (proc.song.sequence[(size_t) r]).paddedLeft ('0', 3) + " IS PLAYED " + juce::String ((int) others.size())
+               + " TIMES - ALSO AT " + ps.joinIntoString (", ") + ". AN EDIT CHANGES EVERY ONE (CLONE IN PLACE: THIS ONE ITS OWN)";
     };
     // (v0.79) a double-click goes to that block - its pattern; BLOCK NAME... is the right-click's, or Cmd+R
     // (Beta 3.1) a double-click on the block's NAME edits it there (Beta 3: it only went to the block, which on the pattern

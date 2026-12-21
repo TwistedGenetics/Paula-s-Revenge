@@ -10,7 +10,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 namespace prv::ui
 {
 // Scrollable list drawn with the pixel font (sequence + instrument lists)
-class PixList : public juce::Component, private juce::Timer
+class PixList : public juce::Component, public juce::TooltipClient, private juce::Timer
 {
     struct Ticker : juce::Timer { std::function<void()> fn; void timerCallback() override { if (fn) fn(); } } ticker;   // (scrolling names)
 public:
@@ -65,6 +65,10 @@ public:
     // NAME ZONE (the sequence): the row's name drawn from nameX to nameEndX (too long: it scrolls, on the
     // playing / selected / hovered row), then getRowNumber's text at numberX, then the section zone
     std::function<juce::String (int)> getRowNumber;
+    // (Production Workflow item 43) a mark after the number - a chain link and "x3" when the row's block is played more than once -
+    // and a row's tooltip (where else it plays)
+    std::function<juce::String (int)> getRowBadge, getRowTooltip;
+    juce::String getTooltip() override { return getRowTooltip && hoverRow >= 0 ? getRowTooltip (hoverRow) : juce::String(); }
     float nameX = -1, nameEndX = -1, numberX = -1;
     float nameScroll (int row, const juce::String& name) const;   // how far (pixels) the name is scrolled now
     // where a drag moves rows: only from x < grabX (the position numbers) when set; a drag anywhere else
@@ -116,6 +120,10 @@ class SequencePanel : public juce::Component
 {
     friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
+    // (Production Workflow item 43) where the song plays the block of a position; show them all; go to the next one
+    std::vector<int> occurrencesOf (int pos) const;
+    void showOccurrences();
+    void nextOccurrence();
     SequencePanel (PaulaProcessor&, std::function<void()> changed);
     void refresh();
     void paint (juce::Graphics&) override;

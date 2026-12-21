@@ -1,5 +1,6 @@
 // Paula's Revenge - full-size song arrangement page
 #include "ArrangePage.h"
+#include "modern/ModernTheme.h"
 #include "InlineEdit.h"
 #include "Panels.h"
 #include "ChoiceBox.h"
@@ -263,7 +264,19 @@ void ArrangePage::paint (juce::Graphics& g)
         const int si = sectionAt (proc.song.sections, row);
         const juce::String tag = si >= 0 ? shownName (juce::String (proc.song.sections[(size_t) si].name)) : juce::String();
         const float tagW = PixelFont::textWidth ("WWWWWWWWWWWW", px) + px * 4;   // room for 12 characters
-        paintPreview (g, rr.withTrimmedLeft (textW).withTrimmedRight (tagW).reduced (px * 2, px * 2), blk);
+        auto prev = rr.withTrimmedLeft (textW).withTrimmedRight (tagW);
+        // (Production Workflow item 43, POLAR) a block played more than once: a chain link and its count before the preview
+        if (const int uses = (int) std::count (proc.song.sequence.begin(), proc.song.sequence.end(), blk); uses > 1 && modern::live().polar())
+        {
+            auto badge = prev.removeFromLeft (PixelFont::textWidth ("x99", px) + px * 10);
+            const float lh = px * 3.2f, lw = px * 5.0f, cy = rr.getCentreY(), bx = badge.getX() + px;
+            const float sw = std::max (1.0f, px * 0.7f);
+            g.setColour (sk.hot);
+            g.drawRoundedRectangle (bx, cy - lh * 0.5f - px * 0.6f, lw, lh, lh * 0.5f, sw);
+            g.drawRoundedRectangle (bx + lw * 0.55f, cy - lh * 0.5f + px * 0.6f, lw, lh, lh * 0.5f, sw);
+            PixelFont::draw (g, "x" + juce::String (uses), bx + lw * 1.55f + px * 1.5f, ty, px, sk.hot);
+        }
+        paintPreview (g, prev.reduced (px * 2, px * 2), blk);
         if (proc.editorState.sectionLoop && row >= proc.player.songLoopStart() && row <= proc.player.songLoopEnd())
         {
             g.setColour (sk.hot);
