@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **59**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **62**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 99 |
+| CONFIRMED | 102 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 5 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **59**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 93 |
+| OPEN | 96 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -208,6 +208,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-057](#new-057) | Routing and latency changed while playing: compensation lines switched their delay or destination at once - audio already in flight could be duplicated, played stale into another destination, dropped, or clicked; an effect inserted, removed or replaced, or taken out by PERFORMANCE, switched at once; a latent effect's BYPASS line held stale audio | H | CONFIRMED | G2 | OPEN |
 | [NEW-058](#new-058) | The shared meters' history scan ended at a newer chunk's delay: after the latency fell or a route handed over, older chunks heard later were missed - the meter went dark while their sound was heard | M | CONFIRMED | G2 | OPEN |
 | [NEW-059](#new-059) | The Player skipped the mixer as soon as the settings alone no longer needed it: routing switched off, or a latent effect removed, cut the audio still on its way and a group's or return's ringing tail | M | CONFIRMED | G2 | OPEN |
+| [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
+| [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
+| [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1730,6 +1733,30 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (mixActive); Source/engine/Mixer.cpp (MixerEngine::holdsAudio)`
 - **Evidence:** Found while testing correction B (21 Dec 2026): a track moved out of a 3000-sample latent group as its note stopped - the 3000 samples on their way were not heard (output fell to the hardware model's residue at once).
 - **Plan:** The mixer keeps running while it holds audio: routed audio in flight, a transition, a slot's fade, a group's or return's tail above -120 dB. Legacy songs that never use the mixer are unchanged (it holds nothing).
+
+## NEW-060
+
+**Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade** · priority H · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/DelayLine.h (XLine::set / tryPending / read: kTaps, waiting change, edge-difference gains, xEdgeTable); Source/engine/Mixer.cpp (apply, takePerformanceSkips, runInserts waiting slot, slotCounts, publishTransitionStats); Source/PluginProcessor.cpp (collectFadedEffects); Source/ui/TimingPanel.h (TRANSITIONS)`
+- **Evidence:** CP12 independent review, additional validation A (21 Dec 2026). PRV_ONLY=transitionstress with the old rules as planted controls (drop the oldest tap, cut a fade): caught in all four cases that reach capacity (S7 lines: 3 impulse runs wrong, a 0.156 step; S8 slots 0.058; S5 PERFORMANCE 0.035; S6 everything 0.417). A burst every 64 samples (S2) doubled audio with the product-of-edges gains.
+- **Plan:** A change finding every tap busy waits, deterministically (merged with later ones: the latest delay and destination, the earliest handover point), and is made when a tap finishes; a slot still fading, or with no fade free, waits playing on as it was (its latency still counted) and is made at the next sync; PERFORMANCE at a block's start, a slot at a time. Gains as the difference of two edges (partition of unity however close). 8 taps, 16 slot fades, tables built at program start; counted on the DIAGNOSTIC page (TRANSITIONS). MIXER_TRANSITIONS.md s1 / s2 / s6.
+
+## NEW-061
+
+**Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Modulation.cpp / .h (ModEngine::run: grid steps, stepAt, notePos, noteAt / gateAt / paramAt, ppqNow, outPrev / linkPrev interpolation); Source/engine/Player.cpp (renderChunk: notePos)`
+- **Evidence:** CP12 independent review, additional validation B (21 Dec 2026). PRV_ONLY=modbuffers: before the correction 3 of 18 partitions matched (the offsets cleared by a block with no step), then a note inside a block moved an envelope by a step (0.027 at the output); planted controls for each corrected rule caught (notes seen by the block's step 0.041, the step ahead applied as it is 0.052, once a block 0.50).
+- **Plan:** Steps on a fixed 32-sample grid of the engine's sample count; notes, KEY / VELOCITY, gates and automation stamped with where in the block they came and seen from the first step starting at or after them; synced sources read the song position at the step's end; routes applied at the block's last sample between the two steps either side. Unlinked songs: once a block exactly as before (legacy trace 24,600 / 24,600 identical). Tolerances defined in MIXER_TRANSITIONS.md s7.
+
+## NEW-062
+
+**Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line** · priority L · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
+- **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
+- **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
 
 ## NEW-032
 
