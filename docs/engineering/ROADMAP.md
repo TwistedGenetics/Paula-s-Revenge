@@ -23,7 +23,7 @@ in the register's order, then one consolidated candidate for independent review 
 2026, after the CP2 review)**: item 1 option B, VDC, live audition and the isolated routing prototype done on Linux; next PERFORMANCE /
 DIAGNOSTIC modes, routing integration (8 inserts, 4 instrument inserts, 8 groups), ordered mod-to-mod (D8), track reorder (option A),
 bounce (D4), the five activity states. **Checkpoint 4 (21 Dec 2026, after the CP3 review)**: live audition consistent across
-instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; native VDC checks wait for the next authorised build.
+instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; native VDC checks wait for the next authorised build. **Checkpoint 5 (21 Dec 2026)**: items 20, 43 (proof), 44, 53, 56 on Linux.
 
 ## Beta 3.1 — current
 

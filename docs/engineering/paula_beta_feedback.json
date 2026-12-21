@@ -4299,7 +4299,7 @@
       "release_priority": "P1",
       "related_finding": "PG-005",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4315,6 +4315,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "Owner PDF of 17 Dec 2026 and the Production Workflow brief (approved programme); owner instruction of 21 Dec 2026: continue with Checkpoint 5"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 5: CLEAR BLOCK implemented (confirmation, reuse warning, undo; four ways in); ui2_test PW item 20 (Linux)"
         }
       ]
     },
@@ -5079,7 +5089,7 @@
       "release_priority": "P2",
       "related_finding": "PF-050",
       "target_release": "Beta 5",
-      "status": "Triaged",
+      "status": "Correction implemented",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5095,6 +5105,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Correction implemented",
+          "note": "PW checkpoint 5: POLAR proof - chain link + count in the sequence list and arranger, tooltip, SHOW ALL / NEXT OCCURRENCE; owner approval before final integration"
         }
       ]
     },
@@ -5114,7 +5129,7 @@
       "release_priority": "P1",
       "related_finding": "unknown",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5130,6 +5145,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 5: FOLLOW in POLAR's transport row beside LOOP; Cmd+F unchanged; ui2_test (Linux)"
         }
       ]
     },
@@ -5364,7 +5384,7 @@
       "release_priority": "P1",
       "related_finding": "unknown",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5380,6 +5400,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 5: HOME beside MIXER (POLAR); ui2_test (Linux)"
         }
       ]
     },
@@ -5454,7 +5479,7 @@
       "release_priority": "P2",
       "related_finding": "D15",
       "target_release": "Beta 4",
-      "status": "Triaged",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5470,6 +5495,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "Owner PDF of 17 Dec 2026 and the Production Workflow brief (approved programme); owner instruction of 21 Dec 2026: continue with Checkpoint 5"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 5: CURRENT / TOTAL clock (POLAR), heard time vs one pass from prv::songTimeline; engine timeline test against the Player, ui2_test (Linux)"
         }
       ]
     },

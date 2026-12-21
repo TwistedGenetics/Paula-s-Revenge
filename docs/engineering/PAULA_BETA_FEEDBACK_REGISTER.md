@@ -28,19 +28,19 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
 | PB | Triaged | 4 |
-| PF | Automated validation complete | 3 |
+| PF | Automated validation complete | 5 |
 | PF | Awaiting independent verification | 16 |
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
 | PF | Deferred | 1 |
 | PF | In development | 2 |
-| PF | Triaged | 31 |
-| PG | Automated validation complete | 9 |
+| PF | Triaged | 29 |
+| PG | Automated validation complete | 11 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
-| PG | Correction implemented | 2 |
-| PG | Triaged | 12 |
+| PG | Correction implemented | 3 |
+| PG | Triaged | 9 |
 | **All** | | **115** |
 
 ## Bugs (PB)
@@ -225,7 +225,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-036 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 14: 'Hovering over the eq waveform ... a box with the frequency, associated notes and db' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 14 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EqGraph | unknown | P1 | unknown | Beta 3.1 / Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-037 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 15: 'I want 4 slots for fx in the fx page' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 15 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerTypes (instrument slots), MixerPage | unknown | P2 | PF-034 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-038 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 16, 50: 'When playing the song I want to be able to skip to sections by clicking the sections in the top window / song should continue from any selected block after the end of its current block' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 16, 50 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player (queued jump), ArrangeLane | unknown | P2 | PF-003, PR-AUD-019; D11 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
-| PF-039 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 20: 'a clear block in the block edit menu, the right click action and the hamburger menu' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 20 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Block panel EDIT menu, hamburger, command registry | unknown | P1 | PG-005 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PF-039 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 20: 'a clear block in the block edit menu, the right click action and the hamburger menu' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 20 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Block panel EDIT menu, hamburger, command registry | unknown | P1 | PG-005 | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PF-040 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 21: 'keyboard shortcuts for the missing actions in program' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 21 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Command registry, tools/make_shortcuts.py | unknown | P2 | PB-010 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 23, 49: 'select the instrument lane separate ... change instrument ... up/down arrows / batch change an instrument from a selection or shift notes up and down (transpose)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 23, 49 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor selection | unknown | P1 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 24: 'mute single or groups of notes - right click mute and have a key command' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 24 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Song (cell data), PatternEditor, Player | unknown | P2 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
@@ -242,7 +242,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-053 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 47: '(Twisted Companion, the PDF's mobile concept)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 47 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Mobile companion (later) | unknown | P3 | PF-052; D14 (cloud folders and notes first) | after Beta 6 | Deferred | unknown | unknown | Pending | Pending |
 | PF-054 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 48: 'I want fill for the fx and notes ... two values and have them fade ... hh velocity changes every other hit' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 48 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor fill | unknown | P2 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-055 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 55: 'The audio doesn't match what I'm seeing on the screen ... a delay when pressing midi keyboard ... plugin delay compensation' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 55 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player positions, Mixer PDC, VDC (STUDIO / PERFORMANCE / DIAGNOSTIC) | unknown | P0 | NEW-056; PR-AUD-001/008/012/013/019/025/026/032; D16 | Beta 3.1 (audit) / Beta 6 | In development | unknown | unknown | Pending | Pending |
-| PF-056 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 56: 'a running time clock in top right by CPU so I can see how long my track is' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 56 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 title row | unknown | P2 | D15 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-056 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 56: 'a running time clock in top right by CPU so I can see how long my track is' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 56 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 title row | unknown | P2 | D15 | Beta 4 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PF-057 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 57: 'Right click option on instruments to replace instrument but keep FX, levels, and eq settings' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 57 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | InstrumentPanel menu, SongOps | unknown | P2 | PB-011 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 
 ### PF-001
@@ -555,7 +555,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 20.
-- **History:** 2026-12-17 Reported (owner PDF item 20); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 20); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Approved for implementation (Owner PDF of 17 Dec 2026 and the Production Workflow brief (approved programme); owner instruction of 21 Dec 2026: continue with Checkpoint 5); 2026-12-21 Automated validation complete (PW checkpoint 5: CLEAR BLOCK implemented (confirmation, reuse warning, undo; four ways in); ui2_test PW item 20 (Linux))
 
 ### PF-040
 
@@ -691,7 +691,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 56.
-- **History:** 2026-12-17 Reported (owner PDF item 56); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 56); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Approved for implementation (Owner PDF of 17 Dec 2026 and the Production Workflow brief (approved programme); owner instruction of 21 Dec 2026: continue with Checkpoint 5); 2026-12-21 Automated validation complete (PW checkpoint 5: CURRENT / TOTAL clock (POLAR), heard time vs one pass from prv::songTimeline; engine timeline test against the Player, ui2_test (Linux))
 
 ### PF-057
 
@@ -743,11 +743,11 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG-036 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 30: 'Swapping out a sample should take you to the same directory as the original sample loaded' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 30 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | SampleBrowser start folder | unknown | P1 | PB-011 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
 | PG-037 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 31, 52: 'Selecting the note shouldn't automatically select the sample/instrument ... only if you select the instrument number / an on/off button on the top menu by full vel and note offs' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 31, 52 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor click, AUTO INST key | unknown | P1 | D13 | Beta 3.1 | Automated validation complete | b620202 | ui2_test PW items 31 / 52 | Pending | Pending |
 | PG-038 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 37: 'When record enable I would like the current track to have a red flashing out line ... an on off setting' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 37 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor | unknown | P2 | PG-032 | Beta 3.1 / Beta 5 | Triaged | unknown | unknown | Pending | Pending |
-| PG-039 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 43: 'some way of knowing if the blocks are being used else somewhere else in the song' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 43 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Sequence list, ARRANGER | unknown | P2 | PF-050 | Beta 5 | Triaged | unknown | unknown | Pending | Pending |
-| PG-040 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 44: 'Follow need to move to the top by loop' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 44 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PG-039 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 43: 'some way of knowing if the blocks are being used else somewhere else in the song' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 43 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Sequence list, ARRANGER | unknown | P2 | PF-050 | Beta 5 | Correction implemented | unknown | unknown | Pending | Pending |
+| PG-040 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 44: 'Follow need to move to the top by loop' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 44 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PG-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 46: 'Track notes needs to have its own button in the main screen next to edit in the block section' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 46 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Block panel, NotesPanel | unknown | P1 | PF-021 | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
 | PG-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 51: 'In 16 channel view the track names should scroll' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 51 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor headers | unknown | P2 | PF-008, PG-019 | Beta 3.1 / Beta 5 | Triaged | unknown | unknown | Pending | Pending |
-| PG-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 53: 'I need a button that takes me back to the Home Screen, place it by the mixer button on top tab' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 53 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Triaged | unknown | unknown | Pending | Pending |
+| PG-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 53: 'I need a button that takes me back to the Home Screen, place it by the mixer button on top tab' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 53 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 
 ### PG-001
 
@@ -1059,7 +1059,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 43.
-- **History:** 2026-12-17 Reported (owner PDF item 43); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 43); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Correction implemented (PW checkpoint 5: POLAR proof - chain link + count in the sequence list and arranger, tooltip, SHOW ALL / NEXT OCCURRENCE; owner approval before final integration)
 
 ### PG-040
 
@@ -1067,7 +1067,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 44.
-- **History:** 2026-12-17 Reported (owner PDF item 44); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 44); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 5: FOLLOW in POLAR's transport row beside LOOP; Cmd+F unchanged; ui2_test (Linux))
 
 ### PG-041
 
@@ -1091,7 +1091,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 53.
-- **History:** 2026-12-17 Reported (owner PDF item 53); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 53); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 5: HOME beside MIXER (POLAR); ui2_test (Linux))
 
 ## Performance (PP)
 
