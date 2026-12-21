@@ -92,6 +92,7 @@ public:
 
     std::function<void()> onClose;
     std::function<void (const juce::String&)> onStatus;
+    std::function<void()> onOpenGroups;          // (mixer stage 5) GROUPS: the groups page
     std::function<void()> onTrackNamesChanged;   // (Production Workflow item 11) a track renamed here: the pattern's headers show it
     void selectTrack (int track);                 // (item 11, POLAR) a strip's name clicked: that track is the one being edited
     std::function<void (int target, int param)> onTouched;    // (v0.92) a slider was grabbed: the AUTOMATION list picks it
@@ -204,6 +205,7 @@ private:
 
     // header
     PixButton closeBtn { "CLOSE" }, backBtn { "BACK" }, resetAllBtn { "RESET MIXER" }, modsBtn { "MODULATION" };
+    PixButton groupsBtn { "GROUPS" };   // (mixer stage 5) the GROUPS page
     PixButton duckBtn { "DUCK", true }, lowEndBtn { "LOW-END CHECK", true };
     PixButton stripPageBtn { "TRACKS 9-16" };   // (v0.94) more than 8 tracks: their strips 8 at a time
     int stripPage = 0;                           // 0: tracks 1-8, 1: 9-16, 2: all of them (POLAR's ALL 16, Mac feedback MF-002)

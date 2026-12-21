@@ -5510,7 +5510,7 @@ struct Ui2Test
     }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51, D16 DIAGNOSTIC, CP7 review s2A / s2B, CP7 review decision 1 (effect ids)");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51, D16 DIAGNOSTIC, CP7 review s2A / s2B, CP7 review decision 1 (effect ids), decision 4 (GROUPS)");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -6585,6 +6585,57 @@ struct Ui2Test
                    "saved v" + juce::String (v) + " (FXID) and reopened the same (" + juce::String ((int) bound) + juce::String ((int) movedOk) + juce::String ((int) undone)
                    + juce::String ((int) redone) + juce::String ((int) copyOk) + juce::String ((int) dupOk) + juce::String ((int) removedOk) + juce::String ((int) notGiven)
                    + juce::String ((int) sameIds) + juce::String ((int) cleared) + juce::String ((int) clearUndone) + "; " + said + ")");
+        }
+        // CP7 review decision 4 (mixer stages 3-5): the GROUPS page - opened from the mixer's GROUPS key and the command list; a track and a
+        // nested group routed (one undo step each); a loop refused with the reason (nothing changed); rename, mute, PRE; the menu marks the
+        // loop and the group itself; saved v43 (ROUT) and reopened the same; undo back to no routing writes the song as before
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            ed.setView (PaulaEditor::View::Mixer); pump (5);
+            const bool keyShown = ed.getMixer().groupsBtn.isVisible() && ed.getMixer().groupsBtn.getWidth() > 0;
+            ed.getMixer().groupsBtn.triggerClick(); settle();
+            auto& gp = ed.getGroups();
+            const bool opened = gp.isOpen() && gp.getWidth() > 600;
+            bool listed = false; for (auto& c : ed.paletteItems()) listed = listed || c.name.startsWith ("GROUPS:");
+            const int before = proc.history.undoCount();
+            const bool t1 = gp.setTrackDest (0, 1), t2 = gp.setTrackDest (1, 2), g2 = gp.setGroupDest (1, 1);
+            const bool routedOk = t1 && t2 && g2 && proc.song.mixer.trackDest[0] == 1 && proc.song.mixer.trackDest[1] == 2 && proc.song.mixer.group[1].dest == 1
+                                  && proc.history.undoCount() == before + 3;
+            const bool loopRefused = ! gp.setGroupDest (0, 2) && proc.song.mixer.group[0].dest == 0 && gp.lastSaid().contains ("REFUSED") && gp.lastSaid().contains ("BACK INTO ITSELF")
+                                     && proc.history.undoCount() == before + 3;
+            const bool selfRefused = ! gp.setGroupDest (2, 3) && gp.lastSaid().contains ("ITSELF");
+            const auto choices = gp.destChoices (0);
+            const bool menuMarks = choices.size() == 9 && choices[1].second.contains ("THIS GROUP") && choices[2].second.contains ("WOULD LOOP");
+            gp.rename (0, "drums"); gp.toggleMute (2); gp.togglePre (0, 0);
+            const bool edits = proc.song.mixer.group[0].name == "DRUMS" && proc.song.mixer.group[2].mute && proc.song.mixer.group[0].sendPre[0];
+            // drawn: the page paints without error with the routing (POLAR)
+            juce::Image img (juce::Image::RGB, gp.getWidth(), gp.getHeight(), true); { juce::Graphics g (img); gp.paintEntireComponent (g, false); }
+            const auto s0 = gp.stripRect (0);
+            const bool laidOut = s0.fader.getHeight() > 80 && gp.trackKey (15).getBottom() <= (float) gp.getHeight();
+            // saved and reopened
+            const auto dir = juce::File::createTempFile ("groups"); dir.createDirectory();
+            const auto f = dir.getChildFile ("groups.prv");
+            ed.writeSongTo (f, false); ed.waitForSave(); ed.finishSaving(); pump (5);
+            const int v = prv::songFileVersion (f);
+            const auto keep = proc.song.mixer;
+            const bool reopened = ed.loadSongFrom (f); pump (5);
+            bool same = reopened && v == 43;
+            for (int t = 0; t < prv::kMixTracks; ++t) same = same && proc.song.mixer.trackDest[t] == keep.trackDest[t];
+            for (int g = 0; g < prv::kGroups; ++g) same = same && proc.song.mixer.group[g] == keep.group[g];
+            // back to no routing: written as before (not v43 for routing)
+            proc.withLock ([&] { for (auto& d : proc.song.mixer.trackDest) d = 0; for (auto& g : proc.song.mixer.group) g = prv::GroupStrip {}; });
+            const auto f2 = dir.getChildFile ("plain.prv");
+            ed.writeSongTo (f2, false); ed.waitForSave(); ed.finishSaving(); pump (5);
+            const int v2 = prv::songFileVersion (f2);
+            dir.deleteRecursively();
+            gp.close();
+            check (keyShown && opened && listed && routedOk && loopRefused && selfRefused && menuMarks && edits && laidOut && same && v2 < 43,
+                   "CP7 review decision 4: the GROUPS page - mixer key and command list; a track and a nested group routed (one undo each); a loop and a group "
+                   "into itself refused with the reason, nothing changed; the menu marks them; rename / mute / PRE; saved v" + juce::String (v) + " (ROUT) and "
+                   "reopened the same; no routing again: v" + juce::String (v2) + " (" + juce::String ((int) keyShown) + juce::String ((int) opened) + juce::String ((int) listed)
+                   + juce::String ((int) routedOk) + juce::String ((int) loopRefused) + juce::String ((int) selfRefused) + juce::String ((int) menuMarks) + juce::String ((int) edits)
+                   + juce::String ((int) laidOut) + juce::String ((int) same) + "; " + gp.lastSaid() + ")");
         }
         // item 14 (POLAR): the EQ's frequency under the mouse - Hz, note and cents, the curve's gain - and the spectrum kept apart; the readout
         // inside the graph at both edges; MUTATOR: no readout

@@ -2,6 +2,7 @@
 #include <memory>
 #include "SongFile.h"
 #include "engine/FxIdentity.h"
+#include "engine/MixRouting.h"
 #include <set>
 #include <array>
 #include "AutosaveFile.h"
@@ -235,6 +236,41 @@ ChunkReadResult readSongChunks (juce::InputStream& in, const std::set<std::strin
 
 namespace
 {
+    // (v43) ROUT: the tracks' destinations and the groups; anything out of range, cut short or looping: false (the song is refused -
+    // damaged routing is never changed silently)
+    bool applyRouting (const juce::MemoryBlock& body, Song& s, std::string& why)
+    {
+        juce::MemoryInputStream r (body, false);
+        auto need = [&r] (int64_t n) { return r.getNumBytesRemaining() >= n; };
+        why = "its routing can't be read";
+        if (! need (2) || r.readByte() != 1) { why = "its routing is in a layout this version doesn't know"; return false; }
+        const int nt = (int) (uint8_t) r.readByte();
+        if (nt != kMixTracks || ! need (nt + 1)) return false;
+        auto& m = s.mixer;
+        for (int t = 0; t < kMixTracks; ++t) { m.trackDest[t] = (int) (uint8_t) r.readByte(); if (! mixroute::validDest (m.trackDest[t])) { why = "a track's destination is out of range"; return false; } }
+        if ((int) (uint8_t) r.readByte() != kGroups) return false;
+        for (auto& g : m.group)
+        {
+            if (! need (1)) return false;
+            const int len = (int) (uint8_t) r.readByte();
+            if (len > 64 || ! need (len + 4 + 3 + 8)) return false;
+            std::string nm ((size_t) len, ' ');
+            if (len > 0) r.read (nm.data(), len);
+            g.name = nm;
+            g.volumeDb = r.readFloatBigEndian();
+            g.pan = (int) (uint8_t) r.readByte();
+            const int flags = (int) (uint8_t) r.readByte();
+            g.dest = (int) (uint8_t) r.readByte();
+            g.send[0] = r.readFloatBigEndian(); g.send[1] = r.readFloatBigEndian();
+            if ((flags & ~7) != 0) { why = "its routing uses a setting this version doesn't know"; return false; }
+            g.mute = (flags & 1) != 0; g.sendPre[0] = (flags & 2) != 0; g.sendPre[1] = (flags & 4) != 0;
+            if (! std::isfinite (g.volumeDb) || g.volumeDb < -60.0f || g.volumeDb > 12.0f || ! std::isfinite (g.send[0]) || ! std::isfinite (g.send[1])
+                || g.send[0] < 0.0f || g.send[0] > 1.0f || g.send[1] < 0.0f || g.send[1] > 1.0f) { why = "a group's level is out of range"; return false; }
+        }
+        if (r.getNumBytesRemaining() != 0) return false;
+        return mixroute::valid (m, &why);
+    }
+
     // (v43) FXID: every effect's id (each effect once, in a slot that has one) and every target's; anything that doesn't fit: false
     bool applyFxIds (const juce::MemoryBlock& body, Song& s)
     {
@@ -897,6 +933,27 @@ juce::MemoryBlock writeSong (const Song& songIn)
             for (const auto& m : ids.mixer.mods.mod) for (const auto& r : m.route) f.writeIntBigEndian ((int) r.fxId);
             for (const auto& in : ids.mixer.instMacro) for (const auto& k : in) for (const auto& r : k.route) f.writeIntBigEndian ((int) r.fxId);
             chunks.push_back ({ "FXID", true, f.getMemoryBlock() });
+        }
+        // "ROUT" (REQUIRED; mixer stages 3-5): the tracks' destinations and the groups - a reader that doesn't know it would play the
+        // routed tracks straight to the master, so it must refuse the song instead
+        if (song.mixer.routingUsed())
+        {
+            juce::MemoryOutputStream r;
+            r.writeByte (1);                                   // (this chunk's own layout)
+            r.writeByte ((char) kMixTracks);
+            for (int t = 0; t < kMixTracks; ++t) r.writeByte ((char) song.mixer.trackDest[t]);
+            r.writeByte ((char) kGroups);
+            for (const auto& g : song.mixer.group)
+            {
+                const auto nm = g.name.substr (0, 64);
+                r.writeByte ((char) nm.size()); r.write (nm.data(), nm.size());
+                r.writeFloatBigEndian (g.volumeDb);
+                r.writeByte ((char) std::clamp (g.pan, 0, 255));
+                r.writeByte ((char) ((g.mute ? 1 : 0) | (g.sendPre[0] ? 2 : 0) | (g.sendPre[1] ? 4 : 0)));
+                r.writeByte ((char) g.dest);
+                r.writeFloatBigEndian (g.send[0]); r.writeFloatBigEndian (g.send[1]);
+            }
+            chunks.push_back ({ "ROUT", true, r.getMemoryBlock() });
         }
         if (srcp.getDataSize() > 2) chunks.push_back ({ "SRCP", false, srcp.getMemoryBlock() });
         writeSongChunks (raw, chunks);
@@ -1827,7 +1884,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     {
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
-        const auto res = readSongChunks (in, { "SRCP", "FXID" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
@@ -1835,6 +1892,11 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         for (const auto& ch : res.chunks)
         {
             if (ch.tag == "SRCP" && ! applySourcePaths (ch.data, s)) note = "WHERE ITS SAMPLES CAME FROM COULDN'T BE READ (LEFT OUT - THE SAMPLES ARE IN THE SONG)";
+            if (ch.tag == "ROUT")
+            {
+                std::string why;
+                if (! applyRouting (ch.data, s, why)) { error = juce::String ("This song's file is damaged: ") + why + "."; return false; }
+            }
             if (ch.tag == "FXID")
             {
                 if (! applyFxIds (ch.data, s)) { error = "This song's file is damaged: its effects' identities don't fit its mixer."; return false; }

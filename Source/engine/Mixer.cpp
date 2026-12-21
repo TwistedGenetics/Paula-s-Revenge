@@ -1,6 +1,7 @@
 // Paula's Revenge - the mixer
 #include "Numeric.h"
 #include "Mixer.h"
+#include "MixRouting.h"
 #include <algorithm>
 #include <cmath>
 
@@ -21,6 +22,7 @@ MixerEngine::MixerEngine()
 {
     clearAutomation();
     for (int r = 0; r < kReturns; ++r) { sendL[r].assign (kMaxBlock, 0.0f); sendR[r].assign (kMaxBlock, 0.0f); }
+    for (int g = 0; g < kGroups; ++g) { groupL[g].assign (kMaxBlock, 0.0f); groupR[g].assign (kMaxBlock, 0.0f); }
     duckGain.assign (kMaxBlock, 1.0f);
     for (int i = 0; i < kMixerSlots; ++i) slotDelay[i].setMax (kMaxSlotDelay);   // (instrument inserts: no delay kept)
     for (int i = kExtraTrackSlots; i < kTotalSlots; ++i) slotDelay[i].setMax (kMaxSlotDelay);   // (tracks 9-16)
@@ -343,11 +345,17 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     }
     else duckEnv = 0.0f;
 
+    // (mixer stage 3) where each track goes: the master as always, or a group (a song with no routing never takes this path)
+    const bool routed = m.routed() && mixroute::valid (m);
+    if (routed) for (int gi = 0; gi < kGroups; ++gi) { std::fill (groupL[gi].begin(), groupL[gi].begin() + n, 0.0f); std::fill (groupR[gi].begin(), groupR[gi].begin() + n, 0.0f); }
     for (int t = 0; t < numTracks && t < kMixTracks; ++t)
     {
         const auto& c = m.ch[t];
         float* L = tL[t];
         float* R = tR[t];
+        float* toL = outL;
+        float* toR = outR;
+        if (routed && m.trackDest[t] != 0) { toL = groupL[m.trackDest[t] - 1].data(); toR = groupR[m.trackDest[t] - 1].data(); }
         if (c.eq.anyOn()) eq[t].process (L, R, n, c.eq);
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == t) chTap.push (L, R, n);
         runInserts (c.inserts, trackSlot (t, 0), L, R, n, bpm);
@@ -387,18 +395,46 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             }
             throwNow[t] = tn < 0.0001f && throwTo[t] == 0.0f ? 0.0f : tn;
         }
-        if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; outL[i] += L[i]; outR[i] += R[i]; }
+        if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; toL[i] += L[i]; toR[i] += R[i]; }
         else
         {
             const float a = mulOld[0], b = mulNew[0];
             for (int i = 0; i < n; ++i)
             {
                 const float gg = g * (a + (b - a) * (i + 1) * inv);
-                L[i] *= gg; R[i] *= gg; outL[i] += L[i]; outR[i] += R[i];
+                L[i] *= gg; R[i] *= gg; toL[i] += L[i]; toR[i] += R[i];
             }
         }
         for (int k = 0; k < kModStripParams; ++k) mulOld[k] = mulNew[k];
         peakInto (trackPeak[t], L, R, n);
+    }
+
+    // (mixer stages 3-5) the groups, each after every group that feeds it: sends (pre / post its fader), fader, balance, mute, then into
+    // its destination. Groups have no inserts yet (stage 6), so they add no latency: the tracks' alignment holds at every merge
+    if (routed)
+    {
+        int ord[kGroups];
+        const int ng = mixroute::order (m, ord);
+        for (int oi = 0; oi < ng; ++oi)
+        {
+            const int gi = ord[oi];
+            const auto& gs = m.group[gi];
+            float* L = groupL[gi].data();
+            float* R = groupR[gi].data();
+            const float gv = gs.mute ? 0.0f : dbToGain (gs.volumeDb);
+            for (int r = 0; r < kReturns; ++r)
+            {
+                const float sv = gs.send[r] * (gs.sendPre[r] ? (gs.mute ? 0.0f : 1.0f) : gv);
+                if (sv <= 0.0f) continue;
+                for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += L[i] * sv; sendR[r][(size_t) i] += R[i] * sv; }
+            }
+            const float pan = (std::clamp (gs.pan, 0, 255) - 128) / 127.0f;
+            const float gl = gv * std::min (1.0f, 1.0f - pan), gr = gv * std::min (1.0f, 1.0f + pan);
+            float* dL = gs.dest == 0 ? outL : groupL[gs.dest - 1].data();
+            float* dR = gs.dest == 0 ? outR : groupR[gs.dest - 1].data();
+            for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; dL[i] += L[i]; dR[i] += R[i]; }
+            peakInto (groupPeak[gi], L, R, n);
+        }
     }
 
     // (PR-AUD-013) the dry mix (and what comes in from outside the mixer) waits for the slowest return

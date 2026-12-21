@@ -33,6 +33,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/CommandPalette.h"
 #include "ui/NotesPanel.h"
 #include "ui/TimingPanel.h"
+#include "ui/GroupsPanel.h"
 #include "ui/BreakPage.h"
 #include "ui/TablePage.h"
 #include "ui/LivePage.h"
@@ -351,6 +352,9 @@ public:
     bool keyFromPluginWindow = false;   // (PB-010) a key from a plug-in's window is being handled: no side section takes it
     prv::ui::NotesPanel& getNotes() { return notes; }
     prv::ui::TimingPanel& getTiming() { return timing; }
+    prv::ui::GroupsPanel groups { proc };               // (mixer stage 5: the GROUPS page)
+    prv::ui::GroupsPanel& getGroups() { return groups; }
+    void openGroups();
     void openTiming();   // (D16 DIAGNOSTIC: the timing and latency page over the current page)
     bool autosaveOn() const;                             // (PF-019)
     void setAutosaveOn (bool);

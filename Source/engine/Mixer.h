@@ -91,6 +91,7 @@ public:
 
     // meters (peaks since the UI last read them)
     std::atomic<float> trackPeak[kMixTracks] {}, returnPeak[kReturns] {}, masterPeakL { 0 }, masterPeakR { 0 };
+    std::atomic<float> groupPeak[kGroups] {};   // (mixer stage 5) after each group's fader
 
     std::atomic<int> uiFxStep[kTotalSlots] {};   // (Test Build 6, WP8) a slot's GATE step for its editor (-1 none): display only
     std::atomic<float> uiFxGr[kTotalSlots] {};   // (Test Build 6, WP7) a COMPRESSOR's most gain reduction since the UI last read it (dB, 0 or less): display only
@@ -150,6 +151,7 @@ private:
     float throwTo[kMixTracks] {}, throwNow[kMixTracks] {};   // DUB THROW: where it's going, where it is
     int   autoOn[kTotalSlots];                 // automated on/off: -1 = follow BYPASS, 0 = off, 1 = on
     std::vector<float> sendL[kReturns], sendR[kReturns];
+    std::vector<float> groupL[kGroups], groupR[kGroups];   // (mixer stage 3) what each group hears this block
     DelayLine slotDelay[kTotalSlots];      // a bypassed plug-in keeps its delay
     DelayLine trackAlign[kMixTracks];
     // (PR-AUD-013) the returns' effects can be late too: the dry mix waits for the slowest return, and each faster

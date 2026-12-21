@@ -127,7 +127,8 @@ bool MixerSettings::isFlat() const
     for (const auto& s : master.inserts) if (s.active()) return false;
     for (int i = 0; i < kMixInstruments; ++i) if (instrumentChain (i)) return false;
     if (mods.any() || anyInstMacro() || duck.on()) return false;
-    return true;   // (returns only hear what's sent to them)
+    if (routed()) return false;   // (mixer stage 3: a track through a group)
+    return true;   // (returns only hear what's sent to them; groups only what is routed to them)
 }
 
 std::string eqTypeName (EqType t)

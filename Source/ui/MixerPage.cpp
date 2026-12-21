@@ -785,6 +785,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     addChildComponent (*modPage);
     modsBtn.onClick = [this] { showMods(); };
     addChildComponent (modsBtn);
+    groupsBtn.onClick = [this] { if (onOpenGroups) onOpenGroups(); };
+    addChildComponent (groupsBtn);
     duckBtn.setClickingTogglesState (false);
     duckBtn.onClick = [this] { setDuckPanel (! duckOn); };
     addChildComponent (duckBtn);
@@ -1868,6 +1870,7 @@ void MixerPage::updateVisibility()
     const bool strip = currentPage == Page::Strips, ch = currentPage == Page::Channel, fx = currentPage == Page::Effect, mods = currentPage == Page::Mods;
     resetAllBtn.setVisible (strip);
     modsBtn.setVisible (strip);
+    groupsBtn.setVisible (strip && onOpenGroups != nullptr);
     duckBtn.setVisible (strip);
     lowEndBtn.setVisible (strip);
     for (int t = 0; t < kMixTracks; ++t)
@@ -2873,6 +2876,7 @@ void MixerPage::resized()
     {
         resetAllBtn.setBounds (head.removeFromRight (charsW (11))); head.removeFromRight (gap);
         modsBtn.setBounds (head.removeFromRight (charsW (10))); head.removeFromRight (gap);
+        if (groupsBtn.isVisible()) { groupsBtn.setBounds (head.removeFromRight (charsW (6))); head.removeFromRight (gap); }
         lowEndBtn.setBounds (head.removeFromRight (charsW (13))); head.removeFromRight (gap);
         duckBtn.setBounds (head.removeFromRight (charsW (4))); head.removeFromRight (gap);
         if (stripPageBtn.isVisible()) { stripPageBtn.setBounds (head.removeFromRight (charsW (12))); head.removeFromRight (gap); }

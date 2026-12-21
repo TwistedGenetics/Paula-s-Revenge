@@ -12,6 +12,7 @@
 #include "../Source/engine/Player.h"
 #include "../Source/engine/ModuleIO.h"
 #include "../Source/engine/FxIdentity.h"
+#include "../Source/engine/MixRouting.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -1643,6 +1644,86 @@ static int fileTests()
                      "removed + new filter: v%d, old automation kept but silent %s (control, redirected: audible %s); copy gets its own id; damaged FXID refused %d of %d - %s%s\n",
                      vLegacy, vMoved, aMoved == aAt4 ? "yes" : "NO", controlSees ? "yes" : "NO", vRep, aReplaced == aBare ? "yes" : "NO", redirectSeen ? "yes" : "NO",
                      refused, tried, fails.isEmpty() ? "all as specified" : "FAILED: ", fails.joinIntoString ("; ").toRawUTF8());
+    }
+    std::printf ("== COMPAT-014 (CP7 review decision 4, mixer stages 3-5): groups and destinations - written only when used (REQUIRED ROUT, v43), read back the same and played the same; damaged routing refused, never changed\n");
+    {
+        juce::String err;
+        auto plain = std::make_unique<Song> (goldenSong());
+        const auto fp = writeSong (*plain);
+        const bool asBefore = songFileVersion (fp.getData(), fp.getSize()) < 43 && ! plain->mixer.routingUsed();
+        CHECK (asBefore);
+        auto routed = std::make_unique<Song> (goldenSong());
+        auto& m = routed->mixer;
+        CHECK (mixroute::setTrackDest (m, 0, 1) && mixroute::setTrackDest (m, 1, 2) && mixroute::setGroupDest (m, 1, 1));
+        m.group[0].name = "DRUMS"; m.group[0].volumeDb = -4.5f; m.group[0].pan = 100; m.group[0].send[0] = 0.25f; m.group[0].sendPre[0] = true;
+        m.group[1].name = "BASS"; m.group[1].mute = true; m.group[1].send[1] = 0.5f;
+        m.group[5].name = "UNUSED BUT NAMED";   // (a group set up with nothing routed is kept too)
+        const auto fr = writeSong (*routed);
+        auto back = std::make_unique<Song>();
+        const bool v43 = songFileVersion (fr.getData(), fr.getSize()) == 43 && readSong (fr.getData(), fr.getSize(), *back, err);
+        CHECK (v43);
+        bool same = v43;
+        for (int t = 0; t < kMixTracks; ++t) same = same && back->mixer.trackDest[t] == m.trackDest[t];
+        for (int g = 0; g < kGroups; ++g) same = same && back->mixer.group[g] == m.group[g];
+        CHECK (same);
+        // played the same after reopening
+        auto render = [] (Song& song)
+        {
+            std::vector<float> au;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&song); p->mixer().syncEffectsNow (song.mixer); p->playBlock (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 100; ++i) { p->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        const bool plays = render (*routed) == render (*back);
+        CHECK (plays);
+        // only named, nothing routed: still written (nothing the owner set is lost)
+        auto named = std::make_unique<Song> (goldenSong()); named->mixer.group[2].name = "VOX";
+        const auto fn = writeSong (*named);
+        auto backN = std::make_unique<Song>();
+        CHECK (songFileVersion (fn.getData(), fn.getSize()) == 43 && readSong (fn.getData(), fn.getSize(), *backN, err) && backN->mixer.group[2].name == "VOX");
+        // damaged ROUT (CRC made right): refused with the reason
+        const juce::MemoryBlock raw = unpack (fr);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t i = raw.getSize() - 4; i-- > 0;) if (std::memcmp (bytes + i, "ROUT", 4) == 0 && bytes[i + 4] == 1) { at = i; break; }
+        CHECK (at != std::string::npos);
+        juce::StringArray fails; int refused = 0, tried = 0;
+        auto damaged = [&] (const char* what, const char* reason, std::function<void (uint8_t*)> fn)
+        {
+            if (at == std::string::npos) return;
+            ++tried;
+            juce::MemoryBlock d (raw);
+            auto* b = static_cast<uint8_t*> (d.getData());
+            const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+            fn (b + at + 13);
+            const uint32_t crc = songChunkCrc (b + at + 13, len);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            const auto packed = pack (d.getData(), d.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            const bool ok = readSong (packed.getData(), packed.getSize(), *into, e);
+            if (! ok && e.contains ("damaged") && e.contains (reason)) ++refused; else fails.add (juce::String (what) + ": " + e);
+        };
+        // body: u8 layout, u8 16, dest x16, u8 8, groups {u8 len, name, f32 vol, u8 pan, u8 flags, u8 dest, f32 send x2}
+        const int g0 = 2 + 16 + 1;                        // (group 1's record)
+        const int g1 = g0 + 1 + 5 + 4 + 3 + 8;            // (group 2's: "DRUMS" is 5 letters)
+        damaged ("track destination out of range", "out of range", [] (uint8_t* d) { d[2] = 9; });
+        damaged ("group into itself", "back into themselves", [g0] (uint8_t* d) { d[g0 + 1 + 5 + 4 + 2] = 1; });
+        damaged ("a loop of two", "back into themselves", [g0] (uint8_t* d) { d[g0 + 1 + 5 + 4 + 2] = 2; });   // (group 2 already goes to group 1)
+        damaged ("unknown flag", "doesn't know", [g1] (uint8_t* d) { d[g1 + 1 + 4 + 4 + 1] |= 0x40; });
+        damaged ("level out of range", "out of range", [g0] (uint8_t* d) { d[g0 + 1 + 5] = 0x7F; d[g0 + 1 + 5 + 1] = 0x80; });   // (+inf)
+        damaged ("unknown layout", "layout", [] (uint8_t* d) { d[0] = 2; });
+        damaged ("wrong track count", "can't be read", [] (uint8_t* d) { d[1] = 8; });
+        CHECK (refused == tried && tried == 7);
+        {
+            juce::MemoryOutputStream o; writeSongChunks (o, { { "ROUT", true, juce::MemoryBlock (8, true) } });
+            const juce::MemoryBlock sec = o.getMemoryBlock();
+            juce::MemoryInputStream in (sec, false);
+            CHECK (readSongChunks (in, { "SRCP", "FXID" }).status == ChunkReadResult::Newer);
+        }
+        std::printf ("     no routing: written as before %s; groups + destinations: v43, read back the same %s, played the same %s; a named group alone kept; "
+                     "damaged ROUT refused %d of %d%s%s; an older reader refuses ROUT\n",
+                     asBefore ? "yes" : "NO", same ? "yes" : "NO", plays ? "yes" : "NO", refused, tried, fails.isEmpty() ? "" : " - FAILED: ", fails.joinIntoString ("; ").toRawUTF8());
     }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {

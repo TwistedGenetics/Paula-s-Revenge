@@ -216,9 +216,35 @@ struct DuckSettings
     bool operator== (const DuckSettings& o) const { return from == o.from && to == o.to && depth == o.depth && releaseMs == o.releaseMs; }
 };
 
+// (Production Workflow items 10 / 13; CP7 review decisions 2 and 4; mixer stages 3-5) SUBGROUPS: 8 groups, each a mixer channel with
+// fader, balance, mute, two sends (pre / post) and one destination - the master or another group (nested; loops refused, MixRouting.h).
+// Every track has one destination (trackDest: 0 = the master, g + 1 = group g). A song whose tracks all go to the master and whose
+// groups are untouched plays and is saved exactly as before; its groups are silent.
+constexpr int kGroups = 8;
+struct GroupStrip
+{
+    std::string name;
+    float volumeDb = 0.0f;
+    int   pan = 128;                     // balance (0..255, 128 = centre), as the returns
+    bool  mute = false;
+    int   dest = 0;                      // 0 = the master, g + 1 = group g
+    float send[kReturns] { 0.0f, 0.0f };
+    bool  sendPre[kReturns] { false, false };
+    bool isDefault() const { return name.empty() && volumeDb == 0.0f && pan == 128 && ! mute && dest == 0 && send[0] == 0.0f && send[1] == 0.0f && ! sendPre[0] && ! sendPre[1]; }
+    bool operator== (const GroupStrip& o) const
+    {
+        return name == o.name && volumeDb == o.volumeDb && pan == o.pan && mute == o.mute && dest == o.dest && send[0] == o.send[0] && send[1] == o.send[1]
+               && sendPre[0] == o.sendPre[0] && sendPre[1] == o.sendPre[1];
+    }
+};
+
 struct MixerSettings
 {
     ChannelStrip ch[kMixTracks];
+    int          trackDest[kMixTracks] {};   // (mixer stage 3) each track's destination: 0 = the master, g + 1 = group g
+    GroupStrip   group[kGroups];             // (mixer stage 5) the subgroups
+    bool routed() const { for (int d : trackDest) if (d != 0) return true; return false; }   // anything going through a group?
+    bool routingUsed() const { if (routed()) return true; for (const auto& g : group) if (! g.isDefault()) return true; return false; }   // anything to save
     ReturnStrip  ret[kReturns];
     MasterStrip  master;
     AutoTarget   trackAuto[kMixTracks][kTrackKnobs];   // each track's AUTO A (V) and AUTO B (J)

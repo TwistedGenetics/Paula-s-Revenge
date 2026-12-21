@@ -375,6 +375,39 @@ int main (int argc, char** argv)
             proc->withLock ([&] { proc->player.stop(); });
             return 0;
         }
+        if (std::getenv ("GA_PW_GROUPS") != nullptr)
+        {
+            // (mixer stage 5) the mixer strips without the GROUPS key (as before) and with it; the GROUPS page with two tracks in DRUMS,
+            // DRUMS in BUS (nested), one muted group, while the song plays - at two window sizes
+            proc->withLock ([&]
+            {
+                auto& m = proc->song.mixer;
+                prv::mixroute::setTrackDest (m, 0, 1); prv::mixroute::setTrackDest (m, 1, 1); prv::mixroute::setTrackDest (m, 2, 3);
+                prv::mixroute::setGroupDest (m, 0, 2);
+                m.group[0].name = "DRUMS"; m.group[0].volumeDb = -3.0f; m.group[0].send[0] = 0.3f;
+                m.group[1].name = "BUS"; m.group[2].name = "BASS"; m.group[2].mute = true; m.group[2].pan = 90; m.group[1].send[1] = 0.2f; m.group[1].sendPre[1] = true;
+                proc->song.trackNames[0] = "AMEN"; proc->song.trackNames[1] = "KICK"; proc->song.trackNames[2] = "REESE";
+            });
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            proc->withLock ([&] { proc->player.playSong (0, 0); });
+            for (auto dd : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 2560, 1440 } })
+            {
+                const juce::String size = juce::String (dd.x) + "x" + juce::String (dd.y);
+                ed->setSize (dd.x, dd.y); ed->setView (V::Mixer); pump (100);
+                auto onOpen = ed->getMixer().onOpenGroups;
+                ed->getMixer().onOpenGroups = nullptr; ed->getMixer().opened(); ed->getMixer().resized(); pump (100);
+                shot (*ed, pre + "_groups_0_mixer_without_key_" + size + ".png", 1.0f);
+                ed->getMixer().onOpenGroups = onOpen; ed->getMixer().opened(); ed->getMixer().resized(); pump (100);
+                shot (*ed, pre + "_groups_1_mixer_with_key_" + size + ".png", 1.0f);
+                ed->openGroups(); pump (100);
+                for (int k = 0; k < 40; ++k) { buf.clear(); proc->processBlock (buf, midi); }
+                pump (200);
+                shot (*ed, pre + "_groups_2_page_" + size + ".png", 1.0f);
+                ed->getGroups().close(); pump (50);
+            }
+            proc->withLock ([&] { proc->player.stop(); });
+            return 0;
+        }
         if (std::getenv ("GA_PW_51") != nullptr)
         {
             // (item 51) 16 CH with long names of their own: track 3 (selected) scrolling, the others cut

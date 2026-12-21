@@ -43,6 +43,7 @@
 #include "engine/ModuleIO.h"
 #include "engine/SongOps.h"
 #include "engine/RoutingGraph.h"
+#include "engine/MixRouting.h"
 #include "engine/Commands.h"
 #include "engine/TimeStretch.h"
 #include "engine/Slicer.h"
@@ -11632,6 +11633,111 @@ static void testInstrumentActivity()
 // (Production Workflow PW05, PW CP2 review s5) the isolated routing prototype (Source/engine/RoutingGraph.h): one destination per
 // channel, groups, sends pre / post, loops refused, delay compensation at every summing point, the compiled graph's lifetime across
 // threads (PRV_ONLY=routing; run under ASan / TSan for the lifetime part)
+// (CP7 review, mixer stages 3-5) a song with no routing plays bit-identically: a mixer-heavy render (EQ, inserts on tracks, pre / post
+// sends, returns with effects, a master effect, duck, pan, volume) hashed with the mixer BEFORE the routing work (commit 324e54b, Linux
+// x86-64 GCC - judged only there, NOT JUDGED elsewhere, NEW-052); on every machine: the same song with groups set up but no track
+// routed to them renders identically to it (PRV_ONLY=routinglegacy)
+static std::unique_ptr<Song> mixerLegacySong()
+{
+    auto s = std::make_unique<Song> (makeSong());
+    auto& m = s->mixer;
+    m.ch[0].eq.band[1].used = true; m.ch[0].eq.band[1].on = true; m.ch[0].eq.band[1].gain = 6.0f;
+    initFxSlot (m.ch[0].inserts[0], FxType::Filter); m.ch[0].inserts[0].p[0] = 0.4f;
+    initFxSlot (m.ch[1].inserts[1], FxType::Drive);
+    initFxSlot (m.ch[4].inserts[0], FxType::Chorus);
+    m.ch[0].send[0] = 0.5f; m.ch[1].send[1] = 0.4f; m.ch[1].sendPre[1] = true; m.ch[4].send[0] = 0.3f;
+    m.ch[0].volumeDb = -3.0f; m.ch[1].volumeDb = -6.0f; m.ch[4].volumeDb = 2.0f;
+    initFxSlot (m.ret[0].inserts[0], FxType::Reverb);
+    initFxSlot (m.ret[1].inserts[0], FxType::Delay);
+    m.ret[1].pan = 90;
+    initFxSlot (m.master.inserts[0], FxType::Compressor);
+    m.master.volumeDb = -1.5f;
+    m.duck.from = 1u << 1; m.duck.to = 1u << 0; m.duck.depth = 0.5f;
+    return s;
+}
+static float dbToGainT (float db) { return std::pow (10.0f, db / 20.0f); }
+static uint64_t renderMixerHash (Song& song, std::vector<float>* keep = nullptr)
+{
+    auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&song); p->mixer().syncEffectsNow (song.mixer); p->playBlock (0);
+    std::vector<float> L (480), R (480);
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; i < 300; ++i)
+    {
+        p->render (L.data(), R.data(), 480);
+        for (int k = 0; k < 480; ++k)
+            for (float v : { L[(size_t) k], R[(size_t) k] })
+            {
+                uint32_t b; std::memcpy (&b, &v, 4);
+                for (int j = 0; j < 4; ++j) { h ^= (b >> (8 * j)) & 0xFFu; h *= 1099511628211ull; }
+                if (keep) keep->push_back (v);
+            }
+    }
+    return h;
+}
+static void testMixerRoutingLegacy()
+{
+    std::printf ("== mixer routing (CP7 review stages 3-5): a song with no routing plays bit-identically; groups, nesting, mute, sends, loops\n");
+    auto s = mixerLegacySong();
+    std::vector<float> a;
+    const uint64_t h = renderMixerHash (*s, &a);
+    double peak = 0; for (float v : a) peak = std::max (peak, (double) std::abs (v));
+    CHECK (peak > 0.01);
+    constexpr uint64_t kBefore = 0x3c4c1b36663f5659ull;   // (written 21 Dec 2026 with the mixer at commit 324e54b - before the routing work; Linux x86-64 GCC)
+    if (kFxHashesWrittenHere) CHECK (h == kBefore);   // (bit-identical to the mixer before the routing work)
+    else std::printf ("  NOT JUDGED  the mixer render against the one before the routing work: its hash was written on Linux x86-64 (GCC)\n");
+    std::printf ("  render hash %016llx (before: %016llx), peak %.3f\n", (unsigned long long) h, (unsigned long long) kBefore, peak);
+
+    // on every machine: groups set up (names, levels, sends, nesting) but no track routed - identical (they stay silent)
+    auto unrouted = mixerLegacySong();
+    for (int g = 0; g < kGroups; ++g) { unrouted->mixer.group[g].name = "G" + std::to_string (g + 1); unrouted->mixer.group[g].volumeDb = -4.0f; unrouted->mixer.group[g].send[0] = 0.5f; }
+    CHECK (mixroute::setGroupDest (unrouted->mixer, 1, 1));
+    CHECK (renderMixerHash (*unrouted) == h && unrouted->mixer.routingUsed() && ! unrouted->mixer.routed());
+
+    // routed: within float rounding of the same sound made without groups
+    auto maxDiff = [] (const std::vector<float>& x, const std::vector<float>& y) { double d = x.size() == y.size() ? 0.0 : 1e9; for (size_t i = 0; i < x.size() && i < y.size(); ++i) d = std::max (d, (double) std::abs (x[i] - y[i])); return d; };
+    auto renderOf = [] (Song& song) { std::vector<float> v; renderMixerHash (song, &v); return v; };
+    // a) track 1 -> group 1 (0 dB, centre) -> master: the same as straight to the master
+    auto r1 = mixerLegacySong(); CHECK (mixroute::setTrackDest (r1->mixer, 0, 1));
+    const double dUnity = maxDiff (renderOf (*r1), a);
+    CHECK (dUnity < 1e-5);
+    // b) group 1 at -6 dB = track 1's fader 6 dB lower (its sends are its own, taken before the group - so they are moved back up
+    //    by the same 6 dB on the reference: a post-fader send follows the track's fader)
+    auto r2 = mixerLegacySong(); CHECK (mixroute::setTrackDest (r2->mixer, 0, 1)); r2->mixer.group[0].volumeDb = -6.0f;
+    auto ref2 = mixerLegacySong(); ref2->mixer.ch[0].volumeDb -= 6.0f; ref2->mixer.ch[0].send[0] *= dbToGainT (6.0f);
+    const double dGain = maxDiff (renderOf (*r2), renderOf (*ref2));
+    CHECK (dGain < 1e-4);
+    // c) nested: track 1 -> group 2 -> group 1 -> master, each -6 dB = -12 dB on track 1
+    auto r3 = mixerLegacySong(); CHECK (mixroute::setTrackDest (r3->mixer, 0, 2)); CHECK (mixroute::setGroupDest (r3->mixer, 1, 1));
+    r3->mixer.group[0].volumeDb = -6.0f; r3->mixer.group[1].volumeDb = -6.0f;
+    auto ref3 = mixerLegacySong(); ref3->mixer.ch[0].volumeDb -= 12.0f; ref3->mixer.ch[0].send[0] *= dbToGainT (12.0f);
+    const double dNest = maxDiff (renderOf (*r3), renderOf (*ref3));
+    CHECK (dNest < 1e-4);
+    // d) a muted group silences what goes through it (the tracks' own sends stay theirs)
+    auto r4 = mixerLegacySong(); CHECK (mixroute::setTrackDest (r4->mixer, 0, 1)); r4->mixer.group[0].mute = true;
+    auto ref4 = mixerLegacySong(); ref4->mixer.ch[0].volumeDb = -60.0f; ref4->mixer.ch[0].sendPre[0] = true; ref4->mixer.ch[0].send[0] *= dbToGainT (-3.0f);
+    const double dMute = maxDiff (renderOf (*r4), renderOf (*ref4));
+    CHECK (dMute < 1e-4);
+    // e) a group's post-fader send = its tracks sending the same amount (track 1's own send off on both)
+    auto r5 = mixerLegacySong(); r5->mixer.ch[0].send[0] = 0.0f; CHECK (mixroute::setTrackDest (r5->mixer, 0, 1)); r5->mixer.group[0].send[0] = 0.5f;
+    auto ref5 = mixerLegacySong(); ref5->mixer.ch[0].send[0] = 0.5f;
+    const double dSend = maxDiff (renderOf (*r5), renderOf (*ref5));
+    CHECK (dSend < 1e-4);
+    // control: a group at -6 dB is NOT the same as straight to the master (the comparison sees a level change)
+    const double dControl = maxDiff (renderOf (*r2), a);
+    CHECK (dControl > 1e-3);
+    // loops refused with the reason; a damaged one is caught by valid()
+    auto lp = mixerLegacySong(); std::string why;
+    CHECK (mixroute::setGroupDest (lp->mixer, 0, 2) && ! mixroute::setGroupDest (lp->mixer, 1, 1, &why) && why.find ("BACK INTO ITSELF") != std::string::npos);
+    CHECK (! mixroute::setGroupDest (lp->mixer, 2, 3, &why) && why.find ("ITSELF") != std::string::npos);
+    CHECK (! mixroute::setTrackDest (lp->mixer, 0, 9, &why));
+    lp->mixer.group[1].dest = 1;   // (forced past the setter: a damaged song)
+    CHECK (! mixroute::valid (lp->mixer, &why));
+    int ord[kGroups]; const int nOrd = mixroute::order (r3->mixer, ord);
+    CHECK (nOrd == kGroups && ord[0] == 1);
+    std::printf ("  groups set up, none routed: identical; routed (Linux float rounding): unity %.2g, -6 dB %.2g, nested %.2g, muted %.2g, group send %.2g "
+                 "(control, -6 dB vs none: %.3f); loops refused (%s)\n", dUnity, dGain, dNest, dMute, dSend, dControl, why.c_str());
+}
+
 static void testRoutingPrototype()
 {
     using namespace prv::routing;
@@ -12284,6 +12390,7 @@ int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "routinglegacy") { testMixerRoutingLegacy(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "routing") { testRoutingPrototype(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "vdc") { testVisualDelayCompensation(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "samplereplace") { testSampleReplaceWhilePlaying(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -12565,6 +12672,7 @@ int main()
     testSampleReplaceWhilePlaying();   // (Production Workflow item 17)
     testVisualDelayCompensation();     // (Production Workflow item 55, VDC)
     testRoutingPrototype();            // (PW05 isolated routing prototype)
+    testMixerRoutingLegacy();          // (CP7 review mixer stages 3-5: legacy bit-identical, groups, nesting, loops)
     testSongTimeline();                // (Production Workflow item 56)
     testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();

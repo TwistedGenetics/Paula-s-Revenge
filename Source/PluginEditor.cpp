@@ -510,6 +510,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (arrange);
     mixer.onClose = [this] { setView (View::Pattern); };
     mixer.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    mixer.onOpenGroups = [this] { openGroups(); };   // (mixer stage 5)
     mixer.onTrackNamesChanged = [this] { pattern.repaint(); repaint(); };   // (Production Workflow item 11: one name, both places)
     mixer.onPlayStop = [this] (bool song) { pattern.togglePlayStop (song, true); refreshAll(); };
     mixer.onOctave = [this] { refreshAll(); mixer.repaint(); };
@@ -1694,6 +1695,7 @@ void PaulaEditor::resized()
     // (Beta 3.1) the track banks, when the song has more tracks than a page
     if (notes.isOpen()) if (auto* page = pageComponent()) notes.setBounds (page->getBounds());
     if (timing.isOpen()) if (auto* page = pageComponent()) timing.setBounds (page->getBounds());   // (D16 DIAGNOSTIC)
+    if (groups.isOpen()) if (auto* page = pageComponent()) groups.setBounds (page->getBounds());   // (mixer stage 5)
     if (! polarR2)   // (POLAR revision 2: the banks are keys in the transport row - no row here)
     {
         bankBar.setVisible (st.view == View::Pattern && bankBar.wanted());
@@ -2607,6 +2609,7 @@ void PaulaEditor::startSaving (const juce::File& file)
         now = 43;
         const bool sources = std::any_of (proc.song.instruments.begin(), proc.song.instruments.end(), [] (const prv::Instrument& in) { return ! in.sourcePath.empty(); });
         if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
+        else if (proc.song.mixer.routingUsed()) { why = " - IT USES MIXER GROUPS: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before groups)"; }
         else { why = " - AN EFFECT WAS MOVED, OR ONE'S AUTOMATION IS KEPT APART FROM A NEW ONE: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before effect ids)"; }
     }
     else if (proc.song.hasNotes()) { now = 39; why = " - IT HAS SONG NOTES: THIS FILE WON'T OPEN IN BETA 1, 2 OR 3"; keepAs = " (before notes)"; }
@@ -3438,6 +3441,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ autosaveOn() ? "AUTOSAVE: ON - SWITCH IT OFF" : "AUTOSAVE: OFF - SWITCH IT ON", {}, "APP", [safe] { if (safe) safe->setAutosaveOn (! safe->autosaveOn()); } });
     out.push_back ({ "CLEAR BLOCK... (THE CURRENT BLOCK'S NOTES; THE BLOCK STAYS)", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.clearBlockAsk(); } });   // (item 20)
     out.push_back ({ "DIAGNOSTIC: TIMING AND LATENCY (POSITIONS, DEVICE, DELAY COMPENSATION, MISSED DEADLINES)", {}, "VIEW", [safe] { if (safe) safe->openTiming(); } });   // (D16)
+    out.push_back ({ "GROUPS: THE 8 MIXER GROUPS AND EVERY TRACK'S DESTINATION", {}, "MIXER", [safe] { if (safe) safe->openGroups(); } });   // (mixer stage 5)
     out.push_back ({ "PURGE UNUSED BLOCKS...", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.purgeUnusedBlocks(); } });
     out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });
@@ -3638,6 +3642,20 @@ float PaulaEditor::targetValue (const prv::AutoTarget& t)
         return t.param < ps.size() ? ps[t.param]->getValue() : -1.0f;
     }
     return -1.0f;
+}
+
+void PaulaEditor::openGroups()
+{
+    // (mixer stage 5) the GROUPS page over the current page; every change one undo step
+    if (groups.getParentComponent() == nullptr)
+    {
+        addChildComponent (groups);
+        groups.onClosed = [this] { mixer.refresh(); pattern.grabKeyboardFocus(); };
+        groups.onStatus = [this] (const juce::String& m) { setStatus (m); };
+        groups.onChanged = [this] { mixer.refresh(); };
+    }
+    if (auto* page = pageComponent()) groups.setBounds (page->getBounds());
+    groups.open();
 }
 
 void PaulaEditor::openTiming()
