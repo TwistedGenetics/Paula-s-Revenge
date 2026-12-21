@@ -219,6 +219,55 @@ void MixerEngine::publishTransitionStats()
     uiCarries.store (orderCarries, std::memory_order_relaxed);
 }
 
+// (Production Workflow item 9) TRACK ORDER - see Mixer.h
+void MixerEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
+{
+    // where each slot goes: a track's insert k to the same insert of its new place; every other slot stays
+    int to[kTotalSlots];
+    for (int s = 0; s < kTotalSlots; ++s)
+    {
+        const auto p = slotPlace (s);
+        to[s] = p.owner == SlotOwner::Track && p.index >= 0 && p.index < kMixTracks ? trackSlot (perm[(size_t) p.index], p.k) : s;
+    }
+    // new[to[i]] = old[i], following each cycle with swaps
+    auto cycles = [] (const int* dest, int count, auto&& swapAt)
+    {
+        bool done[kTotalSlots] {};
+        for (int s = 0; s < count; ++s)
+        {
+            if (done[s]) continue;
+            done[s] = true;
+            for (int j = dest[s]; j != s; j = dest[j]) { swapAt (s, j); done[j] = true; }
+        }
+    };
+    auto swapAtomic = [] (auto& a, auto& b) { const auto x = a.load (std::memory_order_relaxed); a.store (b.load (std::memory_order_relaxed), std::memory_order_relaxed); b.store (x, std::memory_order_relaxed); };
+    cycles (to, kTotalSlots, [&] (int a, int b)
+    {
+        using std::swap;
+        swap (fx[a], fx[b]); swap (fxType[a], fxType[b]); swap (fxKey[a], fxKey[b]); swap (autoParam[a], autoParam[b]); swap (autoOn[a], autoOn[b]);
+        swap (slotDelay[a], slotDelay[b]); swap (perfSkip[a], perfSkip[b]); swap (perfSkipWas[a], perfSkipWas[b]);
+        swap (slotWaiting[a], slotWaiting[b]); swap (slotWaitFrom[a], slotWaitFrom[b]); swap (waitOn[a], waitOn[b]); swap (waitP[a], waitP[b]);
+        swap (fadeOf[a], fadeOf[b]); swap (slotWasMode[a], slotWasMode[b]); swap (slotWasLat[a], slotWasLat[b]); swap (slotSeenAt[a], slotSeenAt[b]);
+        swap (slotNotesSeen[a], slotNotesSeen[b]);
+        swapAtomic (uiFxStep[a], uiFxStep[b]); swapAtomic (uiFxGr[a], uiFxGr[b]); swapAtomic (uiFxEffAt[a], uiFxEffAt[b]);
+        for (int i = 0; i < kFxParams; ++i) swapAtomic (uiFxEff[a][i], uiFxEff[b][i]);
+    });
+    for (auto& f : slotFades) if (f.slot >= 0 && f.slot < kTotalSlots) f.slot = to[f.slot];
+    // each track's own
+    int tt[kMixTracks];
+    for (int t = 0; t < kMixTracks; ++t) tt[t] = perm[(size_t) t];
+    cycles (tt, kMixTracks, [&] (int a, int b)
+    {
+        using std::swap;
+        swap (eq[a], eq[b]); swap (stripMulNow[a], stripMulNow[b]); swap (stripAuto[a], stripAuto[b]);
+        swap (throwTo[a], throwTo[b]); swap (throwNow[a], throwNow[b]);
+        swap (trackAlign[a], trackAlign[b]); swap (routeTrack[a], routeTrack[b]);
+        swap (inputLat[a], inputLat[b]); swap (blkTrack[a], blkTrack[b]); swap (lastTrackDest[a], lastTrackDest[b]); swap (trackNotes[a], trackNotes[b]);
+        swapAtomic (trackPeak[a], trackPeak[b]); swapAtomic (uiTrackLat[a], uiTrackLat[b]);
+    });
+    mods.permuteTracks (perm);
+}
+
 void MixerEngine::takePerformanceSkips()
 {
     if (! perfSkipChanged) return;

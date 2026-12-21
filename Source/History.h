@@ -29,6 +29,9 @@ public:
     // (PF-015) the whole song as it is now (a copy, the plug-ins' own settings taken first): for an edit that renumbers
     // instruments, which touches every block, the mixer and the plug-ins at once. Undo puts the whole song back.
     void wholeSong (const juce::String& label);
+    // (Production Workflow item 9) TRACK ORDER: tracks moved (perm[t] = where track t went). The step keeps only the order: undo moves
+    // them back through the same path (the effects' instances, plug-ins included, go with their tracks), redo moves them again
+    void trackOrder (const std::array<int, prv::kMaxTracks>& perm, const juce::String& label);
     // a VST / AU's own settings changed in its window: `before` is how they were (PluginUndoWatch)
     void pluginState (bool fx, int index, std::vector<uint8_t> before, const juce::String& label);
 
@@ -58,13 +61,14 @@ public:
     static constexpr size_t kMaxBytes = (size_t) 384 << 20;
 
 private:
-    enum class Kind { Block, Structure, Instrument, Settings, Mixer, Plugin, WholeSong, Bank };
+    enum class Kind { Block, Structure, Instrument, Settings, Mixer, Plugin, WholeSong, Bank, TrackOrder };
     struct Settings
     {
         std::string name;
         int numTracks = 8, tempo = 125, speed = 6;
         bool led = false;
         int trackPan[prv::kMaxTracks] {};
+        int8_t trackChannel[prv::kMaxTracks] {};                // (Production Workflow item 9: the Paula channel a moved track kept)
         std::array<std::string, prv::kMaxTracks> trackNames;   // (Beta 3)
         std::string notes;                                      // (Beta 3.1)
         bool tableCommands2 = true;                             // (Test Build 6, D1: NEW TABLE COMMANDS)
@@ -94,6 +98,7 @@ private:
         std::shared_ptr<prv::Song> whole;             // WholeSong
         std::shared_ptr<std::vector<prv::BankTable>> bankTables;   // Bank: one slot (index) or all 255 (index -1)
         std::shared_ptr<std::vector<uint8_t>> plug;   // Plugin: the plug-in's own settings (index: instrument, or 100000 + insert slot)
+        std::array<int, prv::kMaxTracks> perm {};      // TrackOrder: applying it gives the state the step goes back (or on) to
         size_t bytes = 0;
     };
 

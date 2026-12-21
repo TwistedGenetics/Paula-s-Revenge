@@ -171,6 +171,13 @@ public:
     // (PF-015) the whole song exchanged for `other`, which gets the song as it was: every effect and plug-in is made again
     // from the new song, as when a song is loaded. Playback stops. The undo history is kept (the whole-song undo step uses this).
     void exchangeSong (prv::Song& other);   // (a song without its own chord table gets the global set)
+    // (Production Workflow item 9; CP12 review priority 1) TRACK ORDER: track `from` moved to place `to` (those between move up or down
+    // one), every reference with it (SongOps applyTrackOrder) and everything the engine holds for it - its effects' instances (plug-ins
+    // keep their state), lines, EQ, modulation, mute / solo - so the song plays exactly as before. One undo step. Made while stopped:
+    // false (nothing changed) while playing, or when nothing would move. applyTrackOrder is the step itself (undo / redo use it: it
+    // stops playback first, as a whole-song step does)
+    bool moveTrack (int from, int to);
+    bool applyTrackOrder (const std::array<int, prv::kMaxTracks>& perm);
     prv::ChordTable globalChords = prv::loadGlobalChords();
     // output fade (0..1): the standalone app fades out, switches the output device, fades back in
     std::atomic<float> outputGainTarget { 1.0f };

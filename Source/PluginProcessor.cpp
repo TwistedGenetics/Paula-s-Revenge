@@ -2,6 +2,7 @@
 #include "engine/Numeric.h"
 #include "engine/BuiltinSynths.h"
 #include "PluginProcessor.h"
+#include "engine/SongOps.h"
 #include "engine/FxIdentity.h"
 #include "engine/StretchSync.h"
 #include "Diagnostics.h"
@@ -457,6 +458,44 @@ void PaulaProcessor::exchangeSong (prv::Song& other)
         player.mixer().chTap.clear();
         songLoads.fetch_add (1);
     }
+}
+
+bool PaulaProcessor::moveTrack (int from, int to)
+{
+    if (player.isPlaying()) return false;
+    const auto perm = prv::trackMovePerm (from, to, song.numTracks);
+    if (! prv::isTrackPerm (perm) || perm[(size_t) std::clamp (from, 0, prv::kMaxTracks - 1)] == from) return false;
+    if (! applyTrackOrder (perm)) return false;
+    history.trackOrder (perm, "MOVE TRACK " + juce::String (from + 1) + " TO " + juce::String (to + 1));
+    return true;
+}
+
+bool PaulaProcessor::applyTrackOrder (const std::array<int, prv::kMaxTracks>& perm)
+{
+    // (the new song made off the lock; under it only swaps - the old one is freed after, with `work`)
+    auto work = std::make_unique<prv::Song> (song);
+    if (! prv::applyTrackOrder (*work, perm)) return false;
+    // (the plug-in editors' places are slots: every place attached again, as for a new song - a detached window never shows another
+    // track's plug-in after the move; no instance is made, reset or changed)
+    InstancesChangedNotice notice { pluginHost, true, true };
+    SongSwapSpace swapSpace;
+    {
+        const juce::SpinLock::ScopedLockType sl (lock);
+        player.stop();
+        player.jamAllOff();
+        swapSpace.swap (song, *work);
+        player.permuteTracks (perm);
+        // MUTE / SOLO go with their tracks
+        prv::MuteSolo ms = muteSolo;
+        for (int t = 0; t < prv::kMixTracks; ++t) { muteSolo.trackMute[perm[(size_t) t]] = ms.trackMute[t]; muteSolo.trackSolo[perm[(size_t) t]] = ms.trackSolo[t]; }
+        applyMuteSolo();
+    }
+    auto& st = editorState;
+    if (st.track >= 0 && st.track < prv::kMaxTracks) st.track = perm[(size_t) st.track];
+    for (int s = 0; s < prv::kTotalSlots; ++s) if (prv::isTrackSlot (s) && pluginAt (s) != nullptr) pluginUndo.rebaseline (true, s);
+    refreshPerformanceSkip();
+    updateMixerEffects();   // (finds nothing to make: every effect moved with its slot - kept as the check that it did)
+    return true;
 }
 
 juce::String PaulaProcessor::chordReport (const prv::Song& s) const

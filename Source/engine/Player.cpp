@@ -116,6 +116,31 @@ int Player::synthOutputTrack (int i) const
     return jt >= 0 && jt < nt ? jt : 0;              // (no note yet: the track you're on)
 }
 
+void Player::permuteTracks (const std::array<int, kMaxTracks>& perm)
+{
+    auto swapAtomic = [] (auto& a, auto& b) { const auto x = a.load (std::memory_order_relaxed); a.store (b.load (std::memory_order_relaxed), std::memory_order_relaxed); b.store (x, std::memory_order_relaxed); };
+    bool done[kMaxTracks] {};
+    for (int s = 0; s < kMaxTracks; ++s)
+    {
+        if (done[s]) continue;
+        done[s] = true;
+        for (int j = perm[(size_t) s]; j != s; j = perm[(size_t) j])
+        {
+            using std::swap;
+            swap (voices[s], voices[j]); swap (blepCh[s], blepCh[j]);
+            swap (trackLanes[s], trackLanes[j]); swap (pendingGlide[s], pendingGlide[j]); swap (throwLines[s], throwLines[j]);
+            swap (chopPad[s], chopPad[j]); swap (chopPadLines[s], chopPadLines[j]); swap (chopPadInstr[s], chopPadInstr[j]);
+            swap (cvTrig[s], cvTrig[j]); swap (cvRel[s], cvRel[j]); swap (cvKnobA[s], cvKnobA[j]); swap (cvKnobB[s], cvKnobB[j]);
+            swap (sampleAlign[s], sampleAlign[j]); swap (sampleDelay[s], sampleDelay[j]);
+            swap (chunkTrackPk[s], chunkTrackPk[j]); swap (chunkTrackInPk[s], chunkTrackInPk[j]);
+            swapAtomic (uiLevel[s], uiLevel[j]); swapAtomic (uiNotes[s], uiNotes[j]); swapAtomic (uiTrackInstr[s], uiTrackInstr[j]);
+            done[j] = true;
+        }
+    }
+    for (auto& t : synthTrack) if (t >= 0 && t < kMaxTracks) t = perm[(size_t) t];
+    mixerEngine.permuteTracks (perm);
+}
+
 bool Player::instrumentIsOn (int i) const
 {
     if (song == nullptr || i < 0 || i >= kMaxInstruments) return false;
@@ -2854,7 +2879,8 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         L += s * (1.0f - pos) * 0.5f;
         R += s * (1.0f + pos) * 0.5f;
     };
-    auto sidePan = [&] (int t) { const int hw = t % 4; return ((hw == 0 || hw == 3) ? -1.0f : 1.0f) * sep; };   // (tracks 1, 4, 5, 8 left)
+    // (tracks 1, 4, 5, 8 left - by the Paula channel a track plays on, which a moved track keeps: Production Workflow item 9)
+    auto sidePan = [&] (int t) { return (song->autoSide (t) == 0 ? -1.0f : 1.0f) * sep; };
     for (int i = 0; i < numSamples; ++i)
     {
         chunkPos = i;
@@ -3070,14 +3096,22 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             float tls[kMaxTracks] = {}, trs[kMaxTracks] = {};
             for (int t = 0; t < nt; ++t) addVoice (t, 1.0f, sidePan (t), tls[t], trs[t]);
             if (options.crunches())
-                for (int a = 0; a < nt; a = (a % 8 == 3) ? a + 5 : a + 1)   // (1+5, 2+6, 3+7, 4+8; then 9+13, 10+14...)
+            {
+                // (1+5, 2+6, 3+7, 4+8; then 9+13, 10+14... - each Paula channel's tracks: by their places, or the channel a moved track
+                // kept, Production Workflow item 9. A channel holds at most two of the song's tracks; one alone is crunched alone)
+                int firstOn[Song::kPaulaChannels], secondOn[Song::kPaulaChannels];
+                for (int c = 0; c < Song::kPaulaChannels; ++c) firstOn[c] = secondOn[c] = -1;
+                for (int t = 0; t < nt; ++t) { const int c = song->channelOf (t); (firstOn[c] < 0 ? firstOn[c] : secondOn[c]) = t; }
+                for (int c = 0; c < Song::kPaulaChannels; ++c)
                 {
-                    const int b = a + 4;
-                    if (b >= nt) { tls[a] = grit (tls[a]); trs[a] = grit (trs[a]); continue; }
+                    const int a = firstOn[c], b = secondOn[c];
+                    if (a < 0) continue;
+                    if (b < 0) { tls[a] = grit (tls[a]); trs[a] = grit (trs[a]); continue; }
                     const float sl = tls[a] + tls[b], sr = trs[a] + trs[b];
                     const float el = (grit (sl) - sl) * 0.5f, er = (grit (sr) - sr) * 0.5f;
                     tls[a] += el; tls[b] += el; trs[a] += er; trs[b] += er;
                 }
+            }
             for (int t = 0; t < kMaxTracks; ++t)
             {
                 float tl = tls[t], tr = trs[t];
@@ -3103,14 +3137,17 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 if (voices[t].instr == tapIns) addVoice (t, 1.0f, sidePan (t), tapL[i], tapR[i]);
         if (options.crunches())
         {
-            for (int a = 0; a < nt; a = (a % 8 == 3) ? a + 5 : a + 1)   // (each 8 tracks' pairs)
+            // (each Paula channel's tracks - 1 + 5, 2 + 6 ... by their places, or the channel a moved track kept: Production Workflow
+            // item 9 - added in track order, the channels in order: as before for a song whose tracks never moved)
+            float cl[Song::kPaulaChannels] {}, cr[Song::kPaulaChannels] {};
+            bool used[Song::kPaulaChannels] {};
+            for (int t = 0; t < nt; ++t)
             {
-                const int b = a + 4;
-                float pl = 0, pr = 0;
-                if (a < nt) addVoice (a, 1.0f, sidePan (a), pl, pr);
-                if (b < nt) addVoice (b, 1.0f, sidePan (b), pl, pr);
-                L += grit (pl); R += grit (pr);
+                const int c = song->channelOf (t);
+                addVoice (t, 1.0f, sidePan (t), cl[c], cr[c]);
+                used[c] = true;
             }
+            for (int c = 0; c < Song::kPaulaChannels; ++c) if (used[c]) { L += grit (cl[c]); R += grit (cr[c]); }
         }
         else
         {

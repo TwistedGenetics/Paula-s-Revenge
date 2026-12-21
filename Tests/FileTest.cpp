@@ -13,7 +13,9 @@
 #include "../Source/engine/ModuleIO.h"
 #include "../Source/engine/FxIdentity.h"
 #include "../Source/engine/MixRouting.h"
+#include "../Source/engine/SongOps.h"
 #include <chrono>
+#include <random>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1768,6 +1770,155 @@ static int fileTests()
                      asBefore ? "yes" : "NO", same ? "yes" : "NO", movedOk ? "yes" : "NO", played ? "yes" : "NO", olderRefuses ? "yes" : "NO", refused, tried,
                      fails.isEmpty() ? "" : " - NOT REFUSED: ", fails.joinIntoString ("; ").toRawUTF8());
     }
+    // ---- COMPAT-018 (Production Workflow item 9, CP12 review priority 1): TRACK ORDER - a song with every kind of track reference, its
+    // tracks moved: saved the same after moving them back (and after random orders and back); what moved saved and read back; played the
+    // same as before the move (under 8CH GRIT, the default: each track keeps its Paula channel); the kept channels in a REQUIRED TCHN chunk
+    // (v43) only when a track kept one; older reader refuses; damaged TCHN refused
+    std::printf ("== COMPAT-018 (item 9): track order - moved and back saves the same bytes; moved: saved, read back, played the same; TCHN only when a channel is kept; older reader refuses; damaged refused\n");
+    {
+        juce::String err;
+        auto song = std::make_unique<Song> (goldenSong());
+        song->numTracks = 8;
+        // every kind of reference to a track
+        for (auto& b : song->blocks) { b.lanes.clear(); for (int l = 0; l < 64; ++l) for (int t = 0; t < 8; ++t) if ((l + t) % 5 == 0) b.at (l, t) = Cell { 25 + t, 1, 0xC, (uint8_t) (0x10 + t) }; }
+        song->trackNames[1] = "BASS"; song->trackNames[5] = "HATS";
+        song->trackPan[3] = 40;
+        initFxSlot (song->mixer.slot (trackSlot (1, 0)), FxType::Filter);
+        initFxSlot (song->mixer.slot (trackSlot (2, 5)), FxType::Delay);
+        song->mixer.ch[1].volumeDb = -3.0f; song->mixer.ch[2].send[1] = 0.4f; song->mixer.ch[4].eq.add (2000.0f, 4.0f);
+        song->mixer.trackDest[2] = 1;   // (track 3 into group 1)
+        song->mixer.trackAuto[1][0] = AutoTarget { trackSlot (1, 0), 0, "TRACK 2 FILTER: CUTOFF" };
+        AutoLane ln; ln.target = trackSlot (2, 5); ln.param = 1; ln.points = { AutoPoint { 0.0f, 0.2f, 0.0f }, AutoPoint { 32.0f, 0.7f, 0.0f } }; ln.name = "TRACK 3 DELAY: FEEDBACK";
+        AutoLane ls; ls.target = kModStripBase + 4; ls.param = 0; ls.points = { AutoPoint { 0.0f, 0.5f, 0.0f } }; ls.name = "TRACK 5: VOLUME";
+        song->blocks[0].lanes = { ln, ls };
+        auto& mods = song->mixer.mods;
+        mods.mod[0].source = ModSource::Lfo; mods.mod[0].p[1] = 0.5f; mods.mod[0].p[5] = 2.0f / (float) kMixTracks;   // (NOTES FROM track 2)
+        { ModRoute r; r.target = trackSlot (1, 0); r.param = 1; r.amount = 0.3f; r.name = "TRACK 2 FILTER: RES"; mods.mod[0].route[0] = r; }
+        { ModRoute r; r.target = kModStripBase + 6; r.param = 0; r.amount = 0.2f; r.name = "TRACK 7: VOLUME"; mods.mod[0].route[1] = r; }
+        mods.mod[1].source = ModSource::Follower; mods.mod[1].p[0] = 5.0f / (float) (kMixTracks - 1);   // (TRACK 6)
+        { ModRoute r; r.target = kModStripBase + 0; r.param = 0; r.amount = -0.4f; r.name = "TRACK 1: VOLUME"; mods.mod[1].route[0] = r; }
+        { ModRoute r; r.target = trackSlot (2, 5); r.param = 0; r.amount = 0.25f; r.name = "TRACK 3 DELAY: TIME"; song->mixer.instMacro[0][0].route[0] = r; }
+        song->mixer.duck.from = 1u << 0; song->mixer.duck.to = (1u << 1) | (1u << 6);
+        song->instruments[1].pluginOutput = 3; song->instruments[1].layerFrom = 1; song->instruments[1].layerTrack = 6;
+        song->cvSources[0].kind = CvKind::Env; song->cvSources[0].track = 4;
+        fxid::ensure (*song);
+        const auto original = writeSong (*song);
+        bool exactBack = true, randomBack = true, noChannelWhenBack = true;
+        for (auto [from, to] : std::vector<std::pair<int, int>> { { 1, 6 }, { 6, 0 }, { 2, 3 }, { 7, 0 } })
+        {
+            auto w = std::make_unique<Song> (*song);
+            const auto perm = trackMovePerm (from, to, 8);
+            CHECK (applyTrackOrder (*w, perm));
+            CHECK (applyTrackOrder (*w, inverseTrackPerm (perm)));
+            exactBack = exactBack && writeSong (*w).matches (original.getData(), original.getSize());
+            noChannelWhenBack = noChannelWhenBack && ! w->usesTrackChannels();
+        }
+        std::mt19937 rng (7);
+        for (int k = 0; k < 40; ++k)
+        {
+            TrackPerm perm {}; for (int t = 0; t < kMaxTracks; ++t) perm[(size_t) t] = t;
+            std::shuffle (perm.begin(), perm.begin() + 8, rng);
+            auto w = std::make_unique<Song> (*song);
+            if (! applyTrackOrder (*w, perm)) continue;
+            applyTrackOrder (*w, inverseTrackPerm (perm));
+            randomBack = randomBack && writeSong (*w).matches (original.getData(), original.getSize());
+        }
+        CHECK (exactBack && randomBack && noChannelWhenBack);
+        // moved: 2 (BASS) to 7 - its references with it; it keeps its Paula channel (1), place 7's is 2: TCHN
+        auto moved = std::make_unique<Song> (*song);
+        CHECK (applyTrackOrder (*moved, trackMovePerm (1, 6, 8)));
+        const bool refs = moved->trackNames[6] == "BASS" && moved->trackNames[4] == "HATS" && moved->trackPan[2] == 40
+                          && moved->mixer.slot (trackSlot (6, 0)).type == FxType::Filter && moved->mixer.slot (trackSlot (1, 5)).type == FxType::Delay
+                          && moved->mixer.ch[6].volumeDb == -3.0f && moved->mixer.trackDest[1] == 1
+                          && moved->mixer.trackAuto[6][0].target == trackSlot (6, 0) && moved->mixer.trackAuto[6][0].name == "TRACK 7 FILTER: CUTOFF"
+                          && moved->blocks[0].lanes[0].target == trackSlot (1, 5) && moved->blocks[0].lanes[0].name == "TRACK 2 DELAY: FEEDBACK"
+                          && moved->blocks[0].lanes[1].target == kModStripBase + 3 && moved->blocks[0].lanes[1].name == "TRACK 4: VOLUME"
+                          && moved->mixer.mods.mod[0].route[0].target == trackSlot (6, 0) && moved->mixer.mods.mod[0].route[1].target == kModStripBase + 5
+                          && std::lround (moved->mixer.mods.mod[0].p[5] * kMixTracks) == 7 && std::lround (moved->mixer.mods.mod[1].p[0] * (kMixTracks - 1)) == 4
+                          && moved->mixer.mods.mod[1].route[0].target == kModStripBase + 0 && moved->mixer.instMacro[0][0].route[0].target == trackSlot (1, 5)
+                          && moved->mixer.duck.from == 1u && moved->mixer.duck.to == ((1u << 6) | (1u << 5))
+                          && moved->instruments[1].pluginOutput == 2 && moved->instruments[1].layerFrom == 6 && moved->instruments[1].layerTrack == 5
+                          && moved->cvSources[0].track == 3 && moved->trackChannel[6] == 1 && moved->trackChannel[3] == 0 && moved->trackChannel[0] == -1 && moved->usesTrackChannels()
+                          && moved->blocks[0].at (4, 6) == song->blocks[0].at (4, 1) && moved->blocks[0].at (0, 0) == song->blocks[0].at (0, 0);
+        CHECK (refs);
+        const auto fm = writeSong (*moved);
+        auto back = std::make_unique<Song>();
+        const bool readBack = songFileVersion (fm.getData(), fm.getSize()) == 43 && readSong (fm.getData(), fm.getSize(), *back, err)
+                              && writeSong (*back).matches (fm.getData(), fm.getSize()) && back->trackChannel[6] == 1;
+        CHECK (readBack);
+        // played the same - the default model (A500, 8-bit, 8CH GRIT: each channel's tracks mixed into 8 bits together): the moved song and the
+        // song as it was (the tracks' sum in another order: rounding only)
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 400; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        const auto a0 = render (*song), a1 = render (*moved);
+        float d = 0, pk = 0;
+        for (size_t i = 0; i < a0.size(); ++i) { d = std::max (d, std::abs (a0[i] - a1[i])); pk = std::max (pk, std::abs (a0[i])); }
+        // planted: the tracks not keeping their channels (each on its place's, as the hardware would) - the move is heard
+        auto noChan = std::make_unique<Song> (*moved); for (auto& c : noChan->trackChannel) c = -1;
+        const auto a2 = render (*noChan);
+        float dp = 0; for (size_t i = 0; i < a0.size(); ++i) dp = std::max (dp, std::abs (a0[i] - a2[i]));
+        std::printf ("  moved and back: the same bytes (4 moves, 40 random orders) %s; moved: every reference with its track %s; saved / read back %s;\n"
+                     "  played the same: largest difference %.2e against a peak of %.2f (allowed 1e-5: the tracks summed in another order); planted (channels not kept): %.3f - %s\n",
+                     exactBack && randomBack ? "yes" : "NO", refs ? "yes" : "NO", readBack ? "yes" : "NO", d, pk, dp, dp > 0.01f ? "caught" : "NOT CAUGHT");
+        CHECK (d < 1e-5f && pk > 0.05f && dp > 0.01f);
+        // TCHN only when a channel is kept: not in the song as it was (never moved), nor after moving back (above)
+        const juce::MemoryBlock rawS = unpack (original);
+        bool noTchn = true;
+        for (size_t k = 0; k + 4 <= rawS.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (rawS.getData()) + k, "TCHN", 4) == 0) noTchn = false;
+        CHECK (noTchn && ! song->usesTrackChannels());
+        // an older reader refuses (TCHX: unknown, as TCHN is to it); damaged TCHN refused
+        const juce::MemoryBlock raw = unpack (fm);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "TCHN", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        bool olderRefuses = false;
+        int refused = 0, tried = 0; juce::StringArray fails;
+        if (at != std::string::npos)
+        {
+            juce::MemoryBlock dd (raw); static_cast<uint8_t*> (dd.getData())[at + 3] = 'X';
+            const auto pk2 = pack (dd.getData(), dd.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            olderRefuses = ! readSong (pk2.getData(), pk2.getSize(), *into, e) && e.contains ("newer version");
+            auto tamper = [&] (const char* what, std::function<void (uint8_t* body)> fn)
+            {
+                ++tried;
+                juce::MemoryBlock t (raw);
+                auto* b = static_cast<uint8_t*> (t.getData());
+                const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+                fn (b + at + 13);
+                const uint32_t crc = songChunkCrc (b + at + 13, len);
+                b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into2 = std::make_unique<Song>(); juce::String e2;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into2, e2);
+                if (! ok && e2.contains ("damaged")) ++refused; else fails.add (juce::String (what) + ": " + (ok ? juce::String ("READ AS VALID") : e2));
+            };
+            tamper ("a layout this version doesn't know", [] (uint8_t* d) { d[0] = 2; });
+            tamper ("a channel out of range (8)", [] (uint8_t* d) { d[3] = 8; });
+            tamper ("a channel out of range (-2)", [] (uint8_t* d) { d[5] = (uint8_t) 0xFE; });
+            tamper ("no channel kept (written only when one is)", [] (uint8_t* d) { for (int t = 1; t <= kMaxTracks; ++t) d[t] = (uint8_t) 0xFF; });
+            // marked optional
+            {
+                ++tried;
+                juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into3 = std::make_unique<Song>(); juce::String e3;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into3, e3);
+                if (! ok && e3.contains ("damaged")) ++refused; else fails.add ("marked optional: " + (ok ? juce::String ("READ AS VALID") : e3));
+            }
+        }
+        std::printf ("  TCHN only when a channel is kept %s; an older reader refuses %s; damaged TCHN refused %d / %d%s\n",
+                     noTchn ? "yes" : "NO", olderRefuses ? "yes" : "NO", refused, tried, fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
+        CHECK (olderRefuses && refused == tried && tried == 5);
+    }
+
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with
     // every route's place; read back the same (links in their places, the other routes too) and played the same; an older reader refuses;
     // damaged MODM refused; a lane on a modulator's control without MODM refused

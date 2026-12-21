@@ -1,5 +1,6 @@
 // Paula's Revenge - the mixer: per-track EQ, inserts, sends, returns, master (plain C++)
 #pragma once
+#include <array>
 #include <cstdio>
 #include <string>
 
@@ -153,6 +154,10 @@ public:
     // passed straight through, adding no delay (so the compensation drops), and put back as they were on leaving. Set under the audio lock
     void setPerformanceSkip (const bool* skip) { for (int i = 0; i < kTotalSlots; ++i) perfSkip[i] = skip != nullptr && skip[i]; perfSkipChanged = true; }
     bool performanceSkipped (int slot) const { return slot >= 0 && slot < kTotalSlots && perfSkip[slot]; }
+    // (Production Workflow item 9) TRACK ORDER: what the engine holds for each track - its effects (the same instances: a plug-in keeps
+    // its state), their slots' bookkeeping, fades and waits, its EQ, its lines (audio on its way with them), its modulation - moved
+    // with its track: perm[t] = where track t goes. Under the audio lock; nothing allocated (swaps only)
+    void permuteTracks (const std::array<int, kMixTracks>& perm);
     int  slotLatency (int slot) const;                          // the effect's latency (0 = none / empty), at most kMaxSlotDelay
     int  slotLatencyReported (int slot) const;                  // (PR-AUD-008) what the effect says, before that limit
     // (PR-AUD-008) effects in use this block whose latency was over what compensation can delay (kMaxSlotDelay a slot,

@@ -1,6 +1,7 @@
 // Paula's Revenge - song structure operations
 #include "SongOps.h"
 #include "BuiltinSynths.h"
+#include "Modulation.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -789,5 +790,164 @@ SongTimeline songTimeline (const Song& song, int onlyBlock)
     }
     tl.total = t;
     return tl;
+}
+} // namespace prv
+
+namespace prv
+{
+// ---- (Production Workflow item 9) TRACK ORDER
+bool isTrackPerm (const TrackPerm& perm)
+{
+    bool seen[kMaxTracks] {};
+    for (int t = 0; t < kMaxTracks; ++t)
+    {
+        if (perm[(size_t) t] < 0 || perm[(size_t) t] >= kMaxTracks || seen[perm[(size_t) t]]) return false;
+        seen[perm[(size_t) t]] = true;
+    }
+    return true;
+}
+
+TrackPerm inverseTrackPerm (const TrackPerm& perm)
+{
+    TrackPerm inv {};
+    for (int t = 0; t < kMaxTracks; ++t) inv[(size_t) perm[(size_t) t]] = t;
+    return inv;
+}
+
+TrackPerm trackMovePerm (int from, int to, int numTracks)
+{
+    TrackPerm perm {};
+    for (int t = 0; t < kMaxTracks; ++t) perm[(size_t) t] = t;
+    const int nt = std::clamp (numTracks, 1, kMaxTracks);
+    if (from < 0 || from >= nt || to < 0 || to >= nt || from == to) return perm;
+    perm[(size_t) from] = to;
+    if (from < to) for (int t = from + 1; t <= to; ++t) perm[(size_t) t] = t - 1;
+    else           for (int t = to; t < from; ++t) perm[(size_t) t] = t + 1;
+    return perm;
+}
+
+int remapTrackTarget (int target, const TrackPerm& perm)
+{
+    if (target >= 0 && target < kTotalSlots)
+    {
+        const auto p = slotPlace (target);
+        if (p.owner == SlotOwner::Track && p.index >= 0 && p.index < kMaxTracks) return trackSlot (perm[(size_t) p.index], p.k);
+        return target;
+    }
+    if (target >= kModStripBase && target < kModStripBase + kMixTracks) return kModStripBase + perm[(size_t) (target - kModStripBase)];
+    return target;
+}
+
+namespace
+{
+// the track a target is aimed at (a slot of its, its strip), or -1
+int trackOfTarget (int target)
+{
+    if (target >= 0 && target < kTotalSlots) { const auto p = slotPlace (target); return p.owner == SlotOwner::Track ? p.index : -1; }
+    if (target >= kModStripBase && target < kModStripBase + kMixTracks) return target - kModStripBase;
+    return -1;
+}
+// a label that names the track by its number ("TRACK 1 TAPE ECHO: FEEDBACK", "TRACK 1: VOLUME"): the new number
+void relabel (std::string& name, int from, int to)
+{
+    if (from == to) return;
+    const std::string old = "TRACK " + std::to_string (from + 1);
+    if (name.compare (0, old.size(), old) != 0) return;
+    if (name.size() > old.size() && name[old.size()] != ' ' && name[old.size()] != ':') return;   // ("TRACK 1" is not "TRACK 12")
+    name = "TRACK " + std::to_string (to + 1) + name.substr (old.size());
+}
+template <typename T> void retarget (T& x, const TrackPerm& perm)
+{
+    if (! x.valid()) return;
+    const int t = trackOfTarget (x.target);
+    if (t < 0) return;
+    x.target = remapTrackTarget (x.target, perm);
+    relabel (x.name, t, perm[(size_t) t]);
+}
+// new[perm[t]] = old[t], by following each cycle with swaps (C arrays, std::arrays; nothing copied)
+template <typename A> void permuteInPlace (A& arr, const TrackPerm& perm)
+{
+    bool done[kMaxTracks] {};
+    for (int s = 0; s < kMaxTracks; ++s)
+    {
+        if (done[s]) continue;
+        done[s] = true;
+        for (int j = perm[(size_t) s]; j != s; j = perm[(size_t) j]) { using std::swap; swap (arr[s], arr[j]); done[j] = true; }
+    }
+}
+} // namespace
+
+bool applyTrackOrder (Song& song, const TrackPerm& perm)
+{
+    if (! isTrackPerm (perm)) return false;
+    bool any = false;
+    const int nt = std::clamp (song.numTracks, 1, kMaxTracks);
+    for (int t = 0; t < kMaxTracks; ++t)
+    {
+        if (perm[(size_t) t] == t) continue;
+        any = true;
+        if (t >= nt || perm[(size_t) t] >= nt) return false;   // (only the song's own tracks move)
+    }
+    if (! any) return false;
+    auto moveArray = [&] (auto& arr) { permuteInPlace (arr, perm); };
+    // 1. the blocks' columns, the phrases' tracks
+    for (auto& b : song.blocks) for (auto& row : b.rows) moveArray (row);
+    for (auto& in : song.instruments)
+        for (auto& ph : in.phrases)
+            if (ph.track >= 0 && ph.track < kMaxTracks) ph.track = perm[(size_t) ph.track];
+    // 2. names, pans, the Paula channel (each track keeps the channel it played on - its automatic side, its 8CH GRIT partner; none
+    //    stored where it is the place's own)
+    {
+        int chan[kMaxTracks];
+        for (int t = 0; t < kMaxTracks; ++t) chan[t] = song.channelOf (t);
+        moveArray (song.trackNames);
+        moveArray (song.trackPan);
+        for (int t = 0; t < kMaxTracks; ++t)
+        {
+            const int to = perm[(size_t) t];
+            song.trackChannel[to] = (int8_t) (chan[t] == Song::placeChannel (to) ? -1 : chan[t]);
+        }
+    }
+    // 3. the mixer channels, destinations, AUTO knobs
+    auto& m = song.mixer;
+    moveArray (m.ch);
+    moveArray (m.trackDest);
+    moveArray (m.trackAuto);
+    // 4. every target aimed at a track, and its label
+    for (auto& tr : m.trackAuto) for (auto& a : tr) retarget (a, perm);
+    for (auto& b : song.blocks) for (auto& l : b.lanes) retarget (l, perm);
+    for (auto& md : m.mods.mod) for (auto& r : md.route) retarget (r, perm);
+    for (auto& im : m.instMacro) for (auto& k : im) for (auto& r : k.route) retarget (r, perm);
+    // 5. the track settings of modulators, the duck, the instruments, the CV sources
+    for (auto& md : m.mods.mod)
+    {
+        if (! md.on()) continue;
+        const auto& ps = modParams (md.source);
+        for (int i = 0; i < (int) ps.size() && i < kModParams; ++i)
+        {
+            if (ps[(size_t) i].name == "TRACK")
+            {
+                const int c = std::clamp ((int) std::lround (md.p[i] * (kMixTracks - 1)), 0, kMixTracks - 1);
+                if (perm[(size_t) c] != c) md.p[i] = (float) perm[(size_t) c] / (float) (kMixTracks - 1);
+            }
+            else if (ps[(size_t) i].name == "NOTES FROM")
+            {
+                const int c = std::clamp ((int) std::lround (md.p[i] * kMixTracks), 0, kMixTracks);   // (0: any track, c: track c - 1)
+                if (c > 0 && perm[(size_t) (c - 1)] != c - 1) md.p[i] = (float) (perm[(size_t) (c - 1)] + 1) / (float) kMixTracks;
+            }
+        }
+    }
+    auto moveMask = [&] (uint32_t mask)
+    {
+        uint32_t out = 0;
+        for (int t = 0; t < kMaxTracks; ++t) if ((mask >> t) & 1u) out |= 1u << perm[(size_t) t];
+        return out | (mask & ~((1u << kMaxTracks) - 1u));
+    };
+    m.duck.from = moveMask (m.duck.from);
+    m.duck.to = moveMask (m.duck.to);
+    auto moveTrack = [&] (int& t) { if (t >= 0 && t < kMaxTracks) t = perm[(size_t) t]; };
+    for (auto& in : song.instruments) { moveTrack (in.pluginOutput); moveTrack (in.layerFrom); moveTrack (in.layerTrack); }
+    for (auto& cv : song.cvSources) moveTrack (cv.track);
+    return true;
 }
 } // namespace prv

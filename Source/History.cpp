@@ -2,6 +2,7 @@
 // Paula's Revenge - one undo/redo history for every page
 #include "History.h"
 #include "PluginProcessor.h"
+#include "engine/SongOps.h"
 
 History::Entry History::capture (Kind kind, int index) const
 {
@@ -73,12 +74,15 @@ History::Entry History::capture (Kind kind, int index) const
                                        : std::make_shared<std::vector<prv::BankTable>> (1, song.tableBank[(size_t) e.index]);
             e.bytes = sizeof (prv::BankTable) * e.bankTables->size();
             break;
+        case Kind::TrackOrder:
+            break;   // (made by trackOrder: the order alone)
         case Kind::Settings:
         {
             auto s = std::make_shared<Settings>();
             s->name = song.name; s->numTracks = song.numTracks; s->tempo = song.tempo; s->speed = song.speed;
             s->led = song.ledFilterAtStart;
             std::copy (std::begin (song.trackPan), std::end (song.trackPan), s->trackPan);
+            std::copy (std::begin (song.trackChannel), std::end (song.trackChannel), s->trackChannel);
             s->trackNames = song.trackNames;
             s->notes = song.notes;
             s->tableCommands2 = song.tableCommands2;
@@ -111,6 +115,22 @@ void History::record (Kind kind, int index, const juce::String& label, bool merg
     auto e = capture (kind, index);
     e.label = label.toUpperCase();
     e.state = current;
+    current = nextId++;
+    undoStack.push_back (std::move (e));
+    redoStack.clear();
+    trim();
+}
+
+void History::trackOrder (const std::array<int, prv::kMaxTracks>& perm, const juce::String& label)
+{
+    Entry e;
+    e.kind = Kind::TrackOrder;
+    e.perm = prv::inverseTrackPerm (perm);   // (undo: back to where they were)
+    e.label = label.toUpperCase();
+    e.time = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    e.state = current;
+    e.seqPos = proc.editorState.seqPos; e.blockSel = proc.editorState.block; e.instrument = proc.editorState.instrument;
+    e.bytes = sizeof (Entry);
     current = nextId++;
     undoStack.push_back (std::move (e));
     redoStack.clear();
@@ -229,6 +249,9 @@ void History::apply (Entry& e)
                 proc.jamInstrument = st.instrument;
             }
             break;
+        case Kind::TrackOrder:
+            proc.applyTrackOrder (e.perm);   // (stops playback first, as a whole-song step does)
+            break;
         case Kind::Plugin:
         {
             // the plug-in takes its settings back (on the message thread, as plug-ins expect)
@@ -253,6 +276,7 @@ void History::apply (Entry& e)
                 song.numTracks = juce::jlimit (1, prv::kMaxTracks, s.numTracks);
                 song.ledFilterAtStart = s.led;
                 std::copy (std::begin (s.trackPan), std::end (s.trackPan), song.trackPan);
+                std::copy (std::begin (s.trackChannel), std::end (s.trackChannel), song.trackChannel);
                 song.trackNames = s.trackNames;
                 song.notes = s.notes;
                 song.tableCommands2 = s.tableCommands2;
@@ -276,7 +300,8 @@ bool History::step (std::vector<Entry>& from, std::vector<Entry>& to, const char
     auto e = std::move (from.back());
     from.pop_back();
     // keep what's there now so the step can be reversed
-    auto back = capture (e.kind, e.kind == Kind::Structure || e.kind == Kind::Settings || e.kind == Kind::Mixer || e.kind == Kind::WholeSong ? 0 : e.index);   // (Plugin: its index keeps fx + slot)
+    auto back = e.kind == Kind::TrackOrder ? Entry {} : capture (e.kind, e.kind == Kind::Structure || e.kind == Kind::Settings || e.kind == Kind::Mixer || e.kind == Kind::WholeSong ? 0 : e.index);   // (Plugin: its index keeps fx + slot)
+    if (e.kind == Kind::TrackOrder) { back.kind = Kind::TrackOrder; back.perm = prv::inverseTrackPerm (e.perm); back.seqPos = e.seqPos; back.blockSel = e.blockSel; back.instrument = e.instrument; }
     back.label = e.label;
     back.state = current;
     apply (e);

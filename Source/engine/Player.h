@@ -213,6 +213,10 @@ public:
     SynthRack& synths() { return rack; }
     // which track's mixer strip a plug-in instrument plays into right now
     int synthOutputTrack (int instrument) const;
+    // (Production Workflow item 9) TRACK ORDER: what the player and its mixer hold for each track - its voice and band-limited channel,
+    // its knob lanes, its sample line, the instruments that last played on it - moved with its track (perm[t] = where track t goes).
+    // Under the audio lock, while stopped (the caller's rule); swaps only
+    void permuteTracks (const std::array<int, kMaxTracks>& perm);
     // (v1.01) the track the cursor is on (the editor keeps it up to date): a plug-in or built-in instrument on AUTO
     // plays the notes you play on the keys out of this track's strip, and starts out there; -1 = none
     std::atomic<int> jamTrack { -1 };

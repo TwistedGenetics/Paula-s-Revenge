@@ -488,6 +488,16 @@ struct Song
     std::string notes;
     bool hasNotes() const { return ! notes.empty(); }
     int  trackPan[kMaxTracks] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };  // -1 = automatic, else 0..255 (128 = centre)
+    // (Production Workflow item 9) the Paula channel a track plays on: -1 its place's (tracks 1 + 5 channel 0, 2 + 6 channel 1 ... 9 + 13
+    // channel 4 ...), else 0 .. 7. The channel gives its automatic side (channels 0 and 3 of each four left: tracks 1, 4, 5, 8 ... as
+    // always) and, under 8CH GRIT, the track it is mixed with. Set only by moving tracks (SongOps applyTrackOrder): a moved track keeps
+    // its channel, so it plays exactly as before. A song with any is saved with the REQUIRED chunk TCHN (v43)
+    int8_t trackChannel[kMaxTracks] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    static constexpr int kPaulaChannels = 8;
+    static int placeChannel (int t) { return (t / 8) * 4 + t % 4; }
+    int  channelOf (int t) const { return t >= 0 && t < kMaxTracks && trackChannel[t] >= 0 ? trackChannel[t] : placeChannel (t); }
+    int  autoSide (int t) const { const int c = channelOf (t) % 4; return c == 0 || c == 3 ? 0 : 1; }   // 0 left, 1 right
+    bool usesTrackChannels() const { for (auto c : trackChannel) if (c >= 0) return true; return false; }
     std::vector<Block> blocks;
     std::vector<int> sequence;         // block indices
     std::vector<SongSection> sections; // sorted by pos, at most one per position
@@ -588,7 +598,7 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels(); }
     // (Production Workflow D8) modulators moving each other, or a V / J knob or AUTOMATION lane on a modulator's control: the REQUIRED
     // chunk MODM (v43) - an earlier build refuses such a song rather than play it without them
     bool usesModLinkTargets() const
@@ -619,6 +629,7 @@ struct Song
         name = "UNTITLED";
         numTracks = 8; tempo = 125; speed = 6; ledFilterAtStart = false;
         for (auto& p : trackPan) p = -1;
+        for (auto& c : trackChannel) c = -1;
         for (auto& n : trackNames) n.clear();
         notes.clear();
         blocks.assign (1, Block{});

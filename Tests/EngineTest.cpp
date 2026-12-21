@@ -13882,12 +13882,135 @@ static void testModBuffers()
     CHECK (laneWorst <= 1e-4f && laneSeen > 0.0f);
 }
 
+// ---- (Production Workflow item 9, CP12 review priority 1) TRACK ORDER in the engine: a drag's order, refusals; the player and its mixer
+// moving what they hold for each track with it (the same effect instances; nothing to make afterwards; echoes still ringing after STOP
+// carry on from their new places); no allocation; the 8CH GRIT model measured (PRV_ONLY=trackorder)
+static void testTrackOrder()
+{
+    std::printf ("\n== item 9: track order - the drag's order, refusals, the engine's own state moved with its track, nothing allocated\n");
+    // the drag: track 2 to place 6 (3..6 move up one); back; refusals
+    const auto p = trackMovePerm (1, 5, 8);
+    const bool drag = p[1] == 5 && p[2] == 1 && p[5] == 4 && p[0] == 0 && p[6] == 6 && p[12] == 12 && isTrackPerm (p)
+                      && inverseTrackPerm (p)[5] == 1 && trackMovePerm (5, 1, 8)[5] == 1 && trackMovePerm (5, 1, 8)[1] == 2;
+    auto song = std::make_unique<Song> (makeSong());
+    song->numTracks = 6;
+    TrackPerm bad = p; bad[3] = bad[4];
+    const bool refused = ! applyTrackOrder (*song, bad) && ! applyTrackOrder (*song, trackMovePerm (2, 2, 6))
+                         && ! applyTrackOrder (*song, trackMovePerm (1, 7, 16));   // (not a permutation; nothing moves; past the song's tracks)
+    std::printf ("  a drag's order (2 to 6, those between up one; and back) %s; refused: two tracks to one place, nothing moving, a track past the song's %s\n",
+                 drag ? "right" : "WRONG", refused ? "yes" : "NO");
+    CHECK (drag && refused);
+
+    // the engine: an echo on track 1's insert, a filter on track 2's; played, stopped (the echo rings on); the tracks moved in the player
+    // (track 1 to place 4) against the same song moved before playing it - the ringing tail the same, from its new place
+    auto make = [] ()
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        s->numTracks = 8;
+        for (auto& r : s->mixer.ret) for (auto& x : r.inserts) x = FxSlot {};
+        initFxSlot (s->mixer.slot (trackSlot (0, 0)), FxType::Delay);
+        initFxSlot (s->mixer.slot (trackSlot (1, 2)), FxType::Filter);
+        fxid::ensure (*s);
+        return s;
+    };
+    auto run = [] (Song& sg, bool moveAfterStop, const TrackPerm& perm, Effect** echoBefore, Effect** echoAfter, bool* nothingToMake, long* allocs)
+    {
+        auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->options.model = PaulaOptions::Model::Clean;
+        pl->mixer().syncEffectsNow (sg.mixer); pl->playBlock (0);
+        std::vector<float> L (480), R (480), tail;
+        for (int i = 0; i < 60; ++i) pl->render (L.data(), R.data(), 480);
+        pl->stop();
+        if (moveAfterStop)
+        {
+            if (echoBefore) *echoBefore = pl->mixer().effectAt (trackSlot (0, 0));
+            auto moved = std::make_unique<Song> (sg);
+            applyTrackOrder (*moved, perm);
+            std::swap (sg, *moved);   // (as the app: the song swapped, the engine's state moved - under its lock)
+            gTestAllocs = 0; tAllocCount = true;
+            pl->permuteTracks (perm);
+            tAllocCount = false;
+            if (allocs) *allocs = gTestAllocs.load();
+            if (echoAfter) *echoAfter = pl->mixer().effectAt (trackSlot (perm[0], 0));
+            if (nothingToMake) *nothingToMake = pl->mixer().plan (sg.mixer).empty();
+        }
+        for (int i = 0; i < 100; ++i) { pl->render (L.data(), R.data(), 480); tail.insert (tail.end(), L.begin(), L.end()); tail.insert (tail.end(), R.begin(), R.end()); }
+        return tail;
+    };
+    const auto perm = trackMovePerm (0, 3, 8);
+    // reference: the moved song played from the start, stopped at the same place (each track's echo, filter and sound where it now is)
+    auto ref = make(); applyTrackOrder (*ref, perm);
+    const auto tRef = run (*ref, false, perm, nullptr, nullptr, nullptr, nullptr);
+    auto live = make();
+    Effect* before = nullptr; Effect* after = nullptr; bool nothing = false; long allocs = -1;
+    const auto tLive = run (*live, true, perm, &before, &after, &nothing, &allocs);
+    float d = 0, pk = 0;
+    for (size_t i = 0; i < tRef.size() && i < tLive.size(); ++i) { d = std::max (d, std::abs (tRef[i] - tLive[i])); pk = std::max (pk, std::abs (tRef[i])); }
+    // planted: the player's state left where it was (the song moved, the engine not)
+    auto plantSong = make();
+    auto tPlant = [&]
+    {
+        auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (plantSong.get()); pl->options.model = PaulaOptions::Model::Clean;
+        pl->mixer().syncEffectsNow (plantSong->mixer); pl->playBlock (0);
+        std::vector<float> L (480), R (480), tail;
+        for (int i = 0; i < 60; ++i) pl->render (L.data(), R.data(), 480);
+        pl->stop();
+        auto moved = std::make_unique<Song> (*plantSong); applyTrackOrder (*moved, perm); std::swap (*plantSong, *moved);
+        pl->mixer().syncEffectsNow (plantSong->mixer);   // (the effects made again where they now are: the echo's tail lost)
+        for (int i = 0; i < 100; ++i) { pl->render (L.data(), R.data(), 480); tail.insert (tail.end(), L.begin(), L.end()); tail.insert (tail.end(), R.begin(), R.end()); }
+        return tail;
+    }();
+    float dp = 0; for (size_t i = 0; i < tRef.size() && i < tPlant.size(); ++i) dp = std::max (dp, std::abs (tRef[i] - tPlant[i]));
+    std::printf ("  moved after STOP with an echo ringing: the same effect instance at the new place %s; nothing to make afterwards %s; allocations %ld;\n"
+                 "  the tail against the song moved before playing: largest difference %.2e at a peak of %.3f (allowed 1e-5); planted (effects made again): %.3f - %s\n",
+                 before != nullptr && before == after ? "yes" : "NO", nothing ? "yes" : "NO", allocs, d, pk, dp, dp > 1e-3f ? "caught" : "NOT CAUGHT");
+    CHECK (before != nullptr && before == after && nothing && allocs == 0 && d < 1e-5f && pk > 1e-3f && dp > 1e-3f);
+
+    // the 8CH GRIT model (Amiga, 8-bit, tracks 1 + 5, 2 + 6, ... mixed together into 8 bits by their places): measured, not changed
+    auto grit = [&] (bool moved)
+    {
+        auto s = std::make_unique<Song> (makeSong()); s->numTracks = 8;
+        for (int l = 0; l < 64; l += 4) s->blocks[0].at (l, 4) = Cell { 30, 1, 0, 0 };   // (tracks 1 and 5 sound together: one Paula channel)
+        if (moved) applyTrackOrder (*s, trackMovePerm (4, 6, 8));
+        auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (s.get());
+        pl->options.model = PaulaOptions::Model::A500; pl->options.eightBit = true; pl->options.crunch8ch = true;
+        pl->playSong (0);
+        std::vector<float> L (480), R (480), out;
+        for (int i = 0; i < 200; ++i) { pl->render (L.data(), R.data(), 480); out.insert (out.end(), L.begin(), L.end()); }
+        return out;
+    };
+    const auto g0 = grit (false), g1 = grit (true);
+    double e = 0, sig = 0;
+    for (size_t i = 0; i < g0.size(); ++i) { e += (double) (g0[i] - g1[i]) * (g0[i] - g1[i]); sig += (double) g0[i] * g0[i]; }
+    const double db = sig > 0 && e > 0 ? 10.0 * std::log10 (e / sig) : -200.0;
+    // planted: the moved tracks on their places' channels (as the hardware would pair them)
+    auto gritPlant = [&]
+    {
+        auto s = std::make_unique<Song> (makeSong()); s->numTracks = 8;
+        for (int l = 0; l < 64; l += 4) s->blocks[0].at (l, 4) = Cell { 30, 1, 0, 0 };
+        applyTrackOrder (*s, trackMovePerm (4, 6, 8));
+        for (auto& c : s->trackChannel) c = -1;
+        auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (s.get());
+        pl->options.model = PaulaOptions::Model::A500; pl->options.eightBit = true; pl->options.crunch8ch = true;
+        pl->playSong (0);
+        std::vector<float> L (480), R (480), out;
+        for (int i = 0; i < 200; ++i) { pl->render (L.data(), R.data(), 480); out.insert (out.end(), L.begin(), L.end()); }
+        return out;
+    }();
+    float gd = 0, gp = 0;
+    for (size_t i = 0; i < g0.size(); ++i) { gd = std::max (gd, std::abs (g0[i] - g1[i])); gp = std::max (gp, std::abs (g0[i] - gritPlant[i])); }
+    std::printf ("  8CH GRIT (each Paula channel's tracks mixed into 8 bits together): track 5 (on track 1's channel) moved to 7, keeping its channel - largest difference %.2e\n"
+                 "  (%.1f dB; allowed 1e-5, the sum in another order); planted (the places' channels, as the hardware would pair them): %.4f - %s\n",
+                 gd, db, gp, gp > 1e-3f ? "caught" : "NOT CAUGHT");
+    CHECK (gd < 1e-5f && gp > 1e-3f);
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitions") { testRoutingTransitions(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitionstress") { testTransitionStress(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modlinks") { testModLinks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meterhistory") { testMeterHistory(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -14189,6 +14312,7 @@ int main()
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModLinks();                    // (D8: modulators moving modulators)
     testModBuffers();                  // (CP12 review B: linked modulation whatever the block partition)
+    testTrackOrder();                  // (Production Workflow item 9: track order in the engine)
     testSongTimeline();                // (Production Workflow item 56)
     testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();

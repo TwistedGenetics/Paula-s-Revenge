@@ -7297,6 +7297,83 @@ struct Ui2Test
             snapTo (ed, out, "pw_item04_zero_lines.png");
             ed.setView (V::Pattern); pump (2);
         }
+        // (Production Workflow item 9, CP12 review priority 1) TRACK ORDER: track 2 dragged by its name to place 5 - everything with it,
+        // its effect the same instance; one undo step, undone and redone; Esc cancels; refused while playing; the track menu's MOVE items
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& pat = ed.getPattern();
+            auto& sg = r.proc->song;
+            r.proc->withLock ([&]
+            {
+                sg.numTracks = 8;
+                sg.trackNames[1] = "BASS"; sg.trackNames[4] = "PADS";
+                prv::initFxSlot (sg.mixer.slot (prv::trackSlot (1, 0)), prv::FxType::Filter);
+                sg.mixer.ch[1].volumeDb = -6.0f;
+                for (int l = 0; l < 16; ++l) sg.blocks[0].at (l * 4, 1) = prv::Cell { 13 + l, 2, 0, 0 };
+            });
+            r.proc->updateMixerEffects();
+            st.fourTrackView = false; st.track = 0; ed.setView (V::Pattern); ed.refreshAll(); pump (5);
+            snapTo (ed, out, "pw_item09_before.png");
+            auto* fxBefore = r.proc->player.mixer().effectAt (prv::trackSlot (1, 0));
+            const auto cellBefore = sg.blocks[0].at (4, 1);
+            auto ev = [&] (juce::Point<float> at, juce::Point<float> down, juce::ModifierKeys mods, bool dragged)
+            { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods, 0, 0, 0, 0, 0, &pat, &pat, juce::Time::getCurrentTime(), down, juce::Time::getCurrentTime(), 1, dragged); };
+            const auto left = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+            auto nameOf = [&] (int slot) { const auto h = pat.headerRect (slot); return juce::Point<float> (h.getX() + 3.0f, h.getY() + h.getHeight() * 0.22f); };
+            const auto from = nameOf (1), to = nameOf (4);
+            const auto beforeUndo = r.proc->history.undoCount();
+            pat.mouseDown (ev (from, from, left, false));
+            pat.mouseDrag (ev ({ (from.x + to.x) * 0.5f, from.y }, from, left, true));
+            pat.mouseDrag (ev (to, from, left, true)); pump (2);
+            const int target = pat.trackDragTarget();
+            snapTo (ed, out, "pw_item09_dragging.png");
+            pat.mouseUp (ev (to, from, juce::ModifierKeys(), true)); pump (3);
+            const bool moved = sg.trackNames[4] == "BASS" && sg.trackNames[3] == "PADS" && sg.trackNames[1].empty()
+                               && sg.mixer.slot (prv::trackSlot (4, 0)).type == prv::FxType::Filter && sg.mixer.ch[4].volumeDb == -6.0f
+                               && sg.blocks[0].at (4, 4) == cellBefore && r.proc->player.mixer().effectAt (prv::trackSlot (4, 0)) == fxBefore
+                               && st.track == 4 && r.proc->history.undoCount() == beforeUndo + 1 && r.proc->history.nextUndoLabel() == "MOVE TRACK 2 TO 5";
+            snapTo (ed, out, "pw_item09_after.png");
+            ed.setView (V::Mixer); pump (3);
+            snapTo (ed, out, "pw_item09_after_mixer.png");
+            ed.setView (V::Pattern); pump (2);
+            r.proc->history.undo(); pump (2);
+            const bool undone = sg.trackNames[1] == "BASS" && sg.trackNames[4] == "PADS" && sg.mixer.slot (prv::trackSlot (1, 0)).type == prv::FxType::Filter
+                                && sg.blocks[0].at (4, 1) == cellBefore && r.proc->player.mixer().effectAt (prv::trackSlot (1, 0)) == fxBefore && ! sg.usesTrackChannels();
+            r.proc->history.redo(); pump (2);
+            const bool redone = sg.trackNames[4] == "BASS" && r.proc->player.mixer().effectAt (prv::trackSlot (4, 0)) == fxBefore;
+            r.proc->history.undo(); pump (2);
+            // Esc cancels a drag
+            pat.mouseDown (ev (from, from, left, false));
+            pat.mouseDrag (ev (to, from, left, true));
+            pat.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+            pat.mouseUp (ev (to, from, juce::ModifierKeys(), true)); pump (2);
+            const bool cancelled = sg.trackNames[1] == "BASS" && pat.trackDragTarget() < 0 && r.proc->history.undoCount() == beforeUndo;
+            // refused while playing
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+            pat.mouseDown (ev (from, from, left, false));
+            pat.mouseDrag (ev (to, from, left, true));
+            pat.mouseUp (ev (to, from, juce::ModifierKeys(), true)); pump (2);
+            const bool refusedPlaying = sg.trackNames[1] == "BASS" && r.proc->history.undoCount() == beforeUndo;
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+            // the track menu (right-click on a note): MOVE THIS TRACK LEFT / RIGHT
+            juce::StringArray asked; std::function<void (int)> answer;
+            auto saved = prv::ui::menuHook();
+            prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked = names; answer = f; };
+            st.editMode = false;
+            const auto cellAt = juce::Point<float> (pat.headerRect (1).getX() + 6.0f, pat.headerRect (1).getBottom() + 30.0f);
+            pat.mouseDown (ev (cellAt, cellAt, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier | juce::ModifierKeys::popupMenuClickModifier), false)); pump (2);
+            prv::ui::menuHook() = saved;
+            const int right = asked.indexOf ("MOVE THIS TRACK RIGHT (EVERYTHING WITH IT)");
+            const bool menu = asked.contains ("MOVE THIS TRACK LEFT (EVERYTHING WITH IT)") && right >= 0;
+            if (right >= 0 && answer) { answer (right); pump (2); }
+            const bool byMenu = sg.trackNames[2] == "BASS" && r.proc->history.nextUndoLabel() == "MOVE TRACK 2 TO 3";
+            check (target == 4 && moved && undone && redone && cancelled && refusedPlaying && menu && byMenu,
+                   "POLAR: item 9: track 2 dragged by its name to place 5 - its notes, name, fader, effect (the same instance) and the cursor with it, "
+                   "one undo step 'MOVE TRACK 2 TO 5', undone and redone; Esc cancels; refused while playing; the track menu's MOVE THIS TRACK LEFT / RIGHT ("
+                   + juce::String ((int) target) + (moved ? " moved" : " NOT MOVED") + (undone ? " undone" : " NOT UNDONE") + (redone ? " redone" : " NOT REDONE")
+                   + (cancelled ? " cancelled" : " NOT CANCELLED") + (refusedPlaying ? " refused-playing" : " MOVED WHILE PLAYING") + (menu ? " menu" : " NO MENU")
+                   + (byMenu ? " by-menu" : " MENU DIDN'T MOVE") + ")");
+        }
         // (D8, item 33) modulators moving modulators, from a knob's right-click: offered only by a modulator it doesn't move (no circles),
         // the M mark when linked, one undo step, undone and redone
         {

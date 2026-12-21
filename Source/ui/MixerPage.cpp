@@ -405,7 +405,9 @@ public:
         pan.label = "PAN";
         pan.format = [this] (float v)
         {
-            if (kind == Kind::Track && page.processor().song.trackPan[index] < 0) return juce::String ("AUTO");
+            // (Production Workflow item 9) a moved track that kept its Paula channel says which side that is
+            if (kind == Kind::Track && page.processor().song.trackPan[index] < 0)
+                return page.processor().song.trackChannel[index] >= 0 ? juce::String (page.processor().song.autoSide (index) == 0 ? "AUTO L" : "AUTO R") : juce::String ("AUTO");
             return mixmap::panText (juce::roundToInt (v * 255.0f));
         };
         pan.onDragStart = [this]

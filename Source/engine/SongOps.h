@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Song.h"
+#include <array>
 
 namespace prv
 {
@@ -127,6 +128,25 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan);
 // or what is wrong.
 std::vector<std::string> checkInstrumentReferences (const Song& song);
 bool instrumentHoldsSomething (const Instrument& in);
+
+// ---- (Production Workflow item 9; CP12 review priority 1) TRACK ORDER: tracks moved to other places, every reference with them.
+// perm[t] = the place track t goes to (a permutation of 0 .. kMaxTracks - 1). What follows its track:
+//   1. its column in every block (all lines, also past a block's length) - the phrases' blocks too - and each phrase's track;
+//   2. its name, its pan and the Paula channel it plays on - its automatic L / R side and its 8CH GRIT partner (trackChannel: set
+//      where the new place's channel differs, cleared where it is the place's own - so moving it back gives the song as it was);
+//   3. its mixer channel (EQ, the eight inserts with their effects' ids, sends, fader), its destination, its AUTO A / B knobs;
+//   4. every target aimed at it - one of its insert slots, or its strip (kModStripBase + t) - in the automation lanes, the AUTO
+//      knobs, the modulators' routes and the instruments' MACRO routes, and a target's label naming it as "TRACK n";
+//   5. the modulators' TRACK (FOLLOWER) and NOTES FROM; the SIDECHAIN DUCK's tracks; the instruments' OUTPUT and LAYER tracks;
+//      the CV sources' tracks.
+// (Groups, returns, the master, instruments, blocks, the sequence and the tables hold no track number. No command names a track.)
+// False - nothing changed - if perm isn't a permutation, moves a track at or past numTracks, or changes nothing.
+using TrackPerm = std::array<int, kMaxTracks>;
+bool applyTrackOrder (Song& song, const TrackPerm& perm);
+TrackPerm trackMovePerm (int from, int to, int numTracks);   // a drag: track `from` to place `to`, those between move up or down one
+TrackPerm inverseTrackPerm (const TrackPerm& perm);
+bool isTrackPerm (const TrackPerm& perm);
+int remapTrackTarget (int target, const TrackPerm& perm);   // a slot or strip target of a track, moved; anything else as it is
 
 // (PG-001) a block's length in bars: 16 lines to the bar (4 lines a beat, 4 beats). 64 -> "4", 24 -> "1.5", 20 -> "1.25".
 double blockBars (int lines);

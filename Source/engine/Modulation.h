@@ -3,6 +3,7 @@
 // gets the notes from the player (retrigger, KEY, VELOCITY) and the song position (synced rates),
 // and says what each route adds to its target.
 #pragma once
+#include <array>
 
 #include "MixerTypes.h"
 #include <atomic>
@@ -61,6 +62,7 @@ public:
     void keysOff() { markGate (kMixTracks); held[kMixTracks] = 0; }   // (Test Build 6) no played key held
     int  notePos = 0;                                      // (CP12 review B) where in the coming block the notes now arriving are (set by the player)
     void setTransport (double ppq, bool playing) { songPpq = ppq; isPlaying = playing; }
+    void permuteTracks (const std::array<int, kMixTracks>& perm);   // (Production Workflow item 9) what it heard of each track, moved with it
     void setMacro (int mod, float v01);                    // V / J on a MACRO (-1 = back to its knob)
     // (D8) automation on a modulator's control (param < kModParams: its knob, 0 .. 1; else a route's AMOUNT, 0 .. 1 = -1 .. 1; -1 = back)
     void setParamAuto (int mod, int param, float v01);

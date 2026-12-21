@@ -190,6 +190,14 @@ private:
 
     int panDragTrack = -1;
     int loopDragFrom = -1;              // dragging over the line numbers
+    // (Production Workflow item 9) a track dragged by its name to another place: from, to (where it would go), and whether it moved
+    // far enough to be a drag. Let go: PaulaProcessor::moveTrack (one undo step); Esc: cancelled
+    int trackDragFrom = -1, trackDragTo = -1;
+    bool trackDragging = false;
+public:
+    bool moveTrackTo (int from, int to);   // (the drag's and the menu's: says what happened; false if nothing moved)
+    int  trackDragTarget() const { return trackDragging ? trackDragTo : -1; }   // (tests)
+private:
     struct Selection { int block = -1, l0 = 0, l1 = 0, c0 = 0, c1 = 0; } sel;
     uint32_t reseqCount = 0;   // c = track * groups + group
     struct ClipCell { int line, track, group; Cell cell; };

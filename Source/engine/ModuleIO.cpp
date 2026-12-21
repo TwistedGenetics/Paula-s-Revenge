@@ -554,7 +554,7 @@ IOResult saveMOD (const Song& song, std::vector<uint8_t>& out)
     if (anyStereo) res.warnings.push_back ("Stereo samples were mixed down to mono (MOD limit).");
     bool anyShaping = false;
     for (int i = 0; i < 31; ++i) anyShaping |= song.instruments[(size_t) i].hasShaping();
-    for (int t = 0; t < kMaxTracks; ++t) anyShaping |= song.trackPan[t] >= 0;
+    for (int t = 0; t < kMaxTracks; ++t) anyShaping |= song.trackPan[t] >= 0 || song.trackChannel[t] >= 0;   // (item 9: a kept channel - a MOD's channels are fixed)
     if (anyShaping) res.warnings.push_back ("Envelopes, filters and pans can't be stored in a MOD and were left out.");
     {
         bool ping = false, sliced = false;

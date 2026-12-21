@@ -411,6 +411,26 @@ void ModEngine::noteOn (int track, int note, float vel)
     else held[kMixTracks] = std::min (held[kMixTracks] + 1, 1 << 16);
 }
 
+void ModEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
+{
+    // the tracks only (index kMixTracks - ANY TRACK, the played keys - stays)
+    bool done[kMixTracks] {};
+    for (int s = 0; s < kMixTracks; ++s)
+    {
+        if (done[s]) continue;
+        done[s] = true;
+        for (int j = perm[(size_t) s]; j != s; j = perm[(size_t) j])
+        {
+            using std::swap;
+            swap (noteOfTrack[s], noteOfTrack[j]); swap (velOfTrack[s], velOfTrack[j]); swap (noteSerial[s], noteSerial[j]);
+            swap (prevSerial[s], prevSerial[j]); swap (held[s], held[j]); swap (level[s], level[j]);
+            swap (noteAt[s], noteAt[j]); swap (gateAt[s], gateAt[j]); swap (notePrev[s], notePrev[j]); swap (heldPrev[s], heldPrev[j]);
+            swap (velPrev[s], velPrev[j]);
+            done[j] = true;
+        }
+    }
+}
+
 void ModEngine::noteOff (int track)
 {
     markGate (track >= 0 && track < kMixTracks ? track : (int) kMixTracks);

@@ -657,6 +657,24 @@ void PatternEditor::scrollBarTo (float y)
 
 void PatternEditor::paintOverChildren (juce::Graphics& g)
 {
+    // (Production Workflow item 9) a track being dragged: its header lit and outlined, a bar the height of the pattern where it would go -
+    // over everything (the modern skins' header keys included)
+    if (trackDragging && trackDragFrom >= 0 && trackDragTo >= 0)
+    {
+        const bool mod = isModern();
+        const auto hot = mod ? modern::live().accent : Theme::ink;
+        const float w = mod ? modern::live().s (3) : std::max (2.0f, fontPx() * 0.75f);
+        const int first = firstTrack(), nVis = visibleTracks();
+        const int fs = trackDragFrom - first, ts = trackDragTo - first;
+        if (fs >= 0 && fs < nVis) { g.setColour (hot.withAlpha (0.3f)); g.fillRect (headerRect (fs)); g.setColour (hot); g.drawRect (headerRect (fs), w); }
+        if (ts >= 0 && ts < nVis && trackDragTo != trackDragFrom)
+        {
+            const auto hr = headerRect (ts);
+            const float bx = trackDragTo > trackDragFrom ? hr.getRight() : hr.getX();
+            g.setColour (hot);
+            g.fillRect (juce::Rectangle<float> (bx - w, hr.getY(), w * 2.0f, (float) getHeight() - helpReserve() - hr.getY()));
+        }
+    }
     const auto r = scrollBarRect();
     if (r.isEmpty()) return;
     const auto& sk = Theme::skin;
@@ -1484,6 +1502,22 @@ void PatternEditor::paint (juce::Graphics& g)
 
 }
 
+// (Production Workflow item 9) a track moved to another place - by its name dragged, or MOVE THIS TRACK LEFT / RIGHT
+bool PatternEditor::moveTrackTo (int from, int to)
+{
+    if (proc.player.isPlaying())
+    {
+        if (onStatus) onStatus ("MOVE TRACK: STOP PLAYBACK FIRST (NOTHING MOVED)");
+        return false;
+    }
+    if (! proc.moveTrack (from, to)) { if (onStatus) onStatus ("TRACK " + juce::String (from + 1) + " STAYS WHERE IT IS"); return false; }
+    changed();
+    // (each track keeps its Paula channel - its automatic side, its 8CH GRIT partner - so the song plays the same)
+    if (onStatus) onStatus ("TRACK " + juce::String (from + 1) + " MOVED TO " + juce::String (to + 1)
+                            + " - ITS NOTES, NAME, MIXER, EFFECTS, AUTOMATION AND MODULATION WITH IT; THE SONG PLAYS THE SAME (UNDO PUTS IT BACK)");
+    return true;
+}
+
 // ---------------------------------------------------------------- refresh
 void PatternEditor::tick()
 {
@@ -1982,6 +2016,7 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
     const int first = firstTrack();
 
     loopDragFrom = -1;
+    trackDragFrom = trackDragTo = -1; trackDragging = false;
     if (onlyTrack >= 0 && (e.position.y < hh || e.position.x < lineNumW() - px * PixelFont::kCellW * 0.75f)) { grabKeyboardFocus(); return; }   // (one track: no mute / pan / block number / loop marking)
     if (isModern() && pageReadout().contains (e.position) && proc.song.numTracks > visibleTracks()) { showOtherHalf(); return; }   // (D4: the next page of tracks)
     if (cornerRect().contains (e.position)) { askBlockNumber(); return; }
@@ -2003,6 +2038,8 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
             && ! (isModern() && (muteRect (slot).contains (e.position) || soloRect (slot).contains (e.position))))
         {
             st.track = first + slot;
+            // (Production Workflow item 9) and, dragged sideways, the track goes to another place
+            if (! e.mods.isPopupMenu()) trackDragFrom = trackDragTo = first + slot;
             grabKeyboardFocus();
             changed();
             return;
@@ -2048,10 +2085,14 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
             juce::Component::SafePointer<PatternEditor> safe (this);
             auto act = [safe] (std::function<void (PatternEditor&)> f) { return [safe, f] { if (safe != nullptr) f (*safe); }; };
             const auto title = "TRACK " + juce::String (track + 1) + ", LINE " + juce::String (line).paddedLeft ('0', 3);
-            showMenu (title, {
+            std::vector<MenuItem> items {
                 { "COPY TRACK", act ([] (PatternEditor& p) { p.copyTrack (false); p.lastCopy = LastCopy::Track; }) },
                 { "CUT TRACK", act ([] (PatternEditor& p) { p.copyTrack (true); p.lastCopy = LastCopy::Track; }) },
-                { "PASTE TRACK", act ([] (PatternEditor& p) { p.pasteTrack(); }) },
+                { "PASTE TRACK", act ([] (PatternEditor& p) { p.pasteTrack(); }) } };
+            // (Production Workflow item 9) the track to another place, everything with it (or drag its name)
+            if (track > 0) items.push_back ({ "MOVE THIS TRACK LEFT (EVERYTHING WITH IT)", act ([track] (PatternEditor& p) { p.moveTrackTo (track, track - 1); }) });
+            if (track < proc.song.numTracks - 1) items.push_back ({ "MOVE THIS TRACK RIGHT (EVERYTHING WITH IT)", act ([track] (PatternEditor& p) { p.moveTrackTo (track, track + 1); }) });
+            for (auto& it : std::vector<MenuItem> {
                 { "FILL DOWN FROM HERE, EVERY...", act ([] (PatternEditor& p) { p.clearSelection(); p.showFillMenu(); }) },
                 { proc.song.numTracks < kMaxTracks ? "ADD A TRACK / TAKE ONE AWAY..." : "TAKE A TRACK AWAY...", act ([] (PatternEditor& p) { p.showTracksMenu(); }) },
                 { "CLEAR THIS LINE", act ([] (PatternEditor& p)
@@ -2066,8 +2107,9 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
                 { "CLEAR BLOCK...", act ([] (PatternEditor& p) { if (p.onClearBlock) p.onClearBlock(); }) },   // (Production Workflow item 20)
                 { "EFFECT COMMANDS...", act ([line, track] (PatternEditor& p) { p.openCommandMenu (line, track, 1); }) },
                 { "VU METER COLOUR...", act ([] (PatternEditor& p) { if (p.onVuMenu) p.onVuMenu(); }) },
-                { "SPECTRUM COLOUR...", act ([] (PatternEditor& p) { if (p.onSpectrumMenu) p.onSpectrumMenu(); }) },
-            });
+                { "SPECTRUM COLOUR...", act ([] (PatternEditor& p) { if (p.onSpectrumMenu) p.onSpectrumMenu(); }) } })
+                items.push_back (std::move (it));
+            showMenu (title, std::move (items));
             return;
         }
         // right-click: a chord from the song's table (a chord cell), else an effect command from a list (FX2 when clicked there)
@@ -2133,6 +2175,16 @@ bool PatternEditor::cellAt (juce::Point<float> p, int& line, int& track, int& co
 void PatternEditor::mouseUp (const juce::MouseEvent&)
 {
     if (scrollDragging) { scrollDragging = false; return; }
+    if (trackDragFrom >= 0)
+    {
+        const int from = trackDragFrom, to = trackDragTo;
+        const bool dragged = trackDragging;
+        trackDragFrom = trackDragTo = -1; trackDragging = false;
+        repaint();
+        if (dragged && to != from) moveTrackTo (from, to);
+        else if (dragged && onStatus) onStatus ("TRACK " + juce::String (from + 1) + " STAYS WHERE IT IS");
+        return;
+    }
     edgeScroll.stop();
     if (moveDragging) { finishMove(); return; }
     if (downInGrid && ! selDragging)
@@ -2151,6 +2203,22 @@ void PatternEditor::mouseDrag (const juce::MouseEvent& e)
 {
     if (scrollDragging) { scrollBarTo (e.position.y); return; }
     if (panDragTrack >= 0) { setPanFromX (panDragTrack, e.position.x); return; }
+    if (trackDragFrom >= 0)
+    {
+        // (Production Workflow item 9) the place the dragged track would go: the shown track under the pointer
+        if (! trackDragging && std::abs (e.getDistanceFromDragStartX()) <= 6) return;
+        trackDragging = true;
+        const int nVis = visibleTracks(), first = firstTrack();
+        const float x = juce::jlimit (lineNumW(), lineNumW() + trackW() * nVis - 1.0f, e.position.x);
+        const int slot = juce::jlimit (0, nVis - 1, slotAt (x));
+        trackDragTo = juce::jlimit (0, proc.song.numTracks - 1, first + slot);
+        if (onStatus)
+            onStatus (trackDragTo == trackDragFrom ? "MOVE TRACK " + juce::String (trackDragFrom + 1) + ": DRAG IT LEFT OR RIGHT - ESC CANCELS"
+                                                   : "MOVE TRACK " + juce::String (trackDragFrom + 1) + " TO " + juce::String (trackDragTo + 1)
+                                                     + " - LET GO TO PUT IT THERE (ESC CANCELS)");
+        repaint();
+        return;
+    }
     if (moveDragging)
     {
         // where the notes would land: whole lines, whole tracks, kept inside the block
@@ -2980,6 +3048,12 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     // Shift: the song. Cmd+Return: play from the cursor's line (as before; Cmd+Space is the system's on a Mac).
     if (code == juce::KeyPress::spaceKey) { togglePlayStop (shift, false); return true; }
     // EDIT on/off: Esc, or \ (by key code: on a UK Mac keyboard it's the key next to Return)
+    if (code == juce::KeyPress::escapeKey && trackDragFrom >= 0)   // (Production Workflow item 9: a track drag cancelled)
+    {
+        trackDragFrom = trackDragTo = -1; trackDragging = false; repaint();
+        if (onStatus) onStatus ("MOVE TRACK: CANCELLED, NOTHING MOVED");
+        return true;
+    }
     if (code == juce::KeyPress::escapeKey || (code == '\\' && ! mods.isCommandDown()) || k.getTextCharacter() == '\\') { toggleEdit(); return true; }
     if (code == juce::KeyPress::returnKey) { togglePlayStop (shift, ! cmd, cmd); return true; }   // (Cmd: play from the cursor line, no record)
 

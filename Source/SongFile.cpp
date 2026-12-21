@@ -272,6 +272,24 @@ namespace
         return mixroute::valid (m, &why);
     }
 
+    // (Production Workflow item 9) TCHN: layout 1, then the 16 tracks' Paula channels (-1 its place's, else 0 .. 7) - all 17 bytes there,
+    // each in range, at least one set (a writer never writes it otherwise): anything else is damaged
+    bool applyTrackChannels (const juce::MemoryBlock& body, Song& s)
+    {
+        if (body.getSize() != 1 + (size_t) kMaxTracks) return false;
+        const auto* b = static_cast<const int8_t*> (body.getData());
+        if (b[0] != 1) return false;
+        bool any = false;
+        for (int t = 0; t < kMaxTracks; ++t)
+        {
+            const int v = b[1 + t];
+            if (v < -1 || v >= Song::kPaulaChannels) return false;
+            s.trackChannel[t] = (int8_t) v;
+            any = any || v >= 0;
+        }
+        return any;
+    }
+
     // (v43, mixer stage 6) INS8: the effects in the new slots. Every record whole and in range, each slot once, a known effect in each -
     // else false (the song is refused: its sound would be missing an effect)
     // (D8) MODM: every record whole and in range, each modulator once and in use, its routes' places matching what the mixer section
@@ -1058,6 +1076,15 @@ juce::MemoryBlock writeSong (const Song& songIn)
                 }
             }
             chunks.push_back ({ "MODM", true, c.getMemoryBlock() });
+        }
+        // "TCHN" (REQUIRED; Production Workflow item 9): the Paula channel each track plays on, when a moved track kept its own - only then.
+        // An earlier build would play such a track on its place's channel (its automatic side, its 8CH GRIT partner): it refuses the song
+        if (song.usesTrackChannels())
+        {
+            juce::MemoryOutputStream c;
+            c.writeByte (1);
+            for (int t = 0; t < kMaxTracks; ++t) c.writeByte ((char) song.trackChannel[t]);
+            chunks.push_back ({ "TCHN", true, c.getMemoryBlock() });
         }
         // "FXID" (REQUIRED; mixer stage 1): the effects' ids and their targets' - only when they aren't the legacy mapping (a moved
         // effect, a removed one's automation kept beside a new effect): read without it, automation could reach the wrong effect
@@ -2032,13 +2059,14 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     {
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM" });
+        bool haveTrackChannels = false;
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2054,6 +2082,11 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 std::string why;
                 if (haveModLinks || ! applyModLinks (ch.data, s, why)) { error = juce::String ("This song's file is damaged: ") + (haveModLinks ? std::string ("its modulator links are in it twice") : why) + "."; return false; }
                 haveModLinks = true;
+            }
+            if (ch.tag == "TCHN")
+            {
+                if (haveTrackChannels || ! applyTrackChannels (ch.data, s)) { error = "This song's file is damaged: its tracks' channels " + juce::String (haveTrackChannels ? "are in it twice" : "don't read") + "."; return false; }
+                haveTrackChannels = true;
             }
             if (ch.tag == "ROUT")
             {
