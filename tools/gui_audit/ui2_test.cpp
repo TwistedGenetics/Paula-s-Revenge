@@ -1674,7 +1674,8 @@ struct Ui2Test
             }
             // ---- the bottom row
             {
-                std::vector<juce::Component*> row { &ed.audioBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn };
+                // (item 44, CP5: FOLLOW moved to the transport row beside LOOP - checked there below and in the PW section)
+                std::vector<juce::Component*> row { &ed.audioBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn };
                 bool same = true; for (auto* c : row) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - row[0]->getBounds().getCentreY()) <= 2;
                 check (same && noOverlap (row, ed.getWidth()) && row[0]->getBottom() <= ed.getHeight(), "AUDIO, the view keys, RADIO (PG-016) and MORE are in one bottom row at 1440 x 940, none overlapping (PG-020: the four options in AUDIO)");
                 bool inMore = true; for (auto* b : { &ed.grooveBtn, &ed.liveBtn }) inMore = inMore && ! b->isVisible() && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) != ed.viewOverflow.end();
@@ -1754,18 +1755,18 @@ struct Ui2Test
             Rig r (22, w, h);
             auto& ed = *r.ed; auto& st = r.proc->editorState;
             r.proc->withLock ([&] { r.proc->song.numTracks = 16; }); st.fourTrackView = true; st.track = 13; ed.refreshAll(); ed.resized(); pump (5);
-            std::vector<juce::Component*> tr { &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox };
+            std::vector<juce::Component*> tr { &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.followBtn, &ed.homeBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox };
             bool same = true; for (auto* c : tr) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - tr[0]->getBounds().getCentreY()) <= 2;
             const float minBank = ed.bankBar.bankRect (0).getWidth() / prv::ui::modern::live().scale;
             check (same && noOverlap (tr, ed.getWidth()) && ed.bankBar.banks() == 4 && minBank >= 44.0f,
-                   juce::String (ed.getWidth()) + " x " + juce::String (ed.getHeight()) + " (asked for " + juce::String (w) + " x " + juce::String (h) + "), BIG VIEW, 16 tracks: one transport row with four banks, nothing overlapping (a bank is " + juce::String (minBank, 0) + " wide at the layout's scale)");
-            std::vector<juce::Component*> bottom; for (auto* b : { &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn }) if (b->isVisible()) bottom.push_back (b);
+                   juce::String (ed.getWidth()) + " x " + juce::String (ed.getHeight()) + " (asked for " + juce::String (w) + " x " + juce::String (h) + "), BIG VIEW, 16 tracks: one transport row with four banks, FOLLOW and HOME (items 44 / 53), nothing overlapping (a bank is " + juce::String (minBank, 0) + " wide at the layout's scale)");
+            std::vector<juce::Component*> bottom; for (auto* b : { &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn }) if (b->isVisible()) bottom.push_back (b);
             bottom.push_back (&ed.audioBtn); bottom.push_back (&ed.radioBtn); bottom.push_back (&ed.viewMoreBtn);   // (PG-016: RADIO is always in the row)
             bool sameB = true; for (auto* c : bottom) sameB = sameB && c->isVisible() && std::abs (c->getBounds().getCentreY() - ed.audioBtn.getBounds().getCentreY()) <= 2;
             if (! (sameB && noOverlap (bottom, ed.getWidth()))) for (auto* c : bottom) line ("        " + c->getBounds().toString());
             const bool radioOut = std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), &ed.radioBtn) == ed.viewOverflow.end();
-            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && radioOut && (int) bottom.size() + (int) ed.viewOverflow.size() - 2 == 11,
-                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the eleven keys shown (RADIO among them), the rest in MORE");
+            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && radioOut && (int) bottom.size() + (int) ed.viewOverflow.size() - 2 == 10,
+                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the ten keys shown (RADIO among them), the rest in MORE (FOLLOW: transport row, item 44)");
         }
         // ---- the other skins are as they were
         for (int skin : { 21, 0 })
@@ -2328,7 +2329,7 @@ struct Ui2Test
             auto& key = ed.tableNavBtn;
             const auto kb = key.getBounds();
             bool apart = true, sameRow = true;
-            for (auto* other : std::initializer_list<juce::Component*> { &ed.audioBtn, &ed.followBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn,
+            for (auto* other : std::initializer_list<juce::Component*> { &ed.audioBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn,
                                                                          &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn })
             {
                 if (! other->isVisible()) continue;
