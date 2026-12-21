@@ -21,8 +21,17 @@ validation. No GitHub Actions build started; nothing merged to main; TASK.md (th
 - **Routing (review s5): isolated prototype** (`Source/engine/RoutingGraph.h`, not used by the app): destinations, 8 groups, pre / post
   sends, loops refused, PDC at every summing point, the compiled graph's lifetime across threads.
 
+## 0. Owner handover of 20 Dec 2026 (deferred appearance) - acknowledged
+Read `docs/tasks/*CONTINUATION_AND_DEFERRED_APPEARANCE_2026-12-20.md` (pushed by the owner during this checkpoint; rebased onto, the
+governance rows of both kept). Acknowledged: POLAR is the sole active GUI target through Beta 3.1-6; no skin modernisation, palette
+or colour-customisation infrastructure and no skin removal now; the deferred programme (POLAR, DARK III SILVER and GRAPHITE, each Modern
+/ Heritage; configurable app colours, fixed Heritage panels, hosted editors untouched) waits for its own approval gate after the main
+stages. No development time was spent on it. This checkpoint's GUI changes are POLAR-only (IA-040); VDC and live audition are shared,
+skin-independent functionality. VDC and live audition were approved for development and validation by the PW CP2 review; they are on
+`pw/programme` only and go to independent review before integration into any candidate, as the handover requires.
+
 ## 1. Branch and commits
-`pw/programme`: `f550968` (item 1 option B), `8bcbe1c` (VDC, live audition, routing prototype, tests) and the `[skip ci]`
+`pw/programme` (rebased onto the owner's `67f1f08`): `e8e1e8e` (item 1 option B), `72d17dc` (VDC, live audition, routing prototype, tests) and the `[skip ci]`
 documentation commit after it. Pushes to `pw/**` start no build.
 
 ## 2. Item 1 - option B
