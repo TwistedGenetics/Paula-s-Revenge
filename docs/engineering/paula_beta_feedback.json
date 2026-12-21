@@ -4015,6 +4015,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 10 (CP8 review A, B): FX ids per song - a CUT pastes as a move only into its own song; FXID read strictly (duplicates, missing records, ids past the limit, cross-slot mappings refused); new targets bound to the chosen effect at once; lock holds under 0.5 ms in a large song (Linux)"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 11 (mixer stage 6): 8 inserts on every track, return, group and the master, 4 per instrument; new slot numbers after the old ones; REQUIRED INS8 (v43) only when used; adaptive POLAR strips (+n / LESS), GROUPS page and channel page; every built-in effect and a plug-in in every new kind of slot; group inserts compensated at every merge (Linux; native NOT RUN)"
         }
       ]
     },
@@ -4150,6 +4155,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 10: groups unchanged since checkpoint 9; ROUT marked optional refused; identity groundwork corrected (CP8 review A / B) (Linux)"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 11: group inserts and delay compensation through nested / parallel groups, sends and returns (stages 7 / 8 / 11); group SOLO, DAW-style (stage 9, table MIXER_MUTE_SOLO.md); group meters from the shared heard meters (Linux)"
         }
       ]
     },
@@ -5085,6 +5095,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Triaged",
+          "note": "PW checkpoint 11 (item 39, mixer stage 10): one shared meter source - the pattern's track meters and the mixer strips read the same values (a track after its strip); its input kept apart (IN mark: an overload inside the channel); lined up with what is heard. Implemented and tested on Linux - owner confirmation pending (not resolved until the owner confirms)"
         }
       ]
     },
@@ -5590,6 +5605,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 4: live audition consistent (sample / built-in / hosted, keys / MIDI; held notes keep their track; DIRECT AUDITION alike; the song-played synth limitation documented); VDC Linux checks; PERFORMANCE / DIAGNOSTIC next; native NOT RUN"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 11: compensation through the routed graph; meters lined up with the heard output; D16 STUDIO / PERFORMANCE (keys DIRECT, high-latency effects out only with consent, by identity, restored on leaving); DIAGNOSTIC extended (mode, playing latency, buffer advice, input latency, groups, uncompensated) (Linux; native CoreAudio / ASIO NOT RUN)"
         }
       ]
     },

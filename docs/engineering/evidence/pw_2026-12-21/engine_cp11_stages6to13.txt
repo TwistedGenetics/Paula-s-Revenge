@@ -1,0 +1,63 @@
+
+== mixer stage 6: 8 inserts per mixer channel (tracks, returns, groups, master), 4 per instrument
+  slots: 468 (old 246, new 222), each once: yes, each knows its owner: yes, old numbers unchanged: yes
+  every built-in effect in every new kind of slot: 175 of 175 ran
+  a plug-in in every new kind of slot: 7 of 7 made and heard
+  order: insert 3 (x2) then insert 7 (clip 0.5) on 0.4 -> 0.500 (want 0.5; the other order would give 0.8)
+  a full mixer (16 x 8 track inserts, 8 x 8 group, 2 x 8 return, 8 master, 63 instrument 4ths; nested groups): 0 allocations in 50 blocks, 7.502 ms a 512-sample block (Linux, this machine: a measurement, not a limit), output finite yes
+
+0 checks failed
+
+== mixer stages 6 / 11: delay compensation through groups, nested and parallel, sends and returns
+  1. track 1 -> group 1 (100 late), track 2 -> master: 100:2.00; group 1 latency 100, ready at 100, the master's merge 100, total 100
+     planted control (no lining up): 0:1.00 100:1.00 - caught
+  2. nested (track 1 -> G2 50 -> G1 70 -> master, track 2 -> G1, track 3 -> master): 120:3.00
+  3. parallel (G1 100, G2 300): 300:2.00
+  4. sends (G1 200 -> return A, track 2 -> return A; return A 30): 230:4.00; the returns' merge 200, total 230
+  5. track 1 insert 8 (40) -> G1 (100); tracks 2 and 6 -> master; master insert 8 (25): 165:3.00; total 165
+  6. latency 100 -> 250 while playing: before 100:2.00; after 250:2.00
+  7. routing off and on again: (silence) - nothing old played
+  7. routing off and on again (planted control: not forgotten): 290:1.00 - caught
+  8. after a reset: (silence)
+  9. routed and lining up for 40 blocks: 0 allocations
+  10. no routing, an effect on an unused group: 0:1.00, total 0
+
+0 checks failed
+
+== mixer stage 9: MUTE and SOLO through groups (DAW-style) - the interaction table
+  no solo, no MUTE (track 5 silenced by its group's MUTE)                        heard: 1 2 3 4 5 6 out  79.0 (want  79.0) ok
+  solo track 1 (into G1)                                                         heard: 1           out   1.0 (want   1.0) ok
+  solo track 3 (G2 -> G1 -> master kept)                                         heard: 3           out   4.0 (want   4.0) ok
+  solo G1 (tracks 1, 2 and 3 through G2)                                         heard: 1 2 3       out   7.0 (want   7.0) ok
+  solo G2 (nested: track 3)                                                      heard: 3           out   4.0 (want   4.0) ok
+  solo G3 (muted group: its track heard by SOLO, silenced by the group's MUTE)   heard: 5           out   0.0 (want   0.0) ok
+  solo track 4 + CMD solo G2                                                     heard: 3 4         out  12.0 (want  12.0) ok
+  mute track 2 + solo G1                                                         heard: 1 3         out   5.0 (want   5.0) ok
+  mute track 1 + solo track 1 (MUTE wins)                                        heard: none        out   0.0 (want   0.0) ok
+  solo track 6 (its send's return stays heard)                                   heard: 6           out  64.0 (want  64.0) ok
+  solo track 1, then solo track 4 (exclusive)                                    heard: 4           out   8.0 (want   8.0) ok
+  mute track 2, solo track 4, solo track 4 again (no solo: the MUTE back)        heard: 1 3 4 5 6   out  77.0 (want  77.0) ok
+  solo track 1, CMD solo track 2, CMD solo track 1 (additive)                    heard: 2           out   2.0 (want   2.0) ok
+  solo G1, then track 4 routed into G1                                           heard: 1 2 3 4     out  15.0 (want  15.0) ok
+  solo G2, then G2 sent to the master (track 3 still heard, G1 not needed)       heard: 3           out   4.0 (want   4.0) ok
+  15 of 15 cases right
+  planted control (SOLO not following the groups): 8 of 15 cases right - caught
+
+0 checks failed
+
+== mixer stages 10 / 11: shared meters - one point per channel, an input overload apart, lined up with what's heard
+  track 1: input peak 1.58 (over 0 dBFS: shown apart), output after its strip 0.079; the mixer strip's own peak 0.079 (the same point: yes)
+  the master 2400 samples late: the sound first heard in block 99, the shared track meter lit in block 99, the old meter in block 90
+  planted control (the old meter): 9 blocks ahead of the sound - caught
+  group 1 (fader -60 dB) meter 0.0000; track 1 0.395; track 2 (muted) 0.0000; chunks stamped 100 of 100
+
+0 checks failed
+
+== mixer stages 12 / 13: automation and modulation on the new slots, following their effect
+  group 3 insert 8: automated to 0.123 (want 0.123); modulated 0.000 .. 0.800
+  track 1 insert 8: automated to 0.123 (want 0.123); modulated 0.000 .. 0.800
+  master insert 8: automated to 0.123 (want 0.123); modulated 0.000 .. 0.800
+  instrument 03 insert 4: automated to 0.321
+  an effect moved from track 2 insert 1 to its insert 7: its lane and route with it, the new effect at insert 1 free of them: yes
+
+0 checks failed
