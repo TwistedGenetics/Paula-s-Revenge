@@ -3932,11 +3932,11 @@
       "id": "PF-033",
       "date_reported": "2026-12-17",
       "owner_description": "Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 9: 'move around tracks on the sequencer window and have them renumber'",
-      "technical_description": "See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 9 (the permanent map; item detail there).",
+      "technical_description": "Production Workflow item 9 (CP12 independent review, priority 1). Implemented on pw/programme (Checkpoint 13, Linux-validated): drag a track's name in the pattern header to another place (a marker shows where; Esc cancels), or MOVE THIS TRACK LEFT / RIGHT on a note's right-click. SongOps applyTrackOrder moves every reference with the track (all blocks' columns, phrases, names, pans, mixer channel with its inserts and effect ids, destination, AUTO knobs, automation lanes, modulation and MACRO targets and their 'TRACK n' labels, modulators' TRACK / NOTES FROM, the duck, instruments' output / layer tracks, CV sources); each track keeps its Paula channel (automatic side, 8CH GRIT partner: Song::trackChannel, REQUIRED TCHN chunk in v43 only when kept), so the song plays the same; the engine's state moves with it (the same effect instances, lines, EQ, modulation, mute / solo); one undo step (History TrackOrder, undo / redo by the inverse order); refused while playing. See PRODUCTION_WORKFLOW_REGISTER.md, PDF item 9.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it)",
       "os": "macOS (owner)",
-      "component": "PatternEditor, Song, mixer slot ranges",
+      "component": "PatternEditor (drag, menu), SongOps applyTrackOrder, PaulaProcessor::moveTrack / applyTrackOrder, Player / MixerEngine / ModEngine permuteTracks, History TrackOrder, SongFile TCHN, MixerPage (AUTO L / R)",
       "reproduction": "unknown",
       "expected": "unknown",
       "actual": "unknown",
@@ -3944,12 +3944,12 @@
       "release_priority": "P2",
       "related_finding": "PF-008",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "In development",
+      "corrective_commit": "pending (Checkpoint 13 commit on pw/programme)",
+      "regression_test": "FileTest COMPAT-018; EngineTest PRV_ONLY=trackorder; ui2_test 'POLAR: item 9' (pw_item09_*.png)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Production Workflow Programme; PDF item 9.",
+      "notes": "Production Workflow Programme; PDF item 9. CP12 review priority 1. Owner confirmation pending; native NOT RUN.",
       "history": [
         {
           "date": "2026-12-17",
@@ -3960,6 +3960,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "PW CP12 independent review (docs/tasks/PW_CP12_INDEPENDENT_REVIEW.md), priority 1: drag-and-drop track reordering preserving notes, commands, names, mixer, group destinations, FX identities, automation, modulation, sidechain, MIDI assignments, mute / solo, track editing settings; non-destructive, undoable / redoable; sound, content and routing unchanged"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 13: implemented (Linux-validated; native NOT RUN; owner confirmation pending)"
         }
       ]
     },
