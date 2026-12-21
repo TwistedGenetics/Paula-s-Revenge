@@ -1,0 +1,3 @@
+PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51, D16 DIAGNOSTIC, CP7 review s2A / s2B
+  FAIL  CP7 review s2B: an older file is only replaced after its copy is made and checked - a failed or part copy: not saved, the file unchanged, SAVE AS offered; a save interrupted after the copy: both intact; all well: the older copy kept byte for byte (copy fails: NOT REFUSED; part-copy: LEFT; interrupted save: NOT INTACT; good: NOT AS EXPECTED)
+97 / 98 PASSED (UI2_ONLY=productionWorkflow) - 1 FAILED

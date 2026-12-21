@@ -3815,6 +3815,11 @@
           "date": "2026-12-21",
           "status": "Automated validation complete",
           "note": "PW checkpoint 6: one FX-slot menu on the strips' inserts, the channel inserts, the effect tabs and the instrument FX row (one clipboard): OPEN, REPLACE, BYPASS, COPY / CUT / PASTE, DUPLICATE, RESET, PRESETS, MODULATION, CLEAR ITS AUTOMATION / MODULATION (effect stays), REMOVE; one undo each; ui2_test (Linux)"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 8 (CP7 review decision 1): the menu counts and clears automation by effect identity; CUT + PASTE moves an effect with its automation and modulation; a second paste / DUPLICATE are copies with their own ids; what a removed effect left on a slot is listed and cleared separately (CLEAR WHAT A REMOVED EFFECT LEFT HERE); ui2_test (Linux)"
         }
       ]
     },
@@ -3966,7 +3971,7 @@
       "category": "Feature",
       "app_version": "1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it)",
       "os": "macOS (owner)",
-      "component": "MixerTypes (kInserts, slot numbering)",
+      "component": "MixerTypes (kInserts, slot numbering); FxIdentity.h, SongFile (FXID)",
       "reproduction": "unknown",
       "expected": "unknown",
       "actual": "unknown",
@@ -3974,7 +3979,7 @@
       "release_priority": "P2",
       "related_finding": "PF-037, PF-035",
       "target_release": "Beta 6",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -3990,6 +3995,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "PW CP7 independent review (docs/tasks/PW_CP7_INDEPENDENT_REVIEW.md): mixer architecture approved (PW_ROUTING_INTEGRATION_PROPOSAL.md) with decisions 1-4 and the 13-stage implementation sequence"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 8: stage 1 (persistent FX ids: FxSlot / lane / AUTO knob / modulation route ids, legacy slot mapping on load, required FXID chunk only when ids differ from it; FileTest COMPAT-013, ui2_test) and stage 2 (hardened v43 chunk reader, COMPAT-012) done on Linux; stages 3-13 next"
         }
       ]
     },
@@ -4081,7 +4096,7 @@
       "category": "Feature",
       "app_version": "1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it)",
       "os": "macOS (owner)",
-      "component": "Mixer routing graph, GROUPS page",
+      "component": "Mixer routing graph, GROUPS page; FxIdentity.h, SongFile (FXID)",
       "reproduction": "unknown",
       "expected": "unknown",
       "actual": "unknown",
@@ -4089,7 +4104,7 @@
       "release_priority": "P2",
       "related_finding": "PR-AUD-013; D2, D3",
       "target_release": "Beta 6",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4105,6 +4120,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "PW CP7 independent review (docs/tasks/PW_CP7_INDEPENDENT_REVIEW.md): mixer architecture approved (PW_ROUTING_INTEGRATION_PROPOSAL.md) with decisions 1-4 and the 13-stage implementation sequence"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "In development",
+          "note": "PW checkpoint 8: stage 1 (persistent FX ids: FxSlot / lane / AUTO knob / modulation route ids, legacy slot mapping on load, required FXID chunk only when ids differ from it; FileTest COMPAT-013, ui2_test) and stage 2 (hardened v43 chunk reader, COMPAT-012) done on Linux; stages 3-13 next"
         }
       ]
     },
