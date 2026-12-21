@@ -620,6 +620,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
         for (const auto& r : md.route)
         {
             if (! r.valid()) continue;
+            if (r.target < kTotalSlots && fxGone (r.target, r.fxId)) continue;   // (its effect gone: not redirected)
             const float v = out[m] * r.amount;
             if (r.target < kTotalSlots)
             {
@@ -641,6 +642,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                 for (const auto& r : im.route)
                 {
                     if (! r.valid() || r.target >= kTotalSlots) continue;
+                    if (fxGone (r.target, r.fxId)) continue;   // (mixer stage 1)
                     const float v = val * r.amount;
                     if (r.param < kFxParams) { slotOffset[r.target][r.param] += v; slotModded[r.target] = true; }
                     if (pluginSets.size() < pluginSets.capacity()) pluginSets.push_back ({ r.target, r.param, std::clamp (r.base + v, 0.0f, 1.0f) });

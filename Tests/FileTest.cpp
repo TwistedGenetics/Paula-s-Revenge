@@ -11,6 +11,7 @@
 #include "../Source/engine/BuiltinSynths.h"
 #include "../Source/engine/Player.h"
 #include "../Source/engine/ModuleIO.h"
+#include "../Source/engine/FxIdentity.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -1366,33 +1367,101 @@ static int fileTests()
         const auto fl = writeSong (*withSrc);
         auto backL = std::make_unique<Song>();
         CHECK (readSong (fl.getData(), fl.getSize(), *backL, err) && backL->instruments[0].sourcePath == longPath + "/kick.wav");
-        // tampered chunks: an unknown optional one after SRCP is passed over; an unknown REQUIRED one refuses the song
-        auto tamper = [&] (bool required)
-        {
-            juce::MemoryBlock raw = unpack (fs);
-            // the chunk count is the last section's first short: find "SRCP" and the count before it
-            const auto* bytes = static_cast<const char*> (raw.getData());
-            size_t at = 0;
-            for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (bytes + k, "SRCP", 4) == 0) at = k;
-            juce::MemoryOutputStream o;
-            o.write (bytes, at - 2);
-            o.writeShortBigEndian (2);
-            o.write (bytes + at, raw.getSize() - at);
-            o.write ("ZZZZ", 4); o.writeByte ((char) (required ? 1 : 0)); o.writeIntBigEndian (3); o.write ("abc", 3);
-            juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (o.getData(), o.getDataSize()); gz.flush(); }
-            auto r = std::make_unique<Song>(); juce::String e;
-            const bool ok = readSong (packed.getData(), packed.getDataSize(), *r, e);
-            return std::make_pair (ok && r->instruments[0].sourcePath == withSrc->instruments[0].sourcePath ? 1 : (ok ? 2 : 0), e);
-        };
-        withSrc->instruments[0].sourcePath = "/Users/jamie/Samples/Breaks/amen.wav";
-        const auto opt = tamper (false), req = tamper (true);
-        CHECK (opt.first == 1);
-        CHECK (req.first == 0 && req.second.contains ("newer version"));
-        // a reader older than v43 (Test Build 6, the Mac feedback candidate) refuses it - "saved by a newer version" - as COMPAT-010 shows
-        // for v42: here the version byte says 43, which those builds' readers reject by their kVersion check (42)
-        std::printf ("     no paths: v%d (as before); with paths: v43, both back %s, the sample kept %s; a %d-letter path whole %s; an unknown optional chunk passed over %s, a required one refused %s\n",
+        std::printf ("     no paths: v%d (as before); with paths: v43, both back %s, the sample kept %s; a %d-letter path whole %s\n",
                      vPlain, back->instruments[0].sourceRel == "Samples/amen.wav" ? "yes" : "NO", back->instruments[0].data == plain->instruments[0].data ? "yes" : "NO",
-                     (int) longPath.size() + 9, backL->instruments[0].sourcePath.size() == longPath.size() + 9 ? "yes" : "NO", opt.first == 1 ? "yes" : "NO", req.first == 0 ? "yes" : "NO");
+                     (int) longPath.size() + 9, backL->instruments[0].sourcePath.size() == longPath.size() + 9 ? "yes" : "NO");
+    }
+    std::printf ("== COMPAT-012 (CP7 review s2A): the v43 chunk reader names every outcome - damaged, cut off, duplicated, unknown, oversized - and never drops required data quietly\n");
+    {
+        using R = ChunkReadResult;
+        auto block = [] (const char* text) { juce::MemoryBlock m; m.append (text, std::strlen (text)); return m; };
+        auto section = [] (const std::vector<SongChunk>& cs) { juce::MemoryOutputStream o; writeSongChunks (o, cs); return o.getMemoryBlock(); };
+        auto read = [] (const juce::MemoryBlock& b, std::set<std::string> known = { "SRCP", "ROUT" }) { juce::MemoryInputStream in (b, false); return readSongChunks (in, known); };
+        auto cut = [] (const juce::MemoryBlock& b, size_t keep) { juce::MemoryBlock m (b.getData(), std::min (keep, b.getSize())); return m; };
+        auto poke = [] (juce::MemoryBlock b, size_t at, uint8_t v) { static_cast<uint8_t*> (b.getData())[at] = v; return b; };
+        const SongChunk req { "ROUT", true, block ("routing!") }, opt { "SRCP", false, block ("paths") }, unknownOpt { "ZZZZ", false, block ("later") }, unknownReq { "NEWX", true, block ("needed") };
+        const auto good = section ({ req, opt });
+        // header: 2 + 2; chunk header 13 bytes (tag 4, flags 1, length 4, crc 4); ROUT's data 8; SRCP's at 4 + 13 + 8 + 13
+        juce::StringArray fails;
+        auto expect = [&] (const char* what, const R& r, R::Status st, const char* errHas = "", const char* noteHas = "")
+        {
+            const bool ok = r.status == st && r.error.contains (errHas) && r.note.contains (noteHas);
+            if (! ok) fails.add (juce::String (what) + " -> " + juce::String ((int) r.status) + " '" + r.error + "' '" + r.note + "'");
+            CHECK (ok);
+            return ok;
+        };
+        { const auto r = read (good); expect ("whole", r, R::Ok); CHECK (r.chunks.size() == 2 && r.chunks[0].tag == "ROUT" && r.chunks[0].data == req.data); }
+        expect ("unknown optional", read (section ({ req, opt, unknownOpt })), R::Ok);
+        CHECK (read (section ({ req, opt, unknownOpt })).chunks.size() == 2);
+        expect ("unknown required", read (section ({ req, unknownReq, opt })), R::Newer, "NEWX");
+        expect ("no section", read (juce::MemoryBlock()), R::Refused, "missing");
+        expect ("header cut inside required", read (cut (good, 4 + 6)), R::Refused, "required");
+        expect ("required data cut", read (cut (good, 4 + 13 + 4)), R::Refused, "required");
+        expect ("optional header cut", read (cut (good, 4 + 13 + 8 + 5)), R::Truncated, "", "ENDS EARLY");
+        expect ("optional data cut", read (cut (good, good.getSize() - 2)), R::Truncated, "", "ENDS EARLY");
+        expect ("count too high", read (poke (good, 1, 200)), R::Refused, "counts");
+        expect ("required > count", read (poke (good, 3, 3)), R::Refused, "counts");
+        expect ("count says 3, has 2 (required 1)", read (poke (good, 1, 3)), R::Truncated, "", "ENDS EARLY");
+        expect ("required count says 2, has 1", read (poke (good, 3, 2)), R::Refused, "order");
+        expect ("oversized length", read (poke (poke (poke (poke (good, 4 + 5, 0xFF), 4 + 6, 0xFF), 4 + 7, 0xFF), 4 + 8, 0xFF)), R::Refused, "more data");
+        expect ("length past the end (required)", read (poke (good, 4 + 8, 200)), R::Refused, "required");
+        expect ("invalid tag", read (poke (good, 4, (uint8_t) '?')), R::Refused, "name");
+        expect ("unknown flag bits", read (poke (good, 4 + 4, 3)), R::Newer, "feature");
+        expect ("required damaged (crc)", read (poke (good, 4 + 13, (uint8_t) 'X')), R::Refused, "checksum");
+        { const auto r = read (poke (good, good.getSize() - 1, (uint8_t) 'X')); expect ("optional damaged (crc)", r, R::Ok, "", "DAMAGED"); CHECK (r.chunks.size() == 1); }
+        expect ("required twice", read (section ({ req, req, opt })), R::Refused, "twice");
+        { const auto r = read (section ({ req, opt, opt })); expect ("optional twice", r, R::Ok, "", "SECOND COPY"); CHECK (r.chunks.size() == 2); }
+        {   // an optional chunk written before a required one (out of order): refused
+            juce::MemoryOutputStream o; o.writeShortBigEndian (2); o.writeShortBigEndian (1);
+            for (const auto* c : { &opt, &req })
+            { o.write (c->tag.data(), 4); o.writeByte ((char) (c->required ? 1 : 0)); o.writeIntBigEndian ((int) c->data.getSize()); o.writeIntBigEndian ((int) songChunkCrc (c->data.getData(), c->data.getSize())); o.write (c->data.getData(), c->data.getSize()); }
+            expect ("out of order", read (o.getMemoryBlock()), R::Refused, "order");
+        }
+        // whole songs: SRCP cut off (a partly synced file) - opens, marked incomplete (unsaved), the paths left out and said; damaged SRCP or
+        // a duplicated instrument inside it - opens complete, the paths left out and said; the samples always there
+        auto withSrc = std::make_unique<Song> (goldenSong());
+        withSrc->instruments[0].sourcePath = "/Users/jamie/Samples/amen.wav";
+        const juce::MemoryBlock raw = unpack (writeSong (*withSrc));
+        auto load = [&] (const juce::MemoryBlock& r, Song& into, juce::String& e) { const auto packed = pack (r.getData(), r.getSize()); return readSong (packed.getData(), packed.getSize(), into, e); };
+        juce::String e1, e2, e3;
+        auto cutSong = std::make_unique<Song>(), crcSong = std::make_unique<Song>(), dupSong = std::make_unique<Song>();
+        const bool cutOk = load (cut (raw, raw.getSize() - 3), *cutSong, e1);
+        CHECK (cutOk && cutSong->incompleteFile && cutSong->instruments[0].sourcePath.empty() && juce::String (cutSong->loadNote).contains ("ENDS EARLY") && cutSong->instruments[0].data == withSrc->instruments[0].data);
+        const bool crcOk = load (poke (raw, raw.getSize() - 1, 0x55), *crcSong, e2);
+        CHECK (crcOk && ! crcSong->incompleteFile && crcSong->instruments[0].sourcePath.empty() && juce::String (crcSong->loadNote).contains ("DAMAGED"));
+        {   // an SRCP that names instrument 01 twice (CRC made right): left out as a whole, said
+            juce::MemoryOutputStream body; body.writeShortBigEndian (2);
+            for (int k = 0; k < 2; ++k) { body.writeByte (0); body.writeShortBigEndian (4); body.write ("/a/b", 4); body.writeShortBigEndian (0); }
+            juce::MemoryOutputStream o;
+            const auto at = raw.getSize() - (size_t) (13 + 2 + 1 + 2 + withSrc->instruments[0].sourcePath.size() + 2) - 4;
+            o.write (raw.getData(), at);
+            writeSongChunks (o, { { "SRCP", false, body.getMemoryBlock() } });
+            const bool dupOk = load (o.getMemoryBlock(), *dupSong, e3);
+            CHECK (dupOk && dupSong->instruments[0].sourcePath.empty() && juce::String (dupSong->loadNote).contains ("COULDN'T BE READ"));
+        }
+        // the control: the CP7 reader's loop (kept here) stopped quietly where a header or data was cut off - it calls these complete
+        auto cp7 = [] (const juce::MemoryBlock& b)
+        {
+            juce::MemoryInputStream in (b, false);
+            if (in.isExhausted()) return true;                       // (no section: read as complete)
+            const int n = std::clamp ((int) (uint16_t) in.readShortBigEndian(), 0, 256);
+            in.readShortBigEndian();
+            for (int c = 0; c < n && ! in.isExhausted(); ++c)
+            {
+                char tag[4]; if (in.read (tag, 4) != 4) break;
+                in.readByte(); const int len = in.readIntBigEndian(); in.readIntBigEndian();
+                if (len < 0 || len > (64 << 20)) return false;
+                juce::MemoryBlock body; if (len > 0 && in.readIntoMemoryBlock (body, len) != (size_t) len) break;
+            }
+            return true;
+        };
+        int quiet = 0;
+        for (const auto& b : { juce::MemoryBlock(), cut (good, 4 + 6), cut (good, 4 + 13 + 4), poke (good, 4 + 8, 200), poke (good, 4 + 13, (uint8_t) 'X'), section ({ req, req, opt }) })
+            if (cp7 (b)) ++quiet;
+        CHECK (quiet >= 5);
+        std::printf ("     %d cases; a cut-off SRCP opens incomplete (unsaved) with the note; a damaged one opens with the note; the samples kept - %s%s; "
+                     "control: the CP7 loop calls %d of 6 damaged sections complete\n",
+                     20, fails.isEmpty() ? "all as specified" : "FAILED: ", fails.joinIntoString ("; ").toRawUTF8(), quiet);
     }
     std::printf ("== WP12-PERSIST (Test Build 6, WP12): a song with tables, a bank table, $ / &, modulators and a lane on a built-in effect - saved, read and played the same\n");
     {
@@ -1432,6 +1501,148 @@ static int fileTests()
         const auto b = render (*back);
         CHECK (a == b);
         std::printf ("     the tables, the bank table, the modulators and the lane read back as written; played again: identical %s\n", a == b ? "yes" : "NO");
+    }
+    std::printf ("== COMPAT-013 (CP7 review decision 1, mixer stage 1): persistent effect ids - legacy songs keep the slot mapping and are written as before; a moved effect takes its automation and modulation; a removed or replaced one's never reach the new effect; copies get their own; FXID (required) checked\n");
+    {
+        juce::String err;
+        // a filter on track 1 insert 1, a lane on its MIX and an LFO on its CUTOFF; notes on track 1
+        auto base = std::make_unique<Song> (goldenSong());
+        for (auto& b : base->blocks) { b.clear(); b.lines = 16; b.lanes.clear(); }
+        base->sequence = { 0 };
+        for (auto& m : base->mixer.mods.mod) m = Modulator {};
+        const int s0 = trackSlot (0, 0), s3 = trackSlot (0, 2);   // (insert 1 and insert 3 of track 1)
+        initFxSlot (base->mixer.slot (s0), FxType::Filter);
+        auto& lfo = base->mixer.mods.mod[0]; initModulator (lfo, ModSource::Lfo); lfo.route[0] = { s0, 1, 0.6f, 0.5f, "TRACK 1 FILTER: CUTOFF" };
+        AutoLane lane; lane.target = s0; lane.param = 3; lane.name = "TRACK 1 FILTER: MIX"; lane.points = { AutoPoint { 0.0f, 1.0f, 0.0f }, AutoPoint { 15.0f, 0.0f, 0.0f } };
+        base->blocks[0].lanes.push_back (lane);
+        for (int ln = 0; ln < 16; ln += 2) base->blocks[0].at (ln, 0) = Cell { 1, 1, 0, 0 };
+        auto render = [] (Song& song)
+        {
+            std::vector<float> au;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&song); p->mixer().syncEffectsNow (song.mixer); p->playBlock (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 200; ++i) { p->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        auto roundTrip = [&] (const Song& in, Song& out, int& version) { const auto f = writeSong (in); version = songFileVersion (f.getData(), f.getSize()); return readSong (f.getData(), f.getSize(), out, err); };
+        juce::StringArray fails;
+        auto check = [&] (const char* what, bool ok) { if (! ok) fails.add (what); CHECK (ok); };
+
+        // 1 legacy: written as before (no ids), read with the legacy mapping, plays the same
+        int vLegacy = 0;
+        auto legacy = std::make_unique<Song>();
+        check ("legacy round trip", roundTrip (*base, *legacy, vLegacy) && vLegacy < 43 && ! base->needsV43());
+        check ("legacy ids", legacy->mixer.slot (s0).fxId == fxid::legacy (s0) && legacy->blocks[0].lanes[0].fxId == fxid::legacy (s0)
+                             && legacy->mixer.mods.mod[0].route[0].fxId == fxid::legacy (s0) && fxid::legacyOnly (*legacy) && ! legacy->needsV43());
+        const auto aBase = render (*base);
+        check ("legacy plays the same", render (*legacy) == aBase);
+        // the same with no automation and no modulation: what the filter does alone
+        auto bare = std::make_unique<Song> (*base);
+        bare->blocks[0].lanes.clear(); bare->mixer.mods.mod[0] = Modulator {};
+        const auto aBare = render (*bare);
+        check ("automation audible", aBare != aBase);
+
+        // 2 move: insert 1 -> insert 3; the lane and the route follow; v43 with FXID; read back the same
+        auto moved = std::make_unique<Song> (*legacy);
+        fxid::move (*moved, s0, s3);
+        check ("move retargets", moved->blocks[0].lanes[0].target == s3 && moved->mixer.mods.mod[0].route[0].target == s3 && moved->mixer.slot (s3).fxId == fxid::legacy (s0));
+        int vMoved = 0;
+        auto movedBack = std::make_unique<Song>();
+        check ("moved: v43 round trip", moved->needsV43() && roundTrip (*moved, *movedBack, vMoved) && vMoved == 43);
+        check ("moved: ids back", movedBack->mixer.slot (s3).fxId == fxid::legacy (s0) && movedBack->blocks[0].lanes[0].target == s3 && movedBack->blocks[0].lanes[0].fxId == fxid::legacy (s0));
+        const auto aMoved = render (*moved);
+        // reference: the same song made with the filter, the lane and the route at insert 3 from the start
+        auto at4 = std::make_unique<Song> (*base);
+        std::swap (at4->mixer.slot (s0), at4->mixer.slot (s3)); at4->blocks[0].lanes[0].target = s3; at4->mixer.mods.mod[0].route[0].target = s3;
+        const auto aAt4 = render (*at4);
+        check ("moved plays as the effect made there", aMoved == aAt4 && render (*movedBack) == aMoved);
+        // control: the effect moved WITHOUT its targets (slot numbers only) - its automation is lost, and the comparison sees it
+        auto swapOnly = std::make_unique<Song> (*legacy);
+        std::swap (swapOnly->mixer.slot (s0), swapOnly->mixer.slot (s3));
+        const bool controlSees = render (*swapOnly) != aAt4;
+        check ("control: moving by slot number alone loses the automation", controlSees);
+
+        // 3 remove, then a NEW filter in the same slot: the old effect's lane and route are kept but never reach it
+        auto replaced = std::make_unique<Song> (*legacy);
+        replaced->mixer.slot (s0) = FxSlot {};
+        fxid::ensure (*replaced);
+        check ("removed: targets kept", replaced->mixer.slot (s0).fxId == 0 && replaced->blocks[0].lanes.size() == 1 && replaced->blocks[0].lanes[0].fxId == fxid::legacy (s0));
+        initFxSlot (replaced->mixer.slot (s0), FxType::Filter);
+        fxid::ensure (*replaced);
+        const uint32_t newId = replaced->mixer.slot (s0).fxId;
+        check ("new effect: new id", newId != 0 && newId != fxid::legacy (s0) && ! fxid::live (replaced->mixer, s0, replaced->blocks[0].lanes[0].fxId));
+        const auto aReplaced = render (*replaced);
+        check ("new effect: plays without the old automation", aReplaced == aBare);
+        int vRep = 0;
+        auto repBack = std::make_unique<Song>();
+        check ("replaced: v43 round trip, ids back", roundTrip (*replaced, *repBack, vRep) && vRep == 43 && repBack->mixer.slot (s0).fxId == newId && repBack->blocks[0].lanes[0].fxId == fxid::legacy (s0));
+        check ("replaced: reopened plays the same", render (*repBack) == aReplaced);
+        // control: the old lane handed to the new effect (what slot numbers alone did) - audible, so the check above can fail
+        auto redirected = std::make_unique<Song> (*replaced);
+        redirected->blocks[0].lanes[0].fxId = newId; redirected->mixer.mods.mod[0].route[0].fxId = newId;
+        const bool redirectSeen = render (*redirected) != aBare;
+        check ("control: a redirected lane is audible", redirectSeen);
+        // REPLACE (another type, initFxSlot) drops the id the same way; RESET keeping the id keeps the automation
+        auto other = std::make_unique<Song> (*legacy);
+        initFxSlot (other->mixer.slot (s0), FxType::Filter);   // (as REPLACE does: a fresh slot, id 0)
+        fxid::ensure (*other);
+        check ("replace: new id", other->mixer.slot (s0).fxId != fxid::legacy (s0));
+        auto reset = std::make_unique<Song> (*legacy);
+        { const auto id = reset->mixer.slot (s0).fxId; initFxSlot (reset->mixer.slot (s0), FxType::Filter); reset->mixer.slot (s0).fxId = id; fxid::ensure (*reset); }
+        check ("reset: same id, automation plays", reset->mixer.slot (s0).fxId == fxid::legacy (s0) && render (*reset) == aBase && ! reset->needsV43());
+
+        // 4 a copy (same id in two slots): the one the targets point at keeps it, the copy gets its own and no automation
+        auto copied = std::make_unique<Song> (*legacy);
+        copied->mixer.slot (s3) = copied->mixer.slot (s0);
+        fxid::ensure (*copied);
+        check ("copy: own id", copied->mixer.slot (s0).fxId == fxid::legacy (s0) && copied->mixer.slot (s3).fxId != 0 && copied->mixer.slot (s3).fxId != fxid::legacy (s0)
+                               && copied->blocks[0].lanes[0].target == s0 && fxid::live (copied->mixer, s0, copied->blocks[0].lanes[0].fxId));
+        check ("copy into a free id: still legacy (written as before)", copied->mixer.slot (s3).fxId == fxid::legacy (s3) && ! copied->needsV43());
+        // a lane drawn later (not yet bound) binds to the effect there
+        copied->blocks[0].lanes.push_back (AutoLane { }); copied->blocks[0].lanes.back().target = s3; copied->blocks[0].lanes.back().param = 3;
+        fxid::ensure (*copied);
+        check ("new lane binds", copied->blocks[0].lanes.back().fxId == copied->mixer.slot (s3).fxId);
+
+        // 5 a damaged FXID (CRC made right) is refused, never read as a valid mixer; an older reader refuses the required chunk
+        const juce::MemoryBlock raw = unpack (writeSong (*replaced));
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t i = raw.getSize() - 4; i-- > 0;) if (std::memcmp (bytes + i, "FXID", 4) == 0 && bytes[i + 4] == 1) { at = i; break; }
+        check ("FXID found", at != std::string::npos);
+        int refused = 0, tried = 0;
+        auto damaged = [&] (const char* what, std::function<void (uint8_t*)> fn)
+        {
+            if (at == std::string::npos) return;
+            ++tried;
+            juce::MemoryBlock d (raw);
+            auto* b = static_cast<uint8_t*> (d.getData());
+            const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+            fn (b + at + 13);
+            const uint32_t crc = songChunkCrc (b + at + 13, len);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            const auto packed = pack (d.getData(), d.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            const bool ok = readSong (packed.getData(), packed.getSize(), *into, e);
+            if (! ok && e.contains ("damaged")) ++refused; else fails.add (juce::String ("FXID ") + what + " not refused: " + e);
+        };
+        // body: u16 effects, {u16 slot, u32 id}..., u32 lanes, ...
+        damaged ("id 0", [] (uint8_t* d) { d[4] = d[5] = d[6] = d[7] = 0; });
+        damaged ("slot without an effect", [] (uint8_t* d) { d[2] = 0x01; d[3] = 0x00; });
+        damaged ("slot out of range", [] (uint8_t* d) { d[2] = 0x7F; d[3] = 0xFF; });
+        damaged ("effect count off", [] (uint8_t* d) { d[1] = 2; });
+        damaged ("lane count off", [] (uint8_t* d) { const int n = (d[0] << 8) | d[1]; d[2 + 6 * n + 3] ^= 0x08; });
+        damaged ("no effects listed", [] (uint8_t* d) { d[0] = d[1] = 0; });
+        check ("damaged FXID refused", refused == tried && tried == 6);
+        {
+            juce::MemoryOutputStream o; writeSongChunks (o, { { "FXID", true, juce::MemoryBlock (8, true) } });
+            const juce::MemoryBlock sec = o.getMemoryBlock();
+            juce::MemoryInputStream in (sec, false);
+            check ("an older reader refuses FXID", readSongChunks (in, { "SRCP" }).status == ChunkReadResult::Newer);
+        }
+        std::printf ("     legacy v%d (no ids written), slot mapping back, plays the same; moved: v%d, automation followed - identical to the effect made at insert 3 %s, reopened the same (control, slot numbers only: lost %s); "
+                     "removed + new filter: v%d, old automation kept but silent %s (control, redirected: audible %s); copy gets its own id; damaged FXID refused %d of %d - %s%s\n",
+                     vLegacy, vMoved, aMoved == aAt4 ? "yes" : "NO", controlSees ? "yes" : "NO", vRep, aReplaced == aBare ? "yes" : "NO", redirectSeen ? "yes" : "NO",
+                     refused, tried, fails.isEmpty() ? "all as specified" : "FAILED: ", fails.joinIntoString ("; ").toRawUTF8());
     }
     std::printf ("== COMPAT-001: a frozen v37 song file still reads as the song that wrote it\n");
     {

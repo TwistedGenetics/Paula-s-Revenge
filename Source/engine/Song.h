@@ -127,6 +127,7 @@ struct AutoLane
     std::vector<AutoPoint> points;      // in order of pos
     std::string name;                   // "TRACK 1 TAPE ECHO: FEEDBACK"
     bool bypass = false;                // (Test Build 4, PF-025) kept but not played (a grey star); a song with one is saved as v40
+    uint32_t fxId = 0;                  // (mixer stage 1) a slot target: the effect it was drawn for (0: not bound - whatever is there)
     bool valid() const { return target >= 0 && param >= 0; }
     bool operator== (const AutoLane& o) const { return target == o.target && param == o.param && shape == o.shape && points == o.points && name == o.name && bypass == o.bypass; }
     // the value at a position (before the first point: the first's; after the last: the last's)
@@ -587,7 +588,8 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return false; }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy(); }
+    bool fxIdsLegacy() const;   // (mixer stage 1: prv::fxid::legacyOnly - every effect's id the legacy one, so no FXID chunk is needed)
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {
@@ -599,6 +601,7 @@ struct Song
     bool chordsSaved = true;           // (loading: false when the file had no chord table - it gets the global set)
     bool incompleteFile = false;       // (NEW-020, loading only, never saved) the file ended before its packed data did: cut off,
                                        // or still being copied / synced. What could be read is there; the file must not be saved over.
+    std::string loadNote;              // (v43, loading only, never saved) optional data the file held that couldn't be read (said when it opens)
 
     Song() { reset(); }
 
@@ -624,6 +627,7 @@ struct Song
         chordsLegacy = false;
         chordsSaved = true;
         incompleteFile = false;
+        loadNote.clear();
     }
 
     int safeBlock (int b) const { return std::clamp (b, 0, (int) blocks.size() - 1); }

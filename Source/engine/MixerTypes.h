@@ -98,6 +98,10 @@ struct FxSlot
     std::string pluginKey;              // identifies the plug-in on this computer (format + file + id)
     std::string pluginName;             // shown in the mixer, and when the plug-in is missing
     std::vector<uint8_t> pluginState;   // the plug-in's own settings
+    // (Production Workflow, mixer stage 1 - CP7 review decision 1) this effect's identity in the song: given when it is put in a slot,
+    // kept when it moves, new for a copy, 0 for an empty slot. Automation, AUTO knobs and modulation hold it too, so they stay with their
+    // effect and never pass to another one put in its place (prv::fxid, FxIdentity.h). Not part of ==: it is who, not what
+    uint32_t fxId = 0;
     bool active() const { return type != FxType::None && ! bypass; }
     bool operator== (const FxSlot& o) const
     {
@@ -191,6 +195,7 @@ struct AutoTarget
     int target = -1;          // mixer slot 0..kTotalSlots-1, or kAutoInstrumentBase + instrument
     int param = -1;
     std::string name;         // e.g. "VALHALLA ROOM: MIX"
+    uint32_t fxId = 0;        // (mixer stage 1) a slot target: the effect it was set to (0: not bound - whatever is there)
     bool valid() const { return target >= 0 && param >= 0; }
     bool operator== (const AutoTarget& o) const { return target == o.target && param == o.param && name == o.name; }
 };

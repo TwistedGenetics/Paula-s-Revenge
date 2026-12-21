@@ -1,5 +1,8 @@
 // Paula's Revenge - native song format, sample import and WAV rendering
 #pragma once
+#include <set>
+#include <vector>
+#include <string>
 
 #include <JuceHeader.h>
 #include "engine/Song.h"
@@ -15,6 +18,21 @@ int songFileVersion (const void* data, size_t size);
 bool readSong (const void* data, size_t size, Song& out, juce::String& error);
 // (PR-SW-001) the same with a limit on how far the file may unpack (readSong: 5 GiB; tests use small limits)
 bool readSongLimited (const void* data, size_t size, Song& out, juce::String& error, uint64_t maxUnpacked);
+
+// (v43, Production Workflow; hardened after the CP7 review) the tagged chunks at the end of a v43 song: REQUIRED ones first, each with a
+// CRC-32. readSongChunks names every outcome (see SongFile.cpp); `known` is the tags this build reads
+struct SongChunk { std::string tag; bool required = false; juce::MemoryBlock data; };
+struct ChunkReadResult
+{
+    enum Status { Ok, Truncated, Refused, Newer } status = Ok;
+    std::vector<SongChunk> chunks;   // the known chunks read whole (each tag once)
+    juce::String error, note;        // why it was refused; optional data left out
+};
+constexpr int    kMaxSongChunks = 64;
+constexpr int64_t kMaxSongChunkBytes = (int64_t) 64 << 20;
+uint32_t songChunkCrc (const void* data, size_t size);
+void writeSongChunks (juce::OutputStream&, const std::vector<SongChunk>&);
+ChunkReadResult readSongChunks (juce::InputStream&, const std::set<std::string>& known);
 
 // ---- instrument files (.prvi, v0.74): one instrument with everything that goes with it - its sample or synth
 // (a VST / AU's state too), EQ, its three inserts, its MACRO knobs, phrases, slices, chords - written as a song

@@ -6,6 +6,7 @@
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
 #include "ChoiceBox.h"
+#include "../engine/FxIdentity.h"
 
 namespace prv::ui
 {
@@ -21,6 +22,7 @@ struct FxSlotMenuHooks
 
 inline FxSlot& fxSlotClip()     { static FxSlot c; return c; }
 inline bool&   fxSlotClipHeld() { static bool h = false; return h; }
+inline bool&   fxSlotClipCut()  { static bool c = false; return c; }   // (mixer stage 1: the clipboard's effect was CUT - pasting it once moves it)
 
 // the slots that belong with this one (the same track, send, master or instrument), in order
 inline std::vector<int> fxSlotSiblings (int slot)
@@ -36,15 +38,38 @@ inline std::vector<int> fxSlotSiblings (int slot)
     return out;
 }
 
-// what aims at the slot: automation lanes (every block), AUTO A / B knobs, modulator routes
-struct FxSlotRefs { int lanes = 0, knobs = 0, routes = 0; };
-inline FxSlotRefs fxSlotRefs (const Song& song, int slot)
+// what aims at the slot: automation lanes (every block), AUTO A / B knobs, modulator routes - (mixer stage 1) those of the effect there
+// now, or with leftOver those a removed or replaced effect left on the slot (kept for UNDO, never played on another effect)
+struct FxSlotRefs { int lanes = 0, knobs = 0, routes = 0; int total() const { return lanes + knobs + routes; } };
+inline bool fxSlotRefMatches (const MixerSettings& m, int slot, int target, uint32_t id, bool leftOver)
+{
+    return target == slot && (leftOver ? ! fxid::ofCurrent (m, slot, id) : fxid::ofCurrent (m, slot, id));
+}
+inline FxSlotRefs fxSlotRefs (const Song& song, int slot, bool leftOver = false)
 {
     FxSlotRefs r;
-    for (const auto& b : song.blocks) for (const auto& l : b.lanes) if (l.target == slot) ++r.lanes;
-    for (const auto& t : song.mixer.trackAuto) for (const auto& k : t) if (k.target == slot) ++r.knobs;
-    for (const auto& m : song.mixer.mods.mod) for (const auto& rt : m.route) if (rt.target == slot) ++r.routes;
+    const auto& mx = song.mixer;
+    for (const auto& b : song.blocks) for (const auto& l : b.lanes) if (fxSlotRefMatches (mx, slot, l.target, l.fxId, leftOver)) ++r.lanes;
+    for (const auto& t : mx.trackAuto) for (const auto& k : t) if (fxSlotRefMatches (mx, slot, k.target, k.fxId, leftOver)) ++r.knobs;
+    for (const auto& m : mx.mods.mod) for (const auto& rt : m.route) if (fxSlotRefMatches (mx, slot, rt.target, rt.fxId, leftOver)) ++r.routes;
+    for (const auto& in : mx.instMacro) for (const auto& k : in) for (const auto& rt : k.route) if (fxSlotRefMatches (mx, slot, rt.target, rt.fxId, leftOver)) ++r.routes;
     return r;
+}
+// clear them (the lanes go; knobs and routes are emptied)
+inline void clearFxSlotRefs (Song& song, int slot, bool leftOver, bool automation, bool modulation)
+{
+    auto& mx = song.mixer;
+    if (automation)
+    {
+        for (auto& b : song.blocks)
+            b.lanes.erase (std::remove_if (b.lanes.begin(), b.lanes.end(), [&] (const AutoLane& l) { return fxSlotRefMatches (mx, slot, l.target, l.fxId, leftOver); }), b.lanes.end());
+        for (auto& t : mx.trackAuto) for (auto& k : t) if (fxSlotRefMatches (mx, slot, k.target, k.fxId, leftOver)) k = AutoTarget {};
+    }
+    if (modulation)
+    {
+        for (auto& m : mx.mods.mod) for (auto& rt : m.route) if (fxSlotRefMatches (mx, slot, rt.target, rt.fxId, leftOver)) rt = ModRoute {};
+        for (auto& in : mx.instMacro) for (auto& k : in) for (auto& rt : k.route) if (fxSlotRefMatches (mx, slot, rt.target, rt.fxId, leftOver)) rt = ModRoute {};
+    }
 }
 
 inline bool fxPluginKnown (PaulaProcessor& proc, const std::string& key)
@@ -79,19 +104,35 @@ inline std::vector<MenuItem> fxSlotMenuItems (PaulaProcessor& proc, int slot, co
         items.push_back ({ s.bypass ? "BYPASS OFF (ON AGAIN)" : "BYPASS ON", [&proc, slot, who, change]
             { const bool b = ! proc.song.mixer.slot (slot).bypass; change (who + (b ? " BYPASSED" : " ON"), [slot, b] (MixerSettings& m) { m.slot (slot).bypass = b; }); } });
         items.push_back ({ "COPY EFFECT", [&proc, slot, who, say]
-            { proc.capturePluginStates(); fxSlotClip() = proc.song.mixer.slot (slot); fxSlotClipHeld() = true; say (who + " COPIED"); } });
+            { proc.capturePluginStates(); fxSlotClip() = proc.song.mixer.slot (slot); fxSlotClipHeld() = true; fxSlotClipCut() = false; say (who + " COPIED"); } });
         items.push_back ({ "CUT EFFECT", [&proc, slot, who, change]
-            { proc.capturePluginStates(); fxSlotClip() = proc.song.mixer.slot (slot); fxSlotClipHeld() = true;
+            { proc.withLock ([&] { fxid::ensure (proc.song); });   // (mixer stage 1: every target bound before it goes, so they follow its paste)
+              proc.capturePluginStates(); fxSlotClip() = proc.song.mixer.slot (slot); fxSlotClipHeld() = true; fxSlotClipCut() = true;
               change ("CUT " + who + " (UNDO PUTS IT BACK)", [slot] (MixerSettings& m) { m.slot (slot) = FxSlot {}; }); } });
     }
     items.push_back ({ fxSlotClipHeld() ? "PASTE EFFECT (" + (fxSlotClip().type == FxType::Plugin ? juce::String (fxSlotClip().pluginName).toUpperCase() : juce::String (fxName (fxSlotClip().type))) + ")"
                                         : juce::String ("PASTE EFFECT (NOTHING COPIED)"),
-        [&proc, slot, who, change, say]
+        [&proc, slot, who, say, hk]
         {
             if (! fxSlotClipHeld() || fxSlotClip().type == FxType::None) { say ("NOTHING COPIED YET - COPY AN EFFECT FIRST"); return; }
-            const FxSlot c = fxSlotClip();
+            FxSlot c = fxSlotClip();
             const bool missing = c.type == FxType::Plugin && ! fxPluginKnown (proc, c.pluginKey);
-            change ("PASTE INTO " + who + (missing ? " - THE PLUG-IN ISN'T ON THIS COMPUTER (IT SHOWS !)" : juce::String()), [slot, c] (MixerSettings& m) { m.slot (slot) = c; });
+            // (mixer stage 1) a CUT effect pasted while no effect has its id: it MOVED - its id kept, its automation and modulation follow it
+            // here; otherwise (a copy, or pasted twice) a new effect: a new id, the original's automation stays with the original
+            bool moved = false;
+            if (c.fxId != 0) { for (int i = 0; i < kTotalSlots && ! moved; ++i) moved = proc.song.mixer.slot (i).fxId == c.fxId; moved = ! moved && fxSlotClipCut(); }
+            if (! moved) c.fxId = 0;
+            proc.history.wholeSong ("PASTE INTO " + who);
+            proc.withLock ([&]
+            {
+                proc.song.mixer.slot (slot) = c;
+                if (moved) fxid::eachTarget (proc.song, [&] (int& tslot, uint32_t& id) { if (id == c.fxId) tslot = slot; });
+            });
+            fxSlotClipCut() = false;   // (pasted once as itself; again: a copy)
+            proc.updateMixerEffects();
+            say ("PASTE INTO " + who + (moved ? " - ITS AUTOMATION AND MODULATION CAME WITH IT" : juce::String())
+                 + (missing ? " - THE PLUG-IN ISN'T ON THIS COMPUTER (IT SHOWS !)" : juce::String()));
+            if (hk->changed) hk->changed();
         } });
     if (! empty)
     {
@@ -101,12 +142,14 @@ inline std::vector<MenuItem> fxSlotMenuItems (PaulaProcessor& proc, int slot, co
                 for (int other : fxSlotSiblings (slot)) if (other != slot && proc.song.mixer.slot (other).type == FxType::None && to < 0) to = other;
                 if (to < 0) { say ("NO FREE SLOT BESIDE " + who + " - ALL " + juce::String (kInserts) + " ARE IN USE"); return; }
                 proc.capturePluginStates();
-                const FxSlot c = proc.song.mixer.slot (slot);
+                FxSlot c = proc.song.mixer.slot (slot);
+                c.fxId = 0;   // (mixer stage 1: a copy - a new effect with its own id; the automation stays with the original)
                 change (who + " DUPLICATED INTO SLOT " + juce::String (to % kInserts + 1), [to, c] (MixerSettings& m) { m.slot (to) = c; });
             } });
         if (isBuiltinFx (s.type))
             items.push_back ({ "RESET ITS SETTINGS", [slot, who, change]
-                { change (who + " SETTINGS RESET (UNDO BRINGS THEM BACK)", [slot] (MixerSettings& m) { const bool by = m.slot (slot).bypass; const auto t = m.slot (slot).type; initFxSlot (m.slot (slot), t); m.slot (slot).bypass = by; }); } });
+                { change (who + " SETTINGS RESET (UNDO BRINGS THEM BACK)", [slot] (MixerSettings& m)
+                  { const bool by = m.slot (slot).bypass; const auto t = m.slot (slot).type; const auto id = m.slot (slot).fxId; initFxSlot (m.slot (slot), t); m.slot (slot).bypass = by; m.slot (slot).fxId = id; }); } });   // (the same effect: its id kept)
         items.push_back ({ "PRESETS (SAVE / LOAD)...", [hk, slot] { if (hk->presets) hk->presets (slot); } });
         if (isBuiltinFx (s.type))
             items.push_back ({ "MODULATION...", [hk, slot] { if (hk->modulation) hk->modulation (slot); } });
@@ -117,22 +160,34 @@ inline std::vector<MenuItem> fxSlotMenuItems (PaulaProcessor& proc, int slot, co
             [&proc, slot, who, hk]
             {
                 proc.history.wholeSong ("CLEAR " + who + " AUTOMATION");
-                proc.withLock ([&]
-                {
-                    for (auto& b : proc.song.blocks) b.lanes.erase (std::remove_if (b.lanes.begin(), b.lanes.end(), [slot] (const AutoLane& l) { return l.target == slot; }), b.lanes.end());
-                    for (auto& t : proc.song.mixer.trackAuto) for (auto& k : t) if (k.target == slot) k = AutoTarget {};
-                });
+                proc.withLock ([&] { clearFxSlotRefs (proc.song, slot, false, true, false); });
                 if (hk->changed) hk->changed();
                 if (hk->status) hk->status (who + ": ITS AUTOMATION CLEARED - THE EFFECT STAYS (UNDO BRINGS IT BACK)");
             } });
     if (refs.routes > 0)
         items.push_back ({ "CLEAR ITS MODULATION (" + juce::String (refs.routes) + (refs.routes == 1 ? " ROUTE" : " ROUTES") + ") - THE EFFECT STAYS",
-            [slot, who, change]
-            { change (who + ": ITS MODULATION ROUTES CLEARED - THE EFFECT STAYS", [slot] (MixerSettings& m) { for (auto& mo : m.mods.mod) for (auto& r : mo.route) if (r.target == slot) r = ModRoute {}; }); } });
+            [&proc, slot, who, hk]
+            {
+                proc.history.wholeSong (who + ": ITS MODULATION ROUTES CLEARED");
+                proc.withLock ([&] { clearFxSlotRefs (proc.song, slot, false, false, true); });
+                if (hk->changed) hk->changed();
+                if (hk->status) hk->status (who + ": ITS MODULATION ROUTES CLEARED - THE EFFECT STAYS");
+            } });
+    // (mixer stage 1) what a removed or replaced effect left here: kept (UNDO brings the effect back with it), never played on another effect
+    const auto left = fxSlotRefs (proc.song, slot, true);
+    if (left.total() > 0)
+        items.push_back ({ "CLEAR WHAT A REMOVED EFFECT LEFT HERE (" + juce::String (left.total()) + ") - NOT PLAYED",
+            [&proc, slot, who, hk]
+            {
+                proc.history.wholeSong ("CLEAR " + who + " LEFT-OVER AUTOMATION");
+                proc.withLock ([&] { clearFxSlotRefs (proc.song, slot, true, true, true); });
+                if (hk->changed) hk->changed();
+                if (hk->status) hk->status (who + ": A REMOVED EFFECT'S AUTOMATION AND MODULATION CLEARED (UNDO BRINGS THEM BACK)");
+            } });
     if (! empty)
     {
-        const juce::String kept = refs.lanes + refs.knobs + refs.routes > 0
-            ? " - ITS AUTOMATION / MODULATION STAY (" + juce::String (refs.lanes + refs.knobs + refs.routes) + "), UNUSED UNTIL AN EFFECT IS BACK: CLEAR THEM FROM THIS MENU"
+        const juce::String kept = refs.total() > 0
+            ? " - ITS AUTOMATION / MODULATION (" + juce::String (refs.total()) + ") STAY WITH IT, NEVER GIVEN TO A NEW EFFECT HERE: CLEAR THEM FROM THIS MENU"
             : juce::String();
         items.push_back ({ (plugin ? "REMOVE THE PLUG-IN" : "REMOVE THE EFFECT") + juce::String (" (EMPTY SLOT)"), [slot, who, what, kept, change]
             { change ("REMOVED " + what + " FROM " + who + " (UNDO PUTS IT BACK)" + kept, [slot] (MixerSettings& m) { m.slot (slot) = FxSlot {}; }); } });

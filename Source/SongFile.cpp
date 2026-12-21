@@ -1,6 +1,9 @@
 // Paula's Revenge - native song format, sample import and WAV rendering
 #include <memory>
 #include "SongFile.h"
+#include "engine/FxIdentity.h"
+#include <set>
+#include <array>
 #include "AutosaveFile.h"
 #include "engine/StretchSync.h"
 #include "engine/ModuleIO.h"
@@ -122,6 +125,180 @@ namespace
         std::string s ((size_t) std::clamp (n, 0, 255), ' ');
         in.read (s.data(), (int) s.size());
         return s;
+    }
+}
+
+bool Song::fxIdsLegacy() const { return fxid::legacyOnly (*this); }   // (mixer stage 1)
+
+// ---- v43 tagged chunks (Production Workflow; CP7 review s2A)
+uint32_t songChunkCrc (const void* data, size_t size)
+{
+    static const auto table = []
+    {
+        std::array<uint32_t, 256> t {};
+        for (uint32_t i = 0; i < 256; ++i) { uint32_t c = i; for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1; t[i] = c; }
+        return t;
+    }();
+    uint32_t c = 0xFFFFFFFFu;
+    const auto* p = static_cast<const uint8_t*> (data);
+    for (size_t i = 0; i < size; ++i) c = table[(c ^ p[i]) & 0xFFu] ^ (c >> 8);
+    return c ^ 0xFFFFFFFFu;
+}
+
+void writeSongChunks (juce::OutputStream& raw, const std::vector<SongChunk>& chunks)
+{
+    int required = 0;
+    for (const auto& c : chunks) required += c.required ? 1 : 0;
+    raw.writeShortBigEndian ((short) chunks.size());
+    raw.writeShortBigEndian ((short) required);
+    for (int pass = 0; pass < 2; ++pass)   // (REQUIRED first: a file cut off after them has lost only optional data)
+        for (const auto& c : chunks)
+        {
+            if (c.required != (pass == 0)) continue;
+            raw.write (c.tag.data(), 4);
+            raw.writeByte ((char) (c.required ? 1 : 0));
+            raw.writeIntBigEndian ((int) c.data.getSize());
+            raw.writeIntBigEndian ((int) songChunkCrc (c.data.getData(), c.data.getSize()));
+            raw.write (c.data.getData(), c.data.getSize());
+        }
+}
+
+static bool validChunkTag (const char* t)
+{
+    for (int i = 0; i < 4; ++i) if (! ((t[i] >= 'A' && t[i] <= 'Z') || (t[i] >= '0' && t[i] <= '9'))) return false;
+    return true;
+}
+
+ChunkReadResult readSongChunks (juce::InputStream& in, const std::set<std::string>& known)
+{
+    // every way it can go wrong ends with a named outcome - never a quiet stop:
+    //  * the section, a header or a chunk's data cut off: Truncated - with every REQUIRED chunk read whole first, only optional data is
+    //    lost (the song opens marked incomplete - unsaved, SAVE AS); a REQUIRED one cut off or missing: Refused
+    //  * a count, length, tag or flag that can't be right, a duplicate REQUIRED chunk, a CRC that doesn't match a REQUIRED chunk: Refused
+    //  * an unknown REQUIRED chunk, or flag bits this build doesn't know: Refused ("saved by a newer version")
+    //  * an optional chunk that is unknown: passed over; one that is damaged (CRC) or a second copy of one: left out, said in `note`
+    ChunkReadResult r;
+    auto refuse = [&r] (const juce::String& why, bool newer = false) { r.status = newer ? ChunkReadResult::Newer : ChunkReadResult::Refused; r.error = why; return r; };
+    if (in.getNumBytesRemaining() < 4) return refuse ("its newer section is missing - the file is cut off or damaged");
+    const int count = (int) (uint16_t) in.readShortBigEndian();
+    const int required = (int) (uint16_t) in.readShortBigEndian();
+    if (count > kMaxSongChunks || required > count) return refuse ("its newer section's counts are damaged");
+    std::set<std::string> seen;
+    for (int c = 0; c < count; ++c)
+    {
+        const bool mustBeRequired = c < required;
+        if (in.getNumBytesRemaining() < 13)
+        {
+            if (mustBeRequired) return refuse ("it is cut off inside its required data");
+            r.status = ChunkReadResult::Truncated; r.note = "THE FILE ENDS EARLY: SOME OPTIONAL DATA IS MISSING"; return r;
+        }
+        char tag[4];
+        in.read (tag, 4);
+        const int flags = (int) (uint8_t) in.readByte();
+        const int64_t len = (int64_t) (uint32_t) in.readIntBigEndian();
+        const uint32_t crc = (uint32_t) in.readIntBigEndian();
+        if (! validChunkTag (tag)) return refuse ("a chunk's name is damaged");
+        if ((flags & ~1) != 0) return refuse ("it uses a feature this version doesn't know", true);
+        const bool isRequired = (flags & 1) != 0;
+        if (isRequired != mustBeRequired) return refuse ("its required and optional data are out of order");
+        if (len > kMaxSongChunkBytes) return refuse ("a chunk claims more data than any song holds");
+        const std::string t (tag, 4);
+        if (len > in.getNumBytesRemaining())
+        {
+            if (isRequired) return refuse ("it is cut off inside its required data");
+            r.status = ChunkReadResult::Truncated; r.note = "THE FILE ENDS EARLY: SOME OPTIONAL DATA IS MISSING"; return r;
+        }
+        SongChunk ch { t, isRequired, {} };
+        if (len > 0 && in.readIntoMemoryBlock (ch.data, (ssize_t) len) != (size_t) len) return refuse ("a chunk couldn't be read");
+        if (songChunkCrc (ch.data.getData(), ch.data.getSize()) != crc)
+        {
+            if (isRequired) return refuse ("its required data is damaged (checksum)");
+            r.note = "SOME OPTIONAL DATA WAS DAMAGED AND IS LEFT OUT (" + juce::String (t) + ")";
+            continue;
+        }
+        if (seen.count (t) != 0)
+        {
+            if (isRequired) return refuse ("a required chunk appears twice");
+            r.note = "A SECOND COPY OF OPTIONAL DATA IS LEFT OUT (" + juce::String (t) + ")";
+            continue;
+        }
+        seen.insert (t);
+        if (known.count (t) == 0)
+        {
+            if (isRequired) return refuse ("it needs a newer version (" + juce::String (t) + ")", true);
+            continue;   // (unknown and optional: passed over)
+        }
+        r.chunks.push_back (std::move (ch));
+    }
+    return r;
+}
+
+namespace
+{
+    // (v43) FXID: every effect's id (each effect once, in a slot that has one) and every target's; anything that doesn't fit: false
+    bool applyFxIds (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream r (body, false);
+        auto need = [&r] (int64_t n) { return r.getNumBytesRemaining() >= n; };
+        if (! need (2)) return false;
+        const int nfx = (int) (uint16_t) r.readShortBigEndian();
+        if (nfx > kTotalSlots || ! need ((int64_t) nfx * 6 + 4)) return false;
+        std::set<uint32_t> ids; std::set<int> slots;
+        for (int k = 0; k < nfx; ++k)
+        {
+            const int slot = (int) (uint16_t) r.readShortBigEndian();
+            const uint32_t id = (uint32_t) r.readIntBigEndian();
+            if (slot >= kTotalSlots || id == 0 || s.mixer.slot (slot).type == FxType::None || ! ids.insert (id).second || ! slots.insert (slot).second) return false;
+            s.mixer.slot (slot).fxId = id;
+        }
+        for (int i = 0; i < kTotalSlots; ++i) if (s.mixer.slot (i).type != FxType::None && slots.count (i) == 0) return false;   // (an effect without its id)
+        const int lanes = r.readIntBigEndian();
+        int have = 0; for (const auto& b : s.blocks) have += (int) b.lanes.size();
+        if (lanes != have || ! need ((int64_t) lanes * 10)) return false;
+        for (int k = 0; k < lanes; ++k)
+        {
+            const int bi = r.readIntBigEndian(), li = (int) (uint16_t) r.readShortBigEndian();
+            const uint32_t id = (uint32_t) r.readIntBigEndian();
+            if (bi < 0 || bi >= (int) s.blocks.size() || li >= (int) s.blocks[(size_t) bi].lanes.size()) return false;
+            s.blocks[(size_t) bi].lanes[(size_t) li].fxId = id;
+        }
+        const int64_t rest = ((int64_t) kMixTracks * kTrackKnobs + (int64_t) kMods * kModRoutes + (int64_t) kMixInstruments * kInstMacros * kInstMacroRoutes) * 4;
+        if (r.getNumBytesRemaining() != rest) return false;
+        for (auto& t : s.mixer.trackAuto) for (auto& k : t) k.fxId = (uint32_t) r.readIntBigEndian();
+        for (auto& m : s.mixer.mods.mod) for (auto& rt : m.route) rt.fxId = (uint32_t) r.readIntBigEndian();
+        for (auto& in : s.mixer.instMacro) for (auto& k : in) for (auto& rt : k.route) rt.fxId = (uint32_t) r.readIntBigEndian();
+        return true;
+    }
+
+    // (v43) SRCP: where samples came from. A chunk that doesn't read whole is left out (it is optional), never half-applied
+    bool applySourcePaths (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream r (body, false);
+        std::array<std::pair<std::string, std::string>, kMaxInstruments> got {};
+        std::array<bool, kMaxInstruments> has {};
+        auto longStr = [&r] (std::string& v)
+        {
+            if (r.getNumBytesRemaining() < 2) return false;
+            const int n = (int) (uint16_t) r.readShortBigEndian();
+            if (n > (int) kMaxSourcePath || n > r.getNumBytesRemaining()) return false;
+            v.assign ((size_t) n, ' ');
+            return n == 0 || r.read (v.data(), n) == n;
+        };
+        if (r.getNumBytesRemaining() < 2) return false;
+        const int n = (int) (uint16_t) r.readShortBigEndian();
+        if (n > kMaxInstruments) return false;
+        for (int k = 0; k < n; ++k)
+        {
+            if (r.getNumBytesRemaining() < 1) return false;
+            const int i = (int) (uint8_t) r.readByte();
+            std::string a, b;
+            if (i >= kMaxInstruments || has[(size_t) i] || ! longStr (a) || ! longStr (b)) return false;
+            has[(size_t) i] = true; got[(size_t) i] = { a, b };
+        }
+        if (r.getNumBytesRemaining() != 0) return false;
+        for (int i = 0; i < kMaxInstruments; ++i)
+            if (has[(size_t) i] && s.instruments[(size_t) i].hasData()) { s.instruments[(size_t) i].sourcePath = got[(size_t) i].first; s.instruments[(size_t) i].sourceRel = got[(size_t) i].second; }
+        return true;
     }
 }
 
@@ -671,10 +848,12 @@ juce::MemoryBlock writeSong (const Song& songIn)
             }
         }
     }
-    // v43 (Production Workflow): tagged chunks - how many, then each one's tag (4 letters), flags (bit 0: REQUIRED - a reader that doesn't
-    // know the tag refuses the song; otherwise it steps over it), length and data - so later additions that don't change the sound can
-    // come without another version. "SRCP" (optional; item 30): where instruments' samples were loaded from - how many, then each one's
-    // number, its full path and its path from the song's folder ("" when not inside it), as long strings (length, then UTF-8)
+    // v43 (Production Workflow; hardened after the CP7 review): tagged chunks - how many in all and how many of them REQUIRED (written
+    // first), then each one's tag (4 letters or digits), flags (bit 0: REQUIRED - a reader that doesn't know the tag refuses the song;
+    // the other bits 0), length, CRC-32 of its data, and the data. A reader refuses the song when a REQUIRED chunk is unknown, damaged
+    // or missing; an optional one it can't read is left out and said. "SRCP" (optional; item 30): where instruments' samples were
+    // loaded from - how many, then each one's number, its full path and its path from the song's folder ("" when not inside it), as
+    // long strings (length, then UTF-8)
     if (fileVersion >= 43)
     {
         auto longStr = [] (juce::OutputStream& o, const std::string& s)
@@ -695,11 +874,32 @@ juce::MemoryBlock writeSong (const Song& songIn)
             longStr (srcp, in.sourcePath);
             longStr (srcp, in.sourceRel);
         }
-        raw.writeShortBigEndian (1);
-        raw.write ("SRCP", 4);
-        raw.writeByte (0);
-        raw.writeIntBigEndian ((int) srcp.getDataSize());
-        raw.write (srcp.getData(), srcp.getDataSize());
+        std::vector<SongChunk> chunks;   // (REQUIRED ones first)
+        // "FXID" (REQUIRED; mixer stage 1): the effects' ids and their targets' - only when they aren't the legacy mapping (a moved
+        // effect, a removed one's automation kept beside a new effect): read without it, automation could reach the wrong effect
+        if (! fxid::legacyOnly (song))
+        {
+            // (a song whose ids weren't settled yet - an effect just put in, a copy: settled on a copy here, so no id 0 or twice is ever written)
+            std::unique_ptr<Song> settled;
+            if (! fxid::consistent (song)) { settled = std::make_unique<Song> (song); fxid::ensure (*settled); }
+            const Song& ids = settled ? *settled : song;
+            juce::MemoryOutputStream f;
+            std::vector<std::pair<int, uint32_t>> fx;
+            for (int i = 0; i < kTotalSlots; ++i) if (ids.mixer.slot (i).type != FxType::None) fx.push_back ({ i, ids.mixer.slot (i).fxId });
+            f.writeShortBigEndian ((short) fx.size());
+            for (auto& [slot, id] : fx) { f.writeShortBigEndian ((short) slot); f.writeIntBigEndian ((int) id); }
+            int lanes = 0; for (const auto& b : ids.blocks) lanes += (int) b.lanes.size();
+            f.writeIntBigEndian (lanes);
+            for (int bi = 0; bi < (int) ids.blocks.size(); ++bi)
+                for (int li = 0; li < (int) ids.blocks[(size_t) bi].lanes.size(); ++li)
+                { f.writeIntBigEndian (bi); f.writeShortBigEndian ((short) li); f.writeIntBigEndian ((int) ids.blocks[(size_t) bi].lanes[(size_t) li].fxId); }
+            for (const auto& t : ids.mixer.trackAuto) for (const auto& k : t) f.writeIntBigEndian ((int) k.fxId);
+            for (const auto& m : ids.mixer.mods.mod) for (const auto& r : m.route) f.writeIntBigEndian ((int) r.fxId);
+            for (const auto& in : ids.mixer.instMacro) for (const auto& k : in) for (const auto& r : k.route) f.writeIntBigEndian ((int) r.fxId);
+            chunks.push_back ({ "FXID", true, f.getMemoryBlock() });
+        }
+        if (srcp.getDataSize() > 2) chunks.push_back ({ "SRCP", false, srcp.getMemoryBlock() });
+        writeSongChunks (raw, chunks);
     }
 
     juce::MemoryOutputStream packed;
@@ -1622,40 +1822,26 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             s.mixer.mods.mod[i].x = x;
         }
     }
-    if (version >= 43 && ! in.isExhausted())
+    bool chunksTruncated = false, haveFxIds = false;
+    if (version >= 43)
     {
-        // (v43) the tagged chunks: an unknown REQUIRED one refuses the song (it would play wrong); an unknown optional one is passed over
-        const int chunks = std::clamp ((int) (uint16_t) in.readShortBigEndian(), 0, 256);
-        for (int c = 0; c < chunks && ! in.isExhausted(); ++c)
+        // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
+        // after the required data (opened as incomplete), optional data left out (said)
+        const auto res = readSongChunks (in, { "SRCP", "FXID" });
+        if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
+        if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
+        chunksTruncated = res.status == ChunkReadResult::Truncated;
+        juce::String note = res.note;
+        for (const auto& ch : res.chunks)
         {
-            char tag[5] = { 0, 0, 0, 0, 0 };
-            if (in.read (tag, 4) != 4) break;
-            const int flags = (int) (uint8_t) in.readByte();
-            const int len = in.readIntBigEndian();
-            if (len < 0 || len > (64 << 20)) { error = "This song's file is damaged."; return false; }
-            juce::MemoryBlock body;
-            if (len > 0 && in.readIntoMemoryBlock (body, len) != (size_t) len) break;
-            const std::string t (tag, 4);
-            if (t == "SRCP")
+            if (ch.tag == "SRCP" && ! applySourcePaths (ch.data, s)) note = "WHERE ITS SAMPLES CAME FROM COULDN'T BE READ (LEFT OUT - THE SAMPLES ARE IN THE SONG)";
+            if (ch.tag == "FXID")
             {
-                juce::MemoryInputStream r (body, false);
-                auto longStr = [&r]
-                {
-                    const int n = std::clamp ((int) (uint16_t) r.readShortBigEndian(), 0, (int) kMaxSourcePath);
-                    std::string v ((size_t) n, ' ');
-                    if (n > 0 && r.read (v.data(), n) != n) v.clear();
-                    return v;
-                };
-                const int n = std::clamp ((int) (uint16_t) r.readShortBigEndian(), 0, kMaxInstruments);
-                for (int k = 0; k < n && ! r.isExhausted(); ++k)
-                {
-                    const int i = (int) (uint8_t) r.readByte();
-                    auto abs = longStr(), rel = longStr();
-                    if (i < kMaxInstruments && s.instruments[(size_t) i].hasData()) { s.instruments[(size_t) i].sourcePath = abs; s.instruments[(size_t) i].sourceRel = rel; }
-                }
+                if (! applyFxIds (ch.data, s)) { error = "This song's file is damaged: its effects' identities don't fit its mixer."; return false; }
+                haveFxIds = true;
             }
-            else if ((flags & 1) != 0) { error = "This song was saved by a newer version."; return false; }
         }
+        s.loadNote = note.toStdString();
     }
     if (version < 13)
     {
@@ -1667,7 +1853,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         }
         else convertChordFlags (s);
     }
-    s.incompleteFile = ! complete;
+    if (! haveFxIds) fxid::assignLegacy (s);   // (mixer stage 1: without ids, the legacy mapping - it plays as it always did)
+    s.incompleteFile = ! complete || chunksTruncated;
     out = std::move (s);
     return true;
 }

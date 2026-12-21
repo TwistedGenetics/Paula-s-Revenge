@@ -159,6 +159,8 @@ public:
     prv::Autosave* getAutosave() { return autosave.get(); }
     bool saveNow() { const bool ok = saveSongDirect(); finishSaving(); return ok && lastSaveOk; }   // tests: SAVE, and wait for it
     void waitForSave();                               // a save still being written: wait for it (quitting, loading)
+    // (CP7 review s2B, tests) a failure planted in the older file's copy before a newer-format save (the copy's file given): true = fail
+    static std::function<bool (const juce::File&)>& backupFaultHook() { static std::function<bool (const juce::File&)> h; return h; }
     void finishSaving() { waitForSave(); finishPendingSave(); }   // (tests: and its result now)
     bool isSaving() const { return saving; }
     // SHARED FOLDER: songs shared between computers through Dropbox / iCloud / OneDrive

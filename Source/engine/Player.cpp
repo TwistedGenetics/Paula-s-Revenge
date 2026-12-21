@@ -1,5 +1,6 @@
 // Paula's Revenge - replayer and Paula-style output stage
 #include "Player.h"
+#include "FxIdentity.h"
 #include "Groove.h"
 #include <bit>      // (PB-008 active-tail study: std::countr_zero / countr_one over the busy masks)
 
@@ -298,6 +299,7 @@ void Player::applyLane (int kind, int a, int b, float v)
     {
         const auto& t = song->mixer.trackAuto[a][b];
         if (! t.valid()) return;
+        if (t.target < kTotalSlots && ! fxid::live (song->mixer, t.target, t.fxId)) return;   // (mixer stage 1: its effect gone - not redirected)
         if (t.target < kAutoInstrumentBase) mixerEngine.setAutomation (t.target, t.param, v);
         else if (t.target >= kModMacroBase && t.target < kModMacroBase + kMods) mixerEngine.mods.setMacro (t.target - kModMacroBase, v);   // a MACRO
         else if (t.target >= kInstMacroBase && t.target < kInstMacroBase + kMixInstruments * kInstMacros)
@@ -340,6 +342,7 @@ bool Player::applyEnvelopes()
         for (const auto& l : b.lanes)
         {
             if (! l.valid() || l.bypass || l.points.empty() || count >= kMaxEnvTargets) continue;   // (Test Build 4, PF-025: a bypassed lane is kept, not played)
+            if (l.target < kTotalSlots && ! fxid::live (song->mixer, l.target, l.fxId)) continue;   // (mixer stage 1: its effect gone - not redirected)
             const float v = l.valueAt (pos);
             if (l.target < kTotalSlots)
             {

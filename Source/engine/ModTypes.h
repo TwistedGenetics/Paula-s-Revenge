@@ -74,6 +74,7 @@ struct ModRoute
     float amount = 0.5f;          // -1 .. 1 of the control's whole range (VOLUME / SENDS: x0 .. x2)
     float base = 0.5f;            // a plug-in parameter's value when it was picked (it swings from there)
     std::string name;             // "TRACK 1 TAPE ECHO: FEEDBACK"
+    uint32_t fxId = 0;            // (mixer stage 1) a slot target: the effect it was set to (0: not bound - whatever is there)
     bool valid() const { return target >= 0 && param >= 0; }
     bool operator== (const ModRoute& o) const { return target == o.target && param == o.param && amount == o.amount && base == o.base && name == o.name; }
 };

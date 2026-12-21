@@ -2,6 +2,7 @@
 #include "engine/Numeric.h"
 #include "engine/BuiltinSynths.h"
 #include "PluginProcessor.h"
+#include "engine/FxIdentity.h"
 #include "engine/StretchSync.h"
 #include "Diagnostics.h"
 #include "PluginEditor.h"
@@ -220,6 +221,7 @@ struct InstancesChangedNotice
 
 void PaulaProcessor::updateMixerEffects()
 {
+    withLock ([this] { prv::fxid::ensure (song); });   // (mixer stage 1: a new effect's id, copies told apart, new targets bound)
     InstancesChangedNotice notice { pluginHost };
     std::vector<std::unique_ptr<prv::Effect>> old;
     std::vector<std::unique_ptr<prv::PluginSynth>> oldSynths;

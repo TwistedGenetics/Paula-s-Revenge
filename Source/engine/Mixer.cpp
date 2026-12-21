@@ -309,6 +309,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     if (modsOn || anyModLeft)
     {
         if (modsOn) for (int t = 0; t < numTracks && t < kMixTracks; ++t) mods.listen (t, tL[t], tR[t], n);
+        mods.fxIdsFrom = &m;   // (mixer stage 1: routes stay with their effect)
+        mods.fxIdAt = [] (const void* mx, int slot) { return static_cast<const MixerSettings*> (mx)->slot (slot).fxId; };
         mods.run (m.mods, n, bpm, m.instMacro);   // (with none left on: everything goes back to where it's set)
         for (const auto& ps : mods.pluginSets)
             if (ps.slot >= 0 && ps.slot < kTotalSlots && fxType[ps.slot] == FxType::Plugin && fx[ps.slot])

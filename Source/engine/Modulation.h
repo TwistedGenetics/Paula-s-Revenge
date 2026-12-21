@@ -60,6 +60,11 @@ public:
     // ---- from the mixer: each track's sound this block (before its EQ), then run
     void listen (int track, const float* L, const float* R, int n);
     void run (const ModSettings&, int n, double bpm, const InstMacro (*instMacros)[kInstMacros] = nullptr);
+    // (mixer stage 1) the mixer whose effects the routes aim at: a route bound to an effect (fxId) that isn't in its slot does nothing
+    // (set by the mixer as a plain function, so this file needs nothing more of the mixer's)
+    const void* fxIdsFrom = nullptr;
+    uint32_t (*fxIdAt) (const void* mixer, int slot) = nullptr;
+    bool fxGone (int slot, uint32_t id) const { return id != 0 && fxIdsFrom != nullptr && fxIdAt != nullptr && fxIdAt (fxIdsFrom, slot) != id; }
     void setInstMacro (int ins, int knob, float v01);      // V / J / an envelope on an instrument's MACRO (-1 = its knob)
 
     // what the routes add, after run()

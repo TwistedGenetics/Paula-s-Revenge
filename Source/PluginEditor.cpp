@@ -1,5 +1,6 @@
 // Paula's Revenge - main window
 #include "PluginEditor.h"
+#include "engine/FxIdentity.h"
 #include "ui/InlineEdit.h"
 #include "AutosaveFile.h"
 #include "engine/Crunch.h"
@@ -2460,6 +2461,7 @@ bool PaulaEditor::loadSongFrom (const juce::File& file)
         return false;
     }
     if (s.chordsLegacy || s.chordsSaved) notes.add (proc.chordReport (s));
+    if (! s.loadNote.empty()) notes.add (juce::String (s.loadNote));   // (v43: optional data left out - said, never quietly)
     if (file.hasFileExtension ("prv")) s.name = songNameFor (file).toStdString();   // (a MOD keeps its own name)
     const bool incomplete = s.incompleteFile;   // (NEW-020: opened as an unsaved song - SAVE asks for a name)
     if (incomplete) prv::Diagnostics::get().log ("LOADED AN INCOMPLETE FILE (ENDS EARLY), OPEN AS UNSAVED: " + file.getFullPathName());
@@ -2594,28 +2596,42 @@ void PaulaEditor::startSaving (const juce::File& file)
     // (Beta 3) a song with track names is written as file version 38, which Beta 1 and Beta 2 refuse. The first time such a
     // save would replace a file those betas can open, that file is kept beside it, untouched, under another name.
     // (Beta 3.1) the same for a song with notes: file version 39, which Beta 3 refuses too.
+    // (Production Workflow item 30) and for a song that remembers where its samples came from: v43, which Test Build 6 and earlier refuse.
+    // (CP7 review s2B) the older file is never replaced unless that copy was made and checked: when it can't be (a failed copy, no
+    // permission, the storage gone), nothing is saved over it - SAVE AS (another name) is the way on
     newerFormatNote.clear();
-    if (proc.song.hasTrackNames() || proc.song.hasNotes())
+    proc.withLock ([&] { prv::fxid::ensure (proc.song); });   // (mixer stage 1: every effect and target with its id before it is written)
+    int now = 0; juce::String why, keepAs;
+    if (proc.song.needsV43())
     {
-        const int now = proc.song.hasNotes() ? 39 : 38;
-        newerFormatNote = now == 39 ? " - IT HAS SONG NOTES: THIS FILE WON'T OPEN IN BETA 1, 2 OR 3" : " - IT HAS TRACK NAMES: THIS FILE WON'T OPEN IN BETA 1 OR BETA 2";
+        now = 43;
+        const bool sources = std::any_of (proc.song.instruments.begin(), proc.song.instruments.end(), [] (const prv::Instrument& in) { return ! in.sourcePath.empty(); });
+        if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
+        else { why = " - AN EFFECT WAS MOVED, OR ONE'S AUTOMATION IS KEPT APART FROM A NEW ONE: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before effect ids)"; }
+    }
+    else if (proc.song.hasNotes()) { now = 39; why = " - IT HAS SONG NOTES: THIS FILE WON'T OPEN IN BETA 1, 2 OR 3"; keepAs = " (before notes)"; }
+    else if (proc.song.hasTrackNames()) { now = 38; why = " - IT HAS TRACK NAMES: THIS FILE WON'T OPEN IN BETA 1 OR BETA 2"; keepAs = " (before track names)"; }
+    if (now > 0)
+    {
+        newerFormatNote = why;
         const int was = file.existsAsFile() ? prv::songFileVersion (file) : 0;
         if (was > 0 && was < now)
         {
-            const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + (now == 39 ? " (before notes)" : " (before track names)"), ".prv", false);
-            if (file.copyFileTo (keep)) newerFormatNote << "; THE FILE AS IT WAS IS KEPT AS " << keep.getFileName().toUpperCase();
-        }
-    }
-    // (Production Workflow item 30) a song that remembers where its samples came from is v43, which Test Build 6 and earlier refuse:
-    // the first time such a save would replace a file they can open, that file is kept beside it, untouched (the samples are in both)
-    if (proc.song.needsV43())
-    {
-        newerFormatNote = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER";
-        const int was = file.existsAsFile() ? prv::songFileVersion (file) : 0;
-        if (was > 0 && was < 43)
-        {
-            const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + " (before sample folders)", ".prv", false);
-            if (file.copyFileTo (keep)) newerFormatNote << "; THE FILE AS IT WAS IS KEPT AS " << keep.getFileName().toUpperCase();
+            const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + keepAs, ".prv", false);
+            const bool injected = backupFaultHook() && backupFaultHook() (keep);
+            const bool copied = ! injected && file.copyFileTo (keep);
+            // (checked: there, as long as the original, and still the older version)
+            const bool kept = copied && keep.existsAsFile() && keep.getSize() == file.getSize() && prv::songFileVersion (keep) == was;
+            if (! kept)
+            {
+                if (copied || keep.existsAsFile()) keep.deleteFile();   // (a part-copy is not a backup)
+                prv::Diagnostics::get().log ("SAVE STOPPED: COULDN'T KEEP THE OLDER FILE " + file.getFullPathName() + " AS " + keep.getFileName());
+                lastSaveOk = false;
+                setStatus ("NOT SAVED: " + file.getFileName().toUpperCase() + " IS IN AN OLDER FORMAT AND ITS COPY COULDN'T BE KEPT (NO PERMISSION, NO ROOM, "
+                           "OR THE DRIVE IS GONE) - THE FILE IS UNCHANGED. USE SAVE AS TO SAVE UNDER ANOTHER NAME");
+                return;
+            }
+            newerFormatNote << "; THE FILE AS IT WAS IS KEPT AS " << keep.getFileName().toUpperCase();
         }
     }
     // the song is called what its file is called

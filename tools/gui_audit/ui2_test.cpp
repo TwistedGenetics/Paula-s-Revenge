@@ -5510,7 +5510,7 @@ struct Ui2Test
     }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51, D16 DIAGNOSTIC");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51, D16 DIAGNOSTIC, CP7 review s2A / s2B, CP7 review decision 1 (effect ids)");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -6338,6 +6338,53 @@ struct Ui2Test
                    "(a song without origins: v" + juce::String (plainVersion) + "), with its path from the song's folder; reopened, and after the project "
                    "folder moved, found again; samples' folder gone: the last folder, said; embedded / cleared: none (" + said + ")");
         }
+        // CP7 review s2B: a save that would turn an older file into v43 first keeps that file and checks the copy; when the copy fails (no
+        // permission, no room, the drive gone - planted), nothing is saved over it and SAVE AS is offered; a part-copy is removed; a save that
+        // fails after a good copy leaves the original as it was and the copy beside it
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("pw_backup_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+            dir.createDirectory();
+            const auto song = dir.getChildFile ("older.prv");
+            ed.writeSongTo (song, false); ed.waitForSave(); ed.finishSaving();
+            juce::MemoryBlock original; song.loadFileAsData (original);
+            const int was = prv::songFileVersion (song);
+            proc.withLock ([&] { proc.song.instruments[0].sourcePath = "/somewhere/amen.wav"; });   // (now it needs v43)
+            auto unchanged = [&] { juce::MemoryBlock now; song.loadFileAsData (now); return now == original; };
+            auto copies = [&] { return dir.findChildFiles (juce::File::findFiles, false, "*before sample folders*").size(); };
+            juce::StringArray why;
+            // 1. the copy fails (no permission / no room / the drive gone - planted): not saved, the file unchanged, no copy left
+            PaulaEditor::backupFaultHook() = [] (const juce::File&) { return true; };
+            ed.writeSongTo (song, false); ed.waitForSave(); ed.finishSaving();
+            const bool refused = unchanged() && copies() == 0 && ed.statusLabel.getText().contains ("NOT SAVED") && ed.statusLabel.getText().contains ("SAVE AS");
+            why.add ("copy fails: " + juce::String (refused ? "refused, unchanged" : "NOT REFUSED"));
+            // 2. a part-copy (written, then the failure): removed, not left as a "backup"
+            PaulaEditor::backupFaultHook() = [] (const juce::File& keep) { keep.replaceWithText ("half"); return true; };
+            ed.writeSongTo (song, false); ed.waitForSave(); ed.finishSaving();
+            const bool partGone = unchanged() && copies() == 0;
+            why.add ("part-copy: " + juce::String (partGone ? "removed" : "LEFT"));
+            PaulaEditor::backupFaultHook() = nullptr;
+            // 3. a good copy, then the save itself fails (interrupted - planted at its write): the original unchanged, the copy beside it
+            prv::saveFaultHook() = [] (prv::SaveStep st) { return st == prv::SaveStep::WriteTemp; };
+            ed.writeSongTo (song, false); ed.waitForSave(); ed.finishSaving();
+            prv::saveFaultHook() = nullptr;
+            const auto kept = dir.findChildFiles (juce::File::findFiles, false, "*before sample folders*");
+            juce::MemoryBlock keptBytes; if (kept.size() == 1) kept[0].loadFileAsData (keptBytes);
+            const bool interrupted = unchanged() && kept.size() == 1 && keptBytes == original;
+            why.add ("interrupted save: " + juce::String (interrupted ? "original and copy intact" : "NOT INTACT"));
+            for (auto& f : kept) f.deleteFile();
+            // 4. all well: the copy kept (byte for byte, still the older version - it opens in Mac R3), the song saved as v43
+            ed.writeSongTo (song, false); ed.waitForSave(); ed.finishSaving();
+            const auto kept2 = dir.findChildFiles (juce::File::findFiles, false, "*before sample folders*");
+            juce::MemoryBlock kb; if (kept2.size() == 1) kept2[0].loadFileAsData (kb);
+            const bool good = kept2.size() == 1 && kb == original && prv::songFileVersion (kept2[0]) == was && prv::songFileVersion (song) == 43;
+            why.add ("good: " + juce::String (good ? "copy kept, v43 saved" : "NOT AS EXPECTED"));
+            dir.deleteRecursively();
+            check (was > 0 && was < 43 && refused && partGone && interrupted && good,
+                   "CP7 review s2B: an older file is only replaced after its copy is made and checked - a failed or part copy: not saved, the file unchanged, "
+                   "SAVE AS offered; a save interrupted after the copy: both intact; all well: the older copy kept byte for byte (" + why.joinIntoString ("; ") + ")");
+        }
         // item 11 (POLAR): the mixer's track name is the pattern's; a double-click on it types the name (not EQ), both show it at once
         {
             Rig r (22);
@@ -6445,8 +6492,9 @@ struct Ui2Test
             run (slot, "RESET ITS SETTINGS"); const bool reset = std::abs (proc.song.mixer.slot (slot).p[0] - def) < 1e-6f;
             // remove: the slot empties, the lane and the route stay; one undo brings the effect back
             run (slot, "REMOVE THE EFFECT");
-            const bool removed = proc.song.mixer.slot (slot).type == prv::FxType::None && prv::ui::fxSlotRefs (proc.song, slot).lanes == 1 && prv::ui::fxSlotRefs (proc.song, slot).routes == 1
-                                 && said.contains ("STAY");
+            // (mixer stage 1: they stay as the removed effect's - counted as what it left on the slot, none as the empty slot's own)
+            const bool removed = proc.song.mixer.slot (slot).type == prv::FxType::None && prv::ui::fxSlotRefs (proc.song, slot, true).lanes == 1 && prv::ui::fxSlotRefs (proc.song, slot, true).routes == 1
+                                 && prv::ui::fxSlotRefs (proc.song, slot).total() == 0 && said.contains ("STAY");
             proc.history.undo(); ed.refreshAll(); pump (2);
             const bool back = proc.song.mixer.slot (slot).type == prv::FxType::Reverb;
             // its automation, then its modulation: the effect stays
@@ -6464,6 +6512,79 @@ struct Ui2Test
                    "items 5 + 36: the FX-slot menu - OPEN, REPLACE, BYPASS, COPY / CUT / PASTE (one clipboard, a strip's effect pasted into an instrument's slot; "
                    "nothing copied: said), DUPLICATE, RESET, PRESETS, MODULATION, CLEAR ITS AUTOMATION / MODULATION (the effect stays), REMOVE (the lanes and routes "
                    "stay; one undo); a plug-in's own wording; the channel inserts and effect tabs wired (" + list.joinIntoString (" | ") + "; " + said + ")");
+        }
+        // CP7 review decision 1 (mixer stage 1): effect identities through the FX-slot menu - CUT + PASTE moves the effect with its lane and
+        // route; a second paste is a copy (its own id, no automation); REMOVE keeps them for the effect (UNDO brings both back); a new effect
+        // in that slot never gets them (they are listed as left over, CLEAR offered); undo / redo; saved as v43 with FXID and reopened the same
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc; auto& mx = ed.mixer;
+            const int a = prv::trackSlot (0, 0), b = prv::trackSlot (0, 2), c = prv::trackSlot (0, 1);
+            proc.withLock ([&]
+            {
+                prv::initFxSlot (proc.song.mixer.slot (a), prv::FxType::Reverb);
+                prv::AutoLane l; l.target = a; l.param = 0; l.points.push_back ({ 0.0f, 0.5f }); proc.song.blocks[0].lanes.push_back (l);
+                proc.song.mixer.mods.mod[0].source = prv::ModSource::Lfo; proc.song.mixer.mods.mod[0].route[0].target = a; proc.song.mixer.mods.mod[0].route[0].param = 1;
+            });
+            proc.updateMixerEffects(); ed.refreshAll(); pump (3);
+            juce::String said; mx.onStatus = [&said] (const juce::String& m) { said = m; };
+            auto run = [&] (int sl, const juce::String& startsWith)
+            {
+                for (auto& x : mx.slotMenuItems (sl)) if (x.name.startsWith (startsWith)) { x.action(); pump (2); return true; }
+                return false;
+            };
+            auto lane = [&]() -> const prv::AutoLane& { return proc.song.blocks[0].lanes[0]; };
+            auto route = [&]() -> const prv::ModRoute& { return proc.song.mixer.mods.mod[0].route[0]; };
+            const uint32_t id = proc.song.mixer.slot (a).fxId;
+            const bool bound = id == prv::fxid::legacy (a) && lane().fxId == id && route().fxId == id;
+            // move
+            run (a, "CUT EFFECT"); run (b, "PASTE EFFECT");
+            const bool movedOk = proc.song.mixer.slot (b).fxId == id && proc.song.mixer.slot (a).type == prv::FxType::None && lane().target == b && route().target == b
+                                 && said.contains ("CAME WITH IT") && prv::ui::fxSlotRefs (proc.song, b).total() == 2;
+            // undo the paste, then the cut: back in slot a with its lane and route; redo both: moved again
+            proc.history.undo(); proc.history.undo(); proc.updateMixerEffects(); ed.refreshAll(); pump (2);
+            const bool undone = proc.song.mixer.slot (a).fxId == id && lane().target == a && route().target == a && prv::fxid::live (proc.song.mixer, a, lane().fxId);
+            proc.history.redo(); proc.history.redo(); proc.updateMixerEffects(); ed.refreshAll(); pump (2);
+            const bool redone = proc.song.mixer.slot (b).fxId == id && lane().target == b && route().target == b;
+            // the clipboard pasted again: a copy - its own id, and the automation stays with the original
+            run (c, "PASTE EFFECT");
+            const bool copyOk = proc.song.mixer.slot (c).type == prv::FxType::Reverb && proc.song.mixer.slot (c).fxId != id && proc.song.mixer.slot (c).fxId != 0
+                                && lane().target == b && prv::ui::fxSlotRefs (proc.song, c).total() == 0 && ! said.contains ("CAME WITH IT");
+            std::vector<prv::FxType> before; for (int i = 0; i < prv::kTotalSlots; ++i) before.push_back (proc.song.mixer.slot (i).type);
+            run (c, "DUPLICATE");
+            int dupSlot = -1; for (int i = 0; i < prv::kTotalSlots; ++i) if (before[(size_t) i] == prv::FxType::None && proc.song.mixer.slot (i).type == prv::FxType::Reverb) dupSlot = i;
+            const bool dupOk = dupSlot >= 0 && proc.song.mixer.slot (dupSlot).type == prv::FxType::Reverb && proc.song.mixer.slot (dupSlot).fxId != proc.song.mixer.slot (c).fxId
+                               && proc.song.mixer.slot (dupSlot).fxId != id;
+            // remove the moved effect: its lane and route stay as its own; a new reverb put in that slot never gets them
+            run (b, "REMOVE THE EFFECT");
+            const bool removedOk = proc.song.mixer.slot (b).type == prv::FxType::None && prv::ui::fxSlotRefs (proc.song, b, true).total() == 2 && said.contains ("NEVER GIVEN");
+            proc.history.wholeSong ("TEST: A NEW REVERB");
+            proc.withLock ([&] { prv::initFxSlot (proc.song.mixer.slot (b), prv::FxType::Reverb); });
+            proc.updateMixerEffects(); ed.refreshAll(); pump (2);
+            const uint32_t newId = proc.song.mixer.slot (b).fxId;
+            juce::StringArray menu; for (auto& x : mx.slotMenuItems (b)) menu.add (x.name);
+            const bool notGiven = newId != 0 && newId != id && ! prv::fxid::live (proc.song.mixer, b, lane().fxId) && prv::ui::fxSlotRefs (proc.song, b).total() == 0
+                                  && menu.contains ("CLEAR WHAT A REMOVED EFFECT LEFT HERE (2) - NOT PLAYED") && ! menu.joinIntoString ("|").contains ("CLEAR ITS AUTOMATION");
+            // saved and reopened: v43 (FXID), the same ids; the left-over lane still not played
+            const auto dir = juce::File::createTempFile ("fxid"); dir.createDirectory();
+            const auto f = dir.getChildFile ("fxid.prv");
+            ed.writeSongTo (f, false); ed.waitForSave(); ed.finishSaving(); pump (5);
+            const int v = prv::songFileVersion (f);
+            const bool reopened = ed.loadSongFrom (f); pump (5); ed.refreshAll();
+            const bool sameIds = reopened && v == 43 && proc.song.mixer.slot (b).fxId == newId && proc.song.mixer.slot (c).type == prv::FxType::Reverb
+                                 && lane().fxId == id && lane().target == b && ! prv::fxid::live (proc.song.mixer, b, lane().fxId);
+            // undo the new reverb and the removal (in the song before reopening): its lane plays again
+            run (b, "CLEAR WHAT A REMOVED EFFECT LEFT HERE");
+            const bool cleared = proc.song.blocks[0].lanes.empty() && route().target < 0 && proc.song.mixer.slot (b).type == prv::FxType::Reverb;
+            proc.history.undo(); proc.updateMixerEffects();
+            const bool clearUndone = proc.song.blocks[0].lanes.size() == 1 && lane().fxId == id;
+            dir.deleteRecursively();
+            check (bound && movedOk && undone && redone && copyOk && dupOk && removedOk && notGiven && sameIds && cleared && clearUndone,
+                   "CP7 review decision 1: effect ids - CUT + PASTE moves the effect with its lane and route (said); undo / redo; a second paste and DUPLICATE are "
+                   "copies (own ids, no automation); REMOVE keeps them as the effect's; a new effect there never gets them (left over, CLEAR offered, undoable); "
+                   "saved v" + juce::String (v) + " (FXID) and reopened the same (" + juce::String ((int) bound) + juce::String ((int) movedOk) + juce::String ((int) undone)
+                   + juce::String ((int) redone) + juce::String ((int) copyOk) + juce::String ((int) dupOk) + juce::String ((int) removedOk) + juce::String ((int) notGiven)
+                   + juce::String ((int) sameIds) + juce::String ((int) cleared) + juce::String ((int) clearUndone) + "; " + said + ")");
         }
         // item 14 (POLAR): the EQ's frequency under the mouse - Hz, note and cents, the curve's gain - and the spectrum kept apart; the readout
         // inside the graph at both edges; MUTATOR: no readout
