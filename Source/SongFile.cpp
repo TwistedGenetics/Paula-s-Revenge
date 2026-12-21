@@ -18,7 +18,8 @@ namespace
 {
     constexpr uint32_t kMagic = 0x50525631; // "PRV1"
     constexpr int kMaxSampleFrames = 1 << 27;   // (NEW-021) a sample's length as read: 134 M frames (11.6 minutes at 192 kHz)
-    constexpr int kVersion = 42;   // (v42, Mac feedback MF-001 (ChatGPT's review, 14 Dec 2026: older builds must not silently play it wrong): a song that has switched its MORPH FILTERs' LFO SHAPEs on and plays one other than SINE - written only by such a song; every earlier build, Test Build 6 included, refuses it ("saved by a newer version"). v41, Beta 3.1 Test Build 6 (D1 / D2, TB6 Checkpoint 1 review): NEW TABLE COMMANDS on in a song whose tables use them, the ModEngine extension, a TREMOLO GATE (D7) or modulators 17-32 / their MACROs (D8, 32 modulators) - written only by such a song; an earlier build refuses it ("saved by a newer version"). v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
+    constexpr int kVersion = 43;   // (v43, Production Workflow item 30 (owner, 21 Dec 2026): tagged chunks - the first, SRCP, where instruments' samples came from - written only by a song that has such a path)
+    constexpr size_t kMaxSourcePath = 4096;   // (v42, Mac feedback MF-001 (ChatGPT's review, 14 Dec 2026: older builds must not silently play it wrong): a song that has switched its MORPH FILTERs' LFO SHAPEs on and plays one other than SINE - written only by such a song; every earlier build, Test Build 6 included, refuses it ("saved by a newer version"). v41, Beta 3.1 Test Build 6 (D1 / D2, TB6 Checkpoint 1 review): NEW TABLE COMMANDS on in a song whose tables use them, the ModEngine extension, a TREMOLO GATE (D7) or modulators 17-32 / their MACROs (D8, 32 modulators) - written only by such a song; an earlier build refuses it ("saved by a newer version"). v40, Beta 3.1 Test Build 4: the TABLE BANK, the & command and the AUTOMATION lanes' BYPASS - written only by a song that uses one (owner, 11 Dec 2026; BETA_3_1_TB4_PLAN.md s3.1). v39, Beta 3.1: SONG NOTES - written only by a song that has some. v38, Beta 3: TRACK NAMES - written only by a song that has some: one without is still written as v37, and opens in Beta 1 / 2. v37: TABLES; v36: PLAY THRU; v35: SXX PARTS; v34: the Mega Synth filters - MODEL, SLOPE, DRIVE, MIX, CHARACTER, NOTCH / PEAK / ALL PASS; v33: 16 tracks - tracks 9-16 in their own section at the end, and LAYERs; v28: STRETCH; v29: the ?xy CONDITION command; v30: many PHRASES, @xx; v31: MIDI GEAR; v32: ROM samples)
                                   // v2: stereo samples, v3: shaping + track pans, v4: 2nd effect column + sample rates,
                                   // v5: ping-pong loops + slices, v6: song sections, v7: mixer, v8: plug-in effects,
                                   // v9: automation + plug-in instruments, v10: instruments switched off,
@@ -152,7 +153,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
     raw.writeIntBigEndian ((int) kMagic);
     // (the lowest version that holds what this song has: a song with no notes and no track names is still v37; only a song
     // with a TABLE BANK, an & command or a bypassed AUTOMATION lane is v40 - Test Build 4, owner, 11 Dec 2026)
-    const int fileVersion = song.needsV42() ? 42 : song.needsV41() ? 41 : song.needsV40() ? 40 : song.hasNotes() ? 39 : song.hasTrackNames() ? 38 : 37;
+    const int fileVersion = song.needsV43() ? 43 : song.needsV42() ? 42 : song.needsV41() ? 41 : song.needsV40() ? 40 : song.hasNotes() ? 39 : song.hasTrackNames() ? 38 : 37;
     raw.writeIntBigEndian (fileVersion);
     writeStr (raw, song.name);
     raw.writeByte ((char) song.numTracks);
@@ -669,6 +670,36 @@ juce::MemoryBlock writeSong (const Song& songIn)
                 raw.write (rec.getData(), rec.getDataSize());
             }
         }
+    }
+    // v43 (Production Workflow): tagged chunks - how many, then each one's tag (4 letters), flags (bit 0: REQUIRED - a reader that doesn't
+    // know the tag refuses the song; otherwise it steps over it), length and data - so later additions that don't change the sound can
+    // come without another version. "SRCP" (optional; item 30): where instruments' samples were loaded from - how many, then each one's
+    // number, its full path and its path from the song's folder ("" when not inside it), as long strings (length, then UTF-8)
+    if (fileVersion >= 43)
+    {
+        auto longStr = [] (juce::OutputStream& o, const std::string& s)
+        {
+            const auto n = (int) std::min<size_t> (s.size(), kMaxSourcePath);
+            o.writeShortBigEndian ((short) n);
+            o.write (s.data(), (size_t) n);
+        };
+        juce::MemoryOutputStream srcp;
+        int n = 0;
+        for (const auto& in : song.instruments) if (! in.sourcePath.empty()) ++n;
+        srcp.writeShortBigEndian ((short) n);
+        for (int i = 0; i < kMaxInstruments; ++i)
+        {
+            const auto& in = song.instruments[(size_t) i];
+            if (in.sourcePath.empty()) continue;
+            srcp.writeByte ((char) i);
+            longStr (srcp, in.sourcePath);
+            longStr (srcp, in.sourceRel);
+        }
+        raw.writeShortBigEndian (1);
+        raw.write ("SRCP", 4);
+        raw.writeByte (0);
+        raw.writeIntBigEndian ((int) srcp.getDataSize());
+        raw.write (srcp.getData(), srcp.getDataSize());
     }
 
     juce::MemoryOutputStream packed;
@@ -1589,6 +1620,41 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             }
             x.sustainPt = sp >= 0 && sp < x.numPts ? sp : -1;
             s.mixer.mods.mod[i].x = x;
+        }
+    }
+    if (version >= 43 && ! in.isExhausted())
+    {
+        // (v43) the tagged chunks: an unknown REQUIRED one refuses the song (it would play wrong); an unknown optional one is passed over
+        const int chunks = std::clamp ((int) (uint16_t) in.readShortBigEndian(), 0, 256);
+        for (int c = 0; c < chunks && ! in.isExhausted(); ++c)
+        {
+            char tag[5] = { 0, 0, 0, 0, 0 };
+            if (in.read (tag, 4) != 4) break;
+            const int flags = (int) (uint8_t) in.readByte();
+            const int len = in.readIntBigEndian();
+            if (len < 0 || len > (64 << 20)) { error = "This song's file is damaged."; return false; }
+            juce::MemoryBlock body;
+            if (len > 0 && in.readIntoMemoryBlock (body, len) != (size_t) len) break;
+            const std::string t (tag, 4);
+            if (t == "SRCP")
+            {
+                juce::MemoryInputStream r (body, false);
+                auto longStr = [&r]
+                {
+                    const int n = std::clamp ((int) (uint16_t) r.readShortBigEndian(), 0, (int) kMaxSourcePath);
+                    std::string v ((size_t) n, ' ');
+                    if (n > 0 && r.read (v.data(), n) != n) v.clear();
+                    return v;
+                };
+                const int n = std::clamp ((int) (uint16_t) r.readShortBigEndian(), 0, kMaxInstruments);
+                for (int k = 0; k < n && ! r.isExhausted(); ++k)
+                {
+                    const int i = (int) (uint8_t) r.readByte();
+                    auto abs = longStr(), rel = longStr();
+                    if (i < kMaxInstruments && s.instruments[(size_t) i].hasData()) { s.instruments[(size_t) i].sourcePath = abs; s.instruments[(size_t) i].sourceRel = rel; }
+                }
+            }
+            else if ((flags & 1) != 0) { error = "This song was saved by a newer version."; return false; }
         }
     }
     if (version < 13)

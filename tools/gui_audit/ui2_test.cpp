@@ -5510,7 +5510,7 @@ struct Ui2Test
     }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51, D16 DIAGNOSTIC");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -6106,6 +6106,31 @@ struct Ui2Test
             check (polarOk && mutOk, "item 43: POLAR's sequence list marks a reused block (chain link, x3), its tooltip names the other positions, GO TO ITS NEXT "
                                      "OCCURRENCE goes round them; MUTATOR unchanged (" + why + ")");
         }
+        // item 43 (owner-approved 21 Dec): the marks follow every change - CLONE IN PLACE makes a position its own, DEL takes one away, the
+        // arrows move one, and UNDO puts each back
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& sq = ed.sequence; auto& lst = sq.list;
+            r.proc->withLock ([&] { song.sequence = { 0, 1, 0, 2, 0 }; });
+            st.seqPos = 0; ed.refreshAll(); pump (3);
+            juce::StringArray steps;
+            auto marks = [&] { juce::String m; for (int i = 0; i < (int) song.sequence.size(); ++i) m << (lst.getRowBadge (i).isEmpty() ? "-" : lst.getRowBadge (i)) << (i + 1 < (int) song.sequence.size() ? " " : ""); return m; };
+            const auto m0 = marks();
+            st.seqPos = 2; ed.refreshAll(); sq.cloneInPlace(); ed.refreshAll(); pump (2);
+            const auto mClone = marks();                                   // (position 2 now plays its own copy)
+            st.seqPos = 4; ed.refreshAll(); sq.delBtn.triggerClick(); ed.refreshAll(); pump (2);
+            const auto mDel = marks();                                     // (block 0 is left at one position: no mark)
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            const auto mUndoDel = marks();
+            st.seqPos = 1; ed.refreshAll(); sq.upBtn.triggerClick(); ed.refreshAll(); pump (2);
+            const auto mMove = marks();                                    // (block 1 moved up: block 0's two positions keep their marks)
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            const auto mBack = marks();
+            const juce::String why = m0 + " | clone " + mClone + " | del " + mDel + " | undo " + mUndoDel + " | move " + mMove + " | undo all " + mBack;
+            check (m0 == "x3 - x3 - x3" && mClone == "x2 - - - x2" && mDel == "- - - -" && mUndoDel == "x2 - - - x2" && mMove == "- x2 - - x2" && mBack == m0,
+                   "item 43: the reused-block marks after CLONE IN PLACE, DEL, a move and UNDO (" + why + ")");
+        }
         // items 22 + 54 (POLAR proof): the five states kept apart - the selected instrument (its row), the tracks that play it in the song
         // and in this block (its row's numbers; its tracks' headers and banks outlined), triggered (a ring) and sounding (the lamp) at the
         // heard time; a volume-0 note triggers without sounding; MUTATOR unchanged
@@ -6246,12 +6271,14 @@ struct Ui2Test
             check (same && jumped == 0, "item 35: ADD TO FAVOURITES keeps the plug-in list where it was (top row '" + topBefore.trim() + "' still at the top: row " + juce::String (topNow)
                                         + "), the selection and the search; the starred one moves to the top of the list. Control: the old refresh jumps to row " + juce::String (jumped));
         }
-        // item 30: replacing a sample opens the browser where it came from, on its file; a folder gone: the last folder, said; stale after a clear
+        // item 30 (owner 21 Dec: kept in the song, v43): replacing a sample opens the browser where it came from, on its file - also after the
+        // song is saved and reopened, and after the song's folder moves with its samples (found from the song's folder); a folder gone: the
+        // last folder, said; undo brings the earlier origin back; a song without paths stays as it was (not v43); a cleared instrument forgets
         {
             Rig r (22);
             auto& ed = *r.ed; auto& br = ed.browser; auto& proc = *r.proc;
             const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("pw30_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
-            const auto a = root.getChildFile ("kits"), b = root.getChildFile ("other");
+            const auto project = root.getChildFile ("project"), a = project.getChildFile ("kits"), b = root.getChildFile ("other");
             a.createDirectory(); b.createDirectory();
             auto writeWav = [] (const juce::File& f)
             {
@@ -6263,23 +6290,53 @@ struct Ui2Test
             };
             writeWav (a.getChildFile ("a_hat.wav")); writeWav (a.getChildFile ("b_kick.wav")); writeWav (b.getChildFile ("snare.wav"));
             juce::String said; br.onStatus = [&said] (const juce::String& m) { said = m; };
+            // a song without any origin saves as before (not v43)
+            const auto plainFile = root.getChildFile ("plain.prv");
+            ed.writeSongTo (plainFile, false); ed.waitForSave();
+            const int plainVersion = prv::songFileVersion (plainFile);
             proc.editorState.instrument = 2;
             br.setDirectory (a);
             int kickRow = -1; for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == "b_kick.wav") kickRow = i;
             br.selectRow (kickRow, false); const bool loaded = br.loadSelected();
+            const bool kept = juce::String (proc.song.instruments[2].sourcePath) == a.getChildFile ("b_kick.wav").getFullPathName().replaceCharacter ('\\', '/');
             br.setDirectory (b);                                          // (the last folder is another now)
             br.opened();
             const bool atOrigin = br.dir == a && br.selected == kickRow && said.contains ("THE FOLDER IT CAME FROM");
-            // gone: the folder moved away
-            a.moveFileTo (root.getChildFile ("kits_moved"));
+            // undo: another sample loaded on top, then UNDO - the kick's origin is back
+            br.setDirectory (b); int snareRow = -1; for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == "snare.wav") snareRow = i;
+            br.selectRow (snareRow, false); br.loadSelected();
+            const bool snareNow = juce::String (proc.song.instruments[2].sourcePath).endsWith ("snare.wav");
+            proc.history.undo(); ed.refreshAll(); pump (2);
+            const bool undone = juce::String (proc.song.instruments[2].sourcePath).endsWith ("b_kick.wav");
+            // saved inside the project folder: v43, the path from the song's folder written; reopened: the browser still opens there
+            const auto songFile = project.getChildFile ("song.prv");
+            ed.writeSongTo (songFile, false); ed.waitForSave();
+            const int v = prv::songFileVersion (songFile);
+            proc.withLock ([&] { proc.song.instruments[2].sourcePath.clear(); });   // (forget it here: only the file has it now)
+            const bool reopened = ed.loadSongFrom (songFile);
+            const bool relSaved = proc.song.instruments[2].sourceRel == "kits/b_kick.wav";
+            br.setDirectory (b); said.clear(); br.opened();
+            const bool afterReopen = br.dir == a && said.contains ("THE FOLDER IT CAME FROM");
+            // the project folder moved (with its samples): found from the song's folder
+            const auto moved = root.getChildFile ("moved_project");
+            project.moveFileTo (moved);
+            ed.loadSongFrom (moved.getChildFile ("song.prv"));
+            br.setDirectory (b); said.clear(); br.opened();
+            const bool relocated = br.dir == moved.getChildFile ("kits") && proc.sampleSourceOf (2) == moved.getChildFile ("kits").getChildFile ("b_kick.wav");
+            // gone: the samples' folder deleted - the last folder, said
+            moved.getChildFile ("kits").deleteRecursively();
             br.setDirectory (b); said.clear(); br.opened();
             const bool gone = br.dir == b && said.contains ("NOT THERE NOW");
-            // stale: another sample loaded by other means (its length differs) - no origin
-            proc.withLock ([&] { proc.song.instruments[2].data.assign (100, (int16_t) 0); });
-            const bool stale = proc.sampleSourceOf (2) == juce::File();
+            // an embedded sample with no known origin: none; a cleared instrument forgets
+            const bool embedded = proc.sampleSourceOf (0) == juce::File();
+            proc.withLock ([&] { proc.song.instruments[2] = prv::Instrument {}; });
+            const bool cleared = proc.sampleSourceOf (2) == juce::File() && ! proc.song.needsV43();
             root.deleteRecursively();
-            check (loaded && atOrigin && gone && stale, "item 30: replacing 03's sample opens the browser in the folder it came from, on its file; that folder gone: "
-                                                        "the last folder, and the status says so; another sample since: no origin (" + said + ")");
+            check (plainVersion > 0 && plainVersion < 43 && loaded && kept && atOrigin && snareNow && undone && v == 43 && reopened && relSaved && afterReopen && relocated && gone
+                   && embedded && cleared,
+                   "item 30: 03's sample origin kept in the song - the browser opens there, on its file; undo brings the earlier origin back; saved: v43 "
+                   "(a song without origins: v" + juce::String (plainVersion) + "), with its path from the song's folder; reopened, and after the project "
+                   "folder moved, found again; samples' folder gone: the last folder, said; embedded / cleared: none (" + said + ")");
         }
         // item 11 (POLAR): the mixer's track name is the pattern's; a double-click on it types the name (not EQ), both show it at once
         {
@@ -6321,9 +6378,18 @@ struct Ui2Test
                 std::function<void (juce::Component&)> list = [&] (juce::Component& c) { if (auto* b = dynamic_cast<prv::ui::PixButton*> (&c); b != nullptr && shownIn (*b, ed)) why << " '" << b->getButtonText() << "'"; for (auto* ch : c.getChildren()) list (*ch); };
                 list (ed.mixer);
             }
-            check (single && typed && shown && header && proc.song.trackNames[1].empty(),
+            // the arranger: its block previews' lanes are the tracks - over track 2's lane, the tooltip names it as the mixer and pattern do
+            proc.withLock ([&] { proc.song.trackNames[1] = "ROLLERS"; });
+            ed.setView (PaulaProcessor::EditorState::View::Arrange); ed.refreshAll(); pump (5);
+            juce::Image aimg = ed.arrange.createComponentSnapshot (ed.arrange.getLocalBounds(), true, 1.0f);   // (paints: the previews' places)
+            juce::String laneTip;
+            for (const auto& [blk, rr] : ed.arrange.previewRects) { const float lh = rr.getHeight() / (float) proc.song.numTracks; laneTip = ed.arrange.laneTip ({ rr.getCentreX(), rr.getY() + lh * 1.5f }); break; }
+            const bool arranger = laneTip.startsWith ("TRACK 2: ROLLERS - BLOCK ");
+            proc.withLock ([&] { proc.song.trackNames[1].clear(); });
+            why << "; arranger '" << laneTip << "'";
+            check (single && typed && shown && header && arranger && proc.song.trackNames[1].empty(),
                    "item 11: POLAR mixer - a click on TRK 2 picks track 2 (no EQ page); a double-click types its name there; the strip and the song's (the pattern's) "
-                   "name are one; one undo (" + why + ")");
+                   "name are one; one undo; the arranger's lane for track 2 names it too (" + why + ")");
             Rig m (21);
             m.ed->setView (PaulaProcessor::EditorState::View::Mixer); pump (5);
             prv::ui::PixButton* mkey = nullptr;
@@ -6519,6 +6585,33 @@ struct Ui2Test
                    && normalAsBefore && mutNone && narrowOk,
                    "item 51: 16 CH - the selected track's long name scrolls (pauses at its start), a hovered one too, the others cut with '..'; names that fit "
                    "and TRACK n as before; the tooltip has the whole name; the header redrawn only while one scrolls; other views and MUTATOR as before (" + why + ")");
+        }
+        // D16 DIAGNOSTIC: the timing and latency page - the scheduling and audible positions, the device's reported latency and its buffer
+        // apart, the calibration, the delay compensation in total, the processing; read only (the song unchanged); CLOSE / Esc
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            proc.deviceReportedLatency.store (256); proc.deviceBuffer.store (512); proc.deviceOutLatency.store (768); proc.visualOffsetMs.store (10);
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            proc.withLock ([&] { proc.player.playSong (0, 0); });
+            for (int k = 0; k < 60; ++k) { buf.clear(); proc.processBlock (buf, midi); }
+            const auto before = proc.history.changeId();
+            ed.openTiming(); pump (3);
+            auto& tp = ed.getTiming();
+            juce::StringArray got;
+            for (const auto& l : tp.shownLines()) got.add (l.section + " | " + l.label + " | " + l.value);
+            auto has = [&] (const juce::String& a, const juce::String& b) { for (auto& x : got) if (x.contains (a) && x.contains (b)) return true; return false; };
+            const bool lines = has ("SCHEDULING (THE ENGINE)", "POSITION 000") && has ("AUDIBLE (THE SCREEN)", "BLOCK") && has ("AUDIBLE BEHIND SCHEDULING", "COMPENSATION + DEVICE + CALIBRATION")
+                               && has ("OUTPUT LATENCY IT REPORTS", "256 SAMPLES") && has ("BUFFER", "512 SAMPLES") && has ("USED FOR THE PLAY LINE", "768 SAMPLES")
+                               && has ("VISUAL CALIBRATION", "10 MS") && has ("DELAY COMPENSATION | IN TOTAL", "SAMPLES") && has ("MISSED DEADLINES", "") && has ("LOAD", "AVERAGE");
+            const bool shown = tp.isOpen() && tp.getBounds() == ed.pageComponent()->getBounds();
+            tp.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+            const bool closed = ! tp.isOpen();
+            proc.withLock ([&] { proc.player.stop(); });
+            proc.deviceReportedLatency.store (0); proc.deviceBuffer.store (0); proc.deviceOutLatency.store (0); proc.visualOffsetMs.store (0);
+            check (lines && shown && closed && proc.history.changeId() == before,
+                   "D16 DIAGNOSTIC: the timing page shows the scheduling and audible positions, the device's reported latency (256) and buffer (512) apart and "
+                   "their sum used (768), the calibration, the delay compensation, load and missed deadlines; read only; Esc closes (" + got.joinIntoString (" / ").substring (0, 400) + ")");
         }
         // items 44 / 53 / 56 (POLAR): FOLLOW in the transport row beside LOOP, HOME beside MIXER, the playback clock left of CPU
         for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })

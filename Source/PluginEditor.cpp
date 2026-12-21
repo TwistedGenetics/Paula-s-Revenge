@@ -241,9 +241,11 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         juce::StringArray items;
         items.add ("THE PLAY LINE FOLLOWS THE SOUND: DELAY COMPENSATION " + ms (pdc) + " + DEVICE " + ms (dev) + " + CALIBRATION " + juce::String (cal) + " MS");
         for (int o : offsets) items.add (juce::String (o == cal ? "> " : "") + "CALIBRATION " + (o > 0 ? "+" : "") + juce::String (o) + " MS" + (o == 0 ? " (NONE)" : ""));
+        items.add ("DIAGNOSTIC: TIMING AND LATENCY...");   // (D16)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "DISPLAY TIMING", items, [safe, offsets] (int a)
         {
+            if (safe != nullptr && a == (int) std::size (offsets) + 1) { safe->openTiming(); return; }
             if (safe == nullptr || a < 1 || a > (int) std::size (offsets)) return;
             const int o = offsets[a - 1];
             safe->proc.visualOffsetMs.store (o, std::memory_order_relaxed);
@@ -1690,6 +1692,7 @@ void PaulaEditor::resized()
     }
     // (Beta 3.1) the track banks, when the song has more tracks than a page
     if (notes.isOpen()) if (auto* page = pageComponent()) notes.setBounds (page->getBounds());
+    if (timing.isOpen()) if (auto* page = pageComponent()) timing.setBounds (page->getBounds());   // (D16 DIAGNOSTIC)
     if (! polarR2)   // (POLAR revision 2: the banks are keys in the transport row - no row here)
     {
         bankBar.setVisible (st.view == View::Pattern && bankBar.wanted());
@@ -2603,6 +2606,18 @@ void PaulaEditor::startSaving (const juce::File& file)
             if (file.copyFileTo (keep)) newerFormatNote << "; THE FILE AS IT WAS IS KEPT AS " << keep.getFileName().toUpperCase();
         }
     }
+    // (Production Workflow item 30) a song that remembers where its samples came from is v43, which Test Build 6 and earlier refuse:
+    // the first time such a save would replace a file they can open, that file is kept beside it, untouched (the samples are in both)
+    if (proc.song.needsV43())
+    {
+        newerFormatNote = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER";
+        const int was = file.existsAsFile() ? prv::songFileVersion (file) : 0;
+        if (was > 0 && was < 43)
+        {
+            const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + " (before sample folders)", ".prv", false);
+            if (file.copyFileTo (keep)) newerFormatNote << "; THE FILE AS IT WAS IS KEPT AS " << keep.getFileName().toUpperCase();
+        }
+    }
     // the song is called what its file is called
     proc.withLock ([&] { proc.song.name = songNameFor (file).toStdString(); });
     proc.capturePluginStates();
@@ -2610,6 +2625,7 @@ void PaulaEditor::startSaving (const juce::File& file)
     // the music keeps playing; packing and writing it happen in the background
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     auto copy = std::make_shared<prv::Song> (proc.song);
+    proc.prepareSampleSources (*copy, file);   // (item 30: each sample's origin, also from the song's folder)
     const auto id = proc.history.changeId();
     saving = true;
     lastSaveOk = false;
@@ -3405,6 +3421,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ "FEEDBACK NOTES: BUGS, REQUESTS, SUGGESTIONS (KEPT FOR EVERY SONG)...", {}, "APP", [safe] { if (safe) safe->openNotes (true); } });
     out.push_back ({ autosaveOn() ? "AUTOSAVE: ON - SWITCH IT OFF" : "AUTOSAVE: OFF - SWITCH IT ON", {}, "APP", [safe] { if (safe) safe->setAutosaveOn (! safe->autosaveOn()); } });
     out.push_back ({ "CLEAR BLOCK... (THE CURRENT BLOCK'S NOTES; THE BLOCK STAYS)", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.clearBlockAsk(); } });   // (item 20)
+    out.push_back ({ "DIAGNOSTIC: TIMING AND LATENCY (POSITIONS, DEVICE, DELAY COMPENSATION, MISSED DEADLINES)", {}, "VIEW", [safe] { if (safe) safe->openTiming(); } });   // (D16)
     out.push_back ({ "PURGE UNUSED BLOCKS...", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.purgeUnusedBlocks(); } });
     out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
     out.push_back ({ "PADS ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setPads (! safe->padsOn()); } });
@@ -3605,6 +3622,15 @@ float PaulaEditor::targetValue (const prv::AutoTarget& t)
         return t.param < ps.size() ? ps[t.param]->getValue() : -1.0f;
     }
     return -1.0f;
+}
+
+void PaulaEditor::openTiming()
+{
+    // (Production Workflow D16 DIAGNOSTIC) the timing and latency page over the current page: read only - nothing about the sound changes
+    if (timing.getParentComponent() == nullptr) { addChildComponent (timing); timing.onClosed = [this] { pattern.grabKeyboardFocus(); }; }
+    if (auto* page = pageComponent()) timing.setBounds (page->getBounds());
+    timing.open();
+    setStatus ("DIAGNOSTIC: TIMING AND LATENCY - READ ONLY, NOTHING ABOUT THE SOUND CHANGES (CLOSE OR ESC)");
 }
 
 void PaulaEditor::goHome()

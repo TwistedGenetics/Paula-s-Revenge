@@ -67,6 +67,7 @@ public:
     // calibration (ms, app setting "visualOffsetMs", -50 .. +150). The scheduling position stays in player.uiSeqPos / uiBlock / uiLine
     std::atomic<int> deviceOutLatency { 0 };                 // samples (the standalone app: the device's output latency + its buffer)
     std::atomic<int> visualOffsetMs { 0 };                   // the manual calibration
+    std::atomic<int> deviceReportedLatency { 0 }, deviceBuffer { 0 };   // (D16 DIAGNOSTIC) deviceOutLatency's two parts, shown apart
     int64_t audibleClock (bool betweenBlocks = true) const;
     prv::Player::ShownPos shownPosition() const
     {
@@ -273,23 +274,45 @@ public:
     // while set, MIDI notes play the loaded preview at their pitch (MIDI 60 = original)
     std::atomic<bool> midiToPreview { false };
     std::atomic<int>  previewPos { -1 };    // current position, -1 when silent
-    // (Production Workflow item 30, PG-036) where each instrument's sample was loaded from in this session: the browser opens there to
-    // replace it. Kept for the session only (the song file keeps the sample, not its path: saving the path is a song-format change,
-    // left to a format review). Valid while the instrument still holds a sample of that length - a clear, an undo or another load
-    // makes it stale, and then the browser opens where it did before (the last sample folder). Message thread only
-    struct SampleSource { juce::String path; size_t frames = 0; };
-    std::array<SampleSource, prv::kMaxInstruments> sampleSources;
+    // (Production Workflow item 30, PG-036; owner 21 Dec 2026: kept in the song, v43) where each instrument's sample was loaded from:
+    // Instrument::sourcePath / sourceRel, saved with the song (only such a song is v43), undone with the instrument, copied with it.
+    // The browser opens there to replace it. Only a hint: the sample is always kept in the song. Message thread only
+    static std::string portablePath (const juce::File& f) { return f.getFullPathName().replaceCharacter ('\\', '/').toStdString(); }
     void noteSampleSource (int instrument, const juce::File& f)
     {
-        if (instrument >= 0 && instrument < prv::kMaxInstruments)
-            sampleSources[(size_t) instrument] = { f.getFullPathName(), song.instruments[(size_t) instrument].data.size() };
+        if (instrument < 0 || instrument >= prv::kMaxInstruments) return;
+        withLock ([&] { auto& in = song.instruments[(size_t) instrument]; in.sourcePath = portablePath (f); in.sourceRel.clear(); });
     }
-    juce::File sampleSourceOf (int instrument) const   // (an empty File: none known, or stale)
+    // where it came from: its path from the song's folder first (the song and its samples moved together), else its full path;
+    // an empty File when none is known (an embedded or recorded sample), or the path isn't one this computer can use
+    juce::File sampleSourceOf (int instrument) const
     {
         if (instrument < 0 || instrument >= prv::kMaxInstruments) return {};
-        const auto& s = sampleSources[(size_t) instrument];
         const auto& in = song.instruments[(size_t) instrument];
-        return s.path.isNotEmpty() && in.hasData() && in.data.size() == s.frames ? juce::File (s.path) : juce::File();
+        if (in.sourcePath.empty() || ! in.hasData()) return {};
+        if (! in.sourceRel.empty() && editorState.currentFile.isNotEmpty() && juce::File::isAbsolutePath (editorState.currentFile))
+        {
+            const auto rel = juce::File (editorState.currentFile).getParentDirectory().getChildFile (juce::String (in.sourceRel));
+            if (rel.existsAsFile() || rel.getParentDirectory().isDirectory()) return rel;
+        }
+        const auto abs = juce::String (in.sourcePath);
+        return juce::File::isAbsolutePath (abs) ? juce::File (abs) : juce::File();
+    }
+    // (item 30) saving to a file: each known source written with its path from that file's folder when it is inside it (and its full
+    // path brought up to date when only the song-relative one still finds it)
+    void prepareSampleSources (prv::Song& copy, const juce::File& songFile) const
+    {
+        const auto folder = songFile.getParentDirectory();
+        for (int i = 0; i < prv::kMaxInstruments; ++i)
+        {
+            auto& in = copy.instruments[(size_t) i];
+            if (in.sourcePath.empty()) { in.sourceRel.clear(); continue; }
+            const auto now = sampleSourceOf (i);
+            if (now != juce::File() && now.existsAsFile()) in.sourcePath = portablePath (now);
+            const auto abs = juce::String (in.sourcePath);
+            in.sourceRel = juce::File::isAbsolutePath (abs) && juce::File (abs).isAChildOf (folder)
+                         ? juce::File (abs).getRelativePathFrom (folder).replaceCharacter ('\\', '/').toStdString() : std::string();
+        }
     }
     std::atomic<float> previewGain { 0.8f };
     // (PB-008 audition study, checkpoint 6) TEST-ONLY: 0 = off, the default and what the app runs (the audition stops dead,

@@ -10,7 +10,7 @@ struct Ui2Test;   // (tools/gui_audit/ui2_test.cpp)
 
 namespace prv::ui
 {
-class ArrangePage : public juce::Component
+class ArrangePage : public juce::Component, public juce::TooltipClient   // (item 11: a lane's track name)
 {
     friend struct ::Ui2Test;
 public:
@@ -29,6 +29,11 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    // (Production Workflow item 11, POLAR) a block preview's lanes are the tracks: over one, its tooltip names the track - the same
+    // name as the pattern's header and the mixer's strip (the song's)
+    void mouseMove (const juce::MouseEvent&) override;
+    juce::String getTooltip() override;
+    juce::String laneTip (juce::Point<float>) const;   // (tests)
 
     // operations (also used by tests); they work on the selected range
     void select (int from, int to);
@@ -54,6 +59,8 @@ private:
     std::unique_ptr<juce::TextEditor> nameEdit;
     int scroll = 0;
     // PICTURES: the MINIMAP - the whole song in one strip; the part the list shows is framed; click or drag to go there
+    std::vector<std::pair<int, juce::Rectangle<float>>> previewRects;   // (item 11: each shown row's block preview, as last painted)
+    juce::Point<float> mousePos { -1.0f, -1.0f };
     juce::Rectangle<float> mapArea;
     bool mapDragging = false;
     void paintMap (juce::Graphics&);

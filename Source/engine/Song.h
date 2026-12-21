@@ -249,6 +249,11 @@ struct Phrase
 struct Instrument
 {
     std::string name;
+    // (Production Workflow item 30, v43 - owner 21 Dec 2026) where its sample was loaded from: the file's full path ('/' between folders)
+    // and, written when the song is saved inside that folder's tree, its path from the song's folder (found first when the song and its
+    // samples move together - COLLECT ALL & SAVE). Only a hint for the sample browser: the sample itself is always kept in the song,
+    // so a song never depends on the file. Empty: not known (an embedded, recorded or imported-from-disk-image sample)
+    std::string sourcePath, sourceRel;
     std::vector<int16_t> data;   // left (or mono), nominally 16574 Hz at C-3 (Amiga convention)
     std::vector<int16_t> dataR;  // right channel; empty for mono samples
     int loopStart  = 0;          // in samples
@@ -581,6 +586,8 @@ struct Song
     bool needsV41() const { return (tableCommands2 && usesNewTableCommands()) || mixer.mods.usesV41() || usesTremoloGate() || usesModMacroBeyondLegacy()
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
+    // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return false; }
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr
     const InstrumentTable* tableAt (int src) const
     {

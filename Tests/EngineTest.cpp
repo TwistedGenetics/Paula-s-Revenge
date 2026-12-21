@@ -11557,17 +11557,20 @@ static void testInstrumentActivity()
     b.at (4, 2) = Cell { 25, 3, 0xC, 0x00 };                                         // 03 at volume 0, track 3
     b.at (6, 3) = Cell { 25, 4, 0, 0 };                                              // 04 on track 4 (muted)
     b.at (10, 1) = Cell { 37, 6, 0, 0 };                                             // 06 SUB (a plug-in instrument), track 2
+    // 08: looped, with a 0.25 s release - played on track 3 at line 12, OFF at line 13: it sounds through its release tail, then stops
+    s.instruments[7] = s.instruments[0]; s.instruments[7].name = "TAIL"; s.instruments[7].volEnv.on = true; s.instruments[7].volEnv.release = 0.25f;
+    b.at (12, 2) = Cell { 25, 8, 0, 0 };  b.at (13, 2) = Cell { kNoteOff, 0, 0, 0 };
     s.blocks[1].at (0, 2) = Cell { 25, 2, 0, 0 };                                    // 02 again, in block 1 only on track 3
     s.blocks[1].at (1, 2) = Cell { 0, 0, kCmdTable, 0x05 };                          // a TABLE command naming 05, track 3
     s.sequence = { 0, 1 };
 
     // usage: the song's and the block's tracks, kept apart
     const auto u0 = instrumentUsage (s, 0), u1 = instrumentUsage (s, 1);
-    std::printf ("  usage: 01 %x/%x, 02 %x/%x/%x, 03 %x, 05 %x/%x, 07 %x, 08 %x\n", u0.song[0], u0.block[0], u0.song[1], u0.block[1], u1.block[1],
-                 u0.song[2], u0.song[4], u0.block[4], u0.song[6], u0.song[7]);
+    std::printf ("  usage: 01 %x/%x, 02 %x/%x/%x, 03 %x, 05 %x/%x, 07 %x, 08 %x, 09 %x\n", u0.song[0], u0.block[0], u0.song[1], u0.block[1], u1.block[1],
+                 u0.song[2], u0.song[4], u0.block[4], u0.song[6], u0.song[7], u0.song[8]);
     CHECK (u0.song[0] == 0x1 && u0.block[0] == 0x1 && u1.block[0] == 0);
     CHECK (u0.song[1] == 0x6 && u0.block[1] == 0x2 && u1.block[1] == 0x4);    // (song: tracks 2 and 3; block 0: 2; block 1: 3)
-    CHECK (u0.song[2] == 0x4 && u0.song[3] == 0x8 && u0.song[5] == 0x2 && u0.song[7] == 0);
+    CHECK (u0.song[2] == 0x4 && u0.song[3] == 0x8 && u0.song[5] == 0x2 && u0.song[7] == 0x4 && u0.song[8] == 0);
     CHECK (u0.song[4] == 0x4 && u0.block[4] == 0 && u1.block[4] == 0x4);      // (a TABLE command counts where it is)
     CHECK (u0.song[6] == 0x8 && u0.block[6] == 0x8 && u1.block[6] == 0);      // (LAYER: on track 4 where track 1 has notes - block 0 only)
     CHECK (instrumentUsage (s, -1).block[1] == 0);
@@ -11587,10 +11590,12 @@ static void testInstrumentActivity()
     auto bit = [] (uint64_t m, int i) { return ((m >> i) & 1) != 0; };
     const auto a0 = at (500), a6 = at (6 * line + 1000), a9 = at (9 * line + 500);
     const auto a2 = at (2 * line + 1000), a2e = at (2 * line + 5000), a4 = at (4 * line + 500), a6m = at (6 * line + 500), a10 = at (10 * line + 2000);
+    const auto t12 = at (12 * line + 3000), tTail = at (13 * line + 4800), tDone = at (13 * line + 21600);   // (08: held, 0.1 s into its release, 0.45 s: done)
     std::printf ("  01 LOOP: line 0 trig %d snd %d, line 6 trig %d snd %d, after OFF snd %d\n", bit (a0.triggered, 0), bit (a0.sounding, 0), bit (a6.triggered, 0), bit (a6.sounding, 0), bit (a9.sounding, 0));
     std::printf ("  02 one-shot: +20 ms trig %d snd %d, +104 ms trig %d snd %d\n", bit (a2.triggered, 1), bit (a2.sounding, 1), bit (a2e.triggered, 1), bit (a2e.sounding, 1));
-    std::printf ("  03 volume 0: trig %d snd %d; 04 muted track: trig %d snd %d; 06 SUB: trig %d snd %d; 08 never: %d\n", bit (a4.triggered, 2), bit (a4.sounding, 2),
-                 bit (a6m.triggered, 3), bit (a6m.sounding, 3), bit (a10.triggered, 5), bit (a10.sounding, 5), bit (a10.sounding | a10.triggered, 7));
+    std::printf ("  03 volume 0: trig %d snd %d; 04 muted track: trig %d snd %d; 06 SUB: trig %d snd %d; 09 never: %d\n", bit (a4.triggered, 2), bit (a4.sounding, 2),
+                 bit (a6m.triggered, 3), bit (a6m.sounding, 3), bit (a10.triggered, 5), bit (a10.sounding, 5), bit (a10.sounding | a10.triggered, 8));
+    std::printf ("  08 release tail: held %d, 0.1 s after OFF %d, 0.45 s after %d\n", bit (t12.sounding, 7), bit (tTail.sounding, 7), bit (tDone.sounding, 7));
     CHECK (a0.valid && bit (a0.triggered, 0) && bit (a0.sounding, 0));
     CHECK (bit (a6.sounding, 0) && ! bit (a6.triggered, 0));                  // (sounding, not just started)
     CHECK (! bit (a9.sounding, 0));                                            // (its OFF)
@@ -11598,7 +11603,8 @@ static void testInstrumentActivity()
     CHECK (bit (a4.triggered, 2) && ! bit (a4.sounding, 2));                  // (volume 0: played, not heard)
     CHECK (bit (a6m.triggered, 3) && ! bit (a6m.sounding, 3));                // (a muted track: played, not heard)
     CHECK (bit (a10.triggered, 5) && bit (a10.sounding, 5) && ! bit (at (9 * line + 500).sounding, 5));   // (a plug-in instrument, by its output)
-    CHECK (! bit (a10.sounding | a10.triggered | a2.sounding | a2.triggered, 7));
+    CHECK (! bit (a10.sounding | a10.triggered | a2.sounding | a2.triggered, 8));
+    CHECK (bit (t12.sounding, 7) && bit (tTail.sounding, 7) && ! bit (tDone.sounding, 7));   // (a release tail is the instrument sounding; then it stops)
     CHECK (at (p.sampleClock() + 100000).valid);                               // (a clock not rendered yet: the newest heard)
     // the keys (stopped): triggered and sounding
     p.stop();

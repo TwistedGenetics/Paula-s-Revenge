@@ -237,6 +237,7 @@ void AkaiPanel::transferDone()
                 auto& in = proc.song.instruments[(size_t) slot];
                 in.name = juce::String (smp.name).substring (0, 22).toStdString();
                 in.data = smp.data; in.dataR.clear();
+                in.sourcePath.clear(); in.sourceRel.clear();   // (item 30: from a disk image - no folder to go back to)
                 in.rate = smp.rate; in.natRate = 0;
                 in.loopStart = smp.loopLength >= 4 ? smp.loopStart : 0;
                 in.loopLength = smp.loopLength >= 4 ? smp.loopLength : 0;

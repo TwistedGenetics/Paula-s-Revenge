@@ -230,8 +230,27 @@ void ArrangePage::paintPreview (juce::Graphics& g, juce::Rectangle<float> area, 
     Theme::bevel (g, area, false, 1.0f);
 }
 
+void ArrangePage::mouseMove (const juce::MouseEvent& e) { mousePos = e.position; }
+
+juce::String ArrangePage::laneTip (juce::Point<float> p) const
+{
+    if (! modern::live().polar()) return {};
+    const int nt = std::max (1, proc.song.numTracks);
+    for (const auto& [blk, r] : previewRects)
+        if (r.contains (p))
+        {
+            const int t = juce::jlimit (0, nt - 1, (int) ((p.y - r.getY()) / (r.getHeight() / (float) nt)));
+            const auto own = juce::String (proc.song.trackNames[(size_t) t]);
+            return "TRACK " + juce::String (t + 1) + (own.isNotEmpty() ? ": " + own.toUpperCase() : juce::String()) + " - BLOCK " + juce::String (blk).paddedLeft ('0', 3);
+        }
+    return {};
+}
+
+juce::String ArrangePage::getTooltip() { return laneTip (mousePos); }
+
 void ArrangePage::paint (juce::Graphics& g)
 {
+    previewRects.clear();
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     g.fillAll (Theme::panel);
@@ -277,6 +296,7 @@ void ArrangePage::paint (juce::Graphics& g)
             PixelFont::draw (g, "x" + juce::String (uses), bx + lw * 1.55f + px * 1.5f, ty, px, sk.hot);
         }
         paintPreview (g, prev.reduced (px * 2, px * 2), blk);
+        previewRects.push_back ({ blk, prev.reduced (px * 2, px * 2) });   // (item 11)
         if (proc.editorState.sectionLoop && row >= proc.player.songLoopStart() && row <= proc.player.songLoopEnd())
         {
             g.setColour (sk.hot);

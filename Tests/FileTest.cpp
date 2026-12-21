@@ -850,9 +850,9 @@ static int fileTests()
             CHECK (v39.blocks[0].at (3, 1).cmd2 == 0 && v39.instruments[0].table.rows[5].cmd == 0 && v39.notes == "bank test" && ! v39.bankUsed());
         }
         // a file newer than this build is refused with the message (as Test Build 3 refuses a v40 file; Test Build 6 reads v41; the
-        // Mac feedback candidate reads v42 (MF-001), so the newer one is v43 now)
+        // Mac feedback candidate reads v42 (MF-001), and the Production Workflow v43 (item 30), so the newer one is v44 now)
         {
-            juce::MemoryBlock raw = unpack (b); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 43;
+            juce::MemoryBlock raw = unpack (b); auto* bytes = static_cast<uint8_t*> (raw.getData()); bytes[7] = 44;
             juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
             Song no; CHECK (! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version"));
         }
@@ -1062,13 +1062,14 @@ static int fileTests()
                    && bb->mixer.mods.mod[2].x.bypass && bb->mixer.mods == byp->mixer.mods);
         }
         // an earlier build reads only up to its own version: a v41 file is refused whole ("saved by a newer version"), shown
-        // here by the same check one version past this build's (v42 since the Mac feedback candidate: v43)
+        // here by the same check one version past this build's (v42 since the Mac feedback candidate, v43 since Production Workflow
+        // item 30: v44)
         {
             juce::MemoryBlock raw = unpack (c);
             auto* p = static_cast<uint8_t*> (raw.getData());
             const uint32_t v = ((uint32_t) p[4] << 24) | ((uint32_t) p[5] << 16) | ((uint32_t) p[6] << 8) | p[7];
             CHECK (v == 41);
-            be32 (p + 4, 43);
+            be32 (p + 4, 44);
             const auto newer = pack (raw.getData(), raw.getSize());
             auto b3 = std::make_unique<Song>();
             CHECK (! readSong (newer.getData(), newer.getSize(), *b3, err) && err.contains ("newer"));
@@ -1295,7 +1296,7 @@ static int fileTests()
             const bool both = s->needsV41() && s->needsV42() && songFileVersion (f.getData(), f.getSize()) == 42 && readSong (f.getData(), f.getSize(), *back, err)
                               && back->mixer.morphShapeOn && back->mixer.gateOn && back->usesTremoloGate() && back->mixer.ch[0].inserts[0].p[kMorphLfoShape] == 0.8f;
             CHECK (both);
-            juce::MemoryBlock raw = unpack (f); static_cast<uint8_t*> (raw.getData())[7] = 43;
+            juce::MemoryBlock raw = unpack (f); static_cast<uint8_t*> (raw.getData())[7] = 44;   // (one past this build's version - v43 since item 30)
             juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (raw.getData(), raw.getSize()); gz.flush(); }
             Song no; const bool refused = ! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version");
             CHECK (refused);
@@ -1339,6 +1340,59 @@ static int fileTests()
             CHECK (ok && morphs > 0 && kept && ! back.mixer.morphShapeOn && ! back.usesMorphShape());
             std::printf ("     the frozen v37 song: %d MORPH, its twelfth place kept, LFO SHAPEs off (plays SINE as it did) - %s\n", morphs, ok && kept && ! back.mixer.morphShapeOn ? "yes" : "NO");
         }
+    }
+    std::printf ("== COMPAT-011 (Production Workflow item 30, owner 21 Dec 2026): where an instrument's sample came from - v43 (gated: tagged chunks, SRCP) only for a song that has such a path; the sample stays in the song; unknown chunks: optional passed over, required refused\n");
+    {
+        juce::String err;
+        // a song with no source paths: written as before (not v43), read back unchanged
+        auto plain = std::make_unique<Song> (goldenSong());
+        const auto fp = writeSong (*plain);
+        const int vPlain = songFileVersion (fp.getData(), fp.getSize());
+        CHECK (! plain->needsV43() && vPlain < 43);
+        // with paths: v43, both strings back, the sample data intact and not dependent on the file
+        auto withSrc = std::make_unique<Song> (goldenSong());
+        withSrc->instruments[0].sourcePath = "/Users/jamie/Samples/Breaks/amen.wav";
+        withSrc->instruments[0].sourceRel = "Samples/amen.wav";
+        const auto fs = writeSong (*withSrc);
+        auto back = std::make_unique<Song>();
+        const bool v43 = withSrc->needsV43() && songFileVersion (fs.getData(), fs.getSize()) == 43 && readSong (fs.getData(), fs.getSize(), *back, err);
+        CHECK (v43);
+        CHECK (back->instruments[0].sourcePath == "/Users/jamie/Samples/Breaks/amen.wav" && back->instruments[0].sourceRel == "Samples/amen.wav");
+        CHECK (back->instruments[0].data == withSrc->instruments[0].data && back->instruments[1].sourcePath.empty());
+        // a long path (beyond the 255 of an ordinary name) survives whole
+        std::string longPath = "/Volumes/External Drive";
+        while (longPath.size() < 900) longPath += "/a folder with a long name";
+        withSrc->instruments[0].sourcePath = longPath + "/kick.wav";
+        const auto fl = writeSong (*withSrc);
+        auto backL = std::make_unique<Song>();
+        CHECK (readSong (fl.getData(), fl.getSize(), *backL, err) && backL->instruments[0].sourcePath == longPath + "/kick.wav");
+        // tampered chunks: an unknown optional one after SRCP is passed over; an unknown REQUIRED one refuses the song
+        auto tamper = [&] (bool required)
+        {
+            juce::MemoryBlock raw = unpack (fs);
+            // the chunk count is the last section's first short: find "SRCP" and the count before it
+            const auto* bytes = static_cast<const char*> (raw.getData());
+            size_t at = 0;
+            for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (bytes + k, "SRCP", 4) == 0) at = k;
+            juce::MemoryOutputStream o;
+            o.write (bytes, at - 2);
+            o.writeShortBigEndian (2);
+            o.write (bytes + at, raw.getSize() - at);
+            o.write ("ZZZZ", 4); o.writeByte ((char) (required ? 1 : 0)); o.writeIntBigEndian (3); o.write ("abc", 3);
+            juce::MemoryOutputStream packed; { juce::GZIPCompressorOutputStream gz (packed, 6); gz.write (o.getData(), o.getDataSize()); gz.flush(); }
+            auto r = std::make_unique<Song>(); juce::String e;
+            const bool ok = readSong (packed.getData(), packed.getDataSize(), *r, e);
+            return std::make_pair (ok && r->instruments[0].sourcePath == withSrc->instruments[0].sourcePath ? 1 : (ok ? 2 : 0), e);
+        };
+        withSrc->instruments[0].sourcePath = "/Users/jamie/Samples/Breaks/amen.wav";
+        const auto opt = tamper (false), req = tamper (true);
+        CHECK (opt.first == 1);
+        CHECK (req.first == 0 && req.second.contains ("newer version"));
+        // a reader older than v43 (Test Build 6, the Mac feedback candidate) refuses it - "saved by a newer version" - as COMPAT-010 shows
+        // for v42: here the version byte says 43, which those builds' readers reject by their kVersion check (42)
+        std::printf ("     no paths: v%d (as before); with paths: v43, both back %s, the sample kept %s; a %d-letter path whole %s; an unknown optional chunk passed over %s, a required one refused %s\n",
+                     vPlain, back->instruments[0].sourceRel == "Samples/amen.wav" ? "yes" : "NO", back->instruments[0].data == plain->instruments[0].data ? "yes" : "NO",
+                     (int) longPath.size() + 9, backL->instruments[0].sourcePath.size() == longPath.size() + 9 ? "yes" : "NO", opt.first == 1 ? "yes" : "NO", req.first == 0 ? "yes" : "NO");
     }
     std::printf ("== WP12-PERSIST (Test Build 6, WP12): a song with tables, a bank table, $ / &, modulators and a lane on a built-in effect - saved, read and played the same\n");
     {

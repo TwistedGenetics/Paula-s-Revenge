@@ -670,6 +670,7 @@ void loadSampleInto (Instrument& target, Instrument& in)
     target.loopStart = in.loopStart; target.loopLength = in.loopLength;   // (the new file's own loop, if it has one)
     std::swap (target.slices, in.slices);                                  // (`in` has none: the old ones leave with it)
     std::swap (target.stretchSrc, in.stretchSrc);                          // (the old source and render leave; STRETCH refits)
+    target.sourcePath.clear(); target.sourceRel.clear();                   // (item 30: the old sample's origin goes; a loader notes the new one)
 }
 
 

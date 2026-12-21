@@ -362,6 +362,19 @@ int main (int argc, char** argv)
         proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::None); });
         proc->updateMixerEffects();
         // items 44 / 53 / 56 (CP5): the main screen with FOLLOW beside LOOP, HOME beside MIXER and the clock left of CPU (3 s in)
+        if (std::getenv ("GA_PW_TIMING") != nullptr)
+        {
+            // (D16 DIAGNOSTIC) the timing page while the song plays (a device's figures set as the app would)
+            ed->setSize (1440, 940); ed->setView (V::Pattern); pump (100);
+            proc->deviceReportedLatency.store (256); proc->deviceBuffer.store (512); proc->deviceOutLatency.store (768);
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            proc->withLock ([&] { proc->player.playSong (0, 0); });
+            for (int k = 0; k < 150; ++k) { buf.clear(); proc->processBlock (buf, midi); }
+            ed->openTiming(); pump (300);
+            shot (*ed, pre + "_d16_timing_1440x940.png", 1.0f);
+            proc->withLock ([&] { proc->player.stop(); });
+            return 0;
+        }
         if (std::getenv ("GA_PW_51") != nullptr)
         {
             // (item 51) 16 CH with long names of their own: track 3 (selected) scrolling, the others cut
