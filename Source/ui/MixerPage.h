@@ -11,6 +11,7 @@
 #include "PluginSearch.h"
 #include "Spectrum.h"
 #include "PluginEditorArea.h"
+#include "ChoiceBox.h"   // (MenuItem: the FX-slot menu)
 
 namespace prv::ui
 {
@@ -91,6 +92,8 @@ public:
 
     std::function<void()> onClose;
     std::function<void (const juce::String&)> onStatus;
+    std::function<void()> onTrackNamesChanged;   // (Production Workflow item 11) a track renamed here: the pattern's headers show it
+    void selectTrack (int track);                 // (item 11, POLAR) a strip's name clicked: that track is the one being edited
     std::function<void (int target, int param)> onTouched;    // (v0.92) a slider was grabbed: the AUTOMATION list picks it
     std::function<void (int target, int param)> onAutomate;   // (v0.86) right-click a slider: AUTOMATE - its envelope
     // (Test Build 4, issue #3) a control's automation in the block on screen: EDIT / BYPASS or ENABLE / CLEAR (empty: none)
@@ -158,6 +161,10 @@ public:
     std::function<void()> onInstrumentPageChanged;   // an instrument's own page came up or went (the window lays out again)
     int  channelInstrument() const { return chInstrument; }   // (-1: a mixer track)
     void openEffect (int slot);
+    void replaceEffect (int slot);   // (Production Workflow items 5 + 36) its page, then the effect list (another effect in its place)
+    void effectPresets (int slot);   // ... its page, then its PRESET menu (save / load)
+    void slotMenu (int slot);                   // (items 5 + 36) the shared FX-slot right-click menu (strips, channel inserts, effect tabs)
+    std::vector<MenuItem> slotMenuItems (int slot);   // (its lines; tests)
     int  stepMixerSlot (int slot, int dir) const;   // < > on an effect page: the next of the mixer's slots
     void showMods (int mod = -1);    // the MODULATION page (on that modulator)
     ModPage& modPageView() { return *modPage; }   // (tests)
@@ -368,7 +375,7 @@ private:
     juce::String lastScanStatus;
     void showPluginList (bool);
     void choosePlugin (int row);
-    void refreshPluginList();
+    void refreshPluginList (bool keepPlace = false, const std::string& toggledKey = {});   // (item 35: keepPlace - a favourite changed: the list stays put)
 public:
     // tests
     bool isBrowsingPlugins() const { return browsingPlugins; }

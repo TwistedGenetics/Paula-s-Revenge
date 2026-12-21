@@ -273,6 +273,24 @@ public:
     // while set, MIDI notes play the loaded preview at their pitch (MIDI 60 = original)
     std::atomic<bool> midiToPreview { false };
     std::atomic<int>  previewPos { -1 };    // current position, -1 when silent
+    // (Production Workflow item 30, PG-036) where each instrument's sample was loaded from in this session: the browser opens there to
+    // replace it. Kept for the session only (the song file keeps the sample, not its path: saving the path is a song-format change,
+    // left to a format review). Valid while the instrument still holds a sample of that length - a clear, an undo or another load
+    // makes it stale, and then the browser opens where it did before (the last sample folder). Message thread only
+    struct SampleSource { juce::String path; size_t frames = 0; };
+    std::array<SampleSource, prv::kMaxInstruments> sampleSources;
+    void noteSampleSource (int instrument, const juce::File& f)
+    {
+        if (instrument >= 0 && instrument < prv::kMaxInstruments)
+            sampleSources[(size_t) instrument] = { f.getFullPathName(), song.instruments[(size_t) instrument].data.size() };
+    }
+    juce::File sampleSourceOf (int instrument) const   // (an empty File: none known, or stale)
+    {
+        if (instrument < 0 || instrument >= prv::kMaxInstruments) return {};
+        const auto& s = sampleSources[(size_t) instrument];
+        const auto& in = song.instruments[(size_t) instrument];
+        return s.path.isNotEmpty() && in.hasData() && in.data.size() == s.frames ? juce::File (s.path) : juce::File();
+    }
     std::atomic<float> previewGain { 0.8f };
     // (PB-008 audition study, checkpoint 6) TEST-ONLY: 0 = off, the default and what the app runs (the audition stops dead,
     // as it always has). Above 0, the outgoing sound fades over this many ms on stop, pause, switching sample, restarting

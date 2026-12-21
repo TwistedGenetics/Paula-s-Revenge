@@ -160,6 +160,15 @@ std::vector<int> emptyBankReferences (const Song& song);
 // old sample's data leaves in `in`, to be freed after the lock
 void loadSampleInto (Instrument& target, Instrument& in);
 
+// (Production Workflow items 22 + 54) which tracks play each instrument: bit t = track t + 1, for each instrument (index 0 = 01).
+// song: every block (as PURGE UNUSED INSTRUMENTS counts them); block: the one given (-1: none). A note's instrument column and a
+// TABLE command naming it count on that track; a LAYER instrument counts on its layer track where its source track has notes.
+struct InstrumentUsage
+{
+    std::array<uint32_t, kMaxInstruments> song {}, block {};
+};
+InstrumentUsage instrumentUsage (const Song& song, int block);
+
 // (Production Workflow item 56, D15) the song's timeline: when each line starts in one pass of the song (or of a block played on its
 // own) and how long that pass lasts - from the song's tempo / speed and what the patterns do to them (Fxx speed / tempo, F00 stop,
 // Bxx jump, Dxx break, E6x line loops, EEx row delay), as the Player plays them. A pass ends where the Player wraps (the end of the

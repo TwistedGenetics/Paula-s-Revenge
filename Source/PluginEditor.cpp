@@ -135,6 +135,11 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         mixer.openEffect (slot);
     };
     params.onOpenFx = openInstrumentFx;
+    // (Production Workflow items 5 + 36) the FX-slot menu's REPLACE... and PRESETS... for an instrument's own slots: on the mixer's effect page too
+    auto replaceInstrumentFx = [this] (int slot) { fxReturn = proc.editorState.view; setView (View::Mixer); mixer.replaceEffect (slot); };
+    auto presetsInstrumentFx = [this] (int slot) { fxReturn = proc.editorState.view; setView (View::Mixer); mixer.effectPresets (slot); };
+    params.onReplaceFx = replaceInstrumentFx; params.onPresetsFx = presetsInstrumentFx;
+    synthPage.onReplaceFx = replaceInstrumentFx; synthPage.onPresetsFx = presetsInstrumentFx;
     // its own EQ and the 3 effects together (the EQ button on the FX row)
     auto openEqFx = [this]
     {
@@ -290,7 +295,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
                                            prv::ui::PatternEditor::followInstrument() ? "AUTO INST: ON (TURN OFF)" : "AUTO INST: OFF (TURN ON - CLICKING A NOTE PICKS ITS INSTRUMENT)",
                                            "QUANTISE: " + quantiseName (prv::ui::PatternEditor::captureQuantise()) + " (CHANGE...)",
                                            proc.player.directAudition.load() ? "KEYS: DIRECT AUDITION (CHANGE TO: THROUGH THE SELECTED TRACK'S EFFECTS)"
-                                                                             : "KEYS: THROUGH TRACK " + juce::String (st.track + 1) + "'S EFFECTS (CHANGE TO: DIRECT AUDITION)" },
+                                                                             : "KEYS: THROUGH TRACK " + juce::String (st.track + 1) + "'S EFFECTS (CHANGE TO: DIRECT AUDITION)",
+                                           prv::ui::PatternEditor::recordFlash() ? "RECORDING TRACK OUTLINE: FLASHING (CHANGE TO: STEADY)" : "RECORDING TRACK OUTLINE: STEADY (CHANGE TO: FLASHING)" },
                      [safe] (int a)
         {
             if (safe == nullptr) return;
@@ -314,6 +320,13 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             else if (a == 5) safe->setFollowInstrument (! prv::ui::PatternEditor::followInstrument());
             else if (a == 6) juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseCaptureQuantise(); });   // (after this box has closed)
             else if (a == 7) safe->setDirectAudition (! safe->proc.player.directAudition.load());
+            else if (a == 8)
+            {
+                const bool on = ! prv::ui::PatternEditor::recordFlash();   // (item 37)
+                prv::ui::PatternEditor::setRecordFlash (on);
+                safe->setStatus (on ? "RECORDING: THE TRACK BEING RECORDED HAS A FLASHING RED OUTLINE (POLAR)" : "RECORDING: THE TRACK BEING RECORDED HAS A STEADY RED OUTLINE (POLAR)");
+                safe->pattern.repaint();
+            }
         });
     };
     loopBtn.onClick      = [this] { pattern.setLoopOn (loopBtn.getToggleState()); pattern.grabKeyboardFocus(); refreshAll(); };
@@ -468,7 +481,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         setView (in.isMidiOut() ? View::MidiOut : in.isCvOut() ? View::CvOut : in.isPlugin() ? View::Synth : View::Params);
         notePageKey (3);
     };
-    sequence.openArrange = [this] { setView (View::Pattern); setLane (true); };   // (Beta 3.1: the ARRANGER, not the SONG VIEW page)
+    sequence.openArrange = [this] { setView (View::Pattern); setLane (true); };
+    sequence.openNotes = [this] { openNotes (false); sequence.notesBtn.setToggleState (notes.isOpen() && ! notes.showingFeedback(), juce::dontSendNotification); };   // (item 46)   // (Beta 3.1: the ARRANGER, not the SONG VIEW page)
     sequence.openBlock = [this] { setFocusSection (PaulaProcessor::FocusSection::Page); if (proc.editorState.view != View::Pattern) setView (View::Pattern); pattern.grabKeyboardFocus(); };
     blockPanel.toPage = lane.toPage = instruments.toPage = [this] { setFocusSection (PaulaProcessor::FocusSection::Page); };
     addMouseListener (&focusClicks, true);   // (every click in the window: which section it was in)
@@ -493,6 +507,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (arrange);
     mixer.onClose = [this] { setView (View::Pattern); };
     mixer.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    mixer.onTrackNamesChanged = [this] { pattern.repaint(); repaint(); };   // (Production Workflow item 11: one name, both places)
     mixer.onPlayStop = [this] (bool song) { pattern.togglePlayStop (song, true); refreshAll(); };
     mixer.onOctave = [this] { refreshAll(); mixer.repaint(); };
     addChildComponent (mixer);
@@ -1042,6 +1057,9 @@ void PaulaEditor::timerCallback()
     // (v0.79) a key that came up while a menu or another window had the keys: its note stops anyway
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
     if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
+    if ((frame & 1) == 0) tickActivity();   // (items 22 + 54, POLAR: 30 times a second)
+    if ((frame & 7) == 4 && sequence.notesBtn.isVisible())   // (item 46: NOTES lit while the song's notes are open, however they were opened)
+        sequence.notesBtn.setToggleState (notes.isOpen() && ! notes.showingFeedback(), juce::dontSendNotification);
     // FILL: while F2 is held (or latched with Shift+F2, or the BREAK page's FILL)
     {
         const bool held = hasKeyboardFocus (true) && juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::F2Key);

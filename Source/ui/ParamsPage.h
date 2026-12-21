@@ -55,6 +55,7 @@ public:
     std::function<void()> onClose, onChanged, onUsePlugin;   // onUsePlugin: PLUG-IN / MIDI OUT...
     std::function<void (const juce::String&)> onStatus;
     std::function<void (int slot)> onOpenFx;   // an instrument FX slot clicked: edit it (the mixer's effect page)
+    std::function<void (int slot)> onReplaceFx, onPresetsFx;   // (items 5 + 36) its right-click's REPLACE... / PRESETS...
     std::function<void()> onOpenEqFx;          // EQ: the instrument's EQ AND EFFECTS page
     std::function<void()> onBackToPlugin;      // a VST3 / AU instrument's filter and envelopes: back to its page
 

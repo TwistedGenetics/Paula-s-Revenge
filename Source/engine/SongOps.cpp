@@ -673,6 +673,42 @@ void loadSampleInto (Instrument& target, Instrument& in)
 }
 
 
+InstrumentUsage instrumentUsage (const Song& song, int block)
+{
+    InstrumentUsage u;
+    const int nt = std::clamp (song.numTracks, 1, kMaxTracks);
+    uint32_t songNotes = 0, blockNotes = 0;
+    std::array<uint32_t, kMaxInstruments> one {};
+    for (size_t bi = 0; bi < song.blocks.size(); ++bi)
+    {
+        const auto& b = song.blocks[bi];
+        one.fill (0);
+        uint32_t notes = 0;
+        const int lines = std::clamp (b.lines, 0, (int) b.rows.size());
+        for (int l = 0; l < lines; ++l)
+            for (int t = 0; t < nt; ++t)
+            {
+                const auto& c = b.rows[(size_t) l][(size_t) t];
+                auto mark = [&] (int number) { if (number >= 1 && number <= kMaxInstruments) one[(size_t) number - 1] |= 1u << t; };
+                mark (c.instr);
+                if (c.cmd == kCmdTable) mark (c.param);
+                if (c.cmd2 == kCmdTable) mark (c.param2);
+                if (c.note != 0 && c.note != kNoteOff) notes |= 1u << t;
+            }
+        for (int i = 0; i < kMaxInstruments; ++i) u.song[(size_t) i] |= one[(size_t) i];
+        songNotes |= notes;
+        if ((int) bi == block) { u.block = one; blockNotes = notes; }
+    }
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        const auto& in = song.instruments[(size_t) i];
+        if (! in.layered() || in.layerTrack >= nt || in.layerFrom >= nt) continue;
+        if ((songNotes >> in.layerFrom) & 1u) u.song[(size_t) i] |= 1u << in.layerTrack;
+        if ((blockNotes >> in.layerFrom) & 1u) u.block[(size_t) i] |= 1u << in.layerTrack;
+    }
+    return u;
+}
+
 SongTimeline songTimeline (const Song& song, int onlyBlock)
 {
     SongTimeline tl;

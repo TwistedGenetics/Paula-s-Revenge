@@ -298,6 +298,19 @@ public:
     int64_t sampleClock() const { return clockPublished.load (std::memory_order_acquire); }   // the end of what has been rendered
     uint64_t positionStamps() const { return posCount.load (std::memory_order_acquire); }      // (tests) rows stamped so far
 
+    // (Production Workflow items 22 + 54, PW CP2 review s9) what each instrument is doing, on the same sample clock: a bit per instrument
+    // (bit i = instrument i + 1). TRIGGERED: a note of it started in that stretch (a muted track's or a volume-0 note too - it was
+    // played). SOUNDING: its sound came out above kActivityFloor on a track that is heard (or the keys) - measured on what it rendered,
+    // never counted from note-ons, so a note at volume 0, a muted track, a finished one-shot and a release tail tell them apart.
+    // One entry per rendered chunk; read without a lock as the positions are
+    static constexpr int   kActRing = 4096;
+    static constexpr float kActivityFloor = 0.0003f;          // (-70 dBFS)
+    struct Activity { bool valid = false; uint64_t sounding = 0, triggered = 0; };
+    // sounding: in the chunk heard at audibleClock; triggered: any note start heard within flashSamples before it (and at it)
+    Activity activityAt (int64_t audibleClock, int64_t flashSamples) const;
+    bool actPlantCounter = false;   // (planted control only - Tests/EngineTest.cpp PRV_PLANT_ACTIVITY=counter: SOUNDING from note-ons)
+    uint64_t actPlantHeld = 0;      // (the planted control's count: an instrument "sounds" from its first note-on)
+
 private:
     struct PosStamp { std::atomic<uint64_t> seq { 0 }; std::atomic<int64_t> clock { 0 }; std::atomic<int32_t> seqPos { 0 }, block { 0 }, line { 0 }, playing { 0 }; };
     PosStamp posRing[kPosRing];
@@ -305,6 +318,13 @@ private:
     std::atomic<int64_t> clockPublished { 0 };
     int64_t clockTotal = 0, chunkClock = 0;                  // (the audio thread's: rendered so far; this chunk's first sample)
     void stampPosition (int64_t clock, int seq, int blk, int ln, bool playing);
+    struct ActStamp { std::atomic<uint64_t> seq { 0 }; std::atomic<int64_t> clock { 0 }; std::atomic<uint64_t> sounding { 0 }, triggered { 0 }; };
+    ActStamp actRing[kActRing];
+    std::atomic<uint64_t> actCount { 0 };
+    uint64_t chunkSounding = 0, chunkTriggered = 0;          // (this chunk's, gathered as it renders; note-ons between chunks wait here)
+    void markTriggered (int instr) { if (instr >= 0 && instr < kMaxInstruments) chunkTriggered |= (uint64_t) 1 << instr; }
+    void markSounding (int instr, float l, float r) { if (instr >= 0 && instr < kMaxInstruments && (std::abs (l) > kActivityFloor || std::abs (r) > kActivityFloor)) chunkSounding |= (uint64_t) 1 << instr; }
+    void stampActivity (int64_t clock);
     struct Voice
     {
         int  instr = -1;            // instrument index

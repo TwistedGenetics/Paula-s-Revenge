@@ -303,9 +303,45 @@ void EqGraph::mouseMove (const juce::MouseEvent& e)
     const int h = hitPoint (e.position);
     if (h != hover) { hover = h; repaint(); }
     setMouseCursor (h >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+    // (item 14, POLAR) the readout follows the mouse over the plot - not over a point (that point's own readout shows)
+    const auto want = fineShown() && h < 0 && plot.contains (e.position) ? e.position : juce::Point<float> { -1.0f, -1.0f };
+    if (want != hoverPos) { hoverPos = want; repaint(); }
 }
 
-void EqGraph::mouseExit (const juce::MouseEvent&) { if (hover >= 0) { hover = -1; repaint(); } }
+void EqGraph::mouseExit (const juce::MouseEvent&)
+{
+    if (hover >= 0 || hoverPos.x >= 0) { hover = -1; hoverPos = { -1.0f, -1.0f }; repaint(); }
+}
+
+juce::String EqGraph::noteOfHz (double hz, int& cents)
+{
+    static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    const double midi = 69.0 + 12.0 * std::log2 (std::max (1.0, hz) / 440.0);
+    int n = (int) std::lround (midi);
+    cents = (int) std::lround ((midi - n) * 100.0);
+    if (cents >= 50) { cents -= 100; ++n; }   // (rounding at exactly half a semitone: the upper note, -50)
+    const int pc = ((n % 12) + 12) % 12, octave = (int) std::floor (n / 12.0) - 1;
+    return juce::String (names[pc]) + juce::String (octave);
+}
+
+juce::String EqGraph::hoverText (float x) const
+{
+    const double hz = xToHz (x);
+    int cents = 0;
+    const auto note = noteOfHz (hz, cents);
+    const auto& q = eq();
+    const double curve = q.anyOn() ? ChannelEqProcessor::responseDb (q, std::min (hz, 48000.0 * 0.49), 48000.0) : 0.0;
+    juce::String t = hzText ((float) hz) + "  " + note + " " + (cents >= 0 ? "+" : "") + juce::String (cents) + " CENTS   EQ " + dbText ((float) curve);
+    // the spectrum's level, when it is shown and has something: its column there, the display's +4.5 dB / octave tilt taken off
+    const int col = (int) std::floor (x - plot.getX());
+    if (showSpectrum && col >= 0 && col < (int) cols.size() && cols[(size_t) col] > (float) kSpectrumFloorDb + 0.5f)
+    {
+        const double fc = 20.0 * std::pow (1000.0, (col + 0.5) / std::max<size_t> (1, cols.size()));
+        const double level = cols[(size_t) col] - 4.5 * std::log2 (fc / 1000.0);
+        t << "   SPECTRUM " << juce::String (juce::roundToInt (level)) << " DB";
+    }
+    return t;
+}
 
 // ---- spectrum
 juce::String EqGraph::spectrumColourName (int i) { return kSpecColours[juce::jlimit (0, kSpectrumColours - 1, i)].name; }
@@ -534,6 +570,40 @@ void EqGraph::paint (juce::Graphics& g)
         g.setColour (sk.hot);
         g.drawRect (box, std::max (1.0f, px * 0.5f));
         PixelFont::draw (g, t, box.getX() + px * 3, box.getY() + px * 2, big, sk.text);
+    }
+    else if (fineShown() && hoverPos.x >= 0 && dragBand < 0)
+    {
+        // (item 14, POLAR) the frequency under the mouse: a faint line there, a dot on the curve, the readout beside it inside the plot
+        const float x = juce::jlimit (in.getX(), in.getRight() - 1.0f, hoverPos.x);
+        g.setColour (sk.text.withAlpha (0.30f));
+        g.fillRect (x, in.getY(), std::max (1.0f, px * 0.5f), in.getHeight());
+        const double hz = xToHz (x);
+        const double d = q.anyOn() ? ChannelEqProcessor::responseDb (q, std::min (hz, sr * 0.49), sr) : 0.0;
+        const float dot = px * 2.5f;
+        g.setColour (sk.hot);
+        g.fillEllipse (x - dot * 0.5f, dbToY (d) - dot * 0.5f, dot, dot);
+        // two lines - the pitch, then the levels (the curve's gain apart from the spectrum's) - at a size that leaves the graph in view
+        const juce::String all = hoverText (x);
+        const juce::StringArray lines { all.upToFirstOccurrenceOf ("   EQ ", false, false), all.fromFirstOccurrenceOf ("   ", false, false) };
+        float sz = px;
+        auto widest = [&] { return std::max (PixelFont::textWidth (lines[0], sz), PixelFont::textWidth (lines[1], sz)); };
+        while (widest() > in.getWidth() * 0.45f && sz > px * 0.55f) sz *= 0.9f;
+        const float lineH = sz * 7 + px * 1.5f;
+        auto box = juce::Rectangle<float> (widest() + px * 6, lineH * 2 + px * 3);
+        float bx = x + px * 4;
+        if (bx + box.getWidth() > in.getRight() - px) bx = x - px * 4 - box.getWidth();      // (on the other side near the right edge)
+        bx = juce::jlimit (in.getX() + px, std::max (in.getX() + px, in.getRight() - px - box.getWidth()), bx);
+        float by = hoverPos.y - box.getHeight() - px * 4;
+        if (by < in.getY() + px) by = hoverPos.y + px * 6;
+        by = juce::jlimit (in.getY() + px, std::max (in.getY() + px, in.getBottom() - px - box.getHeight()), by);
+        box.setPosition (bx, by);
+        lastHoverBox = box;
+        g.setColour (sk.bg.withAlpha (0.92f));
+        g.fillRect (box);
+        g.setColour (sk.text.withAlpha (0.5f));
+        g.drawRect (box, std::max (1.0f, px * 0.5f));
+        PixelFont::draw (g, lines[0], box.getX() + px * 3, box.getY() + px * 1.5f, sz, sk.text);
+        PixelFont::draw (g, lines[1], box.getX() + px * 3, box.getY() + px * 1.5f + lineH, sz, sk.text);
     }
     else if (q.points() == 0)
     {

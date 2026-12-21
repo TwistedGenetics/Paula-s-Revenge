@@ -647,6 +647,7 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
                 s->lineVolume (-1);
                 s->noteOn (j.midi, std::clamp (velocity127, 1, 127), chunkPos);
                 ++synthOnSerial[instrIndex]; synthShape[instrIndex].note = note + in.transpose;
+                markTriggered (instrIndex);   // (items 22 + 54)
                 return;
             }
         return;
@@ -688,6 +689,7 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
     }
     else v.pos = in.rangeStart();   // (START / END)
     v.active = true;
+    markTriggered (instrIndex);   // (items 22 + 54)
     startShaping (v);
     uiJamInstr[slot] = instrIndex;
     startTable (v, -1, in.table.on && in.table.used() ? instrIndex : -1);   // (v0.99) its TABLE runs from the keys too
@@ -903,6 +905,7 @@ void Player::triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable, int
                   : ownTable ? (song->instruments[(size_t) v.instr].table.used() ? v.instr : -1)   // (the TABLE page: on or not)
                   : tableSource (v, cell);
     triggerNoteInner (v, cell, ch);
+    if (v.instr >= 0 && (v.active || v.synthNote >= 0)) markTriggered (v.instr);   // (items 22 + 54: a note of it started)
     if (v.instr >= 0 && (v.active || v.synthNote >= 0) && ! (ch >= 0 && ch < kMaxTracks && phrase[ch].instr >= 0 && ! phraseTriggering))
         startTable (v, ch, tbl);
     else { v.tblInstr = -1; v.tblSemis = 0; v.tblVol = 64; v.tblPitch = 1.0; v.synthShift = 0; tableLaneClear (v); }
@@ -1854,6 +1857,7 @@ bool Player::chopCommand (Voice& v, int ch, uint8_t cmd, uint8_t param, const Ce
     uint8_t p9 = 0;
     if (cell.has (0x9, p9)) setting (x - 1, p9);
     s->noteOn (choppage::kFirstPadNote + x - 1, 100, chunkPos);
+    markTriggered (v.instr);   // (items 22 + 54)
     chopPad[ch] = x - 1;
     chopPadInstr[ch] = v.instr;
     chopPadLines[ch] = y > 0 ? y : -1;
@@ -2406,6 +2410,7 @@ void Player::render (float* left, float* right, int numSamples)
         const int n = std::min (numSamples - done, MixerEngine::kMaxBlock);
         cv.base = done;
         renderChunk (left + done, right + done, n);
+        stampActivity (clockTotal);                         // (items 22 + 54: what each instrument did in this chunk)
         clockTotal += n;                                    // (item 55, VDC: the sample clock)
         live.process (left + done, right + done, n, (double) uiTempo.load());   // (LIVE MODE's held effects: a pass-through when none)
         done += n;
@@ -2532,6 +2537,49 @@ void Player::stampPosition (int64_t clock, int seq, int blk, int ln, bool playin
     e.playing.store (playing ? 1 : 0, std::memory_order_relaxed);
     e.seq.store (2 * n + 2, std::memory_order_release);
     posCount.store (n + 1, std::memory_order_release);
+}
+
+void Player::stampActivity (int64_t clock)
+{
+    // (items 22 + 54) one writer: the audio thread (render), as stampPosition. The planted control (tests only) shows the checks can
+    // fail: SOUNDING taken from the note-ons, the counter the CP2 review rules out
+    if (actPlantCounter) actPlantHeld |= chunkTriggered;
+    const uint64_t snd = actPlantCounter ? (chunkSounding | actPlantHeld) : chunkSounding;
+    const uint64_t n = actCount.load (std::memory_order_relaxed);
+    auto& e = actRing[n % (uint64_t) kActRing];
+    e.seq.store (2 * n + 1, std::memory_order_relaxed);
+    std::atomic_thread_fence (std::memory_order_release);
+    e.clock.store (clock, std::memory_order_relaxed);
+    e.sounding.store (snd, std::memory_order_relaxed);
+    e.triggered.store (chunkTriggered, std::memory_order_relaxed);
+    e.seq.store (2 * n + 2, std::memory_order_release);
+    actCount.store (n + 1, std::memory_order_release);
+    chunkSounding = chunkTriggered = 0;
+}
+
+Player::Activity Player::activityAt (int64_t audibleClock, int64_t flashSamples) const
+{
+    // newest first: SOUNDING from the chunk being heard (the newest that starts at or before audibleClock); TRIGGERED from every chunk
+    // heard within flashSamples before it. Chunks not heard yet are passed over; entries the writer may be reusing are not read
+    Activity out;
+    const uint64_t n = actCount.load (std::memory_order_acquire);
+    const uint64_t keep = (uint64_t) kActRing - 64;
+    for (uint64_t k = n; k > 0 && n - k < keep; --k)
+    {
+        const uint64_t idx = k - 1;
+        const auto& e = actRing[idx % (uint64_t) kActRing];
+        const uint64_t s1 = e.seq.load (std::memory_order_acquire);
+        if (s1 != 2 * idx + 2) break;
+        const int64_t c = e.clock.load (std::memory_order_relaxed);
+        const uint64_t snd = e.sounding.load (std::memory_order_relaxed), trg = e.triggered.load (std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_acquire);
+        if (e.seq.load (std::memory_order_relaxed) != s1) break;
+        if (c > audibleClock) continue;                      // (not heard yet)
+        if (! out.valid) { out.valid = true; out.sounding = snd; }
+        out.triggered |= trg;
+        if (c <= audibleClock - flashSamples) break;         // (this chunk began before the window: nothing older is in it)
+    }
+    return out;
 }
 
 Player::ShownPos Player::shownAt (int64_t audibleClock) const
@@ -2750,6 +2798,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     if (mute[ch].load (std::memory_order_relaxed) || ch >= nt) continue;
                     peaks[ch] = std::max ({ peaks[ch], std::abs (sl), std::abs (sr) });
                 }
+                markSounding (v.instr, sl, sr);   // (items 22 + 54: heard - after the mute; reads the output, changes nothing)
                 valL[ch] = sl; valR[ch] = sr;
                 st[ch] = v.instr >= 0 && song->instruments[(size_t) v.instr].isStereo();
             }
@@ -2781,6 +2830,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     }
                     if (! (ch < kMaxTracks && (mute[ch].load (std::memory_order_relaxed) || ch >= nt)))
                     {
+                        if (t.active) markSounding (t.instr, sl, sr);   // (items 22 + 54: a release tail is its instrument sounding)
                         if (st[ch]) { valL[ch] += sl; valR[ch] += sr; }
                         else if (voices[ch].active || valL[ch] != 0.0f) valL[ch] += (sl + sr) * 0.5f;
                         else { valL[ch] = sl; valR[ch] = sr; st[ch] = t.active && song->instruments[(size_t) t.instr].isStereo(); if (! st[ch]) valL[ch] = (sl + sr) * 0.5f; }
@@ -2933,6 +2983,9 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             const bool direct = synthDirect[ins];   // (live audition: out of the tracks)
             if (! direct && (t >= nt || mute[t].load (std::memory_order_relaxed))) continue;
             const float g = (float) std::clamp (song->instruments[(size_t) ins].volume, 0, 64) / 64.0f;
+            if (g > 0.0f && ((chunkSounding >> ins) & 1) == 0)   // (items 22 + 54: the plug-in's own output, heard; reads only)
+                for (int i = 0; i < numSamples; ++i)
+                    if (std::abs (synthL[i]) * g > kActivityFloor || std::abs (synthR[i]) * g > kActivityFloor) { chunkSounding |= (uint64_t) 1 << ins; break; }
             if (instChain[ins])
             {
                 // through its own inserts first

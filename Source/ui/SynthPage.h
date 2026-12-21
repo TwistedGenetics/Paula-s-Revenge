@@ -26,6 +26,7 @@ public:
     std::function<void()> onClose, onChanged, onChords;   // onChords: CHORDS... (the chord table page)
     std::function<void (const juce::String&)> onStatus;
     std::function<void (int slot)> onOpenFx;   // an instrument FX slot clicked: edit it (the mixer's effect page)
+    std::function<void (int slot)> onReplaceFx, onPresetsFx;   // (items 5 + 36) its right-click's REPLACE... / PRESETS...
     std::function<void()> onOpenEqFx;          // EQ: the instrument's EQ AND EFFECTS page
     std::function<void()> onOpenShape;         // FILTER AND ENVELOPES...: the PARAMS page for this plug-in
     std::function<void()> onOpenBuiltin;       // a built-in synth (SUB...): its own page instead of a plug-in window
@@ -120,7 +121,7 @@ private:
 
     Instrument& inst();
     void setBrowsing (bool);
-    void refreshList();
+    void refreshList (bool keepPlace = false, const std::string& toggledKey = {});   // (item 35: keepPlace - a favourite changed: the list stays put)
     std::vector<float> readParams();
     void learned (int param);
 };

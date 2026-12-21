@@ -68,11 +68,19 @@ public:
     static juce::String hzText (float hz);
     static juce::String dbText (float db);
     juce::String pointText (int band) const;    // "1.20 KHZ  +3.5 DB  Q 1.00"
+    // (Production Workflow item 14, PF-036, POLAR) the frequency under the mouse: Hz, the nearest note and how many cents off it, the EQ
+    // curve's gain there and - kept apart - the spectrum's level there (1/6 octave, without the display's tilt)
+    static juce::String noteOfHz (double hz, int& cents);   // "A4" (A4 = 440 Hz; scientific octave numbers), cents -50..+49
+    juce::String hoverText (float x) const;                 // "1.20 KHZ  D6 +12 CENTS   EQ +3.5 DB   SPECTRUM -30 DB"
+    juce::Point<float> hoverPoint() const { return hoverPos; }   // (tests; x < 0: none)
+    juce::Rectangle<float> hoverBox() const { return lastHoverBox; } // (tests: where the readout was last drawn)
 
 private:
     PaulaProcessor& proc;
     juce::Rectangle<float> plot;    // inside the frame
     int dragBand = -1, hover = -1;
+    juce::Point<float> hoverPos { -1.0f, -1.0f };   // (item 14) where the mouse is over the plot, away from a point
+    mutable juce::Rectangle<float> lastHoverBox;
     bool dragMoved = false;
     float wheelAccum = 0;
     // (MF-007) the shared ballistics (SpectrumAnalyser.h): the columns - dB per pixel column - and the peak hold, as every display

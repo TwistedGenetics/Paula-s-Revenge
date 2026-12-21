@@ -9,6 +9,8 @@
 #include "DeviceModPanel.h"
 #include "GateStepEditor.h"
 #include "ChoiceBox.h"
+#include "InlineEdit.h"   // (Production Workflow item 11)
+#include "FxSlotMenu.h"   // (Production Workflow items 5 + 36)
 #include "MeterColours.h"
 #include "modern/ModernTheme.h"
 #include "../engine/Effects.h"
@@ -323,8 +325,7 @@ void FaderMeter::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhe
 // right-click clipboards (strips and effects, within the app)
 namespace
 {
-    ChannelStrip stripClip; bool haveStripClip = false;
-    FxSlot slotClip; bool haveSlotClip = false;
+    ChannelStrip stripClip; bool haveStripClip = false;   // (an effect's: fxSlotClip, FxSlotMenu.h - shared with the instruments' FX rows)
 }
 
 class MixStrip : public juce::Component
@@ -334,7 +335,15 @@ public:
     MixStrip (MixerPage& p, Kind k, int idx) : page (p), kind (k), index (idx)
     {
         nameBtn.setButtonText (kind == Kind::Track ? "TRK " + juce::String (idx + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + idx) : juce::String ("MASTER"));
-        nameBtn.onClick = [this] { if (kind == Kind::Track) page.openChannel (index); };
+        // (Production Workflow item 11, PG-030, POLAR) a track's name is the pattern's (one name for both): a click picks the track, a
+        // double-click types its name here (EQ opens the channel); the other skins: a click opens the channel, as before
+        nameBtn.onClick = [this]
+        {
+            if (kind != Kind::Track) return;
+            if (namesShared()) page.selectTrack (index);
+            else page.openChannel (index);
+        };
+        nameBtn.onDoubleClick = [this] { if (kind == Kind::Track && namesShared()) renameTrack(); };
         fader.track = kind == Kind::Track ? index : (kind == Kind::Return ? 5 + index : 3);
         fader.onColourMenu = [this] { if (page.onMeterColourMenu) page.onMeterColourMenu(); };
         eqBtn.onClick = [this] { if (kind == Kind::Track) page.openChannel (index); refresh(); };
@@ -453,7 +462,9 @@ public:
 
         // (Beta 2, workstream B) tooltips - shown under MUTATOR / POLAR and their HERITAGE skins only (Tooltips.h)
         const juce::String who = kind == Kind::Track ? "TRACK " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + index) + " RETURN" : juce::String ("MASTER");
-        setTip (&nameBtn, who + (kind == Kind::Track ? "\nClick: open its channel (EQ, inserts, sends, fader, automation).\n" : "\n") + "Right-click: copy / paste / reset the strip" + (kind == Kind::Track ? juce::String (", open the channel") : juce::String()));
+        setTip (&nameBtn, who + (kind == Kind::Track ? (namesShared() ? "\nClick: pick the track. Double-click: type its name (the pattern's header shows it too). EQ opens the channel.\n"
+                                                                  : "\nClick: open its channel (EQ, inserts, sends, fader, automation).\n") : "\n")
+                          + "Right-click: copy / paste / reset the strip" + (kind == Kind::Track ? juce::String (", open the channel") : juce::String()));
         setTip (&eqBtn, who + " EQ\nClick: open the channel and its EQ curve (drawn faintly here when not flat)");
         for (int k2 = 0; k2 < kInserts; ++k2)
             setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: choose or edit its effect.  SHIFT-click: bypass.\nRight-click: open, copy / paste, bypass, clear");
@@ -476,10 +487,42 @@ public:
         return kind == Kind::Track ? m.ch[index].volumeDb : kind == Kind::Return ? m.ret[index].volumeDb : m.master.volumeDb;
     }
 
+    // (item 11) POLAR: the name key shows the track's own name and renames it
+    bool namesShared() const { return kind == Kind::Track && modern::appliesTo (page) && modern::live().polar(); }
+    void renameTrack()
+    {
+        auto& proc = page.processor();
+        juce::Component::SafePointer<MixStrip> safe (this);
+        const int track = index;
+        openInlineEdit (nameEdit, *this, nameBtn.getBounds().withWidth (std::max (nameBtn.getWidth(), (int) modern::live().s (90))).constrainedWithin (getLocalBounds()),
+                        juce::String (proc.song.trackNames[(size_t) track]), 16, [safe, track] (const juce::String& typed)
+        {
+            if (safe == nullptr) return;
+            auto& pr = safe->page.processor();
+            if (typed.toStdString() != pr.song.trackNames[(size_t) track])
+            {
+                const bool first = ! pr.song.hasTrackNames() && typed.isNotEmpty();
+                pr.history.settings ("TRACK " + juce::String (track + 1) + " NAME");
+                pr.withLock ([&] { pr.song.trackNames[(size_t) track] = typed.toStdString(); });
+                if (safe->page.onStatus)
+                    safe->page.onStatus (typed.isEmpty() ? "TRACK " + juce::String (track + 1) + ": ITS NAME REMOVED (THE PATTERN'S HEADER TOO)"
+                                         : "TRACK " + juce::String (track + 1) + " IS NOW \"" + typed + "\" - IN THE MIXER AND THE PATTERN"
+                                           + (first ? juce::String (" - A SONG WITH TRACK NAMES IS SAVED IN A NEWER FORMAT: ONCE SAVED IT WON'T OPEN IN BETA 1 OR BETA 2") : juce::String()));
+                if (safe->page.onTrackNamesChanged) safe->page.onTrackNamesChanged();
+            }
+            safe->refresh();
+        });
+    }
     void refresh()
     {
         auto& proc = page.processor();
         const auto& m = proc.song.mixer;
+        if (kind == Kind::Track)
+        {
+            const auto own = juce::String (proc.song.trackNames[(size_t) index]);
+            const auto want = namesShared() && own.isNotEmpty() ? own.toUpperCase() : "TRK " + juce::String (index + 1);
+            if (nameBtn.getButtonText() != want) { nameBtn.setButtonText (want); resized(); }
+        }
         for (int k = 0; k < kInserts; ++k)
         {
             const auto& s = m.slot (slotIndex (k));
@@ -646,36 +689,7 @@ public:
         showMenu (who, std::move (items));
     }
     // right-click on an insert slot: COPY / PASTE / CLEAR / BYPASS / OPEN
-    void slotMenu (int slot)
-    {
-        auto& proc = page.processor();
-        const juce::String who = MixerPage::slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1);
-        juce::Component::SafePointer<MixStrip> safe (this);
-        const bool empty = proc.song.mixer.slot (slot).type == FxType::None;
-        showMenu (who, {
-            { "COPY EFFECT", [safe, &proc, slot, who, empty]
-                {
-                    if (safe == nullptr) return;
-                    if (empty) { if (safe->page.onStatus) safe->page.onStatus ("AN EMPTY SLOT - NOTHING TO COPY"); return; }
-                    proc.capturePluginStates();
-                    slotClip = proc.song.mixer.slot (slot); haveSlotClip = true;
-                    if (safe->page.onStatus) safe->page.onStatus (who + " COPIED");
-                } },
-            { "PASTE EFFECT", [safe, slot, who]
-                {
-                    if (safe == nullptr) return;
-                    if (! haveSlotClip) { if (safe->page.onStatus) safe->page.onStatus ("NOTHING COPIED YET"); return; }
-                    safe->page.edit ("PASTE INTO " + who, false, [slot] (MixerSettings& m) { m.slot (slot) = slotClip; }, true);
-                } },
-            { "CLEAR SLOT", [safe, slot, who]
-                {
-                    if (safe == nullptr) return;
-                    safe->page.edit ("CLEAR " + who, false, [slot] (MixerSettings& m) { m.slot (slot) = FxSlot {}; }, true);
-                } },
-            { "BYPASS ON / OFF", [safe, slot] { if (safe != nullptr) safe->page.toggleBypass (slot); } },
-            { "OPEN", [safe, slot] { if (safe != nullptr) safe->page.openEffect (slot); } },
-        });
-    }
+    void slotMenu (int slot) { page.slotMenu (slot); }   // (Production Workflow items 5 + 36: the shared FX-slot menu)
 
     void resized() override
     {
@@ -729,6 +743,7 @@ public:
     const Kind kind;
     const int index;
     PixButton nameBtn { "" }, eqBtn { "EQ" };
+    std::unique_ptr<juce::TextEditor> nameEdit;   // (item 11)
     PixButton slotBtn[kInserts] { PixButton ("---"), PixButton ("---"), PixButton ("---") };
     MiniBar send[kSends] { MiniBar ("A"), MiniBar ("B") };
     MiniBar pan { "PAN" };
@@ -908,6 +923,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
             if (juce::ModifierKeys::currentModifiers.isShiftDown()) toggleBypass (s);
             else { openEffect (s); effectReturn = Page::Channel; }
         };
+        chInsert[k].onRightClick = [this, k] { slotMenu (chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (chTrack, k)); };   // (items 5 + 36)
         addChildComponent (chInsert[k]);
     }
     for (int s = 0; s < kSends; ++s)
@@ -988,7 +1004,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
             juce::Component::SafePointer<MixerPage> safe (this);
             const auto d = pluginChoices[(size_t) r];
             showMenu (d.name.toUpperCase(), { { PluginSearchBar::isFavourite (d) ? "REMOVE FROM FAVOURITES" : "ADD TO FAVOURITES",
-                                                [safe, d] { if (safe) { PluginSearchBar::toggleFavourite (d); safe->refreshPluginList(); } } },
+                                                [safe, d] { if (safe) { PluginSearchBar::toggleFavourite (d); safe->refreshPluginList (true, prv::PluginHost::keyFor (d)); } } },
                                               { "LOAD IT", [safe, r] { if (safe) safe->choosePlugin (r); } } });
         }
     };
@@ -1099,6 +1115,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     {
         fxTabBtn[k].setClickingTogglesState (false);
         fxTabBtn[k].onClick = [this, k] { if (chInstrument >= 0) openInstrumentFx (chInstrument, k); };
+        fxTabBtn[k].onRightClick = [this, k] { if (chInstrument >= 0) slotMenu (instrumentSlot (chInstrument, k)); };   // (items 5 + 36)
         addChildComponent (fxTabBtn[k]);
     }
     detachBtn.onClick = [this] { setDetached (! slotDetached (fxSlot)); };
@@ -1294,6 +1311,25 @@ void MixerPage::toggleBypass (int slot)
     edit (slotOwner (slot) + " " + juce::String (fxName (s.type)) + (by ? " BYPASSED" : " ON"), false,
           [slot, by] (MixerSettings& m) { m.slot (slot).bypass = by; });
 }
+
+std::vector<MenuItem> MixerPage::slotMenuItems (int slot)
+{
+    // (Production Workflow items 5 + 36) the shared FX-slot menu for a slot shown on this page (the channel's inserts, the effect tabs)
+    const juce::String who = slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1);
+    juce::Component::SafePointer<MixerPage> safe (this);
+    FxSlotMenuHooks h;
+    h.open = [safe] (int sl) { if (safe != nullptr) safe->openEffect (sl); };
+    h.replace = [safe] (int sl) { if (safe != nullptr) safe->replaceEffect (sl); };
+    h.presets = [safe] (int sl) { if (safe != nullptr) safe->effectPresets (sl); };
+    h.modulation = h.open;
+    h.status = [safe] (const juce::String& m) { if (safe != nullptr && safe->onStatus) safe->onStatus (m); };
+    h.changed = [safe] { if (safe != nullptr) safe->refresh(); };
+    return fxSlotMenuItems (proc, slot, who, std::move (h));
+}
+void MixerPage::slotMenu (int slot) { showMenu (slotOwner (slot) + " INSERT " + juce::String (slot % kInserts + 1), slotMenuItems (slot)); }
+
+void MixerPage::replaceEffect (int slot) { openEffect (slot); showEffectMenu(); }   // (items 5 + 36: the slot menu's REPLACE...)
+void MixerPage::effectPresets (int slot) { openEffect (slot); showPresetMenu(); }   // (... and PRESETS)
 
 void MixerPage::showEffectMenu()
 {
@@ -1779,6 +1815,15 @@ void MixerPage::showHeaderKeys()
     backBtn.setVisible (currentPage != Page::Strips && ! inset);
 }
 
+void MixerPage::selectTrack (int track)
+{
+    if (track < 0 || track >= proc.song.numTracks) return;
+    proc.editorState.track = track;
+    if (onStatus) onStatus ("TRACK " + juce::String (track + 1) + (proc.song.trackNames[(size_t) track].empty() ? juce::String() : " (" + juce::String (proc.song.trackNames[(size_t) track]).toUpperCase() + ")")
+                            + " PICKED - DOUBLE-CLICK ITS NAME TO TYPE ONE; EQ OPENS ITS CHANNEL");
+    refresh();
+}
+
 void MixerPage::openChannel (int track)
 {
     chInstrument = -1;
@@ -2070,17 +2115,31 @@ void MixerPage::showPluginList (bool show)
     refreshEffect();
 }
 
-void MixerPage::refreshPluginList()
+void MixerPage::refreshPluginList (bool keepPlace, const std::string& toggledKey)
 {
     const auto& s = proc.song.mixer.slot (fxSlot);
     const std::string was = pluginList.selected >= 0 && pluginList.selected < (int) pluginChoices.size() ? prv::PluginHost::keyFor (pluginChoices[(size_t) pluginList.selected]) : s.pluginKey;
+    // (item 35) a favourite added or taken away: the list stays where it was (as SynthPage::refreshList)
+    // (anchored on the first plug-in shown that isn't the one starred - that one moves - so the screen keeps what it showed)
+    const int top = pluginList.scrollTop();
+    std::string topKey; int topOff = 0;
+    if (keepPlace)
+        for (int i = std::max (0, top); i < (int) pluginChoices.size(); ++i)
+            if (const auto k = prv::PluginHost::keyFor (pluginChoices[(size_t) i]); k != toggledKey) { topKey = k; topOff = i - top; break; }
     const auto all = proc.pluginHost.effects();
     listedPluginTotal = (int) all.size();
     pluginChoices = pluginSearch.filter (all);
     pluginList.selected = 0;
     for (int i = 0; i < (int) pluginChoices.size(); ++i)
         if (prv::PluginHost::keyFor (pluginChoices[(size_t) i]) == was) pluginList.selected = i;
-    pluginList.ensureVisible (pluginList.selected);
+    if (keepPlace)
+    {
+        int newTop = std::min (top, std::max (0, (int) pluginChoices.size() - 1));
+        for (int i = 0; i < (int) pluginChoices.size(); ++i)
+            if (prv::PluginHost::keyFor (pluginChoices[(size_t) i]) == topKey) newTop = i - topOff;
+        pluginList.setScrollTop (newTop);
+    }
+    else pluginList.ensureVisible (pluginList.selected);
     pluginList.repaint();
     repaint();
 }

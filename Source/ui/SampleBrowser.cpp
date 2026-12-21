@@ -101,7 +101,26 @@ void SampleBrowser::opened()
     if (! start.isDirectory()) start = juce::File (prv::prefs().getValue ("sampleFolder"));
     if (! start.isDirectory()) start = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
     if (! start.isDirectory()) start = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+    // (Production Workflow item 30, PG-036) replacing a sample: open where it came from, on its file - when that is known (loaded in this
+    // session) and still there. A folder that has gone (a drive not connected, moved, a cloud folder not on this computer): say so and
+    // open the last folder, as before. A sample kept only in the song (no folder known): the last folder, as before
+    const int idx = st.instrument;
+    const auto origin = proc.sampleSourceOf (idx);
+    const auto hex = juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2);
+    bool fromOrigin = false;
+    if (origin != juce::File())
+    {
+        if (origin.getParentDirectory().isDirectory()) { start = origin.getParentDirectory(); fromOrigin = true; }
+        else if (onStatus) onStatus (hex + "'S SAMPLE CAME FROM " + origin.getParentDirectory().getFullPathName().toUpperCase()
+                                     + " - NOT THERE NOW (A DRIVE NOT CONNECTED, OR MOVED): THE LAST SAMPLE FOLDER INSTEAD");
+    }
     if (start != dir || entries.empty()) setDirectory (start);
+    if (fromOrigin)
+    {
+        for (int i = 0; i < (int) entries.size(); ++i)
+            if (! entries[(size_t) i].isDir && entries[(size_t) i].file == origin) { selected = i; list.selected = i; list.ensureVisible (i); repaint(); break; }
+        if (onStatus) onStatus ("REPLACE " + hex + "'S SAMPLE: THE FOLDER IT CAME FROM" + (origin.existsAsFile() ? juce::String (", ON ITS FILE") : juce::String (" (THE FILE ITSELF IS GONE)")));
+    }
     updateLoadLabel();
     grabKeyboardFocus();
 }
@@ -265,6 +284,7 @@ bool SampleBrowser::loadSelected()
             v[grain::Source] = 1; v[grain::SampleSlot] = (float) (idx + 1);
             writeBuiltinState (g, v);
         });
+        proc.noteSampleSource (idx, e.file);   // (item 30)
         if (onStatus) onStatus ("LOADED " + e.file.getFileName().toUpperCase() + " INTO GRANULAR "
                                 + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2) + " - ITS GRAINS COME FROM IT NOW");
         if (onLoaded) onLoaded();
@@ -313,6 +333,7 @@ bool SampleBrowser::loadSelected()
             writeBuiltinState (g, v);
         });
         padLayer = -1;
+        proc.noteSampleSource (target, e.file);   // (item 30)
         if (onStatus) onStatus ("LOADED " + e.file.getFileName().toUpperCase() + (target == idx ? " INTO PAD " + hex (idx) : " INTO " + hex (target) + " FOR PAD " + hex (idx))
                                 + " - LAYER " + layerName + " PLAYS IT");
         if (onLoaded) onLoaded();
@@ -323,6 +344,7 @@ bool SampleBrowser::loadSelected()
     // outside the lock - only moves and swaps happen under it)
     const std::string gone = prv::sampleLoadClears (proc.song.instruments[(size_t) idx]);
     proc.withLock ([&] { proc.player.jamAllOff(); prv::loadSampleInto (proc.song.instruments[(size_t) idx], in); });
+    proc.noteSampleSource (idx, e.file);   // (item 30)
     if (onStatus) onStatus ("LOADED " + e.file.getFileName().toUpperCase() + " INTO "
                             + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2)
                             + (proc.song.instruments[(size_t) idx].isStereo() ? " (STEREO)" : "")

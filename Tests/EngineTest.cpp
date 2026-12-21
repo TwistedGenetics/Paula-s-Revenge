@@ -11531,6 +11531,98 @@ static void testSongTimeline()
     CHECK (tb.lineStart.size() == 1 && tb.total > 0 && tb.at (0, 63) > tb.at (0, 0));
 }
 
+// (Production Workflow items 22 + 54, PW CP2 review s9) the five states kept apart: the song's and the block's usage (tracks) from
+// instrumentUsage; TRIGGERED and SOUNDING from the Player's activity on the VDC clock - a volume-0 note and a muted track's note are
+// triggered but not sounding, a looped note sounds until its OFF, a one-shot stops sounding when it ends, a plug-in instrument sounds
+// by its output (PRV_ONLY=activity; PRV_PLANT_ACTIVITY=counter takes SOUNDING from the note-ons and must fail)
+static void testInstrumentActivity()
+{
+    std::printf ("\n== items 22 + 54: instrument usage and activity (selected / song / block / triggered / sounding)\n");
+    const bool plant = std::getenv ("PRV_PLANT_ACTIVITY") != nullptr && std::string (std::getenv ("PRV_PLANT_ACTIVITY")) == "counter";
+    auto sHeap = std::make_unique<Song>(); Song& s = *sHeap;
+    s.tempo = 125; s.speed = 6; s.numTracks = 4;
+    auto& lp = s.instruments[0]; lp.name = "LOOP"; lp.data.resize (32);
+    for (int i = 0; i < 32; ++i) lp.data[(size_t) i] = (int16_t) (i < 16 ? 20000 : -20000);
+    lp.loopStart = 0; lp.loopLength = 32;
+    for (int k : { 1, 2, 3 })
+    {
+        auto& in = s.instruments[(size_t) k]; in.name = "ONE"; in.data.assign (480, (int16_t) 20000); in.loopLength = 0;
+    }
+    makeBuiltin (s.instruments[5], kSubKey);
+    s.instruments[6] = s.instruments[1]; s.instruments[6].layerFrom = 0; s.instruments[6].layerTrack = 3;   // (07 layers track 1 on 4)
+    s.blocks.assign (2, Block {}); s.blocks[0].lines = 16; s.blocks[1].lines = 16;
+    auto& b = s.blocks[0];
+    b.at (0, 0) = Cell { 25, 1, 0, 0 };   b.at (8, 0) = Cell { kNoteOff, 0, 0, 0 };   // 01 LOOP, track 1: lines 0-7
+    b.at (2, 1) = Cell { 25, 2, 0, 0 };                                              // 02 one-shot, track 2
+    b.at (4, 2) = Cell { 25, 3, 0xC, 0x00 };                                         // 03 at volume 0, track 3
+    b.at (6, 3) = Cell { 25, 4, 0, 0 };                                              // 04 on track 4 (muted)
+    b.at (10, 1) = Cell { 37, 6, 0, 0 };                                             // 06 SUB (a plug-in instrument), track 2
+    s.blocks[1].at (0, 2) = Cell { 25, 2, 0, 0 };                                    // 02 again, in block 1 only on track 3
+    s.blocks[1].at (1, 2) = Cell { 0, 0, kCmdTable, 0x05 };                          // a TABLE command naming 05, track 3
+    s.sequence = { 0, 1 };
+
+    // usage: the song's and the block's tracks, kept apart
+    const auto u0 = instrumentUsage (s, 0), u1 = instrumentUsage (s, 1);
+    std::printf ("  usage: 01 %x/%x, 02 %x/%x/%x, 03 %x, 05 %x/%x, 07 %x, 08 %x\n", u0.song[0], u0.block[0], u0.song[1], u0.block[1], u1.block[1],
+                 u0.song[2], u0.song[4], u0.block[4], u0.song[6], u0.song[7]);
+    CHECK (u0.song[0] == 0x1 && u0.block[0] == 0x1 && u1.block[0] == 0);
+    CHECK (u0.song[1] == 0x6 && u0.block[1] == 0x2 && u1.block[1] == 0x4);    // (song: tracks 2 and 3; block 0: 2; block 1: 3)
+    CHECK (u0.song[2] == 0x4 && u0.song[3] == 0x8 && u0.song[5] == 0x2 && u0.song[7] == 0);
+    CHECK (u0.song[4] == 0x4 && u0.block[4] == 0 && u1.block[4] == 0x4);      // (a TABLE command counts where it is)
+    CHECK (u0.song[6] == 0x8 && u0.block[6] == 0x8 && u1.block[6] == 0);      // (LAYER: on track 4 where track 1 has notes - block 0 only)
+    CHECK (instrumentUsage (s, -1).block[1] == 0);
+
+    // activity
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
+    p.synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
+    p.synths().syncNow (s, 48000);
+    p.actPlantCounter = plant;
+    p.mute[3].store (true);
+    const int64_t line = 5760;   // (125 BPM, speed 6: 0.12 s)
+    std::vector<float> L (480), R (480);
+    CHECK (! p.activityAt (0, 2400).valid);                                    // (nothing rendered: no answer)
+    p.playSong (0, 0);
+    for (int k = 0; k < 16 * 12 + 24; ++k) p.render (L.data(), R.data(), 480);
+    auto at = [&] (int64_t c) { return p.activityAt (c, 2400); };   // (a 50 ms flash)
+    auto bit = [] (uint64_t m, int i) { return ((m >> i) & 1) != 0; };
+    const auto a0 = at (500), a6 = at (6 * line + 1000), a9 = at (9 * line + 500);
+    const auto a2 = at (2 * line + 1000), a2e = at (2 * line + 5000), a4 = at (4 * line + 500), a6m = at (6 * line + 500), a10 = at (10 * line + 2000);
+    std::printf ("  01 LOOP: line 0 trig %d snd %d, line 6 trig %d snd %d, after OFF snd %d\n", bit (a0.triggered, 0), bit (a0.sounding, 0), bit (a6.triggered, 0), bit (a6.sounding, 0), bit (a9.sounding, 0));
+    std::printf ("  02 one-shot: +20 ms trig %d snd %d, +104 ms trig %d snd %d\n", bit (a2.triggered, 1), bit (a2.sounding, 1), bit (a2e.triggered, 1), bit (a2e.sounding, 1));
+    std::printf ("  03 volume 0: trig %d snd %d; 04 muted track: trig %d snd %d; 06 SUB: trig %d snd %d; 08 never: %d\n", bit (a4.triggered, 2), bit (a4.sounding, 2),
+                 bit (a6m.triggered, 3), bit (a6m.sounding, 3), bit (a10.triggered, 5), bit (a10.sounding, 5), bit (a10.sounding | a10.triggered, 7));
+    CHECK (a0.valid && bit (a0.triggered, 0) && bit (a0.sounding, 0));
+    CHECK (bit (a6.sounding, 0) && ! bit (a6.triggered, 0));                  // (sounding, not just started)
+    CHECK (! bit (a9.sounding, 0));                                            // (its OFF)
+    CHECK (bit (a2.triggered, 1) && bit (a2.sounding, 1) && ! bit (a2e.triggered, 1) && ! bit (a2e.sounding, 1));   // (a one-shot ends)
+    CHECK (bit (a4.triggered, 2) && ! bit (a4.sounding, 2));                  // (volume 0: played, not heard)
+    CHECK (bit (a6m.triggered, 3) && ! bit (a6m.sounding, 3));                // (a muted track: played, not heard)
+    CHECK (bit (a10.triggered, 5) && bit (a10.sounding, 5) && ! bit (at (9 * line + 500).sounding, 5));   // (a plug-in instrument, by its output)
+    CHECK (! bit (a10.sounding | a10.triggered | a2.sounding | a2.triggered, 7));
+    CHECK (at (p.sampleClock() + 100000).valid);                               // (a clock not rendered yet: the newest heard)
+    // the keys (stopped): triggered and sounding
+    p.stop();
+    for (int k = 0; k < 4; ++k) p.render (L.data(), R.data(), 480);
+    p.jamNoteOn (25, 0);
+    for (int k = 0; k < 4; ++k) p.render (L.data(), R.data(), 480);
+    const auto ak = at (p.sampleClock() - 100);
+    std::printf ("  keys (stopped): 01 trig %d snd %d\n", bit (ak.triggered, 0), bit (ak.sounding, 0));
+    CHECK (bit (ak.triggered, 0) && bit (ak.sounding, 0));
+    p.jamAllOff();
+    // read while it renders (the display's thread against the audio thread): run under TSan / ASan too
+    {
+        p.playSong (0, 0);
+        std::atomic<bool> done { false };
+        std::thread audio ([&] { std::vector<float> l (480), r (480); for (int k = 0; k < 3000; ++k) p.render (l.data(), r.data(), 480); done = true; });
+        long reads = 0, valid = 0;
+        while (! done.load()) { const auto a = p.activityAt (p.sampleClock(), 2400); ++reads; valid += a.valid ? 1 : 0; }
+        audio.join();
+        std::printf ("  concurrent: %ld reads while 3000 chunks rendered, %ld answered\n", reads, valid);
+        CHECK (reads > 0 && valid > 0);
+    }
+    if (plant) std::printf ("  (PLANTED: SOUNDING from the note-ons - the volume-0 and muted checks above must fail)\n");
+}
+
 // (Production Workflow PW05, PW CP2 review s5) the isolated routing prototype (Source/engine/RoutingGraph.h): one destination per
 // channel, groups, sends pre / post, loops refused, delay compensation at every summing point, the compiled graph's lifetime across
 // threads (PRV_ONLY=routing; run under ASan / TSan for the lifetime part)
@@ -12185,6 +12277,7 @@ static void testLiveModTelemetry()
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "routing") { testRoutingPrototype(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "vdc") { testVisualDelayCompensation(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "samplereplace") { testSampleReplaceWhilePlaying(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -12467,6 +12560,7 @@ int main()
     testVisualDelayCompensation();     // (Production Workflow item 55, VDC)
     testRoutingPrototype();            // (PW05 isolated routing prototype)
     testSongTimeline();                // (Production Workflow item 56)
+    testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();
     testRenderBlockSizes();
     std::printf (failures ? "%d FAILURES\n" : "ALL PASSED\n", failures);

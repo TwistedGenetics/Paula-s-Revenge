@@ -66,6 +66,8 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
             dv->setEditor (nullptr);
     };
     fxRow.onOpen = [this] (int slot) { if (onOpenFx) onOpenFx (slot); };
+    fxRow.onReplace = [this] (int slot) { if (onReplaceFx) onReplaceFx (slot); else if (onOpenFx) onOpenFx (slot); };   // (items 5 + 36)
+    fxRow.onPresets = [this] (int slot) { if (onPresetsFx) onPresetsFx (slot); else if (onOpenFx) onOpenFx (slot); };
     fxRow.onOpenPage = [this] { if (onOpenEqFx) onOpenEqFx(); };
     shapeBtn.setClickingTogglesState (false);
     shapeBtn.onClick = [this] { if (onOpenShape) onOpenShape(); };
@@ -89,7 +91,7 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
             juce::Component::SafePointer<SynthPage> safe (this);
             const auto d = choices[(size_t) r];
             showMenu (d.name.toUpperCase(), { { PluginSearchBar::isFavourite (d) ? "REMOVE FROM FAVOURITES" : "ADD TO FAVOURITES",
-                                                [safe, d] { if (safe) { PluginSearchBar::toggleFavourite (d); safe->refreshList(); } } },
+                                                [safe, d] { if (safe) { PluginSearchBar::toggleFavourite (d); safe->refreshList (true, prv::PluginHost::keyFor (d)); } } },
                                               { "LOAD IT", [safe, r] { if (safe) safe->choose (r); } } });
         }
     };
@@ -225,17 +227,32 @@ void SynthPage::setBrowsing (bool b)
     refresh();
 }
 
-void SynthPage::refreshList()
+void SynthPage::refreshList (bool keepPlace, const std::string& toggledKey)
 {
     // (keep the highlighted one highlighted when the search or the favourites change)
     const std::string was = list.selected >= 0 && list.selected < (int) choices.size() ? prv::PluginHost::keyFor (choices[(size_t) list.selected]) : inst().pluginKey;
+    // (Production Workflow item 35, PB-014) a favourite added or taken away: the list stays where it was - the same plug-in at the top
+    // as before (the starred one moves up, the rest keep their place on screen); the search and the filter untouched
+    // (anchored on the first plug-in shown that isn't the one starred - that one moves - so the screen keeps what it showed)
+    const int top = list.scrollTop();
+    std::string topKey; int topOff = 0;
+    if (keepPlace)
+        for (int i = std::max (0, top); i < (int) choices.size(); ++i)
+            if (const auto k = prv::PluginHost::keyFor (choices[(size_t) i]); k != toggledKey) { topKey = k; topOff = i - top; break; }
     const auto all = proc.pluginHost.instruments();
     listedTotal = (int) all.size();
     choices = search.filter (all);
     list.selected = 0;
     for (int i = 0; i < (int) choices.size(); ++i)
         if (prv::PluginHost::keyFor (choices[(size_t) i]) == was) list.selected = i;
-    list.ensureVisible (list.selected);
+    if (keepPlace)
+    {
+        int newTop = std::min (top, std::max (0, (int) choices.size() - 1));
+        for (int i = 0; i < (int) choices.size(); ++i)
+            if (prv::PluginHost::keyFor (choices[(size_t) i]) == topKey) newTop = i - topOff;
+        list.setScrollTop (newTop);
+    }
+    else list.ensureVisible (list.selected);
     list.repaint();
 }
 

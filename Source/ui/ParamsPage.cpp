@@ -119,6 +119,8 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
     getProperties().set ("prvModern", true);   // (Beta 2: drawn in the MUTATOR / POLAR design system under those skins)
     addChildComponent (filterScope);
     fxRow.onOpen = [this] (int slot) { if (onOpenFx) onOpenFx (slot); };
+    fxRow.onReplace = [this] (int slot) { if (onReplaceFx) onReplaceFx (slot); else if (onOpenFx) onOpenFx (slot); };   // (items 5 + 36)
+    fxRow.onPresets = [this] (int slot) { if (onPresetsFx) onPresetsFx (slot); else if (onOpenFx) onOpenFx (slot); };
     fxRow.onOpenPage = [this] { if (onOpenEqFx) onOpenEqFx(); };
     fxRow.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
     utility.onChanged = [this] { if (onChanged) onChanged(); };

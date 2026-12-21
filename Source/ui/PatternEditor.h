@@ -43,6 +43,10 @@ public:
     bool allTracksShown() const;      // 16 CH or FULL is what's shown (POLAR, more than 8 tracks, not BIG VIEW, not one track)
     bool fullTracksShown() const { return allTracksShown() && allMode == kAllFull; }
     bool tightTracks() const { return allTracksShown() && allMode == kAll16Ch; }   // (16 CH: beside the panels)
+    // (Production Workflow item 22, POLAR) the tracks that play the selected instrument anywhere in the song (bit t = track t + 1):
+    // their headers outlined in the accent colour. Returns true when it changed (the editor then repaints the banks)
+    bool setInstrumentTracks (uint32_t tracks);
+    uint32_t instrumentTracks() const { return instrTracks; }
     int  allTracksWanted() const { return allMode; }
     float rowHeightForTest() const { return rowH(); }        // (tools: the measured row height)
     float rowsAreaForTest() const { return rowsArea(); }     // (tools: the height the rows have)
@@ -279,6 +283,12 @@ public:
     void recordRelease (int note, const Player::PlayPos& pos);   // (tests call it too)
     static bool detectChords();                                  // DETECT CHORDS (prefs, on by default)
     static bool followInstrument();                              // AUTO INST: a click on a note picks its instrument (prefs, off - D13); off: only its number
+    // (Production Workflow item 37, PG-038, POLAR) while EDIT is on, the track being recorded has a red outline round its header and
+    // column - flashing (pref "recordFlash", on unless turned off) or steady. Apart from the cursor (cyan), MUTE and SOLO
+    static bool recordFlash();
+    static void setRecordFlash (bool on);
+    juce::Rectangle<float> recordOutlineRect() const;            // (empty: none shown - EDIT off, another skin, the track not in view)
+    float recordOutlineAlpha() const;                            // (its strength now: 1 steady; 0.4..1 flashing)
     static void setFollowInstrument (bool);
     int  followInstrumentAt (int line, int track) const;         // what a click there picks: the cell's instrument (its own, else the last above); -1 = an empty cell
     int  numberInstrumentAt (int line, int track) const;         // (AUTO INST off) the instrument number written in the cell; -1 = none
@@ -334,6 +344,9 @@ private:
     float helpHeight() const;
     float helpReserve() const;   // (Beta 3.1) the room kept for it: always, in a block view
     int firstTrack() const;
+    uint32_t instrTracks = 0;   // (item 22)
+    juce::Rectangle<float> lastRecordOutline;   // (item 37)
+    int recordFlashTick = 0;
     float fontPx() const;
     void placeArrows();
     float arrowsW() const;            // the ▲ ● ▼ column at the right

@@ -125,11 +125,20 @@ void PixList::paint (juce::Graphics& g)
             }
         if (row == playing) PixelFont::addText (text, juce::String::charToString ((juce::juce_wchar) 1), px * 1.0f, ty, px);
         PixelFont::addText (isRowDim (row) ? dim : text, getRowText (row), px * 8.0f, ty, px);
+        const float statusW = paintRowStatus ? rowStatusW : 0.0f;   // (items 22 + 54)
+        const float textEnd = px * 8.0f + PixelFont::textWidth (getRowText (row), px) + px * 3;
+        bool picShown = false;
         if (paintRowPicture && rowPictureW > 0)
         {
-            const float textEnd = px * 8.0f + PixelFont::textWidth (getRowText (row), px) + px * 3;
             auto pic = juce::Rectangle<float> (listW - rowPictureW - px * 2, rr.getY() + px * 1.5f, rowPictureW, rh - px * 3);
-            if (pic.getX() > textEnd) paintRowPicture (g, row, pic);
+            if (pic.getX() > textEnd + statusW) { paintRowPicture (g, row, pic); picShown = true; }
+        }
+        if (statusW > 0)
+        {
+            // (the status before the picture; with a long name the picture goes first, then the status shrinks to what is left)
+            const float right = listW - (picShown ? rowPictureW + px * 4 : px * 2);
+            const float left = std::max (right - statusW, textEnd);
+            if (right - left >= px * 5) paintRowStatus (g, row, { left, rr.getY(), right - left, rh });
         }
         if (isRowLooped && isRowLooped (row))
         {
@@ -896,9 +905,25 @@ static void popupOf (juce::Component& target, std::vector<std::pair<juce::String
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target), [shared] (int r) { if (r > 0 && (*shared)[(size_t) r - 1].second) (*shared)[(size_t) r - 1].second(); });
 }
 
+std::vector<std::pair<juce::String, std::function<void()>>> SequencePanel::editMenuItems()
+{
+    std::vector<std::pair<juce::String, std::function<void()>>> items;
+    // (item 46) POLAR with no room for NOTES beside EDIT: the song's notes lead this menu instead
+    if (modern::appliesTo (*this) && modern::live().polar() && ! notesBtn.isVisible())
+        items.push_back ({ "SONG NOTES (KEPT IN THE SONG)...", [this] { if (openNotes) openNotes(); } });
+    items.push_back ({ "CUT", [this] { cutBtn.onClick(); } });
+    items.push_back ({ "COPY", [this] { copyBtn.onClick(); } });
+    items.push_back ({ "PASTE", [this] { pasteBtn.onClick(); } });
+    items.push_back ({ "PASTE TO BLOCK", [this] { ops.pasteToBlock(); } });
+    items.push_back ({ "DUPLICATE", [this] { dupBtn.onClick(); } });
+    items.push_back ({ loopSelBtn.getToggleState() ? "LOOP SELECTION: OFF" : "LOOP SELECTION", [this] { loopSelBtn.triggerClick(); } });
+    return items;
+}
+
 void SequencePanel::resized()
 {
     editMenuBtn.setVisible (false);
+    notesBtn.setVisible (false);
     if (modern::appliesTo (*this))
     {
         const auto& t = modern::live();
@@ -922,12 +947,18 @@ void SequencePanel::resized()
         if (editMenuBtn.getParentComponent() == nullptr) addChildComponent (editMenuBtn);
         editMenuBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);
         modernKey (editMenuBtn, row2.removeFromLeft (S (82)), juce::String::fromUTF8 ("EDIT \xe2\x96\xbe"));
-        editMenuBtn.onClick = [this]
+        editMenuBtn.onClick = [this] { popupOf (editMenuBtn, editMenuItems()); };
+        if (t.polar() && row2.getWidth() >= S (5 + 72))
         {
-            popupOf (editMenuBtn, { { "CUT", [this] { cutBtn.onClick(); } }, { "COPY", [this] { copyBtn.onClick(); } },
-                                    { "PASTE", [this] { pasteBtn.onClick(); } }, { "PASTE TO BLOCK", [this] { ops.pasteToBlock(); } }, { "DUPLICATE", [this] { dupBtn.onClick(); } },
-                                    { loopSelBtn.getToggleState() ? "LOOP SELECTION: OFF" : "LOOP SELECTION", [this] { loopSelBtn.triggerClick(); } } });
-        };
+            // (item 46, POLAR) NOTES beside EDIT, where the row has room for it
+            if (notesBtn.getParentComponent() == nullptr) addChildComponent (notesBtn);
+            row2.removeFromLeft (S (5));
+            notesBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);
+            modernKey (notesBtn, row2.removeFromLeft (std::min (S (90), row2.getWidth())), "NOTES");
+            notesBtn.setClickingTogglesState (false);
+            notesBtn.setTooltip ("SONG NOTES: YOUR NOTES ABOUT THIS SONG, KEPT IN IT AND SAVED WITH IT (THE MAIN MENU'S SONG NOTES; NOT BUGS & REQUESTS)");
+            notesBtn.onClick = [this] { if (openNotes) openNotes(); };
+        }
         for (auto* b : { &cutBtn, &copyBtn, &pasteBtn, &dupBtn, &loopSelBtn }) b->setVisible (false);
         list.modernRowH = modernRowFit (c.getHeight(), t); list.modernTextPx = S (1.8f);
         list.setBounds (c.toNearestInt());
@@ -1693,6 +1724,62 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
         const auto& in = proc.song.instruments[(size_t) r];
         return (! in.hasData() && ! in.isPlugin()) || ! proc.player.instrumentIsOn (r);
     };
+    // (items 22 + 54, POLAR proof) the row's status: its tracks, then its lamp (rowStatusW is 0 - no zone - until setActivity turns it on)
+    list.paintRowStatus = [this] (juce::Graphics& g, int r, juce::Rectangle<float> z)
+    {
+        if (! actOn || r < 0 || r >= kMaxInstruments) return;
+        const auto& t = modern::live();
+        const uint32_t inSong = actUsage.song[(size_t) r], inBlock = actUsage.block[(size_t) r];
+        const bool sounding = ((actSounding >> r) & 1) != 0, triggered = ((actTriggered >> r) & 1) != 0;
+        // the lamp: filled (the accent, glowing) while it sounds; a ring in the hot colour round it when a note starts
+        const float d = std::min (z.getHeight() * 0.40f, t.s (12));
+        const juce::Point<float> c { z.getRight() - d * 0.5f - t.s (5), z.getCentreY() };
+        const auto lamp = juce::Rectangle<float> (d, d).withCentre (c);
+        if (sounding)
+        {
+            juce::Path lp; lp.addEllipse (lamp);
+            modern::paint::glowFill (g, lp, t.accent, t.s (4), 0.7f);
+            g.setColour (t.accent); g.fillEllipse (lamp);
+        }
+        else
+        {
+            g.setColour (t.muted.withAlpha (inSong != 0 ? 0.70f : 0.30f));
+            g.drawEllipse (lamp.reduced (t.s (0.75f)), std::max (1.0f, t.s (1.5f)));
+        }
+        if (triggered)
+        {
+            g.setColour (t.hot);
+            g.drawEllipse (lamp.expanded (t.s (3.5f)), std::max (1.5f, t.s (2.0f)));
+        }
+        // the tracks that play it, right-aligned before the lamp: bright in this block, dim elsewhere in the song; "-" if none
+        const float px = list.pxText();
+        const float right = lamp.getX() - t.s (9), room = right - z.getX();
+        if (room < px * 4) return;
+        const float ty = std::round (z.getY() + (z.getHeight() - 7 * px) * 0.5f);
+        if (inSong == 0) { PixelFont::draw (g, "-", right - PixelFont::textWidth ("-", px), ty, px, t.muted.withAlpha (0.6f)); return; }
+        std::vector<int> tr;
+        for (int k = 0; k < kMaxTracks; ++k) if ((inSong >> k) & 1u) tr.push_back (k);
+        const float gap = PixelFont::textWidth (" ", px);
+        auto widthOf = [&] (int n, bool more)
+        {
+            float w = 0;
+            for (int k = 0; k < n; ++k) w += PixelFont::textWidth (juce::String (tr[(size_t) k] + 1), px) + (k > 0 ? gap : 0.0f);
+            if (more) w += gap + PixelFont::textWidth ("+" + juce::String ((int) tr.size() - n), px);
+            return w;
+        };
+        int shown = (int) tr.size();
+        while (shown > 0 && widthOf (shown, shown < (int) tr.size()) > room) --shown;
+        float x = right - widthOf (shown, shown < (int) tr.size());
+        for (int k = 0; k < shown; ++k)
+        {
+            const auto n = juce::String (tr[(size_t) k] + 1);
+            const bool here = ((inBlock >> tr[(size_t) k]) & 1u) != 0;
+            PixelFont::draw (g, n, x, ty, px, here ? t.text : t.muted);
+            x += PixelFont::textWidth (n, px) + gap;
+        }
+        if (shown < (int) tr.size()) PixelFont::draw (g, "+" + juce::String ((int) tr.size() - shown), x, ty, px, t.muted);
+    };
+    list.getRowTooltip = [this] (int r) { return activityTooltip (r); };
     list.onClick = [this, &st] (int r, const juce::MouseEvent& e)
     {
         st.instrument = r;
@@ -1733,6 +1820,37 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
     clearBtn.onClick = [this] { clearInstrument(); };
     setWantsKeyboardFocus (true);
     setupRest();
+}
+
+void InstrumentPanel::setActivity (bool on, const prv::InstrumentUsage& u, uint64_t sounding, uint64_t triggered)
+{
+    const float w = on ? modern::live().s (132) : 0.0f;
+    if (on == actOn && w == list.rowStatusW && sounding == actSounding && triggered == actTriggered && u.song == actUsage.song && u.block == actUsage.block) return;
+    const bool resize = w != list.rowStatusW;
+    actOn = on; actUsage = u; actSounding = sounding; actTriggered = triggered;
+    list.rowStatusW = w;
+    if (resize && nameEdit != nullptr) nameEdit->setBounds (nameZone (proc.editorState.instrument));   // (a name being typed keeps clear of it)
+    list.repaint();
+}
+
+juce::String InstrumentPanel::activityTooltip (int r) const
+{
+    if (! actOn || r < 0 || r >= kMaxInstruments) return {};
+    const auto& in = proc.song.instruments[(size_t) r];
+    const juce::String hex = juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2);
+    const juce::String nm = in.name.empty() ? (in.isPlugin() ? juce::String (in.pluginName) : juce::String()) : juce::String (in.name);
+    auto tracks = [] (uint32_t m)
+    {
+        juce::StringArray a;
+        for (int k = 0; k < kMaxTracks; ++k) if ((m >> k) & 1u) a.add (juce::String (k + 1));
+        return (a.size() == 1 ? "TRACK " : "TRACKS ") + a.joinIntoString (", ");
+    };
+    const uint32_t s = actUsage.song[(size_t) r], b = actUsage.block[(size_t) r];
+    juce::String out = hex + (nm.isNotEmpty() ? " " + nm.toUpperCase() : juce::String()) + ": ";
+    out << (s == 0 ? juce::String ("NOT PLAYED IN THE SONG")
+                   : "PLAYED ON " + tracks (s) + " IN THE SONG - " + (b != 0 ? tracks (b) + " IN THIS BLOCK (THE BRIGHT NUMBERS)" : juce::String ("NOT IN THIS BLOCK")));
+    out << ". THE LAMP IS LIT WHILE IT SOUNDS, AS YOU HEAR IT; A RING FLASHES WHEN A NOTE OF IT STARTS (A MUTED TRACK'S OR A SILENT NOTE TOO)";
+    return out;
 }
 
 void InstrumentPanel::clearInstrument()
@@ -1855,6 +1973,7 @@ void InstrumentPanel::loadSample()
         // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; the message is made outside the lock)
         const std::string gone = prv::sampleLoadClears (self.proc.song.instruments[(size_t) idx]);
         self.proc.withLock ([&] { self.proc.player.jamAllOff(); prv::loadSampleInto (self.proc.song.instruments[(size_t) idx], in); });
+        self.proc.noteSampleSource (idx, file);   // (item 30)
         self.status ("LOADED " + file.getFileName().toUpperCase() + " INTO " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2)
                      + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
         self.changed();
@@ -1992,7 +2111,8 @@ juce::Rectangle<int> InstrumentPanel::nameZone (int row) const
     const float px = list.pxText(), cell = px * PixelFont::kCellW;
     const auto o = list.rowOrigin (row);
     const float x0 = list.textX() + cell * 3.0f;                                   // (after "01 ")
-    const float x1 = (float) list.getWidth() - (list.isModern() ? modern::live().s (12) : px * 9) - list.rowPictureW - px * 2;
+    const float x1 = (float) list.getWidth() - (list.isModern() ? modern::live().s (12) : px * 9) - list.rowPictureW - px * 2
+                   - (list.paintRowStatus ? list.rowStatusW : 0.0f);   // (items 22 + 54: and the status zone)
     const float h = list.isModern() && list.modernRowH > 0 ? list.modernRowH : px * (PixelFont::kCellH + 4);
     return juce::Rectangle<float> (x0 - px, o.y, std::max (cell * 6.0f, x1 - x0), h).toNearestInt() + list.getPosition();
 }

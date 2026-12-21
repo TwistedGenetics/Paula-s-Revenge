@@ -471,6 +471,31 @@ void PaulaEditor::tickModern()
     trkBox.setValue (proc.editorState.track + 1);
 }
 
+void PaulaEditor::tickActivity()
+{
+    // (Production Workflow items 22 + 54, POLAR proof - owner approval before final integration) the five states kept apart: the
+    // selected instrument (its row, as before), the tracks that play it in the song and in this block (from the song), triggered and
+    // sounding (from the Player, at the heard time - VDC). Other skins: off, as before
+    if (! (modernUi && polarR2))
+    {
+        if (instruments.activityShown()) instruments.setActivity (false, {}, 0, 0);
+        if (pattern.setInstrumentTracks (0)) bankBar.repaint();
+        actUsageBlock = -2;
+        return;
+    }
+    auto& st = proc.editorState;
+    if (++actFrame >= 15 || st.block != actUsageBlock)
+    {
+        actFrame = 0; actUsageBlock = st.block;
+        actUsage = prv::instrumentUsage (proc.song, proc.song.safeBlock (st.block));
+    }
+    const double sr = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
+    const auto a = proc.player.activityAt (proc.audibleClock (true), (int64_t) std::lround (sr * 0.12));   // (a 120 ms flash)
+    instruments.setActivity (true, actUsage, a.valid ? a.sounding : 0, a.valid ? a.triggered : 0);
+    const int sel = st.instrument;
+    if (pattern.setInstrumentTracks (sel >= 0 && sel < prv::kMaxInstruments ? actUsage.song[(size_t) sel] : 0u)) bankBar.repaint();
+}
+
 juce::String PaulaEditor::clockText() const
 {
     // (Production Workflow item 56, D15) CURRENT / TOTAL: where the sound is (VDC: the row heard) against one pass of the song - or, in

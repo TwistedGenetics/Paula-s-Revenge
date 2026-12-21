@@ -170,6 +170,9 @@ public:
     }
     void mouseUp (const juce::MouseEvent& e) override { if (rightDown) { rightDown = false; return; } juce::Button::mouseUp (e); }
     void mouseDrag (const juce::MouseEvent& e) override { if (! rightDown) juce::Button::mouseDrag (e); }
+    // (Production Workflow item 11) set: a double-click does this too (after the click it starts with)
+    std::function<void()> onDoubleClick;
+    void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDoubleClick && ! e.mods.isPopupMenu()) onDoubleClick(); else juce::Button::mouseDoubleClick (e); }
 private:
     bool rightDown = false;
 };

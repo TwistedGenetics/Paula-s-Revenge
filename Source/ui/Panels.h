@@ -6,6 +6,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "../PluginProcessor.h"
 #include "Widgets.h"
 #include "SeqEditor.h"
+#include "../engine/SongOps.h"
 
 namespace prv::ui
 {
@@ -61,6 +62,10 @@ public:
     // PICTURES: a small picture at the row's right end (an instrument's waveform), in the room the text leaves
     std::function<void (juce::Graphics&, int row, juce::Rectangle<float>)> paintRowPicture;
     float rowPictureW = 0;                           // its width (0 = none)
+    // (Production Workflow items 22 + 54) a status zone at the row's right end, before the picture (rowStatusW 0 = none); cut to
+    // what the row's text leaves
+    std::function<void (juce::Graphics&, int row, juce::Rectangle<float>)> paintRowStatus;
+    float rowStatusW = 0;
     float tagZoneX = -1;                             // x where the label zone starts (-1 = none)
     // NAME ZONE (the sequence): the row's name drawn from nameX to nameEndX (too long: it scrolls, on the
     // playing / selected / hovered row), then getRowNumber's text at numberX, then the section zone
@@ -92,6 +97,8 @@ public:
     void follow (int row);
     juce::uint32 userScrollAt = 0;
     void scrollBy (int rows);
+    int  scrollTop() const { return scroll; }                       // (item 35) the first row shown
+    void setScrollTop (int row) { scroll = juce::jlimit (0, maxScroll(), row); repaint(); }
     float rowHeight() const { return isModern() ? modernRowH : Theme::px * 11; }
 
 private:
@@ -166,6 +173,11 @@ public:
     // title bar: the main window's own rows have no room for another key at the default size.
     PixButton arrangerBtn { "ARRANGER", true };
     PixButton editMenuBtn { "EDIT" };   // (UI-2, MUTATOR / POLAR) CUT, COPY, PASTE, DUPLICATE, LOOP SELECTION
+    // (Production Workflow item 46, PG-041, POLAR) NOTES beside EDIT: the song's own notes (SONG NOTES, PF-021) - the same page as the
+    // main menu's, lit while it is open; not BUGS & REQUESTS
+    PixButton notesBtn { "NOTES", true };
+    std::function<void()> openNotes;
+    std::vector<std::pair<juce::String, std::function<void()>>> editMenuItems();   // (EDIT's menu; SONG NOTES leads it when NOTES has no room)
     std::function<void (bool)> onShowAll;
     int visibleListRows() const { return list.getHeight() > 0 ? list.shownRows() : 0; }
     int listColumns() const { return list.columns; }
@@ -332,7 +344,16 @@ private:
     void setupRest();   // (the constructor's second half: RENAME, the numbers, LOOP, the waveform)
 public:
     void showInstrumentMenu (int row);   // right-click: COPY, PASTE, DUPLICATE, CLEAR, RENAME, LOAD, PLAY
+    // (Production Workflow items 22 + 54, POLAR proof - owner approval before final integration) each row's status: the tracks that
+    // play it in the song (bright: in this block), a lamp lit while it sounds as heard, a ring when a note of it starts. The editor
+    // feeds it (POLAR only); off, the list is as it was
+    void setActivity (bool on, const prv::InstrumentUsage& usage, uint64_t sounding, uint64_t triggered);
+    bool activityShown() const { return actOn; }
+    juce::String activityTooltip (int instrument) const;
 private:
+    bool actOn = false;
+    prv::InstrumentUsage actUsage;
+    uint64_t actSounding = 0, actTriggered = 0;
 };
 
 } // namespace prv::ui

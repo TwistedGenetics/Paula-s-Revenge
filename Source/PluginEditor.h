@@ -307,6 +307,11 @@ private:
     int cpuShown = -1;                                    // (the CPU figure as drawn: repaint when it changes)
     // (Production Workflow item 56, D15) POLAR's playback clock beside CPU: the time heard / one pass of the song (or the block played)
     juce::String clockText() const;
+    // (Production Workflow items 22 + 54, POLAR proof) the INSTRUMENTS list's usage and activity, and the selected instrument's tracks
+    // outlined - 30 times a second from the timer; the song's usage recomputed twice a second and at once on another block
+    void tickActivity();
+    prv::InstrumentUsage actUsage;
+    int actUsageBlock = -2, actFrame = 0;
     juce::String clockShown;
     prv::SongTimeline clockSong, clockBlock;
     int clockBlockOf = -1;

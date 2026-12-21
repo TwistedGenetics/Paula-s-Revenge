@@ -207,6 +207,12 @@ void TrackBankBar::paint (juce::Graphics& g)
                     modern::paint::text (g, name (i), r, t.label (th), juce::Colours::white, juce::Justification::centred);
                 }
                 else modern::paint::key (g, r, t, name (i), false, modern::KeyKind::Normal, {}, th);
+                // (Production Workflow item 22, POLAR) a bank holding a track that plays the selected instrument: outlined in the accent
+                if (t.polar() && i < pages && ((pat.instrumentTracks() >> (i * pg)) & ((pg >= 32 ? 0xffffffffu : (1u << pg) - 1u))) != 0)
+                {
+                    g.setColour (t.accent);
+                    g.drawRoundedRectangle (r.reduced (t.s (0.5f)), t.s (t.keyRadius), std::max (1.5f, t.s (2.0f)));
+                }
             }
             return;
         }
@@ -216,6 +222,11 @@ void TrackBankBar::paint (juce::Graphics& g)
             const auto r = bankRect (i);
             if (i == cur) { g.setColour (t.hot); g.fillRoundedRectangle (r, t.s (5)); }
             else { g.setColour (t.muted.withAlpha (0.55f)); g.drawRoundedRectangle (r.reduced (0.5f), t.s (5), std::max (1.0f, t.s (1.2f))); }
+            if (t.polar() && i < pages && ((pat.instrumentTracks() >> (i * pg)) & ((pg >= 32 ? 0xffffffffu : (1u << pg) - 1u))) != 0)
+            {
+                g.setColour (t.accent);   // (item 22: as the inline row's banks)
+                g.drawRoundedRectangle (r.reduced (t.s (1.5f)), t.s (5), std::max (1.5f, t.s (2.0f)));
+            }
             modern::paint::text (g, name (i), r, t.mono (18), i == cur ? t.window : t.text, juce::Justification::centred);
         }
         return;
@@ -819,6 +830,14 @@ void PatternEditor::paintScope (juce::Graphics& g, juce::Rectangle<float> r, int
     }
 }
 
+bool PatternEditor::setInstrumentTracks (uint32_t tracks)
+{
+    if (tracks == instrTracks) return false;
+    instrTracks = tracks;
+    repaint (0, 0, getWidth(), (int) std::ceil (headerH()));
+    return true;
+}
+
 void PatternEditor::paintModernHeader (juce::Graphics& g)
 {
     // (UI-2) as approved in UI-1: each track a key with an LED in its colour, its name, M and S, AUTO / pan and its bar,
@@ -895,6 +914,15 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         if (! muteRect (s).isEmpty()) modern::paint::key (g, muteRect (s), t, "M", muted, modern::KeyKind::Record, {}, kh);
         if (! soloRect (s).isEmpty()) modern::paint::key (g, soloRect (s), t, "S", solo, modern::KeyKind::Secondary, {}, kh);
         // (PG-018) no PAN here any more: panning (AUTO included) is the mixer's, and songs, commands and automation keep theirs
+        if (t.polar() && ((instrTracks >> tr) & 1u) != 0)
+        {
+            // (Production Workflow item 22) the selected instrument is played on this track somewhere in the song: an outline in the
+            // accent colour round the whole header, over everything in it
+            const auto o = h.reduced (S (0.5f));
+            juce::Path op; op.addRoundedRectangle (o, t.keyRadius * t.scale);
+            g.setColour (t.accent);
+            g.strokePath (op, juce::PathStrokeType (std::max (1.5f, S (2.5f))));
+        }
     }
     // BLK, the block number, the page of tracks (a click shows the next page)
     auto cr = cornerRect();
@@ -1328,6 +1356,15 @@ void PatternEditor::paint (juce::Graphics& g)
             modern::paint::glowStroke (g, ep, tk.hot, tk.s (2), tk.s (3), 0.35f);
             g.setColour (tk.hot); g.strokePath (ep, juce::PathStrokeType (tk.s (2)));
         }
+        if (const auto ro = recordOutlineRect(); ! ro.isEmpty())
+        {
+            // (item 37, POLAR) the track being recorded: a red outline round its header and column, over everything in it
+            const float a = recordOutlineAlpha();
+            const auto red = tk.recRim.brighter (0.25f);
+            juce::Path rp; rp.addRoundedRectangle (ro, tk.s (6));
+            modern::paint::glowStroke (g, rp, red.withAlpha (a), tk.s (3), tk.s (5), 0.5f * a);
+            g.setColour (red.withAlpha (a)); g.strokePath (rp, juce::PathStrokeType (tk.s (3)));
+        }
         return;
     }
     // ---- per-track VU bars: a segmented column at the right edge of each track
@@ -1390,6 +1427,12 @@ void PatternEditor::tick()
 {
     placeArrows();   // (the ▲ ● ▼ column follows the header's size: 4 / 8 tracks, text size)
     bool dirty = false;
+    // (item 37) the recording outline: flashing - its column redrawn 15 times a second; shown / moved / gone - redrawn where it was and is
+    {
+        const auto ro = recordOutlineRect();
+        if (ro != lastRecordOutline) { repaint (lastRecordOutline.getSmallestIntegerContainer().expanded (8)); repaint (ro.getSmallestIntegerContainer().expanded (8)); lastRecordOutline = ro; }
+        else if (! ro.isEmpty() && recordFlash() && (++recordFlashTick & 3) == 0) repaint (ro.getSmallestIntegerContainer().expanded (8));
+    }
     for (int t = 0; t < kMaxTracks; ++t)
     {
         const float lv = proc.player.uiLevel[t].load();
@@ -3097,6 +3140,25 @@ juce::String PatternEditor::setCondition (uint8_t param)
 
 // AUTO INST (Production Workflow items 31 / 52, D13: off by default). It replaces FOLLOW INSTRUMENT's setting ("followInstrument",
 // on by default, no longer read), so every user starts with it off as the owner decided
+bool PatternEditor::recordFlash()               { return prv::prefs().getBoolValue ("recordFlash", true); }
+void PatternEditor::setRecordFlash (bool on)     { prv::prefs().setValue ("recordFlash", on); prv::prefs().saveIfNeeded(); }
+
+juce::Rectangle<float> PatternEditor::recordOutlineRect() const
+{
+    if (! st.editMode || ! isModern() || ! modern::live().polar() || onlyTrack >= 0) return {};
+    const int first = firstTrack(), slot = st.track - first;
+    if (slot < 0 || slot >= visibleTracks()) return {};
+    const auto h = headerRect (slot);
+    return juce::Rectangle<float> (trackLeft (slot), h.getY(), trackW(), headerH() + rowsArea() - h.getY()).reduced (modern::live().s (1.5f));
+}
+
+float PatternEditor::recordOutlineAlpha() const
+{
+    if (! recordFlash()) return 1.0f;
+    const double ph = std::fmod (juce::Time::getMillisecondCounterHiRes(), 1000.0) / 1000.0;   // (once a second)
+    return 0.4f + 0.6f * (float) (0.5 + 0.5 * std::cos (ph * juce::MathConstants<double>::twoPi));
+}
+
 bool PatternEditor::followInstrument()          { return prv::prefs().getBoolValue ("autoInst", false); }
 void PatternEditor::setFollowInstrument (bool on) { prv::prefs().setValue ("autoInst", on); prv::prefs().saveIfNeeded(); }
 

@@ -362,6 +362,63 @@ int main (int argc, char** argv)
         proc->withLock ([&] { prv::initFxSlot (proc->song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::None); });
         proc->updateMixerEffects();
         // items 44 / 53 / 56 (CP5): the main screen with FOLLOW beside LOOP, HOME beside MIXER and the clock left of CPU (3 s in)
+        if (std::getenv ("GA_PW_NAMES") != nullptr)
+        {
+            // (items 46 / 11) NOTES beside EDIT on the main view (1440 and 2056); the mixer showing the tracks' own names (1440)
+            for (auto dd : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })
+            {
+                ed->setSize (dd.x, dd.y); ed->setView (V::Pattern); pump (150);
+                shot (*ed, pre + "_item46_" + juce::String (dd.x) + "x" + juce::String (dd.y) + ".png", 1.0f);
+            }
+            {
+                // (item 37) EDIT on, track 3 being recorded: the red outline (steady for the picture)
+                const bool flashWas = prv::ui::PatternEditor::recordFlash();
+                prv::ui::PatternEditor::setRecordFlash (false);
+                ed->setSize (1440, 940); proc->editorState.track = 2; proc->editorState.editMode = true; ed->refreshAll(); pump (150);
+                shot (*ed, pre + "_item37_recording_1440x940.png", 1.0f);
+                proc->editorState.editMode = false; ed->refreshAll(); pump (20);
+                prv::ui::PatternEditor::setRecordFlash (flashWas);
+            }
+            ed->setSize (1440, 940);
+            proc->withLock ([&] { proc->song.trackNames[0] = "AMEN"; proc->song.trackNames[1] = "REESE"; proc->song.trackNames[3] = "STABS"; });
+            ed->setView (V::Mixer); ed->refreshAll(); pump (200);
+            shot (*ed, pre + "_item11_mixer_names_1440x940.png", 1.0f);
+            // (item 14) track 1's EQ with a bell at 1 kHz, the mouse over 2.5 kHz while the song plays (the spectrum shows)
+            proc->withLock ([&] { auto& b = proc->song.mixer.ch[0].eq.band[0]; b.used = b.on = true; b.type = prv::EqType::Bell; b.freq = 1000.0f; b.gain = 6.0f; b.q = 1.0f; });
+            auto& mxp = ed->getMixer();
+            mxp.openChannel (0); pump (100);
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            proc->withLock ([&] { proc->player.playSong (0, 0); });
+            for (int k = 0; k < 200; ++k) { buf.clear(); proc->processBlock (buf, midi); if ((k & 7) == 0) pump (5); }
+            auto& eg = mxp.eqGraphView();
+            const juce::Point<float> at { eg.hzToX (2500.0), eg.dbToY (-8.0) };
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            eg.mouseMove (juce::MouseEvent (src, at, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &eg, &eg, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 0, false));
+            pump (50);
+            shot (*ed, pre + "_item14_eq_hover_1440x940.png", 1.0f);
+            proc->withLock ([&] { proc->player.stop(); });
+            return 0;
+        }
+        if (std::getenv ("GA_PW_ACT") != nullptr)
+        {
+            // (items 22 + 54, POLAR proof) instrument 01 selected while the song plays: its tracks outlined, each instrument's tracks,
+            // lamps and rings; then 16 tracks with 01 also on track 12: the bank 9-16 outlined
+            for (auto dd : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })
+            {
+                ed->setSize (dd.x, dd.y); ed->setView (V::Pattern); proc->editorState.instrument = 0; ed->refreshAll(); pump (150);
+                juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+                proc->withLock ([&] { proc->player.playSong (0, 0); });
+                for (int k = 0; k < 300; ++k) { buf.clear(); proc->processBlock (buf, midi); }
+                pump (200);
+                shot (*ed, pre + "_items22_54_" + juce::String (dd.x) + "x" + juce::String (dd.y) + ".png", 1.0f);
+                proc->withLock ([&] { proc->player.stop(); });
+            }
+            ed->setSize (1440, 940);
+            proc->withLock ([&] { proc->song.numTracks = 16; proc->song.blocks[0].at (0, 11) = prv::Cell { 25, 1, 0, 0 }; });
+            proc->editorState.track = 2; ed->refreshAll(); ed->resized(); pump (200);
+            shot (*ed, pre + "_items22_54_banks_1440x940.png", 1.0f);
+            return 0;
+        }
         if (std::getenv ("GA_PW_TOP") != nullptr)
         {
             for (auto dd : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })

@@ -5510,7 +5510,7 @@ struct Ui2Test
     }
     static void productionWorkflow (const juce::File& out)
     {
-        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43");
+        line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37");
         using V = PaulaProcessor::EditorState::View;
         // (the editor's timer does the page keys on every other call - 30 a second - so each check calls it twice)
         // item 2 / NEW-055: the owner's sequence - the instrument's FX page with a MORPH FILTER, then its EQ page
@@ -6105,6 +6105,379 @@ struct Ui2Test
             }
             check (polarOk && mutOk, "item 43: POLAR's sequence list marks a reused block (chain link, x3), its tooltip names the other positions, GO TO ITS NEXT "
                                      "OCCURRENCE goes round them; MUTATOR unchanged (" + why + ")");
+        }
+        // items 22 + 54 (POLAR proof): the five states kept apart - the selected instrument (its row), the tracks that play it in the song
+        // and in this block (its row's numbers; its tracks' headers and banks outlined), triggered (a ring) and sounding (the lamp) at the
+        // heard time; a volume-0 note triggers without sounding; MUTATOR unchanged
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& pat = ed.pattern; auto& ins = ed.instruments;
+            r.proc->withLock ([&]
+            {
+                song.numTracks = 16;
+                auto& hat = song.instruments[2]; hat.name = "SILENT"; hat.data.assign (4800, (int16_t) 12000); hat.loopLength = 0;
+                song.blocks[0].at (0, 2) = prv::Cell { 25, 3, 0xC, 0x00 };   // (03 at volume 0, track 3)
+                song.blocks[1].at (4, 11) = prv::Cell { 25, 1, 0, 0 };       // (01 on track 12 too, in block 1)
+            });
+            st.block = 0; st.instrument = 0; st.track = 0; ed.refreshAll(); ed.resized(); pump (3);
+            ed.actUsageBlock = -2;   // (the edits above: the timer takes them within half a second - at once here)
+            ed.tickActivity(); pump (3);
+            const uint32_t sel1 = pat.instrumentTracks();
+            const auto tip = ins.list.getRowTooltip (0), tipHat = ins.list.getRowTooltip (2), tipNone = ins.list.getRowTooltip (5);
+            // the outline: the accent colour along the top edge of track 1's header, not along track 3's
+            auto img = pat.createComponentSnapshot (pat.getLocalBounds(), true, 1.0f);
+            const auto acc = prv::ui::modern::live().accent;
+            auto edgeHits = [&] (int slot)
+            {
+                const auto h = pat.headerRect (slot).toNearestInt();
+                int hits = 0;
+                for (int x = h.getX() + h.getWidth() / 4; x < h.getRight() - h.getWidth() / 4; ++x)
+                    for (int y = h.getY(); y < h.getY() + 4; ++y)
+                    {
+                        const auto c = img.getPixelAt (x, y);
+                        if (std::abs (c.getRed() - acc.getRed()) + std::abs (c.getGreen() - acc.getGreen()) + std::abs (c.getBlue() - acc.getBlue()) < 60) { ++hits; break; }
+                    }
+                return hits;
+            };
+            const int e1 = edgeHits (0), e3 = edgeHits (2);
+            // activity, while the song plays
+            juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer midi;
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+            for (int k = 0; k < 8; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
+            ed.tickActivity();
+            const uint64_t snd = ins.actSounding, trg = ins.actTriggered;
+            for (int k = 0; k < 40; ++k) { buf.clear(); r.proc->processBlock (buf, midi); }
+            ed.tickActivity();
+            const uint64_t trgLater = ins.actTriggered;
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+            st.instrument = 1; ed.tickActivity();
+            const uint32_t sel2 = pat.instrumentTracks();
+            const float zoneOn = ins.list.rowStatusW;
+            juce::String why = "tracks " + juce::String::toHexString ((int) sel1) + " / " + juce::String::toHexString ((int) sel2) + ", edges " + juce::String (e1) + " / "
+                             + juce::String (e3) + ", sounding " + juce::String::toHexString ((juce::int64) snd) + ", triggered " + juce::String::toHexString ((juce::int64) trg)
+                             + " then " + juce::String::toHexString ((juce::int64) trgLater) + ", zone " + juce::String (zoneOn, 0) + "; " + tip;
+            check (sel1 == (1u | (1u << 11)) && sel2 == 0x2u && tip.contains ("PLAYED ON TRACKS 1, 12 IN THE SONG - TRACK 1 IN THIS BLOCK") && tipHat.contains ("TRACK 3 IN THIS BLOCK")
+                   && tipNone.contains ("NOT PLAYED IN THE SONG") && zoneOn > 0 && e1 > 10 && e3 == 0,
+                   "items 22 + 54: 01's tracks (1 and 12) outlined in the headers - track 1 yes, track 3 no; its row's numbers and tooltip: the song's tracks and this "
+                   "block's; another instrument, its own tracks (" + why + ")");
+            check ((snd & 1u) != 0 && (snd & 2u) != 0 && (trg & 4u) != 0 && (snd & 4u) == 0 && (trgLater & 4u) == 0,
+                   "items 22 + 54: playing - 01 (sample) and 02 (built-in synth) sounding; 03's volume-0 note triggered (a ring) but not sounding; the ring goes after 120 ms");
+            // 16 tracks in banks: the bank 9-16 is outlined for 01 (a pixel check on the bank bar)
+            st.instrument = 0; ed.tickActivity(); ed.resized(); pump (3);
+            juce::String bankWhy = "banks " + juce::String (ed.bankBar.banks());
+            bool bankOk = false;
+            if (ed.bankBar.isVisible() && ed.bankBar.banks() >= 2)
+            {
+                auto bimg = ed.bankBar.createComponentSnapshot (ed.bankBar.getLocalBounds(), true, 1.0f);
+                const auto br = ed.bankBar.bankRect (1).toNearestInt();
+                int hits = 0;
+                for (int x = br.getX() + br.getWidth() / 4; x < br.getRight() - br.getWidth() / 4; ++x)
+                    for (int y = br.getY(); y < br.getY() + 5; ++y)
+                    {
+                        const auto c = bimg.getPixelAt (x, y);
+                        if (std::abs (c.getRed() - acc.getRed()) + std::abs (c.getGreen() - acc.getGreen()) + std::abs (c.getBlue() - acc.getBlue()) < 60) { ++hits; break; }
+                    }
+                bankOk = hits > 5; bankWhy << ", edge " << hits;
+            }
+            check (bankOk, "item 22: with 16 tracks the bank holding track 12 (9-16) is outlined for 01 (" + bankWhy + ")");
+            // MUTATOR: none of it
+            ed.setSkin (21); ed.resized(); pump (3); ed.tickActivity();
+            check (! ins.activityShown() && ins.list.rowStatusW == 0 && pat.instrumentTracks() == 0 && ins.list.getRowTooltip (0).isEmpty(),
+                   "items 22 + 54: MUTATOR - no status zone, no outline, no tooltip (as before)");
+        }
+        // item 46 (POLAR): NOTES beside EDIT in the sequence panel opens the song's own notes (the main menu's SONG NOTES), lit while open
+        {
+            bool ok = true; juce::String why;
+            for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })
+            {
+                Rig r (22, size.x, size.y);
+                auto& ed = *r.ed; auto& sq = ed.sequence;
+                const auto nb = sq.notesBtn.getBounds(), eb = sq.editMenuBtn.getBounds();
+                bool inMenu = false; for (auto& it : sq.editMenuItems()) inMenu = inMenu || it.first.startsWith ("SONG NOTES");
+                const bool placed = sq.notesBtn.isVisible() ? (nb.getX() >= eb.getRight() && std::abs (nb.getCentreY() - eb.getCentreY()) <= 2
+                                                                && sq.getLocalBounds().contains (nb) && ! nb.intersects (eb) && ! inMenu)
+                                                             : (size.x < 1440 && inMenu);   // (no room in the row: in EDIT's menu instead)
+                sq.notesBtn.triggerClick(); pump (3);
+                const bool opened = ed.notes.isOpen() && ! ed.notes.showingFeedback() && sq.notesBtn.getToggleState();
+                sq.notesBtn.triggerClick(); pump (3);
+                const bool closed = ! ed.notes.isOpen() && ! sq.notesBtn.getToggleState();
+                ok = ok && placed && opened && closed;
+                why << size.x << ": " << nb.toString() << " after EDIT " << eb.toString() << " in " << sq.getLocalBounds().toString() << (opened ? " opens" : " NOT OPENED") << (closed ? ", closes; " : ", NOT CLOSED; ");
+            }
+            Rig m (21);
+            check (ok && ! m.ed->sequence.notesBtn.isVisible(), "item 46: POLAR's NOTES beside EDIT (same row, inside the panel; where the row has no room - 1024 wide - SONG NOTES leads EDIT's menu) "
+                                                                 "opens SONG NOTES - not BUGS & REQUESTS - lit while open, again closes it, at 3 sizes; MUTATOR: no NOTES key (" + why + ")");
+        }
+        // item 35: a favourite added in the plug-in list keeps the list where it was (the same plug-in at the top), the selection, the search;
+        // the old refresh (kept for a search change) jumps - the control
+        {
+            Rig r (22);
+            auto& mx = r.ed->mixer;
+            auto& known = r.proc->pluginHost.known;
+            std::vector<juce::PluginDescription> fakes;
+            for (int k = 0; k < 40; ++k)
+            {
+                juce::PluginDescription d; d.name = "PW35 TEST FX " + juce::String (k).paddedLeft ('0', 2); d.manufacturerName = "TEST"; d.pluginFormatName = "VST3";
+                d.fileOrIdentifier = "/tmp/pw35/" + juce::String (k) + ".vst3"; d.uniqueId = 35000 + k; d.isInstrument = false;
+                known.addType (d); fakes.push_back (d);
+            }
+            mx.pluginSearch.setQuery ("PW35");
+            mx.refreshPluginList();
+            mx.pluginList.setBounds (0, 0, 400, (int) (mx.pluginList.rowHeight() * 10));
+            mx.pluginList.setScrollTop (20); mx.pluginList.selected = 23;
+            const juce::String topBefore = mx.pluginRowText (20); const std::string selBefore = prv::PluginHost::keyFor (mx.pluginChoices[23]);
+            const auto starred = mx.pluginChoices[23];
+            prv::ui::PluginSearchBar::toggleFavourite (starred);
+            mx.refreshPluginList (true, prv::PluginHost::keyFor (starred));
+            const int topNow = mx.pluginList.scrollTop();
+            const bool same = mx.pluginRowText (topNow) == topBefore && prv::PluginHost::keyFor (mx.pluginChoices[(size_t) mx.pluginList.selected]) == selBefore
+                              && mx.pluginSearch.query == "PW35" && mx.pluginRowText (0).startsWith ("* ");
+            // the control: the same star with the refresh a search change does (ensureVisible on the selection, which moved to the top) -
+            // the jump this prevents
+            prv::ui::PluginSearchBar::toggleFavourite (starred);   // (back as it was)
+            mx.refreshPluginList (true, prv::PluginHost::keyFor (starred));
+            mx.pluginList.setScrollTop (20); mx.pluginList.selected = 23;
+            prv::ui::PluginSearchBar::toggleFavourite (starred);
+            mx.refreshPluginList();
+            const int jumped = mx.pluginList.scrollTop();
+            prv::ui::PluginSearchBar::toggleFavourite (starred);   // (the favourites as they were)
+            for (auto& d : fakes) known.removeType (d);
+            mx.pluginSearch.setQuery ({});
+            check (same && jumped == 0, "item 35: ADD TO FAVOURITES keeps the plug-in list where it was (top row '" + topBefore.trim() + "' still at the top: row " + juce::String (topNow)
+                                        + "), the selection and the search; the starred one moves to the top of the list. Control: the old refresh jumps to row " + juce::String (jumped));
+        }
+        // item 30: replacing a sample opens the browser where it came from, on its file; a folder gone: the last folder, said; stale after a clear
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& br = ed.browser; auto& proc = *r.proc;
+            const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("pw30_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+            const auto a = root.getChildFile ("kits"), b = root.getChildFile ("other");
+            a.createDirectory(); b.createDirectory();
+            auto writeWav = [] (const juce::File& f)
+            {
+                juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (f.createOutputStream());
+                std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), 44100, 1, 16, {}, 0));
+                if (w == nullptr) return; os.release();
+                juce::AudioBuffer<float> buf (1, 4410); for (int i = 0; i < 4410; ++i) buf.setSample (0, i, 0.5f * std::sin (i * 0.1f));
+                w->writeFromAudioSampleBuffer (buf, 0, 4410);
+            };
+            writeWav (a.getChildFile ("a_hat.wav")); writeWav (a.getChildFile ("b_kick.wav")); writeWav (b.getChildFile ("snare.wav"));
+            juce::String said; br.onStatus = [&said] (const juce::String& m) { said = m; };
+            proc.editorState.instrument = 2;
+            br.setDirectory (a);
+            int kickRow = -1; for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == "b_kick.wav") kickRow = i;
+            br.selectRow (kickRow, false); const bool loaded = br.loadSelected();
+            br.setDirectory (b);                                          // (the last folder is another now)
+            br.opened();
+            const bool atOrigin = br.dir == a && br.selected == kickRow && said.contains ("THE FOLDER IT CAME FROM");
+            // gone: the folder moved away
+            a.moveFileTo (root.getChildFile ("kits_moved"));
+            br.setDirectory (b); said.clear(); br.opened();
+            const bool gone = br.dir == b && said.contains ("NOT THERE NOW");
+            // stale: another sample loaded by other means (its length differs) - no origin
+            proc.withLock ([&] { proc.song.instruments[2].data.assign (100, (int16_t) 0); });
+            const bool stale = proc.sampleSourceOf (2) == juce::File();
+            root.deleteRecursively();
+            check (loaded && atOrigin && gone && stale, "item 30: replacing 03's sample opens the browser in the folder it came from, on its file; that folder gone: "
+                                                        "the last folder, and the status says so; another sample since: no origin (" + said + ")");
+        }
+        // item 11 (POLAR): the mixer's track name is the pattern's; a double-click on it types the name (not EQ), both show it at once
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc;
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); pump (5);
+            auto shownIn = [] (juce::Component& c, juce::Component& top) { for (auto* p = &c; p != nullptr && p != &top; p = p->getParentComponent()) if (! p->isVisible()) return false; return true; };
+            auto findKey = [&] (const juce::String& text) -> prv::ui::PixButton*
+            {
+                std::function<prv::ui::PixButton* (juce::Component&)> walk = [&] (juce::Component& c) -> prv::ui::PixButton*
+                {
+                    if (auto* b = dynamic_cast<prv::ui::PixButton*> (&c); b != nullptr && shownIn (*b, ed) && b->getButtonText() == text) return b;
+                    for (auto* ch : c.getChildren()) if (auto* f = walk (*ch)) return f;
+                    return nullptr;
+                };
+                return walk (ed.mixer);
+            };
+            auto* key = findKey ("TRK 2");
+            const auto viewBefore = proc.editorState.view;
+            bool typed = false, shown = false, header = false, single = false;
+            juce::String why;
+            if (key != nullptr && key->onDoubleClick)
+            {
+                key->triggerClick(); pump (3);
+                single = proc.editorState.track == 1 && proc.editorState.view == viewBefore && ed.mixer.currentPage != prv::ui::MixerPage::Page::Channel;
+                key->onDoubleClick(); pump (3);
+                juce::TextEditor* box = nullptr;
+                for (auto* p = key->getParentComponent(); p != nullptr && box == nullptr; p = nullptr)
+                    for (auto* ch : p->getChildren()) if (auto* t = dynamic_cast<juce::TextEditor*> (ch)) box = t;
+                if (box != nullptr) { box->setText ("ROLLERS", false); box->onReturnKey(); pump (3); typed = proc.song.trackNames[1] == "ROLLERS"; }
+                shown = findKey ("ROLLERS") != nullptr;
+                header = proc.song.trackNames[1] == "ROLLERS";
+                proc.history.undo(); ed.refreshAll(); pump (3);
+                why << "box " << (box != nullptr ? "opened" : "MISSING") << ", undo -> '" << juce::String (proc.song.trackNames[1]) << "'";
+            }
+            else
+            {
+                why << (key == nullptr ? "no TRK 2 key" : "no double-click") << "; keys:";
+                std::function<void (juce::Component&)> list = [&] (juce::Component& c) { if (auto* b = dynamic_cast<prv::ui::PixButton*> (&c); b != nullptr && shownIn (*b, ed)) why << " '" << b->getButtonText() << "'"; for (auto* ch : c.getChildren()) list (*ch); };
+                list (ed.mixer);
+            }
+            check (single && typed && shown && header && proc.song.trackNames[1].empty(),
+                   "item 11: POLAR mixer - a click on TRK 2 picks track 2 (no EQ page); a double-click types its name there; the strip and the song's (the pattern's) "
+                   "name are one; one undo (" + why + ")");
+            Rig m (21);
+            m.ed->setView (PaulaProcessor::EditorState::View::Mixer); pump (5);
+            prv::ui::PixButton* mkey = nullptr;
+            std::function<void (juce::Component&)> walkM = [&] (juce::Component& c)
+            {
+                if (auto* b = dynamic_cast<prv::ui::PixButton*> (&c); b != nullptr && mkey == nullptr && shownIn (*b, *m.ed) && b->getButtonText() == "TRK 2") mkey = b;
+                for (auto* ch : c.getChildren()) walkM (*ch);
+            };
+            walkM (m.ed->mixer);
+            if (mkey != nullptr) { mkey->triggerClick(); pump (3); if (mkey->onDoubleClick) mkey->onDoubleClick(); pump (3); }
+            bool mBox = false;
+            if (mkey != nullptr) for (auto* ch : mkey->getParentComponent()->getChildren()) mBox = mBox || dynamic_cast<juce::TextEditor*> (ch) != nullptr;
+            check (mkey != nullptr && m.ed->mixer.currentPage == prv::ui::MixerPage::Page::Channel && m.ed->mixer.chTrack == 1 && ! mBox,
+                   "item 11: MUTATOR's TRK 2 key opens its channel as before; a double-click types nothing");
+        }
+        // items 5 + 36: one FX-slot menu everywhere (strips, channel inserts, effect tabs, an instrument's FX row) - one clipboard, one undo per
+        // change; REMOVE never touches the slot's automation / modulation, which have their own lines
+        {
+            Rig r (22);
+            auto& ed = *r.ed; auto& proc = *r.proc; auto& mx = ed.mixer;
+            const int slot = prv::trackSlot (0, 0), next = prv::trackSlot (0, 1), ins = prv::instrumentSlot (0, 0);
+            proc.withLock ([&]
+            {
+                prv::initFxSlot (proc.song.mixer.slot (slot), prv::FxType::Reverb);
+                prv::AutoLane l; l.target = slot; l.param = 0; l.points.push_back ({ 0.0f, 0.5f }); proc.song.blocks[0].lanes.push_back (l);
+                proc.song.mixer.mods.mod[0].source = prv::ModSource::Lfo; proc.song.mixer.mods.mod[0].route[0].target = slot; proc.song.mixer.mods.mod[0].route[0].param = 1;
+            });
+            proc.updateMixerEffects(); ed.refreshAll(); pump (3);
+            juce::String said; mx.onStatus = [&said] (const juce::String& m) { said = m; };
+            auto names = [&] (const std::vector<prv::ui::MenuItem>& it) { juce::StringArray a; for (auto& x : it) a.add (x.name); return a; };
+            auto run = [&] (int sl, const juce::String& startsWith)
+            {
+                for (auto& x : mx.slotMenuItems (sl)) if (x.name.startsWith (startsWith)) { x.action(); pump (2); return true; }
+                return false;
+            };
+            const auto list = names (mx.slotMenuItems (slot));
+            const bool hasAll = list.contains ("OPEN") && list.contains ("REPLACE...") && list.contains ("BYPASS ON") && list.contains ("COPY EFFECT") && list.contains ("CUT EFFECT")
+                                && list.contains ("DUPLICATE TO THE NEXT FREE SLOT") && list.contains ("RESET ITS SETTINGS") && list.contains ("PRESETS (SAVE / LOAD)...")
+                                && list.contains ("MODULATION...") && list.contains ("CLEAR ITS AUTOMATION (1 LANE) - THE EFFECT STAYS")
+                                && list.contains ("CLEAR ITS MODULATION (1 ROUTE) - THE EFFECT STAYS") && list.contains ("REMOVE THE EFFECT (EMPTY SLOT)");
+            // the clipboard: empty - nothing pasted, said so; copied on a strip, pasted into an instrument's own slot (the FX row's menu)
+            prv::ui::fxSlotClipHeld() = false;
+            run (ins, "PASTE EFFECT"); const bool emptyPaste = proc.song.mixer.slot (ins).type == prv::FxType::None && said.contains ("NOTHING COPIED");
+            run (slot, "COPY EFFECT");
+            juce::String rowSaid;
+            prv::ui::FxSlotMenuHooks h; h.status = [&rowSaid] (const juce::String& m) { rowSaid = m; };
+            for (auto& x : prv::ui::fxSlotMenuItems (proc, ins, "INSTRUMENT 01 FX 1", h)) if (x.name.startsWith ("PASTE EFFECT")) x.action();
+            const bool shared = proc.song.mixer.slot (ins).type == prv::FxType::Reverb;
+            run (slot, "DUPLICATE"); const bool dup = proc.song.mixer.slot (next).type == prv::FxType::Reverb;
+            // reset: a setting moved comes back to its default
+            const float def = proc.song.mixer.slot (slot).p[0];
+            proc.withLock ([&] { proc.song.mixer.slot (slot).p[0] = def > 0.5f ? 0.05f : 0.95f; });
+            run (slot, "RESET ITS SETTINGS"); const bool reset = std::abs (proc.song.mixer.slot (slot).p[0] - def) < 1e-6f;
+            // remove: the slot empties, the lane and the route stay; one undo brings the effect back
+            run (slot, "REMOVE THE EFFECT");
+            const bool removed = proc.song.mixer.slot (slot).type == prv::FxType::None && prv::ui::fxSlotRefs (proc.song, slot).lanes == 1 && prv::ui::fxSlotRefs (proc.song, slot).routes == 1
+                                 && said.contains ("STAY");
+            proc.history.undo(); ed.refreshAll(); pump (2);
+            const bool back = proc.song.mixer.slot (slot).type == prv::FxType::Reverb;
+            // its automation, then its modulation: the effect stays
+            run (slot, "CLEAR ITS AUTOMATION"); const bool autoGone = prv::ui::fxSlotRefs (proc.song, slot).lanes == 0 && proc.song.mixer.slot (slot).type == prv::FxType::Reverb;
+            proc.history.undo(); const bool autoBack = prv::ui::fxSlotRefs (proc.song, slot).lanes == 1;
+            run (slot, "CLEAR ITS MODULATION"); const bool modGone = prv::ui::fxSlotRefs (proc.song, slot).routes == 0 && proc.song.mixer.slot (slot).type == prv::FxType::Reverb;
+            // a plug-in slot (not on this computer): its own wording; removed, empty
+            proc.withLock ([&] { auto& p = proc.song.mixer.slot (next); p = prv::FxSlot {}; p.type = prv::FxType::Plugin; p.pluginKey = "VST3-/tmp/none.vst3-1"; p.pluginName = "NOWHERE"; });
+            proc.updateMixerEffects();
+            const auto plist = names (mx.slotMenuItems (next));
+            run (next, "REMOVE THE PLUG-IN"); const bool plugOut = plist.contains ("REMOVE THE PLUG-IN (EMPTY SLOT)") && ! plist.contains ("RESET ITS SETTINGS") && proc.song.mixer.slot (next).type == prv::FxType::None;
+            // the channel page's inserts and the effect tabs have the menu too
+            const bool wired = mx.chInsert[0].onRightClick != nullptr && mx.fxTabBtn[0].onRightClick != nullptr;
+            check (hasAll && emptyPaste && shared && dup && reset && removed && back && autoGone && autoBack && modGone && plugOut && wired,
+                   "items 5 + 36: the FX-slot menu - OPEN, REPLACE, BYPASS, COPY / CUT / PASTE (one clipboard, a strip's effect pasted into an instrument's slot; "
+                   "nothing copied: said), DUPLICATE, RESET, PRESETS, MODULATION, CLEAR ITS AUTOMATION / MODULATION (the effect stays), REMOVE (the lanes and routes "
+                   "stay; one undo); a plug-in's own wording; the channel inserts and effect tabs wired (" + list.joinIntoString (" | ") + "; " + said + ")");
+        }
+        // item 14 (POLAR): the EQ's frequency under the mouse - Hz, note and cents, the curve's gain - and the spectrum kept apart; the readout
+        // inside the graph at both edges; MUTATOR: no readout
+        {
+            using EG = prv::ui::EqGraph;
+            int c440 = 99, c1k = 99, cMid = 99, cLow = 99;
+            const auto n440 = EG::noteOfHz (440.0, c440), n1k = EG::noteOfHz (1000.0, c1k), nC4 = EG::noteOfHz (261.6256, cMid), nA0 = EG::noteOfHz (27.5, cLow);
+            int cHalf = 0; const auto nHalf = EG::noteOfHz (440.0 * std::pow (2.0, 0.5 / 12.0), cHalf);   // (exactly half a semitone up: A#4 -50)
+            const bool notes = n440 == "A4" && c440 == 0 && n1k == "B5" && c1k == 21 && nC4 == "C4" && cMid == 0 && nA0 == "A0" && cLow == 0 && nHalf == "A#4" && cHalf == -50;
+            bool polarOk = false, mutOk = false; juce::String why;
+            for (int skin : { 22, 21 })
+            {
+                Rig r (skin);
+                auto& mx = r.ed->mixer; auto& proc = *r.proc;
+                proc.withLock ([&] { auto& b = proc.song.mixer.ch[0].eq.band[0]; b.used = b.on = true; b.type = prv::EqType::Bell; b.freq = 1000.0f; b.gain = 6.0f; b.q = 1.0f; });
+                r.ed->setView (PaulaProcessor::EditorState::View::Mixer); mx.openChannel (0); pump (5);
+                auto& eg = mx.eqGraphView();
+                const float x1k = eg.hzToX (1000.0), y = eg.dbToY (-10.0);
+                eg.mouseMove (mouseAt (eg, { x1k, y }));
+                const auto txt = eg.hoverText (x1k);
+                juce::Image img = eg.createComponentSnapshot (eg.getLocalBounds(), true, 1.0f);   // (paints: the readout's box)
+                const auto boxMid = eg.hoverBox();
+                eg.mouseMove (mouseAt (eg, { eg.hzToX (19000.0), eg.dbToY (12.0) }));
+                img = eg.createComponentSnapshot (eg.getLocalBounds(), true, 1.0f);
+                const auto boxRight = eg.hoverBox();
+                eg.mouseMove (mouseAt (eg, { eg.hzToX (21.0), eg.dbToY (-18.0) }));
+                img = eg.createComponentSnapshot (eg.getLocalBounds(), true, 1.0f);
+                const auto boxLeft = eg.hoverBox();
+                const auto inside = eg.getLocalBounds().toFloat();
+                const bool hovering = eg.hoverPoint().x >= 0;
+                eg.mouseExit (mouseAt (eg, { -5.0f, -5.0f }));
+                const bool gone = eg.hoverPoint().x < 0;
+                if (skin == 22)
+                {
+                    polarOk = txt.startsWith ("1.00 KHZ  B5 +21 CENTS   EQ +6.0 DB") && inside.contains (boxMid) && inside.contains (boxRight) && inside.contains (boxLeft)
+                              && ! boxRight.isEmpty() && boxRight.getRight() <= eg.hzToX (19000.0) + 1.0f && hovering && gone;
+                    why = "'" + txt + "'; boxes " + boxMid.toString() + " / " + boxRight.toString() + " / " + boxLeft.toString();
+                }
+                else mutOk = ! hovering;
+            }
+            check (notes && polarOk && mutOk, "item 14: POLAR's EQ - the mouse's frequency, its note and cents (A4 = 440 Hz; 1 kHz = B5 +21), the curve's gain there "
+                                              "(the spectrum's level apart when it shows); the readout inside the graph at both edges; gone when the mouse leaves; "
+                                              "MUTATOR: none (" + why + ")");
+        }
+        // item 37 (POLAR): while EDIT is on, the track being recorded has a red outline (flashing or steady - a setting); none when EDIT is
+        // off, the track is out of view, or another skin
+        {
+            const bool flashWas = prv::ui::PatternEditor::recordFlash();
+            Rig r (22);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& pat = ed.pattern;
+            st.editMode = false; st.track = 2; ed.refreshAll(); pump (3);
+            const bool offNone = pat.recordOutlineRect().isEmpty();
+            st.editMode = true; ed.refreshAll(); pump (3);
+            const auto ro = pat.recordOutlineRect();
+            const auto h3 = pat.headerRect (2);
+            const bool onTrack = ! ro.isEmpty() && ro.contains (h3.getCentre()) && ! ro.contains (pat.headerRect (1).getCentre()) && ! ro.contains (pat.headerRect (3).getCentre())
+                                 && ro.getBottom() > pat.getHeight() * 0.6f;
+            // red along its top edge, between the corners (pixels)
+            prv::ui::PatternEditor::setRecordFlash (false);
+            auto img = pat.createComponentSnapshot (pat.getLocalBounds(), true, 1.0f);
+            int red = 0;
+            for (int x = (int) ro.getX() + 12; x < (int) ro.getRight() - 12; ++x)
+                for (int y = (int) ro.getY() - 2; y <= (int) ro.getY() + 2; ++y)
+                    if (const auto c = img.getPixelAt (x, y); c.getRed() > 170 && c.getRed() > c.getGreen() + 60 && c.getRed() > c.getBlue() + 40) { ++red; break; }
+            const bool steady = pat.recordOutlineAlpha() == 1.0f;
+            prv::ui::PatternEditor::setRecordFlash (true);
+            float lo = 2, hi = -1;
+            for (int k = 0; k < 40; ++k) { const float a = pat.recordOutlineAlpha(); lo = std::min (lo, a); hi = std::max (hi, a); juce::Thread::sleep (25); }
+            const bool flashing = lo >= 0.399f && hi <= 1.0f && hi - lo > 0.3f;
+            // the track out of view (16 tracks, the bank 1-8 shown, track 12 being recorded): no outline
+            r.proc->withLock ([&] { r.proc->song.numTracks = 16; });
+            st.track = 11; ed.refreshAll(); ed.resized(); pump (3);
+            const bool outOfView = pat.firstTrack() + pat.visibleTracks() <= 11 ? pat.recordOutlineRect().isEmpty() : ! pat.recordOutlineRect().isEmpty();
+            Rig m (21);
+            m.proc->editorState.editMode = true; m.ed->refreshAll(); pump (3);
+            const bool mutNone = m.ed->pattern.recordOutlineRect().isEmpty();
+            prv::ui::PatternEditor::setRecordFlash (flashWas);
+            check (offNone && onTrack && red > (int) (ro.getWidth() * 0.5f) && steady && flashing && outOfView && mutNone,
+                   "item 37: EDIT on - a red outline round the recorded track's header and column only (" + ro.toString() + ", " + juce::String (red)
+                   + " red pixels along its top), steady or flashing (" + juce::String (lo, 2) + " - " + juce::String (hi, 2) + ") as set; EDIT off, out of view, MUTATOR: none");
         }
         // items 44 / 53 / 56 (POLAR): FOLLOW in the transport row beside LOOP, HOME beside MIXER, the playback clock left of CPU
         for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })
