@@ -13,6 +13,7 @@
 #include "../Source/engine/ModuleIO.h"
 #include "../Source/engine/FxIdentity.h"
 #include "../Source/engine/MixRouting.h"
+#include <limits>
 #include "../Source/engine/SongOps.h"
 #include "../Source/engine/Bounce.h"
 #include <chrono>
@@ -2208,6 +2209,139 @@ static int fileTests()
         std::printf ("  ATIM not in the legacy song's file %s; an older reader refuses %s; damaged ATIM refused %d / %d%s\n", noAtimInLegacy ? "yes" : "NO",
                      olderRefuses ? "yes" : "NO", refused, tried, fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
         CHECK (olderRefuses && refused == tried && tried == 4);
+    }
+
+    // ---- COMPAT-021 (CP15 review s4 / s5 / s8): the groups' EQ (GREQ), the returns' and master's EQ (RMEQ) and the returns' destinations (RDST),
+    // each a REQUIRED v43 chunk only when used. Read back the same - a switched-off point keeps every setting - and played the same; planted
+    // (the chunk's data dropped, as an earlier build would play it): heard; an older reader refuses each; damaged data refused
+    std::printf ("== COMPAT-021 (CP15 review): GREQ / RMEQ / RDST - only when used; switched-off points kept; played the same; older reader refuses; damaged refused\n");
+    {
+        juce::String err;
+        auto song = std::make_unique<Song> (goldenSong());
+        song->numTracks = 4;
+        const auto plain = writeSong (*song);
+        const int plainVersion = songFileVersion (plain.getData(), plain.getSize());
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        const bool noneInPlain = ! has (plain, "GREQ") && ! has (plain, "RMEQ") && ! has (plain, "RDST");
+        auto& m = song->mixer;
+        // group 1: a bell +9 dB at 700 Hz and a switched-off low shelf with its own settings; track 1 into it; return B and the master: a cut each;
+        // return A into group 2 (track 1 sends to it)
+        auto band = [] (EqBand& b, EqType t, float f, float g, float q, bool on) { b = {}; b.used = true; b.on = on; b.type = t; b.freq = f; b.gain = g; b.q = q; };
+        band (m.group[0].eq.band[0], EqType::Bell, 700.0f, 9.0f, 1.4f, true);
+        band (m.group[0].eq.band[3], EqType::LowShelf, 120.0f, -5.5f, 1.0f, false);
+        band (m.ret[1].eq.band[2], EqType::Bell, 2500.0f, -8.0f, 2.0f, true);
+        band (m.master.eq.band[5], EqType::HighShelf, 8000.0f, 3.0f, 1.0f, true);
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        m.ch[0].send[0] = 0.6f; m.ch[0].send[1] = 0.4f;   // (track 1 sounds in the golden song's opening)
+        CHECK (mixroute::setReturnDest (m, 0, 2));
+        m.group[1].volumeDb = -6.0f;   // (so return A in group 2 is heard differently from the master)
+        const auto fm = writeSong (*song);
+        auto back = std::make_unique<Song>();
+        const bool readBack = songFileVersion (fm.getData(), fm.getSize()) == 43 && readSong (fm.getData(), fm.getSize(), *back, err)
+                              && back->mixer.group[0].eq == m.group[0].eq && back->mixer.ret[1].eq == m.ret[1].eq && back->mixer.master.eq == m.master.eq
+                              && back->mixer.group[0].eq.band[3].used && ! back->mixer.group[0].eq.band[3].on && back->mixer.group[0].eq.band[3].gain == -5.5f
+                              && back->mixer.ret[0].dest == 2 && back->mixer.ret[1].dest == 0 && writeSong (*back).matches (fm.getData(), fm.getSize());
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 100; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        auto diff = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = 0; for (size_t i = 0; i < a.size() && i < b.size(); ++i) d = std::max (d, std::abs (a[i] - b[i])); return d; };
+        const auto a0 = render (*song), a1 = render (*back);
+        float pk = 0; for (float v : a0) pk = std::max (pk, std::abs (v));
+        auto noGroupEq = std::make_unique<Song> (*back); for (auto& g : noGroupEq->mixer.group) g.eq = {};
+        auto noBusEq = std::make_unique<Song> (*back); noBusEq->mixer.ret[1].eq = {}; noBusEq->mixer.master.eq = {};
+        auto noRetDest = std::make_unique<Song> (*back); noRetDest->mixer.ret[0].dest = 0;
+        const float dG = diff (a0, render (*noGroupEq)), dB = diff (a0, render (*noBusEq)), dR = diff (a0, render (*noRetDest));
+        std::printf ("  without them: v%d, none of the chunks %s; with: v43, read back (switched-off point kept) %s; played the same %.1e (peak %.2f); planted without GREQ %.3f, RMEQ %.3f, RDST %.3f\n",
+                     plainVersion, noneInPlain ? "yes" : "NO", readBack ? "yes" : "NO", diff (a0, a1), pk, dG, dB, dR);
+        CHECK (plainVersion < 43 && noneInPlain && readBack && diff (a0, a1) == 0.0f && pk > 0.05f && dG > 1e-3f && dB > 1e-3f && dR > 1e-3f);
+        // older readers and damage, chunk by chunk
+        const juce::MemoryBlock raw = unpack (fm);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        auto find = [&] (const char* tag) { for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, tag, 4) == 0 && bytes[k + 4] == 1) return k; return std::string::npos; };
+        int olderRefused = 0, refused = 0, tried = 0; juce::StringArray fails;
+        auto tamper = [&] (size_t at, const char* what, std::function<void (uint8_t* body)> fn)
+        {
+            ++tried;
+            juce::MemoryBlock t (raw);
+            auto* b = static_cast<uint8_t*> (t.getData());
+            const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+            fn (b + at + 13);
+            const uint32_t crc = songChunkCrc (b + at + 13, len);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            const auto packed = pack (t.getData(), t.getSize());
+            auto into = std::make_unique<Song>(); juce::String e2;
+            const bool ok = readSong (packed.getData(), packed.getSize(), *into, e2);
+            if (! ok && e2.contains ("damaged")) ++refused; else fails.add (juce::String (what) + ": " + (ok ? juce::String ("READ AS VALID") : e2));
+        };
+        auto putF = [] (uint8_t* p, float v) { uint32_t u; std::memcpy (&u, &v, 4); p[0] = (uint8_t) (u >> 24); p[1] = (uint8_t) (u >> 16); p[2] = (uint8_t) (u >> 8); p[3] = (uint8_t) u; };
+        for (const char* tag : { "GREQ", "RMEQ", "RDST" })
+        {
+            const size_t at = find (tag);
+            CHECK (at != std::string::npos);
+            if (at == std::string::npos) continue;
+            juce::MemoryBlock dd (raw); static_cast<uint8_t*> (dd.getData())[at + 3] = 'X';
+            const auto pk2 = pack (dd.getData(), dd.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            if (! readSong (pk2.getData(), pk2.getSize(), *into, e) && e.contains ("newer version")) ++olderRefused;
+            tamper (at, (juce::String (tag) + " layout 2").toRawUTF8(), [] (uint8_t* d) { d[0] = 2; });
+            tamper (at, (juce::String (tag) + " count 7").toRawUTF8(), [] (uint8_t* d) { d[1] = 7; });
+            {
+                ++tried;
+                juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into3 = std::make_unique<Song>(); juce::String e3;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into3, e3);
+                if (! ok && e3.contains ("damaged")) ++refused; else fails.add (juce::String (tag) + " marked optional: " + (ok ? juce::String ("READ AS VALID") : e3));
+            }
+        }
+        // the bands, strictly (group 1's band 0 at body + 2; its switched-off band 3 at + 2 + 3 x 14)
+        const size_t g = find ("GREQ");
+        if (g != std::string::npos)
+        {
+            tamper (g, "an unknown flag", [] (uint8_t* d) { d[2] |= 4; });
+            tamper (g, "on without used", [] (uint8_t* d) { d[2 + 1 * 14] = 2; });
+            tamper (g, "an unknown type (9)", [] (uint8_t* d) { d[3] = 9; });
+            tamper (g, "a frequency out of range (5 Hz)", [&] (uint8_t* d) { putF (d + 4, 5.0f); });
+            tamper (g, "a gain that is not a number", [&] (uint8_t* d) { putF (d + 8, std::numeric_limits<float>::quiet_NaN()); });
+            tamper (g, "a Q out of range (40)", [&] (uint8_t* d) { putF (d + 2 + 3 * 14 + 10, 40.0f); });
+            tamper (g, "nothing set (a writer never writes it)", [] (uint8_t* d) { d[2] = 0; d[2 + 3 * 14] = 0; });
+        }
+        const size_t rd = find ("RDST");
+        if (rd != std::string::npos)
+        {
+            tamper (rd, "a return's destination out of range (9)", [] (uint8_t* d) { d[2] = 9; });
+            tamper (rd, "none into a group", [] (uint8_t* d) { d[2] = 0; });
+        }
+        std::printf ("  an older reader refuses %d / 3; damaged refused %d / %d%s\n", olderRefused, refused, tried, fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
+        CHECK (olderRefused == 3 && refused == tried && tried == 18);
+        // a circle in the file: group 1 sends to return B and RDST puts return B into group 1 - refused as damaged
+        {
+            auto loopy = std::make_unique<Song> (*song);
+            loopy->mixer.group[0].send[1] = 0.5f;   // (ROUT carries it)
+            loopy->mixer.ret[1].dest = 0;
+            auto f2 = writeSong (*loopy);
+            juce::MemoryBlock r2 = unpack (f2);
+            auto* b2 = static_cast<uint8_t*> (r2.getData());
+            size_t at2 = std::string::npos;
+            for (size_t k = r2.getSize() - 4; k-- > 0;) if (std::memcmp (b2 + k, "RDST", 4) == 0 && b2[k + 4] == 1) { at2 = k; break; }
+            bool circleRefused = false;
+            if (at2 != std::string::npos)
+            {
+                b2[at2 + 13 + 3] = 1;   // (return B into group 1)
+                const uint32_t crc = songChunkCrc (b2 + at2 + 13, 4);
+                b2[at2 + 9] = (uint8_t) (crc >> 24); b2[at2 + 10] = (uint8_t) (crc >> 16); b2[at2 + 11] = (uint8_t) (crc >> 8); b2[at2 + 12] = (uint8_t) crc;
+                const auto packed = pack (r2.getData(), r2.getSize());
+                auto into = std::make_unique<Song>(); juce::String e;
+                circleRefused = ! readSong (packed.getData(), packed.getSize(), *into, e) && e.contains ("damaged") && e.contains ("back into themselves");
+            }
+            std::printf ("  a circle through the returns in a file (group 1 sends to B, RDST puts B into group 1): refused as damaged %s\n", circleRefused ? "yes" : "NO");
+            CHECK (circleRefused);
+        }
     }
 
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with

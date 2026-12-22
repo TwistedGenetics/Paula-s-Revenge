@@ -13362,6 +13362,191 @@ static void testTransitionStress()
 // frame) against the output itself - lit while heard, dark while silent; a meter chunk's own length of lit after the sound ends is its
 // granularity. Around the latency changes alone (a pause / skip) a chunk on its way is shown at the delay it was measured with: allowed
 // there, counted (MIXER_TRANSITIONS.md). Planted control: the old scan (PRV_ONLY=meterhistory)
+// (CP15 review s4 / s5 / s8) THE ONE GRAPH, GROUP EQ, THE RETURNS' AND MASTER'S EQ (PRV_ONLY=graph):
+//  - the rules: a circle refused wherever it would close - a group into itself, nested, through return A, through return B, through both
+//    returns, a send raised, a group moved; a send moved by automation / modulation counts at zero; an unused zero send doesn't; valid()
+//    refuses a planted circle
+//  - a return into a group at unity sounds as it does into the master; the group's fader acts on it; mute on the return and on the group
+//  - longest-path compensation at every merge: four latencies (a group, a return, the group the return goes into, the other return fed by
+//    the first group's send) - one impulse arrives through all its paths at the same sample, with the track that goes straight out
+//  - routing changes while playing: a return moved master -> group -> master under a tone (no step beyond the fades' bound, no allocation);
+//    a send raised while the return's line still hands over into its group - held until it has, so nothing feeds back (planted: not held -
+//    the impulse comes round again: caught)
+//  - group EQ before the group's inserts (= the same EQ on the track feeding it; planted: after - differs); a return's and the master's EQ
+//    heard; a song without any of it never takes the graph
+static void testRoutingGraph()
+{
+    std::printf ("\n== CP15 review s4 / s5 / s8: the one graph (groups + returns), group EQ, the returns' and master's EQ\n");
+    // ---- the rules
+    {
+        int refused = 0, tried = 0; std::string fails;
+        auto expectRefused = [&] (const char* what, bool ok, const std::string& why)
+        {
+            ++tried;
+            if (! ok && ! why.empty()) ++refused; else fails += std::string (" - ") + what + (ok ? ": ALLOWED" : ": no reason");
+        };
+        std::string why;
+        { MixerSettings m; m.group[0].send[0] = 0.5f; why.clear(); expectRefused ("return A into group 1, which sends to it", mixroute::setReturnDest (m, 0, 1, &why), why); }
+        { MixerSettings m; CHECK (mixroute::setGroupDest (m, 1, 1)); m.group[0].send[0] = 0.5f; why.clear();
+          expectRefused ("nested: return A into group 2 (-> group 1 -> send A)", mixroute::setReturnDest (m, 0, 2, &why), why); }
+        { MixerSettings m; m.group[2].send[1] = 0.4f; why.clear(); expectRefused ("return B into group 3, which sends to it", mixroute::setReturnDest (m, 1, 3, &why), why); }
+        { MixerSettings m; m.group[0].send[0] = 0.5f; CHECK (mixroute::setReturnDest (m, 0, 2)); m.group[1].send[1] = 0.5f; why.clear();
+          expectRefused ("both returns: G1 -> A -> G2 -> B -> G1", mixroute::setReturnDest (m, 1, 1, &why), why); }
+        { MixerSettings m; CHECK (mixroute::setReturnDest (m, 0, 1)); why.clear();
+          expectRefused ("group 1's send A raised while A goes into group 1", mixroute::setGroupSend (m, 0, 0, 0.5f, &why), why);
+          CHECK (mixroute::setGroupSend (m, 0, 1, 0.5f));   // (its send B: return B goes to the master - allowed)
+          CHECK (m.group[0].send[0] == 0.0f); }
+        { MixerSettings m; m.group[0].send[0] = 0.5f; CHECK (mixroute::setReturnDest (m, 0, 2)); why.clear();
+          expectRefused ("group 2 moved into group 1 (G1 -> A -> G2)", mixroute::setGroupDest (m, 1, 1, &why), why); }
+        // a send at zero that automation / modulation can move is an edge; a genuinely unused one is not
+        { MixerSettings m; const uint32_t moved = 1u << (0 * kReturns + 0);
+          CHECK (mixroute::wouldLoopReturn (m, 0, 1, moved) && ! mixroute::wouldLoopReturn (m, 0, 1, 0)); CHECK (mixroute::setReturnDest (m, 0, 1)); }
+        // a planted circle (fields set directly) is caught by valid() - as a file would be
+        { MixerSettings m; m.group[0].send[0] = 0.5f; m.ret[0].dest = 1; std::string w; CHECK (! mixroute::valid (m, &w) && w.find ("returns") != std::string::npos); }
+        std::printf ("  circles refused %d / %d (direct, nested, via A, via B, both returns, a send raised, a group moved)%s; moved zero send an edge: yes\n", refused, tried, fails.c_str());
+        CHECK (refused == tried && tried == 6);
+    }
+    // ---- engine runs
+    constexpr int n = 256;
+    std::map<std::string, int> lat { { "G1", 100 }, { "RA", 400 }, { "G2", 250 }, { "RB", 50 } };
+    auto plug = [] (FxSlot& sl, const char* key) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = key; sl.pluginName = key; };
+    struct Run { std::vector<float> out; std::vector<int> total; long allocs = 0; int held = 0; bool graph = false; };
+    auto run = [&] (std::function<void (MixerSettings&)> setup, std::function<void (int, const MixerSettings&, std::vector<float>*, std::vector<float>*)> feed, int blocks,
+                    std::vector<std::pair<int, std::function<void (MixerSettings&)>>> changes = {}, bool plantNoHold = false)
+    {
+        Run res;
+        MixerEngine mx; mx.prepare (48000);
+        mx.pluginFactory = [&] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&lat[sl.pluginKey]); };
+        mx.plantNoSendHold = plantNoHold;
+        auto m = std::make_unique<MixerSettings>();
+        for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+        setup (*m);
+        mx.syncEffectsNow (*m);
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n)), TR (kMixTracks, std::vector<float> (n));
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        std::vector<float> oL (n), oR (n);
+        for (int b = 0; b < blocks; ++b)
+        {
+            for (auto& c : changes) if (c.first == b) { c.second (*m); mx.syncEffectsNow (*m); }
+            for (int t = 0; t < kMixTracks; ++t) { std::fill (TL[(size_t) t].begin(), TL[(size_t) t].end(), 0.0f); std::fill (TR[(size_t) t].begin(), TR[(size_t) t].end(), 0.0f); }
+            feed (b, *m, TL.data(), TR.data());
+            gTestAllocs = 0; tAllocCount = true;
+            mx.process (*m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+            tAllocCount = false; if (b > 2) res.allocs += gTestAllocs.load();
+            res.out.insert (res.out.end(), oL.begin(), oL.end());
+            res.total.push_back (mx.totalLatency());
+            res.graph = res.graph || mx.graphRan();
+        }
+        res.held = mx.sendsHeld();
+        return res;
+    };
+    auto tone = [] (int t, double hz, float amp) { return [t, hz, amp] (int b, const MixerSettings&, std::vector<float>* TL, std::vector<float>* TR) {
+        for (int i = 0; i < n; ++i) { const float v = amp * (float) std::sin (2.0 * 3.14159265358979 * hz * (b * n + i) / 48000.0); TL[t][(size_t) i] = v; TR[t][(size_t) i] = v; } }; };
+    auto maxDiff = [] (const std::vector<float>& a, const std::vector<float>& b) { double d = a.size() == b.size() ? 0.0 : 1e9; for (size_t i = 0; i < a.size() && i < b.size(); ++i) d = std::max (d, (double) std::abs (a[i] - b[i])); return d; };
+    auto peakOf = [] (const std::vector<float>& a, size_t from = 0) { double p = 0; for (size_t i = from; i < a.size(); ++i) p = std::max (p, (double) std::abs (a[i])); return p; };
+    // a) a return into a group at unity = into the master; the group's fader acts on it; mutes
+    {
+        auto base = [] (MixerSettings& m) { m.ch[0].send[0] = 0.7f; m.ch[0].sendPre[0] = true; m.ch[0].volumeDb = -60.0f; };
+        const auto toMaster = run (base, tone (0, 440.0, 0.3f), 40);
+        const auto toGroup = run ([&] (MixerSettings& m) { base (m); CHECK (mixroute::setReturnDest (m, 0, 1)); }, tone (0, 440.0, 0.3f), 40);
+        const auto groupDown = run ([&] (MixerSettings& m) { base (m); CHECK (mixroute::setReturnDest (m, 0, 1)); m.group[0].volumeDb = -6.0f; }, tone (0, 440.0, 0.3f), 40);
+        const auto retDown = run ([&] (MixerSettings& m) { base (m); m.ret[0].volumeDb = -6.0f; }, tone (0, 440.0, 0.3f), 40);
+        const auto retMuted = run ([&] (MixerSettings& m) { base (m); CHECK (mixroute::setReturnDest (m, 0, 1)); m.ret[0].mute = true; }, tone (0, 440.0, 0.3f), 40);
+        const auto grpMuted = run ([&] (MixerSettings& m) { base (m); CHECK (mixroute::setReturnDest (m, 0, 1)); m.group[0].mute = true; }, tone (0, 440.0, 0.3f), 40);
+        const double dU = maxDiff (toMaster.out, toGroup.out), dF = maxDiff (groupDown.out, retDown.out), dC = maxDiff (groupDown.out, toMaster.out);
+        std::printf ("  return A into group 1 at unity vs into the master: %.1e (graph %s / %s); group 1 at -6 dB vs return A at -6 dB: %.1e (control vs unity %.3f); muted return %.1e, muted group %.1e (peak %.3f)\n",
+                     dU, toGroup.graph ? "on" : "OFF", toMaster.graph ? "ON" : "off", dF, dC, peakOf (retMuted.out), peakOf (grpMuted.out), peakOf (toMaster.out));
+        CHECK (toGroup.graph && ! toMaster.graph && dU < 1e-6 && dF < 1e-5 && dC > 0.01 && peakOf (retMuted.out) < 1e-7 && peakOf (grpMuted.out) < 1e-7 && peakOf (toMaster.out) > 0.05);
+    }
+    // b) longest path at every merge: one impulse on track 1 through G1 (100) -> master, its send A (pre, full) -> A (400) -> G2 (250) ->
+    //    master, and G1's send B (post, 0.5) -> B (50) -> master; track 2 straight out. All at the same sample
+    {
+        auto setup = [&] (MixerSettings& m)
+        {
+            CHECK (mixroute::setTrackDest (m, 0, 1)); plug (m.group[0].inserts[0], "G1");
+            m.ch[0].send[0] = 1.0f; m.ch[0].sendPre[0] = true;
+            plug (m.ret[0].inserts[0], "RA"); CHECK (mixroute::setReturnDest (m, 0, 2)); plug (m.group[1].inserts[0], "G2");
+            CHECK (mixroute::setGroupSend (m, 0, 1, 0.5f)); plug (m.ret[1].inserts[0], "RB");
+        };
+        bool allOk = true; std::string why;
+        for (int imp : { 3000, 5123, 7777 })
+            for (int trk : { 0, 1 })
+            {
+                const float a = 0.25f;
+                const auto r = run (setup, [&] (int b, const MixerSettings&, std::vector<float>* TL, std::vector<float>* TR) { const int i = imp - b * n; if (i >= 0 && i < n) { TL[trk][(size_t) i] = a; TR[trk][(size_t) i] = a; } }, 60);
+                int spikes = 0, at = -1; double sum = 0;
+                for (size_t q = 0; q < r.out.size(); ++q) if (std::abs (r.out[q]) > 1e-7f) { ++spikes; at = (int) q; sum += r.out[q]; }
+                const int T = r.total[(size_t) (imp / n)];
+                const double want = trk == 0 ? a * (1.0 + 1.0 + 0.5) : a;
+                const bool ok = spikes == 1 && at == imp + T && std::abs (sum - want) < 1e-5 && r.graph;
+                if (! ok) { allOk = false; char b2[200]; std::snprintf (b2, sizeof b2, " [track %d at %d: %d spikes, last at %d (want %d), sum %.6f of %.6f]", trk + 1, imp, spikes, at, imp + T, sum, want); why += b2; }
+            }
+        // the arrivals: return B waits for group 1's output (100), return A for nothing (0) - each its own input time
+        MixerEngine mx; mx.prepare (48000);
+        mx.pluginFactory = [&] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&lat[sl.pluginKey]); };
+        auto m = std::make_unique<MixerSettings>(); for (auto& rr : m->ret) for (auto& x : rr.inserts) x = FxSlot {};
+        setup (*m); mx.syncEffectsNow (*m);
+        std::vector<float> z (n), oL (n), oR (n); float* pz[kMixTracks]; for (auto& q : pz) q = z.data();
+        for (int b = 0; b < 4; ++b) mx.process (*m, pz, pz, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+        const int arrA = mx.returnArrival (0), arrB = mx.returnArrival (1);
+        std::printf ("  one impulse through 4 latencies and 4 paths (+ a track straight out): all at one sample, in full %s%s; return A out at %d (400), B at %d (100 + 50); total %d\n",
+                     allOk ? "yes" : "NO", why.c_str(), arrA, arrB, mx.totalLatency());
+        CHECK (allOk && arrA == 400 && arrB == 150);
+    }
+    // c) changes while playing: return A (an echo's tail on it) master -> group 1 -> master under a tone - no step beyond the fades' bound,
+    //    no allocation after the start
+    {
+        auto setup = [&] (MixerSettings& m) { m.ch[0].send[0] = 0.6f; plug (m.ret[0].inserts[0], "RA"); plug (m.group[0].inserts[0], "G1"); CHECK (mixroute::setTrackDest (m, 1, 1)); };
+        const auto r = run (setup, [&] (int b, const MixerSettings& mm, std::vector<float>* TL, std::vector<float>* TR) { tone (0, 220.0, 0.25f) (b, mm, TL, TR); tone (1, 330.0, 0.25f) (b, mm, TL, TR); }, 200,
+                            { { 60, [] (MixerSettings& m) { CHECK (mixroute::setReturnDest (m, 0, 1)); } }, { 130, [] (MixerSettings& m) { CHECK (mixroute::setReturnDest (m, 0, 0)); } } });
+        double step = 0; for (size_t q = 1; q < r.out.size(); ++q) step = std::max (step, (double) std::abs (r.out[q] - r.out[q - 1]));
+        const double own = 0.25 * 2.0 * 3.14159265358979 * 330.0 / 48000.0;
+        const double bound = 3.0 * (2.0 * own + 0.6 * 0.25 * 3.14159265358979 / XLine::kEdge) + 2.0 * own;
+        std::printf ("  return A moved master -> group 1 -> master under tones: largest step %.4f (bound %.4f); allocations after the start %ld\n", step, bound, r.allocs);
+        CHECK (step < bound && r.allocs == 0);
+    }
+    // d) a send raised while return A's line still hands over into group 1 (A just moved back to the master): held until it has - the
+    //    impulse never comes round again. Planted: not held - it does (caught)
+    {
+        lat["G1"] = 0; lat["RA"] = 0;
+        auto setup = [&] (MixerSettings& m) { CHECK (mixroute::setTrackDest (m, 0, 1)); m.ch[1].send[0] = 1.0f; CHECK (mixroute::setReturnDest (m, 0, 1)); };
+        auto feed = [&] (int b, const MixerSettings&, std::vector<float>* TL, std::vector<float>* TR) { for (int i = 0; i < n; ++i) { const float v = 0.2f * (float) std::sin (0.07 * (b * n + i)); TL[1][(size_t) i] = v; TR[1][(size_t) i] = v; } };
+        std::vector<std::pair<int, std::function<void (MixerSettings&)>>> ch = { { 40, [] (MixerSettings& m) { CHECK (mixroute::setReturnDest (m, 0, 0)); CHECK (mixroute::setGroupSend (m, 0, 0, 0.9f)); } } };
+        const auto held = run (setup, feed, 90, ch, false);
+        const auto planted = run (setup, feed, 90, ch, true);
+        const double pk = peakOf (held.out, 45 * n), pkP = peakOf (planted.out, 41 * n);
+        // the steady state after the change: track 2 -> A -> master, plus nothing coming back; the planted run feeds A back into itself while A's line still delivers into G1
+        const double dP = maxDiff (held.out, planted.out);
+        std::printf ("  a send raised into a return still handing over into its group: held %d time(s), output peak %.3f; planted (not held): differs by %.3f (peak %.3f) - %s\n",
+                     held.held, pk, dP, pkP, dP > 1e-3 ? "caught" : "NOT CAUGHT");
+        CHECK (held.held > 0 && planted.held == 0 && dP > 1e-3 && pk < 0.5);
+        lat["G1"] = 100; lat["RA"] = 400;
+    }
+    // e) group EQ before the group's inserts: = the same EQ on the track feeding it (inserts none) with a DRIVE on the group; planted: the
+    //    EQ after the DRIVE (on a group behind it) - differs. A song without group EQ, return or master EQ, or return routing never takes the graph
+    {
+        auto bell = [] (ChannelEq& q) { q.band[0].used = q.band[0].on = true; q.band[0].type = EqType::Bell; q.band[0].freq = 900.0f; q.band[0].gain = 12.0f; q.band[0].q = 1.0f; };
+        auto drive = [] (FxSlot& sl) { initFxSlot (sl, FxType::Drive); sl.p[0] = 0.8f; };
+        const auto onTrack = run ([&] (MixerSettings& m) { bell (m.ch[0].eq); CHECK (mixroute::setTrackDest (m, 0, 1)); drive (m.group[0].inserts[0]); }, tone (0, 900.0, 0.2f), 40);
+        const auto onGroup = run ([&] (MixerSettings& m) { bell (m.group[0].eq); CHECK (mixroute::setTrackDest (m, 0, 1)); drive (m.group[0].inserts[0]); }, tone (0, 900.0, 0.2f), 40);
+        const auto after = run ([&] (MixerSettings& m) { CHECK (mixroute::setTrackDest (m, 0, 1)); drive (m.group[0].inserts[0]); CHECK (mixroute::setGroupDest (m, 0, 2)); bell (m.group[1].eq); }, tone (0, 900.0, 0.2f), 40);
+        const auto flat = run ([&] (MixerSettings& m) { CHECK (mixroute::setTrackDest (m, 0, 1)); drive (m.group[0].inserts[0]); }, tone (0, 900.0, 0.2f), 40);
+        const double dSame = maxDiff (onTrack.out, onGroup.out), dAfter = maxDiff (onGroup.out, after.out), dFlat = maxDiff (onGroup.out, flat.out);
+        // the returns' and master's EQ heard (+12 dB at 900 Hz)
+        auto retBase = [] (MixerSettings& m) { m.ch[0].send[1] = 0.5f; m.ch[0].sendPre[1] = true; m.ch[0].volumeDb = -60.0f; };
+        const auto rFlat = run (retBase, tone (0, 900.0, 0.1f), 40);
+        const auto rEq = run ([&] (MixerSettings& m) { retBase (m); bell (m.ret[1].eq); }, tone (0, 900.0, 0.1f), 40);
+        const auto mFlat = run ([] (MixerSettings&) {}, tone (2, 900.0, 0.05f), 40);
+        const auto mEq = run ([&] (MixerSettings& m) { bell (m.master.eq); }, tone (2, 900.0, 0.05f), 40);
+        const double rGain = 20.0 * std::log10 (peakOf (rEq.out, 20 * n) / std::max (1e-9, peakOf (rFlat.out, 20 * n)));
+        const double mGain = 20.0 * std::log10 (peakOf (mEq.out, 20 * n) / std::max (1e-9, peakOf (mFlat.out, 20 * n)));
+        std::printf ("  group EQ before its DRIVE = the track's EQ: %.1e; planted after the DRIVE: %.3f; flat: %.3f | return B's EQ +%.1f dB, the master's +%.1f dB at 900 Hz; graph without return routing: %s\n",
+                     dSame, dAfter, dFlat, rGain, mGain, (onGroup.graph || rEq.graph || mEq.graph) ? "TAKEN" : "never");
+        CHECK (dSame < 1e-5 && dAfter > 1e-3 && dFlat > 1e-3 && std::abs (rGain - 12.0) < 0.5 && std::abs (mGain - 12.0) < 0.5 && ! onGroup.graph && ! rEq.graph && ! mEq.graph);
+    }
+}
+
 static void testMeterHistory()
 {
     std::printf ("\n== CP11 review B: the shared meters while delays change - the meter against the rendered output, every screen frame\n");
@@ -14443,6 +14628,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitions") { testRoutingTransitions(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitionstress") { testTransitionStress(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "autotiming") { testAutomationTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -14744,6 +14930,7 @@ int main()
     testSharedMeters();                // (mixer stages 10 / 11: shared, heard meters)
     testNewSlotTargets();              // (mixer stages 12 / 13: automation / modulation on the new slots; a full song saved and reopened)
     testRoutingTransitions();          // (CP11 review A: changes while playing)
+    testRoutingGraph();                // (CP15 review s4 / s5 / s8: the one graph, group EQ, return and master EQ)
     testTransitionStress();            // (CP12 review A: rapid changes, transition capacity)
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModLinks();                    // (D8: modulators moving modulators)

@@ -226,6 +226,9 @@ struct ChannelEq
         return -1;
     }
     void remove (int i) { if (i >= 0 && i < kEqBands) band[i] = {}; }
+    // (CP15 review s4) nothing set at all - every band as new (a switched-off point keeps its settings: not default)
+    bool isDefault() const { for (const auto& b : band) if (b.used) return false; return true; }   // (a band not in use is saved and read as new)
+    bool operator== (const ChannelEq& o) const { for (int i = 0; i < kEqBands; ++i) if (! (band[i] == o.band[i])) return false; return true; }
 };
 
 struct ChannelStrip
@@ -242,13 +245,16 @@ struct ReturnStrip
     float  volumeDb = 0.0f;
     int    pan = 128;                   // 0..255, 128 = centre (balance)
     bool   mute = false;
+    int    dest = 0;                    // (CP15 review s5) 0 = the master (as always), g + 1 = group g; saved in RDST when not the master
     FxSlot inserts[kChannelInserts];
+    ChannelEq eq;                       // (item 40, CP15 review s8) before its inserts; saved in RMEQ when set
 };
 
 struct MasterStrip
 {
     float  volumeDb = 0.0f;
     FxSlot inserts[kChannelInserts];
+    ChannelEq eq;                       // (item 40, CP15 review s8) before its inserts; saved in RMEQ when set
 };
 
 // What an automation knob moves: a parameter of a mixer slot's effect, or of a
@@ -295,12 +301,13 @@ struct GroupStrip
     float send[kReturns] { 0.0f, 0.0f };
     bool  sendPre[kReturns] { false, false };
     FxSlot inserts[kChannelInserts];     // (mixer stage 6) - not part of isDefault: they are saved in INS8, not ROUT
+    ChannelEq eq;                        // (CP15 review s4, proposal A) before its inserts, as a track's; saved in GREQ - not part of isDefault
     bool anyInsert() const { for (const auto& s : inserts) if (s.type != FxType::None) return true; return false; }
     bool isDefault() const { return name.empty() && volumeDb == 0.0f && pan == 128 && ! mute && dest == 0 && send[0] == 0.0f && send[1] == 0.0f && ! sendPre[0] && ! sendPre[1]; }
     bool operator== (const GroupStrip& o) const
     {
         return name == o.name && volumeDb == o.volumeDb && pan == o.pan && mute == o.mute && dest == o.dest && send[0] == o.send[0] && send[1] == o.send[1]
-               && sendPre[0] == o.sendPre[0] && sendPre[1] == o.sendPre[1] && std::equal (std::begin (inserts), std::end (inserts), std::begin (o.inserts));
+               && sendPre[0] == o.sendPre[0] && sendPre[1] == o.sendPre[1] && std::equal (std::begin (inserts), std::end (inserts), std::begin (o.inserts)) && eq == o.eq;
     }
 };
 
@@ -312,6 +319,10 @@ struct MixerSettings
     bool routed() const { for (int d : trackDest) if (d != 0) return true; return false; }   // anything going through a group?
     bool routingUsed() const { if (routed()) return true; for (const auto& g : group) if (! g.isDefault()) return true; return false; }   // anything to save
     // (mixer stage 6) an effect in a slot numbered after the old ones (a channel's inserts 4-8, a group's, an instrument's 4th): saved in INS8
+    // (CP15 review s4 / s8) a group's EQ, a return's or the master's set (any band not as new, a switched-off one included): GREQ / RMEQ
+    bool returnsRouted() const { for (const auto& r : ret) if (r.dest != 0) return true; return false; }   // (CP15 review s5: RDST)
+    bool usesGroupEq() const { for (const auto& g : group) if (! g.eq.isDefault()) return true; return false; }
+    bool usesBusEq() const { for (const auto& r : ret) if (! r.eq.isDefault()) return true; return ! master.eq.isDefault(); }
     bool usesNewInserts() const { for (int i = kLegacySlots; i < kTotalSlots; ++i) if (slot (i).type != FxType::None) return true; return false; }
     ReturnStrip  ret[kReturns];
     MasterStrip  master;

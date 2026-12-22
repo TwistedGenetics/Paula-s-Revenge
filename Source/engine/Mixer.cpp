@@ -33,8 +33,11 @@ MixerEngine::MixerEngine()
     for (auto& d : routeTrack) d.setMax (kMaxRouteDelay);
     for (auto& d : routeGroupOut) d.setMax (kMaxRouteDelay);
     for (auto& d : routeGroupSend) d.setMax (kMaxRouteDelay);
+    for (auto& d : routeGroupSendB) d.setMax (kMaxRouteDelay);
     for (auto& d : routeRetIn) d.setMax (kMaxRouteDelay);
     scrL.assign (kMaxBlock, 0.0f); scrR.assign (kMaxBlock, 0.0f);
+    retMasterL.assign (kMaxBlock, 0.0f); retMasterR.assign (kMaxBlock, 0.0f);
+    scr2L.assign (kMaxBlock, 0.0f); scr2R.assign (kMaxBlock, 0.0f);
 }
 
 int MixerEngine::slotLatency (int slot) const
@@ -67,6 +70,9 @@ void MixerEngine::prepare (double sampleRate)
     mods.prepare (sr);
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& e : eq) e.prepare (sr);
+    for (auto& e : groupEq) e.prepare (sr);
+    for (auto& e : retEq) e.prepare (sr);
+    masterEq.prepare (sr);
     for (auto& f : fx) if (f) f->prepare (sr);
 }
 
@@ -103,6 +109,9 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     dubEver = false;
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& e : eq) e.reset();
+    for (auto& e : groupEq) e.reset();
+    for (auto& e : retEq) e.reset();
+    masterEq.reset();
     for (int i = 0; i < kTotalSlots; ++i) if (fx[i] && ! skip[i]) fx[i]->reset();
     for (auto& w : slotWaitFrom) w = 0;   // (CP12 review A: a change still waiting starts its wait again from here)
     perfWaitFrom = 0;
@@ -124,6 +133,7 @@ void MixerEngine::forgetRoutes()
     for (auto& d : routeTrack) d.forget();
     for (auto& d : routeGroupOut) d.forget();
     for (auto& d : routeGroupSend) d.forget();
+    for (auto& d : routeGroupSendB) d.forget();
     for (auto& d : routeRetIn) d.forget();
 }
 
@@ -211,6 +221,7 @@ void MixerEngine::publishTransitionStats()
     for (const auto& d : routeTrack) add (d);
     for (const auto& d : routeGroupOut) add (d);
     for (const auto& d : routeGroupSend) add (d);
+    for (const auto& d : routeGroupSendB) add (d);
     for (const auto& d : routeRetIn) add (d);
     uiLineDeferrals.store (deferrals, std::memory_order_relaxed);
     uiWaitingNow.store (waiting, std::memory_order_relaxed);
@@ -576,6 +587,63 @@ void MixerEngine::orderForHandovers (int n, int (&ord)[kGroups], int count)
     for (int i = 0; i < count; ++i) ord[i] = out[i];
 }
 
+void MixerEngine::orderNodesForHandovers (int n, int (&ord)[mixroute::kNodes], int count, const bool (&sendOn)[kGroups][kReturns])
+{
+    // (CP15 review s5) the graph's version: a group's or a return's new delivery that would close a circle with deliveries still finishing
+    // (any length, through the sends too) waits a block at a time - what it takes over from carrying on meanwhile - so no routing change
+    // ever feeds anything back into itself, not even for a moment; then every node runs after every node delivering to it this block
+    using mixroute::kNodes;
+    auto lineOf = [this] (int a) -> XLine& { return a < kGroups ? routeGroupOut[a] : returnAlign[a - kGroups]; };
+    auto deliveries = [&] (uint32_t (&adj)[kNodes])
+    {
+        for (int a = 0; a < kNodes; ++a)
+        {
+            adj[a] = 0;
+            const unsigned d = lineOf (a).activeDests (n);
+            for (int x = 1; x <= kGroups; ++x) if (((d >> x) & 1u) && x - 1 != a) adj[a] |= 1u << (x - 1);
+        }
+        for (int g = 0; g < kGroups; ++g) for (int r = 0; r < kReturns; ++r) if (sendOn[g][r]) adj[g] |= 1u << mixroute::retNode (r);
+    };
+    for (int pass = 0; pass < kNodes; ++pass)
+    {
+        bool moved = false;
+        for (int a = 0; a < kNodes; ++a)
+        {
+            const int d = lineOf (a).startingDest (n);
+            if (d < 1 || d - 1 == a) continue;
+            uint32_t adj[kNodes]; deliveries (adj);
+            adj[a] &= ~(1u << (d - 1));   // (without the delivery starting: can where it goes reach back to it?)
+            if (mixroute::reaches (adj, d - 1, a)) { lineOf (a).postpone (n); moved = true; }
+        }
+        if (! moved) break;
+    }
+    uint32_t adj[kNodes]; deliveries (adj);
+    int pos[kNodes] {};
+    for (int i = 0; i < count; ++i) pos[ord[i]] = i;
+    bool fine = true;
+    for (int a = 0; a < count; ++a)
+        for (int b = 0; b < count; ++b)
+            if (((adj[ord[a]] >> ord[b]) & 1u) && a > b) fine = false;
+    if (fine) return;
+    int out[kNodes] {}, k = 0;
+    uint32_t placed = 0;
+    while (k < count)
+    {
+        int pick = -1;
+        for (int i = 0; i < count && pick < 0; ++i)
+        {
+            const int x = ord[i];
+            if (((placed >> x) & 1u) != 0) continue;
+            bool free = true;
+            for (int y = 0; y < kNodes && free; ++y) if (((adj[y] >> x) & 1u) && ((placed >> y) & 1u) == 0 && y != x) free = false;
+            if (free) pick = x;
+        }
+        if (pick < 0) { ++orderCarries; return; }   // (a circle: the routing's order, carried)
+        placed |= 1u << pick; out[k++] = pick;
+    }
+    for (int i = 0; i < count; ++i) ord[i] = out[i];
+}
+
 void MixerEngine::publishEffective (int slot, const float* p)
 {
     // (Mac feedback MF-004) what this block's effect was given, for the knobs' live markers (display only)
@@ -633,6 +701,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         for (auto& d : routeTrack) d.plantHardSwitch = plantHardSet;
         for (auto& d : routeGroupOut) d.plantHardSwitch = plantHardSet;
         for (auto& d : routeGroupSend) d.plantHardSwitch = plantHardSet;
+        for (auto& d : routeGroupSendB) d.plantHardSwitch = plantHardSet;
         for (auto& d : routeRetIn) d.plantHardSwitch = plantHardSet;
     }
     if (plantDropOldest != plantDropSet)   // (planted control: the capacity rule before CP12 review A)
@@ -643,10 +712,18 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         for (auto& d : routeTrack) d.plantDropOldest = plantDropSet;
         for (auto& d : routeGroupOut) d.plantDropOldest = plantDropSet;
         for (auto& d : routeGroupSend) d.plantDropOldest = plantDropSet;
+        for (auto& d : routeGroupSendB) d.plantDropOldest = plantDropSet;
         for (auto& d : routeRetIn) d.plantDropOldest = plantDropSet;
     }
     const bool validRoutes = mixroute::valid (m);
-    const bool routed = m.routed() && validRoutes;
+    // (CP15 review s5, proposal B) THE ONE GRAPH: while a return goes into a group (or its line still delivers there, or is handing over
+    // after it came back), the groups and the returns run in one topological order, each return with its own input time and its own way
+    // out. Without that, everything runs as it always did - a song that never routes a return plays exactly as before
+    const bool retRouted = validRoutes && m.returnsRouted();
+    bool retLinesBusy = false;
+    if (graphLast) for (const auto& d : returnAlign) retLinesBusy = retLinesBusy || d.dest() != 0 || d.inTransition();
+    const bool graph = validRoutes && (retRouted || retLinesBusy);
+    const bool routed = (m.routed() || graph) && validRoutes;
     // (CP11 review A) the routed path runs while anything is routed, and after routing is switched off until every one of its lines has
     // come down to no delay (its transitions done): audio on its way is never dropped. At no delay the routed path and the direct one
     // are the same sum, so the switch back is seamless; a song that never routes never takes it (the sum it always had)
@@ -673,11 +750,15 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         for (auto& d : routeRetIn) { d.forget(); if (! freshStart) d.set (0, 0, -1); }
         if (! groupsLiveLast) { for (auto& d : routeGroupOut) d.forget(); for (auto& d : routeGroupSend) d.forget(); }
     }
+    if (groupsLive && ! groupsLiveLast) for (auto& e : groupEq) e.reset();   // (the groups starting (again): their EQ from nothing)
     groupsLiveLast = groupsLive;
     routePathLast = routePath;
     int gLat[kGroups] {}, gIn[kGroups] {}, gOut[kGroups] {}, routeM = 0, routeS = 0;
     bool gFed[kGroups] {};
     int gOrd[kGroups] {}, gCount = 0;
+    int nOrd[mixroute::kNodes] {}, nCount = 0;                                      // (the graph's order)
+    int retIn[kReturns] {}, retOut[kReturns] {}, retLatG[kReturns] {}, routeRet = 0;
+    bool sendOn[kGroups][kReturns] {};
     if (groupsLive)
     {
         gCount = mixroute::order (m, gOrd);   // (every group after the groups feeding it)
@@ -687,30 +768,94 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             for (int k = 0; k < kChannelInserts; ++k)
                 if (slotCounts (m.group[g].inserts[k], groupSlot (g, k))) { gLat[g] += slotLatency (groupSlot (g, k)); note (groupSlot (g, k)); }
         }
-        for (int oi = 0; oi < gCount; ++oi)
+        if (! graph)
+            for (int oi = 0; oi < gCount; ++oi)
+            {
+                const int g = gOrd[oi];
+                gOut[g] = gIn[g] + gLat[g];
+                if (gOut[g] > kMaxRouteDelay) { ++overLimit; overWorst = std::max (overWorst, gOut[g]); gOut[g] = kMaxRouteDelay; }
+                if (! gFed[g]) continue;   // (a group nothing reaches is silent: it delays nothing)
+                const int d = m.group[g].dest;
+                if (d == 0) routeM = std::max (routeM, gOut[g]); else gIn[d - 1] = std::max (gIn[d - 1], gOut[g]);
+                routeS = std::max (routeS, gOut[g]);
+            }
+        else
         {
-            const int g = gOrd[oi];
-            gOut[g] = gIn[g] + gLat[g];
-            if (gOut[g] > kMaxRouteDelay) { ++overLimit; overWorst = std::max (overWorst, gOut[g]); gOut[g] = kMaxRouteDelay; }
-            if (! gFed[g]) continue;   // (a group nothing reaches is silent: it delays nothing)
-            const int d = m.group[g].dest;
-            if (d == 0) routeM = std::max (routeM, gOut[g]); else gIn[d - 1] = std::max (gIn[d - 1], gOut[g]);
-            routeS = std::max (routeS, gOut[g]);
+            // (CP15 review s5) longest path at every merge: each node's input waits for the latest thing arriving at it - a group for its
+            // tracks, the groups going into it and the returns going into it; a return for the tracks' sends (time 0) and the groups whose
+            // sends to it are edges; the master for the groups and returns going there
+            for (int r = 0; r < kReturns; ++r)
+                for (int k = 0; k < kChannelInserts; ++k) if (slotCounts (m.ret[r].inserts[k], returnSlot (r, k))) retLatG[r] += slotLatency (returnSlot (r, k));
+            // a send that would close a circle with a line still delivering where it went before waits at zero (held) until that finishes
+            uint32_t live[mixroute::kNodes] {};
+            for (int a = 0; a < mixroute::kNodes; ++a)
+            {
+                const unsigned d = (a < kGroups ? routeGroupOut[a] : returnAlign[a - kGroups]).activeDests (n);
+                for (int x = 1; x <= kGroups; ++x) if (((d >> x) & 1u) && x - 1 != a) live[a] |= 1u << (x - 1);
+                const int sd = a < kGroups ? m.group[a].dest : m.ret[a - kGroups].dest;
+                if (sd >= 1 && sd <= kGroups) live[a] |= 1u << (sd - 1);
+            }
+            for (int g = 0; g < kGroups; ++g) for (int r = 0; r < kReturns; ++r) if (mixroute::sendEdge (m, g, r)) live[g] |= 1u << mixroute::retNode (r);
+            int held = 0;
+            for (int g = 0; g < kGroups; ++g)
+                for (int r = 0; r < kReturns; ++r)
+                {
+                    if (! mixroute::sendEdge (m, g, r)) continue;
+                    uint32_t without[mixroute::kNodes]; std::copy (std::begin (live), std::end (live), std::begin (without));
+                    without[g] &= ~(1u << mixroute::retNode (r));
+                    sendOn[g][r] = plantNoSendHold || ! mixroute::reaches (without, mixroute::retNode (r), g);
+                    if (! sendOn[g][r]) { ++held; live[g] &= ~(1u << mixroute::retNode (r)); }
+                }
+            sendsHeldTotal += held;
+            uiSendsHeld.store (sendsHeldTotal, std::memory_order_relaxed);
+            nCount = mixroute::orderAll (m, nOrd);
+            for (int oi = 0; oi < nCount; ++oi)
+            {
+                const int a = nOrd[oi];
+                if (a < kGroups)
+                {
+                    const int g = a;
+                    gOut[g] = gIn[g] + gLat[g];
+                    if (gOut[g] > kMaxRouteDelay) { ++overLimit; overWorst = std::max (overWorst, gOut[g]); gOut[g] = kMaxRouteDelay; }
+                    if (! gFed[g]) continue;
+                    const int d = m.group[g].dest;
+                    if (d == 0) routeM = std::max (routeM, gOut[g]); else gIn[d - 1] = std::max (gIn[d - 1], gOut[g]);
+                    for (int r = 0; r < kReturns; ++r) if (sendOn[g][r]) retIn[r] = std::max (retIn[r], gOut[g]);
+                }
+                else
+                {
+                    const int r = a - kGroups;
+                    retOut[r] = retIn[r] + retLatG[r];
+                    if (retOut[r] > kMaxRouteDelay) { ++overLimit; overWorst = std::max (overWorst, retOut[r]); retOut[r] = kMaxRouteDelay; }
+                    const int d = m.ret[r].dest;
+                    if (d == 0) routeRet = std::max (routeRet, retOut[r]); else gIn[d - 1] = std::max (gIn[d - 1], retOut[r]);
+                }
+            }
+            routeS = std::max (retIn[0], retIn[1]);
         }
-        if (plantRoute == 1) { routeM = routeS = 0; for (int g = 0; g < kGroups; ++g) gIn[g] = gOut[g] = 0; }   // (planted control: nothing lined up)
+        if (plantRoute == 1)   // (planted control: nothing lined up)
+        {
+            routeM = routeS = routeRet = 0;
+            for (int g = 0; g < kGroups; ++g) gIn[g] = gOut[g] = 0;
+            for (int r = 0; r < kReturns; ++r) retIn[r] = retOut[r] = 0;
+        }
     }
+    const int graphFinal = std::max (routeM, routeRet);   // (the graph: where the dry mix and the returns meet at the master)
     // (CP11 review A) the routing changed this block: every route line hands over where the audio already on its way has passed it (the
     // tracks' alignment, then each group's own arrival), so what was played before the change finishes the way it was going and what is
     // played from now takes the new way, crossfaded. A change of latency alone pauses / skips instead (XLine)
     bool routingChanged = false;
     for (int t = 0; t < kMixTracks; ++t) routingChanged = routingChanged || m.trackDest[t] != lastTrackDest[t];
     for (int g = 0; g < kGroups; ++g) routingChanged = routingChanged || m.group[g].dest != lastGroupDest[g];
+    for (int r = 0; r < kReturns; ++r) routingChanged = routingChanged || m.ret[r].dest != lastRetDest[r];   // (CP15 review s5)
     if (freshStart) routingChanged = false;   // (playing from nothing: the routing as it is)
     freshStart = false;
     const int alignNow = std::min (maxLat + extraDelay, kMaxTrackDelay);
     const int hoTrack = routingChanged && plantRoute != 3 ? lastAlign : -1;
     int pOrd[kGroups] {};   // (the order the groups run in: the routing's, unless a handover needs another)
     for (int i = 0; i < gCount; ++i) pOrd[i] = gOrd[i];
+    int pOrdN[mixroute::kNodes] {};   // (the graph: groups and returns)
+    for (int i = 0; i < nCount; ++i) pOrdN[i] = nOrd[i];
     if (groupsLive && routePath)
     {
         for (int g = 0; g < kGroups; ++g)
@@ -719,12 +864,31 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             const int destIn = gs.dest == 0 ? routeM : gIn[std::clamp (gs.dest, 1, kGroups) - 1];
             const int ho = routingChanged && plantRoute != 3 ? lastAlign + lastGOut[g] : -1;
             routeGroupOut[g].set (destIn - gOut[g], std::clamp (gs.dest, 0, kGroups), ho);
-            routeGroupSend[g].set (routeS - gOut[g], 0, ho);
+            routeGroupSend[g].set ((graph ? retIn[0] : routeS) - gOut[g], 0, ho);
+            routeGroupSendB[g].set ((graph ? retIn[1] : routeS) - gOut[g], 0, ho);   // (the routing as it always was: return A's delay, kept warm)
         }
-        orderForHandovers (n, pOrd, gCount);
+        if (! graph) orderForHandovers (n, pOrd, gCount);
+        else
+        {
+            // (CP15 review s5) each return's way out: to the master (where the dry mix meets the returns) or into a group (its slowest input)
+            for (int r = 0; r < kReturns; ++r)
+            {
+                const int d = std::clamp (m.ret[r].dest, 0, kGroups);
+                const int to = d == 0 ? graphFinal : gIn[d - 1];
+                const int ho = routingChanged && plantRoute != 3 ? lastAlign + lastRetOut[r] : -1;
+                returnAlign[r].set (to - retOut[r], d, ho);
+            }
+            orderNodesForHandovers (n, pOrdN, nCount, sendOn);
+        }
     }
     for (int t = 0; t < kMixTracks; ++t) lastTrackDest[t] = m.trackDest[t];
     for (int g = 0; g < kGroups; ++g) { lastGroupDest[g] = m.group[g].dest; lastGOut[g] = gOut[g]; }
+    for (int r = 0; r < kReturns; ++r)
+    {
+        lastRetDest[r] = m.ret[r].dest;
+        uiRetOut[r].store (retOut[r], std::memory_order_relaxed); uiRetLat[r].store (retLatG[r], std::memory_order_relaxed);
+    }
+    graphLast = graph;
     lastAlign = alignNow;
     for (int g = 0; g < kGroups; ++g) { uiGroupLat[g].store (gLat[g], std::memory_order_relaxed); uiGroupOut[g].store (gOut[g], std::memory_order_relaxed); }
     uiRouteMaster.store (routeM, std::memory_order_relaxed);
@@ -741,7 +905,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             after = std::max (after, rl);
         }
         retMax = after;
-        finalAt = std::max (routeM, routeS + retMax);   // (no routing: retMax, as always)
+        finalAt = graph ? graphFinal : std::max (routeM, routeS + retMax);   // (no routing: retMax, as always; the graph: its own merge)
+        for (int r = 0; r < kReturns; ++r) lastRetOut[r] = graph ? retOut[r] : routeS + retLat[r];   // (where its line's input is: for a handover)
         after = finalAt;
         if (finalAt > kMaxTrackDelay) { ++overLimit; overWorst = std::max (overWorst, finalAt); }   // (the dry mix and the returns can't wait longer than that)
         int ml = 0;
@@ -890,55 +1055,101 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     // (mixer stages 3-6) the groups, each after every group that feeds it: its inserts, sends (pre / post its fader), fader, balance, mute,
     // then into its destination. The tracks' sends wait for the slowest group first (routeS), each group's sends for the difference, and each
     // group's output for its destination's slowest input - so everything lines up wherever it meets (stages 6 / 11)
-    if (groupsLive)
+    // one group: its EQ, inserts, sends (pre / post its fader - each send on its own line when the returns have their own input times),
+    // fader, balance, mute, then into its destination
+    auto runGroup = [&] (int gi)
+    {
+        const auto& gs = m.group[gi];
+        float* L = groupL[gi].data();
+        float* R = groupR[gi].data();
+        if (gs.eq.anyOn()) groupEq[gi].process (L, R, n, gs.eq);   // (CP15 review s4: before its inserts, as a track's)
+        runInserts (gs.inserts, SlotOwner::Group, gi, L, R, n, bpm);
+        const float gv = gs.mute ? 0.0f : dbToGain (gs.volumeDb);
+        std::copy (L, L + n, scrL.begin()); std::copy (R, R + n, scrR.begin());
+        std::copy (L, L + n, scr2L.begin()); std::copy (R, R + n, scr2R.begin());
+        routeGroupSend[gi].process (scrL.data(), scrR.data(), n, (graph ? retIn[0] : routeS) - gOut[gi]);
+        routeGroupSendB[gi].process (scr2L.data(), scr2R.data(), n, (graph ? retIn[1] : routeS) - gOut[gi]);   // (kept warm: return A's delay as always)
+        for (int r = 0; r < kReturns; ++r)
+        {
+            const float sv = gs.send[r] * (gs.sendPre[r] ? (gs.mute ? 0.0f : 1.0f) : gv);
+            if (sv <= 0.0f || (graph && ! sendOn[gi][r])) continue;   // (the graph: a held send waits at zero)
+            const float* sl = graph && r == 1 ? scr2L.data() : scrL.data();
+            const float* sr2 = graph && r == 1 ? scr2R.data() : scrR.data();
+            for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += sl[i] * sv; sendR[r][(size_t) i] += sr2[i] * sv; }
+        }
+        const float pan = (std::clamp (gs.pan, 0, 255) - 128) / 127.0f;
+        const float gl = gv * std::min (1.0f, 1.0f - pan), gr = gv * std::min (1.0f, 1.0f + pan);
+        for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
+        blkGroup[gi] = peakInto (groupPeak[gi], L, R, n);
+        const int destIn = gs.dest == 0 ? routeM : gIn[gs.dest - 1];
+        if (! routePath) routeGroupOut[gi].set (destIn - gOut[gi], std::clamp (gs.dest, 0, kGroups), -1);   // (groups with effects, nothing routed)
+        const unsigned ad = routeGroupOut[gi].activeDests (n);
+        for (int x = 0; x < kGroups; ++x) if (((ad >> (x + 1)) & 1u) && busL[1 + x] == carryL[x]) carried[x] = true;
+        routeGroupOut[gi].route (L, R, n, busL, busR);
+        busL[1 + gi] = carryL[gi]; busR[1 + gi] = carryR[gi];   // (it has run: anything for it from here arrives next block)
+    };
+    // one return: its EQ, inserts, fader, balance, mute, then its way out - lined up in place where it goes to the master steadily (as it
+    // always did; the graph: into the returns' own bus, added once the dry mix has lined up), else after its fader along its line, into
+    // a group or handing over between there and the master
+    float* rbusL[1 + kGroups] {};
+    float* rbusR[1 + kGroups] {};
+    auto runReturn = [&] (int r, int toMaster)
+    {
+        const auto& rs = m.ret[r];
+        float* L = sendL[r].data();
+        float* R = sendR[r].data();
+        if (rs.eq.anyOn()) retEq[r].process (L, R, n, rs.eq);   // (item 40: before its inserts)
+        runInserts (rs.inserts, SlotOwner::Return, r, L, R, n, bpm);
+        const float g = rs.mute ? 0.0f : dbToGain (rs.volumeDb);
+        const float pan = (std::clamp (rs.pan, 0, 255) - 128) / 127.0f;   // balance
+        const float gl = g * std::min (1.0f, 1.0f - pan), gr = g * std::min (1.0f, 1.0f + pan);
+        auto& line = returnAlign[r];
+        float* mL = graph ? retMasterL.data() : outL;
+        float* mR = graph ? retMasterR.data() : outR;
+        if (! graph || (rs.dest == 0 && line.dest() == 0 && ! line.inTransition()))
+        {
+            line.process (L, R, n, toMaster);   // (a faster return waits for the slowest; no routing: retMax - its own)
+            for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; mL[i] += L[i]; mR[i] += R[i]; }
+            blkReturn[r] = peakInto (returnPeak[r], L, R, n);
+            return;
+        }
+        for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
+        blkReturn[r] = peakInto (returnPeak[r], L, R, n);   // (measured before its line: as a group's)
+        rbusL[0] = mL; rbusR[0] = mR;
+        for (int x = 0; x < kGroups; ++x) { rbusL[1 + x] = busL[1 + x]; rbusR[1 + x] = busR[1 + x]; }
+        const unsigned ad = line.activeDests (n);
+        for (int x = 0; x < kGroups; ++x) if (((ad >> (x + 1)) & 1u) && rbusL[1 + x] == carryL[x]) carried[x] = true;
+        line.route (L, R, n, rbusL, rbusR);
+    };
+
+    // (mixer stages 3-6) the groups, each after every group that feeds it: its inserts, sends (pre / post its fader), fader, balance, mute,
+    // then into its destination. The tracks' sends wait for the slowest group first (routeS), each group's sends for the difference, and each
+    // group's output for its destination's slowest input - so everything lines up wherever it meets (stages 6 / 11). (CP15 review s5) The
+    // graph: the groups and the returns together in one order, each return's input waiting for its own latest arrival
+    if (graph) { std::fill (retMasterL.begin(), retMasterL.begin() + n, 0.0f); std::fill (retMasterR.begin(), retMasterR.begin() + n, 0.0f); }
+    if (groupsLive && ! graph)
     {
         if (routePath) for (int r = 0; r < kReturns; ++r) { routeRetIn[r].set (routeS, 0, hoTrack); routeRetIn[r].process (sendL[r].data(), sendR[r].data(), n, routeS); }
-        for (int oi = 0; oi < gCount; ++oi)
+        for (int oi = 0; oi < gCount; ++oi) runGroup (pOrd[oi]);
+    }
+    if (graph)
+    {
+        for (int r = 0; r < kReturns; ++r) { routeRetIn[r].set (retIn[r], 0, hoTrack); routeRetIn[r].process (sendL[r].data(), sendR[r].data(), n, retIn[r]); }
+        for (int oi = 0; oi < nCount; ++oi)
         {
-            const int gi = pOrd[oi];
-            const auto& gs = m.group[gi];
-            float* L = groupL[gi].data();
-            float* R = groupR[gi].data();
-            runInserts (gs.inserts, SlotOwner::Group, gi, L, R, n, bpm);
-            const float gv = gs.mute ? 0.0f : dbToGain (gs.volumeDb);
-            std::copy (L, L + n, scrL.begin()); std::copy (R, R + n, scrR.begin());
-            routeGroupSend[gi].process (scrL.data(), scrR.data(), n, routeS - gOut[gi]);
-            for (int r = 0; r < kReturns; ++r)
-            {
-                const float sv = gs.send[r] * (gs.sendPre[r] ? (gs.mute ? 0.0f : 1.0f) : gv);
-                if (sv <= 0.0f) continue;
-                for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += scrL[(size_t) i] * sv; sendR[r][(size_t) i] += scrR[(size_t) i] * sv; }
-            }
-            const float pan = (std::clamp (gs.pan, 0, 255) - 128) / 127.0f;
-            const float gl = gv * std::min (1.0f, 1.0f - pan), gr = gv * std::min (1.0f, 1.0f + pan);
-            for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
-            blkGroup[gi] = peakInto (groupPeak[gi], L, R, n);
-            const int destIn = gs.dest == 0 ? routeM : gIn[gs.dest - 1];
-            if (! routePath) routeGroupOut[gi].set (destIn - gOut[gi], std::clamp (gs.dest, 0, kGroups), -1);   // (groups with effects, nothing routed)
-            const unsigned ad = routeGroupOut[gi].activeDests (n);
-            for (int x = 0; x < kGroups; ++x) if (((ad >> (x + 1)) & 1u) && busL[1 + x] == carryL[x]) carried[x] = true;
-            routeGroupOut[gi].route (L, R, n, busL, busR);
-            busL[1 + gi] = carryL[gi]; busR[1 + gi] = carryR[gi];   // (it has run: anything for it from here arrives next block)
+            const int a = pOrdN[oi];
+            if (a < kGroups) runGroup (a);
+            else runReturn (a - kGroups, graphFinal - retOut[a - kGroups]);
         }
     }
 
     // (PR-AUD-013) the dry mix (and what comes in from outside the mixer) waits for the slowest return
     if (exL != nullptr) for (int i = 0; i < n; ++i) { outL[i] += exL[i]; outR[i] += exR[i]; }
     dryAlign.process (outL, outR, n, finalAt - routeM);   // (no routing: retMax, as always)
-    for (int r = 0; r < kReturns; ++r)
-    {
-        const auto& rs = m.ret[r];
-        float* L = sendL[r].data();
-        float* R = sendR[r].data();
-        runInserts (rs.inserts, SlotOwner::Return, r, L, R, n, bpm);
-        returnAlign[r].process (L, R, n, finalAt - routeS - retLat[r]);   // (a faster return waits for the slowest; no routing: retMax - its own)
-        const float g = rs.mute ? 0.0f : dbToGain (rs.volumeDb);
-        const float pan = (std::clamp (rs.pan, 0, 255) - 128) / 127.0f;   // balance
-        const float gl = g * std::min (1.0f, 1.0f - pan), gr = g * std::min (1.0f, 1.0f + pan);
-        for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; outL[i] += L[i]; outR[i] += R[i]; }
-        blkReturn[r] = peakInto (returnPeak[r], L, R, n);
-    }
+    if (! graph) for (int r = 0; r < kReturns; ++r) runReturn (r, finalAt - routeS - retLat[r]);
+    else for (int i = 0; i < n; ++i) { outL[i] += retMasterL[(size_t) i]; outR[i] += retMasterR[(size_t) i]; }
 
+    if (m.master.eq.anyOn()) masterEq.process (outL, outR, n, m.master.eq);   // (item 40: before its inserts)
     runInserts (m.master.inserts, SlotOwner::Master, 0, outL, outR, n, bpm);
     publishTransitionStats();
     const float g = dbToGain (m.master.volumeDb);

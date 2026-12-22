@@ -9,6 +9,7 @@
 #include "DelayLine.h"
 #include "Utility.h"
 #include "Modulation.h"
+#include "MixRouting.h"
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -168,6 +169,10 @@ public:
     int  groupLatency (int g) const { return g >= 0 && g < kGroups ? uiGroupLat[g].load (std::memory_order_relaxed) : 0; }   // (stage 6: its own inserts')
     // (stages 6 / 11) a routed song's compensation, after the tracks' own alignment: when a group's output is ready (its slowest input + its
     // inserts), when everything reaching the master directly is lined up, and when everything reaching the returns is (samples)
+    int  sendsHeld() const { return uiSendsHeld.load (std::memory_order_relaxed); }   // (CP15 review s5; tests)
+    int  returnArrival (int r) const { return r >= 0 && r < kReturns ? uiRetOut[r].load (std::memory_order_relaxed) : 0; }   // (CP15 review s5: its output, routed time)
+    bool graphRan() const { return graphLast; }   // (tests)
+    bool plantNoSendHold = false;   // (planted control only - Tests/EngineTest.cpp PRV_ONLY=graph: a send closing a circle with a line still handing over is not held)
     int  groupArrival (int g) const { return g >= 0 && g < kGroups ? uiGroupOut[g].load (std::memory_order_relaxed) : 0; }
     int  routeMasterLatency() const { return uiRouteMaster.load (std::memory_order_relaxed); }
     int  routeSendLatency() const { return uiRouteSends.load (std::memory_order_relaxed); }
@@ -198,6 +203,7 @@ public:
 private:
     double sr = 48000.0;
     ChannelEqProcessor eq[kMixTracks];
+    ChannelEqProcessor groupEq[kGroups], retEq[kReturns], masterEq;   // (CP15 review s4 / s8) the groups', returns' and master's EQ
     std::unique_ptr<Effect> fx[kTotalSlots];
     FxType fxType[kTotalSlots] {};
     std::string fxKey[kTotalSlots];   // the plug-in in a plug-in slot
@@ -224,7 +230,17 @@ private:
     // (stages 6 / 11) a routed song's compensation lines: each track into its destination, each group into its destination, each group's
     // sends, and the tracks' sends into the returns. Allocated once here; forget() (instant) when routing starts or the mixer is reset
     XLine routeTrack[kMixTracks], routeGroupOut[kGroups], routeGroupSend[kGroups], routeRetIn[kReturns];
-    std::vector<float> scrL, scrR;
+    // (CP15 review s5) a group's send to return B on its own line - kept warm at return A's delay while the returns share one input time
+    // (the routing as it always was), so the one graph can give each return its own without a gap
+    XLine routeGroupSendB[kGroups];
+    bool  graphLast = false;                    // (the one graph ran last block: a return went into a group, or its line still delivers there)
+    int   lastRetDest[kReturns] {}, lastRetOut[kReturns] {};
+    std::vector<float> retMasterL, retMasterR;   // (the graph: the returns' way to the master, added after the dry mix lines up)
+    std::atomic<int> uiSendsHeld { 0 };          // (sends held at zero for a block: raising them would have closed a circle with a line still handing over)
+    std::atomic<int> uiRetLat[kReturns] {}, uiRetOut[kReturns] {};
+    int  sendsHeldTotal = 0;
+    void orderNodesForHandovers (int n, int (&ord)[mixroute::kNodes], int count, const bool (&sendOn)[kGroups][kReturns]);
+    std::vector<float> scrL, scrR, scr2L, scr2R;
     bool routePathLast = false;   // (the routed path ran last block: its lines hold audio still on its way)
     float blkTrack[kMixTracks] {}, blkGroup[kGroups] {}, blkReturn[kReturns] {};
     float fxScrL[kMaxBlock] {}, fxScrR[kMaxBlock] {};   // (CP11 review A: a switched-off latent effect runs on a copy)

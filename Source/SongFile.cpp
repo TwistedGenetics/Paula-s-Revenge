@@ -272,6 +272,65 @@ namespace
         return mixroute::valid (m, &why);
     }
 
+    // (CP15 review s4 / s8) an EQ's 8 bands as a track's are written (flags used 1 / on 2, type, freq, gain, Q); read strictly: anything a
+    // writer never writes - an unknown flag, on without used, an unknown type, a value out of range or not a number - is damaged. A band
+    // not in use reads as new; a switched-off one keeps all its settings
+    bool readEqBandsStrict (juce::MemoryInputStream& r, ChannelEq& q)
+    {
+        for (auto& b : q.band)
+        {
+            if (r.getNumBytesRemaining() < 14) return false;
+            const int f = (int) (uint8_t) r.readByte();
+            const int type = (int) (uint8_t) r.readByte();
+            const float fr = r.readFloatBigEndian(), ga = r.readFloatBigEndian(), qq = r.readFloatBigEndian();
+            if ((f & ~3) != 0 || ((f & 2) != 0 && (f & 1) == 0) || type >= (int) EqType::Count) return false;
+            if (! std::isfinite (fr) || ! std::isfinite (ga) || ! std::isfinite (qq) || fr < 10.0f || fr > 22000.0f || ga < -24.0f || ga > 24.0f || qq < 0.1f || qq > 10.0f) return false;
+            b = {};
+            if ((f & 1) == 0) continue;
+            b.used = true; b.on = (f & 2) != 0; b.type = (EqType) type; b.freq = fr; b.gain = ga; b.q = qq;
+        }
+        return true;
+    }
+    // GREQ: layout 1, the 8 groups' EQs - all there, nothing after, at least one set (a writer never writes it otherwise)
+    bool applyGroupEq (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream r (body, false);
+        if (r.getNumBytesRemaining() < 2 || r.readByte() != 1 || (int) (uint8_t) r.readByte() != kGroups) return false;
+        bool any = false;
+        for (auto& g : s.mixer.group) { if (! readEqBandsStrict (r, g.eq)) return false; any = any || ! g.eq.isDefault(); }
+        return any && r.getNumBytesRemaining() == 0;
+    }
+    // RDST (CP15 review s5): layout 1, the 2 returns' destinations (0 = the master, g + 1 = group g) - at least one into a group (a writer
+    // never writes it otherwise), each in range, and the whole routing without a circle (groups, sends, returns): anything else is damaged
+    bool applyReturnDest (const juce::MemoryBlock& body, Song& s, std::string& why)
+    {
+        why = "its returns' routing doesn't read";
+        if (body.getSize() != 2 + (size_t) kReturns) return false;
+        const auto* b = static_cast<const uint8_t*> (body.getData());
+        if (b[0] != 1 || b[1] != kReturns) return false;
+        bool any = false;
+        for (int r = 0; r < kReturns; ++r)
+        {
+            const int d = b[2 + r];
+            if (! mixroute::validDest (d)) { why = "a return's destination is out of range"; return false; }
+            s.mixer.ret[r].dest = d;
+            any = any || d != 0;
+        }
+        if (! any) return false;
+        return mixroute::valid (s.mixer, &why);
+    }
+    // RMEQ: layout 1, the 2 returns' EQs then the master's - the same rules
+    bool applyBusEq (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream r (body, false);
+        if (r.getNumBytesRemaining() < 2 || r.readByte() != 1 || (int) (uint8_t) r.readByte() != kReturns) return false;
+        bool any = false;
+        for (auto& rt : s.mixer.ret) { if (! readEqBandsStrict (r, rt.eq)) return false; any = any || ! rt.eq.isDefault(); }
+        if (! readEqBandsStrict (r, s.mixer.master.eq)) return false;
+        any = any || ! s.mixer.master.eq.isDefault();
+        return any && r.getNumBytesRemaining() == 0;
+    }
+
     // (Production Workflow item 9) TCHN: layout 1, then the 16 tracks' Paula channels (-1 its place's, else 0 .. 7) - all 17 bytes there,
     // each in range, at least one set (a writer never writes it otherwise): anything else is damaged
     bool applyTrackChannels (const juce::MemoryBlock& body, Song& s)
@@ -475,6 +534,16 @@ namespace
         for (int i = 0; i < kMaxInstruments; ++i)
             if (has[(size_t) i] && s.instruments[(size_t) i].hasData()) { s.instruments[(size_t) i].sourcePath = got[(size_t) i].first; s.instruments[(size_t) i].sourceRel = got[(size_t) i].second; }
         return true;
+    }
+}
+
+static void writeEqBands (juce::MemoryOutputStream& raw, const ChannelEq& q)   // (v20's 8 points; CP15 review s4: the groups', returns' and master's too)
+{
+    for (const auto& band : q.band)
+    {
+        const EqBand b = band.used ? band : EqBand {};   // (a band not in use: as new)
+        raw.writeByte ((char) ((b.used ? 1 : 0) | (b.used && b.on ? 2 : 0))); raw.writeByte ((char) b.type);
+        raw.writeFloatBigEndian (b.freq); raw.writeFloatBigEndian (b.gain); raw.writeFloatBigEndian (b.q);
     }
 }
 
@@ -1180,6 +1249,32 @@ juce::MemoryBlock writeSong (const Song& songIn)
                 r.writeFloatBigEndian (g.send[0]); r.writeFloatBigEndian (g.send[1]);
             }
             chunks.push_back ({ "ROUT", true, r.getMemoryBlock() });
+        }
+        // "GREQ" (REQUIRED; CP15 review s4, proposal A): the groups' EQs - only when one is set (a switched-off point counts: its settings are
+        // kept). An earlier build would play the groups without them, so it must refuse the song instead
+        if (song.mixer.usesGroupEq())
+        {
+            juce::MemoryOutputStream q;
+            q.writeByte (1); q.writeByte ((char) kGroups);
+            for (const auto& g : song.mixer.group) writeEqBands (q, g.eq);
+            chunks.push_back ({ "GREQ", true, q.getMemoryBlock() });
+        }
+        // "RDST" (REQUIRED; CP15 review s5, proposal B): a return going into a group - an earlier build would play it straight to the master
+        if (song.mixer.returnsRouted())
+        {
+            juce::MemoryOutputStream q;
+            q.writeByte (1); q.writeByte ((char) kReturns);
+            for (const auto& rt : song.mixer.ret) q.writeByte ((char) rt.dest);
+            chunks.push_back ({ "RDST", true, q.getMemoryBlock() });
+        }
+        // "RMEQ" (REQUIRED; item 40, CP15 review s8): the returns' and the master's EQs - the same rules
+        if (song.mixer.usesBusEq())
+        {
+            juce::MemoryOutputStream q;
+            q.writeByte (1); q.writeByte ((char) kReturns);
+            for (const auto& rt : song.mixer.ret) writeEqBands (q, rt.eq);
+            writeEqBands (q, song.mixer.master.eq);
+            chunks.push_back ({ "RMEQ", true, q.getMemoryBlock() });
         }
         if (srcp.getDataSize() > 2) chunks.push_back ({ "SRCP", false, srcp.getMemoryBlock() });
         writeSongChunks (raw, chunks);
@@ -2112,13 +2207,15 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
         bool haveAsRecorded = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM" });
+        bool haveGroupEq = false, haveBusEq = false, haveRetDest = false;
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2145,6 +2242,16 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (haveAutoTiming || ! applyAutomationTiming (ch.data, s)) { error = "This song's file is damaged: its automation timing " + juce::String (haveAutoTiming ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveAutoTiming = true;
             }
+            if (ch.tag == "GREQ")
+            {
+                if (haveGroupEq || ! applyGroupEq (ch.data, s)) { error = "This song's file is damaged: its groups' EQ " + juce::String (haveGroupEq ? "is in it twice" : "doesn't read") + "."; return false; }
+                haveGroupEq = true;
+            }
+            if (ch.tag == "RMEQ")
+            {
+                if (haveBusEq || ! applyBusEq (ch.data, s)) { error = "This song's file is damaged: its returns' and master's EQ " + juce::String (haveBusEq ? "is in it twice" : "doesn't read") + "."; return false; }
+                haveBusEq = true;
+            }
             if (ch.tag == "IREC")
             {
                 if (haveAsRecorded || ! applyAsRecorded (ch.data, s)) { error = "This song's file is damaged: its bounced instruments " + juce::String (haveAsRecorded ? "are in it twice" : "don't read") + "."; return false; }
@@ -2161,6 +2268,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 haveFxIds = true;
             }
         }
+        for (const auto& ch : res.chunks)   // (CP15 review s5: after ROUT - the groups' sends and destinations - so the whole graph is checked)
+            if (ch.tag == "RDST")
+            {
+                std::string why;
+                if (haveRetDest || ! applyReturnDest (ch.data, s, why)) { error = juce::String ("This song's file is damaged: ") + (haveRetDest ? std::string ("its returns' routing is in it twice") : why) + "."; return false; }
+                haveRetDest = true;
+            }
         s.loadNote = note.toStdString();
     }
     // (NEW-062 Option B) the lanes' timing: corrected when the file says so; else a song with lanes plays them as it always did (legacy),
