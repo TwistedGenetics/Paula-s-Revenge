@@ -13626,6 +13626,107 @@ static void testMeterPoints()
     CHECK (ok && off.none);
 }
 
+// (CP15 review s6) DUCK TIMING, MEASURED (PRV_ONLY=ducktiming; evidence for the revised proposal C - nothing here changes the sound). A
+// trigger track's burst ducks a steady tone on another track; the trigger's own output is off (-60 dB: the duck listens to its input), so
+// the output is the ducked tone alone. Where its dip starts is compared with where the trigger is heard (a second run: the trigger alone).
+// Through latent inserts on the trigger, the ducked track, a third track, groups (nested), a return into a group, pre / post sends. The
+// arrival of a group's output (where a group's duck would be applied, after its inserts) is measured too
+static void testDuckTiming()
+{
+    std::printf ("\n== CP15 review s6: ducking timing measured - the dip against the trigger as heard\n");
+    constexpr int n = 256, kBlocks = 80, kBurst = 6000;
+    std::map<std::string, int> lat { { "T", 400 }, { "D", 400 }, { "X", 700 }, { "G", 300 }, { "H", 500 }, { "R", 250 } };
+    auto plug = [] (FxSlot& sl, const char* key) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = key; sl.pluginName = key; };
+    struct Out { std::vector<float> o; std::vector<float> ret; int total = 0; };
+    auto run = [&] (std::function<void (MixerSettings&)> setup, bool triggerAudible, bool duckedAudible)
+    {
+        Out res;
+        MixerEngine mx; mx.prepare (48000);
+        mx.pluginFactory = [&] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&lat[sl.pluginKey]); };
+        auto m = std::make_unique<MixerSettings>();
+        for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+        m->duck.from = 1u << 0; m->duck.to = 1u << 1; m->duck.depth = 0.8f; m->duck.releaseMs = 80.0f;
+        setup (*m);
+        if (! triggerAudible) m->ch[0].volumeDb = -60.0f;
+        if (! duckedAudible) m->ch[1].volumeDb = -60.0f;
+        mx.syncEffectsNow (*m);
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n)), TR (kMixTracks, std::vector<float> (n));
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        std::vector<float> oL (n), oR (n);
+        for (int b = 0; b < kBlocks; ++b)
+        {
+            for (int t = 0; t < kMixTracks; ++t) { std::fill (TL[(size_t) t].begin(), TL[(size_t) t].end(), 0.0f); std::fill (TR[(size_t) t].begin(), TR[(size_t) t].end(), 0.0f); }
+            for (int i = 0; i < n; ++i)
+            {
+                const int at = b * n + i;
+                if (at >= kBurst && at < kBurst + 64) TL[0][(size_t) i] = TR[0][(size_t) i] = 0.9f;                     // (the trigger: a burst)
+                TL[1][(size_t) i] = TR[1][(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.14159265358979 * 3000.0 * at / 48000.0);   // (the ducked tone)
+            }
+            mx.process (*m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+            res.o.insert (res.o.end(), oL.begin(), oL.end());
+            res.ret.insert (res.ret.end(), mx.returnLeft (0), mx.returnLeft (0) + n);
+            res.total = mx.totalLatency();
+        }
+        return res;
+    };
+    // where the dip starts: the tone's local peak (over a 16-sample window) first below 85 % of its level before
+    auto dipAt = [] (const std::vector<float>& v)
+    {
+        auto peakAround = [&] (int i) { float p = 0; for (int k = std::max (0, i - 8); k < std::min ((int) v.size(), i + 8); ++k) p = std::max (p, std::abs (v[(size_t) k])); return p; };
+        float ref = 0; for (int i = 1000; i < 3000; ++i) ref = std::max (ref, std::abs (v[(size_t) i]));
+        for (int i = 3000; i < (int) v.size(); ++i) if (peakAround (i) < ref * 0.85f) return i;
+        return -1;
+    };
+    auto firstLoud = [] (const std::vector<float>& v) { for (int i = 0; i < (int) v.size(); ++i) if (std::abs (v[(size_t) i]) > 0.1f) return i; return -1; };
+    struct Case { const char* name; std::function<void (MixerSettings&)> setup; bool viaReturn; };
+    const std::vector<Case> cases = {
+        { "A no latency anywhere", [] (MixerSettings&) {}, false },
+        { "B the trigger's insert latent (400)", [&] (MixerSettings& m) { plug (m.ch[0].inserts[0], "T"); }, false },
+        { "C the ducked track's insert latent (400)", [&] (MixerSettings& m) { plug (m.ch[1].inserts[0], "D"); }, false },
+        { "D a third track's insert latent (700)", [&] (MixerSettings& m) { plug (m.ch[2].inserts[0], "X"); }, false },
+        { "E the ducked track into a latent group (300)", [&] (MixerSettings& m) { CHECK (mixroute::setTrackDest (m, 1, 1)); plug (m.group[0].inserts[0], "G"); }, false },
+        { "F the trigger into a latent group (500)", [&] (MixerSettings& m) { CHECK (mixroute::setTrackDest (m, 0, 2)); plug (m.group[1].inserts[0], "H"); }, false },
+        { "G nested: ducked -> G1 (300) -> G2 (500)", [&] (MixerSettings& m) { CHECK (mixroute::setTrackDest (m, 1, 1)); plug (m.group[0].inserts[0], "G"); CHECK (mixroute::setGroupDest (m, 0, 2)); plug (m.group[1].inserts[0], "H"); }, false },
+        { "H the ducked track's post-fader send -> return A", [&] (MixerSettings& m) { m.ch[1].send[0] = 1.0f; }, true },
+        { "I the ducked track's pre-fader send -> return A", [&] (MixerSettings& m) { m.ch[1].send[0] = 1.0f; m.ch[1].sendPre[0] = true; }, true },
+        { "J pre-fader send -> return A (250) into G1 (300)", [&] (MixerSettings& m) { m.ch[1].send[0] = 1.0f; m.ch[1].sendPre[0] = true; m.ch[1].volumeDb = -60.0f; plug (m.ret[0].inserts[0], "R"); CHECK (mixroute::setReturnDest (m, 0, 1)); plug (m.group[0].inserts[0], "G"); }, false },
+    };
+    std::string table;
+    int measured = 0;
+    for (const auto& c : cases)
+    {
+        const bool ret = c.viaReturn;
+        // the ducked run: the tone heard (H, I: the return's own output, measured apart); the trigger run: the tone silent, its sends too
+        const auto ducked = run (c.setup, false, true);
+        const auto trigger = run ([&] (MixerSettings& m) { c.setup (m); m.ch[1].send[0] = 0.0f; }, true, false);
+        const int heard = firstLoud (trigger.o);
+        const int dip = dipAt (ret ? ducked.ret : ducked.o);
+        const int offset = heard >= 0 && dip >= 0 ? dip - heard : 99999;
+        char line[300];
+        std::snprintf (line, sizeof line, "  %-52s total latency %4d: trigger heard at %5d, dip at %5d - %s %d samples\n", c.name, trigger.total, heard, dip,
+                       offset < -48 ? "EARLY by" : offset > 96 ? "LATE by" : "on time (attack)", std::abs (offset));
+        table += line;
+        measured += heard >= 0 && dip >= 0;
+    }
+    std::printf ("%s", table.c_str());
+    // where a group's duck would act (after its inserts): its output's arrival, against the tracks lined up - per group and nested
+    {
+        MixerEngine mx; mx.prepare (48000);
+        mx.pluginFactory = [&] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&lat[sl.pluginKey]); };
+        auto m = std::make_unique<MixerSettings>(); for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+        CHECK (mixroute::setTrackDest (*m, 1, 1)); plug (m->group[0].inserts[0], "G"); CHECK (mixroute::setGroupDest (*m, 0, 2)); plug (m->group[1].inserts[0], "H");
+        mx.syncEffectsNow (*m);
+        std::vector<float> z (n), oL (n), oR (n); float* pz[kMixTracks]; for (auto& q : pz) q = z.data();
+        for (int b = 0; b < 4; ++b) mx.process (*m, pz, pz, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+        std::printf ("  a group's duck point (its output, after its inserts): G1 out at %d (its input at 0, its inserts 300), G2 out at %d (its input at %d) - "
+                     "a trigger lined up at the tracks needs that much more delay to meet it; the group's INPUT time (gIn) is not where its gain acts\n",
+                     mx.groupArrival (0), mx.groupArrival (1), mx.groupArrival (0));
+        CHECK (mx.groupArrival (0) == 300 && mx.groupArrival (1) == 800);
+    }
+    CHECK (measured == (int) cases.size());
+}
+
 static void testMeterHistory()
 {
     std::printf ("\n== CP11 review B: the shared meters while delays change - the meter against the rendered output, every screen frame\n");
@@ -14724,6 +14825,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitionstress") { testTransitionStress(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "autotiming") { testAutomationTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meterpoints") { testMeterPoints(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ducktiming") { testDuckTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -15028,6 +15130,7 @@ int main()
     testRoutingTransitions();          // (CP11 review A: changes while playing)
     testRoutingGraph();                // (CP15 review s4 / s5 / s8: the one graph, group EQ, return and master EQ)
     testMeterPoints();                 // (item 39: the diagnostic metering points, lined up with what is heard)
+    testDuckTiming();                  // (CP15 review s6: ducking timing measured - evidence, nothing changed)
     testTransitionStress();            // (CP12 review A: rapid changes, transition capacity)
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModLinks();                    // (D8: modulators moving modulators)
