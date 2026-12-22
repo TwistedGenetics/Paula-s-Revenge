@@ -1,9 +1,13 @@
 // Paula's Revenge - (PW08, D4; CP16 review s8) the BOUNCE dialog - see BouncePanel.h
 #include "BouncePanel.h"
+#include <map>
+#include <set>
+#include "../engine/BuiltinSynths.h"
 #include "ChoiceBox.h"
 #include "modern/ModernTheme.h"
 #include "Tooltips.h"
 #include "../PluginProcessor.h"
+#include "../SongFile.h"
 
 namespace prv::ui
 {
@@ -21,6 +25,7 @@ struct BouncePanel::Job : private juce::Thread
     std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> plugins;
     std::atomic<bool> stop { false }, finished { false };
     std::atomic<bool>* hold = nullptr;
+    std::atomic<bool> offMessageThread { false };
     std::atomic<double> prog { 0.0 };
     bool ok = false;
     std::string error;
@@ -33,11 +38,57 @@ struct BouncePanel::Job : private juce::Thread
     }
     void run() override
     {
+        offMessageThread.store (! juce::MessageManager::existsAndIsCurrentThread());
         while (hold != nullptr && hold->load() && ! stop.load()) juce::Thread::sleep (1);
         if (stop.load()) { ok = false; error = "CANCELLED"; finished.store (true); return; }
         ok = bounceRange (*song, opts, rate, range, *result, synths, error, plugins);
         finished.store (true);
     }
+};
+
+// ---- (CP17 review s6) hosted plug-ins for a render. Their lifecycle - made (with their saved state), prepared at the render's rate and
+// destroyed - happens on the message thread, where AU and VST3 expect it; the render thread only plays them (process / reset /
+// parameters, as an audio thread does). Each instance is handed out once; its stand-in owns nothing, so the render's player can end on
+// its own thread and the instance is released here afterwards.
+struct HeldEffect : Effect
+{
+    Effect* in;
+    explicit HeldEffect (Effect* e) : in (e) {}
+    void prepare (double) override {}   // (prepared at the render's rate on the message thread)
+    void reset() override { in->reset(); }
+    void process (float* l, float* r, int n, const float* p, double bpm) override { in->process (l, r, n, p, bpm); }
+    void setParameter (int i, float v) override { in->setParameter (i, v); }
+    int latency() const override { return in->latency(); }
+    void setTransport (double ppq, bool playing, bool hit) override { in->setTransport (ppq, playing, hit); }
+    int position() const override { return in->position(); }
+    void setEnhanced (bool on) override { in->setEnhanced (on); }
+    float gainReductionDb() const override { return in->gainReductionDb(); }
+};
+struct HeldSynth : PluginSynth
+{
+    PluginSynth* in;
+    explicit HeldSynth (PluginSynth* s) : in (s) {}
+    void prepare (double, int) override {}   // (prepared on the message thread)
+    void noteOn (int n, int v, int o) override { in->noteOn (n, v, o); }
+    void noteOff (int n, int o) override { in->noteOff (n, o); }
+    void allNotesOff (int o) override { in->allNotesOff (o); }
+    void pitchBend (int v, int o) override { in->pitchBend (v, o); }
+    void controller (int c, int v, int o) override { in->controller (c, v, o); }
+    void setParameter (int i, float v) override { in->setParameter (i, v); }
+    void setParameterAt (int i, float v, int o) override { in->setParameterAt (i, v, o); }
+    void render (float* l, float* r, int n) override { in->render (l, r, n); }
+    int latency() const override { return in->latency(); }
+    void update (const Instrument& x) override { in->update (x); }
+    void restoreParameter (int i) override { in->restoreParameter (i); }
+    void lineVolume (int c) override { in->lineVolume (c); }
+    void updateSong (const Song& s) override { in->updateSong (s); }
+    void transport (double ppq, double bpm, bool playing) override { in->transport (ppq, bpm, playing); }
+};
+struct BouncePanel::Held
+{
+    std::map<int, std::unique_ptr<Effect>> fx;
+    std::map<int, std::unique_ptr<PluginSynth>> synths;
+    std::set<int> fxGiven, synthsGiven;   // (touched by the render thread only, while it runs)
 };
 
 BouncePanel::BouncePanel (PaulaProcessor& p) : proc (p)
@@ -75,7 +126,9 @@ BouncePanel::BouncePanel (PaulaProcessor& p) : proc (p)
                                                            : "C  REPLACE IN PLACE\nThe instrument becomes its bounce and its notes here one note - the pattern changes (undo puts it back)");
 }
 
-BouncePanel::~BouncePanel() { stopTimer(); job.reset(); }
+BouncePanel::~BouncePanel() { stopTimer(); job.reset(); releaseHeld(); }   // (the render stopped and joined first; then its plug-ins go, here)
+
+void BouncePanel::releaseHeld() { held.reset(); }
 
 void BouncePanel::open (int block, int line0, int line1, int track0, int track1, bool hasSel, int inst)
 {
@@ -96,7 +149,7 @@ void BouncePanel::open (int block, int line0, int line1, int track0, int track1,
     grabKeyboardFocus();
 }
 
-std::vector<int> BouncePanel::instrumentsHere() const { return instrumentsInRange (proc.song, scope); }
+std::vector<int> BouncePanel::instrumentsHere() const { return scopeValid() ? instrumentsInRange (proc.song, scope) : std::vector<int>(); }
 
 std::vector<int> BouncePanel::groupsHere() const
 {
@@ -107,7 +160,7 @@ std::vector<int> BouncePanel::groupsHere() const
 
 juce::String BouncePanel::instrumentLabel (int i) const
 {
-    if (i < 0) return "NO INSTRUMENT HERE";
+    if (i < 0 || i >= kMaxInstruments || ! scopeValid()) return "NO INSTRUMENT HERE";
     juce::StringArray tr;
     for (int t = scope.track0; t <= scope.track1; ++t)
     {
@@ -152,6 +205,7 @@ BounceRange BouncePanel::renderRange() const
 std::vector<BouncePanel::Line> BouncePanel::happens() const
 {
     std::vector<Line> out;
+    if (! scopeValid()) { out.push_back ({ "THE SONG CHANGED SINCE THIS WAS OPENED - CLOSE AND OPEN BOUNCE AGAIN", 2 }); return out; }
     auto& song = proc.song;
     const int free = firstFreeInstrument (song);
     const juce::String freeName = free < 0 ? juce::String ("(NONE FREE - ALL 63 IN USE)") : juce::String::toHexString (free + 1).toUpperCase().paddedLeft ('0', 2);
@@ -214,10 +268,18 @@ std::vector<BouncePanel::Line> BouncePanel::happens() const
     return out;
 }
 
+bool BouncePanel::scopeValid() const
+{
+    if (scope.block < 0 || scope.block >= (int) proc.song.blocks.size()) return false;
+    const auto& b = proc.song.blocks[(size_t) scope.block];
+    return scope.line0 >= 0 && scope.line1 < b.lines && scope.line0 <= scope.line1 && scope.track0 >= 0 && scope.track1 < std::max (1, proc.song.numTracks) && scope.track0 <= scope.track1;
+}
+
 bool BouncePanel::canBounce (juce::String* why) const
 {
     auto no = [why] (const juce::String& w) { if (why) *why = w; return false; };
     if (rendering()) return no ("RENDERING");
+    if (! scopeValid()) return no ("THE SONG CHANGED - CLOSE AND OPEN BOUNCE AGAIN");
     if (what == Highlighted) return hasSelection ? true : no ("HIGHLIGHT SOME NOTES FIRST (DRAG OVER THEM)");
     if (what == Group) return group >= 0 ? true : no ("NO GROUP HAS ANYTHING GOING INTO IT");
     if (instrument < 0) return no ("NO INSTRUMENT PLAYS IN THIS RANGE");
@@ -233,7 +295,7 @@ bool BouncePanel::canBounce (juce::String* why) const
 
 juce::String BouncePanel::applyLabel() const
 {
-    if (what != OneInstrument || mode != 2) return "BOUNCE";
+    if (what != OneInstrument || mode != 2 || ! scopeValid()) return "BOUNCE";
     if (instrument >= 0 && ! instrumentOutsideScope (proc.song, instrument, scope).safe())
         return remap == 0 ? "BOUNCE (CLONE AND REMAP)" : remap == 1 ? "BOUNCE AND REPLACE EVERYWHERE" : "BOUNCE (CHOOSE ABOVE)";
     return "BOUNCE AND REPLACE";
@@ -242,13 +304,6 @@ juce::String BouncePanel::applyLabel() const
 bool BouncePanel::rendering() const { return job != nullptr && ! job->finished.load(); }
 double BouncePanel::progress() const { return job != nullptr ? job->prog.load() : 0.0; }
 
-// a hosted plug-in (an instrument or an effect anywhere in the mixer) is made where plug-ins expect: the message thread
-bool BouncePanel::needsMessageThread() const
-{
-    for (const auto& in : proc.song.instruments) if (in.isPlugin() && ! in.isBuiltin()) return true;
-    for (int s = 0; s < kTotalSlots; ++s) if (proc.song.mixer.slot (s).type == FxType::Plugin) return true;
-    return false;
-}
 
 void BouncePanel::bounce()
 {
@@ -264,19 +319,51 @@ void BouncePanel::bounce()
     proc.capturePluginStates();   // (plug-ins render with their current settings)
     job = std::make_unique<Job>();
     job->song = std::make_unique<Song> (proc.song);   // (a copy: the message thread is the song's only writer)
+    startBytes = writeSong (*job->song);              // (CP17 review s7: the song as it was rendered - checked again before anything changes)
     proc.withLock ([&] { job->opts = proc.player.options; });
     job->rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
     renderRate = job->rate;
     job->range = renderRange();
-    job->synths = proc.synthFactory();
-    job->plugins = proc.pluginFactory();
-    renderedOnThisThread = needsMessageThread();
-    job->hold = renderedOnThisThread ? nullptr : &holdForTest;
-    if (onStatus) onStatus (renderedOnThisThread ? "RENDERING (WITH ITS PLUG-INS, ON THE APP'S OWN THREAD)..." : "RENDERING AWAY FROM THE PLAYING SOUND - CANCEL STOPS AT ONCE");
+    // (CP17 review s6) every hosted plug-in the render can use, made and prepared now, here; the render thread only plays them
+    held = std::make_unique<Held>();
+    pluginsLeftOut.clear();
+    const auto realFx = testPluginFactory ? testPluginFactory : proc.pluginFactory();
+    const auto realSynth = proc.synthFactory();
+    const double rate = job->rate;
+    for (int s = 0; s < kTotalSlots; ++s)
+    {
+        const auto& sl = job->song->mixer.slot (s);
+        if (sl.type != FxType::Plugin) continue;
+        if (auto e = realFx (s, sl, rate)) { e->prepare (rate); held->fx[s] = std::move (e); }
+        else pluginsLeftOut.push_back (juce::String (sl.pluginName).toUpperCase());
+    }
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        const auto& in = job->song->instruments[(size_t) i];
+        if (! in.isPlugin() || in.isBuiltin() || in.isMidiOut() || in.isCvOut()) continue;
+        if (auto sy = realSynth (i, in, rate)) { sy->prepare (rate, MixerEngine::kMaxBlock); held->synths[i] = std::move (sy); }
+        else pluginsLeftOut.push_back (juce::String (in.pluginName).toUpperCase());
+    }
+    heldPlugins = (int) (held->fx.size() + held->synths.size());
+    auto* h = held.get();
+    job->plugins = [h] (int s, const FxSlot&, double) -> std::unique_ptr<Effect>
+    {
+        auto it = h->fx.find (s);
+        if (it == h->fx.end() || ! h->fxGiven.insert (s).second) return nullptr;   // (never one instance played twice)
+        return std::make_unique<HeldEffect> (it->second.get());
+    };
+    job->synths = [h] (int i, const Instrument& in, double sr) -> std::unique_ptr<PluginSynth>
+    {
+        if (in.isBuiltin()) return createBuiltinSynth (in, sr);   // (a built-in synth: plain C++, made where it plays)
+        auto it = h->synths.find (i);
+        if (it == h->synths.end() || ! h->synthsGiven.insert (i).second) return nullptr;
+        return std::make_unique<HeldSynth> (it->second.get());
+    };
+    job->hold = &holdForTest;
+    if (onStatus) onStatus ("RENDERING AWAY FROM THE PLAYING SOUND - CANCEL STOPS AT ONCE");
     refresh();
-    job->go (renderedOnThisThread);
+    job->go (false);
     startTimerHz (30);
-    if (renderedOnThisThread) timerCallback();
 }
 
 void BouncePanel::cancel()
@@ -291,7 +378,13 @@ void BouncePanel::timerCallback()
     if (job == nullptr || ! job->finished.load()) return;
     stopTimer();
     auto j = std::move (job);
-    finish (j->ok, j->error, std::move (j->result));
+    ranOffMessageThread = j->offMessageThread.load();
+    const bool ok = j->ok;
+    const std::string err = j->error;
+    auto res = std::move (j->result);
+    j.reset();          // (its thread has ended: joined)
+    releaseHeld();      // (the render's plug-ins released here, on the message thread)
+    finish (ok, err, std::move (res));
 }
 
 void BouncePanel::finish (bool ok, const std::string& error, std::unique_ptr<BounceResult> res)
@@ -302,6 +395,18 @@ void BouncePanel::finish (bool ok, const std::string& error, std::unique_ptr<Bou
         if (onStatus) onStatus (error == "CANCELLED" ? juce::String ("BOUNCE CANCELLED - NOTHING MADE") : "CAN'T BOUNCE: " + juce::String (error));
         return;
     }
+    // (CP17 review s7) nothing is committed from a stale render: the live song must be exactly the one rendered (its plug-ins' settings
+    // taken again first). An edit, an undo or redo, another song loaded - anything - while it rendered: the result is thrown away, the
+    // song and the undo list stay as they are, and the user bounces again (WHAT HAPPENS then says what would happen now)
+    proc.capturePluginStates();
+    if (! scopeValid() || writeSong (proc.song) != startBytes)
+    {
+        startBytes.reset();
+        if (onStatus) onStatus ("NOTHING MADE: THE SONG CHANGED WHILE IT RENDERED - BOUNCE AGAIN TO SEE WHAT WOULD HAPPEN NOW");
+        if (onClose) onClose();
+        return;
+    }
+    startBytes.reset();
     const bool replace = what == OneInstrument && mode == 2;
     const bool safe = replace && instrumentOutsideScope (proc.song, instrument, scope).safe();
     const BounceApply how = what != OneInstrument ? BounceApply::NewInstrument : mode == 0 ? BounceApply::NewInstrument : mode == 1 ? BounceApply::NewWithProcessing
@@ -338,12 +443,12 @@ void BouncePanel::refresh()
     for (int k = 0; k < 3; ++k) { modeBtn[k].setToggleState (mode == k, juce::dontSendNotification); modeBtn[k].setVisible (what == OneInstrument); modeBtn[k].setEnabled (! busy); }
     for (int k = 0; k < 4; ++k) { fxBtn[k].setToggleState (fx == k, juce::dontSendNotification); fxBtn[k].setVisible (what == Highlighted); fxBtn[k].setEnabled (! busy); }
     for (int k = 0; k < 3; ++k) { normBtn[k].setToggleState (normalise == k, juce::dontSendNotification); normBtn[k].setEnabled (! busy && what != Highlighted); }
-    const bool askRemap = what == OneInstrument && mode == 2 && instrument >= 0 && oneNotePlace (proc.song, instrument, scope).track >= 0
+    const bool askRemap = scopeValid() && what == OneInstrument && mode == 2 && instrument >= 0 && oneNotePlace (proc.song, instrument, scope).track >= 0
                           && ! instrumentOutsideScope (proc.song, instrument, scope).safe();
     cloneBtn.setVisible (askRemap); everywhereBtn.setVisible (askRemap);
     cloneBtn.setToggleState (remap == 0, juce::dontSendNotification); everywhereBtn.setToggleState (remap == 1, juce::dontSendNotification);
     choiceBtn.setVisible (what != Highlighted);
-    choiceBtn.setButtonText (what == Group ? groupLabel (group) : instrumentLabel (instrument));
+    choiceBtn.setButtonText (! scopeValid() ? juce::String ("-") : what == Group ? groupLabel (group) : instrumentLabel (instrument));
     resampleBtn.setVisible (what == Highlighted);
     bounceBtn.setButtonText (applyLabel());
     bounceBtn.setEnabled (canBounce());

@@ -7668,7 +7668,7 @@ struct Ui2Test
                 const int uC = rb.proc->history.undoCount();
                 bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
                 bp.holdForTest = true; bp.bounce(); const bool wasRendering = bp.rendering(); bp.cancel(); bp.holdForTest = false; waitDone();
-                const bool cancelOk = wasRendering && bounceIn ("BOUNCE A") < 0 && rb.proc->history.undoCount() == uC && edb.statusText.contains ("CANCELLED") && ! bp.renderedOnThisThread;
+                const bool cancelOk = wasRendering && bounceIn ("BOUNCE A") < 0 && rb.proc->history.undoCount() == uC && edb.statusText.contains ("CANCELLED") && bp.ranOffMessageThread;
                 // the highlighted notes, as BOUNCE always did; a group
                 load (0, false);
                 edb.pattern.selectRange (0, 15, 0, 0, 2, 0);   // (the highlight the dialog was opened on - BOUNCE THE HIGHLIGHTED NOTES reads it, as always)
@@ -7679,6 +7679,86 @@ struct Ui2Test
                 bp.setWhat (2); bp.setGroup (0); bp.bounce(); waitDone();
                 const int sG = bounceIn ("BOUNCE G");
                 const bool gOk = sG >= 2 && sgb.instruments[(size_t) sG].asRecorded && cellsOf() == cellsG;
+                // (CP17 review s6) a hosted plug-in in the render: made, prepared and destroyed on the message thread, played only on the
+                // render's own thread; while it renders the interface answers and CANCEL stops it (nothing made, the plug-in released)
+                struct ProbeCounts { std::atomic<int> made { 0 }, madeOff { 0 }, prepared { 0 }, preparedOff { 0 }, destroyed { 0 }, destroyedOff { 0 }, procOff { 0 }, procOn { 0 }, alive { 0 }; };
+                auto pc = std::make_shared<ProbeCounts>();
+                struct ProbeFx : prv::Effect
+                {
+                    std::shared_ptr<ProbeCounts> c;
+                    static bool onMsg() { return juce::MessageManager::existsAndIsCurrentThread(); }
+                    explicit ProbeFx (std::shared_ptr<ProbeCounts> x) : c (std::move (x)) { ++c->alive; ++(onMsg() ? c->made : c->madeOff); }
+                    ~ProbeFx() override { --c->alive; ++(onMsg() ? c->destroyed : c->destroyedOff); }
+                    void prepare (double) override { ++(onMsg() ? c->prepared : c->preparedOff); }
+                    void reset() override {}
+                    void process (float* l, float* r, int n, const float*, double) override { ++(onMsg() ? c->procOn : c->procOff); for (int i = 0; i < n; ++i) { l[i] *= 0.5f; r[i] *= 0.5f; } }
+                };
+                auto withProbe = [&]
+                {
+                    rb.proc->withLock ([&] { auto& sl = sgb.mixer.inst[0][1]; sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "PRV PROBE"; sl.pluginName = "PROBE"; prv::fxid::ensure (sgb); });
+                    bp.testPluginFactory = [pc] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<ProbeFx> (pc); };
+                };
+                load (0, false); withProbe();
+                bp.setWhat (1); bp.setInstrument (0); bp.setMode (0); bp.bounce(); waitDone();
+                const bool heldOk = bp.heldPlugins == 1 && bp.ranOffMessageThread && pc->made == 1 && pc->madeOff == 0 && pc->prepared >= 1 && pc->preparedOff == 0
+                                    && pc->procOff > 0 && pc->procOn == 0 && pc->destroyed == 1 && pc->destroyedOff == 0 && pc->alive == 0 && bounceIn ("BOUNCE A") >= 2;
+                load (0, false); withProbe();
+                const int uP = rb.proc->history.undoCount(), madeBefore = pc->made;
+                bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
+                bp.holdForTest = true; bp.bounce();
+                for (int i = 0; i < 20; ++i) pump (2);   // (the interface keeps running while it renders)
+                const bool answering = bp.rendering() && bp.cancelBtn.isEnabled();
+                bp.cancelBtn.triggerClick(); settle();
+                bp.holdForTest = false; waitDone();
+                const bool cancelHeldOk = answering && bounceIn ("BOUNCE A") < 0 && rb.proc->history.undoCount() == uP && edb.statusText.contains ("CANCELLED")
+                                          && pc->made == madeBefore + 1 && pc->alive == 0 && pc->destroyedOff == 0;
+                bp.testPluginFactory = nullptr;
+                check (heldOk && cancelHeldOk, juce::String ("CP17 review s6: a hosted plug-in in a bounce - made ") + juce::String (pc->made.load()) + " / prepared / destroyed on the message thread ("
+                       + (pc->madeOff == 0 && pc->preparedOff == 0 && pc->destroyedOff == 0 ? "yes" : "NO") + "), played only on the render's thread (" + juce::String (pc->procOff.load()) + " blocks there, "
+                       + juce::String (pc->procOn.load()) + " on the message thread), released after " + (heldOk ? "yes" : "NO") + "; while it renders the interface answers and CANCEL stops it - nothing made, "
+                       "the undo list untouched, the plug-in released " + (cancelHeldOk ? "yes" : "NO"));
+                // (CP17 review s7) the song changing while it renders: an edit, an undo, a redo, another song loaded - nothing made or replaced,
+                // the undo list only the user's own steps; closing the window while it renders: no crash, nothing left running
+                auto changedWhile = [&] (int mode, std::function<void()> change, juce::String& why2)
+                {
+                    bp.setWhat (1); bp.setInstrument (0); bp.setMode (mode);
+                    bp.holdForTest = true; bp.bounce();
+                    const int before = rb.proc->history.undoCount();
+                    change();
+                    const int after = rb.proc->history.undoCount();
+                    bp.holdForTest = false; waitDone();
+                    const bool ok2 = bounceIn ("BOUNCE") < 0 && ! sgb.instruments[0].asRecorded && rb.proc->history.undoCount() == after && edb.statusText.contains ("SONG CHANGED");
+                    why2 << (ok2 ? "" : " (steps " + juce::String (before) + " -> " + juce::String (after) + " -> " + juce::String (rb.proc->history.undoCount()) + ", " + edb.statusText + ")");
+                    return ok2;
+                };
+                juce::String w2;
+                load (0, false);
+                const bool editA = changedWhile (0, [&] { rb.proc->history.block (0, "UI2 EDIT"); rb.proc->withLock ([&] { sgb.blocks[0].at (30, 3).note = 40; sgb.blocks[0].at (30, 3).instr = 2; }); }, w2);
+                load (0, false);
+                const bool editC = changedWhile (2, [&] { rb.proc->history.block (0, "UI2 EDIT"); rb.proc->withLock ([&] { sgb.blocks[0].at (24, 0).note = 25; sgb.blocks[0].at (24, 0).instr = 1; }); }, w2);
+                load (0, false);
+                rb.proc->history.block (0, "UI2 EDIT"); rb.proc->withLock ([&] { sgb.blocks[0].at (31, 3).note = 41; sgb.blocks[0].at (31, 3).instr = 2; });
+                const bool undoW = changedWhile (2, [&] { rb.proc->history.undo(); edb.refreshAll(); }, w2);
+                edb.askBounce(); bp.open (0, 0, 15, 0, 2, true, 0); pump (2);
+                const bool redoW = changedWhile (0, [&] { rb.proc->history.redo(); edb.refreshAll(); }, w2);
+                load (0, false);
+                const bool loadW = changedWhile (2, [&] { auto other = prv::poc::bounceDemoSong (1); rb.proc->exchangeSong (*other); edb.refreshAll(); }, w2);
+                bool closedOk = true;
+                {
+                    auto rc = std::make_unique<Rig> (22, 1440, 940);
+                    auto s2 = prv::poc::bounceDemoSong (0); rc->proc->exchangeSong (*s2); rc->ed->refreshAll(); pump (3);
+                    rc->ed->askBounce(); auto& bp2 = rc->ed->bouncePanel; bp2.open (0, 0, 15, 0, 2, true, 0);
+                    bp2.testPluginFactory = [pc] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<ProbeFx> (pc); };
+                    rc->proc->withLock ([&] { auto& sl = rc->proc->song.mixer.inst[0][1]; sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "PRV PROBE"; sl.pluginName = "PROBE"; });
+                    bp2.setWhat (1); bp2.setInstrument (0); bp2.setMode (0); bp2.holdForTest = true; bp2.bounce();
+                    closedOk = bp2.rendering();
+                    const double t0 = juce::Time::getMillisecondCounterHiRes();
+                    rc.reset();   // (the window closed while it renders)
+                    closedOk = closedOk && juce::Time::getMillisecondCounterHiRes() - t0 < 5000.0 && pc->alive == 0 && pc->destroyedOff == 0;
+                }
+                check (editA && editC && undoW && redoW && loadW && closedOk, juce::String ("CP17 review s7: the song changed while a bounce rendered - an edit (A ") + (editA ? "yes" : "NO")
+                       + ", C " + (editC ? "yes" : "NO") + "), an undo " + (undoW ? "yes" : "NO") + ", a redo " + (redoW ? "yes" : "NO") + ", another song loaded " + (loadW ? "yes" : "NO")
+                       + ": nothing made or replaced, the undo list only the user's steps; the window closed while rendering: stopped, nothing left " + (closedOk ? "yes" : "NO") + w2);
                 check (aOk && aUndo && bOk, juce::String ("CP16 review s8: BOUNCE mode A - a new AS RECORDED instrument, no note changed (D4), one undo step ")
                        + (aOk ? "yes" : "NO") + ", undone " + (aUndo ? "yes" : "NO") + "; mode B - its EQ and DRIVE copied (a new effect id), no note changed " + (bOk ? "yes" : "NO"));
                 check (cOk && cUndo, juce::String ("CP16 review s8: BOUNCE mode C (LOW used only here) - BOUNCE AND REPLACE, LOW is its raw bounce keeping its EQ, its notes one C-3 at line ")

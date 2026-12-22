@@ -42,9 +42,14 @@ public:
     bool rendering() const;
     bool jobPending() const { return job != nullptr; }   // (tests: a render started and not yet taken in)
     double progress() const;
-    bool renderedOnThisThread = false;
+    // (CP17 review s6) hosted plug-ins: made, prepared and destroyed here on the message thread (as AU / VST3 expect), only played by the
+    // render thread. heldPlugins: how many the last bounce held; ranOffMessageThread: its render really ran on its own thread (tests)
+    int heldPlugins = 0;
+    bool ranOffMessageThread = false;
+    std::vector<juce::String> pluginsLeftOut;   // a plug-in that couldn't be made for the render (named in the status line)
+    std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> testPluginFactory;   // (tests: stands in for the host's)
     double renderRate = 48000.0;
-    std::atomic<bool> holdForTest { false };   // (tests only: the render waits at its start until released - CANCEL checked deterministically)   // (tests: hosted plug-ins in the render - done on the message thread, as plug-ins expect)
+    std::atomic<bool> holdForTest { false };   // (tests only: the render waits at its start until released - CANCEL checked deterministically)
     // what the WHAT HAPPENS box says (tests read it): the words and whether each is a warning
     struct Line { juce::String text; int tone = 0; };   // 0 text, 1 muted, 2 warning, 3 good
     std::vector<Line> happens() const;
@@ -75,7 +80,11 @@ private:
     std::vector<int> groupsHere() const;
     juce::String instrumentLabel (int) const;
     juce::String groupLabel (int) const;
-    bool needsMessageThread() const;
+    struct Held;
+    std::unique_ptr<Held> held;
+    void releaseHeld();
+    juce::MemoryBlock startBytes;   // (CP17 review s7) the song as rendered
+    bool scopeValid() const;
     void refresh();
     void timerCallback() override;
     void finish (bool ok, const std::string& error, std::unique_ptr<BounceResult> res);
