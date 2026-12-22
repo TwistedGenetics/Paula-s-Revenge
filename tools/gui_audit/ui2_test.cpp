@@ -7650,19 +7650,36 @@ struct Ui2Test
             mx.devMods->selectTab (prv::DeviceTab::Env1); pump (2);
             pick (cutoff, "EDIT MOD " + juce::String (m + 1));
             const bool onTab = mx.devMods->tab() == prv::DeviceTab::Lfo1;
-            // a RANDOM made elsewhere (the MODULATION page) moving RESO: EDIT opens the page on it
+            // its depth: the AMOUNT knob (half) - the knob shows the range it moves over and where it is now
+            if (auto* amt = mx.devMods->knobNamed ("CUTOFF")) { amt->setValue (0.25f); if (amt->onChange) amt->onChange (0.25f); }
+            pump (3); mx.refresh(); pump (2);
+            const bool depth = [&] { for (const auto& rt : song.mixer.mods.mod[m].route) if (rt.valid() && rt.target == slot && rt.param == cutoff) return std::abs (rt.amount + 0.5f) < 0.02f; return false; }();
+            snapTo (ed, out, "cp16_item33_3_depth_and_range_polar.png");
+            // (CP15 review s9) a RANDOM made elsewhere (the MODULATION page) moving RESO: no tab shows it - MORE 1 does, and EDIT shows it in
+            // the section (its own controls, its AMOUNT); the MODULATION page still has all 32 (MORE's last line)
             int rnd = song.mixer.mods.firstFree();
             r.proc->withLock ([&] { prv::initModulator (song.mixer.mods.mod[rnd], prv::ModSource::Random); prv::ModRoute q; q.target = slot; q.param = 2; q.amount = 0.3f; q.name = "TRACK 1 FILTER: RESO"; song.mixer.mods.mod[rnd].route[0] = q; });
             mx.refresh(); pump (2);
-            const bool tipPage = mx.param[2]->getProperties()["prvTip"].toString().contains ("MOVED BY MOD " + juce::String (rnd + 1) + " (RANDOM, THE MODULATION PAGE)");
+            const bool tipMore = mx.param[2]->getProperties()["prvTip"].toString().contains ("MOVED BY MOD " + juce::String (rnd + 1) + " (RANDOM, ITS MORE TAB)");
+            const bool moreKey = mx.devMods->moreTabKey().isVisible() && mx.devMods->moreTabKey().getButtonText() == "MORE 1" && ! mx.devMods->moreTabKey().getToggleState();
             pick (2, "EDIT MOD " + juce::String (rnd + 1));
-            const bool page = mx.page() == prv::ui::MixerPage::Page::Mods;
+            const bool shownHere = mx.page() == prv::ui::MixerPage::Page::Effect && mx.devMods->shownOther() == rnd && mx.devMods->modulator() == rnd
+                                   && mx.devMods->moreTabKey().getToggleState() && mx.devMods->knobNames().contains ("RESO");
+            snapTo (ed, out, "cp16_item33_4_more_tab_random_in_section_polar.png");
+            // a tab again: back to the tabs; MORE's last line: the MODULATION page on it
+            mx.devMods->selectTab (prv::DeviceTab::Lfo1); pump (2);
+            const bool backToTab = mx.devMods->shownOther() < 0 && mx.devMods->modulator() == m;
+            bool page = false;
+            for (auto& it : mx.devMods->moreMenuItems()) if (it.name.contains ("THE MODULATION PAGE")) { it.action(); pump (3); page = mx.page() == prv::ui::MixerPage::Page::Mods; }
             snapTo (ed, out, "pw15_item33_3_modulation_page_overview_polar.png");
-            check (offered && made && named && editHere && onTab && tipPage && page,
-                   "item 33 (priority 5): right-click CUTOFF - A NEW LFO MOVES IT; its tooltip says MOVED BY MOD " + juce::String (m + 1) + " (LFO, ITS LFO 1 TAB); the menu's EDIT goes to that tab here; "
-                   "a RANDOM made on the MODULATION page: the tooltip says so and EDIT opens the page on it (" + juce::String (offered ? "offered" : "NOT OFFERED") + (made ? " made" : " NOT MADE")
+            check (offered && made && named && editHere && onTab && depth && tipMore && moreKey && shownHere && backToTab && page,
+                   "item 33 (priority 5; CP15 review s9): right-click CUTOFF - A NEW LFO MOVES IT; its tooltip says MOVED BY MOD " + juce::String (m + 1) + " (LFO, ITS LFO 1 TAB); the menu's EDIT goes to that tab here; "
+                   "its depth on the AMOUNT knob; a RANDOM made on the MODULATION page: the tooltip says ITS MORE TAB, MORE 1 shows it in the section (EDIT), a tab goes back, the MODULATION page from MORE ("
+                   + juce::String (offered ? "offered" : "NOT OFFERED") + (made ? " made" : " NOT MADE")
                    + (named ? " named" : " TIP: " + tip.replaceCharacter ('\n', '|')) + (editHere ? " edit-here" : " NO EDIT: " + second.joinIntoString (" / ")) + (onTab ? " tab" : " NOT ON TAB")
-                   + (tipPage ? " tip-page" : " NO PAGE TIP") + (page ? " page" : " NOT THE PAGE") + ")");
+                   + (depth ? " depth" : " NO DEPTH") + (tipMore ? " tip-more" : " NO MORE TIP: " + mx.param[2]->getProperties()["prvTip"].toString().replaceCharacter ('\n', '|'))
+                   + (moreKey ? " more-key" : " NO MORE KEY ('" + mx.devMods->moreTabKey().getButtonText() + "')") + (shownHere ? " shown" : " NOT SHOWN") + (backToTab ? " back" : " NOT BACK")
+                   + (page ? " page" : " NOT THE PAGE") + ")");
         }
         // (CP15 review s3 / s4 / s5 / s7 / s8) every strip's EQ key opens its EQ page - a group's, a return's, the master's - EQ only (no inserts,
         // sends, fader or AUTO knobs), the hover readout, < > round its own kind, an undo step named for it, saved; a return's G1-G8 under

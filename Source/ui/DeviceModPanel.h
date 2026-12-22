@@ -13,6 +13,7 @@
 #include "Widgets.h"
 #include "ModGraph.h"
 #include "GateStepEditor.h"
+#include "ChoiceBox.h"   // (MenuItem)
 
 namespace prv::ui
 {
@@ -54,6 +55,14 @@ public:
 
     DeviceTab tab() const { return curTab; }
     void selectTab (DeviceTab);
+    // (item 33, CP15 review s9) MORE: the modulators moving this effect that no tab shows (a third LFO, a RANDOM, one made on the
+    // MODULATION page) - picked from its menu, one is shown and edited in this section as a tab's would be. The same modulators: nothing
+    // duplicated; the MODULATION page keeps every one
+    std::vector<int> otherModulators() const;
+    void showOther (int mod);                // (in the section; -1: back to the tabs)
+    int  shownOther() const { return pinned; }
+    std::vector<MenuItem> moreMenuItems();   // (tests)
+    PixButton& moreTabKey() { return otherBtn; }
     const std::vector<DeviceTab>& tabs() const { return shownTabs; }
     int  modulator() const;                  // the current tab's modulator (-1: none yet)
 
@@ -102,6 +111,8 @@ private:
     std::vector<DeviceTab> shownTabs;
     std::unique_ptr<PixButton> tabBtn[(int) DeviceTab::Count];
     PixButton bypassBtn { "BYPASS", true }, removeBtn { "REMOVE" }, modBtn { "MOD -" }, foldBtn { "-" }, addBtn { "ADD" }, pageBtn { "MODULATION PAGE" };
+    PixButton otherBtn { "MORE", true };     // (item 33: the overflow tab)
+    int pinned = -1;                         // (the modulator MORE shows: -1 none)
     std::unique_ptr<ModGraph> graphView;
     std::unique_ptr<GateStepEditor> gate;
     PixButton gateTabBtn { "GATE STEPS", true };

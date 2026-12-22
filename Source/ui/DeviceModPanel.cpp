@@ -27,7 +27,9 @@ DeviceModPanel::DeviceModPanel (PaulaProcessor& p, MixerPage& m) : proc (p), mix
         tabBtn[i]->onClick = [this, i] { selectTab ((DeviceTab) i); expandIfCramped(); };   // (item 1, option B)
         addChildComponent (*tabBtn[i]);
     }
-    for (auto* b : { &bypassBtn, &modBtn, &foldBtn, &addBtn, &pageBtn, &moreBtn }) { b->textScale = 0.8f; addChildComponent (*b); }
+    for (auto* b : { &bypassBtn, &modBtn, &foldBtn, &addBtn, &pageBtn, &moreBtn, &otherBtn }) { b->textScale = 0.8f; addChildComponent (*b); }
+    otherBtn.setClickingTogglesState (false);
+    otherBtn.onClick = [this] { showMenu ("MORE MODULATORS MOVING THIS EFFECT", moreMenuItems()); };
     moreBtn.setName ("EXPAND");
     moreBtn.onClick = [this] { if (onExpand) onExpand(); };   // (item 1, option B: the section on the whole FX page)
     bypassBtn.setClickingTogglesState (false);
@@ -202,6 +204,7 @@ int DeviceModPanel::preferredWidth() const
     if (bypassBtn.isVisible()) w += charsW (6, 0.8f) + gap * 2;
     if (gateShown) w += charsW (10, 0.8f) + gap * 2;
     for (auto t : shownTabs) w += charsW (tabBtn[(int) t]->getButtonText().length(), 0.8f) + gap;
+    if (otherBtn.isVisible()) w += charsW (6, 0.8f) + gap;   // (item 33: MORE n)
     return w;
 }
 
@@ -215,26 +218,72 @@ void DeviceModPanel::setCollapsed (bool f)
 
 void DeviceModPanel::setSlot (int s)
 {
-    if (s != fxSlot) { fxSlot = s; graphView->clear(); }
+    if (s != fxSlot) { fxSlot = s; graphView->clear(); pinned = -1; }
     refresh();
 }
 
 int DeviceModPanel::modulator() const
 {
     if (fxSlot < 0 || fxSlot >= kTotalSlots || (onGate && gateShown)) return -1;
+    if (pinned >= 0)
+    {
+        const auto others = otherModulators();
+        if (std::find (others.begin(), others.end(), pinned) != others.end()) return pinned;
+    }
     return deviceModulator (proc.song.mixer.mods, fxSlot, curTab);
+}
+
+std::vector<int> DeviceModPanel::otherModulators() const
+{
+    std::vector<int> out;
+    if (fxSlot < 0 || fxSlot >= kTotalSlots) return out;
+    const auto& ms = proc.song.mixer.mods;
+    const auto tabsNow = deviceTabs (proc.song.mixer.slot (fxSlot), fxSlot);
+    for (int m = 0; m < kMods; ++m)
+    {
+        const auto& md = ms.mod[m];
+        int mine[kModRoutes];
+        if (! md.on() || deviceRoutes (md, fxSlot, mine) == 0) continue;
+        bool onTab = false;
+        for (auto t : tabsNow) onTab = onTab || deviceModulator (ms, fxSlot, t) == m;
+        if (! onTab) out.push_back (m);
+    }
+    return out;
+}
+
+void DeviceModPanel::showOther (int mod)
+{
+    pinned = mod;
+    if (mod >= 0) onGate = false;
+    refresh();
+}
+
+std::vector<MenuItem> DeviceModPanel::moreMenuItems()
+{
+    juce::Component::SafePointer<DeviceModPanel> safe (this);
+    std::vector<MenuItem> items;
+    for (int m : otherModulators())
+    {
+        const auto& md = proc.song.mixer.mods.mod[m];
+        items.push_back ({ "MOD " + juce::String (m + 1) + " (" + juce::String (modSourceName (md.source)) + ")" + (m == pinned ? " - SHOWN" : juce::String (" - EDIT IT HERE")),
+                           [safe, m] { if (safe) { safe->showOther (m); safe->expandIfCramped(); } } });
+    }
+    items.push_back ({ "ALL 32 (AND WHAT MOVES WHAT): THE MODULATION PAGE", [safe] { if (safe && safe->onOpenModPage) safe->onOpenModPage (safe->pinned); } });
+    return items;
 }
 
 void DeviceModPanel::selectTab (DeviceTab t)
 {
     curTab = t;
     onGate = false;
+    pinned = -1;   // (item 33: back from MORE to the tabs)
     refresh();
 }
 
 void DeviceModPanel::selectGateTab()
 {
     onGate = true;
+    pinned = -1;
     refresh();
 }
 
@@ -657,7 +706,17 @@ void DeviceModPanel::configureControls (const Modulator& md, int m)
             notesKey();
             break;
         }
-        default: break;
+        default:
+        {
+            // (item 33, MORE) any other source (a RANDOM, a MACRO ...): its own continuous controls, as the MODULATION page has them
+            const auto& ps = modParams (src);
+            for (int q = 0; q < (int) ps.size() && q < kModParams; ++q)
+            {
+                if (ps[(size_t) q].toggle || ps[(size_t) q].hidden) continue;
+                addKnob (juce::String (ps[(size_t) q].name), md.p[q], [] (float v) { return juce::String (juce::roundToInt (v * 100.0f)) + "%"; }, [this, q] (float v, bool merge) { setParam (q, v, merge); }, false, ps[(size_t) q].def);
+            }
+            break;
+        }
     }
     // the controls of this effect it moves: an AMOUNT knob for the first (bipolar: negative turns it down - its polarity);
     // the rest from TARGETS (and all of them on the MODULATION page)
@@ -708,7 +767,15 @@ void DeviceModPanel::refresh()
     {
         const bool shown = std::find (shownTabs.begin(), shownTabs.end(), (DeviceTab) i) != shownTabs.end();
         tabBtn[i]->setVisible (shown);
-        tabBtn[i]->setToggleState (shown && (DeviceTab) i == curTab, juce::dontSendNotification);
+        tabBtn[i]->setToggleState (shown && (DeviceTab) i == curTab && pinned < 0, juce::dontSendNotification);
+    }
+    {
+        // (item 33) MORE (n): the modulators moving it that no tab shows - lit while one of them is shown here
+        const auto others = otherModulators();
+        if (pinned >= 0 && std::find (others.begin(), others.end(), pinned) == others.end()) pinned = -1;
+        otherBtn.setVisible (! others.empty() && ! shownTabs.empty());
+        otherBtn.setButtonText ("MORE " + juce::String ((int) others.size()));
+        otherBtn.setToggleState (pinned >= 0, juce::dontSendNotification);
     }
     // (D7) the GATE's steps: a tab of their own while the TREMOLO's GATE is on (chosen when it comes on)
     gateShown = fxSlot >= 0 && fxSlot < kTotalSlots && tremoloGateOn (proc.song.mixer.slot (fxSlot));
@@ -747,7 +814,7 @@ void DeviceModPanel::refresh()
         else emptyText = juce::String (deviceTabName (curTab)) + ": NONE YET. ADD ONE AND PICK WHAT IT MOVES - IT TAKES A FREE MODULATOR ("
                          + juce::String (kMods - ms.used()) + " OF " + juce::String (kMods) + " FREE)";
         const int others = deviceOthers (ms, fxSlot);
-        if (others > 0) emptyText += "  ·  " + juce::String (others) + " MORE MOVE THIS EFFECT FROM THE MODULATION PAGE";
+        if (others > 0) emptyText += "  ·  " + juce::String (others) + " MORE MOVE THIS EFFECT: MORE " + juce::String (others) + " SHOWS THEM HERE";
     }
     if (body && gateShown && onGate) { canAdd = false; emptyText = {}; }
     gate->setVisible (body && gateShown && onGate);
@@ -818,6 +885,7 @@ void DeviceModPanel::resized()
         auto& b = *tabBtn[(int) t];
         b.setBounds (head.removeFromLeft (std::min (head.getWidth(), charsW (b.getButtonText().length(), 0.8f)))); head.removeFromLeft (gap);
     }
+    if (otherBtn.isVisible()) otherBtn.setBounds (head.removeFromLeft (std::min (head.getWidth(), charsW (otherBtn.getButtonText().length(), 0.8f))));   // (item 33)
     infoArea = {}; emptyArea = {}; gateInfo = {}; noRoom = false; compact = false; cramped = false;
     moreBtn.setVisible (false);
     if (folded || shownTabs.empty()) return;

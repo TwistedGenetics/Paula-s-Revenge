@@ -2608,6 +2608,17 @@ void MixerPage::choosePlugin (int row)
 // modulation section (its first free tab of that kind), or a modulator already in the song moving it too; one moving it can stop
 // (item 33, owner testing corrections 22 Dec 2026, priority 5) which modulators move a control - in its tooltip, so it can be read
 // where it is turned: "MOVED BY MOD 1 (LFO, ITS LFO 1 TAB) +40%"
+// (item 33, CP15 review s9) where a modulator moving an effect is edited in the effect's own section: its tab (0 .. 5), MORE (-2: no tab shows
+// it - the overflow tab does), or -1: the effect has no modulation section (the MODULATION page)
+int MixerPage::sectionPlaceOf (int slot, int m) const
+{
+    if (slot < 0 || slot >= kTotalSlots) return -1;
+    const auto tabs = deviceTabs (proc.song.mixer.slot (slot), slot);
+    if (tabs.empty()) return -1;
+    for (auto t : tabs) if (deviceModulator (proc.song.mixer.mods, slot, t) == m) return (int) t;
+    return -2;
+}
+
 juce::String MixerPage::movedByText (int slot, int param) const
 {
     juce::String t;
@@ -2619,10 +2630,9 @@ juce::String MixerPage::movedByText (int slot, int param) const
         for (const auto& r : md.route)
         {
             if (! r.valid() || r.target != slot || r.param != param) continue;
-            juce::String tab;
-            for (int tb = 0; tb < (int) DeviceTab::Count && tab.isEmpty(); ++tb)
-                if (deviceModulator (mods, slot, (DeviceTab) tb) == m) tab = ", ITS " + juce::String (deviceTabName ((DeviceTab) tb)) + " TAB";
-            t << (t.isEmpty() ? "\nMOVED BY " : ", ") << "MOD " << (m + 1) << " (" << modSourceName (md.source) << (tab.isEmpty() ? ", THE MODULATION PAGE" : tab) << ") "
+            const int place = sectionPlaceOf (slot, m);
+            const juce::String tab = place >= 0 ? ", ITS " + juce::String (deviceTabName ((DeviceTab) place)) + " TAB" : place == -2 ? juce::String (", ITS MORE TAB") : juce::String (", THE MODULATION PAGE");
+            t << (t.isEmpty() ? "\nMOVED BY " : ", ") << "MOD " << (m + 1) << " (" << modSourceName (md.source) << tab << ") "
               << (r.amount >= 0 ? "+" : "") << juce::roundToInt (r.amount * 100.0f) << "%";
         }
     }
@@ -2661,13 +2671,15 @@ std::vector<MenuItem> MixerPage::modulationItems (int slot, int param)
         {
             // (priority 5) edit it right here: its tab in this effect's modulation section - or, when it isn't one of the tabs, the
             // MODULATION page on it (the overview of all 32)
-            int onTab = -1;
-            for (int tb = 0; tb < (int) DeviceTab::Count && onTab < 0; ++tb) if (deviceModulator (mods, slot, (DeviceTab) tb) == m) onTab = tb;
-            items.push_back ({ "EDIT " + who + (onTab >= 0 ? " - ITS " + juce::String (deviceTabName ((DeviceTab) onTab)) + " TAB HERE" : juce::String (" - ON THE MODULATION PAGE")),
+            // (CP15 review s9) one no tab shows: in the section too, under MORE (the overflow tab) - the MODULATION page only for an effect
+            // with no section
+            const int onTab = sectionPlaceOf (slot, m);
+            items.push_back ({ "EDIT " + who + (onTab >= 0 ? " - ITS " + juce::String (deviceTabName ((DeviceTab) onTab)) + " TAB HERE" : onTab == -2 ? juce::String (" - ITS MORE TAB HERE") : juce::String (" - ON THE MODULATION PAGE")),
                                [safe, m, slot, onTab]
             {
                 if (! safe) return;
                 if (onTab >= 0 && safe->fxSlot == slot && safe->devMods != nullptr) safe->devMods->selectTab ((DeviceTab) onTab);
+                else if (onTab == -2 && safe->fxSlot == slot && safe->devMods != nullptr) { safe->devMods->showOther (m); safe->devMods->expandIfCramped(); }
                 else safe->showMods (m);
             } });
         }
