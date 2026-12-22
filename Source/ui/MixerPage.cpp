@@ -844,47 +844,82 @@ public:
     void resized() override
     {
         const float px = Theme::px;
-        const int rowH = (int) (px * 11);
         const int gap = (int) std::max (2.0f, px);
         auto r = getLocalBounds().reduced ((int) px * 1, (int) px * 1);
         r.removeFromTop ((int) (px * 3));
+        // (CP15 review s2) the rows adapt to the strip: all 8 inserts whenever they fit with a practical fader (at least 45 units)
+        // under them - the rows between 8.5 and 11 units tall (the G1-G8 rows 80 % of that) - so a large window shows them all and
+        // gives the rest to the fader; only below 8.5 units: as many as fit, at least 3, and "+n" for the rest. Every strip has the
+        // same height, so every strip gets the same rows and the faders stay level.
+        const int rowMax = (int) (px * 11), rowMin = (int) std::ceil (px * 8.5f), faderMin = (int) (px * 45);
+        const int nOther = 2 + kSends + 1 + 2;                                          // name, EQ, sends, pan, mute / solo, read-out
+        const int extraGaps = 2 * gap;                                                  // after EQ, after the inserts
+        auto gRowOf = [] (int h) { return std::max (1, (int) std::lround (h * 0.8f)); };
+        auto fixedFor = [&] (int h) { return nOther * (h + gap) + 2 * (gRowOf (h) + gap) + extraGaps; };
+        int rowH = rowMax;
+        {
+            const int avail = r.getHeight() - faderMin;
+            const float perRow = (float) (nOther + kChannelInserts) + 2.0f * 0.8f;
+            const int want = (int) std::floor ((float) (avail - extraGaps - (nOther + kChannelInserts + 2) * gap) / perRow);
+            rowH = juce::jlimit (rowMin, rowMax, want);
+            fitsAll = fixedFor (rowH) + kChannelInserts * (rowH + gap) + faderMin <= r.getHeight();
+        }
+        const int gRowH = gRowOf (rowH);
+        rowHeight = rowH;
         spare.clear();
         auto row = [&] { auto x = r.removeFromTop (rowH); r.removeFromTop (gap); return x; };
+        auto gRow = [&] { auto x = r.removeFromTop (gRowH); r.removeFromTop (gap); return x; };
         auto bottomRow = [&] { auto x = r.removeFromBottom (rowH); r.removeFromBottom (gap); return x; };
-
-        nameBtn.setBounds (row());
-        // (Mac feedback MF-002) a narrow strip (POLAR's ALL 16): its name a size smaller rather than cut ("SEND A", "MASTER")
+        // the keys' text: the usual size where the row holds it, else as large as the row allows (not below 14)
+        float rowText = 0.0f;
         if (modern::appliesTo (*this))
         {
             const auto& T = modern::live();
-            const float room = (float) nameBtn.getWidth() - T.s (8);
-            const float w = juce::GlyphArrangement::getStringWidth (T.label (22.0f), T.caps (nameBtn.getButtonText()));
-            if (w > room && w > 0) nameBtn.getProperties().set ("prvTextH", std::max (12.0f, 22.0f * room / w));
-            else nameBtn.getProperties().remove ("prvTextH");
+            const float lim = ((float) gRowH - T.s (4)) / T.scale;
+            if (lim < 22.0f) rowText = std::max (14.0f, lim);
+        }
+        auto textFit = [&] (juce::Component& b, float widthLimited)
+        {
+            float th = rowText;
+            if (widthLimited > 0) th = th > 0 ? std::min (th, widthLimited) : widthLimited;
+            if (th > 0) b.getProperties().set ("prvTextH", th); else b.getProperties().remove ("prvTextH");
+        };
+
+        nameBtn.setBounds (row());
+        // (Mac feedback MF-002) a narrow strip (POLAR's ALL 16): its name a size smaller rather than cut ("SEND A", "MASTER")
+        {
+            float widthLimited = 0.0f;
+            if (modern::appliesTo (*this))
+            {
+                const auto& T = modern::live();
+                const float room = (float) nameBtn.getWidth() - T.s (8);
+                const float w = juce::GlyphArrangement::getStringWidth (T.label (22.0f), T.caps (nameBtn.getButtonText()));
+                if (w > room && w > 0) widthLimited = std::max (12.0f, 22.0f * room / w);
+            }
+            textFit (nameBtn, widthLimited);
         }
         auto eqRow = row();
         if (kind == Kind::Track) eqBtn.setBounds (eqRow);
         else spare.push_back ({ eqRow.toFloat(), kind == Kind::Return ? "RETURN" : kind == Kind::Group ? "EQ: PROPOSED" : "OUT" });   // (group EQ: the P3 proposal)
+        textFit (eqBtn, 0);
         r.removeFromTop (gap);
-        // (mixer stage 6; CP7 review decision 3) all 8 inserts where they fit with a useful fader (at least 5 rows tall) under them;
-        // else as many as fit, at least 3, and "+n" for the rest - which shows all 8 here until LESS (the sends and pan step aside
-        // while they're open if the fader would otherwise vanish)
         {
-            const int lowerRows = kSends + 1 + 2, bottomRows = 2, minFader = rowH * 5;   // (+ the G1-G8 rows: every strip, so the faders stay level)
-            const int room = r.getHeight() - (lowerRows + bottomRows) * (rowH + gap) - gap - minFader;
-            const int fit = std::max (0, room / (rowH + gap));
-            fitsAll = fit >= kChannelInserts;
+            int fit = kChannelInserts;
+            if (! fitsAll) fit = std::max (0, (r.getHeight() - (fixedFor (rowH) - 2 * (rowH + gap) - extraGaps) - faderMin - gap) / (rowH + gap));   // (below: the sends, pan, G rows, mute / solo, read-out)
             expanded = ! fitsAll && page.insertsOpen();
             shownSlots = fitsAll ? kChannelInserts : std::max (kLegacyInserts, fit - 1);
             const int showing = expanded ? kChannelInserts : shownSlots;
-            const bool aside = expanded && r.getHeight() - (showing + 1 + bottomRows) * (rowH + gap) < rowH * 3 + (lowerRows) * (rowH + gap);
+            const int lowerH = kSends * (rowH + gap) + (rowH + gap) + 2 * (gRowH + gap);
+            const bool aside = expanded && r.getHeight() - (showing + 1 + 2) * (rowH + gap) < rowH * 3 + lowerH;
             for (int k = 0; k < kChannelInserts; ++k)
             {
                 slotBtn[k].setVisible (k < showing);
                 if (k < showing) slotBtn[k].setBounds (row());
+                textFit (slotBtn[k], 0);
             }
             moreBtn.setVisible (! fitsAll);
             if (! fitsAll) moreBtn.setBounds (row());
+            textFit (moreBtn, 0);
             sendsAside = aside;
         }
         r.removeFromTop (gap);
@@ -907,7 +942,7 @@ public:
         if (! gKeys && ! sendsAside)
         {
             // (the returns and the master: the same two rows, so every fader starts level - a return says where it goes)
-            auto r1 = row(); row();
+            auto r1 = gRow(); gRow();
             if (kind == Kind::Return) spare.push_back ({ r1.toFloat(), (float) r1.getWidth() >= px * 40.0f ? "TO MASTER" : "MASTER" });
         }
         if (gKeys && ! sendsAside)
@@ -915,7 +950,7 @@ public:
             const int gGap = std::max (1, gap / 2);
             for (int rowN = 0; rowN < 2; ++rowN)
             {
-                auto gr = row();
+                auto gr = gRow();
                 const int w = (gr.getWidth() - 3 * gGap) / 4;
                 for (int c = 0; c < 4; ++c)
                 {
@@ -925,6 +960,7 @@ public:
                     const juce::String full = "G" + juce::String (rowN * 4 + c + 1), shortT = juce::String (rowN * 4 + c + 1);
                     const juce::String want = (float) b.getWidth() >= px * 9.0f ? full : shortT;
                     if (b.getButtonText() != want) b.setButtonText (want);
+                    textFit (b, 0);
                 }
             }
         }
@@ -938,6 +974,7 @@ public:
             soloBtn.setBounds (ms);
         }
         else if (kind == Kind::Return) muteBtn.setBounds (ms);
+        textFit (muteBtn, 0); textFit (soloBtn, 0);
         dbArea = bottomRow().toFloat();
         fader.setBounds (r);
     }
@@ -951,6 +988,7 @@ public:
     PixButton moreBtn { "+5" };      // (mixer stage 6)
     int  inOver = 0;                 // (item 39: frames left showing an input overload)
     bool expanded = false, fitsAll = true, sendsAside = false;
+    int rowHeight = 0;   // (CP15 review s2) this layout's row height, px (tests)
     int  shownSlots = kChannelInserts;
     MiniBar send[kSends] { MiniBar ("A"), MiniBar ("B") };
     MiniBar pan { "PAN" };
@@ -2101,6 +2139,7 @@ std::vector<PixButton*> MixerPage::stripInsertKeys (int strip)
     for (auto& b : strips[(size_t) strip]->slotBtn) out.push_back (&b);
     return out;
 }
+int MixerPage::stripRowHeight (int strip) const { return strip >= 0 && strip < (int) strips.size() ? strips[(size_t) strip]->rowHeight : 0; }
 PixButton* MixerPage::stripMoreKey (int strip) { return strip >= 0 && strip < (int) strips.size() ? &strips[(size_t) strip]->moreBtn : nullptr; }
 
 void MixerPage::setInsertsOpen (bool open)

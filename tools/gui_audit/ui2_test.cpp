@@ -6569,9 +6569,16 @@ struct Ui2Test
             auto inPage = [&] (juce::Component& c) { return c.isVisible() && ed.mixer.getLocalBounds().contains (ed.mixer.getLocalArea (&c, c.getLocalBounds())); };
             auto shownKeys = [&] (int strip) { int n = 0; for (auto* b : ed.mixer.stripInsertKeys (strip)) n += b->isVisible(); return n; };
             auto* more = ed.mixer.stripMoreKey (0);
+            // (CP15 review s2) 1440 x 940: all 8 on every strip, no "+n"; the fold is only for less room - here A+ twice (px 4 at 1440 x 940)
+            bool all8 = true;
+            for (int st = 0; st < 19; ++st)
+                if (ed.mixer.stripAt (st) != nullptr && ed.mixer.stripAt (st)->isVisible()) all8 = all8 && shownKeys (st) == 8 && ! ed.mixer.stripMoreKey (st)->isVisible();
+            check (all8, "CP15 review s2: at 1440 x 940 every strip shows all 8 inserts and no +n key (strip 1 shows " + juce::String (shownKeys (0))
+                         + ", row " + juce::String (ed.mixer.stripRowHeight (0)) + " px)");
+            proc.editorState.uiZoom = 2; ed.resized(); ed.mixer.refresh(); pump (5);
             const int folded = shownKeys (0);
             const bool foldOk = folded >= 3 && folded < 8 && more != nullptr && inPage (*more) && more->getButtonText() == "+" + juce::String (8 - folded) + " (1)" && more->getToggleState();
-            juce::String why; why << "1440 x 940: " << folded << " shown, key '" << (more != nullptr ? more->getButtonText() : "?") << "'";
+            juce::String why; why << "1440 x 940 at A+ 2: " << folded << " shown, key '" << (more != nullptr ? more->getButtonText() : "?") << "'";
             if (more != nullptr) { more->triggerClick(); pump (3); }
             bool allOpen = true;
             for (int st = 0; st < 19; ++st) if (ed.mixer.stripInsertKeys (st).size() == 8) { int vis = 0; for (auto* b : ed.mixer.stripInsertKeys (st)) vis += b->isVisible() && inPage (*b); allOpen = allOpen && (st >= proc.song.numTracks && st < 16 ? true : vis == 8); }
@@ -6605,6 +6612,7 @@ struct Ui2Test
             ed.setView (PaulaProcessor::EditorState::View::Mixer); ed.mixer.showStrips(); ed.mixer.setInsertsOpen (true); pump (3);
             if (more != nullptr) { more->triggerClick(); pump (3); }
             const bool lessOk = shownKeys (0) == folded;
+            proc.editorState.uiZoom = 0; ed.resized(); ed.mixer.refresh(); pump (3);   // (back to the usual size)
             // a taller window: all 8 fit - no "+n"
             ed.setSize (1440, 1500); ed.mixer.resized(); pump (5);
             const bool tallAll = shownKeys (0) == 8 && ! more->isVisible();
@@ -7392,7 +7400,8 @@ struct Ui2Test
         // (item 13, owner testing corrections 22 Dec 2026, priority 1) G1-G8 under PAN on every track strip: in 1-8, 9-16 and ALL 16, at
         // three window sizes; one destination (another replaces it; the lit one again: the master); the tooltip names the group; one undo
         // step each; saved and read back; the sound not doubled (unity group = the master path, control -6 dB heard)
-        for (auto [w, h] : { std::pair<int, int> { 1440, 940 }, std::pair<int, int> { 1280, 800 }, std::pair<int, int> { 2560, 1440 } })
+        int faderAt1440 = 0, faderAt2560 = 0;
+        for (auto [w, h] : { std::pair<int, int> { 1440, 940 }, std::pair<int, int> { 1280, 800 }, std::pair<int, int> { 2056, 1224 }, std::pair<int, int> { 2560, 1440 } })
         {
             Rig r (22, w, h);
             auto& ed = *r.ed; auto& mx = ed.mixer;
@@ -7423,6 +7432,34 @@ struct Ui2Test
                 }
             }
             check (placed, "item 13: G1-G8 in two rows under PAN on every track strip, above the fader, side by side, in 1-8, 9-16 and ALL 16" + sz + where);
+            // (CP15 review s2) the inserts: all 8 on every shown strip (tracks, returns, master) in every view, no "+n", and a practical
+            // fader (at least 45 units); a larger window gives its extra room to the fader, not to fewer inserts
+            {
+                bool ins = true; juce::String insWhy; int faderMin = 1 << 20, rowPx = 0;
+                for (int v = 0; v < 3; ++v)
+                {
+                    mx.setStripView (v); mx.resized(); pump (2);
+                    for (int st = 0; st < prv::ui::MixerPage::kFirstGroupStrip; ++st)
+                    {
+                        auto* strip = mx.stripAt (st);
+                        if (strip == nullptr || ! strip->isVisible()) continue;
+                        int vis = 0;
+                        for (auto* b : mx.stripInsertKeys (st)) vis += b->isVisible() && strip->getLocalBounds().contains (b->getBounds());
+                        const auto fb = mx.stripFaderBounds (st);
+                        faderMin = std::min (faderMin, fb.getHeight()); rowPx = mx.stripRowHeight (st);
+                        if ((vis != 8 || mx.stripMoreKey (st)->isVisible() || fb.getHeight() < (int) (prv::ui::Theme::px * 45.0f) - 1) && ins)
+                        { ins = false; insWhy << " view " << v << " strip " << (st + 1) << ": " << vis << " inserts, fader " << fb.getHeight() << " px"; }
+                    }
+                }
+                if (w == 1440) faderAt1440 = faderMin;
+                if (w == 2560) faderAt2560 = faderMin;
+                check (ins, "CP15 review s2: all 8 inserts on every strip in 1-8, 9-16 and ALL 16, no +n, fader at least 45 units" + sz
+                            + " - rows " + juce::String (rowPx) + " px, shortest fader " + juce::String (faderMin) + " px" + insWhy);
+                if (w == 2560)
+                    check (faderAt2560 > faderAt1440 && faderAt1440 > 0, "CP15 review s2: the larger window's extra room goes to the faders (2560 x 1440: "
+                                                                         + juce::String (faderAt2560) + " px; 1440 x 940: " + juce::String (faderAt1440) + " px)");
+                mx.setStripView (0); mx.resized(); pump (2);
+            }
             if (w != 1440) continue;
             mx.setStripView (0); mx.resized(); pump (2);
             auto& song = r.proc->song;

@@ -172,6 +172,7 @@ public:
     // (tests) a strip's insert keys (in order; hidden ones too) and its "+n" / LESS key - the strips in shown order (tracks, returns, master)
     std::vector<PixButton*> stripInsertKeys (int strip);
     PixButton* stripMoreKey (int strip);
+    int  stripRowHeight (int strip) const;   // (CP15 review s2) the strip's row height (px) - 0 for none
     void replaceEffect (int slot);   // (Production Workflow items 5 + 36) its page, then the effect list (another effect in its place)
     void effectPresets (int slot);   // ... its page, then its PRESET menu (save / load)
     void slotMenu (int slot);                   // (items 5 + 36) the shared FX-slot right-click menu (strips, channel inserts, effect tabs)
