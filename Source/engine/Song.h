@@ -608,7 +608,7 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -644,6 +644,26 @@ struct Song
             for (const auto& r : md.route) if (r.valid() && isGroupSendTarget (r.target, r.param)) bits |= 1u << ((r.target - kModGroupStripBase) * kReturns + r.param - 1);
         return bits;
     }
+    // (CP18 review s2) the TRACK sends an automation lane or a modulator's route (on or off) can move (bit t * kReturns + r): routes of the
+    // duck's rule 1 even at zero (DuckRules.h) - a trigger's send into a return that goes into a ducked group, say
+    uint32_t movedTrackSends() const
+    {
+        uint32_t bits = laneMovedTrackSends();
+        for (const auto& md : mixer.mods.mod)
+            for (const auto& r : md.route) if (r.valid() && r.target >= kModStripBase && r.target < kModStripBase + kMixTracks && (r.param == 1 || r.param == 2)) bits |= 1u << ((r.target - kModStripBase) * kReturns + r.param - 1);
+        return bits;
+    }
+    uint32_t laneMovedTrackSends() const   // (the automation lanes' part)
+    {
+        uint32_t bits = 0;
+        for (const auto& b : blocks)
+            for (const auto& l : b.lanes) if (l.target >= kModStripBase && l.target < kModStripBase + kMixTracks && (l.param == 1 || l.param == 2)) bits |= 1u << ((l.target - kModStripBase) * kReturns + l.param - 1);
+        return bits;
+    }
+    // (CP18 review s3, D1 / D2 = A) DKGR (REQUIRED): groups that dip, or a song with a track duck that lines up - an earlier build would leave
+    // the groups still or play the dip early. A legacy song (LINE UP off) with track ducks only, or a song without any duck, needs none
+    bool trackDuckSet() const { return mixer.duck.from != 0 || mixer.duck.to != 0; }
+    bool usesDuckGroupsData() const { return mixer.duck.toGroups != 0 || (mixer.duck.aligned && trackDuckSet()); }
     uint32_t laneMovedGroupSends() const   // (the automation lanes' part)
     {
         uint32_t bits = 0;
@@ -678,6 +698,7 @@ struct Song
         sequence.assign (1, 0);
         sections.clear();
         mixer = MixerSettings {};
+        mixer.duck.aligned = true;   // (CP18 review s3, owner decision D2 = A: a new song's duck lines up with the trigger as heard)
         for (auto& c : cvSources) c = CvSource {};
         cvFullScale = 10.0f;
         cvDelayMs = 0;

@@ -1,6 +1,7 @@
 // Paula's Revenge - graphical AUTOMATION (see AutomationPanel.h)
 #include "modern/ModernTheme.h"
 #include "AutomationPanel.h"
+#include "../engine/DuckRules.h"
 #include "../engine/MixRouting.h"
 #include "../engine/GearMaps.h"
 #include "../engine/BuiltinSynths.h"
@@ -193,7 +194,9 @@ void AutomationPanel::rebuildList()
             const int tg = kModGroupStripBase + g;
             const juce::String gn = "G" + juce::String (g + 1) + " ";
             add (tg, 0, gn + "VOLUME");
-            for (int r = 0; r < kReturns; ++r) if (! mixroute::movingSendRefused (mx, moved, tg, 1 + r)) add (tg, 1 + r, gn + (r == 0 ? "SEND A" : "SEND B"));
+            for (int r = 0; r < kReturns; ++r)
+                if (! mixroute::movingSendRefused (mx, moved, tg, 1 + r) && ! duckrules::movingSendRefused (mx, proc.song.movedTrackSends(), moved, tg, 1 + r))   // (CP18 review s2: rule 1 too)
+                    add (tg, 1 + r, gn + (r == 0 ? "SEND A" : "SEND B"));
             add (tg, 3, gn + "BALANCE");
         }
     }
@@ -469,6 +472,7 @@ bool AutomationPanel::recordPoint (int target, int param, float value, const juc
     const float pos = proc.player.uiEnvPos.load (std::memory_order_relaxed);
     if (b < 0 || b >= (int) proc.song.blocks.size() || pos < 0 || target < 0 || param < 0 || recordedAsCommand (target, param)) return false;
     if (mixroute::movingSendRefused (proc.song.mixer, proc.song.movedGroupSends(), target, param)) return false;   // (CP16 review s7)
+    if (duckrules::movingSendRefused (proc.song.mixer, proc.song.movedTrackSends(), proc.song.movedGroupSends(), target, param)) return false;   // (CP18 review s2: a lane on a send is a route - rule 1)
     value = juce::jlimit (0.0f, 1.0f, value);
     if (std::find (recBlocks.begin(), recBlocks.end(), b) == recBlocks.end()) { proc.history.block (b, "RECORD AUTOMATION", false); recBlocks.push_back (b); }
     RecLast* last = nullptr;

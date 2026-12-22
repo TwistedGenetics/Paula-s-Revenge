@@ -17,6 +17,7 @@
 #include "../engine/Effects.h"
 #include "../engine/LowEnd.h"
 #include "../engine/MixRouting.h"
+#include "../engine/DuckRules.h"
 
 namespace prv::ui
 {
@@ -405,12 +406,19 @@ public:
             send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
             send[s].onDragStart = [this, s]
             {
+                // (CP18 review s2, rule 1) raising a send from zero adds a route: refused before anything changes when a group duck would then
+                // dip twice or duck its own trigger
+                sendBlocked[s] = page.sendRaiseRefused (kind == Kind::Group, index, s);
+                if (sendBlocked[s]) return;
                 page.processor().history.mixer (whoName() + " SEND " + (char) ('A' + s), true);
                 if (kind == Kind::Group && page.onTouched) page.onTouched (kModGroupStripBase + index, 1 + s);   // (CP16 review s7: the AUTOMATION list picks it)
             };
             send[s].onChange = [this, s] (float v)
             {
                 auto& proc = page.processor();
+                if (sendBlocked[s] || (v > 0.0f && (kind == Kind::Group ? proc.song.mixer.group[index].send[s] : proc.song.mixer.ch[index].send[s]) <= 0.0f
+                                       && page.sendRaiseRefused (kind == Kind::Group, index, s)))
+                { send[s].setValue (0.0f); return; }
                 const uint32_t mv = kind == Kind::Group ? proc.song.movedGroupSends() : 0u;   // (CP16 review s7: a send that can move is already a route)
                 if (kind == Kind::Group && v > 0.0f && ! mixroute::sendEdge (proc.song.mixer, index, s, mv) && mixroute::wouldLoopSend (proc.song.mixer, index, s, mv))
                 {
@@ -1106,6 +1114,7 @@ public:
     int rowHeight = 0;   // (CP15 review s2) this layout's row height, px (tests)
     int  shownSlots = kChannelInserts;
     MiniBar send[kSends] { MiniBar ("A"), MiniBar ("B") };
+    bool sendBlocked[kSends] {};   // (CP18 review s2: a drag from zero rule 1 refused - the send stays at zero, no undo step)
     MiniBar pan { "PAN" };
     PixButton groupBtn[kGroups] { PixButton ("G1", true), PixButton ("G2", true), PixButton ("G3", true), PixButton ("G4", true),
                                   PixButton ("G5", true), PixButton ("G6", true), PixButton ("G7", true), PixButton ("G8", true) };   // (item 13)
@@ -1175,6 +1184,19 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     duckOthersBtn.onClick = [this] { duckAllOthers(); };
     duckClearBtn.onClick = [this] { clearDuck(); };
     for (auto* c : std::initializer_list<juce::Component*> { &duckDepth, &duckRelease, &duckOthersBtn, &duckClearBtn }) addChildComponent (c);
+    // (CP18 review s2 / s3) G1-G8 in the DUCKED row - "duck the bass group from the kick" is one key - and LINE UP for the tracks' dip
+    for (int g = 0; g < kGroups; ++g)
+    {
+        duckGroupBtn[g] = std::make_unique<PixButton> ("G" + juce::String (g + 1), true);
+        duckGroupBtn[g]->setClickingTogglesState (false);
+        duckGroupBtn[g]->onClick = [this, g] { toggleDuckGroup (g); };
+        addChildComponent (*duckGroupBtn[g]);
+    }
+    duckLineUpBtn.setClickingTogglesState (false);
+    duckLineUpBtn.onClick = [this] { setDuckLineUp (! proc.song.mixer.duck.aligned); };
+    setTip (&duckLineUpBtn, "LINE UP\nThe ducked TRACKS dip together with the trigger as you hear it, even through latent effects and plug-ins.\n"
+                            "Off: as this song was saved by an earlier version (the dip a little early when effects add delay). New songs line up; groups always do");
+    addChildComponent (duckLineUpBtn);
     lowEndBtn.setClickingTogglesState (false);
     lowEndBtn.onClick = [this] { setLowEnd (! lowEndOn); };
     addChildComponent (lowEndBtn);
@@ -1332,8 +1354,18 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         chSend[s].labelChars = 7;
         chSend[s].valueChars = 5;
         chSend[s].defaultValue = 0.0f;
-        chSend[s].onDragStart = [this, s] { if (onTouched && chTrack >= 0 && chTrack < kMixTracks) onTouched (kModStripBase + chTrack, 1 + s); proc.history.mixer ("TRACK " + juce::String (chTrack + 1) + " SEND " + (char) ('A' + s), true); };
-        chSend[s].onChange = [this, s] (float v) { if (chTrack < kMixTracks) proc.withLock ([&] { proc.song.mixer.ch[chTrack].send[s] = v; }); };
+        chSend[s].onDragStart = [this, s]
+        {
+            if (onTouched && chTrack >= 0 && chTrack < kMixTracks) onTouched (kModStripBase + chTrack, 1 + s);
+            chSendBlocked[s] = chTrack >= 0 && chTrack < kMixTracks && sendRaiseRefused (false, chTrack, s);   // (CP18 review s2, rule 1)
+            if (! chSendBlocked[s]) proc.history.mixer ("TRACK " + juce::String (chTrack + 1) + " SEND " + (char) ('A' + s), true);
+        };
+        chSend[s].onChange = [this, s] (float v)
+        {
+            if (chTrack < 0 || chTrack >= kMixTracks) return;
+            if (chSendBlocked[s] || (v > 0.0f && proc.song.mixer.ch[chTrack].send[s] <= 0.0f && sendRaiseRefused (false, chTrack, s))) { chSend[s].setValue (0.0f); return; }
+            proc.withLock ([&] { proc.song.mixer.ch[chTrack].send[s] = v; });
+        };
         chSend[s].onRightClick = [this, s]
         {
             if (chTrack < 0 || chTrack >= kMixTracks) return;
@@ -1562,13 +1594,69 @@ MixerPage::~MixerPage()
     proc.pluginHost.onScanFinished = nullptr;   // (the processor outlives this window)
 }
 
-template <typename Fn> void MixerPage::edit (const juce::String& label, bool merge, Fn&& fn, bool effectsChanged)
+template <typename Fn> bool MixerPage::edit (const juce::String& label, bool merge, Fn&& fn, bool effectsChanged)
 {
+    // (CP18 review s2, rule 1) a step that can change the routing or the duck - a key, a menu, a paste, a reset - is tried on a copy first:
+    // one that would make a group duck dip a path twice or duck its own trigger isn't made (no undo step) and the status says why and what
+    // to change. (A drag of a knob - merge - changes levels only: a send raised from zero is checked where it's dragged)
+    if (! merge)
+    {
+        auto probe = std::make_unique<MixerSettings> (proc.song.mixer);
+        fn (*probe);
+        juce::String why;
+        duckrules::Conflict c;
+        if (duckRefused (*probe, why, &c)) { sayDuck ("NOT CHANGED: ", *probe, c); refresh(); return false; }
+    }
     proc.capturePluginStates();   // so undo brings plug-ins back as they were
     proc.history.mixer (label, merge);
     proc.withLock ([&] { fn (proc.song.mixer); });
     if (effectsChanged) proc.updateMixerEffects();
     refresh();
+    return true;
+}
+
+// (CP18 review s2, rule 1) a send raised from zero (a strip's or a channel page's): the route it adds checked first; refused - the status says
+// why and what to change, and the send stays at zero
+bool MixerPage::sendRaiseRefused (bool group, int index, int s)
+{
+    if (s < 0 || s >= kSends) return false;
+    const auto& now = proc.song.mixer;
+    if ((group ? now.group[index].send[s] : now.ch[index].send[s]) > 0.0f) return false;   // (already a route)
+    if (now.duck.groupsNow() == 0) return false;
+    auto probe = std::make_unique<MixerSettings> (now);
+    (group ? probe->group[index].send[s] : probe->ch[index].send[s]) = 0.5f;
+    juce::String why;
+    duckrules::Conflict c;
+    if (! duckRefused (*probe, why, &c)) return false;
+    sayDuck ("NOT RAISED: ", *probe, c);
+    return true;
+}
+
+bool MixerPage::duckRefused (const MixerSettings& after, juce::String& why, duckrules::Conflict* conflict) const
+{
+    if (after.duck.groupsNow() == 0 && proc.song.mixer.duck.groupsNow() == 0) return false;   // (only group ducks can break rule 1)
+    const uint32_t mt = proc.song.laneMovedTrackSends() | duckrules::modMovedTrackSends (after);
+    const uint32_t mg = proc.song.laneMovedGroupSends() | mixroute::modMovedSends (after);
+    duckrules::Conflict c;
+    if (duckrules::check (after, mt, mg, &c)) return false;
+    if (! duckrules::check (proc.song.mixer, proc.song.movedTrackSends(), proc.song.movedGroupSends())) return false;   // (already so - not this step's doing)
+    why = juce::String (duckrules::explain (after, c));
+    if (conflict != nullptr) *conflict = c;
+    return true;
+}
+
+void MixerPage::sayDuck (const juce::String& prefix, const MixerSettings& m, const duckrules::Conflict& c)
+{
+    duckWhy = prefix + juce::String (duckrules::explain (m, c));
+    if (onStatus) onStatus (prefix + juce::String (duckrules::headline (m, c)) + (duckOn ? " - WHY AND WHAT TO DO: UNDER THE DUCK PANEL" : " - WHY AND WHAT TO DO: OPEN DUCK"));
+    resized(); repaint();
+}
+
+void MixerPage::sayDuckNotes (const juce::String& notes)
+{
+    duckWhy = notes;
+    if (onStatus) onStatus (notes.upToFirstOccurrenceOf (":", false, false) + (duckOn ? " - WHY: UNDER THE DUCK PANEL" : " - WHY: OPEN DUCK"));
+    resized(); repaint();
 }
 
 void MixerPage::editMixer (const juce::String& label, bool merge, std::function<void (MixerSettings&)> fn, bool effectsChanged)
@@ -1702,6 +1790,7 @@ bool MixerPage::toggleTrackGroup (int track, int g)
     MixerSettings probe = proc.song.mixer;
     const juce::String who = "TRACK " + juce::String (track + 1);
     if (! mixroute::setTrackDest (probe, track, dest, &why)) { if (onStatus) onStatus (who + ": REFUSED - " + juce::String (why)); return false; }
+    { juce::String dw; duckrules::Conflict c; if (duckRefused (probe, dw, &c)) { sayDuck ("NOT MOVED: ", probe, c); refresh(); return false; } }   // (CP18 review s2, rule 1)
     const juce::String what = who + " GOES TO " + juce::String (mixroute::destName (proc.song.mixer, dest));
     proc.history.mixer (what);
     proc.withLock ([&] { mixroute::setTrackDest (proc.song.mixer, track, dest); });
@@ -2423,7 +2512,8 @@ void MixerPage::updateVisibility()
         duckFromBtn[t]->setVisible (strip && duckOn && t < proc.song.numTracks);
         duckToBtn[t]->setVisible (strip && duckOn && t < proc.song.numTracks);
     }
-    for (auto* c : std::initializer_list<juce::Component*> { &duckDepth, &duckRelease, &duckOthersBtn, &duckClearBtn }) c->setVisible (strip && duckOn);
+    for (auto* c : std::initializer_list<juce::Component*> { &duckDepth, &duckRelease, &duckOthersBtn, &duckClearBtn, &duckLineUpBtn }) c->setVisible (strip && duckOn);
+    for (int g = 0; g < kGroups; ++g) duckGroupBtn[g]->setVisible (strip && duckOn);
     modPage->setVisible (mods);
     modulateBtn.setVisible (false);
     showHeaderKeys();   // CLOSE; BACK off the strips (neither on an instrument's own page in the page area: PG-021)
@@ -3614,12 +3704,14 @@ void MixerPage::toggleDuckTrack (bool trigger, int t)
     if (t < 0 || t >= kMixTracks) return;
     const auto bit = 1u << t;
     const bool wasOn = ((trigger ? proc.song.mixer.duck.from : proc.song.mixer.duck.to) & bit) != 0;
-    edit (trigger ? "DUCK TRIGGER" : "DUCKED TRACK", false, [&] (MixerSettings& m)
+    if (! edit (trigger ? "DUCK TRIGGER" : "DUCKED TRACK", false, [&] (MixerSettings& m)
     {
         auto& d = m.duck;
         if (trigger) { d.from ^= bit; if (! wasOn) d.to &= ~bit; }   // (a new trigger doesn't duck itself)
         else         { d.to ^= bit;   if (! wasOn) d.from &= ~bit; }
-    });
+    }))
+        return;   // (CP18 review s2: refused by rule 1 - the status says why)
+    if (proc.song.mixer.duck.suspended == 0) { duckWhy.clear(); resized(); }
     const auto& d = proc.song.mixer.duck;
     if (onStatus)
     {
@@ -3630,20 +3722,55 @@ void MixerPage::toggleDuckTrack (bool trigger, int t)
     }
 }
 
+void MixerPage::toggleDuckGroup (int g)
+{
+    if (g < 0 || g >= kGroups) return;
+    const auto bit = (uint8_t) (1u << g);
+    const auto& d = proc.song.mixer.duck;
+    const juce::String gname (duckrules::nodeName (proc.song.mixer, duckrules::kGroup0 + g));
+    if ((d.suspended & bit) != 0)
+    {
+        // a suspended group duck (a file asked for it, rule 1 can't play it): off - one undo step; click again to ask for it afresh
+        edit (gname + " DUCK OFF", false, [bit] (MixerSettings& m) { m.duck.toGroups = (uint8_t) (m.duck.toGroups & ~bit); m.duck.suspended = (uint8_t) (m.duck.suspended & ~bit); });
+        if (proc.song.mixer.duck.suspended == 0) { duckWhy.clear(); resized(); }
+        if (onStatus) onStatus (gname + "'S SUSPENDED DUCK TURNED OFF (UNDO TO GET IT BACK) - CLICK IT AGAIN TO DUCK THE GROUP, IF THE ROUTING ALLOWS");
+        return;
+    }
+    const bool wasOn = (d.toGroups & bit) != 0;
+    if (! edit (wasOn ? "UNDUCK " + gname : "DUCK " + gname, false, [bit, wasOn] (MixerSettings& m) { m.duck.toGroups = (uint8_t) (wasOn ? (m.duck.toGroups & ~bit) : (m.duck.toGroups | bit)); }))
+        return;   // (refused: the status and the panel say why and what to change)
+    duckWhy.clear(); resized();
+    if (onStatus)
+    {
+        if (proc.song.mixer.duck.from == 0) onStatus (gname + " WILL DIP - NOW PICK THE TRIGGER (THE KICK'S TRACK) IN THE TOP ROW");
+        else onStatus (gname + (wasOn ? " NO LONGER DIPS" : " DIPS UNDER THE TRIGGERS - AFTER ITS EFFECTS, LINED UP WITH THE TRIGGER AS HEARD"));
+    }
+}
+
+void MixerPage::setDuckLineUp (bool on)
+{
+    if (proc.song.mixer.duck.aligned == on) return;
+    edit (on ? "DUCK LINE UP ON" : "DUCK LINE UP OFF", false, [on] (MixerSettings& m) { m.duck.aligned = on; });
+    if (onStatus) onStatus (on ? juce::String ("LINE UP: THE DUCKED TRACKS DIP WITH THE TRIGGER AS HEARD (SAVED WITH THE SONG; UNDO TO GO BACK)")
+                               : juce::String ("LINE UP OFF: THE DUCKED TRACKS DIP AS EARLIER VERSIONS PLAYED THEM - A LITTLE EARLY WHEN EFFECTS ADD DELAY"));
+}
+
 void MixerPage::duckAllOthers()
 {
     const int n = std::clamp (proc.song.numTracks, 1, kMixTracks);
     if (proc.song.mixer.duck.from == 0) { if (onStatus) onStatus ("DUCK: PICK THE TRIGGER FIRST - THE KICK'S TRACK IN THE TOP ROW"); return; }
-    edit ("DUCK ALL THE OTHERS", false, [n] (MixerSettings& m)
+    if (! edit ("DUCK ALL THE OTHERS", false, [n] (MixerSettings& m)
     {
         m.duck.to = ((1u << n) - 1u) & ~m.duck.from;
-    });
+    }))
+        return;
     if (onStatus) onStatus ("DUCK: EVERY TRACK BUT THE TRIGGERS DIPS");
 }
 
 void MixerPage::clearDuck()
 {
-    edit ("CLEAR THE DUCK", false, [] (MixerSettings& m) { m.duck.from = 0; m.duck.to = 0; });
+    edit ("CLEAR THE DUCK", false, [] (MixerSettings& m) { m.duck.from = 0; m.duck.to = 0; m.duck.toGroups = 0; m.duck.suspended = 0; });
+    duckWhy.clear(); resized();
     if (onStatus) onStatus ("DUCK CLEARED (UNDO TO GET IT BACK)");
 }
 
@@ -3658,6 +3785,15 @@ void MixerPage::refreshDuck()
         duckFromBtn[t]->setToggleState (((d.from >> t) & 1u) != 0, juce::dontSendNotification);
         duckToBtn[t]->setToggleState (((d.to >> t) & 1u) != 0 && ! ((d.from >> t) & 1u), juce::dontSendNotification);
     }
+    for (int g = 0; g < kGroups; ++g)
+    {
+        const bool sus = ((d.suspended >> g) & 1u) != 0;
+        duckGroupBtn[g]->setButtonText ((sus ? "!G" : "G") + juce::String (g + 1));   // (suspended: kept in the song, not played - "!")
+        duckGroupBtn[g]->setToggleState (((d.groupsNow() >> g) & 1u) != 0, juce::dontSendNotification);
+        setTip (duckGroupBtn[g].get(), sus ? juce::String ("GROUP ") + juce::String (g + 1) + " - ITS DUCK IS SUSPENDED\nThe song asks for it, but it can't dip every sound exactly once here (see the note when the song opened). Click: turn it off"
+                                           : juce::String ("GROUP ") + juce::String (g + 1) + " DIPS\nThe whole group dips under the triggers - after its effects, lined up with the trigger as heard. Everything in it dips exactly once");
+    }
+    duckLineUpBtn.setToggleState (d.aligned, juce::dontSendNotification);
     duckDepth.setValue (d.depth);
     duckRelease.setValue (duckReleaseSlider (d.releaseMs));
 }
@@ -3668,8 +3804,28 @@ void MixerPage::paintDuck (juce::Graphics& g)
     const float px = Theme::px;
     const auto pal = Theme::palFor (*this);
     const auto& d = proc.song.mixer.duck;
-    Theme::panelBox (g, duckArea, d.on() ? juce::String ("SIDECHAIN DUCK - ON") : juce::String ("SIDECHAIN DUCK - OFF (PICK A TRIGGER AND WHAT DIPS)"), pal);
+    juce::String title = d.on() ? juce::String ("SIDECHAIN DUCK - ON") : juce::String ("SIDECHAIN DUCK - OFF (PICK A TRIGGER AND WHAT DIPS)");
+    if (d.suspended != 0)   // (CP18 review s2: a group duck the song holds but can't play exactly once - never hidden)
+        for (int gi = 0; gi < kGroups; ++gi) if ((d.suspended >> gi) & 1u) { title += " - GROUP " + juce::String (gi + 1) + "'S DUCK SUSPENDED (!G" + juce::String (gi + 1) + ")"; break; }
+    Theme::panelBox (g, duckArea, title, pal);
     PixelFont::drawLeft (g, "TRIGGERS", duckFromLabel, px, pal.ink);
+    if (! duckWhyArea.isEmpty() && duckWhy.isNotEmpty())   // (CP18 review s2: why it was refused or suspended, and what to change - word-wrapped)
+    {
+        auto a = duckWhyArea;
+        juce::StringArray words; words.addTokens (duckWhy.replaceCharacter ('\n', ' ').toUpperCase(), " ", "");
+        juce::StringArray lines; juce::String cur;
+        for (const auto& w : words)   // (by the width the words really take - the label font is narrower than its cells)
+        {
+            const juce::String next = cur + (cur.isEmpty() ? "" : " ") + w;
+            if (cur.isNotEmpty() && PixelFont::labelWidth (next, px) > a.getWidth()) { lines.add (cur); cur = w; }
+            else cur = next;
+        }
+        if (cur.isNotEmpty()) lines.add (cur);
+        const int shown = std::min (lines.size(), 3);
+        if (lines.size() > 3) lines.set (2, lines[2] + "..");
+        const float lh = a.getHeight() / 3.0f;
+        for (int i = 0; i < shown; ++i) PixelFont::drawLeft (g, lines[i], a.removeFromTop (lh), px, juce::Colour (0xffe0a020));
+    }
     PixelFont::drawLeft (g, "DUCKED", duckToLabel, px, pal.ink);
     // the meter: how far down the ducked tracks are right now
     if (! duckMeterArea.isEmpty())
@@ -3782,6 +3938,7 @@ bool MixerPage::toggleGroupDest (int g, int target)
     MixerSettings probe = proc.song.mixer;
     const juce::String who = "GROUP " + juce::String (g + 1);
     if (! mixroute::setGroupDest (probe, g, dest, &why, proc.song.movedGroupSends())) { if (onStatus) onStatus (who + " TO " + juce::String (mixroute::destName (proc.song.mixer, dest)) + ": REFUSED - " + juce::String (why)); return false; }
+    { juce::String dw; duckrules::Conflict c; if (duckRefused (probe, dw, &c)) { sayDuck ("NOT MOVED: ", probe, c); refresh(); return false; } }   // (CP18 review s2, rule 1)
     const juce::String what = who + " GOES TO " + juce::String (mixroute::destName (proc.song.mixer, dest));
     proc.history.mixer (what);
     proc.withLock ([&] { mixroute::setGroupDest (proc.song.mixer, g, dest); });
@@ -3827,6 +3984,7 @@ bool MixerPage::toggleReturnDest (int r, int target)
     MixerSettings probe = proc.song.mixer;
     const juce::String who = juce::String ("SEND ") + (char) ('A' + r) + "'S RETURN";
     if (! mixroute::setReturnDest (probe, r, dest, &why, proc.song.movedGroupSends())) { if (onStatus) onStatus (who + " TO " + juce::String (mixroute::destName (proc.song.mixer, dest)) + ": REFUSED - " + juce::String (why)); return false; }
+    { juce::String dw; duckrules::Conflict c; if (duckRefused (probe, dw, &c)) { sayDuck ("NOT MOVED: ", probe, c); refresh(); return false; } }   // (CP18 review s2, rule 1)
     const juce::String what = who + " GOES TO " + juce::String (mixroute::destName (proc.song.mixer, dest));
     proc.history.mixer (what);
     proc.withLock ([&] { mixroute::setReturnDest (proc.song.mixer, r, dest); });
@@ -3869,24 +4027,29 @@ void MixerPage::layoutStrips (juce::Rectangle<int> r)
     {
         // the DUCK panel under the strips: its title, TRIGGERS, DUCKED, then DEPTH, RELEASE and the rest
         const int lineH = (int) (px * 11), titleH = (int) (px * 10), g2 = (int) std::max (2.0f, px * 1.5f);
-        duckArea = r.removeFromBottom (titleH + (lineH + g2) * 3 + (int) (px * 6)).toFloat();
+        const int whyH = duckWhy.isEmpty() ? 0 : (lineH + g2) * 3;   // (CP18 review s2: a refusal or suspension said in full, three lines)
+        duckArea = r.removeFromBottom (titleH + (lineH + g2) * 3 + whyH + (int) (px * 6)).toFloat();
         r.removeFromBottom ((int) (px * 2));
         auto in = duckArea.toNearestInt().reduced ((int) (px * 3));
         in.removeFromTop (titleH);
         const int labelW = (int) (px * 6 * 9 + px * 4);
         const int nt = std::clamp (proc.song.numTracks, 1, kMixTracks);
-        const int bw = std::min ((int) (px * 6 * 3 + px * 6), (in.getWidth() - labelW - g2 * nt) / nt);
+        const int sep = g2 * 4;   // (CP18 review s2: the groups after the tracks in the DUCKED row, a little apart)
+        const int bw = std::min ((int) (px * 6 * 3 + px * 6), (in.getWidth() - labelW - g2 * (nt + kGroups) - sep) / (nt + kGroups));
         for (int row = 0; row < 2; ++row)
         {
             auto line = in.removeFromTop (lineH);
             in.removeFromTop (g2);
             (row == 0 ? duckFromLabel : duckToLabel) = line.removeFromLeft (labelW).toFloat();
             for (int t = 0; t < nt; ++t) { (row == 0 ? duckFromBtn : duckToBtn)[t]->setBounds (line.removeFromLeft (bw)); line.removeFromLeft (g2); }
+            if (row == 1) { line.removeFromLeft (sep); for (int g = 0; g < kGroups; ++g) { duckGroupBtn[g]->setBounds (line.removeFromLeft (bw)); line.removeFromLeft (g2); } }
         }
         auto line = in.removeFromTop (lineH);
         auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
         duckClearBtn.setBounds (line.removeFromRight (charsW (5))); line.removeFromRight (g2);
-        duckOthersBtn.setBounds (line.removeFromRight (charsW (14))); line.removeFromRight (g2 * 3);
+        duckOthersBtn.setBounds (line.removeFromRight (charsW (14))); line.removeFromRight (g2);
+        duckLineUpBtn.setBounds (line.removeFromRight (charsW (8))); line.removeFromRight (g2 * 3);
+        duckWhyArea = whyH > 0 ? in.removeFromBottom (whyH).toFloat() : juce::Rectangle<float> {};
         const int w = std::max (10, (line.getWidth() - g2 * 4) / 3);
         duckDepth.setBounds (line.removeFromLeft (w)); line.removeFromLeft (g2 * 2);
         duckRelease.setBounds (line.removeFromLeft (w)); line.removeFromLeft (g2 * 2);

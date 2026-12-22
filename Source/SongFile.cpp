@@ -3,6 +3,7 @@
 #include "SongFile.h"
 #include "engine/FxIdentity.h"
 #include "engine/MixRouting.h"
+#include "engine/DuckRules.h"
 #include "engine/MuteSolo.h"   // (CP17 review s9: the groups a range's tracks reach)
 #include <set>
 #include <array>
@@ -1345,6 +1346,18 @@ juce::MemoryBlock writeSong (const Song& songIn)
             q.writeByte (1);
             chunks.push_back ({ "GSTR", true, q.getMemoryBlock() });
         }
+        // "DKGR" (REQUIRED; CP18 review s3, owner decisions D1 / D2 = A): the groups that dip under the duck, and whether its track dip lines
+        // up - layout 1, the groups (bit g), flags (bit 0: LINE UP). Only when groups dip, or a song with a track duck lines up (a new song,
+        // or one turned to LINE UP): an earlier build would leave the groups still or play the dip early, so it refuses the song. Suspended
+        // group ducks are written as they are (kept, never dropped)
+        if (song.usesDuckGroupsData())
+        {
+            juce::MemoryOutputStream q;
+            q.writeByte (1);
+            q.writeByte ((char) song.mixer.duck.toGroups);
+            q.writeByte ((char) (song.mixer.duck.aligned ? 1 : 0));
+            chunks.push_back ({ "DKGR", true, q.getMemoryBlock() });
+        }
         // "RMEQ" (REQUIRED; item 40, CP15 review s8): the returns' and the master's EQs - the same rules
         if (song.mixer.usesBusEq())
         {
@@ -2279,7 +2292,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             s.mixer.mods.mod[i].x = x;
         }
     }
-    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false, haveAutoTiming = false, haveGroupStrips = false;
+    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false, haveAutoTiming = false, haveGroupStrips = false, haveDuckGroups = false;
     if (version >= 43)
     {
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
@@ -2287,14 +2300,14 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveAsRecorded = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
             if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
-                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2320,6 +2333,15 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveAutoTiming || ! applyAutomationTiming (ch.data, s)) { error = "This song's file is damaged: its automation timing " + juce::String (haveAutoTiming ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveAutoTiming = true;
+            }
+            if (ch.tag == "DKGR")
+            {
+                const auto* d = static_cast<const uint8_t*> (ch.data.getData());
+                const bool layoutOk = ch.data.getSize() == 3 && d[0] == 1 && (d[2] & ~1u) == 0;
+                if (haveDuckGroups || ! layoutOk) { error = "This song's file is damaged: its duck groups " + juce::String (haveDuckGroups ? "are in it twice" : "don't read") + "."; return false; }
+                s.mixer.duck.toGroups = d[1];
+                s.mixer.duck.aligned = (d[2] & 1u) != 0;
+                haveDuckGroups = true;
             }
             if (ch.tag == "GSTR")
             {
@@ -2370,6 +2392,9 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     // (NEW-062 Option B) the lanes' timing: corrected when the file says so; else a song with lanes plays them as it always did (legacy),
     // and a song without any reads new lanes at the heard tick (nothing it holds can sound different)
     if (! haveAutoTiming) s.automationLegacy = s.usesLanes();
+    // (CP18 review s3, owner decision D2 = A) the duck's timing: as the file says (DKGR); else a song with a track duck keeps its historical
+    // timing (LINE UP off - it can be turned on), and one without any lines up whatever duck is added later (nothing it holds can sound different)
+    if (! haveDuckGroups) s.mixer.duck.aligned = ! s.trackDuckSet();
     // (D8) a modulator's control as a target, with no MODM: not a file this version writes - damaged
     if (! haveModLinks && s.usesModLinkTargets()) { error = "This song's file is damaged: it moves a modulator's control but has no modulator links."; return false; }
     // (CP16 review s7) a group's strip as a target, with no GSTR: not a file this version writes - damaged; and a send that automation or
@@ -2378,6 +2403,14 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     {
         std::string why;
         if (! mixroute::valid (s.mixer, &why, s.movedGroupSends())) { error = juce::String ("This song's file is damaged: ") + why + " (through a send that automation or modulation moves)."; return false; }
+    }
+    // (CP18 review s2, rule 1) group ducks that can't dip every path exactly once (only a hand-made file or a later version could hold them)
+    // aren't called damage: the song opens with them SUSPENDED - kept, saved as they are, shown and said - and the file isn't changed
+    {
+        std::string notes;
+        s.mixer.duck.suspended = 0;
+        if (duckrules::suspendConflicts (s.mixer, s.movedTrackSends(), s.movedGroupSends(), &notes) != 0)
+            s.loadNote += (s.loadNote.empty() ? "" : "\n") + notes + "\nCLICK A SUSPENDED GROUP IN THE DUCK PANEL TO TURN ITS DUCK OFF, OR CHANGE THE ROUTING AND CLICK IT AGAIN.";
     }
     if (version < 13)
     {

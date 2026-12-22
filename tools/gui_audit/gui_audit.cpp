@@ -426,6 +426,36 @@ int main (int argc, char** argv)
         tmp.deleteRecursively();
         return 0;
     }
+    // (CP18 review s2 / s3) the DUCK panel: GA_PW19D=<prefix> - kick (track 1) triggering, tracks 5-6 in group 3 "BASS"; the panel with the
+    // bass tracks ducked (as before groups could be), then (after) the group ducked, a refused choice, and LINE UP where it applies
+    if (const char* pd = std::getenv ("GA_PW19D"))
+    {
+        using V = PaulaProcessor::EditorState::View;
+        const juce::String pre (pd);
+        const juce::String sz = juce::String (ed->getWidth()) + "x" + juce::String (ed->getHeight());
+        auto& mx = ed->getMixer();
+        proc->withLock ([&]
+        {
+            proc->song.numTracks = 8;
+            auto& m = proc->song.mixer;
+            m.group[2].name = "BASS";
+            prv::mixroute::setTrackDest (m, 4, 3); prv::mixroute::setTrackDest (m, 5, 3);
+            m.duck.from = 1u << 0; m.duck.to = (1u << 4) | (1u << 5);
+        });
+        proc->updateMixerEffects();
+        ed->setView (V::Mixer); ed->refreshAll(); pump (60);
+        mx.showGroupsView (false); mx.setStripView (0);
+        mx.setDuckPanel (true); mx.refresh(); pump (60);
+        shot (*ed, pre + "_0_tracks_ducked_" + sz + ".png", 1.0f);
+        mx.toggleDuckTrack (false, 4); mx.toggleDuckTrack (false, 5); mx.toggleDuckGroup (2); mx.refresh(); pump (60);
+        shot (*ed, pre + "_1_group_ducked_" + sz + ".png", 1.0f);
+        mx.setTrackDestination (0, 3); mx.refresh(); pump (60);   // (the kick into the ducked BASS group: refused, the status says why)
+        shot (*ed, pre + "_2_refused_" + sz + ".png", 1.0f);
+        proc->withLock ([&] { proc->song.mixer.duck.aligned = false; prv::initFxSlot (proc->song.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter); });
+        mx.toggleDuckTrack (false, 6); mx.refresh(); pump (60);
+        shot (*ed, pre + "_3_line_up_" + sz + ".png", 1.0f);
+        return 0;
+    }
     if (const char* pw17 = std::getenv ("GA_PW17"))
     {
         using V = PaulaProcessor::EditorState::View;

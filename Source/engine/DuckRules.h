@@ -203,7 +203,7 @@ inline bool check (const MixerSettings& m, uint32_t movedTrack, uint32_t movedGr
 
 // a lane or a modulator's route about to be put on a track's or group's send (target / param as a modulation route's): would the send it
 // can then move break rule 1? (an edge even at zero - as the routing's circles count it)
-inline bool movingSendRefused (const MixerSettings& m, uint32_t movedTrack, uint32_t movedGroup, int target, int param, std::string* why = nullptr)
+inline bool movingSendRefused (const MixerSettings& m, uint32_t movedTrack, uint32_t movedGroup, int target, int param, std::string* why = nullptr, Conflict* out = nullptr)
 {
     if (param != 1 && param != 2) return false;
     if (target >= kModStripBase && target < kModStripBase + kMixTracks) movedTrack |= 1u << ((target - kModStripBase) * kReturns + param - 1);
@@ -212,6 +212,7 @@ inline bool movingSendRefused (const MixerSettings& m, uint32_t movedTrack, uint
     Conflict c;
     if (check (m, movedTrack, movedGroup, &c)) return false;
     if (why != nullptr) *why = explain (m, c);
+    if (out != nullptr) *out = c;
     return true;
 }
 
@@ -264,6 +265,14 @@ inline std::string explain (const MixerSettings& m, const Conflict& c)
         return u + " IS DUCKED, AND FROM IT THE SOUND ALSO REACHES " + d + ", WHICH IS DUCKED TOO: " + pathText (m, c) + sends
              + " - THAT PART WOULD DIP TWICE. TAKE " + u + " OUT OF THE DUCK (" + d + " STILL DIPS IT THERE), TAKE " + d + " OUT, OR ROUTE " + last + " ELSEWHERE";
     }
+    return {};
+}
+
+// the short form for a status line (the DUCK panel shows explain() whole)
+inline std::string headline (const MixerSettings& m, const Conflict& c)
+{
+    if (c.kind == Conflict::Trigger) return nodeName (m, c.trigger) + " (A TRIGGER) WOULD DUCK ITSELF THROUGH " + nodeName (m, c.reached);
+    if (c.kind == Conflict::Twice) return "PART OF " + nodeName (m, c.node) + " WOULD DIP TWICE (ALSO THROUGH " + nodeName (m, c.reached) + ")";
     return {};
 }
 

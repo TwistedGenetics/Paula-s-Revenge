@@ -2621,6 +2621,120 @@ static int fileTests()
         }
     }
 
+    // ---- COMPAT-024 (CP18 review s2 / s3; owner decisions D1 / D2 = A): the duck's groups and LINE UP in the REQUIRED DKGR chunk - only when
+    // groups dip, or a song with a track duck lines up; a song saved before keeps its timing (no DKGR, LINE UP off), one without a duck lines
+    // up; read back and played the same; planted (the groups dropped, as an earlier build would play it): heard; an older reader refuses;
+    // DKGR damaged or optional: refused; a file whose group duck breaks rule 1 opens (not "damaged") with that duck suspended, named, kept,
+    // and saved again byte for byte
+    std::printf ("== COMPAT-024 (CP18 review s3): duck groups and LINE UP - DKGR only when used; legacy timing kept; older reader refuses; damaged refused; a conflicting file opens suspended, unchanged\n");
+    {
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        auto readBackSong = [] (const juce::MemoryBlock& f, Song& into, juce::String& e) { return readSong (f.getData(), f.getSize(), into, e); };
+        juce::String err;
+        // a song as an earlier build saved it: a track duck, LINE UP off - no DKGR, opens with LINE UP off, saved again the same
+        auto legacy = std::make_unique<Song> (goldenSong());
+        legacy->mixer.duck.from = 1u; legacy->mixer.duck.to = 1u << 1; legacy->mixer.duck.aligned = false;
+        const auto fLegacy = writeSong (*legacy);
+        auto lb = std::make_unique<Song>();
+        const bool legacyKept = ! has (fLegacy, "DKGR") && readBackSong (fLegacy, *lb, err) && ! lb->mixer.duck.aligned && writeSong (*lb).matches (fLegacy.getData(), fLegacy.getSize());
+        // a song without a duck: no DKGR; opens lined up (whatever duck is added later lines up)
+        auto plain = std::make_unique<Song> (goldenSong());
+        plain->mixer.duck = DuckSettings {};
+        const auto fPlain = writeSong (*plain);
+        auto pb = std::make_unique<Song>();
+        const bool plainLines = ! has (fPlain, "DKGR") && readBackSong (fPlain, *pb, err) && pb->mixer.duck.aligned;
+        // a new song's track duck (LINE UP on): DKGR, v43, read back on
+        auto fresh = std::make_unique<Song> (goldenSong());
+        fresh->mixer.duck.from = 1u; fresh->mixer.duck.to = 1u << 1; fresh->mixer.duck.aligned = true;
+        const auto fFresh = writeSong (*fresh);
+        auto fb = std::make_unique<Song>();
+        const bool freshOn = has (fFresh, "DKGR") && songFileVersion (fFresh.getData(), fFresh.getSize()) == 43 && readBackSong (fFresh, *fb, err) && fb->mixer.duck.aligned;
+        // group 1 ducked under track 1 (tracks 2 and 3 in it): read back the same, played the same; planted: the groups dropped - heard
+        auto grp = std::make_unique<Song> (goldenSong());
+        grp->numTracks = 4;
+        CHECK (mixroute::setTrackDest (grp->mixer, 1, 1)); CHECK (mixroute::setTrackDest (grp->mixer, 2, 1));
+        grp->mixer.duck.from = 1u; grp->mixer.duck.to = 0; grp->mixer.duck.toGroups = 1u; grp->mixer.duck.depth = 0.9f;
+        {
+            // the first block played: the loop held on tracks 2 and 3, hits on track 1 every 8 lines
+            auto& bl = grp->blocks[(size_t) grp->safeBlock (grp->sequence[0])];
+            for (auto& row : bl.rows) for (int t = 0; t < 4; ++t) row[(size_t) t] = Cell {};
+            for (int t = 1; t <= 2; ++t) { bl.rows[0][(size_t) t].note = 49; bl.rows[0][(size_t) t].instr = 1; }
+            for (int l = 4; l < bl.lines; l += 8) { bl.rows[(size_t) l][0].note = 37; bl.rows[(size_t) l][0].instr = 1; }
+        }
+        const auto fGrp = writeSong (*grp);
+        auto gb = std::make_unique<Song>();
+        const bool grpBack = has (fGrp, "DKGR") && readBackSong (fGrp, *gb, err) && gb->mixer.duck == grp->mixer.duck && writeSong (*gb).matches (fGrp.getData(), fGrp.getSize());
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 200; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        auto diff = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = 0; for (size_t i = 0; i < a.size() && i < b.size(); ++i) d = std::max (d, std::abs (a[i] - b[i])); return d; };
+        const auto a0 = render (*grp), a1 = render (*gb);
+        auto dropped = std::make_unique<Song> (*gb); dropped->mixer.duck.toGroups = 0;
+        const float dDrop = diff (a0, render (*dropped));
+        std::printf ("  legacy track duck: no DKGR, LINE UP off, saved again the same %s; no duck: no DKGR, lines up %s; a new song's duck: v43, DKGR, LINE UP on %s;\n"
+                     "  group 1 ducked: DKGR, read back the same %s; played the same %.1e; planted (groups dropped, as an earlier build) %.3f\n",
+                     legacyKept ? "yes" : "NO", plainLines ? "yes" : "NO", freshOn ? "yes" : "NO", grpBack ? "yes" : "NO", diff (a0, a1), dDrop);
+        CHECK (legacyKept && plainLines && freshOn && grpBack && diff (a0, a1) == 0.0f && dDrop > 1e-3f);
+        // an older reader, and damage
+        const juce::MemoryBlock raw = unpack (fGrp);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "DKGR", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        int olderRefused = 0, refused = 0, tried = 0; juce::StringArray fails;
+        auto readRaw = [&] (const juce::MemoryBlock& t, juce::String& e, Song* into = nullptr)
+        {
+            const auto packed = pack (t.getData(), t.getSize());
+            auto own = std::make_unique<Song>();
+            return readSong (packed.getData(), packed.getSize(), into != nullptr ? *into : *own, e);
+        };
+        auto patch = [&] (juce::MemoryBlock& t, int idx, uint8_t v)   // (a data byte changed, its CRC put right)
+        {
+            auto* b = static_cast<uint8_t*> (t.getData());
+            b[at + 13 + (size_t) idx] = v;
+            const uint32_t crc = songChunkCrc (b + at + 13, 3);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+        };
+        if (at != std::string::npos)
+        {
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; juce::String e; if (! readRaw (t, e) && e.contains ("newer version")) ++olderRefused; }
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 2); juce::String e; const bool ok = readRaw (t, e); if (! ok && e.contains ("damaged")) ++refused; else fails.add ("layout 2: " + (ok ? juce::String ("READ AS VALID") : e)); }
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 2, 3); juce::String e; const bool ok = readRaw (t, e); if (! ok && e.contains ("damaged")) ++refused; else fails.add ("unknown flag: " + (ok ? juce::String ("READ AS VALID") : e)); }
+            { ++tried; juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0; juce::String e; const bool ok = readRaw (t, e); if (! ok && e.contains ("damaged")) ++refused; else fails.add ("marked optional: " + (ok ? juce::String ("READ AS VALID") : e)); }
+        }
+        std::printf ("  an older reader refuses %s; damaged refused %d / %d%s\n", olderRefused == 1 ? "yes" : "NO", refused, tried, fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
+        CHECK (olderRefused == 1 && refused == tried && tried == 3);
+        // a file whose group duck breaks rule 1: the trigger (track 1) put into group 1 as well, in the bytes' groups... group 1 ducked with
+        // track 1 inside it - written as group 2 ducked (valid), then the groups byte changed to group 1. It opens, the duck suspended
+        {
+            auto bad = std::make_unique<Song> (*grp);
+            CHECK (mixroute::setTrackDest (bad->mixer, 0, 1));
+            bad->mixer.duck.toGroups = 2u;
+            juce::MemoryBlock t = unpack (writeSong (*bad));
+            const auto* tb = static_cast<const uint8_t*> (t.getData());
+            size_t at2 = std::string::npos;
+            for (size_t k = t.getSize() - 4; k-- > 0;) if (std::memcmp (tb + k, "DKGR", 4) == 0 && tb[k + 4] == 1) { at2 = k; break; }
+            CHECK (at2 != std::string::npos);
+            std::swap (at, at2);
+            patch (t, 1, 1u);
+            std::swap (at, at2);
+            auto opened = std::make_unique<Song>(); juce::String e;
+            const bool ok = readRaw (t, e, opened.get());
+            const bool suspended = ok && opened->mixer.duck.toGroups == 1u && opened->mixer.duck.suspended == 1u && opened->mixer.duck.groupsNow() == 0
+                                   && opened->loadNote.find ("GROUP 1'S DUCK IS SUSPENDED") != std::string::npos && opened->loadNote.find ("TRACK 1") != std::string::npos;
+            const auto again = unpack (writeSong (*opened));
+            const bool same = again.matches (t.getData(), t.getSize());
+            std::printf ("  a conflicting file (trigger inside the ducked group): opens %s, not called damaged %s, the duck suspended and named %s, saved again byte for byte %s\n",
+                         ok ? "yes" : "NO", ok || ! e.contains ("damaged") ? "yes" : "NO", suspended ? "yes" : "NO", same ? "yes" : "NO");
+            CHECK (ok && suspended && same);
+        }
+    }
+
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with
     // every route's place; read back the same (links in their places, the other routes too) and played the same; an older reader refuses;
     // damaged MODM refused; a lane on a modulator's control without MODM refused

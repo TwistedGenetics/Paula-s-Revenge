@@ -126,6 +126,18 @@ public:
     void setDuckPanel (bool on);
     bool duckPanelOpen() const { return duckOn; }
     void toggleDuckTrack (bool trigger, int track);   // (as clicking its number)
+    void toggleDuckGroup (int g);                    // (CP18 review s2) G1-G8 in the DUCKED row: that group dips (rule 1 checked); a suspended one: off
+    void setDuckLineUp (bool on);                    // (CP18 review s3, D2 = A) LINE UP: the tracks' dip lined up with the trigger as heard
+    bool setTrackDestination (int track, int dest) { return dest == 0 ? (proc.song.mixer.trackDest[track] != 0 && toggleTrackGroup (track, proc.song.mixer.trackDest[track] - 1)) : toggleTrackGroup (track, dest - 1); }   // (tests / the audit tool)
+    // (CP18 review s2, rule 1) the mixer as an edit would leave it: refused (why says what and how to put it right) when a group duck would
+    // then dip a path twice or duck its own trigger - and the settings as they are don't already
+    bool duckRefused (const MixerSettings& after, juce::String& why, duckrules::Conflict* conflict = nullptr) const;
+    bool sendRaiseRefused (bool group, int index, int send);   // (a send at zero about to be raised: refused - said - when rule 1 would break)
+    // (CP18 review s2) a rule-1 refusal or suspension said: the status line gets the short form, the DUCK panel the whole explanation (which
+    // tracks, groups and returns, and what to change) until the next duck step is made
+    void sayDuck (const juce::String& prefix, const MixerSettings& m, const duckrules::Conflict& c);
+    void sayDuckNotes (const juce::String& notes);
+    juce::String duckWhyText() const { return duckWhy; }   // (tests)
     void duckAllOthers();                            // every track that isn't a trigger dips
     void clearDuck();
     void setDuckDepth (float v01);                   // (as the sliders: 0..1)
@@ -224,7 +236,7 @@ public:
     void releaseNotes();
 
     // ---- used by the strips
-    template <typename Fn> void edit (const juce::String& label, bool merge, Fn&& fn, bool effectsChanged = false);
+    template <typename Fn> bool edit (const juce::String& label, bool merge, Fn&& fn, bool effectsChanged = false);   // (false: refused by rule 1, nothing changed)
     void setTrackPan (int track, int pan, bool merge);
     void toggleMute (int track);
     void toggleSolo (int track);
@@ -291,9 +303,13 @@ private:
     bool lowEndOn = false;
     bool duckOn = false;
     std::unique_ptr<PixButton> duckFromBtn[kMixTracks], duckToBtn[kMixTracks];
+    std::unique_ptr<PixButton> duckGroupBtn[kGroups];   // (CP18 review s2) G1-G8 at the end of the DUCKED row
+    bool chSendBlocked[kSends] {};   // (CP18 review s2: the channel page's send drag refused from zero)
+    PixButton duckLineUpBtn { "LINE UP", true };       // (CP18 review s3) the tracks' dip lined up (a legacy song: off until turned on)
     MiniBar duckDepth { "DEPTH" }, duckRelease { "RELEASE" };
     PixButton duckOthersBtn { "ALL THE OTHERS" }, duckClearBtn { "CLEAR" };
-    juce::Rectangle<float> duckArea, duckFromLabel, duckToLabel, duckMeterArea;
+    juce::Rectangle<float> duckArea, duckFromLabel, duckToLabel, duckMeterArea, duckWhyArea;
+    juce::String duckWhy;
     float duckShownDb = 0.0f;
     void refreshDuck();
     void paintDuck (juce::Graphics&);

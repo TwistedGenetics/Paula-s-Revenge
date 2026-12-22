@@ -7641,6 +7641,66 @@ struct Ui2Test
                 }
                 mx.showGroupsView (false); mx.refresh(); pump (2);
             }
+            // (CP18 review s2 / s3) SUBGROUP DUCKING in the app: the kick on track 1 triggers, the bass (tracks 5 and 6) in group 3 - G3 in the
+            // DUCKED row is one key and one undo step; every way rule 1 could break is refused before anything changes, with no undo step and
+            // the parts named in the DUCK panel - the kick into the ducked group, a new trigger inside it, the kick's send raised into a return
+            // that goes there, a strip paste / preset (a mixer edit) doing the same, a lane put on that send, a modulator's route on it;
+            // a return into the ducked group is fine while no trigger reaches it; LINE UP one undo step; something that slipped past the
+            // checks (planted straight into the song) is suspended by the safety net - kept, shown as !G3, named - and G3 then turns it off
+            {
+                Rig rd (22, 1440, 940);
+                auto& edd = *rd.ed; auto& mxd = edd.getMixer(); auto& sd = rd.proc->song;
+                auto& hist = rd.proc->history;
+                rd.proc->withLock ([&] { sd.numTracks = 8; sd.mixer = prv::MixerSettings {}; sd.mixer.duck.aligned = true; sd.mixer.group[2].name = "BASS"; for (auto& b : sd.blocks) b.lanes.clear(); });
+                rd.proc->updateMixerEffects();
+                edd.setView (PaulaProcessor::EditorState::View::Mixer); edd.refreshAll(); mxd.setDuckPanel (true); pump (3);
+                mxd.toggleTrackGroup (4, 2); mxd.toggleTrackGroup (5, 2); mxd.toggleDuckTrack (true, 0); pump (2);
+                const int u0 = hist.undoCount();
+                mxd.toggleDuckGroup (2); pump (2);
+                const bool oneKey = sd.mixer.duck.toGroups == (1u << 2) && hist.undoCount() == u0 + 1 && edd.statusText.contains ("GROUP 3 (BASS) DIPS");
+                auto refusedHere = [&] (std::function<void()> act, std::function<bool()> unchanged, const char* mustSay)
+                {
+                    const int u = hist.undoCount();
+                    const auto before = sd.mixer.duck;
+                    act(); pump (2);
+                    return unchanged() && hist.undoCount() == u && sd.mixer.duck == before && mxd.duckWhyText().contains (mustSay) && mxd.duckWhyText().contains ("GROUP 3 (BASS)");
+                };
+                const bool kickIn = refusedHere ([&] { mxd.setTrackDestination (0, 3); }, [&] { return sd.mixer.trackDest[0] == 0; }, "TRACK 1");
+                const bool newTrigger = refusedHere ([&] { mxd.toggleDuckTrack (true, 4); }, [&] { return sd.mixer.duck.from == 1u; }, "TRACK 5");
+                // return A into the ducked group: fine while the kick's send A is at zero (and nothing can move it)
+                const int u1 = hist.undoCount();
+                mxd.toggleReturnDest (0, 2); pump (2);
+                const bool retFine = sd.mixer.ret[0].dest == 3 && hist.undoCount() == u1 + 1;
+                const bool sendRaise = refusedHere ([&] { mxd.sendRaiseRefused (false, 0, 0); }, [&] { return sd.mixer.ch[0].send[0] == 0.0f; }, "RETURN A");
+                const bool pasted = refusedHere ([&] { mxd.editMixer ("PASTE TRACK 1", false, [] (prv::MixerSettings& m) { m.ch[0].send[0] = 0.4f; }); }, [&] { return sd.mixer.ch[0].send[0] == 0.0f; }, "RETURN A");
+                const bool laneOn = refusedHere ([&] { edd.automateControl (prv::kModStripBase + 0, 1); }, [&] { for (const auto& b : sd.blocks) if (! b.lanes.empty()) return false; return true; }, "RETURN A")
+                                    && edd.statusText.contains ("NOT AUTOMATED");
+                const bool modRoute = refusedHere ([&] { mxd.editMixer ("MOD 1 > TRACK 1: SEND A", false, [] (prv::MixerSettings& m) { prv::initModulator (m.mods.mod[0], prv::ModSource::Lfo); m.mods.mod[0].route[0] = { prv::kModStripBase + 0, 1, 0.5f, 0.5f, "TRACK 1: SEND A" }; }); },
+                                                   [&] { return ! sd.mixer.mods.mod[0].route[0].valid(); }, "AUTOMATION");
+                hist.undo(); edd.refreshAll(); pump (2);   // (return A back to the master)
+                // LINE UP: one undo step each way
+                const int u2 = hist.undoCount();
+                mxd.setDuckLineUp (false); pump (1);
+                const bool lineUp = ! sd.mixer.duck.aligned && hist.undoCount() == u2 + 1;
+                hist.undo(); edd.refreshAll(); pump (2);
+                const bool lineUpUndo = sd.mixer.duck.aligned;
+                // the safety net: the kick put straight into group 3 (as nothing in the app can) - suspended, kept, shown, named; G3 then: off
+                rd.proc->withLock ([&] { sd.mixer.trackDest[0] = 3; });
+                for (int i = 0; i < 40 && sd.mixer.duck.suspended == 0; ++i) pump (1);
+                mxd.refresh(); pump (2);
+                const bool suspended = sd.mixer.duck.suspended == (1u << 2) && sd.mixer.duck.toGroups == (1u << 2) && sd.mixer.duck.groupsNow() == 0
+                                       && mxd.duckWhyText().contains ("GROUP 3 (BASS)'S DUCK IS SUSPENDED") && mxd.duckWhyText().contains ("TRACK 1");
+                const int u3 = hist.undoCount();
+                mxd.toggleDuckGroup (2); pump (2);
+                const bool offAfter = sd.mixer.duck.toGroups == 0 && sd.mixer.duck.suspended == 0 && hist.undoCount() == u3 + 1;
+                check (oneKey && kickIn && newTrigger && retFine && sendRaise && pasted && laneOn && modRoute && lineUp && lineUpUndo && suspended && offAfter,
+                       juce::String ("CP18 review s2 / s3: G3 ducks the bass group in one key and one undo step ") + (oneKey ? "yes" : "NO")
+                       + "; refused before changing anything, no undo step, the parts named: the kick into G3 " + (kickIn ? "yes" : "NO") + ", track 5 as a trigger " + (newTrigger ? "yes" : "NO")
+                       + "; return A into G3 fine while the kick doesn't send there " + (retFine ? "yes" : "NO") + "; then refused: the kick's send A raised " + (sendRaise ? "yes" : "NO")
+                       + ", a paste setting it " + (pasted ? "yes" : "NO") + ", a lane on it " + (laneOn ? "yes" : "NO") + ", a modulator's route on it " + (modRoute ? "yes" : "NO")
+                       + "; LINE UP one undo step " + (lineUp && lineUpUndo ? "yes" : "NO") + "; slipped past (planted): suspended, kept, named " + (suspended ? "yes" : "NO")
+                       + ", then G3 turns it off in one step " + (offAfter ? "yes" : "NO"));
+            }
             // (CP16 review s8) the BOUNCE dialog on the PW08 demonstration song (LOW with an EQ boost and a DRIVE on tracks 1 and 3, HIGH on 2):
             // A and B make a new instrument and change no note (D4); C safe replaces in place, its notes one C-3; C used elsewhere waits for
             // CLONE AND REMAP or REPLACE EVERYWHERE and then touches only this range; CANCEL makes nothing; the highlighted notes as before;

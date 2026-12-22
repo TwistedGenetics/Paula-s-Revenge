@@ -3,6 +3,7 @@
 #include "History.h"
 #include "PluginProcessor.h"
 #include "engine/SongOps.h"
+#include "engine/DuckRules.h"
 
 History::Entry History::capture (Kind kind, int index) const
 {
@@ -309,7 +310,11 @@ bool History::step (std::vector<Entry>& from, std::vector<Entry>& to, const char
     apply (e);
     current = e.state;
     to.push_back (std::move (back));
-    if (onRestored) onRestored (juce::String (verb) + ": " + e.label);
+    // (CP18 review s2, rule 1) every state restored was valid when it was made - but one restored part (a lane on a send, a routing) can
+    // meet another part changed since: a group duck that could then dip twice or duck its own trigger is SUSPENDED (kept, shown, named)
+    std::string notes;
+    proc.withLock ([&] { prv::duckrules::suspendConflicts (proc.song.mixer, proc.song.movedTrackSends(), proc.song.movedGroupSends(), &notes); });
+    if (onRestored) onRestored (juce::String (verb) + ": " + e.label + (notes.empty() ? juce::String() : " - " + juce::String (notes)));
     return true;
 }
 

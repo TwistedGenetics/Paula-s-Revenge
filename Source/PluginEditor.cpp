@@ -1,5 +1,6 @@
 // Paula's Revenge - main window
 #include "PluginEditor.h"
+#include "engine/DuckRules.h"
 #include "engine/FxIdentity.h"
 #include "ui/InlineEdit.h"
 #include "AutosaveFile.h"
@@ -730,6 +731,9 @@ void PaulaEditor::automateControl (int target, int param)
     {
         std::string why;   // (CP16 review s7) a group's send that couldn't move without making a loop: not automated, and why
         if (prv::mixroute::movingSendRefused (proc.song.mixer, proc.song.movedGroupSends(), target, param, &why)) { setStatus ("NOT AUTOMATED: " + juce::String (why)); return; }
+        // (CP18 review s2) a lane on a send is a route even at zero: refused when a group duck would then dip twice or duck its own trigger
+        prv::duckrules::Conflict dc;
+        if (prv::duckrules::movingSendRefused (proc.song.mixer, proc.song.movedTrackSends(), proc.song.movedGroupSends(), target, param, &why, &dc)) { mixer.sayDuck ("NOT AUTOMATED: ", proc.song.mixer, dc); return; }
     }
     if (prv::isTrackSlot (target)) st.track = prv::trackOfSlot (target);
     else if (prv::isInstrumentSlot (target)) st.instrument = prv::instrumentOfSlot (target);
@@ -1075,6 +1079,19 @@ void PaulaEditor::timerCallback()
     // (mixer stage 9) while anything is soloed, what it reaches follows the song's routing as it is now (an UNDO, a load, a destination
     // changed anywhere): worked out again 7.5 times a second - only flags that change are written
     if ((frame & 7) == 2 && proc.muteSolo.anySolo()) proc.applyMuteSolo();
+    // (CP18 review s2, rule 1) the safety net under every check: should anything leave a group duck that would dip twice or duck its own
+    // trigger (a paste of lanes, a restored step meeting a later one - or the engine meeting one), it is SUSPENDED and said, never doubled
+    if ((frame & 15) == 6)
+    {
+        const bool engineMet = proc.player.mixer().uiDuckConflicts.exchange (0, std::memory_order_relaxed) > 0;
+        if (proc.song.mixer.duck.groupsNow() != 0 || engineMet)
+        {
+            std::string notes;
+            uint32_t newly = 0;
+            proc.withLock ([&] { newly = prv::duckrules::suspendConflicts (proc.song.mixer, proc.song.movedTrackSends(), proc.song.movedGroupSends(), &notes); });
+            if (newly != 0) { mixer.sayDuckNotes (juce::String (notes)); mixer.refresh(); }
+        }
+    }
     if ((frame & 7) == 4 && sequence.notesBtn.isVisible())   // (item 46: NOTES lit while the song's notes are open, however they were opened)
         sequence.notesBtn.setToggleState (notes.isOpen() && ! notes.showingFeedback(), juce::dontSendNotification);
     // FILL: while F2 is held (or latched with Shift+F2, or the BREAK page's FILL)
