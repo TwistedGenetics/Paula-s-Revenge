@@ -7376,6 +7376,90 @@ struct Ui2Test
                    + (cancelled ? " cancelled" : " NOT CANCELLED") + (refusedPlaying ? " refused-playing" : " MOVED WHILE PLAYING") + (menu ? " menu" : " NO MENU")
                    + (byMenu ? " by-menu" : " MENU DIDN'T MOVE") + ")");
         }
+        // (item 13, owner testing corrections 22 Dec 2026, priority 1) G1-G8 under PAN on every track strip: in 1-8, 9-16 and ALL 16, at
+        // three window sizes; one destination (another replaces it; the lit one again: the master); the tooltip names the group; one undo
+        // step each; saved and read back; the sound not doubled (unity group = the master path, control -6 dB heard)
+        for (auto [w, h] : { std::pair<int, int> { 1440, 940 }, std::pair<int, int> { 1280, 800 }, std::pair<int, int> { 2560, 1440 } })
+        {
+            Rig r (22, w, h);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            r.proc->withLock ([&] { r.proc->song.numTracks = 16; r.proc->song.mixer.group[2].name = "PADS"; });
+            ed.setView (V::Mixer); ed.refreshAll(); pump (5);
+            const juce::String sz = " (" + juce::String (w) + " x " + juce::String (h) + ")";
+            bool placed = true; juce::String where;
+            for (int v = 0; v < 3; ++v)
+            {
+                mx.setStripView (v); mx.resized(); pump (3);
+                for (int t = 0; t < 16; ++t)
+                {
+                    auto* strip = mx.stripAt (t);
+                    const bool shown = strip != nullptr && strip->isVisible();
+                    if (! shown) { if ((v == 0 && t < 8) || (v == 1 && t >= 8) || v == 2) { placed = false; where << " strip " << (t + 1) << " hidden in view " << v; } continue; }
+                    const auto pb = mx.stripPanBounds (t), fb = mx.stripFaderBounds (t);
+                    juce::Rectangle<int> prev;
+                    for (int g = 0; g < prv::kGroups; ++g)
+                    {
+                        auto* k = mx.stripGroupKey (t, g);
+                        const auto b = k != nullptr ? k->getBounds() : juce::Rectangle<int>();
+                        const bool ok = k != nullptr && k->isVisible() && b.getWidth() >= 10 && b.getHeight() >= 10 && strip->getLocalBounds().contains (b)
+                                        && b.getY() >= pb.getBottom() && b.getBottom() <= fb.getY() && (g == 0 || g == 4 || prev.getRight() <= b.getX())
+                                        && (g < 4 || b.getY() >= mx.stripGroupKey (t, g - 4)->getBounds().getBottom());
+                        if (! ok && placed) { placed = false; where << " view " << v << " track " << (t + 1) << " G" << (g + 1) << " at " << b.toString(); }
+                        prev = b;
+                    }
+                }
+            }
+            check (placed, "item 13: G1-G8 in two rows under PAN on every track strip, above the fader, side by side, in 1-8, 9-16 and ALL 16" + sz + where);
+            if (w != 1440) continue;
+            mx.setStripView (0); mx.resized(); pump (2);
+            auto& song = r.proc->song;
+            auto key = [&] (int t, int g) { return mx.stripGroupKey (t, g); };
+            // the sound: track 1 straight to the master, then through group 1 at unity - the same; group 1 at -6 dB heard (the control)
+            auto renderOut = [&]   // (the song as the keys left it, played from the start by a fresh player: the same every time)
+            {
+                auto copy = std::make_unique<prv::Song> (song);
+                auto pl = std::make_unique<prv::Player>(); pl->setSampleRate (48000); pl->setSong (copy.get()); pl->mixer().syncEffectsNow (copy->mixer); pl->playSong (0);
+                std::vector<float> out, L (480), R (480);
+                for (int i = 0; i < 100; ++i) { pl->render (L.data(), R.data(), 480); out.insert (out.end(), L.begin(), L.end()); out.insert (out.end(), R.begin(), R.end()); }
+                return out;
+            };
+            const auto straight = renderOut();
+            key (0, 0)->triggerClick(); pump (3);
+            const bool toG1 = song.mixer.trackDest[0] == 1 && key (0, 0)->getToggleState() && r.proc->history.nextUndoLabel() == "TRACK 1 GOES TO GROUP 1";
+            const auto viaGroup = renderOut();
+            r.proc->withLock ([&] { song.mixer.group[0].volumeDb = -6.0f; });
+            const auto quieter = renderOut();
+            r.proc->withLock ([&] { song.mixer.group[0].volumeDb = 0.0f; });
+            float dSame = 0, dCtl = 0, pk = 0;
+            for (size_t i = 0; i < straight.size(); ++i) { dSame = std::max (dSame, std::abs (straight[i] - viaGroup[i])); dCtl = std::max (dCtl, std::abs (straight[i] - quieter[i])); pk = std::max (pk, std::abs (straight[i])); }
+            // another replaces it (one lit); the lit one again: the master; the tooltip names the group
+            key (0, 4)->triggerClick(); pump (3);
+            int lit = 0; for (int g = 0; g < prv::kGroups; ++g) lit += key (0, g)->getToggleState();
+            const bool replaced = song.mixer.trackDest[0] == 5 && lit == 1 && key (0, 4)->getToggleState();
+            key (0, 4)->triggerClick(); pump (3);
+            int litNone = 0; for (int g = 0; g < prv::kGroups; ++g) litNone += key (0, g)->getToggleState();
+            const bool backToMaster = song.mixer.trackDest[0] == 0 && litNone == 0 && r.proc->history.nextUndoLabel() == "TRACK 1 GOES TO MASTER";
+            const bool tip = key (1, 2)->getProperties()["prvTip"].toString().contains ("GROUP 3: PADS");
+            // undo / redo, saved and read back
+            key (1, 2)->triggerClick(); pump (2);
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            const bool undone = song.mixer.trackDest[1] == 0 && ! key (1, 2)->getToggleState();
+            r.proc->history.redo(); ed.refreshAll(); pump (2);
+            const bool redone = song.mixer.trackDest[1] == 3 && key (1, 2)->getToggleState();
+            const auto mb = prv::writeSong (song); auto back = std::make_unique<prv::Song>(); juce::String err;
+            const bool saved = prv::readSong (mb.getData(), mb.getSize(), *back, err) && back->mixer.trackDest[1] == 3 && back->mixer.trackDest[0] == 0;
+            // track 16, in ALL 16
+            mx.setStripView (2); mx.resized(); pump (2);
+            key (15, 7)->triggerClick(); pump (2);
+            const bool sixteen = song.mixer.trackDest[15] == 8 && key (15, 7)->getToggleState();
+            check (toG1 && dSame < 1e-5f && pk > 1e-3f && dCtl > 1e-3f && replaced && backToMaster && tip && undone && redone && saved && sixteen,
+                   juce::String ("item 13: G1 sends track 1 to group 1 (one undo step) - the sound not doubled (unity group against the master path ")
+                   + juce::String (dSame, 7) + ", the -6 dB control " + juce::String (dCtl, 4) + "); G5 replaces it (one lit); G5 again: the master; the tooltip names GROUP 3: PADS; "
+                   "undone / redone; saved and read back; track 16's G8 in ALL 16 ("
+                   + (toG1 ? "g1" : "G1 FAILED") + (replaced ? " replaced" : " NOT REPLACED") + (backToMaster ? " master" : " NOT BACK") + (tip ? " tip" : " NO TIP")
+                   + (undone ? " undone" : " NOT UNDONE") + (redone ? " redone" : " NOT REDONE") + (saved ? " saved" : " NOT SAVED") + (sixteen ? " t16" : " T16 FAILED") + ")");
+            snap (mx, ed, out, "pw15_item13_group_keys_polar.png");
+        }
         // (NEW-062 Option B, CP13 review priority 2) AUTOMATION LANE TIMING: a song from before with lanes is legacy - right-click SONG says so;
         // CORRECT asks first, then one undo step; the DIAGNOSTIC page shows the mode; back to legacy the same way
         {

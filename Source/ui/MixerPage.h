@@ -198,6 +198,7 @@ public:
     void setTrackPan (int track, int pan, bool merge);
     void toggleMute (int track);
     void toggleSolo (int track);
+    bool toggleTrackGroup (int track, int g);    // (item 13) G1-G8 under PAN: the track to group g, or back to the master when it's there
     void toggleBypass (int slot);
     static juce::String slotOwner (int slot);    // "TRACK 1", "SEND A", "MASTER"
     PaulaProcessor& processor() { return proc; }
@@ -229,6 +230,9 @@ public:
     PixButton& stripTabKey (int v) { return stripTab[juce::jlimit (0, 2, v)]; }   // (tests)
     juce::Component* stripAt (int i) const;      // (tests: strip i - tracks 0-15, then the returns, then the master)
     PixButton* stripMuteKey (int i) const;       // (tests: its M key)
+    PixButton* stripGroupKey (int i, int g) const;   // (tests: a track strip's G1-G8 key - item 13)
+    juce::Rectangle<int> stripPanBounds (int i) const;     // (tests)
+    juce::Rectangle<int> stripFaderBounds (int i) const;   // (tests)
     int  stripCount() const { return (int) strips.size(); }
 private:
     bool lowEndOn = false;

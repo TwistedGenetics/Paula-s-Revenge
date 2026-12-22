@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 #include "BouncePoc.h"
+#include "engine/MixRouting.h"
 #include "PluginEditor.h"
 #include "SongFile.h"
 #include "engine/BuiltinSynths.h"
@@ -329,6 +330,42 @@ int main (int argc, char** argv)
             proc->updateMixerEffects();
             ed->setView (V::Pattern); pump (60);
         }
+        return 0;
+    }
+    // (PW owner-testing corrections, 22 Dec 2026) the screens they change, the same run before and after: GA_PW15=<prefix>
+    //   the main mixer (1-8, 9-16, ALL 16; tracks 1-2 into groups 1 and 3), the GROUPS page, track 1's channel EQ page, an effect's
+    //   page with a modulator moving it - at the window size the run is given (GA_SIZE)
+    if (const char* pw15 = std::getenv ("GA_PW15"))
+    {
+        using V = PaulaProcessor::EditorState::View;
+        const juce::String pre (pw15);
+        const juce::String sz = juce::String (ed->getWidth()) + "x" + juce::String (ed->getHeight());
+        auto& mx = ed->getMixer();
+        proc->withLock ([&]
+        {
+            proc->song.numTracks = 16;   // (all three strip views)
+            auto& m = proc->song.mixer;
+            m.group[0].name = "DRUMS"; m.group[2].name = "PADS";
+            prv::mixroute::setTrackDest (m, 0, 1); prv::mixroute::setTrackDest (m, 1, 3);
+            m.ch[0].eq.add (120.0f, 4.0f); m.ch[0].eq.add (3500.0f, -3.0f);
+            prv::initFxSlot (m.slot (prv::trackSlot (0, 0)), prv::FxType::Filter);
+            auto& md = m.mods.mod[0];
+            prv::initModulator (md, prv::ModSource::Lfo);
+            md.route[0].target = prv::trackSlot (0, 0); md.route[0].param = 0; md.route[0].amount = 0.4f; md.route[0].name = "TRACK 1 FILTER: CUTOFF";
+            prv::fxid::ensure (proc->song);
+        });
+        proc->updateMixerEffects();
+        ed->setView (V::Mixer); ed->refreshAll(); pump (120);
+        const char* views[3] = { "1-8", "9-16", "all16" };
+        for (int v = 0; v < 3; ++v) { mx.setStripView (v); mx.refresh(); play (20); mx.tick(); pump (60); shot (*ed, pre + "_mixer_" + views[v] + "_" + sz + ".png", 1.0f); }
+        mx.setStripView (0); pump (30);
+        ed->openGroups(); pump (120);
+        shot (*ed, pre + "_groups_" + sz + ".png", 1.0f);
+        ed->getGroups().close(); pump (30);
+        ed->setView (V::Mixer); mx.openChannel (0); pump (120);
+        shot (*ed, pre + "_channel_eq_" + sz + ".png", 1.0f);
+        mx.openEffect (prv::trackSlot (0, 0)); pump (150);
+        shot (*ed, pre + "_effect_modulated_" + sz + ".png", 1.0f);
         return 0;
     }
     if (const char* pw = std::getenv ("GA_PW"))
