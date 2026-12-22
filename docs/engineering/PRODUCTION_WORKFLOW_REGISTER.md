@@ -126,7 +126,7 @@ Before this reconciliation, items 13, 33 and 39 had been read as implemented and
 * **D3 = A** (item 8): the bounce interface as built (A / B / C, Mode A default, NORMALISE OFF, explicit CLONE AND REMAP / REPLACE EVERYWHERE,
   no destructive preselection, Cmd+B and the selection menu, WHAT HAPPENS, multi-lane export in RENDER WAV); D4 kept.
 
-## Status by category (Checkpoint 19, 22 Dec 2026 - CP18 review s12)
+## Status by category (Checkpoint 20, 22 Dec 2026 - unchanged from Checkpoint 19 except the native row's note)
 
 52 requirements (57 positions: 19 blank; 49, 50, 52, 54 combined with 23, 16, 31, 22). Each requirement is counted once, at the furthest
 stage it has really reached; the later columns are cumulative subsets of "Implemented" (no concept or partial work counted as done):
@@ -138,7 +138,7 @@ stage it has really reached; the later columns are cumulative subsets of "Implem
 | Partially implemented | 1 | 38 (the list part) |
 | Implemented | 33 | 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 20, 22 + 54, 26, 30, 31 + 52, 33, 35, 36, 37, 39, 40, 43, 44, 46, 51, 53, 55, 56 |
 | - of which automated tests passed (Linux) | 33 | all 33 (ctest 41 / 41, ui2_test 1863 / 1863 at CP19) |
-| - of which native validation passed (automated, the CP13 Mac build, run 50937740186) | 25 | 1, 2, 3, 4, 5, 9, 11, 15, 17, 18, 20, 22 + 54, 26, 30, 31 + 52, 35, 36, 37, 43, 44, 46, 51, 53, 55, 56 - items changed since (8, 10, 12, 13, 14, 33, 39, 40) need the next native run |
+| - of which native validation passed (automated, the CP13 Mac build, run 50937740186) | 25 | 1, 2, 3, 4, 5, 9, 11, 15, 17, 18, 20, 22 + 54, 26, 30, 31 + 52, 35, 36, 37, 43, 44, 46, 51, 53, 55, 56 - items changed since (8, 10, 12, 13, 14, 33, 39, 40) need a passing native run. **CP20's Mac build (run 51175282633) failed its GUI gate** (1874 / 1875: item 13's planted-suspension check); the checks for 8, 10, 12, 14, 33, 39, 40 passed there, but no item is counted until the review classifies the run |
 | - of which owner accepted | 0 | none yet (POC approvals - 1, 11, 22 + 54, 43, 26 - are design approvals, not acceptance) |
 
 Progress: **33 of 52 implemented (63.5 %)**, 1 partial, 18 not started or at audit / concept. CP19 completed items 8 (every bounce responsive
@@ -338,7 +338,8 @@ CLOSE puts a stopping dialog away; one render at a time app-wide (RENDER WAV inc
 CANCEL removes only the folder the export made; quitting waits (non-blocking), names a stuck plug-in, and a second quit then saves and ends the
 process (QuitWait). ui2 "CP19 review s2 / s3" (fault injection: stalled / slow probe released by the test), ASan + UBSan / TSan harness clean
 with a planted use-after-free reported (tools/render_lifecycle_san). Limitation: a plug-in that never returns can't be recovered in-process
-(no plug-in sandbox - not introduced). Screenshots `PW05_mixer/render_cp20/`. Linux; native and owner acceptance pending.
+(no plug-in sandbox - not introduced). Screenshots `PW05_mixer/render_cp20/`. Native: its check passed in run 51175282633 (a run that failed
+another check - item 13's); owner acceptance pending.
 
 ### PW09 - Modulation and automation expansion
 

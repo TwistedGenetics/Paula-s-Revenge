@@ -16,7 +16,11 @@ the Twisted-PolyEnd-Tracker firmware. Claude implemented this; it is not accepte
   releases it (at most 30 s per block - no permanently hung test), plus an ASan + UBSan / TSan harness with a planted use-after-free that
   both sanitizers report.
 * **s4 - kept.** Rule 1, LINE UP and legacy compatibility unchanged; the DUB THROW restriction is documented in the owner checklist.
-* **s5 / s6 - the Mac validation build:** run 51175282633 (see s5 for its result).
+* **s5 / s6 - the Mac validation build: run 51175282633 FAILED its native GUI gate** - `ui2_test` printed **1874 / 1875 PASSED - 1
+  FAILED** on macOS. The one failure is CP19's ducking check (its planted "slipped past" step: suspended, kept, named - NO); every CP20
+  lifecycle check, every bounce / export check and the real VST3 / AU checks passed. Engine tests 19 / 19 and profile 13 / 13 passed; the
+  app built, signed (ad hoc) and started; the DMG was made. As instructed, **stopped**: no fix, no retry, no other build. Reported for
+  independent review (s5, s6). The DMG is **not a validated candidate**.
 * **The limitation (s2's last paragraph):** an in-process plug-in that never returns can't be recovered safely - no in-process host can.
   The app names it, keeps everything it uses alive, starts nothing else, and lets you save and quit. No plug-in sandbox was introduced
   (out of scope). See s8.
@@ -99,11 +103,73 @@ CP19 code (2.6 s after CANCEL it still said RENDERING 0% - CANCEL STOPS AT ONCE,
 
 ## 5. The Mac validation build
 
-(filled in when the run ends)
+| | |
+|---|---|
+| Run | **51175282633** - https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51175282633 |
+| Result | **failure** (the macOS job's Native GUI checks step; Windows skipped by `[mac only]`, as authorised) |
+| Branch / commit | `integration/pw-cp19-mac` at **`03ecbbc`** = `7f13121` (CP19 source 39c9d86 + the CP20 correction) + the label commit |
+| Version | 1.01.0-beta.3.1-pw.2 |
+| Started / ended | 21:32:19Z - 22:21:15Z, 22 Dec 2026: **48 min 56 s** (Configure 1 min, Build 18 min 34 s, Engine tests 8 min 9 s, Lock profile 3 min 47 s, sign / start / package / DMG 22 s, Native GUI checks 16 min 27 s) |
+| Cost / billing | **£0**: the repository is public (`gh api repos/...`: `"visibility":"public"`) and the job used the standard `macos-15` runner; GitHub's timing API reports **0 ms billable** for the macOS job (as for the CP13 build) |
+| Artifacts (90 days, until 22 Mar 2027) | DMG `TwistedTracker-macOS-DMG` (59.7 MB): https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51175282633/artifacts/17599906119 · app zip `TwistedTracker-macOS` (56.1 MB): .../artifacts/17597899217 · `native-gui-macos` (88.1 MB): .../artifacts/17598444797 · `engine-tests-macos` (26 KB): .../artifacts/17600420401 |
+| Opened or verified by engineering? | **No** - the session's proxy refuses artifact downloads; nothing here claims the DMG was opened |
+| Fallbacks | unchanged and still downloadable: CP13 (run 50937740186) and Mac R3 (run 49445325025) |
+| Retries / other builds | none (s5: no Windows, no extra packaging, no paid retry) |
 
-## 6. Native validation results
+**The DMG is not a validated candidate:** the run failed a mandatory macOS gate (CLAUDE.md: the Mac build is delivered when its own
+mandatory gates pass). Whether it may be used for owner testing before the correction is for the independent review and the owner.
 
-(filled in when the run ends)
+## 6. Native validation results (run 51175282633, macOS 15, hosted runner)
+
+| Suite | Native result |
+|---|---|
+| Engine regression (`ctest -L engine`: 19 suites incl. engine.all, files.robustness, beta.journeys, heritage.baseline) | **19 / 19 passed** (engine.all 293.4 s) |
+| Heritage audio | heritage.baseline **passed** natively; bit-exact judging applies only on the reference compiler / CPU - the test itself decides (NOT JUDGED with a same-machine check elsewhere); its detail is in the `engine-tests-macos` artifact, not readable from this session |
+| File compatibility (`prv_file_test` in files.robustness: COMPAT-024 DKGR, EXPORT-001, earlier chunks) | **passed** (inside files.robustness) |
+| Profile suites (`profile.*`, `study.*`) | **13 / 13 passed**; full output saved (evidence/pw_2026-12-22/cp20/mac_run51175282633_profile.txt). Against the CP13 build's native profile: median mean-cost ratio 0.93; blocks missed 805 (CP13: 1326), in 18 of 128 rows (CP13: 36) - all at 32-sample blocks, 96 / 192 kHz or the flood / long-tail stress rows; a hosted runner's scheduling counts, so these are environment-sensitive measurements, not a gate |
+| Native GUI (`ui2_test`, real VST3 test plug-ins and Apple AU checks) | **1874 / 1875 PASSED - 1 FAILED** (summary printed; verdict FAILED, exit 1). The one failure: below. Every other check passed - including **CP19 review s2 / s3 (render lifecycle, all 10 parts)**, CP17 s6 / s7, CP18 s6 / s7 / s8 / s7-s9 (bounce, resample, plug-in safeguards, races, range export), the CP16 - CP19 mixer / EQ / modulation checks, and the real VST3 / AU checks (the step prints only FAIL lines and the summary; the per-check list is in the `native-gui-macos` artifact) |
+| Subgroup ducking and PDC (engine) | passed natively inside engine.all (`duckgroups`, `ducktiming`, `duckpaths`, `graph`, `groupstrips`, `transitions`) |
+| Bounce, resample, export, cancellation | passed natively (the GUI checks above; `bouncemodes`, `bouncelive` in engine.all) |
+| App start | **passed** (Check the app starts); signed ad hoc (no Developer ID secrets in this repository - as every earlier build) |
+
+**The failing check** - `CP18 review s2 / s3` (CP19's subgroup ducking GUI check), its last sub-step:
+
+```
+FAIL  CP18 review s2 / s3: G3 ducks the bass group in one key and one undo step yes; refused before changing anything, no undo step,
+      the parts named: the kick into G3 yes, track 5 as a trigger yes; return A into G3 fine while the kick doesn't send there yes; then
+      refused: the kick's send A raised yes, a paste setting it yes, a lane on it yes, a modulator's route on it yes; LINE UP one undo step
+      yes; slipped past (planted): suspended, kept, named NO, then G3 turns it off in one step yes
+1874 / 1875 PASSED - 1 FAILED
+```
+
+What it checks: the kick put straight into group 3 with the song's lock (as nothing in the app can) must be caught by the editor's safety
+net - suspended, kept and named in the DUCK panel. It passes on Linux (CP19 and CP20).
+
+Classification - **likely a test-timing defect, not confirmed**: the check printed only "NO", not the state (the suspended mask, the panel's
+text), so the root cause can't be shown from this run (CLAUDE.md: a check that can fail natively prints the state needed to classify it -
+this one doesn't; that is a finding in itself). From the code: the safety net runs in the editor's timer once every 16 ticks
+(`(frame & 15) == 6`, about every 0.53 s at 30 Hz); the test waits at most `40 x pump (1)`, and on macOS `pump (1)` can return having run
+nothing when JUCE's millisecond clock ticks over (the reason `settle()` exists, NEW-042) - so the wait can end long before the net's next turn.
+The other steps of the same check, and `offAfter`, don't depend on that wait. The app's behaviour (suspension when a configuration slips
+past) is therefore **not validated natively** by this run.
+
+Proposed correction, **not applied** (s5: stop and report): wait for the condition with a real-time bound instead of a pump count, and print
+the state on failure - in `tools/gui_audit/ui2_test.cpp`:
+
+```diff
+-                for (int i = 0; i < 40 && sd.mixer.duck.suspended == 0; ++i) pump (1);
++                // (the editor's safety net runs once every 16 timer ticks, ~0.53 s: wait for it by the clock - pump (1) can return
++                // having run nothing on macOS, NEW-042)
++                for (auto end = juce::Time::getMillisecondCounter() + 3000u; sd.mixer.duck.suspended == 0 && juce::Time::getMillisecondCounter() < end;)
++                    pump (5);
+ ...
+-                       + ", then G3 turns it off in one step " + (offAfter ? "yes" : "NO"));
++                       + (suspended ? juce::String() : " (suspended " + juce::String ((int) sd.mixer.duck.suspended) + ", groups "
++                                      + juce::String ((int) sd.mixer.duck.toGroups) + ", panel: " + mxd.duckWhyText() + ")")
++                       + ", then G3 turns it off in one step " + (offAfter ? "yes" : "NO"));
+```
+
+No assertion is weakened and no threshold changed. A native rerun would need the owner's authorisation (one more Mac-only build).
 
 ## 7. Roadmap
 
@@ -139,5 +205,7 @@ DSP_LAB_SUBMISSION_PW_MIXER_CP18.md: item 35 added (render lifecycle). External 
 
 ## Next
 
-Stop here (s9). Waiting on: ChatGPT's independent review of this checkpoint and of the build's native results; Jamie's owner testing of
-1.01.0-beta.3.1-pw.2; DSP-Lab's verification. Owner decisions asked: none new - items 1 and 2 of s8 are for the independent review.
+Stopped here (s5, s9): the build failed one native check. Waiting on: **ChatGPT's independent review** of this checkpoint and of the failure
+(classification, the proposed test correction, and whether a corrected Mac-only rebuild should follow); **Jamie's decisions**: whether to
+authorise that rebuild (one more Mac-only run, ~50 min, £0 billable as this one), and whether to try the unvalidated pw.2 DMG meanwhile
+(PW_OWNER_WALKTHROUGH_PW2.md) or wait; DSP-Lab's verification (NOT RUN). Items 1 and 2 of s8 are for the independent review.

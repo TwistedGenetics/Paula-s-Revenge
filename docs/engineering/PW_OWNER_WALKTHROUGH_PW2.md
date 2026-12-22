@@ -6,8 +6,10 @@ numbers (#) are the rows of PW_NATIVE_VALIDATION_CHECKLIST.md, where the full wo
 `docs/design/production-workflow/` (shortened below to `pw/`). They are Linux renders of POLAR at 1440 x 940 - the Mac shows
 the same layout with macOS fonts.
 
-**Build:** see PRODUCTION_WORKFLOW_CHECKPOINT_20.md s5 for the run, its result and the DMG link. **Fallbacks, unchanged:** the CP13 build
-(run 50937740186) and Mac R3 (run 49445325025).
+**Build:** run 51175282633 made the pw.2 DMG (https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51175282633/artifacts/17599906119),
+but the run **failed one native check** (the ducking safety net's planted step - section 6 below; see PRODUCTION_WORKFLOW_CHECKPOINT_20.md
+s5 / s6). It is **not a validated candidate**: use it only if the independent review and you decide to test before a corrected build.
+**Fallbacks, unchanged:** the CP13 build (run 50937740186) and Mac R3 (run 49445325025).
 
 **What you need:** one of your own songs with a kick and bass tracks; one AU and one VST3 effect, and an AU or VST3 instrument; a
 few minutes per section. Record PASS / FAIL with the # and what you saw or heard.

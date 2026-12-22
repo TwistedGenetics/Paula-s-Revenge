@@ -1,0 +1,6 @@
+# run 51175282633 - Native GUI checks: the step's own summary lines (FAIL lines, N / N, verdict); the full results are in the native-gui-macos artifact (not downloadable from this session)
+  FAIL  CP18 review s2 / s3: G3 ducks the bass group in one key and one undo step yes; refused before changing anything, no undo step, the parts named: the kick into G3 yes, track 5 as a trigger yes; return A into G3 fine while the kick doesn't send there yes; then refused: the kick's send A raised yes, a paste setting it yes, a lane on it yes, a modulator's route on it yes; LINE UP one undo step yes; slipped past (planted): suspended, kept, named NO, then G3 turns it off in one step yes
+1874 / 1875 PASSED - 1 FAILED
+ui2_test (macOS): FAILED, exit status 1
+##[error]ui2_test FAILED, exit status 1. A run without its summary is never a pass. Results: the native-gui-macos artifact
+##[error]Process completed with exit code 1.
