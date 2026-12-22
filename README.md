@@ -286,8 +286,17 @@ voice model aren't added a second time). Every bounce - these, the highlighted n
 on a thread of its own, with a progress bar: the app keeps working, and **CANCEL** stops it at the next block and makes nothing (a plug-in in
 the middle of a block finishes that block first). Hosted plug-ins are loaded and removed on the app's own thread, as they expect - loading a
 slow one can pause the window for a moment before the render starts. Every bounce is **one undo step**, C's notes and instrument together.
-While one renders, another can't start; if anything in the song changes while it renders (an edit, an undo, another song), nothing is made -
-bounce again.
+While one renders, another can't start - no other bounce, RESAMPLE, range export or RENDER WAV; if anything in the song changes while it
+renders (an edit, an undo, another song), nothing is made - bounce again.
+
+**A plug-in that stops responding.** After CANCEL the dialog says **STOPPING** until the render really has stopped - only then does the
+status line say **CANCELLED - NOTHING MADE**. If a plug-in stays inside one block for more than 2 seconds, the dialog says so in amber, by
+name (**NOT STOPPED: ... ISN'T RESPONDING**). Nothing will be made, and no other render starts until it comes back. **CLOSE** puts the
+dialog away so you can keep working and save your song; the render is cleared up by itself if the plug-in comes back. A plug-in that never
+comes back can't be stopped safely from inside the app: quit, and open the app again. Quitting while a render runs stops it first, and the
+app keeps answering while it waits. If a plug-in isn't responding, the status line says so, and quitting again then quits at once: the
+song is saved first, and the next start also offers the autosave. The same goes for **RENDER THE RANGE** (its files are removed, so nothing
+is left half-written).
 
 **When a plug-in it needs can't be loaded** (not installed, or failing to load) nothing starts: the dialog names it. **C** never replaces
 an instrument without it. For anything else, **BOUNCE ANYWAY - INCOMPLETE** renders without it: the new instrument's name starts

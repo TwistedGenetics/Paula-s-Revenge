@@ -1,6 +1,7 @@
 // Paula's Revenge - (CP17 review s9) RENDER WAV's THE HIGHLIGHTED RANGE - see RangeExportPanel.h
 #include "RangeExportPanel.h"
 #include "RenderPlugins.h"
+#include "RenderJob.h"
 #include "ChoiceBox.h"
 #include "Tooltips.h"
 #include "modern/ModernTheme.h"
@@ -10,34 +11,21 @@
 
 namespace prv::ui
 {
-struct RangeExportPanel::Job : private juce::Thread
+// (CP19 review s2) the export's thread and everything it touches: never killed, never freed under it - RenderJob
+struct RangeExportPanel::Job : RenderJob
 {
-    Job() : juce::Thread ("PRV RANGE EXPORT") {}
-    ~Job() override { stop = true; stopThread (10000); }
+    Job() : RenderJob ("RANGE EXPORT") {}
     std::unique_ptr<Song> song;
     PaulaOptions opts;
     double rate = 48000.0;
     RangeExport ex;
     juce::File base;
+    bool folderExisted = true;   // (its folder was there before it started: a late CANCEL never removes what it didn't make)
     std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synths;
     std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> plugins;
-    std::atomic<bool> stop { false }, finished { false };
-    std::atomic<bool>* hold = nullptr;
-    std::atomic<double> prog { 0.0 };
     bool ok = false;
-    juce::String error;
-    void go()
-    {
-        ex.progress = [this] (double p) { prog.store (p); return ! stop.load(); };
-        startThread();
-    }
-    void run() override
-    {
-        while (hold != nullptr && hold->load() && ! stop.load()) juce::Thread::sleep (1);
-        if (stop.load()) { ok = false; error = "CANCELLED"; finished.store (true); return; }
-        ok = renderSongToWav (*song, opts, rate, base, error, plugins, synths, true, nullptr, nullptr, &ex);
-        finished.store (true);
-    }
+    juce::String error = "CANCELLED";
+    void render() override { ok = renderSongToWav (*song, opts, rate, base, error, plugins, synths, true, nullptr, nullptr, &ex); }
 };
 
 RangeExportPanel::RangeExportPanel (PaulaProcessor& p) : proc (p)
@@ -58,15 +46,25 @@ RangeExportPanel::RangeExportPanel (PaulaProcessor& p) : proc (p)
     addChildComponent (anywayBtn);
     setTip (&anywayBtn, "EXPORT ANYWAY - INCOMPLETE\nWrite the files without the plug-ins named: they won't be the song's sound. The guide and the report say so");
     setTip (&exportBtn, "EXPORT\nRender the highlighted range into a new folder - a WAV per lane, all lined up and the same length; nothing in the song changes");
-    setTip (&cancelBtn, "CANCEL\nWhile rendering: stop at once, nothing written. Otherwise: close");
+    setTip (&cancelBtn, "CANCEL\nWhile rendering: stop at its next block, nothing left written (again while it stops: close - it is cleared up by itself). Otherwise: close");
     setTip (&whereBtn, "CHOOSE WHERE...\nA name: the folder \"<name> LANES\" is made beside it (a new one if that exists - never over anything)");
 }
 
-RangeExportPanel::~RangeExportPanel() { stopTimer(); job.reset(); held.reset(); }
+// (CP19 review s2) the window closing while it exports: asked to stop; destroyed here once its thread has ended (within a block), else
+// kept by RenderJob until it does - never killed, never freed under it. What it had written goes as on any CANCEL
+RangeExportPanel::~RangeExportPanel()
+{
+    stopTimer();
+    if (job == nullptr) return;
+    const auto dir = job->ex.folder; const bool existed = job->folderExisted;
+    // (ended: what it wrote goes, as on CANCEL. Still in a plug-in: its own CANCEL path clears its files when it gets to its next block)
+    if (RenderJob::release (std::move (job)) && ! existed && dir.isDirectory()) dir.deleteRecursively();
+}
 
 void RangeExportPanel::open (int block, int line0, int line1, int track0, int track1, const juce::File& b)
 {
-    job.reset(); held.reset();
+    // (CP19 review s2) opened again while an export runs or is stopping: kept as it is - never a second job, never this one dropped
+    if (job != nullptr) { refresh(); grabKeyboardFocus(); return; }
     scope = {};
     scope.block = proc.song.safeBlock (block);
     const auto& bl = proc.song.blocks[(size_t) scope.block];
@@ -128,7 +126,7 @@ juce::StringArray RangeExportPanel::filesToWrite() const
     return out;
 }
 
-bool RangeExportPanel::rendering() const { return job != nullptr && ! job->finished.load(); }
+bool RangeExportPanel::rendering() const { return job != nullptr && ! job->finished(); }
 double RangeExportPanel::progress() const { return job != nullptr ? job->prog.load() : 0.0; }
 
 void RangeExportPanel::exportNow() { startExport (false); }
@@ -136,7 +134,8 @@ bool RangeExportPanel::exportAnyway() { return ! missing.isEmpty() && startExpor
 
 bool RangeExportPanel::startExport (bool anyway)
 {
-    if (job != nullptr) return false;
+    if (job != nullptr) { if (onStatus) onStatus (RenderJob::busyText()); return false; }
+    if (RenderJob::live() > 0) { if (onStatus) onStatus ("NOT STARTED: " + RenderJob::busyText()); return false; }   // (CP19 review s2: one render at a time, app-wide)
     if (base == juce::File()) { if (onStatus) onStatus ("CHOOSE WHERE FIRST"); return false; }
     proc.capturePluginStates();
     job = std::make_unique<Job>();
@@ -149,6 +148,7 @@ bool RangeExportPanel::startExport (bool anyway)
     job->ex.tracks = mask;
     job->ex.bits = bits == 0 ? 16 : bits == 1 ? 24 : 32;
     job->ex.folder = lastFolder = folder();
+    job->folderExisted = job->ex.folder.exists();
     const double spl = std::max (1, job->song->speed) * 2.5 / std::max (32, job->song->tempo);
     job->ex.expectedSamples = spl * (scope.line1 - scope.line0 + 1) * job->rate;
     job->ex.guideHeader = "RANGE: BLOCK " + juce::String (scope.block).paddedLeft ('0', 3) + ", LINES " + juce::String (scope.line0).paddedLeft ('0', 3) + " - "
@@ -157,23 +157,24 @@ bool RangeExportPanel::startExport (bool anyway)
                         + ". Every file starts at the range's first line (the plug-ins' delay taken off alike) and has the same length, tails included.\n";
     // (CP18 review s7) only the plug-ins this range needs (its instruments, their inserts, its tracks', the groups they reach, the returns
     // and the master): one that can't be loaded stops the export until the user chooses EXPORT ANYWAY - INCOMPLETE (then the guide says so)
-    held = std::make_unique<HeldPlugins>();
     std::vector<juce::String> leftOut;
     BounceRange need; need.block = 0; need.line0 = 0; need.line1 = scope.line1 - scope.line0; need.track0 = scope.track0; need.track1 = scope.track1; need.withFx = need.instrumentFx = true;
     const auto needs = renderNeeds (*job->song, need);
-    holdPlugins (*held, *job->song, job->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), leftOut, job->plugins, job->synths, &needs);
+    holdPlugins (job->held, *job->song, job->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), leftOut, job->plugins, job->synths, &needs);
     missing = juce::StringArray (leftOut.data(), (int) leftOut.size());
     if (! missing.isEmpty() && ! anyway)
     {
-        job.reset(); held.reset();
+        job->requestStop(); job->go (true);   // (never started: ended here, at once - then its plug-ins go, on this thread)
+        job.reset();
         if (onStatus) onStatus ("NOT STARTED: " + missing.joinIntoString (", ") + " COULDN'T BE LOADED - THE FILES WOULDN'T BE THE SONG'S SOUND. EXPORT ANYWAY - INCOMPLETE, OR CANCEL");
         refresh();
         return false;
     }
     job->ex.incomplete = missing;
-    job->hold = &holdForTest;
-    if (onStatus) onStatus ("EXPORTING THE RANGE INTO " + job->ex.folder.getFileName() + " - CANCEL STOPS AT ONCE" + (missing.isEmpty() ? juce::String() : " (INCOMPLETE: WITHOUT " + missing.joinIntoString (", ") + ")"));
-    job->go();
+    job->gate = holdForTest;
+    job->ex.progress = job->progressFn();
+    if (onStatus) onStatus ("EXPORTING THE RANGE INTO " + job->ex.folder.getFileName() + " - CANCEL STOPS IT AT ITS NEXT BLOCK" + (missing.isEmpty() ? juce::String() : " (INCOMPLETE: WITHOUT " + missing.joinIntoString (", ") + ")"));
+    job->go (false);
     startTimerHz (30);
     refresh();
     return true;
@@ -181,22 +182,48 @@ bool RangeExportPanel::startExport (bool anyway)
 
 void RangeExportPanel::cancel()
 {
-    if (rendering()) { job->stop = true; return; }
+    // (CP19 review s2) "cancelled" is said only once the thread has really stopped (timerCallback); CANCEL again while it stops closes
+    // the panel - it is cleared up by itself and nothing it wrote is left
+    if (rendering())
+    {
+        if (job->stopAsked()) { if (onStatus) onStatus ("EXPORT STILL STOPPING - IT IS CLEARED UP BY ITSELF, NOTHING LEFT WRITTEN"); if (onClose) onClose(); return; }
+        job->requestStop();
+        if (onStatus) onStatus ("STOPPING THE EXPORT - NOTHING WILL BE LEFT WRITTEN");
+        refresh();
+        return;
+    }
+    if (job != nullptr) { job->requestStop(); return; }   // (ended, not yet taken in: the next tick clears it - nothing kept)
     if (onClose) onClose();
 }
 
 void RangeExportPanel::timerCallback()
 {
     repaint();
-    if (job == nullptr || ! job->finished.load()) return;
+    if (job == nullptr) { stopTimer(); return; }
+    if (! job->finished())
+    {
+        if (job->stopAsked() && ! toldStuck && job->stuckSeconds() >= RenderJob::stuckAfter)
+        {
+            toldStuck = true;
+            if (onStatus) onStatus (job->detail ("EXPORT").joinIntoString (". "));
+            refresh();
+        }
+        return;
+    }
     stopTimer();
+    toldStuck = false;
     auto j = std::move (job);
-    const bool ok = j->ok; const auto err = j->error; const auto dir = j->ex.folder;
+    const bool cancelledLate = j->cancelled && j->ok;   // (CANCEL after the files were written, before they were taken in)
+    const bool ok = j->ok && ! j->cancelled; const auto err = j->cancelled ? juce::String ("CANCELLED") : j->error; const auto dir = j->ex.folder;
+    const bool existed = j->folderExisted;
     const bool exact = j->ex.exact; const auto acts = j->ex.masterActs; const auto silent = j->ex.silentLanes; const auto incomplete = j->ex.incomplete;
-    j.reset(); held.reset();   // (the thread joined; its plug-ins released here)
+    RenderJob::release (std::move (j));   // (the thread has ended: joined; its plug-ins released here, on the message thread)
     if (! ok)
     {
-        // nothing half-written: the files go to temporaries and are put in place only when all are good; an empty new folder goes too
+        // nothing half-written: the files go to temporaries and are put in place only when all are good; an empty new folder goes too.
+        // (CP19 review s2) a CANCEL that came after the files were finished: the folder this export made goes with them - "nothing
+        // written" is then true (a folder that was there before is never touched)
+        if (cancelledLate && ! existed && dir.isDirectory()) dir.deleteRecursively();
         if (dir.isDirectory() && dir.getNumberOfChildFiles (juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles) == 0) dir.deleteRecursively();
         if (onStatus) onStatus (err == "CANCELLED" ? juce::String ("EXPORT CANCELLED - NOTHING WRITTEN") : "CAN'T EXPORT: " + err);
         refresh();
@@ -223,7 +250,7 @@ void RangeExportPanel::refresh()
     whereBtn.setButtonText (base == juce::File() ? juce::String ("CHOOSE WHERE...") : "WHERE: " + folder().getFileName().toUpperCase() + " (CHANGE...)");
     exportBtn.setEnabled (! busy && base != juce::File());
     anywayBtn.setVisible (! busy && ! missing.isEmpty());
-    cancelBtn.setButtonText (busy ? "CANCEL (STOP)" : "CANCEL");
+    cancelBtn.setButtonText (busy ? (job != nullptr && job->stopAsked() ? "CLOSE" : "CANCEL (STOP)") : "CANCEL");
     resized();
     repaint();
 }
@@ -281,6 +308,9 @@ void RangeExportPanel::paint (juce::Graphics& g)
         M::paint::textFit (g, head, box.removeFromTop (t.s (34)), t, false, t.text, juce::Justification::centredLeft, t.s (20));
         M::paint::textFit (g, tail, box.removeFromBottom (t.s (34)), t, false, missing.isEmpty() ? t.muted : t.amber, juce::Justification::centredLeft, t.s (20));
         box.removeFromTop (t.s (6));
+        if (job != nullptr)   // (CP19 review s2) a plug-in not responding: said first, in full, above the files
+            for (const auto& d : job->detail ("EXPORT"))
+                M::paint::textFit (g, d, box.removeFromTop (t.s (34)), t, false, t.amber, juce::Justification::centredLeft, t.s (21));
         // a line per file: its name, then what it holds (amber where its sound is also inside a group's file); two columns when many
         const int n = (int) shownRows.size();
         const int cols = (n > 0 && box.getHeight() / (float) n < t.s (30)) ? 2 : 1;
@@ -304,11 +334,17 @@ void RangeExportPanel::paint (juce::Graphics& g)
         foot.removeFromRight (t.s (200 + 12 + 260 + 12 + 560 + 16));
         if (busy)
         {
-            auto bar = foot.removeFromLeft (foot.getWidth() * 0.55f);
-            M::paint::well (g, bar.reduced (0, t.s (16)), t);
-            g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
-            foot.removeFromLeft (t.s (12));
-            M::paint::textFit (g, juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS", foot, t, false, t.text, juce::Justification::centredLeft, t.s (20));
+            if (job == nullptr || ! job->stopAsked())   // (stopping: no bar - the words get the room)
+            {
+                auto bar = foot.removeFromLeft (foot.getWidth() * 0.55f);
+                M::paint::well (g, bar.reduced (0, t.s (16)), t);
+                g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
+                foot.removeFromLeft (t.s (12));
+            }
+            bool amber = false;
+            const auto say = job != nullptr ? job->footer ("EXPORT", amber) : juce::String();
+            M::paint::textFit (g, say.isNotEmpty() ? say : juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS IT AT ITS NEXT BLOCK", foot, t, false, amber ? t.amber : t.text,
+                               juce::Justification::centredLeft, t.s (20));
         }
         else M::paint::textFit (g, "RENDERED AWAY FROM THE PLAYING SOUND", foot, t, false, t.muted, juce::Justification::centredLeft, t.s (19));
         return;
@@ -322,6 +358,11 @@ void RangeExportPanel::paint (juce::Graphics& g)
     PixelFont::drawLeft (g, head, box.removeFromTop (px * 9), px, pal.ink);
     for (const auto& r : shownRows) PixelFont::drawLeft (g, r.file.toUpperCase() + "  " + r.note, box.removeFromTop (px * 9), px, r.tone == 2 ? pal.pressedInk : pal.ink);
     PixelFont::drawLeft (g, tail, box.removeFromTop (px * 9), px, pal.faint);
-    if (busy) PixelFont::drawLeft (g, juce::String ((int) std::lround (p * 100.0)) + "%", footArea, px, pal.ink);
+    if (busy)
+    {
+        bool amber = false;
+        const auto say = job != nullptr ? job->footer ("EXPORT", amber) : juce::String();
+        PixelFont::drawLeft (g, say.isNotEmpty() ? say : juce::String ((int) std::lround (p * 100.0)) + "%", footArea, px, amber ? pal.pressedInk : pal.ink);
+    }
 }
 } // namespace prv::ui

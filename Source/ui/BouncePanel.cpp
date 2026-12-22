@@ -1,6 +1,7 @@
 // Paula's Revenge - (PW08, D4; CP16 review s8) the BOUNCE dialog - see BouncePanel.h
 #include "BouncePanel.h"
 #include "RenderPlugins.h"
+#include "RenderJob.h"
 #include <map>
 #include <set>
 #include "../engine/BuiltinSynths.h"
@@ -13,40 +14,22 @@
 namespace prv::ui
 {
 // the render, away from the playing sound: its own Player on a copy of the song, on a thread of its own (progress after each piece;
-// CANCEL stops it at once and nothing is made)
-struct BouncePanel::Job : private juce::Thread
+// CANCEL stops it at its next block and nothing is made). (CP19 review s2) its lifecycle - never killed, never freed under its
+// thread, its plug-ins destroyed on the message thread - is RenderJob's
+struct BouncePanel::Job : RenderJob
 {
-    Job() : juce::Thread ("PRV BOUNCE") {}
-    ~Job() override { stop = true; stopThread (10000); }
+    explicit Job (const juce::String& w) : RenderJob (w) {}
     std::unique_ptr<Song> song;
     PaulaOptions opts;
     double rate = 48000.0;
     BounceRange range;
     std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synths;
     std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> plugins;
-    std::atomic<bool> stop { false }, finished { false };
-    bool cancelled = false;   // (CP18 review s8: CANCEL pressed - whatever the thread got to, nothing is taken in; message thread only)
     BouncePanel::Frozen frozen;
-    std::atomic<bool>* hold = nullptr;
-    std::atomic<bool> offMessageThread { false };
-    std::atomic<double> prog { 0.0 };
     bool ok = false;
-    std::string error;
+    std::string error = "CANCELLED";
     std::unique_ptr<BounceResult> result = std::make_unique<BounceResult>();
-    void go (bool thisThread)
-    {
-        range.progress = [this] (double p) { prog.store (p); return ! stop.load(); };
-        if (thisThread) { run(); return; }
-        startThread();
-    }
-    void run() override
-    {
-        offMessageThread.store (! juce::MessageManager::existsAndIsCurrentThread());
-        while (hold != nullptr && hold->load() && ! stop.load()) juce::Thread::sleep (1);
-        if (stop.load()) { ok = false; error = "CANCELLED"; finished.store (true); return; }
-        ok = bounceRange (*song, opts, rate, range, *result, synths, error, plugins);
-        finished.store (true);
-    }
+    void render() override { ok = bounceRange (*song, opts, rate, range, *result, synths, error, plugins); }
 };
 
 BouncePanel::BouncePanel (PaulaProcessor& p) : proc (p)
@@ -78,7 +61,7 @@ BouncePanel::BouncePanel (PaulaProcessor& p) : proc (p)
     addAndMakeVisible (bounceBtn); addAndMakeVisible (cancelBtn); addChildComponent (resampleBtn); addChildComponent (anywayBtn);
     setTip (&anywayBtn, "BOUNCE ANYWAY - INCOMPLETE\nRender without the plug-ins named above: the result will NOT sound like the original. It is marked INCOMPLETE");
     setTip (&bounceBtn, "BOUNCE\nRender it now (away from the playing sound) and put the result in the song - one undo step");
-    setTip (&cancelBtn, "CANCEL\nWhile rendering: stop at once, nothing made. Otherwise: close, nothing changed");
+    setTip (&cancelBtn, "CANCEL\nWhile rendering: stop at its next block, nothing made (again while it stops: close - it is cleared up by itself). Otherwise: close, nothing changed");
     setTip (&cloneBtn, "CLONE AND REMAP\nA new instrument (the bounce, with this one's EQ and effects) for this range only - this instrument and every other part stay as they are");
     setTip (&everywhereBtn, "REPLACE EVERYWHERE\nThis instrument becomes its bounce in every part listed - those parts will sound different");
     for (int k = 0; k < 3; ++k) setTip (&modeBtn[k], k == 0 ? "A  PROCESSED - NEW INSTRUMENT\nPrinted with its EQ and effects; nothing copied; the notes unchanged"
@@ -86,9 +69,9 @@ BouncePanel::BouncePanel (PaulaProcessor& p) : proc (p)
                                                            : "C  REPLACE IN PLACE\nThe instrument becomes its bounce and its notes here one note - the pattern changes (undo puts it back)");
 }
 
-BouncePanel::~BouncePanel() { stopTimer(); job.reset(); releaseHeld(); }   // (the render stopped and joined first; then its plug-ins go, here)
-
-void BouncePanel::releaseHeld() { held.reset(); }
+// (CP19 review s2) the window closing while it renders: the render is asked to stop and its job let go - destroyed here once its thread
+// has ended (within a block), else kept by RenderJob until it does: never killed, never freed under it
+BouncePanel::~BouncePanel() { stopTimer(); RenderJob::release (std::move (job)); }
 
 void BouncePanel::open (int block, int line0, int line1, int track0, int track1, bool hasSel, int inst)
 {
@@ -269,12 +252,18 @@ juce::String BouncePanel::applyLabel() const
     return "BOUNCE AND REPLACE";
 }
 
-bool BouncePanel::rendering() const { return job != nullptr && ! job->finished.load(); }
+bool BouncePanel::rendering() const { return job != nullptr && ! job->finished(); }
 double BouncePanel::progress() const { return job != nullptr ? job->prog.load() : 0.0; }
+juce::String BouncePanel::renderFooter (bool& amber) const
+{
+    amber = false;
+    return job != nullptr ? job->footer (job->frozen.kind == ResampleKind ? "RESAMPLE" : "BOUNCE", amber) : juce::String();
+}
 
 
 void BouncePanel::bounce()
 {
+    if (RenderJob::live() > 0) { if (onStatus) onStatus ("NOT STARTED: " + RenderJob::busyText()); return; }   // (CP19 review s2: one render at a time, app-wide)
     juce::String why;
     if (! canBounce (&why)) { if (onStatus) onStatus ("CAN'T BOUNCE YET: " + why); return; }
     startJob (what == Highlighted ? HighlightedKind : DialogKind, scope, false);
@@ -282,7 +271,7 @@ void BouncePanel::bounce()
 
 bool BouncePanel::startHighlighted (const BounceRange& range, int f)
 {
-    if (job != nullptr) { if (onStatus) onStatus ("A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST"); return false; }
+    if (job != nullptr || RenderJob::live() > 0) { if (onStatus) onStatus ("NOT STARTED: " + RenderJob::busyText()); return false; }   // (CP19 review s2: one at a time)
     open (range.block, range.line0, range.line1, range.track0, range.track1, true, -1);
     what = Highlighted; fx = juce::jlimit (0, 3, f);
     refresh();
@@ -291,7 +280,7 @@ bool BouncePanel::startHighlighted (const BounceRange& range, int f)
 
 bool BouncePanel::startResample (const BounceRange& range)
 {
-    if (job != nullptr) { if (onStatus) onStatus ("A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST"); return false; }
+    if (job != nullptr || RenderJob::live() > 0) { if (onStatus) onStatus ("NOT STARTED: " + RenderJob::busyText()); return false; }   // (CP19 review s2: one at a time)
     open (range.block, range.line0, range.line1, range.track0, range.track1, true, -1);
     what = Highlighted;
     refresh();
@@ -309,7 +298,8 @@ bool BouncePanel::bounceAnyway()
 // its own thread. Never two at once
 bool BouncePanel::startJob (int kind, const BounceRange& scopeNow, bool anyway)
 {
-    if (job != nullptr) { if (onStatus) onStatus ("A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST"); return false; }
+    if (job != nullptr) { if (onStatus) onStatus (RenderJob::busyText()); return false; }
+    if (RenderJob::live() > 0) { if (onStatus) onStatus ("NOT STARTED: " + RenderJob::busyText()); return false; }   // (CP19 review s2: one render at a time, app-wide)
     if (! scopeValid()) { if (onStatus) onStatus ("CAN'T BOUNCE: THE SONG CHANGED SINCE THIS WAS OPENED - OPEN BOUNCE AGAIN"); return false; }
     if (kind != DialogKind && firstFreeInstrument (proc.song) < 0)
     { if (onStatus) onStatus (kind == ResampleKind ? "CAN'T RESAMPLE: ALL 63 INSTRUMENTS ARE IN USE" : "CAN'T BOUNCE: ALL 63 INSTRUMENTS ARE IN USE"); return false; }
@@ -319,19 +309,18 @@ bool BouncePanel::startJob (int kind, const BounceRange& scopeNow, bool anyway)
     if (kind == ResampleKind) { rr.withFx = rr.instrumentFx = true; }
     f.rate = kind == DialogKind ? (proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0) : 44100.0;   // (the older entries: 44100 Hz, as always)
     proc.capturePluginStates();   // (plug-ins render with their current settings)
-    auto j = std::make_unique<Job>();
+    auto j = std::make_unique<Job> (kind == ResampleKind ? "RESAMPLE" : "BOUNCE");
     j->song = std::make_unique<Song> (proc.song);   // (a copy: the message thread is the song's only writer)
     proc.withLock ([&] { j->opts = proc.player.options; });
     j->rate = f.rate;
     j->range = rr;
     // (CP17 review s6; CP18 review s7) the hosted plug-ins this render needs - and only those: one elsewhere in the song can't fail it
-    held = std::make_unique<HeldPlugins>();
     pluginsLeftOut.clear();
     std::vector<int> failedSlots, failedSynths;
     const auto needs = renderNeeds (*j->song, rr);
-    holdPlugins (*held, *j->song, j->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), pluginsLeftOut, j->plugins, j->synths,
+    holdPlugins (j->held, *j->song, j->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), pluginsLeftOut, j->plugins, j->synths,
                  &needs, &failedSlots, &failedSynths);
-    heldPlugins = (int) (held->fx.size() + held->synths.size());
+    heldPlugins = (int) (j->held.fx.size() + j->held.synths.size());
     if (! pluginsLeftOut.empty())
     {
         missingPlugins = pluginsLeftOut;
@@ -339,7 +328,8 @@ bool BouncePanel::startJob (int kind, const BounceRange& scopeNow, bool anyway)
         const bool destructive = kind == DialogKind && what == OneInstrument && mode == 2;
         if (destructive || ! anyway)
         {
-            j.reset(); releaseHeld();
+            j->requestStop(); j->go (true);   // (never started: ended here, at once - then its plug-ins go, on this thread)
+            j.reset();
             pendingKind = kind; pendingRange = scopeNow;
             if (onStatus)
                 onStatus (destructive ? "NOT REPLACED: " + names + " COULDN'T BE LOADED FOR THE RENDER - REPLACING THE INSTRUMENT WOULD LOSE IT. NOTHING CHANGED (CHOOSE A OR B FOR A NEW INSTRUMENT)"
@@ -353,9 +343,10 @@ bool BouncePanel::startJob (int kind, const BounceRange& scopeNow, bool anyway)
     startBytes = writeSong (*j->song);   // (CP17 review s7: the song as it was rendered - checked again before anything changes)
     renderRate = f.rate;
     j->frozen = f;
-    j->hold = &holdForTest;
+    j->gate = holdForTest;
+    j->range.progress = j->progressFn();
     job = std::move (j);
-    if (onStatus) onStatus (juce::String (kind == ResampleKind ? "RESAMPLING" : "RENDERING") + " AWAY FROM THE PLAYING SOUND - CANCEL STOPS IT"
+    if (onStatus) onStatus (juce::String (kind == ResampleKind ? "RESAMPLING" : "RENDERING") + " AWAY FROM THE PLAYING SOUND - CANCEL STOPS IT AT ITS NEXT BLOCK"
                             + (f.incomplete.empty() ? juce::String() : " (INCOMPLETE: WITHOUT " + juce::StringArray (f.incomplete.data(), (int) f.incomplete.size()).joinIntoString (", ") + ")"));
     refresh();
     job->go (false);
@@ -368,10 +359,14 @@ void BouncePanel::cancel()
     if (job != nullptr)
     {
         // (CP18 review s8) at any point - while plug-ins are prepared (before this is reached), rendering, finished but not yet taken in:
-        // the thread stops at its next block (a plug-in in the middle of a block finishes that block first) and nothing is made
-        job->stop = true;
-        job->cancelled = true;
-        if (onStatus) onStatus ("BOUNCE CANCELLED - NOTHING MADE");
+        // the thread stops at its next block (a plug-in in the middle of a block finishes that block first) and nothing is made.
+        // (CP19 review s2) "cancelled" is said only once the thread has really stopped (timerCallback); until then: stopping. CANCEL
+        // again while it stops closes the dialog - the render still stops by itself and is cleared up here, nothing taken in
+        const juce::String noun = job->frozen.kind == ResampleKind ? "RESAMPLE" : "BOUNCE";
+        if (job->stopAsked() && ! job->finished()) { if (onStatus) onStatus (noun + " STILL STOPPING - IT IS CLEARED UP BY ITSELF, NOTHING MADE"); if (onClose) onClose(); return; }
+        job->requestStop();
+        if (onStatus) onStatus ("STOPPING THE " + noun + " - NOTHING WILL BE MADE");
+        refresh();
         return;
     }
     if (! missingPlugins.empty()) { missingPlugins.clear(); refresh(); }
@@ -381,16 +376,28 @@ void BouncePanel::cancel()
 void BouncePanel::timerCallback()
 {
     repaint();
-    if (job == nullptr || ! job->finished.load()) return;
+    if (job == nullptr) { stopTimer(); return; }
+    if (! job->finished())
+    {
+        // (CP19 review s2) a plug-in that doesn't come back from a block while it stops: said once, by name - never "cancelled"
+        if (job->stopAsked() && ! toldStuck && job->stuckSeconds() >= RenderJob::stuckAfter)
+        {
+            toldStuck = true;
+            const auto d = job->detail (job->frozen.kind == ResampleKind ? "RESAMPLE" : "BOUNCE");
+            if (onStatus) onStatus (d.joinIntoString (". "));
+            refresh();
+        }
+        return;
+    }
     stopTimer();
+    toldStuck = false;
     auto j = std::move (job);
     ranOffMessageThread = j->offMessageThread.load();
     const bool ok = j->ok && ! j->cancelled;
     const std::string err = j->cancelled ? std::string ("CANCELLED") : j->error;
     auto res = std::move (j->result);
     const Frozen f = j->frozen;
-    j.reset();          // (its thread has ended: joined)
-    releaseHeld();      // (the render's plug-ins released here, on the message thread)
+    RenderJob::release (std::move (j));   // (its thread has ended: joined; the render's plug-ins released here, on the message thread)
     finish (ok, err, std::move (res), f);
 }
 
@@ -509,7 +516,7 @@ void BouncePanel::refresh()
     anywayBtn.setVisible (! busy && ! missingPlugins.empty() && ! (what == OneInstrument && mode == 2));
     bounceBtn.setButtonText (applyLabel());
     bounceBtn.setEnabled (canBounce());
-    cancelBtn.setButtonText (busy ? "CANCEL (STOP)" : "CANCEL");
+    cancelBtn.setButtonText (busy ? (job != nullptr && job->stopAsked() ? "CLOSE" : "CANCEL (STOP)") : "CANCEL");
     resized();
     repaint();
 }
@@ -586,7 +593,13 @@ void BouncePanel::paint (juce::Graphics& g)
     const char* modeSays[3] = { "Its EQ, effects and what moves them printed into the sample. Nothing copied, so nothing twice. Your notes stay as they are.",
                                 "Its sound before its EQ and effects; those copied to the new instrument (plug-ins with their states). Your notes stay as they are.",
                                 "The instrument becomes its bounce, keeping its EQ and effects. Its notes here become one note. Undo puts it all back." };
-    const auto lines = happens();
+    auto lines = happens();
+    if (job != nullptr)   // (CP19 review s2) a plug-in not responding: said first, in full, in the big box
+    {
+        const auto d = job->detail (job->frozen.kind == ResampleKind ? "RESAMPLE" : "BOUNCE");
+        if (job->stopAsked()) for (auto& l : lines) l.tone = 1;   // (stopping: what it would have made, greyed - nothing will be)
+        for (int k = d.size(); --k >= 0;) lines.insert (lines.begin(), Line { d[k], 2 });
+    }
     const double p = progress();
     const bool busy = rendering();
     const juce::String opts = what == Highlighted ? "AS BOUNCE ALWAYS DID: 44100 HZ, A PLAIN SAMPLE INSTRUMENT"
@@ -627,11 +640,17 @@ void BouncePanel::paint (juce::Graphics& g)
         foot.removeFromRight (t.s (200 + 12 + 380 + 16));
         if (busy)
         {
-            auto bar = foot.removeFromLeft (foot.getWidth() * 0.6f);
-            M::paint::well (g, bar.reduced (0, t.s (16)), t);
-            g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
-            foot.removeFromLeft (t.s (16));
-            M::paint::textFit (g, "RENDERING " + juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS AT ONCE, NOTHING MADE", foot, t, false, t.text, juce::Justification::centredLeft, t.s (20));
+            if (job == nullptr || ! job->stopAsked())   // (stopping: no bar - the words get the room)
+            {
+                auto bar = foot.removeFromLeft (foot.getWidth() * 0.6f);
+                M::paint::well (g, bar.reduced (0, t.s (16)), t);
+                g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
+                foot.removeFromLeft (t.s (16));
+            }
+            bool amber = false;
+            const auto say = renderFooter (amber);
+            M::paint::textFit (g, say.isNotEmpty() ? say : "RENDERING " + juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS IT AT ITS NEXT BLOCK, NOTHING MADE",
+                               foot, t, false, amber ? t.amber : t.text, juce::Justification::centredLeft, t.s (20));
         }
         else
         {
@@ -649,6 +668,11 @@ void BouncePanel::paint (juce::Graphics& g)
     auto box = happensArea.withTrimmedTop (px * 12).reduced (px * 4, px * 2);
     if (cloneBtn.isVisible()) box.removeFromBottom (px * 20);
     for (const auto& l : lines) PixelFont::drawLeft (g, l.text, box.removeFromTop (px * 9), px, l.tone == 2 ? pal.pressedInk : l.tone == 1 ? pal.faint : pal.ink);
-    if (busy) PixelFont::drawLeft (g, "RENDERING " + juce::String ((int) std::lround (p * 100.0)) + "%", footArea, px, pal.ink);
+    if (busy)
+    {
+        bool amber = false;
+        const auto say = renderFooter (amber);
+        PixelFont::drawLeft (g, say.isNotEmpty() ? say : "RENDERING " + juce::String ((int) std::lround (p * 100.0)) + "%", footArea, px, amber ? pal.pressedInk : pal.ink);
+    }
 }
 } // namespace prv::ui

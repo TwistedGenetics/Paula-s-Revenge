@@ -3172,6 +3172,8 @@ void PaulaEditor::askRangeExport()
     rangePanel.setBounds (getLocalBounds());
     addAndMakeVisible (rangePanel);
     rangePanel.toFront (true);
+    // (CP19 review s2) opened again while its export runs or stops: shown as it is - the export is never dropped or doubled
+    if (rangePanel.jobPending()) { rangePanel.open (block, l0, l1, t0, t1, base); setStatus (prv::ui::RenderJob::busyText()); return; }
     rangePanel.open (block, l0, l1, t0, t1, base);
     setStatus ("RENDER THE RANGE: PICK THE RATE AND BIT DEPTH, THEN EXPORT - IT GOES INTO A NEW FOLDER");
 }
@@ -3195,6 +3197,8 @@ void PaulaEditor::exportWav (bool stems)
 
 void PaulaEditor::renderTo (const juce::File& file, bool stems)
 {
+    // (CP19 review s2) one render at a time: not while a bounce or range export runs, stops, or waits on a plug-in that isn't responding
+    if (prv::ui::RenderJob::live() > 0) { setStatus ("NOT RENDERED: " + prv::ui::RenderJob::busyText()); return; }
     auto copyHeld = std::make_unique<prv::Song>(); auto& copy = *copyHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
     prv::PaulaOptions opts;
     proc.capturePluginStates();   // plug-ins render with their current settings
@@ -3223,7 +3227,7 @@ void PaulaEditor::askBounce()
     int block = 0, l0 = 0, l1 = 0, t0 = 0, t1 = 0;
     const bool sel = pattern.selectionArea (block, l0, l1, t0, t1);
     if (! sel) block = proc.editorState.block;
-    if (bouncePanel.jobPending()) { showBouncePanel(); setStatus ("A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST"); return; }
+    if (bouncePanel.jobPending()) { showBouncePanel(); setStatus (prv::ui::RenderJob::busyText()); return; }
     showBouncePanel();
     bouncePanel.open (block, l0, l1, t0, t1, sel, proc.editorState.instrument);
     setStatus ("BOUNCE: PICK WHAT TO BOUNCE AND HOW - NOTHING CHANGES UNTIL YOU PRESS BOUNCE");

@@ -419,10 +419,73 @@ int main (int argc, char** argv)
         rp.setBase (tmp.getChildFile ("bass part.wav"));
         snap ("2_range_panel");
         rp.setRate (2); rp.setBits (2); snap ("3_range_48k_32bit");
-        rp.holdForTest = true; rp.exportNow(); pump (60); snap ("4_range_rendering");
-        rp.cancel(); rp.holdForTest = false;
+        rp.holdForTest->store (true); rp.exportNow(); pump (60); snap ("4_range_rendering");
+        rp.cancel(); rp.holdForTest->store (false);
         for (int i = 0; i < 600 && rp.jobPending(); ++i) pump (5);
         snap ("5_range_cancelled");
+        tmp.deleteRecursively();
+        return 0;
+    }
+    // (CP19 review s2) a render whose plug-in doesn't come back from a block: GA_PW20S=<prefix> - the BOUNCE dialog rendering with a
+    // stalled probe plug-in ("STUCK FX", released by this tool), CANCEL pressed and 2.6 s later, then the probe released
+    if (const char* ps = std::getenv ("GA_PW20S"))
+    {
+        const juce::String pre (ps);
+        const juce::String sz = juce::String (ed->getWidth()) + "x" + juce::String (ed->getHeight());
+        auto snap = [&] (const juce::String& n) { pump (30); shot (*ed, pre + "_" + n + "_" + sz + ".png", 1.0f); };
+        auto open = std::make_shared<std::atomic<bool>> (false);
+        auto entered = std::make_shared<std::atomic<int>> (0);
+        struct StallFx : prv::Effect
+        {
+            std::shared_ptr<std::atomic<bool>> open; std::shared_ptr<std::atomic<int>> entered;
+            StallFx (std::shared_ptr<std::atomic<bool>> o, std::shared_ptr<std::atomic<int>> e) : open (std::move (o)), entered (std::move (e)) {}
+            void prepare (double) override {}
+            void reset() override {}
+            void process (float*, float*, int, const float*, double) override
+            {
+                const double t0 = juce::Time::getMillisecondCounterHiRes();
+                if (entered->fetch_add (1) == 0)   // (the first block stalls until released - at most 60 s, so nothing hangs for good)
+                    while (! open->load() && juce::Time::getMillisecondCounterHiRes() - t0 < 60000.0) juce::Thread::sleep (1);
+            }
+        };
+        auto s = prv::poc::bounceDemoSong (0);
+        { auto& sl = s->mixer.inst[0][1]; sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "PRV STUCK"; sl.pluginName = "STUCK FX"; prv::fxid::ensure (*s); }
+        proc->exchangeSong (*s); proc->updateMixerEffects(); ed->refreshAll(); pump (30);
+        ed->askBounce();
+        auto& bp = ed->getBouncePanel();
+        bp.open (0, 0, 15, 0, 2, true, 0);
+        bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
+        bp.testPluginFactory = [open, entered] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<StallFx> (open, entered); };
+        bp.bounce();
+        for (int i = 0; i < 400 && entered->load() == 0; ++i) { juce::Thread::sleep (5); pump (1); }
+        snap ("0_rendering_plugin_stalled");
+        bp.cancel();
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
+        while (juce::Time::getMillisecondCounterHiRes() - t0 < 2600.0) { juce::Thread::sleep (10); pump (1); }
+        snap ("1_cancel_pressed_2s_later");
+        open->store (true);
+        for (int i = 0; i < 2000 && bp.jobPending(); ++i) { juce::Thread::sleep (2); pump (1); }
+        snap ("2_plugin_released");
+        bp.testPluginFactory = nullptr;
+        bp.setVisible (false);
+        // the same in RENDER THE RANGE
+        open->store (false); entered->store (0);
+        ed->getPattern().selectRange (0, 15, 0, 0, 2, 0);
+        ed->askRangeExport();
+        auto& rp = ed->getRangeExportPanel();
+        auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ga_stall");
+        tmp.deleteRecursively(); tmp.createDirectory();
+        rp.setBase (tmp.getChildFile ("bass part.wav"));
+        rp.testPluginFactory = [open, entered] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<StallFx> (open, entered); };
+        rp.exportNow();
+        for (int i = 0; i < 400 && entered->load() == 0; ++i) { juce::Thread::sleep (5); pump (1); }
+        rp.cancel();
+        const double t1 = juce::Time::getMillisecondCounterHiRes();
+        while (juce::Time::getMillisecondCounterHiRes() - t1 < 2600.0) { juce::Thread::sleep (10); pump (1); }
+        snap ("3_range_cancel_pressed_2s_later");
+        open->store (true);
+        for (int i = 0; i < 2000 && rp.jobPending(); ++i) { juce::Thread::sleep (2); pump (1); }
+        rp.testPluginFactory = nullptr;
         tmp.deleteRecursively();
         return 0;
     }

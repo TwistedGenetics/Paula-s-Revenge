@@ -11,6 +11,7 @@
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 #include "PluginHost.h"
 #include "PluginEditor.h"
+#include "ui/RenderJob.h"
 #include "OutputFollower.h"
 #include "Diagnostics.h"
 
@@ -281,6 +282,9 @@ public:
 
     void shutdown() override
     {
+        // (CP19 review s2) quit only goes ahead once every render has stopped (systemRequestedQuit). Were one still running here, the
+        // processor (whose plug-in host its hosted plug-ins use) can't go under it: the song is saved and the process ends as it is
+        if (prv::ui::RenderJob::running() > 0) quitNowLeavingRender();
         stopTimer();
         if (holder != nullptr) holder->deviceManager.removeChangeListener (this);
         follower = nullptr;
@@ -293,6 +297,7 @@ public:
         if (holder != nullptr) holder->savePluginState();
         if (auto* ed = editor()) ed->endAutosave();   // a clean quit
         window = nullptr;
+        prv::ui::RenderJob::collect();   // (CP19 review s2) renders kept after their panels went: destroyed before the processor
         holder = nullptr;
         appProperties.saveIfNeeded();
     }
@@ -305,7 +310,39 @@ public:
             juce::Timer::callAfterDelay (100, [] { if (auto* app = JUCEApplicationBase::getInstance()) app->systemRequestedQuit(); });
             return;
         }
+        // (CP19 review s2) a render still running: asked to stop, and the quit waits for it while the app keeps answering (never a
+        // frozen window). One that doesn't stop - a plug-in that never comes back from a block - is said by name; quitting again then
+        // quits at once, the song saved first (quitNowLeavingRender)
+        juce::String say;
+        const auto step = quitWait.request (say);
+        if (say.isNotEmpty()) if (auto* ed = editor()) ed->setStatus (say);
+        if (step == prv::ui::QuitWait::Step::ForceNow) { quitNowLeavingRender(); return; }
+        if (step == prv::ui::QuitWait::Step::Wait) { if (! quitPolling) { quitPolling = true; pollQuit(); } return; }
         quit();
+    }
+
+    prv::ui::QuitWait quitWait;
+    bool quitPolling = false;
+    void pollQuit()
+    {
+        juce::String say;
+        const auto step = quitWait.poll (say);
+        if (say.isNotEmpty()) if (auto* ed = editor()) ed->setStatus (say);
+        if (step == prv::ui::QuitWait::Step::QuitNow) { quitPolling = false; systemRequestedQuit(); return; }
+        juce::Timer::callAfterDelay (100, [] { if (auto* app = dynamic_cast<PaulaApp*> (JUCEApplicationBase::getInstance())) app->pollQuit(); });
+    }
+
+    // a plug-in in a render that won't come back, and the user quitting again after being told: the song and the app's settings
+    // saved, then the process ends without tearing down. Its thread can't be killed safely, and its plug-in, the render's copy of
+    // the song and the plug-in host it uses can't be freed while it may still run - ending the process is the only safe way out.
+    // The autosave is left as it is, so the next start offers it too
+    void quitNowLeavingRender()
+    {
+        if (holder != nullptr) holder->savePluginState();
+        if (holder != nullptr) holder->saveAudioDeviceState();
+        appProperties.saveIfNeeded();
+        juce::Logger::writeToLog ("PRV: quit with a render thread still in a plug-in - the process ends without tearing down");
+        juce::Process::terminate();
     }
 
     void anotherInstanceStarted (const juce::String& cmd) override

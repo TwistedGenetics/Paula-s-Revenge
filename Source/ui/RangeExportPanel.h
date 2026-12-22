@@ -43,7 +43,7 @@ public:
     bool rendering() const;
     bool jobPending() const { return job != nullptr; }
     double progress() const;
-    std::atomic<bool> holdForTest { false };
+    std::shared_ptr<std::atomic<bool>> holdForTest = std::make_shared<std::atomic<bool>> (false);
     std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> testPluginFactory;
     juce::File lastFolder;  // where the last export went (tests)
 
@@ -60,7 +60,7 @@ private:
     BounceRange scope;
     struct Job;
     std::unique_ptr<Job> job;
-    std::unique_ptr<HeldPlugins> held;
+    bool toldStuck = false;   // (CP19 review s2) "isn't responding" said for this export
     std::vector<Row> shownRows;
     juce::Rectangle<float> titleArea, filesArea, optionsArea, footArea;
     void refresh();

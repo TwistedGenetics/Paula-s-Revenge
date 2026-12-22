@@ -48,7 +48,8 @@ public:
     std::vector<juce::String> missingPlugins;   // the plug-ins the last start couldn't load that the render needs (shown; tests read it)
     void cancel();                // CANCEL: stops a render (nothing made), else closes
     bool rendering() const;
-    bool jobPending() const { return job != nullptr; }   // (tests: a render started and not yet taken in)
+    bool jobPending() const { return job != nullptr; }
+    juce::String renderFooter (bool& amber) const;   // (CP19 review s2) stopping / which plug-in isn't responding - "" while all is well   // (tests: a render started and not yet taken in)
     double progress() const;
     // (CP17 review s6) hosted plug-ins: made, prepared and destroyed here on the message thread (as AU / VST3 expect), only played by the
     // render thread. heldPlugins: how many the last bounce held; ranOffMessageThread: its render really ran on its own thread (tests)
@@ -57,7 +58,7 @@ public:
     std::vector<juce::String> pluginsLeftOut;   // a plug-in that couldn't be made for the render (named in the status line)
     std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> testPluginFactory;   // (tests: stands in for the host's)
     double renderRate = 48000.0;
-    std::atomic<bool> holdForTest { false };   // (tests only: the render waits at its start until released - CANCEL checked deterministically)
+    std::shared_ptr<std::atomic<bool>> holdForTest = std::make_shared<std::atomic<bool>> (false);   // (tests only: the render waits at its start until released - CANCEL checked deterministically)
     // what the WHAT HAPPENS box says (tests read it): the words and whether each is a warning
     struct Line { juce::String text; int tone = 0; };   // 0 text, 1 muted, 2 warning, 3 good
     std::vector<Line> happens() const;
@@ -89,9 +90,8 @@ private:
     std::vector<int> groupsHere() const;
     juce::String instrumentLabel (int) const;
     juce::String groupLabel (int) const;
-    std::unique_ptr<HeldPlugins> held;
-    void releaseHeld();
     juce::MemoryBlock startBytes;   // (CP17 review s7) the song as rendered
+    bool toldStuck = false;         // (CP19 review s2) "isn't responding" said for this render
     bool scopeValid() const;
     void refresh();
     void timerCallback() override;

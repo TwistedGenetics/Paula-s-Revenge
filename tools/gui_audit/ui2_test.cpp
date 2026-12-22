@@ -7762,7 +7762,7 @@ struct Ui2Test
                 load (0, false);
                 const int uC = rb.proc->history.undoCount();
                 bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
-                bp.holdForTest = true; bp.bounce(); const bool wasRendering = bp.rendering(); bp.cancel(); bp.holdForTest = false; waitDone();
+                bp.holdForTest->store (true); bp.bounce(); const bool wasRendering = bp.rendering(); bp.cancel(); bp.holdForTest->store (false); waitDone();
                 const bool cancelOk = wasRendering && bounceIn ("BOUNCE A") < 0 && rb.proc->history.undoCount() == uC && edb.statusText.contains ("CANCELLED") && bp.ranOffMessageThread;
                 // the highlighted notes, as BOUNCE always did; a group
                 load (0, false);
@@ -7801,11 +7801,11 @@ struct Ui2Test
                 load (0, false); withProbe();
                 const int uP = rb.proc->history.undoCount(), madeBefore = pc->made;
                 bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
-                bp.holdForTest = true; bp.bounce();
+                bp.holdForTest->store (true); bp.bounce();
                 for (int i = 0; i < 20; ++i) pump (2);   // (the interface keeps running while it renders)
                 const bool answering = bp.rendering() && bp.cancelBtn.isEnabled();
                 bp.cancelBtn.triggerClick(); settle();
-                bp.holdForTest = false; waitDone();
+                bp.holdForTest->store (false); waitDone();
                 const bool cancelHeldOk = answering && bounceIn ("BOUNCE A") < 0 && rb.proc->history.undoCount() == uP && edb.statusText.contains ("CANCELLED")
                                           && pc->made == madeBefore + 1 && pc->alive == 0 && pc->destroyedOff == 0;
                 bp.testPluginFactory = nullptr;
@@ -7818,11 +7818,11 @@ struct Ui2Test
                 auto changedWhile = [&] (int mode, std::function<void()> change, juce::String& why2)
                 {
                     bp.setWhat (1); bp.setInstrument (0); bp.setMode (mode);
-                    bp.holdForTest = true; bp.bounce();
+                    bp.holdForTest->store (true); bp.bounce();
                     const int before = rb.proc->history.undoCount();
                     change();
                     const int after = rb.proc->history.undoCount();
-                    bp.holdForTest = false; waitDone();
+                    bp.holdForTest->store (false); waitDone();
                     const bool ok2 = bounceIn ("BOUNCE") < 0 && ! sgb.instruments[0].asRecorded && rb.proc->history.undoCount() == after && edb.statusText.contains ("SONG CHANGED");
                     why2 << (ok2 ? "" : " (steps " + juce::String (before) + " -> " + juce::String (after) + " -> " + juce::String (rb.proc->history.undoCount()) + ", " + edb.statusText + ")");
                     return ok2;
@@ -7846,7 +7846,7 @@ struct Ui2Test
                     rc->ed->askBounce(); auto& bp2 = rc->ed->bouncePanel; bp2.open (0, 0, 15, 0, 2, true, 0);
                     bp2.testPluginFactory = [pc] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<ProbeFx> (pc); };
                     rc->proc->withLock ([&] { auto& sl = rc->proc->song.mixer.inst[0][1]; sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "PRV PROBE"; sl.pluginName = "PROBE"; });
-                    bp2.setWhat (1); bp2.setInstrument (0); bp2.setMode (0); bp2.holdForTest = true; bp2.bounce();
+                    bp2.setWhat (1); bp2.setInstrument (0); bp2.setMode (0); bp2.holdForTest->store (true); bp2.bounce();
                     closedOk = bp2.rendering();
                     const double t0 = juce::Time::getMillisecondCounterHiRes();
                     rc.reset();   // (the window closed while it renders)
@@ -7863,12 +7863,12 @@ struct Ui2Test
                     load (0, false); bp.setVisible (false); withProbe();
                     edb.pattern.selectRange (0, 15, 0, 0, 2, 0);
                     const int u = rb.proc->history.undoCount(), m0 = pc->made.load(), on0 = pc->procOn.load();
-                    bp.holdForTest = true;
+                    bp.holdForTest->store (true);
                     const bool started = edb.bounceSelection (3);
                     for (int i = 0; i < 20; ++i) pump (2);
                     const bool answering = started && bp.isVisible() && bp.rendering() && bp.cancelBtn.isEnabled();
                     const bool second = ! edb.bounceSelection (1) && edb.statusText.contains ("RENDERING") && ! edb.resampleChop();   // (never two at once)
-                    bp.cancelBtn.triggerClick(); settle(); bp.holdForTest = false; waitDone();
+                    bp.cancelBtn.triggerClick(); settle(); bp.holdForTest->store (false); waitDone();
                     const bool cancelled = bounceIn ("BOUNCE+FX") < 0 && rb.proc->history.undoCount() == u && edb.statusText.contains ("CANCELLED") && pc->alive == 0;
                     edb.bounceSelection (3); waitDone();
                     const bool made = bounceIn ("BOUNCE+FX T1-3") >= 2 && rb.proc->history.undoCount() == u + 1 && bp.ranOffMessageThread && edb.getChoice().isVisible()
@@ -7876,9 +7876,9 @@ struct Ui2Test
                     edb.getChoice().setVisible (false); pump (1);
                     // RESAMPLE: the same, then sliced
                     const int u2 = rb.proc->history.undoCount();
-                    bp.holdForTest = true; const bool rs = edb.resampleChop(); pump (5);
+                    bp.holdForTest->store (true); const bool rs = edb.resampleChop(); pump (5);
                     const bool rsAnswering = rs && bp.rendering();
-                    bp.cancel(); bp.holdForTest = false; waitDone();
+                    bp.cancel(); bp.holdForTest->store (false); waitDone();
                     const bool rsCancelled = rb.proc->history.undoCount() == u2 && bounceIn ("RESAMPLE") < 0;
                     edb.resampleChop(); waitDone();
                     const int rsSlot = bounceIn ("RESAMPLE B000");
@@ -7962,11 +7962,11 @@ struct Ui2Test
                     const bool lateCancel = finishedNotIn && bounceIn ("BOUNCE A") < 0 && rb.proc->history.undoCount() == u && edb.statusText.contains ("CANCELLED");
                     load (0, false);
                     bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
-                    bp.holdForTest = true; bp.bounce();
+                    bp.holdForTest->store (true); bp.bounce();
                     bp.mode = 2; bp.remap = 1;   // (the panel's settings changed under it - the job keeps its own)
                     edb.askBounce(); pump (2);
                     const bool kept = bp.jobPending() && bp.isVisible() && edb.statusText.contains ("RENDERING");
-                    bp.holdForTest = false; waitDone();
+                    bp.holdForTest->store (false); waitDone();
                     const bool frozenA = bounceIn ("BOUNCE A") >= 2 && ! sgb.instruments[0].asRecorded && rb.proc->history.nextUndoLabel().startsWith ("BOUNCE ");
                     races = lateCancel && kept && frozenA;
                     wRace << " (late cancel " << (lateCancel ? 1 : 0) << ", reopen keeps it " << (kept ? 1 : 0) << ", frozen mode A " << (frozenA ? 1 : 0) << ")";
@@ -7994,11 +7994,11 @@ struct Ui2Test
                     const auto bytes0 = prv::writeSong (sgb); const auto cells0r = cellsOf(); const int u0 = rb.proc->history.undoCount();
                     const int made0 = pc->made, destroyed0 = pc->destroyed, procOff0 = pc->procOff, procOn0 = pc->procOn;
                     // CANCEL while it renders: nothing written, the interface answering
-                    rp.holdForTest = true; rp.exportNow();
+                    rp.holdForTest->store (true); rp.exportNow();
                     for (int i = 0; i < 20; ++i) pump (2);
                     const bool answeringR = rp.rendering() && rp.cancelBtn.isEnabled() && ! rp.exportBtn.isEnabled() && ! rp.rateBtn[0].isEnabled();
                     rp.cancelBtn.triggerClick(); settle();
-                    rp.holdForTest = false; waitRange();
+                    rp.holdForTest->store (false); waitRange();
                     const bool cancelledR = answeringR && ! tmp.getChildFile ("part LANES").exists() && edb.statusText.contains ("CANCELLED") && rp.isVisible()
                                             && pc->alive == 0 && pc->destroyedOff == 0;
                     // EXPORT: the files, all 48000 Hz 24-bit and one length, the guide; the plug-in's lifecycle on the message thread
@@ -8062,6 +8062,237 @@ struct Ui2Test
                     tmp.deleteRecursively();
                     check (held && anyway, juce::String ("CP18 review s7 / s9: RANGE EXPORT - a needed plug-in that can't load: nothing written until EXPORT ANYWAY - INCOMPLETE ") + (held ? "yes" : "NO")
                            + "; then the guide opens with the warning and the report says INCOMPLETE and whether the mix files make MASTER exactly " + (anyway ? "yes" : "NO") + " (" + rp.lastReport + ")");
+                }
+                // (CP19 review s2 / s3) the render workers' lifecycle under fault injection: a probe plug-in ("STUCK FX") whose blocks stall until
+                // this test releases it (at most 30 s each, so nothing can hang for good), or run slowly. Never a killed thread, never a plug-in
+                // freed under its thread, "cancelled" said only once it has stopped, one render at a time, the song / files / undo list kept
+                {
+                    namespace ui = prv::ui;
+                    const double stuckWas = ui::RenderJob::stuckAfter, slowWas = ui::RenderJob::slowAfter;
+                    ui::RenderJob::stuckAfter = 0.3; ui::RenderJob::slowAfter = 0.6;   // (the same checks, sooner)
+                    struct StallCounts { std::atomic<bool> open { true }; std::atomic<int> slowMs { 0 }, entered { 0 }, inside { 0 }, alive { 0 }, made { 0 }, destroyed { 0 },
+                                         destroyedOff { 0 }, freedWhileInside { 0 }; std::atomic<double> lastOut { 0.0 }, freedAt { 0.0 }; };
+                    auto sc = std::make_shared<StallCounts>();
+                    struct StallFx : prv::Effect
+                    {
+                        std::shared_ptr<StallCounts> c;
+                        static double now() { return juce::Time::getMillisecondCounterHiRes(); }
+                        explicit StallFx (std::shared_ptr<StallCounts> x) : c (std::move (x)) { ++c->alive; ++c->made; }
+                        ~StallFx() override
+                        {
+                            if (c->inside.load() != 0) ++c->freedWhileInside;
+                            c->freedAt = now();
+                            --c->alive; ++(juce::MessageManager::existsAndIsCurrentThread() ? c->destroyed : c->destroyedOff);
+                        }
+                        void prepare (double) override {}
+                        void reset() override {}
+                        void process (float* l, float* r, int n, const float*, double) override
+                        {
+                            ++c->inside; ++c->entered;
+                            const double t0 = now();
+                            while (! c->open.load() && now() - t0 < 30000.0) juce::Thread::sleep (1);   // (stalled until released - never for good)
+                            if (const int ms = c->slowMs.load(); ms > 0) juce::Thread::sleep (ms);
+                            for (int i = 0; i < n; ++i) { l[i] *= 0.5f; r[i] *= 0.5f; }
+                            c->lastOut = now(); --c->inside;
+                        }
+                    };
+                    auto stallFactory = [sc] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<StallFx> (sc); };
+                    auto withStall = [&] (prv::Song& sg) { auto& sl = sg.mixer.inst[0][1]; sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "PRV STUCK"; sl.pluginName = "STUCK FX"; prv::fxid::ensure (sg); };
+                    auto pumpFor = [&] (double ms, double* worst = nullptr)   // (real time, the message loop running; the longest single turn kept)
+                    {
+                        const double end = juce::Time::getMillisecondCounterHiRes() + ms;
+                        while (juce::Time::getMillisecondCounterHiRes() < end)
+                        {
+                            const double a = juce::Time::getMillisecondCounterHiRes();
+                            pump (1);
+                            if (worst != nullptr) *worst = std::max (*worst, juce::Time::getMillisecondCounterHiRes() - a);
+                            juce::Thread::sleep (2);
+                        }
+                    };
+                    auto waitInside = [&] { for (int i = 0; i < 3000 && sc->entered.load() == 0; ++i) { juce::Thread::sleep (1); pump (1); } return sc->entered.load() > 0; };
+                    auto loadStall = [&]
+                    {
+                        load (0, false); rb.proc->withLock ([&] { withStall (sgb); });
+                        bp.testPluginFactory = stallFactory;
+                        bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
+                        sc->entered = 0; sc->slowMs = 0;
+                    };
+                    juce::String wl;
+                    // 1. a normal render completes - its plug-in made and destroyed on the message thread, no render left
+                    loadStall(); sc->open = true;
+                    const int made1 = sc->made;
+                    bp.bounce(); waitDone();
+                    const bool t1 = bounceIn ("BOUNCE A") >= 2 && sc->made == made1 + 1 && sc->alive == 0 && sc->destroyedOff == 0 && ui::RenderJob::live() == 0 && bp.ranOffMessageThread;
+                    wl << " 1:" << (t1 ? "ok" : "NO");
+                    // 2 + 6 + 10. CANCEL while the plug-in is stuck inside a block: "stopping", never "cancelled", until it has; then named as not
+                    // responding (in the dialog's footer and the status line); every other render refused meanwhile - another bounce, the
+                    // highlighted notes, RESAMPLE, a range export, RENDER WAV; the interface answering throughout; released: nothing made, the song,
+                    // its undo list and the files as they were, the plug-in destroyed on the message thread only after its thread left it
+                    loadStall(); sc->open = false;
+                    const auto bytes2 = prv::writeSong (sgb); const int u2 = rb.proc->history.undoCount();
+                    bp.bounce();
+                    const bool in2 = waitInside();
+                    bp.cancel(); pump (2);
+                    const bool notClaimed = bp.rendering() && edb.statusText.contains ("STOPPING") && ! edb.statusText.contains ("CANCELLED") && bp.cancelBtn.getButtonText() == "CLOSE";
+                    double worst2 = 0.0;
+                    pumpFor (700.0, &worst2);
+                    bool amber2 = false;
+                    const bool named = edb.statusText.contains ("ISN'T RESPONDING") && edb.statusText.contains ("STUCK FX") && bp.rendering()
+                                       && bp.renderFooter (amber2).contains ("STUCK FX") && amber2;
+                    auto tmp6 = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ui2_cp20_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+                    tmp6.createDirectory();
+                    bp.bounce();
+                    const bool refBounce = edb.statusText.contains ("HASN'T STOPPED") && edb.statusText.contains ("STUCK FX");
+                    edb.pattern.selectRange (0, 15, 0, 0, 2, 0);
+                    const bool refHigh = ! edb.bounceSelection (3) && edb.statusText.contains ("NOT STARTED");
+                    const bool refResample = ! edb.resampleChop() && edb.statusText.contains ("NOT STARTED");
+                    auto& rpx = edb.rangePanel;
+                    edb.askRangeExport(); pump (2);
+                    rpx.setBase (tmp6.getChildFile ("x.wav")); rpx.exportNow(); pump (2);
+                    const bool refRange = ! rpx.jobPending() && edb.statusText.contains ("NOT STARTED") && ! tmp6.getChildFile ("x LANES").exists();
+                    rpx.cancel(); pump (2);
+                    edb.renderTo (tmp6.getChildFile ("song.wav"), false);
+                    const bool refWav = edb.statusText.contains ("NOT RENDERED") && ! tmp6.getChildFile ("song.wav").exists();
+                    const bool stillKept = sc->alive == 1 && sc->freedWhileInside == 0 && bp.jobPending();
+                    ui::RenderJob::stuckAfter = 1000.0;   // (planted: not yet stuck long enough - the same check must then say nothing)
+                    bool amberP = true; const bool plantedQuiet = ! bp.renderFooter (amberP).contains ("ISN'T RESPONDING") && ! amberP;
+                    ui::RenderJob::stuckAfter = 0.3;
+                    edb.askBounce(); pump (2);   // (the dialog shown again as it is)
+                    sc->open = true; waitDone();
+                    const bool after2 = edb.statusText.contains ("BOUNCE CANCELLED - NOTHING MADE") && bounceIn ("BOUNCE A") < 0 && prv::writeSong (sgb) == bytes2
+                                        && rb.proc->history.undoCount() == u2 && sc->alive == 0 && sc->destroyedOff == 0 && sc->freedWhileInside == 0
+                                        && sc->freedAt.load() >= sc->lastOut.load() && ui::RenderJob::live() == 0;
+                    const bool t2 = in2 && notClaimed && named && stillKept && after2 && worst2 < 250.0;
+                    const bool t6 = refBounce && refHigh && refResample && refRange && refWav;
+                    wl << " 2:" << (t2 ? "ok" : "NO") << "(in " << (int) in2 << " notClaimed " << (int) notClaimed << " named " << (int) named << " kept " << (int) stillKept << " after " << (int) after2
+                       << " worst turn " << juce::String (worst2, 1) << " ms) 6:" << (t6 ? "ok" : "NO") << "(" << (int) refBounce << (int) refHigh << (int) refResample << (int) refRange << (int) refWav << ") planted quiet " << (int) plantedQuiet;
+                    // 4. a deliberately slow plug-in (4 ms a block): the render completes, the interface answering; CANCEL in the middle stops it
+                    // within a few blocks - nothing made
+                    loadStall(); sc->open = true; sc->slowMs = 4;
+                    double worst4 = 0.0;
+                    bp.bounce(); pumpFor (150.0, &worst4);
+                    const bool slowGoing = bp.rendering();
+                    bp.cancel();
+                    const double c0 = juce::Time::getMillisecondCounterHiRes();
+                    while (bp.rendering() && juce::Time::getMillisecondCounterHiRes() - c0 < 3000.0) { juce::Thread::sleep (1); pump (1); }
+                    const double stopMs = juce::Time::getMillisecondCounterHiRes() - c0;
+                    waitDone();
+                    const bool slowCancel = slowGoing && stopMs < 500.0 && bounceIn ("BOUNCE A") < 0 && edb.statusText.contains ("CANCELLED") && sc->alive == 0;
+                    loadStall(); sc->open = true; sc->slowMs = 1;
+                    bp.bounce(); waitDone();
+                    const bool slowDone = bounceIn ("BOUNCE A") >= 2 && sc->alive == 0;
+                    const bool t4 = slowCancel && slowDone && worst4 < 250.0;
+                    wl << " 4:" << (t4 ? "ok" : "NO") << "(stopped in " << juce::String ((int) stopMs) << " ms, done " << (int) slowDone << ")";
+                    // 3. late CANCEL - the export written but not yet taken in: the folder it made goes, "nothing written" true; a folder that was
+                    // there before (and its file) untouched. (The bounce's late CANCEL: CP18 review s8 above)
+                    load (0, false); bp.setVisible (false);
+                    rb.proc->withLock ([&] { withStall (sgb); });
+                    sc->open = true; sc->slowMs = 0;
+                    auto tmp3 = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ui2_cp20l_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+                    tmp3.createDirectory();
+                    tmp3.getChildFile ("part LANES").createDirectory(); tmp3.getChildFile ("part LANES").getChildFile ("keep.txt").replaceWithText ("mine");
+                    edb.pattern.selectRange (0, 15, 0, 0, 2, 0);
+                    edb.askRangeExport(); pump (2);
+                    auto& rp3 = edb.rangePanel;
+                    rp3.testPluginFactory = stallFactory;
+                    rp3.setBase (tmp3.getChildFile ("part.wav"));
+                    const auto newDir = rp3.folder();
+                    rp3.exportNow();
+                    const double l0 = juce::Time::getMillisecondCounterHiRes();
+                    while (rp3.rendering() && juce::Time::getMillisecondCounterHiRes() - l0 < 30000.0) juce::Thread::sleep (2);   // (no message loop: not taken in)
+                    const bool writtenNotIn = ! rp3.rendering() && rp3.jobPending() && newDir.isDirectory();
+                    rp3.cancel();
+                    for (int i = 0; i < 3000 && rp3.jobPending(); ++i) pump (1);
+                    pump (3);
+                    const bool t3 = writtenNotIn && newDir != tmp3.getChildFile ("part LANES") && ! newDir.exists() && edb.statusText.contains ("EXPORT CANCELLED - NOTHING WRITTEN")
+                                    && tmp3.getChildFile ("part LANES").getChildFile ("keep.txt").loadFileAsString() == "mine" && sc->alive == 0;
+                    wl << " 3:" << (t3 ? "ok" : "NO");
+                    // 7. RENDER THE RANGE opened again while its export runs (stalled): the export kept - not dropped, not doubled, its folder the
+                    // same; released: it completes and reports
+                    sc->open = false; sc->entered = 0;
+                    rp3.setBase (tmp3.getChildFile ("again.wav"));
+                    const auto dir7 = rp3.folder();
+                    rp3.exportNow();
+                    const bool in7 = waitInside();
+                    edb.askRangeExport(); pump (2);
+                    rp3.open (0, 0, 3, 0, 0, tmp3.getChildFile ("other.wav")); pump (2);
+                    const bool kept7 = rp3.rendering() && rp3.isVisible() && rp3.folder() == dir7 && sc->alive == 1 && edb.statusText.contains ("RENDERING");
+                    sc->open = true;
+                    for (int i = 0; i < 6000 && rp3.jobPending(); ++i) pump (1);
+                    pump (3);
+                    const bool t7 = in7 && kept7 && rp3.lastReport.startsWith ("EXPORTED") && dir7.getChildFile ("00 LANES GUIDE.txt").existsAsFile() && sc->alive == 0 && ui::RenderJob::live() == 0;
+                    wl << " 7:" << (t7 ? "ok" : "NO");
+                    rp3.testPluginFactory = nullptr;
+                    // 5 + 8 + 9. closing: CANCEL again while it stops closes the dialog - it is cleared up by itself; the window closing while the
+                    // plug-in is stuck: the editor goes at once (a bounded wait, never a killed thread), the render kept with its plug-in alive (never
+                    // freed under it), then destroyed on the message thread when released - before the processor goes. Quitting: a render is asked
+                    // to stop and the quit waits; a stuck plug-in is named and only then does quitting again quit at once
+                    loadStall(); sc->open = false;
+                    bp.bounce(); waitInside();
+                    bp.cancel(); pump (2); bp.cancel(); pump (2);
+                    const bool closedWhileStopping = ! bp.isVisible() && bp.jobPending() && edb.statusText.contains ("STILL STOPPING");
+                    sc->open = true; waitDone();
+                    const bool clearedHidden = ! bp.jobPending() && bounceIn ("BOUNCE A") < 0 && sc->alive == 0;
+                    bool windowOk = false, keptOk = false, orderOk = false;
+                    double closeMs = 0.0;
+                    {
+                        auto rc = std::make_unique<Rig> (22, 1440, 940);
+                        auto s5 = prv::poc::bounceDemoSong (0); withStall (*s5); rc->proc->exchangeSong (*s5); rc->ed->refreshAll(); pump (3);
+                        rc->ed->askBounce(); auto& bp5 = rc->ed->bouncePanel; bp5.open (0, 0, 15, 0, 2, true, 0);
+                        bp5.testPluginFactory = stallFactory;
+                        bp5.setWhat (1); bp5.setInstrument (0); bp5.setMode (0);
+                        sc->open = false; sc->entered = 0;
+                        bp5.bounce(); waitInside();
+                        const double t0 = juce::Time::getMillisecondCounterHiRes();
+                        rc->ed.reset();   // (the window closed while its plug-in is stuck)
+                        closeMs = juce::Time::getMillisecondCounterHiRes() - t0;
+                        windowOk = closeMs < 1000.0;
+                        keptOk = ui::RenderJob::kept() == 1 && ui::RenderJob::running() == 1 && sc->alive == 1 && sc->freedWhileInside == 0;
+                        sc->open = true;
+                        for (int i = 0; i < 3000 && ui::RenderJob::kept() > 0; ++i) { juce::Thread::sleep (1); pump (1); }
+                        orderOk = ui::RenderJob::kept() == 0 && ui::RenderJob::live() == 0 && sc->alive == 0 && sc->destroyedOff == 0 && sc->freedWhileInside == 0
+                                  && sc->freedAt.load() >= sc->lastOut.load();
+                        ui::RenderJob::collect();
+                        rc.reset();   // (the processor after its renders)
+                    }
+                    // quitting (QuitWait - the app's steps): a slow render asked to stop, quit as soon as it has
+                    loadStall(); sc->open = true; sc->slowMs = 4;
+                    bp.bounce(); pumpFor (60.0);
+                    ui::QuitWait qw; juce::String say;
+                    const bool qWaits = qw.request (say) == ui::QuitWait::Step::Wait && say.contains ("STOPPING THE RENDER");
+                    bool qNow = false;
+                    for (int i = 0; i < 300 && ! qNow; ++i) { juce::String s2; qNow = qw.poll (s2) == ui::QuitWait::Step::QuitNow; juce::Thread::sleep (5); pump (1); }
+                    waitDone();
+                    const bool qNothing = qNow && bounceIn ("BOUNCE A") < 0 && sc->alive == 0;
+                    // ... a stuck one: waits, says so by name, and only then does quitting again quit at once; released: quit goes ahead normally
+                    loadStall(); sc->open = false;
+                    bp.bounce(); waitInside();
+                    ui::QuitWait qs; juce::String say2, said;
+                    const bool sWaits = qs.request (say2) == ui::QuitWait::Step::Wait;
+                    juce::String sayEarly; const bool notYetForce = qs.request (sayEarly) == ui::QuitWait::Step::Wait;
+                    for (int i = 0; i < 400 && ! qs.forceOffered; ++i) { juce::String s3; qs.poll (s3); if (s3.isNotEmpty()) said = s3; juce::Thread::sleep (5); pump (1); }
+                    juce::String say3;
+                    const bool force = qs.forceOffered && said.contains ("ISN'T RESPONDING") && said.contains ("STUCK FX") && qs.request (say3) == ui::QuitWait::Step::ForceNow;
+                    sc->open = true;
+                    bool sNow = false;
+                    for (int i = 0; i < 600 && ! sNow; ++i) { juce::String s4; sNow = qs.poll (s4) == ui::QuitWait::Step::QuitNow; juce::Thread::sleep (2); pump (1); }
+                    waitDone();
+                    const bool t5 = closedWhileStopping && clearedHidden && windowOk;
+                    const bool t8 = keptOk && orderOk;
+                    const bool t9 = qWaits && qNothing && sWaits && notYetForce && force && sNow && sc->alive == 0 && ui::RenderJob::live() == 0;
+                    wl << " 5:" << (t5 ? "ok" : "NO") << "(window gone in " << juce::String ((int) closeMs) << " ms) 8:" << (t8 ? "ok" : "NO") << " 9:" << (t9 ? "ok" : "NO")
+                       << "(" << (int) qWaits << (int) qNothing << (int) sWaits << (int) notYetForce << (int) force << (int) sNow << ")";
+                    bp.testPluginFactory = nullptr;
+                    tmp3.deleteRecursively(); tmp6.deleteRecursively();
+                    ui::RenderJob::stuckAfter = stuckWas; ui::RenderJob::slowAfter = slowWas;
+                    // (the planted control: the probe really stalls - with the gate shut its block hadn't returned while the checks above ran)
+                    const bool planted = in2 && stillKept && plantedQuiet;
+                    check (t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8 && t9 && planted,
+                           juce::String ("CP19 review s2 / s3: render lifecycle under fault injection (STUCK FX probe, released by the test) - 1 completes; 2 CANCEL while stuck says stopping, "
+                                         "then names the plug-in, nothing made, song / undo / files kept, plug-in freed on the message thread after its thread left it; 3 late CANCEL removes "
+                                         "only the folder it made; 4 slow plug-in completes, CANCEL stops within blocks; 5 closing while stopping, window closing at once; 6 every other render "
+                                         "refused meanwhile; 7 RENDER THE RANGE reopened keeps its export; 8 kept job destroyed on the message thread before the processor; 9 quit waits, "
+                                         "names a stuck plug-in, then quits at once only if asked again -") + wl);
                 }
                 check (aOk && aUndo && bOk, juce::String ("CP16 review s8: BOUNCE mode A - a new AS RECORDED instrument, no note changed (D4), one undo step ")
                        + (aOk ? "yes" : "NO") + ", undone " + (aUndo ? "yes" : "NO") + "; mode B - its EQ and DRIVE copied (a new effect id), no note changed " + (bOk ? "yes" : "NO"));

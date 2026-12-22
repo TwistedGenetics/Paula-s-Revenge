@@ -11,6 +11,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/AutomationPanel.h"
 #include "ui/BouncePanel.h"
 #include "ui/RangeExportPanel.h"
+#include "ui/RenderJob.h"
 #include "ui/Widgets.h"
 #include "Autosave.h"
 #include "ui/PatternEditor.h"
