@@ -360,7 +360,8 @@ public:
     prv::ui::TimingPanel& getTiming() { return timing; }
     prv::ui::GroupsPanel groups { proc };               // (mixer stage 5: the GROUPS page)
     prv::ui::GroupsPanel& getGroups() { return groups; }
-    void openGroups();
+    void openGroups();       // (POLAR: the mixer's GROUPS view; another skin: the GROUPS page)
+    void openGroupsPage();   // (the GROUPS page - other skins; kept, with its tests, until the review of the GROUPS view)
     void openTiming();   // (D16 DIAGNOSTIC: the timing and latency page over the current page)
     void chooseLatencyMode();   // (D16) STUDIO <-> PERFORMANCE (asks before taking any effect out)
     // (NEW-062 Option B) the song's AUTOMATION LANE TIMING: legacy (a tick early, as saved before) <-> corrected - asks first, one undo step

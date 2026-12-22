@@ -3475,7 +3475,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ autosaveOn() ? "AUTOSAVE: ON - SWITCH IT OFF" : "AUTOSAVE: OFF - SWITCH IT ON", {}, "APP", [safe] { if (safe) safe->setAutosaveOn (! safe->autosaveOn()); } });
     out.push_back ({ "CLEAR BLOCK... (THE CURRENT BLOCK'S NOTES; THE BLOCK STAYS)", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.clearBlockAsk(); } });   // (item 20)
     out.push_back ({ "DIAGNOSTIC: TIMING AND LATENCY (POSITIONS, DEVICE, DELAY COMPENSATION, MISSED DEADLINES)", {}, "VIEW", [safe] { if (safe) safe->openTiming(); } });   // (D16)
-    out.push_back ({ "GROUPS: THE 8 MIXER GROUPS AND EVERY TRACK'S DESTINATION", {}, "MIXER", [safe] { if (safe) safe->openGroups(); } });   // (mixer stage 5)
+    out.push_back ({ "GROUPS: THE 8 MIXER GROUPS, SEND A, SEND B AND THE MASTER", {}, "MIXER", [safe] { if (safe) safe->openGroups(); } });   // (mixer stage 5)
     out.push_back ({ "MODE: STUDIO / PERFORMANCE (THE LEAST PLAYING LATENCY WHILE PERFORMING)", {}, "VIEW", [safe] { if (safe) safe->chooseLatencyMode(); } });   // (D16)
     out.push_back ({ "PURGE UNUSED BLOCKS...", {}, "BLOCK", [safe] { if (safe) safe->blockPanel.purgeUnusedBlocks(); } });
     out.push_back ({ "LOOP PAGE (BLOCK PLAY LOOPS THE PAGE SHOWN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); } });
@@ -3680,6 +3680,18 @@ float PaulaEditor::targetValue (const prv::AutoTarget& t)
 }
 
 void PaulaEditor::openGroups()
+{
+    // (owner testing corrections 22 Dec 2026, POLAR) the groups' strips in the mixer - the main mixer's own strips; another skin: the page
+    if (mixer.groupsViewAvailable())
+    {
+        setView (View::Mixer);
+        mixer.showGroupsView (true);
+        return;
+    }
+    openGroupsPage();
+}
+
+void PaulaEditor::openGroupsPage()
 {
     // (mixer stage 5) the GROUPS page over the current page; every change one undo step
     if (groups.getParentComponent() == nullptr)

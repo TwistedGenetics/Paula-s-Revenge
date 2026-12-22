@@ -96,8 +96,9 @@ void MiniBar::paint (juce::Graphics& g)
     PixelFont::drawCentred (g, t, r, px, isEnabled() ? Theme::palFor (*this).ink : Theme::palFor (*this).faint);
 }
 
-void MiniBar::mouseDown (const juce::MouseEvent&)
+void MiniBar::mouseDown (const juce::MouseEvent& e)
 {
+    if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; }
     if (onDragStart) onDragStart();
     dragStartValue = value;
     DragReadout::show (*this, label + " " + format (value));
@@ -332,10 +333,12 @@ namespace
 class MixStrip : public juce::Component
 {
 public:
-    enum class Kind { Track, Return, Master };
+    // (owner testing corrections 22 Dec 2026, priority 2) Group: a subgroup's strip on the GROUPS view - the track strip's layout and keys
+    enum class Kind { Track, Return, Master, Group };
     MixStrip (MixerPage& p, Kind k, int idx) : page (p), kind (k), index (idx)
     {
-        nameBtn.setButtonText (kind == Kind::Track ? "TRK " + juce::String (idx + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + idx) : juce::String ("MASTER"));
+        nameBtn.setButtonText (kind == Kind::Track ? "TRK " + juce::String (idx + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + idx)
+                               : kind == Kind::Group ? "GROUP " + juce::String (idx + 1) : juce::String ("MASTER"));
         // (Production Workflow item 11, PG-030, POLAR) a track's name is the pattern's (one name for both): a click picks the track, a
         // double-click types its name here (EQ opens the channel); the other skins: a click opens the channel, as before
         nameBtn.onClick = [this]
@@ -344,8 +347,8 @@ public:
             if (namesShared()) page.selectTrack (index);
             else page.openChannel (index);
         };
-        nameBtn.onDoubleClick = [this] { if (kind == Kind::Track && namesShared()) renameTrack(); };
-        fader.track = kind == Kind::Track ? index : (kind == Kind::Return ? 5 + index : 3);
+        nameBtn.onDoubleClick = [this] { if (kind == Kind::Track && namesShared()) renameTrack(); else if (kind == Kind::Group) renameGroup(); };
+        fader.track = kind == Kind::Track || kind == Kind::Group ? index : (kind == Kind::Return ? 5 + index : 3);
         fader.onColourMenu = [this] { if (page.onMeterColourMenu) page.onMeterColourMenu(); };
         eqBtn.onClick = [this] { if (kind == Kind::Track) page.openChannel (index); refresh(); };
         // PICTURES: the channel's EQ curve drawn faintly behind EQ (flat: nothing)
@@ -390,17 +393,24 @@ public:
         for (int s = 0; s < kSends; ++s)
         {
             send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
-            send[s].onDragStart = [this, s] { page.processor().history.mixer ("TRACK " + juce::String (index + 1) + " SEND " + (char) ('A' + s), true); };
+            send[s].onDragStart = [this, s] { page.processor().history.mixer (whoName() + " SEND " + (char) ('A' + s), true); };
             send[s].onChange = [this, s] (float v)
             {
                 auto& proc = page.processor();
-                proc.withLock ([&] { proc.song.mixer.ch[index].send[s] = v; });
+                proc.withLock ([&] { if (kind == Kind::Group) proc.song.mixer.group[index].send[s] = v; else proc.song.mixer.ch[index].send[s] = v; });
             };
             send[s].onDoubleClick = [this, s]
             {
-                page.edit ("TRACK " + juce::String (index + 1) + " SEND OFF", false, [this, s] (MixerSettings& m) { m.ch[index].send[s] = 0.0f; });
+                page.edit (whoName() + " SEND OFF", false, [this, s] (MixerSettings& m) { if (kind == Kind::Group) m.group[index].send[s] = 0.0f; else m.ch[index].send[s] = 0.0f; });
             };
-            if (kind == Kind::Track) addAndMakeVisible (send[s]);
+            // (a group's send: right-click - PRE / POST its fader; a track's is set on its channel page, as before)
+            send[s].onRightClick = [this, s]
+            {
+                if (kind != Kind::Group) return;
+                const bool on = ! page.processor().song.mixer.group[index].sendPre[s];
+                page.edit (whoName() + " SEND " + (char) ('A' + s) + (on ? " PRE-FADER" : " POST-FADER"), false, [this, s, on] (MixerSettings& m) { m.group[index].sendPre[s] = on; });
+            };
+            if (kind == Kind::Track || kind == Kind::Group) addAndMakeVisible (send[s]);
         }
         pan.bipolar = true;
         pan.label = "PAN";
@@ -415,7 +425,7 @@ public:
         {
             auto& proc = page.processor();
             if (kind == Kind::Track) proc.history.settings ("TRACK " + juce::String (index + 1) + " PAN", true);
-            else proc.history.mixer (juce::String ("SEND ") + (char) ('A' + index) + " PAN", true);
+            else proc.history.mixer (whoName() + (kind == Kind::Group ? " BALANCE" : " PAN"), true);
             if (kind == Kind::Track && proc.song.trackPan[index] < 0) pan.setValue (128.0f / 255.0f);   // drag from the centre
         };
         pan.onChange = [this] (float v)
@@ -423,7 +433,7 @@ public:
             auto& proc = page.processor();
             int pv = juce::roundToInt (v * 255.0f);
             if (std::abs (pv - 128) <= 3) pv = 128;
-            proc.withLock ([&] { if (kind == Kind::Track) proc.song.trackPan[index] = pv; else proc.song.mixer.ret[index].pan = pv; });
+            proc.withLock ([&] { if (kind == Kind::Track) proc.song.trackPan[index] = pv; else if (kind == Kind::Group) proc.song.mixer.group[index].pan = pv; else proc.song.mixer.ret[index].pan = pv; });
         };
         pan.onDoubleClick = [this]
         {
@@ -433,6 +443,7 @@ public:
                 proc.history.settings ("TRACK " + juce::String (index + 1) + " PAN AUTO");
                 proc.withLock ([&] { proc.song.trackPan[index] = -1; });
             }
+            else if (kind == Kind::Group) page.edit (whoName() + " BALANCE CENTRE", false, [this] (MixerSettings& m) { m.group[index].pan = 128; });
             else page.edit (juce::String ("SEND ") + (char) ('A' + index) + " PAN CENTRE", false, [this] (MixerSettings& m) { m.ret[index].pan = 128; });
             refresh();
         };
@@ -441,11 +452,11 @@ public:
         // group it goes to; another: that one instead; the lit one again: back to the master; none lit: the master
         for (int g = 0; g < kGroups; ++g)
         {
-            groupBtn[g].onClick = [this, g] { if (kind == Kind::Track) page.toggleTrackGroup (index, g); };
-            if (kind == Kind::Track) addAndMakeVisible (groupBtn[g]);
+            groupBtn[g].onClick = [this, g] { if (kind == Kind::Track) page.toggleTrackGroup (index, g); else if (kind == Kind::Group) page.toggleGroupDest (index, g); };
+            if (kind == Kind::Track || kind == Kind::Group) addAndMakeVisible (groupBtn[g]);
         }
 
-        fader.stereo = kind != Kind::Track;
+        fader.stereo = kind != Kind::Track;   // (a group: stereo)
         fader.onDragStart = [this] { page.processor().history.mixer (nameBtn.getButtonText() + " FADER", true); };
         fader.onChange = [this] (float d)
         {
@@ -454,6 +465,7 @@ public:
             {
                 auto& m = proc.song.mixer;
                 if (kind == Kind::Track) m.ch[index].volumeDb = d;
+                else if (kind == Kind::Group) m.group[index].volumeDb = d;
                 else if (kind == Kind::Return) m.ret[index].volumeDb = d;
                 else m.master.volumeDb = d;
             });
@@ -464,17 +476,44 @@ public:
         muteBtn.onClick = [this]
         {
             if (kind == Kind::Track) page.toggleMute (index);
+            else if (kind == Kind::Group)
+                page.edit (whoName() + (page.processor().song.mixer.group[index].mute ? " UNMUTED" : " MUTED"), false, [this] (MixerSettings& m) { m.group[index].mute = ! m.group[index].mute; });
             else if (kind == Kind::Return)
                 page.edit (juce::String ("SEND ") + (char) ('A' + index) + " MUTE", false, [this] (MixerSettings& m) { m.ret[index].mute = ! m.ret[index].mute; });
             refresh();
         };
-        soloBtn.onClick = [this] { page.toggleSolo (index); };
+        soloBtn.onClick = [this]
+        {
+            if (kind != Kind::Group) { page.toggleSolo (index); return; }
+            // (mixer stage 9) a group's SOLO: the tracks reaching it heard; CMD / CTRL adds or removes it
+            auto& proc = page.processor();
+            proc.muteSolo.toggleGroupSolo (index, juce::ModifierKeys::currentModifiers.isCommandDown() || juce::ModifierKeys::currentModifiers.isCtrlDown());
+            proc.applyMuteSolo();
+            page.refresh();
+        };
         addAndMakeVisible (nameBtn);
-        if (kind == Kind::Track) { addAndMakeVisible (eqBtn); addAndMakeVisible (soloBtn); }
-        if (kind != Kind::Master) addAndMakeVisible (muteBtn);
+        if (kind == Kind::Track) addAndMakeVisible (eqBtn);
+        if (kind == Kind::Track || kind == Kind::Group) addAndMakeVisible (soloBtn);
+        if (kind != Kind::Master) addAndMakeVisible (muteBtn);   // (a group's too)
 
         // (Beta 2, workstream B) tooltips - shown under MUTATOR / POLAR and their HERITAGE skins only (Tooltips.h)
-        const juce::String who = kind == Kind::Track ? "TRACK " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + index) + " RETURN" : juce::String ("MASTER");
+        const juce::String who = kind == Kind::Track ? "TRACK " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + index) + " RETURN"
+                                 : kind == Kind::Group ? "GROUP " + juce::String (index + 1) : juce::String ("MASTER");
+        if (kind == Kind::Group)
+        {
+            setTip (&nameBtn, who + "\nDouble-click: type its name.  Right-click: reset the strip");
+            for (int s2 = 0; s2 < kSends; ++s2)
+                setTip (&send[s2], who + juce::String (" SEND ") + (char) ('A' + s2) + "\nHow much goes to the SEND " + (char) ('A' + s2)
+                                   + " bus.  Drag to change, double-click: off, right-click: PRE / POST its fader (P: pre)");
+            setTip (&pan, who + " BALANCE\nDrag to place it.  Double-click: centre");
+            setTip (&muteBtn, who + " MUTE");
+            setTip (&soloBtn, who + " SOLO\nClick: the tracks reaching this group alone (again: no solo). CMD / CTRL-click: add it to the soloed ones");
+            for (int k2 = 0; k2 < kChannelInserts; ++k2)
+                setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: choose or edit its effect.  SHIFT-click: bypass.\nRight-click: open, copy / paste, bypass, clear");
+            setTip (&fader, who + " LEVEL (dB)\nDrag the fader");
+            setTip (&moreBtn, who + " - MORE INSERTS\nClick: show all 8 inserts in every strip (the faders get shorter); LESS folds them again");
+            return;
+        }
         setTip (&nameBtn, who + (kind == Kind::Track ? (namesShared() ? "\nClick: pick the track. Double-click: type its name (the pattern's header shows it too). EQ opens the channel.\n"
                                                                   : "\nClick: open its channel (EQ, inserts, sends, fader, automation).\n") : "\n")
                           + "Right-click: copy / paste / reset the strip" + (kind == Kind::Track ? juce::String (", open the channel") : juce::String()));
@@ -492,13 +531,31 @@ public:
 
     int slotIndex (int k) const
     {
-        return kind == Kind::Track ? trackSlot (index, k) : kind == Kind::Return ? returnSlot (index, k) : masterSlot (k);
+        return kind == Kind::Track ? trackSlot (index, k) : kind == Kind::Return ? returnSlot (index, k) : kind == Kind::Group ? groupSlot (index, k) : masterSlot (k);
     }
 
     float currentDb() const
     {
         const auto& m = page.processor().song.mixer;
-        return kind == Kind::Track ? m.ch[index].volumeDb : kind == Kind::Return ? m.ret[index].volumeDb : m.master.volumeDb;
+        return kind == Kind::Track ? m.ch[index].volumeDb : kind == Kind::Return ? m.ret[index].volumeDb : kind == Kind::Group ? m.group[index].volumeDb : m.master.volumeDb;
+    }
+    juce::String whoName() const
+    {
+        return kind == Kind::Track ? "TRACK " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + index)
+               : kind == Kind::Group ? "GROUP " + juce::String (index + 1) : juce::String ("MASTER");
+    }
+    // (GROUPS view) a group's name, typed in place - double-click
+    void renameGroup()
+    {
+        auto& proc = page.processor();
+        juce::Component::SafePointer<MixStrip> safe (this);
+        const int g = index;
+        openInlineEdit (nameEdit, *this, nameBtn.getBounds().withWidth (std::max (nameBtn.getWidth(), (int) modern::live().s (90))).constrainedWithin (getLocalBounds()),
+                        juce::String (proc.song.mixer.group[g].name), 24, [safe, g] (const juce::String& typed)
+        {
+            if (safe == nullptr) return;
+            safe->page.renameGroupStrip (g, typed);
+        });
     }
 
     // (item 11) POLAR: the name key shows the track's own name and renames it
@@ -531,6 +588,38 @@ public:
     {
         auto& proc = page.processor();
         const auto& m = proc.song.mixer;
+        if (kind == Kind::Group)
+        {
+            const auto& gs = m.group[index];
+            const auto want = gs.name.empty() ? "GROUP " + juce::String (index + 1) : juce::String (gs.name).toUpperCase();
+            if (nameBtn.getButtonText() != want) { nameBtn.setButtonText (want); resized(); }
+            for (int s = 0; s < kSends; ++s)
+            {
+                send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s)) + (gs.sendPre[s] ? "P" : "");
+                send[s].setValue (gs.send[s]);
+                send[s].repaint();
+            }
+            pan.showFill = true;
+            pan.label = "BAL";
+            pan.setValue (gs.pan / 255.0f);
+            pan.repaint();
+            muteBtn.setToggleState (gs.mute, juce::dontSendNotification);
+            soloBtn.setToggleState (proc.muteSolo.groupSolo[index], juce::dontSendNotification);
+            // its destination: the master (none lit) or one group - never itself (greyed), nor one that would route back into it
+            for (int g = 0; g < kGroups; ++g)
+            {
+                const bool on = gs.dest == g + 1, self = g == index;
+                const bool loops = ! self && mixroute::wouldLoop (m, index, g + 1);
+                groupBtn[g].setToggleState (on, juce::dontSendNotification);
+                groupBtn[g].setEnabled (! self && ! loops);
+                const auto& nm = m.group[g].name;
+                const juce::String tip = self ? "GROUP " + juce::String (g + 1) + "\nA group can't go to itself"
+                                       : loops ? "GROUP " + juce::String (g + 1) + (nm.empty() ? juce::String() : ": " + juce::String (nm).toUpperCase()) + "\nNot here: it already goes into this group (a loop)"
+                                       : "GROUP " + juce::String (g + 1) + (nm.empty() ? juce::String() : ": " + juce::String (nm).toUpperCase())
+                                         + (on ? "\nThis group goes here.  Click: back to the MASTER" : "\nClick: this group goes here (its one output)");
+                if (groupBtn[g].getProperties()["prvTip"].toString() != tip) setTip (&groupBtn[g], tip);
+            }
+        }
         if (kind == Kind::Track)
         {
             const auto own = juce::String (proc.song.trackNames[(size_t) index]);
@@ -595,13 +684,14 @@ public:
             muteBtn.setToggleState (m.ret[index].mute, juce::dontSendNotification);
         }
         fader.setDb (currentDb());
-        fader.colour = kind == Kind::Track ? Theme::skin.track[index] : Theme::skin.track[kind == Kind::Return ? 5 + index : 3];
+        fader.colour = kind == Kind::Track || kind == Kind::Group ? Theme::skin.track[index] : Theme::skin.track[kind == Kind::Return ? 5 + index : 3];
         refreshMutes();
         repaint();
     }
 
     void refreshMutes()
     {
+        if (kind == Kind::Group) { soloBtn.setToggleState (page.processor().muteSolo.groupSolo[index], juce::dontSendNotification); return; }
         if (kind != Kind::Track) return;
         const auto& ms = page.processor().muteSolo;   // (mixer stage 9: the user's own MUTE and SOLO)
         const bool muted = ms.trackMute[index], solo = ms.trackSolo[index];
@@ -629,6 +719,7 @@ public:
             const float lvl = hm.ret[index];
             fader.setLevels (lvl, lvl);
         }
+        else if (kind == Kind::Group) { const float lvl = hm.group[index]; fader.setLevels (lvl, lvl); refreshMutes(); }
         else fader.setLevels (hm.outL, hm.outR);
     }
 
@@ -674,7 +765,7 @@ public:
     void stripMenu()
     {
         auto& proc = page.processor();
-        const juce::String who = kind == Kind::Track ? "TRACK " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + index) : juce::String ("MASTER");
+        const juce::String who = whoName();
         juce::Component::SafePointer<MixStrip> safe (this);
         std::vector<MenuItem> items;
         if (kind == Kind::Track)
@@ -700,6 +791,21 @@ public:
                 safe->page.edit ("RESET " + who, false, [i2] (MixerSettings& m) { m.ch[i2] = ChannelStrip {}; }, true);
             } });
             items.push_back ({ "OPEN CHANNEL", [safe] { if (safe != nullptr) safe->page.openChannel (safe->index); } });
+        }
+        else if (kind == Kind::Group)
+        {
+            const juce::String gw = whoName();
+            items.push_back ({ "RENAME", [safe] { if (safe != nullptr) safe->renameGroup(); } });
+            items.push_back ({ "RESET STRIP (KEEPS ITS NAME AND WHERE IT GOES)", [safe, gw]
+            {
+                if (safe == nullptr) return;
+                const int g2 = safe->index;
+                safe->page.edit ("RESET " + gw, false, [g2] (MixerSettings& m)
+                {
+                    GroupStrip fresh; fresh.name = m.group[g2].name; fresh.dest = m.group[g2].dest;
+                    m.group[g2] = fresh;
+                }, true);
+            } });
         }
         else
         {
@@ -743,7 +849,7 @@ public:
         }
         auto eqRow = row();
         if (kind == Kind::Track) eqBtn.setBounds (eqRow);
-        else spare.push_back ({ eqRow.toFloat(), kind == Kind::Return ? "RETURN" : "OUT" });
+        else spare.push_back ({ eqRow.toFloat(), kind == Kind::Return ? "RETURN" : kind == Kind::Group ? "EQ: PROPOSED" : "OUT" });   // (group EQ: the P3 proposal)
         r.removeFromTop (gap);
         // (mixer stage 6; CP7 review decision 3) all 8 inserts where they fit with a useful fader (at least 5 rows tall) under them;
         // else as many as fit, at least 3, and "+n" for the rest - which shows all 8 here until LESS (the sends and pan step aside
@@ -769,10 +875,10 @@ public:
         r.removeFromTop (gap);
         for (int s = 0; s < kSends; ++s)
         {
-            send[s].setVisible (kind == Kind::Track && ! sendsAside);
+            send[s].setVisible ((kind == Kind::Track || kind == Kind::Group) && ! sendsAside);
             if (sendsAside) continue;
             auto sr = row();
-            if (kind == Kind::Track) send[s].setBounds (sr);
+            if (kind == Kind::Track || kind == Kind::Group) send[s].setBounds (sr);
         }
         pan.setVisible (kind != Kind::Master && ! sendsAside);
         if (! sendsAside)
@@ -781,14 +887,15 @@ public:
             if (kind != Kind::Master) pan.setBounds (panRow);
         }
         // (item 13) G1-G4 / G5-G8 under PAN: four to a row across the strip; "G1" where it reads, else the number alone
-        for (auto& b : groupBtn) b.setVisible (kind == Kind::Track && ! sendsAside);
-        if (kind != Kind::Track && ! sendsAside)
+        const bool gKeys = kind == Kind::Track || kind == Kind::Group;
+        for (auto& b : groupBtn) b.setVisible (gKeys && ! sendsAside);
+        if (! gKeys && ! sendsAside)
         {
             // (the returns and the master: the same two rows, so every fader starts level - a return says where it goes)
             auto r1 = row(); row();
             if (kind == Kind::Return) spare.push_back ({ r1.toFloat(), (float) r1.getWidth() >= px * 40.0f ? "TO MASTER" : "MASTER" });
         }
-        if (kind == Kind::Track && ! sendsAside)
+        if (gKeys && ! sendsAside)
         {
             const int gGap = std::max (1, gap / 2);
             for (int rowN = 0; rowN < 2; ++rowN)
@@ -808,7 +915,7 @@ public:
         }
 
         auto ms = bottomRow();
-        if (kind == Kind::Track)
+        if (kind == Kind::Track || kind == Kind::Group)
         {
             const int w = (ms.getWidth() - gap) / 2;
             muteBtn.setBounds (ms.removeFromLeft (w));
@@ -872,7 +979,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     addChildComponent (*modPage);
     modsBtn.onClick = [this] { showMods(); };
     addChildComponent (modsBtn);
-    groupsBtn.onClick = [this] { if (onOpenGroups) onOpenGroups(); };
+    // (owner testing corrections, POLAR) GROUPS: the groups' strips in the mixer (again: back to the tracks); another skin: the GROUPS page
+    groupsBtn.onClick = [this] { if (polarStripTabs()) showGroupsView (! groupsViewShown()); else if (onOpenGroups) onOpenGroups(); };
     addChildComponent (groupsBtn);
     duckBtn.setClickingTogglesState (false);
     duckBtn.onClick = [this] { setDuckPanel (! duckOn); };
@@ -953,6 +1061,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     }
     for (int r = 0; r < kReturns; ++r)   strips.push_back (std::make_unique<MixStrip> (*this, MixStrip::Kind::Return, r));
     strips.push_back (std::make_unique<MixStrip> (*this, MixStrip::Kind::Master, 0));
+    // (owner testing corrections 22 Dec 2026, priority 2) the 8 groups' strips - shown on the GROUPS view (POLAR), with the returns and the master
+    for (int g = 0; g < kGroups; ++g) strips.push_back (std::make_unique<MixStrip> (*this, MixStrip::Kind::Group, g));
     for (auto& s : strips) addChildComponent (*s);
 
     // ---- channel page
@@ -2018,20 +2128,22 @@ void MixerPage::updateVisibility()
     nextBtn.setVisible (! strip && ! insPage && ! mods);
     const int nt = proc.song.numTracks;
     const bool tabs = polarStripTabs();
-    if (nt <= 8) stripPage = 0;
-    if (! tabs && stripPage > 1) stripPage = 0;   // (MF-002: ALL is POLAR's; another skin starts at 1-8)
+    if (! tabs && stripPage > 1) stripPage = 0;   // (MF-002: ALL is POLAR's; another skin starts at 1-8 - and has the GROUPS page, not the view)
+    if (nt <= 8 && stripPage != kGroupsView) stripPage = 0;
+    groupsBtn.setToggleState (stripPage == kGroupsView, juce::dontSendNotification);
     stripPageBtn.setVisible (strip && nt > 8 && ! tabs);
     stripPageBtn.setButtonText (stripPage == 0 ? "TRACKS 9-" + juce::String (nt) + " " + juce::String::charToString ((juce::juce_wchar) 1)
                                                : juce::String::charToString ((juce::juce_wchar) 8) + " TRACKS 1-8");
     for (int v = 0; v < 3; ++v)
     {
         stripTab[v].setVisible (strip && nt > 8 && tabs);
-        stripTab[v].setToggleState (stripPage == v, juce::dontSendNotification);
+        stripTab[v].setToggleState (stripPage == v, juce::dontSendNotification);   // (none lit on the GROUPS view)
     }
     stripTab[1].setButtonText ("9-" + juce::String (nt));
     stripTab[2].setButtonText ("ALL " + juce::String (nt));
     for (int i = 0; i < (int) strips.size(); ++i)
-        strips[(size_t) i]->setVisible (strip && (i >= kMixTracks || stripShown (i)));
+        strips[(size_t) i]->setVisible (strip && (i < kMixTracks ? stripShown (i) && stripPage != kGroupsView
+                                                  : i >= kFirstGroupStrip ? stripPage == kGroupsView : true));
     eqGraph.setVisible (ch);
     if (! fx) { instSpectrum.setVisible (false); instSpectrum.setInstrument (-1); }
     for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &eqSpecBtn, &ptFreq, &ptGain, &ptQ, &eqFlatBtn })
@@ -3243,6 +3355,7 @@ bool MixerPage::stripShown (int track) const
 juce::Component* MixerPage::stripAt (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i].get() : nullptr; }
 PixButton* MixerPage::stripMuteKey (int i) const { return i >= 0 && i < (int) strips.size() ? &strips[(size_t) i]->muteBtn : nullptr; }
 PixButton* MixerPage::stripGroupKey (int i, int g) const { return i >= 0 && i < (int) strips.size() && g >= 0 && g < kGroups ? &strips[(size_t) i]->groupBtn[g] : nullptr; }
+juce::String MixerPage::stripName (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->nameBtn.getButtonText() : juce::String(); }
 juce::Rectangle<int> MixerPage::stripPanBounds (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->pan.getBounds() : juce::Rectangle<int>(); }
 juce::Rectangle<int> MixerPage::stripFaderBounds (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->fader.getBounds() : juce::Rectangle<int>(); }
 
@@ -3250,10 +3363,54 @@ bool MixerPage::polarStripTabs() const { return modern::appliesTo (*this) && mod
 
 void MixerPage::setStripView (int v)
 {
-    v = juce::jlimit (0, polarStripTabs() ? 2 : 1, v);
-    if (proc.song.numTracks <= 8) v = 0;
+    v = juce::jlimit (0, polarStripTabs() ? kGroupsView : 1, v);
+    if (proc.song.numTracks <= 8 && v != kGroupsView) v = 0;
     stripPage = v;
     updateVisibility();
+    resized();
+}
+
+void MixerPage::showGroupsView (bool on)
+{
+    if (on == groupsViewShown()) return;
+    if (on) { stripPageBeforeGroups = stripPage; setStripView (kGroupsView); }
+    else setStripView (stripPageBeforeGroups);
+    refresh();
+    if (onStatus) onStatus (on ? "GROUPS: THE 8 GROUPS, SEND A, SEND B AND THE MASTER - A TRACK'S G1-G8 KEYS (UNDER ITS PAN) SEND IT TO ONE"
+                               : "MIXER: THE TRACKS");
+}
+
+bool MixerPage::toggleGroupDest (int g, int target)
+{
+    // (GROUPS view) a group's G keys, as a track's: the lit one again - the master; never itself, never a loop (refused with the reason)
+    if (g < 0 || g >= kGroups || target < 0 || target >= kGroups) return false;
+    const int dest = proc.song.mixer.group[g].dest == target + 1 ? 0 : target + 1;
+    std::string why;
+    MixerSettings probe = proc.song.mixer;
+    const juce::String who = "GROUP " + juce::String (g + 1);
+    if (! mixroute::setGroupDest (probe, g, dest, &why)) { if (onStatus) onStatus (who + " TO " + juce::String (mixroute::destName (proc.song.mixer, dest)) + ": REFUSED - " + juce::String (why)); return false; }
+    const juce::String what = who + " GOES TO " + juce::String (mixroute::destName (proc.song.mixer, dest));
+    proc.history.mixer (what);
+    proc.withLock ([&] { mixroute::setGroupDest (proc.song.mixer, g, dest); });
+    proc.applyMuteSolo();
+    refresh();
+    if (onStatus) onStatus (what);
+    return true;
+}
+
+void MixerPage::groupSendPreToggle (int g, int sd)
+{
+    if (g < 0 || g >= kGroups || sd < 0 || sd >= kSends) return;
+    if (auto* st = strips[(size_t) (kFirstGroupStrip + g)].get(); st->send[sd].onRightClick) st->send[sd].onRightClick();
+}
+
+void MixerPage::renameGroupStrip (int g, const juce::String& name)
+{
+    if (g < 0 || g >= kGroups) return;
+    const auto nm = name.trim().toUpperCase().substring (0, 24).toStdString();
+    if (nm == proc.song.mixer.group[g].name) { refresh(); return; }
+    edit ("GROUP " + juce::String (g + 1) + " NAME", false, [g, nm] (MixerSettings& m) { m.group[g].name = nm; });
+    if (onStatus) onStatus ("GROUP " + juce::String (g + 1) + (nm.empty() ? juce::String (": ITS NAME REMOVED") : " IS NOW \"" + juce::String (nm) + "\""));
 }
 
 void MixerPage::layoutStrips (juce::Rectangle<int> r)
@@ -3297,16 +3454,18 @@ void MixerPage::layoutStrips (juce::Rectangle<int> r)
     else duckArea = {};
     const int gap = (int) std::max (2.0f, px);
     std::vector<MixStrip*> shown;
-    for (auto& s : strips) if (s->isVisible()) shown.push_back (s.get());
+    // (left to right: the tracks or the groups, then the returns, then the master)
+    for (auto& s : strips) if (s->isVisible() && (s->kind == MixStrip::Kind::Track || s->kind == MixStrip::Kind::Group)) shown.push_back (s.get());
+    for (auto& s : strips) if (s->isVisible() && (s->kind == MixStrip::Kind::Return || s->kind == MixStrip::Kind::Master)) shown.push_back (s.get());
     if (shown.empty()) return;
-    // a little space between the tracks, the returns and the master
+    // a little space between the tracks (or groups), the returns and the master
     const int groups = 2;
     const int n = (int) shown.size();
     const int w = (r.getWidth() - gap * (n - 1) - gap * 3 * groups) / n;
     int x = r.getX();
     for (auto* s : shown)
     {
-        if (s->kind != MixStrip::Kind::Track && s == shown[(size_t) (n - 3)]) x += gap * 3;   // before the returns
+        if (s->kind == MixStrip::Kind::Return && s->index == 0) x += gap * 3;   // before the returns
         if (s->kind == MixStrip::Kind::Master) x += gap * 3;
         s->setBounds (x, r.getY(), w, r.getHeight());
         x += w + gap;

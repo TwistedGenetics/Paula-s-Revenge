@@ -27,6 +27,7 @@ public:
     bool showFill = true;
     std::function<void (float)> onChange;
     std::function<void()> onDragStart, onDoubleClick;
+    std::function<void()> onRightClick;   // (owner testing corrections: a group's send - PRE / POST)
     std::function<juce::String (float)> format = [] (float v) { return juce::String (juce::roundToInt (v * 100)) + "%"; };
 
     void setValue (float v, bool notify = false);
@@ -214,10 +215,21 @@ private:
 
     // header
     PixButton closeBtn { "CLOSE" }, backBtn { "BACK" }, resetAllBtn { "RESET MIXER" }, modsBtn { "MODULATION" };
-    PixButton groupsBtn { "GROUPS" };   // (mixer stage 5) the GROUPS page
+    PixButton groupsBtn { "GROUPS", true };   // (mixer stage 5) the GROUPS page; (owner testing corrections, POLAR) the groups' strips - lit while shown
     PixButton duckBtn { "DUCK", true }, lowEndBtn { "LOW-END CHECK", true };
     PixButton stripPageBtn { "TRACKS 9-16" };   // (v0.94) more than 8 tracks: their strips 8 at a time
-    int stripPage = 0;                           // 0: tracks 1-8, 1: 9-16, 2: all of them (POLAR's ALL 16, Mac feedback MF-002)
+    int stripPage = 0;                           // 0: tracks 1-8, 1: 9-16, 2: all of them (POLAR's ALL 16, Mac feedback MF-002), 3: GROUPS (POLAR)
+    int stripPageBeforeGroups = 0;
+public:
+    static constexpr int kGroupsView = 3;
+    static constexpr int kFirstGroupStrip = kMixTracks + kReturns + 1;   // (strips: 16 tracks, 2 returns, the master, then the 8 groups)
+    bool groupsViewShown() const { return stripPage == kGroupsView; }
+    bool groupsViewAvailable() const { return polarStripTabs(); }   // (POLAR: GROUPS shows the groups' strips here; another skin: its GROUPS page)
+    void showGroupsView (bool on);
+    bool toggleGroupDest (int g, int target);      // (GROUPS view) a group's G key: to group `target`, or back to the master when it's there
+    void renameGroupStrip (int g, const juce::String& name);
+    void groupSendPreToggle (int g, int send);   // (as right-clicking a group strip's send: PRE / POST)
+private:
     bool stripShown (int track) const;
     // (Mac feedback MF-002; POLAR) more than 8 tracks: three tabs - 1-8 | 9-16 | ALL 16 - in place of the one TRACKS key; ALL shows
     // every track's strip at once, the returns and the master the same width beside them (routing, sends and strips as before).
@@ -231,6 +243,7 @@ public:
     juce::Component* stripAt (int i) const;      // (tests: strip i - tracks 0-15, then the returns, then the master)
     PixButton* stripMuteKey (int i) const;       // (tests: its M key)
     PixButton* stripGroupKey (int i, int g) const;   // (tests: a track strip's G1-G8 key - item 13)
+    juce::String stripName (int i) const;            // (tests: its name key's text)
     juce::Rectangle<int> stripPanBounds (int i) const;     // (tests)
     juce::Rectangle<int> stripFaderBounds (int i) const;   // (tests)
     int  stripCount() const { return (int) strips.size(); }

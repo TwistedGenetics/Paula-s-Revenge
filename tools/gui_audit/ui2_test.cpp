@@ -6626,7 +6626,7 @@ struct Ui2Test
             const bool row4 = opened == prv::instrumentSlot (proc.editorState.instrument, 3) && row.slotButton (3).getButtonText().startsWith ("4 ");
             // the GROUPS page: as many as fit and "+n"; open, all 8 in the page; a click opens the group's slot on the mixer's effect page
             ed.setView (PaulaProcessor::EditorState::View::Mixer); pump (3);
-            ed.openGroups(); pump (3);
+            ed.openGroupsPage(); pump (3);   // (the GROUPS page itself - POLAR's GROUPS key shows the GROUPS view now: owner testing corrections)
             auto& gp = ed.getGroups();
             gp.showAllInserts (false); pump (2);
             const auto s0 = gp.stripRect (0);
@@ -6656,7 +6656,7 @@ struct Ui2Test
             const int nt = proc.song.numTracks;
             auto heardSet = [&] { juce::String h; for (int t = 0; t < nt; ++t) if (! proc.player.mute[t].load()) h << (t + 1) << " "; return h.trim(); };
             ed.setView (PaulaProcessor::EditorState::View::Mixer); pump (3);
-            ed.openGroups(); pump (3);
+            ed.openGroupsPage(); pump (3);   // (the GROUPS page itself - POLAR's GROUPS key shows the GROUPS view now: owner testing corrections)
             auto& gp = ed.getGroups();
             const auto st = gp.stripRect (0);
             gp.mouseDown (mouseAt (gp, st.solo.getCentre())); gp.mouseUp (mouseAt (gp, st.solo.getCentre())); pump (2);
@@ -6949,9 +6949,14 @@ struct Ui2Test
             auto& ed = *r.ed; auto& proc = *r.proc;
             ed.setView (PaulaEditor::View::Mixer); pump (5);
             const bool keyShown = ed.getMixer().groupsBtn.isVisible() && ed.getMixer().groupsBtn.getWidth() > 0;
+            // (owner testing corrections 22 Dec 2026: under POLAR the key shows the mixer's GROUPS view - tested in productionWorkflow; the
+            // page is opened here directly, its behaviour unchanged)
             ed.getMixer().groupsBtn.triggerClick(); settle();
+            const bool viewShown = ed.getMixer().groupsViewShown();
+            ed.getMixer().showGroupsView (false);
+            ed.openGroupsPage(); settle();
             auto& gp = ed.getGroups();
-            const bool opened = gp.isOpen() && gp.getWidth() > 600;
+            const bool opened = viewShown && gp.isOpen() && gp.getWidth() > 600;
             bool listed = false; for (auto& c : ed.paletteItems()) listed = listed || c.name.startsWith ("GROUPS:");
             const int before = proc.history.undoCount();
             const bool t1 = gp.setTrackDest (0, 1), t2 = gp.setTrackDest (1, 2), g2 = gp.setGroupDest (1, 1);
@@ -7459,6 +7464,73 @@ struct Ui2Test
                    + (toG1 ? "g1" : "G1 FAILED") + (replaced ? " replaced" : " NOT REPLACED") + (backToMaster ? " master" : " NOT BACK") + (tip ? " tip" : " NO TIP")
                    + (undone ? " undone" : " NOT UNDONE") + (redone ? " redone" : " NOT REDONE") + (saved ? " saved" : " NOT SAVED") + (sixteen ? " t16" : " T16 FAILED") + ")");
             snap (mx, ed, out, "pw15_item13_group_keys_polar.png");
+        }
+        // (owner testing corrections 22 Dec 2026, priority 2) the GROUPS view: the main mixer's own strips - 8 groups, SEND A, SEND B, the
+        // master - the same sizes as the track strips; GROUPS beside DUCK, lit, again: back; each group's name, 8 inserts (its slots), sends
+        // with PRE / POST, balance, G keys as its one destination (itself greyed, a loop greyed, the lit one again: the master), fader, meter,
+        // MUTE, SOLO; one undo step each; no track-destination panel
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& mx = ed.mixer; auto& song = r.proc->song;
+            r.proc->withLock ([&] { song.numTracks = 16; prv::mixroute::setTrackDest (song.mixer, 0, 1); });
+            ed.setView (V::Mixer); ed.refreshAll(); pump (5);
+            mx.setStripView (0); pump (2);
+            const auto trackStrip = mx.stripAt (0)->getBounds(), trackFader = mx.stripFaderBounds (0);
+            const bool besideDuck = mx.groupsBtn.getX() > mx.duckBtn.getRight() && mx.groupsBtn.getX() - mx.duckBtn.getRight() < 20
+                                    && mx.lowEndBtn.getX() > mx.groupsBtn.getRight();
+            mx.groupsBtn.triggerClick(); pump (3);
+            const int g0 = prv::ui::MixerPage::kFirstGroupStrip;
+            int shownGroups = 0, shownTracks = 0;
+            for (int g = 0; g < prv::kGroups; ++g) shownGroups += mx.stripAt (g0 + g)->isVisible();
+            for (int t = 0; t < 16; ++t) shownTracks += mx.stripAt (t)->isVisible();
+            const bool retMaster = mx.stripAt (16)->isVisible() && mx.stripAt (17)->isVisible() && mx.stripAt (18)->isVisible();
+            const auto gStrip = mx.stripAt (g0)->getBounds(), gFader = mx.stripFaderBounds (g0);
+            const bool sameSize = gStrip == trackStrip && gFader == trackFader;
+            const bool lit = mx.groupsBtn.getToggleState() && mx.groupsViewShown();
+            bool order = true; for (int g = 1; g < prv::kGroups; ++g) order = order && mx.stripAt (g0 + g)->getX() > mx.stripAt (g0 + g - 1)->getX();
+            order = order && mx.stripAt (16)->getX() > mx.stripAt (g0 + 7)->getX() && mx.stripAt (18)->getX() > mx.stripAt (17)->getX();
+            snap (mx, ed, out, "pw15_groups_view_polar.png");
+            // the G keys: itself greyed; G3 - group 1 goes to group 3; then group 3's G1 greyed (a loop); G3 again: the master
+            auto key = [&] (int g, int k) { return mx.stripGroupKey (g0 + g, k); };
+            const bool selfGrey = ! key (0, 0)->isEnabled() && key (0, 2)->isEnabled();
+            key (0, 2)->triggerClick(); pump (2);
+            const bool toG3 = song.mixer.group[0].dest == 3 && key (0, 2)->getToggleState() && r.proc->history.nextUndoLabel() == "GROUP 1 GOES TO GROUP 3";
+            const bool loopGrey = ! key (2, 0)->isEnabled();
+            const bool refused = ! mx.toggleGroupDest (2, 0) && song.mixer.group[2].dest == 0;
+            key (0, 2)->triggerClick(); pump (2);
+            const bool back = song.mixer.group[0].dest == 0 && ! key (0, 2)->getToggleState();
+            // name, MUTE, SOLO, PRE, fader, balance, an insert's slot
+            mx.renameGroupStrip (1, "bass");
+            const bool named = song.mixer.group[1].name == "BASS" && r.proc->history.nextUndoLabel() == "GROUP 2 NAME";
+            mx.refresh(); pump (2);
+            const bool nameShown = mx.stripName (g0 + 1) == "BASS" && mx.stripName (g0 + 2) == "GROUP 3";
+            mx.stripMuteKey (g0)->triggerClick(); pump (2);
+            const bool muted = song.mixer.group[0].mute && mx.stripMuteKey (g0)->getToggleState();
+            mx.stripMuteKey (g0)->triggerClick(); pump (2);
+            const juce::String undoMute = r.proc->history.nextUndoLabel();
+            const bool soloOk = [&] { r.proc->muteSolo.toggleGroupSolo (0, false); r.proc->applyMuteSolo(); const bool on = r.proc->muteSolo.groupSolo[0] && ! r.proc->player.mute[0].load() && r.proc->player.mute[1].load();
+                                      r.proc->muteSolo.toggleGroupSolo (0, false); r.proc->applyMuteSolo(); return on; }();
+            mx.groupSendPreToggle (0, 1);
+            const bool pre = song.mixer.group[0].sendPre[1] && r.proc->history.nextUndoLabel() == "GROUP 1 SEND B PRE-FADER";
+            mx.openEffect (prv::groupSlot (0, 0)); pump (3);
+            const bool slotOk = mx.page() == prv::ui::MixerPage::Page::Effect && mx.effectSlot() == prv::groupSlot (0, 0);
+            mx.showStrips(); pump (2);
+            // the meter: track 1 into group 1, played - the group's meter is lit
+            r.proc->withLock ([&] { r.proc->player.playSong (0, 0); });
+            r.play (60);
+            int64_t mc = 0;
+            const bool meter = r.proc->heardMeters (mc).group[0] > 0.0f;   // (the strip's meter reads this shared, heard source - stages 10 / 11)
+            r.proc->withLock ([&] { r.proc->player.stop(); });
+            mx.groupsBtn.triggerClick(); pump (2);
+            const bool backToTracks = ! mx.groupsViewShown() && mx.stripAt (0)->isVisible() && ! mx.stripAt (g0)->isVisible() && mx.stripView() == 0;
+            check (besideDuck && shownGroups == 8 && shownTracks == 0 && retMaster && sameSize && lit && order && selfGrey && toG3 && loopGrey && refused && back && named
+                   && muted && undoMute == "GROUP 1 UNMUTED" && soloOk && pre && slotOk && meter && backToTracks && nameShown,
+                   juce::String ("owner testing P2: GROUPS (beside DUCK) shows 8 group strips, SEND A, SEND B and the master in that order - the track strip's own size and fader; "
+                   "itself greyed, G3 routes group 1 (one undo step), a loop greyed and refused, G3 again: the master; rename, MUTE, SOLO, PRE, an insert's own slot, its meter; "
+                   "GROUPS again: back to the tracks (") + juce::String (shownGroups) + " groups, " + juce::String (shownTracks) + " tracks"
+                   + (sameSize ? ", same size" : ", SIZE " + gStrip.toString() + " vs " + trackStrip.toString()) + (selfGrey ? "" : ", SELF NOT GREY") + (toG3 ? "" : ", G3 FAILED")
+                   + (loopGrey ? "" : ", LOOP NOT GREY") + (refused ? "" : ", LOOP ALLOWED") + (back ? "" : ", NOT BACK") + (named ? "" : ", NOT NAMED") + (muted ? "" : ", NOT MUTED")
+                   + (soloOk ? "" : ", SOLO") + (pre ? "" : ", PRE") + (slotOk ? "" : ", SLOT") + (meter ? "" : ", METER") + (backToTracks ? "" : ", NOT BACK TO TRACKS") + ")");
         }
         // (NEW-062 Option B, CP13 review priority 2) AUTOMATION LANE TIMING: a song from before with lanes is legacy - right-click SONG says so;
         // CORRECT asks first, then one undo step; the DIAGNOSTIC page shows the mode; back to legacy the same way
