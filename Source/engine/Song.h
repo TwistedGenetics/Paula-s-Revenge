@@ -532,6 +532,12 @@ struct Song
     // plays as before until its owner turns it on (the TABLE page, undoable). Written (v41, D2) only by a song that has it on
     // and uses one: every other song is saved as before.
     bool tableCommands2 = true;
+    // (NEW-062 Option B, CP13 review priority 2) AUTOMATION LANE TIMING. Corrected (false): a lane is read at the tick being heard - a new
+    // song. Legacy (true): as every build before played them - a tick early, held through each line's last tick; a song from before that
+    // has lanes opens legacy and plays as it did until its owner corrects it (right-click SONG, undoable). Written (REQUIRED chunk ATIM,
+    // v43) only by a corrected song that has lanes: every other song is saved as before
+    bool automationLegacy = false;
+    bool usesLanes() const { for (const auto& b : blocks) if (! b.lanes.empty()) return true; return false; }
     bool usesNewTableCommands() const
     {
         auto rowsUse = [] (const InstrumentTable& t)
@@ -602,7 +608,7 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()); }
     bool usesAsRecorded() const { for (const auto& in : instruments) if (in.asRecorded) return true; return false; }   // (PW08: IREC)
     // (Production Workflow D8) modulators moving each other, or a V / J knob or AUTOMATION lane on a modulator's control: the REQUIRED
     // chunk MODM (v43) - an earlier build refuses such a song rather than play it without them
@@ -649,6 +655,7 @@ struct Song
         chords = defaultChordTable();
         for (auto& b : tableBank) b = BankTable {};
         tableCommands2 = true;
+        automationLegacy = false;   // (NEW-062: a new song's lanes at the heard tick)
         chordsLegacy = false;
         chordsSaved = true;
         incompleteFile = false;

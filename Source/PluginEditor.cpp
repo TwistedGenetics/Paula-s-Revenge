@@ -245,11 +245,13 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         items.add ("DIAGNOSTIC: TIMING AND LATENCY...");   // (D16)
         items.add (proc.performing() ? "MODE: PERFORMANCE (CHANGE TO STUDIO - FULL DELAY COMPENSATION, EVERYTHING BACK)"
                                      : "MODE: STUDIO (CHANGE TO PERFORMANCE - THE LEAST PLAYING LATENCY...)");   // (D16)
+        items.add (automationTimingText (proc.song) + (proc.song.automationLegacy ? " (CORRECT IT...)" : " (BACK TO LEGACY...)"));   // (NEW-062 Option B)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "DISPLAY TIMING", items, [safe, offsets] (int a)
         {
             if (safe != nullptr && a == (int) std::size (offsets) + 1) { safe->openTiming(); return; }
             if (safe != nullptr && a == (int) std::size (offsets) + 2) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseLatencyMode(); }); return; }
+            if (safe != nullptr && a == (int) std::size (offsets) + 3) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseAutomationTiming(); }); return; }
             if (safe == nullptr || a < 1 || a > (int) std::size (offsets)) return;
             const int o = offsets[a - 1];
             safe->proc.visualOffsetMs.store (o, std::memory_order_relaxed);
@@ -3715,6 +3717,35 @@ void PaulaEditor::chooseLatencyMode()
     choice.show (*this, "PERFORMANCE: " + juce::String ((int) slow.size()) + " EFFECT" + (slow.size() == 1 ? "" : "S") + " ADD MORE THAN 5 MS - " + names.joinIntoString (", "),
                  { "TAKE THEM OUT WHILE PERFORMING (THEY COME BACK WHEN YOU LEAVE PERFORMANCE)", "KEEP THEM (THE TRACKS STAY AS LATE AS THEY ARE)", "CANCEL" },
                  [safe] (int a) { if (safe != nullptr && (a == 0 || a == 1)) safe->setLatencyMode (true, a == 0); });
+}
+
+juce::String PaulaEditor::automationTimingText (const prv::Song& song)
+{
+    return song.automationLegacy ? juce::String ("AUTOMATION LANES: LEGACY TIMING - A TICK EARLY, AS THIS SONG WAS SAVED")
+                                 : juce::String ("AUTOMATION LANES: CORRECTED TIMING - AT THE TICK YOU HEAR");
+}
+
+void PaulaEditor::chooseAutomationTiming()
+{
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    if (proc.song.automationLegacy)
+        choice.show (*this, "THIS SONG'S AUTOMATION LANES PLAY A TICK EARLY, AS EVERY BUILD BEFORE PLAYED THEM. CORRECT THEM?",
+                     { "CORRECT: READ THE LANES AT THE TICK YOU HEAR (UNDO PUTS THEM BACK; SAVED, IT NEEDS THIS VERSION OR LATER)", "KEEP THEM AS SAVED" },
+                     [safe] (int a) { if (safe != nullptr && a == 0) safe->setAutomationTiming (false); });
+    else
+        choice.show (*this, "THIS SONG'S AUTOMATION LANES ARE READ AT THE TICK YOU HEAR. GO BACK TO THE LEGACY TIMING (A TICK EARLY, AS BUILDS BEFORE PLAYED THEM)?",
+                     { "BACK TO LEGACY TIMING (UNDO PUTS IT BACK)", "KEEP THE CORRECTED TIMING" },
+                     [safe] (int a) { if (safe != nullptr && a == 0) safe->setAutomationTiming (true); });
+}
+
+void PaulaEditor::setAutomationTiming (bool legacy)
+{
+    if (proc.song.automationLegacy == legacy) return;
+    proc.history.settings (legacy ? "AUTOMATION TIMING: LEGACY" : "AUTOMATION TIMING: CORRECTED");
+    proc.withLock ([&] { proc.song.automationLegacy = legacy; });
+    setStatus (legacy ? "AUTOMATION LANES: LEGACY TIMING - A TICK EARLY, AS BUILDS BEFORE PLAYED THEM (UNDO PUTS IT BACK)"
+                      : "AUTOMATION LANES CORRECTED: READ AT THE TICK YOU HEAR (UNDO PUTS THEM BACK; SAVED, THE SONG NEEDS THIS VERSION OR LATER)");
+    refreshAll();
 }
 
 void PaulaEditor::setLatencyMode (bool performance, bool takeOutHighLatency)

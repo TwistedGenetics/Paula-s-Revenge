@@ -309,6 +309,16 @@ namespace
         return true;
     }
 
+    // (NEW-062 Option B) ATIM: layout 1, then the lanes' timing - 1 corrected (the only value a writer writes: legacy is the absence)
+    bool applyAutomationTiming (const juce::MemoryBlock& body, Song& s)
+    {
+        if (body.getSize() != 2) return false;
+        const auto* b = static_cast<const uint8_t*> (body.getData());
+        if (b[0] != 1 || b[1] != 1) return false;
+        s.automationLegacy = false;
+        return true;
+    }
+
     // (v43, mixer stage 6) INS8: the effects in the new slots. Every record whole and in range, each slot once, a known effect in each -
     // else false (the song is refused: its sound would be missing an effect)
     // (D8) MODM: every record whole and in range, each modulator once and in use, its routes' places matching what the mixer section
@@ -1104,6 +1114,14 @@ juce::MemoryBlock writeSong (const Song& songIn)
             c.writeByte (1);
             for (int t = 0; t < kMaxTracks; ++t) c.writeByte ((char) song.trackChannel[t]);
             chunks.push_back ({ "TCHN", true, c.getMemoryBlock() });
+        }
+        // "ATIM" (REQUIRED; NEW-062 Option B): the lanes read at the heard tick - a corrected song with lanes only. An earlier build would
+        // play them a tick early: it refuses the song
+        if (! song.automationLegacy && song.usesLanes())
+        {
+            juce::MemoryOutputStream c;
+            c.writeByte (1); c.writeByte (1);
+            chunks.push_back ({ "ATIM", true, c.getMemoryBlock() });
         }
         // "IREC" (REQUIRED; Production Workflow PW08): the instruments a bounce mode made, played AS RECORDED - only when there are any.
         // An earlier build would play them through the Amiga sides and the voice model again (twice): it refuses the song
@@ -2087,20 +2105,20 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             s.mixer.mods.mod[i].x = x;
         }
     }
-    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false;
+    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false, haveAutoTiming = false;
     if (version >= 43)
     {
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
         bool haveAsRecorded = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2122,6 +2140,11 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (haveTrackChannels || ! applyTrackChannels (ch.data, s)) { error = "This song's file is damaged: its tracks' channels " + juce::String (haveTrackChannels ? "are in it twice" : "don't read") + "."; return false; }
                 haveTrackChannels = true;
             }
+            if (ch.tag == "ATIM")
+            {
+                if (haveAutoTiming || ! applyAutomationTiming (ch.data, s)) { error = "This song's file is damaged: its automation timing " + juce::String (haveAutoTiming ? "is in it twice" : "doesn't read") + "."; return false; }
+                haveAutoTiming = true;
+            }
             if (ch.tag == "IREC")
             {
                 if (haveAsRecorded || ! applyAsRecorded (ch.data, s)) { error = "This song's file is damaged: its bounced instruments " + juce::String (haveAsRecorded ? "are in it twice" : "don't read") + "."; return false; }
@@ -2140,6 +2163,9 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         }
         s.loadNote = note.toStdString();
     }
+    // (NEW-062 Option B) the lanes' timing: corrected when the file says so; else a song with lanes plays them as it always did (legacy),
+    // and a song without any reads new lanes at the heard tick (nothing it holds can sound different)
+    if (! haveAutoTiming) s.automationLegacy = s.usesLanes();
     // (D8) a modulator's control as a target, with no MODM: not a file this version writes - damaged
     if (! haveModLinks && s.usesModLinkTargets()) { error = "This song's file is damaged: it moves a modulator's control but has no modulator links."; return false; }
     if (version < 13)

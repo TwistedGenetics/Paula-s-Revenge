@@ -363,6 +363,10 @@ public:
     void openGroups();
     void openTiming();   // (D16 DIAGNOSTIC: the timing and latency page over the current page)
     void chooseLatencyMode();   // (D16) STUDIO <-> PERFORMANCE (asks before taking any effect out)
+    // (NEW-062 Option B) the song's AUTOMATION LANE TIMING: legacy (a tick early, as saved before) <-> corrected - asks first, one undo step
+    void chooseAutomationTiming();
+    void setAutomationTiming (bool legacy);
+    static juce::String automationTimingText (const prv::Song&);
     void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)
     void setAutosaveOn (bool);

@@ -14300,12 +14300,149 @@ static void testBounceModes()
     std::printf ("  %s\n", failures == failures0 ? "all passed" : "FAILED");
 }
 
+// ---- (NEW-062 Option B, CP13 review priority 2) automation lane timing: the lanes' position against the heard position (playPos) at every
+// chunk - across ticks, rows, a speed change, a tempo change, a block boundary, a break (transport jump) and a jump back - in the song's
+// LEGACY mode (as saved before: a tick early, held through each line's last tick) and CORRECTED; legacy playback bit-identical to the code
+// before the change (golden hash), corrected audibly different (planted); offline (a bounce) the same as live (PRV_ONLY=autotiming)
+static std::unique_ptr<Song> autoTimingSong()
+{
+    auto s = std::make_unique<Song> (makeSong());
+    s->numTracks = 4;
+    s->blocks.assign (2, Block {});
+    s->blocks[0].lines = 16; s->blocks[1].lines = 8;
+    auto& in = s->instruments[0];
+    in.clear(); in.name = "SAW"; in.data.resize (4000);
+    for (int i = 0; i < 4000; ++i) in.data[(size_t) i] = (int16_t) ((i % 100) * 300 - 15000);
+    in.loopStart = 0; in.loopLength = 4000; in.volume = 64;
+    s->blocks[0].at (0, 0) = Cell { 25, 1, 0, 0 };
+    s->blocks[0].at (6, 1) = Cell { 0, 0, 0xF, 3 };      // (speed 3 from line 6)
+    s->blocks[0].at (12, 1) = Cell { 0, 0, 0xD, 0 };     // (a break: the next position from line 0 - lines 13-15 never play)
+    s->blocks[1].at (0, 0) = Cell { 25, 1, 0, 0 };
+    s->blocks[1].at (0, 1) = Cell { 0, 0, 0xF, 6 };      // (speed 6 again)
+    s->blocks[1].at (4, 1) = Cell { 0, 0, 0xF, 150 };    // (tempo 150 from line 4)
+    s->sequence = { 0, 1, 0 };
+    s->tempo = 125; s->speed = 6;
+    for (auto& r : s->mixer.ret) for (auto& x : r.inserts) x = FxSlot {};
+    initFxSlot (s->mixer.slot (trackSlot (0, 0)), FxType::Filter);
+    AutoLane ln; ln.target = trackSlot (0, 0); ln.param = 0; ln.name = "TRACK 1 FILTER: CUTOFF";
+    ln.points = { AutoPoint { 0.0f, 0.1f, 0.0f }, AutoPoint { 16.0f, 0.9f, 0.0f } };
+    s->blocks[0].lanes = { ln };
+    ln.points = { AutoPoint { 0.0f, 0.9f, 0.0f }, AutoPoint { 8.0f, 0.2f, 0.0f } };
+    s->blocks[1].lanes = { ln };
+    fxid::ensure (*s);
+    return s;
+}
+static uint64_t autoTimingHash (Song& s, std::vector<float>* keep, int chunk)
+{
+    auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&s); p->mixer().syncEffectsNow (s.mixer); p->playSong (0);
+    std::vector<float> L ((size_t) chunk), R ((size_t) chunk);
+    uint64_t h = 1469598103934665603ull;
+    for (int done = 0; done < 48000 * 5; done += chunk)
+    {
+        p->render (L.data(), R.data(), chunk);
+        for (int k = 0; k < chunk; ++k)
+            for (float v : { L[(size_t) k], R[(size_t) k] })
+            {
+                uint32_t b; std::memcpy (&b, &v, 4);
+                for (int j = 0; j < 4; ++j) { h ^= (b >> (8 * j)) & 0xFFu; h *= 1099511628211ull; }
+                if (keep) keep->push_back (v);
+            }
+    }
+    return h;
+}
+static void testAutomationTiming()
+{
+    std::printf ("\n== NEW-062 Option B: automation lane timing - legacy (as saved) and corrected, against the heard position\n");
+    // (1) legacy playback: bit-identical to the code before the change
+    // (a bit-exact comparison judges only on the compiler and CPU that wrote its reference: elsewhere NOT JUDGED - NEW-052)
+    constexpr uint64_t kLegacyBefore = 0xe53431477af8893bull;   // (written 22 Dec 2026 with the code before NEW-062's correction, pw/programme f8e1f4e - Linux x86-64 GCC)
+#if defined (__x86_64__) && defined (__GNUC__) && ! defined (__clang__) && defined (__linux__)
+    const bool judged = true;
+#else
+    const bool judged = false;
+#endif
+    auto legacy = autoTimingSong(); legacy->automationLegacy = true;
+    std::vector<float> aLegacy, aCorrected, aNoLanes;
+    const uint64_t hLegacy = autoTimingHash (*legacy, &aLegacy, 480);
+    auto corrected = autoTimingSong();
+    const uint64_t hCorrected = autoTimingHash (*corrected, &aCorrected, 480);
+    auto noLanes = autoTimingSong(); for (auto& b : noLanes->blocks) b.lanes.clear();
+    autoTimingHash (*noLanes, &aNoLanes, 480);
+    float dCorr = 0, dLanes = 0;
+    for (size_t i = 0; i < aLegacy.size(); ++i) { dCorr = std::max (dCorr, std::abs (aLegacy[i] - aCorrected[i])); dLanes = std::max (dLanes, std::abs (aLegacy[i] - aNoLanes[i])); }
+    std::printf ("  legacy render hash %016llx (before: %016llx) - %s; corrected differs (the tick): %.3f; the lanes are heard (without: %.3f)\n",
+                 (unsigned long long) hLegacy, (unsigned long long) kLegacyBefore, judged ? (hLegacy == kLegacyBefore ? "bit-identical" : "CHANGED") : "NOT JUDGED (another compiler / CPU)",
+                 dCorr, dLanes);
+    CHECK ((! judged || hLegacy == kLegacyBefore) && hCorrected != hLegacy && dCorr > 1e-3f && dLanes > 1e-2f);
+    // (2) the lanes' position at every chunk (32 samples) against the heard position: ticks, rows, speed 6 / 3, a break, a block
+    // boundary, a tempo change, the jump back to the first position
+    auto trace = [] (Song& sg, double& worst, double& worstLegacyGap, int& chunks, int& blocksSeen, int& speedsSeen, bool& jumpedBack)
+    {
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&sg); p->mixer().syncEffectsNow (sg.mixer); p->playSong (0);
+        std::vector<float> L (32), R (32);
+        worst = 0; worstLegacyGap = 0; chunks = 0; blocksSeen = 0; speedsSeen = 0; jumpedBack = false;
+        int lastBlock = -1, lastSeq = -1; std::set<int> speeds;
+        for (int done = 0; done < 48000 * 6; done += 32)
+        {
+            const auto pp = p->playPos();
+            p->render (L.data(), R.data(), 32);
+            const int eb = p->uiEnvBlock.load();
+            if (! pp.playing || eb != pp.block) continue;
+            const double pos = p->uiEnvPos.load();
+            // (the heard line, held below the next line as the lanes are)
+            const double heard = std::min (pp.line, std::floor (pp.line) + 0.9999);
+            worst = std::max (worst, std::abs (pos - heard));
+            worstLegacyGap = std::max (worstLegacyGap, pos - heard);
+            ++chunks;
+            if (pp.block != lastBlock) { ++blocksSeen; lastBlock = pp.block; }
+            if (pp.seqPos < lastSeq) jumpedBack = true;
+            lastSeq = pp.seqPos;
+            speeds.insert (pp.speed);
+        }
+        speedsSeen = (int) speeds.size();
+    };
+    double wC, gC, wL, gL; int nC, nL, bC, bL, sC, sL; bool jC, jL;
+    auto tc = autoTimingSong(); trace (*tc, wC, gC, nC, bC, sC, jC);
+    auto tl = autoTimingSong(); tl->automationLegacy = true; trace (*tl, wL, gL, nL, bL, sL, jL);
+    std::printf ("  lane position against the heard one (%d chunks of 32 samples; %d block changes, speeds 6 and 3 (%d), jumped back %s):\n"
+                 "  corrected: worst %.2e lines (float rounding; allowed 2e-5); legacy: up to %.3f lines ahead (a tick at speed 3 = 0.333, at 6 = 0.167)\n",
+                 nC, bC, sC, jC ? "yes" : "NO", wC, gL);
+    CHECK (nC > 1000 && bC >= 3 && sC == 2 && jC && wC < 2e-5 && gL > 0.3 && gL < 0.34);
+    // (3) offline - a bounce of the block (as the song plays it) - reads the lanes the same way: its audio is the live audio
+    {
+        PaulaOptions opt; opt.model = PaulaOptions::Model::Clean; opt.eightBit = false;   // (the bounce is before the machine's output stage: Clean has none)
+        BounceRange br; br.block = 0; br.line0 = 0; br.line1 = 12; br.track0 = 0; br.track1 = 0; br.withFx = true;   // (to the break: a speed change in it)
+        auto one = [&] (bool legacyMode)
+        {
+            auto sg = autoTimingSong(); sg->automationLegacy = legacyMode;
+            BounceResult res; std::string err;
+            bounceRange (*sg, opt, 48000.0, br, res, nullptr, err);
+            // (live in the bounce's pieces - 1024 samples: the lanes are read once a piece, live or offline)
+            auto p = std::make_unique<Player>(); p->options = opt; p->setSampleRate (48000); p->setSong (sg.get()); p->mixer().syncEffectsNow (sg->mixer); p->playSong (0);
+            std::vector<float> L (1024), R (1024), live;
+            while (live.size() < res.left.size()) { p->render (L.data(), R.data(), 1024); live.insert (live.end(), L.begin(), L.end()); }
+            // (lines 0-12: 6 at speed 6, 7 at speed 3 - 1.14 s; after them live goes on to the next block, the bounce records its tail)
+            float d = 0; for (size_t i = 0; i < res.left.size() && i < 54000; ++i) d = std::max (d, std::abs (res.left[i] - live[i]));
+            return std::make_pair (d, res.left);
+        };
+        const auto [dOffC, bounceC] = one (false);
+        const auto [dOffL, bounceL] = one (true);
+        float dModes = 0; for (size_t i = 0; i < std::min (bounceC.size(), bounceL.size()); ++i) dModes = std::max (dModes, std::abs (bounceC[i] - bounceL[i]));
+        std::printf ("  offline (a bounce of the block) against live, block 0 to its break with a speed change (both in 1024-sample pieces):\n"
+                     "  corrected %.1e, legacy %.1e; the two modes' bounces differ by %.3f (each mode kept offline)\n", dOffC, dOffL, dModes);
+        // (the range ends at line 12 while its lane goes on to line 16: before NEW-063's correction the bounce held the lane from its
+        // last point inside - 0.39 against live, measured 22 Dec 2026)
+        CHECK (dModes > 1e-3f && dOffC < 1e-6f && dOffL < 1e-6f);
+    }
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitions") { testRoutingTransitions(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitionstress") { testTransitionStress(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "autotiming") { testAutomationTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }

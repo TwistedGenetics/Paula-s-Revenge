@@ -362,8 +362,20 @@ bool Player::applyEnvelopes()
     {
         const Block& b = song->blocks[(size_t) rowBlock];
         const double spt = samplesPerTick();
-        const double frac = spt > 0 ? std::clamp (1.0 - tickRemain / spt, 0.0, 1.0) : 0.0;
-        const double pos = rowLine + std::clamp ((rowTicks + frac) / std::max (1, speed), 0.0, 0.9999);
+        double pos;
+        if (song->automationLegacy)
+        {
+            // (NEW-062 legacy: as every build before - rowTicks already counts the tick being heard, so a tick early, and held at the
+            // line's end through its last tick. A song from before plays its lanes exactly as it did)
+            const double frac = spt > 0 ? std::clamp (1.0 - tickRemain / spt, 0.0, 1.0) : 0.0;
+            pos = rowLine + std::clamp ((rowTicks + frac) / std::max (1, speed), 0.0, 0.9999);
+        }
+        else
+        {
+            // (NEW-062 corrected, Option B) the heard position - playPos()'s, the one the screen shows
+            const double into = std::clamp ((double) rowTicks - std::max (0.0, tickRemain) / std::max (1.0, spt), 0.0, (double) std::max (1, speed));
+            pos = rowLine + std::clamp (into / std::max (1, speed), 0.0, 0.9999);
+        }
         uiEnvBlock.store (rowBlock, std::memory_order_relaxed);
         uiEnvPos.store ((float) pos, std::memory_order_relaxed);
         for (const auto& l : b.lanes)

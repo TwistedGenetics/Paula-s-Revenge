@@ -103,6 +103,9 @@ static Song goldenSong()
         sl.bypass = t == 5;
     }
     s.mixer.setUpDuck (4, 0x0FEu, 0.6f, 150.0f);
+    // (NEW-062 Option B) the golden song is a song from before: its lanes play as they always did (legacy), as reading its file decides -
+    // a corrected song with lanes is written at v43 with ATIM (COMPAT-020)
+    s.automationLegacy = s.usesLanes();
     return s;
 }
 static juce::File goldenFile() { return juce::File (__FILE__).getParentDirectory().getChildFile ("data/golden_v37.prv"); }
@@ -2097,6 +2100,114 @@ static int fileTests()
         std::printf ("  an older reader refuses %s; damaged IREC refused %d / %d%s\n", olderRefuses ? "yes" : "NO", refused, tried,
                      fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
         CHECK (olderRefuses && refused == tried && tried == 6);
+    }
+
+    // ---- COMPAT-020 (NEW-062 Option B, CP13 review priority 2): AUTOMATION LANE TIMING stored in the song - a corrected song with lanes in a
+    // REQUIRED ATIM chunk (v43); a song from before with lanes opens legacy and is saved as before (no ATIM, its version kept); a song
+    // without lanes reads corrected and writes nothing new; corrected / legacy each read back and played as saved; older reader refuses;
+    // damaged ATIM refused
+    std::printf ("== COMPAT-020 (NEW-062): automation lane timing - ATIM only for a corrected song with lanes; legacy kept as saved; older reader refuses; damaged refused\n");
+    {
+        juce::String err;
+        auto legacy = std::make_unique<Song> (goldenSong());   // (a song from before, with lanes: legacy)
+        const bool hasLanes = legacy->usesLanes() && legacy->automationLegacy;
+        const auto fl = writeSong (*legacy);
+        auto backL = std::make_unique<Song>();
+        const bool legacyKept = songFileVersion (fl.getData(), fl.getSize()) < 43 && readSong (fl.getData(), fl.getSize(), *backL, err) && backL->automationLegacy
+                                && writeSong (*backL).matches (fl.getData(), fl.getSize());
+        // its owner corrects it: v43 with ATIM, read back corrected, saved the same again
+        auto corrected = std::make_unique<Song> (*legacy); corrected->automationLegacy = false;
+        const auto fc = writeSong (*corrected);
+        auto backC = std::make_unique<Song>();
+        const bool correctedKept = songFileVersion (fc.getData(), fc.getSize()) == 43 && readSong (fc.getData(), fc.getSize(), *backC, err) && ! backC->automationLegacy
+                                   && writeSong (*backC).matches (fc.getData(), fc.getSize());
+        // a new song (corrected) without lanes: nothing new written; read back corrected (a lane added later plays at the heard tick)
+        auto plain = std::make_unique<Song>(); plain->instruments[0] = legacy->instruments[0];
+        const auto fp = writeSong (*plain);
+        auto backP = std::make_unique<Song>();
+        const bool plainOk = songFileVersion (fp.getData(), fp.getSize()) < 43 && readSong (fp.getData(), fp.getSize(), *backP, err) && ! backP->automationLegacy;
+        // played as saved: each mode's render the same after reading; the two modes differ
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 300; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        // (a looped saw through a FILTER whose CUTOFF a lane ramps - so the tick is heard) each mode saved, read back, played the same
+        auto audible = [&] (bool legacyMode)
+        {
+            auto sg = std::make_unique<Song>();
+            sg->numTracks = 4; sg->blocks[0].lines = 16;
+            auto& in = sg->instruments[0]; in.name = "SAW"; in.data.resize (4000);
+            for (int i = 0; i < 4000; ++i) in.data[(size_t) i] = (int16_t) ((i % 100) * 300 - 15000);
+            in.loopStart = 0; in.loopLength = 4000;
+            sg->blocks[0].at (0, 0) = Cell { 25, 1, 0, 0 };
+            initFxSlot (sg->mixer.slot (trackSlot (0, 0)), FxType::Filter);
+            AutoLane ln; ln.target = trackSlot (0, 0); ln.param = 0; ln.name = "TRACK 1 FILTER: CUTOFF";
+            ln.points = { AutoPoint { 0.0f, 0.1f, 0.0f }, AutoPoint { 16.0f, 0.9f, 0.0f } };
+            sg->blocks[0].lanes = { ln };
+            fxid::ensure (*sg);
+            sg->automationLegacy = legacyMode;
+            const auto f = writeSong (*sg);
+            auto back = std::make_unique<Song>(); juce::String e;
+            const bool ok = readSong (f.getData(), f.getSize(), *back, e) && back->automationLegacy == legacyMode;
+            return std::make_tuple (ok, render (*sg), render (*back));
+        };
+        const auto [okL, aL, aL2] = audible (true);
+        const auto [okC, aC, aC2] = audible (false);
+        float dL = 0, dC = 0, dModes = 0;
+        for (size_t i = 0; i < aL.size(); ++i) { dL = std::max (dL, std::abs (aL[i] - aL2[i])); dC = std::max (dC, std::abs (aC[i] - aC2[i])); dModes = std::max (dModes, std::abs (aL[i] - aC[i])); }
+        std::printf ("  a song from before with lanes: legacy, saved as before (v%d, same bytes) %s; corrected: v43 + ATIM, read back corrected %s;\n"
+                     "  no lanes: nothing new (v%d), reads corrected %s; played as saved: legacy %.1e, corrected %.1e; the modes differ by %.3f\n",
+                     songFileVersion (fl.getData(), fl.getSize()), legacyKept ? "yes" : "NO", correctedKept ? "yes" : "NO", songFileVersion (fp.getData(), fp.getSize()),
+                     plainOk ? "yes" : "NO", dL, dC, dModes);
+        CHECK (hasLanes && legacyKept && correctedKept && plainOk && okL && okC && dL == 0.0f && dC == 0.0f && dModes > 1e-3f);
+        const juce::MemoryBlock raw = unpack (fc);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "ATIM", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        bool noAtimInLegacy = true;
+        { const juce::MemoryBlock rl = unpack (fl); for (size_t k = 0; k + 4 <= rl.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (rl.getData()) + k, "ATIM", 4) == 0) noAtimInLegacy = false; }
+        CHECK (at != std::string::npos && noAtimInLegacy);
+        bool olderRefuses = false;
+        int refused = 0, tried = 0; juce::StringArray fails;
+        if (at != std::string::npos)
+        {
+            juce::MemoryBlock dd (raw); static_cast<uint8_t*> (dd.getData())[at + 3] = 'X';
+            const auto pk2 = pack (dd.getData(), dd.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            olderRefuses = ! readSong (pk2.getData(), pk2.getSize(), *into, e) && e.contains ("newer version");
+            auto tamper = [&] (const char* what, std::function<void (uint8_t* body)> fn)
+            {
+                ++tried;
+                juce::MemoryBlock t (raw);
+                auto* b = static_cast<uint8_t*> (t.getData());
+                const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+                fn (b + at + 13);
+                const uint32_t crc = songChunkCrc (b + at + 13, len);
+                b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into2 = std::make_unique<Song>(); juce::String e2;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into2, e2);
+                if (! ok && e2.contains ("damaged")) ++refused; else fails.add (juce::String (what) + ": " + (ok ? juce::String ("READ AS VALID") : e2));
+            };
+            tamper ("a layout this version doesn't know", [] (uint8_t* d) { d[0] = 2; });
+            tamper ("legacy written (a writer never writes it: legacy is the absence)", [] (uint8_t* d) { d[1] = 0; });
+            tamper ("a mode this version doesn't know", [] (uint8_t* d) { d[1] = 2; });
+            {
+                ++tried;
+                juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into3 = std::make_unique<Song>(); juce::String e3;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into3, e3);
+                if (! ok && e3.contains ("damaged")) ++refused; else fails.add ("marked optional: " + (ok ? juce::String ("READ AS VALID") : e3));
+            }
+        }
+        std::printf ("  ATIM not in the legacy song's file %s; an older reader refuses %s; damaged ATIM refused %d / %d%s\n", noAtimInLegacy ? "yes" : "NO",
+                     olderRefuses ? "yes" : "NO", refused, tried, fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
+        CHECK (olderRefuses && refused == tried && tried == 4);
     }
 
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with

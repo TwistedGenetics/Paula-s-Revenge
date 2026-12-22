@@ -115,6 +115,10 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
         if (! lane.points.empty()) cut.points.push_back ({ 0.0f, lane.valueAt (r.line0), 0.0f });
         for (const auto& p : lane.points)
             if (p.pos > r.line0 && p.pos <= r.line1 + 1) { auto q = p; q.pos -= (float) r.line0; cut.points.push_back (q); }
+        // (PW08, NEW-063) and where it is at the range's end: a lane still moving there (its next point after the range) kept moving to
+        // the last line's end, not held from its last point inside
+        if (! lane.points.empty() && lane.points.back().pos > r.line1 + 1 && cut.points.back().pos < (float) (r.line1 + 1 - r.line0))
+            cut.points.push_back ({ (float) (r.line1 + 1 - r.line0), lane.valueAt (r.line1 + 1), 0.0f });
         if (! cut.points.empty()) part.lanes.push_back (cut);
     }
     // the first note on each track knows its instrument

@@ -7374,6 +7374,67 @@ struct Ui2Test
                    + (cancelled ? " cancelled" : " NOT CANCELLED") + (refusedPlaying ? " refused-playing" : " MOVED WHILE PLAYING") + (menu ? " menu" : " NO MENU")
                    + (byMenu ? " by-menu" : " MENU DIDN'T MOVE") + ")");
         }
+        // (NEW-062 Option B, CP13 review priority 2) AUTOMATION LANE TIMING: a song from before with lanes is legacy - right-click SONG says so;
+        // CORRECT asks first, then one undo step; the DIAGNOSTIC page shows the mode; back to legacy the same way
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed;
+            r.proc->withLock ([&]
+            {
+                auto& sg = r.proc->song;
+                prv::initFxSlot (sg.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter);
+                prv::AutoLane ln; ln.target = prv::trackSlot (0, 0); ln.param = 0; ln.name = "TRACK 1 FILTER: CUTOFF";
+                ln.points = { prv::AutoPoint { 0.0f, 0.1f, 0.0f }, prv::AutoPoint { 16.0f, 0.9f, 0.0f } };
+                sg.blocks[0].lanes = { ln };
+                prv::fxid::ensure (sg);
+                sg.automationLegacy = true;   // (as a song from before opens)
+            });
+            r.proc->updateMixerEffects();
+            ed.refreshAll(); pump (3);
+            auto& cb = ed.getChoice();
+            auto findAnswer = [&] (const juce::String& what) { for (int i = 0; i < cb.numAnswers(); ++i) if (cb.answerText (i).contains (what)) return i; return -1; };
+            ed.playSongBtn.onRightClick(); pump (3);
+            const int item = findAnswer ("AUTOMATION LANES: LEGACY TIMING");
+            const bool shownLegacy = cb.isShowing() && item >= 0 && cb.answerText (item).contains ("CORRECT IT");
+            snapTo (ed, out, "pw_new062_song_menu_legacy_polar.png");
+            if (item >= 0) cb.choose (item);
+            pump (5);
+            const bool asks = cb.isShowing() && cb.getTitle().contains ("A TICK EARLY") && cb.answerText (0).startsWith ("CORRECT");
+            snapTo (ed, out, "pw_new062_correct_asks_polar.png");
+            if (asks) cb.choose (0);
+            pump (3);
+            const bool corrected = ! r.proc->song.automationLegacy && ed.statusText.contains ("CORRECTED") && r.proc->history.nextUndoLabel() == "AUTOMATION TIMING: CORRECTED";
+            ed.openTiming(); pump (3);
+            bool rowCorrected = false;
+            for (const auto& l : ed.getTiming().shownLines()) if (l.label == "AUTOMATION LANE TIMING" && l.value.startsWith ("CORRECTED")) rowCorrected = true;
+            snapTo (ed, out, "pw_new062_diagnostic_corrected_polar.png");
+            ed.getTiming().close(); pump (2);
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            const bool undone = r.proc->song.automationLegacy;
+            r.proc->history.redo(); ed.refreshAll(); pump (2);
+            const bool redone = ! r.proc->song.automationLegacy;
+            // back to legacy: offered and asked the same way
+            ed.playSongBtn.onRightClick(); pump (3);
+            const int back = findAnswer ("AUTOMATION LANES: CORRECTED TIMING");
+            if (back >= 0) cb.choose (back);
+            pump (5);
+            const bool backAsks = cb.isShowing() && cb.answerText (0).startsWith ("BACK TO LEGACY");
+            if (backAsks) cb.choose (0);
+            pump (3);
+            const bool backLegacy = r.proc->song.automationLegacy;
+            // KEEP changes nothing
+            ed.playSongBtn.onRightClick(); pump (3);
+            if (const int again = findAnswer ("AUTOMATION LANES:"); again >= 0) cb.choose (again);
+            pump (5);
+            if (cb.isShowing()) cb.choose (1);
+            pump (3);
+            const bool keptLegacy = r.proc->song.automationLegacy;
+            check (shownLegacy && asks && corrected && rowCorrected && undone && redone && backAsks && backLegacy && keptLegacy,
+                   juce::String ("NEW-062: right-click SONG shows the song's AUTOMATION LANES timing (legacy, as saved); CORRECT asks first, then one undo step "
+                   "'AUTOMATION TIMING: CORRECTED' (undone, redone); the DIAGNOSTIC page shows it; back to legacy asked the same way; KEEP changes nothing (")
+                   + (shownLegacy ? "menu" : "NO MENU ITEM") + (asks ? " asks" : " DIDN'T ASK") + (corrected ? " corrected" : " NOT CORRECTED") + (rowCorrected ? " row" : " NO ROW")
+                   + (undone ? " undone" : " NOT UNDONE") + (redone ? " redone" : " NOT REDONE") + (backLegacy ? " back" : " NOT BACK") + (keptLegacy ? " kept" : " CHANGED") + ")");
+        }
         // (D8, item 33) modulators moving modulators, from a knob's right-click: offered only by a modulator it doesn't move (no circles),
         // the M mark when linked, one undo step, undone and redone
         {

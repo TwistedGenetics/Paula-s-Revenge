@@ -42,6 +42,9 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     out.push_back ({ "MODE", "MODE", proc.performing() ? juce::String ("PERFORMANCE (KEYS DIRECT; THE TRACKS STAY LINED UP)") : juce::String ("STUDIO (FULL DELAY COMPENSATION)") });
     out.push_back ({ "MODE", "PLAYING LATENCY (A KEY NOW)", both (proc.playingLatencySamples()) + (pl.directAudition.load() ? " - DIRECT: THE SLOWEST INSTRUMENT + THE DEVICE" : " - THROUGH A TRACK: THE COMPENSATION + THE DEVICE") });
     out.push_back ({ "MODE", "BUFFER FOR PLAYING", proc.bufferAdvice() });
+    // (NEW-062 Option B) the song's automation lane timing
+    out.push_back ({ "MODE", "AUTOMATION LANE TIMING", proc.song.automationLegacy ? juce::String ("LEGACY - A TICK EARLY, AS THIS SONG WAS SAVED (RIGHT-CLICK SONG TO CORRECT)")
+                                                                             : juce::String ("CORRECTED - AT THE TICK YOU HEAR") });
     if (proc.performing()) out.push_back ({ "MODE", "EFFECTS OUT WHILE PERFORMING", proc.perfSkippedIds.empty() ? juce::String ("NONE") : juce::String ((int) proc.perfSkippedIds.size()) + " (BACK WHEN YOU LEAVE PERFORMANCE)" });
     // (CP12 review A) changes made while playing that had to wait for the mixer's transition capacity (never forced, never dropped)
     {

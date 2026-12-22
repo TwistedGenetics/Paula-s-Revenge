@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
+#include "BouncePoc.h"
 #include "PluginEditor.h"
 #include "SongFile.h"
 #include "engine/BuiltinSynths.h"
@@ -62,6 +63,22 @@ int main (int argc, char** argv)
     {
         prv::ui::modern::GallerySheet sheet; sheet.setSize (1440, 940); pump (100); shot (sheet, "gallery_sheet.png");
         prv::ui::modern::GalleryStates states; states.setSize (1440, 1370); pump (100); shot (states, "gallery_states.png");
+        return 0;
+    }
+    // (Production Workflow PW08, CP13 review priority 1) the bounce modes' POLAR proof of concept, before the final integration
+    if (juce::String (argv[2]) == "pw08poc")
+    {
+        prv::poc::BouncePoc poc;
+        struct Case { const char* name; int mode, what, variant; double progress; };
+        const Case cases[] = { { "1_mode_c_safe", 2, 1, 0, -1 }, { "2_mode_c_used_outside", 2, 1, 1, -1 }, { "3_mode_c_note_started_mod", 2, 1, 2, -1 },
+                               { "4_mode_b_not_copied", 1, 1, 0, -1 }, { "5_mode_a", 0, 1, 0, -1 }, { "6_rendering", 0, 1, 0, 0.46 } };
+        for (const auto& c : cases)
+            for (auto d : { std::pair<int, int> { 1440, 940 }, std::pair<int, int> { 2560, 1440 } })
+            {
+                poc.mode = c.mode; poc.what = c.what; poc.variant = c.variant; poc.progress = c.progress;
+                poc.setSize (d.first, d.second); pump (30);
+                shot (poc, juce::String ("pw08_bounce_poc_") + c.name + "_" + juce::String (d.first) + "x" + juce::String (d.second) + ".png", 1.0f);
+            }
         return 0;
     }
     if (juce::String (argv[2]) == "layout")

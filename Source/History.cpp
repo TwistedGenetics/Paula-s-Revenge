@@ -86,6 +86,7 @@ History::Entry History::capture (Kind kind, int index) const
             s->trackNames = song.trackNames;
             s->notes = song.notes;
             s->tableCommands2 = song.tableCommands2;
+            s->automationLegacy = song.automationLegacy;
             s->chords = song.chords; s->chordsLegacy = song.chordsLegacy;
             std::copy (std::begin (song.cvSources), std::end (song.cvSources), s->cvSources);
             s->cvFullScale = song.cvFullScale; s->cvDelayMs = song.cvDelayMs;
@@ -280,6 +281,7 @@ void History::apply (Entry& e)
                 song.trackNames = s.trackNames;
                 song.notes = s.notes;
                 song.tableCommands2 = s.tableCommands2;
+                song.automationLegacy = s.automationLegacy;
                 song.chords = s.chords; song.chordsLegacy = s.chordsLegacy;
                 std::copy (std::begin (s.cvSources), std::end (s.cvSources), song.cvSources);
                 song.cvFullScale = s.cvFullScale; song.cvDelayMs = s.cvDelayMs;
