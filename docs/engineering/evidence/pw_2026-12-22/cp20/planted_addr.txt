@@ -1,0 +1,93 @@
+JUCE v8.0.4
+=================================================================
+==651==ERROR: AddressSanitizer: heap-use-after-free on address 0x5030000000a8 at pc 0x55a243f2142e bp 0x7f94d77fe880 sp 0x7f94d77fe870
+READ of size 8 at 0x5030000000a8 thread T1
+    #0 0x55a243f2142d in std::vector<float, std::allocator<float> >::operator[](unsigned long) /usr/include/c++/13/bits/stl_vector.h:1129
+    #1 0x55a243f2142d in process /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:26
+    #2 0x55a243f31a97 in prv::ui::HeldEffect::process(float*, float*, int, float const*, double) (/tmp/san/san_addr+0x92fa97) (BuildId: dc1014070ee640639634e9ab1b7ebfee90e36e43)
+    #3 0x55a243f2745c in render /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:45
+    #4 0x55a243f3fcd2 in prv::ui::RenderJob::run() /home/claude/paula-s-revenge/Source/ui/RenderJob.cpp:67
+    #5 0x55a24419a5c5 in juce::Thread::threadEntryPoint() /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:110
+    #6 0x55a24419b914 in juce::juce_threadEntryPoint(void*) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:132
+    #7 0x55a24419b967 in operator() /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:52
+    #8 0x55a24419b983 in _FUN /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:55
+    #9 0x7f94db85ea41 in asan_thread_start ../../../../src/libsanitizer/asan/asan_interceptors.cpp:234
+    #10 0x7f94da89cb63 in start_thread nptl/pthread_create.c:447
+    #11 0x7f94da929e8b in clone3 ../sysdeps/unix/sysv/linux/x86_64/clone3.S:78
+
+0x5030000000a8 is located 8 bytes inside of 32-byte region [0x5030000000a0,0x5030000000c0)
+freed by thread T0 here:
+    #0 0x7f94db8ff5e8 in operator delete(void*, unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164
+    #1 0x55a243f2545e in ~StallFx /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:17
+    #2 0x55a243f33530 in std::default_delete<prv::Effect>::operator()(prv::Effect*) const /usr/include/c++/13/bits/unique_ptr.h:99
+    #3 0x55a243f33530 in std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> >::~unique_ptr() /usr/include/c++/13/bits/unique_ptr.h:404
+    #4 0x55a243f33530 in std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >::~pair() /usr/include/c++/13/bits/stl_pair.h:187
+    #5 0x55a243f33530 in void std::destroy_at<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >(std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >*) /usr/include/c++/13/bits/stl_construct.h:88
+    #6 0x55a243f33530 in void std::allocator_traits<std::allocator<std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > > >::destroy<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >(std::allocator<std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >&, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >*) /usr/include/c++/13/bits/alloc_traits.h:560
+    #7 0x55a243f33530 in std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_destroy_node(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:625
+    #8 0x55a243f33530 in std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_drop_node(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:633
+    #9 0x55a243f33530 in std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_erase(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:1938
+    #10 0x55a243f33a4a in std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::clear() (/tmp/san/san_addr+0x931a4a) (BuildId: dc1014070ee640639634e9ab1b7ebfee90e36e43)
+    #11 0x55a243f29933 in std::map<int, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::clear() /usr/include/c++/13/bits/stl_map.h:1184
+    #12 0x55a243f29933 in main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:74
+    #13 0x7f94da82a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #14 0x7f94da82a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #15 0x55a243f1f154 in _start (/tmp/san/san_addr+0x91d154) (BuildId: dc1014070ee640639634e9ab1b7ebfee90e36e43)
+
+previously allocated by thread T0 here:
+    #0 0x7f94db8fe548 in operator new(unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:95
+    #1 0x55a243f27e87 in make_unique<(anonymous namespace)::StallFx> /usr/include/c++/13/bits/unique_ptr.h:1070
+    #2 0x55a243f27e87 in TestJob /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:34
+    #3 0x55a243f27e87 in make_unique<(anonymous namespace)::TestJob> /usr/include/c++/13/bits/unique_ptr.h:1070
+    #4 0x55a243f29631 in main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:71
+    #5 0x7f94da82a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #6 0x7f94da82a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #7 0x55a243f1f154 in _start (/tmp/san/san_addr+0x91d154) (BuildId: dc1014070ee640639634e9ab1b7ebfee90e36e43)
+
+Thread T1 created by T0 here:
+    #0 0x7f94db8f51f9 in pthread_create ../../../../src/libsanitizer/asan/asan_interceptors.cpp:245
+    #1 0x55a2440a0829 in makeThreadHandle /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_SharedCode_posix.h:981
+    #2 0x55a2440a0829 in juce::Thread::createNativeThread(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:48
+    #3 0x55a2440a1405 in juce::Thread::startThreadInternal(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:148
+    #4 0x55a2440a1b07 in juce::Thread::startThread(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:169
+    #5 0x55a2440a1cfb in juce::Thread::startThread() /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:159
+    #6 0x55a243f424a7 in prv::ui::RenderJob::go(bool) /home/claude/paula-s-revenge/Source/ui/RenderJob.cpp:60
+    #7 0x55a243f296e6 in main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:72
+    #8 0x7f94da82a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #9 0x7f94da82a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #10 0x55a243f1f154 in _start (/tmp/san/san_addr+0x91d154) (BuildId: dc1014070ee640639634e9ab1b7ebfee90e36e43)
+
+SUMMARY: AddressSanitizer: heap-use-after-free /usr/include/c++/13/bits/stl_vector.h:1129 in std::vector<float, std::allocator<float> >::operator[](unsigned long)
+Shadow bytes around the buggy address:
+  0x502ffffffe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x502ffffffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x502fffffff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x502fffffff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x503000000000: fa fa 00 00 00 fa fa fa fd fd fd fd fa fa fd fd
+=>0x503000000080: fd fd fa fa fd[fd]fd fd fa fa fa fa fa fa fa fa
+  0x503000000100: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x503000000180: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x503000000200: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x503000000280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x503000000300: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==651==ABORTING
+exit 1

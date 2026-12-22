@@ -1,0 +1,132 @@
+JUCE v8.0.4
+==================
+WARNING: ThreadSanitizer: heap-use-after-free (pid=687)
+  Read of size 8 at 0x720800000028 by thread T1:
+    #0 std::vector<float, std::allocator<float> >::operator[](unsigned long) /usr/include/c++/13/bits/stl_vector.h:1129 (san_thre+0x1970c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #1 process /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:26 (san_thre+0x1970c)
+    #2 prv::ui::HeldEffect::process(float*, float*, int, float const*, double) /home/claude/paula-s-revenge/Source/ui/RenderPlugins.h:43 (san_thre+0x19fc2) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #3 render /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:45 (san_thre+0x19fc2)
+    #4 prv::ui::RenderJob::run() /home/claude/paula-s-revenge/Source/ui/RenderJob.cpp:67 (san_thre+0x1d64c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #5 juce::Thread::threadEntryPoint() /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:110 (san_thre+0xac86f) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #6 juce::juce_threadEntryPoint(void*) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:132 (san_thre+0xacb51) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #7 operator() /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:52 (san_thre+0xacb91) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #8 _FUN /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:55 (san_thre+0xacb91)
+
+  Previous write of size 8 at 0x720800000028 by main thread:
+    #0 operator delete(void*, unsigned long) ../../../../src/libsanitizer/tsan/tsan_new_delete.cpp:150 (libtsan.so.2+0xa66c8) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 ~StallFx /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:17 (san_thre+0x19b44) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #2 std::default_delete<prv::Effect>::operator()(prv::Effect*) const /usr/include/c++/13/bits/unique_ptr.h:99 (san_thre+0x1cd21) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #3 std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> >::~unique_ptr() /usr/include/c++/13/bits/unique_ptr.h:404 (san_thre+0x1cd21)
+    #4 std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >::~pair() /usr/include/c++/13/bits/stl_pair.h:187 (san_thre+0x1cd21)
+    #5 void std::destroy_at<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >(std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >*) /usr/include/c++/13/bits/stl_construct.h:88 (san_thre+0x1cd21)
+    #6 void std::allocator_traits<std::allocator<std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > > >::destroy<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >(std::allocator<std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >&, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >*) /usr/include/c++/13/bits/alloc_traits.h:560 (san_thre+0x1cd21)
+    #7 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_destroy_node(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:625 (san_thre+0x1cd21)
+    #8 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_drop_node(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:633 (san_thre+0x1cd21)
+    #9 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_erase(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:1938 (san_thre+0x1cd21)
+    #10 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::clear() /usr/include/c++/13/bits/stl_tree.h:1255 (san_thre+0x1a61c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #11 std::map<int, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::clear() /usr/include/c++/13/bits/stl_map.h:1184 (san_thre+0x1a61c)
+    #12 main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:74 (san_thre+0x1a61c)
+
+  Thread T1 'PRV TEST RENDER' (tid=689, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 makeThreadHandle /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_SharedCode_posix.h:981 (san_thre+0x685e1) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #2 juce::Thread::createNativeThread(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:48 (san_thre+0x685e1)
+    #3 juce::Thread::startThreadInternal(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:148 (san_thre+0x6874c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #4 juce::Thread::startThread(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:169 (san_thre+0x687e9) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #5 juce::Thread::startThread() /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:159 (san_thre+0x6884d) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #6 prv::ui::RenderJob::go(bool) /home/claude/paula-s-revenge/Source/ui/RenderJob.cpp:60 (san_thre+0x1de59) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #7 main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:72 (san_thre+0x1a58b) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+
+SUMMARY: ThreadSanitizer: heap-use-after-free /usr/include/c++/13/bits/stl_vector.h:1129 in std::vector<float, std::allocator<float> >::operator[](unsigned long)
+==================
+==================
+WARNING: ThreadSanitizer: heap-use-after-free (pid=687)
+  Read of size 4 at 0x72a000000000 by thread T1:
+    #0 process /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:26 (san_thre+0x1971b) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #1 prv::ui::HeldEffect::process(float*, float*, int, float const*, double) /home/claude/paula-s-revenge/Source/ui/RenderPlugins.h:43 (san_thre+0x19fc2) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #2 render /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:45 (san_thre+0x19fc2)
+    #3 prv::ui::RenderJob::run() /home/claude/paula-s-revenge/Source/ui/RenderJob.cpp:67 (san_thre+0x1d64c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #4 juce::Thread::threadEntryPoint() /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:110 (san_thre+0xac86f) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #5 juce::juce_threadEntryPoint(void*) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:132 (san_thre+0xacb51) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #6 operator() /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:52 (san_thre+0xacb91) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #7 _FUN /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:55 (san_thre+0xacb91)
+
+  Previous write of size 8 at 0x72a000000000 by main thread:
+    #0 operator delete(void*, unsigned long) ../../../../src/libsanitizer/tsan/tsan_new_delete.cpp:150 (libtsan.so.2+0xa66c8) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 std::__new_allocator<float>::deallocate(float*, unsigned long) /usr/include/c++/13/bits/new_allocator.h:172 (san_thre+0x19b37) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #2 std::allocator<float>::deallocate(float*, unsigned long) /usr/include/c++/13/bits/allocator.h:210 (san_thre+0x19b37)
+    #3 std::allocator_traits<std::allocator<float> >::deallocate(std::allocator<float>&, float*, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:517 (san_thre+0x19b37)
+    #4 std::_Vector_base<float, std::allocator<float> >::_M_deallocate(float*, unsigned long) /usr/include/c++/13/bits/stl_vector.h:390 (san_thre+0x19b37)
+    #5 std::_Vector_base<float, std::allocator<float> >::~_Vector_base() /usr/include/c++/13/bits/stl_vector.h:369 (san_thre+0x19b37)
+    #6 std::vector<float, std::allocator<float> >::~vector() /usr/include/c++/13/bits/stl_vector.h:738 (san_thre+0x19b37)
+    #7 ~StallFx /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:17 (san_thre+0x19b37)
+    #8 ~StallFx /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:17 (san_thre+0x19b37)
+    #9 std::default_delete<prv::Effect>::operator()(prv::Effect*) const /usr/include/c++/13/bits/unique_ptr.h:99 (san_thre+0x1cd21) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #10 std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> >::~unique_ptr() /usr/include/c++/13/bits/unique_ptr.h:404 (san_thre+0x1cd21)
+    #11 std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >::~pair() /usr/include/c++/13/bits/stl_pair.h:187 (san_thre+0x1cd21)
+    #12 void std::destroy_at<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >(std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >*) /usr/include/c++/13/bits/stl_construct.h:88 (san_thre+0x1cd21)
+    #13 void std::allocator_traits<std::allocator<std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > > >::destroy<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >(std::allocator<std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >&, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >*) /usr/include/c++/13/bits/alloc_traits.h:560 (san_thre+0x1cd21)
+    #14 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_destroy_node(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:625 (san_thre+0x1cd21)
+    #15 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_drop_node(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:633 (san_thre+0x1cd21)
+    #16 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_erase(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:1938 (san_thre+0x1cd21)
+    #17 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::clear() /usr/include/c++/13/bits/stl_tree.h:1255 (san_thre+0x1a61c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #18 std::map<int, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::clear() /usr/include/c++/13/bits/stl_map.h:1184 (san_thre+0x1a61c)
+    #19 main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:74 (san_thre+0x1a61c)
+
+  Thread T1 'PRV TEST RENDER' (tid=689, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 makeThreadHandle /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_SharedCode_posix.h:981 (san_thre+0x685e1) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #2 juce::Thread::createNativeThread(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:48 (san_thre+0x685e1)
+    #3 juce::Thread::startThreadInternal(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:148 (san_thre+0x6874c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #4 juce::Thread::startThread(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:169 (san_thre+0x687e9) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #5 juce::Thread::startThread() /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:159 (san_thre+0x6884d) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #6 prv::ui::RenderJob::go(bool) /home/claude/paula-s-revenge/Source/ui/RenderJob.cpp:60 (san_thre+0x1de59) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #7 main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:72 (san_thre+0x1a58b) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+
+SUMMARY: ThreadSanitizer: heap-use-after-free /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:26 in process
+==================
+==================
+WARNING: ThreadSanitizer: heap-use-after-free (pid=687)
+  Read of size 8 at 0x720800000020 by thread T1:
+    #0 prv::ui::HeldEffect::process(float*, float*, int, float const*, double) /home/claude/paula-s-revenge/Source/ui/RenderPlugins.h:43 (san_thre+0x19f94) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #1 render /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:45 (san_thre+0x19f94)
+    #2 prv::ui::RenderJob::run() /home/claude/paula-s-revenge/Source/ui/RenderJob.cpp:67 (san_thre+0x1d64c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #3 juce::Thread::threadEntryPoint() /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:110 (san_thre+0xac86f) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #4 juce::juce_threadEntryPoint(void*) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:132 (san_thre+0xacb51) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #5 operator() /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:52 (san_thre+0xacb91) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #6 _FUN /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:55 (san_thre+0xacb91)
+
+  Previous write of size 8 at 0x720800000020 by main thread:
+    #0 operator delete(void*, unsigned long) ../../../../src/libsanitizer/tsan/tsan_new_delete.cpp:150 (libtsan.so.2+0xa66c8) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 ~StallFx /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:17 (san_thre+0x19b44) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #2 std::default_delete<prv::Effect>::operator()(prv::Effect*) const /usr/include/c++/13/bits/unique_ptr.h:99 (san_thre+0x1cd21) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #3 std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> >::~unique_ptr() /usr/include/c++/13/bits/unique_ptr.h:404 (san_thre+0x1cd21)
+    #4 std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >::~pair() /usr/include/c++/13/bits/stl_pair.h:187 (san_thre+0x1cd21)
+    #5 void std::destroy_at<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >(std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >*) /usr/include/c++/13/bits/stl_construct.h:88 (san_thre+0x1cd21)
+    #6 void std::allocator_traits<std::allocator<std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > > >::destroy<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >(std::allocator<std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >&, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >*) /usr/include/c++/13/bits/alloc_traits.h:560 (san_thre+0x1cd21)
+    #7 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_destroy_node(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:625 (san_thre+0x1cd21)
+    #8 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_drop_node(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:633 (san_thre+0x1cd21)
+    #9 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::_M_erase(std::_Rb_tree_node<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >*) /usr/include/c++/13/bits/stl_tree.h:1938 (san_thre+0x1cd21)
+    #10 std::_Rb_tree<int, std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > >, std::_Select1st<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::clear() /usr/include/c++/13/bits/stl_tree.h:1255 (san_thre+0x1a61c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #11 std::map<int, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> >, std::less<int>, std::allocator<std::pair<int const, std::unique_ptr<prv::Effect, std::default_delete<prv::Effect> > > > >::clear() /usr/include/c++/13/bits/stl_map.h:1184 (san_thre+0x1a61c)
+    #12 main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:74 (san_thre+0x1a61c)
+
+  Thread T1 'PRV TEST RENDER' (tid=689, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 2a13a7710e361d06f7babbea53065ca2be93f738)
+    #1 makeThreadHandle /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_SharedCode_posix.h:981 (san_thre+0x685e1) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #2 juce::Thread::createNativeThread(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/native/juce_Threads_linux.cpp:48 (san_thre+0x685e1)
+    #3 juce::Thread::startThreadInternal(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:148 (san_thre+0x6874c) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #4 juce::Thread::startThread(juce::Thread::Priority) /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:169 (san_thre+0x687e9) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #5 juce::Thread::startThread() /home/claude/guibuild/_deps/juce-src/modules/juce_core/threads/juce_Thread.cpp:159 (san_thre+0x6884d) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #6 prv::ui::RenderJob::go(bool) /home/claude/paula-s-revenge/Source/ui/RenderJob.cpp:60 (san_thre+0x1de59) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+    #7 main /home/claude/paula-s-revenge/tools/render_lifecycle_san/main.cpp:72 (san_thre+0x1a58b) (BuildId: c7e420c7f38021549caf44a3184795e53c776913)
+
+SUMMARY: ThreadSanitizer: heap-use-after-free /home/claude/paula-s-revenge/Source/ui/RenderPlugins.h:43 in prv::ui::HeldEffect::process(float*, float*, int, float const*, double)
+==================
+planted: done (the sanitizer should have reported a use after free above)
+*** Leaked objects detected: 1 instance(s) of class MessageManager
+JUCE Assertion failure in juce_LeakedObjectDetector.h:104
+JUCE Assertion failure in juce_Singleton.h:62
+JUCE Assertion failure in juce_Singleton.h:62
+ThreadSanitizer: reported 3 warnings
+exit 66

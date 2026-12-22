@@ -1,0 +1,17 @@
+JUCE v8.0.4
+  PASS  1 a normal render ends by itself
+  PASS  1 destroyed on the message thread after its thread ended
+  PASS  2 the thread is inside the probe
+  PASS  2 not stopped, the plug-in named
+  PASS  2 a new render refused, saying why
+  PASS  2 released: it stops at its next block
+  PASS  2 then destroyed
+PRV: a TEST RENDER thread hasn't stopped (STUCK FX) - kept until it does
+  PASS  3 let go while stuck: kept, the caller not held up
+  PASS  3 released: its thread ends
+  PASS  3 then destroyed by the keeper on the message thread
+  PASS  4 quit: the render asked to stop, quit waits
+  PASS  4 a stuck plug-in named; quitting again: at once
+  PASS  4 released: quit goes ahead
+ALL PASSED - 0 failed
+exit 0

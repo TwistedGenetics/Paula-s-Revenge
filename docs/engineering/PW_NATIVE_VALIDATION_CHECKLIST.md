@@ -153,4 +153,27 @@ INCOMPLETE when a plug-in can't load; the range export says EXACT or MASTER IS T
 | 60 | Bounce races | start a long bounce and CANCEL at the very end (as the bar fills); open BOUNCE again (Cmd+B) while one renders | nothing made after the late CANCEL; Cmd+B shows the running bounce, not a new one |
 | 61 | The range export's report | RENDER WAV > THE HIGHLIGHTED RANGE with nothing on the master, then with an effect on the master | first: the report and guide say EXACT (the MIX files add up to MASTER); then: MASTER IS THE MIX, naming the master's effect; a track with notes that came out silent is named |
 | 62 | Range export, a plug-in that can't load | as 59, with RENDER WAV > THE HIGHLIGHTED RANGE | nothing written until EXPORT ANYWAY - INCOMPLETE; then the guide opens with WARNING - INCOMPLETE and the report says INCOMPLETE |
-Fallback: if anything here fails, keep using the Mac R3 build (unchanged); report the step and what was heard or seen.
+
+**Known restriction kept provisionally (CP19 review s4, not a defect to report):** while any trigger exists, RETURN B can't be routed into a
+ducked group - DUB THROW can send every track to return B at any moment, so the app counts every track as able to reach it (the reason is
+shown under the DUCK panel). RETURN A follows the sends you actually set. Redesign only after the Mac validation, if the review asks for it.
+
+### Checkpoint 20 - render workers never killed: CANCEL, a plug-in that stops responding, closing, quitting (CP19 review s2)
+
+What's New since Checkpoint 19: after CANCEL the dialogs say STOPPING until the render has really stopped (CANCELLED only then); a plug-in
+stuck inside one block for 2 s is named in amber (NOT STOPPED: ... ISN'T RESPONDING); CLOSE puts a stopping dialog away; one render at a time
+across BOUNCE, RESAMPLE, the highlighted notes, THE HIGHLIGHTED RANGE and RENDER WAV; RENDER THE RANGE opened again while exporting shows the
+running export; quitting during a render stops it and waits; a stuck plug-in is named and a second quit then quits at once (song saved).
+Test 45's "CANCEL stops at once" is replaced by 63 (it stops at its next block); test 49 is replaced by 66. Screenshots:
+docs/design/production-workflow/PW05_mixer/render_cp20/ (before / after).
+
+| # | What's new | Test | Expected result |
+|---|---|---|---|
+| 63 | CANCEL says what is true (replaces 45's wording) | Cmd+B on a long range with an AU or VST3 effect, BOUNCE, then CANCEL | the footer says STOPPING THE BOUNCE for a moment (usually too short to see), then the status line says BOUNCE CANCELLED - NOTHING MADE; nothing in the song or UNDO changed |
+| 64 | One render at a time | start a long bounce; while it renders try RESAMPLE (Shift+Cmd+B), RENDER WAV > THE HIGHLIGHTED RANGE > EXPORT, and RENDER WAV > SONG (pick a file name) | each refused with "NOT STARTED: A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST" (RENDER WAV: "NOT RENDERED: ..." after the file name is picked - known, see CHECKPOINT_20 s8); nothing written |
+| 65 | Range export reopened | EXPORT a long range; while it renders choose RENDER WAV > THE HIGHLIGHTED RANGE again; then let it finish | the running export is shown as it was (same folder, progress continuing), never restarted or doubled; it finishes and reports normally |
+| 66 | Quit while rendering (replaces 49) | start a long bounce (or range export) with a plug-in; press Cmd+Q | the status line says QUITTING: STOPPING THE RENDER FIRST; the app quits within a moment, no crash report; reopened: nothing half-made, no LANES folder from the cancelled export |
+| 67 | A plug-in that stops responding (only if you have one that hangs or takes seconds per block - otherwise NOT RUN, engineering covers it with a stalled probe) | bounce with it, CANCEL | after 2 s the dialog says NOT STOPPED: <its name> ISN'T RESPONDING in amber, with what to do; CLOSE puts it away and you can save; if it comes back: CANCELLED - NOTHING MADE; Cmd+Q: the status line names it, a second Cmd+Q quits at once (song saved; the next start may offer the autosave) |
+
+Fallback: if anything here fails, keep using the CP13 build (run 50937740186) or Mac R3 (run 49445325025), both unchanged; report the step and
+what was heard or seen.

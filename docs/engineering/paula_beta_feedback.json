@@ -3960,6 +3960,11 @@
           "date": "2026-12-22",
           "status": "Automated validation complete",
           "note": "PW checkpoint 19 (CP18 review s6-s9; 39c9d86): every bounce renders in the dialog on its own thread - the highlighted notes' four and RESAMPLE too; job settings frozen, late CANCEL makes nothing; only the plug-ins a render needs are loaded, a needed one that can't load stops it (Mode C refused, BOUNCE / EXPORT ANYWAY - INCOMPLETE marks the result), NaN / silent renders never taken in; the range export checks the mix files against MASTER (EXACT / MASTER IS THE MIX). Implemented - automated tests pass on Linux (probe plug-ins); native AU / VST3 validation and owner acceptance pending"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 20 (CP19 review s2 / s3; 7f13121): render workers never killed - cooperative CANCEL, jobs destroyed only on the message thread after their thread ended (kept while a plug-in is stuck), 'cancelled' only once stopped, a stuck plug-in named, one render at a time, RENDER THE RANGE reopened keeps its export, quitting waits; fault-injection tests 1-10 and an ASan / TSan harness pass on Linux. Native result: CHECKPOINT_20 s5; owner acceptance pending"
         }
       ]
     },

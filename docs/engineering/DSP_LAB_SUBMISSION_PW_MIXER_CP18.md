@@ -5,6 +5,11 @@
 legacy timing (DKGR, LINE UP), suspended configurations, the older bounce paths, hosted-plug-in safeguards, bounce races and the range
 export's mix-against-MASTER check. Everything below is still **NOT RUN by DSP-Lab**.
 
+**Checkpoint 20 update (CP19 review s2, s7):** item 35 is added - the render workers' lifecycle under fault injection (a stalled or slow
+probe plug-in, cancellation, closing, quitting) with the ASan + UBSan / TSan harness. Native results for items 21, 22, 30 - 35 come from the
+Mac validation build (CHECKPOINT_20 s5) - those are the product's own native tests, still not DSP-Lab's. Everything here remains **NOT RUN
+by DSP-Lab**.
+
 22 December 2026. CP17 independent review section 10 (docs/tasks/PW_CP17_REVIEW_2026-12-22.md). Engineering name Paula's Revenge (app
 branding Twisted Tracker; not the Twisted-PolyEnd-Tracker firmware). Source: branch `pw/programme` (the commit is named in the Checkpoint 18
 report). It **extends** DSP_LAB_SUBMISSION_PW_MIXER_CP17.md (items 1-14 unchanged; their reproduction steps, signals and tolerances apply).
@@ -49,6 +54,7 @@ UI2_ONLY=productionWorkflow ./guibuild/ui2_test   # items 18, 20, 21, 22 (the ap
 | 32 | Bounce races (CP19) | CANCEL after the render ended but before the result is taken in; the dialog reopened while one renders; the panel's mode changed under a running job | nothing made; the job kept; the result in the job's own (frozen) mode | n/a | as required | ui2 "CP18 review s8" |
 | 33 | Range export: the mix against MASTER (CP19) | the files under THE MIX summed against MASTER while rendering, and again from the files: nothing on the master; a DRIVE on the master | EXACT within 1e-4 when nothing acts on the sum; otherwise MASTER IS THE MIX with what acts named | the files said EXACT only when they add up (checked from the WAVs) | EXACT (2.4e-07); with the DRIVE: MASTER IS THE MIX, the DRIVE named, the files' sum off by 0.853 | EXPORT-001 |
 | 34 | Allocation-free processing (CP19) | group ducking with plan / latency / routing changes, the timing cases | 0 allocations in process() | (the counter's own control: the mixer stage tests) | 0 in every counted case | `duckgroups` 3, 5; `ducktiming` |
+| 35 | Render worker lifecycle (CP20) | a probe plug-in that stalls inside its block until released, or runs 4 ms a block: CANCEL while stuck; the window closing while stuck; quitting; a second render started meanwhile; RENDER THE RANGE reopened; a late CANCEL of an export | never a killed thread; nothing freed while the thread may use it; "cancelled" only once stopped; the stuck plug-in named within 2 s; every other render refused; song, undo list and existing files unchanged | ui2 "CP19 review s2 / s3" all 10 parts pass (Linux): stopped 6 ms after CANCEL with the slow probe; window closed in 253 ms (bounded wait), job kept and destroyed on the message thread after release; worst message-loop turn 1.9 ms while stuck. ASan + UBSan and TSan clean; planted use-after-free reported by both (evidence/pw_2026-12-22/cp20/) |
 | 24 | Legacy behaviour | songs without the new data: routing hash, duck timing table, bounce / stem nulls, heritage references | bit-identical (this compiler / CPU) | n/a | hash `3c4c1b36663f5659` unchanged; legacy duck table unchanged (LINED UP off and unsaved); heritage 152 / 152 | `routinglegacy`, `ducktiming`, ctest `heritage.baseline` |
 
 ### Sample-accurate alignment vs display-frame metering
@@ -62,6 +68,8 @@ nothing in this package claims sample-accurate metering.
    heard with nonlinear inserts, and the longest read.
 2. Items 17, 19, 20 and 28: an independent view of rule 1 as implemented (refuse routings that can't be ducked exactly once; triggers can't
    pass a ducked group), including whether counting DUB THROW as every track's way into return B is the right reading.
-3. Items 21, 22, 30 - 32 natively with real AU and VST3 plug-ins, once a native build exists (the in-repo checks use a probe plug-in).
+3. Items 21, 22, 30 - 32 and 35 natively with real AU and VST3 plug-ins, once a native build exists (the in-repo checks use a probe plug-in),
+   including a real plug-in that blocks inside its processing - the in-process host can name it and keep the app usable, but can't recover
+   it (that needs plug-ins in a separate process, not introduced).
 
 Nothing here changes heritage DSP; the 152 references are untouched.

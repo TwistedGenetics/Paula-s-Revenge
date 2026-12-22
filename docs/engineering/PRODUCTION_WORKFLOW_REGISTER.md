@@ -330,6 +330,15 @@ only the plug-ins a render needs are loaded - a needed one that can't load stops
 the result); NaN or silent renders never taken in; the range export checks the mix files against MASTER while it renders and says EXACT or
 MASTER IS THE MIX (naming what acts on the sum), names silent lanes. ui2 "CP18 review s6 / s7 / s8 / s7-s9", EXPORT-001. Linux (probe
 plug-ins); native AU / VST3 and owner acceptance pending.
+**CP20 (CP19 review s2 / s3) - implemented (reliability correction inside item 8).** The render workers (bounce, RESAMPLE, the highlighted
+notes, the range export) are never killed: no `stopThread` timeout; CANCEL / quitting asks the thread to stop at its next block; the job (song
+copy, hosted plug-ins, buffers) is destroyed only on the message thread after its thread ended; one let go while still in a plug-in (the window
+closing) is kept until it ends (RenderJob). "Cancelled" is said only once it has stopped; a plug-in in one block over 2 s is named in amber;
+CLOSE puts a stopping dialog away; one render at a time app-wide (RENDER WAV included); RENDER THE RANGE reopened keeps its export; a late
+CANCEL removes only the folder the export made; quitting waits (non-blocking), names a stuck plug-in, and a second quit then saves and ends the
+process (QuitWait). ui2 "CP19 review s2 / s3" (fault injection: stalled / slow probe released by the test), ASan + UBSan / TSan harness clean
+with a planted use-after-free reported (tools/render_lifecycle_san). Limitation: a plug-in that never returns can't be recovered in-process
+(no plug-in sandbox - not introduced). Screenshots `PW05_mixer/render_cp20/`. Linux; native and owner acceptance pending.
 
 ### PW09 - Modulation and automation expansion
 
