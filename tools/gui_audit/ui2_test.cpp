@@ -9,6 +9,7 @@
 // E: GUI performance - a whole-window paint and the 60 Hz tick, retro against modern
 // F: the audio thread - processBlock running flat out while the window paints; the CPU read-out's own cost
 #include <JuceHeader.h>
+#include <chrono>
 #include <functional>
 #include <typeinfo>
 #include "PluginProcessor.h"
@@ -55,6 +56,15 @@ static bool settle (int limitMs = 10000)
     const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) limitMs;
     while (! done->load() && juce::Time::getMillisecondCounter() < end) pump (5);
     return done->load();
+}
+// (CP20 review s3) until a condition holds - a background render ending, a timer's effect - by a monotonic clock, never by a count of
+// pumps: pump (1) can return having run nothing on macOS (NEW-042), so a count bounds nothing. The limit only turns a condition that never
+// comes into a failure instead of a hang
+static bool waitUntil (const std::function<bool()>& cond, double limitMs = 60000.0)
+{
+    const auto t0 = std::chrono::steady_clock::now();
+    while (! cond() && std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count() < limitMs) pump (5);
+    return cond();
 }
 static juce::String report;
 static int failures = 0, checks = 0;
@@ -6122,11 +6132,11 @@ struct Ui2Test
             const auto m0 = marks();
             st.seqPos = 2; ed.refreshAll(); sq.cloneInPlace(); ed.refreshAll(); pump (2);
             const auto mClone = marks();                                   // (position 2 now plays its own copy)
-            st.seqPos = 4; ed.refreshAll(); sq.delBtn.triggerClick(); ed.refreshAll(); pump (2);
+            st.seqPos = 4; ed.refreshAll(); sq.delBtn.triggerClick(); settle(); ed.refreshAll(); pump (2);
             const auto mDel = marks();                                     // (block 0 is left at one position: no mark)
             r.proc->history.undo(); ed.refreshAll(); pump (2);
             const auto mUndoDel = marks();
-            st.seqPos = 1; ed.refreshAll(); sq.upBtn.triggerClick(); ed.refreshAll(); pump (2);
+            st.seqPos = 1; ed.refreshAll(); sq.upBtn.triggerClick(); settle(); ed.refreshAll(); pump (2);
             const auto mMove = marks();                                    // (block 1 moved up: block 0's two positions keep their marks)
             r.proc->history.undo(); ed.refreshAll(); pump (2);
             r.proc->history.undo(); ed.refreshAll(); pump (2);
@@ -6226,9 +6236,9 @@ struct Ui2Test
                 const bool placed = sq.notesBtn.isVisible() ? (nb.getX() >= eb.getRight() && std::abs (nb.getCentreY() - eb.getCentreY()) <= 2
                                                                 && sq.getLocalBounds().contains (nb) && ! nb.intersects (eb) && ! inMenu)
                                                              : (size.x < 1440 && inMenu);   // (no room in the row: in EDIT's menu instead)
-                sq.notesBtn.triggerClick(); pump (3);
+                sq.notesBtn.triggerClick(); settle(); pump (3);
                 const bool opened = ed.notes.isOpen() && ! ed.notes.showingFeedback() && sq.notesBtn.getToggleState();
-                sq.notesBtn.triggerClick(); pump (3);
+                sq.notesBtn.triggerClick(); settle(); pump (3);
                 const bool closed = ! ed.notes.isOpen() && ! sq.notesBtn.getToggleState();
                 ok = ok && placed && opened && closed;
                 why << size.x << ": " << nb.toString() << " after EDIT " << eb.toString() << " in " << sq.getLocalBounds().toString() << (opened ? " opens" : " NOT OPENED") << (closed ? ", closes; " : ", NOT CLOSED; ");
@@ -6580,7 +6590,7 @@ struct Ui2Test
             const int folded = shownKeys (0);
             const bool foldOk = folded >= 3 && folded < 8 && more != nullptr && inPage (*more) && more->getButtonText() == "+" + juce::String (8 - folded) + " (1)" && more->getToggleState();
             juce::String why; why << "1440 x 940 at A+ 2: " << folded << " shown, key '" << (more != nullptr ? more->getButtonText() : "?") << "'";
-            if (more != nullptr) { more->triggerClick(); pump (3); }
+            if (more != nullptr) { more->triggerClick(); settle(); pump (3); }
             bool allOpen = true;
             for (int st = 0; st < 19; ++st) if (ed.mixer.stripInsertKeys (st).size() == 8) { int vis = 0; for (auto* b : ed.mixer.stripInsertKeys (st)) vis += b->isVisible() && inPage (*b); allOpen = allOpen && (st >= proc.song.numTracks && st < 16 ? true : vis == 8); }
             const auto keys0 = ed.mixer.stripInsertKeys (0), keys1 = ed.mixer.stripInsertKeys (1);
@@ -6611,7 +6621,7 @@ struct Ui2Test
             const bool undone = proc.song.mixer.slot (prv::trackSlot (0, 6)).type == prv::FxType::MultiTap && proc.song.blocks[0].lanes.back().target == prv::trackSlot (0, 6);
             why << "; CUT insert 7 -> PASTE track 3 insert 8: " << (cutPaste ? "moved with its lane" : "NO") << ", undone " << (undone ? "yes" : "NO");
             ed.setView (PaulaProcessor::EditorState::View::Mixer); ed.mixer.showStrips(); ed.mixer.setInsertsOpen (true); pump (3);
-            if (more != nullptr) { more->triggerClick(); pump (3); }
+            if (more != nullptr) { more->triggerClick(); settle(); pump (3); }
             const bool lessOk = shownKeys (0) == folded;
             proc.editorState.uiZoom = 0; ed.resized(); ed.mixer.refresh(); pump (3);   // (back to the usual size)
             // a taller window: all 8 fit - no "+n"
@@ -6638,7 +6648,7 @@ struct Ui2Test
             auto& row = ed.params.effectsRow();
             row.refresh(); pump (2);
             int opened = -1; auto keep = row.onOpen; row.onOpen = [&opened] (int sl) { opened = sl; };
-            row.slotButton (3).triggerClick(); pump (2);
+            row.slotButton (3).triggerClick(); settle(); pump (2);
             row.onOpen = keep;
             const bool row4 = opened == prv::instrumentSlot (proc.editorState.instrument, 3) && row.slotButton (3).getButtonText().startsWith ("4 ");
             // the GROUPS page: as many as fit and "+n"; open, all 8 in the page; a click opens the group's slot on the mixer's effect page
@@ -6779,7 +6789,7 @@ struct Ui2Test
             juce::String why;
             if (key != nullptr && key->onDoubleClick)
             {
-                key->triggerClick(); pump (3);
+                key->triggerClick(); settle(); pump (3);
                 single = proc.editorState.track == 1 && proc.editorState.view == viewBefore && ed.mixer.currentPage != prv::ui::MixerPage::Page::Channel;
                 key->onDoubleClick(); pump (3);
                 juce::TextEditor* box = nullptr;
@@ -6818,7 +6828,7 @@ struct Ui2Test
                 for (auto* ch : c.getChildren()) walkM (*ch);
             };
             walkM (m.ed->mixer);
-            if (mkey != nullptr) { mkey->triggerClick(); pump (3); if (mkey->onDoubleClick) mkey->onDoubleClick(); pump (3); }
+            if (mkey != nullptr) { mkey->triggerClick(); settle(); pump (3); if (mkey->onDoubleClick) mkey->onDoubleClick(); pump (3); }
             bool mBox = false;
             if (mkey != nullptr) for (auto* ch : mkey->getParentComponent()->getChildren()) mBox = mBox || dynamic_cast<juce::TextEditor*> (ch) != nullptr;
             check (mkey != nullptr && m.ed->mixer.currentPage == prv::ui::MixerPage::Page::Channel && m.ed->mixer.chTrack == 1 && ! mBox,
@@ -7684,21 +7694,86 @@ struct Ui2Test
                 const bool lineUp = ! sd.mixer.duck.aligned && hist.undoCount() == u2 + 1;
                 hist.undo(); edd.refreshAll(); pump (2);
                 const bool lineUpUndo = sd.mixer.duck.aligned;
-                // the safety net: the kick put straight into group 3 (as nothing in the app can) - suspended, kept, shown, named; G3 then: off
-                rd.proc->withLock ([&] { sd.mixer.trackDest[0] = 3; });
-                for (int i = 0; i < 40 && sd.mixer.duck.suspended == 0; ++i) pump (1);
-                mxd.refresh(); pump (2);
-                const bool suspended = sd.mixer.duck.suspended == (1u << 2) && sd.mixer.duck.toGroups == (1u << 2) && sd.mixer.duck.groupsNow() == 0
-                                       && mxd.duckWhyText().contains ("GROUP 3 (BASS)'S DUCK IS SUSPENDED") && mxd.duckWhyText().contains ("TRACK 1");
+                // the safety net: the kick put straight into group 3 (as nothing in the app can) - suspended, kept, shown, named; G3 then: off.
+                // (CP20 review s2 / s3) the net runs in the editor's own timer: startTimerHz (60), once every 16 frames ((frame & 15) == 6 in
+                // PaulaEditor::timerCallback, before ++frame) - about every 267 ms. It is waited for by a monotonic clock, up to 3 s (pump (1)
+                // can return having run nothing on macOS - NEW-042: CP20's run 51175282633 failed when the old wait, 40 x pump (1), ended
+                // first). Its state is captured before G3 is touched. Planted at each of the 16 phases of the frame counter; the old wait is
+                // timed at each too (a measurement, not asserted); and a negative control - the editor's timer stopped, so the net can't run -
+                // must end the same wait without a suspension
+                using SteadyClock = std::chrono::steady_clock;
+                auto msSince = [] (SteadyClock::time_point t) { return std::chrono::duration<double, std::milli> (SteadyClock::now() - t).count(); };
+                struct NetSeen { bool ok = false; double ms = 0.0, oldMs = 0.0; bool oldReached = false; uint32_t susp = 0, cfg = 0, eff = 0; int dest = 0; juce::String why; };
+                auto capture = [&] (NetSeen& r)   // (everything the check reads, before anything clears it)
+                {
+                    r.susp = sd.mixer.duck.suspended; r.cfg = sd.mixer.duck.toGroups; r.eff = sd.mixer.duck.groupsNow();
+                    r.dest = sd.mixer.trackDest[0]; r.why = mxd.duckWhyText();
+                    r.ok = r.susp == (1u << 2) && r.cfg == (1u << 2) && r.eff == 0 && r.why.contains ("GROUP 3 (BASS)'S DUCK IS SUSPENDED") && r.why.contains ("TRACK 1");
+                };
+                auto plantAndWait = [&] (double limitMs, bool timeOldWait)
+                {
+                    NetSeen r;
+                    rd.proc->withLock ([&] { sd.mixer.trackDest[0] = 3; });
+                    const auto t0 = SteadyClock::now();
+                    if (timeOldWait)
+                    {
+                        for (int i = 0; i < 40 && sd.mixer.duck.suspended == 0; ++i) pump (1);   // (the old wait, timed only)
+                        r.oldMs = msSince (t0); r.oldReached = sd.mixer.duck.suspended != 0;
+                    }
+                    while (sd.mixer.duck.suspended == 0 && msSince (t0) < limitMs) pump (5);
+                    r.ms = msSince (t0);
+                    mxd.refresh(); settle();
+                    capture (r);
+                    return r;
+                };
+                auto unplant = [&]   // (the fixture put back: the kick to the master, the net's mark and its note cleared - G3 stays ducked)
+                {
+                    rd.proc->withLock ([&] { sd.mixer.trackDest[0] = 0; sd.mixer.duck.suspended = 0; });
+                    mxd.sayDuckNotes ({}); mxd.refresh(); settle();
+                };
+                auto stateText = [] (const NetSeen& r)
+                {
+                    return "suspended " + juce::String ((int) r.susp) + ", groups set " + juce::String ((int) r.cfg) + ", groups active " + juce::String ((int) r.eff)
+                         + ", track 1 to " + juce::String (r.dest) + ", after " + juce::String ((int) r.ms) + " ms, panel \"" + r.why.substring (0, 120) + "\"";
+                };
+                const int uPhases = hist.undoCount();
+                juce::String phaseFails; int phasesOk = 0, oldReached = 0; double slowest = 0.0, oldShortest = 1.0e9, oldLongest = 0.0;
+                for (unsigned k = 0; k < 16; ++k)
+                {
+                    const auto tp = SteadyClock::now();   // (wait for the frame counter's phase k - the next timer tick tests it)
+                    while ((edd.frame & 15u) != k && msSince (tp) < 2000.0) pump (1);
+                    const auto r = plantAndWait (3000.0, true);
+                    if (r.ok) ++phasesOk; else phaseFails << " [phase " << (int) k << ": " << stateText (r) << "]";
+                    oldReached += r.oldReached ? 1 : 0;
+                    slowest = std::max (slowest, r.ms); oldShortest = std::min (oldShortest, r.oldMs); oldLongest = std::max (oldLongest, r.oldMs);
+                    unplant();
+                }
+                const bool phasesNoUndo = hist.undoCount() == uPhases;
+                // negative control: the editor's timer stopped - the net can't run, so the same wait must end with nothing suspended
+                edd.stopTimer();
+                const auto neg = plantAndWait (3000.0, false);
+                edd.startTimerHz (60);
+                unplant();
+                const bool negOk = ! neg.ok && neg.susp == 0 && neg.ms >= 3000.0;
+                // the original step, with the clock-bounded wait: suspended, kept, named - read before G3 is touched; then G3 turns it off
+                const auto seen = plantAndWait (3000.0, false);
+                const bool suspended = seen.ok;
                 const int u3 = hist.undoCount();
-                mxd.toggleDuckGroup (2); pump (2);
+                mxd.toggleDuckGroup (2); settle();
                 const bool offAfter = sd.mixer.duck.toGroups == 0 && sd.mixer.duck.suspended == 0 && hist.undoCount() == u3 + 1;
+                const bool phases = phasesOk == 16 && phasesNoUndo;
+                check (phases && negOk, juce::String ("CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named ")
+                       + juce::String (phasesOk) + " / 16, slowest " + juce::String ((int) slowest) + " ms (bound 3000), no undo step " + (phasesNoUndo ? "yes" : "NO")
+                       + "; negative control (the timer stopped): nothing suspended after " + juce::String ((int) neg.ms) + " ms " + (negOk ? "yes" : "NO")
+                       + " - measured, not asserted: the old wait (40 x pump (1)) took " + juce::String ((int) oldShortest) + " - " + juce::String ((int) oldLongest)
+                       + " ms and saw the net in " + juce::String (oldReached) + " / 16 phases" + phaseFails + (negOk ? juce::String() : " [control: " + stateText (neg) + "]"));
                 check (oneKey && kickIn && newTrigger && retFine && sendRaise && pasted && laneOn && modRoute && lineUp && lineUpUndo && suspended && offAfter,
                        juce::String ("CP18 review s2 / s3: G3 ducks the bass group in one key and one undo step ") + (oneKey ? "yes" : "NO")
                        + "; refused before changing anything, no undo step, the parts named: the kick into G3 " + (kickIn ? "yes" : "NO") + ", track 5 as a trigger " + (newTrigger ? "yes" : "NO")
                        + "; return A into G3 fine while the kick doesn't send there " + (retFine ? "yes" : "NO") + "; then refused: the kick's send A raised " + (sendRaise ? "yes" : "NO")
                        + ", a paste setting it " + (pasted ? "yes" : "NO") + ", a lane on it " + (laneOn ? "yes" : "NO") + ", a modulator's route on it " + (modRoute ? "yes" : "NO")
                        + "; LINE UP one undo step " + (lineUp && lineUpUndo ? "yes" : "NO") + "; slipped past (planted): suspended, kept, named " + (suspended ? "yes" : "NO")
+                       + (suspended ? juce::String() : " (" + stateText (seen) + ")")
                        + ", then G3 turns it off in one step " + (offAfter ? "yes" : "NO"));
             }
             // (CP16 review s8) the BOUNCE dialog on the PW08 demonstration song (LOW with an EQ boost and a DRIVE on tracks 1 and 3, HIGH on 2):
@@ -7715,7 +7790,7 @@ struct Ui2Test
                     rb.proc->exchangeSong (*s); rb.proc->updateMixerEffects(); edb.refreshAll(); pump (3);
                     edb.askBounce(); bp.open (0, 0, 15, 0, 2, true, 0); pump (2);
                 };
-                auto waitDone = [&] { for (int i = 0; i < 6000 && bp.jobPending(); ++i) pump (1); pump (3); };
+                auto waitDone = [&] { waitUntil ([&] { return ! bp.jobPending(); }); pump (3); };   // (CP20 review s3: by the clock)
                 auto cellsOf = [&] { juce::String c; for (const auto& b : sgb.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < sgb.numTracks; ++t) { const auto& x = b.at (l, t); c << (int) x.note << "." << (int) x.instr << " "; } return c; };
                 auto bounceIn = [&] (const juce::String& prefix) { for (int i = 2; i < prv::kMaxInstruments; ++i) if (juce::String (sgb.instruments[(size_t) i].name).startsWith (prefix)) return i; return -1; };
                 juce::String why; bool ok;
@@ -7985,7 +8060,7 @@ struct Ui2Test
                     edb.pattern.selectRange (0, 15, 0, 0, 2, 0);
                     edb.askRangeExport(); pump (2);
                     auto& rp = edb.rangePanel;
-                    auto waitRange = [&] { for (int i = 0; i < 6000 && rp.jobPending(); ++i) pump (1); pump (3); };
+                    auto waitRange = [&] { waitUntil ([&] { return ! rp.jobPending(); }); pump (3); };   // (CP20 review s3: by the clock)
                     rp.testPluginFactory = [pc] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<ProbeFx> (pc); };
                     rp.setBase (tmp.getChildFile ("part.wav"));
                     const auto planned = rp.filesToWrite();
@@ -8052,7 +8127,7 @@ struct Ui2Test
                     rp.exportNow(); pump (2);
                     const bool held = ! rp.jobPending() && rp.missing.contains ("GONE") && rp.anywayBtn.isVisible() && edb.statusText.contains ("NOT STARTED") && ! tmp.getChildFile ("part LANES").exists();
                     rp.anywayBtn.triggerClick(); settle();
-                    for (int i = 0; i < 6000 && rp.jobPending(); ++i) pump (1);
+                    waitUntil ([&] { return ! rp.jobPending(); });
                     pump (3);
                     const auto guide = tmp.getChildFile ("part LANES").getChildFile ("00 LANES GUIDE.txt").loadFileAsString();
                     const bool anyway = guide.startsWith ("WARNING - INCOMPLETE: GONE") && rp.lastReport.contains ("INCOMPLETE") && rp.lastReport.contains ("GONE")
@@ -8109,7 +8184,7 @@ struct Ui2Test
                             juce::Thread::sleep (2);
                         }
                     };
-                    auto waitInside = [&] { for (int i = 0; i < 3000 && sc->entered.load() == 0; ++i) { juce::Thread::sleep (1); pump (1); } return sc->entered.load() > 0; };
+                    auto waitInside = [&] { return waitUntil ([&] { return sc->entered.load() > 0; }, 5000.0); };
                     auto loadStall = [&]
                     {
                         load (0, false); rb.proc->withLock ([&] { withStall (sgb); });
@@ -8135,7 +8210,8 @@ struct Ui2Test
                     bp.cancel(); pump (2);
                     const bool notClaimed = bp.rendering() && edb.statusText.contains ("STOPPING") && ! edb.statusText.contains ("CANCELLED") && bp.cancelBtn.getButtonText() == "CLOSE";
                     double worst2 = 0.0;
-                    pumpFor (700.0, &worst2);
+                    pumpFor (700.0, &worst2);   // (the interface's turns measured while it is stuck)
+                    waitUntil ([&] { return edb.statusText.contains ("ISN'T RESPONDING"); }, 5000.0);   // (CP20 review s3: the panel's timer says it - waited for, by the clock)
                     bool amber2 = false;
                     const bool named = edb.statusText.contains ("ISN'T RESPONDING") && edb.statusText.contains ("STUCK FX") && bp.rendering()
                                        && bp.renderFooter (amber2).contains ("STUCK FX") && amber2;
@@ -8202,7 +8278,7 @@ struct Ui2Test
                     while (rp3.rendering() && juce::Time::getMillisecondCounterHiRes() - l0 < 30000.0) juce::Thread::sleep (2);   // (no message loop: not taken in)
                     const bool writtenNotIn = ! rp3.rendering() && rp3.jobPending() && newDir.isDirectory();
                     rp3.cancel();
-                    for (int i = 0; i < 3000 && rp3.jobPending(); ++i) pump (1);
+                    waitUntil ([&] { return ! rp3.jobPending(); });
                     pump (3);
                     const bool t3 = writtenNotIn && newDir != tmp3.getChildFile ("part LANES") && ! newDir.exists() && edb.statusText.contains ("EXPORT CANCELLED - NOTHING WRITTEN")
                                     && tmp3.getChildFile ("part LANES").getChildFile ("keep.txt").loadFileAsString() == "mine" && sc->alive == 0;
@@ -8218,7 +8294,7 @@ struct Ui2Test
                     rp3.open (0, 0, 3, 0, 0, tmp3.getChildFile ("other.wav")); pump (2);
                     const bool kept7 = rp3.rendering() && rp3.isVisible() && rp3.folder() == dir7 && sc->alive == 1 && edb.statusText.contains ("RENDERING");
                     sc->open = true;
-                    for (int i = 0; i < 6000 && rp3.jobPending(); ++i) pump (1);
+                    waitUntil ([&] { return ! rp3.jobPending(); });
                     pump (3);
                     const bool t7 = in7 && kept7 && rp3.lastReport.startsWith ("EXPORTED") && dir7.getChildFile ("00 LANES GUIDE.txt").existsAsFile() && sc->alive == 0 && ui::RenderJob::live() == 0;
                     wl << " 7:" << (t7 ? "ok" : "NO");
@@ -8249,7 +8325,7 @@ struct Ui2Test
                         windowOk = closeMs < 1000.0;
                         keptOk = ui::RenderJob::kept() == 1 && ui::RenderJob::running() == 1 && sc->alive == 1 && sc->freedWhileInside == 0;
                         sc->open = true;
-                        for (int i = 0; i < 3000 && ui::RenderJob::kept() > 0; ++i) { juce::Thread::sleep (1); pump (1); }
+                        waitUntil ([&] { return ui::RenderJob::kept() == 0; }, 5000.0);
                         orderOk = ui::RenderJob::kept() == 0 && ui::RenderJob::live() == 0 && sc->alive == 0 && sc->destroyedOff == 0 && sc->freedWhileInside == 0
                                   && sc->freedAt.load() >= sc->lastOut.load();
                         ui::RenderJob::collect();
@@ -8261,7 +8337,7 @@ struct Ui2Test
                     ui::QuitWait qw; juce::String say;
                     const bool qWaits = qw.request (say) == ui::QuitWait::Step::Wait && say.contains ("STOPPING THE RENDER");
                     bool qNow = false;
-                    for (int i = 0; i < 300 && ! qNow; ++i) { juce::String s2; qNow = qw.poll (s2) == ui::QuitWait::Step::QuitNow; juce::Thread::sleep (5); pump (1); }
+                    qNow = waitUntil ([&] { juce::String s2; return qw.poll (s2) == ui::QuitWait::Step::QuitNow; }, 3000.0);
                     waitDone();
                     const bool qNothing = qNow && bounceIn ("BOUNCE A") < 0 && sc->alive == 0;
                     // ... a stuck one: waits, says so by name, and only then does quitting again quit at once; released: quit goes ahead normally
@@ -8270,12 +8346,12 @@ struct Ui2Test
                     ui::QuitWait qs; juce::String say2, said;
                     const bool sWaits = qs.request (say2) == ui::QuitWait::Step::Wait;
                     juce::String sayEarly; const bool notYetForce = qs.request (sayEarly) == ui::QuitWait::Step::Wait;
-                    for (int i = 0; i < 400 && ! qs.forceOffered; ++i) { juce::String s3; qs.poll (s3); if (s3.isNotEmpty()) said = s3; juce::Thread::sleep (5); pump (1); }
+                    waitUntil ([&] { juce::String s3; qs.poll (s3); if (s3.isNotEmpty()) said = s3; return qs.forceOffered; }, 4000.0);
                     juce::String say3;
                     const bool force = qs.forceOffered && said.contains ("ISN'T RESPONDING") && said.contains ("STUCK FX") && qs.request (say3) == ui::QuitWait::Step::ForceNow;
                     sc->open = true;
                     bool sNow = false;
-                    for (int i = 0; i < 600 && ! sNow; ++i) { juce::String s4; sNow = qs.poll (s4) == ui::QuitWait::Step::QuitNow; juce::Thread::sleep (2); pump (1); }
+                    sNow = waitUntil ([&] { juce::String s4; return qs.poll (s4) == ui::QuitWait::Step::QuitNow; }, 3000.0);
                     waitDone();
                     const bool t5 = closedWhileStopping && clearedHidden && windowOk;
                     const bool t8 = keptOk && orderOk;
@@ -8315,7 +8391,7 @@ struct Ui2Test
                 return out;
             };
             const auto straight = renderOut();
-            key (0, 0)->triggerClick(); pump (3);
+            key (0, 0)->triggerClick(); settle(); pump (3);
             const bool toG1 = song.mixer.trackDest[0] == 1 && key (0, 0)->getToggleState() && r.proc->history.nextUndoLabel() == "TRACK 1 GOES TO GROUP 1";
             const auto viaGroup = renderOut();
             r.proc->withLock ([&] { song.mixer.group[0].volumeDb = -6.0f; });
@@ -8324,15 +8400,15 @@ struct Ui2Test
             float dSame = 0, dCtl = 0, pk = 0;
             for (size_t i = 0; i < straight.size(); ++i) { dSame = std::max (dSame, std::abs (straight[i] - viaGroup[i])); dCtl = std::max (dCtl, std::abs (straight[i] - quieter[i])); pk = std::max (pk, std::abs (straight[i])); }
             // another replaces it (one lit); the lit one again: the master; the tooltip names the group
-            key (0, 4)->triggerClick(); pump (3);
+            key (0, 4)->triggerClick(); settle(); pump (3);
             int lit = 0; for (int g = 0; g < prv::kGroups; ++g) lit += key (0, g)->getToggleState();
             const bool replaced = song.mixer.trackDest[0] == 5 && lit == 1 && key (0, 4)->getToggleState();
-            key (0, 4)->triggerClick(); pump (3);
+            key (0, 4)->triggerClick(); settle(); pump (3);
             int litNone = 0; for (int g = 0; g < prv::kGroups; ++g) litNone += key (0, g)->getToggleState();
             const bool backToMaster = song.mixer.trackDest[0] == 0 && litNone == 0 && r.proc->history.nextUndoLabel() == "TRACK 1 GOES TO MASTER";
             const bool tip = key (1, 2)->getProperties()["prvTip"].toString().contains ("GROUP 3: PADS");
             // undo / redo, saved and read back
-            key (1, 2)->triggerClick(); pump (2);
+            key (1, 2)->triggerClick(); settle(); pump (2);
             r.proc->history.undo(); ed.refreshAll(); pump (2);
             const bool undone = song.mixer.trackDest[1] == 0 && ! key (1, 2)->getToggleState();
             r.proc->history.redo(); ed.refreshAll(); pump (2);
