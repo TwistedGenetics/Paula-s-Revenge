@@ -14108,12 +14108,205 @@ static void testBounceLive()
     CHECK (casesRight == 2 && planted == 3);
 }
 
+// ---- (Production Workflow PW08, D4; CP13 review priority 1) the bounce modes, engine side: one instrument's performance alone; its raw
+// sound (no EQ / UTILITY / inserts); modes A (processed, nothing copied), B (raw + the source's processing copied), C (replaced in its slot,
+// the scope's notes -> one note) - each, played back in the whole song, against the original song; AS RECORDED (no sides / voice model
+// twice) with its planted control; the one note's place and the notes after the scope keeping their instrument; the scope check; a group's
+// bounce; NORMALISE; IREC saved, read back, refused damaged (PRV_ONLY=bouncemodes)
+static void testBounceModes()
+{
+    std::printf ("\n== PW08 modes: one instrument alone, raw, A / B / C in the whole song against the original, AS RECORDED, the scope check, a group, NORMALISE\n");
+    const double rate = 48000.0;
+    auto shot = [] (Instrument& in, double hz, int len, const char* name)
+    {
+        in.clear(); in.name = name; in.data.resize ((size_t) len);
+        for (int i = 0; i < len; ++i) in.data[(size_t) i] = (int16_t) std::lround (std::sin (i * 2.0 * kPi * hz / 16726.0) * 16000.0 * (1.0 - (double) i / len));
+        in.volume = 64;
+    };
+    // mixed: track 1 LOW, HIGH, LOW, HIGH; track 2 HIGH. playable: LOW alone on track 1 (0, 6, 12 - the later two with no instrument
+    // number) and on track 3 at 3, cut by HIGH at 9; HIGH on track 2; a LOW note after the scope (line 20, no number) when `after`
+    auto make = [&] (bool mixed, bool after)
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        s->numTracks = 4;
+        for (auto& b : s->blocks) b.clear();
+        for (auto& r : s->mixer.ret) for (auto& x : r.inserts) x = FxSlot {};
+        shot (s->instruments[0], 220.0, 7000, "LOW"); shot (s->instruments[1], 660.0, 3000, "HIGH");
+        auto& b = s->blocks[0];
+        if (mixed) for (int l = 0; l < 16; l += 4) { b.at (l, 0) = Cell { 25, (uint8_t) (l % 8 == 0 ? 1 : 2), 0, 0 }; b.at (l + 2, 1) = Cell { 30, 2, 0, 0 }; }
+        else
+        {
+            b.at (0, 0) = Cell { 25, 1, 0, 0 }; b.at (6, 0) = Cell { 27, 0, 0, 0 }; b.at (12, 0) = Cell { 22, 0, 0, 0 };
+            b.at (3, 2) = Cell { 32, 1, 0, 0 }; b.at (9, 2) = Cell { 30, 2, 0, 0 };
+            b.at (2, 1) = Cell { 30, 2, 0, 0 }; b.at (10, 1) = Cell { 34, 2, 0, 0 };
+            if (after) b.at (20, 0) = Cell { 29, 0, 0, 0 };
+        }
+        s->instruments[0].eq.add (800.0f, 9.0f);   // LOW's own processing: an EQ boost and a DRIVE insert
+        initFxSlot (s->mixer.inst[0][0], FxType::Drive);
+        fxid::ensure (*s);
+        return s;
+    };
+    auto maxDiff = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = 0; for (size_t i = 0; i < std::min (a.size(), b.size()); ++i) d = std::max (d, std::abs (a[i] - b[i])); return d; };
+    auto peakOf = [] (const std::vector<float>& a) { float p = 0; for (float v : a) p = std::max (p, std::abs (v)); return p; };
+    int failures0 = failures;
+    for (int heritage = 0; heritage < 2; ++heritage)
+    {
+        PaulaOptions opt; if (! heritage) { opt.model = PaulaOptions::Model::Clean; opt.eightBit = false; }
+        auto live = [&] (Song& sg, int frames)   // the whole song from line 0, both sides
+        {
+            auto pl = std::make_unique<Player>(); pl->options = opt; pl->setSampleRate (rate); pl->setSong (&sg);
+            pl->mixer().syncEffectsNow (sg.mixer); pl->playBlock (0);
+            std::vector<float> L (512), R (512), out;
+            while ((int) out.size() < 2 * frames) { pl->render (L.data(), R.data(), 512); for (int i = 0; i < 512; ++i) { out.push_back (L[(size_t) i]); out.push_back (R[(size_t) i]); } }
+            out.resize ((size_t) 2 * frames);
+            return out;
+        };
+        BounceRange br; br.block = 0; br.line0 = 0; br.line1 = 15; br.track0 = 0; br.track1 = 2;
+        std::string err;
+        // (1) LOW alone on a mixed track = the song with HIGH's notes ending it there; (2) raw = LOW without its EQ / DRIVE
+        auto mixedSong = make (true, false);
+        BounceRange a1 = br; a1.onlyInstrument = 0; a1.instrumentFx = true;
+        BounceResult r1; const bool ok1 = bounceRange (*mixedSong, opt, rate, a1, r1, nullptr, err);
+        auto manual = make (true, false);
+        for (int t = 0; t < 3; ++t) for (int l = 0; l < 16; ++l) { auto& c = manual->blocks[0].at (l, t); if (c.note != 0 && c.instr == 2) { c.note = kNoteOff; c.instr = 0; } }
+        BounceRange m1 = br; m1.instrumentFx = true;
+        BounceResult rm; bounceRange (*manual, opt, rate, m1, rm, nullptr, err);
+        const float dFilter = maxDiff (r1.left, rm.left);
+        BounceRange b1 = a1; b1.instrumentFx = false; b1.instrumentEq = false;
+        BounceResult rRaw1; bounceRange (*mixedSong, opt, rate, b1, rRaw1, nullptr, err);
+        auto plain = make (true, false); plain->instruments[0].eq = ChannelEq {}; plain->mixer.inst[0][0] = FxSlot {};
+        BounceResult rPlain; bounceRange (*plain, opt, rate, a1, rPlain, nullptr, err);
+        const float dRaw = maxDiff (rRaw1.left, rPlain.left), rawVsProcessed = maxDiff (rRaw1.left, r1.left);
+        const auto mixedPlace = oneNotePlace (*mixedSong, 0, br);
+        // the playable song: where the one note goes, the renders from there
+        auto song = make (false, false);
+        const auto pl = oneNotePlace (*song, 0, br);
+        BounceRange pa = pl.renderRange; pa.instrumentFx = true;
+        BounceRange pb = pl.renderRange; pb.instrumentFx = false; pb.instrumentEq = false;
+        BounceResult rA, rB;
+        const bool okA = bounceRange (*song, opt, rate, pa, rA, nullptr, err), okB = bounceRange (*song, opt, rate, pb, rB, nullptr, err);
+        const int frames = (int) rA.left.size() + (int) (rate * 0.5);
+        const auto orig = live (*song, frames);
+        const float pk = peakOf (orig);
+        // (3) mode A: the processed bounce as a new instrument (slot 5), nothing copied, placed where the scope's LOW notes were
+        auto sa = make (false, false); sa->instruments[4] = instrumentFromBounce (rA, rate, "BOUNCE A");
+        const bool placedA = replaceScopeWithOneNote (*sa, 0, 4, br);
+        const float dA = maxDiff (live (*sa, frames), orig);
+        const bool aNothingCopied = ! sa->instruments[4].eq.anyOn() && sa->mixer.inst[4][0].type == FxType::None && sa->instruments[4].asRecorded;
+        // a LOW note after the scope with no instrument number: still LOW afterwards (written out); its DRIVE starts afresh there instead of
+        // carrying on from the scope's sound (a shared effect's state at the boundary - measured, informative)
+        auto saf = make (false, true); saf->instruments[4] = instrumentFromBounce (rA, rate, "BOUNCE A");
+        replaceScopeWithOneNote (*saf, 0, 4, br);
+        auto origAfter = make (false, true);
+        const float dAfter = maxDiff (live (*saf, frames), live (*origAfter, frames));
+        const bool kept20 = saf->blocks[0].at (20, 0).instr == 1 && saf->blocks[0].at (0, 0).instr == 5 && saf->blocks[0].at (6, 0).note == 0
+                            && saf->blocks[0].at (3, 2).note == kNoteOff && saf->blocks[0].at (9, 2).instr == 2 && saf->blocks[0].at (2, 1).instr == 2;
+        // planted: the same played as an ordinary sample (the Amiga sides / 0.7 stereo law / voice model a second time)
+        auto sx = make (false, false); sx->instruments[4] = instrumentFromBounce (rA, rate, "PLAIN"); sx->instruments[4].asRecorded = false;
+        replaceScopeWithOneNote (*sx, 0, 4, br);
+        const float dPlain = maxDiff (live (*sx, frames), orig);
+        // (4) mode B: the raw bounce as a new instrument with LOW's processing copied (EQ, DRIVE with a new id)
+        auto sb = make (false, false); sb->instruments[4] = instrumentFromBounce (rB, rate, "BOUNCE B");
+        copyInstrumentProcessing (*sb, 0, 4);
+        replaceScopeWithOneNote (*sb, 0, 4, br);
+        const float dB = maxDiff (live (*sb, frames), orig);
+        const bool bCopied = sb->instruments[4].eq.anyOn() && sb->mixer.inst[4][0].type == FxType::Drive && sb->mixer.inst[4][0].fxId != 0
+                             && sb->mixer.inst[4][0].fxId != sb->mixer.inst[0][0].fxId;
+        // planted: B with the processing applied twice (the processed bounce and the copied processing)
+        auto sp = make (false, false); sp->instruments[4] = instrumentFromBounce (rA, rate, "TWICE"); copyInstrumentProcessing (*sp, 0, 4); replaceScopeWithOneNote (*sp, 0, 4, br);
+        const float dTwice = maxDiff (live (*sp, frames), orig);
+        // (5) mode C: LOW replaced in its own slot by the raw bounce, keeping its EQ and DRIVE; the notes after the scope still LOW (= it)
+        auto sc = make (false, false);
+        const auto repSafe = instrumentOutsideScope (*sc, 0, br);
+        auto sc2 = make (false, true);
+        const auto repAfter = instrumentOutsideScope (*sc2, 0, br);
+        {
+            Instrument madeC = instrumentFromBounce (rB, rate, "LOW");
+            madeC.eq = sc->instruments[0].eq;
+            sc->instruments[0] = madeC;
+        }
+        const bool placedC = replaceScopeWithOneNote (*sc, 0, 0, br);
+        auto origC = make (false, false);
+        const float dC = maxDiff (live (*sc, frames), live (*origC, frames));
+        // the scope check: another block, a later line, a LAYER - each reported
+        auto so = make (false, false); so->blocks.resize (2); so->blocks[1].at (0, 3) = Cell { 25, 1, 0, 0 }; so->blocks[0].at (20, 0) = Cell { 25, 1, 0, 0 };
+        so->sequence = { 0, 1, 0 };
+        const auto rep2 = instrumentOutsideScope (*so, 0, br);
+        auto sl = make (false, false); sl->instruments[0].layerFrom = 2; sl->instruments[0].layerTrack = 3;
+        const auto rep3 = instrumentOutsideScope (*sl, 0, br);
+        const bool scope = repSafe.safe() && repAfter.outside.size() == 1 && rep2.outside.size() == 2 && rep2.blockPositions == 2 && ! rep3.safe();
+        std::printf ("  [%s] (1) LOW alone on a mixed track = HIGH's notes ending it: %.1e; (2) raw = without its EQ / DRIVE: %.1e (processed differs by %.3f); one note's place there: %s\n"
+                     "  whole song against the original (peak %.3f; allowed 2e-3 - 16-bit sample): A %.1e (nothing copied, AS RECORDED %s; one note at line %d track %d; a note after it kept LOW %s - its DRIVE afresh there: %.1e),\n"
+                     "  B %.1e (EQ and DRIVE copied, new id %s), C %.1e (in its slot %s); planted: as an ordinary sample %.3f, B processing twice %.3f - %s\n"
+                     "  scope check: safe %s; the note after it reported %s; another block + a later line (%zu, the block at %d positions) %s; a LAYER %s\n",
+                     heritage ? "HERITAGE (default model, 8-bit)" : "CLEAN", dFilter, dRaw, rawVsProcessed, mixedPlace.track < 0 ? "none (HIGH plays there) - C refused" : "FOUND (WRONG)",
+                     pk, dA, aNothingCopied ? "yes" : "NO", pl.line, pl.track + 1, kept20 ? "yes" : "NO", dAfter, dB, bCopied ? "yes" : "NO", dC, placedC ? "yes" : "NO",
+                     dPlain, dTwice, dPlain > 0.02f && dTwice > 0.02f ? "both caught" : "NOT CAUGHT",
+                     repSafe.safe() ? "yes" : "NO", repAfter.outside.size() == 1 ? "yes" : "NO", rep2.outside.size(), rep2.blockPositions, rep2.outside.size() == 2 ? "yes" : "NO", ! rep3.safe() ? "yes" : "NO");
+        CHECK (ok1 && okA && okB && dFilter == 0.0f && dRaw == 0.0f && rawVsProcessed > 0.01f && pk > 0.05f && mixedPlace.track < 0);
+        CHECK (placedA && pl.line == 0 && pl.track == 0 && kept20 && aNothingCopied && bCopied && placedC);
+        CHECK (dA < 2e-3f && dB < 2e-3f && dC < 2e-3f && dPlain > 0.02f && dTwice > 0.02f);
+        CHECK (scope);
+    }
+    // (6) a group's bounce and NORMALISE: tracks 1 and 2 routed into group 2 with a -6 dB fader; its bounce has the fader; the peak at -0.3 dBFS
+    {
+        PaulaOptions opt; opt.model = PaulaOptions::Model::Clean; opt.eightBit = false;
+        BounceRange br; br.block = 0; br.line0 = 0; br.line1 = 15; br.track0 = 0; br.track1 = 1;
+        std::string err;
+        auto sg = make (true, false); sg->mixer.trackDest[0] = 2; sg->mixer.trackDest[1] = 2; sg->mixer.group[1].volumeDb = -6.0f; fxid::ensure (*sg);
+        BounceRange gr = br; gr.group = 1; gr.instrumentFx = true;
+        BounceResult rg; const bool okg = bounceRange (*sg, opt, rate, gr, rg, nullptr, err);
+        BounceRange gn = gr; gn.normaliseDb = -0.3f;
+        BounceResult rn; bounceRange (*sg, opt, rate, gn, rn, nullptr, err);
+        auto flatG = make (true, false); BounceRange fb = br; fb.withFx = true; fb.instrumentFx = true;
+        BounceResult rf; bounceRange (*flatG, opt, rate, fb, rf, nullptr, err);
+        const float gRatio = peakOf (rf.left) > 0 ? peakOf (rg.left) / peakOf (rf.left) : 0.0f;
+        const float nPeak = std::max (peakOf (rn.left), peakOf (rn.right));
+        std::printf ("  group 2's bounce %s, its -6 dB fader in it (%.3f of the tracks' peak, 0.501 expected); NORMALISE to -0.3 dBFS: peak %.4f (0.9661), gain %+.1f dB\n",
+                     okg ? "made" : err.c_str(), gRatio, nPeak, rn.gainDb);
+        CHECK (okg && std::abs (gRatio - 0.501f) < 0.01f && std::abs (nPeak - 0.9661f) < 1e-3f);
+        // what moves LOW's effects: a free LFO (listed; C keeps it live), an envelope started by notes (C in place: a change), a lane
+        auto sm = make (false, false);
+        auto& mm = sm->mixer.mods;
+        initModulator (mm.mod[0], ModSource::Lfo); { ModRoute rt; rt.target = instrumentSlot (0, 0); rt.param = 0; rt.amount = 0.3f; rt.name = "LOW DRIVE"; mm.mod[0].route[0] = rt; }
+        BounceRange b3 = br; b3.track1 = 2;   // (LOW's notes: tracks 1 and 3)
+        const auto moves1 = instrumentProcessingMoves (*sm, 0, b3);
+        const auto scope1 = instrumentOutsideScope (*sm, 0, b3);
+        initModulator (mm.mod[1], ModSource::Env); { ModRoute rt; rt.target = instrumentSlot (0, 0); rt.param = 1; rt.amount = 0.5f; rt.name = "LOW DRIVE"; mm.mod[1].route[0] = rt; }
+        AutoLane ln; ln.target = instrumentSlot (0, 0); ln.param = 0; ln.points = { AutoPoint { 0.0f, 0.3f, 0.0f } }; ln.name = "LOW DRIVE: DRIVE"; sm->blocks[0].lanes = { ln };
+        const auto moves2 = instrumentProcessingMoves (*sm, 0, b3);
+        const auto scope2 = instrumentOutsideScope (*sm, 0, b3);
+        const bool movesOk = moves1.modulators.size() == 1 && moves1.noteStarted.empty() && scope1.safe()
+                             && moves2.modulators.size() == 2 && moves2.noteStarted.size() == 1 && moves2.automation.size() == 1 && ! scope2.safe() && scope2.changes.size() == 1;
+        std::printf ("  what moves its effects: a free LFO listed, C still safe %s; an ENV started by its notes - C reported (\"%s\") %s; a lane listed %s\n",
+                     moves1.modulators.size() == 1 && scope1.safe() ? "yes" : "NO", scope2.changes.empty() ? "" : scope2.changes[0].c_str(),
+                     scope2.changes.size() == 1 ? "yes" : "NO", moves2.automation.size() == 1 ? "yes" : "NO");
+        if (! movesOk) std::printf ("  [moves1 mods %zu noteStarted %zu auto %zu; scope1 outside %zu changes %zu: %s]\n", moves1.modulators.size(), moves1.noteStarted.size(), moves1.automation.size(),
+                                    scope1.outside.size(), scope1.changes.size(), scope1.outside.empty() ? (scope1.changes.empty() ? "" : scope1.changes[0].c_str()) : scope1.outside[0].c_str());
+        CHECK (movesOk);
+        // progress (rising, ending at 1) and CANCEL (half way: nothing made, said so)
+        std::vector<double> seen;
+        BounceRange pr = br; pr.progress = [&] (double f) { seen.push_back (f); return true; };
+        BounceResult rp; const bool okp = bounceRange (*flatG, opt, rate, pr, rp, nullptr, err);
+        bool rising = seen.size() > 5; for (size_t k = 1; k < seen.size(); ++k) rising = rising && seen[k] >= seen[k - 1];
+        int calls = 0;
+        BounceRange pc = br; pc.progress = [&] (double f) { ++calls; return f < 0.45; };
+        BounceResult rc; std::string errC;
+        const bool okc = bounceRange (*flatG, opt, rate, pc, rc, nullptr, errC);
+        std::printf ("  progress: %zu reports, rising %s, last %.2f; cancelled half way: %s (\"%s\", nothing made %s)\n",
+                     seen.size(), rising ? "yes" : "NO", seen.empty() ? 0.0 : seen.back(), ! okc ? "stopped" : "NOT STOPPED", errC.c_str(), rc.left.empty() ? "yes" : "NO");
+        CHECK (okp && rising && ! seen.empty() && seen.back() == 1.0 && ! okc && errC == "CANCELLED" && rc.left.empty() && calls < (int) seen.size());
+    }
+    std::printf ("  %s\n", failures == failures0 ? "all passed" : "FAILED");
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitions") { testRoutingTransitions(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitionstress") { testTransitionStress(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -14420,6 +14613,7 @@ int main()
     testModBuffers();                  // (CP12 review B: linked modulation whatever the block partition)
     testTrackOrder();                  // (Production Workflow item 9: track order in the engine)
     testBounceLive();                  // (PW08: a bounce against live playback)
+    testBounceModes();                 // (PW08: the bounce modes A / B / C, engine side)
     testSongTimeline();                // (Production Workflow item 56)
     testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();

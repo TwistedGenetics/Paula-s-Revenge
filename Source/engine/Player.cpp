@@ -1125,7 +1125,8 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
 double Player::rateFactor (const Instrument& in) const
 {
     // the sample's rate, FINE in cents, and BEAT SYNC: START to END lasting syncLines lines at C-3
-    double f = in.rate / kAmigaC3Rate;
+    // (PW08 AS RECORDED: against C-3's exact Paula rate, so C-3 plays it at its own rate exactly - no slow drift over a long bounce)
+    double f = in.rate / (in.asRecorded ? kPaulaClock / periodFor (37, 0) : kAmigaC3Rate);
     if (in.cents != 0) f *= std::pow (2.0, std::clamp (in.cents, -100, 100) / 1200.0);
     if (in.syncLines > 0 && in.rate > 0)
     {
@@ -2246,7 +2247,8 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     const bool stereo = in.isStereo();
     const auto& dr = stereo ? in.dataR : in.data;
     const int last = (int) d.size() - 1;
-    const int drop = options.dropBits();
+    const bool straight = in.asRecorded;   // (PW08 AS RECORDED: the machine's voice character is already in the sample - read straight)
+    const int drop = straight ? 0 : options.dropBits();
 
     // playback window: a slice/selection region, or the instrument's loop
     // START / END: the part that plays; a loop is cut at END
@@ -2276,7 +2278,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     };
 
     float L = 0.0f, R = 0.0f;
-    if (options.usesBlep() && ch >= 0 && ch < kVoices)
+    if (options.usesBlep() && ch >= 0 && ch < kVoices && ! straight)
     {
         // Paula's staircase as band-limited steps: each change of level at its exact time
         // (on the 55.4 kHz grid below volume 64, as a real Paula does), nothing folding back
@@ -2378,7 +2380,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
             while (p >= end) p -= loopLen;
             return true;
         };
-        if (options.stepped())
+        if (options.stepped() && ! straight)
         {
             // Integrate the stepped (sample-and-hold) waveform across this output
             // sample: keeps Paula's stepped character but tames host-rate aliasing.
@@ -3058,10 +3060,18 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         for (int ch = 0; ch < kVoices; ++ch)
             if (voices[ch].active || valL[ch] != 0.0f) isFixed[ch] = song != nullptr && fixedPan (ch, fixedPos[ch]);
 
+        auto asRec = [&] (int ch) { const int vi = voices[ch].instr; return song != nullptr && vi >= 0 && vi < kMaxInstruments && song->instruments[(size_t) vi].asRecorded; };
         auto addVoice = [&] (int ch, float scale, float sidePos, float& L, float& R)
         {
             const float p = isFixed[ch] ? fixedPos[ch] : (st[ch] ? 0.0f : sidePos);
-            if (st[ch])
+            if (asRec (ch))
+            {
+                // (PW08 AS RECORDED: full level, centred - its sides are in the sample; an instrument pan still places it)
+                const float q = isFixed[ch] ? fixedPos[ch] : 0.0f;
+                L += valL[ch] * scale * std::min (1.0f, 1.0f - q);
+                R += (st[ch] ? valR[ch] : valL[ch]) * scale * std::min (1.0f, 1.0f + q);
+            }
+            else if (st[ch])
             {
                 L += valL[ch] * scale * 0.7f * std::min (1.0f, 1.0f - p);
                 R += valR[ch] * scale * 0.7f * std::min (1.0f, 1.0f + p);
@@ -3077,7 +3087,8 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         {
             const float p = isFixed[j] ? fixedPos[j] : 0.0f;
             float vl = 0, vr = 0;
-            if (st[j]) { vl = valL[j] * 0.5f * std::min (1.0f, 1.0f - p); vr = valR[j] * 0.5f * std::min (1.0f, 1.0f + p); }
+            if (asRec (j)) { vl = valL[j] * (0.5f / 0.7f) * std::min (1.0f, 1.0f - p); vr = (st[j] ? valR[j] : valL[j]) * (0.5f / 0.7f) * std::min (1.0f, 1.0f + p); }   // (AS RECORDED: the keys' level beside a track's)
+            else if (st[j]) { vl = valL[j] * 0.5f * std::min (1.0f, 1.0f - p); vr = valR[j] * 0.5f * std::min (1.0f, 1.0f + p); }
             else addPanned (valL[j] * 0.7f, p, vl, vr);
             // (an instrument with inserts: through them, like its notes in the pattern)
             if (const int vi = chainOf (j); vi >= 0) { instL[vi][i] += vl; instR[vi][i] += vr; }
@@ -3094,7 +3105,11 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             // each track on its own, at full level; 8CH GRIT: what OctaMED's 8-channel mixing does to
             // a pair of tracks sharing one Paula channel, its error shared between the two
             float tls[kMaxTracks] = {}, trs[kMaxTracks] = {};
-            for (int t = 0; t < nt; ++t) addVoice (t, 1.0f, sidePan (t), tls[t], trs[t]);
+            float rls[kMaxTracks] = {}, rrs[kMaxTracks] = {};   // (PW08 AS RECORDED voices: their 8CH GRIT is in the sample - added after it)
+            bool anyRec = false;
+            for (int t = 0; t < nt; ++t)
+                if (asRec (t)) { addVoice (t, 1.0f, 0.0f, rls[t], rrs[t]); anyRec = true; }
+                else addVoice (t, 1.0f, sidePan (t), tls[t], trs[t]);
             if (options.crunches())
             {
                 // (1+5, 2+6, 3+7, 4+8; then 9+13, 10+14... - each Paula channel's tracks: by their places, or the channel a moved track
@@ -3112,6 +3127,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     tls[a] += el; tls[b] += el; trs[a] += er; trs[b] += er;
                 }
             }
+            if (anyRec) for (int t = 0; t < nt; ++t) { tls[t] += rls[t]; trs[t] += rrs[t]; }
             for (int t = 0; t < kMaxTracks; ++t)
             {
                 float tl = tls[t], tr = trs[t];
@@ -3143,6 +3159,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             bool used[Song::kPaulaChannels] {};
             for (int t = 0; t < nt; ++t)
             {
+                if (asRec (t)) { addVoice (t, 1.0f, 0.0f, L, R); continue; }   // (PW08 AS RECORDED: its 8CH GRIT is in the sample)
                 const int c = song->channelOf (t);
                 addVoice (t, 1.0f, sidePan (t), cl[c], cr[c]);
                 used[c] = true;

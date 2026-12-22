@@ -2,12 +2,17 @@
 #include <memory>
 #include "Bounce.h"
 #include "MixRouting.h"
+#include "MuteSolo.h"
+#include "FxIdentity.h"
+#include "Modulation.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
 
 namespace prv
 {
+constexpr uint8_t kNoteC3Bounce = 37;   // C-3
+
 namespace
 {
     BounceRange clampRange (const Song& song, BounceRange r)
@@ -69,7 +74,17 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
                   std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory)
 {
     out = BounceResult {};
-    const auto r = clampRange (song, in);
+    auto r = clampRange (song, in);
+    // (PW08) a group's output: every track routed into it (nested groups' too), whatever the range's tracks; with the mixer by nature
+    const bool groupBounce = in.group >= 0 && in.group < kGroups;
+    if (groupBounce)
+    {
+        if (! mixroute::valid (song.mixer)) { error = "THE ROUTING ISN'T VALID: NO GROUP CAN BE BOUNCED"; return false; }
+        int lo = -1, hi = -1;
+        for (int t = 0; t < std::clamp (song.numTracks, 1, kMaxTracks); ++t) if (MuteSolo::reaches (song.mixer, t, in.group)) { if (lo < 0) lo = t; hi = t; }
+        if (lo < 0) { error = "NOTHING IS ROUTED INTO GROUP " + std::to_string (in.group + 1); return false; }
+        r.track0 = lo; r.track1 = hi; r.withFx = true;
+    }
     const auto used = instrumentsInRange (song, r);
     for (int i : used) (song.instruments[(size_t) i].isMidiOut() ? out.leftOut : out.instruments).push_back (i);
     if (out.instruments.empty())
@@ -111,6 +126,19 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
             if (c.instr == 0) { const int i = instrumentBefore (src, r.line0 + l, t); if (i >= 0) c.instr = (uint8_t) (i + 1); }
             break;
         }
+    // (PW08) one instrument's performance alone: another instrument's note on its tracks ends it there, as it does live (an OFF in its place)
+    if (r.onlyInstrument >= 0)
+        for (int t = r.track0; t <= r.track1; ++t)
+        {
+            int cur = r.line0 > 0 ? instrumentBefore (src, r.line0 - 1, t) : -1;
+            for (int l = 0; l < part.lines; ++l)
+            {
+                auto& c = part.at (l, t);
+                if (c.instr > 0) cur = c.instr - 1;
+                if (c.note == 0 || c.note == kNoteOff) continue;
+                if (cur != r.onlyInstrument) { c.note = kNoteOff; c.instr = 0; }
+            }
+        }
     // the tempo and speed in force at the first line
     for (int l = 0; l < r.line0; ++l)
         for (int t = 0; t < kMaxTracks; ++t)
@@ -126,6 +154,9 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
     s.sequence = { 0, 1 };
     s.sections.clear();
 
+    // (PW08 modes B / C) the instruments' raw sound: their own EQ and UTILITY left out too (their inserts by skipInstrumentFx below)
+    if (! r.instrumentEq)
+        for (int i : out.instruments) { auto& ins = s.instruments[(size_t) i]; ins.eq = ChannelEq {}; ins.utilWidth = 1.0f; ins.utilMonoHz = 0; }
     auto heldPlayer = std::make_unique<Player>();   // (on the heap: a Player is ~470 KB)
     Player& p = *heldPlayer;
     p.options = options;
@@ -145,20 +176,21 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
         p.mixer().pluginFactory = std::move (pluginFactory);
         p.mixer().syncEffectsNow (s.mixer);
     }
-    for (int t = 0; t < kMaxTracks; ++t) p.mute[t] = t < r.track0 || t > r.track1;
+    for (int t = 0; t < kMaxTracks; ++t) p.mute[t] = groupBounce ? ! MuteSolo::reaches (s.mixer, t, in.group) : (t < r.track0 || t > r.track1);
 
     Collect tap;
     // (Production Workflow PW08, CP12 review priority 2) with the mixer: a track routed into a group is heard through it - the bounce takes
     // the output of the group that reaches the master (its effects and fader, nested groups' too) instead of the track before it; the
     // other tracks are muted, so the group carries only the range's. Dry, or with the routing not valid: the tracks themselves
     const bool routed = r.withFx && s.mixer.routed() && mixroute::valid (s.mixer);
-    for (int t = r.track0; t <= r.track1; ++t)
+    if (groupBounce) tap.want[Player::kGroupStem0 + in.group] = true;   // (the group's own output alone: its sends are in the returns)
+    else for (int t = r.track0; t <= r.track1; ++t)
     {
         int g = routed ? s.mixer.trackDest[t] : 0, hops = 0;
         while (g > 0 && g <= kGroups && s.mixer.group[g - 1].dest != 0 && hops++ <= kGroups) g = s.mixer.group[g - 1].dest;
         if (g > 0 && g <= kGroups) tap.want[Player::kGroupStem0 + g - 1] = true; else tap.want[t] = true;
     }
-    if (r.withFx) for (int k = 0; k < kReturns; ++k) tap.want[kMaxTracks + k] = true;
+    if (r.withFx && ! groupBounce) for (int k = 0; k < kReturns; ++k) tap.want[kMaxTracks + k] = true;
     tap.L = &out.left; tap.R = &out.right;
     p.stemTap = &tap;
     const int block = 1024;
@@ -175,7 +207,14 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
 
     p.playSong (0, 0);
     const auto maxRange = (size_t) (sampleRate * 60.0 * 5.0);   // (5 minutes is plenty)
-    while (p.isPlaying() && p.uiSeqPos.load() == 0 && p.songWraps.load() == 0 && out.left.size() < maxRange) renderBlock();
+    // (PW08) progress: the lines by the tempo at the start (90 %), then the tail; a cancel stops at once
+    const double expected = std::max (1.0, out.secondsPerLine * (r.line1 - r.line0 + 1) * sampleRate);
+    auto goOn = [&] (double f) { return ! in.progress || in.progress (std::clamp (f, 0.0, 1.0)); };
+    while (p.isPlaying() && p.uiSeqPos.load() == 0 && p.songWraps.load() == 0 && out.left.size() < maxRange)
+    {
+        renderBlock();
+        if (! goOn (0.9 * std::min (1.0, (double) out.left.size() / expected))) { p.stemTap = nullptr; out = BounceResult {}; error = "CANCELLED"; return false; }
+    }
     out.rangeCut = out.left.size() >= maxRange;
     p.releaseForTail();
     // (PR-AUD-024) the tail: until everything has been quiet (below -90 dB) for a whole second, at most 20 s - as the
@@ -187,6 +226,7 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
     {
         silent = renderBlock() < quiet ? silent + (size_t) block : 0;
         tailDone += (size_t) block;
+        if (! goOn (0.9 + 0.1 * std::max ((double) silent / sampleRate, (double) tailDone / (double) tailMax))) { p.stemTap = nullptr; out = BounceResult {}; error = "CANCELLED"; return false; }
     }
     out.tailCut = tailDone >= tailMax && silent < (size_t) sampleRate;
     p.stemTap = nullptr;
@@ -204,6 +244,217 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
     out.left.assign (out.left.begin() + (long) from, out.left.begin() + (long) end);
     out.right.assign (out.right.begin() + (long) from, out.right.begin() + (long) end);
     if (out.left.empty()) { error = "THE HIGHLIGHTED AREA IS SILENT"; return false; }
+    goOn (1.0);
+    // (PW08) NORMALISE: the peak brought to normaliseDb dBFS
+    if (r.normaliseDb <= 0.0f)
+    {
+        float pk = 0.0f;
+        for (size_t i = 0; i < out.left.size(); ++i) pk = std::max ({ pk, std::abs (out.left[i]), std::abs (out.right[i]) });
+        if (pk > 0.0f)
+        {
+            const float g = std::pow (10.0f, r.normaliseDb / 20.0f) / pk;
+            for (auto& v : out.left) v *= g;
+            for (auto& v : out.right) v *= g;
+            out.gainDb = 20.0f * std::log10 (g);
+        }
+    }
+    return true;
+}
+
+// ---- (PW08) the modes' song operations
+void copyInstrumentProcessing (Song& song, int from, int to)
+{
+    if (from < 0 || from >= kMaxInstruments || to < 0 || to >= kMaxInstruments || from == to) return;
+    const auto& src = song.instruments[(size_t) from];
+    auto& dst = song.instruments[(size_t) to];
+    dst.eq = src.eq; dst.utilWidth = src.utilWidth; dst.utilMonoHz = src.utilMonoHz; dst.utilSteep = src.utilSteep;
+    for (int k = 0; k < kInstInserts; ++k)
+    {
+        song.mixer.inst[to][k] = song.mixer.inst[from][k];
+        song.mixer.inst[to][k].fxId = 0;   // (a copy: its own id, given below)
+    }
+    fxid::ensure (song);
+    // its MACRO knobs - the routes aimed at its own inserts, now at the copy's (a route elsewhere would move the same thing twice: left out)
+    for (int k = 0; k < kInstMacros; ++k)
+    {
+        InstMacro mc = song.mixer.instMacro[from][k];
+        for (auto& rt : mc.route)
+        {
+            if (! rt.valid()) continue;
+            const auto pl = slotPlace (rt.target);
+            if (rt.target < kTotalSlots && pl.owner == SlotOwner::Instrument && pl.index == from)
+            {
+                rt.target = instrumentSlot (to, pl.k);
+                rt.fxId = song.mixer.slot (rt.target).fxId;
+            }
+            else rt = ModRoute {};
+        }
+        song.mixer.instMacro[to][k] = mc;
+    }
+}
+
+ProcessingMoves instrumentProcessingMoves (const Song& song, int ins, const BounceRange& in)
+{
+    ProcessingMoves pm;
+    if (ins < 0 || ins >= kMaxInstruments) return pm;
+    auto mine = [&] (int target) { const auto pl = slotPlace (target); return target < kTotalSlots && pl.owner == SlotOwner::Instrument && pl.index == ins; };
+    const auto place = oneNotePlace (song, ins, in);
+    for (int k = 0; k < kMods; ++k)
+    {
+        const auto& m = song.mixer.mods.mod[k];
+        if (! m.on()) continue;
+        bool moves = false;
+        for (const auto& rt : m.route) moves = moves || (rt.valid() && mine (rt.target));
+        if (! moves) continue;
+        const std::string name = "MOD " + std::to_string (k + 1) + " (" + modSourceName (m.source) + ")";
+        pm.modulators.push_back (name);
+        // started by notes: an envelope, an MSEG, KEY, VELOCITY - or a RETRIG one; from notes of a track it plays on (or any track)
+        bool byNotes = m.source == ModSource::Env || m.source == ModSource::Mseg || m.source == ModSource::Key || m.source == ModSource::Velocity;
+        const auto& ps = modParams (m.source);
+        for (size_t i = 0; i < ps.size() && i < (size_t) kModParams; ++i) if (std::string (ps[i].name) == "RETRIG" && m.p[i] >= 0.5f) byNotes = true;
+        const int from = modNotesFrom (m);
+        const bool itsNotes = from < 0 || std::find (place.tracks.begin(), place.tracks.end(), from) != place.tracks.end();
+        if (byNotes && itsNotes) pm.noteStarted.push_back (name);
+    }
+    for (int b = 0; b < (int) song.blocks.size(); ++b)
+        for (const auto& ln : song.blocks[(size_t) b].lanes)
+            if (mine (ln.target)) pm.automation.push_back ("BLOCK " + std::to_string (b) + " LANE: " + ln.name);
+    for (int t = 0; t < kMixTracks; ++t)
+        for (const auto& a : song.mixer.trackAuto[t])
+            if (mine (a.target)) pm.automation.push_back ("TRACK " + std::to_string (t + 1) + " AUTOMATION: " + a.name);
+    return pm;
+}
+
+ScopeReport instrumentOutsideScope (const Song& song, int ins, const BounceRange& in)
+{
+    ScopeReport rep;
+    const auto r = clampRange (song, in);
+    const int nt = std::clamp (song.numTracks, 1, kMaxTracks);
+    int elsewhere = 0, otherBlocks = 0;
+    for (int b = 0; b < (int) song.blocks.size(); ++b)
+    {
+        const auto& blk = song.blocks[(size_t) b];
+        for (int t = 0; t < nt; ++t)
+        {
+            int cur = -1;
+            for (int l = 0; l < blk.lines; ++l)
+            {
+                const auto& c = blk.at (l, t);
+                if (c.instr > 0) cur = c.instr - 1;
+                const bool tbl = (c.cmd == kCmdTable && c.param == ins + 1) || (c.cmd2 == kCmdTable && c.param2 == ins + 1);
+                const bool note = c.note != 0 && c.note != kNoteOff && cur == ins;
+                if (! note && ! tbl) continue;
+                const bool inside = b == r.block && l >= r.line0 && l <= r.line1 && t >= r.track0 && t <= r.track1 && ! tbl;
+                if (inside) continue;
+                (b == r.block ? elsewhere : otherBlocks)++;
+            }
+        }
+    }
+    if (otherBlocks > 0) rep.outside.push_back ("NOTES IN OTHER BLOCKS (" + std::to_string (otherBlocks) + ")");
+    if (elsewhere > 0) rep.outside.push_back ("NOTES ELSEWHERE IN THIS BLOCK (" + std::to_string (elsewhere) + ")");
+    const auto& me = song.instruments[(size_t) ins];
+    if (me.layered()) rep.outside.push_back ("IT LAYERS TRACK " + std::to_string (me.layerFrom + 1));
+    if (me.hasPhrase()) rep.outside.push_back ("ITS NOTES PLAY PHRASES");
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        if (i == ins) continue;
+        const auto& o = song.instruments[(size_t) i];
+        for (const auto& row : o.table.rows)
+            if ((row.cmd == kCmdTable && row.param == ins + 1) || (row.cmd2 == kCmdTable && row.param2 == ins + 1))
+            { rep.outside.push_back ("INSTRUMENT " + std::to_string (i + 1) + "'S TABLE PLAYS IT"); break; }
+    }
+    for (const int pos : song.sequence) if (pos == r.block) ++rep.blockPositions;
+    for (const auto& n : instrumentProcessingMoves (song, ins, in).noteStarted) rep.changes.push_back (n + " IS STARTED BY ITS NOTES: ONE NOTE WOULD START IT ONCE");
+    return rep;
+}
+
+Instrument instrumentFromBounce (const BounceResult& res, double rate, const std::string& name)
+{
+    Instrument made;
+    made.name = name.substr (0, 22);
+    made.rate = rate;
+    made.volume = 64;
+    made.asRecorded = true;
+    made.data.resize (res.left.size());
+    made.dataR.resize (res.right.size());
+    bool stereo = false;
+    for (size_t k = 0; k < res.left.size(); ++k)
+    {
+        made.data[k]  = (int16_t) std::clamp ((int) std::lround (res.left[k] * 32767.0f), -32768, 32767);
+        made.dataR[k] = (int16_t) std::clamp ((int) std::lround ((k < res.right.size() ? res.right[k] : res.left[k]) * 32767.0f), -32768, 32767);
+        stereo = stereo || made.data[k] != made.dataR[k];
+    }
+    if (! stereo) made.dataR.clear();   // (the same both sides: AS RECORDED plays a mono sample on both)
+    return made;
+}
+
+OneNotePlace oneNotePlace (const Song& song, int ins, const BounceRange& in)
+{
+    OneNotePlace pl;
+    const auto r = clampRange (song, in);
+    const auto& blk = song.blocks[(size_t) r.block];
+    int firstLine[kMaxTracks]; bool other[kMaxTracks] = {};
+    for (int t = r.track0; t <= r.track1; ++t)
+    {
+        firstLine[t] = -1;
+        int cur = r.line0 > 0 ? instrumentBefore (blk, r.line0 - 1, t) : -1;
+        for (int l = r.line0; l <= r.line1; ++l)
+        {
+            const auto& c = blk.at (l, t);
+            if (c.instr > 0) cur = c.instr - 1;
+            if (c.note == 0 || c.note == kNoteOff) continue;
+            if (cur == ins) { if (firstLine[t] < 0) firstLine[t] = l; }
+            else other[t] = true;
+        }
+        if (firstLine[t] >= 0) { pl.tracks.push_back (t); pl.line = pl.line < 0 ? firstLine[t] : std::min (pl.line, firstLine[t]); }
+    }
+    for (int t : pl.tracks) if (firstLine[t] == pl.line && ! other[t]) { pl.track = t; break; }
+    pl.renderRange = r;
+    if (pl.line >= 0) pl.renderRange.line0 = pl.line;
+    pl.renderRange.onlyInstrument = ins;
+    return pl;
+}
+
+bool replaceScopeWithOneNote (Song& song, int ins, int target, const BounceRange& in)
+{
+    const auto pl = oneNotePlace (song, ins, in);
+    if (pl.track < 0) return false;
+    const auto r = clampRange (song, in);
+    auto& blk = song.blocks[(size_t) r.block];
+    // every note's instrument on those tracks, before: a note after the scope that took its instrument from one taken out keeps it
+    std::vector<int> before ((size_t) blk.lines * kMaxTracks, -1);
+    auto effective = [&] (std::vector<int>& into)
+    {
+        for (int t : pl.tracks)
+        {
+            int cur = -1;
+            for (int l = 0; l < blk.lines; ++l) { const auto& c = blk.at (l, t); if (c.instr > 0) cur = c.instr - 1; into[(size_t) l * kMaxTracks + (size_t) t] = cur; }
+        }
+    };
+    effective (before);
+    std::vector<bool> edited ((size_t) blk.lines * kMaxTracks, false);
+    for (int t : pl.tracks)
+        for (int l = r.line0; l <= r.line1; ++l)
+        {
+            auto& c = blk.at (l, t);
+            if (c.note == 0 || c.note == kNoteOff || before[(size_t) l * kMaxTracks + (size_t) t] != ins) continue;
+            c.note = t == pl.track ? 0 : kNoteOff;
+            c.instr = 0;   // (its commands stay)
+            edited[(size_t) l * kMaxTracks + (size_t) t] = true;
+        }
+    auto& one = blk.at (pl.line, pl.track);
+    one.note = kNoteC3Bounce; one.instr = (uint8_t) (target + 1);   // (C-3: the bounce plays as recorded)
+    edited[(size_t) pl.line * kMaxTracks + (size_t) pl.track] = true;
+    std::vector<int> after ((size_t) blk.lines * kMaxTracks, -1);
+    effective (after);
+    for (int t : pl.tracks)
+        for (int l = 0; l < blk.lines; ++l)
+        {
+            const size_t k = (size_t) l * kMaxTracks + (size_t) t;
+            auto& c = blk.at (l, t);
+            if (edited[k] || c.note == 0 || c.note == kNoteOff || after[k] == before[k] || before[k] < 0) continue;
+            c.instr = (uint8_t) (before[k] + 1);   // (its own instrument, written out)
+        }
     return true;
 }
 } // namespace prv

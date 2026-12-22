@@ -11,7 +11,17 @@ namespace prv
 {
 // withFx: the mixer (the tracks' strips: EQ, inserts, fader, sends and their returns);
 // instrumentFx: the instruments' own inserts
-struct BounceRange { int block = 0, line0 = 0, line1 = 0, track0 = 0, track1 = 0; bool withFx = false; bool instrumentFx = false; };
+struct BounceRange
+{
+    int block = 0, line0 = 0, line1 = 0, track0 = 0, track1 = 0; bool withFx = false; bool instrumentFx = false;
+    // (Production Workflow PW08, D4; CP13 review priority 1)
+    int  onlyInstrument = -1;   // >= 0: that instrument's performance alone - another instrument's note on its tracks ends it (as live)
+    bool instrumentEq = true;   // false: the instruments' own EQ and UTILITY left out too (mode B / C: their raw sound)
+    int  group = -1;            // >= 0: that group's output (after its effects and fader) - the tracks routed into it, whatever the range's tracks
+    float normaliseDb = 1.0f;   // <= 0: the peak brought to that many dBFS (e.g. -0.3); above 0: left as rendered
+    // (PW08) progress (0..1) after each piece rendered, on the rendering thread; false cancels (error "CANCELLED", nothing made)
+    std::function<bool (double)> progress;
+};
 
 struct BounceResult
 {
@@ -20,6 +30,7 @@ struct BounceResult
     std::vector<int> leftOut;         // MIDI-out instruments in the range: hardware, so not in the audio
     double secondsPerLine = 0;        // how long a line lasted at the start (the tempo and speed there)
     bool rangeCut = false, tailCut = false;   // (PR-AUD-024) the 5-minute range or the 20 s tail limit cut it short
+    float gainDb = 0.0f;                      // (PW08) what normalising applied (0: none)
 };
 
 // the instruments whose notes are in the range (a note without an instrument number counts
@@ -36,4 +47,35 @@ bool bounceRange (const Song&, const PaulaOptions&, double sampleRate, const Bou
                   std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory,
                   std::string& error,
                   std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory = nullptr);
+
+// ---- (Production Workflow PW08, D4) the bounce modes' song operations - plain C++, unit tested
+// B / C: the new (or replaced) instrument keeps the source's own processing: its EQ and UTILITY, its inserts (plug-ins with their states;
+// the copies get new effect ids) and its MACRO knobs (routes aimed at its own inserts follow to the copy's)
+void copyInstrumentProcessing (Song&, int from, int to);
+// C: where an instrument is used outside a scope (the range's lines and tracks of its block): every other place - notes in other blocks
+// (phrases' blocks too) or elsewhere in this block, LAYERs, $xx tables, GRANULAR - and how many song positions play the block
+// changes: what C in its slot would play differently - a modulator started by its notes that moves its effects (one note starts it once)
+struct ScopeReport { std::vector<std::string> outside, changes; int blockPositions = 0; bool safe() const { return outside.empty() && changes.empty(); } };
+// what moves the instrument's own effects while it plays: modulators ("MOD 3 (ENV)"; those its notes start, again in noteStarted) and
+// automation ("BLOCK 2 LANE: ..." / "TRACK 1 AUTOMATION: ..."). A prints them into the sound; B doesn't copy them - they stay with the
+// source, and the copy's effects stay where they're set; C keeps them live on its slot, but its one note starts a note-started one once
+struct ProcessingMoves
+{
+    std::vector<std::string> modulators, noteStarted, automation;
+    bool any() const { return ! modulators.empty() || ! automation.empty(); }
+};
+ProcessingMoves instrumentProcessingMoves (const Song&, int instrument, const BounceRange&);
+ScopeReport instrumentOutsideScope (const Song&, int instrument, const BounceRange&);
+// A / B / C: the bounce as a sample instrument played AS RECORDED (full level, centred, straight - so the sides and the voice character
+// it was recorded with aren't applied twice); C-3 plays it as recorded
+Instrument instrumentFromBounce (const BounceResult&, double sampleRate, const std::string& name);
+// C: where the one note goes - the line of the instrument's first note in the scope, on a track it plays on at that line where no other
+// instrument has a note in the scope (that track: nothing else cuts the bounce off). track -1: none - C can't keep the performance
+// (A or B, placed by hand, instead). The render for C starts at that line (renderRange)
+struct OneNotePlace { int line = -1, track = -1; std::vector<int> tracks; BounceRange renderRange; };
+OneNotePlace oneNotePlace (const Song&, int instrument, const BounceRange&);
+// C: the instrument's notes in the scope become one note: `target`'s C-3 at the place; its other notes on that track go, and on its other
+// tracks become OFFs (they cut whatever rang there, as its notes did). Every other instrument's note and every command stay.
+// False (nothing changed) if there's no place
+bool replaceScopeWithOneNote (Song&, int instrument, int target, const BounceRange&);
 } // namespace prv

@@ -14,6 +14,7 @@
 #include "../Source/engine/FxIdentity.h"
 #include "../Source/engine/MixRouting.h"
 #include "../Source/engine/SongOps.h"
+#include "../Source/engine/Bounce.h"
 #include <chrono>
 #include <random>
 #include <cmath>
@@ -780,27 +781,56 @@ static int fileTests()
             l.assign (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples()); r.assign (b.getReadPointer (1), b.getReadPointer (1) + b.getNumSamples());
             return true;
         };
+        // (CP13 review s6) a track or group whose sound is also in a group's file says so; the master and the rest keep their names
         const bool names = folder.getChildFile ("19 MASTER.wav").existsAsFile() && folder.getChildFile ("20 GROUP 1.wav").existsAsFile()
-                           && folder.getChildFile ("21 GROUP 2.wav").existsAsFile() && ! folder.getChildFile ("22 GROUP 3.wav").exists()
+                           && folder.getChildFile ("21 GROUP 2 - IN GROUP 1.wav").existsAsFile() && ! folder.getChildFile ("22 GROUP 3.wav").exists()
+                           && folder.getChildFile ("01 TRACK 1.wav").existsAsFile() && folder.getChildFile ("02 TRACK 2 - IN GROUP 1.wav").existsAsFile()
+                           && folder.getChildFile ("03 TRACK 3 - IN GROUP 2.wav").existsAsFile()
                            && stemFileName (Player::kStems - 1) == "19 MASTER.wav" && stemFileName (Player::kGroupStem0) == "20 GROUP 1.wav";
+        // the guide: its MIX list is what adds up to the master; its ALREADY IN A GROUP list must not be added
+        const auto guide = juce::StringArray::fromLines (folder.getChildFile ("00 STEMS GUIDE.txt").loadFileAsString());
+        juce::StringArray mixList, insideList;
+        int section = 0;
+        for (const auto& ln : guide)
+        {
+            if (ln.startsWith ("THE MIX")) { section = 1; continue; }
+            if (ln.startsWith ("ALREADY IN A GROUP")) { section = 2; continue; }
+            if (ln.trim().isEmpty()) { section = 0; continue; }
+            if (section == 1) mixList.add (ln.trim());
+            if (section == 2) insideList.add (ln.trim().upToFirstOccurrenceOf ("   (", false, false));
+        }
+        const bool guideOk = mixList.size() == 4 && mixList.contains ("01 TRACK 1.wav") && mixList.contains ("17 SEND A.wav") && mixList.contains ("18 SEND B.wav")
+                             && mixList.contains ("20 GROUP 1.wav") && insideList.size() == 3 && insideList.contains ("21 GROUP 2 - IN GROUP 1.wav")
+                             && insideList.contains ("02 TRACK 2 - IN GROUP 1.wav") && insideList.contains ("03 TRACK 3 - IN GROUP 2.wav");
         std::vector<float> mL, mR, sumL, sumR, l, r;
         bool readOk = ok && read (folder.getChildFile ("19 MASTER.wav"), mL, mR);
         sumL.assign (mL.size(), 0.0f); sumR.assign (mR.size(), 0.0f);
-        for (const char* f : { "01 TRACK 1.wav", "17 SEND A.wav", "18 SEND B.wav", "20 GROUP 1.wav" })
+        for (const auto& f : mixList)
         {
             readOk = readOk && read (folder.getChildFile (f), l, r) && l.size() == mL.size();
             for (size_t i = 0; readOk && i < l.size(); ++i) { sumL[i] += l[i]; sumR[i] += r[i]; }
         }
         float dd = 0, pk = 0;
         for (size_t i = 0; readOk && i < mL.size(); ++i) { dd = std::max ({ dd, std::abs (sumL[i] - mL[i]), std::abs (sumR[i] - mR[i]) }); pk = std::max (pk, std::abs (mL[i])); }
-        // planted: group 2 (nested into group 1) added as well - counted twice
+        // planted: everything imported (the guide's second list too) - doubled
         float dp = 0;
-        if (readOk && read (folder.getChildFile ("21 GROUP 2.wav"), l, r))
-            for (size_t i = 0; i < l.size() && i < mL.size(); ++i) dp = std::max (dp, std::abs (sumL[i] + l[i] - mL[i]));
-        std::printf ("  render %s; files: 19 MASTER, 20 GROUP 1, 21 GROUP 2 (no 22) %s; track 1 + sends + group 1 against the master: largest difference %.1e at a peak of %.2f\n"
-                     "  (allowed 1e-4: 24-bit files); planted (the nested group counted too): %.3f - %s\n",
-                     ok ? "ok" : err.toRawUTF8(), names ? "yes" : "NO", dd, pk, dp, dp > 0.01f ? "caught" : "NOT CAUGHT");
-        CHECK (ok && names && readOk && dd < 1e-4f && pk > 0.02f && dp > 0.01f);
+        std::vector<float> allL = sumL;
+        for (const auto& f : insideList)
+            if (readOk && read (folder.getChildFile (f), l, r)) for (size_t i = 0; i < l.size() && i < allL.size(); ++i) allL[i] += l[i];
+        for (size_t i = 0; i < allL.size() && i < mL.size(); ++i) dp = std::max (dp, std::abs (allL[i] - mL[i]));
+        // no guide without a group (nothing can double)
+        auto flat = std::make_unique<Song> (s);
+        for (auto& dst : flat->mixer.trackDest) dst = 0;
+        for (auto& g : flat->mixer.group) g.dest = 0;
+        const auto out2 = d.getChildFile ("FLAT.wav");
+        juce::String err2;
+        const bool ok2 = renderSongToWav (*flat, opt, 48000.0, out2, err2, nullptr, nullptr, true);
+        const bool noGuide = ok2 && ! stemFolderFor (out2).getChildFile ("00 STEMS GUIDE.txt").exists() && stemFolderFor (out2).getChildFile ("02 TRACK 2.wav").existsAsFile();
+        std::printf ("  render %s; files: 19 MASTER, 20 GROUP 1, 21 GROUP 2 - IN GROUP 1, 02 / 03 TRACK - IN GROUP n (no 22) %s; the guide's lists right %s;\n"
+                     "  its MIX files against the master: largest difference %.1e at a peak of %.2f (allowed 1e-4: 24-bit files); planted (its second list added too): %.3f - %s;\n"
+                     "  no guide (and plain names) without a group %s\n",
+                     ok ? "ok" : err.toRawUTF8(), names ? "yes" : "NO", guideOk ? "yes" : "NO", dd, pk, dp, dp > 0.01f ? "caught" : "NOT CAUGHT", noGuide ? "yes" : "NO");
+        CHECK (ok && names && guideOk && readOk && dd < 1e-4f && pk > 0.02f && dp > 0.01f && noGuide);
         d.deleteRecursively();
     }
 
@@ -1840,7 +1870,7 @@ static int fileTests()
         auto song = std::make_unique<Song> (goldenSong());
         song->numTracks = 8;
         // every kind of reference to a track
-        for (auto& b : song->blocks) { b.lanes.clear(); for (int l = 0; l < 64; ++l) for (int t = 0; t < 8; ++t) if ((l + t) % 5 == 0) b.at (l, t) = Cell { 25 + t, 1, 0xC, (uint8_t) (0x10 + t) }; }
+        for (auto& b : song->blocks) { b.lanes.clear(); for (int l = 0; l < 64; ++l) for (int t = 0; t < 8; ++t) if ((l + t) % 5 == 0) b.at (l, t) = Cell { (uint8_t) (25 + t), 1, 0xC, (uint8_t) (0x10 + t) }; }
         song->trackNames[1] = "BASS"; song->trackNames[5] = "HATS";
         song->trackPan[3] = 40;
         initFxSlot (song->mixer.slot (trackSlot (1, 0)), FxType::Filter);
@@ -1977,6 +2007,96 @@ static int fileTests()
         std::printf ("  TCHN only when a channel is kept %s; an older reader refuses %s; damaged TCHN refused %d / %d%s\n",
                      noTchn ? "yes" : "NO", olderRefuses ? "yes" : "NO", refused, tried, fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
         CHECK (olderRefuses && refused == tried && tried == 5);
+    }
+
+    // ---- COMPAT-019 (Production Workflow PW08, CP13 review priority 1): AS RECORDED instruments (bounce modes A / B / C) in a REQUIRED IREC
+    // chunk (v43) - written only when one exists; read back with the flag; played the same after reading; a song without one keeps its
+    // version and bytes; an older reader refuses; damaged IREC refused
+    std::printf ("== COMPAT-019 (PW08): AS RECORDED instruments - IREC only when used; read back and played the same; older reader refuses; damaged refused\n");
+    {
+        juce::String err;
+        auto song = std::make_unique<Song> (goldenSong());
+        song->numTracks = 4;
+        const auto withoutBytes = writeSong (*song);
+        const int withoutVersion = songFileVersion (withoutBytes.getData(), withoutBytes.getSize());
+        // two bounced instruments (5 and 9): stereo and mono
+        BounceResult res; for (int i = 0; i < 9600; ++i) { const float v = std::sin (i * 0.05f) * 0.6f * (1.0f - i / 9600.0f); res.left.push_back (v); res.right.push_back (v * 0.5f); }
+        song->instruments[4] = instrumentFromBounce (res, 48000.0, "BOUNCE A");
+        BounceResult mono = res; mono.right = mono.left;
+        song->instruments[8] = instrumentFromBounce (mono, 48000.0, "BOUNCE B");
+        for (auto& b : song->blocks) b.clear();
+        song->blocks[0].at (0, 0) = Cell { 37, 5, 0, 0 }; song->blocks[0].at (4, 3) = Cell { 37, 9, 0, 0 };
+        const auto fm = writeSong (*song);
+        auto back = std::make_unique<Song>();
+        const bool readBack = songFileVersion (fm.getData(), fm.getSize()) == 43 && readSong (fm.getData(), fm.getSize(), *back, err)
+                              && back->instruments[4].asRecorded && back->instruments[8].asRecorded && ! back->instruments[0].asRecorded
+                              && back->instruments[4].isStereo() && ! back->instruments[8].isStereo() && writeSong (*back).matches (fm.getData(), fm.getSize());
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 100; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        const auto a0 = render (*song), a1 = render (*back);
+        float d = 0, pk = 0; for (size_t i = 0; i < a0.size(); ++i) { d = std::max (d, std::abs (a0[i] - a1[i])); pk = std::max (pk, std::abs (a0[i])); }
+        // planted: read without the flag (as an earlier build would play it) - heard
+        auto noFlag = std::make_unique<Song> (*back); noFlag->instruments[4].asRecorded = noFlag->instruments[8].asRecorded = false;
+        const auto a2 = render (*noFlag);
+        float dp = 0; for (size_t i = 0; i < a0.size(); ++i) dp = std::max (dp, std::abs (a0[i] - a2[i]));
+        const juce::MemoryBlock rawW = unpack (withoutBytes);
+        bool noIrec = true;
+        for (size_t k = 0; k + 4 <= rawW.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (rawW.getData()) + k, "IREC", 4) == 0) noIrec = false;
+        std::printf ("  saved (v43) and read back with the flag %s; played the same: %.1e (peak %.2f); planted (no flag): %.3f - %s; without one: v%d, no IREC %s\n",
+                     readBack ? "yes" : "NO", d, pk, dp, dp > 0.01f ? "caught" : "NOT CAUGHT", withoutVersion, noIrec ? "yes" : "NO");
+        CHECK (readBack && d == 0.0f && pk > 0.05f && dp > 0.01f && noIrec && withoutVersion < 43);
+        const juce::MemoryBlock raw = unpack (fm);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "IREC", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        bool olderRefuses = false;
+        int refused = 0, tried = 0; juce::StringArray fails;
+        if (at != std::string::npos)
+        {
+            juce::MemoryBlock dd (raw); static_cast<uint8_t*> (dd.getData())[at + 3] = 'X';
+            const auto pk2 = pack (dd.getData(), dd.getSize());
+            auto into = std::make_unique<Song>(); juce::String e;
+            olderRefuses = ! readSong (pk2.getData(), pk2.getSize(), *into, e) && e.contains ("newer version");
+            auto tamper = [&] (const char* what, std::function<void (uint8_t* body)> fn)
+            {
+                ++tried;
+                juce::MemoryBlock t (raw);
+                auto* b = static_cast<uint8_t*> (t.getData());
+                const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+                fn (b + at + 13);
+                const uint32_t crc = songChunkCrc (b + at + 13, len);
+                b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into2 = std::make_unique<Song>(); juce::String e2;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into2, e2);
+                if (! ok && e2.contains ("damaged")) ++refused; else fails.add (juce::String (what) + ": " + (ok ? juce::String ("READ AS VALID") : e2));
+            };
+            tamper ("a layout this version doesn't know", [] (uint8_t* d) { d[0] = 2; });
+            tamper ("an instrument out of range (63)", [] (uint8_t* d) { d[3] = 63; });
+            tamper ("not rising (9 then 5)", [] (uint8_t* d) { d[2] = 8; d[3] = 4; });
+            int empty = -1; for (int i = 0; i < 8 && empty < 0; ++i) if (! song->instruments[(size_t) i].hasData()) empty = i;
+            tamper ("an instrument with no sample", [empty] (uint8_t* d) { d[2] = (uint8_t) std::max (0, empty); });
+            CHECK (empty >= 0);
+            tamper ("a count that doesn't fit (3)", [] (uint8_t* d) { d[1] = 3; });
+            {
+                ++tried;
+                juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into3 = std::make_unique<Song>(); juce::String e3;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into3, e3);
+                if (! ok && e3.contains ("damaged")) ++refused; else fails.add ("marked optional: " + (ok ? juce::String ("READ AS VALID") : e3));
+            }
+        }
+        std::printf ("  an older reader refuses %s; damaged IREC refused %d / %d%s\n", olderRefuses ? "yes" : "NO", refused, tried,
+                     fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
+        CHECK (olderRefuses && refused == tried && tried == 6);
     }
 
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with

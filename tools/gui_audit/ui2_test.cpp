@@ -7309,7 +7309,7 @@ struct Ui2Test
                 sg.trackNames[1] = "BASS"; sg.trackNames[4] = "PADS";
                 prv::initFxSlot (sg.mixer.slot (prv::trackSlot (1, 0)), prv::FxType::Filter);
                 sg.mixer.ch[1].volumeDb = -6.0f;
-                for (int l = 0; l < 16; ++l) sg.blocks[0].at (l * 4, 1) = prv::Cell { 13 + l, 2, 0, 0 };
+                for (int l = 0; l < 16; ++l) sg.blocks[0].at (l * 4, 1) = prv::Cell { (uint8_t) (13 + l), 2, 0, 0 };
             });
             r.proc->updateMixerEffects();
             st.fourTrackView = false; st.track = 0; ed.setView (V::Pattern); ed.refreshAll(); pump (5);

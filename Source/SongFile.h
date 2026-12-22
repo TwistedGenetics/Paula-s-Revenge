@@ -97,6 +97,10 @@ std::vector<int> usedCvOutputs (const Song&);
 // an instrument's sample as a 16-bit WAV (stereo kept) at the rate C-3 plays it at
 bool writeInstrumentWav (const Instrument&, const juce::File&, juce::String& error);
 juce::File stemFolderFor (const juce::File& file);
-juce::String stemFileName (int stem);          // "01 TRACK 1.wav", "17 SEND A.wav", "19 MASTER.wav", "20 GROUP 1.wav" (PW08)
+// "01 TRACK 1.wav", "17 SEND A.wav", "19 MASTER.wav", "20 GROUP 1.wav" (PW08); with the song, a track or group routed into a group says so:
+// "01 TRACK 1 - IN GROUP 2.wav" (its sound is in that group's file too - CP13 review s6)
+juce::String stemFileName (int stem, const Song* song = nullptr);
+// (PW08) the text of "00 STEMS GUIDE.txt", written beside stems that include a group's: which files add up to the mix, which are inside a group
+juce::String stemsGuide (const Song&, const std::vector<int>& stems);
 std::vector<bool> usedTracks (const Song&);     // tracks with notes (or a plug-in instrument's output)
 } // namespace prv

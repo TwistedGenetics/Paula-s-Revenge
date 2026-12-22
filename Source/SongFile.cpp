@@ -290,6 +290,25 @@ namespace
         return any;
     }
 
+    // (Production Workflow PW08) IREC: layout 1, how many, then the AS RECORDED instruments' numbers (0 .. 62), rising, each once, at least
+    // one (a writer never writes it otherwise), each with a sample: anything else is damaged
+    bool applyAsRecorded (const juce::MemoryBlock& body, Song& s)
+    {
+        if (body.getSize() < 2) return false;
+        const auto* b = static_cast<const uint8_t*> (body.getData());
+        const int n = b[1];
+        if (b[0] != 1 || n < 1 || body.getSize() != 2 + (size_t) n) return false;
+        int prev = -1;
+        for (int k = 0; k < n; ++k)
+        {
+            const int i = b[2 + k];
+            if (i <= prev || i >= kMaxInstruments || ! s.instruments[(size_t) i].hasData()) return false;
+            s.instruments[(size_t) i].asRecorded = true;
+            prev = i;
+        }
+        return true;
+    }
+
     // (v43, mixer stage 6) INS8: the effects in the new slots. Every record whole and in range, each slot once, a known effect in each -
     // else false (the song is refused: its sound would be missing an effect)
     // (D8) MODM: every record whole and in range, each modulator once and in use, its routes' places matching what the mixer section
@@ -1085,6 +1104,20 @@ juce::MemoryBlock writeSong (const Song& songIn)
             c.writeByte (1);
             for (int t = 0; t < kMaxTracks; ++t) c.writeByte ((char) song.trackChannel[t]);
             chunks.push_back ({ "TCHN", true, c.getMemoryBlock() });
+        }
+        // "IREC" (REQUIRED; Production Workflow PW08): the instruments a bounce mode made, played AS RECORDED - only when there are any.
+        // An earlier build would play them through the Amiga sides and the voice model again (twice): it refuses the song
+        if (song.usesAsRecorded())
+        {
+            juce::MemoryOutputStream c;
+            std::vector<int> list;
+            for (int i = 0; i < kMaxInstruments; ++i) if (song.instruments[(size_t) i].asRecorded && song.instruments[(size_t) i].hasData()) list.push_back (i);
+            if (! list.empty())
+            {
+                c.writeByte (1); c.writeByte ((char) list.size());
+                for (int i : list) c.writeByte ((char) i);
+                chunks.push_back ({ "IREC", true, c.getMemoryBlock() });
+            }
         }
         // "FXID" (REQUIRED; mixer stage 1): the effects' ids and their targets' - only when they aren't the legacy mapping (a moved
         // effect, a removed one's automation kept beside a new effect): read without it, automation could reach the wrong effect
@@ -2060,13 +2093,14 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN" });
+        bool haveAsRecorded = false;
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+            if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2087,6 +2121,11 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveTrackChannels || ! applyTrackChannels (ch.data, s)) { error = "This song's file is damaged: its tracks' channels " + juce::String (haveTrackChannels ? "are in it twice" : "don't read") + "."; return false; }
                 haveTrackChannels = true;
+            }
+            if (ch.tag == "IREC")
+            {
+                if (haveAsRecorded || ! applyAsRecorded (ch.data, s)) { error = "This song's file is damaged: its bounced instruments " + juce::String (haveAsRecorded ? "are in it twice" : "don't read") + "."; return false; }
+                haveAsRecorded = true;
             }
             if (ch.tag == "ROUT")
             {
@@ -2318,13 +2357,43 @@ juce::File stemFolderFor (const juce::File& file)
     return file.getParentDirectory().getChildFile (file.getFileNameWithoutExtension() + " STEMS");
 }
 
-juce::String stemFileName (int stem)
+juce::String stemFileName (int stem, const Song* song)
 {
-    if (stem < kMaxTracks) return juce::String (stem + 1).paddedLeft ('0', 2) + " TRACK " + juce::String (stem + 1) + ".wav";
+    // (PW08, CP13 review s6) a track or group whose sound is also in a group's file says so in its name: imported together, it would double
+    const bool routed = song != nullptr && mixroute::valid (song->mixer);
+    auto inGroup = [] (int dest) { return dest > 0 ? " - IN GROUP " + juce::String (dest) : juce::String(); };
+    if (stem < kMaxTracks) return juce::String (stem + 1).paddedLeft ('0', 2) + " TRACK " + juce::String (stem + 1) + (routed ? inGroup (song->mixer.trackDest[stem]) : juce::String()) + ".wav";
     if (stem < kMaxTracks + kReturns) return juce::String (stem + 1).paddedLeft ('0', 2) + " SEND " + juce::String::charToString ((juce::juce_wchar) ('A' + stem - kMaxTracks)) + ".wav";
     // (the master keeps its number - 19 - as before groups had stems; the groups' come after it: 20 GROUP 1 ... 27 GROUP 8 - PW08)
-    if (stem < Player::kGroupStem0 + kGroups) return juce::String (kMaxTracks + kReturns + 2 + (stem - Player::kGroupStem0)).paddedLeft ('0', 2) + " GROUP " + juce::String (stem - Player::kGroupStem0 + 1) + ".wav";
+    if (stem < Player::kGroupStem0 + kGroups)
+    {
+        const int g = stem - Player::kGroupStem0;
+        return juce::String (kMaxTracks + kReturns + 2 + g).paddedLeft ('0', 2) + " GROUP " + juce::String (g + 1) + (routed ? inGroup (song->mixer.group[g].dest) : juce::String()) + ".wav";
+    }
     return juce::String (kMaxTracks + kReturns + 1).paddedLeft ('0', 2) + " MASTER.wav";
+}
+
+juce::String stemsGuide (const Song& song, const std::vector<int>& stems)
+{
+    const bool routed = mixroute::valid (song.mixer);
+    auto destOf = [&] (int st) { return ! routed ? 0 : st < kMaxTracks ? song.mixer.trackDest[st] : (st >= Player::kGroupStem0 && st < Player::kGroupStem0 + kGroups) ? song.mixer.group[st - Player::kGroupStem0].dest : 0; };
+    juce::String mix, inside;
+    for (int st : stems)
+    {
+        if (st == Player::kStems - 1) continue;
+        const int d = destOf (st);
+        if (d > 0) inside << "  " << stemFileName (st, &song) << "   (its sound is in " << stemFileName (Player::kGroupStem0 + d - 1, &song) << ")\n";
+        else mix << "  " << stemFileName (st, &song) << "\n";
+    }
+    juce::String g;
+    g << "TWISTED TRACKER STEMS" << (song.name.empty() ? juce::String() : " - " + juce::String (song.name)) << "\n\n"
+      << "Every file starts at the song's start and has the same length: put them all at the same point.\n\n"
+      << "THE MIX - these add up to the mix going into the master:\n" << mix << "\n";
+    if (inside.isNotEmpty())
+        g << "ALREADY IN A GROUP'S FILE - import these OR that group, not both, or their sound doubles:\n" << inside << "\n";
+    g << stemFileName (Player::kStems - 1, &song) << " is the whole song after the master's EQ, inserts and fader and the output stage:\n"
+      << "on its own - not with the others.\n";
+    return g;
 }
 
 std::function<bool (WavStep)>& wavFaultHook() { static std::function<bool (WavStep)> f; return f; }
@@ -2455,7 +2524,7 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     for (int st : stemList)
     {
         writers.push_back (std::make_unique<SafeWav>());
-        if (! writers.back()->open (stems ? folder.getChildFile (stemFileName (st)) : file, sampleRate, 2, 24, error)) return false;
+        if (! writers.back()->open (stems ? folder.getChildFile (stemFileName (st, &song)) : file, sampleRate, 2, 24, error)) return false;
     }
 
     // CV: a 32-bit float WAV per interface output the song uses (1.0 = the interface's full scale)
@@ -2512,6 +2581,10 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     p.stemTap = nullptr;
     for (auto& c : cvWriters) writers.push_back (std::move (c));
     if (! commitAll (writers, error)) return false;
+    // (PW08, CP13 review s6) with a group's file among them: a guide to which files make the mix and which are already inside a group
+    if (stems && std::any_of (stemList.begin(), stemList.end(), [] (int st) { return st >= Player::kGroupStem0 && st < Player::kGroupStem0 + kGroups; }))
+        if (! folder.getChildFile ("00 STEMS GUIDE.txt").replaceWithText (stemsGuide (song, stemList)))
+        { error = "The stems were written, but their guide (00 STEMS GUIDE.txt) couldn't be"; return false; }
     if (cvFiles != nullptr)
         for (int o : cvOuts) cvFiles->add (file.getFileNameWithoutExtension() + " CV OUT " + juce::String (o) + ".wav");
     return true;

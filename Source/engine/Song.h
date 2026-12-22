@@ -314,6 +314,10 @@ struct Instrument
     }
     bool       amigaPan    = true;          // follow the Amiga L/R track layout
     int        pan         = 128;           // 0..255 when amigaPan is off
+    // (Production Workflow PW08) AS RECORDED: a bounce made by mode A / B / C - its sample is the instrument's sound as recorded (each
+    // track's side, the machine's voice character already in it), so it plays straight: full level, centred, no Amiga side, no 8-bit /
+    // stepped / band-limited voice model, no 0.7 stereo law. Never set on anything else (a song with one: the REQUIRED chunk IREC, v43)
+    bool       asRecorded  = false;
 
     // slicing: start points of each slice (sorted, first is 0). Empty = no slices.
     std::vector<int> slices;
@@ -598,7 +602,8 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded(); }
+    bool usesAsRecorded() const { for (const auto& in : instruments) if (in.asRecorded) return true; return false; }   // (PW08: IREC)
     // (Production Workflow D8) modulators moving each other, or a V / J knob or AUTOMATION lane on a modulator's control: the REQUIRED
     // chunk MODM (v43) - an earlier build refuses such a song rather than play it without them
     bool usesModLinkTargets() const
