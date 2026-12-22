@@ -303,12 +303,20 @@ struct DuckSettings
 {
     uint32_t from = 0, to = 0;
     float depth = 0.6f, releaseMs = 150.0f;
-    // (CP17 review s5) LINED UP: the dip read at each duck point's own processing time (the tracks' alignment), so it meets the trigger as
-    // heard even with latent track inserts. Off: as every build before (the dip early by that alignment). Not saved and not offered in the
-    // app yet - the owner's compatibility decision comes first; the engine and its tests have it
+    // (CP17 review s5; owner decision D2 = A) LINE UP: the tracks' dip read at their own processing time (the tracks' alignment), so it
+    // meets the trigger as heard even with latent inserts. Off: as every build before (the dip early by that alignment) - a song saved
+    // before keeps that unless LINE UP is turned on; a new song lines up. Saved in DKGR when it matters (SongFile)
     bool aligned = false;
-    bool on() const { return from != 0 && to != 0 && depth > 0.0f; }
-    bool operator== (const DuckSettings& o) const { return from == o.from && to == o.to && depth == o.depth && releaseMs == o.releaseMs && aligned == o.aligned; }
+    // (CP18 review s2; owner decision D1 = A) the groups that dip (bit g), each after its inserts and always lined up (DuckRules.h: every
+    // path exactly once). Saved in DKGR. `suspended`: groups a file asked for that can't be applied exactly once - kept and saved as they
+    // are, shown, not played (never saved, worked out when the song opens)
+    uint8_t toGroups = 0, suspended = 0;
+    uint8_t groupsNow() const { return (uint8_t) (toGroups & ~suspended); }
+    bool on() const { return from != 0 && (to != 0 || groupsNow() != 0) && depth > 0.0f; }
+    bool operator== (const DuckSettings& o) const
+    {
+        return from == o.from && to == o.to && depth == o.depth && releaseMs == o.releaseMs && aligned == o.aligned && toGroups == o.toGroups && suspended == o.suspended;
+    }
 };
 
 // (Production Workflow items 10 / 13; CP7 review decisions 2 and 4; mixer stages 3-5) SUBGROUPS: 8 groups, each a mixer channel with

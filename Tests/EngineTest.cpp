@@ -14885,6 +14885,335 @@ static void testAutomationTiming()
 // search of every placement on the destinations' outgoing edges (after their inserts - the only duck points the proposal allows), and the
 // triggers whose own sound passes a ducked group. Then the shared nonlinear processing: a dip put in before a DRIVE or a COMPRESSOR
 // measured against the same dip after it (PRV_ONLY=duckpaths)
+// (CP18 review s2 / s3) SUBGROUP DUCKING, rule 1 (DuckRules.h): the production check against the study's exhaustive answers; the parts a
+// refusal names; every path dipped exactly once, measured in the audio (planted: the innermost placement - twice); triggers kept out of
+// ducked groups by every kind of route; the dip on time at ducked groups (latency on the trigger, the destination, an unrelated track, the
+// group's inserts, nested groups, a return into the group, pre / post-fader sends, an automated send, a legacy song, PERFORMANCE) and at
+// the longest delay the history must hold (planted: a group read at the tracks' time; a history cut short); plan and latency changes while
+// playing glide (planted: steps); nothing allocated; a track reorder keeps the same placement; conflicting settings suspended, not dropped
+static void testDuckGroups()
+{
+    std::printf ("\n== CP18 review s2 / s3: subgroup ducking - rule 1, exactly once, timing\n");
+    namespace dr = prv::duckrules;
+    namespace dp = prv::duckpaths;
+    auto toG = [] (MixerSettings& m, int t, int g) { m.trackDest[t] = g + 1; };
+    // ---- 1. the production rule against the study (the same routes: sends up or moved, every track's way into return B for DUB THROW;
+    //      all 16 tracks as sources)
+    {
+        struct Case { const char* name; std::function<void (MixerSettings&)> set; uint32_t dTracks, dGroups, trig; bool expectOk; const char* mustName; uint32_t movedT = 0; };
+        const Case cases[] = {
+            { "A  T2 ducked, its send A to RA > master", [&] (MixerSettings& m) { m.ch[1].send[0] = 0.5f; }, 1u << 1, 0, 1u, true, "" },
+            { "B  ducked T2 inside ducked G1, T3 too", [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); }, 1u << 1, 1u, 1u, true, "" },
+            { "C  ducked T2 > G1 > ducked G2; G1's send A > RA > master", [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); m.group[0].dest = 2; m.group[0].send[0] = 0.5f; }, 1u << 1, 1u << 1, 1u, false, "GROUP 2" },
+            { "E  as C without G1's send", [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); m.group[0].dest = 2; }, 1u << 1, 1u << 1, 1u, true, "" },
+            { "G  nested ducked groups: T2 > G1 (ducked) > G2 (ducked); T3 > G2", [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 1); m.group[0].dest = 2; }, 0, 3u, 1u, true, "" },
+            { "J  the kick T1 inside ducked G1 with T2", [&] (MixerSettings& m) { toG (m, 0, 0); toG (m, 1, 0); }, 0, 1u, 1u, false, "TRACK 1" },
+            { "J2 the kick T1 > G3 > ducked G1 (nested)", [&] (MixerSettings& m) { toG (m, 0, 2); m.group[2].dest = 1; toG (m, 1, 0); }, 0, 1u, 1u, false, "GROUP 3" },
+            { "K  the kick's send A > RA > ducked G2", [&] (MixerSettings& m) { m.ch[0].send[0] = 0.3f; m.ret[0].dest = 2; toG (m, 1, 1); }, 0, 1u << 1, 1u, false, "RETURN A" },
+            { "K0 RA > ducked G2, the kick's send A at zero (an FX return into a ducked group)", [&] (MixerSettings& m) { m.ret[0].dest = 2; toG (m, 1, 1); m.ch[1].send[0] = 0.5f; }, 0, 1u << 1, 1u, true, "" },
+            { "K1 as K0, the kick's send A at zero but automated", [&] (MixerSettings& m) { m.ret[0].dest = 2; toG (m, 1, 1); }, 0, 1u << 1, 1u, false, "AUTOMATION", 1u },
+            { "K2 RB routed into ducked G2 (DUB THROW reaches it from any track)", [&] (MixerSettings& m) { m.ret[1].dest = 2; toG (m, 1, 1); }, 0, 1u << 1, 1u, false, "DUB THROW" },
+            { "L  the kick in unducked G3 > master; ducked G1 holds T2", [&] (MixerSettings& m) { toG (m, 0, 2); toG (m, 1, 0); }, 0, 1u, 1u, true, "" },
+            { "M  ducked T2 > ducked G1 > unducked G2 > master", [&] (MixerSettings& m) { toG (m, 1, 0); m.group[0].dest = 2; }, 1u << 1, 1u, 1u, true, "" },
+            { "N  kick > master, bass T5 / T6 > ducked G3 > master (the normal workflow)", [&] (MixerSettings& m) { toG (m, 4, 2); toG (m, 5, 2); m.group[2].send[0] = 0.4f; }, 0, 1u << 2, 1u, true, "" },
+        };
+        for (const auto& c : cases)
+        {
+            auto mh = std::make_unique<MixerSettings>(); auto& m = *mh;
+            c.set (m);
+            m.duck.from = c.trig; m.duck.to = c.dTracks; m.duck.toGroups = (uint8_t) c.dGroups;
+            dr::Conflict why;
+            const bool ok = dr::check (m, c.movedT, 0, &why);
+            // the study on the same routes (DUB THROW: every track's send B an edge), all 16 tracks sounding
+            const auto g = dp::build (m, c.dTracks, c.dGroups, c.trig, c.movedT | 0xaaaaaaaau, 0);
+            const auto paths = dp::allPaths (g, kMixTracks);
+            const auto gain = dp::canonical (g, paths);
+            const auto v = dp::verify (g, paths, gain);
+            const bool studyOk = v.ok() && dp::triggerConflicts (g, paths).empty();
+            // the production placement is the study's outermost placement, way out by way out
+            const auto plan = dr::planFor (m, c.dGroups, c.movedT, 0);
+            bool same = true;
+            for (int a = 0; a < dr::kNodes; ++a) for (int o = 0; o < dr::kOuts; ++o)
+                if ((plan.exists[a] >> o) & 1u) same = same && (((plan.duck[a] >> o) & 1u) != 0) == (gain[(size_t) dp::edgeId (a, o)] != 0);
+            const std::string text = ok ? std::string() : dr::explain (m, why);
+            std::printf ("  %-74s rule 1 %-8s study %-8s placement %s%s%s\n", c.name, ok ? "accepts" : "REFUSES", studyOk ? "once" : "not once", same ? "same" : "DIFFERENT",
+                         text.empty() ? "" : "\n      ", text.substr (0, 260).c_str());
+            CHECK (ok == c.expectOk && ok == studyOk && same && (ok || text.find (c.mustName) != std::string::npos));
+        }
+    }
+    // ---- 2. exactly once in the audio: a steady trigger (the dip at full depth), T2's tone at the master and its send at return A
+    {
+        auto levels = [&] (std::function<void (MixerSettings&)> set, bool plantInner, bool noDuck)
+        {
+            constexpr int n = 256, kB = 60;
+            MixerEngine mx; mx.prepare (48000);
+            mx.plantDuckInnermost = plantInner;
+            auto m = std::make_unique<MixerSettings>(); for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+            m->duck.from = 1u; m->duck.depth = 0.75f; m->duck.releaseMs = 200.0f; m->ch[0].volumeDb = -90.0f;   // (the trigger itself kept out of the measurement)
+            set (*m);
+            if (noDuck) m->duck.depth = 0.0f;
+            mx.syncEffectsNow (*m);
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n)), TR (kMixTracks, std::vector<float> (n));
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            std::vector<float> oL (n), oR (n);
+            double eo = 0, er = 0;
+            for (int b = 0; b < kB; ++b)
+            {
+                for (int i = 0; i < n; ++i)
+                {
+                    TL[0][(size_t) i] = TR[0][(size_t) i] = 0.9f;
+                    TL[1][(size_t) i] = TR[1][(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.14159265358979 * 997.0 * (b * n + i) / 48000.0);
+                }
+                mx.process (*m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+                if (b >= kB / 2) for (int i = 0; i < n; ++i) { eo += (double) oL[(size_t) i] * oL[(size_t) i]; er += (double) mx.returnLeft (0)[i] * mx.returnLeft (0)[i]; }
+            }
+            return std::pair<double, double> { std::sqrt (eo), std::sqrt (er) };
+        };
+        struct Case { const char* name; std::function<void (MixerSettings&)> set; bool twoDestinations; };
+        const Case cases[] = {
+            { "ducked T2 inside ducked G1; T2's send A post > RA > master", [&] (MixerSettings& m) { toG (m, 1, 0); m.duck.to = 1u << 1; m.duck.toGroups = 1u; m.ch[1].send[0] = 0.5f; }, true },
+            { "T2 > G1 (ducked) > G2 (ducked)", [&] (MixerSettings& m) { toG (m, 1, 0); m.group[0].dest = 2; m.duck.toGroups = 3u; m.group[1].send[0] = 0.5f; }, true },
+            { "T2 > ducked G1; G1's send A pre > RA > master", [&] (MixerSettings& m) { toG (m, 1, 0); m.duck.toGroups = 1u; m.group[0].send[0] = 0.5f; m.group[0].sendPre[0] = true; }, false },
+        };
+        for (const auto& c : cases)
+        {
+            const auto plain = levels (c.set, false, true), once = levels (c.set, false, false), inner = levels (c.set, true, false);
+            const double ro = once.first / plain.first, rr = once.second / std::max (1e-12, plain.second), ri = inner.first / plain.first, rri = inner.second / std::max (1e-12, plain.second);
+            const bool okOnce = std::abs (ro - 0.25) < 0.01 && (plain.second < 1e-9 || std::abs (rr - 0.25) < 0.01);
+            const bool caught = ri < 0.2 || rri < 0.2;
+            std::printf ("  exactly once - %-58s master %.3f, return A %.3f of undipped (once: 0.250); planted innermost %.3f / %.3f - %s\n",
+                         c.name, ro, rr, ri, rri, ! c.twoDestinations ? "(one destination: inner = outer)" : caught ? "caught" : "NOT CAUGHT");
+            CHECK (okOnce && (caught || ! c.twoDestinations));
+        }
+    }
+    // ---- 3. the dip on time at ducked groups (the trigger as heard) - latency everywhere it can be, and the legacy / PERFORMANCE cases
+    std::map<std::string, int> lat { { "T", 400 }, { "D", 400 }, { "X", 700 }, { "G", 300 }, { "H", 500 }, { "R", 250 }, { "Z", 0 } };
+    auto plug = [] (FxSlot& sl, const char* key) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = key; sl.pluginName = key; };
+    constexpr int n = 256, kBurst = 6000;
+    struct Run { std::vector<float> o, ret; int total = 0; long allocs = 0; };
+    auto run = [&] (std::function<void (MixerSettings&)> setup, bool triggerAudible, bool duckedAudible, int blocks,
+                    std::function<void (MixerEngine&, int)> perBlock, std::function<void (MixerEngine&)> plants)
+    {
+        Run res;
+        MixerEngine mx; mx.prepare (48000);
+        mx.pluginFactory = [&] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&lat[sl.pluginKey]); };
+        if (plants) plants (mx);
+        auto m = std::make_unique<MixerSettings>(); for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+        m->duck.from = 1u; m->duck.toGroups = 1u; m->duck.depth = 0.8f; m->duck.releaseMs = 80.0f;
+        toG (*m, 1, 0);
+        setup (*m);
+        if (! triggerAudible) m->ch[0].volumeDb = -60.0f;
+        if (! duckedAudible) { m->ch[1].volumeDb = -60.0f; m->ch[1].send[0] = 0.0f; m->ch[1].send[1] = 0.0f; }
+        mx.syncEffectsNow (*m);
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n)), TR (kMixTracks, std::vector<float> (n));
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        std::vector<float> oL (n), oR (n);
+        for (int b = 0; b < blocks; ++b)
+        {
+            if (perBlock) perBlock (mx, b);
+            for (int t = 0; t < kMixTracks; ++t) { std::fill (TL[(size_t) t].begin(), TL[(size_t) t].end(), 0.0f); std::fill (TR[(size_t) t].begin(), TR[(size_t) t].end(), 0.0f); }
+            for (int i = 0; i < n; ++i)
+            {
+                const int at = b * n + i;
+                if (at >= kBurst && at < kBurst + 64) TL[0][(size_t) i] = TR[0][(size_t) i] = 0.9f;
+                TL[1][(size_t) i] = TR[1][(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.14159265358979 * 3000.0 * at / 48000.0);
+            }
+            if (b == 4) gTestAllocs = 0;
+            tAllocCount = b >= 4;   // (only while it processes)
+            mx.process (*m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+            tAllocCount = false;
+            res.o.insert (res.o.end(), oL.begin(), oL.end());
+            res.ret.insert (res.ret.end(), mx.returnLeft (0), mx.returnLeft (0) + n);
+            res.total = mx.totalLatency();
+        }
+        res.allocs = gTestAllocs.load();
+        return res;
+    };
+    auto dipAt = [] (const std::vector<float>& v)
+    {
+        auto peakAround = [&] (int i) { float p = 0; for (int k = std::max (0, i - 8); k < std::min ((int) v.size(), i + 8); ++k) p = std::max (p, std::abs (v[(size_t) k])); return p; };
+        float ref = 0; for (int i = 1000; i < 3000; ++i) ref = std::max (ref, std::abs (v[(size_t) i]));
+        for (int i = 3000; i < (int) v.size(); ++i) if (peakAround (i) < ref * 0.85f) return i;
+        return -1;
+    };
+    auto firstLoud = [] (const std::vector<float>& v) { for (int i = 0; i < (int) v.size(); ++i) if (std::abs (v[(size_t) i]) > 0.1f) return i; return -1; };
+    struct TCase { const char* name; std::function<void (MixerSettings&)> setup; bool viaReturn; std::function<void (MixerEngine&, int)> perBlock; };
+    const std::vector<TCase> tcases = {
+        { "GA T2 > ducked G1, nothing latent", [] (MixerSettings&) {}, false, nullptr },
+        { "GB the trigger's insert latent (400)", [&] (MixerSettings& m) { plug (m.ch[0].inserts[0], "T"); }, false, nullptr },
+        { "GC the ducked track's insert latent (400)", [&] (MixerSettings& m) { plug (m.ch[1].inserts[0], "D"); }, false, nullptr },
+        { "GD an unrelated track's insert latent (700)", [&] (MixerSettings& m) { plug (m.ch[2].inserts[0], "X"); }, false, nullptr },
+        { "GE the ducked group's insert latent (300)", [&] (MixerSettings& m) { plug (m.group[0].inserts[0], "G"); }, false, nullptr },
+        { "GF nested: T2 > G1 (300, ducked) > G2 (500)", [&] (MixerSettings& m) { plug (m.group[0].inserts[0], "G"); m.group[0].dest = 2; plug (m.group[1].inserts[0], "H"); }, false, nullptr },
+        { "GG nested: T2 > G1 (300) > G2 (500, ducked)", [&] (MixerSettings& m) { plug (m.group[0].inserts[0], "G"); m.group[0].dest = 2; plug (m.group[1].inserts[0], "H"); m.duck.toGroups = 2u; }, false, nullptr },
+        { "GH the trigger into a latent group G3 (500)", [&] (MixerSettings& m) { toG (m, 0, 2); plug (m.group[2].inserts[0], "H"); }, false, nullptr },
+        { "GI T2's pre-fader send A > RA (250) > ducked G1 (300)", [&] (MixerSettings& m) { m.trackDest[1] = 0; m.ch[1].volumeDb = -90.0f; m.ch[1].send[0] = 1.0f; m.ch[1].sendPre[0] = true; plug (m.ret[0].inserts[0], "R"); m.ret[0].dest = 1; plug (m.group[0].inserts[0], "G"); }, false, nullptr },
+        { "GJ the ducked group's post-fader send A > RA > master", [&] (MixerSettings& m) { m.group[0].send[0] = 1.0f; plug (m.group[0].inserts[0], "G"); }, true, nullptr },
+        { "GK the ducked group's pre-fader send A > RA (250) > master", [&] (MixerSettings& m) { m.group[0].send[0] = 1.0f; m.group[0].sendPre[0] = true; plug (m.ret[0].inserts[0], "R"); }, true, nullptr },
+        { "GL the ducked group's send A at zero, automated to full", [&] (MixerSettings& m) { plug (m.group[0].inserts[0], "G"); }, true, [] (MixerEngine& e, int) { e.setGroupStripAutomation (0, 1, 1.0f); } },
+        { "GM a legacy song (LINE UP off): the group still lined up", [&] (MixerSettings& m) { m.duck.aligned = false; plug (m.ch[0].inserts[0], "T"); plug (m.group[0].inserts[0], "G"); }, false, nullptr },
+        { "GN PERFORMANCE: the trigger's latent insert taken out", [&] (MixerSettings& m) { plug (m.ch[0].inserts[0], "T"); plug (m.group[0].inserts[0], "G"); }, false,
+          [] (MixerEngine& e, int b) { if (b == 0) { bool skip[kTotalSlots] {}; skip[trackSlot (0, 0)] = true; e.setPerformanceSkip (skip); } } },
+        { "GO STUDIO: the same with the insert in", [&] (MixerSettings& m) { plug (m.ch[0].inserts[0], "T"); plug (m.group[0].inserts[0], "G"); }, false, nullptr },
+    };
+    auto offsetOf = [&] (const TCase& c, std::function<void (MixerEngine&)> plants, int& total, long& allocs)
+    {
+        const auto ducked = run (c.setup, false, true, 80, c.perBlock, plants);
+        const auto trig = run ([&] (MixerSettings& m) { c.setup (m); m.group[0].send[0] = 0.0f; }, true, false, 80, c.perBlock, plants);
+        const int heard = firstLoud (trig.o), dip = dipAt (c.viaReturn ? ducked.ret : ducked.o);
+        total = trig.total; allocs = ducked.allocs;
+        return heard >= 0 && dip >= 0 ? dip - heard : 99999;
+    };
+    {
+        int onTime = 0; long allocsAll = 0;
+        for (const auto& c : tcases)
+        {
+            int total = 0; long al = 0;
+            const int off = offsetOf (c, nullptr, total, al);
+            const bool ok = off >= -48 && off <= 96;
+            onTime += ok; allocsAll += al;
+            std::printf ("  %-62s total latency %4d: dip %s %d samples\n", c.name, total, off < -48 ? "EARLY by" : off > 96 ? "LATE by" : "on time (attack)", std::abs (off));
+        }
+        // planted: the group's dip read at the tracks' time (where a track's would be) - early by the group's way
+        int t1 = 0; long a1 = 0;
+        const int bad = offsetOf (tcases[4], [] (MixerEngine& e) { e.plantDuckGroupAtTracks = true; }, t1, a1);
+        std::printf ("  planted (a group read at the tracks' time, case GE): %d samples - %s; allocations while processing %ld\n", bad, bad < -48 ? "caught (early)" : "NOT CAUGHT", allocsAll);
+        CHECK (onTime == (int) tcases.size() && bad < -48 && allocsAll == 0);
+    }
+    // ---- 4. the longest delay the history must hold: 4 x 16383 on an unrelated track (the tracks' alignment 65532) and 2 x 16383 on the
+    //      ducked group (its way 32766) - read 98298 samples back, within the 131072 the ring holds; planted: a history cut to 50000
+    {
+        struct BigLate : Effect
+        {
+            int L; std::vector<float> bl, br; int w = 0;
+            explicit BigLate (int l) : L (l), bl ((size_t) l + 1, 0.0f), br ((size_t) l + 1, 0.0f) {}
+            void prepare (double) override {}
+            void reset() override { std::fill (bl.begin(), bl.end(), 0.0f); std::fill (br.begin(), br.end(), 0.0f); }
+            void process (float* Lp, float* Rp, int nn, const float*, double) override
+            {
+                const int sz = (int) bl.size();
+                for (int i = 0; i < nn; ++i) { const float a = bl[(size_t) w], b = br[(size_t) w]; bl[(size_t) w] = Lp[i]; br[(size_t) w] = Rp[i]; Lp[i] = a; Rp[i] = b; w = (w + 1) % sz; }
+            }
+            int latency() const override { return L; }
+        };
+        auto bigRun = [&] (bool triggerAudible, bool duckedAudible, int cap)
+        {
+            Run res;
+            MixerEngine mx; mx.prepare (48000);
+            mx.plantDuckReadCap = cap;
+            mx.pluginFactory = [&] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<BigLate> (MixerEngine::kMaxSlotDelay); };
+            auto m = std::make_unique<MixerSettings>(); for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+            m->duck.from = 1u; m->duck.toGroups = 1u; m->duck.depth = 0.8f; m->duck.releaseMs = 80.0f;
+            toG (*m, 1, 0);
+            for (int k = 0; k < 4; ++k) plug (m->ch[2].inserts[k], "B");
+            for (int k = 0; k < 2; ++k) plug (m->group[0].inserts[k], "B");
+            if (! triggerAudible) m->ch[0].volumeDb = -60.0f;
+            if (! duckedAudible) m->ch[1].volumeDb = -60.0f;
+            mx.syncEffectsNow (*m);
+            constexpr int nb = 512;
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (nb)), TR (kMixTracks, std::vector<float> (nb));
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            std::vector<float> oL (nb), oR (nb);
+            const int burst = 110000;   // (after the lines have filled: the tone's level is read just before)
+            for (int b = 0; b < 460; ++b)
+            {
+                for (int i = 0; i < nb; ++i)
+                {
+                    const int at = b * nb + i;
+                    TL[0][(size_t) i] = TR[0][(size_t) i] = at >= burst && at < burst + 64 ? 0.9f : 0.0f;
+                    TL[1][(size_t) i] = TR[1][(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.14159265358979 * 3000.0 * at / 48000.0);
+                }
+                mx.process (*m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), nb, 120.0);
+                res.o.insert (res.o.end(), oL.begin(), oL.end());
+                res.total = mx.totalLatency();
+            }
+            return res;
+        };
+        auto dipAfter = [] (const std::vector<float>& v, int from)
+        {
+            auto peakAround = [&] (int i) { float p = 0; for (int k = std::max (0, i - 8); k < std::min ((int) v.size(), i + 8); ++k) p = std::max (p, std::abs (v[(size_t) k])); return p; };
+            float ref = 0; for (int i = from - 3000; i < from; ++i) ref = std::max (ref, std::abs (v[(size_t) i]));
+            for (int i = from; i < (int) v.size(); ++i) if (peakAround (i) < ref * 0.85f) return i;
+            return -1;
+        };
+        const auto trig = bigRun (true, false, 0);
+        int heard = -1; for (int i = 110000; i < (int) trig.o.size(); ++i) if (std::abs (trig.o[(size_t) i]) > 0.1f) { heard = i; break; }
+        const auto ok = bigRun (false, true, 0), cut = bigRun (false, true, 50000);
+        const int dip = dipAfter (ok.o, 110000 + 20), dipCut = dipAfter (cut.o, 110000 + 20);
+        const int off = heard >= 0 && dip >= 0 ? dip - heard : 99999, offCut = heard >= 0 && dipCut >= 0 ? dipCut - heard : 99999;
+        std::printf ("  the longest read: total latency %d, trigger heard at %d, dip %s %d samples (ring %d, needed %d + a block); planted history cut to 50000: %d samples - %s\n",
+                     trig.total, heard, off < -48 ? "EARLY by" : off > 96 ? "LATE by" : "on time", std::abs (off), MixerEngine::kDuckRing,
+                     MixerEngine::kMaxTrackDelay + MixerEngine::kMaxRouteDelay, offCut, offCut < -1000 ? "caught (early)" : "NOT CAUGHT");
+        CHECK (heard > 0 && off >= -48 && off <= 96 && offCut < -1000);
+    }
+    // ---- 5. changes while playing glide: G1 put into the duck while ducking (the plan changes), and G1's latency 0 -> 300 (its read moves);
+    //      the output's largest step per sample against the planted step
+    {
+        auto steps = [&] (bool plantPlan, bool plantRead, int which)
+        {
+            constexpr int nn = 256;
+            std::map<std::string, int> one { { "G", 0 } };
+            MixerEngine mx; mx.prepare (48000);
+            mx.plantDuckNoGlide = plantPlan; mx.plantDuckNoCrossfade = plantRead;
+            mx.pluginFactory = [&] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&one["G"]); };
+            auto m = std::make_unique<MixerSettings>(); for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+            toG (*m, 1, 0); plug (m->group[0].inserts[0], "G");
+            m->duck.from = 1u; m->duck.to = 1u << 2; m->duck.toGroups = which == 0 ? 0 : 1u; m->duck.depth = 0.8f; m->duck.releaseMs = 2000.0f; m->ch[0].volumeDb = -90.0f; m->ch[2].volumeDb = -90.0f;
+            mx.syncEffectsNow (*m);
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (nn)), TR (kMixTracks, std::vector<float> (nn));
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            std::vector<float> oL (nn), oR (nn);
+            float worst = 0, prev = 0; int trig = 0; long allocs = 0;
+            for (int b = 0; b < 70; ++b)
+            {
+                if (b == 2) { gTestAllocs = 0; tAllocCount = true; }
+                if (b == 40) { if (which == 0) m->duck.toGroups = 1u; else one["G"] = 300; }
+                for (int i = 0; i < nn; ++i, ++trig)
+                {
+                    TL[0][(size_t) i] = TR[0][(size_t) i] = which == 0 ? 0.9f : std::min (0.25f, 0.25f * (float) trig / 14000.0f);   // (steady / a rising trigger)
+                    TL[1][(size_t) i] = TR[1][(size_t) i] = 0.5f;   // (a steady level: every gain step shows)
+                }
+                mx.process (*m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), nn, 120.0);
+                for (int i = 0; i < nn; ++i) { if (b >= 30) worst = std::max (worst, std::abs (oL[(size_t) i] - prev)); prev = oL[(size_t) i]; }
+            }
+            tAllocCount = false; allocs = gTestAllocs.load();
+            return std::pair<float, long> { worst, allocs };
+        };
+        const auto planG = steps (false, false, 0), planB = steps (true, false, 0), readG = steps (false, false, 1), readB = steps (false, true, 1);
+        std::printf ("  G1 put into the duck while ducking: largest step %.5f (planted step %.5f) - %s; G1's latency 0 -> 300 while ducking: %.5f (planted %.5f) - %s; allocations %ld / %ld\n",
+                     planG.first, planB.first, planB.first > planG.first * 4.0f ? "caught" : "NOT CAUGHT", readG.first, readB.first, readB.first > readG.first * 2.0f ? "caught" : "NOT CAUGHT", planG.second, readG.second);
+        CHECK (planG.first < 0.01f && planB.first > planG.first * 4.0f && readB.first > readG.first * 2.0f && planG.second == 0 && readG.second == 0);
+    }
+    // ---- 6. a track reorder moves the duck with its tracks: the same placement, renamed; conflicting settings suspended and kept
+    {
+        auto song = std::make_unique<Song>();
+        song->numTracks = 8;
+        auto& m = song->mixer;
+        toG (m, 4, 2); toG (m, 5, 2); m.duck.from = 1u; m.duck.toGroups = 1u << 2;
+        const auto before = dr::planFor (m, m.duck.groupsNow(), 0, 0);
+        TrackPerm perm; for (int t = 0; t < kMaxTracks; ++t) perm[(size_t) t] = t;
+        perm[0] = 6; perm[6] = 0; perm[4] = 1; perm[1] = 4;   // (the kick to track 7, bass T5 to T2)
+        CHECK (applyTrackOrder (*song, perm));
+        const auto after = dr::planFor (m, m.duck.groupsNow(), 0, 0);
+        bool same = dr::check (m, 0, 0) && m.duck.from == (1u << 6);
+        for (int t = 0; t < kMixTracks; ++t) same = same && before.duck[t] == after.duck[perm[(size_t) t]];
+        for (int a = kMixTracks; a < dr::kNodes; ++a) same = same && before.duck[a] == after.duck[a];
+        // a configuration rule 1 refuses, as a file could hold it: suspended - the group kept in toGroups, not played, a note naming it
+        auto bad = std::make_unique<MixerSettings>();
+        toG (*bad, 0, 0); toG (*bad, 1, 0); bad->duck.from = 1u; bad->duck.toGroups = 1u | (1u << 3);
+        std::string notes;
+        const uint32_t sus = dr::suspendConflicts (*bad, 0, 0, &notes);
+        const bool suspended = sus == 1u && bad->duck.toGroups == (1u | (1u << 3)) && bad->duck.suspended == 1u && bad->duck.groupsNow() == (1u << 3) && dr::check (*bad, 0, 0)
+                               && notes.find ("GROUP 1'S DUCK IS SUSPENDED") != std::string::npos && notes.find ("TRACK 1") != std::string::npos;
+        std::printf ("  a track reorder keeps the placement (renamed) %s; a refused configuration suspended, kept and named %s\n      %s\n", same ? "yes" : "NO", suspended ? "yes" : "NO", notes.c_str());
+        CHECK (same && suspended);
+    }
+}
+
 static void testDuckPaths()
 {
     namespace dp = prv::duckpaths;
@@ -15084,6 +15413,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ducktiming") { testDuckTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "groupstrips") { testGroupStrips(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckpaths") { testDuckPaths(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckgroups") { testDuckGroups(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -15390,6 +15720,7 @@ int main()
     testMeterPoints();                 // (item 39: the diagnostic metering points, lined up with what is heard)
     testDuckTiming();                  // (CP15 review s6: ducking timing measured - evidence, nothing changed)
     testDuckPaths();                   // (CP16 review s6: exactly-once ducking on every path - study, nothing changed)
+    testDuckGroups();                  // (CP18 review s2 / s3: subgroup ducking - rule 1, exactly once, timing, history, glides)
     testGroupStrips();                 // (CP16 review s7: group VOLUME / SENDS / BALANCE automation and modulation)
     testTransitionStress();            // (CP12 review A: rapid changes, transition capacity)
     testMeterHistory();                // (CP11 review B: the meters while delays change)

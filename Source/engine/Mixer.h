@@ -5,6 +5,7 @@
 #include <string>
 
 #include "MixerTypes.h"
+#include "DuckRules.h"
 #include "Effects.h"
 #include "DelayLine.h"
 #include "Utility.h"
@@ -192,6 +193,9 @@ public:
     int  routeMasterLatency() const { return uiRouteMaster.load (std::memory_order_relaxed); }
     int  routeSendLatency() const { return uiRouteSends.load (std::memory_order_relaxed); }
     static constexpr int kMaxRouteDelay = 32767;   // the most one routed path is delayed to line up (more is clamped and reported)
+    // (CP18 review s3) the duck's gain history: long enough for the longest read - a track's whole alignment plus a group's whole way -
+    // with a block to spare, so a required delay is never wrapped or cut short
+    static constexpr int kDuckRing = 1 << 17;
     // (planted controls only - Tests/EngineTest.cpp PRV_ONLY=routepdc: the faults the routed paths' compensation exists to prevent -
     // 1: no lining up on routed paths, 2: a routed path started without forgetting what it held. Never set by the app)
     int plantRoute = 0;              // (3: every compensation line switches its delay at once - the hard switch XLine replaces)
@@ -237,6 +241,21 @@ private:
     int duckRingPos = 0, duckReadDelay = -1;
 public:
     bool plantDuckNoCrossfade = false;        // (planted control only - PRV_ONLY=ducktiming: a latency change jumps the read)
+    // (CP18 review s2 / s3; DuckRules.h) the groups' duck: each ducked group's gains read back at its own output time (alignNow + its gOut),
+    // crossfaded when that changes; each node's ways out (main, send A, send B) dip or not as the plan says, moving between the two over one
+    // block when the plan changes (a routing or duck edit while playing) - all of it allocated here, nothing in process()
+    std::vector<float> duckGroupGain;         // kGroups x kMaxBlock
+    int duckGroupRead[kGroups] {};            // -1: not read last block
+    float duckW[duckrules::kNodes][duckrules::kOuts] {};   // each way out's share of the dip now (0 none .. 1 all)
+    bool duckFresh = true;                    // (the first block after a reset, or the duck switching on: the plan as it is, no glide)
+    std::vector<float> duckNodeBuf, duckEdgeBuf;   // a node's gains this block: its own (all ways out alike) or one per way out
+    uint8_t duckPlanNow[duckrules::kNodes] {};     // (tests / UI) the placement played this block
+    std::atomic<int> uiDuckConflicts { 0 };   // blocks the engine met a configuration rule 1 refuses (should stay 0: the edits refuse them)
+    bool plantDuckInnermost = false;          // (planted control only: each path dipped at its INNERMOST destination - doubles)
+    bool plantDuckGroupAtTracks = false;      // (planted control only: a group's dip read at the tracks' time, not its own - early)
+    bool plantDuckNoGlide = false;            // (planted control only: a plan change steps instead of gliding over the block)
+    int plantDuckReadCap = 0;                 // (planted control only: a group's read cut short to this many samples - a too-short history)
+    uint8_t duckPlan (int node) const { return node >= 0 && node < duckrules::kNodes ? duckPlanNow[node] : 0; }   // (tests)
     float duckAlignedGain (int i) const { return i >= 0 && i < (int) duckAligned.size() ? duckAligned[(size_t) i] : 1.0f; }   // (tests)
 private:
     float throwTo[kMixTracks] {}, throwNow[kMixTracks] {};   // DUB THROW: where it's going, where it is

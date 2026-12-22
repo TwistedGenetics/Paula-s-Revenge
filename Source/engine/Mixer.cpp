@@ -25,6 +25,9 @@ namespace
     }
 }
 
+static_assert (MixerEngine::kDuckRing >= MixerEngine::kMaxTrackDelay + MixerEngine::kMaxRouteDelay + MixerEngine::kMaxBlock
+               && (MixerEngine::kDuckRing & (MixerEngine::kDuckRing - 1)) == 0, "the duck's history must hold the longest read (CP18 review s3)");
+
 MixerEngine::MixerEngine()
 {
     clearAutomation();
@@ -32,8 +35,12 @@ MixerEngine::MixerEngine()
     for (int r = 0; r < kReturns; ++r) { sendL[r].assign (kMaxBlock, 0.0f); sendR[r].assign (kMaxBlock, 0.0f); }
     for (int g = 0; g < kGroups; ++g) { groupL[g].assign (kMaxBlock, 0.0f); groupR[g].assign (kMaxBlock, 0.0f); }
     duckGain.assign (kMaxBlock, 1.0f);
-    duckRing.assign ((size_t) 1 << 17, 1.0f);   // (>= kMaxTrackDelay + kMaxBlock, a power of two)
+    duckRing.assign (kDuckRing, 1.0f);   // (CP18 review s3: >= the longest read - a track's alignment plus a group's way, plus a block)
     duckAligned.assign (kMaxBlock, 1.0f);
+    duckGroupGain.assign ((size_t) kGroups * kMaxBlock, 1.0f);
+    duckNodeBuf.assign (kMaxBlock, 1.0f);
+    duckEdgeBuf.assign ((size_t) duckrules::kOuts * kMaxBlock, 1.0f);
+    for (auto& r : duckGroupRead) r = -1;
     std::fill (std::begin (fadeOf), std::end (fadeOf), (int8_t) -1);
     std::fill (std::begin (slotSeenAt), std::end (slotSeenAt), ~(uint64_t) 0);
     for (auto& d : trackAlign) d.setMax (kMaxTrackDelay);
@@ -117,6 +124,9 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     for (auto& t : throwNow) t = 0.0f;
     duckEnv = 0.0f;
     std::fill (duckRing.begin(), duckRing.end(), 1.0f); duckRingPos = 0; duckReadDelay = -1;
+    for (auto& r : duckGroupRead) r = -1;
+    for (auto& w : duckW) for (auto& x : w) x = 0.0f;
+    duckFresh = true;
     dubEver = false;
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
@@ -1014,8 +1024,84 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             duckReadDelay = A;
         }
         else duckReadDelay = -1;
+        // (CP18 review s3) each ducked group's gains, always lined up: read at its own output time - the tracks' alignment plus the way to
+        // its inserts' output (gOut: through nested groups and returns routed into it) - and crossfaded over the block when that changes
+        for (int g = 0; g < kGroups; ++g)
+        {
+            float* out = duckGroupGain.data() + (size_t) g * kMaxBlock;
+            if (! duckOn || ! ((dk.groupsNow() >> g) & 1u)) { duckGroupRead[g] = -1; continue; }
+            int A = std::min (alignNow + (plantDuckGroupAtTracks ? 0 : gOut[g]), kDuckRing - kMaxBlock);   // (never more than the ring holds - static_assert above)
+            if (plantDuckReadCap > 0) A = std::min (A, plantDuckReadCap);
+            auto at = [&] (int delay, int i) { return duckRing[(size_t) ((duckRingPos + i - delay) & mask)]; };
+            const int was = duckGroupRead[g];
+            if (was < 0 || was == A || plantDuckNoCrossfade) for (int i = 0; i < n; ++i) out[i] = at (A, i);
+            else for (int i = 0; i < n; ++i) { const float w = (float) (i + 1) / (float) n; out[i] = (1.0f - w) * at (was, i) + w * at (A, i); }
+            duckGroupRead[g] = A;
+        }
         duckRingPos = (duckRingPos + n) & mask;
     }
+    // (CP18 review s2, DuckRules.h) the placement: which ways out of which ducked track or group dip, so every path dips exactly once. The
+    // edits refuse anything else; should the engine meet one anyway (it never should), the groups' ducks are left out - never a double
+    duckrules::Plan dplan;
+    if (duckOn)
+    {
+        // the routes it has now: the sends that are up, automated now or modulated (on or off), DUB THROW where it throws - a subset of
+        // what every edit was checked against, so a checked configuration plays exactly once however the levels move
+        uint32_t movedT = duckrules::modMovedTrackSends (m), throwing = 0;
+        for (int t = 0; t < kMixTracks; ++t)
+        {
+            for (int r = 0; r < kReturns; ++r) if (stripAuto[t][1 + r] >= 0.0f) movedT |= 1u << (t * kReturns + r);
+            if (throwTo[t] > 0.0f || throwNow[t] > 0.0f) throwing |= 1u << t;
+        }
+        const uint32_t movedG = movedSends;
+        duckrules::Net dnet = duckrules::build (m, dk.groupsNow(), movedT, movedG, false, throwing);
+        duckrules::analyse (dnet, dplan);
+        if (! dplan.ok() && ! plantDuckInnermost)
+        {
+            uiDuckConflicts.fetch_add (1, std::memory_order_relaxed);
+            dnet = duckrules::build (m, 0, movedT, movedG, false, throwing);
+            duckrules::analyse (dnet, dplan);
+        }
+        if (plantDuckInnermost)   // (planted: every ducked node's every way out dips - the innermost placement, which doubles)
+            for (int a = 0; a < duckrules::kNodes; ++a) dplan.duck[a] = ((dnet.dest >> a) & 1u) ? (uint8_t) 7 : (uint8_t) 0;
+    }
+    const bool duckSnap = duckFresh || ! duckOn || plantDuckNoGlide;
+    duckFresh = ! duckOn;   // (switching on: as it is, as every build did - the envelope starts from nothing, so no step)
+    for (int a = 0; a < duckrules::kNodes; ++a) duckPlanNow[a] = dplan.duck[a];
+    // a node's gains for this block: its own (one array for every way out - the dip before its fader, as tracks always had) when its ways
+    // out agree, else one per way out; nothing when it doesn't dip. D: the dip at its duck point's time
+    auto duckGains = [&] (int node, const float* D, const float*& nodeG, const float* (&edgeG)[duckrules::kOuts])
+    {
+        nodeG = nullptr; for (auto& e : edgeG) e = nullptr;
+        float* w = duckW[node];
+        float tgt[duckrules::kOuts];
+        for (int o = 0; o < duckrules::kOuts; ++o) tgt[o] = ((dplan.duck[node] >> o) & 1u) ? 1.0f : 0.0f;
+        if (duckSnap) for (int o = 0; o < duckrules::kOuts; ++o) w[o] = tgt[o];
+        const bool same = w[0] == w[1] && w[0] == w[2] && tgt[0] == tgt[1] && tgt[0] == tgt[2];
+        if (same && w[0] == tgt[0])
+        {
+            if (tgt[0] == 1.0f && D != nullptr) nodeG = D;   // (all of it, steady: the dip itself, exactly as before)
+            return;
+        }
+        auto fill = [&] (float* dst, float w0, float w1)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                const float k = w0 + (w1 - w0) * (float) (i + 1) / (float) n;
+                dst[i] = D != nullptr ? 1.0f - k * (1.0f - D[i]) : 1.0f;
+            }
+        };
+        if (same) { fill (duckNodeBuf.data(), w[0], tgt[0]); nodeG = duckNodeBuf.data(); }
+        else
+            for (int o = 0; o < duckrules::kOuts; ++o)
+            {
+                if (w[o] == 0.0f && tgt[o] == 0.0f) continue;
+                float* dst = duckEdgeBuf.data() + (size_t) o * kMaxBlock;
+                if (w[o] == 1.0f && tgt[o] == 1.0f && D != nullptr) std::copy (D, D + n, dst); else fill (dst, w[o], tgt[o]);
+                edgeG[o] = dst;
+            }
+        for (int o = 0; o < duckrules::kOuts; ++o) w[o] = tgt[o];
+    };
 
     // (mixer stage 3) where each track goes: the master as always, or a group (a song with no routing never takes this path)
     if (groupsLive) for (int gi = 0; gi < kGroups; ++gi) { std::fill (groupL[gi].begin(), groupL[gi].begin() + n, 0.0f); std::fill (groupR[gi].begin(), groupR[gi].begin() + n, 0.0f); }
@@ -1042,11 +1128,10 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == t) chTap.push (L, R, n);
         runInserts (c.inserts, SlotOwner::Track, t, L, R, n, bpm);
         trackAlign[t].process (L, R, n, maxLat - lat[t] + extraDelay);
-        if (duckOn && ((dk.to >> t) & 1u) && ! ((dk.from >> t) & 1u))
-        {
-            const float* dg = duckLinedUp ? duckAligned.data() : duckGain.data();
-            for (int i = 0; i < n; ++i) { L[i] *= dg[(size_t) i]; R[i] *= dg[(size_t) i]; }
-        }
+        const float* dNode = nullptr;
+        const float* dEdge[duckrules::kOuts] {};
+        duckGains (t, duckOn ? (duckLinedUp ? duckAligned.data() : duckGain.data()) : nullptr, dNode, dEdge);
+        if (dNode != nullptr) for (int i = 0; i < n; ++i) { L[i] *= dNode[(size_t) i]; R[i] *= dNode[(size_t) i]; }
         if (meterPoints) blkTrackPre[t] = peakOf (L, R, n);   // (item 39: before its fader - lined up, as its output)
         const float* sa = stripAuto[t];
         const float g = dbToGain (sa[0] >= 0 ? faderPosToDb (sa[0]) : c.volumeDb);
@@ -1059,13 +1144,15 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         {
             const float s = (sa[1 + r] >= 0 ? sa[1 + r] : c.send[r]) * (c.sendPre[r] ? 1.0f : g);
             if (s <= 0.0f) continue;
-            if (! ramp) { for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += L[i] * s; sendR[r][(size_t) i] += R[i] * s; } continue; }
+            const float* eg = dEdge[1 + r];   // (CP18 review s2: this send's own dip, when its ways out differ)
+            if (! ramp && eg == nullptr) { for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += L[i] * s; sendR[r][(size_t) i] += R[i] * s; } continue; }
+            if (! ramp) { for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += L[i] * s * eg[i]; sendR[r][(size_t) i] += R[i] * s * eg[i]; } continue; }
             const float a = mulOld[1 + r], b = mulNew[1 + r];
             const float va = mulOld[0], vb = mulNew[0];
             for (int i = 0; i < n; ++i)
             {
                 const float f = (i + 1) * inv;
-                const float sg = s * (a + (b - a) * f) * (c.sendPre[r] ? 1.0f : (va + (vb - va) * f));
+                const float sg = s * (a + (b - a) * f) * (c.sendPre[r] ? 1.0f : (va + (vb - va) * f)) * (eg != nullptr ? eg[i] : 1.0f);
                 sendL[r][(size_t) i] += L[i] * sg; sendR[r][(size_t) i] += R[i] * sg;
             }
         }
@@ -1074,13 +1161,16 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         {
             const float k = 1.0f - std::exp (-1.0f / (0.004f * (float) sr));
             float tn = throwNow[t];
+            const float* eg = dEdge[duckrules::SendB];   // (DUB THROW goes into return B: send B's way out)
             for (int i = 0; i < n; ++i)
             {
                 tn += (throwTo[t] - tn) * k;
-                sendL[1][(size_t) i] += L[i] * tn; sendR[1][(size_t) i] += R[i] * tn;
+                const float v = eg != nullptr ? tn * eg[i] : tn;
+                sendL[1][(size_t) i] += L[i] * v; sendR[1][(size_t) i] += R[i] * v;
             }
             throwNow[t] = tn < 0.0001f && throwTo[t] == 0.0f ? 0.0f : tn;
         }
+        if (dEdge[duckrules::Main] != nullptr) { const float* eg = dEdge[duckrules::Main]; for (int i = 0; i < n; ++i) { L[i] *= eg[i]; R[i] *= eg[i]; } }   // (its main way out's own dip)
         if (! routePath)
         {
             if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; toL[i] += L[i]; toR[i] += R[i]; }
@@ -1125,6 +1215,11 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (gs.eq.heard()) groupEq[gi].process (L, R, n, gs.eq);   // (CP15 review s4: before its inserts, as a track's)
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelGroup0 + gi) chTap.push (L, R, n);   // (its EQ page's spectrum)
         runInserts (gs.inserts, SlotOwner::Group, gi, L, R, n, bpm);
+        // (CP18 review s2 / s3) a ducked group dips here, after its inserts and before its fader and sends, lined up at its own output time
+        const float* gNode = nullptr;
+        const float* gEdge[duckrules::kOuts] {};
+        duckGains (duckrules::kGroup0 + gi, duckOn && ((dk.groupsNow() >> gi) & 1u) ? duckGroupGain.data() + (size_t) gi * kMaxBlock : nullptr, gNode, gEdge);
+        if (gNode != nullptr) for (int i = 0; i < n; ++i) { L[i] *= gNode[i]; R[i] *= gNode[i]; }
         if (meterPoints) blkGroupPre[gi] = peakOf (L, R, n);   // (item 39: before its fader)
         // (CP16 review s7) its VOLUME / SENDS / BALANCE from automation in place of its settings, and modulation gliding across the block
         // from where the last one ended - with neither, exactly as before
@@ -1137,14 +1232,19 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         const float gv = gs.mute ? 0.0f : dbToGain (ga[0] >= 0 ? faderPosToDb (ga[0]) : gs.volumeDb);
         std::copy (L, L + n, scrL.begin()); std::copy (R, R + n, scrR.begin());
         std::copy (L, L + n, scr2L.begin()); std::copy (R, R + n, scr2R.begin());
+        // ways out that dip differently: each send's copy and the main signal take their own, before their lines (the gains are at this time)
+        const bool splitB = graph || gEdge[duckrules::SendA] != gEdge[duckrules::SendB];   // (without the graph both sends share copy A, unless their dips differ)
+        if (const float* eg = gEdge[duckrules::SendA]) for (int i = 0; i < n; ++i) { scrL[(size_t) i] *= eg[i]; scrR[(size_t) i] *= eg[i]; }
+        if (const float* eg = gEdge[duckrules::SendB]) for (int i = 0; i < n; ++i) { scr2L[(size_t) i] *= eg[i]; scr2R[(size_t) i] *= eg[i]; }
+        if (const float* eg = gEdge[duckrules::Main]) for (int i = 0; i < n; ++i) { L[i] *= eg[i]; R[i] *= eg[i]; }
         routeGroupSend[gi].process (scrL.data(), scrR.data(), n, (graph ? retIn[0] : routeS) - gOut[gi]);
         routeGroupSendB[gi].process (scr2L.data(), scr2R.data(), n, (graph ? retIn[1] : routeS) - gOut[gi]);   // (kept warm: return A's delay as always)
         for (int r = 0; r < kReturns; ++r)
         {
             const float sv = (ga[1 + r] >= 0 ? ga[1 + r] : gs.send[r]) * (gs.sendPre[r] ? (gs.mute ? 0.0f : 1.0f) : gv);
             if (sv <= 0.0f || (graph && ! sendOn[gi][r])) continue;   // (the graph: a held send waits at zero)
-            const float* sl = graph && r == 1 ? scr2L.data() : scrL.data();
-            const float* sr2 = graph && r == 1 ? scr2R.data() : scrR.data();
+            const float* sl = splitB && r == 1 ? scr2L.data() : scrL.data();
+            const float* sr2 = splitB && r == 1 ? scr2R.data() : scrR.data();
             if (! gRamp) { for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += sl[i] * sv; sendR[r][(size_t) i] += sr2[i] * sv; } continue; }
             const float a0 = mo[1 + r], b0 = mn[1 + r], va = mo[0], vb = mn[0];
             for (int i = 0; i < n; ++i)
