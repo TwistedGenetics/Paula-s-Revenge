@@ -7576,6 +7576,57 @@ struct Ui2Test
                    + "% of the page wide, its point controls, SPECTRUM and < > kept (> to track 2: still the EQ only); CLEAR AUTO A on the strip name's menu, one undo step"
                    + sz + (hidden ? "" : " [SOMETHING ELSE SHOWN]") + (kept ? "" : " [A CONTROL MISSING]") + (nav ? "" : " [NAV]") + (cleared ? "" : " [MENU: " + asked.joinIntoString (" | ") + "]"));
         }
+        // (item 33, owner testing corrections 22 Dec 2026, priority 5) the contextual workflow: open an effect, right-click a control, a new LFO
+        // moves it; its tooltip names the modulator and where to edit it; the menu's EDIT goes to its tab here; one not on a tab (made on the
+        // MODULATION page) - EDIT opens that page on it; all 32, links and lanes untouched
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& mx = ed.mixer; auto& song = r.proc->song;
+            const int slot = prv::trackSlot (0, 0);
+            r.proc->withLock ([&] { prv::initFxSlot (song.mixer.slot (slot), prv::FxType::Filter); prv::fxid::ensure (song); });
+            r.proc->updateMixerEffects();
+            ed.setView (V::Mixer); ed.refreshAll(); pump (3);
+            mx.openEffect (slot); pump (5);
+            snapTo (ed, out, "pw15_item33_1_effect_before_polar.png");
+            const int cutoff = 1;   // (FILTER: MODE, CUTOFF, RESO, MIX)
+            auto menuOf = [&] (int param)
+            {
+                juce::StringArray names; std::vector<std::function<void()>> acts;
+                for (auto& it : mx.modulationItems (slot, param)) { names.add (it.name); acts.push_back (it.action); }
+                return std::make_pair (names, acts);
+            };
+            auto pick = [&] (int param, const juce::String& startsWith)
+            {
+                auto [names, acts] = menuOf (param);
+                for (int i = 0; i < names.size(); ++i) if (names[i].startsWith (startsWith)) { acts[(size_t) i](); pump (3); mx.refresh(); pump (2); return true; }
+                return false;
+            };
+            const auto first = menuOf (cutoff).first;
+            const bool offered = first.contains ("A NEW LFO MOVES IT") && first.contains ("A NEW ENV MOVES IT");
+            const bool made = pick (cutoff, "A NEW LFO MOVES IT");
+            int m = -1; for (int k = 0; k < prv::kMods; ++k) for (const auto& rt : song.mixer.mods.mod[k].route) if (rt.valid() && rt.target == slot && rt.param == cutoff) m = k;
+            const juce::String tip = mx.param[cutoff]->getProperties()["prvTip"].toString();
+            const bool named = m >= 0 && tip.contains ("MOVED BY MOD " + juce::String (m + 1) + " (LFO, ITS LFO 1 TAB)");
+            snapTo (ed, out, "pw15_item33_2_effect_lfo_assigned_polar.png");
+            const auto second = menuOf (cutoff).first;
+            const bool editHere = second.contains ("EDIT MOD " + juce::String (m + 1) + " (LFO) - ITS LFO 1 TAB HERE");
+            mx.devMods->selectTab (prv::DeviceTab::Env1); pump (2);
+            pick (cutoff, "EDIT MOD " + juce::String (m + 1));
+            const bool onTab = mx.devMods->tab() == prv::DeviceTab::Lfo1;
+            // a RANDOM made elsewhere (the MODULATION page) moving RESO: EDIT opens the page on it
+            int rnd = song.mixer.mods.firstFree();
+            r.proc->withLock ([&] { prv::initModulator (song.mixer.mods.mod[rnd], prv::ModSource::Random); prv::ModRoute q; q.target = slot; q.param = 2; q.amount = 0.3f; q.name = "TRACK 1 FILTER: RESO"; song.mixer.mods.mod[rnd].route[0] = q; });
+            mx.refresh(); pump (2);
+            const bool tipPage = mx.param[2]->getProperties()["prvTip"].toString().contains ("MOVED BY MOD " + juce::String (rnd + 1) + " (RANDOM, THE MODULATION PAGE)");
+            pick (2, "EDIT MOD " + juce::String (rnd + 1));
+            const bool page = mx.page() == prv::ui::MixerPage::Page::Mods;
+            snapTo (ed, out, "pw15_item33_3_modulation_page_overview_polar.png");
+            check (offered && made && named && editHere && onTab && tipPage && page,
+                   "item 33 (priority 5): right-click CUTOFF - A NEW LFO MOVES IT; its tooltip says MOVED BY MOD " + juce::String (m + 1) + " (LFO, ITS LFO 1 TAB); the menu's EDIT goes to that tab here; "
+                   "a RANDOM made on the MODULATION page: the tooltip says so and EDIT opens the page on it (" + juce::String (offered ? "offered" : "NOT OFFERED") + (made ? " made" : " NOT MADE")
+                   + (named ? " named" : " TIP: " + tip.replaceCharacter ('\n', '|')) + (editHere ? " edit-here" : " NO EDIT: " + second.joinIntoString (" / ")) + (onTab ? " tab" : " NOT ON TAB")
+                   + (tipPage ? " tip-page" : " NO PAGE TIP") + (page ? " page" : " NOT THE PAGE") + ")");
+        }
         // (NEW-062 Option B, CP13 review priority 2) AUTOMATION LANE TIMING: a song from before with lanes is legacy - right-click SONG says so;
         // CORRECT asks first, then one undo step; the DIAGNOSTIC page shows the mode; back to legacy the same way
         {

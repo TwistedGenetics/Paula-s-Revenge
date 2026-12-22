@@ -181,6 +181,7 @@ public:
     ModPage& modPageView() { return *modPage; }   // (tests)
     DeviceModPanel& deviceModPanel() { return *devMods; }      // (tests) WP8: the built-in effect's modulation section
     std::vector<MenuItem> modulationItems (int slot, int param);   // (D8, item 33) an effect knob's right-click: modulation sources
+    juce::String movedByText (int slot, int param) const;          // (item 33, priority 5) "\nMOVED BY MOD 1 (LFO, ITS LFO 1 TAB) +40%" - the knob's tooltip
     GateStepEditor& gateStepEditor();                          // (tests) WP8: the TREMOLO GATE's steps (the section's GATE STEPS tab)
     void editMixer (const juce::String& label, bool merge, std::function<void (MixerSettings&)> fn, bool effectsChanged = false);
     void modulate();                 // MODULATE on an effect page: the next control moved is the selected modulator's target

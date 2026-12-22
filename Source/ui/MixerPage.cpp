@@ -2339,8 +2339,8 @@ void MixerPage::refreshEffect()
         {
             param[i]->setLabel (ps[(size_t) i].name);
             param[i]->defaultValue = ps[(size_t) i].def;
-            setTip (param[i].get(), juce::String (ps[(size_t) i].name) + "  -  " + juce::String (fxName (s.type))
-                    + "\nDrag or scroll to change, SHIFT for fine.  Double-click: default.\nRight-click: automate it (draw its envelope)");
+            setTip (param[i].get(), juce::String (ps[(size_t) i].name) + "  -  " + juce::String (fxName (s.type)) + movedByText (fxSlot, i)
+                    + "\nDrag or scroll to change, SHIFT for fine.  Double-click: default.\nRight-click: automate it, or a modulator to move it");
             param[i]->setValue (s.type == FxType::Morph && i == kMorphLfoShape && ! proc.song.mixer.morphShapeOn ? 0.0f : s.p[i]);   // (MF-001: inert: SINE)
             param[i]->repaint();
         }
@@ -2439,6 +2439,29 @@ void MixerPage::choosePlugin (int row)
 
 // (Production Workflow D8, item 33) an effect knob's right-click: a modulation source - a new LFO / ENV / STEPPER on this effect's
 // modulation section (its first free tab of that kind), or a modulator already in the song moving it too; one moving it can stop
+// (item 33, owner testing corrections 22 Dec 2026, priority 5) which modulators move a control - in its tooltip, so it can be read
+// where it is turned: "MOVED BY MOD 1 (LFO, ITS LFO 1 TAB) +40%"
+juce::String MixerPage::movedByText (int slot, int param) const
+{
+    juce::String t;
+    const auto& mods = proc.song.mixer.mods;
+    for (int m = 0; m < kMods; ++m)
+    {
+        const auto& md = mods.mod[m];
+        if (! md.on()) continue;
+        for (const auto& r : md.route)
+        {
+            if (! r.valid() || r.target != slot || r.param != param) continue;
+            juce::String tab;
+            for (int tb = 0; tb < (int) DeviceTab::Count && tab.isEmpty(); ++tb)
+                if (deviceModulator (mods, slot, (DeviceTab) tb) == m) tab = ", ITS " + juce::String (deviceTabName ((DeviceTab) tb)) + " TAB";
+            t << (t.isEmpty() ? "\nMOVED BY " : ", ") << "MOD " << (m + 1) << " (" << modSourceName (md.source) << (tab.isEmpty() ? ", THE MODULATION PAGE" : tab) << ") "
+              << (r.amount >= 0 ? "+" : "") << juce::roundToInt (r.amount * 100.0f) << "%";
+        }
+    }
+    return t;
+}
+
 std::vector<MenuItem> MixerPage::modulationItems (int slot, int param)
 {
     std::vector<MenuItem> items;
@@ -2467,6 +2490,20 @@ std::vector<MenuItem> MixerPage::modulationItems (int slot, int param)
         bool moves = false;
         for (const auto& r : md.route) moves = moves || (r.valid() && r.target == slot && r.param == param);
         const juce::String who = "MOD " + juce::String (m + 1) + " (" + juce::String (modSourceName (md.source)) + ")";
+        if (moves)
+        {
+            // (priority 5) edit it right here: its tab in this effect's modulation section - or, when it isn't one of the tabs, the
+            // MODULATION page on it (the overview of all 32)
+            int onTab = -1;
+            for (int tb = 0; tb < (int) DeviceTab::Count && onTab < 0; ++tb) if (deviceModulator (mods, slot, (DeviceTab) tb) == m) onTab = tb;
+            items.push_back ({ "EDIT " + who + (onTab >= 0 ? " - ITS " + juce::String (deviceTabName ((DeviceTab) onTab)) + " TAB HERE" : juce::String (" - ON THE MODULATION PAGE")),
+                               [safe, m, slot, onTab]
+            {
+                if (! safe) return;
+                if (onTab >= 0 && safe->fxSlot == slot && safe->devMods != nullptr) safe->devMods->selectTab ((DeviceTab) onTab);
+                else safe->showMods (m);
+            } });
+        }
         if (moves)
             items.push_back ({ who + " STOPS MOVING IT", [safe, m, slot, param]
             {
