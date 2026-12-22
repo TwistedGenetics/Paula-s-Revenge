@@ -13541,6 +13541,14 @@ static void testRoutingGraph()
         const auto mEq = run ([&] (MixerSettings& m) { bell (m.master.eq); }, tone (2, 900.0, 0.05f), 40);
         const double rGain = 20.0 * std::log10 (peakOf (rEq.out, 20 * n) / std::max (1e-9, peakOf (rFlat.out, 20 * n)));
         const double mGain = 20.0 * std::log10 (peakOf (mEq.out, 20 * n) / std::max (1e-9, peakOf (mFlat.out, 20 * n)));
+        // (item 40) BYPASS: heard flat, its points kept; A / B: B (flat) heard flat, back to A heard as before; copy A to B: B the same as A
+        const auto mByp = run ([&] (MixerSettings& m) { bell (m.master.eq); m.master.eq.bypass = true; }, tone (2, 900.0, 0.05f), 40);
+        const auto mB = run ([&] (MixerSettings& m) { bell (m.master.eq); m.master.eq.selectAB (true); }, tone (2, 900.0, 0.05f), 40);
+        const auto mBA = run ([&] (MixerSettings& m) { bell (m.master.eq); m.master.eq.selectAB (true); m.master.eq.selectAB (false); }, tone (2, 900.0, 0.05f), 40);
+        const auto mCopy = run ([&] (MixerSettings& m) { bell (m.master.eq); m.master.eq.copyAToB(); m.master.eq.selectAB (true); }, tone (2, 900.0, 0.05f), 40);
+        const bool abOk = maxDiff (mByp.out, mFlat.out) == 0.0 && maxDiff (mB.out, mFlat.out) == 0.0 && maxDiff (mBA.out, mEq.out) == 0.0 && maxDiff (mCopy.out, mEq.out) == 0.0;
+        std::printf ("  item 40: BYPASS heard flat, B (empty) flat, back to A as before, A copied to B as A: %s\n", abOk ? "yes" : "NO");
+        CHECK (abOk);
         std::printf ("  group EQ before its DRIVE = the track's EQ: %.1e; planted after the DRIVE: %.3f; flat: %.3f | return B's EQ +%.1f dB, the master's +%.1f dB at 900 Hz; graph without return routing: %s\n",
                      dSame, dAfter, dFlat, rGain, mGain, (onGroup.graph || rEq.graph || mEq.graph) ? "TAKEN" : "never");
         CHECK (dSame < 1e-5 && dAfter > 1e-3 && dFlat > 1e-3 && std::abs (rGain - 12.0) < 0.5 && std::abs (mGain - 12.0) < 0.5 && ! onGroup.graph && ! rEq.graph && ! mEq.graph);

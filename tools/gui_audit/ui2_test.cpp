@@ -7664,6 +7664,145 @@ struct Ui2Test
                    + (named ? " named" : " TIP: " + tip.replaceCharacter ('\n', '|')) + (editHere ? " edit-here" : " NO EDIT: " + second.joinIntoString (" / ")) + (onTab ? " tab" : " NOT ON TAB")
                    + (tipPage ? " tip-page" : " NO PAGE TIP") + (page ? " page" : " NOT THE PAGE") + ")");
         }
+        // (CP15 review s3 / s4 / s5 / s7 / s8) every strip's EQ key opens its EQ page - a group's, a return's, the master's - EQ only (no inserts,
+        // sends, fader or AUTO knobs), the hover readout, < > round its own kind, an undo step named for it, saved; a return's G1-G8 under
+        // its PAN: into one group (its only output), the lit one again: the master, a group sending back to it greyed and refused; a group's
+        // send that would close a circle not raised (with the reason); at 1440 x 940, 1280 x 800, 2056 x 1224 and 2560 x 1440
+        for (auto [w, h] : { std::pair<int, int> { 1440, 940 }, std::pair<int, int> { 1280, 800 }, std::pair<int, int> { 2056, 1224 }, std::pair<int, int> { 2560, 1440 } })
+        {
+            Rig r (22, w, h);
+            auto& ed = *r.ed; auto& mx = ed.mixer; auto& song = r.proc->song;
+            const juce::String sz = " (" + juce::String (w) + " x " + juce::String (h) + ")";
+            r.proc->withLock ([&] { song.numTracks = 16; song.mixer.group[0].name = "DRUMS"; prv::mixroute::setTrackDest (song.mixer, 0, 1); song.mixer.group[2].send[0] = 0.5f; });
+            ed.setView (V::Mixer); ed.refreshAll(); pump (5);
+            const int g0 = prv::ui::MixerPage::kFirstGroupStrip;
+            // the EQ pages: group 1 (from the GROUPS view), return B, the master
+            mx.showGroupsView (true); pump (3);
+            auto eqKeyOf = [&] (int strip) -> juce::Button* { for (auto* c : mx.stripAt (strip)->getChildren()) if (auto* b = dynamic_cast<juce::Button*> (c)) if (b->getButtonText().startsWith ("EQ") && b->isVisible()) return b; return nullptr; };
+            bool pagesOk = true; juce::String why;
+            struct Want { int strip; int ch; const char* name; };
+            for (const auto& wnt : { Want { g0, prv::kEqChannelGroup0, "GROUP 1: DRUMS" }, Want { 17, prv::kEqChannelReturn0 + 1, "SEND B RETURN" }, Want { 18, prv::kEqChannelMaster, "MASTER" } })
+            {
+                mx.showStrips(); if (wnt.strip >= g0) mx.showGroupsView (true); pump (2);
+                auto* k = eqKeyOf (wnt.strip);
+                if (k == nullptr) { pagesOk = false; why << " no EQ key on strip " << wnt.strip; continue; }
+                k->triggerClick(); pump (3);
+                bool hidden = mx.trackEqOnly() && mx.eqGraph.isVisible() && mx.eqChannel() == wnt.ch;
+                for (int i = 0; i < 8; ++i) hidden = hidden && ! mx.channelInsertKey (i).isVisible();
+                hidden = hidden && mx.pageTitle().contains (wnt.name) && (float) mx.eqGraph.getWidth() > mx.getWidth() * 0.9f;
+                const int before = song.mixer.eqOfChannel (wnt.ch).points();
+                mx.eqGraph.addPointAt (mx.eqGraph.getLocalBounds().getCentre().toFloat().translated (0.0f, -20.0f)); pump (2);
+                const bool added = song.mixer.eqOfChannel (wnt.ch).points() == before + 1 && r.proc->history.nextUndoLabel() == juce::String (wnt.name) + " EQ ADD POINT";
+                if (! hidden || ! added) { pagesOk = false; why << " " << wnt.name << ": " << (hidden ? "" : "NOT EQ-ONLY (title '" + mx.pageTitle() + "') ") << (added ? "" : "no point / undo '" + r.proc->history.nextUndoLabel() + "'"); }
+                if (wnt.strip == g0 && w == 1440) snapTo (ed, out, "cp16_group_eq_page_polar.png");
+            }
+            // < > round the groups (8 then back to 1)
+            mx.openChannel (prv::kEqChannelGroup0 + 7); pump (2);
+            mx.nextBtn.triggerClick(); pump (2);
+            const bool round = mx.eqChannel() == prv::kEqChannelGroup0;
+            mx.prevBtn.triggerClick(); pump (2);
+            const bool roundBack = mx.eqChannel() == prv::kEqChannelGroup0 + 7;
+            // undo the master's point: gone
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            const bool undone = song.mixer.master.eq.points() == 0;
+            // a return's G keys: under its PAN; G2 - return A into group 2; G3 greyed (group 3 sends to A) and refused; the lit one: the master
+            mx.showStrips(); mx.setStripView (0); pump (3);
+            const auto rp = mx.stripPanBounds (16), rf = mx.stripFaderBounds (16);
+            bool placed = true;
+            for (int g = 0; g < prv::kGroups; ++g)
+            {
+                auto* k = mx.stripGroupKey (16, g);
+                placed = placed && k != nullptr && k->isVisible() && k->getY() >= rp.getBottom() && k->getBottom() <= rf.getY();
+            }
+            mx.stripGroupKey (16, 1)->triggerClick(); pump (2);
+            const bool intoG2 = song.mixer.ret[0].dest == 2 && mx.stripGroupKey (16, 1)->getToggleState() && r.proc->history.nextUndoLabel() == "SEND A'S RETURN GOES TO GROUP 2";
+            const juce::String tipG2 = mx.stripGroupKey (16, 1)->getProperties()["prvTip"].toString();
+            const bool g3Grey = ! mx.stripGroupKey (16, 2)->isEnabled() && mx.stripGroupKey (16, 2)->getProperties()["prvTip"].toString().contains ("a loop");
+            const bool g3Refused = ! mx.toggleReturnDest (0, 2) && song.mixer.ret[0].dest == 2;
+            if (w == 1440) snapTo (ed, out, "cp16_return_group_keys_polar.png");
+            // group 2's send A can't be raised now (A goes into group 2): not raised, with the reason
+            mx.showGroupsView (true); pump (2);
+            juce::String said; auto keepSt = mx.onStatus; mx.onStatus = [&said] (const juce::String& m) { said = m; };
+            if (auto* sb = mx.stripSendBar (g0 + 1, 0)) if (sb->onChange) sb->onChange (0.6f);
+            mx.onStatus = keepSt;
+            const bool sendRefused = song.mixer.group[1].send[0] == 0.0f && said.contains ("LOOP");
+            // saved and read back
+            const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("cp16_bus_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)) + ".prv");
+            ed.writeSongTo (f, false); ed.waitForSave(); ed.finishSaving();
+            auto back = std::make_unique<prv::Song>(); juce::String err; juce::StringArray notes;
+            const bool saved = prv::loadSongFile (f, *back, err, notes) && back->mixer.ret[0].dest == 2 && back->mixer.group[0].eq.points() == 1 && back->mixer.ret[1].eq.points() == 1;
+            f.deleteFile();
+            mx.stripGroupKey (16, 1)->triggerClick(); pump (2);
+            const bool backToMaster = song.mixer.ret[0].dest == 0 && r.proc->history.nextUndoLabel() == "SEND A'S RETURN GOES TO MASTER";
+            check (pagesOk && round && roundBack && undone && placed && intoG2 && tipG2.containsIgnoreCase ("only output") && g3Grey && g3Refused && sendRefused && saved && backToMaster,
+                   "CP15 review: a group's, a return's and the master's EQ key opens its EQ-only page (a point added, named undo, < > round the groups, undone); a return's G keys under PAN "
+                   "(into group 2, a sending group greyed and refused, back to the master); a looping group send not raised; saved" + sz
+                   + (pagesOk ? "" : " -" + why) + (round && roundBack ? "" : " NOT ROUND") + (undone ? "" : " NOT UNDONE") + (placed ? "" : " KEYS NOT UNDER PAN")
+                   + (intoG2 ? "" : " NOT INTO G2 ('" + r.proc->history.nextUndoLabel() + "')") + (g3Grey && g3Refused ? "" : " G3 NOT REFUSED") + (sendRefused ? "" : " SEND RAISED ('" + said + "')")
+                   + (saved ? "" : " NOT SAVED (" + err + ")") + (backToMaster ? "" : " NOT BACK"));
+        }
+        // (item 40, CP15 review s8) one EQ on every EQ page - an instrument's, a track's, a group's, a return's, the master's: BYPASS (heard flat,
+        // its points kept), A / B (which set is heard), COPY A TO B, RESET, named PRESETS saved on one page and loaded on another; one undo step
+        // each, named for whose EQ; saved and read back
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& mx = ed.mixer; auto& song = r.proc->song;
+            const juce::String keepPresets = prv::prefs().getValue ("eqPresets");
+            prv::prefs().setValue ("eqPresets", "");
+            r.proc->withLock ([&] { song.numTracks = 8; });
+            ed.setView (V::Mixer); ed.refreshAll(); pump (5);
+            auto runMenu = [&] (std::vector<prv::ui::MenuItem> items, const juce::String& start) { for (auto& it : items) if (it.name.startsWith (start)) { it.action(); pump (2); return true; } return false; };
+            bool allOk = true; juce::String why;
+            struct Page { std::function<void()> open; std::function<prv::ChannelEq&()> eq; juce::String owner; };
+            std::vector<Page> pages = {
+                { [&] { mx.openInstrumentEq (0); }, [&]() -> prv::ChannelEq& { return song.instruments[0].eq; }, "" },
+                { [&] { mx.openChannel (2); }, [&]() -> prv::ChannelEq& { return song.mixer.ch[2].eq; }, "TRACK 3 " },
+                { [&] { mx.openChannel (prv::kEqChannelGroup0 + 1); }, [&]() -> prv::ChannelEq& { return song.mixer.group[1].eq; }, "GROUP 2 " },
+                { [&] { mx.openChannel (prv::kEqChannelReturn0); }, [&]() -> prv::ChannelEq& { return song.mixer.ret[0].eq; }, "SEND A RETURN " },
+                { [&] { mx.openChannel (prv::kEqChannelMaster); }, [&]() -> prv::ChannelEq& { return song.mixer.master.eq; }, "MASTER " } };
+            for (auto& pg : pages)
+            {
+                pg.open(); pump (3);
+                const bool keys = mx.eqBypassBtn.isVisible() && mx.eqABtn.isVisible() && mx.eqBBtn.isVisible() && mx.eqABMenuBtn.isVisible() && mx.eqPresetBtn.isVisible()
+                                  && mx.eqABtn.getToggleState() && ! mx.eqBBtn.getToggleState() && mx.getLocalBounds().contains (mx.eqPresetBtn.getBounds());
+                mx.eqGraph.addPointAt (mx.eqGraph.getLocalBounds().getCentre().toFloat().translated (-60.0f, -40.0f)); pump (2);
+                const prv::ChannelEq withA = pg.eq();
+                mx.eqBypassBtn.setToggleState (true, juce::dontSendNotification); mx.eqBypassBtn.onClick(); pump (2);
+                const bool byp = pg.eq().bypass && ! pg.eq().heard() && pg.eq().points() == 1 && r.proc->history.nextUndoLabel() == pg.owner + "EQ BYPASS ON";
+                mx.eqBypassBtn.setToggleState (false, juce::dontSendNotification); mx.eqBypassBtn.onClick(); pump (2);
+                mx.eqBBtn.triggerClick(); pump (2);
+                const bool onB = pg.eq().onB && pg.eq().points() == 0 && mx.eqBBtn.getToggleState() && r.proc->history.nextUndoLabel() == pg.owner + "EQ B";
+                mx.eqABtn.triggerClick(); pump (2);
+                const bool backA = ! pg.eq().onB && pg.eq().band[0] == withA.band[0] && pg.eq().points() == 1;
+                const bool copied = runMenu (mx.eqABMenuItems(), "COPY A TO B") && pg.eq().altUsed() && pg.eq().alt[0] == pg.eq().band[0];
+                if (! (keys && byp && onB && backA && copied)) { allOk = false; why << " [" << (pg.owner.isEmpty() ? juce::String ("INSTRUMENT 01") : pg.owner.trim()) << ": keys " << (int) keys << " bypass " << (int) byp
+                                                                                    << " B " << (int) onB << " back " << (int) backA << " copy " << (int) copied << " undo '" << r.proc->history.nextUndoLabel() << "']"; }
+            }
+            // a preset saved on track 3's page, loaded on the master's (reset first), deleted
+            mx.openChannel (2); pump (2);
+            mx.saveEqPreset ("warm cut");
+            mx.openChannel (prv::kEqChannelMaster); pump (2);
+            runMenu (mx.eqABMenuItems(), "RESET A AND B");
+            const bool reset = song.mixer.master.eq.isDefault();
+            const bool listed = [&] { for (auto& it : mx.eqPresetMenuItems()) if (it.name == "LOAD WARM CUT") return true; return false; }();
+            runMenu (mx.eqPresetMenuItems(), "LOAD WARM CUT");
+            const bool loaded = song.mixer.master.eq.band[0] == song.mixer.ch[2].eq.band[0] && r.proc->history.nextUndoLabel() == "MASTER EQ PRESET WARM CUT";
+            snapTo (ed, out, "cp16_item40_master_eq_ab_presets_polar.png");
+            runMenu (mx.eqPresetMenuItems(), "DELETE WARM CUT");
+            const bool deleted = [&] { for (auto& it : mx.eqPresetMenuItems()) if (it.name.contains ("WARM CUT")) return false; return true; }();
+            // saved: track 3 with B heard, the group bypassed
+            r.proc->withLock ([&] { song.mixer.ch[2].eq.selectAB (true); song.mixer.group[1].eq.bypass = true; });
+            const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("cp16_eqab_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)) + ".prv");
+            ed.writeSongTo (f, false); ed.waitForSave(); ed.finishSaving();
+            auto back = std::make_unique<prv::Song>(); juce::String err; juce::StringArray notes;
+            const bool saved = prv::loadSongFile (f, *back, err, notes) && back->mixer.ch[2].eq == song.mixer.ch[2].eq && back->mixer.group[1].eq.bypass && back->instruments[0].eq == song.instruments[0].eq;
+            f.deleteFile();
+            prv::prefs().setValue ("eqPresets", keepPresets); prv::prefs().saveIfNeeded();
+            check (allOk && reset && listed && loaded && deleted && saved,
+                   "item 40: BYPASS, A / B, COPY A TO B on the instrument's, a track's, a group's, a return's and the master's EQ pages (named undo steps); RESET; a preset saved on track 3, "
+                   "loaded on the master, deleted; B heard and BYPASS saved and read back" + why + (reset ? "" : " NOT RESET") + (listed && loaded ? "" : " PRESET NOT LOADED ('" + r.proc->history.nextUndoLabel() + "')")
+                   + (deleted ? "" : " NOT DELETED") + (saved ? "" : " NOT SAVED (" + err + ")"));
+        }
         // (NEW-062 Option B, CP13 review priority 2) AUTOMATION LANE TIMING: a song from before with lanes is legacy - right-click SONG says so;
         // CORRECT asks first, then one undo step; the DIAGNOSTIC page shows the mode; back to legacy the same way
         {

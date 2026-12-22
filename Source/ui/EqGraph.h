@@ -15,7 +15,7 @@ public:
     explicit EqGraph (PaulaProcessor&);
     ~EqGraph() override;
 
-    int  track = 0;                 // the channel it edits
+    int  track = 0;                 // the channel it edits (0-15 a track, then the groups, the returns, the master - kEqChannelGroup0 ...)
     int  instrument = -1;           // ... or, when 0 or more, this instrument's own EQ
     int  selected = -1;             // the selected point (-1 = none)
     bool showSpectrum = true;
@@ -65,6 +65,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
     void visibilityChanged() override;
 
+    juce::String owner() const;     // (CP15 review) "TRACK 3", "GROUP 1: DRUMS", "SEND A RETURN", "MASTER"
     static juce::String hzText (float hz);
     static juce::String dbText (float db);
     juce::String pointText (int band) const;    // "1.20 KHZ  +3.5 DB  Q 1.00"

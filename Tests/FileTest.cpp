@@ -2344,6 +2344,84 @@ static int fileTests()
         }
     }
 
+    // ---- COMPAT-022 (item 40, CP15 review s8): an EQ's BYPASS and A / B in a REQUIRED EQAB chunk only when used - an instrument's, a track's,
+    // the master's; read back the same, played the same; planted (dropped): heard; an older reader refuses; damaged refused
+    std::printf ("== COMPAT-022 (item 40): EQAB - BYPASS and A / B kept; played the same; older reader refuses; damaged refused\n");
+    {
+        juce::String err;
+        auto song = std::make_unique<Song> (goldenSong());
+        song->numTracks = 4;
+        auto band = [] (EqBand& b, EqType t, float f, float g) { b = {}; b.used = b.on = true; b.type = t; b.freq = f; b.gain = g; b.q = 1.0f; };
+        band (song->mixer.ch[0].eq.band[0], EqType::Bell, 600.0f, 9.0f);
+        song->mixer.ch[0].eq.copyAToB(); band (song->mixer.ch[0].eq.alt[1], EqType::HighShelf, 6000.0f, -6.0f); song->mixer.ch[0].eq.selectAB (true);   // (B heard)
+        band (song->instruments[0].eq.band[2], EqType::LowShelf, 150.0f, 8.0f); song->instruments[0].eq.bypass = true;                              // (bypassed)
+        band (song->mixer.master.eq.alt[0], EqType::Bell, 1000.0f, 4.0f);                                                                             // (only B set, A heard)
+        const auto fm = writeSong (*song);
+        auto back = std::make_unique<Song>();
+        const bool readBack = songFileVersion (fm.getData(), fm.getSize()) == 43 && readSong (fm.getData(), fm.getSize(), *back, err)
+                              && back->mixer.ch[0].eq == song->mixer.ch[0].eq && back->instruments[0].eq == song->instruments[0].eq && back->mixer.master.eq == song->mixer.master.eq
+                              && back->mixer.ch[0].eq.onB && back->instruments[0].eq.bypass && writeSong (*back).matches (fm.getData(), fm.getSize());
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 100; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        auto diff = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = 0; for (size_t i = 0; i < a.size() && i < b.size(); ++i) d = std::max (d, std::abs (a[i] - b[i])); return d; };
+        const auto a0 = render (*song), a1 = render (*back);
+        auto dropped = std::make_unique<Song> (*back); dropped->instruments[0].eq.bypass = false;   // (as an earlier build would play it: the EQ heard)
+        const float dP = diff (a0, render (*dropped));
+        std::printf ("  read back (B heard, bypassed, B only) %s; played the same %.1e; planted without the BYPASS %.3f\n", readBack ? "yes" : "NO", diff (a0, a1), dP);
+        CHECK (readBack && diff (a0, a1) == 0.0f && dP > 1e-3f);
+        const juce::MemoryBlock raw = unpack (fm);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "EQAB", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        bool olderRefuses = false; int refused = 0, tried = 0; juce::StringArray fails;
+        if (at != std::string::npos)
+        {
+            { juce::MemoryBlock dd (raw); static_cast<uint8_t*> (dd.getData())[at + 3] = 'X'; const auto pk2 = pack (dd.getData(), dd.getSize());
+              auto into = std::make_unique<Song>(); juce::String e; olderRefuses = ! readSong (pk2.getData(), pk2.getSize(), *into, e) && e.contains ("newer version"); }
+            auto tamper = [&] (const char* what, std::function<void (uint8_t* body)> fn)
+            {
+                ++tried;
+                juce::MemoryBlock t (raw);
+                auto* b = static_cast<uint8_t*> (t.getData());
+                const uint32_t len = ((uint32_t) b[at + 5] << 24) | ((uint32_t) b[at + 6] << 16) | ((uint32_t) b[at + 7] << 8) | b[at + 8];
+                fn (b + at + 13);
+                const uint32_t crc = songChunkCrc (b + at + 13, len);
+                b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into2 = std::make_unique<Song>(); juce::String e2;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into2, e2);
+                if (! ok && e2.contains ("damaged")) ++refused; else fails.add (juce::String (what) + ": " + (ok ? juce::String ("READ AS VALID") : e2));
+            };
+            // body: layout, count (2 bytes), then entries of 4 + 8 x 14 bytes (the first: instrument 1 - kind 0, index 0, flags 1)
+            const int e0 = 3, e1 = 3 + 4 + 8 * 14;
+            tamper ("a layout this version doesn't know", [] (uint8_t* d) { d[0] = 2; });
+            tamper ("an owner kind it doesn't know (9)", [] (uint8_t* d) { d[e0] = 9; });
+            tamper ("an instrument out of range", [] (uint8_t* d) { d[e0 + 1] = 0x7F; d[e0 + 2] = 0x00; });
+            tamper ("an unknown flag", [] (uint8_t* d) { d[e0 + 3] |= 8; });
+            tamper ("the same EQ twice", [] (uint8_t* d) { d[e1] = d[e0]; d[e1 + 1] = d[e0 + 1]; d[e1 + 2] = d[e0 + 2]; });
+            tamper ("an EQ that uses neither", [] (uint8_t* d) { d[e0 + 3] = 0; });
+            tamper ("a count that doesn't fit (9)", [] (uint8_t* d) { d[1] = 0; d[2] = 9; });
+            tamper ("an alt band out of range", [] (uint8_t* d) { d[e1 + 4 + 2] = 0x40; d[e1 + 4 + 3] = 0xA0; d[e1 + 4 + 4] = 0; d[e1 + 4 + 5] = 0; });   // (freq 5.0)
+            {
+                ++tried;
+                juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0;
+                const auto packed = pack (t.getData(), t.getSize());
+                auto into3 = std::make_unique<Song>(); juce::String e3;
+                const bool ok = readSong (packed.getData(), packed.getSize(), *into3, e3);
+                if (! ok && e3.contains ("damaged")) ++refused; else fails.add ("marked optional: " + (ok ? juce::String ("READ AS VALID") : e3));
+            }
+        }
+        std::printf ("  an older reader refuses %s; damaged EQAB refused %d / %d%s\n", olderRefuses ? "yes" : "NO", refused, tried, fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
+        CHECK (olderRefuses && refused == tried && tried == 9);
+    }
+
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with
     // every route's place; read back the same (links in their places, the other routes too) and played the same; an older reader refuses;
     // damaged MODM refused; a lane on a modulator's control without MODM refused

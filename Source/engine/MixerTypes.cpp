@@ -121,11 +121,11 @@ bool MixerSettings::isFlat() const
 {
     for (const auto& c : ch)
     {
-        if (c.volumeDb != 0.0f || c.eq.anyOn()) return false;
+        if (c.volumeDb != 0.0f || c.eq.heard()) return false;
         for (const auto& s : c.inserts) if (s.active()) return false;
         for (float s : c.send) if (s > 0.0f) return false;
     }
-    if (master.volumeDb != 0.0f || master.eq.anyOn()) return false;   // (item 40: the master's EQ)
+    if (master.volumeDb != 0.0f || master.eq.heard()) return false;   // (item 40: the master's EQ)
     for (const auto& s : master.inserts) if (s.active()) return false;
     for (int i = 0; i < kMixInstruments; ++i) if (instrumentChain (i)) return false;
     if (mods.any() || anyInstMacro() || duck.on()) return false;

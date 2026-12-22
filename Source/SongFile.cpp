@@ -275,9 +275,9 @@ namespace
     // (CP15 review s4 / s8) an EQ's 8 bands as a track's are written (flags used 1 / on 2, type, freq, gain, Q); read strictly: anything a
     // writer never writes - an unknown flag, on without used, an unknown type, a value out of range or not a number - is damaged. A band
     // not in use reads as new; a switched-off one keeps all its settings
-    bool readEqBandsStrict (juce::MemoryInputStream& r, ChannelEq& q)
+    bool readBandsStrict (juce::MemoryInputStream& r, EqBand (&bands)[kEqBands])
     {
-        for (auto& b : q.band)
+        for (auto& b : bands)
         {
             if (r.getNumBytesRemaining() < 14) return false;
             const int f = (int) (uint8_t) r.readByte();
@@ -291,13 +291,51 @@ namespace
         }
         return true;
     }
+    bool readEqBandsStrict (juce::MemoryInputStream& r, ChannelEq& q) { return readBandsStrict (r, q.band); }
+    // (item 40) EQAB: layout 1, how many EQs, then each - whose (0 an instrument, 1 a track, 2 a group, 3 a return, 4 the master), which,
+    // its BYPASS (1) and which of A / B is heard (2: B), the other set's 8 bands. Each once, each one that uses BYPASS or A / B (a writer
+    // writes no other), in range, nothing after: anything else is damaged
+    ChannelEq* eqOwnerOf (Song& s, int kind, int idx)
+    {
+        switch (kind)
+        {
+            case 0: return idx >= 0 && idx < (int) s.instruments.size() ? &s.instruments[(size_t) idx].eq : nullptr;
+            case 1: return idx >= 0 && idx < kMixTracks ? &s.mixer.ch[idx].eq : nullptr;
+            case 2: return idx >= 0 && idx < kGroups ? &s.mixer.group[idx].eq : nullptr;
+            case 3: return idx >= 0 && idx < kReturns ? &s.mixer.ret[idx].eq : nullptr;
+            case 4: return idx == 0 ? &s.mixer.master.eq : nullptr;
+            default: return nullptr;
+        }
+    }
+    bool applyEqAB (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream r (body, false);
+        if (r.getNumBytesRemaining() < 3 || r.readByte() != 1) return false;
+        const int count = (int) (uint16_t) r.readShortBigEndian();
+        if (count < 1) return false;
+        std::vector<ChannelEq*> seen;
+        for (int e = 0; e < count; ++e)
+        {
+            if (r.getNumBytesRemaining() < 4) return false;
+            const int kind = (int) (uint8_t) r.readByte();
+            const int idx = (int) (uint16_t) r.readShortBigEndian();
+            const int flags = (int) (uint8_t) r.readByte();
+            auto* q = eqOwnerOf (s, kind, idx);
+            if (q == nullptr || (flags & ~3) != 0 || std::find (seen.begin(), seen.end(), q) != seen.end()) return false;
+            seen.push_back (q);
+            if (! readBandsStrict (r, q->alt)) return false;
+            q->bypass = (flags & 1) != 0; q->onB = (flags & 2) != 0;
+            if (! q->abUsed()) return false;
+        }
+        return r.getNumBytesRemaining() == 0;
+    }
     // GREQ: layout 1, the 8 groups' EQs - all there, nothing after, at least one set (a writer never writes it otherwise)
     bool applyGroupEq (const juce::MemoryBlock& body, Song& s)
     {
         juce::MemoryInputStream r (body, false);
         if (r.getNumBytesRemaining() < 2 || r.readByte() != 1 || (int) (uint8_t) r.readByte() != kGroups) return false;
         bool any = false;
-        for (auto& g : s.mixer.group) { if (! readEqBandsStrict (r, g.eq)) return false; any = any || ! g.eq.isDefault(); }
+        for (auto& g : s.mixer.group) { if (! readEqBandsStrict (r, g.eq)) return false; any = any || g.eq.bandsUsed(); }
         return any && r.getNumBytesRemaining() == 0;
     }
     // RDST (CP15 review s5): layout 1, the 2 returns' destinations (0 = the master, g + 1 = group g) - at least one into a group (a writer
@@ -325,9 +363,9 @@ namespace
         juce::MemoryInputStream r (body, false);
         if (r.getNumBytesRemaining() < 2 || r.readByte() != 1 || (int) (uint8_t) r.readByte() != kReturns) return false;
         bool any = false;
-        for (auto& rt : s.mixer.ret) { if (! readEqBandsStrict (r, rt.eq)) return false; any = any || ! rt.eq.isDefault(); }
+        for (auto& rt : s.mixer.ret) { if (! readEqBandsStrict (r, rt.eq)) return false; any = any || rt.eq.bandsUsed(); }
         if (! readEqBandsStrict (r, s.mixer.master.eq)) return false;
-        any = any || ! s.mixer.master.eq.isDefault();
+        any = any || s.mixer.master.eq.bandsUsed();
         return any && r.getNumBytesRemaining() == 0;
     }
 
@@ -542,6 +580,16 @@ static void writeEqBands (juce::MemoryOutputStream& raw, const ChannelEq& q)   /
     for (const auto& band : q.band)
     {
         const EqBand b = band.used ? band : EqBand {};   // (a band not in use: as new)
+        raw.writeByte ((char) ((b.used ? 1 : 0) | (b.used && b.on ? 2 : 0))); raw.writeByte ((char) b.type);
+        raw.writeFloatBigEndian (b.freq); raw.writeFloatBigEndian (b.gain); raw.writeFloatBigEndian (b.q);
+    }
+}
+
+static void writeBands (juce::MemoryOutputStream& raw, const EqBand (&bands)[kEqBands])   // (item 40: A / B's other set)
+{
+    for (const auto& band : bands)
+    {
+        const EqBand b = band.used ? band : EqBand {};
         raw.writeByte ((char) ((b.used ? 1 : 0) | (b.used && b.on ? 2 : 0))); raw.writeByte ((char) b.type);
         raw.writeFloatBigEndian (b.freq); raw.writeFloatBigEndian (b.gain); raw.writeFloatBigEndian (b.q);
     }
@@ -1266,6 +1314,26 @@ juce::MemoryBlock writeSong (const Song& songIn)
             q.writeByte (1); q.writeByte ((char) kReturns);
             for (const auto& rt : song.mixer.ret) q.writeByte ((char) rt.dest);
             chunks.push_back ({ "RDST", true, q.getMemoryBlock() });
+        }
+        // "EQAB" (REQUIRED; item 40, CP15 review s8): an EQ's BYPASS and A / B (which is heard, and the other set) - only for the EQs using
+        // them. An earlier build would play a bypassed EQ, so it must refuse the song instead
+        if (song.usesEqAB())
+        {
+            juce::MemoryOutputStream q;
+            std::vector<std::tuple<int, int, const ChannelEq*>> list;
+            for (int i = 0; i < (int) song.instruments.size(); ++i) list.push_back ({ 0, i, &song.instruments[(size_t) i].eq });
+            for (int t = 0; t < kMixTracks; ++t) list.push_back ({ 1, t, &song.mixer.ch[t].eq });
+            for (int g = 0; g < kGroups; ++g) list.push_back ({ 2, g, &song.mixer.group[g].eq });
+            for (int r = 0; r < kReturns; ++r) list.push_back ({ 3, r, &song.mixer.ret[r].eq });
+            list.push_back ({ 4, 0, &song.mixer.master.eq });
+            list.erase (std::remove_if (list.begin(), list.end(), [] (const auto& e) { return ! std::get<2> (e)->abUsed(); }), list.end());
+            q.writeByte (1); q.writeShortBigEndian ((short) list.size());
+            for (const auto& [kind, idx, eq] : list)
+            {
+                q.writeByte ((char) kind); q.writeShortBigEndian ((short) idx); q.writeByte ((char) ((eq->bypass ? 1 : 0) | (eq->onB ? 2 : 0)));
+                writeBands (q, eq->alt);
+            }
+            chunks.push_back ({ "EQAB", true, q.getMemoryBlock() });
         }
         // "RMEQ" (REQUIRED; item 40, CP15 review s8): the returns' and the master's EQs - the same rules
         if (song.mixer.usesBusEq())
@@ -2207,15 +2275,15 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
         bool haveAsRecorded = false;
-        bool haveGroupEq = false, haveBusEq = false, haveRetDest = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST" });
+        bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
             if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
-                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2241,6 +2309,11 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveAutoTiming || ! applyAutomationTiming (ch.data, s)) { error = "This song's file is damaged: its automation timing " + juce::String (haveAutoTiming ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveAutoTiming = true;
+            }
+            if (ch.tag == "EQAB")
+            {
+                if (haveEqAB || ! applyEqAB (ch.data, s)) { error = "This song's file is damaged: its EQ BYPASS / A-B settings " + juce::String (haveEqAB ? "are in it twice" : "don't read") + "."; return false; }
+                haveEqAB = true;
             }
             if (ch.tag == "GREQ")
             {

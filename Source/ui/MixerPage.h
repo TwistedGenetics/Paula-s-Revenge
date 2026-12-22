@@ -139,6 +139,8 @@ public:
     InsView instrumentView() const { return insView; }
     bool eqView() const;
     bool trackEqOnly() const;                       // (item 12, POLAR) a track's channel page: the EQ only
+    int  stepEqChannel (int dir) const;             // (CP15 review s7) < > on an EQ page: the next of its kind
+    int  eqChannel() const { return chTrack; }      // (tests) the channel page's: a track 0-15, kEqChannelGroup0 ...
     bool eqOnlyPage() const { return eqView() || trackEqOnly(); }
     bool fxView() const;
     int  fxTab() const { return isInstrumentSlot (fxSlot) ? insertOfSlot (fxSlot) : -1; }
@@ -231,6 +233,7 @@ public:
     bool groupsViewAvailable() const { return polarStripTabs(); }   // (POLAR: GROUPS shows the groups' strips here; another skin: its GROUPS page)
     void showGroupsView (bool on);
     bool toggleGroupDest (int g, int target);      // (GROUPS view) a group's G key: to group `target`, or back to the master when it's there
+    bool toggleReturnDest (int r, int target);   // (CP15 review s5) a return's G key: into that group, or back to the master
     void renameGroupStrip (int g, const juce::String& name);
     void groupSendPreToggle (int g, int send);   // (as right-clicking a group strip's send: PRE / POST)
 private:
@@ -246,6 +249,7 @@ public:
     PixButton& stripTabKey (int v) { return stripTab[juce::jlimit (0, 2, v)]; }   // (tests)
     juce::Component* stripAt (int i) const;      // (tests: strip i - tracks 0-15, then the returns, then the master)
     PixButton* stripMuteKey (int i) const;       // (tests: its M key)
+    MiniBar* stripSendBar (int i, int send) const;   // (tests: its send A / B)
     PixButton* stripGroupKey (int i, int g) const;   // (tests: a track strip's G1-G8 key - item 13)
     juce::String stripName (int i) const;            // (tests: its name key's text)
     void stripNameMenu (int i);                      // (tests: as right-clicking its name)
@@ -304,6 +308,13 @@ private:
     // channel page
     EqGraph eqGraph;
     PixButton ptType { "BELL" }, ptOn { "ON", true }, ptRemove { "REMOVE POINT" }, eqFlatBtn { "EQ FLAT" }, eqSpecBtn { "SPECTRUM", true };
+    // (item 40, CP15 review s8) every EQ page: BYPASS, A / B (which set is heard), COPY A / B and RESET, named PRESETS
+    PixButton eqBypassBtn { "BYPASS", true }, eqABtn { "A", true }, eqBBtn { "B", true }, eqABMenuBtn { "A / B" }, eqPresetBtn { "PRESETS" };
+    void editCurEq (const juce::String& what, std::function<void (ChannelEq&)> fn);   // (one undo step, named for whose EQ)
+    juce::String eqOwnerName() const;
+    std::vector<MenuItem> eqABMenuItems();      // (tests: COPY A TO B / COPY B TO A / RESET A AND B)
+    std::vector<MenuItem> eqPresetMenuItems();  // (tests: SAVE AS PRESET... / LOAD <NAME> / DELETE <NAME>)
+    void saveEqPreset (const juce::String& name);
     MiniBar ptFreq { "FREQ" }, ptGain { "GAIN" }, ptQ { "Q" };
     juce::Rectangle<float> ptInfoArea;
     void refreshPoint();

@@ -205,8 +205,20 @@ EqBand eqBandFromOld (int k, bool on, float freq, float gain, float q);         
 
 struct ChannelEq
 {
-    EqBand band[kEqBands];
-    bool anyOn() const { for (const auto& b : band) if (b.active()) return true; return false; }
+    EqBand band[kEqBands];          // the points heard (of A / B: the one selected)
+    // (item 40, CP15 review s8) one EQ for every owner - an instrument's, a track's, a group's, a return's, the master's: BYPASS (heard flat,
+    // every point kept), A / B (the other set waits in `alt`; onB: B is the one in band[]) - saved in EQAB when used
+    bool   bypass = false;
+    bool   onB = false;
+    EqBand alt[kEqBands];
+    bool anyOn() const { for (const auto& b : band) if (b.active()) return true; return false; }   // (a point switched on - drawn)
+    bool heard() const { return ! bypass && anyOn(); }                                             // (what the audio goes through)
+    bool bandsUsed() const { for (const auto& b : band) if (b.used) return true; return false; }
+    bool altUsed() const { for (const auto& b : alt) if (b.used) return true; return false; }
+    bool abUsed() const { return bypass || onB || altUsed(); }                                    // (EQAB)
+    void selectAB (bool b) { if (b == onB) return; for (int i = 0; i < kEqBands; ++i) std::swap (band[i], alt[i]); onB = b; }
+    void copyAToB() { if (onB) { for (int i = 0; i < kEqBands; ++i) band[i] = alt[i]; } else { for (int i = 0; i < kEqBands; ++i) alt[i] = band[i]; } }
+    void copyBToA() { if (onB) { for (int i = 0; i < kEqBands; ++i) alt[i] = band[i]; } else { for (int i = 0; i < kEqBands; ++i) band[i] = alt[i]; } }
     int  points() const { int n = 0; for (const auto& b : band) if (b.used) ++n; return n; }
     // a new point there (switched on); -1 when all 8 are in use
     int  add (float hz, float db)
@@ -227,8 +239,13 @@ struct ChannelEq
     }
     void remove (int i) { if (i >= 0 && i < kEqBands) band[i] = {}; }
     // (CP15 review s4) nothing set at all - every band as new (a switched-off point keeps its settings: not default)
-    bool isDefault() const { for (const auto& b : band) if (b.used) return false; return true; }   // (a band not in use is saved and read as new)
-    bool operator== (const ChannelEq& o) const { for (int i = 0; i < kEqBands; ++i) if (! (band[i] == o.band[i])) return false; return true; }
+    bool isDefault() const { return ! bandsUsed() && ! abUsed(); }   // (a band not in use is saved and read as new)
+    bool operator== (const ChannelEq& o) const
+    {
+        if (bypass != o.bypass || onB != o.onB) return false;
+        for (int i = 0; i < kEqBands; ++i) if (! (band[i] == o.band[i]) || ! (alt[i] == o.alt[i])) return false;
+        return true;
+    }
 };
 
 struct ChannelStrip
@@ -311,6 +328,10 @@ struct GroupStrip
     }
 };
 
+// (CP15 review s4 / s7 / s8) an EQ page's channel: a track's (0-15), a group's, a return's, the master's - one EQ, one page for all
+constexpr int kEqChannelGroup0 = 16, kEqChannelReturn0 = kEqChannelGroup0 + kGroups, kEqChannelMaster = kEqChannelReturn0 + kReturns, kEqChannels = kEqChannelMaster + 1;
+static_assert (kEqChannelGroup0 == kMixTracks, "the tracks' EQ pages come first");
+
 struct MixerSettings
 {
     ChannelStrip ch[kMixTracks];
@@ -320,9 +341,25 @@ struct MixerSettings
     bool routingUsed() const { if (routed()) return true; for (const auto& g : group) if (! g.isDefault()) return true; return false; }   // anything to save
     // (mixer stage 6) an effect in a slot numbered after the old ones (a channel's inserts 4-8, a group's, an instrument's 4th): saved in INS8
     // (CP15 review s4 / s8) a group's EQ, a return's or the master's set (any band not as new, a switched-off one included): GREQ / RMEQ
+    // (CP15 review s4 / s7 / s8) the EQ of an EQ page's channel (out of range: the master's)
+    ChannelEq& eqOfChannel (int c)
+    {
+        if (c >= 0 && c < kMixTracks) return ch[c].eq;
+        if (c >= kEqChannelGroup0 && c < kEqChannelReturn0) return group[c - kEqChannelGroup0].eq;
+        if (c >= kEqChannelReturn0 && c < kEqChannelMaster) return ret[c - kEqChannelReturn0].eq;
+        return master.eq;
+    }
+    const ChannelEq& eqOfChannel (int c) const { return const_cast<MixerSettings*> (this)->eqOfChannel (c); }
+    std::string eqChannelName (int c) const
+    {
+        if (c >= 0 && c < kMixTracks) return "TRACK " + std::to_string (c + 1);
+        if (c >= kEqChannelGroup0 && c < kEqChannelReturn0) { const auto& nm = group[c - kEqChannelGroup0].name; return "GROUP " + std::to_string (c - kEqChannelGroup0 + 1) + (nm.empty() ? std::string() : ": " + nm); }
+        if (c >= kEqChannelReturn0 && c < kEqChannelMaster) return c == kEqChannelReturn0 ? "SEND A RETURN" : "SEND B RETURN";
+        return "MASTER";
+    }
     bool returnsRouted() const { for (const auto& r : ret) if (r.dest != 0) return true; return false; }   // (CP15 review s5: RDST)
-    bool usesGroupEq() const { for (const auto& g : group) if (! g.eq.isDefault()) return true; return false; }
-    bool usesBusEq() const { for (const auto& r : ret) if (! r.eq.isDefault()) return true; return ! master.eq.isDefault(); }
+    bool usesGroupEq() const { for (const auto& g : group) if (g.eq.bandsUsed()) return true; return false; }
+    bool usesBusEq() const { for (const auto& r : ret) if (r.eq.bandsUsed()) return true; return master.eq.bandsUsed(); }
     bool usesNewInserts() const { for (int i = kLegacySlots; i < kTotalSlots; ++i) if (slot (i).type != FxType::None) return true; return false; }
     ReturnStrip  ret[kReturns];
     MasterStrip  master;

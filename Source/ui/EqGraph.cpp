@@ -43,13 +43,14 @@ void EqGraph::record (const juce::String& what, bool merge)
 ChannelEq& EqGraph::eq()
 {
     if (instrument >= 0) return proc.song.instruments[(size_t) juce::jlimit (0, kMaxInstruments - 1, instrument)].eq;
-    return proc.song.mixer.ch[juce::jlimit (0, kMixTracks - 1, track)].eq;
+    return proc.song.mixer.eqOfChannel (juce::jlimit (0, kEqChannels - 1, track));   // (CP15 review: a track's, a group's, a return's, the master's)
 }
 const ChannelEq& EqGraph::eq() const
 {
     if (instrument >= 0) return proc.song.instruments[(size_t) juce::jlimit (0, kMaxInstruments - 1, instrument)].eq;
-    return proc.song.mixer.ch[juce::jlimit (0, kMixTracks - 1, track)].eq;
+    return proc.song.mixer.eqOfChannel (juce::jlimit (0, kEqChannels - 1, track));
 }
+juce::String EqGraph::owner() const { return juce::String (proc.song.mixer.eqChannelName (juce::jlimit (0, kEqChannels - 1, track))).toUpperCase(); }
 
 juce::String EqGraph::hzText (float hz) { return hz < 1000.0f ? juce::String (juce::roundToInt (hz)) + " HZ" : juce::String (hz / 1000.0f, hz < 10000.0f ? 2 : 1) + " KHZ"; }
 juce::String EqGraph::dbText (float db) { return (db > 0.0f ? "+" : "") + juce::String (db, 1) + " DB"; }
@@ -67,7 +68,7 @@ juce::String EqGraph::pointText (int b) const
 juce::String EqGraph::label (int b, const juce::String& what) const
 {
     if (instrument >= 0) return "EQ POINT " + juce::String (b + 1) + (what.isNotEmpty() ? " " + what : juce::String());
-    return "TRACK " + juce::String (track + 1) + " EQ POINT " + juce::String (b + 1) + (what.isNotEmpty() ? " " + what : juce::String());
+    return owner() + " EQ POINT " + juce::String (b + 1) + (what.isNotEmpty() ? " " + what : juce::String());
 }
 
 void EqGraph::setInstrument (int ins)
@@ -84,7 +85,7 @@ void EqGraph::setTrack (int t)
 {
     if (instrument >= 0) { auto& it = proc.player.insTap; if (it.source.load() == instrument) it.source.store (-1); }
     instrument = -1;
-    track = juce::jlimit (0, kMixTracks - 1, t);
+    track = juce::jlimit (0, kEqChannels - 1, t);   // (CP15 review: 16-26 the groups', returns' and master's EQ)
     proc.player.mixer().chTap.source.store (isVisible() ? track : -1);
     restartSpectrum();
     selectFirst();
@@ -166,7 +167,7 @@ int EqGraph::addPointAt (juce::Point<float> where)
         return -1;
     }
     const float hz = std::round (xToHz (where.x)), db = yToDb (where.y);
-    record (instrument >= 0 ? juce::String ("EQ ADD POINT") : "TRACK " + juce::String (track + 1) + " EQ ADD POINT", false);
+    record (instrument >= 0 ? juce::String ("EQ ADD POINT") : owner() + " EQ ADD POINT", false);
     int b = -1;
     proc.withLock ([&] { b = eq().add (hz, db); });
     selected = b;
@@ -609,6 +610,12 @@ void EqGraph::paint (juce::Graphics& g)
     {
         const juce::String t = "DOUBLE-CLICK TO ADD A POINT";
         PixelFont::draw (g, t, in.getCentreX() - PixelFont::textWidth (t, px) * 0.5f, dbToY (0.0) - px * 12, px, sk.dim);
+    }
+    // (item 40) which set is heard, and BYPASS: the curve kept, heard flat
+    {
+        const juce::String ab = q.bypass ? juce::String (q.onB ? "B" : "A") + " - BYPASSED: HEARD FLAT" : juce::String (q.onB ? "SET B" : "SET A");
+        if (q.bypass) { g.setColour (sk.bg.withAlpha (0.45f)); g.fillRect (in); }
+        PixelFont::draw (g, ab, in.getX() + px * 4, in.getY() + px * 3, px, q.bypass ? juce::Colour (0xffe0a030) : sk.dim);
     }
     Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
 }

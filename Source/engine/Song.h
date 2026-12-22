@@ -431,7 +431,7 @@ struct Instrument
     bool  hasUtility() const { return ! isMidiOut() && ! isCvOut() && (utilWidth != 1.0f || utilMonoHz > 0); }
     // the instrument's own EQ (up to 8 points, as a mixer channel's), after the UTILITY, before its inserts
     ChannelEq eq;
-    bool  hasEq() const { return ! isMidiOut() && ! isCvOut() && eq.anyOn(); }
+    bool  hasEq() const { return ! isMidiOut() && ! isCvOut() && eq.heard(); }   // (item 40: BYPASS heard flat)
     // a VST3 / AU instrument's filter and envelopes work on its output: the envelopes start with each
     // note of it and release when its last note ends
     bool  shapesSynth() const { return isPlugin() && ! isMidiOut() && ! isCvOut() && (volEnv.on || filter != FilterType::Off); }
@@ -608,7 +608,16 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB(); }
+    // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
+    bool usesEqAB() const
+    {
+        for (const auto& in : instruments) if (in.eq.abUsed()) return true;
+        for (const auto& c : mixer.ch) if (c.eq.abUsed()) return true;
+        for (const auto& g : mixer.group) if (g.eq.abUsed()) return true;
+        for (const auto& r : mixer.ret) if (r.eq.abUsed()) return true;
+        return mixer.master.eq.abUsed();
+    }
     bool usesAsRecorded() const { for (const auto& in : instruments) if (in.asRecorded) return true; return false; }   // (PW08: IREC)
     // (Production Workflow D8) modulators moving each other, or a V / J knob or AUTOMATION lane on a modulator's control: the REQUIRED
     // chunk MODM (v43) - an earlier build refuses such a song rather than play it without them

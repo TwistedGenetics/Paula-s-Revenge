@@ -1,5 +1,6 @@
 // Paula's Revenge - the mixer: channel strips, channel EQ page, effect editor page
 #include "MixerPage.h"
+#include "EqPresets.h"
 #include "LfoShapeSelector.h"   // (Mac feedback MF-001)
 #include "Tooltips.h"
 #include "FxPresets.h"
@@ -350,12 +351,11 @@ public:
         nameBtn.onDoubleClick = [this] { if (kind == Kind::Track && namesShared()) renameTrack(); else if (kind == Kind::Group) renameGroup(); };
         fader.track = kind == Kind::Track || kind == Kind::Group ? index : (kind == Kind::Return ? 5 + index : 3);
         fader.onColourMenu = [this] { if (page.onMeterColourMenu) page.onMeterColourMenu(); };
-        eqBtn.onClick = [this] { if (kind == Kind::Track) page.openChannel (index); refresh(); };
+        eqBtn.onClick = [this] { page.openChannel (eqChannel()); refresh(); };   // (CP15 review: a group's, a return's, the master's EQ page too)
         // PICTURES: the channel's EQ curve drawn faintly behind EQ (flat: nothing)
         eqBtn.decorate = [this] (juce::Graphics& g, juce::Rectangle<float> r, const Theme::Palette& P)
         {
-            if (kind != Kind::Track) return;
-            const auto& eq = page.processor().song.mixer.ch[index].eq;
+            const auto& eq = page.processor().song.mixer.eqOfChannel (eqChannel());
             if (! eq.anyOn()) return;
             const float dot = std::max (1.0f / Theme::deviceScale, Theme::snap (Theme::px * 0.5f));
             auto in = r.reduced (Theme::px * 1.5f, Theme::px * 1.0f);
@@ -397,6 +397,13 @@ public:
             send[s].onChange = [this, s] (float v)
             {
                 auto& proc = page.processor();
+                if (kind == Kind::Group && v > 0.0f && proc.song.mixer.group[index].send[s] <= 0.0f && mixroute::wouldLoopSend (proc.song.mixer, index, s))
+                {
+                    // (CP15 review s5) a group's send that would close a circle: refused, with the reason (it stays at zero)
+                    send[s].setValue (0.0f);
+                    if (page.onStatus) page.onStatus (juce::String ("NOT RAISED: RETURN ") + (char) ('A' + s) + " GOES INTO " + whoName() + " (OR FURTHER ON INTO IT) - A LOOP");
+                    return;
+                }
                 proc.withLock ([&] { if (kind == Kind::Group) proc.song.mixer.group[index].send[s] = v; else proc.song.mixer.ch[index].send[s] = v; });
             };
             send[s].onDoubleClick = [this, s]
@@ -452,9 +459,9 @@ public:
         // group it goes to; another: that one instead; the lit one again: back to the master; none lit: the master
         for (int g = 0; g < kGroups; ++g)
         {
-            groupBtn[g].onClick = [this, g] { if (kind == Kind::Track) page.toggleTrackGroup (index, g); else if (kind == Kind::Group) page.toggleGroupDest (index, g); };
+            groupBtn[g].onClick = [this, g] { if (kind == Kind::Track) page.toggleTrackGroup (index, g); else if (kind == Kind::Group) page.toggleGroupDest (index, g); else if (kind == Kind::Return) page.toggleReturnDest (index, g); };
             setTip (&groupBtn[g], "GROUP " + juce::String (g + 1) + "\nClick: goes to this group (its one output - not a copy); again: back to the MASTER");   // (refresh names it)
-            if (kind == Kind::Track || kind == Kind::Group) addAndMakeVisible (groupBtn[g]);
+            if (kind != Kind::Master) addAndMakeVisible (groupBtn[g]);   // (CP15 review s5: a return's too)
         }
 
         fader.stereo = kind != Kind::Track;   // (a group: stereo)
@@ -493,7 +500,7 @@ public:
             page.refresh();
         };
         addAndMakeVisible (nameBtn);
-        if (kind == Kind::Track) addAndMakeVisible (eqBtn);
+        addAndMakeVisible (eqBtn);   // (CP15 review s3 / s8: every strip has its EQ)
         if (kind == Kind::Track || kind == Kind::Group) addAndMakeVisible (soloBtn);
         if (kind != Kind::Master) addAndMakeVisible (muteBtn);   // (a group's too)
 
@@ -540,6 +547,8 @@ public:
         const auto& m = page.processor().song.mixer;
         return kind == Kind::Track ? m.ch[index].volumeDb : kind == Kind::Return ? m.ret[index].volumeDb : kind == Kind::Group ? m.group[index].volumeDb : m.master.volumeDb;
     }
+    // (CP15 review) this strip's EQ page: a track's channel, a group's, a return's, the master's
+    int eqChannel() const { return kind == Kind::Track ? index : kind == Kind::Group ? kEqChannelGroup0 + index : kind == Kind::Return ? kEqChannelReturn0 + index : kEqChannelMaster; }
     juce::String whoName() const
     {
         return kind == Kind::Track ? "TRACK " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("SEND ") + (char) ('A' + index)
@@ -653,7 +662,7 @@ public:
         if (kind == Kind::Track)
         {
             const auto& c = m.ch[index];
-            eqBtn.setToggleState (c.eq.anyOn(), juce::dontSendNotification);
+            eqBtn.setToggleState (c.eq.heard(), juce::dontSendNotification);   // (item 40: a bypassed EQ unlit)
             // markers for the track's automation knobs
             const bool ka = m.trackAuto[index][0].valid(), kb = m.trackAuto[index][1].valid();
             eqBtn.setButtonText (juce::String ("EQ") + (ka || kb ? "  " : "") + (ka ? "A" : "") + (kb ? "B" : ""));
@@ -683,7 +692,23 @@ public:
         {
             pan.setValue (m.ret[index].pan / 255.0f);
             muteBtn.setToggleState (m.ret[index].mute, juce::dontSendNotification);
+            // (CP15 review s5) its destination: the master (none lit) or one group - never one that sends back into it (greyed, with why)
+            const auto& rs = m.ret[index];
+            for (int g = 0; g < kGroups; ++g)
+            {
+                const bool on = rs.dest == g + 1;
+                const bool loops = ! on && mixroute::wouldLoopReturn (m, index, g + 1);
+                groupBtn[g].setToggleState (on, juce::dontSendNotification);
+                groupBtn[g].setEnabled (! loops);
+                const auto& nm = m.group[g].name;
+                const juce::String gname = "GROUP " + juce::String (g + 1) + (nm.empty() ? juce::String() : ": " + juce::String (nm).toUpperCase());
+                const juce::String tip = loops ? gname + "\nNot here: it sends to SEND " + juce::String::charToString ((juce::juce_wchar) ('A' + index)) + " (directly or further on) - a loop"
+                                       : gname + (on ? "\nSEND " + juce::String::charToString ((juce::juce_wchar) ('A' + index)) + "'S RETURN GOES HERE - its only output (not a copy).\nClick: back to the MASTER"
+                                                     : "\nClick: the return goes here instead of " + (rs.dest > 0 ? "GROUP " + juce::String (rs.dest) : juce::String ("the MASTER")) + " (its only output - not a copy)");
+                if (groupBtn[g].getProperties()["prvTip"].toString() != tip) setTip (&groupBtn[g], tip);
+            }
         }
+        if (kind != Kind::Track) eqBtn.setToggleState (m.eqOfChannel (eqChannel()).heard(), juce::dontSendNotification);   // (CP15 review: its EQ in use)
         fader.setDb (currentDb());
         fader.colour = kind == Kind::Track || kind == Kind::Group ? Theme::skin.track[index] : Theme::skin.track[kind == Kind::Return ? 5 + index : 3];
         refreshMutes();
@@ -899,8 +924,7 @@ public:
             textFit (nameBtn, widthLimited);
         }
         auto eqRow = row();
-        if (kind == Kind::Track) eqBtn.setBounds (eqRow);
-        else spare.push_back ({ eqRow.toFloat(), kind == Kind::Return ? "RETURN" : kind == Kind::Group ? "EQ: PROPOSED" : "OUT" });   // (group EQ: the P3 proposal)
+        eqBtn.setBounds (eqRow);   // (CP15 review s3 / s8: a group's, a return's and the master's EQ - the same key as a track's)
         textFit (eqBtn, 0);
         r.removeFromTop (gap);
         {
@@ -937,14 +961,9 @@ public:
             if (kind != Kind::Master) pan.setBounds (panRow);
         }
         // (item 13) G1-G4 / G5-G8 under PAN: four to a row across the strip; "G1" where it reads, else the number alone
-        const bool gKeys = kind == Kind::Track || kind == Kind::Group;
+        const bool gKeys = kind != Kind::Master;   // (CP15 review s5: a return's destination too)
         for (auto& b : groupBtn) b.setVisible (gKeys && ! sendsAside);
-        if (! gKeys && ! sendsAside)
-        {
-            // (the returns and the master: the same two rows, so every fader starts level - a return says where it goes)
-            auto r1 = gRow(); gRow();
-            if (kind == Kind::Return) spare.push_back ({ r1.toFloat(), (float) r1.getWidth() >= px * 40.0f ? "TO MASTER" : "MASTER" });
-        }
+        if (! gKeys && ! sendsAside) { gRow(); gRow(); }   // (the master: the same two rows, so every fader starts level)
         if (gKeys && ! sendsAside)
         {
             const int gGap = std::max (1, gap / 2);
@@ -1082,7 +1101,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     };
     prevBtn.onClick = [this]
     {
-        if (currentPage == Page::Channel) openChannel ((chTrack + proc.song.numTracks - 1) % proc.song.numTracks);
+        if (currentPage == Page::Channel) openChannel (stepEqChannel (-1));
         else if (currentPage == Page::Effect)
         {
             // (an instrument's inserts go round its own four; the mixer's go round the mixer)
@@ -1092,7 +1111,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     };
     nextBtn.onClick = [this]
     {
-        if (currentPage == Page::Channel) openChannel ((chTrack + 1) % proc.song.numTracks);
+        if (currentPage == Page::Channel) openChannel (stepEqChannel (1));
         else if (currentPage == Page::Effect)
         {
             if (isInstrumentSlot (fxSlot)) openEffect (instrumentSlot (instrumentOfSlot (fxSlot), (insertOfSlot (fxSlot) + 1) % kInstInserts));
@@ -1162,20 +1181,33 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
             proc.history.instrument (chInstrument, "EQ FLAT");
             proc.withLock ([&] { proc.song.instruments[(size_t) chInstrument].eq = ChannelEq {}; });
         }
-        else edit ("TRACK " + juce::String (chTrack + 1) + " EQ FLAT", false, [this] (MixerSettings& m) { m.ch[chTrack].eq = ChannelEq {}; });
+        else edit (juce::String (proc.song.mixer.eqChannelName (chTrack)).toUpperCase() + " EQ FLAT", false, [this] (MixerSettings& m) { m.eqOfChannel (chTrack) = ChannelEq {}; });
         eqGraph.selectFirst();
         refreshPoint();
     };
     addChildComponent (eqFlatBtn);
+    // (item 40, CP15 review s8) BYPASS: heard flat, every point kept; A | B: which set is heard (the other waits); A / B: copy one to the
+    // other, or RESET both; PRESETS: save the set heard under a name (for any EQ page, any song), load one into it, delete one
+    eqBypassBtn.onClick = [this] { const bool on = eqBypassBtn.getToggleState(); editCurEq (on ? "EQ BYPASS ON" : "EQ BYPASS OFF", [on] (ChannelEq& q) { q.bypass = on; }); };
+    eqABtn.onClick = [this] { editCurEq ("EQ A", [] (ChannelEq& q) { q.selectAB (false); }); };
+    eqBBtn.onClick = [this] { editCurEq ("EQ B", [] (ChannelEq& q) { q.selectAB (true); }); };
+    eqABMenuBtn.onClick = [this] { showMenu (eqOwnerName() + " EQ A / B", eqABMenuItems()); };
+    eqPresetBtn.onClick = [this] { showMenu (eqOwnerName() + " EQ PRESETS", eqPresetMenuItems()); };
+    setTip (&eqBypassBtn, "EQ BYPASS\nLit: this EQ is heard flat - its points are kept, and come back when you switch it off");
+    setTip (&eqABtn, "EQ A\nHear set A (lit: heard). Each EQ keeps two sets of points; COPY in A / B copies one to the other");
+    setTip (&eqBBtn, "EQ B\nHear set B (lit: heard)");
+    setTip (&eqABMenuBtn, "EQ A / B\nCOPY A TO B, COPY B TO A, RESET A AND B");
+    setTip (&eqPresetBtn, "EQ PRESETS\nSave the points heard under a name - for any EQ page in any song - and load one into this EQ");
+    for (auto* b : { &eqBypassBtn, &eqABtn, &eqBBtn, &eqABMenuBtn, &eqPresetBtn }) addChildComponent (*b);
     for (int k = 0; k < kChannelInserts; ++k)
     {
         chInsert[k].onClick = [this, k]
         {
-            const int s = chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (chTrack, k);
+            const int s = chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (std::min (chTrack, kMixTracks - 1), k);
             if (juce::ModifierKeys::currentModifiers.isShiftDown()) toggleBypass (s);
             else { openEffect (s); effectReturn = Page::Channel; }
         };
-        chInsert[k].onRightClick = [this, k] { slotMenu (chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (chTrack, k)); };   // (items 5 + 36)
+        chInsert[k].onRightClick = [this, k] { slotMenu (chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (std::min (chTrack, kMixTracks - 1), k)); };   // (items 5 + 36)
         addChildComponent (chInsert[k]);
     }
     for (int s = 0; s < kSends; ++s)
@@ -1184,7 +1216,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         chSend[s].valueChars = 5;
         chSend[s].defaultValue = 0.0f;
         chSend[s].onDragStart = [this, s] { if (onTouched && chTrack >= 0 && chTrack < kMixTracks) onTouched (kModStripBase + chTrack, 1 + s); proc.history.mixer ("TRACK " + juce::String (chTrack + 1) + " SEND " + (char) ('A' + s), true); };
-        chSend[s].onChange = [this, s] (float v) { proc.withLock ([&] { proc.song.mixer.ch[chTrack].send[s] = v; }); };
+        chSend[s].onChange = [this, s] (float v) { if (chTrack < kMixTracks) proc.withLock ([&] { proc.song.mixer.ch[chTrack].send[s] = v; }); };
         chSend[s].onRightClick = [this, s]
         {
             if (chTrack < 0 || chTrack >= kMixTracks) return;
@@ -1219,7 +1251,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     {
         float d = FaderMeter::posToDb (v);
         if (std::abs (d) < 0.25f) d = 0.0f;
-        proc.withLock ([&] { proc.song.mixer.ch[chTrack].volumeDb = d; });
+        if (chTrack < kMixTracks) proc.withLock ([&] { proc.song.mixer.ch[chTrack].volumeDb = d; });
     };
     addChildComponent (chFader);
 
@@ -1228,8 +1260,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     learnTrackBox.onChange = [this] (int) { learner.cancel(); refresh(); };
     learnABtn.onClick = [this] { armLearn (0); };
     learnBBtn.onClick = [this] { armLearn (1); };
-    chClearA.onClick = [this] { edit ("TRACK " + juce::String (chTrack + 1) + " AUTO A CLEARED", false, [this] (MixerSettings& m) { m.trackAuto[chTrack][0] = AutoTarget {}; }); };
-    chClearB.onClick = [this] { edit ("TRACK " + juce::String (chTrack + 1) + " AUTO B CLEARED", false, [this] (MixerSettings& m) { m.trackAuto[chTrack][1] = AutoTarget {}; }); };
+    chClearA.onClick = [this] { if (chTrack >= kMixTracks) return; edit ("TRACK " + juce::String (chTrack + 1) + " AUTO A CLEARED", false, [this] (MixerSettings& m) { m.trackAuto[chTrack][0] = AutoTarget {}; }); };
+    chClearB.onClick = [this] { if (chTrack >= kMixTracks) return; edit ("TRACK " + juce::String (chTrack + 1) + " AUTO B CLEARED", false, [this] (MixerSettings& m) { m.trackAuto[chTrack][1] = AutoTarget {}; }); };
     for (auto* c : std::initializer_list<juce::Component*> { &learnABtn, &learnBBtn, &learnTrackBox, &chClearA, &chClearB })
         addChildComponent (c);
 
@@ -1892,7 +1924,98 @@ void MixerPage::showStrips()
 ChannelEq& MixerPage::curEq()
 {
     if (chInstrument >= 0) return proc.song.instruments[(size_t) chInstrument].eq;
-    return proc.song.mixer.ch[chTrack].eq;
+    return proc.song.mixer.eqOfChannel (chTrack);   // (CP15 review: a track's, a group's, a return's or the master's)
+}
+
+// (item 40, CP15 review s8) the EQ page's own changes: one undo step each, named for whose EQ - an instrument's in its history, the mixer's in its
+juce::String MixerPage::eqOwnerName() const
+{
+    if (chInstrument >= 0) return "INSTRUMENT " + juce::String::toHexString (chInstrument + 1).toUpperCase().paddedLeft ('0', 2);
+    return juce::String (proc.song.mixer.eqChannelName (chTrack)).toUpperCase();
+}
+
+void MixerPage::editCurEq (const juce::String& what, std::function<void (ChannelEq&)> fn)
+{
+    if (chInstrument >= 0)
+    {
+        proc.history.instrument (chInstrument, what);
+        proc.withLock ([&] { fn (proc.song.instruments[(size_t) chInstrument].eq); });
+    }
+    else
+    {
+        const int c = chTrack;
+        edit (eqOwnerName() + " " + what, false, [c, fn] (MixerSettings& m) { fn (m.eqOfChannel (c)); });
+    }
+    eqGraph.selectFirst();
+    refreshChannel();
+    if (onStatus) onStatus (eqOwnerName() + " " + what);
+}
+
+std::vector<MenuItem> MixerPage::eqABMenuItems()
+{
+    juce::Component::SafePointer<MixerPage> safe (this);
+    std::vector<MenuItem> items;
+    items.push_back ({ "COPY A TO B", [safe] { if (safe) safe->editCurEq ("EQ COPY A TO B", [] (ChannelEq& q) { q.copyAToB(); }); } });
+    items.push_back ({ "COPY B TO A", [safe] { if (safe) safe->editCurEq ("EQ COPY B TO A", [] (ChannelEq& q) { q.copyBToA(); }); } });
+    items.push_back ({ "RESET A AND B (AND BYPASS)", [safe] { if (safe) safe->editCurEq ("EQ RESET A AND B", [] (ChannelEq& q) { q = ChannelEq {}; }); } });
+    return items;
+}
+
+void MixerPage::saveEqPreset (const juce::String& name)
+{
+    const auto nm = name.toUpperCase().trim().substring (0, 24);
+    if (nm.isEmpty()) return;
+    bool had = false;
+    for (const auto& p : eqpresets::all()) had = had || p.name == nm.toStdString();
+    eqpresets::save (nm, curEq());
+    if (onStatus) onStatus ("SAVED AS EQ PRESET " + nm + (had ? " (REPLACING THE OLD ONE)" : "") + " - IN PRESETS ON ANY EQ PAGE, IN ANY SONG");
+}
+
+std::vector<MenuItem> MixerPage::eqPresetMenuItems()
+{
+    juce::Component::SafePointer<MixerPage> safe (this);
+    std::vector<MenuItem> items;
+    items.push_back ({ "SAVE AS PRESET...", [safe]
+    {
+        if (! safe) return;
+        auto* w = new juce::AlertWindow ("Save EQ preset", "A name for the points heard on this EQ (for any EQ page, in any song)", juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor ("name", "MY EQ");
+        w->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int result) { if (result == 1 && safe) safe->saveEqPreset (w->getTextEditorContents ("name")); }), true);
+    } });
+    const auto list = eqpresets::all();
+    for (const auto& p : list)
+    {
+        const auto name = p.name;
+        items.push_back ({ "LOAD " + juce::String (name), [safe, name]
+        {
+            if (! safe) return;
+            for (const auto& q : eqpresets::all())
+                if (q.name == name)
+                {
+                    const auto pr = q;
+                    safe->editCurEq ("EQ PRESET " + juce::String (name), [pr] (ChannelEq& e) { for (int i = 0; i < kEqBands; ++i) e.band[i] = pr.band[i]; });
+                    return;
+                }
+        } });
+    }
+    for (const auto& p : list)
+    {
+        const auto name = p.name;
+        items.push_back ({ "DELETE " + juce::String (name), [safe, name] { eqpresets::remove (name); if (safe && safe->onStatus) safe->onStatus ("EQ PRESET " + juce::String (name) + " DELETED"); } });
+    }
+    return items;
+}
+
+// (CP15 review s7) < > on an EQ page: the next of its kind - the song's tracks round, the 8 groups round, the 2 returns, the master alone
+int MixerPage::stepEqChannel (int dir) const
+{
+    const int nt = std::max (1, proc.song.numTracks);
+    if (chTrack < kMixTracks) return (chTrack + dir + nt) % nt;
+    if (chTrack < kEqChannelReturn0) return kEqChannelGroup0 + (chTrack - kEqChannelGroup0 + dir + kGroups) % kGroups;
+    if (chTrack < kEqChannelMaster) return kEqChannelReturn0 + (chTrack - kEqChannelReturn0 + dir + kReturns) % kReturns;
+    return kEqChannelMaster;
 }
 
 void MixerPage::openInstrument (int ins)
@@ -1932,7 +2055,7 @@ bool MixerPage::eqView() const { return integratedPages && insView == InsView::E
 // (Production Workflow item 12, owner testing corrections 22 Dec 2026, priority 4) POLAR: a track's channel page is its EQ only, as an
 // instrument's EQ page - the EQ, its spectrum and hover readout, its point controls, < > between channels; the inserts, sends, fader and
 // AUTO knobs stay on the strips (the AUTO knobs' CLEAR on the strip name's right-click menu)
-bool MixerPage::trackEqOnly() const { return integratedPages && currentPage == Page::Channel && chInstrument < 0; }
+bool MixerPage::trackEqOnly() const { return (integratedPages || chTrack >= kMixTracks) && currentPage == Page::Channel && chInstrument < 0; }   // (a group's, a return's, the master's: always)
 bool MixerPage::fxView() const { return integratedPages && insView == InsView::Fx && currentPage == Page::Effect && isInstrumentSlot (fxSlot); }
 
 void MixerPage::setSignalPathOpen (bool open) { sigOpen = open; resized(); repaint(); }
@@ -2109,7 +2232,8 @@ void MixerPage::openChannel (int track)
 {
     chInstrument = -1;
     insView = InsView::Combined;
-    chTrack = juce::jlimit (0, std::max (0, proc.song.numTracks - 1), track);
+    // (CP15 review s7) a track's channel, or a group's, a return's or the master's EQ page (kEqChannelGroup0 ...)
+    chTrack = track >= kMixTracks ? juce::jlimit (kMixTracks, kEqChannels - 1, track) : juce::jlimit (0, std::max (0, proc.song.numTracks - 1), track);
     currentPage = Page::Channel;
     updateVisibility();
     refresh();
@@ -2204,7 +2328,8 @@ void MixerPage::updateVisibility()
                                                   : i >= kFirstGroupStrip ? stripPage == kGroupsView : true));
     eqGraph.setVisible (ch);
     if (! fx) { instSpectrum.setVisible (false); instSpectrum.setInstrument (-1); }
-    for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &eqSpecBtn, &ptFreq, &ptGain, &ptQ, &eqFlatBtn })
+    for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &eqSpecBtn, &ptFreq, &ptGain, &ptQ, &eqFlatBtn,
+                                                             &eqBypassBtn, &eqABtn, &eqBBtn, &eqABMenuBtn, &eqPresetBtn })
         c->setVisible (ch);
     for (int k = 0; k < kChannelInserts; ++k) chInsert[k].setVisible (ch && ! eqOnlyPage() && (chInstrument < 0 || k < kInstInserts));   // (an instrument has 4)
     const bool eqOnly = trackEqOnly();   // (item 12)
@@ -2247,7 +2372,7 @@ void MixerPage::refresh()
     if (currentPage == Page::Strips)
         for (int i = 0; i < kMixTracks; ++i)
             if (strips[(size_t) i]->isVisible() != stripShown (i)) { updateVisibility(); break; }
-    if (currentPage == Page::Channel && chTrack >= nt) chTrack = 0;
+    if (currentPage == Page::Channel && chTrack < kMixTracks && chTrack >= nt) chTrack = 0;
 
     for (auto& s : strips) if (s->isVisible()) s->refresh();
     if (currentPage == Page::Strips && duckOn)
@@ -2280,13 +2405,16 @@ void MixerPage::refreshPoint()
     ptQ.showFill = has && e.hasQ();
     for (auto* c : std::initializer_list<juce::Component*> { &ptFreq, &ptGain, &ptQ }) c->setAlpha (c->isEnabled() && e.on ? 1.0f : 0.45f);
     eqFlatBtn.setEnabled (q.points() > 0);
+    eqBypassBtn.setToggleState (q.bypass, juce::dontSendNotification);
+    eqABtn.setToggleState (! q.onB, juce::dontSendNotification);
+    eqBBtn.setToggleState (q.onB, juce::dontSendNotification);
     eqGraph.repaint();
     repaint (bandBox.toNearestInt());
 }
 
 void MixerPage::refreshChannel()
 {
-    const auto& c = proc.song.mixer.ch[chTrack];
+    const auto& c = proc.song.mixer.ch[std::min (chTrack, kMixTracks - 1)];
     if (chInstrument >= 0) { if (eqGraph.instrument != chInstrument) eqGraph.setInstrument (chInstrument); }
     else if (eqGraph.track != chTrack || eqGraph.instrument >= 0) eqGraph.setTrack (chTrack);
     if (eqGraph.selected >= 0 && ! curEq().band[eqGraph.selected].used) eqGraph.selectFirst();
@@ -2295,7 +2423,7 @@ void MixerPage::refreshChannel()
     {
         if (chInstrument >= 0 && k >= kInstInserts) { chInsert[k].setVisible (false); continue; }   // (an instrument has 4)
         const auto& s = chInstrument >= 0 ? proc.song.mixer.inst[chInstrument][k] : c.inserts[k];
-        setSlotBadge (chInsert[k], fxSlotBadge (proc.song, chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (chTrack, k)));   // (stage 6: A / M)
+        setSlotBadge (chInsert[k], fxSlotBadge (proc.song, chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (std::min (chTrack, kMixTracks - 1), k)));   // (stage 6: A / M)
         chInsert[k].setButtonText (juce::String (k + 1) + ": " + (s.type == FxType::None ? juce::String ("EMPTY")
                                    : s.type == FxType::Plugin ? juce::String (s.pluginName) : juce::String (fxName (s.type)))
                                    + (s.type != FxType::None && s.bypass ? " (OFF)" : ""));
@@ -2860,6 +2988,7 @@ juce::String MixerPage::pageTitle() const
             if (chInstrument >= 0)
                 return "INSTRUMENT " + juce::String::toHexString (chInstrument + 1).toUpperCase().paddedLeft ('0', 2) + " "
                      + juce::String (proc.song.instruments[(size_t) chInstrument].name).toUpperCase() + " - EQ AND EFFECTS";
+            if (chTrack >= kMixTracks) return "MIXER - " + juce::String (proc.song.mixer.eqChannelName (chTrack)).toUpperCase() + " EQ";   // (CP15 review s7)
             return "MIXER - TRACK " + juce::String (chTrack + 1) + " CHANNEL";
         case Page::Effect:
             if (insetInWindow())   // (PG-021: one of the instrument's own pages, not the MIXER's)
@@ -2977,6 +3106,7 @@ void MixerPage::paint (juce::Graphics& g)
             if (! chMacroBox.isEmpty()) Theme::panelBox (g, chMacroBox, "MACROS", Theme::palFor (*this));
             return;
         }
+        if (eqOnlyPage()) return;   // (item 12 / CP15 review s7: an EQ page - a group's, a return's, the master's on any skin)
         Theme::panelBox (g, chSendsBox, "SENDS AND FADER", Theme::palFor (*this));
         Theme::panelBox (g, chAutoBox, "AUTOMATION KNOBS", Theme::palFor (*this));
         {
@@ -3449,6 +3579,7 @@ bool MixerPage::stripShown (int track) const
 }
 
 juce::Component* MixerPage::stripAt (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i].get() : nullptr; }
+MiniBar* MixerPage::stripSendBar (int i, int sd) const { return i >= 0 && i < (int) strips.size() && sd >= 0 && sd < kSends ? &strips[(size_t) i]->send[sd] : nullptr; }
 PixButton* MixerPage::stripMuteKey (int i) const { return i >= 0 && i < (int) strips.size() ? &strips[(size_t) i]->muteBtn : nullptr; }
 PixButton* MixerPage::stripGroupKey (int i, int g) const { return i >= 0 && i < (int) strips.size() && g >= 0 && g < kGroups ? &strips[(size_t) i]->groupBtn[g] : nullptr; }
 juce::String MixerPage::stripName (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->nameBtn.getButtonText() : juce::String(); }
@@ -3492,6 +3623,25 @@ bool MixerPage::toggleGroupDest (int g, int target)
     proc.applyMuteSolo();
     refresh();
     if (onStatus) onStatus (what);
+    return true;
+}
+
+// (CP15 review s5, proposal B) a return's G keys: into one group (its only output) or, the lit one again, back to the master - never into a group
+// that sends back to it, directly or further on (refused with the reason)
+bool MixerPage::toggleReturnDest (int r, int target)
+{
+    if (r < 0 || r >= kReturns || target < 0 || target >= kGroups) return false;
+    const int dest = proc.song.mixer.ret[r].dest == target + 1 ? 0 : target + 1;
+    std::string why;
+    MixerSettings probe = proc.song.mixer;
+    const juce::String who = juce::String ("SEND ") + (char) ('A' + r) + "'S RETURN";
+    if (! mixroute::setReturnDest (probe, r, dest, &why)) { if (onStatus) onStatus (who + " TO " + juce::String (mixroute::destName (proc.song.mixer, dest)) + ": REFUSED - " + juce::String (why)); return false; }
+    const juce::String what = who + " GOES TO " + juce::String (mixroute::destName (proc.song.mixer, dest));
+    proc.history.mixer (what);
+    proc.withLock ([&] { mixroute::setReturnDest (proc.song.mixer, r, dest); });
+    proc.applyMuteSolo();
+    refresh();
+    if (onStatus) onStatus (what + (dest > 0 ? " - ITS ONLY OUTPUT (NOT A COPY); CLICK IT AGAIN FOR THE MASTER" : juce::String()));
     return true;
 }
 
@@ -3656,7 +3806,8 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
     // left: the graph on top, the selected point's controls under it
     // (PG-021: where the point's keys and the whole EQ's keys don't fit in one row, EQ FLAT and SPECTRUM get a row of their own)
     const int pointKeysW = charsW (10) + charsW (3) + charsW (12) + gap * 2, eqKeysW = charsW (8) + charsW (7) + gap;
-    const bool splitKeys = inset && r.getWidth() - gap * 2 < pointKeysW + eqKeysW + gap * 3;
+    const int abKeysW = charsW (6) + charsW (2) * 2 + charsW (5) + charsW (7) + gap * 4;   // (item 40: BYPASS, A, B, A / B, PRESETS)
+    const bool splitKeys = r.getWidth() - gap * 2 < pointKeysW + abKeysW + eqKeysW + gap * 6;
     const int bandsH = titleH + (rowH + gap) * (splitKeys ? 3 : 2) + gap * (splitKeys ? 4 : 3);
     auto graph = r.removeFromTop (std::max (rowH * 3, r.getHeight() - bandsH - gap * 2));
     eqGraph.setBounds (graph);
@@ -3670,10 +3821,20 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
         ptType.setBounds (row.removeFromLeft (charsW (10))); row.removeFromLeft (gap);
         ptOn.setBounds (row.removeFromLeft (charsW (3))); row.removeFromLeft (gap);
         ptRemove.setBounds (row.removeFromLeft (charsW (12)));
+        auto abKeys = [&] (juce::Rectangle<int>& rw)
+        {
+            eqBypassBtn.setBounds (rw.removeFromLeft (charsW (6))); rw.removeFromLeft (gap);
+            eqABtn.setBounds (rw.removeFromLeft (charsW (2))); rw.removeFromLeft (gap / 2);
+            eqBBtn.setBounds (rw.removeFromLeft (charsW (2))); rw.removeFromLeft (gap);
+            eqABMenuBtn.setBounds (rw.removeFromLeft (charsW (5))); rw.removeFromLeft (gap);
+            eqPresetBtn.setBounds (rw.removeFromLeft (charsW (7)));
+        };
         if (! splitKeys)
         {
             eqSpecBtn.setBounds (row.removeFromRight (charsW (8))); row.removeFromRight (gap);
             eqFlatBtn.setBounds (row.removeFromRight (charsW (7)));
+            row.removeFromLeft (gap * 3);
+            abKeys (row);
         }
         ptInfoArea = {};
     }
@@ -3689,7 +3850,12 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
         in.removeFromTop (gap * 2);
         auto row = in.removeFromTop (rowH);
         eqFlatBtn.setBounds (row.removeFromLeft (charsW (7))); row.removeFromLeft (gap);
-        eqSpecBtn.setBounds (row.removeFromLeft (charsW (8)));
+        eqSpecBtn.setBounds (row.removeFromLeft (charsW (8))); row.removeFromLeft (gap * 2);
+        eqBypassBtn.setBounds (row.removeFromLeft (charsW (6))); row.removeFromLeft (gap);
+        eqABtn.setBounds (row.removeFromLeft (charsW (2))); row.removeFromLeft (gap / 2);
+        eqBBtn.setBounds (row.removeFromLeft (charsW (2))); row.removeFromLeft (gap);
+        eqABMenuBtn.setBounds (row.removeFromLeft (charsW (5))); row.removeFromLeft (gap);
+        eqPresetBtn.setBounds (row.removeFromLeft (charsW (7)));
     }
 }
 

@@ -983,7 +983,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         float* toL = outL;
         float* toR = outR;
         if (routePath && m.trackDest[t] != 0) { toL = groupL[m.trackDest[t] - 1].data(); toR = groupR[m.trackDest[t] - 1].data(); }
-        if (c.eq.anyOn()) eq[t].process (L, R, n, c.eq);
+        if (c.eq.heard()) eq[t].process (L, R, n, c.eq);
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == t) chTap.push (L, R, n);
         runInserts (c.inserts, SlotOwner::Track, t, L, R, n, bpm);
         trackAlign[t].process (L, R, n, maxLat - lat[t] + extraDelay);
@@ -1062,7 +1062,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         const auto& gs = m.group[gi];
         float* L = groupL[gi].data();
         float* R = groupR[gi].data();
-        if (gs.eq.anyOn()) groupEq[gi].process (L, R, n, gs.eq);   // (CP15 review s4: before its inserts, as a track's)
+        if (gs.eq.heard()) groupEq[gi].process (L, R, n, gs.eq);   // (CP15 review s4: before its inserts, as a track's)
+        if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelGroup0 + gi) chTap.push (L, R, n);   // (its EQ page's spectrum)
         runInserts (gs.inserts, SlotOwner::Group, gi, L, R, n, bpm);
         const float gv = gs.mute ? 0.0f : dbToGain (gs.volumeDb);
         std::copy (L, L + n, scrL.begin()); std::copy (R, R + n, scrR.begin());
@@ -1098,7 +1099,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         const auto& rs = m.ret[r];
         float* L = sendL[r].data();
         float* R = sendR[r].data();
-        if (rs.eq.anyOn()) retEq[r].process (L, R, n, rs.eq);   // (item 40: before its inserts)
+        if (rs.eq.heard()) retEq[r].process (L, R, n, rs.eq);   // (item 40: before its inserts)
+        if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelReturn0 + r) chTap.push (L, R, n);
         runInserts (rs.inserts, SlotOwner::Return, r, L, R, n, bpm);
         const float g = rs.mute ? 0.0f : dbToGain (rs.volumeDb);
         const float pan = (std::clamp (rs.pan, 0, 255) - 128) / 127.0f;   // balance
@@ -1152,7 +1154,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     if (! graph) for (int r = 0; r < kReturns; ++r) runReturn (r, finalAt - routeS - retLat[r]);
     else for (int i = 0; i < n; ++i) { outL[i] += retMasterL[(size_t) i]; outR[i] += retMasterR[(size_t) i]; }
 
-    if (m.master.eq.anyOn()) masterEq.process (outL, outR, n, m.master.eq);   // (item 40: before its inserts)
+    if (m.master.eq.heard()) masterEq.process (outL, outR, n, m.master.eq);   // (item 40: before its inserts)
+    if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelMaster) chTap.push (outL, outR, n);
     runInserts (m.master.inserts, SlotOwner::Master, 0, outL, outR, n, bpm);
     publishTransitionStats();
     const float g = dbToGain (m.master.volumeDb);
