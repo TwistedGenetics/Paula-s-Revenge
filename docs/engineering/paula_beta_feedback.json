@@ -4109,7 +4109,7 @@
       "release_priority": "P1",
       "related_finding": "PG-021, PG-022",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4125,6 +4125,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "Owner testing of PW.1 (22 Dec 2026): outstanding - the mixer EQ page still showed inserts, sends, fader and AUTO knobs. PW checkpoint 15 (d324121): POLAR track channel page = its EQ only; provisional pending review (Linux)"
         }
       ]
     },
@@ -4185,6 +4190,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 11: group inserts and delay compensation through nested / parallel groups, sends and returns (stages 7 / 8 / 11); group SOLO, DAW-style (stage 9, table MIXER_MUTE_SOLO.md); group meters from the shared heard meters (Linux)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "Owner testing of PW.1 (22 Dec 2026): partially implemented - G1-G8 under PAN, a GROUPS mixer like the main mixer, group EQ, return routing and group ducking missing. PW checkpoint 15 (1f8198d, 3d1068c): G1-G8 keys and the GROUPS view - provisional pending review; group EQ / returns / ducking proposed for review (PW_SUBGROUP_COMPLETION_PROPOSAL.md) (Linux)"
         }
       ]
     },
@@ -4935,6 +4945,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 12 (D8): modulators move each other's continuous controls and route AMOUNTs (run in dependency order, circles refused / ignored); right-click on a modulator's knob and on any effect knob (a new LFO / ENV / STEPPER or a modulator in the song); M mark; AUTOMATION lanes and V / J knobs on modulators' controls; REQUIRED MODM (v43) only when used; undo / redo (Linux; native NOT RUN; owner confirmation pending)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "Owner testing of PW.1 (22 Dec 2026): implementation exists; the contextual workflow requires review. PW checkpoint 15 (2dd0fe3): tooltips name the modulators moving a control; EDIT MOD n in its menu; nothing moved or removed (Linux)"
         }
       ]
     },
