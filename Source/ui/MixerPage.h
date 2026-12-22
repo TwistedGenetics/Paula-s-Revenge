@@ -22,6 +22,11 @@ class MiniBar : public juce::Component
 public:
     explicit MiniBar (const juce::String& l) : label (l) { setWantsKeyboardFocus (false); setMouseClickGrabsKeyboardFocus (false); }
     juce::String label;
+    // (CP16 review s4) a mixer strip's bar: words after the value where they fit ("A 0% POST"), a short label where they don't ("AP 0%"),
+    // and its text size from its row (design units; 0 = the usual size)
+    juce::String suffix, shortLabel;
+    float textH = 0.0f;
+    juce::String shownText (float roomPx, const std::function<float (const juce::String&)>& width) const;
     float value = 0.0f, defaultValue = 0.0f;
     bool bipolar = false;     // fill from the centre (pan)
     bool showFill = true;
@@ -58,6 +63,9 @@ public:
     void setDb (float d, bool notify = false);
     void setLevels (float l, float r);    // latest peaks (linear), decays by itself
     float levelNow() const { return levelL; }   // (tests, item 39)
+    // (CP16 review s5; tests) the fader's travel: the length its whole range (-INF .. +6 dB) is dragged over, and the meter's height (logical px)
+    float travelPx() const { return troughArea().getHeight(); }
+    float meterPx() const { return getLocalBounds().toFloat().reduced (Theme::px, Theme::px * 3).getHeight(); }
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -179,8 +187,16 @@ public:
     std::vector<PixButton*> stripInsertKeys (int strip);
     PixButton* stripMoreKey (int strip);
     int  meterPoint() const { return meterPt; }   // (item 39) 0 POST FADER, 1 PRE FADER, 2 INPUT
+    // (CP16 review s4) FULL (the default: the insert rack shown) or FADERS (the rack hidden, its room to the faders): every strip view
+    // (1-8, 9-16, ALL 16, GROUPS, the returns and the master), one app preference - never song data, never the sound
+    bool fadersMode() const { return stripFaders; }
+    void setFadersMode (bool faders);
+    PixButton& fullKey() { return fullBtn; }       // (tests)
+    PixButton& fadersKey() { return fadersBtn; }
     void setMeterPoint (int pt);
-    int  stripRowHeight (int strip) const;   // (CP15 review s2) the strip's row height (px) - 0 for none
+    int  stripRowHeight (int strip) const;
+    float stripFaderTravel (int strip) const;   // (CP16 review s5) its fader's travel, px
+    float stripMeterHeight (int strip) const;   // (CP15 review s2) the strip's row height (px) - 0 for none
     void replaceEffect (int slot);   // (Production Workflow items 5 + 36) its page, then the effect list (another effect in its place)
     void effectPresets (int slot);   // ... its page, then its PRESET menu (save / load)
     void slotMenu (int slot);                   // (items 5 + 36) the shared FX-slot right-click menu (strips, channel inserts, effect tabs)
@@ -233,6 +249,8 @@ private:
     // (item 39, CP15 review s10) where the strips' meters measure: 0 POST FADER (the default - what is heard), 1 PRE FADER, 2 INPUT (before
     // EQ and inserts) - a diagnostic view, lit and named while chosen; every meter still placed when its sound is heard; not kept in songs
     PixButton meterBtn { "METER: POST", true };
+    PixButton fullBtn { "FULL", true }, fadersBtn { "FADERS", true };   // (CP16 review s4)
+    bool stripFaders = false;
     int  meterPt = 0;
     PixButton stripPageBtn { "TRACKS 9-16" };   // (v0.94) more than 8 tracks: their strips 8 at a time
     int stripPage = 0;                           // 0: tracks 1-8, 1: 9-16, 2: all of them (POLAR's ALL 16, Mac feedback MF-002), 3: GROUPS (POLAR)

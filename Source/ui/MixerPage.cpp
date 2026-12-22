@@ -53,6 +53,18 @@ void MiniBar::setValue (float v, bool notify)
     if (notify && onChange) onChange (v);
 }
 
+juce::String MiniBar::shownText (float roomPx, const std::function<float (const juce::String&)>& width) const
+{
+    // the longest that fits: label value suffix ("A 0% POST"), then the short label and value ("AP 0%"), then the value alone - never squashed
+    const juce::String v = format (value);
+    juce::StringArray tries;
+    if (suffix.isNotEmpty()) tries.add ((label.isEmpty() ? v : label + " " + v) + " " + suffix);
+    tries.add (label.isEmpty() ? v : label + " " + v);
+    if (shortLabel.isNotEmpty()) tries.add (shortLabel + " " + v);
+    for (const auto& t : tries) if (width (t) <= roomPx) return t;
+    return v;
+}
+
 void MiniBar::paint (juce::Graphics& g)
 {
     const float px = Theme::px;
@@ -72,9 +84,8 @@ void MiniBar::paint (juce::Graphics& g)
             g.setGradientFill (juce::ColourGradient (T.sliderFrom.withAlpha (0.55f), lit.getX(), 0, T.sliderTo.withAlpha (0.75f), lit.getRight(), 0, false));
             g.fillRoundedRectangle (lit, px * 0.6f);
         }
-        juce::String t = label.isEmpty() ? format (value) : label + " " + format (value);
-        const auto f = T.mono (std::min (r.getHeight() * 0.62f, px * 7.0f));
-        if (juce::GlyphArrangement::getStringWidth (f, t) > r.getWidth() - px * 2) t = format (value);
+        const auto f = textH > 0 ? T.label (textH) : T.mono (std::min (r.getHeight() * 0.62f, px * 7.0f));
+        const auto t = shownText (r.getWidth() - px * 2, [&f] (const juce::String& x) { return juce::GlyphArrangement::getStringWidth (f, x); });
         M::paint::text (g, t, r, f, isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
         return;
     }
@@ -92,8 +103,7 @@ void MiniBar::paint (juce::Graphics& g)
         else g.fillRect (in.withWidth (in.getWidth() * value));
     }
     Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-    juce::String t = label.isEmpty() ? format (value) : label + " " + format (value);
-    if (PixelFont::textWidth (t, px) - px > r.getWidth() - px * 2) t = format (value);   // (no room for both: the value, never squashed)
+    const auto t = shownText (r.getWidth() - px * 2, [px] (const juce::String& x) { return PixelFont::textWidth (x, px) - px; });   // (never squashed)
     PixelFont::drawCentred (g, t, r, px, isEnabled() ? Theme::palFor (*this).ink : Theme::palFor (*this).faint);
 }
 
@@ -606,7 +616,9 @@ public:
             if (nameBtn.getButtonText() != want) { nameBtn.setButtonText (want); resized(); }
             for (int s = 0; s < kSends; ++s)
             {
-                send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s)) + (gs.sendPre[s] ? "P" : "");
+                send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
+                send[s].suffix = gs.sendPre[s] ? "PRE" : "POST";   // (CP16 review s4: PRE / POST in words where it fits)
+                send[s].shortLabel = send[s].label + (gs.sendPre[s] ? "P" : "");
                 send[s].setValue (gs.send[s]);
                 send[s].repaint();
             }
@@ -669,7 +681,9 @@ public:
             eqBtn.setButtonText (juce::String ("EQ") + (ka || kb ? "  " : "") + (ka ? "A" : "") + (kb ? "B" : ""));
             for (int s = 0; s < kSends; ++s)
             {
-                send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s)) + (c.sendPre[s] ? "P" : "");
+                send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
+                send[s].suffix = c.sendPre[s] ? "PRE" : "POST";
+                send[s].shortLabel = send[s].label + (c.sendPre[s] ? "P" : "");
                 send[s].setValue (c.send[s]);
                 send[s].repaint();
             }
@@ -783,7 +797,8 @@ public:
             g.setColour (fader.colour);
             g.fillRoundedRectangle (r.reduced (px * 1.5f, 0).withHeight (px * 1.2f).translated (0, px * 0.6f), px * 0.6f);
             M::paint::well (g, dbArea, T, true);
-            M::paint::text (g, FaderMeter::dbText (currentDb()), dbArea, T.mono (std::min (dbArea.getHeight() * 0.7f, px * 7.0f)), T.accent,
+            M::paint::text (g, FaderMeter::dbText (currentDb()), dbArea, T.mono (juce::jlimit (8.0f, 18.0f, (dbArea.getHeight() - T.s (4)) / T.scale)), T.accent,   // (CP16 review s4: as large as its row holds)
+                          
                             juce::Justification::centred);
             if (inOver > 0) paintKeyBadge (g, dbArea, "IN", juce::Colour (0xffe03a3a));   // (item 39: the channel's input overloaded)
             for (auto& [area, text] : spare)
@@ -889,48 +904,58 @@ public:
     void resized() override
     {
         const float px = Theme::px;
-        const int gap = (int) std::max (2.0f, px);
+        const int gap = std::max (1, (int) std::lround (px * 0.75f));
         auto r = getLocalBounds().reduced ((int) px * 1, (int) px * 1);
         r.removeFromTop ((int) (px * 3));
-        // (CP15 review s2) the rows adapt to the strip: all 8 inserts whenever they fit with a practical fader (at least 45 units)
-        // under them - the rows between 8.5 and 11 units tall (the G1-G8 rows 80 % of that) - so a large window shows them all and
-        // gives the rest to the fader; only below 8.5 units: as many as fit, at least 3, and "+n" for the rest. Every strip has the
-        // same height, so every strip gets the same rows and the faders stay level.
-        const int rowMax = (int) (px * 11), rowMin = (int) std::ceil (px * 8.5f), faderMin = (int) (px * 45);
-        const int nOther = 2 + kSends + 1 + 2;                                          // name, EQ, sends, pan, mute / solo, read-out
-        const int extraGaps = 2 * gap;                                                  // after EQ, after the inserts
-        auto gRowOf = [] (int h) { return std::max (1, (int) std::lround (h * 0.8f)); };
-        auto fixedFor = [&] (int h) { return nOther * (h + gap) + 2 * (gRowOf (h) + gap) + extraGaps; };
-        int rowH = rowMax;
-        {
-            const int avail = r.getHeight() - faderMin;
-            const float perRow = (float) (nOther + kChannelInserts) + 2.0f * 0.8f;
-            const int want = (int) std::floor ((float) (avail - extraGaps - (nOther + kChannelInserts + 2) * gap) / perRow);
-            rowH = juce::jlimit (rowMin, rowMax, want);
-            fitsAll = fixedFor (rowH) + kChannelInserts * (rowH + gap) + faderMin <= r.getHeight();
-        }
-        const int gRowH = gRowOf (rowH);
-        rowHeight = rowH;
+        // (CP16 review s3 / s4, owner-approved concept cp16_fader_layout) compact rows of fixed unit heights - a larger window makes the FADER
+        // and its meter longer, never the rows: the name and EQ 7.5 units, each insert, send and PAN 6.5, the G1-G8 rows 6, the read-out 6.5,
+        // M / S 7, the fader at least 45. FULL: all 8 inserts; where even that doesn't fit, the rows shrink to 85 % and then the inserts fold
+        // to as many as fit with "+n". FADERS: no insert rack - its room goes to the fader. Every strip has the same height, so every strip
+        // gets the same rows: the faders and the rows stay level across the mixer
+        const bool faders = page.fadersMode();
+        // (the pixel skins' text is 7 cells tall whatever the row, so their rows keep room for it: 8.5 - 9 units)
+        const bool pixelText = ! modern::appliesTo (*this);
+        const float uTop = pixelText ? 9.0f : 7.5f, uIns = pixelText ? 8.5f : 6.5f, uCtl = pixelText ? 8.5f : 6.5f, uG = pixelText ? 8.5f : 6.0f,
+                    uDb = pixelText ? 8.5f : 6.5f, uMs = pixelText ? 9.0f : 7.0f, uFaderMin = 45.0f;
+        auto unitsFor = [&] (int ins, bool more) { return 2 * uTop + (float) (ins + (more ? 1 : 0)) * uIns + (float) (kSends + 1) * uCtl + 2 * uG + uDb + uMs; };
+        auto gapsFor = [&] (int ins, bool more) { return (2 + ins + (more ? 1 : 0) + kSends + 1 + 2 + 2) * gap + 2 * gap; };
+        const int avail = r.getHeight() - (int) std::lround (px * uFaderMin);
+        const int insWanted = faders ? 0 : kChannelInserts;
+        float k = 1.0f;
+        if ((int) std::ceil (unitsFor (insWanted, false) * px) + gapsFor (insWanted, false) > avail)
+            k = juce::jlimit (0.85f, 1.0f, (float) (avail - gapsFor (insWanted, false)) / std::max (1.0f, unitsFor (insWanted, false) * px));
+        auto H = [&] (float u) { return std::max (1, (int) std::lround (u * k * px)); };
+        const int topH = H (uTop), insH = H (uIns), ctlH = H (uCtl), gRowH = H (uG), dbH = H (uDb), msH = H (uMs);
+        auto rowsPx = [&] (int ins, bool more) { return 2 * topH + (ins + (more ? 1 : 0)) * insH + (kSends + 1) * ctlH + 2 * gRowH + dbH + msH + gapsFor (ins, more); };
+        fitsAll = faders || rowsPx (kChannelInserts, false) <= avail;
+        rowHeight = faders ? 0 : insH;
         spare.clear();
-        auto row = [&] { auto x = r.removeFromTop (rowH); r.removeFromTop (gap); return x; };
-        auto gRow = [&] { auto x = r.removeFromTop (gRowH); r.removeFromTop (gap); return x; };
-        auto bottomRow = [&] { auto x = r.removeFromBottom (rowH); r.removeFromBottom (gap); return x; };
-        // the keys' text: the usual size where the row holds it, else as large as the row allows (not below 14)
-        float rowText = 0.0f;
-        if (modern::appliesTo (*this))
-        {
-            const auto& T = modern::live();
-            const float lim = ((float) gRowH - T.s (4)) / T.scale;
-            if (lim < 22.0f) rowText = std::max (14.0f, lim);
-        }
+        auto take = [&] (int h) { auto x = r.removeFromTop (h); r.removeFromTop (gap); return x; };
+        auto gRow = [&] { return take (gRowH); };
+        auto row = [&] { return take (ctlH); };
+        // the keys' text: as large as its row holds (the usual 22 where it fits; never below 11)
         auto textFit = [&] (juce::Component& b, float widthLimited)
         {
-            float th = rowText;
+            float th = 0.0f;
+            if (modern::appliesTo (*this))
+            {
+                const auto& T = modern::live();
+                const float lim = ((float) b.getHeight() - T.s (4)) / T.scale;
+                if (lim < 22.0f) th = std::max (11.0f, lim);
+            }
             if (widthLimited > 0) th = th > 0 ? std::min (th, widthLimited) : widthLimited;
             if (th > 0) b.getProperties().set ("prvTextH", th); else b.getProperties().remove ("prvTextH");
         };
+        // (CP16 review s4) the sends' and PAN's words the same size as the keys' beside them (they were 60 % of the row)
+        auto barFit = [&] (MiniBar& b)
+        {
+            b.textH = 0.0f;
+            if (! modern::appliesTo (*this)) return;
+            const auto& T = modern::live();
+            b.textH = juce::jlimit (9.0f, 20.0f, ((float) b.getHeight() - T.s (4)) / T.scale);
+        };
 
-        nameBtn.setBounds (row());
+        nameBtn.setBounds (take (topH));
         // (Mac feedback MF-002) a narrow strip (POLAR's ALL 16): its name a size smaller rather than cut ("SEND A", "MASTER")
         {
             float widthLimited = 0.0f;
@@ -939,30 +964,31 @@ public:
                 const auto& T = modern::live();
                 const float room = (float) nameBtn.getWidth() - T.s (8);
                 const float w = juce::GlyphArrangement::getStringWidth (T.label (22.0f), T.caps (nameBtn.getButtonText()));
-                if (w > room && w > 0) widthLimited = std::max (12.0f, 22.0f * room / w);
+                if (w > room && w > 0) widthLimited = std::max (11.0f, 22.0f * room / w);
             }
             textFit (nameBtn, widthLimited);
         }
-        auto eqRow = row();
-        eqBtn.setBounds (eqRow);   // (CP15 review s3 / s8: a group's, a return's and the master's EQ - the same key as a track's)
+        eqBtn.setBounds (take (topH));   // (CP15 review s3 / s8: a group's, a return's and the master's EQ - the same key as a track's)
         textFit (eqBtn, 0);
         r.removeFromTop (gap);
         {
+            // the insert rack (FULL): all 8, or as many as fit and "+n" - which opens all 8 on every strip until LESS (the sends and pan step
+            // aside while they're open if the fader would otherwise vanish). FADERS: none shown - the inserts still play, untouched
             int fit = kChannelInserts;
-            if (! fitsAll) fit = std::max (0, (r.getHeight() - (fixedFor (rowH) - 2 * (rowH + gap) - extraGaps) - faderMin - gap) / (rowH + gap));   // (below: the sends, pan, G rows, mute / solo, read-out)
-            expanded = ! fitsAll && page.insertsOpen();
-            shownSlots = fitsAll ? kChannelInserts : std::max (kLegacyInserts, fit - 1);
+            if (! fitsAll) { fit = 0; while (fit < kChannelInserts && rowsPx (fit + 1, true) <= avail) ++fit; }
+            expanded = ! faders && ! fitsAll && page.insertsOpen();
+            shownSlots = faders ? 0 : fitsAll ? kChannelInserts : std::max (kLegacyInserts, fit);
             const int showing = expanded ? kChannelInserts : shownSlots;
-            const int lowerH = kSends * (rowH + gap) + (rowH + gap) + 2 * (gRowH + gap);
-            const bool aside = expanded && r.getHeight() - (showing + 1 + 2) * (rowH + gap) < rowH * 3 + lowerH;
-            for (int k = 0; k < kChannelInserts; ++k)
+            const int lowerH = (kSends + 1) * (ctlH + gap) + 2 * (gRowH + gap) + dbH + msH + 2 * gap;
+            const bool aside = expanded && r.getHeight() - (kChannelInserts + 1) * (insH + gap) < (int) (px * 15) + lowerH;
+            for (int k2 = 0; k2 < kChannelInserts; ++k2)
             {
-                slotBtn[k].setVisible (k < showing);
-                if (k < showing) slotBtn[k].setBounds (row());
-                textFit (slotBtn[k], 0);
+                slotBtn[k2].setVisible (k2 < showing);
+                if (k2 < showing) slotBtn[k2].setBounds (take (insH));
+                textFit (slotBtn[k2], 0);
             }
-            moreBtn.setVisible (! fitsAll);
-            if (! fitsAll) moreBtn.setBounds (row());
+            moreBtn.setVisible (! faders && ! fitsAll);
+            if (! faders && ! fitsAll) moreBtn.setBounds (take (insH));
             textFit (moreBtn, 0);
             sendsAside = aside;
         }
@@ -972,13 +998,13 @@ public:
             send[s].setVisible ((kind == Kind::Track || kind == Kind::Group) && ! sendsAside);
             if (sendsAside) continue;
             auto sr = row();
-            if (kind == Kind::Track || kind == Kind::Group) send[s].setBounds (sr);
+            if (kind == Kind::Track || kind == Kind::Group) { send[s].setBounds (sr); barFit (send[s]); }
         }
         pan.setVisible (kind != Kind::Master && ! sendsAside);
         if (! sendsAside)
         {
             auto panRow = row();
-            if (kind != Kind::Master) pan.setBounds (panRow);
+            if (kind != Kind::Master) { pan.setBounds (panRow); barFit (pan); }
         }
         // (item 13) G1-G4 / G5-G8 under PAN: four to a row across the strip; "G1" where it reads, else the number alone
         const bool gKeys = kind != Kind::Master;   // (CP15 review s5: a return's destination too)
@@ -1004,7 +1030,8 @@ public:
             }
         }
 
-        auto ms = bottomRow();
+        auto bottomRow = [&] (int h) { auto x = r.removeFromBottom (h); r.removeFromBottom (gap); return x; };
+        auto ms = bottomRow (msH);
         if (kind == Kind::Track || kind == Kind::Group)
         {
             const int w = (ms.getWidth() - gap) / 2;
@@ -1014,7 +1041,7 @@ public:
         }
         else if (kind == Kind::Return) muteBtn.setBounds (ms);
         textFit (muteBtn, 0); textFit (soloBtn, 0);
-        dbArea = bottomRow().toFloat();
+        dbArea = bottomRow (dbH).toFloat();
         fader.setBounds (r);
     }
 
@@ -1114,6 +1141,15 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     setTip (&meterBtn, "METER POINT\nClick: POST FADER (what is heard) > PRE FADER > INPUT (before the EQ and inserts) - right-click to pick.\n"
                        "Each meter shows its point when that sound is heard. The master always shows the output");
     addChildComponent (meterBtn);
+    // (CP16 review s4) FULL / FADERS - remembered on this computer (not in songs); FULL the first time
+    stripFaders = prefs().getBoolValue ("mixerFadersView", false);
+    for (auto* b : { &fullBtn, &fadersBtn }) { b->setClickingTogglesState (false); addChildComponent (*b); }
+    fullBtn.onClick = [this] { setFadersMode (false); };
+    fadersBtn.onClick = [this] { setFadersMode (true); };
+    fullBtn.setToggleState (! stripFaders, juce::dontSendNotification);
+    fadersBtn.setToggleState (stripFaders, juce::dontSendNotification);
+    setTip (&fullBtn, "FULL\nEvery strip with its insert rack - names, EQ, 8 inserts, sends, PAN, G1-G8, fader, meter, M / S");
+    setTip (&fadersBtn, "FADERS\nThe insert rack hidden and its room given to the faders and meters (the effects still play; nothing else changes)");
     modulateBtn.onClick = [this] { modulate(); };
     addChildComponent (modulateBtn);
     for (int k = 0; k < kInstMacros; ++k)
@@ -2295,6 +2331,8 @@ std::vector<PixButton*> MixerPage::stripInsertKeys (int strip)
     for (auto& b : strips[(size_t) strip]->slotBtn) out.push_back (&b);
     return out;
 }
+float MixerPage::stripFaderTravel (int strip) const { return strip >= 0 && strip < (int) strips.size() ? strips[(size_t) strip]->fader.travelPx() : 0.0f; }
+float MixerPage::stripMeterHeight (int strip) const { return strip >= 0 && strip < (int) strips.size() ? strips[(size_t) strip]->fader.meterPx() : 0.0f; }
 int MixerPage::stripRowHeight (int strip) const { return strip >= 0 && strip < (int) strips.size() ? strips[(size_t) strip]->rowHeight : 0; }
 PixButton* MixerPage::stripMoreKey (int strip) { return strip >= 0 && strip < (int) strips.size() ? &strips[(size_t) strip]->moreBtn : nullptr; }
 
@@ -2329,6 +2367,8 @@ void MixerPage::updateVisibility()
     duckBtn.setVisible (strip);
     lowEndBtn.setVisible (strip);
     meterBtn.setVisible (strip);
+    fullBtn.setVisible (strip);
+    fadersBtn.setVisible (strip);
     for (int t = 0; t < kMixTracks; ++t)
     {
         duckFromBtn[t]->setVisible (strip && duckOn && t < proc.song.numTracks);
@@ -3323,7 +3363,10 @@ void MixerPage::paintModern (juce::Graphics& g)
             t = "MIXER  KEYS " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " OCT " + juce::String (proc.editorState.octave) + delayText();
             if (juce::GlyphArrangement::getStringWidth (big, t) > titleArea.getWidth()) t = "MIXER";
         }
-        M::paint::text (g, T.caps (t), titleArea, big, T.accent, juce::Justification::centredLeft, T.letterSpacing);
+        auto f = big;   // (CP16 review s4) a narrow window: "MIXER" a size smaller rather than cut
+        const float w = juce::GlyphArrangement::getStringWidth (f, T.caps (t));
+        if (w > titleArea.getWidth() && w > 0) f = f.withHeight (std::max (f.getHeight() * 0.5f, f.getHeight() * titleArea.getWidth() / w));
+        M::paint::text (g, T.caps (t), titleArea, f, T.accent, juce::Justification::centredLeft, T.letterSpacing);
     }
     if (currentPage == Page::Strips)
     {
@@ -3446,21 +3489,43 @@ void MixerPage::resized()
     if (! inset) { closeBtn.setBounds (head.removeFromRight (charsW (5))); head.removeFromRight (gap); }
     if (currentPage == Page::Strips)
     {
-        resetAllBtn.setBounds (head.removeFromRight (charsW (11))); head.removeFromRight (gap);
-        modsBtn.setBounds (head.removeFromRight (charsW (10))); head.removeFromRight (gap);
-        meterBtn.setBounds (head.removeFromRight (charsW (12))); head.removeFromRight (gap);   // (item 39)
-        lowEndBtn.setBounds (head.removeFromRight (charsW (13))); head.removeFromRight (gap);
+        // (CP16 review s4) each key as wide as its words need (POLAR's condensed type; the pixel skins' cells otherwise); in a window too
+        // narrow for them all the right-hand keys take their short names, so FULL / FADERS, the tabs and the title keep their room
+        const juce::String mp = meterPt == 0 ? "POST" : meterPt == 1 ? "PRE" : "INPUT";
+        const bool mod = modern::appliesTo (*this);
+        auto keyW = [&] (const juce::String& words, int chars)
+        {
+            if (! mod) return charsW (chars);
+            const auto& T = modern::live();
+            return (int) std::ceil (juce::GlyphArrangement::getStringWidth (T.label (22.0f), T.caps (words)) + T.s (30));
+        };
+        struct K { PixButton* b; juce::String longT, shortT; int longC, shortC; };
+        K right[] = { { &resetAllBtn, "RESET MIXER", "RESET", 11, 5 }, { &modsBtn, "MODULATION", "MODS", 10, 4 },
+                      { &meterBtn, "METER: " + mp, "M: " + mp, 12, 8 }, { &lowEndBtn, "LOW-END CHECK", "LOW END", 13, 7 } };
+        int fixedW = keyW ("FULL", 4) + keyW ("FADERS", 6) + keyW ("DUCK", 4) + (groupsBtn.isVisible() ? keyW ("GROUPS", 6) : 0)
+                   + (stripTab[0].isVisible() ? keyW ("ALL 16", 7) + 2 * keyW ("9-16", 5) + 6 * gap : 0)
+                   + (stripPageBtn.isVisible() ? keyW ("TRACKS 9-16", 12) : 0) + 12 * gap + keyW ("MIXER", 6);
+        int longW = 0; for (auto& k : right) longW += keyW (k.longT, k.longC);
+        const bool tight = head.getWidth() - fixedW - longW < 0;
+        for (auto& k : right)
+        {
+            if (tight) k.b->getProperties().set ("prvShort", k.shortT); else k.b->getProperties().remove ("prvShort");
+            k.b->setBounds (head.removeFromRight (tight ? keyW (k.shortT, k.shortC) : keyW (k.longT, k.longC))); head.removeFromRight (gap);
+        }
         // (item 13, owner testing 22 Dec 2026) GROUPS right beside DUCK
-        if (groupsBtn.isVisible()) { groupsBtn.setBounds (head.removeFromRight (charsW (6))); head.removeFromRight (gap); }
-        duckBtn.setBounds (head.removeFromRight (charsW (4))); head.removeFromRight (gap);
-        if (stripPageBtn.isVisible()) { stripPageBtn.setBounds (head.removeFromRight (charsW (12))); head.removeFromRight (gap); }
+        if (groupsBtn.isVisible()) { groupsBtn.setBounds (head.removeFromRight (keyW ("GROUPS", 6))); head.removeFromRight (gap); }
+        duckBtn.setBounds (head.removeFromRight (keyW ("DUCK", 4))); head.removeFromRight (gap);
+        if (stripPageBtn.isVisible()) { stripPageBtn.setBounds (head.removeFromRight (keyW ("TRACKS 9-16", 12))); head.removeFromRight (gap); }
         if (stripTab[0].isVisible())
         {
             // (MF-002) the three tabs side by side, where the TRACKS key was
             head.removeFromRight (gap * 2);
-            for (int v = 2; v >= 0; --v) { stripTab[v].setBounds (head.removeFromRight (charsW (v == 2 ? 7 : 5))); if (v > 0) head.removeFromRight (gap); }
+            for (int v = 2; v >= 0; --v) { stripTab[v].setBounds (head.removeFromRight (v == 2 ? keyW ("ALL 16", 7) : keyW ("9-16", 5))); if (v > 0) head.removeFromRight (gap); }
             head.removeFromRight (gap * 2);
         }
+        // (CP16 review s4) FULL / FADERS, left of the bank tabs
+        fadersBtn.setBounds (head.removeFromRight (keyW ("FADERS", 6))); head.removeFromRight (gap / 2);
+        fullBtn.setBounds (head.removeFromRight (keyW ("FULL", 4))); head.removeFromRight (gap * 2);
     }
     else
     {
@@ -3677,6 +3742,19 @@ bool MixerPage::toggleGroupDest (int g, int target)
 
 // (CP15 review s5, proposal B) a return's G keys: into one group (its only output) or, the lit one again, back to the master - never into a group
 // that sends back to it, directly or further on (refused with the reason)
+void MixerPage::setFadersMode (bool faders)
+{
+    // (CP16 review s4) the layout only: no effect, routing, automation, modulation, fader or sound changes - the strips lay out again
+    stripFaders = faders;
+    prefs().setValue ("mixerFadersView", faders); prefs().saveIfNeeded();
+    fullBtn.setToggleState (! faders, juce::dontSendNotification);
+    fadersBtn.setToggleState (faders, juce::dontSendNotification);
+    for (auto& st : strips) { st->resized(); st->refresh(); }
+    resized();
+    repaint();
+    if (onStatus) onStatus (faders ? "MIXER: FADERS - THE INSERT RACK HIDDEN, THE FADERS LONGER (FULL BRINGS IT BACK)" : "MIXER: FULL - EVERY STRIP WITH ITS INSERTS");
+}
+
 void MixerPage::setMeterPoint (int pt)
 {
     meterPt = juce::jlimit (0, 2, pt);
@@ -3684,6 +3762,7 @@ void MixerPage::setMeterPoint (int pt)
     meterBtn.setButtonText (meterPt == 0 ? "METER: POST" : meterPt == 1 ? "METER: PRE" : "METER: INPUT");
     meterBtn.setToggleState (meterPt != 0, juce::dontSendNotification);
     for (auto& st : strips) st->repaint();
+    resized();   // (its short label in a narrow window)
     if (onStatus) onStatus (meterPt == 0 ? juce::String ("METERS: POST FADER - WHAT IS HEARD")
                                          : meterPt == 1 ? juce::String ("METERS: PRE FADER (DIAGNOSTIC) - EACH STRIP BEFORE ITS FADER; THE MASTER: THE OUTPUT")
                                                         : juce::String ("METERS: INPUT (DIAGNOSTIC) - EACH STRIP AS IT COMES IN, BEFORE ITS EQ AND INSERTS; THE MASTER: THE OUTPUT"));

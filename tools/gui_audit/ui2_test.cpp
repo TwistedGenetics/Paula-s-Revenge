@@ -7460,8 +7460,99 @@ struct Ui2Test
                                                                          + juce::String (faderAt2560) + " px; 1440 x 940: " + juce::String (faderAt1440) + " px)");
                 mx.setStripView (0); mx.resized(); pump (2);
             }
+            // (CP16 review s3 - s5) FULL / FADERS through the toolbar keys in 1-8, 9-16, ALL 16 and GROUPS: FULL all 8 inserts, FADERS none;
+            // both keep the name, EQ, sends (tracks, groups), PAN, G1-G8 (all but the master), the fader, its meter and M / S; the faders level
+            // across every shown strip; FADERS gives the insert rack's room to the faders; the insert rows stay compact whatever the window;
+            // switching changes nothing in the song (its bytes, the undo list, the change count) and doesn't stop playback
+            {
+                const float px = prv::ui::Theme::px;
+                auto& song = r.proc->song;
+                const auto bytes0 = prv::writeSong (song);
+                const int undo0 = r.proc->history.undoCount(); const auto change0 = r.proc->history.changeId();
+                r.proc->player.playSong (0);
+                bool keysOk = true, rowsOk = true; juce::String why, nums;
+                float travel[2][4] = {}; int insRow = 0;
+                const char* vName[4] = { "1-8", "9-16", "ALL 16", "GROUPS" };
+                for (int mode = 0; mode < 2; ++mode)
+                {
+                    (mode ? mx.fadersKey() : mx.fullKey()).triggerClick(); settle();
+                    if (mx.fadersMode() != (mode == 1)) { keysOk = false; why << " the " << (mode ? "FADERS" : "FULL") << " key didn't select it"; }
+                    if (mx.fullKey().getToggleState() == (mode == 1) || mx.fadersKey().getToggleState() != (mode == 1) || ! mx.fullKey().isVisible() || ! mx.fadersKey().isVisible())
+                    { keysOk = false; why << " keys' lit state wrong in " << (mode ? "FADERS" : "FULL"); }
+                    for (int v = 0; v < 4; ++v)
+                    {
+                        if (v < 3) { mx.showGroupsView (false); mx.setStripView (v); } else mx.showGroupsView (true);
+                        mx.resized(); pump (2);
+                        int fy = -1, fh = -1, shown = 0; float tMin = 1.0e9f;
+                        for (int st = 0; st < prv::ui::MixerPage::kFirstGroupStrip + prv::kGroups; ++st)
+                        {
+                            auto* strip = mx.stripAt (st);
+                            if (strip == nullptr || ! strip->isVisible()) continue;
+                            ++shown;
+                            const bool isTrack = st < 16, isGroup = st >= prv::ui::MixerPage::kFirstGroupStrip, isMaster = st == 18;
+                            int vis = 0;
+                            for (auto* b : mx.stripInsertKeys (st)) vis += b->isVisible() && strip->getLocalBounds().contains (b->getBounds());
+                            const bool insOk = (mode == 0 ? vis == 8 : vis == 0) && ! mx.stripMoreKey (st)->isVisible();
+                            bool sendsOk = true, gOk = true;
+                            if (isTrack || isGroup) for (int sd = 0; sd < 2; ++sd) sendsOk = sendsOk && mx.stripSendBar (st, sd)->isVisible() && mx.stripSendBar (st, sd)->getHeight() >= 8;
+                            if (! isMaster) for (int g = 0; g < prv::kGroups; ++g) gOk = gOk && mx.stripGroupKey (st, g)->isVisible() && mx.stripGroupKey (st, g)->getHeight() >= 8;
+                            const bool panOk = isMaster || mx.stripPanBounds (st).getHeight() >= 8;
+                            const bool msOk = isMaster || (mx.stripMuteKey (st)->isVisible() && mx.stripMuteKey (st)->getHeight() >= 8);
+                            const auto fb = mx.stripFaderBounds (st);
+                            if (fy < 0) { fy = fb.getY(); fh = fb.getHeight(); }
+                            const bool level = fb.getY() == fy && fb.getHeight() == fh;
+                            if ((! insOk || ! sendsOk || ! gOk || ! panOk || ! msOk || ! level || mx.stripMeterHeight (st) < mx.stripFaderTravel (st) - 1.0f) && keysOk)
+                            {
+                                keysOk = false;
+                                why << " " << (mode ? "FADERS" : "FULL") << " " << vName[v] << " strip " << (st + 1) << ": inserts " << vis << (insOk ? "" : " WRONG")
+                                    << (sendsOk ? "" : " SENDS MISSING") << (gOk ? "" : " G KEYS MISSING") << (panOk ? "" : " PAN MISSING") << (msOk ? "" : " M/S MISSING")
+                                    << (level ? "" : " FADER NOT LEVEL") << " fader " << fb.toString();
+                            }
+                            tMin = std::min (tMin, mx.stripFaderTravel (st));
+                            if (mode == 0) insRow = std::max (insRow, mx.stripRowHeight (st));
+                        }
+                        if (shown < (v == 2 ? 19 : 11)) { keysOk = false; why << " " << vName[v] << " showed only " << shown << " strips"; }
+                        travel[mode][v] = tMin;
+                    }
+                }
+                rowsOk = insRow <= (int) std::lround (px * 6.5f) + 1 && insRow >= 10;
+                bool longer = true;
+                for (int v = 0; v < 4; ++v)
+                {
+                    nums << " " << vName[v] << " " << juce::roundToInt (travel[0][v]) << " / " << juce::roundToInt (travel[1][v]);
+                    longer = longer && travel[1][v] >= travel[0][v] + 8.0f * (float) insRow * 0.9f && travel[0][v] >= px * 39.0f;
+                }
+                check (keysOk, "CP16 review s4: FULL (8 inserts) and FADERS (none) by the toolbar keys in 1-8, 9-16, ALL 16 and GROUPS - names, EQ, sends, PAN, "
+                               "G1-G8, faders, meters and M / S kept, faders level" + sz + why);
+                check (longer, "CP16 review s4 / s5: FADERS gives the insert rack's room to the faders - travel FULL / FADERS px:" + nums + sz);
+                check (rowsOk, "CP16 review s3: the insert rows stay compact whatever the window - " + juce::String (insRow) + " px = "
+                               + juce::String (insRow / px, 1) + " units (at most 6.5)" + sz);
+                mx.showGroupsView (false); mx.setStripView (0); mx.fullKey().triggerClick(); settle();
+                const auto bytes1 = prv::writeSong (song);
+                const bool same = bytes0 == bytes1 && r.proc->history.undoCount() == undo0 && r.proc->history.changeId() == change0 && r.proc->player.isPlaying();
+                r.proc->player.stop();
+                check (same, "CP16 review s4: switching FULL / FADERS changes nothing in the song - no undo step, no change, the same bytes - and playback carries on" + sz
+                             + (bytes0 == bytes1 ? "" : " BYTES DIFFER") + (r.proc->history.undoCount() == undo0 ? "" : " UNDO STEP ADDED")
+                             + (r.proc->history.changeId() == change0 ? "" : " CHANGE COUNTED"));
+                if (w == 1440 || w == 2560) std::printf ("  CP16 s5 travel %d x %d: FULL / FADERS%s, insert row %d px\n", w, h, nums.toRawUTF8(), insRow);
+            }
             if (w != 1440) continue;
             mx.setStripView (0); mx.resized(); pump (2);
+            // (CP16 review s4) the mode is an app preference: a new editor opens in the last one chosen; with none saved, FULL
+            {
+                const auto saved = prv::prefs().getValue ("mixerFadersView");
+                mx.setFadersMode (true);
+                bool remembered = false, back = false, firstFull = false;
+                { Rig r2 (22, 1440, 940); remembered = r2.ed->mixer.fadersMode(); }
+                mx.setFadersMode (false);
+                { Rig r2 (22, 1440, 940); back = ! r2.ed->mixer.fadersMode(); }
+                prv::prefs().removeValue ("mixerFadersView");
+                { Rig r2 (22, 1440, 940); firstFull = ! r2.ed->mixer.fadersMode(); }
+                if (saved.isNotEmpty()) prv::prefs().setValue ("mixerFadersView", saved);
+                prv::prefs().saveIfNeeded();
+                check (remembered && back && firstFull, juce::String ("CP16 review s4: FULL / FADERS is remembered as an app preference (a new editor opens in FADERS ")
+                                                        + (remembered ? "yes" : "NO") + ", in FULL " + (back ? "yes" : "NO") + "; with none saved FULL " + (firstFull ? "yes" : "NO") + ")");
+            }
             auto& song = r.proc->song;
             auto key = [&] (int t, int g) { return mx.stripGroupKey (t, g); };
             // the sound: track 1 straight to the master, then through group 1 at unity - the same; group 1 at -6 dB heard (the control)

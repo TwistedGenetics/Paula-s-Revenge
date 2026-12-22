@@ -368,6 +368,48 @@ int main (int argc, char** argv)
         shot (*ed, pre + "_effect_modulated_" + sz + ".png", 1.0f);
         return 0;
     }
+    // (CP16 review s5) FULL and FADERS, measured: GA_PW17=<prefix> - the main mixer (1-8, 9-16, ALL 16) and the GROUPS view in both modes at
+    // the run's window size (GA_SIZE), and a line per view: the fader's travel (its whole range, px), its meter's height, an insert row's
+    // height, in logical px and in layout units (Theme::px) - on Linux one logical px is one screenshot px (device scale 1)
+    if (const char* pw17 = std::getenv ("GA_PW17"))
+    {
+        using V = PaulaProcessor::EditorState::View;
+        const juce::String pre (pw17);
+        const juce::String sz = juce::String (ed->getWidth()) + "x" + juce::String (ed->getHeight());
+        auto& mx = ed->getMixer();
+        proc->withLock ([&]
+        {
+            proc->song.numTracks = 16;
+            auto& m = proc->song.mixer;
+            m.group[0].name = "DRUMS"; m.group[2].name = "PADS";
+            prv::mixroute::setTrackDest (m, 0, 1); prv::mixroute::setTrackDest (m, 1, 3);
+            prv::initFxSlot (m.slot (prv::trackSlot (0, 0)), prv::FxType::Filter);
+            prv::initFxSlot (m.slot (prv::groupSlot (0, 0)), prv::FxType::Compressor);
+            prv::fxid::ensure (proc->song);
+        });
+        proc->updateMixerEffects();
+        ed->setView (V::Mixer); ed->refreshAll(); pump (120);
+        const bool keep = mx.fadersMode();
+        const char* views[4] = { "1-8", "9-16", "all16", "groups" };
+        for (int mode = 0; mode < 2; ++mode)
+        {
+            mx.setFadersMode (mode == 1); pump (30);
+            for (int v = 0; v < 4; ++v)
+            {
+                if (v < 3) { mx.showGroupsView (false); mx.setStripView (v); } else mx.showGroupsView (true);
+                mx.refresh(); play (20); mx.tick(); pump (60);
+                shot (*ed, pre + "_" + (mode ? "faders" : "full") + "_" + views[v] + "_" + sz + ".png", 1.0f);
+                const int strip = v == 3 ? prv::ui::MixerPage::kFirstGroupStrip : (v == 1 ? 8 : 0);
+                const float px = prv::ui::Theme::px;
+                std::printf ("MEASURE %s %s %s travel %.0f px (%.1f u) meter %.0f px (%.1f u) insert-row %d px (%.1f u) fader-area %d px; return %.0f, master %.0f\n",
+                             sz.toRawUTF8(), mode ? "FADERS" : "FULL", views[v], mx.stripFaderTravel (strip), mx.stripFaderTravel (strip) / px, mx.stripMeterHeight (strip),
+                             mx.stripMeterHeight (strip) / px, mx.stripRowHeight (strip), mx.stripRowHeight (strip) / px, mx.stripFaderBounds (strip).getHeight(),
+                             mx.stripFaderTravel (16), mx.stripFaderTravel (18));
+            }
+        }
+        mx.showGroupsView (false); mx.setFadersMode (keep);
+        return 0;
+    }
     if (const char* pw = std::getenv ("GA_PW"))
     {
         // (Production Workflow Programme, 20 Dec 2026) POLAR before / after for the first PW corrections - the same run on the base
