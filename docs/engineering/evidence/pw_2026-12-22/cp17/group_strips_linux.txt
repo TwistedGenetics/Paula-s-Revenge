@@ -1,0 +1,8 @@
+
+== CP16 review s7: group VOLUME / SENDS / BALANCE as automation and modulation targets
+  VOLUME automated vs by hand (-6 dB): 0.0e+00 (control: unity vs -6 dB 0.249); SEND A automated vs by hand: 0.0e+00, in the graph 0.0e+00 (control: no send 0.250)
+  BALANCE automated hard right: L 0.0000, R 0.500; LFO on VOLUME: block peaks 0.100 .. 0.804; on BALANCE: L-R up to 0.500; amount 0: 0.0e+00; allocations 0
+  with group 1 300 samples late: SEND A automated vs by hand 0.0e+00; planted (not an edge) 0.250 - caught
+  loops: a send that would close one can't start moving yes ("RETURN A GOES INTO GROUP 1 (OR FURTHER ON INTO IT) - A SEND THAT CAN MOVE IS A ROUTE EVEN AT ZERO, SO MOVING THIS ONE WOULD MAKE A LOOP"); send B / VOLUME / BALANCE free yes; with a lane on the send the return can't go in yes; planted (lane ignored): allowed yes (caught); a file with it refused yes; a modulator's route counted yes
+
+0 checks failed

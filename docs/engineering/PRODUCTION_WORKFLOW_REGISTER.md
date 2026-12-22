@@ -119,7 +119,7 @@ silently added to the scope - each listed for a decision or for the item it belo
 Before this reconciliation, items 13, 33 and 39 had been read as implemented and item 12 as only reproduced: 30 implemented of 52 then,
 27 (+1 provisional) now. None is owner-accepted yet.
 
-## Status by category (Checkpoint 16, 22 Dec 2026 - CP15 review s12)
+## Status by category (Checkpoint 17, 22 Dec 2026 - CP16 review s11)
 
 52 requirements (57 positions: 19 blank; 49, 50, 52, 54 combined with 23, 16, 31, 22). Each requirement is counted once, at the furthest
 stage it has really reached; the later columns are cumulative subsets of "Implemented" (no concept or partial work counted as done):
@@ -128,14 +128,15 @@ stage it has really reached; the later columns are cumulative subsets of "Implem
 |---|---|---|
 | Not started | 13 | 6, 7, 16 + 50, 21, 23 + 49, 24, 25, 27, 28, 41, 45, 47, 57 |
 | Audit / concept | 5 | 29, 32, 34, 42, 48 |
-| Partially implemented | 3 | 8 (engine side and POC; the bounce GUI after its review), 13 (all but subgroup ducking - proposal C revised for review), 38 (the list part) |
+| Partially implemented | 3 | 8 (engine side and, since CP17, the in-app BOUNCE dialog - A / B / C, a group, the highlighted notes; outstanding: the dialog's design review - mode order, defaults, entry point - and multi-lane export of a range to files), 13 (all but subgroup ducking - CP17 adds group VOLUME / SENDS / BALANCE automation and modulation and the mixer's FULL / FADERS; ducking to groups waits for the review of PW_DUCK_BRANCHING_ANALYSIS.md and the owner's legacy-timing decision), 38 (the list part) |
 | Implemented | 31 | 1, 2, 3, 4, 5, 9, 10, 11, 12, 14, 15, 17, 18, 20, 22 + 54, 26, 30, 31 + 52, 33, 35, 36, 37, 39, 40, 43, 44, 46, 51, 53, 55, 56 |
-| - of which automated tests passed (Linux) | 31 | all 31 (ctest 41 / 41, ui2_test 1831 / 1831 at CP16) |
-| - of which native validation passed (automated, the CP13 Mac build, run 50937740186) | 25 | 1, 2, 3, 4, 5, 9, 11, 15, 17, 18, 20, 22 + 54, 26, 30, 31 + 52, 35, 36, 37, 43, 44, 46, 51, 53, 55, 56 - items changed since (10, 12, 14, 33, 39, 40) need the next native run |
+| - of which automated tests passed (Linux) | 31 | all 31 (ctest 41 / 41, ui2_test 1854 / 1854 at CP17) |
+| - of which native validation passed (automated, the CP13 Mac build, run 50937740186) | 25 | 1, 2, 3, 4, 5, 9, 11, 15, 17, 18, 20, 22 + 54, 26, 30, 31 + 52, 35, 36, 37, 43, 44, 46, 51, 53, 55, 56 - items changed since (10, 12, 14, 33, 39, 40; and 8 and 13, partial) need the next native run |
 | - of which owner accepted | 0 | none yet (POC approvals - 1, 11, 22 + 54, 43, 26 - are design approvals, not acceptance) |
 
-Progress: 31 of 52 implemented (60 %), 3 partial, 18 not started or at audit / concept. Compared with CP15 (27 + 1 provisional): items 10,
-12, 33, 39 and 40 completed against their detailed requirements; 13 moved forward but stays partial.
+Progress: 31 of 52 implemented (60 %), 3 partial, 18 not started or at audit / concept - the same counts as CP16: CP17's work is inside the
+partial items 8 and 13 and the owner's fader-travel request (items 10 / 13), so no requirement changed category. CP16 had: items 10, 12, 33,
+39 and 40 completed against their detailed requirements; 13 moved forward but stayed partial.
 
 ## Item detail
 
@@ -247,6 +248,14 @@ instrument's EQ and inserts, so a compressor / drive / limiter after it can brin
 report. The required stage (after EQ / FX) changes old songs' gain structure: opt-in per song or an equivalent-gain migration,
 measured before / after (DSP-Lab).
 **39 - PB-015.** `Mixer::trackPeak` and the tracker header meter: tap points to compare.
+**CP17 (CP16 review s3 - s7).** Owner-requested fader travel (concept `poc/cp16_fader_layout/`, reference branch `pw/fader-layout-concepts-2026-12-22`
+64a10b3): compact fixed-unit strip rows (all 8 inserts in FULL) give a larger window's height to the faders and meters; **FULL / FADERS** in the
+mixer toolbar (an app preference, FULL the first time, never song data; FADERS hides the insert rack only) in 1-8, 9-16, ALL 16, GROUPS, the
+returns and the master; travel FULL 224 / 261 / 327 / 429 px and FADERS 368 / 437 / 559 / 685 px at 1280 / 1440 / 2056 / 2560 (CP16:
+104 / 121 / 158 / 182) - `poc/cp17_full_faders/README.md`. Group **VOLUME / SEND A / SEND B / BALANCE** as automation and modulation targets
+(kModGroupStripBase; GSTR, REQUIRED, gated); a group send automation or modulation can move is a routing edge even at zero (refused where
+it would loop; engine order and PDC; files). Subgroup ducking: branching study (`PW_DUCK_BRANCHING_ANALYSIS.md`) - exactly-once is not
+achievable for every routing; rule 1 (refuse) proposed for review. Linux only; owner testing pending.
 
 ### PW06 - Sequencer editing and keyboard focus
 
@@ -275,6 +284,12 @@ instruments): a remap table, not a rename.
 **8 - PF-032.** Existing: BOUNCE THE HIGHLIGHTED NOTES -> a new sample instrument with NO FX / INSTRUMENT FX / MIXER FX / ALL FX, then
 "AND THEN?" (slice, granular, crunch, reverse, stretch). Mode A ~ INSTRUMENT FX ONLY with an explicit scope; B adds copying the
 instrument's EQ / FX / plug-in states; C (replace in place, notes -> one trigger) is new and must detect use outside the scope.
+**CP17 (CP16 review s8).** The BOUNCE dialog in the app (`Source/ui/BouncePanel.*`, from the PW08 POC): THE HIGHLIGHTED NOTES (the four
+effect choices and RESAMPLE, as before), ONE INSTRUMENT in A / B / C, A GROUP; WHAT HAPPENS from the engine (scope check, the one note's
+place, what moves its effects); A, B and a group change no note (D4); C's CLONE AND REMAP / REPLACE EVERYWHERE are listed and never
+preselected - BOUNCE waits for the choice; renders on its own thread with progress and CANCEL (hosted plug-ins: the message thread); one
+undo step; `applyBounce` in the engine. Screenshots `PW08_bouncing/app_cp17/`. Outstanding: the dialog's design review (the POC's four
+questions), multi-lane export of a range to files. Linux only.
 
 ### PW09 - Modulation and automation expansion
 

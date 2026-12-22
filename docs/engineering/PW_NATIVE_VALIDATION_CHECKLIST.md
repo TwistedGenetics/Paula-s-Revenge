@@ -98,4 +98,24 @@ functionality is not retested unless listed. Each test with what's new and the r
 | 35 | Compatibility | open songs saved before (with groups, ducking, sends); save a song using group EQ / return routing / A-B and open it in the CP13 build | older songs play as before; the CP13 build refuses the new song with "saved by a newer version" (never plays it wrongly) |
 | 36 | Ducking (unchanged) | a song with DUCK and a latent plug-in on a track | as before (the proposed timing correction is not in this build - see PW_DUCK_PROPOSAL_C_REVISED.md) |
 
+
+### Checkpoint 17 - FULL / FADERS and fader travel, group automation, the BOUNCE dialog (CP16 review)
+
+What's New since Checkpoint 16: the mixer's compact rows and longer faders, FULL / FADERS, PRE / POST written on the sends, a group's
+VOLUME / SENDS / BALANCE as automation and modulation targets, and the BOUNCE dialog. Test 24 is replaced by 37 (its layout changed).
+Each test with what's new and the result expected:
+
+| # | What's new | Test | Expected result |
+|---|---|---|---|
+| 37 | Fader travel (replaces 24) | the mixer at 1440 x 940, 1280 x 800 (or your smallest) and full screen, in 1-8, 9-16, ALL 16 and GROUPS | all 8 inserts on every strip in compact rows that don't grow with the window; the faders and meters noticeably longer than before (about twice); every strip's fader level; the words readable |
+| 38 | FULL / FADERS | press FADERS, then FULL, in each view and while the song plays; quit and reopen | FADERS hides only the insert rack (names, EQ, sends, PAN, G1-G8, faders, meters, M / S stay) and the faders get longer; no change in the sound, no undo step, playback carries on; the app reopens in the mode last chosen (a new install: FULL) |
+| 39 | Sends say PRE / POST | look at the A / B bars; right-click a group's send > MAKE IT PRE-FADER | "A 0% POST" / "A 0% PRE" where wide enough ("AP" in narrow strips); the menu changes it, one undo step |
+| 40 | Group automation | GROUPS: right-click a group's fader > AUTOMATE ITS VOLUME, draw a ramp; the same on its send A and its BAL; play | the AUTOMATION panel opens on that control; the group's level, send and balance follow the envelope |
+| 41 | Group modulation | MODULATION > ADD TARGET... > A GROUP'S VOLUME, SENDS OR BALANCE... > a group > BALANCE | the group's balance moves with the modulator |
+| 42 | Loops refused | SEND A into group 1 (its G1 key), then try to automate or modulate group 1's send A | not offered / refused, the reason given; while group 1's send A is automated, SEND A can't go into group 1 |
+| 43 | BOUNCE dialog - A / B | highlight notes of one instrument with effects; Cmd+B; ONE INSTRUMENT; A, BOUNCE; then B, BOUNCE | a new instrument each time, the pattern unchanged (D4); B has the original's EQ and effects; each one undo step |
+| 44 | BOUNCE dialog - C | the same with C (an instrument used only there), then one used in another block too | C: the instrument becomes its bounce, its notes one C-3, undo puts it all back; used elsewhere: the places listed, BOUNCE waits until CLONE AND REMAP or REPLACE EVERYWHERE is chosen; CLONE AND REMAP leaves the original and the other parts alone |
+| 45 | BOUNCE - group, cancel, plug-ins | A GROUP > BOUNCE; a long range, then CANCEL while it renders; a song with a hosted plug-in | the group's output as a new instrument; CANCEL stops at once and makes nothing; with a plug-in it still renders (on the app's own thread - the progress may pause) |
+| 46 | Compatibility | save a song with group automation and open it in the CP16 / CP13 build | the older builds refuse it with a clear message (not played without the automation); older songs open and play as before |
+
 Fallback: if anything here fails, keep using the Mac R3 build (unchanged); report the step and what was heard or seen.
