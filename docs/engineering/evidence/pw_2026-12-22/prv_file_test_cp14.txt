@@ -1,0 +1,517 @@
+(sizeof (Song) = 335816 bytes; the file tests run on their own thread with a 64 MB stack)
+== round trip
+ok   readSong (packed.getData(), packed.getSize(), back, err)
+ok   back.instruments[0].data.size() == 1000 && back.instruments[0].data[999] == (int16_t) (999 * 31 - 15000)
+== PR-SW-001: unpacking is bounded and the header is checked first
+ok   ! readSongLimited (bomb.getData(), bomb.getSize(), s, err, (uint64_t) 1 << 20)
+ok   err.contains ("damaged")
+ok   ! readSong (packedJunk.getData(), packedJunk.getSize(), s, err)
+     (not-a-song refused in 0.03 ms)
+ok   ms < 50.0
+ok   err.contains ("Not a Twisted Tracker (Paula's Revenge) song file")
+== PR-SW-002: a damaged sample length can't allocate past the file
+ok   at > 0
+     (read: loaded, sample length 8446, file 20019 bytes unpacked)
+ok   s.instruments[0].data.size() <= raw.getSize() / 2
+ok   readSong (packedCut.getData(), packedCut.getSize(), s, err)
+     (cut short at 3123 + 4 + 600 of 20019: 300 samples read, last -5731)
+ok   s.instruments[0].data.size() == 300
+== PR-SW-003: non-finite CV values from a file
+ok   at > 0
+ok   at3 > 0
+ok   readSong (damaged.getData(), damaged.getSize(), s, err)
+     (volts 5, beats 4)
+ok   std::isfinite (s.cvSources[0].volts) && s.cvSources[0].volts == CvSource {}.volts
+ok   std::isfinite (s.cvSources[0].beats) && s.cvSources[0].beats >= 0.25f && s.cvSources[0].beats <= 64.0f
+== PR-SW-004: autosave reports failures and keeps the last good one
+ok   writeAutosave (a, "first.prv", dir)
+ok   writeAutosave (b, "second.prv", dir)
+ok   readName (dir.getChildFile ("autosave.prv")) == "SECOND" && readName (dir.getChildFile ("autosave-previous.prv")) == "FIRST"
+ok   ! writeAutosave (a, "", notDir)
+ok   writeAutosave (a, "", dir2)
+ok   writeAutosave (b, "", dir2, &at) && at == AutosaveStep::ReplaceSpare
+ok   readName (dir2.getChildFile ("autosave.prv")) == "SECOND" && readName (dir2.getChildFile ("autosave-previous.tmp")) == "FIRST"
+ok   ! dir2.getChildFile ("autosave.tmp").exists()
+== NEW-020: a song file cut short (interrupted copy, sync under way) never opens as if it were whole
+ok   whole == files.size() && whole >= 2 && flaggedWhole == 0
+     618 cut files: 158 refused with a reason, 460 opened flagged incomplete, 0 opened silently
+ok   silent == 0 && refused + flagged == cuts
+== NEW-021: a sample longer than 2^24 frames (5 minutes recorded at 88.2 / 96 kHz) saves and reopens whole
+     16825216 frames stereo (59 MB packed): read ok, 16825216 frames back, next instrument "AFTER IT" ()
+ok   ok && back.instruments[1].data.size() == n && back.instruments[1].dataR.size() == n
+ok   ok && back.instruments[1].data == in.data && back.instruments[1].dataR == in.dataR
+ok   ok && back.instruments[2].name == "AFTER IT" && back.tempo == 174
+ok   autosave_detail::sameShape (s, s, why)
+ok   ! autosave_detail::sameShape (s, cut, why) && why.contains ("INSTRUMENT 2")
+ok   saveSongFile (s, f, err2)
+ok   loadSongFile (f, back2, err2, notes2) && back2.instruments[1].data == in.data && ! back2.incompleteFile
+== NEW-020 (recovery): an autosave cut short is recovered unbound - SAVE can't write it over the song it came from
+ok   saveSongFile (s, mine, err)
+ok   writeAutosave (s, mine.getFullPathName(), d.getChildFile ("Autosave"))
+ok   ! c.empty() && loadSongFile (c[0].file, r, err, notes) && fileToBindAfterRecovery (c[0].from, r) == mine.getFullPathName()
+     cut autosave: opened 1, incomplete 1, bound to ''
+ok   ! opened || (r2.incompleteFile && fileToBindAfterRecovery (c[0].from, r2).isEmpty())
+ok   fileToBindAfterOpen (mine, s) == mine.getFullPathName() && fileToBindAfterOpen (mine, r2).isEmpty() == r2.incompleteFile
+ok   fileToBindAfterOpen (d.getChildFile ("TUNE.mod"), s).isEmpty()
+== NEW-019: Save / Save As - a failed save never deletes the song it was replacing
+ok   saveSongFile (named ("ONE"), song, err) && readName (song) == "ONE"
+ok   saveSongFile (named ("TWO"), song, err) && readName (song) == "TWO" && ! saveTempFor (song).exists()
+     step 1 fails: saved 0, failed at 1, song reads 'TWO', .saving kept 0 (COULDN'T PACK THE SONG)
+ok   ! ok && at == step && readName (song) == "TWO"
+ok   keptTemp == (step == SaveStep::Replace) && (! keptTemp || readName (saveTempFor (song)) == "THREE")
+     step 2 fails: saved 0, failed at 2, song reads 'TWO', .saving kept 0 (COULDN'T WRITE .MY TUNE.saving (DISK FULL OR READ-ONLY?))
+ok   ! ok && at == step && readName (song) == "TWO"
+ok   keptTemp == (step == SaveStep::Replace) && (! keptTemp || readName (saveTempFor (song)) == "THREE")
+     step 3 fails: saved 0, failed at 3, song reads 'TWO', .saving kept 0 (THE FILE WRITTEN DIDN'T READ BACK)
+ok   ! ok && at == step && readName (song) == "TWO"
+ok   keptTemp == (step == SaveStep::Replace) && (! keptTemp || readName (saveTempFor (song)) == "THREE")
+     step 4 fails: saved 0, failed at 4, song reads 'TWO', .saving kept 1 (COULDN'T PUT THE NEW FILE IN PLACE: MY TUNE.prv IS AS IT WAS; THIS SAVE IS IN .MY TUNE.saving)
+ok   ! ok && at == step && readName (song) == "TWO"
+ok   keptTemp == (step == SaveStep::Replace) && (! keptTemp || readName (saveTempFor (song)) == "THREE")
+     (read-only folder case skipped: running as root)
+ok   tmp.replaceWithText ("x") && song.existsAsFile()
+ok   song.deleteFile()
+     old way, move refused after its delete: song exists 0
+ok   ! song.existsAsFile()
+== NEW-011 / -012: every step of an autosave write made to fail: no good autosave is ever lost
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T MAKE THE AUTOSAVE FOLDER      -> returned 0 (step 1); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T PACK THE SONG                 -> returned 0 (step 2); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T WRITE THE FILE (DISK FULL?)   -> returned 0 (step 3); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at THE FILE WRITTEN DIDN'T READ BACK      -> returned 0 (step 4); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T COPY THE LAST AUTOSAVE TO THE SPARE -> returned 0 (step 6); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at COULDN'T PUT THE NEW AUTOSAVE IN PLACE -> returned 0 (step 7); newest X, spare Y, temporary files left 0
+ok   ! ok && at == step && n == "X" && sp == "Y" && leftovers (d) == 0
+ok   readAutosaveInfo (d.getChildFile ("autosave.txt")).from == "x.prv" && readAutosaveInfo (d.getChildFile ("autosave-previous.txt")).session == "S1"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     fail at the spare's rename -> returned 1 (step 8); newest Z, waiting X, spare Y; offered: 3
+ok   ok && at == AutosaveStep::ReplaceSpare
+ok   readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.tmp")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y"
+ok   c.size() == 3 && c[1].file.getFileName() == "autosave-previous.tmp" && c[1].from == "x.prv"
+ok   ! writeAutosave (named ("W"), "w.prv", d, "S3", &at) && at == AutosaveStep::FinishSpare
+ok   readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.tmp")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y"
+ok   writeAutosave (named ("W"), "w.prv", d, "S3", &at) && at == AutosaveStep::None
+ok   readName (d.getChildFile ("autosave.prv")) == "W" && readName (d.getChildFile ("autosave-previous.prv")) == "Z" && leftovers (d) == 0
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+ok   ! writeAutosave (named ("Z"), "z.prv", d, "S3", &at) && at == AutosaveStep::WriteTemp
+ok   readName (d.getChildFile ("autosave.prv")) == "X" && readName (d.getChildFile ("autosave-previous.prv")) == "Y"
+ok   writeAutosave (named ("Z"), "z.prv", d, "S3", &at)
+     a damaged newest is replaced but never becomes the spare: newest Z, spare Y
+ok   readName (d.getChildFile ("autosave.prv")) == "Z" && readName (d.getChildFile ("autosave-previous.prv")) == "Y"
+ok   writeAutosave (named ("Y"), "y.prv", d, "S1", nullptr) && writeAutosave (named ("X"), "x.prv", d, "S2", nullptr)
+     newest damaged: 2 offered; newest loads 0, then the spare loads 1 (RECOVER THE AUTOSAVE BEFORE IT: Y (AUTOSAVED 00:51, 22 DEC) - FROM AN EARLIER SESSION)
+ok   c.size() == 2 && ! newest && spare && c[1].spare
+== NEW-013: an autosave from an earlier session is labelled as one
+ok   writeAutosave (a, "/songs/tune.prv", d, "2026-11-30T10:00:00", nullptr)
+     crashed session wrote it: "RECOVER TUNE (AUTOSAVED 00:51, 22 DEC)"
+     an earlier session did: "RECOVER TUNE (AUTOSAVED 00:51, 22 DEC) - FROM AN EARLIER SESSION"
+ok   ! same[0].earlierSession && other[0].earlierSession && recoveryLabel (other[0]).endsWith ("FROM AN EARLIER SESSION")
+ok   old[0].from == "/songs/old.prv" && old[0].session.isEmpty() && ! old[0].earlierSession
+== NEW-023: an autosave's label never names another song's file (recovery binds SAVE to it)
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr)
+     newest's label refused: returned 1 (step 0); newest is song B, bound to ""; temporary files left 0
+ok   song == "B" && from != "/songs/a.prv" && (from == "/songs/b.prv" || from.isEmpty())
+ok   leftovers (d) == 0
+ok   writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr)
+ok   s2 == "C" && f2 == "/songs/c.prv"
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr) && writeAutosave (named ("B"), "/songs/b.prv", d, "S1", nullptr)
+     spare's label refused: returned 1; newest C -> "/songs/c.prv", spare B -> ""
+ok   n0 == "C" && f0 == "/songs/c.prv" && n1 == "B" && f1 != "/songs/a.prv" && (f1 == "/songs/b.prv" || f1.isEmpty())
+ok   writeAutosave (named ("A"), "/songs/a.prv", d, "S1", nullptr) && writeAutosave (named ("B"), "/songs/b.prv", d, "S1", nullptr)
+ok   writeAutosave (named ("C"), "/songs/c.prv", d, "S1", nullptr)
+     finishing a half-rotated spare, its label refused: returned 1; newest D -> "/songs/d.prv", spare C -> ""
+ok   n0 == "D" && f0 == "/songs/d.prv" && n1 == "C" && f1 != "/songs/a.prv" && f1 != "/songs/b.prv" && (f1 == "/songs/c.prv" || f1.isEmpty())
+     candidates bound to another song's file: 0
+== NEW-025: RENDER WAV / stems / sample export never report a failed write as done, and never lose the file they replace
+ok   renderSongToWav (s, opt, 48000.0, out, err)
+ok   goodFrames > 48000 && ch == 2 && ! wavTempFor (out).exists()
+     open fails: render reports the failure ("COULDN'T WRITE /tmp/prv-render-new025/.MIX.rendering.wav (READ-ONLY OR MISSING FOLDER?)")
+ok   ! r1 && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   ! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+     write fails: render reports the failure ("WRITING MIX.wav FAILED (DISK FULL OR REMOVED?)")
+ok   ! r1 && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   ! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+     read-back fails: render reports the failure ("MIX.wav DIDN'T READ BACK AS WRITTEN (DISK FULL OR REMOVED?)")
+ok   ! r1 && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   ! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+     replace fails: render reports the failure ("COULDN'T PUT MIX.wav IN PLACE (IN USE?)")
+ok   ! r1 && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   ! writeInstrumentWav (testSong().instruments[0], out, err) && err.isNotEmpty()
+ok   bytesOf (out) == good && ! wavTempFor (out).exists()
+ok   renderSongToWav (s, opt, 48000.0, out, err, nullptr, nullptr, true)
+ok   goodMaster.getSize() > 0
+ok   ! renderSongToWav (s, opt, 48000.0, out, err, nullptr, nullptr, true)
+ok   bytesOf (master) == goodMaster
+ok   stemFolderFor (out).findChildFiles (juce::File::findFiles, false, ".*").isEmpty()
+== PW08: stems with groups - a stem per group fed, named after the master; the parts that reach the master add up to it
+  render ok; files: 19 MASTER, 20 GROUP 1, 21 GROUP 2 - IN GROUP 1, 02 / 03 TRACK - IN GROUP n (no 22) yes; the guide's lists right yes;
+  its MIX files against the master: largest difference 2.4e-07 at a peak of 0.40 (allowed 1e-4: 24-bit files); planted (its second list added too): 0.323 - caught;
+  no guide (and plain names) without a group yes
+ok   ok && names && guideOk && readOk && dd < 1e-4f && pk > 0.02f && dp > 0.01f && noGuide
+== COMPAT-002 (Beta 3): track names - file version 38 only for a song that has them; without, still 37
+ok   songFileVersion (a.getData(), a.getSize()) == 37
+ok   songFileVersion (b.getData(), b.getSize()) == 38
+ok   readSong (b.getData(), b.getSize(), back, err)
+ok   back.trackNames[0] == "Kick" && back.trackNames[11] == "Pad Left" && back.trackNames[15] == "Sixteen" && back.trackNames[1].empty()
+ok   unpack (writeSong (back)) == unpack (writeSong ([&] { Song p2; juce::String e2; readSong (a.getData(), a.getSize(), p2, e2); return p2; }()))
+ok   readSong (a.getData(), a.getSize(), old, err) && ! old.hasTrackNames()
+ok   ! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version")
+ok   songFileVersion ("junk", 4) == 0
+== COMPAT-003 (Beta 3.1): song notes - file version 39 only for a song that has them
+ok   songFileVersion (a.getData(), a.getSize()) == 37
+ok   songFileVersion (n.getData(), n.getSize()) == 38
+ok   songFileVersion (b.getData(), b.getSize()) == 39
+ok   readSong (b.getData(), b.getSize(), back, err)
+ok   back.notes == noted.notes && ! back.hasTrackNames()
+ok   readSong (c.getData(), c.getSize(), back2, err) && back2.trackNames[0] == "Kick" && back2.notes.size() == 20000
+ok   unpack (writeSong (back)) == unpack (a)
+ok   readSong (a.getData(), a.getSize(), old, err) && ! old.hasNotes()
+ok   readSong (n.getData(), n.getSize(), old38, err) && ! old38.hasNotes() && old38.trackNames[2] == "Bass"
+== COMPAT-004 (Test Build 4): the TABLE BANK, & and a bypassed AUTOMATION lane - file version 40 only for a song that uses one
+ok   songFileVersion (a.getData(), a.getSize()) == 37
+ok   banked.bankUsed() && banked.needsV40() && ! plain.needsV40()
+ok   songFileVersion (b.getData(), b.getSize()) == 40
+ok   readSong (b.getData(), b.getSize(), back, err)
+ok   back.tableBank == banked.tableBank && back.tableBank[6].table.rows[2].note == -12 && back.tableBank[254].name == "Last" && ! back.tableBank[5].present()
+ok   back.trackNames == banked.trackNames && back.notes == banked.notes && back.blocks.size() == banked.blocks.size()
+ok   unpack (writeSong (back)) == unpack (a)
+ok   songFileVersion (c.getData(), c.getSize()) == 40
+ok   readSong (c.getData(), c.getSize(), back2, err)
+ok   back2.blocks[0].at (3, 1).cmd2 == kCmdBank && back2.blocks[0].at (3, 1).param2 == 0x07 && back2.instruments[0].table.rows[5].cmd == kCmdBank
+ok   back2.trackNames[1] == "Snare" && back2.notes == "bank test" && ! back2.bankUsed()
+ok   songFileVersion (c2.getData(), c2.getSize()) == 40 && readSong (c2.getData(), c2.getSize(), back2b, err)
+ok   back2b.blocks[0].at (0, 0).cmd == kCmdBank && back2b.blocks[0].at (0, 0).param == 0xFF && ! back2b.hasNotes() && ! back2b.hasTrackNames()
+ok   by.blocks[1].lanes.size() == 1
+ok   songFileVersion (d.getData(), d.getSize()) == 40
+ok   readSong (d.getData(), d.getSize(), back3, err)
+ok   back3.blocks[1].lanes.size() == 1 && back3.blocks[1].lanes[0].bypass && back3.blocks[1].lanes[0].points == by.blocks[1].lanes[0].points
+ok   unpack (writeSong (back3)) == unpack (a)
+ok   ! commandKnown (42) && ! commandKnown (43) && commandKnown (kCmdBank) && commandKnown (kCmdHop) && commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank
+ok   songFileVersion (e.getData(), e.getSize()) == 37 && readSong (e.getData(), e.getSize(), back4, err)
+ok   back4.blocks[0].at (1, 0).cmd == 0 && back4.blocks[0].at (1, 0).cmd2 == 0
+ok   readSong (packed.getData(), packed.getDataSize(), v39, err)
+ok   v39.blocks[0].at (3, 1).cmd2 == 0 && v39.instruments[0].table.rows[5].cmd == 0 && v39.notes == "bank test" && ! v39.bankUsed()
+ok   ! readSong (packed.getData(), packed.getDataSize(), no, err) && err.contains ("newer version")
+ok   readSong (g.getData(), g.getSize(), back5, err) && back5.tableBank[0].name.size() == (size_t) kBankNameMax && back5.tableBank[0].category.size() == (size_t) kBankCategoryMax
+== COMPAT-005 (Test Build 6, D1 / D2): NEW TABLE COMMANDS - v41 only for a song that has it on and uses one
+ok   plain->tableCommands2 && ! plain->usesNewTableCommands() && ! plain->needsV41()
+ok   songFileVersion (a.getData(), a.getSize()) == 37
+ok   readSong (a.getData(), a.getSize(), *back, err) && back->tableCommands2
+ok   uses->usesNewTableCommands() && uses->needsV41()
+ok   songFileVersion (b.getData(), b.getSize()) == 41
+ok   readSong (b.getData(), b.getSize(), *back, err) && back->tableCommands2 && back->instruments[0].table.rows[1].param == 0x48
+ok   ! uses->needsV41()
+ok   songFileVersion (c.getData(), c.getSize()) < 41
+ok   readSong (c.getData(), c.getSize(), *back, err) && ! back->tableCommands2 && back->instruments[0].table.rows[1].cmd == 0x4
+ok   songFileVersion (d.getData(), d.getSize()) == 40
+ok   readSong (d.getData(), d.getSize(), *back, err) && ! back->tableCommands2
+ok   songFileVersion (e.getData(), e.getSize()) == 41 && readSong (e.getData(), e.getSize(), *back4, err) && back4->tableCommands2
+ok   ! mk()->usesNewTableCommands()
+== COMPAT-006 (Test Build 6, D2): the ModEngine extension - v41 only for a song that uses it, every setting back as saved
+ok   ! plain->needsV41()
+ok   songFileVersion (a.getData(), a.getSize()) < 41
+ok   readSong (a.getData(), a.getSize(), *back, err) && back->mixer.mods == plain->mixer.mods && ! back->mixer.mods.mod[0].x.any()
+ok   uses->needsV41() && uses->mixer.mods.usesV41()
+ok   songFileVersion (b.getData(), b.getSize()) == 41
+ok   readSong (b.getData(), b.getSize(), *back, err)
+ok   back->mixer.mods == uses->mixer.mods
+ok   back->mixer.mods.mod[9].source == ModSource::Env && back->mixer.mods.mod[15].source == ModSource::Mseg && back->mixer.mods.mod[15].x.sustainPt == 2
+ok   back->tableCommands2 == uses->tableCommands2
+ok   unpack (b) == unpack (writeSong (*uses))
+ok   unpack (b) == unpack (b2)
+ok   envOnly->needsV41() && ! envOnly->mixer.mods.mod[0].x.any()
+ok   songFileVersion (c.getData(), c.getSize()) == 41 && readSong (c.getData(), c.getSize(), *back3, err) && back3->mixer.mods.mod[0].source == ModSource::Env
+ok   ! uses->needsV41() && songFileVersion (writeSong (*uses).getData(), writeSong (*uses).getSize()) < 41
+ok   readSong (packed.getData(), packed.getDataSize(), *cut, err)
+ok   ordered && x.numPts <= kModPoints && cut->mixer.mods.mod[2].x == back->mixer.mods.mod[2].x
+ok   ! gate->needsV41() && songFileVersion (writeSong (*gate).getData(), writeSong (*gate).getSize()) < 41
+ok   ! gate->needsV41()
+ok   gate->needsV41()
+ok   songFileVersion (gf.getData(), gf.getSize()) == 41 && readSong (gf.getData(), gf.getSize(), *gb, err)
+ok   gb->mixer.ch[1].inserts[0] == sl && gatePattern (gb->mixer.ch[1].inserts[0].p) == 0x9F3C0F0Fu && gateMode (gb->mixer.ch[1].inserts[0].p) == 2 && gb->mixer.gateOn
+ok   goldenFile().loadFileAsData (frozen) && readSong (frozen.getData(), frozen.getSize(), *old, err) && ! old->mixer.gateOn && ! old->usesTremoloGate()
+== COMPAT-007 (Test Build 6, D8): 32 modulators - v41 only for a song using 17-32, nothing cut short, damage refused
+ok   ! legacy->mixer.mods.usesBeyondLegacy() && ! legacy->needsV41()
+ok   songFileVersion (a.getData(), a.getSize()) == 37
+ok   readSong (a.getData(), a.getSize(), *back, err) && back->mixer.mods == legacy->mixer.mods
+ok   one->needsV41()
+ok   songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *b1, err) && b1->mixer.mods == one->mixer.mods && b1->mixer.mods.mod[i].on()
+ok   one->needsV41()
+ok   songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *b1, err) && b1->mixer.mods == one->mixer.mods && b1->mixer.mods.mod[i].on()
+ok   one->needsV41()
+ok   songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *b1, err) && b1->mixer.mods == one->mixer.mods && b1->mixer.mods.mod[i].on()
+ok   full->mixer.mods.used() == 32 && routes == 256 && full->mixer.mods.firstFree() < 0 && full->needsV41()
+ok   songFileVersion (c.getData(), c.getSize()) == 41 && readSong (c.getData(), c.getSize(), *b2, err)
+ok   b2->mixer.mods == full->mixer.mods
+ok   routesBack == 256
+ok   b2->mixer.trackAuto[2][1].target == kModMacroBase + 26 && b2->blocks[0].lanes.size() == full->blocks[0].lanes.size() && b2->blocks[0].lanes.back().target == kModMacroBase + 31 && b2->blocks[0].lanes.back().points.size() == 2
+ok   unpack (c) == unpack (writeSong (*full)) && unpack (c) == unpack (writeSong (*b2))
+ok   knob->usesModMacroBeyondLegacy() && knob->needsV41()
+ok   ! knob16->needsV41()
+ok   ! byp->needsV41()
+ok   byp->needsV41()
+ok   songFileVersion (f.getData(), f.getSize()) == 41 && readSong (f.getData(), f.getSize(), *bb, err) && bb->mixer.mods.mod[2].x.bypass && bb->mixer.mods == byp->mixer.mods
+ok   v == 41
+ok   ! readSong (newer.getData(), newer.getSize(), *b3, err) && err.contains ("newer")
+     (ONE17, byte -111 = 32: The modulation part of this song is damaged.)
+ok   damage (*one17, "ONE17", 111, 32)
+     (ONE17, byte -111 = 200: The modulation part of this song is damaged.)
+ok   damage (*one17, "ONE17", 111, 200)
+ok   bare17->mixer.mods.used() == 1
+     (BARE17, byte -112 = 33: The modulation part of this song is damaged.)
+ok   damage (*bare17, "BARE17", 112, 33)
+     (ONE17, byte -21 = 9: The modulation part of this song is damaged.)
+ok   damage (*one17, "ONE17", 21, 9)
+     (OLD4, byte -111 = 16: The modulation part of this song is damaged.)
+ok   damage (*old1, "OLD4", 111, 16)
+ok   bare4->mixer.mods.used() == 1 && ! bare4->needsV41()
+     (BARE4, byte -112 = 17: The modulation part of this song is damaged.)
+ok   damage (*bare4, "BARE4", 112, 17)
+     (TWOB, byte -111 = 4: The modulation part of this song is damaged.)
+ok   damage (*two, "TWOB", 111, 4)
+ok   at > 4
+ok   tryByte (at - 3, 40)
+ok   tryByte (at - 4, 33)
+ok   readSong (good.getData(), good.getSize(), *ok, err) && ok->mixer.mods.mod[20].x.offset == 0.123456f
+== COMPAT-008 (Test Build 6, WP7 / D3): SMOOTH FX MOVES - v41 only for a song that has it on and moves a built-in effect
+ok   still->mixer.fxSmooth && ! still->movesSmoothedFx() && ! still->needsV41()
+ok   songFileVersion (a.getData(), a.getSize()) < 41 && readSong (a.getData(), a.getSize(), *back, err) && back->mixer.fxSmooth
+ok   moves->movesSmoothedFx() && moves->needsV41()
+ok   songFileVersion (b.getData(), b.getSize()) == 41 && readSong (b.getData(), b.getSize(), *back, err) && back->mixer.fxSmooth
+ok   ! moves->needsV41()
+ok   songFileVersion (c.getData(), c.getSize()) < 41 && readSong (c.getData(), c.getSize(), *back, err) && ! back->mixer.fxSmooth
+ok   songFileVersion (d.getData(), d.getSize()) == 41 && readSong (d.getData(), d.getSize(), *back, err) && ! back->mixer.fxSmooth
+ok   goldenFile().loadFileAsData (frozen) && readSong (frozen.getData(), frozen.getSize(), *old, err) && old->mixer.fxSmooth == ! old->movesSmoothedFx()
+     the golden song moves a control SMOOTH FX MOVES changes: no (opens on)
+== COMPAT-009 (Test Build 6, WP7): the effects' new controls (COMPRESSOR DETECT / KNEE / SC FILTER, SYNC, CARRIER) - v41 only when set or moved; 0 in an earlier song
+ok   ! plain->usesNewFxControls() && ! plain->needsV41()
+ok   songFileVersion (a.getData(), a.getSize()) < 41
+ok   each
+ok   byMod->needsV41() && byKnob->needsV41() && byLane->needsV41()
+ok   ! neutral->usesNewFxControls() && ! neutral->needsV41()
+ok   ! oldRoute->usesNewFxControls()
+ok   ! v->needsV41()
+ok   count == 1 && at >= 2 && d[at - 2] == (uint8_t) FxType::Vast
+ok   readSong (packed.getData(), packed.getDataSize(), *back, err)
+ok   zero && ! back->usesNewFxControls()
+     an earlier song's COMPRESSOR with values in its unused places that would turn DETECT / KNEE / SC FILTER on: read as 0, the rest as saved - yes
+== COMPAT-010 (Mac feedback MF-001): the MORPH FILTER's LFO SHAPE - v42 (gated) only for a song that has switched LFO SHAPEs on and uses one, which every earlier build refuses; an earlier song's twelfth place inert and kept
+ok   ! plain->usesMorphShape() && ! plain->needsV42() && ! plain->needsV41() && ! fxParams (FxType::Morph)[(size_t) kMorphLfoShape].target()
+ok   songFileVersion (a.getData(), a.getSize()) < 41
+ok   each
+ok   ok
+     a MORPH's twelfth place set in a song that hasn't switched LFO SHAPEs on: saved as before (< v41), read back as saved and still off - yes
+ok   both
+ok   refused
+     a shape with a TREMOLO GATE: v42, both read back yes; a reader older than the file refuses it ("saved by a newer version") yes
+ok   diffs == 1 && at > 0 && da[7] == 41 && (da[at] | 8) == db[at]
+ok   off
+ok   ok && morphs > 0 && kept && ! back.mixer.morphShapeOn && ! back.usesMorphShape()
+     the frozen v37 song: 1 MORPH, its twelfth place kept, LFO SHAPEs off (plays SINE as it did) - yes
+== COMPAT-011 (Production Workflow item 30, owner 21 Dec 2026): where an instrument's sample came from - v43 (gated: tagged chunks, SRCP) only for a song that has such a path; the sample stays in the song; unknown chunks: optional passed over, required refused
+ok   ! plain->needsV43() && vPlain < 43
+ok   v43
+ok   back->instruments[0].sourcePath == "/Users/jamie/Samples/Breaks/amen.wav" && back->instruments[0].sourceRel == "Samples/amen.wav"
+ok   back->instruments[0].data == withSrc->instruments[0].data && back->instruments[1].sourcePath.empty()
+ok   readSong (fl.getData(), fl.getSize(), *backL, err) && backL->instruments[0].sourcePath == longPath + "/kick.wav"
+     no paths: v37 (as before); with paths: v43, both back yes, the sample kept yes; a 916-letter path whole yes
+== COMPAT-012 (CP7 review s2A): the v43 chunk reader names every outcome - damaged, cut off, duplicated, unknown, oversized - and never drops required data quietly
+ok   ok
+ok   r.chunks.size() == 2 && r.chunks[0].tag == "ROUT" && r.chunks[0].data == req.data
+ok   ok
+ok   read (section ({ req, opt, unknownOpt })).chunks.size() == 2
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   r.chunks.size() == 1
+ok   ok
+ok   ok
+ok   r.chunks.size() == 2
+ok   ok
+ok   cutOk && cutSong->incompleteFile && cutSong->instruments[0].sourcePath.empty() && juce::String (cutSong->loadNote).contains ("ENDS EARLY") && cutSong->instruments[0].data == withSrc->instruments[0].data
+ok   crcOk && ! crcSong->incompleteFile && crcSong->instruments[0].sourcePath.empty() && juce::String (crcSong->loadNote).contains ("DAMAGED")
+ok   dupOk && dupSong->instruments[0].sourcePath.empty() && juce::String (dupSong->loadNote).contains ("COULDN'T BE READ")
+ok   quiet >= 5
+     20 cases; a cut-off SRCP opens incomplete (unsaved) with the note; a damaged one opens with the note; the samples kept - all as specified; control: the CP7 loop calls 6 of 6 damaged sections complete
+== WP12-PERSIST (Test Build 6, WP12): a song with tables, a bank table, $ / &, modulators and a lane on a built-in effect - saved, read and played the same
+ok   read && back->instruments[0].table == s->instruments[0].table && back->tableBank[2] == s->tableBank[2] && back->mixer.mods == s->mixer.mods && back->blocks[0].lanes.size() == 1 && back->tableCommands2
+ok   a == b
+     the tables, the bank table, the modulators and the lane read back as written; played again: identical yes
+== COMPAT-013 (CP7 review decision 1, mixer stage 1): persistent effect ids - legacy songs keep the slot mapping and are written as before; a moved effect takes its automation and modulation; a removed or replaced one's never reach the new effect; copies get their own; FXID (required) checked
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+ok   ok
+     legacy v41 (no ids written), slot mapping back, plays the same; moved: v43, automation followed - identical to the effect made at insert 3 yes, reopened the same (control, slot numbers only: lost yes); removed + new filter: v43, old automation kept but silent yes (control, redirected: audible yes); copy gets its own id; damaged FXID refused 6 of 6 - all as specified
+== COMPAT-016 (mixer stage 6): 8 inserts per mixer channel, 4 per instrument - the new slots' effects in a REQUIRED INS8 chunk (v43), written only when one holds an effect; read back the same and played the same; an older reader refuses the song; damaged INS8 refused
+ok   asBefore
+ok   mixroute::setTrackDest (m, 0, 3)
+ok   v43 && same
+ok   movedOk
+ok   played
+ok   at != std::string::npos
+ok   olderRefuses
+ok   refused == tried && tried == 11
+ok   fullSame
+     every slot filled (468): written 0.9 ms (18232 bytes), read 0.6 ms, the same yes (Linux, this machine: measured, not judged)
+     old slots only: as before yes; new slots read back the same yes, moved into a new slot keeps its id yes, played the same yes; an older reader refuses yes; damaged INS8 refused 11 of 11
+== COMPAT-018 (item 9): track order - moved and back saves the same bytes; moved: saved, read back, played the same; TCHN only when a channel is kept; older reader refuses; damaged refused
+ok   applyTrackOrder (*w, perm)
+ok   applyTrackOrder (*w, inverseTrackPerm (perm))
+ok   applyTrackOrder (*w, perm)
+ok   applyTrackOrder (*w, inverseTrackPerm (perm))
+ok   applyTrackOrder (*w, perm)
+ok   applyTrackOrder (*w, inverseTrackPerm (perm))
+ok   applyTrackOrder (*w, perm)
+ok   applyTrackOrder (*w, inverseTrackPerm (perm))
+ok   exactBack && randomBack && noChannelWhenBack
+ok   applyTrackOrder (*moved, trackMovePerm (1, 6, 8))
+ok   refs
+ok   readBack
+  moved and back: the same bytes (4 moves, 40 random orders) yes; moved: every reference with its track yes; saved / read back yes;
+  played the same: largest difference 1.19e-07 against a peak of 0.60 (allowed 1e-5: the tracks summed in another order); planted (channels not kept): 0.035 - caught
+ok   d < 1e-5f && pk > 0.05f && dp > 0.01f
+ok   noTchn && ! song->usesTrackChannels()
+ok   at != std::string::npos
+  TCHN only when a channel is kept yes; an older reader refuses yes; damaged TCHN refused 5 / 5
+ok   olderRefuses && refused == tried && tried == 5
+== COMPAT-019 (PW08): AS RECORDED instruments - IREC only when used; read back and played the same; older reader refuses; damaged refused
+  saved (v43) and read back with the flag yes; played the same: 0.0e+00 (peak 0.71); planted (no flag): 0.225 - caught; without one: v37, no IREC yes
+ok   readBack && d == 0.0f && pk > 0.05f && dp > 0.01f && noIrec && withoutVersion < 43
+ok   at != std::string::npos
+ok   empty >= 0
+  an older reader refuses yes; damaged IREC refused 6 / 6
+ok   olderRefuses && refused == tried && tried == 6
+== COMPAT-017 (D8): modulator links - a REQUIRED MODM chunk (v43) only when used; read back the same, played the same; an older reader refuses; damaged MODM refused
+ok   unusedAsBefore
+ok   ! mods.linkWouldCycle (5, 2) && mods.linkWouldCycle (0, 5) && mods.linkWouldCycle (2, 5) && mods.linkWouldCycle (3, 3)
+ok   same
+ok   played
+ok   at != std::string::npos
+ok   olderRefuses
+ok   refused == tried && tried == 10
+ok   laneWithout
+     not used: no MODM, as before yes; links in their places, lane and V knob read back the same yes, played the same yes; an older reader refuses yes; damaged MODM refused 10 of 10; a modulator's control moved with no MODM refused yes
+== COMPAT-015 (CP8 review B): FXID read strictly - duplicate lane or effect records, ids past the allocator's, a target mapped to an effect in another slot (it would be redirected on a move), FXID or ROUT marked optional: refused as damaged; a valid moved effect with a kept orphan reads back
+ok   readsBack
+ok   at != std::string::npos
+ok   refused == tried && tried == 7
+ok   orphanKept
+     valid moved effect reads back yes; damaged FXID refused 7 of 7; a kept orphan reads back silent yes
+== COMPAT-014 (CP7 review decision 4, mixer stages 3-5): groups and destinations - written only when used (REQUIRED ROUT, v43), read back the same and played the same; damaged routing refused, never changed
+ok   asBefore
+ok   mixroute::setTrackDest (m, 0, 1) && mixroute::setTrackDest (m, 1, 2) && mixroute::setGroupDest (m, 1, 1)
+ok   v43
+ok   same
+ok   plays
+ok   songFileVersion (fn.getData(), fn.getSize()) == 43 && readSong (fn.getData(), fn.getSize(), *backN, err) && backN->mixer.group[2].name == "VOX"
+ok   at != std::string::npos
+ok   refused == tried && tried == 7
+ok   readSongChunks (in, { "SRCP", "FXID" }).status == ChunkReadResult::Newer
+     no routing: written as before yes; groups + destinations: v43, read back the same yes, played the same yes; a named group alone kept; damaged ROUT refused 7 of 7; an older reader refuses ROUT
+== COMPAT-001: a frozen v37 song file still reads as the song that wrote it
+ok   unpack (made) == unpack (writeSong (goldenSong()))
+ok   have && frozen.getSize() > 0
+ok   ok
+ok   again.getSize() == expect.getSize() && again == expect
+ok   here == expect
+ok   back.name == "GOLDEN V37" && back.tempo == 137 && back.speed == 5 && back.numTracks == 12
+ok   back.instruments[0].dataR.size() == 3000 && back.instruments[0].pingPong && back.instruments[0].loopStart == 1000
+ok   back.instruments[2].pluginKey == "SYN:ACID" && back.instruments[3].pluginKey == "SYN:HELIX"
+ok   back.sequence == std::vector<int> ({ 0, 1, 2, 1, 0 }) && back.blocks[2].lines == 64 && back.blocks[1].lanes.size() == 1
+ok   back.mixer.ch[3].send[0] == 0.1875f && back.mixer.slot (trackSlot (5, 2)).bypass
+== NEW-017: a loop whose start + length passes 2^31 is not a loop (found by CRASH-001 under UBSan)
+ok   readSong (packed.getData(), packed.getSize(), back, err)
+     read back: loop start 0, length 0, looped 0
+ok   ! back.instruments[0].isLooped() && back.instruments[0].loopStart == 0 && back.instruments[0].loopLength == 0
+ok   ! s.instruments[0].isLooped()
+ok   bad == 0
+== CRASH-001: damaged song files (random bytes changed, cut short, bytes added) never crash the reader
+     400 damaged files: 377 read (damage in sample data or values), 23 refused with a message; slowest read 0.001 s
+     377 of them played for 0.2 s: 0 non-finite samples
+ok   readOk + refused == rounds && played == readOk
+ok   nonFinite == 0
+ok   slowest < 2.0
+== PF-007 compatibility fixtures (today's behaviour, frozen)
+ok   prvFile.loadFileAsData (mb)
+ok   readSong (mb.getData(), mb.getSize(), s, err)
+     C01 file version 37; track 1: cmd 0 param 37; track 2 column 2: cmd 0 param 25; track 10: cmd 0 param 47; table row 1: cmd 0 param 00
+ok   b.at (0, 0).cmd == 0 && b.at (0, 0).param == 0x37
+ok   b.at (0, 1).cmd2 == 0 && b.at (0, 1).param2 == 0x25
+ok   b.at (0, 9).cmd == 0 && b.at (0, 9).param == 0x47
+ok   s.instruments[0].table.rows[0].cmd == 0 && s.instruments[0].table.rows[0].param == 0
+     C01 the kept parameters are heard (as arpeggio): yes - the hazard PF-007's loaders must remove
+ok   arpeggio
+ok   modFile.loadFileAsData (mb)
+ok   r.ok
+     C02 legacy E3x / EFx imported unchanged: 5 of 5
+ok   kept == 5
+ok   saveMOD (s, saved).ok
+     C02 SAVE MOD writes them back: 5 of 5
+ok   same == 5
+     C03 today's player ignores E3x and EFx (bit-identical without them): yes
+ok   identical
+== Windows candidate: song and sample paths (non-ASCII names, a long path)
+ok   base.createDirectory().wasOk()
+     non-ASCII song path: saved 1, opened 1, /tmp/prv paths ünïcödé 日本語 — Paula's Revenge v1.0/Sóng ✓ (take 2).prv ()
+ok   saved && opened && back.instruments[0].data == song.instruments[0].data && std::string (back.name) == std::string (song.name)
+     non-ASCII sample path: written 1 (), imported 1 (), 1000 frames
+ok   wrote && imported && in.data.size() == song.instruments[0].data.size()
+     long path (344 characters): folder made 1, saved 1, opened 1 ()
+ok   madeDeep && lsaved && lopened
+
+ALL PASSED

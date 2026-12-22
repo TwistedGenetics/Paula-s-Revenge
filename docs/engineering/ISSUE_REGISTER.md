@@ -2,15 +2,15 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **62**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **64**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 102 |
+| CONFIRMED | 103 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 5 |
+| OBSERVED | 6 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **62**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 96 |
+| OPEN | 98 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-064](#new-064) | The native lock / block profile of the CP13 Mac build shows missed deadlines at 96 and 192 kHz in every block size, where Mac R3's showed them only at 192 kHz with 32-sample blocks | M | OBSERVED | G2 | OPEN |
+| [NEW-063](#new-063) | A bounce held an automation lane flat after its last point inside the range when the lane went on to a point after it, instead of following it to the range's end | L | CONFIRMED | G3 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
 
 ## PR-AUD-001
@@ -1757,6 +1759,22 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-064
+
+**The native lock / block profile of the CP13 Mac build shows missed deadlines at 96 and 192 kHz in every block size, where Mac R3's showed them only at 192 kHz with 32-sample blocks** · priority M · OBSERVED · gate G2 · **OPEN**
+
+- **Location (verified):** `docs/engineering/evidence/pw_2026-12-22/mac_cp13_run50937740186_profile.txt (profile.matrix) against docs/engineering/evidence/mac_tb6_feedback_2026-12-14/native_run_49445325025/lock-profile.txt`
+- **Evidence:** Run 50937740186 (22 Dec 2026, GitHub-hosted macos-15, diagnostic profile, || true): 36 of 128 matrix rows with a missed deadline, all at 96 kHz (14 rows, 95 misses) or 192 kHz (22 rows, 1,231 misses), none at 44.1 / 48 kHz; Mac R3 (run 49445325025): 2 rows, 11 misses (192 kHz, 32 samples). Mean block times about 12-14 % higher at 48 kHz / 128 samples (400 ms tails 174.1 -> 194.3 us; flood 312.3 -> 354.5 us), worst cases much higher. A shared CI runner: not separated yet from runner variance.
+- **Plan:** Not changed. To separate: the same matrix on the next native build and on the owner's Mac; then, if it holds, the cost per stage at 96 / 192 kHz (routing graph, 8 inserts, mod grid). Diagnostic only - no gate failed.
+
+## NEW-063
+
+**A bounce held an automation lane flat after its last point inside the range when the lane went on to a point after it, instead of following it to the range's end** · priority L · CONFIRMED · gate G3 · **OPEN**
+
+- **Location (verified):** `Source/engine/Bounce.cpp (bounceRange: the part block's lanes - the points inside the range only)`
+- **Evidence:** PW Checkpoint 14 (22 Dec 2026), PRV_ONLY=autotiming: a bounce of lines 0-12 of a block whose lane ramps from line 0 to line 16 held the value of line 0 for the whole bounce (offline against live 0.39 in both timing modes). Bounce output only: no song plays differently.
+- **Plan:** The range's end value (the lane's value at the line after the last) added as a point when the lane goes on past the range: offline against live 0 (both modes). BOUNCE_MODES.md s4.
 
 ## NEW-032
 

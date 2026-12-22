@@ -1,0 +1,9 @@
+
+== NEW-062 Option B: automation lane timing - legacy (as saved) and corrected, against the heard position
+  legacy render hash e53431477af8893b (before: e53431477af8893b) - bit-identical; corrected differs (the tick): 0.339; the lanes are heard (without: 0.439)
+  lane position against the heard one (9000 chunks of 32 samples; 5 block changes, speeds 6 and 3 (2), jumped back yes):
+  corrected: worst 4.70e-07 lines (float rounding; allowed 2e-5); legacy: up to 0.333 lines ahead (a tick at speed 3 = 0.333, at 6 = 0.167)
+  offline (a bounce of the block) against live, block 0 to its break with a speed change (both in 1024-sample pieces):
+  corrected 0.0e+00, legacy 0.0e+00; the two modes' bounces differ by 0.388 (each mode kept offline)
+
+0 checks failed

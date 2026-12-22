@@ -1,0 +1,16 @@
+
+== PW08 modes: one instrument alone, raw, A / B / C in the whole song against the original, AS RECORDED, the scope check, a group, NORMALISE
+  [CLEAN] (1) LOW alone on a mixed track = HIGH's notes ending it: 0.0e+00; (2) raw = without its EQ / DRIVE: 0.0e+00 (processed differs by 0.598); one note's place there: none (HIGH plays there) - C refused
+  whole song against the original (peak 0.900; allowed 2e-3 - 16-bit sample): A 4.2e-05 (nothing copied, AS RECORDED yes; one note at line 0 track 1; a note after it kept LOW yes - its DRIVE afresh there: 9.5e-03),
+  B 1.3e-04 (EQ and DRIVE copied, new id yes), C 1.3e-04 (in its slot yes); planted: as an ordinary sample 0.269, B processing twice 0.785 - both caught
+  scope check: safe yes; the note after it reported yes; another block + a later line (2, the block at 2 positions) yes; a LAYER yes
+  [HERITAGE (default model, 8-bit)] (1) LOW alone on a mixed track = HIGH's notes ending it: 0.0e+00; (2) raw = without its EQ / DRIVE: 0.0e+00 (processed differs by 0.603); one note's place there: none (HIGH plays there) - C refused
+  whole song against the original (peak 0.900; allowed 2e-3 - 16-bit sample): A 3.6e-05 (nothing copied, AS RECORDED yes; one note at line 0 track 1; a note after it kept LOW yes - its DRIVE afresh there: 1.5e-02),
+  B 3.0e-05 (EQ and DRIVE copied, new id yes), C 3.0e-05 (in its slot yes); planted: as an ordinary sample 0.276, B processing twice 0.746 - both caught
+  scope check: safe yes; the note after it reported yes; another block + a later line (2, the block at 2 positions) yes; a LAYER yes
+  group 2's bounce made, its -6 dB fader in it (0.501 of the tracks' peak, 0.501 expected); NORMALISE to -0.3 dBFS: peak 0.9661 (0.9661), gain +6.2 dB
+  what moves its effects: a free LFO listed, C still safe yes; an ENV started by its notes - C reported ("MOD 2 (ENV) IS STARTED BY ITS NOTES: ONE NOTE WOULD START IT ONCE") yes; a lane listed yes
+  progress: 140 reports, rising yes, last 1.00; cancelled half way: stopped ("CANCELLED", nothing made yes)
+  all passed
+
+0 checks failed

@@ -558,6 +558,22 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
   "Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).",
   'G3', status='OPEN', fix='')
 
+# (Production Workflow Programme, 22 Dec 2026, Checkpoint 14) NEW-064: the CP13 Mac validation build's native profile against Mac R3's
+I('NEW-064', "The native lock / block profile of the CP13 Mac build shows missed deadlines at 96 and 192 kHz in every block size, where Mac R3's showed them only at 192 kHz with 32-sample blocks", 'M',
+  'docs/engineering/evidence/pw_2026-12-22/mac_cp13_run50937740186_profile.txt (profile.matrix) against docs/engineering/evidence/mac_tb6_feedback_2026-12-14/native_run_49445325025/lock-profile.txt',
+  'OBSERVED',
+  "Run 50937740186 (22 Dec 2026, GitHub-hosted macos-15, diagnostic profile, || true): 36 of 128 matrix rows with a missed deadline, all at 96 kHz (14 rows, 95 misses) or 192 kHz (22 rows, 1,231 misses), none at 44.1 / 48 kHz; Mac R3 (run 49445325025): 2 rows, 11 misses (192 kHz, 32 samples). Mean block times about 12-14 % higher at 48 kHz / 128 samples (400 ms tails 174.1 -> 194.3 us; flood 312.3 -> 354.5 us), worst cases much higher. A shared CI runner: not separated yet from runner variance.",
+  "Not changed. To separate: the same matrix on the next native build and on the owner's Mac; then, if it holds, the cost per stage at 96 / 192 kHz (routing graph, 8 inserts, mod grid). Diagnostic only - no gate failed.",
+  'G2', status='OPEN', fix='')
+
+# (Production Workflow Programme, 22 Dec 2026, Checkpoint 14) NEW-063: found testing NEW-062's offline rendering
+I('NEW-063', "A bounce held an automation lane flat after its last point inside the range when the lane went on to a point after it, instead of following it to the range's end", 'L',
+  'Source/engine/Bounce.cpp (bounceRange: the part block\'s lanes - the points inside the range only)',
+  'CONFIRMED',
+  "PW Checkpoint 14 (22 Dec 2026), PRV_ONLY=autotiming: a bounce of lines 0-12 of a block whose lane ramps from line 0 to line 16 held the value of line 0 for the whole bounce (offline against live 0.39 in both timing modes). Bounce output only: no song plays differently.",
+  "The range's end value (the lane's value at the line after the last) added as a point when the lane goes on past the range: offline against live 0 (both modes). BOUNCE_MODES.md s4.",
+  'G3', status='OPEN', fix='')
+
 # (Checkpoint 11, 11 Dec 2026) NEW-032: the Test Build 3 independent review asked for the TablePage::playingRow read noted in
 # BETA_3_1_TEST_BUILD_3.md s3.2 to be investigated and registered if source inspection confirms a thread-safety issue
 I('NEW-032', "TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only)", 'L',
@@ -701,7 +717,9 @@ CLASS_OVERRIDE = {
  "NEW-058":    ("CORRECTED", "CP11 independent review correction B (21 Dec 2026, PW Checkpoint 12): meter history ends by the running latest; reset cut. Linux: PRV_ONLY=meterhistory 0 frames heard-but-dark / lit-in-silence outside the defined windows; 0 of 2,240 spans differ from a full read (old scan 139). Native NOT RUN."),
  "NEW-060":    ("CORRECTED", "CP12 independent review, additional validation A (21 Dec 2026, PW Checkpoint 13): changes wait for capacity, never forced; edge-difference gains; slot and PERFORMANCE waits; DIAGNOSTIC TRANSITIONS. Linux only (transitionstress 8 / 8, planted 4 / 4); native NOT RUN; owner confirmation pending."),
  "NEW-061":    ("CORRECTED", "CP12 independent review, additional validation B (21 Dec 2026, PW Checkpoint 13): grid steps independent of the partition, events stamped, routes applied at the block's end. Linux only (modbuffers: 21 / 21 partitions bit-identical; audio to 3.2e-5 of the control-rate model); native NOT RUN; owner confirmation pending."),
- "NEW-062":    ("DECISION", "Found 21 Dec 2026 (PW Checkpoint 13); existing behaviour kept; a correction would change automated songs, so it waits for the owner's decision (opt-in per song)."),
+ "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
+ "NEW-064":    ("OBSERVED", "PW Checkpoint 14 (22 Dec 2026): diagnostic, from the CP13 Mac validation build's profile; to repeat on the next native build and the owner's Mac before any conclusion."),
+ "NEW-063":    ("CORRECTED", "Found and corrected in PW Checkpoint 14 (22 Dec 2026, 45c5c4b) while testing NEW-062 offline: a bounce now carries a lane on to the range's end. Linux only (autotiming offline = live, 0); owner confirmation pending."),
  "NEW-059":    ("CORRECTED", "Found while testing correction B (21 Dec 2026, PW Checkpoint 12): the mixer keeps running while it holds audio. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-056":    ("CORRECTED", "Production Workflow Programme: owner PDF item 55. CP2: measured (the display led the sound by the compensated latency plus one tick; keys skipped track inserts / alignment). CP3 (PW CP2 review s2 / s3): VDC - rows stamped on a sample clock, the display reads the heard row (PDC + device + calibration), scheduling kept apart; sample keys through the selected track (DIRECT AUDITION option). Linux: the drawn line within a block of the sound at every latency placement, controls fail as they should. Native device latency NOT RUN; owner confirmation pending."),
  "NEW-055":    ("CORRECTED", "Production Workflow Programme (20 Dec 2026): owner PDF item 2, a regression from MF-001; reproduced on Linux and corrected on pw/programme (one line in MixerPage::updateVisibility); Linux ui2_test PW checks; native confirmation and owner confirmation pending (not in any build yet)."),

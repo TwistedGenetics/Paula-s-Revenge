@@ -161,10 +161,14 @@ difference 0).
 3. Steps of 32 samples: a modulator moved by another changes at most every 32 samples (and a note is seen up to 31 samples after it
    comes). Without links, once a block, as before.
 
-**Found while measuring tolerance 2 (NEW-062, existing behaviour, not changed):** the automation lanes' position runs one tick ahead
-of the playing row and holds at the line's end through the last tick of each line (`Player::applyEnvelopes` uses `rowTicks + frac` after
-`doTick` has already counted the tick; `playPos()`, the display, is right). Correcting it would move every automated song's lanes by a
-tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds).
+**Found while measuring tolerance 2 (NEW-062):** the automation lanes' position ran one tick ahead of the playing row and held at the
+line's end through the last tick of each line (`Player::applyEnvelopes` used `rowTicks + frac` after `doTick` had already counted the
+tick; `playPos()`, the display, is right). **Option B, approved at the CP13 review, implemented in Checkpoint 14:** the timing is the
+song's (`Song::automationLegacy`): a new song reads its lanes at `playPos()`'s position; a song from before with lanes opens legacy and
+plays bit-identically (hash e53431477af8893b) until its owner corrects it (right-click SONG, asked, one undo step); a corrected song with
+lanes is saved with the REQUIRED v43 chunk ATIM. Corrected: 4.7e-7 lines from the heard position over ticks, rows, speeds 6 / 3, a break,
+block changes, a tempo change and the jump back (PRV_ONLY=autotiming); the lane-moving-a-link check of tolerance 2 drops from 0.0012 to
+0.0006. Chunk sampling (tolerance 2's "a chunk") is unchanged.
 
 Tests: `PRV_ONLY=modbuffers` (planted: once a block - drift 0.50 in the values, 0.057 in the audio; the step ahead applied as it is -
 0.052; notes seen by the block's step - 0.041; all caught) and `PRV_ONLY=modlinks` (test 7: never-linked songs one step a block, never

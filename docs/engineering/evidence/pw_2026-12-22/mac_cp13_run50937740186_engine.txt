@@ -1,0 +1,49 @@
+[36;1mPRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml[0m
+shell: /bin/bash -e {0}
+Test project /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+      Start  4: files.robustness
+ 1/19 Test  #4: files.robustness .................   Passed   32.96 sec
+      Start  5: app.processor
+ 2/19 Test  #5: app.processor ....................   Passed   44.14 sec
+      Start  6: app.pb002
+ 3/19 Test  #6: app.pb002 ........................   Passed    0.21 sec
+      Start  7: app.pb004
+ 4/19 Test  #7: app.pb004 ........................   Passed    0.14 sec
+      Start  8: app.new022
+ 5/19 Test  #8: app.new022 .......................   Passed    0.06 sec
+      Start  9: app.new030
+ 6/19 Test  #9: app.new030 .......................   Passed    0.07 sec
+      Start 10: app.new030lifetime
+ 7/19 Test #10: app.new030lifetime ...............   Passed    0.52 sec
+      Start 11: app.tablepreview
+ 8/19 Test #11: app.tablepreview .................   Passed    0.41 sec
+      Start 12: app.stack512
+ 9/19 Test #12: app.stack512 .....................   Passed    0.04 sec
+      Start 13: app.tablepublish
+10/19 Test #13: app.tablepublish .................   Passed    4.48 sec
+      Start 14: app.tb6browse
+11/19 Test #14: app.tb6browse ....................   Passed    4.54 sec
+      Start 15: app.mf007taps
+12/19 Test #15: app.mf007taps ....................   Passed    0.12 sec
+      Start 16: app.mftelemetry
+13/19 Test #16: app.mftelemetry ..................   Passed    3.18 sec
+      Start 18: study.pb008sr
+14/19 Test #18: study.pb008sr ....................   Passed    0.70 sec
+      Start 31: instruments.integration
+15/19 Test #31: instruments.integration ..........   Passed    7.89 sec
+      Start 32: beta.journeys
+16/19 Test #32: beta.journeys ....................   Passed   66.05 sec
+      Start 33: drums.rehit
+17/19 Test #33: drums.rehit ......................   Passed   18.86 sec
+      Start 34: heritage.baseline
+18/19 Test #34: heritage.baseline ................   Passed    1.47 sec
+      Start 35: engine.all
+19/19 Test #35: engine.all .......................   Passed  266.60 sec
+
+100% tests passed out of 19
+
+Label Time Summary:
+engine    = 452.44 sec*proc (19 tests)
+quick     = 119.09 sec*proc (16 tests)
+
+Total Test time (real) = 452.48 sec

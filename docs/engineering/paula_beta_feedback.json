@@ -3914,7 +3914,7 @@
       "regression_test": "unknown",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Production Workflow Programme; PDF item 8.",
+      "notes": "Production Workflow Programme; PDF item 8. Bounce modes: docs/engineering/BOUNCE_MODES.md; POC docs/design/production-workflow/PW08_bouncing/poc/.",
       "history": [
         {
           "date": "2026-12-17",
@@ -3935,6 +3935,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 13, part 1: stems per group, bounces through groups, bounce = live playback tests (Linux; native NOT RUN); modes A / B / C next"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 14 (f8e1f4e, 45c5c4b): bounce modes A / B / C on the engine side (one instrument's performance alone, raw / processed, a group, NORMALISE, progress and cancel, the scope check with clone-and-remap, what moves its effects); AS RECORDED instruments so a bounce plays back as the original (whole song 3e-5 .. 1.3e-4, clean and heritage); stems named so they can't be doubled, with a guide; the POLAR proof of concept for review before the final GUI integration (Linux; native NOT RUN)"
         }
       ]
     },

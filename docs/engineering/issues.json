@@ -2546,8 +2546,36 @@
    "gate": "G3",
    "status": "OPEN",
    "fix": "",
-   "class": "DECISION",
-   "class_note": "Found 21 Dec 2026 (PW Checkpoint 13); existing behaviour kept; a correction would change automated songs, so it waits for the owner's decision (opt-in per song)."
+   "class": "CORRECTED",
+   "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
+  },
+  {
+   "id": "NEW-064",
+   "title": "The native lock / block profile of the CP13 Mac build shows missed deadlines at 96 and 192 kHz in every block size, where Mac R3's showed them only at 192 kHz with 32-sample blocks",
+   "priority": "M",
+   "location": "docs/engineering/evidence/pw_2026-12-22/mac_cp13_run50937740186_profile.txt (profile.matrix) against docs/engineering/evidence/mac_tb6_feedback_2026-12-14/native_run_49445325025/lock-profile.txt",
+   "disposition": "OBSERVED",
+   "evidence": "Run 50937740186 (22 Dec 2026, GitHub-hosted macos-15, diagnostic profile, || true): 36 of 128 matrix rows with a missed deadline, all at 96 kHz (14 rows, 95 misses) or 192 kHz (22 rows, 1,231 misses), none at 44.1 / 48 kHz; Mac R3 (run 49445325025): 2 rows, 11 misses (192 kHz, 32 samples). Mean block times about 12-14 % higher at 48 kHz / 128 samples (400 ms tails 174.1 -> 194.3 us; flood 312.3 -> 354.5 us), worst cases much higher. A shared CI runner: not separated yet from runner variance.",
+   "plan": "Not changed. To separate: the same matrix on the next native build and on the owner's Mac; then, if it holds, the cost per stage at 96 / 192 kHz (routing graph, 8 inserts, mod grid). Diagnostic only - no gate failed.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OBSERVED",
+   "class_note": "PW Checkpoint 14 (22 Dec 2026): diagnostic, from the CP13 Mac validation build's profile; to repeat on the next native build and the owner's Mac before any conclusion."
+  },
+  {
+   "id": "NEW-063",
+   "title": "A bounce held an automation lane flat after its last point inside the range when the lane went on to a point after it, instead of following it to the range's end",
+   "priority": "L",
+   "location": "Source/engine/Bounce.cpp (bounceRange: the part block's lanes - the points inside the range only)",
+   "disposition": "CONFIRMED",
+   "evidence": "PW Checkpoint 14 (22 Dec 2026), PRV_ONLY=autotiming: a bounce of lines 0-12 of a block whose lane ramps from line 0 to line 16 held the value of line 0 for the whole bounce (offline against live 0.39 in both timing modes). Bounce output only: no song plays differently.",
+   "plan": "The range's end value (the lane's value at the line after the last) added as a point when the lane goes on past the range: offline against live 0 (both modes). BOUNCE_MODES.md s4.",
+   "gate": "G3",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Found and corrected in PW Checkpoint 14 (22 Dec 2026, 45c5c4b) while testing NEW-062 offline: a bounce now carries a lane on to the range's end. Linux only (autotiming offline = live, 0); owner confirmation pending."
   },
   {
    "id": "NEW-032",
