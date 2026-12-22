@@ -190,6 +190,7 @@ public:
     // (stages 6 / 11: a routed song's tracks wait for its groups too - uiStemTrack is everything after a track's own alignment)
     int  trackStemOffset() const { return uiStemTrack.load (std::memory_order_relaxed); }
     int  returnStemOffset() const { return uiMasterLat.load (std::memory_order_relaxed); }
+    int  returnStemOffsetOf (int r) const { return r >= 0 && r < kReturns ? uiRetStem[r].load (std::memory_order_relaxed) : returnStemOffset(); }   // (CP15 review s5: a return through its line)
     // the returns' output (after their faders) from the last process(), for stems
     const float* returnLeft (int r) const { return sendL[r].data(); }
     const float* returnRight (int r) const { return sendR[r].data(); }
@@ -237,7 +238,7 @@ private:
     int   lastRetDest[kReturns] {}, lastRetOut[kReturns] {};
     std::vector<float> retMasterL, retMasterR;   // (the graph: the returns' way to the master, added after the dry mix lines up)
     std::atomic<int> uiSendsHeld { 0 };          // (sends held at zero for a block: raising them would have closed a circle with a line still handing over)
-    std::atomic<int> uiRetLat[kReturns] {}, uiRetOut[kReturns] {};
+    std::atomic<int> uiRetLat[kReturns] {}, uiRetOut[kReturns] {}, uiRetStem[kReturns] {};
     int  sendsHeldTotal = 0;
     void orderNodesForHandovers (int n, int (&ord)[mixroute::kNodes], int count, const bool (&sendOn)[kGroups][kReturns]);
     std::vector<float> scrL, scrR, scr2L, scr2R;

@@ -194,7 +194,15 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
         while (g > 0 && g <= kGroups && s.mixer.group[g - 1].dest != 0 && hops++ <= kGroups) g = s.mixer.group[g - 1].dest;
         if (g > 0 && g <= kGroups) tap.want[Player::kGroupStem0 + g - 1] = true; else tap.want[t] = true;
     }
-    if (r.withFx && ! groupBounce) for (int k = 0; k < kReturns; ++k) tap.want[kMaxTracks + k] = true;
+    // (CP15 review s5) a return going into a group is heard through it: the group that reaches the master, as a track's (never both - it would double)
+    const bool retRouted = r.withFx && s.mixer.returnsRouted() && mixroute::valid (s.mixer);
+    if (r.withFx && ! groupBounce)
+        for (int k = 0; k < kReturns; ++k)
+        {
+            int g = retRouted ? s.mixer.ret[k].dest : 0, hops = 0;
+            while (g > 0 && g <= kGroups && s.mixer.group[g - 1].dest != 0 && hops++ <= kGroups) g = s.mixer.group[g - 1].dest;
+            if (g > 0 && g <= kGroups) tap.want[Player::kGroupStem0 + g - 1] = true; else tap.want[kMaxTracks + k] = true;
+        }
     tap.L = &out.left; tap.R = &out.right;
     p.stemTap = &tap;
     const int block = 1024;

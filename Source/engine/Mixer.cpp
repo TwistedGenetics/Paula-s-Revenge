@@ -1111,8 +1111,11 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             line.process (L, R, n, toMaster);   // (a faster return waits for the slowest; no routing: retMax - its own)
             for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; mL[i] += L[i]; mR[i] += R[i]; }
             blkReturn[r] = peakInto (returnPeak[r], L, R, n);
+            uiRetStem[r].store (uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);   // (lined up already: the master's inserts after it)
             return;
         }
+        // (its stem: its output before its line, lined up with the master - where the dry mix and the returns meet, then the master's inserts)
+        uiRetStem[r].store (std::max (0, graphFinal - retOut[r]) + uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);
         for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
         blkReturn[r] = peakInto (returnPeak[r], L, R, n);   // (measured before its line: as a group's)
         rbusL[0] = mL; rbusR[0] = mR;

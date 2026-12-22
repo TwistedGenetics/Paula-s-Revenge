@@ -14208,7 +14208,7 @@ static void testBounceLive()
         int latency() const override { return lat; }
     };
     auto factory = [] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<Late> (sl.pluginKey == "late700" ? 700 : 300); };
-    auto build = [] (bool routed)
+    auto build = [] (int routed)
     {
         auto s = std::make_unique<Song> (makeSong());
         s->numTracks = 8;
@@ -14235,14 +14235,20 @@ static void testBounceLive()
             auto& gs = m.group[0].inserts[0]; gs.type = FxType::Plugin; gs.pluginKey = "late700"; gs.pluginName = "LATE";
             m.group[0].volumeDb = -3.0f;
         }
+        if (routed == 2)   // (CP15 review s5 / s4 / s8: return B into group 2, group 1's EQ, return B's EQ - all in the bounce as live)
+        {
+            m.ret[1].dest = 2;
+            auto& b = m.group[0].eq.band[0]; b.used = b.on = true; b.type = EqType::Bell; b.freq = 400.0f; b.gain = 6.0f; b.q = 1.0f;
+            auto& c = m.ret[1].eq.band[1]; c.used = c.on = true; c.type = EqType::HighShelf; c.freq = 3000.0f; c.gain = -6.0f; c.q = 1.0f;
+        }
         fxid::ensure (*s);
         return s;
     };
     PaulaOptions opt; opt.model = PaulaOptions::Model::Clean;
     int casesRight = 0, planted = 0;
-    for (int routed : { 0, 1 })
+    for (int routed : { 0, 1, 2 })
     {
-        auto song = build (routed == 1);
+        auto song = build (routed);
         // live: the song played, the tracks outside the range muted
         auto pl = std::make_unique<Player>(); pl->options = opt; pl->setSampleRate (48000); pl->setSong (song.get());
         pl->mixer().pluginFactory = factory; pl->mixer().syncEffectsNow (song->mixer);
@@ -14280,17 +14286,27 @@ static void testBounceLive()
             if (bounceRange (*flat, opt, 48000, br, r2, nullptr, e2, factory))
                 for (size_t i = 0; i < std::min (r2.left.size(), n); ++i) dGroups = std::max (dGroups, std::abs (r2.left[i] - live[(size_t) (2 * ((int) i + lat))]));
         }
+        // planted (the graph): return B left going to the master - the bounce no longer matches live
+        float dRet = 0;
+        if (routed == 2)
+        {
+            auto plain = std::make_unique<Song> (*song);
+            plain->mixer.ret[1].dest = 0;
+            BounceResult r3; std::string e3;
+            if (bounceRange (*plain, opt, 48000, br, r3, nullptr, e3, factory))
+                for (size_t i = 0; i < std::min (r3.left.size(), n); ++i) dRet = std::max (dRet, std::abs (r3.left[i] - live[(size_t) (2 * ((int) i + lat))]));
+        }
         const bool right = ok && d < 1e-5f && pk > 0.05f && fb >= 0 && fl - lat == fb && after < 1e-4f && n > 48000;
         casesRight += right;
-        planted += (dNoTrim > 0.01f) + (routed ? dGroups > 0.01f : 0);
+        planted += (dNoTrim > 0.01f) + (routed ? dGroups > 0.01f : 0) + (routed == 2 ? dRet > 0.01f : 0);
         std::printf ("  %s: latency %d; bounce %.2f s against live: largest difference %.2e (allowed 1e-5) at a peak of %.3f; first sound bounce %ld = live %ld - %d %s;\n"
                      "    live after the bounce's end %.1e (its tails in the bounce); planted no trim %.3f%s\n",
-                     routed ? "routed through groups (nested; 700-sample plug-in, -3 dB)" : "tracks with the mixer (300-sample plug-in, echo, return)", lat,
+                     routed == 2 ? "the graph: + return B into group 2, group 1's EQ, return B's EQ" : routed ? "routed through groups (nested; 700-sample plug-in, -3 dB)" : "tracks with the mixer (300-sample plug-in, echo, return)", lat,
                      (double) res.left.size() / 48000.0, d, pk, fb, fl, lat, fl - lat == fb ? "yes" : "NO", after, dNoTrim,
-                     routed ? ("; planted before the groups " + std::to_string (dGroups)).c_str() : "");
+                     routed ? ("; planted before the groups " + std::to_string (dGroups) + (routed == 2 ? "; planted return B to the master " + std::to_string (dRet) : std::string())).c_str() : "");
     }
-    std::printf ("  %d of 2 cases right; planted controls caught %d of 3\n", casesRight, planted);
-    CHECK (casesRight == 2 && planted == 3);
+    std::printf ("  %d of 3 cases right; planted controls caught %d of 6\n", casesRight, planted);
+    CHECK (casesRight == 3 && planted == 6);
 }
 
 // ---- (Production Workflow PW08, D4; CP13 review priority 1) the bounce modes, engine side: one instrument's performance alone; its raw

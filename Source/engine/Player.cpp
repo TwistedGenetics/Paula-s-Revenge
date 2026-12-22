@@ -3277,7 +3277,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 for (auto& d : stemAlign->line) d.setMax (MixerEngine::kMaxRouteDelay + 2 * MixerEngine::kMaxSlotDelay * kChannelInserts);   // (stage 6: 8 return and 8 master inserts, and a routed song's lining up)
                 stemAlign->l.assign ((size_t) MixerEngine::kMaxBlock, 0.0f); stemAlign->r.assign ((size_t) MixerEngine::kMaxBlock, 0.0f);
             }
-            const int tOff = mixerEngine.trackStemOffset(), rOff = mixerEngine.returnStemOffset();
+            const int tOff = mixerEngine.trackStemOffset();
             for (int t = 0; t < nt; ++t)
             {
                 stemAlign->line[t].process (trkL[t], trkR[t], numSamples, tOff);   // (trkL isn't used after the mixer)
@@ -3287,7 +3287,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             {
                 std::copy_n (mixerEngine.returnLeft (r), numSamples, stemAlign->l.data());
                 std::copy_n (mixerEngine.returnRight (r), numSamples, stemAlign->r.data());
-                stemAlign->line[kMaxTracks + r].process (stemAlign->l.data(), stemAlign->r.data(), numSamples, rOff);
+                stemAlign->line[kMaxTracks + r].process (stemAlign->l.data(), stemAlign->r.data(), numSamples, mixerEngine.returnStemOffsetOf (r));   // (CP15 review s5: each its own)
                 stemTap->add (kMaxTracks + r, stemAlign->l.data(), stemAlign->r.data(), numSamples);
             }
             // (Production Workflow PW08, CP12 review priority 2) each group's output, lined up with the master - while the groups run

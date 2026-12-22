@@ -2516,7 +2516,13 @@ juce::String stemFileName (int stem, const Song* song)
 juce::String stemsGuide (const Song& song, const std::vector<int>& stems)
 {
     const bool routed = mixroute::valid (song.mixer);
-    auto destOf = [&] (int st) { return ! routed ? 0 : st < kMaxTracks ? song.mixer.trackDest[st] : (st >= Player::kGroupStem0 && st < Player::kGroupStem0 + kGroups) ? song.mixer.group[st - Player::kGroupStem0].dest : 0; };
+    auto destOf = [&] (int st)
+    {
+        if (! routed) return 0;
+        if (st < kMaxTracks) return song.mixer.trackDest[st];
+        if (st < kMaxTracks + kReturns) return song.mixer.ret[st - kMaxTracks].dest;   // (CP15 review s5: a return into a group)
+        return (st >= Player::kGroupStem0 && st < Player::kGroupStem0 + kGroups) ? song.mixer.group[st - Player::kGroupStem0].dest : 0;
+    };
     juce::String mix, inside;
     for (int st : stems)
     {
