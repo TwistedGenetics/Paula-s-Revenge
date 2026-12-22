@@ -82,6 +82,11 @@ public:
     bool  slotModded[kTotalSlots] {};
     float slotOffset[kTotalSlots][kFxParams] {};
     float stripMul[kMixTracks][kModStripParams] {};        // VOLUME, SEND A, SEND B multipliers
+    // (CP16 review s7) a group's strip: VOLUME, SEND A, SEND B multipliers and what BALANCE moves by (0..1 of its range); the group sends
+    // a route aims at (bit g * kReturns + r) - an edge of the routing graph even at zero
+    float groupMul[kGroups][3] {};
+    float groupBal[kGroups] {};
+    uint32_t groupSendRouted = 0;
     struct PluginSet { int slot, param; float value; };
     std::vector<PluginSet> pluginSets;                     // plug-in parameters to set this block
 

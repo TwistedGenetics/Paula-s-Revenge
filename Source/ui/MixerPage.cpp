@@ -403,11 +403,16 @@ public:
         for (int s = 0; s < kSends; ++s)
         {
             send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
-            send[s].onDragStart = [this, s] { page.processor().history.mixer (whoName() + " SEND " + (char) ('A' + s), true); };
+            send[s].onDragStart = [this, s]
+            {
+                page.processor().history.mixer (whoName() + " SEND " + (char) ('A' + s), true);
+                if (kind == Kind::Group && page.onTouched) page.onTouched (kModGroupStripBase + index, 1 + s);   // (CP16 review s7: the AUTOMATION list picks it)
+            };
             send[s].onChange = [this, s] (float v)
             {
                 auto& proc = page.processor();
-                if (kind == Kind::Group && v > 0.0f && proc.song.mixer.group[index].send[s] <= 0.0f && mixroute::wouldLoopSend (proc.song.mixer, index, s))
+                const uint32_t mv = kind == Kind::Group ? proc.song.movedGroupSends() : 0u;   // (CP16 review s7: a send that can move is already a route)
+                if (kind == Kind::Group && v > 0.0f && ! mixroute::sendEdge (proc.song.mixer, index, s, mv) && mixroute::wouldLoopSend (proc.song.mixer, index, s, mv))
                 {
                     // (CP15 review s5) a group's send that would close a circle: refused, with the reason (it stays at zero)
                     send[s].setValue (0.0f);
@@ -424,8 +429,13 @@ public:
             send[s].onRightClick = [this, s]
             {
                 if (kind != Kind::Group) return;
+                // (CP16 review s7) PRE / POST its fader, and its automation: AUTOMATE and the lane's EDIT / BYPASS / CLEAR
                 const bool on = ! page.processor().song.mixer.group[index].sendPre[s];
-                page.edit (whoName() + " SEND " + (char) ('A' + s) + (on ? " PRE-FADER" : " POST-FADER"), false, [this, s, on] (MixerSettings& m) { m.group[index].sendPre[s] = on; });
+                juce::Component::SafePointer<MixStrip> safe (this);
+                std::vector<MenuItem> items { { on ? "MAKE IT PRE-FADER" : "MAKE IT POST-FADER", [safe, s, on]
+                    { if (safe) safe->page.edit (safe->whoName() + " SEND " + (char) ('A' + s) + (on ? " PRE-FADER" : " POST-FADER"), false, [safe, s, on] (MixerSettings& m) { m.group[safe->index].sendPre[s] = on; }); } } };
+                addAutomationItems (items, 1 + s, "AUTOMATE (DRAW ITS ENVELOPE)");
+                showMenu (whoName() + " SEND " + (char) ('A' + s), std::move (items));
             };
             if (kind == Kind::Track || kind == Kind::Group) addAndMakeVisible (send[s]);
         }
@@ -441,6 +451,7 @@ public:
         pan.onDragStart = [this]
         {
             auto& proc = page.processor();
+            if (kind == Kind::Group && page.onTouched) page.onTouched (kModGroupStripBase + index, 3);   // (CP16 review s7)
             if (kind == Kind::Track) proc.history.settings ("TRACK " + juce::String (index + 1) + " PAN", true);
             else proc.history.mixer (whoName() + (kind == Kind::Group ? " BALANCE" : " PAN"), true);
             if (kind == Kind::Track && proc.song.trackPan[index] < 0) pan.setValue (128.0f / 255.0f);   // drag from the centre
@@ -464,6 +475,13 @@ public:
             else page.edit (juce::String ("SEND ") + (char) ('A' + index) + " PAN CENTRE", false, [this] (MixerSettings& m) { m.ret[index].pan = 128; });
             refresh();
         };
+        pan.onRightClick = [this]
+        {
+            if (kind != Kind::Group) return;
+            std::vector<MenuItem> items;   // (CP16 review s7) a group's BALANCE: its automation
+            addAutomationItems (items, 3, "AUTOMATE ITS BALANCE (DRAW THE ENVELOPE)");
+            showMenu (whoName() + " BALANCE", std::move (items));
+        };
         if (kind != Kind::Master) addAndMakeVisible (pan);
         // (Production Workflow item 13, owner testing 22 Dec 2026) under PAN: the track's one destination - G1 .. G8 in two rows; lit: the
         // group it goes to; another: that one instead; the lit one again: back to the master; none lit: the master
@@ -475,7 +493,21 @@ public:
         }
 
         fader.stereo = kind != Kind::Track;   // (a group: stereo)
-        fader.onDragStart = [this] { page.processor().history.mixer (nameBtn.getButtonText() + " FADER", true); };
+        fader.onDragStart = [this]
+        {
+            page.processor().history.mixer (nameBtn.getButtonText() + " FADER", true);
+            if (kind == Kind::Group && page.onTouched) page.onTouched (kModGroupStripBase + index, 0);   // (CP16 review s7)
+        };
+        if (kind == Kind::Group)
+            fader.onColourMenu = [this]
+            {
+                // (CP16 review s7) a group's fader: its automation, then the meters' colour (as every strip's right-click)
+                std::vector<MenuItem> items;
+                addAutomationItems (items, 0, "AUTOMATE ITS VOLUME (DRAW THE ENVELOPE)");
+                juce::Component::SafePointer<MixStrip> safe (this);
+                items.push_back ({ "VU METER COLOUR...", [safe] { if (safe && safe->page.onMeterColourMenu) safe->page.onMeterColourMenu(); } });
+                showMenu (whoName() + " FADER", std::move (items));
+            };
         fader.onChange = [this] (float d)
         {
             auto& proc = page.processor();
@@ -632,7 +664,7 @@ public:
             for (int g = 0; g < kGroups; ++g)
             {
                 const bool on = gs.dest == g + 1, self = g == index;
-                const bool loops = ! self && mixroute::wouldLoop (m, index, g + 1);
+                const bool loops = ! self && mixroute::wouldLoop (m, index, g + 1, proc.song.movedGroupSends());   // (CP16 review s7: sends that can move count)
                 groupBtn[g].setToggleState (on, juce::dontSendNotification);
                 groupBtn[g].setEnabled (! self && ! loops);
                 const auto& nm = m.group[g].name;
@@ -712,7 +744,7 @@ public:
             for (int g = 0; g < kGroups; ++g)
             {
                 const bool on = rs.dest == g + 1;
-                const bool loops = ! on && mixroute::wouldLoopReturn (m, index, g + 1);
+                const bool loops = ! on && mixroute::wouldLoopReturn (m, index, g + 1, proc.song.movedGroupSends());
                 groupBtn[g].setToggleState (on, juce::dontSendNotification);
                 groupBtn[g].setEnabled (! loops);
                 const auto& nm = m.group[g].name;
@@ -897,6 +929,23 @@ public:
             } });
         }
         showMenu (who, std::move (items));
+    }
+    // (CP16 review s7) a group's control (param 0 VOLUME, 1 / 2 SEND A / B, 3 BALANCE): AUTOMATE and its lane's EDIT / BYPASS / CLEAR - or,
+    // for a send that couldn't move without making a loop, why not (it says so in the status line too)
+    void addAutomationItems (std::vector<MenuItem>& items, int param, const juce::String& automateWords)
+    {
+        const int target = kModGroupStripBase + index;
+        auto& proc = page.processor();
+        std::string why;
+        juce::Component::SafePointer<MixStrip> safe (this);
+        if (mixroute::movingSendRefused (proc.song.mixer, proc.song.movedGroupSends(), target, param, &why))
+        {
+            const juce::String w (why);
+            items.push_back ({ "CAN'T BE AUTOMATED OR MODULATED (WHY?)", [safe, w] { if (safe && safe->page.onStatus) safe->page.onStatus ("NOT AUTOMATED: " + w); } });
+            return;
+        }
+        items.push_back ({ automateWords, [safe, target, param] { if (safe && safe->page.onAutomate) safe->page.onAutomate (target, param); } });
+        if (page.automationItems) for (auto& m : page.automationItems (target, param)) items.push_back (std::move (m));
     }
     // right-click on an insert slot: COPY / PASTE / CLEAR / BYPASS / OPEN
     void slotMenu (int slot) { page.slotMenu (slot); }   // (Production Workflow items 5 + 36: the shared FX-slot menu)
@@ -3693,6 +3742,8 @@ bool MixerPage::stripShown (int track) const
 }
 
 juce::Component* MixerPage::stripAt (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i].get() : nullptr; }
+MiniBar* MixerPage::stripPanBar (int i) const { return i >= 0 && i < (int) strips.size() ? &strips[(size_t) i]->pan : nullptr; }
+FaderMeter* MixerPage::stripFader (int i) const { return i >= 0 && i < (int) strips.size() ? &strips[(size_t) i]->fader : nullptr; }
 MiniBar* MixerPage::stripSendBar (int i, int sd) const { return i >= 0 && i < (int) strips.size() && sd >= 0 && sd < kSends ? &strips[(size_t) i]->send[sd] : nullptr; }
 PixButton* MixerPage::stripMuteKey (int i) const { return i >= 0 && i < (int) strips.size() ? &strips[(size_t) i]->muteBtn : nullptr; }
 PixButton* MixerPage::stripGroupKey (int i, int g) const { return i >= 0 && i < (int) strips.size() && g >= 0 && g < kGroups ? &strips[(size_t) i]->groupBtn[g] : nullptr; }
@@ -3730,7 +3781,7 @@ bool MixerPage::toggleGroupDest (int g, int target)
     std::string why;
     MixerSettings probe = proc.song.mixer;
     const juce::String who = "GROUP " + juce::String (g + 1);
-    if (! mixroute::setGroupDest (probe, g, dest, &why)) { if (onStatus) onStatus (who + " TO " + juce::String (mixroute::destName (proc.song.mixer, dest)) + ": REFUSED - " + juce::String (why)); return false; }
+    if (! mixroute::setGroupDest (probe, g, dest, &why, proc.song.movedGroupSends())) { if (onStatus) onStatus (who + " TO " + juce::String (mixroute::destName (proc.song.mixer, dest)) + ": REFUSED - " + juce::String (why)); return false; }
     const juce::String what = who + " GOES TO " + juce::String (mixroute::destName (proc.song.mixer, dest));
     proc.history.mixer (what);
     proc.withLock ([&] { mixroute::setGroupDest (proc.song.mixer, g, dest); });
@@ -3775,7 +3826,7 @@ bool MixerPage::toggleReturnDest (int r, int target)
     std::string why;
     MixerSettings probe = proc.song.mixer;
     const juce::String who = juce::String ("SEND ") + (char) ('A' + r) + "'S RETURN";
-    if (! mixroute::setReturnDest (probe, r, dest, &why)) { if (onStatus) onStatus (who + " TO " + juce::String (mixroute::destName (proc.song.mixer, dest)) + ": REFUSED - " + juce::String (why)); return false; }
+    if (! mixroute::setReturnDest (probe, r, dest, &why, proc.song.movedGroupSends())) { if (onStatus) onStatus (who + " TO " + juce::String (mixroute::destName (proc.song.mixer, dest)) + ": REFUSED - " + juce::String (why)); return false; }
     const juce::String what = who + " GOES TO " + juce::String (mixroute::destName (proc.song.mixer, dest));
     proc.history.mixer (what);
     proc.withLock ([&] { mixroute::setReturnDest (proc.song.mixer, r, dest); });
@@ -3788,7 +3839,10 @@ bool MixerPage::toggleReturnDest (int r, int target)
 void MixerPage::groupSendPreToggle (int g, int sd)
 {
     if (g < 0 || g >= kGroups || sd < 0 || sd >= kSends) return;
-    if (auto* st = strips[(size_t) (kFirstGroupStrip + g)].get(); st->send[sd].onRightClick) st->send[sd].onRightClick();
+    // (CP16 review s7: the send's right-click is a menu now - this is its PRE / POST item)
+    const bool on = ! proc.song.mixer.group[g].sendPre[sd];
+    edit ("GROUP " + juce::String (g + 1) + " SEND " + juce::String::charToString ((juce::juce_wchar) ('A' + sd)) + (on ? " PRE-FADER" : " POST-FADER"), false,
+          [g, sd, on] (MixerSettings& m) { m.group[g].sendPre[sd] = on; });
 }
 
 void MixerPage::renameGroupStrip (int g, const juce::String& name)

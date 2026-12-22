@@ -726,6 +726,10 @@ void PaulaEditor::historyRestored (const juce::String& what)
 void PaulaEditor::automateControl (int target, int param)
 {
     auto& st = proc.editorState;
+    {
+        std::string why;   // (CP16 review s7) a group's send that couldn't move without making a loop: not automated, and why
+        if (prv::mixroute::movingSendRefused (proc.song.mixer, proc.song.movedGroupSends(), target, param, &why)) { setStatus ("NOT AUTOMATED: " + juce::String (why)); return; }
+    }
     if (prv::isTrackSlot (target)) st.track = prv::trackOfSlot (target);
     else if (prv::isInstrumentSlot (target)) st.instrument = prv::instrumentOfSlot (target);
     else if (target >= prv::kModStripBase && target < prv::kModStripBase + prv::kMixTracks) st.track = target - prv::kModStripBase;

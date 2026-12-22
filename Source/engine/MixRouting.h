@@ -21,6 +21,19 @@ inline bool sendEdge (const MixerSettings& m, int g, int r, uint32_t moved = 0)
 {
     return m.group[g].send[r] > 0.0f || ((moved >> (g * kReturns + r)) & 1u) != 0;
 }
+// (CP16 review s7) the group sends a modulator's route can move (bit g * kReturns + r): every route on a modulator that is on, bypassed
+// or not - an edge whatever the modulator outputs now. With the automation lanes (movedGroupSends, SongOps.h) the full `moved` set
+inline uint32_t modMovedSends (const MixerSettings& m)
+{
+    uint32_t bits = 0;
+    for (const auto& md : m.mods.mod)
+    {
+        if (! md.on()) continue;
+        for (const auto& r : md.route)
+            if (r.valid() && isGroupSendTarget (r.target, r.param)) bits |= 1u << ((r.target - kModGroupStripBase) * kReturns + r.param - 1);
+    }
+    return bits;
+}
 // every node's deliveries (bit b: node b) - a destination out of range delivers nowhere (valid() refuses it)
 inline void edges (const MixerSettings& m, uint32_t (&adj)[kNodes], uint32_t moved = 0)
 {
@@ -59,11 +72,11 @@ inline bool cyclic (const uint32_t (&adj)[kNodes])
     return false;
 }
 // would group g going to dest (0 = master, h + 1 = group h) route the signal back into g - along groups, or through a return?
-inline bool wouldLoop (const MixerSettings& m, int g, int dest)
+inline bool wouldLoop (const MixerSettings& m, int g, int dest, uint32_t moved = 0)
 {
     if (! validDest (dest)) return true;
     if (dest == g + 1) return true;
-    uint32_t adj[kNodes]; edges (m, adj);
+    uint32_t adj[kNodes]; edges (m, adj, moved);
     adj[g] &= ~((1u << kGroups) - 1u);
     if (dest > 0) adj[g] |= 1u << (dest - 1);
     return cyclic (adj);
@@ -90,34 +103,34 @@ inline bool setTrackDest (MixerSettings& m, int t, int dest, std::string* why = 
     m.trackDest[t] = dest;
     return true;
 }
-inline bool setGroupDest (MixerSettings& m, int g, int dest, std::string* why = nullptr)
+inline bool setGroupDest (MixerSettings& m, int g, int dest, std::string* why = nullptr, uint32_t moved = 0)
 {
     if (g < 0 || g >= kGroups) { if (why) *why = "NO SUCH GROUP"; return false; }
     if (! validDest (dest)) { if (why) *why = "A GROUP GOES TO THE MASTER OR TO ANOTHER GROUP"; return false; }
     if (dest == g + 1) { if (why) *why = "A GROUP CAN'T GO TO ITSELF"; return false; }
-    if (wouldLoop (m, g, dest)) { if (why) *why = "THAT WOULD ROUTE THE SIGNAL BACK INTO ITSELF"; return false; }
+    if (wouldLoop (m, g, dest, moved)) { if (why) *why = "THAT WOULD ROUTE THE SIGNAL BACK INTO ITSELF"; return false; }
     m.group[g].dest = dest;
     return true;
 }
 // (CP15 review s5) a return to the master (as it always went) or into a group
-inline bool setReturnDest (MixerSettings& m, int r, int dest, std::string* why = nullptr)
+inline bool setReturnDest (MixerSettings& m, int r, int dest, std::string* why = nullptr, uint32_t moved = 0)
 {
     if (r < 0 || r >= kReturns) { if (why) *why = "NO SUCH RETURN"; return false; }
     if (! validDest (dest)) { if (why) *why = "A RETURN GOES TO THE MASTER OR TO ONE OF THE 8 GROUPS"; return false; }
-    if (wouldLoopReturn (m, r, dest))
+    if (wouldLoopReturn (m, r, dest, moved))
     {
-        if (why) *why = "THAT WOULD FEED THE RETURN BACK INTO ITSELF (GROUP " + std::to_string (dest) + " SENDS TO IT" + (m.group[dest - 1].send[r] > 0.0f ? "" : ", FURTHER ON") + ")";
+        if (why) *why = "THAT WOULD FEED THE RETURN BACK INTO ITSELF (GROUP " + std::to_string (dest) + " SENDS TO IT" + (sendEdge (m, dest - 1, r, moved) ? "" : ", FURTHER ON") + ")";
         return false;
     }
     m.ret[r].dest = dest;
     return true;
 }
 // (CP15 review s5) a group's send set: refused if raising it would close a circle (a return that comes back into the group)
-inline bool setGroupSend (MixerSettings& m, int g, int r, float v, std::string* why = nullptr)
+inline bool setGroupSend (MixerSettings& m, int g, int r, float v, std::string* why = nullptr, uint32_t moved = 0)
 {
     if (g < 0 || g >= kGroups || r < 0 || r >= kReturns) { if (why) *why = "NO SUCH SEND"; return false; }
     v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-    if (v > 0.0f && m.group[g].send[r] <= 0.0f && wouldLoopSend (m, g, r))
+    if (v > 0.0f && ! sendEdge (m, g, r, moved) && wouldLoopSend (m, g, r, moved))
     {
         if (why) *why = std::string ("THAT WOULD FEED RETURN ") + (r == 0 ? "A" : "B") + " BACK INTO GROUP " + std::to_string (g + 1) + " (IT GOES THERE)";
         return false;
@@ -125,8 +138,19 @@ inline bool setGroupSend (MixerSettings& m, int g, int r, float v, std::string* 
     m.group[g].send[r] = v;
     return true;
 }
+// (CP16 review s7) may automation or modulation start moving group g's send r (target, param)? Not where it isn't an edge yet and becoming
+// one would close a circle: a send that can move is a route even at zero, so the loop would be there the moment it moved
+inline bool movingSendRefused (const MixerSettings& m, uint32_t moved, int target, int param, std::string* why = nullptr)
+{
+    if (! isGroupSendTarget (target, param)) return false;
+    const int g = target - kModGroupStripBase, r = param - 1;
+    if (sendEdge (m, g, r, moved) || ! wouldLoopSend (m, g, r, moved)) return false;
+    if (why) *why = std::string ("RETURN ") + (r == 0 ? "A" : "B") + " GOES INTO GROUP " + std::to_string (g + 1)
+                  + " (OR FURTHER ON INTO IT) - A SEND THAT CAN MOVE IS A ROUTE EVEN AT ZERO, SO MOVING THIS ONE WOULD MAKE A LOOP";
+    return true;
+}
 // the whole routing: every destination in range, no group into itself, no circle anywhere (groups, sends, returns)
-inline bool valid (const MixerSettings& m, std::string* why = nullptr)
+inline bool valid (const MixerSettings& m, std::string* why = nullptr, uint32_t moved = 0)
 {
     for (int t = 0; t < kMixTracks; ++t) if (! validDest (m.trackDest[t])) { if (why) *why = "a track's destination is out of range"; return false; }
     for (int g = 0; g < kGroups; ++g)
@@ -136,7 +160,7 @@ inline bool valid (const MixerSettings& m, std::string* why = nullptr)
         if (d == g + 1) { if (why) *why = "its groups route the signal back into themselves"; return false; }
     }
     for (int r = 0; r < kReturns; ++r) if (! validDest (m.ret[r].dest)) { if (why) *why = "a return's destination is out of range"; return false; }
-    uint32_t adj[kNodes]; edges (m, adj);
+    uint32_t adj[kNodes]; edges (m, adj, moved);
     if (cyclic (adj))
     {
         if (why)

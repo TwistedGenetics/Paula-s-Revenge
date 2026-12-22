@@ -392,6 +392,9 @@ void ModEngine::reset()
     std::memset (slotModded, 0, sizeof slotModded);
     std::memset (slotOffset, 0, sizeof slotOffset);
     for (auto& s : stripMul) for (auto& v : s) v = 1.0f;
+    for (auto& s : groupMul) for (auto& v : s) v = 1.0f;
+    for (auto& b : groupBal) b = 0.0f;
+    groupSendRouted = 0;
     pluginSets.clear();
 }
 
@@ -809,6 +812,9 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     std::memset (slotModded, 0, sizeof slotModded);
     std::memset (slotOffset, 0, sizeof slotOffset);
     for (auto& st : stripMul) for (auto& x : st) x = 1.0f;
+    for (auto& st : groupMul) for (auto& x : st) x = 1.0f;
+    for (auto& b : groupBal) b = 0.0f;
+    groupSendRouted = 0;
     pluginSets.clear();
     for (int m = 0; m < kMods; ++m)
     {
@@ -833,6 +839,13 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
             }
             else if (r.target >= kModStripBase && r.target < kModStripBase + kMixTracks && r.param < kModStripParams)
                 stripMul[r.target - kModStripBase][r.param] *= std::max (0.0f, 1.0f + v);
+            else if (isGroupStripTarget (r.target) && r.param >= 0 && r.param < kModGroupStripParams)   // (CP16 review s7)
+            {
+                const int g = r.target - kModGroupStripBase;
+                if (r.param < 3) groupMul[g][r.param] *= std::max (0.0f, 1.0f + v);
+                else groupBal[g] += v;
+                if (r.param == 1 || r.param == 2) groupSendRouted |= 1u << (g * kReturns + r.param - 1);
+            }
         }
     }
     // the instruments' MACRO knobs, the same way

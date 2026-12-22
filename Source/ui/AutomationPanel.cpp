@@ -1,6 +1,7 @@
 // Paula's Revenge - graphical AUTOMATION (see AutomationPanel.h)
 #include "modern/ModernTheme.h"
 #include "AutomationPanel.h"
+#include "../engine/MixRouting.h"
 #include "../engine/GearMaps.h"
 #include "../engine/BuiltinSynths.h"
 #include "ModPage.h"
@@ -176,6 +177,26 @@ void AutomationPanel::rebuildList()
     add (kModStripBase + t, 0, "VOLUME");
     add (kModStripBase + t, 1, "SEND A");
     add (kModStripBase + t, 2, "SEND B");
+    // (CP16 review s7) the groups' strips: the groups this track goes through, every group something goes into, and any group with a
+    // lane in this block. A group's send that couldn't move without making a loop isn't offered (the right-click says why)
+    {
+        const auto& mx = proc.song.mixer;
+        bool want[kGroups] {};
+        int d = t >= 0 && t < kMixTracks ? mx.trackDest[t] : 0;
+        for (int hop = 0; d > 0 && d <= kGroups && hop < kGroups; ++hop, d = mx.group[d - 1].dest) want[d - 1] = true;
+        for (int g = 0; g < kGroups; ++g) want[g] = want[g] || mixroute::fed (mx, g);
+        if (b != nullptr) for (const auto& l : b->lanes) if (isGroupStripTarget (l.target)) want[l.target - kModGroupStripBase] = true;
+        const uint32_t moved = proc.song.movedGroupSends();
+        for (int g = 0; g < kGroups; ++g)
+        {
+            if (! want[g]) continue;
+            const int tg = kModGroupStripBase + g;
+            const juce::String gn = "G" + juce::String (g + 1) + " ";
+            add (tg, 0, gn + "VOLUME");
+            for (int r = 0; r < kReturns; ++r) if (! mixroute::movingSendRefused (mx, moved, tg, 1 + r)) add (tg, 1 + r, gn + (r == 0 ? "SEND A" : "SEND B"));
+            add (tg, 3, gn + "BALANCE");
+        }
+    }
     auto addSlot = [&] (int slot, const juce::String& prefix)
     {
         const auto& s = proc.song.mixer.slot (slot);
@@ -447,6 +468,7 @@ bool AutomationPanel::recordPoint (int target, int param, float value, const juc
     const int b = proc.player.uiEnvBlock.load (std::memory_order_relaxed);
     const float pos = proc.player.uiEnvPos.load (std::memory_order_relaxed);
     if (b < 0 || b >= (int) proc.song.blocks.size() || pos < 0 || target < 0 || param < 0 || recordedAsCommand (target, param)) return false;
+    if (mixroute::movingSendRefused (proc.song.mixer, proc.song.movedGroupSends(), target, param)) return false;   // (CP16 review s7)
     value = juce::jlimit (0.0f, 1.0f, value);
     if (std::find (recBlocks.begin(), recBlocks.end(), b) == recBlocks.end()) { proc.history.block (b, "RECORD AUTOMATION", false); recBlocks.push_back (b); }
     RecLast* last = nullptr;
@@ -536,9 +558,10 @@ juce::String AutomationPanel::valueText (float v) const
 {
     if (selRow < 0 || selRow >= (int) list.size()) return {};
     const auto& tg = list[(size_t) selRow];
-    if (tg.target >= kModStripBase && tg.target < kModStripBase + kMixTracks)
+    if ((tg.target >= kModStripBase && tg.target < kModStripBase + kMixTracks) || isGroupStripTarget (tg.target))
     {
         if (tg.param == 0) { const float db = faderPosToDb (v); return db <= -59.9f ? juce::String ("-INF") : juce::String (db, 1) + " DB"; }
+        if (isGroupStripTarget (tg.target) && tg.param == 3) return mixmap::panText (juce::roundToInt (v * 255.0f));   // (CP16 review s7: BALANCE)
         return juce::String (juce::roundToInt (v * 100)) + "%";
     }
     if (tg.target >= 0 && tg.target < kTotalSlots)

@@ -40,6 +40,7 @@
 #include "engine/Recorder.h"
 #include "engine/SampleTools.h"
 #include "engine/CvOut.h"
+#include "engine/DuckPaths.h"   // (CP16 review s6: study code, the tests only)
 #include "engine/Groove.h"
 #include "engine/BreakTools.h"
 #include "engine/StretchSync.h"
@@ -14817,6 +14818,199 @@ static void testAutomationTiming()
     }
 }
 
+// (CP16 review s6) SUBGROUP DUCKING - CAN EVERY PATH BE DUCKED EXACTLY ONCE? Study code (engine/DuckPaths.h), nothing in the app uses it
+// and no sound changes. For each routing: proposal C's rule (the outermost destination on each path) checked path by path, an exhaustive
+// search of every placement on the destinations' outgoing edges (after their inserts - the only duck points the proposal allows), and the
+// triggers whose own sound passes a ducked group. Then the shared nonlinear processing: a dip put in before a DRIVE or a COMPRESSOR
+// measured against the same dip after it (PRV_ONLY=duckpaths)
+static void testDuckPaths()
+{
+    namespace dp = prv::duckpaths;
+    std::printf ("\n-- subgroup ducking: exactly once on every path? (study; nothing in the app changes)\n");
+    struct Case { const char* name; std::function<void (MixerSettings&)> set; uint32_t dTracks, dGroups, trig, movedG; int expectCanonical, expectFeasible, expectTrig; };
+    // tracks T1..T4 (T1 the kick - the trigger), groups G1..G3, returns RA / RB; expect: 1 yes, 0 no, -1 don't care
+    auto toG = [] (MixerSettings& m, int t, int g) { m.trackDest[t] = g + 1; };
+    const Case cases[] = {
+        { "A  T2 ducked, its send A to RA > master (today)",                [&] (MixerSettings& m) { m.ch[1].send[0] = 0.5f; }, 1u << 1, 0, 1u, 0, 1, 1, 0 },
+        { "B  ducked T2 inside ducked G1, T3 too; T2 send A > RA > master",  [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); m.ch[1].send[0] = 0.5f; }, 1u << 1, 1u, 1u, 0, 1, 1, 0 },
+        { "C  ducked T2 > unducked G1 > ducked G2; G1 send A > RA > master; T3 (unducked) in G1 (the review's case)",
+          [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); m.group[0].dest = 2; m.group[0].send[0] = 0.5f; }, 1u << 1, 1u << 1, 1u, 0, 0, 0, 0 },
+        { "D1 as C without T3, nothing else in G2",                         [&] (MixerSettings& m) { toG (m, 1, 0); m.group[0].dest = 2; m.group[0].send[0] = 0.5f; }, 1u << 1, 1u << 1, 1u, 0, 0, 1, 0 },
+        { "D2 as D1 with T4 (unducked) straight into G2",                   [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 3, 1); m.group[0].dest = 2; m.group[0].send[0] = 0.5f; }, 1u << 1, 1u << 1, 1u, 0, 0, 0, 0 },
+        { "E  as C without G1's send",                                      [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); m.group[0].dest = 2; }, 1u << 1, 1u << 1, 1u, 0, 1, 1, 0 },
+        { "F  as C with RA routed into G2 (the parallel path passes G2 too)", [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); m.group[0].dest = 2; m.group[0].send[0] = 0.5f; m.ret[0].dest = 2; }, 1u << 1, 1u << 1, 1u, 0, 1, 1, 0 },
+        { "G  nested ducked groups: T2 > G1 (ducked) > G2 (ducked); T3 > G2", [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 1); m.group[0].dest = 2; }, 0, 3u, 1u, 0, 1, 1, 0 },
+        { "H  as C, G1's send A at zero but automated (an edge even at zero)", [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); m.group[0].dest = 2; }, 1u << 1, 1u << 1, 1u, 1u, 0, 0, 0 },
+        { "I  as H, the send at zero and not moved (no edge)",              [&] (MixerSettings& m) { toG (m, 1, 0); toG (m, 2, 0); m.group[0].dest = 2; }, 1u << 1, 1u << 1, 1u, 0, 1, 1, 0 },
+        { "J  the kick T1 inside ducked G1 with T2",                        [&] (MixerSettings& m) { toG (m, 0, 0); toG (m, 1, 0); }, 0, 1u, 1u, 0, 1, 1, 1 },
+        { "K  the kick's send A > RA > ducked G2",                          [&] (MixerSettings& m) { m.ch[0].send[0] = 0.3f; m.ret[0].dest = 2; toG (m, 1, 1); }, 0, 1u << 1, 1u, 0, 1, 1, 1 },
+        { "L  the kick in unducked G3 > master; ducked G1 holds T2",        [&] (MixerSettings& m) { toG (m, 0, 2); toG (m, 1, 0); }, 0, 1u, 1u, 0, 1, 1, 0 },
+        { "M  ducked T2 > ducked G1 > unducked G2 > master; G2 send A > RA > master", [&] (MixerSettings& m) { toG (m, 1, 0); m.group[0].dest = 2; m.group[1].send[0] = 0.5f; }, 1u << 1, 1u, 1u, 0, 1, 1, 0 },
+    };
+    std::printf ("  %-82s %6s %10s %10s %8s\n", "case", "paths", "outermost", "any", "trigger");
+    for (const auto& c : cases)
+    {
+        auto mHeld = std::make_unique<MixerSettings>(); auto& m = *mHeld;
+        c.set (m);
+        const auto g = dp::build (m, c.dTracks, c.dGroups, c.trig, 0, c.movedG);
+        const auto paths = dp::allPaths (g, 4);
+        const auto v = dp::verify (g, paths, dp::canonical (g, paths));
+        const auto s = dp::exactSearch (g, paths);
+        const auto tc = dp::triggerConflicts (g, paths);
+        std::printf ("  %-82s %6d %10s %10s %8s\n", c.name, v.paths, v.ok() ? "once" : (v.doubled ? "TWICE" : "MISSED"),
+                     ! s.searched ? "(not run)" : s.feasible ? "exists" : "NONE", tc.empty() ? "-" : "CONFLICT");
+        for (const auto& w : v.wrong) std::printf ("      outermost rule: %s\n", w.c_str());
+        if (s.searched && s.feasible && ! v.ok())
+        {
+            std::string at; for (int e = 0; e < dp::kNodesAll * dp::kOuts; ++e) if (s.gain[(size_t) e]) at += " " + dp::nodeName (e / dp::kOuts) + (e % dp::kOuts == 0 ? ".main" : e % dp::kOuts == 1 ? ".sendA" : ".sendB");
+            std::printf ("      a placement that works:%s\n", at.c_str());
+        }
+        if (s.searched && ! s.feasible) std::printf ("      no placement on the destinations' edges works (%d candidates, %lld tried)\n", s.candidates, s.tried);
+        for (const auto& t : tc) std::printf ("      %s\n", t.c_str());
+        if (c.expectCanonical >= 0) CHECK (v.ok() == (c.expectCanonical == 1));
+        if (c.expectFeasible >= 0) CHECK (s.searched && s.feasible == (c.expectFeasible == 1));
+        CHECK (((int) ! tc.empty()) == c.expectTrig);
+        CHECK (v.wronglyDucked == 0 && v.escaped == 0);   // (the outermost rule never misses a path and never ducks one that passes no destination)
+    }
+    // planted control: the INNER destination instead of the outer one - B ducks T2's path through G1 twice; must be caught
+    {
+        auto mHeld = std::make_unique<MixerSettings>(); auto& m = *mHeld;
+        m.trackDest[1] = 1; m.trackDest[2] = 1; m.ch[1].send[0] = 0.5f;
+        const auto g = dp::build (m, 1u << 1, 1u, 1u);
+        const auto paths = dp::allPaths (g, 4);
+        const auto bad = dp::verify (g, paths, dp::canonical (g, paths, true));
+        std::printf ("  planted (innermost instead of outermost, case B): %d paths ducked twice - %s\n", bad.doubled, bad.doubled > 0 ? "caught" : "NOT CAUGHT");
+        CHECK (bad.doubled > 0);
+    }
+    // the shared nonlinear processing: a -12 dB dip put in BEFORE an insert against the same dip AFTER it (a group's duck point)
+    {
+        const int sr = 48000, n = sr;
+        auto level = [&] (FxType t, std::initializer_list<std::pair<int, float>> set, float pre, float post, double& outDb)
+        {
+            auto fx = makeEffect (t); fx->prepare (sr);
+            FxSlot sl; initFxSlot (sl, t);
+            for (auto& [i, v] : set) sl.p[i] = v;
+            std::vector<float> L ((size_t) n), R ((size_t) n);
+            for (int i = 0; i < n; ++i) L[(size_t) i] = R[(size_t) i] = pre * 0.5f * (float) std::sin (2 * 3.14159265358979 * 110.0 * i / sr);
+            for (int i = 0; i < n; i += 480) fx->process (L.data() + i, R.data() + i, 480, sl.p, 120.0);
+            double e = 0; for (int i = n / 2; i < n; ++i) e += (double) L[(size_t) i] * L[(size_t) i] * post * post;
+            outDb = 10.0 * std::log10 (std::max (1e-20, e / (n / 2)));
+        };
+        const float d = 0.25119f;   // -12 dB
+        struct Fx { const char* name; FxType t; std::initializer_list<std::pair<int, float>> set; };
+        const Fx fxs[] = { { "DRIVE 70 %", FxType::Drive, { { 0, 0.7f } } }, { "COMPRESSOR (its defaults)", FxType::Compressor, {} } };
+        for (const auto& f : fxs)
+        {
+            double ref, before, after;
+            level (f.t, f.set, 1.0f, 1.0f, ref); level (f.t, f.set, d, 1.0f, before); level (f.t, f.set, 1.0f, d, after);
+            std::printf ("  a -12.0 dB dip and %s: before it the output drops %.1f dB, after it %.1f dB\n", f.name, ref - before, ref - after);
+            CHECK (std::abs ((ref - after) - 12.0) < 0.05);
+            CHECK (ref - before < 11.0);   // (the insert answers a dip in front of it - where the gain sits is part of the sound, not just how many)
+        }
+    }
+}
+
+// (CP16 review s7) A GROUP'S STRIP AS A TARGET: automation of its VOLUME (fader travel), SEND A / B and BALANCE matches the same settings
+// made by hand; modulation moves them; no allocation on the audio thread; a group send automation or modulation can move is an edge of
+// the graph even at zero - the loop refused where it is made, the edge in the engine's order (PRV_ONLY=groupstrips)
+static void testGroupStrips()
+{
+    std::printf ("\n== CP16 review s7: group VOLUME / SENDS / BALANCE as automation and modulation targets\n");
+    constexpr int n = 256;
+    struct Out { std::vector<float> L, R; long allocs = 0; };
+    int g1Lat = 300;
+    auto run = [&] (std::function<void (MixerSettings&)> setup, std::function<void (MixerEngine&)> autom, int blocks, bool plantIgnore = false)
+    {
+        Out o;
+        MixerEngine mx; mx.prepare (48000);
+        mx.plantIgnoreMovedSends = plantIgnore;
+        mx.pluginFactory = [&] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&g1Lat); };
+        auto m = std::make_unique<MixerSettings>();
+        for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+        setup (*m);
+        mx.syncEffectsNow (*m);
+        std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n)), TR (kMixTracks, std::vector<float> (n));
+        float* pl[kMixTracks]; float* pr[kMixTracks];
+        for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+        std::vector<float> oL (n), oR (n);
+        for (int b = 0; b < blocks; ++b)
+        {
+            for (int t = 0; t < kMixTracks; ++t) { std::fill (TL[(size_t) t].begin(), TL[(size_t) t].end(), 0.0f); std::fill (TR[(size_t) t].begin(), TR[(size_t) t].end(), 0.0f); }
+            for (int i = 0; i < n; ++i) TL[0][(size_t) i] = TR[0][(size_t) i] = 0.5f * (float) std::sin (2 * 3.14159265358979 * 220.0 * (b * n + i) / 48000.0);
+            autom (mx);
+            gTestAllocs = 0; tAllocCount = true;
+            mx.process (*m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+            tAllocCount = false; if (b > 2) o.allocs += gTestAllocs.load();
+            o.L.insert (o.L.end(), oL.begin(), oL.end()); o.R.insert (o.R.end(), oR.begin(), oR.end());
+        }
+        return o;
+    };
+    auto diff = [] (const Out& a, const Out& b) { float d = 0; for (size_t i = 0; i < a.L.size() && i < b.L.size(); ++i) d = std::max ({ d, std::abs (a.L[i] - b.L[i]), std::abs (a.R[i] - b.R[i]) }); return d; };
+    auto peak = [] (const std::vector<float>& v, size_t a, size_t b) { float p = 0; for (size_t i = a; i < b && i < v.size(); ++i) p = std::max (p, std::abs (v[i])); return p; };
+    auto toG1 = [] (MixerSettings& m) { m.trackDest[0] = 1; };
+    const int G = kModGroupStripBase;
+    // VOLUME: -6 dB by hand against its automation at -6 dB's travel
+    const auto vHand = run ([&] (MixerSettings& m) { toG1 (m); m.group[0].volumeDb = -6.0f; }, [] (MixerEngine&) {}, 40);
+    const auto vAuto = run (toG1, [] (MixerEngine& mx) { mx.setGroupStripAutomation (0, 0, faderDbToPos (-6.0f)); }, 40);
+    const auto v0 = run (toG1, [] (MixerEngine&) {}, 40);
+    // SEND A: 0.5 by hand against automated 0.5 from zero (return A to the master); and in the graph (return B into group 2), automated
+    const auto sHand = run ([&] (MixerSettings& m) { toG1 (m); m.group[0].send[0] = 0.5f; }, [] (MixerEngine&) {}, 40);
+    const auto sAuto = run (toG1, [] (MixerEngine& mx) { mx.setGroupStripAutomation (0, 1, 0.5f); }, 40);
+    auto graphSet = [&] (MixerSettings& m) { toG1 (m); m.ret[1].dest = 2; };
+    const auto gHand = run ([&] (MixerSettings& m) { graphSet (m); m.group[0].send[0] = 0.5f; }, [] (MixerEngine&) {}, 40);
+    const auto gAuto = run (graphSet, [] (MixerEngine& mx) { mx.setGroupStripAutomation (0, 1, 0.5f); }, 40);
+    const auto gNone = run (graphSet, [] (MixerEngine&) {}, 40);
+    // the same with a 300-sample insert on group 1 and track 2 sending to return A too: the return lines group 1's send up only when that
+    // send is an edge - automated from zero it is one (planted: not counted - group 1's send arrives early)
+    auto latSet = [&] (MixerSettings& m) { graphSet (m); auto& sl = m.group[0].inserts[0]; sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = "LATE"; sl.pluginName = "LATE";
+                                           m.ch[1].send[0] = 0.5f; };
+    const auto lHand = run ([&] (MixerSettings& m) { latSet (m); m.group[0].send[0] = 0.5f; }, [] (MixerEngine&) {}, 60);
+    const auto lAuto = run (latSet, [] (MixerEngine& mx) { mx.setGroupStripAutomation (0, 1, 0.5f); }, 60);
+    const auto lPlant = run (latSet, [] (MixerEngine& mx) { mx.setGroupStripAutomation (0, 1, 0.5f); }, 60, true);
+    // BALANCE: automated hard right
+    const auto bRight = run (toG1, [] (MixerEngine& mx) { mx.setGroupStripAutomation (0, 3, 1.0f); }, 40);
+    const float bL = peak (bRight.L, 20 * n, 40 * n), bR = peak (bRight.R, 20 * n, 40 * n);
+    // modulation: an LFO on group 1's VOLUME, then on its BALANCE; a route with amount 0 changes nothing
+    auto lfo = [&] (int param, float amount) { return [=] (MixerSettings& m) { toG1 (m); initModulator (m.mods.mod[0], ModSource::Lfo); m.mods.mod[0].p[0] = 0.9f;
+                                                                                    m.mods.mod[0].route[0].target = G; m.mods.mod[0].route[0].param = param; m.mods.mod[0].route[0].amount = amount; }; };
+    const auto mVol = run (lfo (0, 0.8f), [] (MixerEngine&) {}, 400);
+    const auto mBal = run (lfo (3, 0.8f), [] (MixerEngine&) {}, 400);
+    const auto mZero = run (lfo (0, 0.0f), [] (MixerEngine&) {}, 40);
+    float lo = 1e9f, hi = 0; for (int b = 40; b < 400; ++b) { const float p = peak (mVol.L, (size_t) b * n, (size_t) (b + 1) * n); lo = std::min (lo, p); hi = std::max (hi, p); }
+    float lrMax = 0; for (int b = 40; b < 400; ++b) lrMax = std::max (lrMax, std::abs (peak (mBal.L, (size_t) b * n, (size_t) (b + 1) * n) - peak (mBal.R, (size_t) b * n, (size_t) (b + 1) * n)));
+    std::printf ("  VOLUME automated vs by hand (-6 dB): %.1e (control: unity vs -6 dB %.3f); SEND A automated vs by hand: %.1e, in the graph %.1e (control: no send %.3f)\n",
+                 diff (vAuto, vHand), diff (v0, vHand), diff (sAuto, sHand), diff (gAuto, gHand), diff (gNone, gHand));
+    std::printf ("  BALANCE automated hard right: L %.4f, R %.3f; LFO on VOLUME: block peaks %.3f .. %.3f; on BALANCE: L-R up to %.3f; amount 0: %.1e; allocations %ld\n",
+                 bL, bR, lo, hi, lrMax, diff (mZero, v0), vAuto.allocs + sAuto.allocs + gAuto.allocs + bRight.allocs + mVol.allocs + mBal.allocs);
+    CHECK (diff (vAuto, vHand) < 1e-6f && diff (v0, vHand) > 0.05f);
+    CHECK (diff (sAuto, sHand) < 1e-6f && diff (gAuto, gHand) < 1e-6f && diff (gNone, gHand) > 0.05f);
+    std::printf ("  with group 1 300 samples late: SEND A automated vs by hand %.1e; planted (not an edge) %.3f - %s\n", diff (lAuto, lHand), diff (lPlant, lHand), diff (lPlant, lHand) > 0.01f ? "caught" : "NOT CAUGHT");
+    CHECK (diff (lAuto, lHand) < 1e-6f && diff (lPlant, lHand) > 0.01f);
+    CHECK (bL < 1e-6f && bR > 0.3f);
+    CHECK (hi > lo * 1.5f && lo > 0.0f && lrMax > 0.1f && diff (mZero, v0) == 0.0f);
+    CHECK (vAuto.allocs + sAuto.allocs + gAuto.allocs + bRight.allocs + mVol.allocs + mBal.allocs == 0);
+    // the loop rules: return A goes into group 1 - group 1's send A can't start moving (a route even at zero); its send B can (B goes to the
+    // master); with a lane on send A already, return A can't go into group 1; planted: the moving send ignored - the loop is allowed
+    {
+        MixerSettings m; m.ret[0].dest = 1;
+        std::string why;
+        const bool refusedA = mixroute::movingSendRefused (m, 0, G, 1, &why), allowedB = ! mixroute::movingSendRefused (m, 0, G, 2);
+        const bool volOk = ! mixroute::movingSendRefused (m, 0, G, 0) && ! mixroute::movingSendRefused (m, 0, G, 3);
+        MixerSettings m2; const uint32_t moved = 1u << (0 * kReturns + 0);
+        std::string why2;
+        const bool retRefused = ! mixroute::setReturnDest (m2, 0, 1, &why2, moved);
+        MixerSettings m3; const bool plantedAllowed = mixroute::setReturnDest (m3, 0, 1, nullptr, 0);   // (planted: the lane not counted)
+        MixerSettings m4; m4.ret[0].dest = 1; const bool fileCaught = ! mixroute::valid (m4, nullptr, moved) && mixroute::valid (m4, nullptr, 0);
+        // modulation's routes count as well as lanes
+        MixerSettings m5; initModulator (m5.mods.mod[2], ModSource::Lfo); m5.mods.mod[2].route[0].target = G + 3; m5.mods.mod[2].route[0].param = 2;
+        const bool modCounted = mixroute::modMovedSends (m5) == 1u << (3 * kReturns + 1);
+        std::printf ("  loops: a send that would close one can't start moving %s (\"%s\"); send B / VOLUME / BALANCE free %s; with a lane on the send the return can't go in %s; "
+                     "planted (lane ignored): allowed %s; a file with it refused %s; a modulator's route counted %s\n",
+                     refusedA ? "yes" : "NO", why.c_str(), allowedB && volOk ? "yes" : "NO", retRefused ? "yes" : "NO", plantedAllowed ? "yes (caught)" : "NO", fileCaught ? "yes" : "NO", modCounted ? "yes" : "NO");
+        CHECK (refusedA && ! why.empty() && allowedB && volOk && retRefused && ! why2.empty() && plantedAllowed && fileCaught && modCounted);
+    }
+}
+
 int main()
 {
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -14826,6 +15020,8 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "autotiming") { testAutomationTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meterpoints") { testMeterPoints(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ducktiming") { testDuckTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "groupstrips") { testGroupStrips(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckpaths") { testDuckPaths(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -15131,6 +15327,8 @@ int main()
     testRoutingGraph();                // (CP15 review s4 / s5 / s8: the one graph, group EQ, return and master EQ)
     testMeterPoints();                 // (item 39: the diagnostic metering points, lined up with what is heard)
     testDuckTiming();                  // (CP15 review s6: ducking timing measured - evidence, nothing changed)
+    testDuckPaths();                   // (CP16 review s6: exactly-once ducking on every path - study, nothing changed)
+    testGroupStrips();                 // (CP16 review s7: group VOLUME / SENDS / BALANCE automation and modulation)
     testTransitionStress();            // (CP12 review A: rapid changes, transition capacity)
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModLinks();                    // (D8: modulators moving modulators)

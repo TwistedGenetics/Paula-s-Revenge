@@ -72,6 +72,10 @@ public:
     void releaseAutomation (int slot, int param);           // a built-in control back to its slider
     // a track's VOLUME (fader travel 0..1) / SEND A / SEND B from AUTOMATION (-1 = its own setting)
     void setStripAutomation (int track, int what, float value01);
+    // (CP16 review s7) a group's VOLUME (fader travel 0..1) / SEND A / SEND B / BALANCE (0 left .. 1 right) from AUTOMATION (-1 = its own)
+    void setGroupStripAutomation (int group, int what, float value01);
+    // the group sends that can move now (an automation lane on them, or a modulator's route): edges of the graph even at zero
+    uint32_t groupSendsMoved (const MixerSettings& m) const;
     // DUB THROW (!xy): a track sent into SEND B (the dub echo) on top of its own send, pre-fader, until set back to 0
     // (it fades in and out over a few ms: no click). setFeedbackRide: the echo's feedback on return B (< 0 = its own)
     void setThrow (int track, float level01) { if (track >= 0 && track < kMixTracks) { throwTo[track] = std::clamp (level01, 0.0f, 1.0f); if (level01 > 0) dubEver = true; } }
@@ -182,6 +186,7 @@ public:
     int  sendsHeld() const { return uiSendsHeld.load (std::memory_order_relaxed); }   // (CP15 review s5; tests)
     int  returnArrival (int r) const { return r >= 0 && r < kReturns ? uiRetOut[r].load (std::memory_order_relaxed) : 0; }   // (CP15 review s5: its output, routed time)
     bool graphRan() const { return graphLast; }   // (tests)
+    bool plantIgnoreMovedSends = false;   // (planted control only - PRV_ONLY=groupstrips: a send automation moves is no edge - its return mistimed)
     bool plantNoSendHold = false;   // (planted control only - Tests/EngineTest.cpp PRV_ONLY=graph: a send closing a circle with a line still handing over is not held)
     int  groupArrival (int g) const { return g >= 0 && g < kGroups ? uiGroupOut[g].load (std::memory_order_relaxed) : 0; }
     int  routeMasterLatency() const { return uiRouteMaster.load (std::memory_order_relaxed); }
@@ -222,6 +227,8 @@ private:
     float stripMulNow[kMixTracks][kModStripParams];   // the modulated VOLUME / SENDS the last block ended on
     bool  anyModLeft = false;                          // modulation was on last block
     float stripAuto[kMixTracks][kModStripParams];      // automated VOLUME / SENDS (< 0 = not)
+    float groupAuto[kGroups][kModGroupStripParams];    // (CP16 review s7) a group's automated VOLUME / SENDS / BALANCE (< 0 = not)
+    float groupMulNow[kGroups][kModGroupStripParams];  // its modulated VOLUME / SENDS multipliers and BALANCE offset the last block ended on
     float duckEnv = 0.0f;                     // the SIDECHAIN DUCK's envelope of its triggers
     std::vector<float> duckGain;              // its gain for each sample of the block
     float throwTo[kMixTracks] {}, throwNow[kMixTracks] {};   // DUB THROW: where it's going, where it is

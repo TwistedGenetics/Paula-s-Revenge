@@ -27,6 +27,9 @@ constexpr int kMoreInserts    = kChannelInserts - kLegacyInserts;   // a channel
 constexpr int kSends     = 2;
 constexpr int kReturns   = 2;
 constexpr int kGroups    = 8;      // (mixer stage 5) the subgroups
+inline bool isGroupStripTarget (int target) { return target >= kModGroupStripBase && target < kModGroupStripBase + kGroups; }   // (CP16 review s7)
+inline bool isGroupSendTarget (int target, int param) { return isGroupStripTarget (target) && (param == 1 || param == 2); }
+static_assert (kModStripBase + kMixTracks <= kModGroupStripBase && kModGroupStripBase + kGroups <= kModMacroBase, "group strip targets overlap");
 constexpr int kFxParams  = 12;     // (a slot's own record in the song keeps the first 6; v24 adds the rest)
 constexpr int kFxSavedParams = 6;
 // slot numbering across the whole mixer: tracks 1-8, then returns, then master, then the instruments', then tracks 9-16

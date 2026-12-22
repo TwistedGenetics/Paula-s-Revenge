@@ -28,6 +28,7 @@ namespace
 MixerEngine::MixerEngine()
 {
     clearAutomation();
+    for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
     for (int r = 0; r < kReturns; ++r) { sendL[r].assign (kMaxBlock, 0.0f); sendR[r].assign (kMaxBlock, 0.0f); }
     for (int g = 0; g < kGroups; ++g) { groupL[g].assign (kMaxBlock, 0.0f); groupR[g].assign (kMaxBlock, 0.0f); }
     duckGain.assign (kMaxBlock, 1.0f);
@@ -75,6 +76,7 @@ void MixerEngine::prepare (double sampleRate)
     sr = sampleRate;
     mods.prepare (sr);
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
+    for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
     for (auto& e : eq) e.prepare (sr);
     for (auto& e : groupEq) e.prepare (sr);
     for (auto& e : retEq) e.prepare (sr);
@@ -114,6 +116,7 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     duckEnv = 0.0f;
     dubEver = false;
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
+    for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
     for (auto& e : eq) e.reset();
     for (auto& e : groupEq) e.reset();
     for (auto& e : retEq) e.reset();
@@ -356,9 +359,23 @@ void MixerEngine::setStripAutomation (int track, int what, float v)
     if (track >= 0 && track < kMixTracks && what >= 0 && what < kModStripParams) stripAuto[track][what] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
 }
 
+void MixerEngine::setGroupStripAutomation (int g, int what, float v)
+{
+    if (g >= 0 && g < kGroups && what >= 0 && what < kModGroupStripParams) groupAuto[g][what] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
+}
+
+uint32_t MixerEngine::groupSendsMoved (const MixerSettings& m) const
+{
+    if (plantIgnoreMovedSends) return 0;
+    uint32_t bits = mixroute::modMovedSends (m);
+    for (int g = 0; g < kGroups; ++g) for (int r = 0; r < kReturns; ++r) if (groupAuto[g][1 + r] >= 0.0f) bits |= 1u << (g * kReturns + r);
+    return bits;
+}
+
 void MixerEngine::clearAutomation()
 {
     for (auto& s : stripAuto) for (auto& a : s) a = -1.0f;
+    for (auto& s : groupAuto) for (auto& a : s) a = -1.0f;
     for (auto& s : autoParam) for (auto& a : s) a = -1.0f;
     for (int m = 0; m < kMods; ++m) mods.setMacro (m, -1.0f);   // (MACROs back to their knobs)
     for (int i = 0; i < kMixInstruments; ++i) for (int k = 0; k < kInstMacros; ++k) mods.setInstMacro (i, k, -1.0f);
@@ -726,7 +743,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         for (auto& d : routeGroupSendB) d.plantDropOldest = plantDropSet;
         for (auto& d : routeRetIn) d.plantDropOldest = plantDropSet;
     }
-    const bool validRoutes = mixroute::valid (m);
+    const uint32_t movedSends = groupSendsMoved (m);   // (CP16 review s7: a send automation or modulation can move - an edge even at zero)
+    const bool validRoutes = mixroute::valid (m, nullptr, movedSends);
     // (CP15 review s5, proposal B) THE ONE GRAPH: while a return goes into a group (or its line still delivers there, or is handing over
     // after it came back), the groups and the returns run in one topological order, each return with its own input time and its own way
     // out. Without that, everything runs as it always did - a song that never routes a return plays exactly as before
@@ -806,12 +824,12 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 const int sd = a < kGroups ? m.group[a].dest : m.ret[a - kGroups].dest;
                 if (sd >= 1 && sd <= kGroups) live[a] |= 1u << (sd - 1);
             }
-            for (int g = 0; g < kGroups; ++g) for (int r = 0; r < kReturns; ++r) if (mixroute::sendEdge (m, g, r)) live[g] |= 1u << mixroute::retNode (r);
+            for (int g = 0; g < kGroups; ++g) for (int r = 0; r < kReturns; ++r) if (mixroute::sendEdge (m, g, r, movedSends)) live[g] |= 1u << mixroute::retNode (r);
             int held = 0;
             for (int g = 0; g < kGroups; ++g)
                 for (int r = 0; r < kReturns; ++r)
                 {
-                    if (! mixroute::sendEdge (m, g, r)) continue;
+                    if (! mixroute::sendEdge (m, g, r, movedSends)) continue;
                     uint32_t without[mixroute::kNodes]; std::copy (std::begin (live), std::end (live), std::begin (without));
                     without[g] &= ~(1u << mixroute::retNode (r));
                     sendOn[g][r] = plantNoSendHold || ! mixroute::reaches (without, mixroute::retNode (r), g);
@@ -819,7 +837,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 }
             sendsHeldTotal += held;
             uiSendsHeld.store (sendsHeldTotal, std::memory_order_relaxed);
-            nCount = mixroute::orderAll (m, nOrd);
+            nCount = mixroute::orderAll (m, nOrd, movedSends);
             for (int oi = 0; oi < nCount; ++oi)
             {
                 const int a = nOrd[oi];
@@ -1079,22 +1097,54 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelGroup0 + gi) chTap.push (L, R, n);   // (its EQ page's spectrum)
         runInserts (gs.inserts, SlotOwner::Group, gi, L, R, n, bpm);
         if (meterPoints) blkGroupPre[gi] = peakOf (L, R, n);   // (item 39: before its fader)
-        const float gv = gs.mute ? 0.0f : dbToGain (gs.volumeDb);
+        // (CP16 review s7) its VOLUME / SENDS / BALANCE from automation in place of its settings, and modulation gliding across the block
+        // from where the last one ended - with neither, exactly as before
+        const float* ga = groupAuto[gi];
+        const float* mn = mods.groupMul[gi];
+        float* mo = groupMulNow[gi];
+        const float balNew = mods.groupBal[gi];
+        const bool gRamp = mn[0] != mo[0] || mn[1] != mo[1] || mn[2] != mo[2] || balNew != mo[3] || mn[0] != 1.0f || mn[1] != 1.0f || mn[2] != 1.0f || balNew != 0.0f;
+        const float gInv = 1.0f / (float) std::max (1, n);
+        const float gv = gs.mute ? 0.0f : dbToGain (ga[0] >= 0 ? faderPosToDb (ga[0]) : gs.volumeDb);
         std::copy (L, L + n, scrL.begin()); std::copy (R, R + n, scrR.begin());
         std::copy (L, L + n, scr2L.begin()); std::copy (R, R + n, scr2R.begin());
         routeGroupSend[gi].process (scrL.data(), scrR.data(), n, (graph ? retIn[0] : routeS) - gOut[gi]);
         routeGroupSendB[gi].process (scr2L.data(), scr2R.data(), n, (graph ? retIn[1] : routeS) - gOut[gi]);   // (kept warm: return A's delay as always)
         for (int r = 0; r < kReturns; ++r)
         {
-            const float sv = gs.send[r] * (gs.sendPre[r] ? (gs.mute ? 0.0f : 1.0f) : gv);
+            const float sv = (ga[1 + r] >= 0 ? ga[1 + r] : gs.send[r]) * (gs.sendPre[r] ? (gs.mute ? 0.0f : 1.0f) : gv);
             if (sv <= 0.0f || (graph && ! sendOn[gi][r])) continue;   // (the graph: a held send waits at zero)
             const float* sl = graph && r == 1 ? scr2L.data() : scrL.data();
             const float* sr2 = graph && r == 1 ? scr2R.data() : scrR.data();
-            for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += sl[i] * sv; sendR[r][(size_t) i] += sr2[i] * sv; }
+            if (! gRamp) { for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += sl[i] * sv; sendR[r][(size_t) i] += sr2[i] * sv; } continue; }
+            const float a0 = mo[1 + r], b0 = mn[1 + r], va = mo[0], vb = mn[0];
+            for (int i = 0; i < n; ++i)
+            {
+                const float f = (i + 1) * gInv;
+                const float sg = sv * (a0 + (b0 - a0) * f) * (gs.sendPre[r] ? 1.0f : (va + (vb - va) * f));
+                sendL[r][(size_t) i] += sl[i] * sg; sendR[r][(size_t) i] += sr2[i] * sg;
+            }
         }
-        const float pan = (std::clamp (gs.pan, 0, 255) - 128) / 127.0f;
-        const float gl = gv * std::min (1.0f, 1.0f - pan), gr = gv * std::min (1.0f, 1.0f + pan);
-        for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
+        if (! gRamp && ga[3] < 0)
+        {
+            const float pan = (std::clamp (gs.pan, 0, 255) - 128) / 127.0f;
+            const float gl = gv * std::min (1.0f, 1.0f - pan), gr = gv * std::min (1.0f, 1.0f + pan);
+            for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
+        }
+        else
+        {
+            // BALANCE 0..1 (0.5 the middle, as the setting's 128 of 255); automated in place of the setting; modulation adds to it
+            const float base = ga[3] >= 0 ? ga[3] : (float) std::clamp (gs.pan, 0, 255) / 255.0f;
+            for (int i = 0; i < n; ++i)
+            {
+                const float f = (i + 1) * gInv;
+                const float pan = std::clamp (((base + mo[3] + (balNew - mo[3]) * f) * 255.0f - 128.0f) / 127.0f, -1.0f, 1.0f);
+                const float gg = gv * (mo[0] + (mn[0] - mo[0]) * f);
+                L[i] *= gg * std::min (1.0f, 1.0f - pan); R[i] *= gg * std::min (1.0f, 1.0f + pan);
+            }
+        }
+        for (int k = 0; k < 3; ++k) mo[k] = mn[k];
+        mo[3] = balNew;
         blkGroup[gi] = peakInto (groupPeak[gi], L, R, n);
         const int destIn = gs.dest == 0 ? routeM : gIn[gs.dest - 1];
         if (! routePath) routeGroupOut[gi].set (destIn - gOut[gi], std::clamp (gs.dest, 0, kGroups), -1);   // (groups with effects, nothing routed)

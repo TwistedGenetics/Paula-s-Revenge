@@ -2422,6 +2422,99 @@ static int fileTests()
         CHECK (olderRefuses && refused == tried && tried == 9);
     }
 
+    // ---- COMPAT-023 (CP16 review s7): a group's VOLUME / SENDS / BALANCE as automation and modulation targets - the REQUIRED GSTR marker only
+    // when used; read back the same, played the same; planted (the lanes and the route dropped, as an earlier build would play it): heard; an
+    // older reader refuses; GSTR damaged, optional or missing: refused; a circle through a send a lane moves, in a file: refused
+    std::printf ("== COMPAT-023 (CP16 review s7): group strip targets - GSTR only when used; played the same; older reader refuses; damaged refused; a circle through a moving send refused\n");
+    {
+        juce::String err;
+        auto song = std::make_unique<Song> (goldenSong());
+        song->numTracks = 4;
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        const bool noneInPlain = ! has (writeSong (*song), "GSTR");
+        auto& m = song->mixer;
+        CHECK (mixroute::setTrackDest (m, 0, 1));
+        // block 1 (the first played): group 1's VOLUME down and up, its SEND A in; modulator 1 (an LFO) on its BALANCE
+        AutoLane lv; lv.target = kModGroupStripBase; lv.param = 0; lv.shape = AutoShape::Lines; lv.name = "GROUP 1: VOLUME";
+        lv.points = { AutoPoint { 0.0f, 0.3f, 0.0f }, AutoPoint { 20.0f, 0.875f, 0.0f } };
+        AutoLane ls = lv; ls.param = 1; ls.name = "GROUP 1: SEND A"; ls.points = { AutoPoint { 0.0f, 0.75f, 0.0f } };
+        song->blocks[0].lanes.push_back (lv); song->blocks[0].lanes.push_back (ls);
+        initModulator (m.mods.mod[0], ModSource::Lfo);
+        m.mods.mod[0].route[0] = { kModGroupStripBase, 3, 0.7f, 0.5f, "GROUP 1: BALANCE" };
+        const auto fm = writeSong (*song);
+        auto back = std::make_unique<Song>();
+        const bool readBack = songFileVersion (fm.getData(), fm.getSize()) == 43 && has (fm, "GSTR") && readSong (fm.getData(), fm.getSize(), *back, err)
+                              && back->blocks[0].lanes == song->blocks[0].lanes && back->mixer.mods.mod[0].route[0] == m.mods.mod[0].route[0] && writeSong (*back).matches (fm.getData(), fm.getSize());
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 200; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        auto diff = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = 0; for (size_t i = 0; i < a.size() && i < b.size(); ++i) d = std::max (d, std::abs (a[i] - b[i])); return d; };
+        const auto a0 = render (*song), a1 = render (*back);
+        auto dropped = std::make_unique<Song> (*back);
+        for (auto& b : dropped->blocks) b.lanes.erase (std::remove_if (b.lanes.begin(), b.lanes.end(), [] (const AutoLane& l) { return isGroupStripTarget (l.target); }), b.lanes.end());
+        dropped->mixer.mods.mod[0].route[0] = ModRoute {};
+        const float dDrop = diff (a0, render (*dropped));
+        std::printf ("  without them: no GSTR %s; with: v43, GSTR, read back the same %s; played the same %.1e; planted (lanes and route dropped) %.3f\n",
+                     noneInPlain ? "yes" : "NO", readBack ? "yes" : "NO", diff (a0, a1), dDrop);
+        CHECK (noneInPlain && readBack && diff (a0, a1) == 0.0f && dDrop > 1e-3f);
+        // an older reader, and damage
+        const juce::MemoryBlock raw = unpack (fm);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "GSTR", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        int olderRefused = 0, refused = 0, tried = 0; juce::StringArray fails;
+        auto readRaw = [&] (const juce::MemoryBlock& t, juce::String& e) { const auto packed = pack (t.getData(), t.getSize()); auto into = std::make_unique<Song>(); return readSong (packed.getData(), packed.getSize(), *into, e); };
+        if (at != std::string::npos)
+        {
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; juce::String e; if (! readRaw (t, e) && e.contains ("newer version")) ++olderRefused; }
+            {
+                ++tried; juce::MemoryBlock t (raw); auto* b = static_cast<uint8_t*> (t.getData());
+                b[at + 13] = 2; const uint32_t crc = songChunkCrc (b + at + 13, 1);
+                b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+                juce::String e; const bool ok = readRaw (t, e); if (! ok && e.contains ("damaged")) ++refused; else fails.add ("layout 2: " + (ok ? juce::String ("READ AS VALID") : e));
+            }
+            {
+                ++tried; juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0;
+                juce::String e; const bool ok = readRaw (t, e); if (! ok && e.contains ("damaged")) ++refused; else fails.add ("marked optional: " + (ok ? juce::String ("READ AS VALID") : e));
+            }
+        }
+        // missing: the same song with its lanes on track 8's strip (no GSTR written), then those targets changed to group 1's in the bytes
+        {
+            ++tried;
+            auto noMark = std::make_unique<Song> (*song);
+            noMark->mixer.mods.mod[0].route[0] = ModRoute {};
+            for (auto& l : noMark->blocks[0].lanes) if (isGroupStripTarget (l.target)) l.target = kModStripBase + 7;
+            juce::MemoryBlock t = unpack (writeSong (*noMark));
+            auto* b = static_cast<uint8_t*> (t.getData());
+            int patched = 0;
+            const uint8_t from[4] = { 0, 0, (uint8_t) ((kModStripBase + 7) >> 8), (uint8_t) ((kModStripBase + 7) & 0xff) };
+            for (size_t k = 0; k + 8 <= t.getSize(); ++k)
+                if (k + 13 <= t.getSize() && std::memcmp (b + k, from, 4) == 0 && b[k + 4] == 0 && b[k + 5] == 0 && b[k + 6] == 0 && b[k + 7] <= 1
+                    && b[k + 8] == (uint8_t) AutoShape::Lines && b[k + 9] == 0 && b[k + 10] == 0 && b[k + 11] == 0 && b[k + 12] == 15)   // (target, param, LINES, a 15-letter name)
+                { b[k + 2] = (uint8_t) (kModGroupStripBase >> 8); b[k + 3] = (uint8_t) (kModGroupStripBase & 0xff); ++patched; }
+            juce::String e; const bool ok = patched == 2 && readRaw (t, e);
+            if (patched == 2 && ! ok && e.contains ("damaged") && e.contains ("doesn't say so")) ++refused; else fails.add ("GSTR missing (" + juce::String (patched) + " targets patched): " + (ok ? juce::String ("READ AS VALID") : e));
+        }
+        std::printf ("  an older reader refuses %s; damaged refused %d / %d%s\n", olderRefused == 1 ? "yes" : "NO", refused, tried, fails.isEmpty() ? "" : (" - " + fails.joinIntoString ("; ")).toRawUTF8());
+        CHECK (olderRefused == 1 && refused == tried && tried == 3);
+        // a circle in a file: return A into group 1 while a lane moves group 1's send A (at zero) - refused as damaged
+        {
+            auto loopy = std::make_unique<Song> (*song);
+            loopy->mixer.ret[0].dest = 1;
+            const auto f2 = writeSong (*loopy);
+            auto into = std::make_unique<Song>(); juce::String e;
+            const bool circleRefused = ! readSong (f2.getData(), f2.getSize(), *into, e) && e.contains ("damaged") && e.contains ("moves");
+            std::printf ("  a circle through a send a lane moves (return A into group 1): refused as damaged %s\n", circleRefused ? "yes" : "NO");
+            CHECK (circleRefused);
+        }
+    }
+
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with
     // every route's place; read back the same (links in their places, the other routes too) and played the same; an older reader refuses;
     // damaged MODM refused; a lane on a modulator's control without MODM refused

@@ -1335,6 +1335,15 @@ juce::MemoryBlock writeSong (const Song& songIn)
             }
             chunks.push_back ({ "EQAB", true, q.getMemoryBlock() });
         }
+        // "GSTR" (REQUIRED; CP16 review s7): an automation lane or a modulator's route moves a group's VOLUME, SENDS or BALANCE - the lanes
+        // and routes are where they always are; this says they may aim at a group, so an earlier build refuses the song rather than leave
+        // the group still. Layout 1, nothing else
+        if (song.usesGroupStripTargets())
+        {
+            juce::MemoryOutputStream q;
+            q.writeByte (1);
+            chunks.push_back ({ "GSTR", true, q.getMemoryBlock() });
+        }
         // "RMEQ" (REQUIRED; item 40, CP15 review s8): the returns' and the master's EQs - the same rules
         if (song.mixer.usesBusEq())
         {
@@ -1926,7 +1935,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                     if (! readLong (in, nm, 1 << 12)) { bad = true; break; }
                     r.name.assign (nm.begin(), nm.end());
                     const bool ok = (r.target >= 0 && r.target < kTotalSlots && r.param >= 0)
-                                 || (r.target >= kModStripBase && r.target < kModStripBase + kMixTracks && r.param >= 0 && r.param < kModStripParams);
+                                 || (r.target >= kModStripBase && r.target < kModStripBase + kMixTracks && r.param >= 0 && r.param < kModStripParams)
+                                 || (isGroupStripTarget (r.target) && r.param >= 0 && r.param < kModGroupStripParams);   // (CP16 review s7: only with GSTR - checked after reading)
                     if (ok && k < kModRoutes) md.route[k] = r;
                 }
                 if (bad) break;
@@ -1955,7 +1965,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                     l.points.resize ((size_t) np);
                     for (auto& p : l.points) { p.pos = readFloat (in, 0.0f, (float) kMaxLines, 0.0f); p.value = readFloat (in, 0.0f, 1.0f, 0.5f); p.curve = readFloat (in, -1.0f, 1.0f, 0.0f); }
                     l.sort();
-                    if (l.valid()) got.push_back (std::move (l));
+                    if (l.valid() && ! (isGroupStripTarget (l.target) && l.param >= kModGroupStripParams)) got.push_back (std::move (l));
                 }
                 if (bad) break;
                 if (bi < (int) s.blocks.size()) s.blocks[(size_t) bi].lanes = std::move (got);
@@ -2268,7 +2278,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             s.mixer.mods.mod[i].x = x;
         }
     }
-    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false, haveAutoTiming = false;
+    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false, haveAutoTiming = false, haveGroupStrips = false;
     if (version >= 43)
     {
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
@@ -2276,14 +2286,14 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveAsRecorded = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
             if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
-                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2309,6 +2319,12 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveAutoTiming || ! applyAutomationTiming (ch.data, s)) { error = "This song's file is damaged: its automation timing " + juce::String (haveAutoTiming ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveAutoTiming = true;
+            }
+            if (ch.tag == "GSTR")
+            {
+                const bool layoutOk = ch.data.getSize() >= 1 && static_cast<const uint8_t*> (ch.data.getData())[0] == 1;
+                if (haveGroupStrips || ! layoutOk) { error = "This song's file is damaged: its group automation marker " + juce::String (haveGroupStrips ? "is in it twice" : "doesn't read") + "."; return false; }
+                haveGroupStrips = true;
             }
             if (ch.tag == "EQAB")
             {
@@ -2355,6 +2371,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     if (! haveAutoTiming) s.automationLegacy = s.usesLanes();
     // (D8) a modulator's control as a target, with no MODM: not a file this version writes - damaged
     if (! haveModLinks && s.usesModLinkTargets()) { error = "This song's file is damaged: it moves a modulator's control but has no modulator links."; return false; }
+    // (CP16 review s7) a group's strip as a target, with no GSTR: not a file this version writes - damaged; and a send that automation or
+    // modulation can move is an edge even at zero - a file whose routing would close a circle that way is refused, never changed
+    if (! haveGroupStrips && s.usesGroupStripTargets()) { error = "This song's file is damaged: it moves a group's fader, sends or balance but doesn't say so."; return false; }
+    {
+        std::string why;
+        if (! mixroute::valid (s.mixer, &why, s.movedGroupSends())) { error = juce::String ("This song's file is damaged: ") + why + " (through a send that automation or modulation moves)."; return false; }
+    }
     if (version < 13)
     {
         // chords are #xy now (0xy is an arpeggio again): convert the old ones so they sound the same

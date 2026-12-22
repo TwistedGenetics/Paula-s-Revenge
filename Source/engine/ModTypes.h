@@ -65,6 +65,12 @@ struct ModExt
 // strip (target = kModStripBase + track; param 0 VOLUME, 1 SEND A, 2 SEND B)
 constexpr int kModStripBase = 2000;
 constexpr int kModStripParams = 3;
+// (CP16 review s7) a GROUP's strip: target = kModGroupStripBase + group; param 0 VOLUME (its fader's travel), 1 SEND A, 2 SEND B,
+// 3 BALANCE. Automation lanes and modulators reach it as they reach a track's strip. A group's send that either can move is an edge of
+// the routing graph even while it is at zero (MixRouting.h): moving it can never feed a return back into itself. A song with any is
+// saved with the REQUIRED chunk GSTR (v43) - an earlier build refuses it rather than play the group still
+constexpr int kModGroupStripBase = 2100;
+constexpr int kModGroupStripParams = 4;
 // an automation knob (V / J) can turn a MACRO: AutoTarget { kModMacroBase + mod, 0 }
 constexpr int kModMacroBase = 3000;
 

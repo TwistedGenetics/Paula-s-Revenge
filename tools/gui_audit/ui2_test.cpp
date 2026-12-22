@@ -7553,6 +7553,58 @@ struct Ui2Test
                 check (remembered && back && firstFull, juce::String ("CP16 review s4: FULL / FADERS is remembered as an app preference (a new editor opens in FADERS ")
                                                         + (remembered ? "yes" : "NO") + ", in FULL " + (back ? "yes" : "NO") + "; with none saved FULL " + (firstFull ? "yes" : "NO") + ")");
             }
+            // (CP16 review s7) a group's VOLUME / SENDS / BALANCE: right-click AUTOMATE on its strip (the AUTOMATION panel opens on it), PRE / POST
+            // still there; the list offers its controls; a send that would close a loop: not offered, the reason given; MODULATION's target menu
+            {
+                auto& sg = r.proc->song;
+                const auto savedHook = prv::ui::menuHook();
+                juce::StringArray asked; juce::String title; std::function<void (int)> answer;
+                prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };
+                auto pick = [&] (const juce::String& startsWith) { for (int i = 0; i < asked.size(); ++i) if (asked[i].startsWith (startsWith)) { if (answer) answer (i); settle(); return true; } return false; };
+                r.proc->withLock ([&] { sg.mixer.trackDest[0] = 1; });
+                ed.setView (V::Mixer); mx.showGroupsView (true); mx.refresh(); pump (3);
+                const int gs = prv::ui::MixerPage::kFirstGroupStrip;
+                const int G = prv::kModGroupStripBase;
+                bool faderOk = false, sendOk = false, balOk = false, prePost = false;
+                asked.clear(); mx.stripFader (gs)->onColourMenu(); settle();
+                faderOk = asked.contains ("VU METER COLOUR...") && pick ("AUTOMATE ITS VOLUME") && ed.automation.selectedName().contains ("VOLUME") && ed.automation.targets()[(size_t) ed.automation.selectedTarget()].target == G;
+                ed.setView (V::Mixer); mx.showGroupsView (true); mx.refresh(); pump (3);
+                asked.clear(); mx.stripSendBar (gs, 0)->onRightClick(); settle();
+                const int undo0 = r.proc->history.undoCount();
+                prePost = pick ("MAKE IT PRE-FADER") && sg.mixer.group[0].sendPre[0] && r.proc->history.undoCount() == undo0 + 1;
+                asked.clear(); mx.stripSendBar (gs, 0)->onRightClick(); settle();
+                sendOk = pick ("AUTOMATE (DRAW") && ed.automation.targets()[(size_t) ed.automation.selectedTarget()].target == G && ed.automation.targets()[(size_t) ed.automation.selectedTarget()].param == 1;
+                ed.setView (V::Mixer); mx.showGroupsView (true); mx.refresh(); pump (3);
+                asked.clear(); mx.stripPanBar (gs)->onRightClick(); settle();
+                balOk = pick ("AUTOMATE ITS BALANCE") && ed.automation.targets()[(size_t) ed.automation.selectedTarget()].param == 3;
+                bool listed = true;
+                for (int pIdx = 0; pIdx < 4; ++pIdx) { bool f = false; for (const auto& tg : ed.automation.targets()) f = f || (tg.target == G && tg.param == pIdx); listed = listed && f; }
+                check (faderOk && prePost && sendOk && balOk && listed, juce::String ("CP16 review s7: group 1's strip - right-click AUTOMATE on its fader / send A / BALANCE opens the AUTOMATION panel on it (")
+                       + (faderOk ? "fader" : "FADER NO") + ", " + (sendOk ? "send" : "SEND NO") + ", " + (balOk ? "balance" : "BALANCE NO") + "); PRE / POST in the send's menu, one undo step "
+                       + (prePost ? "yes" : "NO") + "; its four controls in the list " + (listed ? "yes" : "NO"));
+                // a loop: return A into group 1 - its send A can't move (not offered; the menu says why); send B can
+                r.proc->withLock ([&] { sg.mixer.group[0].sendPre[0] = false; sg.mixer.ret[0].dest = 1; });
+                ed.automation.refresh(); mx.refresh(); pump (3);
+                bool aOffered = false, bOffered = false;
+                for (const auto& tg : ed.automation.targets()) { aOffered = aOffered || (tg.target == G && tg.param == 1); bOffered = bOffered || (tg.target == G && tg.param == 2); }
+                ed.setView (V::Mixer); mx.showGroupsView (true); mx.refresh(); pump (3);
+                asked.clear(); mx.stripSendBar (gs, 0)->onRightClick(); settle();
+                const bool why = pick ("CAN'T BE AUTOMATED OR MODULATED") && ed.statusText.contains ("NOT AUTOMATED") && ed.statusText.contains ("LOOP");
+                // MODULATION's target menu: A GROUP'S ... > GROUP 1 > SEND A refused (the loop), BALANCE added
+                auto& mp = mx.modPageView();
+                juce::String mpStatus; mp.onStatus = [&] (const juce::String& t) { mpStatus = t; };
+                r.proc->withLock ([&] { prv::initModulator (sg.mixer.mods.mod[0], prv::ModSource::Lfo); });
+                mp.select (0); mp.refresh();
+                auto viaMenu = [&] (const char* param) { asked.clear(); mp.showTargetMenu(); settle(); return pick ("A GROUP'S VOLUME") && pick ("GROUP 1") && pick (param); };
+                const bool refusedRoute = viaMenu ("SEND A") && mpStatus.startsWith ("NOT ADDED") && ! sg.mixer.mods.mod[0].route[0].valid();
+                const bool added = viaMenu ("BALANCE") && sg.mixer.mods.mod[0].route[0].target == G && sg.mixer.mods.mod[0].route[0].param == 3;
+                check (! aOffered && bOffered && why && refusedRoute && added, juce::String ("CP16 review s7: return A into group 1 - group 1's SEND A not offered for automation ")
+                       + (! aOffered ? "yes" : "NO") + " (send B is " + (bOffered ? "yes" : "NO") + "), its right-click says why " + (why ? "yes" : "NO")
+                       + "; MODULATION: a route on it refused with the reason " + (refusedRoute ? "yes" : "NO") + ", on its BALANCE added " + (added ? "yes" : "NO") + " (" + mpStatus + ")");
+                prv::ui::menuHook() = savedHook;
+                r.proc->withLock ([&] { sg.mixer.ret[0].dest = 0; sg.mixer.trackDest[0] = 0; sg.mixer.mods.mod[0] = prv::Modulator {}; for (auto& b : sg.blocks) b.lanes.clear(); });
+                mx.showGroupsView (false); mx.refresh(); pump (2);
+            }
             auto& song = r.proc->song;
             auto key = [&] (int t, int g) { return mx.stripGroupKey (t, g); };
             // the sound: track 1 straight to the master, then through group 1 at unity - the same; group 1 at -6 dB heard (the control)

@@ -608,7 +608,7 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -627,6 +627,26 @@ struct Song
         for (const auto& tr : mixer.trackAuto) for (const auto& t : tr) if (isModModTarget (t.target)) return true;
         for (const auto& b : blocks) for (const auto& l : b.lanes) if (isModModTarget (l.target)) return true;
         return false;
+    }
+    // (CP16 review s7) an automation lane or a modulator's route on a group's strip (VOLUME, SENDS, BALANCE): the REQUIRED chunk GSTR (v43)
+    bool usesGroupStripTargets() const
+    {
+        for (const auto& md : mixer.mods.mod) for (const auto& r : md.route) if (r.valid() && isGroupStripTarget (r.target)) return true;
+        for (const auto& b : blocks) for (const auto& l : b.lanes) if (isGroupStripTarget (l.target)) return true;
+        return false;
+    }
+    // the group sends an automation lane (any block, bypassed or not) or a modulator's route can move (bit g * kReturns + r): edges of the
+    // routing graph even while they are at zero - what every routing edit is checked against, so moving one never closes a circle
+    uint32_t movedGroupSends() const
+    {
+        uint32_t bits = 0;
+        for (const auto& md : mixer.mods.mod)
+        {
+            if (! md.on()) continue;
+            for (const auto& r : md.route) if (r.valid() && isGroupSendTarget (r.target, r.param)) bits |= 1u << ((r.target - kModGroupStripBase) * kReturns + r.param - 1);
+        }
+        for (const auto& b : blocks) for (const auto& l : b.lanes) if (isGroupSendTarget (l.target, l.param)) bits |= 1u << ((l.target - kModGroupStripBase) * kReturns + l.param - 1);
+        return bits;
     }
     bool fxIdsLegacy() const;   // (mixer stage 1: prv::fxid::legacyOnly - every effect's id the legacy one, so no FXID chunk is needed)
     // a table by voice source (0-62 an instrument's, kTableSourceBank + n bank slot n), or nullptr

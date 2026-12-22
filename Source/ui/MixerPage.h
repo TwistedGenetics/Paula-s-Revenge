@@ -264,7 +264,7 @@ public:
     bool toggleGroupDest (int g, int target);      // (GROUPS view) a group's G key: to group `target`, or back to the master when it's there
     bool toggleReturnDest (int r, int target);   // (CP15 review s5) a return's G key: into that group, or back to the master
     void renameGroupStrip (int g, const juce::String& name);
-    void groupSendPreToggle (int g, int send);   // (as right-clicking a group strip's send: PRE / POST)
+    void groupSendPreToggle (int g, int send);   // (as the PRE / POST item of a group strip's send menu)
 private:
     bool stripShown (int track) const;
     // (Mac feedback MF-002; POLAR) more than 8 tracks: three tabs - 1-8 | 9-16 | ALL 16 - in place of the one TRACKS key; ALL shows
@@ -279,6 +279,8 @@ public:
     juce::Component* stripAt (int i) const;      // (tests: strip i - tracks 0-15, then the returns, then the master)
     PixButton* stripMuteKey (int i) const;       // (tests: its M key)
     MiniBar* stripSendBar (int i, int send) const;   // (tests: its send A / B)
+    MiniBar* stripPanBar (int i) const;              // (tests: its PAN / BAL)
+    FaderMeter* stripFader (int i) const;            // (tests: its fader)
     PixButton* stripGroupKey (int i, int g) const;   // (tests: a track strip's G1-G8 key - item 13)
     juce::String stripName (int i) const;            // (tests: its name key's text)
     void stripNameMenu (int i);                      // (tests: as right-clicking its name)

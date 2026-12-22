@@ -501,7 +501,7 @@ std::vector<std::string> checkInstrumentReferences (const Song& songIn)
     eachTarget (song, [&] (int& target, int owner)
     {
         if (target < 0) return;
-        const bool known = target < kTotalSlots || targetInstrument (target) >= 0 || (target >= kModStripBase && target < kModStripBase + kMixTracks) || (target >= kModMacroBase && target < kModMacroBase + kMods) || isModModTarget (target);
+        const bool known = target < kTotalSlots || targetInstrument (target) >= 0 || (target >= kModStripBase && target < kModStripBase + kMixTracks) || isGroupStripTarget (target) || (target >= kModMacroBase && target < kModMacroBase + kMods) || isModModTarget (target);
         if (! known) bad.push_back ("a target of " + std::to_string (target) + " is none the song has");
         // an instrument's own knobs and MACROs are about itself
         if (owner >= 0 && targetInstrument (target) >= 0 && targetInstrument (target) != owner) bad.push_back ("instrument " + std::to_string (owner + 1) + " has a knob or MACRO aimed at instrument " + std::to_string (targetInstrument (target) + 1));

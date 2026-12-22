@@ -1,5 +1,6 @@
 // Paula's Revenge - the MODULATION page (see ModPage.h)
 #include "ModPage.h"
+#include "../engine/MixRouting.h"
 #include "../engine/FxIdentity.h"
 #include "MixerPage.h"
 #include "ChoiceBox.h"
@@ -174,6 +175,13 @@ juce::String ModPage::targetName (PaulaProcessor& proc, int target, int param)
 {
     if (target >= kModStripBase && target < kModStripBase + kMixTracks)
         return "TRACK " + juce::String (target - kModStripBase + 1) + ": " + (param == 0 ? "VOLUME" : param == 1 ? "SEND A" : "SEND B");
+    if (isGroupStripTarget (target))   // (CP16 review s7) a group's strip
+    {
+        const int g = target - kModGroupStripBase;
+        const auto& nm = proc.song.mixer.group[(size_t) g].name;
+        return (nm.empty() ? "GROUP " + juce::String (g + 1) : juce::String (nm).toUpperCase() + " (G" + juce::String (g + 1) + ")") + ": "
+             + (param == 0 ? "VOLUME" : param == 1 ? "SEND A" : param == 2 ? "SEND B" : "BALANCE");
+    }
     if (isModModTarget (target))   // (D8) another modulator's control
         return "MOD " + juce::String (target - kModModBase + 1) + ": " + juce::String (modLinkParamName (proc.song.mixer.mods, target - kModModBase, param));
     if (target < 0 || target >= kTotalSlots) return "-";
@@ -225,6 +233,11 @@ void ModPage::addRoute (ModRoute r)
         if (free == -1 && ! md.route[k].valid()) free = k;
     }
     if (free == -2) { if (onStatus) onStatus ("MOD " + juce::String (sel + 1) + " ALREADY MOVES " + juce::String (r.name)); return; }
+    {
+        std::string why;   // (CP16 review s7) a group's send it can't move without making a loop
+        if (mixroute::movingSendRefused (proc.song.mixer, proc.song.movedGroupSends(), r.target, r.param, &why))
+        { if (onStatus) onStatus ("NOT ADDED: " + juce::String (why)); return; }
+    }
     if (free < 0) { if (onStatus) onStatus ("MOD " + juce::String (sel + 1) + " HAS 8 TARGETS ALREADY - REMOVE ONE FIRST"); return; }
     // a level from a FOLLOWER turns a track down (ducking); everything else swings by half
     if (r.target >= kModStripBase && md.source == ModSource::Follower && r.param == 0) r.amount = -1.0f;
@@ -311,6 +324,19 @@ void ModPage::showTargetMenu()
                 showMenu ("TRACK " + juce::String (t + 1), std::move (ps));
             } });
         showMenu ("WHICH TRACK?", std::move (tracks));
+    } });
+    groups.push_back ({ "A GROUP'S VOLUME, SENDS OR BALANCE...", [add, &pr]   // (CP16 review s7)
+    {
+        std::vector<MenuItem> gs;
+        for (int g = 0; g < kGroups; ++g)
+            gs.push_back ({ targetName (pr, kModGroupStripBase + g, 0).upToFirstOccurrenceOf (":", false, false), [add, g, &pr]
+            {
+                std::vector<MenuItem> ps;
+                const char* names[kModGroupStripParams] = { "VOLUME", "SEND A", "SEND B", "BALANCE" };
+                for (int k = 0; k < kModGroupStripParams; ++k) ps.push_back ({ juce::String (names[k]), [add, g, k] { add (kModGroupStripBase + g, k, 0.5f); } });
+                showMenu (targetName (pr, kModGroupStripBase + g, 0).upToFirstOccurrenceOf (":", false, false), std::move (ps));
+            } });
+        showMenu ("WHICH GROUP?", std::move (gs));
     } });
     // every effect in the song
     int listed = 0;

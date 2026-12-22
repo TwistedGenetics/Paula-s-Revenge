@@ -345,6 +345,7 @@ void Player::releaseEnvelope (int target, int param)
 {
     if (target >= 0 && target < kTotalSlots) mixerEngine.releaseAutomation (target, param);
     else if (target >= kModStripBase && target < kModStripBase + kMixTracks) mixerEngine.setStripAutomation (target - kModStripBase, param, -1.0f);
+    else if (isGroupStripTarget (target)) mixerEngine.setGroupStripAutomation (target - kModGroupStripBase, param, -1.0f);   // (CP16 review s7)
     else if (target >= kModMacroBase && target < kModMacroBase + kMods) mixerEngine.mods.setMacro (target - kModMacroBase, -1.0f);
     else if (isModModTarget (target)) mixerEngine.mods.setParamAuto (target - kModModBase, param, -1.0f);   // (D8)
     else if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros)
@@ -389,6 +390,7 @@ bool Player::applyEnvelopes()
                 else mixerEngine.setAutomation (l.target, l.param, v);
             }
             else if (l.target >= kModStripBase && l.target < kModStripBase + kMixTracks) mixerEngine.setStripAutomation (l.target - kModStripBase, l.param, v);
+            else if (isGroupStripTarget (l.target)) mixerEngine.setGroupStripAutomation (l.target - kModGroupStripBase, l.param, v);   // (CP16 review s7)
             else if (l.target >= kModMacroBase && l.target < kModMacroBase + kMods) mixerEngine.mods.setMacro (l.target - kModMacroBase, v);
             else if (isModModTarget (l.target)) mixerEngine.mods.setParamAuto (l.target - kModModBase, l.param, v);   // (D8)
             else if (l.target >= kInstMacroBase && l.target < kInstMacroBase + kMixInstruments * kInstMacros)
