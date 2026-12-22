@@ -1,0 +1,11 @@
+
+== CP15 review s4 / s5 / s8: the one graph (groups + returns), group EQ, the returns' and master's EQ
+  circles refused 6 / 6 (direct, nested, via A, via B, both returns, a send raised, a group moved); moved zero send an edge: yes
+  return A into group 1 at unity vs into the master: 0.0e+00 (graph on / off); group 1 at -6 dB vs return A at -6 dB: 0.0e+00 (control vs unity 0.105); muted return 0.0e+00, muted group 0.0e+00 (peak 0.210)
+  one impulse through 4 latencies and 4 paths (+ a track straight out): all at one sample, in full yes; return A out at 400 (400), B at 150 (100 + 50); total 650
+  return A moved master -> group 1 -> master under tones: largest step 0.0352 (bound 0.0919); allocations after the start 0
+  a send raised into a return still handing over into its group: held 1 time(s), output peak 0.400; planted (not held): differs by 0.377 (peak 0.691) - caught
+  item 40: BYPASS heard flat, B (empty) flat, back to A as before, A copied to B as A: yes
+  group EQ before its DRIVE = the track's EQ: 0.0e+00; planted after the DRIVE: 3.727; flat: 0.648 | return B's EQ +12.0 dB, the master's +12.0 dB at 900 Hz; graph without return routing: never
+
+0 checks failed

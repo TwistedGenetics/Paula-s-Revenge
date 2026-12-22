@@ -1,0 +1,15 @@
+
+== CP15 review s6: ducking timing measured - the dip against the trigger as heard
+  A no latency anywhere                                total latency    0: trigger heard at  6000, dip at  6006 - on time (attack) 6 samples
+  B the trigger's insert latent (400)                  total latency  400: trigger heard at  6400, dip at  6006 - EARLY by 394 samples
+  C the ducked track's insert latent (400)             total latency  400: trigger heard at  6400, dip at  6006 - EARLY by 394 samples
+  D a third track's insert latent (700)                total latency  700: trigger heard at  6700, dip at  6009 - EARLY by 691 samples
+  E the ducked track into a latent group (300)         total latency  300: trigger heard at  6300, dip at  6306 - on time (attack) 6 samples
+  F the trigger into a latent group (500)              total latency  500: trigger heard at  6500, dip at  6506 - on time (attack) 6 samples
+  G nested: ducked -> G1 (300) -> G2 (500)             total latency  800: trigger heard at  6800, dip at  6806 - on time (attack) 6 samples
+  H the ducked track's post-fader send -> return A     total latency    0: trigger heard at  6000, dip at  6006 - on time (attack) 6 samples
+  I the ducked track's pre-fader send -> return A      total latency    0: trigger heard at  6000, dip at  6006 - on time (attack) 6 samples
+  J pre-fader send -> return A (250) into G1 (300)     total latency  550: trigger heard at  6550, dip at  6556 - on time (attack) 6 samples
+  a group's duck point (its output, after its inserts): G1 out at 300 (its input at 0, its inserts 300), G2 out at 800 (its input at 300) - a trigger lined up at the tracks needs that much more delay to meet it; the group's INPUT time (gIn) is not where its gain acts
+
+0 checks failed

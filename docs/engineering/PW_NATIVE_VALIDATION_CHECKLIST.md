@@ -76,4 +76,26 @@ accepted functionality is not retested unless listed.
 | 22 | **Real-world projects**: two or three of your own finished songs from Mac R3 | open, play and render exactly as in Mac R3 |
 | 23 | **Playing latency from the keys**: MIDI keyboard and laptop keyboard, STUDIO and PERFORMANCE | PERFORMANCE immediate; STUDIO through the track's delay as before; the figure on DIAGNOSTIC matches what you feel |
 
+### Checkpoints 15 and 16 - the revised mixer, EQ and modulation workflows (owner testing corrections, CP15 review)
+
+What's New since the CP13 Mac validation build (run 50937740186): the mixer's subgroup keys and GROUPS view, every strip's EQ, returns
+into groups, the shared EQ's BYPASS / A / B / PRESETS, the EQ-only pages, the MORE tab, the METER point. Previously accepted
+functionality is not retested unless listed. Each test with what's new and the result expected:
+
+| # | What's new | Test | Expected result |
+|---|---|---|---|
+| 24 | 8 inserts visible | the mixer at 1440 x 940, 1280 x 800 (or your smallest) and full screen, in 1-8, 9-16 and ALL 16 | all 8 insert slots on every strip, G1-G8 under PAN, the faders usable; +n only with A+ zoom or a short window |
+| 25 | G1-G8 (item 13) | on a track: G3; G3 again; G2 then G5; undo / redo; save, close, reopen | lit key = its group, again = the master, one at a time, the tooltip names the group, undo steps, kept after reopening; heard once (never doubled) |
+| 26 | GROUPS view | GROUPS (beside DUCK): rename a group, its EQ, an insert, sends with PRE (right-click), BAL, G keys, fader, M, S | built like the track strips, the returns and master after the groups; a group's own key and looping keys greyed |
+| 27 | Group EQ | GROUPS > a group's EQ: add points, play a track routed into it, < > | the group's EQ page (EQ only), heard before the group's inserts, < > goes round the 8 groups; in a bounce / stem of that group too |
+| 28 | Returns into groups (proposal B) | SEND A's G2 with a reverb on A and tracks sending to it; play, change it while playing, back to the master; try a group that sends to A | the return heard through group 2 (its fader, mute, solo act on it); no click, no doubling, no feedback when changed; a group sending to A greyed and refused with why |
+| 29 | Looping sends refused | with SEND A into group 2, raise group 2's send A | stays at zero; the status line says it would loop |
+| 30 | Return and master EQ | each return's and the master's EQ key | their own EQ pages, heard (the master's EQ on everything, before its inserts) |
+| 31 | Item 40 | on an instrument's, a track's, a group's and the master's EQ page: BYPASS on / off, B (empty) then back to A, COPY A TO B, PRESETS > SAVE AS PRESET..., then LOAD it on another EQ page; RESET A AND B; save / reopen | BYPASS heard flat (points kept), A / B switch heard, presets available on every EQ page and in other songs, each an undo step, kept after reopening |
+| 32 | EQ-only pages (item 12) | open a track's, a group's, a return's and the master's EQ | the EQ across the page with its hover Hz / note / cents / gain; no inserts, sends, fader or AUTO knobs (those on the strips) |
+| 33 | MORE tab (item 33) | on a FILTER: right-click CUTOFF > A NEW LFO; set its AMOUNT; make a RANDOM on the MODULATION page moving RESO; back on the effect: MORE 1 | the LFO on its tab, the knob's arc shows its range; MORE 1 lists the RANDOM, shows and edits it in the section; its last line opens the MODULATION page |
+| 34 | METER point (item 39) | play; METER: PRE, then INPUT, then POST; with a latent plug-in on a track | lit and labelled PRE / INPUT while chosen; each meter moves with what you hear (not ahead); POST again as before |
+| 35 | Compatibility | open songs saved before (with groups, ducking, sends); save a song using group EQ / return routing / A-B and open it in the CP13 build | older songs play as before; the CP13 build refuses the new song with "saved by a newer version" (never plays it wrongly) |
+| 36 | Ducking (unchanged) | a song with DUCK and a latent plug-in on a track | as before (the proposed timing correction is not in this build - see PW_DUCK_PROPOSAL_C_REVISED.md) |
+
 Fallback: if anything here fails, keep using the Mac R3 build (unchanged); report the step and what was heard or seen.

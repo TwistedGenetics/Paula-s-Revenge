@@ -1,0 +1,7 @@
+
+== item 39: the diagnostic metering points - lined up with what is heard, through latent inserts, STUDIO and PERFORMANCE
+  STUDIO: first heard at 25024; first lit - input 24544, track pre-fader 25024, group input 25024, group pre-fader 24544, return input 24544, return pre-fader 25024 (together); pre / post 1.995 1.995 1.995 (6 dB: yes); planted (as measured) lit at 23552 - caught
+  PERFORMANCE: first heard at 23808; first lit - input 23808, track pre-fader 23808, group input 23808, group pre-fader 23808, return input 23808, return pre-fader 23808 (together); pre / post 1.995 1.995 1.995 (6 dB: yes); planted (as measured) lit at 23552 - caught
+  not asked for: nothing measured yes
+
+0 checks failed

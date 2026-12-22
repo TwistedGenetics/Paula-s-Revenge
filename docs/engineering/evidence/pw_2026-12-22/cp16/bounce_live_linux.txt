@@ -1,0 +1,11 @@
+
+== PW08: a bounce against live playback - the mixer, latent plug-ins, an echo's tail, a return, groups (nested), lined up
+  tracks with the mixer (300-sample plug-in, echo, return): latency 300; bounce 3.80 s against live: largest difference 0.00e+00 (allowed 1e-5) at a peak of 0.439; first sound bounce 6 = live 306 - 300 yes;
+    live after the bounce's end 2.0e-05 (its tails in the bounce); planted no trim 0.725
+  routed through groups (nested; 700-sample plug-in, -3 dB): latency 1000; bounce 3.76 s against live: largest difference 0.00e+00 (allowed 1e-5) at a peak of 0.329; first sound bounce 6 = live 1006 - 1000 yes;
+    live after the bounce's end 2.0e-05 (its tails in the bounce); planted no trim 0.547; planted before the groups 0.109568
+  the graph: + return B into group 2, group 1's EQ, return B's EQ: latency 1000; bounce 3.79 s against live: largest difference 0.00e+00 (allowed 1e-5) at a peak of 0.361; first sound bounce 6 = live 1006 - 1000 yes;
+    live after the bounce's end 2.0e-05 (its tails in the bounce); planted no trim 0.610; planted before the groups 0.148819; planted return B to the master 0.021575
+  3 of 3 cases right; planted controls caught 6 of 6
+
+0 checks failed

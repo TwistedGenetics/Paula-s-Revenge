@@ -4045,6 +4045,11 @@
           "date": "2026-12-21",
           "status": "In development",
           "note": "PW checkpoint 11 (mixer stage 6): 8 inserts on every track, return, group and the master, 4 per instrument; new slot numbers after the old ones; REQUIRED INS8 (v43) only when used; adaptive POLAR strips (+n / LESS), GROUPS page and channel page; every built-in effect and a plug-in in every new kind of slot; group inserts compensated at every merge (Linux; native NOT RUN)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 16 (CP15 review s2, 092f45a): all 8 inserts on every strip wherever they fit (1280 x 800 - 2560 x 1440), +n only for less room (Linux)"
         }
       ]
     },
@@ -4130,6 +4135,11 @@
           "date": "2026-12-22",
           "status": "In development",
           "note": "Owner testing of PW.1 (22 Dec 2026): outstanding - the mixer EQ page still showed inserts, sends, fader and AUTO knobs. PW checkpoint 15 (d324121): POLAR track channel page = its EQ only; provisional pending review (Linux)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 16 (CP15 review s7): the EQ-only page for groups, returns and the master too (Linux)"
         }
       ]
     },
@@ -4195,6 +4205,11 @@
           "date": "2026-12-22",
           "status": "In development",
           "note": "Owner testing of PW.1 (22 Dec 2026): partially implemented - G1-G8 under PAN, a GROUPS mixer like the main mixer, group EQ, return routing and group ducking missing. PW checkpoint 15 (1f8198d, 3d1068c): G1-G8 keys and the GROUPS view - provisional pending review; group EQ / returns / ducking proposed for review (PW_SUBGROUP_COMPLETION_PROPOSAL.md) (Linux)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 16 (CP15 review s3-s6; 8456fbf, 7b5ac5d): group EQ, returns into groups (one graph, longest-path PDC, loops refused), group strips complete; subgroup ducking measured and proposal C revised for review - partially implemented (Linux)"
         }
       ]
     },
@@ -4950,6 +4965,11 @@
           "date": "2026-12-22",
           "status": "In development",
           "note": "Owner testing of PW.1 (22 Dec 2026): implementation exists; the contextual workflow requires review. PW checkpoint 15 (2dd0fe3): tooltips name the modulators moving a control; EDIT MOD n in its menu; nothing moved or removed (Linux)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 16 (CP15 review s9, da798c4): MORE overflow tab in the effect's modulation section (Linux)"
         }
       ]
     },
@@ -5129,7 +5149,7 @@
       "release_priority": "P1",
       "related_finding": "unknown",
       "target_release": "Beta 3.1",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5155,6 +5175,11 @@
           "date": "2026-12-21",
           "status": "Triaged",
           "note": "PW checkpoint 12 (CP11 review B, NEW-058): the shared meters' history read no longer misses older chunks heard later after the latency falls or a route hands over; compared with the rendered output every frame through routing / latency / PERFORMANCE / stop / jump / buffer-size changes (Linux). Owner confirmation pending (not resolved until the owner confirms)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 16 (CP15 review s10, 27ee1d3): METER point POST / PRE / INPUT on the mixer's strips, lined up with what is heard (Linux)"
         }
       ]
     },
@@ -5174,7 +5199,7 @@
       "release_priority": "P2",
       "related_finding": "D12",
       "target_release": "Beta 4",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5190,6 +5215,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "Approved for implementation",
+          "note": "Owner decision D12 in the approved Production Workflow programme (brief of 17 Dec 2026: EQ A/B comparison and named EQ presets); the CP15 independent review s8 (relayed 22 Dec 2026) instructs its completion as an original requirement"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 16 (CP15 review s8, 7b5ac5d): BYPASS, A / B, COPY, RESET and named PRESETS on every EQ page (instrument, track, group, return, master), saved in EQAB (Linux)"
         }
       ]
     },
