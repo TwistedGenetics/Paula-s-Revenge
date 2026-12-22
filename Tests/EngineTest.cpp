@@ -13765,8 +13765,10 @@ static void testDuckTiming()
             for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
             std::vector<float> oL (n), oR (n);
             float worst = 0, prev = 1.0f, worstBefore = 0;
+            long allocs = 0;
             for (int b = 0; b < 60; ++b)
             {
+                if (b == 2) { gTestAllocs = 0; tAllocCount = true; }   // (CP17 review s5: the lined-up read allocates nothing, the change included)
                 if (b == 30) one["T"] = 400;   // (the trigger's insert becomes 400 samples late)
                 for (int t = 0; t < kMixTracks; ++t) { std::fill (TL[(size_t) t].begin(), TL[(size_t) t].end(), 0.0f); std::fill (TR[(size_t) t].begin(), TR[(size_t) t].end(), 0.0f); }
                 for (int i = 0; i < n; ++i, ++trig) TL[0][(size_t) i] = TR[0][(size_t) i] = std::min (0.25f, 0.25f * (float) trig / 12000.0f);   // (a rising trigger)
@@ -13778,12 +13780,13 @@ static void testDuckTiming()
                     prev = g;
                 }
             }
-            return std::pair<float, float> { worstBefore, worst };
+            tAllocCount = false; allocs = gTestAllocs.load();
+            return std::tuple<float, float, long> { worstBefore, worst, allocs };
         };
         const auto good = steps (false), bad = steps (true);
-        std::printf ("  LINED UP, a latency change while ducking (0 -> 400 samples): largest gain step per sample %.5f (before the change %.5f); planted (no crossfade) %.5f - %s\n",
-                     good.second, good.first, bad.second, bad.second > good.second * 4.0f ? "caught" : "NOT CAUGHT");
-        CHECK (good.second <= std::max (good.first * 4.0f, 0.002f) && bad.second > good.second * 4.0f);
+        std::printf ("  LINED UP, a latency change while ducking (0 -> 400 samples): largest gain step per sample %.5f (before the change %.5f); planted (no crossfade) %.5f - %s; allocations while processing %ld\n",
+                     std::get<1> (good), std::get<0> (good), std::get<1> (bad), std::get<1> (bad) > std::get<1> (good) * 4.0f ? "caught" : "NOT CAUGHT", std::get<2> (good));
+        CHECK (std::get<1> (good) <= std::max (std::get<0> (good) * 4.0f, 0.002f) && std::get<1> (bad) > std::get<1> (good) * 4.0f && std::get<2> (good) == 0);
     }
 }
 
