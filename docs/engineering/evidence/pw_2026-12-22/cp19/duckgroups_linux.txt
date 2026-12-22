@@ -1,0 +1,47 @@
+
+== CP18 review s2 / s3: subgroup ducking - rule 1, exactly once, timing
+  A  T2 ducked, its send A to RA > master                                    rule 1 accepts  study once     placement same
+  B  ducked T2 inside ducked G1, T3 too                                      rule 1 accepts  study once     placement same
+  C  ducked T2 > G1 > ducked G2; G1's send A > RA > master                   rule 1 REFUSES  study not once placement same
+      TRACK 2 IS DUCKED, AND FROM IT THE SOUND ALSO REACHES GROUP 2, WHICH IS DUCKED TOO: TRACK 2 GOES INTO GROUP 1, GROUP 1 GOES INTO GROUP 2 - THAT PART WOULD DIP TWICE. TAKE TRACK 2 OUT OF THE DUCK (GROUP 2 STILL DIPS IT THERE), TAKE GROUP 2 OUT, OR ROUTE GROUP 1
+  E  as C without G1's send                                                  rule 1 accepts  study once     placement same
+  G  nested ducked groups: T2 > G1 (ducked) > G2 (ducked); T3 > G2           rule 1 accepts  study once     placement same
+  J  the kick T1 inside ducked G1 with T2                                    rule 1 REFUSES  study not once placement same
+      TRACK 1 TRIGGERS THE DUCK, BUT ITS SOUND REACHES GROUP 1, WHICH IS DUCKED: TRACK 1 GOES INTO GROUP 1 - THE GROUP WOULD DUCK ITS OWN TRIGGER. ROUTE TRACK 1 ELSEWHERE, OR DUCK THE TRACKS IN GROUP 1 INSTEAD OF THE GROUP
+  J2 the kick T1 > G3 > ducked G1 (nested)                                   rule 1 REFUSES  study not once placement same
+      TRACK 1 TRIGGERS THE DUCK, BUT ITS SOUND REACHES GROUP 1, WHICH IS DUCKED: TRACK 1 GOES INTO GROUP 3, GROUP 3 GOES INTO GROUP 1 - THE GROUP WOULD DUCK ITS OWN TRIGGER. ROUTE GROUP 3 ELSEWHERE, OR DUCK THE TRACKS IN GROUP 1 INSTEAD OF THE GROUP
+  K  the kick's send A > RA > ducked G2                                      rule 1 REFUSES  study not once placement same
+      TRACK 1 TRIGGERS THE DUCK, BUT ITS SOUND REACHES GROUP 2, WHICH IS DUCKED: TRACK 1'S SEND A GOES TO RETURN A, RETURN A GOES INTO GROUP 2 (A SEND COUNTS WHEN IT IS UP, OR AUTOMATION OR A MODULATOR CAN MOVE IT; DUB THROW CAN SEND ANY TRACK INTO RETURN B) - THE G
+  K0 RA > ducked G2, the kick's send A at zero (an FX return into a ducked group) rule 1 accepts  study once     placement same
+  K1 as K0, the kick's send A at zero but automated                          rule 1 REFUSES  study not once placement same
+      TRACK 1 TRIGGERS THE DUCK, BUT ITS SOUND REACHES GROUP 2, WHICH IS DUCKED: TRACK 1'S SEND A GOES TO RETURN A, RETURN A GOES INTO GROUP 2 (A SEND COUNTS WHEN IT IS UP, OR AUTOMATION OR A MODULATOR CAN MOVE IT; DUB THROW CAN SEND ANY TRACK INTO RETURN B) - THE G
+  K2 RB routed into ducked G2 (DUB THROW reaches it from any track)          rule 1 REFUSES  study not once placement same
+      TRACK 1 TRIGGERS THE DUCK, BUT ITS SOUND REACHES GROUP 2, WHICH IS DUCKED: TRACK 1'S SEND B (AND DUB THROW) GOES TO RETURN B, RETURN B GOES INTO GROUP 2 (A SEND COUNTS WHEN IT IS UP, OR AUTOMATION OR A MODULATOR CAN MOVE IT; DUB THROW CAN SEND ANY TRACK INTO R
+  L  the kick in unducked G3 > master; ducked G1 holds T2                    rule 1 accepts  study once     placement same
+  M  ducked T2 > ducked G1 > unducked G2 > master                            rule 1 accepts  study once     placement same
+  N  kick > master, bass T5 / T6 > ducked G3 > master (the normal workflow)  rule 1 accepts  study once     placement same
+  exactly once - ducked T2 inside ducked G1; T2's send A post > RA > master master 0.250, return A 0.250 of undipped (once: 0.250); planted innermost 0.125 / 0.250 - caught
+  exactly once - T2 > G1 (ducked) > G2 (ducked)                             master 0.250, return A 0.250 of undipped (once: 0.250); planted innermost 0.062 / 0.062 - caught
+  exactly once - T2 > ducked G1; G1's send A pre > RA > master              master 0.250, return A 0.250 of undipped (once: 0.250); planted innermost 0.250 / 0.250 - (one destination: inner = outer)
+  GA T2 > ducked G1, nothing latent                              total latency    0: dip on time (attack) 6 samples
+  GB the trigger's insert latent (400)                           total latency  400: dip on time (attack) 6 samples
+  GC the ducked track's insert latent (400)                      total latency  400: dip on time (attack) 6 samples
+  GD an unrelated track's insert latent (700)                    total latency  700: dip on time (attack) 6 samples
+  GE the ducked group's insert latent (300)                      total latency  300: dip on time (attack) 6 samples
+  GF nested: T2 > G1 (300, ducked) > G2 (500)                    total latency  800: dip on time (attack) 6 samples
+  GG nested: T2 > G1 (300) > G2 (500, ducked)                    total latency  800: dip on time (attack) 6 samples
+  GH the trigger into a latent group G3 (500)                    total latency  500: dip on time (attack) 6 samples
+  GI T2's pre-fader send A > RA (250) > ducked G1 (300)          total latency  550: dip on time (attack) 6 samples
+  GJ the ducked group's post-fader send A > RA > master          total latency  300: dip on time (attack) 6 samples
+  GK the ducked group's pre-fader send A > RA (250) > master     total latency  250: dip on time (attack) 6 samples
+  GL the ducked group's send A at zero, automated to full        total latency  300: dip on time (attack) 6 samples
+  GM a legacy song (LINE UP off): the group still lined up       total latency  700: dip on time (attack) 6 samples
+  GN PERFORMANCE: the trigger's latent insert taken out          total latency  300: dip on time (attack) 6 samples
+  GO STUDIO: the same with the insert in                         total latency  700: dip on time (attack) 6 samples
+  planted (a group read at the tracks' time, case GE): -291 samples - caught (early); allocations while processing 0
+  the longest read: total latency 98298, trigger heard at 208298, dip on time 8 samples (ring 131072, needed 98302 + a block); planted history cut to 50000: -48289 samples - caught (early)
+  G1 put into the duck while ducking: largest step 0.00156 (planted step 0.40000) - caught; G1's latency 0 -> 300 while ducking: 0.00128 (planted 0.00854) - caught; allocations 0 / 0
+  a track reorder keeps the placement (renamed) yes; a refused configuration suspended, kept and named yes
+      GROUP 1'S DUCK IS SUSPENDED (KEPT IN THE SONG, NOT PLAYED): TRACK 1 TRIGGERS THE DUCK, BUT ITS SOUND REACHES GROUP 1, WHICH IS DUCKED: TRACK 1 GOES INTO GROUP 1 - THE GROUP WOULD DUCK ITS OWN TRIGGER. ROUTE TRACK 1 ELSEWHERE, OR DUCK THE TRACKS IN GROUP 1 INSTEAD OF THE GROUP
+
+0 checks failed

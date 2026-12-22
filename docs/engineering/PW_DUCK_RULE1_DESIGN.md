@@ -1,9 +1,23 @@
 # Subgroup ducking - rule 1, the detailed implementation design (CP17 review s4 / s5)
 
-Status: **design for the owner's agreement**. The independent review recommends rule 1 (CP17 review s4); **the product-level routing
-restrictions below need Jamie's final agreement before integration**. Built and tested already (inactive in the app): the lined-up timing
-in the engine (`DuckSettings::aligned`, CP17 review s5 - every case of the timing table on time; a latency change crossfaded) and the path
-study (`Source/engine/DuckPaths.h`, PW_DUCK_BRANCHING_ANALYSIS.md).
+Status: **approved and implemented** (owner decisions D1 = A and D2 = A; CP18 review s2 / s3 approved this architecture for implementation).
+Implemented at Checkpoint 19 (`pw/programme` 41a2cf3, fb85853): `Source/engine/DuckRules.h` (the rule, the placement, the explanations,
+suspension), the mixer (group duck point after its inserts, lined up at alignNow + gOut, per-way-out dips with glides), the DUCK panel
+(G1 - G8, LINE UP, the reason in full), DKGR. Measurements: PRV_ONLY=duckgroups, COMPAT-024, ui2 "CP18 review s2 / s3".
+
+**Implementation choices within the approved design** (for the independent review):
+
+* Routes counted: a destination; a send above zero or one an automation lane or a modulator (on or off) can move - as section 2 says - and,
+  in addition, **every track's way into return B, because DUB THROW can send any track there at any moment**. So a return B routed into a
+  ducked group is refused while any trigger exists (the trigger could throw into it).
+* The engine plays the placement worked out from the routes it actually has each block - always a subset of what the edit was checked
+  against, which cannot dip anything twice; should it ever meet a configuration rule 1 refuses (it never should), it leaves the group ducks
+  out (never a double) and the editor suspends them within a fraction of a second, saying why.
+* A suspended group duck is shown as **!Gn**; clicking it turns that duck off (one undo step); clicking again asks for it afresh (checked).
+* Undo / redo restore states that were valid when made; should a restored part meet a part changed since, the conflicting group ducks are
+  suspended and said (never refused - an undo must work).
+* A refusal shows its short form in the status line and the whole explanation (the tracks, groups and returns, and what to change) under
+  the DUCK panel until the next duck step.
 
 ## 1. What the user gets
 

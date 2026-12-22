@@ -133,4 +133,24 @@ nothing is made if the song changes while it renders; NORMALISE starts OFF; REND
 | 50 | NORMALISE starts OFF | open BOUNCE | NORMALISE shows OFF until you change it |
 | 51 | THE HIGHLIGHTED RANGE | highlight a few lines of tracks 1-3 (one going into a group, one with a plug-in); RENDER WAV > THE HIGHLIGHTED RANGE; pick 48000 HZ and 24-BIT, CHOOSE WHERE..., EXPORT; drop the files into Ableton | the page lists every file and what it holds (the track inside a group marked in amber); a new folder "<name> LANES" with the files and 00 LANES GUIDE.txt; all start together and have the same length (the plug-in's delay taken off alike, the tails in); the files the guide lists add up to MASTER; 48 kHz / 24-bit in Ableton's file info |
 | 52 | Range export: cancel, no overwrite | EXPORT a long range and CANCEL while it renders; then EXPORT twice | CANCEL: no folder written; the second export goes into "<name> LANES 2", the first untouched; the song and undo list unchanged throughout |
+
+### Checkpoint 19 - subgroup ducking, LINE UP, every bounce in the dialog, plug-in safeguards, the range export's mix check (CP18 review; owner decisions D1 - D3 = A)
+
+What's New since Checkpoint 18: G1 - G8 in the DUCK panel (a whole group dips, after its effects, lined up, exactly once); LINE UP; choices that
+would make something dip twice or a kick duck itself are refused with the reason in the panel; a song holding one opens with that duck
+suspended (!G); the highlighted notes' right-click BOUNCE and RESAMPLE render in the dialog with progress and CANCEL; BOUNCE / EXPORT ANYWAY -
+INCOMPLETE when a plug-in can't load; the range export says EXACT or MASTER IS THE MIX. Test 51 gains a step (the report).
+
+| # | What's new | Test | Expected result |
+|---|---|---|---|
+| 53 | Group duck (the normal workflow) | put the bass tracks into G3 (their G3 keys under PAN), open DUCK, click the kick's number on top and **G3** in the DUCKED row; play | one undo step; the whole bass group dips under each kick, in time with the kick as heard (also with a latent plug-in on the group), its reverb send dipping with it; DEPTH and RELEASE work as before |
+| 54 | Refused with the reason | with G3 ducked: put the kick into G3 (its G3 key); then make track 5 a trigger; then route RETURN A into G3 and raise the kick's SEND A from zero | each refused: nothing changes, UNDO has no new step, and under the DUCK panel the full reason names the tracks / groups / return and what to change |
+| 55 | Exactly once | duck both track 5 and G3 (track 5 inside it), play | track 5 dips once (not deeper than the group's other tracks); its reverb send dips once |
+| 56 | LINE UP | an older song with a duck (opens with LINE UP off) and a latent plug-in on a ducked track: turn LINE UP on, play, UNDO | on: the dip lines up with the kick; off / undone: as the song always played (a little early); a new song: LINE UP lit from the start; saved and reopened: as left |
+| 57 | Suspended (a file) | (provided by engineering if needed) a song whose group duck holds its own trigger: open it | it opens (not "damaged"); the note says GROUP n'S DUCK IS SUSPENDED and why; the key shows **!Gn**; clicking it turns that duck off (one undo step); saved, the song keeps it |
+| 58 | Old bounce entries in the dialog | highlight notes with an AU and a VST3 plug-in on their tracks, right-click > BOUNCE: ALL FX; CANCEL while it renders; then again to the end; then Shift+Cmd+B (RESAMPLE) | the dialog shows the progress, the app keeps answering, CANCEL makes nothing; done: the new instrument (and the "what next?" choice) as before; RESAMPLE: the sliced instrument as before |
+| 59 | A plug-in that can't load | (temporarily remove / rename one AU used on a highlighted track's instrument) bounce the highlighted notes ALL FX; then the same instrument in Mode C | nothing starts: the dialog names it; BOUNCE ANYWAY - INCOMPLETE makes an instrument named INCOMPLETE... and says so; Mode C: refused, nothing replaced; a plug-in on a track outside the highlight doesn't stop anything |
+| 60 | Bounce races | start a long bounce and CANCEL at the very end (as the bar fills); open BOUNCE again (Cmd+B) while one renders | nothing made after the late CANCEL; Cmd+B shows the running bounce, not a new one |
+| 61 | The range export's report | RENDER WAV > THE HIGHLIGHTED RANGE with nothing on the master, then with an effect on the master | first: the report and guide say EXACT (the MIX files add up to MASTER); then: MASTER IS THE MIX, naming the master's effect; a track with notes that came out silent is named |
+| 62 | Range export, a plug-in that can't load | as 59, with RENDER WAV > THE HIGHLIGHTED RANGE | nothing written until EXPORT ANYWAY - INCOMPLETE; then the guide opens with WARNING - INCOMPLETE and the report says INCOMPLETE |
 Fallback: if anything here fails, keep using the Mac R3 build (unchanged); report the step and what was heard or seen.

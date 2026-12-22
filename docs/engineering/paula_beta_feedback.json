@@ -3909,7 +3909,7 @@
       "release_priority": "P2",
       "related_finding": "PR-AUD-024, PR-AUD-025; D4",
       "target_release": "Beta 4",
-      "status": "In development",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -3950,6 +3950,16 @@
           "date": "2026-12-22",
           "status": "In development",
           "note": "PW checkpoint 18 (CP17 review s6-s9; 5914741, 72db60a, 6647a1d, 0079302): bounces with hosted plug-ins render on their own thread (lifecycle on the message thread, CANCEL responsive, plug-ins released); nothing committed if the song changed while it rendered (edits, undo, redo, loading, closing); NORMALISE OFF by default; RENDER WAV's THE HIGHLIGHTED RANGE - a WAV per track, returns, groups and master, lined up and one length, 44.1/48/96 kHz and 16/24/32-bit, a new LANES folder with a guide, progress and CANCEL, the song unchanged; still partially implemented pending the design recommendations' acceptance and native AU / VST3 checks (Linux; native NOT RUN)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "Approved for implementation",
+          "note": "Owner decision D3 = A (relayed with the PW CP18 review, docs/tasks/PW_CP18_REVIEW_2026-12-22.md s1 / s5): the bounce interface as built - A / B / C order, Mode A default, NORMALISE OFF, explicit CLONE AND REMAP / REPLACE EVERYWHERE, no destructive preselection, Cmd+B and the selection menu, WHAT HAPPENS, multi-lane export in RENDER WAV; D4 kept"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 19 (CP18 review s6-s9; 39c9d86): every bounce renders in the dialog on its own thread - the highlighted notes' four and RESAMPLE too; job settings frozen, late CANCEL makes nothing; only the plug-ins a render needs are loaded, a needed one that can't load stops it (Mode C refused, BOUNCE / EXPORT ANYWAY - INCOMPLETE marks the result), NaN / silent renders never taken in; the range export checks the mix files against MASTER (EXACT / MASTER IS THE MIX). Implemented - automated tests pass on Linux (probe plug-ins); native AU / VST3 validation and owner acceptance pending"
         }
       ]
     },
@@ -4174,7 +4184,7 @@
       "release_priority": "P2",
       "related_finding": "PR-AUD-013; D2, D3",
       "target_release": "Beta 6",
-      "status": "In development",
+      "status": "Automated validation complete",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -4235,6 +4245,16 @@
           "date": "2026-12-22",
           "status": "In development",
           "note": "PW checkpoint 18 (CP17 review s3-s5; 779aee3, 72db60a, ab4abb8): every modulator route on a group send counts as a routing edge (on or off) and modulator edits that would loop are refused; lined-up ducking for tracks in the engine (inactive until the owner's legacy decision; all timing cases on time, latency changes crossfaded, allocation-free); subgroup ducking rule 1 designed (PW_DUCK_RULE1_DESIGN.md) - integration waits for the owner's agreement; still partially implemented (Linux)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "Approved for implementation",
+          "note": "Owner decisions D1 = A (prevent conflicting ducking routings) and D2 = A (legacy songs keep their timing with LINE UP; new songs line up; groups always lined up), relayed with the PW CP18 review; PW_DUCK_RULE1_DESIGN.md approved for implementation"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 19 (CP18 review s2-s3; 41a2cf3, fb85853): subgroup ducking - G1-G8 duck destinations, after the group's inserts, lined up at its output time, exactly once (rule 1), conflicts refused on every edit path with the parts named, suspended on load / undo / anything else; LINE UP and DKGR. Item 13 implemented - automated tests pass on Linux; native validation and owner acceptance pending"
         }
       ]
     },

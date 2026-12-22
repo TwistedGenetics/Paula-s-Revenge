@@ -1,0 +1,32 @@
+
+-- subgroup ducking: exactly once on every path? (study; nothing in the app changes)
+  case                                                                                paths  outermost        any  trigger
+  A  T2 ducked, its send A to RA > master (today)                                         5       once     exists        -
+  B  ducked T2 inside ducked G1, T3 too; T2 send A > RA > master                          5       once     exists        -
+  C  ducked T2 > unducked G1 > ducked G2; G1 send A > RA > master; T3 (unducked) in G1 (the review's case)      6      TWICE       NONE        -
+      outermost rule: T2>G1>G2>M: ducked 2 times (needs 1)
+      no placement on the destinations' edges works (2 candidates, 4 tried)
+  D1 as C without T3, nothing else in G2                                                  5      TWICE     exists        -
+      outermost rule: T2>G1>G2>M: ducked 2 times (needs 1)
+      a placement that works: T2.main
+  D2 as D1 with T4 (unducked) straight into G2                                            5      TWICE       NONE        -
+      outermost rule: T2>G1>G2>M: ducked 2 times (needs 1)
+      no placement on the destinations' edges works (2 candidates, 4 tried)
+  E  as C without G1's send                                                               4       once     exists        -
+  F  as C with RA routed into G2 (the parallel path passes G2 too)                        6       once     exists        -
+  G  nested ducked groups: T2 > G1 (ducked) > G2 (ducked); T3 > G2                        4       once     exists        -
+  H  as C, G1's send A at zero but automated (an edge even at zero)                       6      TWICE       NONE        -
+      outermost rule: T2>G1>G2>M: ducked 2 times (needs 1)
+      no placement on the destinations' edges works (2 candidates, 4 tried)
+  I  as H, the send at zero and not moved (no edge)                                       4       once     exists        -
+  J  the kick T1 inside ducked G1 with T2                                                 4       once     exists CONFLICT
+      T1>G1>M: trigger T1 passes ducked G1
+  K  the kick's send A > RA > ducked G2                                                   5       once     exists CONFLICT
+      T1>RA>G2>M: trigger T1 passes ducked G2
+  L  the kick in unducked G3 > master; ducked G1 holds T2                                 4       once     exists        -
+  M  ducked T2 > ducked G1 > unducked G2 > master; G2 send A > RA > master                5       once     exists        -
+  planted (innermost instead of outermost, case B): 1 paths ducked twice - caught
+  a -12.0 dB dip and DRIVE 70 %: before it the output drops 1.1 dB, after it 12.0 dB
+  a -12.0 dB dip and COMPRESSOR (its defaults): before it the output drops 1.8 dB, after it 12.0 dB
+
+0 checks failed
