@@ -4618,7 +4618,7 @@ struct Ui2Test
             const bool all = mx.stripView() == 2 && exclusive (2) && shownTracks().length() > 0 && shownTracks() == "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16";
             // one width for every strip (tracks, returns, master), all inside the page, in order, not overlapping
             int w0 = -1, minW = 1 << 30, x = -1; bool sameW = true, order = true;
-            for (int i = 0; i < mx.stripCount(); ++i)
+            for (int i = 0; i < prv::ui::MixerPage::kFirstGroupStrip; ++i)   // (the groups' strips are on the GROUPS view: hidden here)
             {
                 auto* c = mx.stripAt (i);
                 if (! c->isVisible()) { sameW = false; continue; }
@@ -4630,7 +4630,8 @@ struct Ui2Test
                 x = b.getRight();
             }
             juce::String what;
-            check (all && sameW && order && macClean (mx, what), sz + "ALL 16: 16 tracks, 2 returns and the master side by side, one width (" + juce::String (w0)
+            bool groupsHidden = true; for (int i = prv::ui::MixerPage::kFirstGroupStrip; i < mx.stripCount(); ++i) groupsHidden = groupsHidden && ! mx.stripAt (i)->isVisible();
+            check (all && sameW && order && groupsHidden && macClean (mx, what), sz + "ALL 16: 16 tracks, 2 returns and the master side by side, one width (" + juce::String (w0)
                    + " px), inside the page, nothing overlapping" + what);
             line ("  ALL 16 at " + juce::String (d[0]) + " x " + juce::String (d[1]) + ": strip width " + juce::String (minW) + " px (UI unit " + juce::String (prv::ui::Theme::px, 2) + ")");
             {
@@ -4647,7 +4648,7 @@ struct Ui2Test
                     clear += ok ? 1 : 0;
                     if (! ok) bad << " [cap " << juce::String (f->lastCapL, 1) << ".." << juce::String (f->lastCapR, 1) << " scale " << juce::String (f->lastScaleR, 1) << " meter " << juce::String (f->lastMeterL, 1) << "]";
                 }
-                check (n == mx.stripCount() && n == 19 && clear == n && same && f0 > 0.35f && f0 < 1.0f,
+                check (n == prv::ui::MixerPage::kFirstGroupStrip && n == 19 && clear == n && same && f0 > 0.35f && f0 < 1.0f,
                        sz + "ALL 16: all " + juce::String (n) + " faders at one size (" + juce::String (f0, 2) + " of 1-8's, the cap's proportions kept), every cap clear of its meter and its dB marks (MF-002)" + bad);
                 if ((d[0] == 1440 || d[0] == 2560) && ! faders().empty()) snapTo (*faders()[0], out, "mf002_fader_cap_all16_" + juce::String (d[0]) + ".png");
             }
@@ -6609,10 +6610,17 @@ struct Ui2Test
             const bool tallAll = shownKeys (0) == 8 && ! more->isVisible();
             why << "; at 1440 x 1500: " << shownKeys (0) << " shown";
             ed.setSize (1440, 940); pump (5);
-            // the channel page: 8 keys in the page; an instrument's: 4
+            // the channel page: 8 keys in the page (a retro skin's - under POLAR the channel page is the EQ only since the owner testing
+            // corrections, item 12: none there, the EQ instead); an instrument's: 4
+            ed.setSkin (0); pump (3);
             ed.mixer.openChannel (0); pump (3);
             bool ch8 = true; for (int k = 0; k < 8; ++k) ch8 = ch8 && inPage (ed.mixer.channelInsertKey (k));
             ch8 = ch8 && ed.mixer.channelInsertKey (6).getProperties()["prvBadge"].toString() == "A" && ed.mixer.channelInsertKey (6).getButtonText().contains ("MULTI");
+            ed.setSkin (22); pump (3);
+            ed.mixer.openChannel (0); pump (3);
+            bool eqOnly = ed.mixer.trackEqOnly() && ed.mixer.eqGraph.isVisible();
+            for (int k = 0; k < 8; ++k) eqOnly = eqOnly && ! ed.mixer.channelInsertKey (k).isVisible();
+            ch8 = ch8 && eqOnly;
             ed.mixer.openInstrumentFx (0, 3); pump (3);
             const bool ins4 = ed.mixer.fxSlot == prv::instrumentSlot (0, 3);
             why << "; channel page 8 keys " << (ch8 ? "yes" : "NO") << " (" << ed.mixer.channelInsertColumns() << " column(s)), instrument insert 4 " << (ins4 ? "opens" : "NO");
@@ -7531,6 +7539,42 @@ struct Ui2Test
                    + (sameSize ? ", same size" : ", SIZE " + gStrip.toString() + " vs " + trackStrip.toString()) + (selfGrey ? "" : ", SELF NOT GREY") + (toG3 ? "" : ", G3 FAILED")
                    + (loopGrey ? "" : ", LOOP NOT GREY") + (refused ? "" : ", LOOP ALLOWED") + (back ? "" : ", NOT BACK") + (named ? "" : ", NOT NAMED") + (muted ? "" : ", NOT MUTED")
                    + (soloOk ? "" : ", SOLO") + (pre ? "" : ", PRE") + (slotOk ? "" : ", SLOT") + (meter ? "" : ", METER") + (backToTracks ? "" : ", NOT BACK TO TRACKS") + ")");
+        }
+        // (item 12, owner testing corrections 22 Dec 2026, priority 4) a track's channel page under POLAR is its EQ only: no inserts, sends,
+        // fader or AUTO knobs; the graph across the page; its point controls, SPECTRUM and < > kept; the AUTO knobs' CLEAR on the strip
+        // name's right-click menu; every size
+        for (auto [w, h] : { std::pair<int, int> { 1440, 940 }, std::pair<int, int> { 1280, 800 }, std::pair<int, int> { 2560, 1440 } })
+        {
+            Rig r (22, w, h);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            r.proc->withLock ([&] { r.proc->song.mixer.trackAuto[0][0] = prv::AutoTarget { prv::trackSlot (0, 0), 1, "TRACK 1 FILTER: RES" }; });
+            ed.setView (V::Mixer); ed.refreshAll(); pump (3);
+            mx.openChannel (0); pump (3);
+            bool hidden = true;
+            for (int k = 0; k < prv::kChannelInserts; ++k) hidden = hidden && ! mx.channelInsertKey (k).isVisible();
+            hidden = hidden && ! mx.chSend[0].isVisible() && ! mx.chSend[1].isVisible() && ! mx.chPre[0].isVisible() && ! mx.chFader.isVisible()
+                     && ! mx.chClearA.isVisible() && ! mx.chClearB.isVisible() && mx.chAutoBox.isEmpty() && mx.chInsertsBox.isEmpty();
+            const bool kept = mx.eqGraph.isVisible() && mx.ptType.isVisible() && mx.eqSpecBtn.isVisible() && mx.eqFlatBtn.isVisible() && mx.ptFreq.isVisible()
+                              && mx.prevBtn.isVisible() && mx.nextBtn.isVisible();
+            const float wide = (float) mx.eqGraph.getWidth() / (float) mx.getWidth();
+            mx.nextBtn.onClick(); pump (3);
+            const bool nav = mx.channelTrack() == 1 && mx.trackEqOnly() && ! mx.channelInsertKey (0).isVisible();
+            const juce::String sz = " (" + juce::String (w) + " x " + juce::String (h) + ")";
+            if (w == 1440) snap (mx, ed, out, "pw15_item12_eq_only_polar.png");
+            // the strip name's menu: CLEAR AUTO A, one undo step
+            mx.showStrips(); pump (2);
+            juce::StringArray asked; std::function<void (int)> answer;
+            auto saved = prv::ui::menuHook();
+            prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked = names; answer = f; };
+            mx.stripNameMenu (0);
+            prv::ui::menuHook() = saved;
+            int at = -1; for (int i = 0; i < asked.size(); ++i) if (asked[i].startsWith ("CLEAR AUTO A (V): TRACK 1 FILTER: RES")) at = i;
+            if (at >= 0 && answer) { answer (at); pump (2); }
+            const bool cleared = at >= 0 && ! r.proc->song.mixer.trackAuto[0][0].valid() && r.proc->history.nextUndoLabel() == "TRACK 1 AUTO A CLEARED";
+            check (hidden && kept && wide > 0.95f && nav && cleared,
+                   "item 12: a track's channel page (POLAR) is its EQ only - no inserts, sends, fader or AUTO knobs; the EQ " + juce::String (wide * 100.0f, 0)
+                   + "% of the page wide, its point controls, SPECTRUM and < > kept (> to track 2: still the EQ only); CLEAR AUTO A on the strip name's menu, one undo step"
+                   + sz + (hidden ? "" : " [SOMETHING ELSE SHOWN]") + (kept ? "" : " [A CONTROL MISSING]") + (nav ? "" : " [NAV]") + (cleared ? "" : " [MENU: " + asked.joinIntoString (" | ") + "]"));
         }
         // (NEW-062 Option B, CP13 review priority 2) AUTOMATION LANE TIMING: a song from before with lanes is legacy - right-click SONG says so;
         // CORRECT asks first, then one undo step; the DIAGNOSTIC page shows the mode; back to legacy the same way

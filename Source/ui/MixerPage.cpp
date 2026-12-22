@@ -453,6 +453,7 @@ public:
         for (int g = 0; g < kGroups; ++g)
         {
             groupBtn[g].onClick = [this, g] { if (kind == Kind::Track) page.toggleTrackGroup (index, g); else if (kind == Kind::Group) page.toggleGroupDest (index, g); };
+            setTip (&groupBtn[g], "GROUP " + juce::String (g + 1) + "\nClick: goes to this group (its one output - not a copy); again: back to the MASTER");   // (refresh names it)
             if (kind == Kind::Track || kind == Kind::Group) addAndMakeVisible (groupBtn[g]);
         }
 
@@ -791,6 +792,20 @@ public:
                 safe->page.edit ("RESET " + who, false, [i2] (MixerSettings& m) { m.ch[i2] = ChannelStrip {}; }, true);
             } });
             items.push_back ({ "OPEN CHANNEL", [safe] { if (safe != nullptr) safe->page.openChannel (safe->index); } });
+            // (item 12) the AUTO knobs: what each moves, and CLEAR - here, now that the channel page is the EQ only (POLAR); LEARN stays on
+            // the effect pages
+            for (int kn = 0; kn < 2; ++kn)
+            {
+                const auto& at = proc.song.mixer.trackAuto[index][kn];
+                if (! at.valid()) continue;
+                const juce::String nm = kn == 0 ? "AUTO A (V)" : "AUTO B (J)";
+                items.push_back ({ "CLEAR " + nm + ": " + juce::String (at.name).toUpperCase(), [safe, kn, who]
+                {
+                    if (safe == nullptr) return;
+                    const int i2 = safe->index;
+                    safe->page.edit (who + (kn == 0 ? " AUTO A CLEARED" : " AUTO B CLEARED"), false, [i2, kn] (MixerSettings& m) { m.trackAuto[i2][kn] = AutoTarget {}; });
+                } });
+            }
         }
         else if (kind == Kind::Group)
         {
@@ -1876,6 +1891,10 @@ void MixerPage::openInstrumentFx (int ins, int insert)
 }
 
 bool MixerPage::eqView() const { return integratedPages && insView == InsView::Eq && currentPage == Page::Channel && chInstrument >= 0; }
+// (Production Workflow item 12, owner testing corrections 22 Dec 2026, priority 4) POLAR: a track's channel page is its EQ only, as an
+// instrument's EQ page - the EQ, its spectrum and hover readout, its point controls, < > between channels; the inserts, sends, fader and
+// AUTO knobs stay on the strips (the AUTO knobs' CLEAR on the strip name's right-click menu)
+bool MixerPage::trackEqOnly() const { return integratedPages && currentPage == Page::Channel && chInstrument < 0; }
 bool MixerPage::fxView() const { return integratedPages && insView == InsView::Fx && currentPage == Page::Effect && isInstrumentSlot (fxSlot); }
 
 void MixerPage::setSignalPathOpen (bool open) { sigOpen = open; resized(); repaint(); }
@@ -2148,11 +2167,12 @@ void MixerPage::updateVisibility()
     if (! fx) { instSpectrum.setVisible (false); instSpectrum.setInstrument (-1); }
     for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &eqSpecBtn, &ptFreq, &ptGain, &ptQ, &eqFlatBtn })
         c->setVisible (ch);
-    for (int k = 0; k < kChannelInserts; ++k) chInsert[k].setVisible (ch && ! eqView() && (chInstrument < 0 || k < kInstInserts));   // (an instrument has 4)
-    for (auto& s : chSend) s.setVisible (ch && ! insPage);
-    for (auto& b : chPre) b.setVisible (ch && ! insPage);
-    chFader.setVisible (ch && ! insPage);
-    chClearA.setVisible (ch && ! insPage); chClearB.setVisible (ch && ! insPage);
+    for (int k = 0; k < kChannelInserts; ++k) chInsert[k].setVisible (ch && ! eqOnlyPage() && (chInstrument < 0 || k < kInstInserts));   // (an instrument has 4)
+    const bool eqOnly = trackEqOnly();   // (item 12)
+    for (auto& s : chSend) s.setVisible (ch && ! insPage && ! eqOnly);
+    for (auto& b : chPre) b.setVisible (ch && ! insPage && ! eqOnly);
+    chFader.setVisible (ch && ! insPage && ! eqOnly);
+    chClearA.setVisible (ch && ! insPage && ! eqOnly); chClearB.setVisible (ch && ! insPage && ! eqOnly);
     const bool fxPage = fxView();
     if (fxPage) chInstrument = instrumentOfSlot (fxSlot);   // (the MACROs are this instrument's)
     for (int k = 0; k < kInstMacros; ++k) { macroBar[k]->setVisible ((insPage && ! eqView()) || fxPage); macroBtn[k]->setVisible ((insPage && ! eqView()) || fxPage); }
@@ -3064,7 +3084,7 @@ void MixerPage::paintModern (juce::Graphics& g)
             const int b = eqGraph.selected;
             box (bandBox, b >= 0 && q.band[b].used ? "EQ POINT " + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ"));
         }
-        if (eqView()) return;   // (the EQ page: the EQ only)
+        if (eqOnlyPage()) return;   // (the EQ page: the EQ only - an instrument's, and under POLAR a track's: item 12)
         box (chInsertsBox, chInstrument >= 0 ? "BUILT-IN EFFECTS" : "INSERTS");
         if (chInstrument >= 0)
         {
@@ -3356,6 +3376,7 @@ juce::Component* MixerPage::stripAt (int i) const { return i >= 0 && i < (int) s
 PixButton* MixerPage::stripMuteKey (int i) const { return i >= 0 && i < (int) strips.size() ? &strips[(size_t) i]->muteBtn : nullptr; }
 PixButton* MixerPage::stripGroupKey (int i, int g) const { return i >= 0 && i < (int) strips.size() && g >= 0 && g < kGroups ? &strips[(size_t) i]->groupBtn[g] : nullptr; }
 juce::String MixerPage::stripName (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->nameBtn.getButtonText() : juce::String(); }
+void MixerPage::stripNameMenu (int i) { if (i >= 0 && i < (int) strips.size()) strips[(size_t) i]->stripMenu(); }
 juce::Rectangle<int> MixerPage::stripPanBounds (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->pan.getBounds() : juce::Rectangle<int>(); }
 juce::Rectangle<int> MixerPage::stripFaderBounds (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->fader.getBounds() : juce::Rectangle<int>(); }
 
@@ -3484,7 +3505,7 @@ void MixerPage::layoutChannel (juce::Rectangle<int> r)
     auto charsW = [px, cw] (int chars) { return (int) (px * 6 * chars * cw + px * 4); };
 
     // (Test Build 4, PG-022) the EQ page: the EQ and its spectrum use the whole page - nothing beside them
-    if (eqView()) { chInsertsBox = {}; chSendsBox = {}; chMacroBox = {}; chAutoBox = {}; }
+    if (eqOnlyPage()) { chInsertsBox = {}; chSendsBox = {}; chMacroBox = {}; chAutoBox = {}; }
     else
     {
     // right column: inserts, sends, fader

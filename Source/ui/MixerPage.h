@@ -138,6 +138,8 @@ public:
     void openInstrumentFx (int ins, int insert = -1);   // -1: the first slot holding an effect, else slot 1
     InsView instrumentView() const { return insView; }
     bool eqView() const;
+    bool trackEqOnly() const;                       // (item 12, POLAR) a track's channel page: the EQ only
+    bool eqOnlyPage() const { return eqView() || trackEqOnly(); }
     bool fxView() const;
     int  fxTab() const { return isInstrumentSlot (fxSlot) ? insertOfSlot (fxSlot) : -1; }
     void setSignalPathOpen (bool open);
@@ -244,6 +246,7 @@ public:
     PixButton* stripMuteKey (int i) const;       // (tests: its M key)
     PixButton* stripGroupKey (int i, int g) const;   // (tests: a track strip's G1-G8 key - item 13)
     juce::String stripName (int i) const;            // (tests: its name key's text)
+    void stripNameMenu (int i);                      // (tests: as right-clicking its name)
     juce::Rectangle<int> stripPanBounds (int i) const;     // (tests)
     juce::Rectangle<int> stripFaderBounds (int i) const;   // (tests)
     int  stripCount() const { return (int) strips.size(); }
