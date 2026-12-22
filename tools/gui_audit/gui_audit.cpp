@@ -371,6 +371,31 @@ int main (int argc, char** argv)
     // (CP16 review s5) FULL and FADERS, measured: GA_PW17=<prefix> - the main mixer (1-8, 9-16, ALL 16) and the GROUPS view in both modes at
     // the run's window size (GA_SIZE), and a line per view: the fader's travel (its whole range, px), its meter's height, an insert row's
     // height, in logical px and in layout units (Theme::px) - on Linux one logical px is one screenshot px (device scale 1)
+    // (CP16 review s8) the BOUNCE dialog in the app on the PW08 demonstration song: GA_PW17B=<prefix> - A, B, C (safe), C used elsewhere
+    // (waiting for the choice, then CLONE AND REMAP chosen), the highlighted notes, a group - at the run's window size
+    if (const char* pb = std::getenv ("GA_PW17B"))
+    {
+        const juce::String pre (pb);
+        const juce::String sz = juce::String (ed->getWidth()) + "x" + juce::String (ed->getHeight());
+        auto& bp = ed->getBouncePanel();
+        auto load = [&] (int variant)
+        {
+            auto s = prv::poc::bounceDemoSong (variant);
+            s->mixer.trackDest[0] = 1; s->mixer.group[0].name = "LOWS";
+            proc->exchangeSong (*s); proc->updateMixerEffects(); ed->refreshAll(); pump (30);
+            ed->askBounce(); bp.open (0, 0, 15, 0, 2, true, 0); pump (30);
+        };
+        auto snap = [&] (const juce::String& n) { pump (30); shot (*ed, pre + "_" + n + "_" + sz + ".png", 1.0f); };
+        load (0); bp.setWhat (1); bp.setInstrument (0);
+        bp.setMode (0); snap ("1_mode_a");
+        bp.setMode (1); snap ("2_mode_b");
+        bp.setMode (2); snap ("3_mode_c_safe");
+        load (1); bp.setWhat (1); bp.setInstrument (0); bp.setMode (2); snap ("4_mode_c_used_elsewhere");
+        bp.setRemap (0); snap ("5_mode_c_clone_chosen");
+        load (0); bp.setWhat (0); snap ("6_highlighted_notes");
+        bp.setWhat (2); bp.setGroup (0); snap ("7_group");
+        return 0;
+    }
     if (const char* pw17 = std::getenv ("GA_PW17"))
     {
         using V = PaulaProcessor::EditorState::View;

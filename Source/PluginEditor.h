@@ -9,6 +9,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include <thread>
 #include "PluginProcessor.h"
 #include "ui/AutomationPanel.h"
+#include "ui/BouncePanel.h"
 #include "ui/Widgets.h"
 #include "Autosave.h"
 #include "ui/PatternEditor.h"
@@ -67,6 +68,7 @@ public:
     prv::ui::ParamsPage& getParams() { return params; }
     prv::ui::ArrangePage& getArrange() { return arrange; }
     prv::ui::MixerPage& getMixer() { return mixer; }
+    prv::ui::BouncePanel& getBouncePanel() { return bouncePanel; }   // (CP16 review s8; the audit tool)
     prv::ui::PixButton& getNewButton() { return newBtn; }   // (tests)
     void clearToNewSong();   // (v0.88) NEW's "Clear": a blank canvas
     prv::ui::RadioPage& getRadio() { return radioPage; }
@@ -103,7 +105,7 @@ public:
     void setFollowClock (bool on);                    // FOLLOW MIDI CLOCK (the View menu)
     bool followClockOn() const { return proc.followClock.load(); }
     bool resampleChop();
-    void askBounce();                                 // DRY or WITH FX?
+    void askBounce();                                 // (CP16 review s8) the BOUNCE dialog
     int  captureNow();                                // CAPTURE (Cmd+R): what was played into the pattern; notes written
     void showMeterColourMenu (bool forSpectrum);      // right-click a level meter / the spectrum: its colour
     std::function<void()> openAudioSettings;          // the app's Audio/MIDI Settings (the standalone sets it)
@@ -380,6 +382,7 @@ private:
     prv::ui::InstrumentPanel instruments;
     prv::ui::Spectrum spectrum;
     prv::ui::AutomationPanel automation { proc };
+    prv::ui::BouncePanel bouncePanel { proc };   // (CP16 review s8: BOUNCE - what, mode A / B / C, what happens, the render)
     float shownClockBpm = -1;
     prv::ui::CrtOverlay crtOverlay;
     prv::ui::DragReadout dragReadout;   // the value beside whatever is being dragged

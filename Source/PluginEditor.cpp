@@ -461,7 +461,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "THE HIGHLIGHTED NOTES", { "BOUNCE: NO FX", "BOUNCE: INSTRUMENT FX ONLY", "BOUNCE: MIXER FX ONLY", "BOUNCE: ALL FX", "EFFECT COMMANDS...",
                                                         "REVERSE THE LINES", "STUTTER (THE FIRST QUARTER, OVER AND OVER)", "RATCHET (ROLLS THAT SPEED UP)", "RE-SEQUENCE THE SLICES (SHUFFLE)",
-                                                        "CONDITION (WHICH PASSES PLAY)...", "FILL WITH THE FIRST NOTE, EVERY..." },
+                                                        "CONDITION (WHICH PASSES PLAY)...", "FILL WITH THE FIRST NOTE, EVERY...", "BOUNCE... (ONE INSTRUMENT OR A GROUP - MODES A / B / C)" },
                      [safe, line, track, group] (int a)
         {
             if (safe == nullptr) return;
@@ -470,6 +470,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             else if (a >= 5 && a <= 8) { safe->pattern.breakTool (a - 5); safe->refreshAll(); }
             else if (a == 9) safe->showConditionMenu();
             else if (a == 10) juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->pattern.showFillMenu(); });
+            else if (a == 11) safe->askBounce();
         });
     };
     pattern.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -1432,6 +1433,7 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
 
 void PaulaEditor::resized()
 {
+    if (bouncePanel.isVisible()) bouncePanel.setBounds (getLocalBounds());   // (CP16 review s8: the BOUNCE dialog covers the window)
     autoInstBtn.setVisible (false);   // (POLAR's command row shows it again; every other skin leaves it hidden)
     homeBtn.setVisible (false);       // (item 53: POLAR's transport row shows it again)
     mr.clock = {};                    // (item 56: POLAR's title bar sets it again)
@@ -3169,15 +3171,21 @@ void PaulaEditor::renderTo (const juce::File& file, bool stems)
 // instruments that played them, and the pattern, stay as they are)
 void PaulaEditor::askBounce()
 {
-    juce::Component::SafePointer<PaulaEditor> safe (this);
-    choice.show (*this, "BOUNCE THE HIGHLIGHTED NOTES",
-                 { "NO FX (DRY)", "INSTRUMENT FX ONLY (THE INSTRUMENTS' OWN INSERTS)", "MIXER FX ONLY (EQ, INSERTS, FADER, SENDS)", "ALL FX (INSTRUMENTS AND MIXER)",
-                   "RESAMPLE: ALL FX, CHOPPED A SLICE A BEAT, IN TIME" }, [safe] (int a)
-    {
-        if (safe == nullptr || a < 0) return;
-        if (a == 4) safe->resampleChop();
-        else if (safe->bounceSelection (a)) safe->askAfterBounce (safe->proc.editorState.instrument);
-    });
+    // (CP16 review s8) the BOUNCE dialog: the highlighted notes (as BOUNCE always did: four effect choices, RESAMPLE), one instrument in
+    // modes A / B / C, or a group - on the highlight, or the whole block when nothing is highlighted
+    int block = 0, l0 = 0, l1 = 0, t0 = 0, t1 = 0;
+    const bool sel = pattern.selectionArea (block, l0, l1, t0, t1);
+    if (! sel) block = proc.editorState.block;
+    bouncePanel.onClose = [this] { bouncePanel.setVisible (false); grabKeyboardFocus(); };
+    bouncePanel.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    bouncePanel.onBounceHighlighted = [this] (int fx) { const bool ok = bounceSelection (fx); if (ok) askAfterBounce (proc.editorState.instrument); return ok; };
+    bouncePanel.onResample = [this] { resampleChop(); };
+    bouncePanel.onDone = [this] (int slot) { if (slot >= 0) proc.editorState.instrument = slot; refreshAll(); };
+    bouncePanel.setBounds (getLocalBounds());
+    addAndMakeVisible (bouncePanel);
+    bouncePanel.toFront (true);
+    bouncePanel.open (block, l0, l1, t0, t1, sel, proc.editorState.instrument);
+    setStatus ("BOUNCE: PICK WHAT TO BOUNCE AND HOW - NOTHING CHANGES UNTIL YOU PRESS BOUNCE");
 }
 
 // RESAMPLE: what to do with what was just bounced - slice it, make it GRANULAR, crunch it, reverse it

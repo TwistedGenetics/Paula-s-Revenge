@@ -274,6 +274,43 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
 }
 
 // ---- (PW08) the modes' song operations
+int firstFreeInstrument (const Song& song)
+{
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        const auto& in = song.instruments[(size_t) i];
+        if (! in.hasData() && ! in.isPlugin() && ! in.isBuiltin()) return i;
+    }
+    return -1;
+}
+
+bool applyBounce (Song& song, BounceApply how, int instrument, const BounceRange& scope, const BounceResult& res, double rate, const std::string& name,
+                  int& slot, std::string& error)
+{
+    slot = -1;
+    if (res.left.empty()) { error = "NOTHING WAS RENDERED"; return false; }
+    const bool replace = how == BounceApply::ReplaceInPlace || how == BounceApply::CloneAndRemap;
+    if ((how != BounceApply::NewInstrument || replace) && (instrument < 0 || instrument >= kMaxInstruments)) { error = "NO SUCH INSTRUMENT"; return false; }
+    if (replace && oneNotePlace (song, instrument, scope).track < 0) { error = "ANOTHER INSTRUMENT PLAYS ON EVERY TRACK IT USES HERE - C CAN'T KEEP THE PERFORMANCE"; return false; }
+    if (how == BounceApply::ReplaceInPlace)
+    {
+        const auto& old = song.instruments[(size_t) instrument];
+        Instrument made = instrumentFromBounce (res, rate, old.name);
+        made.eq = old.eq; made.utilWidth = old.utilWidth; made.utilMonoHz = old.utilMonoHz; made.utilSteep = old.utilSteep;
+        song.instruments[(size_t) instrument] = std::move (made);   // (its inserts, MACROs, modulators and automation are the slot's: kept)
+        replaceScopeWithOneNote (song, instrument, instrument, scope);
+        slot = instrument;
+        return true;
+    }
+    const int to = firstFreeInstrument (song);
+    if (to < 0) { error = "ALL 63 INSTRUMENTS ARE IN USE"; return false; }
+    song.instruments[(size_t) to] = instrumentFromBounce (res, rate, name);
+    if (how == BounceApply::NewWithProcessing || how == BounceApply::CloneAndRemap) copyInstrumentProcessing (song, instrument, to);
+    if (how == BounceApply::CloneAndRemap) replaceScopeWithOneNote (song, instrument, to, scope);
+    slot = to;
+    return true;
+}
+
 void copyInstrumentProcessing (Song& song, int from, int to)
 {
     if (from < 0 || from >= kMaxInstruments || to < 0 || to >= kMaxInstruments || from == to) return;

@@ -243,7 +243,7 @@ Drag across the pattern to select notes and effects: the selection snaps to whol
 
 ## Bouncing highlighted notes to a sample
 
-Highlight some notes (drag over them; it can cover several tracks), then right-click inside the highlight — or press `Cmd+B` — and pick:
+Highlight some notes (drag over them; it can cover several tracks), then right-click inside the highlight and pick one of these — or press `Cmd+B` for the BOUNCE dialog (below), whose THE HIGHLIGHTED NOTES offers the same four:
 
 * **NO FX** — just the instruments' sound (with their UTILITY and own EQ), before their own effects and the tracks' mixer strips. Use it when the new sample will play through the same effects.
 * **INSTRUMENT FX ONLY** — through the instruments' own inserts (see Instrument EQ and effects), but not the mixer.
@@ -255,6 +255,31 @@ The master's inserts and the Paula / Akai output stage are never in it. The new 
 It plays just those lines of just those tracks, from the first highlighted line at the tempo and speed set there. Plug-in instruments are included; MIDI-out instruments can't be (they're hardware). After the last line it records on until the sound has died away (up to 10 seconds), so tails aren't cut. Plug-in delay is taken off the start.
 
 The result is a new instrument in the first empty slot, named like `BOUNCE T1-2 000-015` (`BOUNCE+FX` with FX), at 44.1 kHz, stereo when it's stereo. `C-3` plays it exactly as recorded. It becomes the current instrument. Nothing else changes: the pattern and the instruments that played it stay as they are. Undo removes it.
+
+### The BOUNCE dialog: one instrument (A / B / C) or a group
+
+`Cmd+B`, or **BOUNCE... (ONE INSTRUMENT OR A GROUP - MODES A / B / C)** at the end of the highlight's right-click menu, opens the BOUNCE
+dialog on the highlight. Nothing changes until you press BOUNCE; **CANCEL** (or `Esc`) closes it,
+and while it renders stops at once and makes nothing.
+
+* **WHAT TO BOUNCE** — **THE HIGHLIGHTED NOTES** (as above: NO FX, INSTRUMENT FX, MIXER FX or ALL FX, and RESAMPLE), **ONE INSTRUMENT**
+  (pick it on the right: the instruments playing in the range, with their tracks) or **A GROUP** (a group something goes into).
+* **MODE** (one instrument) — **A PROCESSED - NEW INSTRUMENT**: its EQ, effects and what moves them printed in; nothing copied; your notes
+  stay as they are. **B RAW + ITS PROCESSING - NEW INSTRUMENT**: its sound before its EQ and effects, with those copied to the new instrument
+  (plug-ins with their settings); what moves them stays with the original (listed); your notes stay as they are. **C REPLACE IN PLACE**: the
+  instrument becomes its raw bounce, keeping its EQ, effects, MACROs, modulators and automation, and its notes in the range become one C-3
+  (on its other tracks: OFFs). If it is used anywhere else (other blocks, elsewhere in this block, a LAYER, a table, a block played twice),
+  those places are listed and BOUNCE waits until you choose **CLONE AND REMAP** (a new instrument for this range only - the original and the
+  other parts stay as they are) or **REPLACE EVERYWHERE** (the parts listed change). Where another instrument plays on every track it uses,
+  C can't keep the performance: use A or B.
+* **A GROUP** — a new instrument from the group's output (after its EQ, inserts and fader), the tracks going into it lined up as you hear them.
+* **WHAT HAPPENS** says exactly what will be made, copied, kept and changed, before you press BOUNCE.
+* **OPTIONS** — **NORMALISE** OFF, -0.3 DB or -1 DB (the gain is reported). The tail records until quiet (-90 dB for 1 s, at most 20 s; a
+  cut tail is reported), at the session's rate, stereo (mono when both sides match), plug-in delay trimmed.
+
+A and B and a group make a new instrument in the first empty slot and change no note; the new instrument plays **as recorded** (its sides and
+voice model aren't added a second time). It renders away from the playing sound (with a hosted plug-in in the song: on the app's own thread,
+as plug-ins expect). Every bounce is **one undo step**, C's notes and instrument together.
 
 ### AND THEN? (resampling)
 

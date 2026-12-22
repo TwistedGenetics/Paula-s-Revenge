@@ -78,4 +78,14 @@ OneNotePlace oneNotePlace (const Song&, int instrument, const BounceRange&);
 // tracks become OFFs (they cut whatever rang there, as its notes did). Every other instrument's note and every command stay.
 // False (nothing changed) if there's no place
 bool replaceScopeWithOneNote (Song&, int instrument, int target, const BounceRange&);
+
+// ---- (CP16 review s8) a finished bounce into the song, as the BOUNCE dialog chooses it - one call, so it is tested as the app uses it.
+// NewInstrument: the first free slot (A, the highlighted notes, a group); NewWithProcessing: the same plus the source's processing (B);
+// ReplaceInPlace: the source's slot becomes the bounce keeping its EQ / UTILITY / inserts / MACROs / modulators / automation, its notes
+// in the scope one C-3 (C - safe, or REPLACE EVERYWHERE chosen); CloneAndRemap: a new instrument with the processing, the scope's notes
+// one C-3 of it, the source and every other part untouched (C). The notes change only for the C choices (D4). Nothing changes on failure.
+enum class BounceApply { NewInstrument, NewWithProcessing, ReplaceInPlace, CloneAndRemap };
+int  firstFreeInstrument (const Song&);   // -1: all 63 in use
+bool applyBounce (Song&, BounceApply, int instrument, const BounceRange& scope, const BounceResult&, double sampleRate, const std::string& name,
+                  int& slot, std::string& error);
 } // namespace prv

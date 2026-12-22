@@ -35,6 +35,7 @@
 #include "run_guard.h"
 #include "test_plugins.h"
 #include "native_check.h"
+#include "BouncePoc.h"   // (CP16 review s8: the PW08 demonstration song)
 #include <cstdio>
 #include <cmath>
 #include <thread>
@@ -7604,6 +7605,88 @@ struct Ui2Test
                 prv::ui::menuHook() = savedHook;
                 r.proc->withLock ([&] { sg.mixer.ret[0].dest = 0; sg.mixer.trackDest[0] = 0; sg.mixer.mods.mod[0] = prv::Modulator {}; for (auto& b : sg.blocks) b.lanes.clear(); });
                 mx.showGroupsView (false); mx.refresh(); pump (2);
+            }
+            // (CP16 review s8) the BOUNCE dialog on the PW08 demonstration song (LOW with an EQ boost and a DRIVE on tracks 1 and 3, HIGH on 2):
+            // A and B make a new instrument and change no note (D4); C safe replaces in place, its notes one C-3; C used elsewhere waits for
+            // CLONE AND REMAP or REPLACE EVERYWHERE and then touches only this range; CANCEL makes nothing; the highlighted notes as before;
+            // a group; each a single undo step
+            {
+                Rig rb (22, 1440, 940);
+                auto& edb = *rb.ed; auto& bp = edb.bouncePanel; auto& sgb = rb.proc->song;
+                auto load = [&] (int variant, bool toGroup)
+                {
+                    auto s = prv::poc::bounceDemoSong (variant);
+                    if (toGroup) s->mixer.trackDest[0] = 1;
+                    rb.proc->exchangeSong (*s); rb.proc->updateMixerEffects(); edb.refreshAll(); pump (3);
+                    edb.askBounce(); bp.open (0, 0, 15, 0, 2, true, 0); pump (2);
+                };
+                auto waitDone = [&] { for (int i = 0; i < 6000 && bp.jobPending(); ++i) pump (1); pump (3); };
+                auto cellsOf = [&] { juce::String c; for (const auto& b : sgb.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < sgb.numTracks; ++t) { const auto& x = b.at (l, t); c << (int) x.note << "." << (int) x.instr << " "; } return c; };
+                auto bounceIn = [&] (const juce::String& prefix) { for (int i = 2; i < prv::kMaxInstruments; ++i) if (juce::String (sgb.instruments[(size_t) i].name).startsWith (prefix)) return i; return -1; };
+                juce::String why; bool ok;
+                // A
+                load (0, false);
+                const auto cells0 = cellsOf(); const int u0 = rb.proc->history.undoCount();
+                bp.setWhat (1); bp.setInstrument (0); bp.setMode (0); bp.bounce(); waitDone();
+                const int sA = bounceIn ("BOUNCE A");
+                const bool aOk = sA >= 2 && sgb.instruments[(size_t) sA].asRecorded && cellsOf() == cells0 && ! sgb.instruments[0].asRecorded && rb.proc->history.undoCount() == u0 + 1 && ! bp.isVisible();
+                rb.proc->history.undo(); edb.refreshAll();
+                const bool aUndo = bounceIn ("BOUNCE A") < 0 && cellsOf() == cells0;
+                // B
+                load (0, false);
+                bp.setWhat (1); bp.setInstrument (0); bp.setMode (1); bp.bounce(); waitDone();
+                const int sB = bounceIn ("BOUNCE B");
+                const bool bOk = sB >= 2 && sgb.instruments[(size_t) sB].eq.anyOn() && sgb.mixer.inst[sB][0].type == prv::FxType::Drive
+                                 && sgb.mixer.inst[sB][0].fxId != sgb.mixer.inst[0][0].fxId && cellsOf() == cells0;
+                // C, safe
+                load (0, false);
+                bp.setWhat (1); bp.setInstrument (0); bp.setMode (2);
+                const auto place = prv::oneNotePlace (sgb, 0, prv::BounceRange { 0, 0, 15, 0, 2 });
+                const bool cLabel = bp.applyLabel() == "BOUNCE AND REPLACE" && bp.canBounce() && ! bp.cloneBtn.isVisible();
+                bp.bounce(); waitDone();
+                const auto& oneCell = sgb.blocks[0].at (place.line, place.track);
+                const bool cOk = cLabel && place.track >= 0 && sgb.instruments[0].asRecorded && sgb.instruments[0].eq.anyOn() && oneCell.note == 37 && oneCell.instr == 1 && cellsOf() != cells0;
+                rb.proc->history.undo(); edb.refreshAll();
+                const bool cUndo = ! sgb.instruments[0].asRecorded && cellsOf() == cells0;
+                // C, used elsewhere: it waits for the choice; CLONE AND REMAP touches only this range
+                load (1, false);
+                const auto cells1 = cellsOf();
+                bp.setWhat (1); bp.setInstrument (0); bp.setMode (2);
+                bool listsOutside = false; for (const auto& l : bp.happens()) listsOutside = listsOutside || l.text.contains ("ALSO USED OUTSIDE");
+                const bool waits = ! bp.canBounce (&why) && why.contains ("CHOOSE") && bp.cloneBtn.isVisible() && bp.everywhereBtn.isVisible() && ! bp.bounceBtn.isEnabled();
+                bp.bounce(); pump (2);
+                const bool nothingYet = cellsOf() == cells1 && bounceIn ("BOUNCE C") < 0;
+                bp.cloneBtn.triggerClick(); settle();
+                ok = bp.remap == 0 && bp.canBounce() && bp.applyLabel() == "BOUNCE (CLONE AND REMAP)";
+                bp.bounce(); waitDone();
+                const int sC = bounceIn ("BOUNCE C");
+                const auto& b1 = sgb.blocks[1].at (0, 0);
+                const bool cloneOk = ok && sC >= 2 && ! sgb.instruments[0].asRecorded && b1.instr == 1 && sgb.blocks[0].at (24, 0).instr == 1
+                                     && sgb.instruments[(size_t) sC].eq.anyOn() && rb.proc->history.nextUndoLabel().startsWith ("BOUNCE (CLONE AND REMAP)");
+                // CANCEL: nothing made
+                load (0, false);
+                const int uC = rb.proc->history.undoCount();
+                bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
+                bp.holdForTest = true; bp.bounce(); const bool wasRendering = bp.rendering(); bp.cancel(); bp.holdForTest = false; waitDone();
+                const bool cancelOk = wasRendering && bounceIn ("BOUNCE A") < 0 && rb.proc->history.undoCount() == uC && edb.statusText.contains ("CANCELLED") && ! bp.renderedOnThisThread;
+                // the highlighted notes, as BOUNCE always did; a group
+                load (0, false);
+                edb.pattern.selectRange (0, 15, 0, 0, 2, 0);   // (the highlight the dialog was opened on - BOUNCE THE HIGHLIGHTED NOTES reads it, as always)
+                bp.setWhat (0); bp.setFx (3); bp.bounce(); pump (3);
+                const bool hiOk = bounceIn ("BOUNCE+FX T1-3") >= 2 && cellsOf() == cells0 && ! bp.isVisible();
+                load (0, true);
+                const auto cellsG = cellsOf();
+                bp.setWhat (2); bp.setGroup (0); bp.bounce(); waitDone();
+                const int sG = bounceIn ("BOUNCE G");
+                const bool gOk = sG >= 2 && sgb.instruments[(size_t) sG].asRecorded && cellsOf() == cellsG;
+                check (aOk && aUndo && bOk, juce::String ("CP16 review s8: BOUNCE mode A - a new AS RECORDED instrument, no note changed (D4), one undo step ")
+                       + (aOk ? "yes" : "NO") + ", undone " + (aUndo ? "yes" : "NO") + "; mode B - its EQ and DRIVE copied (a new effect id), no note changed " + (bOk ? "yes" : "NO"));
+                check (cOk && cUndo, juce::String ("CP16 review s8: BOUNCE mode C (LOW used only here) - BOUNCE AND REPLACE, LOW is its raw bounce keeping its EQ, its notes one C-3 at line ")
+                       + juce::String (place.line) + " track " + juce::String (place.track + 1) + " " + (cOk ? "yes" : "NO") + "; undone in one step " + (cUndo ? "yes" : "NO"));
+                check (listsOutside && waits && nothingYet && cloneOk, juce::String ("CP16 review s8: BOUNCE mode C, LOW used elsewhere - the parts listed ") + (listsOutside ? "yes" : "NO")
+                       + ", BOUNCE waits for CLONE AND REMAP or REPLACE EVERYWHERE (none chosen for you) " + (waits && nothingYet ? "yes" : "NO") + ", CLONE AND REMAP: a new instrument for this range only, LOW and block 1 untouched " + (cloneOk ? "yes" : "NO"));
+                check (cancelOk && hiOk && gOk, juce::String ("CP16 review s8: BOUNCE - CANCEL while rendering makes nothing ") + (cancelOk ? "yes" : "NO")
+                       + "; THE HIGHLIGHTED NOTES as before (ALL FX: a new instrument, the pattern unchanged) " + (hiOk ? "yes" : "NO") + "; A GROUP: its output as a new instrument, the pattern unchanged " + (gOk ? "yes" : "NO"));
             }
             auto& song = r.proc->song;
             auto key = [&] (int t, int g) { return mx.stripGroupKey (t, g); };
