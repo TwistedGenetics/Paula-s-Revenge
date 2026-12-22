@@ -205,6 +205,9 @@ DSP_LAB_SUBMISSION_PW_MIXER_CP18.md: item 35 added (render lifecycle). External 
 
 ## Next
 
+**Superseded by CHECKPOINT_20A** (CP20 review, docs/tasks/PW_CP20_REVIEW_2026-12-22.md): the failed check classified as a test
+synchronisation defect on evidence, the test corrected, a focused audit, and the pw.3 Mac build. The text below is kept as written.
+
 Stopped here (s5, s9): the build failed one native check. Waiting on: **ChatGPT's independent review** of this checkpoint and of the failure
 (classification, the proposed test correction, and whether a corrected Mac-only rebuild should follow); **Jamie's decisions**: whether to
 authorise that rebuild (one more Mac-only run, ~50 min, £0 billable as this one), and whether to try the unvalidated pw.2 DMG meanwhile

@@ -1,4 +1,4 @@
-# Paula's Revenge - owner walkthrough for the Mac validation build 1.01.0-beta.3.1-pw.2
+# Paula's Revenge - owner walkthrough for the Mac validation builds 1.01.0-beta.3.1-pw.2 / pw.3
 
 Incremental: only what changed since the last build you downloaded - the CP13 Mac validation build 1.01.0-beta.3.1-pw.1
 (run 50937740186). Anything not listed here was accepted before and needs no retest. Each step has the result to expect; the
@@ -6,7 +6,8 @@ numbers (#) are the rows of PW_NATIVE_VALIDATION_CHECKLIST.md, where the full wo
 `docs/design/production-workflow/` (shortened below to `pw/`). They are Linux renders of POLAR at 1440 x 940 - the Mac shows
 the same layout with macOS fonts.
 
-**Build:** run 51175282633 made the pw.2 DMG (https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51175282633/artifacts/17599906119),
+**Build to test: pw.3** - the same app as pw.2 (no production code changed; only the tests were corrected, CHECKPOINT_20A): run and DMG link in
+PRODUCTION_WORKFLOW_CHECKPOINT_20A.md s6, once its native gates have passed. **Earlier:** run 51175282633 made the pw.2 DMG (https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51175282633/artifacts/17599906119),
 but the run **failed one native check** (the ducking safety net's planted step - section 6 below; see PRODUCTION_WORKFLOW_CHECKPOINT_20.md
 s5 / s6). It is **not a validated candidate**: use it only if the independent review and you decide to test before a corrected build.
 **Fallbacks, unchanged:** the CP13 build (run 50937740186) and Mac R3 (run 49445325025).

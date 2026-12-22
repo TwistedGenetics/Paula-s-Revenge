@@ -1,0 +1,40 @@
+== run 1 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 247 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3000 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 17 - 44 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 2 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 251 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3001 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 15 - 46 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 3 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 251 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3001 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 16 - 44 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 4 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 247 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3004 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 15 - 43 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 5 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 246 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3001 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 15 - 45 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 6 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 245 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3003 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 16 - 44 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 7 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 247 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3001 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 16 - 44 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 8 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 248 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3003 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 16 - 44 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 9 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 247 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3003 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 16 - 44 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)
+== run 10 (UI2_ONLY=productionWorkflow, Linux, idle)
+  PASS  CP20 review s2 / s3: the ducking safety net (the editor's 60 Hz timer, every 16th frame) planted at all 16 phases: suspended, kept, named 16 / 16, slowest 246 ms (bound 3000), no undo step yes; negative control (the timer stopped): nothing suspended after 3003 ms yes - measured, not asserted: the old wait (40 x pump (1)) took 17 - 45 ms and saw the net in 2 / 16 phases
+  PASS  CP18 review s2 / s3: ... slipped past (planted): suspended, kept, named yes, then G3 turns it off in one step yes
+174 / 174 PASSED (UI2_ONLY=productionWorkflow)

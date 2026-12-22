@@ -340,6 +340,10 @@ process (QuitWait). ui2 "CP19 review s2 / s3" (fault injection: stalled / slow p
 with a planted use-after-free reported (tools/render_lifecycle_san). Limitation: a plug-in that never returns can't be recovered in-process
 (no plug-in sandbox - not introduced). Screenshots `PW05_mixer/render_cp20/`. Native: its check passed in run 51175282633 (a run that failed
 another check - item 13's); owner acceptance pending.
+**CP20A (CP20 review) - test synchronisation, no production change.** Item 13's safety-net check (failed natively in run 51175282633)
+classified as a test defect on evidence (the old wait, 15 - 46 ms, saw the 267 ms net in 2 / 16 phases; the net works at 16 / 16 phases
+and not at all with the editor's timer stopped); the check now waits by a monotonic clock at all 16 phases with a negative control and the
+state captured before G3 is cleared. Count-bounded render waits and PW-added click checks corrected (NEW-042). pw.3 Mac run: CHECKPOINT_20A s6.
 
 ### PW09 - Modulation and automation expansion
 
