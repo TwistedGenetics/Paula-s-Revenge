@@ -128,13 +128,14 @@ stage it has really reached; the later columns are cumulative subsets of "Implem
 |---|---|---|
 | Not started | 13 | 6, 7, 16 + 50, 21, 23 + 49, 24, 25, 27, 28, 41, 45, 47, 57 |
 | Audit / concept | 5 | 29, 32, 34, 42, 48 |
-| Partially implemented | 3 | 8 (engine side and, since CP17, the in-app BOUNCE dialog - A / B / C, a group, the highlighted notes; outstanding: the dialog's design review - mode order, defaults, entry point - and multi-lane export of a range to files), 13 (all but subgroup ducking - CP17 adds group VOLUME / SENDS / BALANCE automation and modulation and the mixer's FULL / FADERS; ducking to groups waits for the review of PW_DUCK_BRANCHING_ANALYSIS.md and the owner's legacy-timing decision), 38 (the list part) |
+| Partially implemented | 3 | 8 (engine side, the in-app BOUNCE dialog and, since CP18, responsive plug-in bounces, transaction protection and RENDER WAV's multi-lane range export; outstanding: owner acceptance of the dialog recommendations - mode order, defaults, entry point - and native AU / VST3 tests), 13 (all but subgroup ducking - CP18 adds lined-up track ducking in the engine (inactive) and rule 1's detailed design; integration waits for the owner's agreement to rule 1's routing restrictions and the legacy-timing decision), 38 (the list part) |
 | Implemented | 31 | 1, 2, 3, 4, 5, 9, 10, 11, 12, 14, 15, 17, 18, 20, 22 + 54, 26, 30, 31 + 52, 33, 35, 36, 37, 39, 40, 43, 44, 46, 51, 53, 55, 56 |
-| - of which automated tests passed (Linux) | 31 | all 31 (ctest 41 / 41, ui2_test 1854 / 1854 at CP17) |
+| - of which automated tests passed (Linux) | 31 | all 31 (ctest 41 / 41, ui2_test 1858 / 1858 at CP18) |
 | - of which native validation passed (automated, the CP13 Mac build, run 50937740186) | 25 | 1, 2, 3, 4, 5, 9, 11, 15, 17, 18, 20, 22 + 54, 26, 30, 31 + 52, 35, 36, 37, 43, 44, 46, 51, 53, 55, 56 - items changed since (10, 12, 14, 33, 39, 40; and 8 and 13, partial) need the next native run |
 | - of which owner accepted | 0 | none yet (POC approvals - 1, 11, 22 + 54, 43, 26 - are design approvals, not acceptance) |
 
-Progress: 31 of 52 implemented (60 %), 3 partial, 18 not started or at audit / concept - the same counts as CP16: CP17's work is inside the
+Progress: 31 of 52 implemented (60 %), 3 partial, 18 not started or at audit / concept - unchanged at CP18: its work is inside the partial
+items 8 and 13 (no requirement changed category). CP17 had the same counts: its work was inside the
 partial items 8 and 13 and the owner's fader-travel request (items 10 / 13), so no requirement changed category. CP16 had: items 10, 12, 33,
 39 and 40 completed against their detailed requirements; 13 moved forward but stayed partial.
 
@@ -256,6 +257,13 @@ returns and the master; travel FULL 224 / 261 / 327 / 429 px and FADERS 368 / 43
 (kModGroupStripBase; GSTR, REQUIRED, gated); a group send automation or modulation can move is a routing edge even at zero (refused where
 it would loop; engine order and PDC; files). Subgroup ducking: branching study (`PW_DUCK_BRANCHING_ANALYSIS.md`) - exactly-once is not
 achievable for every routing; rule 1 (refuse) proposed for review. Linux only; owner testing pending.
+**CP18 (CP17 review s3 - s5).** Every modulator's route on a group send is a routing edge, on or off; a modulator edit that would loop is
+tried on a copy and refused (779aee3). Lined-up ducking for tracks in the engine (`DuckSettings::aligned`: the dip read at the tracks'
+alignment, crossfaded when it changes; all 10 timing cases on time, 0 allocations) - **inactive and unsaved** until the owner's legacy-timing
+decision (72db60a, ab4abb8). Rule 1's detailed design (`PW_DUCK_RULE1_DESIGN.md`: G1-G8 duck destinations, outermost placement after the
+inserts, `duckrules::check` before every relevant edit incl. potential automation / modulation edges, specific messages naming the parts,
+triggers kept out of ducked groups, DKGR; a conflicting file opens with the duck suspended, never called damaged) - **integration waits for
+the owner's agreement to the routing restrictions**. Still partial. Linux only.
 
 ### PW06 - Sequencer editing and keyboard focus
 
@@ -290,6 +298,15 @@ place, what moves its effects); A, B and a group change no note (D4); C's CLONE 
 preselected - BOUNCE waits for the choice; renders on its own thread with progress and CANCEL (hosted plug-ins: the message thread); one
 undo step; `applyBounce` in the engine. Screenshots `PW08_bouncing/app_cp17/`. Outstanding: the dialog's design review (the POC's four
 questions), multi-lane export of a range to files. Linux only.
+**CP18 (CP17 review s6 - s9).** Bounces with hosted plug-ins render on their own thread (made, prepared and destroyed on the message thread,
+only played by the render; CANCEL answers at once and releases them - `RenderPlugins.h`); nothing is committed from a render the song changed
+under (edits, undo, redo, a song loaded; the window closed: stopped, nothing left); NORMALISE OFF by default; the A / B / C order, Mode A
+default, CLONE AND REMAP / REPLACE EVERYWHERE never preselected and Cmd+B kept as the review recommends (owner acceptance pending).
+**Multi-lane export** in RENDER WAV - THE HIGHLIGHTED RANGE (`RangeExportPanel.*`, `rangeSong`, `RangeExport`): a WAV per track, the returns,
+the groups the tracks reach and the master, lined up and one length (tails), 44.1 / 48 / 96 kHz or the session's, 16 / 24 / 32-bit float,
+a new LANES folder (never overwriting), the files listed with what each holds and those inside a group marked, a guide, progress and CANCEL
+(writes nothing), the song unchanged (EXPORT-001: the guide's files sum to the master within 2.4e-7). Screenshots `PW08_bouncing/app_cp18/`.
+Outstanding: owner acceptance of the dialog recommendations; native AU / VST3 tests. Linux only.
 
 ### PW09 - Modulation and automation expansion
 

@@ -118,4 +118,19 @@ Each test with what's new and the result expected:
 | 45 | BOUNCE - group, cancel, plug-ins | A GROUP > BOUNCE; a long range, then CANCEL while it renders; a song with a hosted plug-in | the group's output as a new instrument; CANCEL stops at once and makes nothing; with a plug-in it still renders (on the app's own thread - the progress may pause) |
 | 46 | Compatibility | save a song with group automation and open it in the CP16 / CP13 build | the older builds refuse it with a clear message (not played without the automation); older songs open and play as before |
 
+
+### Checkpoint 18 - responsive bounces with plug-ins, song changes during a render, THE HIGHLIGHTED RANGE (CP17 review)
+
+What's New since Checkpoint 17: a bounce with hosted plug-ins renders on its own thread (the app stays usable, CANCEL answers at once);
+nothing is made if the song changes while it renders; NORMALISE starts OFF; RENDER WAV's THE HIGHLIGHTED RANGE. Test 45 is replaced by 47
+(its plug-in behaviour changed). Each test with what's new and the result expected:
+
+| # | What's new | Test | Expected result |
+|---|---|---|---|
+| 47 | Bounce with plug-ins (replaces 45) | a song with an AU and a VST3 effect on the instrument (and an AU / VST3 instrument): highlight a long range, Cmd+B, A, BOUNCE; while it renders move the window, open a menu, press CANCEL; then BOUNCE to the end | while it renders the app keeps responding (no beach ball); CANCEL stops at once and makes nothing (undo list unchanged); bounced to the end: the new instrument sounds like the original with its plug-ins; the plug-ins' own windows and sound unaffected afterwards |
+| 48 | Song changes during a bounce | start a long bounce, then while it renders: type a note in the highlighted range (or press UNDO, or load another song) | the bounce ends with "NOTHING MADE: THE SONG CHANGED WHILE IT RENDERED - BOUNCE AGAIN TO SEE WHAT WOULD HAPPEN NOW"; your edit / undo / loaded song is kept; no new instrument |
+| 49 | Quit while bouncing | start a long bounce with a plug-in, quit the app | the app quits normally (no hang, no crash report); reopened, nothing half-made |
+| 50 | NORMALISE starts OFF | open BOUNCE | NORMALISE shows OFF until you change it |
+| 51 | THE HIGHLIGHTED RANGE | highlight a few lines of tracks 1-3 (one going into a group, one with a plug-in); RENDER WAV > THE HIGHLIGHTED RANGE; pick 48000 HZ and 24-BIT, CHOOSE WHERE..., EXPORT; drop the files into Ableton | the page lists every file and what it holds (the track inside a group marked in amber); a new folder "<name> LANES" with the files and 00 LANES GUIDE.txt; all start together and have the same length (the plug-in's delay taken off alike, the tails in); the files the guide lists add up to MASTER; 48 kHz / 24-bit in Ableton's file info |
+| 52 | Range export: cancel, no overwrite | EXPORT a long range and CANCEL while it renders; then EXPORT twice | CANCEL: no folder written; the second export goes into "<name> LANES 2", the first untouched; the song and undo list unchanged throughout |
 Fallback: if anything here fails, keep using the Mac R3 build (unchanged); report the step and what was heard or seen.

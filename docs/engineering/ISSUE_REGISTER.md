@@ -1659,7 +1659,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 **ui2_test TB7 'DETACH with the app's window moved - its window opens over the app's window' failed once (Linux / Xvfb, window at 65, 84)** · priority L · OBSERVED · gate G3 · **OPEN**
 
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp nativeEditors (the window manager places the plug-in window)`
-- **Evidence:** TB6 WP15 (13 Dec 2026): 1348 / 1349 in a full run started seconds after the window manager (openbox) on Xvfb; the plug-in window opened at the top left (centre 65, 84) instead of over the app's window (325, 160, 1440 x 940). The section alone passed 3 / 3 and the next full run 1349 / 1349 (evidence/tb6_candidate/ui2_test_linux_run1_failed.txt). Not seen on macOS or Windows runners so far.
+- **Evidence:** TB6 WP15 (13 Dec 2026): 1348 / 1349 in a full run started seconds after the window manager (openbox) on Xvfb; the plug-in window opened at the top left (centre 65, 84) instead of over the app's window (325, 160, 1440 x 940). The section alone passed 3 / 3 and the next full run 1349 / 1349 (evidence/tb6_candidate/ui2_test_linux_run1_failed.txt). Not seen on macOS or Windows runners so far. Recurred once in the Production Workflow CP17 full run (22 Dec 2026, Linux / Xvfb, again at 65, 84; 3 isolated runs and the next full run passed - PRODUCTION_WORKFLOW_CHECKPOINT_17.md s5); not in the CP18 full run (1858 / 1858, evidence/pw_2026-12-22/cp18/). Threshold and test unchanged (CP17 review s11).
 - **Plan:** Watch the native runs; if it recurs, record where the window was asked to go and where the window manager put it. No change without evidence.
 
 ## NEW-051

@@ -3945,6 +3945,11 @@
           "date": "2026-12-22",
           "status": "In development",
           "note": "PW checkpoint 17 (CP16 review s8, 388356f): the BOUNCE dialog in the app - the highlighted notes as before, one instrument in modes A / B / C, a group; what will happen shown from the engine before anything changes; C's CLONE AND REMAP / REPLACE EVERYWHERE never preselected; progress and CANCEL; one undo step. Outstanding: the dialog's design review and multi-lane export of a range (Linux; native NOT RUN; owner testing pending)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 18 (CP17 review s6-s9; 5914741, 72db60a, 6647a1d, 0079302): bounces with hosted plug-ins render on their own thread (lifecycle on the message thread, CANCEL responsive, plug-ins released); nothing committed if the song changed while it rendered (edits, undo, redo, loading, closing); NORMALISE OFF by default; RENDER WAV's THE HIGHLIGHTED RANGE - a WAV per track, returns, groups and master, lined up and one length, 44.1/48/96 kHz and 16/24/32-bit, a new LANES folder with a guide, progress and CANCEL, the song unchanged; still partially implemented pending the design recommendations' acceptance and native AU / VST3 checks (Linux; native NOT RUN)"
         }
       ]
     },
@@ -4225,6 +4230,11 @@
           "date": "2026-12-22",
           "status": "In development",
           "note": "PW checkpoint 17 (CP16 review s6 / s7, ee91580): group VOLUME / SENDS / BALANCE as automation and modulation targets (GSTR); a send that can move is a routing edge even at zero; subgroup ducking branching analysed - exactly once is not achievable for every routing (PW_DUCK_BRANCHING_ANALYSIS.md), rule proposed for review; still partially implemented (Linux)"
+        },
+        {
+          "date": "2026-12-22",
+          "status": "In development",
+          "note": "PW checkpoint 18 (CP17 review s3-s5; 779aee3, 72db60a, ab4abb8): every modulator route on a group send counts as a routing edge (on or off) and modulator edits that would loop are refused; lined-up ducking for tracks in the engine (inactive until the owner's legacy decision; all timing cases on time, latency changes crossfaded, allocation-free); subgroup ducking rule 1 designed (PW_DUCK_RULE1_DESIGN.md) - integration waits for the owner's agreement; still partially implemented (Linux)"
         }
       ]
     },
