@@ -2832,6 +2832,23 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
 
     StemCollector tap (block);
     if (stems) p.stemTap = &tap;
+    // (CP18 review s9) the range's guide says which files make the mix: checked here, sample by sample - the files in THE MIX (those not
+    // inside a group's file, the master left out) added up against MASTER; and audio a plug-in broke (not a number) is never written
+    std::vector<int> mixList;
+    if (range != nullptr)
+    {
+        const bool routed = mixroute::valid (song.mixer);
+        for (int st : stemList)
+        {
+            if (st == Player::kStems - 1) continue;
+            const int d = ! routed ? 0 : st < kMaxTracks ? song.mixer.trackDest[st] : st < kMaxTracks + kReturns ? song.mixer.ret[st - kMaxTracks].dest
+                        : (st >= Player::kGroupStem0 && st < Player::kGroupStem0 + kGroups) ? song.mixer.group[st - Player::kGroupStem0].dest : 0;
+            if (d == 0) mixList.push_back (st);
+        }
+    }
+    float mixDiff = 0.0f, masterPeak = 0.0f;
+    bool broken = false;
+    std::vector<float> stemPeak (stemList.size(), 0.0f);   // (each file's loudest, after the plug-ins' delay)
     auto renderBlock = [&]
     {
         tap.begin();
@@ -2846,11 +2863,25 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
         for (size_t k = 0; k < stemList.size(); ++k)
         {
             const auto& b = stems ? tap.bufs[stemList[k]] : buf;
-            if (from < block) writers[k]->write (b, from, block - from);
+            if (from < block) { writers[k]->write (b, from, block - from); stemPeak[k] = std::max (stemPeak[k], b.getMagnitude (from, block - from)); }
             peak = std::max (peak, b.getMagnitude (0, block));
         }
         for (size_t k = 0; k < cvOuts.size(); ++k)
             if (from < block) { const float* src = cvBuf.getReadPointer ((int) k) + from; cvWriters[k]->write (&src, block - from); }
+        if (range != nullptr && from < block)
+        {
+            const auto& mb = tap.bufs[Player::kStems - 1];
+            for (int c = 0; c < 2; ++c)
+                for (int i = from; i < block; ++i)
+                {
+                    float sum = 0.0f;
+                    for (int st : mixList) sum += tap.bufs[st].getSample (c, i);
+                    const float mv = mb.getSample (c, i);
+                    if (! std::isfinite (mv) || ! std::isfinite (sum)) { broken = true; continue; }
+                    mixDiff = std::max (mixDiff, std::abs (sum - mv));
+                    masterPeak = std::max (masterPeak, std::abs (mv));
+                }
+        }
         return peak;
     };
 
@@ -2883,13 +2914,45 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
         if (range != nullptr && ! goOn (0.9 + 0.1 * std::max ((double) silent / sampleRate, (double) tail / (sampleRate * 20.0)))) return cancelled();
     }
     p.stemTap = nullptr;
+    if (broken) { cancelled(); error = "BROKEN AUDIO (NOT A NUMBER) - A PLUG-IN FAILED WHILE IT PLAYED; NOTHING WRITTEN"; return false; }   // (CP18 review s7)
     for (auto& c : cvWriters) writers.push_back (std::move (c));
     if (! commitAll (writers, error)) return false;
     // (PW08, CP13 review s6) with a group's file among them: a guide to which files make the mix and which are already inside a group
     if (range != nullptr)
     {
         // (CP17 review s9) the range's guide, always: where the files start and which of them make the mix
-        const auto g = range->guideHeader + "\n" + stemsGuide (song, stemList).replace ("TWISTED TRACKER STEMS", "TWISTED TRACKER LANES").replace ("at the song's start", "at the range's first line");
+        // what acts on the sum, from the settings (the check above says whether it changed anything)
+        juce::StringArray acts;
+        const auto& ms = song.mixer.master;
+        if (ms.eq.heard()) acts.add ("the master's EQ");
+        for (int k = 0; k < kChannelInserts; ++k)
+            if (ms.inserts[k].type != FxType::None) acts.add ("the master's " + (ms.inserts[k].type == FxType::Plugin ? juce::String (ms.inserts[k].pluginName) : juce::String (fxName (ms.inserts[k].type))));
+        if (ms.volumeDb != 0.0f) acts.add ("the master's fader (" + juce::String (ms.volumeDb, 1) + " dB)");
+        if (options.model != PaulaOptions::Model::Clean || options.isAkai()) acts.add ("the output model (" + juce::String (options.isAkai() ? "AKAI" : "AMIGA") + " filters)");
+        if (options.master != 1.0f) acts.add ("the output level");
+        if (masterPeak > 0.9f) acts.add ("the safety limiter (the master reached " + juce::String (20.0 * std::log10 (masterPeak), 1) + " dBFS)");
+        range->exact = mixDiff <= 1.0e-4f;
+        range->mixDiff = mixDiff;
+        range->masterActs = acts.joinIntoString (", ");
+        juce::String check;
+        if (range->exact)
+            check << "CHECKED WHILE IT RENDERED - EXACT: the files under THE MIX, added together, are MASTER sample for sample (largest difference "
+                  << juce::String (mixDiff, 7) << ", under 1/10000 of full scale).\n\n";
+        else
+            check << "CHECKED WHILE IT RENDERED - MASTER IS THE MIX: added together, the files under THE MIX are the mix going INTO the master; MASTER differs from their sum by up to "
+                  << juce::String (20.0 * std::log10 (std::max (1.0e-9f, mixDiff)), 1) << " dBFS because "
+                  << (acts.isEmpty() ? juce::String ("of the output stage's soft clipping") : acts.joinIntoString (", ")) << " act" << (acts.size() == 1 ? "s" : "")
+                  << " on the sum (not a straight sum - shared or nonlinear processing). Use MASTER for the finished mix, the others as parts.\n\n";
+        juce::String warn;
+        if (! range->incomplete.isEmpty())
+            warn << "WARNING - INCOMPLETE: " << range->incomplete.joinIntoString (", ") << " COULDN'T BE LOADED FOR THIS RENDER. THESE FILES ARE NOT THE SONG'S SOUND.\n\n";
+        // (CP18 review s7) a track that has notes in the range but whose file came out silent: muted - or a plug-in or instrument that didn't play
+        range->silentLanes.clear();
+        for (size_t k = 0; k < stemList.size(); ++k)
+            if (stemList[k] < kMaxTracks && stemPeak[k] < 1.0e-5f) range->silentLanes.add (stemFileName (stemList[k], &song).upToLastOccurrenceOf (".", false, false));
+        if (! range->silentLanes.isEmpty())
+            warn << "CHECK: " << range->silentLanes.joinIntoString (", ") << " HAS NOTES IN THE RANGE BUT CAME OUT SILENT - MUTED, OR A PLUG-IN OR INSTRUMENT THAT DIDN'T PLAY.\n\n";
+        const auto g = warn + range->guideHeader + "\n" + check + stemsGuide (song, stemList).replace ("TWISTED TRACKER STEMS", "TWISTED TRACKER LANES").replace ("at the song's start", "at the range's first line");
         if (! folder.getChildFile ("00 LANES GUIDE.txt").replaceWithText (g)) { error = "The files were written, but their guide (00 LANES GUIDE.txt) couldn't be"; return false; }
     }
     else if (stems && std::any_of (stemList.begin(), stemList.end(), [] (int st) { return st >= Player::kGroupStem0 && st < Player::kGroupStem0 + kGroups; }))

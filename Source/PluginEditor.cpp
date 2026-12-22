@@ -466,7 +466,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
                      [safe, line, track, group] (int a)
         {
             if (safe == nullptr) return;
-            if (a >= 0 && a <= 3) { if (safe->bounceSelection (a)) safe->askAfterBounce (safe->proc.editorState.instrument); }
+            if (a >= 0 && a <= 3) safe->bounceSelection (a);   // (CP18 review s6: renders in the dialog; what to do next is asked when it's in)
             else if (a == 4) safe->pattern.openCommandMenu (line, track, group);
             else if (a >= 5 && a <= 8) { safe->pattern.breakTool (a - 5); safe->refreshAll(); }
             else if (a == 9) safe->showConditionMenu();
@@ -3223,14 +3223,8 @@ void PaulaEditor::askBounce()
     int block = 0, l0 = 0, l1 = 0, t0 = 0, t1 = 0;
     const bool sel = pattern.selectionArea (block, l0, l1, t0, t1);
     if (! sel) block = proc.editorState.block;
-    bouncePanel.onClose = [this] { bouncePanel.setVisible (false); grabKeyboardFocus(); };
-    bouncePanel.onStatus = [this] (const juce::String& m) { setStatus (m); };
-    bouncePanel.onBounceHighlighted = [this] (int fx) { const bool ok = bounceSelection (fx); if (ok) askAfterBounce (proc.editorState.instrument); return ok; };
-    bouncePanel.onResample = [this] { resampleChop(); };
-    bouncePanel.onDone = [this] (int slot) { if (slot >= 0) proc.editorState.instrument = slot; refreshAll(); };
-    bouncePanel.setBounds (getLocalBounds());
-    addAndMakeVisible (bouncePanel);
-    bouncePanel.toFront (true);
+    if (bouncePanel.jobPending()) { showBouncePanel(); setStatus ("A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST"); return; }
+    showBouncePanel();
     bouncePanel.open (block, l0, l1, t0, t1, sel, proc.editorState.instrument);
     setStatus ("BOUNCE: PICK WHAT TO BOUNCE AND HOW - NOTHING CHANGES UNTIL YOU PRESS BOUNCE");
 }
@@ -3321,67 +3315,28 @@ bool PaulaEditor::afterBounce (int slot, int what)
 
 bool PaulaEditor::bounceSelection (int fx)
 {
-    fx = juce::jlimit (0, 3, fx);
-    const bool instFx = fx == BounceInstrumentFx || fx == BounceAllFx, mixFx = fx == BounceMixerFx || fx == BounceAllFx;
+    // (CP18 review s6) the highlighted notes' right-click BOUNCE: rendered in the BOUNCE dialog - away from the playing sound, with progress
+    // and CANCEL, the plug-ins it needs made here - then a new sample instrument as always, and what to do with it next
     prv::BounceRange r;
     if (! pattern.selectionArea (r.block, r.line0, r.line1, r.track0, r.track1))
     {
         setStatus ("HIGHLIGHT SOME NOTES FIRST (DRAG OVER THEM)");
         return false;
     }
-    r.withFx = mixFx;
-    r.instrumentFx = instFx;
-    // the first empty instrument slot
-    int slot = -1;
-    for (int i = 0; i < prv::kMaxInstruments && slot < 0; ++i)
-    {
-        const auto& in = proc.song.instruments[(size_t) i];
-        if (! in.hasData() && ! in.isPlugin()) slot = i;
-    }
-    if (slot < 0) { setStatus ("CAN'T BOUNCE: ALL 63 INSTRUMENTS ARE IN USE"); return false; }
+    showBouncePanel();
+    return bouncePanel.startHighlighted (r, juce::jlimit (0, 3, fx));
+}
 
-    auto copyHeld = std::make_unique<prv::Song>(); auto& copy = *copyHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
-    prv::PaulaOptions opts;
-    proc.capturePluginStates();
-    copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)
-    proc.withLock ([&] { opts = proc.player.options; });
-    prv::BounceResult res;
-    std::string err;
-    const double rate = 44100.0;
-    if (! prv::bounceRange (copy, opts, rate, r, res, proc.synthFactory(), err, proc.pluginFactory()))
-    {
-        setStatus ("CAN'T BOUNCE: " + juce::String (err));
-        return false;
-    }
-
-    prv::Instrument made;
-    static const char* prefix[4] = { "BOUNCE T", "BOUNCE+IFX T", "BOUNCE+MFX T", "BOUNCE+FX T" };
-    const juce::String name = juce::String (prefix[fx]) + juce::String (r.track0 + 1)
-                            + (r.track1 > r.track0 ? "-" + juce::String (r.track1 + 1) : juce::String())
-                            + " " + juce::String (r.line0).paddedLeft ('0', 3) + "-" + juce::String (r.line1).paddedLeft ('0', 3);
-    made.name = name.substring (0, 22).toStdString();
-    made.rate = rate;
-    made.volume = 64;
-    made.data.resize (res.left.size());
-    made.dataR.resize (res.right.size());
-    bool stereo = false;
-    for (size_t k = 0; k < res.left.size(); ++k)
-    {
-        made.data[k]  = (int16_t) juce::jlimit (-32768, 32767, (int) std::lround (res.left[k] * 32767.0f));
-        made.dataR[k] = (int16_t) juce::jlimit (-32768, 32767, (int) std::lround (res.right[k] * 32767.0f));
-        stereo = stereo || made.data[k] != made.dataR[k];
-    }
-    if (! stereo) made.dataR.clear();
-
-    proc.history.instrument (slot, "BOUNCE " + name);
-    proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) slot], made); });   // (PR-AUD-001: the old one is freed after the lock, with `made`)
-    proc.editorState.instrument = slot;
-    juce::String m = "BOUNCED TO INSTRUMENT " + juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2)
-                   + " (" + juce::String (res.left.size() / rate, 2) + " S" + (fx == BounceAllFx ? ", ALL FX" : fx == BounceMixerFx ? ", MIXER FX" : fx == BounceInstrumentFx ? ", INSTRUMENT FX" : ", DRY") + ") - C-3 PLAYS IT AS RECORDED";
-    if (! res.leftOut.empty()) m << " - MIDI OUT ISN'T IN IT (HARDWARE)";
-    setStatus (m);
-    refreshAll();
-    return true;
+void PaulaEditor::showBouncePanel()
+{
+    bouncePanel.onClose = [this] { bouncePanel.setVisible (false); grabKeyboardFocus(); };
+    bouncePanel.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    bouncePanel.onHighlightedDone = [this] (int slot) { askAfterBounce (slot); };
+    bouncePanel.onResample = [this] { resampleChop(); };
+    bouncePanel.onDone = [this] (int slot) { if (slot >= 0) proc.editorState.instrument = slot; refreshAll(); };
+    bouncePanel.setBounds (getLocalBounds());
+    addAndMakeVisible (bouncePanel);
+    bouncePanel.toFront (true);
 }
 
 void PaulaEditor::setSkin (int id)
@@ -3649,6 +3604,8 @@ void PaulaEditor::setFollowClock (bool on)
 
 bool PaulaEditor::resampleChop()
 {
+    // (CP18 review s6) RESAMPLE: rendered in the BOUNCE dialog like every bounce (progress, CANCEL, the plug-ins made here), then cut to its
+    // lines and sliced a beat apart as always
     prv::BounceRange r;
     if (! pattern.selectionArea (r.block, r.line0, r.line1, r.track0, r.track1))
     {
@@ -3656,58 +3613,8 @@ bool PaulaEditor::resampleChop()
         r.block = proc.editorState.block; r.line0 = 0; r.line1 = proc.song.blocks[(size_t) r.block].lines - 1;
         r.track0 = 0; r.track1 = proc.song.numTracks - 1;
     }
-    r.withFx = r.instrumentFx = true;
-    int slot = -1;
-    for (int i = 0; i < prv::kMaxInstruments && slot < 0; ++i)
-    {
-        const auto& in = proc.song.instruments[(size_t) i];
-        if (! in.hasData() && ! in.isPlugin()) slot = i;
-    }
-    if (slot < 0) { setStatus ("CAN'T RESAMPLE: ALL 63 INSTRUMENTS ARE IN USE"); return false; }
-    auto copyHeld = std::make_unique<prv::Song>(); auto& copy = *copyHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
-    prv::PaulaOptions opts;
-    proc.capturePluginStates();
-    copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)
-    proc.withLock ([&] { opts = proc.player.options; });
-    prv::BounceResult res;
-    std::string err;
-    const double rate = 44100.0;
-    if (! prv::bounceRange (copy, opts, rate, r, res, proc.synthFactory(), err, proc.pluginFactory()))
-    {
-        setStatus ("CAN'T RESAMPLE: " + juce::String (err));
-        return false;
-    }
-    // cut to exactly its lines (the tail would make it loop late), a slice a beat
-    const int lines = r.line1 - r.line0 + 1;
-    const size_t len = (size_t) std::lround (lines * res.secondsPerLine * rate);   // (exactly its lines: silence where it went quiet)
-    res.left.resize (len, 0.0f); res.right.resize (len, 0.0f);
-    const int per = lines >= 8 ? 4 : 1;
-    prv::Instrument made;
-    const juce::String name = "RESAMPLE B" + juce::String (r.block).paddedLeft ('0', 3) + " " + juce::String (r.line0).paddedLeft ('0', 3) + "-" + juce::String (r.line1).paddedLeft ('0', 3);
-    made.name = name.toStdString();
-    made.rate = rate;
-    made.volume = 64;
-    made.data.resize (len); made.dataR.resize (len);
-    bool stereo = false;
-    for (size_t k = 0; k < len; ++k)
-    {
-        // (a 2 ms fade at the end: no click where it's cut)
-        const float g = std::min (1.0f, (float) (len - k) / (float) (rate * 0.002));
-        made.data[k]  = (int16_t) juce::jlimit (-32768, 32767, (int) std::lround (res.left[k] * g * 32767.0f));
-        made.dataR[k] = (int16_t) juce::jlimit (-32768, 32767, (int) std::lround (res.right[k] * g * 32767.0f));
-        stereo = stereo || made.data[k] != made.dataR[k];
-    }
-    if (! stereo) made.dataR.clear();
-    for (int l = 0; l < lines; l += per) made.slices.push_back ((int) std::lround (l * res.secondsPerLine * rate));
-    made.sliceKeys = true;
-    made.syncLines = lines;
-    proc.history.instrument (slot, "RESAMPLE " + name);
-    proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) slot], made); });   // (PR-AUD-001: the old one is freed after the lock, with `made`)
-    proc.editorState.instrument = slot;
-    setStatus ("RESAMPLED TO INSTRUMENT " + juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2) + ": " + juce::String ((lines + per - 1) / per)
-               + " SLICES (A " + (per == 4 ? "BEAT" : "LINE") + " EACH), IN TIME AT ANY TEMPO - C-3, C#3... PLAY THE SLICES");
-    refreshAll();
-    return true;
+    showBouncePanel();
+    return bouncePanel.startResample (r);
 }
 
 // ---------------------------------------------------------------------------

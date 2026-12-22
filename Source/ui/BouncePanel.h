@@ -22,8 +22,8 @@ public:
     // open on the highlight; hasSelection false: the current block, every line and track. `instrument`: the one picked to start with
     void open (int block, int line0, int line1, int track0, int track1, bool hasSelection, int instrument);
     std::function<void()> onClose;
-    std::function<bool (int fx)> onBounceHighlighted;   // the highlighted notes, as BOUNCE always did (0 dry .. 3 all FX)
-    std::function<void()> onResample;                    // RESAMPLE: chopped a slice a beat
+    std::function<void (int slot)> onHighlightedDone;   // (CP18 review s6) the highlighted notes bounced: the editor offers what to do with it next
+    std::function<void()> onResample;                    // RESAMPLE: chopped a slice a beat (the editor works out the range, then startResample)
     std::function<void (const juce::String&)> onStatus;
     std::function<void (int slot)> onDone;               // a bounce applied (the new or replaced instrument)
 
@@ -39,6 +39,13 @@ public:
 
     bool canBounce (juce::String* why = nullptr) const;
     void bounce();                // the BOUNCE key
+    // (CP18 review s6) the older entries - the highlighted notes' right-click BOUNCE (four effect choices) and RESAMPLE - render here too,
+    // away from the playing sound with progress and CANCEL, instead of on their own (the dialog must be on screen: it shows the progress).
+    // false: not started (a render already going, no free instrument, nothing highlighted) - the status says why
+    bool startHighlighted (const BounceRange& range, int fx);
+    bool startResample (const BounceRange& range);
+    bool bounceAnyway();          // (CP18 review s7) BOUNCE ANYWAY - INCOMPLETE: the user's explicit choice to render without the plug-ins named
+    std::vector<juce::String> missingPlugins;   // the plug-ins the last start couldn't load that the render needs (shown; tests read it)
     void cancel();                // CANCEL: stops a render (nothing made), else closes
     bool rendering() const;
     bool jobPending() const { return job != nullptr; }   // (tests: a render started and not yet taken in)
@@ -63,6 +70,7 @@ public:
     PixButton normBtn[3] { PixButton { "OFF", true }, PixButton { "-0.3 DB", true }, PixButton { "-1 DB", true } };
     PixButton cloneBtn { "CLONE AND REMAP: A NEW INSTRUMENT FOR THIS RANGE ONLY", true }, everywhereBtn { "REPLACE EVERYWHERE (THE PARTS LISTED CHANGE)", true };
     PixButton choiceBtn { "" }, bounceBtn { "BOUNCE" }, cancelBtn { "CANCEL" }, resampleBtn { "RESAMPLE: CHOPPED A SLICE A BEAT" };
+    PixButton anywayBtn { "BOUNCE ANYWAY - INCOMPLETE" };   // (CP18 review s7: shown only when a plug-in it needs couldn't be loaded)
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -87,6 +95,20 @@ private:
     bool scopeValid() const;
     void refresh();
     void timerCallback() override;
-    void finish (bool ok, const std::string& error, std::unique_ptr<BounceResult> res);
+    // (CP18 review s8) what a render was started with - frozen with the job, so a change on the panel (or a later open) can never apply a
+    // result in another mode, to another instrument or another range
+    struct Frozen
+    {
+        int kind = 0;             // 0 the dialog (what / mode below), 1 the highlighted notes (fx), 2 RESAMPLE
+        int what = 0, mode = 0, fx = 3, remap = -1, instrument = -1, group = -1;
+        BounceRange scope;
+        double rate = 48000.0;
+        std::vector<juce::String> incomplete;   // plug-ins knowingly left out (BOUNCE ANYWAY) - said, and marked on the result
+    };
+    enum Kind { DialogKind = 0, HighlightedKind = 1, ResampleKind = 2 };
+    int pendingKind = DialogKind;   // (a start waiting for BOUNCE ANYWAY: what it was)
+    BounceRange pendingRange;
+    bool startJob (int kind, const BounceRange& scopeNow, bool anyway);
+    void finish (bool ok, const std::string& error, std::unique_ptr<BounceResult> res, const Frozen& f);
 };
 } // namespace prv::ui

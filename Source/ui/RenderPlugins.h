@@ -11,6 +11,7 @@
 #include "../engine/PluginSynth.h"
 #include "../engine/BuiltinSynths.h"
 #include "../engine/Mixer.h"
+#include "../engine/Bounce.h"
 
 namespace prv::ui
 {
@@ -59,28 +60,40 @@ struct HeldPlugins
     std::set<int> fxGiven, synthsGiven;   // (touched by the render thread only, while it runs)
 };
 
-// make and prepare (here, on the message thread) every hosted plug-in the song's render can use; the factories hand them to the render
-// thread. leftOut: those that couldn't be made
+// make and prepare (here, on the message thread) the hosted plug-ins the render needs (needs: renderNeeds of its range - a plug-in outside
+// it isn't made, so it can't fail the render; nullptr: every one in the song); the factories hand them to the render thread. leftOut:
+// those that couldn't be made (their names); failedSlots / failedSynths: which (CP18 review s7: the caller decides what that means)
 inline void holdPlugins (HeldPlugins& h, const Song& song, double rate,
                          const std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)>& realFx,
                          const std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)>& realSynth,
                          std::vector<juce::String>& leftOut,
                          std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)>& fxOut,
-                         std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)>& synthOut)
+                         std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)>& synthOut,
+                         const RenderNeeds* needs = nullptr, std::vector<int>* failedSlots = nullptr, std::vector<int>* failedSynths = nullptr)
 {
-    for (int s = 0; s < kTotalSlots; ++s)
+    std::vector<int> slots, synths;
+    if (needs != nullptr) { slots = needs->slots; synths = needs->synths; }
+    else
+    {
+        for (int s = 0; s < kTotalSlots; ++s) if (song.mixer.slot (s).type == FxType::Plugin) slots.push_back (s);
+        for (int i = 0; i < kMaxInstruments; ++i)
+        {
+            const auto& in = song.instruments[(size_t) i];
+            if (in.isPlugin() && ! in.isBuiltin() && ! in.isMidiOut() && ! in.isCvOut()) synths.push_back (i);
+        }
+    }
+    for (int s : slots)
     {
         const auto& sl = song.mixer.slot (s);
         if (sl.type != FxType::Plugin) continue;
         if (auto e = realFx ? realFx (s, sl, rate) : nullptr) { e->prepare (rate); h.fx[s] = std::move (e); }
-        else leftOut.push_back (juce::String (sl.pluginName).toUpperCase());
+        else { leftOut.push_back (juce::String (sl.pluginName).toUpperCase()); if (failedSlots != nullptr) failedSlots->push_back (s); }
     }
-    for (int i = 0; i < kMaxInstruments; ++i)
+    for (int i : synths)
     {
         const auto& in = song.instruments[(size_t) i];
-        if (! in.isPlugin() || in.isBuiltin() || in.isMidiOut() || in.isCvOut()) continue;
         if (auto sy = realSynth ? realSynth (i, in, rate) : nullptr) { sy->prepare (rate, MixerEngine::kMaxBlock); h.synths[i] = std::move (sy); }
-        else leftOut.push_back (juce::String (in.pluginName).toUpperCase());
+        else { leftOut.push_back (juce::String (in.pluginName).toUpperCase()); if (failedSynths != nullptr) failedSynths->push_back (i); }
     }
     auto* hp = &h;
     fxOut = [hp] (int s, const FxSlot&, double) -> std::unique_ptr<Effect>

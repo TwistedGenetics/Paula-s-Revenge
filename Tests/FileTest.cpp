@@ -2525,6 +2525,38 @@ static int fileTests()
                      noOverwrite ? "yes" : "NO", cancelled ? "yes" : "NO", songSame ? "yes" : "NO");
         CHECK (ok24 && ok16 && ok32 && names && sameLength && readOk && dd < 1e-4f && pk > 0.05f && dp > 0.01f && first >= 0 && first < 240);
         CHECK (b24 == 24 && b16 == 16 && b32 == 32 && lastP >= 0.99 && calls > 3 && noOverwrite && cancelled && songSame && mixList.size() >= 3 && insideList.size() >= 2);
+        // (CP18 review s9) the guide's claim checked against the files both ways: nothing on the master - it says EXACT, and the files do add
+        // up; a DRIVE on the master - it says MASTER IS THE MIX, names the DRIVE, and the files really don't add up to MASTER
+        const auto g24 = f24.getChildFile ("00 LANES GUIDE.txt").loadFileAsString();
+        const bool saysExact = g24.contains ("EXACT") && ! g24.contains ("MASTER IS THE MIX");
+        auto rsD = std::make_unique<Song> (*rs);
+        initFxSlot (rsD->mixer.slot (masterSlot (0)), FxType::Drive); rsD->mixer.slot (masterSlot (0)).p[0] = 0.9f; fxid::ensure (*rsD);
+        RangeExport exD; exD.tracks = 0x7u; exD.folder = newLaneFolder (base); exD.guideHeader = "RANGE TEST"; exD.expectedSamples = 48000.0 * 4;
+        juce::String eD;
+        const bool okD = renderSongToWav (*rsD, opt, 48000.0, base, eD, factory, nullptr, true, nullptr, nullptr, &exD);
+        const auto gD = exD.folder.getChildFile ("00 LANES GUIDE.txt").loadFileAsString();
+        std::vector<float> dmL, dmR; int bD = 0; read (exD.folder.getChildFile ("19 MASTER.wav"), dmL, dmR, bD);
+        std::vector<float> dsum (dmL.size(), 0.0f);
+        for (const auto& f : mixList) { if (read (exD.folder.getChildFile (f), l, r, bD)) for (size_t i = 0; i < l.size() && i < dsum.size(); ++i) dsum[i] += l[i]; }
+        float ddD = 0; for (size_t i = 0; i < dmL.size(); ++i) ddD = std::max (ddD, std::abs (dsum[i] - dmL[i]));
+        const bool saysMaster = okD && gD.contains ("MASTER IS THE MIX") && gD.contains ("DRIVE") && ! exD.exact && ddD > 1e-3f;
+        // knowingly incomplete: the warning at the top of the guide; broken audio (NaN from a plug-in): nothing written
+        RangeExport exI; exI.tracks = 0x7u; exI.folder = newLaneFolder (base); exI.guideHeader = "RANGE TEST"; exI.incomplete.add ("GONE");
+        juce::String eI;
+        const bool okI = renderSongToWav (*rs, opt, 48000.0, base, eI, factory, nullptr, true, nullptr, nullptr, &exI);
+        const bool warned = okI && exI.folder.getChildFile ("00 LANES GUIDE.txt").loadFileAsString().startsWith ("WARNING - INCOMPLETE: GONE");
+        struct NanFx : Effect { void prepare (double) override {} void reset() override {} void process (float* L, float* R, int n, const float*, double) override { for (int i = 0; i < n; ++i) L[i] = R[i] = std::numeric_limits<float>::quiet_NaN(); } };
+        RangeExport exN; exN.tracks = 0x7u; exN.folder = newLaneFolder (base); exN.guideHeader = "RANGE TEST";
+        juce::String eN;
+        const bool okN = renderSongToWav (*rs, opt, 48000.0, base, eN, [] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<NanFx>(); }, nullptr, true, nullptr, nullptr, &exN);
+        // (a plug-in's NaN reaches the files as NaN - refused, nothing written - or flattened to silence on its way: then the guide says the
+        // track came out silent - never quietly either way)
+        const bool nanRefused = (! okN && eN.contains ("BROKEN AUDIO") && ! exN.folder.exists())
+                                || (okN && exN.silentLanes.contains ("01 TRACK 1") && exN.folder.getChildFile ("00 LANES GUIDE.txt").loadFileAsString().contains ("CAME OUT SILENT"));
+        std::printf ("  the guide's claim against the files: nothing on the master - EXACT %s (the files add up: %.1e); a DRIVE on the master - MASTER IS THE MIX, the DRIVE named %s (the files' sum off by %.3f); "
+                     "knowingly incomplete - the warning first in the guide %s; broken audio (NaN) - refused or said silent %s\n",
+                     saysExact ? "yes" : "NO", dd, saysMaster ? "yes" : "NO", ddD, warned ? "yes" : "NO", nanRefused ? "yes" : "NO");
+        CHECK (saysExact && saysMaster && warned && nanRefused);
         d.deleteRecursively();
     }
 

@@ -532,4 +532,98 @@ bool replaceScopeWithOneNote (Song& song, int ins, int target, const BounceRange
         }
     return true;
 }
+Instrument bouncedInstrument (const BounceResult& res, double rate, const std::string& name)
+{
+    Instrument made;
+    made.name = name.substr (0, 22);
+    made.rate = rate;
+    made.volume = 64;
+    made.data.resize (res.left.size());
+    made.dataR.resize (res.right.size());
+    bool stereo = false;
+    for (size_t k = 0; k < res.left.size(); ++k)
+    {
+        made.data[k]  = (int16_t) std::clamp ((int) std::lround (res.left[k] * 32767.0f), -32768, 32767);
+        made.dataR[k] = (int16_t) std::clamp ((int) std::lround ((k < res.right.size() ? res.right[k] : res.left[k]) * 32767.0f), -32768, 32767);
+        stereo = stereo || made.data[k] != made.dataR[k];
+    }
+    if (! stereo) made.dataR.clear();
+    return made;
+}
+
+Instrument resampledInstrument (const BounceResult& in, double rate, int lines, const std::string& name)
+{
+    const size_t len = (size_t) std::lround (lines * in.secondsPerLine * rate);   // (exactly its lines: silence where it went quiet)
+    const int per = lines >= 8 ? 4 : 1;
+    Instrument made;
+    made.name = name;
+    made.rate = rate;
+    made.volume = 64;
+    made.data.resize (len); made.dataR.resize (len);
+    bool stereo = false;
+    for (size_t k = 0; k < len; ++k)
+    {
+        // (a 2 ms fade at the end: no click where it's cut)
+        const float g = std::min (1.0f, (float) (len - k) / (float) (rate * 0.002));
+        const float l = k < in.left.size() ? in.left[k] : 0.0f, r = k < in.right.size() ? in.right[k] : 0.0f;
+        made.data[k]  = (int16_t) std::clamp ((int) std::lround (l * g * 32767.0f), -32768, 32767);
+        made.dataR[k] = (int16_t) std::clamp ((int) std::lround (r * g * 32767.0f), -32768, 32767);
+        stereo = stereo || made.data[k] != made.dataR[k];
+    }
+    if (! stereo) made.dataR.clear();
+    for (int l = 0; l < lines; l += per) made.slices.push_back ((int) std::lround (l * in.secondsPerLine * rate));
+    made.sliceKeys = true;
+    made.syncLines = lines;
+    return made;
+}
+
+bool renderAudioValid (const BounceResult& res, float* peak)
+{
+    float pk = 0.0f;
+    for (const auto* v : { &res.left, &res.right })
+        for (float x : *v)
+        {
+            if (! std::isfinite (x)) { if (peak != nullptr) *peak = 0.0f; return false; }
+            pk = std::max (pk, std::abs (x));
+        }
+    if (peak != nullptr) *peak = pk;
+    return true;
+}
+
+RenderNeeds renderNeeds (const Song& song, const BounceRange& r)
+{
+    RenderNeeds out;
+    std::set<int> slots, synths;
+    auto plugSlot = [&] (int s) { if (s >= 0 && s < kTotalSlots && song.mixer.slot (s).type == FxType::Plugin) slots.insert (s); };
+    auto ins = instrumentsInRange (song, r);
+    if (r.onlyInstrument >= 0) ins.erase (std::remove_if (ins.begin(), ins.end(), [&] (int i) { return i != r.onlyInstrument; }), ins.end());
+    for (int i : ins)
+    {
+        const auto& in = song.instruments[(size_t) i];
+        if (in.isPlugin() && ! in.isBuiltin() && ! in.isMidiOut() && ! in.isCvOut()) synths.insert (i);
+        if (r.instrumentFx && i < kMixInstruments) for (int k = 0; k < kInstInserts; ++k) plugSlot (instrumentSlot (i, k));
+    }
+    const bool mixer = r.withFx || r.group >= 0;
+    if (mixer)
+    {
+        const auto& m = song.mixer;
+        std::set<int> groups;
+        for (int t = r.track0; t <= r.track1 && t < kMixTracks; ++t)
+        {
+            if (t < 0) continue;
+            for (int k = 0; k < kChannelInserts; ++k) plugSlot (trackSlot (t, k));
+            for (int g = 0; g < kGroups; ++g) if (mixroute::valid (m) && MuteSolo::reaches (m, t, g)) groups.insert (g);
+        }
+        if (r.group >= 0 && r.group < kGroups) groups.insert (r.group);
+        for (int g : groups) for (int k = 0; k < kChannelInserts; ++k) plugSlot (groupSlot (g, k));
+        if (r.withFx)
+        {
+            for (int rr = 0; rr < kReturns; ++rr) for (int k = 0; k < kChannelInserts; ++k) plugSlot (returnSlot (rr, k));
+            for (int k = 0; k < kChannelInserts; ++k) plugSlot (masterSlot (k));
+        }
+    }
+    out.slots.assign (slots.begin(), slots.end());
+    out.synths.assign (synths.begin(), synths.end());
+    return out;
+}
 } // namespace prv

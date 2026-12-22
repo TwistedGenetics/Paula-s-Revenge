@@ -7767,8 +7767,9 @@ struct Ui2Test
                 // the highlighted notes, as BOUNCE always did; a group
                 load (0, false);
                 edb.pattern.selectRange (0, 15, 0, 0, 2, 0);   // (the highlight the dialog was opened on - BOUNCE THE HIGHLIGHTED NOTES reads it, as always)
-                bp.setWhat (0); bp.setFx (3); bp.bounce(); pump (3);
-                const bool hiOk = bounceIn ("BOUNCE+FX T1-3") >= 2 && cellsOf() == cells0 && ! bp.isVisible();
+                bp.setWhat (0); bp.setFx (3); bp.bounce(); waitDone();   // (CP18 review s6: rendered on its own thread now, like every bounce)
+                const bool hiOk = bounceIn ("BOUNCE+FX T1-3") >= 2 && cellsOf() == cells0 && ! bp.isVisible() && bp.ranOffMessageThread;
+                edb.getChoice().setVisible (false); pump (2);   // (what to do next with it - asked when it's in, as always)
                 load (0, true);
                 const auto cellsG = cellsOf();
                 bp.setWhat (2); bp.setGroup (0); bp.bounce(); waitDone();
@@ -7854,6 +7855,124 @@ struct Ui2Test
                 check (editA && editC && undoW && redoW && loadW && closedOk, juce::String ("CP17 review s7: the song changed while a bounce rendered - an edit (A ") + (editA ? "yes" : "NO")
                        + ", C " + (editC ? "yes" : "NO") + "), an undo " + (undoW ? "yes" : "NO") + ", a redo " + (redoW ? "yes" : "NO") + ", another song loaded " + (loadW ? "yes" : "NO")
                        + ": nothing made or replaced, the undo list only the user's steps; the window closed while rendering: stopped, nothing left " + (closedOk ? "yes" : "NO") + w2);
+                // (CP18 review s6) the older entries - the highlighted notes' right-click BOUNCE and RESAMPLE - render in the dialog too: on their
+                // own thread with a hosted plug-in made and released on the message thread; the interface answers; CANCEL makes nothing and leaves
+                // the undo list; done: the new instrument as always (and what to do next asked); a second start while one renders refused
+                bool oldPaths = true; juce::String wOld;
+                {
+                    load (0, false); bp.setVisible (false); withProbe();
+                    edb.pattern.selectRange (0, 15, 0, 0, 2, 0);
+                    const int u = rb.proc->history.undoCount(), m0 = pc->made.load(), on0 = pc->procOn.load();
+                    bp.holdForTest = true;
+                    const bool started = edb.bounceSelection (3);
+                    for (int i = 0; i < 20; ++i) pump (2);
+                    const bool answering = started && bp.isVisible() && bp.rendering() && bp.cancelBtn.isEnabled();
+                    const bool second = ! edb.bounceSelection (1) && edb.statusText.contains ("RENDERING") && ! edb.resampleChop();   // (never two at once)
+                    bp.cancelBtn.triggerClick(); settle(); bp.holdForTest = false; waitDone();
+                    const bool cancelled = bounceIn ("BOUNCE+FX") < 0 && rb.proc->history.undoCount() == u && edb.statusText.contains ("CANCELLED") && pc->alive == 0;
+                    edb.bounceSelection (3); waitDone();
+                    const bool made = bounceIn ("BOUNCE+FX T1-3") >= 2 && rb.proc->history.undoCount() == u + 1 && bp.ranOffMessageThread && edb.getChoice().isVisible()
+                                      && pc->made.load() == m0 + 2 && pc->madeOff == 0 && pc->destroyedOff == 0 && pc->procOn.load() == on0 && pc->alive == 0;
+                    edb.getChoice().setVisible (false); pump (1);
+                    // RESAMPLE: the same, then sliced
+                    const int u2 = rb.proc->history.undoCount();
+                    bp.holdForTest = true; const bool rs = edb.resampleChop(); pump (5);
+                    const bool rsAnswering = rs && bp.rendering();
+                    bp.cancel(); bp.holdForTest = false; waitDone();
+                    const bool rsCancelled = rb.proc->history.undoCount() == u2 && bounceIn ("RESAMPLE") < 0;
+                    edb.resampleChop(); waitDone();
+                    const int rsSlot = bounceIn ("RESAMPLE B000");
+                    const bool rsMade = rsSlot >= 2 && ! sgb.instruments[(size_t) rsSlot].slices.empty() && sgb.instruments[(size_t) rsSlot].sliceKeys && rb.proc->history.undoCount() == u2 + 1 && bp.ranOffMessageThread;
+                    bp.testPluginFactory = nullptr;
+                    oldPaths = answering && second && cancelled && made && rsAnswering && rsCancelled && rsMade;
+                    wOld << " (answering " << (answering ? 1 : 0) << ", second refused " << (second ? 1 : 0) << ", cancelled " << (cancelled ? 1 : 0) << ", made " << (made ? 1 : 0)
+                         << ", resample answering " << (rsAnswering ? 1 : 0) << " cancelled " << (rsCancelled ? 1 : 0) << " made " << (rsMade ? 1 : 0) << ")";
+                }
+                check (oldPaths, juce::String ("CP18 review s6: the highlighted notes' BOUNCE and RESAMPLE render on their own thread in the dialog - the interface answers, a second start refused, "
+                       "CANCEL makes nothing and leaves the undo list, done: the new instrument in one undo step, the plug-in made / released on the message thread, never played there ") + (oldPaths ? "yes" : "NO") + wOld);
+                // (CP18 review s7) a plug-in the render needs that can't be loaded: nothing starts until the user chooses BOUNCE ANYWAY - INCOMPLETE,
+                // and then the result says so in its name and the status; Mode C never replaces without it; one that the range doesn't need (another
+                // track's) can't stop it; audio a plug-in broke, or silence, is never taken in
+                bool safeguards = true; juce::String wSafe;
+                {
+                    struct NanFx : prv::Effect { void prepare (double) override {} void reset() override {}
+                                                 void process (float* l, float* r, int n, const float*, double) override { for (int i = 0; i < n; ++i) l[i] = r[i] = std::numeric_limits<float>::quiet_NaN(); } };
+                    struct MuteFx : prv::Effect { void prepare (double) override {} void reset() override {}
+                                                  void process (float* l, float* r, int n, const float*, double) override { for (int i = 0; i < n; ++i) l[i] = r[i] = 0.0f; } };
+                    auto put = [&] (prv::FxSlot& sl, const char* key) { sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = key; sl.pluginName = key; };
+                    // missing (instrument 0's insert): highlighted, ALL FX
+                    load (0, false); bp.setVisible (false);
+                    rb.proc->withLock ([&] { put (sgb.mixer.inst[0][1], "GONE"); prv::fxid::ensure (sgb); });
+                    bp.testPluginFactory = [] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return nullptr; };
+                    edb.pattern.selectRange (0, 15, 0, 0, 2, 0);
+                    const int u = rb.proc->history.undoCount();
+                    const bool held = ! edb.bounceSelection (3) && ! bp.jobPending() && bp.missingPlugins.size() == 1 && bp.anywayBtn.isVisible()
+                                      && edb.statusText.contains ("NOT STARTED") && edb.statusText.contains ("GONE") && rb.proc->history.undoCount() == u;
+                    bp.anywayBtn.triggerClick(); settle(); waitDone();
+                    const int inc = bounceIn ("INCOMPLETE T1-3");
+                    const bool anyway = inc >= 2 && edb.statusText.contains ("INCOMPLETE") && edb.statusText.contains ("GONE") && rb.proc->history.undoCount() == u + 1;
+                    edb.getChoice().setVisible (false); pump (1);
+                    // Mode C when what it renders can't load - the instrument a hosted synth that isn't installed (C renders its raw sound; its
+                    // inserts stay live on the slot, so a missing insert isn't C's to lose): refused, nothing changed, no BOUNCE ANYWAY
+                    load (0, false);
+                    rb.proc->withLock ([&] { auto& in = sgb.instruments[0]; in.plugin = true; in.pluginKey = "GONE SYNTH"; in.pluginName = "GONE SYNTH"; });
+                    const auto cellsC = cellsOf(); const int uC = rb.proc->history.undoCount();
+                    bp.setWhat (1); bp.setInstrument (0); bp.setMode (2); bp.bounce(); pump (2);
+                    const bool cRefused = ! bp.jobPending() && edb.statusText.contains ("NOT REPLACED") && edb.statusText.contains ("GONE SYNTH") && ! bp.anywayBtn.isVisible()
+                                          && cellsOf() == cellsC && rb.proc->history.undoCount() == uC && ! sgb.instruments[0].asRecorded;
+                    // a plug-in on a track the range doesn't play (track 8): not needed - the bounce goes ahead without asking
+                    load (0, false);
+                    rb.proc->withLock ([&] { sgb.mixer.inst[0][1] = prv::FxSlot {}; put (sgb.mixer.ch[7].inserts[0], "GONE"); prv::fxid::ensure (sgb); });
+                    bp.setWhat (1); bp.setInstrument (0); bp.setMode (0); bp.bounce(); waitDone();
+                    const bool unrelatedFine = bp.missingPlugins.empty() && bounceIn ("BOUNCE A") >= 2;
+                    // broken audio (NaN) and silence from the instrument's insert: nothing made
+                    load (0, false);
+                    rb.proc->withLock ([&] { put (sgb.mixer.inst[0][1], "NAN"); prv::fxid::ensure (sgb); });
+                    bp.testPluginFactory = [] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<NanFx>(); };
+                    const int uN = rb.proc->history.undoCount();
+                    bp.setWhat (1); bp.setInstrument (0); bp.setMode (0); bp.bounce(); waitDone();
+                    // (a NaN may come out of the chain as NaN - BROKEN AUDIO - or flattened to silence on its way - SILENT: either way, refused)
+                    const bool nanRefused = bounceIn ("BOUNCE A") < 0 && (edb.statusText.contains ("BROKEN AUDIO") || edb.statusText.contains ("SILENT")) && rb.proc->history.undoCount() == uN;
+                    wSafe << " [NaN: " << edb.statusText.upToFirstOccurrenceOf (" -", false, false) << "]";
+                    load (0, false);
+                    rb.proc->withLock ([&] { put (sgb.mixer.inst[0][1], "MUTE"); prv::fxid::ensure (sgb); });
+                    bp.testPluginFactory = [] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<MuteFx>(); };
+                    bp.setWhat (1); bp.setInstrument (0); bp.setMode (0); bp.bounce(); waitDone();
+                    const bool silentRefused = bounceIn ("BOUNCE A") < 0 && edb.statusText.contains ("SILENT") && rb.proc->history.undoCount() == uN;
+                    bp.testPluginFactory = nullptr;
+                    rb.proc->withLock ([&] { sgb.mixer.inst[0][1] = prv::FxSlot {}; sgb.mixer.ch[7].inserts[0] = prv::FxSlot {}; });
+                    safeguards = held && anyway && cRefused && unrelatedFine && nanRefused && silentRefused;
+                    wSafe << " (held " << (held ? 1 : 0) << ", anyway " << (anyway ? 1 : 0) << ", C refused " << (cRefused ? 1 : 0) << ", unrelated fine " << (unrelatedFine ? 1 : 0)
+                          << ", NaN refused " << (nanRefused ? 1 : 0) << ", silence refused " << (silentRefused ? 1 : 0) << ")";
+                }
+                check (safeguards, juce::String ("CP18 review s7: a needed plug-in that can't load - nothing starts until BOUNCE ANYWAY - INCOMPLETE, then the result named and said INCOMPLETE; "
+                       "Mode C refused without it; a plug-in the range doesn't need can't stop it; broken audio (NaN) and silence never taken in ") + (safeguards ? "yes" : "NO") + wSafe);
+                // (CP18 review s8) the races: CANCEL after the thread finished but before the result is taken in (the timer not yet run) - nothing
+                // made; the settings frozen with the job (the mode changed on the panel while it rendered - the result still mode A); the dialog
+                // opened again while one renders keeps it as it is
+                bool races = true; juce::String wRace;
+                {
+                    load (0, false);
+                    const int u = rb.proc->history.undoCount();
+                    bp.setWhat (1); bp.setInstrument (0); bp.setMode (0); bp.bounce();
+                    const double t0 = juce::Time::getMillisecondCounterHiRes();
+                    while (bp.rendering() && juce::Time::getMillisecondCounterHiRes() - t0 < 20000.0) juce::Thread::sleep (2);   // (no message loop: the result can't be taken in)
+                    const bool finishedNotIn = ! bp.rendering() && bp.jobPending();
+                    bp.cancel(); waitDone();
+                    const bool lateCancel = finishedNotIn && bounceIn ("BOUNCE A") < 0 && rb.proc->history.undoCount() == u && edb.statusText.contains ("CANCELLED");
+                    load (0, false);
+                    bp.setWhat (1); bp.setInstrument (0); bp.setMode (0);
+                    bp.holdForTest = true; bp.bounce();
+                    bp.mode = 2; bp.remap = 1;   // (the panel's settings changed under it - the job keeps its own)
+                    edb.askBounce(); pump (2);
+                    const bool kept = bp.jobPending() && bp.isVisible() && edb.statusText.contains ("RENDERING");
+                    bp.holdForTest = false; waitDone();
+                    const bool frozenA = bounceIn ("BOUNCE A") >= 2 && ! sgb.instruments[0].asRecorded && rb.proc->history.nextUndoLabel().startsWith ("BOUNCE ");
+                    races = lateCancel && kept && frozenA;
+                    wRace << " (late cancel " << (lateCancel ? 1 : 0) << ", reopen keeps it " << (kept ? 1 : 0) << ", frozen mode A " << (frozenA ? 1 : 0) << ")";
+                }
+                check (races, juce::String ("CP18 review s8: CANCEL after the render ended but before it was taken in - nothing made; opening BOUNCE again while one renders keeps it; "
+                       "the job's settings frozen (changed on the panel while it rendered: still mode A) ") + (races ? "yes" : "NO") + wRace);
                 // (CP17 review s9) RENDER WAV's THE HIGHLIGHTED RANGE: the highlighted lines and tracks as a WAV per track (and the groups,
                 // returns and master), lined up and one length at the rate and bit depth chosen, into a new folder; a hosted plug-in made and
                 // released on the message thread and played on the render's thread; CANCEL writes nothing; a second export never overwrites the
@@ -7917,6 +8036,32 @@ struct Ui2Test
                            + " WAVs (48000 Hz " + juce::String (rateOk) + ", 24-bit " + juce::String (bitsOk) + ", one length " + (oneLength ? "yes" : "NO") + ") and the guide " + (exported ? "yes" : "NO")
                            + "; the hosted plug-in made / released on the message thread, played on the render's " + (lifecycleR ? "yes" : "NO")
                            + "; again: a new folder, the first untouched " + (noOverwrite ? "yes" : "NO") + "; the song, pattern and undo list unchanged " + (unchangedR ? "yes" : "NO"));
+                }
+                // (CP18 review s7 / s9) the range export: a needed plug-in that can't load - nothing written until EXPORT ANYWAY - INCOMPLETE, then
+                // the guide and the report say so; the report says whether the mix files make MASTER exactly
+                {
+                    load (0, false); bp.setVisible (false);
+                    auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ui2_range18_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+                    tmp.createDirectory();
+                    rb.proc->withLock ([&] { auto& sl = sgb.mixer.inst[0][1]; sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "GONE"; sl.pluginName = "GONE"; prv::fxid::ensure (sgb); });
+                    edb.pattern.selectRange (0, 15, 0, 0, 2, 0);
+                    edb.askRangeExport(); pump (2);
+                    auto& rp = edb.rangePanel;
+                    rp.testPluginFactory = [] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return nullptr; };
+                    rp.setBase (tmp.getChildFile ("part.wav"));
+                    rp.exportNow(); pump (2);
+                    const bool held = ! rp.jobPending() && rp.missing.contains ("GONE") && rp.anywayBtn.isVisible() && edb.statusText.contains ("NOT STARTED") && ! tmp.getChildFile ("part LANES").exists();
+                    rp.anywayBtn.triggerClick(); settle();
+                    for (int i = 0; i < 6000 && rp.jobPending(); ++i) pump (1);
+                    pump (3);
+                    const auto guide = tmp.getChildFile ("part LANES").getChildFile ("00 LANES GUIDE.txt").loadFileAsString();
+                    const bool anyway = guide.startsWith ("WARNING - INCOMPLETE: GONE") && rp.lastReport.contains ("INCOMPLETE") && rp.lastReport.contains ("GONE")
+                                        && (rp.lastReport.contains ("EXACTLY") || rp.lastReport.contains ("MASTER IS THE MIX")) && (guide.contains ("EXACT") || guide.contains ("MASTER IS THE MIX"));
+                    rp.testPluginFactory = nullptr;
+                    rb.proc->withLock ([&] { sgb.mixer.inst[0][1] = prv::FxSlot {}; });
+                    tmp.deleteRecursively();
+                    check (held && anyway, juce::String ("CP18 review s7 / s9: RANGE EXPORT - a needed plug-in that can't load: nothing written until EXPORT ANYWAY - INCOMPLETE ") + (held ? "yes" : "NO")
+                           + "; then the guide opens with the warning and the report says INCOMPLETE and whether the mix files make MASTER exactly " + (anyway ? "yes" : "NO") + " (" + rp.lastReport + ")");
                 }
                 check (aOk && aUndo && bOk, juce::String ("CP16 review s8: BOUNCE mode A - a new AS RECORDED instrument, no note changed (D4), one undo step ")
                        + (aOk ? "yes" : "NO") + ", undone " + (aUndo ? "yes" : "NO") + "; mode B - its EQ and DRIVE copied (a new effect id), no note changed " + (bOk ? "yes" : "NO"));

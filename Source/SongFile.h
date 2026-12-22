@@ -83,7 +83,16 @@ bool decodeAudioFile (const juce::File& file, std::vector<float>& left, std::vec
 // tracks' files, the groups they go into, the returns and the master - into `folder` (made new by the caller: nothing is overwritten), at
 // `bits` (16, 24 or 32 = float), with progress (false cancels: nothing is written) and a guide ("00 LANES GUIDE.txt": guideHeader, then
 // which files add up to the mix and which are already inside a group's)
-struct RangeExport { uint32_t tracks = 0; int bits = 24; juce::File folder; juce::String guideHeader; double expectedSamples = 0; std::function<bool (double)> progress; };
+struct RangeExport
+{
+    uint32_t tracks = 0; int bits = 24; juce::File folder; juce::String guideHeader; double expectedSamples = 0; std::function<bool (double)> progress;
+    juce::StringArray incomplete;   // (CP18 review s7) plug-ins knowingly left out (EXPORT ANYWAY): a warning at the top of the guide
+    // (CP18 review s9) what the render found, for the completion report: the mix files' sum against MASTER, sample by sample
+    mutable bool exact = false;     // they add up to MASTER within 1e-4 everywhere
+    mutable float mixDiff = 0.0f;   // the largest difference (full scale 1.0)
+    mutable juce::String masterActs;   // what acts on the sum (the master's EQ / inserts / fader, the output model, the limiter) - "" when nothing
+    mutable juce::StringArray silentLanes;   // (CP18 review s7) tracks with notes in the range whose file came out silent (muted, or a plug-in that didn't play)
+};
 juce::File newLaneFolder (const juce::File& base);   // "<name> LANES", or "<name> LANES 2", 3, ... - one that doesn't exist yet
 bool renderSongToWav (const Song& song, const PaulaOptions& options, double sampleRate,
                       const juce::File& file, juce::String& error,

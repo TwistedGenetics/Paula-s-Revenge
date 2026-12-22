@@ -54,6 +54,9 @@ RangeExportPanel::RangeExportPanel (PaulaProcessor& p) : proc (p)
     exportBtn.onClick = [this] { exportNow(); };
     cancelBtn.onClick = [this] { cancel(); };
     for (auto* b : { &whereBtn, &exportBtn, &cancelBtn }) addAndMakeVisible (*b);
+    anywayBtn.onClick = [this] { exportAnyway(); };
+    addChildComponent (anywayBtn);
+    setTip (&anywayBtn, "EXPORT ANYWAY - INCOMPLETE\nWrite the files without the plug-ins named: they won't be the song's sound. The guide and the report say so");
     setTip (&exportBtn, "EXPORT\nRender the highlighted range into a new folder - a WAV per lane, all lined up and the same length; nothing in the song changes");
     setTip (&cancelBtn, "CANCEL\nWhile rendering: stop at once, nothing written. Otherwise: close");
     setTip (&whereBtn, "CHOOSE WHERE...\nA name: the folder \"<name> LANES\" is made beside it (a new one if that exists - never over anything)");
@@ -128,10 +131,13 @@ juce::StringArray RangeExportPanel::filesToWrite() const
 bool RangeExportPanel::rendering() const { return job != nullptr && ! job->finished.load(); }
 double RangeExportPanel::progress() const { return job != nullptr ? job->prog.load() : 0.0; }
 
-void RangeExportPanel::exportNow()
+void RangeExportPanel::exportNow() { startExport (false); }
+bool RangeExportPanel::exportAnyway() { return ! missing.isEmpty() && startExport (true); }
+
+bool RangeExportPanel::startExport (bool anyway)
 {
-    if (rendering()) return;
-    if (base == juce::File()) { if (onStatus) onStatus ("CHOOSE WHERE FIRST"); return; }
+    if (job != nullptr) return false;
+    if (base == juce::File()) { if (onStatus) onStatus ("CHOOSE WHERE FIRST"); return false; }
     proc.capturePluginStates();
     job = std::make_unique<Job>();
     job->song = rangeSong (proc.song, scope);   // (a copy of just the range: the song itself is never touched)
@@ -149,14 +155,28 @@ void RangeExportPanel::exportNow()
                         + juce::String (scope.line1).paddedLeft ('0', 3) + ", TRACKS " + juce::String (scope.track0 + 1) + " - " + juce::String (scope.track1 + 1)
                         + "\n" + juce::String ((int) job->rate) + " HZ, " + (bits == 2 ? juce::String ("32-BIT FLOAT") : juce::String (job->ex.bits) + "-BIT")
                         + ". Every file starts at the range's first line (the plug-ins' delay taken off alike) and has the same length, tails included.\n";
+    // (CP18 review s7) only the plug-ins this range needs (its instruments, their inserts, its tracks', the groups they reach, the returns
+    // and the master): one that can't be loaded stops the export until the user chooses EXPORT ANYWAY - INCOMPLETE (then the guide says so)
     held = std::make_unique<HeldPlugins>();
     std::vector<juce::String> leftOut;
-    holdPlugins (*held, *job->song, job->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), leftOut, job->plugins, job->synths);
+    BounceRange need; need.block = 0; need.line0 = 0; need.line1 = scope.line1 - scope.line0; need.track0 = scope.track0; need.track1 = scope.track1; need.withFx = need.instrumentFx = true;
+    const auto needs = renderNeeds (*job->song, need);
+    holdPlugins (*held, *job->song, job->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), leftOut, job->plugins, job->synths, &needs);
+    missing = juce::StringArray (leftOut.data(), (int) leftOut.size());
+    if (! missing.isEmpty() && ! anyway)
+    {
+        job.reset(); held.reset();
+        if (onStatus) onStatus ("NOT STARTED: " + missing.joinIntoString (", ") + " COULDN'T BE LOADED - THE FILES WOULDN'T BE THE SONG'S SOUND. EXPORT ANYWAY - INCOMPLETE, OR CANCEL");
+        refresh();
+        return false;
+    }
+    job->ex.incomplete = missing;
     job->hold = &holdForTest;
-    if (onStatus) onStatus ("EXPORTING THE RANGE INTO " + job->ex.folder.getFileName() + " - CANCEL STOPS AT ONCE" + (leftOut.empty() ? juce::String() : " (LEFT OUT: " + juce::StringArray (leftOut.data(), (int) leftOut.size()).joinIntoString (", ") + ")"));
+    if (onStatus) onStatus ("EXPORTING THE RANGE INTO " + job->ex.folder.getFileName() + " - CANCEL STOPS AT ONCE" + (missing.isEmpty() ? juce::String() : " (INCOMPLETE: WITHOUT " + missing.joinIntoString (", ") + ")"));
     job->go();
     startTimerHz (30);
     refresh();
+    return true;
 }
 
 void RangeExportPanel::cancel()
@@ -172,6 +192,7 @@ void RangeExportPanel::timerCallback()
     stopTimer();
     auto j = std::move (job);
     const bool ok = j->ok; const auto err = j->error; const auto dir = j->ex.folder;
+    const bool exact = j->ex.exact; const auto acts = j->ex.masterActs; const auto silent = j->ex.silentLanes; const auto incomplete = j->ex.incomplete;
     j.reset(); held.reset();   // (the thread joined; its plug-ins released here)
     if (! ok)
     {
@@ -181,7 +202,14 @@ void RangeExportPanel::timerCallback()
         refresh();
         return;
     }
-    if (onStatus) onStatus ("EXPORTED THE RANGE INTO " + dir.getFileName() + " - SEE 00 LANES GUIDE.TXT FOR WHICH FILES MAKE THE MIX");
+    // (CP18 review s7 / s9) the completion report: incomplete first, silent lanes, and whether the mix files make MASTER exactly
+    lastReport = "EXPORTED THE RANGE INTO " + dir.getFileName()
+               + (incomplete.isEmpty() ? juce::String() : " - INCOMPLETE, NOT THE SONG'S SOUND: WITHOUT " + incomplete.joinIntoString (", "))
+               + (silent.isEmpty() ? juce::String() : " - CAME OUT SILENT: " + silent.joinIntoString (", "))
+               + (exact ? juce::String (" - THE MIX FILES ADD UP TO MASTER EXACTLY (00 LANES GUIDE.TXT)")
+                        : " - MASTER IS THE MIX (" + (acts.isEmpty() ? juce::String ("THE OUTPUT STAGE") : acts.toUpperCase()) + " ACT ON THE SUM) - SEE 00 LANES GUIDE.TXT");
+    missing.clear();
+    if (onStatus) onStatus (lastReport);
     if (onClose) onClose();
 }
 
@@ -194,6 +222,7 @@ void RangeExportPanel::refresh()
     whereBtn.setEnabled (! busy);
     whereBtn.setButtonText (base == juce::File() ? juce::String ("CHOOSE WHERE...") : "WHERE: " + folder().getFileName().toUpperCase() + " (CHANGE...)");
     exportBtn.setEnabled (! busy && base != juce::File());
+    anywayBtn.setVisible (! busy && ! missing.isEmpty());
     cancelBtn.setButtonText (busy ? "CANCEL (STOP)" : "CANCEL");
     resized();
     repaint();
@@ -224,6 +253,7 @@ void RangeExportPanel::resized()
     auto foot = footArea.reduced (0, S (6));
     cancelBtn.setBounds (foot.removeFromRight (S (200)).toNearestInt()); foot.removeFromRight (S (12));
     exportBtn.setBounds (foot.removeFromRight (S (260)).toNearestInt()); foot.removeFromRight (S (12));
+    if (anywayBtn.isVisible()) { anywayBtn.setBounds (exportBtn.getBounds().translated (0, -(int) S (60)).withWidth ((int) S (520)).withRightX (exportBtn.getRight())); }
     whereBtn.setBounds (foot.removeFromRight (S (560)).toNearestInt());
 }
 
@@ -235,7 +265,8 @@ void RangeExportPanel::paint (juce::Graphics& g)
     const double p = progress();
     const juce::String head = "A NEW FOLDER: " + (base == juce::File() ? juce::String ("(CHOOSE WHERE)") : folder().getFileName().toUpperCase())
                             + " - NOTHING EXISTING IS OVERWRITTEN. ALL START AT THE RANGE'S FIRST LINE, LINED UP (THE PLUG-INS' DELAY TAKEN OFF ALIKE), ONE LENGTH WITH THE TAILS";
-    const juce::String tail = "NOTHING IN THE SONG, ITS PATTERN OR ITS INSTRUMENTS CHANGES";
+    const juce::String tail = missing.isEmpty() ? juce::String ("NOTHING IN THE SONG, ITS PATTERN OR ITS INSTRUMENTS CHANGES")
+                                                : "COULDN'T BE LOADED: " + missing.joinIntoString (", ") + " - WITHOUT IT THE FILES AREN'T THE SONG'S SOUND (EXPORT ANYWAY - INCOMPLETE, OR CANCEL)";
     if (modern::appliesTo (*this))
     {
         namespace M = modern;
@@ -248,7 +279,7 @@ void RangeExportPanel::paint (juce::Graphics& g)
         M::paint::well (g, box, t, true);
         box = box.reduced (t.s (14), t.s (8));
         M::paint::textFit (g, head, box.removeFromTop (t.s (34)), t, false, t.text, juce::Justification::centredLeft, t.s (20));
-        M::paint::textFit (g, tail, box.removeFromBottom (t.s (34)), t, false, t.muted, juce::Justification::centredLeft, t.s (20));
+        M::paint::textFit (g, tail, box.removeFromBottom (t.s (34)), t, false, missing.isEmpty() ? t.muted : t.amber, juce::Justification::centredLeft, t.s (20));
         box.removeFromTop (t.s (6));
         // a line per file: its name, then what it holds (amber where its sound is also inside a group's file); two columns when many
         const int n = (int) shownRows.size();

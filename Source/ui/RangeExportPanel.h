@@ -36,6 +36,9 @@ public:
     juce::File folder() const;                // the new folder it will make
     double sampleRate() const;
     void exportNow();       // EXPORT
+    bool exportAnyway();    // (CP18 review s7) EXPORT ANYWAY - INCOMPLETE: after a needed plug-in couldn't be loaded, the user's explicit choice
+    juce::StringArray missing;   // the plug-ins the last start couldn't load (shown; tests read it)
+    juce::String lastReport;     // the last completion report (tests)
     void cancel();          // CANCEL: stops a render (nothing written), else closes
     bool rendering() const;
     bool jobPending() const { return job != nullptr; }
@@ -46,7 +49,7 @@ public:
 
     PixButton rateBtn[4] { PixButton { "THE SESSION'S", true }, PixButton { "44100 HZ", true }, PixButton { "48000 HZ", true }, PixButton { "96000 HZ", true } };
     PixButton bitsBtn[3] { PixButton { "16-BIT", true }, PixButton { "24-BIT", true }, PixButton { "32-BIT FLOAT", true } };
-    PixButton whereBtn { "CHOOSE WHERE..." }, exportBtn { "EXPORT" }, cancelBtn { "CANCEL" };
+    PixButton whereBtn { "CHOOSE WHERE..." }, exportBtn { "EXPORT" }, cancelBtn { "CANCEL" }, anywayBtn { "EXPORT ANYWAY - INCOMPLETE" };
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -61,6 +64,7 @@ private:
     std::vector<Row> shownRows;
     juce::Rectangle<float> titleArea, filesArea, optionsArea, footArea;
     void refresh();
+    bool startExport (bool anyway);
     void timerCallback() override;
 };
 } // namespace prv::ui

@@ -92,4 +92,18 @@ enum class BounceApply { NewInstrument, NewWithProcessing, ReplaceInPlace, Clone
 int  firstFreeInstrument (const Song&);   // -1: all 63 in use
 bool applyBounce (Song&, BounceApply, int instrument, const BounceRange& scope, const BounceResult&, double sampleRate, const std::string& name,
                   int& slot, std::string& error);
+// (CP18 review s6) the highlighted notes' bounce as BOUNCE always made it (16-bit, mono when both sides are the same), and RESAMPLE's
+// (cut to exactly its lines with a 2 ms fade at the end, a slice a beat - a line when fewer than 8 lines, in time at any tempo): built on
+// the message thread from a render made on its own thread
+Instrument bouncedInstrument (const BounceResult&, double sampleRate, const std::string& name);
+Instrument resampledInstrument (const BounceResult&, double sampleRate, int lines, const std::string& name);
+
+// (CP18 review s7) a render's audio usable at all: no NaN or infinity anywhere (a plug-in that failed while processing); peak: its loudest
+bool renderAudioValid (const BounceResult&, float* peak = nullptr);
+
+// (CP18 review s7) the hosted plug-ins a render of this range needs - the instruments' synths that play in it, their inserts (instrument
+// effects in), the tracks' inserts, the groups they reach, the returns and the master (mixer effects in), a group's own (a group's bounce).
+// A plug-in elsewhere in the song isn't needed: it can't stop this render being complete
+struct RenderNeeds { std::vector<int> slots, synths; };
+RenderNeeds renderNeeds (const Song&, const BounceRange&);
 } // namespace prv

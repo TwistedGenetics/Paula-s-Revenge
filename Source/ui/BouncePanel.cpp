@@ -25,6 +25,8 @@ struct BouncePanel::Job : private juce::Thread
     std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synths;
     std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> plugins;
     std::atomic<bool> stop { false }, finished { false };
+    bool cancelled = false;   // (CP18 review s8: CANCEL pressed - whatever the thread got to, nothing is taken in; message thread only)
+    BouncePanel::Frozen frozen;
     std::atomic<bool>* hold = nullptr;
     std::atomic<bool> offMessageThread { false };
     std::atomic<double> prog { 0.0 };
@@ -71,8 +73,10 @@ BouncePanel::BouncePanel (PaulaProcessor& p) : proc (p)
     addAndMakeVisible (choiceBtn);
     bounceBtn.onClick = [this] { bounce(); };
     cancelBtn.onClick = [this] { cancel(); };
-    resampleBtn.onClick = [this] { if (onClose) onClose(); if (onResample) onResample(); };
-    addAndMakeVisible (bounceBtn); addAndMakeVisible (cancelBtn); addChildComponent (resampleBtn);
+    resampleBtn.onClick = [this] { if (onResample) onResample(); };   // (CP18 review s6: rendered here, with progress and CANCEL)
+    anywayBtn.onClick = [this] { bounceAnyway(); };
+    addAndMakeVisible (bounceBtn); addAndMakeVisible (cancelBtn); addChildComponent (resampleBtn); addChildComponent (anywayBtn);
+    setTip (&anywayBtn, "BOUNCE ANYWAY - INCOMPLETE\nRender without the plug-ins named above: the result will NOT sound like the original. It is marked INCOMPLETE");
     setTip (&bounceBtn, "BOUNCE\nRender it now (away from the playing sound) and put the result in the song - one undo step");
     setTip (&cancelBtn, "CANCEL\nWhile rendering: stop at once, nothing made. Otherwise: close, nothing changed");
     setTip (&cloneBtn, "CLONE AND REMAP\nA new instrument (the bounce, with this one's EQ and effects) for this range only - this instrument and every other part stay as they are");
@@ -88,8 +92,9 @@ void BouncePanel::releaseHeld() { held.reset(); }
 
 void BouncePanel::open (int block, int line0, int line1, int track0, int track1, bool hasSel, int inst)
 {
-    job.reset();
+    if (job != nullptr) return;   // (CP18 review s8: a render under way keeps the dialog as it is - never two jobs, never a stale one)
     scope = {};
+    missingPlugins.clear();
     hasSelection = hasSel;
     scope.block = proc.song.safeBlock (block);
     const auto& b = proc.song.blocks[(size_t) scope.block];
@@ -146,6 +151,7 @@ void BouncePanel::setGroup (int g) { if (rendering()) return; group = g; refresh
 BounceRange BouncePanel::renderRange() const
 {
     BounceRange r = scope;
+    if (what == Highlighted) { r.withFx = fx == 2 || fx == 3; r.instrumentFx = fx == 1 || fx == 3; return r; }   // (as BOUNCE always did: no normalising)
     r.normaliseDb = normalise == 0 ? 1.0f : normalise == 1 ? -0.3f : -1.0f;
     if (what == Group) { r.group = group; r.withFx = true; r.instrumentFx = true; return r; }
     r.onlyInstrument = instrument;
@@ -162,6 +168,12 @@ std::vector<BouncePanel::Line> BouncePanel::happens() const
 {
     std::vector<Line> out;
     if (! scopeValid()) { out.push_back ({ "THE SONG CHANGED SINCE THIS WAS OPENED - CLOSE AND OPEN BOUNCE AGAIN", 2 }); return out; }
+    if (! missingPlugins.empty())   // (CP18 review s7: never quietly - what couldn't be loaded, and what that means)
+    {
+        out.push_back ({ "COULDN'T BE LOADED FOR THE RENDER: " + juce::StringArray (missingPlugins.data(), (int) missingPlugins.size()).joinIntoString (", "), 2 });
+        out.push_back ({ what == OneInstrument && mode == 2 ? juce::String ("C WON'T REPLACE THE INSTRUMENT WITHOUT THEM - CHOOSE A OR B, OR MAKE THEM AVAILABLE")
+                                                          : juce::String ("WITHOUT THEM THE RESULT WON'T SOUND LIKE THE ORIGINAL: BOUNCE ANYWAY - INCOMPLETE MAKES IT MARKED AS SUCH"), 2 });
+    }
     auto& song = proc.song;
     const int free = firstFreeInstrument (song);
     const juce::String freeName = free < 0 ? juce::String ("(NONE FREE - ALL 63 IN USE)") : juce::String::toHexString (free + 1).toUpperCase().paddedLeft ('0', 2);
@@ -265,36 +277,104 @@ void BouncePanel::bounce()
 {
     juce::String why;
     if (! canBounce (&why)) { if (onStatus) onStatus ("CAN'T BOUNCE YET: " + why); return; }
-    if (what == Highlighted)
-    {
-        const int f = fx;
-        if (onClose) onClose();
-        if (onBounceHighlighted) onBounceHighlighted (f);   // (as it always did: its own render, a new instrument)
-        return;
-    }
+    startJob (what == Highlighted ? HighlightedKind : DialogKind, scope, false);
+}
+
+bool BouncePanel::startHighlighted (const BounceRange& range, int f)
+{
+    if (job != nullptr) { if (onStatus) onStatus ("A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST"); return false; }
+    open (range.block, range.line0, range.line1, range.track0, range.track1, true, -1);
+    what = Highlighted; fx = juce::jlimit (0, 3, f);
+    refresh();
+    return startJob (HighlightedKind, scope, false);
+}
+
+bool BouncePanel::startResample (const BounceRange& range)
+{
+    if (job != nullptr) { if (onStatus) onStatus ("A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST"); return false; }
+    open (range.block, range.line0, range.line1, range.track0, range.track1, true, -1);
+    what = Highlighted;
+    refresh();
+    return startJob (ResampleKind, scope, false);
+}
+
+bool BouncePanel::bounceAnyway()
+{
+    if (missingPlugins.empty() || job != nullptr) return false;
+    return startJob (pendingKind, pendingRange, true);
+}
+
+// (CP17 review s6 / s7; CP18 review s6 - s8) every render: the settings frozen with the job; the plug-ins it needs made and prepared here (a
+// missing one: Mode C refused, anything else waits for BOUNCE ANYWAY); the song as it is kept to compare at the end; then the render on
+// its own thread. Never two at once
+bool BouncePanel::startJob (int kind, const BounceRange& scopeNow, bool anyway)
+{
+    if (job != nullptr) { if (onStatus) onStatus ("A BOUNCE IS RENDERING - WAIT FOR IT OR CANCEL IT FIRST"); return false; }
+    if (! scopeValid()) { if (onStatus) onStatus ("CAN'T BOUNCE: THE SONG CHANGED SINCE THIS WAS OPENED - OPEN BOUNCE AGAIN"); return false; }
+    if (kind != DialogKind && firstFreeInstrument (proc.song) < 0)
+    { if (onStatus) onStatus (kind == ResampleKind ? "CAN'T RESAMPLE: ALL 63 INSTRUMENTS ARE IN USE" : "CAN'T BOUNCE: ALL 63 INSTRUMENTS ARE IN USE"); return false; }
+    Frozen f;
+    f.kind = kind; f.what = what; f.mode = mode; f.fx = fx; f.remap = remap; f.instrument = instrument; f.group = group; f.scope = scopeNow;
+    BounceRange rr = kind == ResampleKind ? scopeNow : renderRange();
+    if (kind == ResampleKind) { rr.withFx = rr.instrumentFx = true; }
+    f.rate = kind == DialogKind ? (proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0) : 44100.0;   // (the older entries: 44100 Hz, as always)
     proc.capturePluginStates();   // (plug-ins render with their current settings)
-    job = std::make_unique<Job>();
-    job->song = std::make_unique<Song> (proc.song);   // (a copy: the message thread is the song's only writer)
-    startBytes = writeSong (*job->song);              // (CP17 review s7: the song as it was rendered - checked again before anything changes)
-    proc.withLock ([&] { job->opts = proc.player.options; });
-    job->rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
-    renderRate = job->rate;
-    job->range = renderRange();
-    // (CP17 review s6) every hosted plug-in the render can use, made and prepared now, here; the render thread only plays them
+    auto j = std::make_unique<Job>();
+    j->song = std::make_unique<Song> (proc.song);   // (a copy: the message thread is the song's only writer)
+    proc.withLock ([&] { j->opts = proc.player.options; });
+    j->rate = f.rate;
+    j->range = rr;
+    // (CP17 review s6; CP18 review s7) the hosted plug-ins this render needs - and only those: one elsewhere in the song can't fail it
     held = std::make_unique<HeldPlugins>();
     pluginsLeftOut.clear();
-    holdPlugins (*held, *job->song, job->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), pluginsLeftOut, job->plugins, job->synths);
+    std::vector<int> failedSlots, failedSynths;
+    const auto needs = renderNeeds (*j->song, rr);
+    holdPlugins (*held, *j->song, j->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), pluginsLeftOut, j->plugins, j->synths,
+                 &needs, &failedSlots, &failedSynths);
     heldPlugins = (int) (held->fx.size() + held->synths.size());
-    job->hold = &holdForTest;
-    if (onStatus) onStatus ("RENDERING AWAY FROM THE PLAYING SOUND - CANCEL STOPS AT ONCE");
+    if (! pluginsLeftOut.empty())
+    {
+        missingPlugins = pluginsLeftOut;
+        const juce::String names = juce::StringArray (missingPlugins.data(), (int) missingPlugins.size()).joinIntoString (", ");
+        const bool destructive = kind == DialogKind && what == OneInstrument && mode == 2;
+        if (destructive || ! anyway)
+        {
+            j.reset(); releaseHeld();
+            pendingKind = kind; pendingRange = scopeNow;
+            if (onStatus)
+                onStatus (destructive ? "NOT REPLACED: " + names + " COULDN'T BE LOADED FOR THE RENDER - REPLACING THE INSTRUMENT WOULD LOSE IT. NOTHING CHANGED (CHOOSE A OR B FOR A NEW INSTRUMENT)"
+                                      : "NOT STARTED: " + names + " COULDN'T BE LOADED FOR THE RENDER - THE RESULT WOULD NOT SOUND LIKE THE ORIGINAL. BOUNCE ANYWAY - INCOMPLETE, OR CANCEL");
+            refresh();
+            return false;
+        }
+        f.incomplete = missingPlugins;
+    }
+    else missingPlugins.clear();
+    startBytes = writeSong (*j->song);   // (CP17 review s7: the song as it was rendered - checked again before anything changes)
+    renderRate = f.rate;
+    j->frozen = f;
+    j->hold = &holdForTest;
+    job = std::move (j);
+    if (onStatus) onStatus (juce::String (kind == ResampleKind ? "RESAMPLING" : "RENDERING") + " AWAY FROM THE PLAYING SOUND - CANCEL STOPS IT"
+                            + (f.incomplete.empty() ? juce::String() : " (INCOMPLETE: WITHOUT " + juce::StringArray (f.incomplete.data(), (int) f.incomplete.size()).joinIntoString (", ") + ")"));
     refresh();
     job->go (false);
     startTimerHz (30);
+    return true;
 }
 
 void BouncePanel::cancel()
 {
-    if (rendering()) { job->stop = true; if (onStatus) onStatus ("BOUNCE CANCELLED - NOTHING MADE"); return; }
+    if (job != nullptr)
+    {
+        // (CP18 review s8) at any point - while plug-ins are prepared (before this is reached), rendering, finished but not yet taken in:
+        // the thread stops at its next block (a plug-in in the middle of a block finishes that block first) and nothing is made
+        job->stop = true;
+        job->cancelled = true;
+        if (onStatus) onStatus ("BOUNCE CANCELLED - NOTHING MADE");
+        return;
+    }
+    if (! missingPlugins.empty()) { missingPlugins.clear(); refresh(); }
     if (onClose) onClose();
 }
 
@@ -305,22 +385,31 @@ void BouncePanel::timerCallback()
     stopTimer();
     auto j = std::move (job);
     ranOffMessageThread = j->offMessageThread.load();
-    const bool ok = j->ok;
-    const std::string err = j->error;
+    const bool ok = j->ok && ! j->cancelled;
+    const std::string err = j->cancelled ? std::string ("CANCELLED") : j->error;
     auto res = std::move (j->result);
+    const Frozen f = j->frozen;
     j.reset();          // (its thread has ended: joined)
     releaseHeld();      // (the render's plug-ins released here, on the message thread)
-    finish (ok, err, std::move (res));
+    finish (ok, err, std::move (res), f);
 }
 
-void BouncePanel::finish (bool ok, const std::string& error, std::unique_ptr<BounceResult> res)
+void BouncePanel::finish (bool ok, const std::string& error, std::unique_ptr<BounceResult> res, const Frozen& f)
 {
     refresh();
+    const juce::String noun = f.kind == ResampleKind ? "RESAMPLE" : "BOUNCE";
     if (! ok || res == nullptr)
     {
-        if (onStatus) onStatus (error == "CANCELLED" ? juce::String ("BOUNCE CANCELLED - NOTHING MADE") : "CAN'T BOUNCE: " + juce::String (error));
+        startBytes.reset();
+        if (onStatus) onStatus (error == "CANCELLED" ? noun + " CANCELLED - NOTHING MADE" : "CAN'T " + noun + ": " + juce::String (error));
         return;
     }
+    // (CP18 review s7) audio a plug-in broke (NaN, infinity) is never taken in; a render that came out silent isn't either
+    float peak = 0.0f;
+    if (! renderAudioValid (*res, &peak))
+    { startBytes.reset(); if (onStatus) onStatus ("NOTHING MADE: THE RENDER HAD BROKEN AUDIO (NOT A NUMBER) - A PLUG-IN FAILED WHILE IT PLAYED"); return; }
+    if (peak < 1.0e-5f)
+    { startBytes.reset(); if (onStatus) onStatus ("NOTHING MADE: THE RENDER CAME OUT SILENT - AN INSTRUMENT OR PLUG-IN THAT DIDN'T PLAY? CHECK IT AND " + noun + " AGAIN"); return; }
     // (CP17 review s7) nothing is committed from a stale render: the live song must be exactly the one rendered (its plug-ins' settings
     // taken again first). An edit, an undo or redo, another song loaded - anything - while it rendered: the result is thrown away, the
     // song and the undo list stay as they are, and the user bounces again (WHAT HAPPENS then says what would happen now)
@@ -328,20 +417,61 @@ void BouncePanel::finish (bool ok, const std::string& error, std::unique_ptr<Bou
     if (! scopeValid() || writeSong (proc.song) != startBytes)
     {
         startBytes.reset();
-        if (onStatus) onStatus ("NOTHING MADE: THE SONG CHANGED WHILE IT RENDERED - BOUNCE AGAIN TO SEE WHAT WOULD HAPPEN NOW");
+        if (onStatus) onStatus ("NOTHING MADE: THE SONG CHANGED WHILE IT RENDERED - " + noun + " AGAIN TO SEE WHAT WOULD HAPPEN NOW");
         if (onClose) onClose();
         return;
     }
     startBytes.reset();
-    const bool replace = what == OneInstrument && mode == 2;
-    const bool safe = replace && instrumentOutsideScope (proc.song, instrument, scope).safe();
-    const BounceApply how = what != OneInstrument ? BounceApply::NewInstrument : mode == 0 ? BounceApply::NewInstrument : mode == 1 ? BounceApply::NewWithProcessing
-                          : (safe || remap == 1) ? BounceApply::ReplaceInPlace : BounceApply::CloneAndRemap;
-    const juce::String src = what == Group ? groupLabel (group) : instrumentLabel (instrument).upToFirstOccurrenceOf (" (", false, false);
-    const juce::String name = (juce::String (what == Group ? "BOUNCE G " : mode == 0 ? "BOUNCE A " : mode == 1 ? "BOUNCE B " : "BOUNCE C ") + src.fromFirstOccurrenceOf (" ", false, false)).substring (0, 22);
+    const juce::String incomplete = f.incomplete.empty() ? juce::String()
+        : " - INCOMPLETE, NOT THE ORIGINAL'S SOUND: WITHOUT " + juce::StringArray (f.incomplete.data(), (int) f.incomplete.size()).joinIntoString (", ");
+    if (f.kind != DialogKind)
+    {
+        // the highlighted notes / RESAMPLE, as they always were: a new sample instrument in the first free slot - one undo step
+        const int slot = firstFreeInstrument (proc.song);
+        if (slot < 0) { if (onStatus) onStatus ("CAN'T " + noun + ": ALL 63 INSTRUMENTS ARE IN USE"); return; }
+        const auto& r = f.scope;
+        Instrument made;
+        juce::String m;
+        if (f.kind == ResampleKind)
+        {
+            const int lines = r.line1 - r.line0 + 1;
+            const juce::String name = juce::String (f.incomplete.empty() ? "RESAMPLE B" : "INCOMPLETE B") + juce::String (r.block).paddedLeft ('0', 3) + " " + juce::String (r.line0).paddedLeft ('0', 3) + "-" + juce::String (r.line1).paddedLeft ('0', 3);
+            made = resampledInstrument (*res, f.rate, lines, name.toStdString());
+            const int per = lines >= 8 ? 4 : 1;
+            proc.history.instrument (slot, "RESAMPLE " + name);
+            m = "RESAMPLED TO INSTRUMENT " + juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2) + ": " + juce::String ((lines + per - 1) / per)
+                + " SLICES (A " + (per == 4 ? "BEAT" : "LINE") + " EACH), IN TIME AT ANY TEMPO - C-3, C#3... PLAY THE SLICES";
+        }
+        else
+        {
+            static const char* prefix[4] = { "BOUNCE T", "BOUNCE+IFX T", "BOUNCE+MFX T", "BOUNCE+FX T" };
+            const juce::String name = juce::String (f.incomplete.empty() ? prefix[juce::jlimit (0, 3, f.fx)] : "INCOMPLETE T") + juce::String (r.track0 + 1)
+                                    + (r.track1 > r.track0 ? "-" + juce::String (r.track1 + 1) : juce::String())
+                                    + " " + juce::String (r.line0).paddedLeft ('0', 3) + "-" + juce::String (r.line1).paddedLeft ('0', 3);
+            made = bouncedInstrument (*res, f.rate, name.substring (0, 22).toStdString());
+            proc.history.instrument (slot, "BOUNCE " + name);
+            m = "BOUNCED TO INSTRUMENT " + juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2)
+                + " (" + juce::String (res->left.size() / f.rate, 2) + " S" + (f.fx == 3 ? ", ALL FX" : f.fx == 2 ? ", MIXER FX" : f.fx == 1 ? ", INSTRUMENT FX" : ", DRY") + ") - C-3 PLAYS IT AS RECORDED";
+        }
+        proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) slot], made); });   // (PR-AUD-001: the old one is freed after the lock, with `made`)
+        if (! res->leftOut.empty()) m << " - MIDI OUT ISN'T IN IT (HARDWARE)";
+        if (onStatus) onStatus (m + incomplete);
+        if (onDone) onDone (slot);
+        if (onClose) onClose();
+        if (f.kind == HighlightedKind && onHighlightedDone) onHighlightedDone (slot);
+        return;
+    }
+    const bool replace = f.what == OneInstrument && f.mode == 2;
+    const bool safe = replace && instrumentOutsideScope (proc.song, f.instrument, f.scope).safe();
+    const BounceApply how = f.what != OneInstrument ? BounceApply::NewInstrument : f.mode == 0 ? BounceApply::NewInstrument : f.mode == 1 ? BounceApply::NewWithProcessing
+                          : (safe || f.remap == 1) ? BounceApply::ReplaceInPlace : BounceApply::CloneAndRemap;
+    if (replace && ! f.incomplete.empty()) { if (onStatus) onStatus ("NOT REPLACED: THE RENDER IS INCOMPLETE" + incomplete); return; }   // (never - refused at the start too)
+    const juce::String src = f.what == Group ? groupLabel (f.group) : instrumentLabel (f.instrument).upToFirstOccurrenceOf (" (", false, false);
+    const juce::String name = (juce::String (! f.incomplete.empty() ? "INCOMPLETE " : f.what == Group ? "BOUNCE G " : f.mode == 0 ? "BOUNCE A " : f.mode == 1 ? "BOUNCE B " : "BOUNCE C ")
+                               + src.fromFirstOccurrenceOf (" ", false, false)).substring (0, 22);
     auto next = std::make_unique<Song> (proc.song);
     int slot = -1; std::string err;
-    if (! applyBounce (*next, how, what == Group ? -1 : instrument, scope, *res, renderRate, name.toStdString(), slot, err))
+    if (! applyBounce (*next, how, f.what == Group ? -1 : f.instrument, f.scope, *res, f.rate, name.toStdString(), slot, err))
     {
         if (onStatus) onStatus ("CAN'T BOUNCE: " + juce::String (err));
         return;
@@ -353,11 +483,11 @@ void BouncePanel::finish (bool ok, const std::string& error, std::unique_ptr<Bou
     const juce::String num = juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2);
     juce::String m = how == BounceApply::ReplaceInPlace ? "BOUNCED AND REPLACED: INSTRUMENT " + num + " IS ITS BOUNCE, ITS NOTES HERE ONE C-3"
                    : how == BounceApply::CloneAndRemap ? "BOUNCED TO NEW INSTRUMENT " + num + " - THIS RANGE PLAYS IT (ONE C-3); THE ORIGINAL AND THE OTHER PARTS UNTOUCHED"
-                   : "BOUNCED TO NEW INSTRUMENT " + num + " (" + juce::String (res->left.size() / renderRate, 2) + " S) - C-3 PLAYS IT AS RECORDED; THE PATTERN UNCHANGED";
+                   : "BOUNCED TO NEW INSTRUMENT " + num + " (" + juce::String (res->left.size() / f.rate, 2) + " S) - C-3 PLAYS IT AS RECORDED; THE PATTERN UNCHANGED";
     if (res->gainDb != 0.0f) m << " - NORMALISED " << juce::String (res->gainDb, 1) << " DB";
     if (res->tailCut) m << " - ITS TAIL WAS CUT AT 20 S";
     if (! res->leftOut.empty()) m << " - MIDI OUT ISN'T IN IT (HARDWARE)";
-    if (onStatus) onStatus (m);
+    if (onStatus) onStatus (m + incomplete);
     if (onDone) onDone (slot);
     if (onClose) onClose();
 }
@@ -376,6 +506,7 @@ void BouncePanel::refresh()
     choiceBtn.setVisible (what != Highlighted);
     choiceBtn.setButtonText (! scopeValid() ? juce::String ("-") : what == Group ? groupLabel (group) : instrumentLabel (instrument));
     resampleBtn.setVisible (what == Highlighted);
+    anywayBtn.setVisible (! busy && ! missingPlugins.empty() && ! (what == OneInstrument && mode == 2));
     bounceBtn.setButtonText (applyLabel());
     bounceBtn.setEnabled (canBounce());
     cancelBtn.setButtonText (busy ? "CANCEL (STOP)" : "CANCEL");
@@ -441,6 +572,8 @@ void BouncePanel::resized()
         cancelBtn.setBounds (row.removeFromRight (S (200)).toNearestInt());
         row.removeFromRight (S (12));
         bounceBtn.setBounds (row.removeFromRight (S (380)).toNearestInt());
+        row.removeFromRight (S (12));
+        anywayBtn.setBounds (row.removeFromRight (S (440)).toNearestInt());
     }
 }
 

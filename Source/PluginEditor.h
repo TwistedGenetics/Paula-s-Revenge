@@ -101,6 +101,7 @@ public:
     void toggleHelp();                                // HELP (F1, Cmd+/)
     enum BounceFx { BounceNoFx = 0, BounceInstrumentFx, BounceMixerFx, BounceAllFx };
     bool bounceSelection (int fx);
+    void showBouncePanel();   // (CP18 review s6) the BOUNCE dialog on screen, wired to the editor - every bounce and RESAMPLE renders there
     void askAfterBounce (int slot);                   // RESAMPLE: and then? (slice, GRANULAR, crunch, reverse)
     bool afterBounce (int slot, int what);            // (1 slice, 2 GRANULAR, 3-5 crunch, 6 reverse)                    // the highlighted area to a new instrument (a BounceFx)
     // RESAMPLE: the highlighted area (or, with none, the whole block) with all its FX to a new
