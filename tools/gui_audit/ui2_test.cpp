@@ -447,15 +447,15 @@ struct Ui2Test
             });
             check (controls >= 60 && without == 0, "sample editor: " + juce::String (controls) + " controls, " + juce::String (without) + " without a tooltip" + (first.isNotEmpty() ? " (" + first + ")" : juce::String()) + sk);
             r.ed->setView (View::Mixer); r.ed->refreshAll(); pump (200);
-            controls = without = 0;
+            controls = without = 0; first.clear();
             walk (*r.ed, [&] (juce::Component& c)
             {
                 auto* par = c.getParentComponent();
                 if (par == nullptr || ! juce::String (typeid (*par).name()).contains ("MixStrip") || ! c.isVisible()) return;
                 ++controls;
-                if (tipOf (&c).isEmpty()) ++without;
+                if (tipOf (&c).isEmpty()) { ++without; if (first.isEmpty()) first = (dynamic_cast<juce::Button*> (&c) != nullptr ? dynamic_cast<juce::Button*> (&c)->getButtonText() : juce::String (typeid (c).name())) + " in " + juce::String (typeid (*par).name()); }
             });
-            check (controls >= 40 && without == 0, "mixer strips: " + juce::String (controls) + " controls, " + juce::String (without) + " without a tooltip" + sk);
+            check (controls >= 40 && without == 0, "mixer strips: " + juce::String (controls) + " controls, " + juce::String (without) + " without a tooltip" + (first.isNotEmpty() ? " (" + first + ")" : juce::String()) + sk);
             r.ed->setView (View::Pattern);
         }
     }

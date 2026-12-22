@@ -520,12 +520,13 @@ public:
                 setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: choose or edit its effect.  SHIFT-click: bypass.\nRight-click: open, copy / paste, bypass, clear");
             setTip (&fader, who + " LEVEL (dB)\nDrag the fader");
             setTip (&moreBtn, who + " - MORE INSERTS\nClick: show all 8 inserts in every strip (the faders get shorter); LESS folds them again");
+            setTip (&eqBtn, who + " EQ\nClick: open its EQ page (lit: its EQ is heard)");   // (CP15 review s4)
             return;
         }
         setTip (&nameBtn, who + (kind == Kind::Track ? (namesShared() ? "\nClick: pick the track. Double-click: type its name (the pattern's header shows it too). EQ opens the channel.\n"
                                                                   : "\nClick: open its channel (EQ, inserts, sends, fader, automation).\n") : "\n")
                           + "Right-click: copy / paste / reset the strip" + (kind == Kind::Track ? juce::String (", open the channel") : juce::String()));
-        setTip (&eqBtn, who + " EQ\nClick: open the channel and its EQ curve (drawn faintly here when not flat)");
+        setTip (&eqBtn, who + (kind == Kind::Track ? " EQ\nClick: open the channel and its EQ curve (drawn faintly here when not flat)" : " EQ\nClick: open its EQ page (its curve drawn faintly here when not flat)"));
         setTip (&moreBtn, who + " - MORE INSERTS\nClick: show all 8 inserts in every strip (the faders get shorter); LESS folds them again.\nLit: an effect is in one of this strip's hidden ones");
         for (int k2 = 0; k2 < kChannelInserts; ++k2)
             setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: choose or edit its effect.  SHIFT-click: bypass.\nRight-click: open, copy / paste, bypass, clear");

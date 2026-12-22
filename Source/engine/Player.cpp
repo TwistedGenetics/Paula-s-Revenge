@@ -2641,6 +2641,8 @@ void Player::stampMeters (int64_t clock, const float* L, const float* R, int n)
     }
     int maxOff = std::max ({ e.offTrack.load (std::memory_order_relaxed), e.offIn.load (std::memory_order_relaxed), e.offRet.load (std::memory_order_relaxed) });
     for (int g = 0; g < kGroups; ++g) maxOff = std::max (maxOff, e.offGroup[g].load (std::memory_order_relaxed));
+    for (int g = 0; g < kGroups; ++g) maxOff = std::max (maxOff, e.offGroupIn[g].load (std::memory_order_relaxed));   // (item 39: the inputs too)
+    for (int r = 0; r < kReturns; ++r) maxOff = std::max (maxOff, e.offRetIn[r].load (std::memory_order_relaxed));
     meterReach = std::max (meterReach, clock + n + maxOff);
     e.reach.store (meterReach, std::memory_order_relaxed);
     e.seq.store (2 * k + 2, std::memory_order_release);
@@ -2688,7 +2690,7 @@ Player::Meters Player::meterSpan (int64_t from, int64_t to) const
         for (int r = 0; r < kReturns; ++r) { m.retIn[r] = e.retIn[r].load (std::memory_order_relaxed); m.retPre[r] = e.retPre[r].load (std::memory_order_relaxed); offRI[r] = e.offRetIn[r].load (std::memory_order_relaxed); }
         std::atomic_thread_fence (std::memory_order_acquire);
         if (e.seq.load (std::memory_order_relaxed) != s1) break;
-        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o); for (int o : offGI) maxOff = std::max (maxOff, o); for (int o : offRI) maxOff = std::max (maxOff, o);
+        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o);   // (the planted old scan's end, as it was before item 39)
         if (meterPlantOldScan ? c + len + maxOff <= from : reach <= from) break;   // (nothing of this chunk or an older one is heard in the span)
         if (! meterPlantOldScan && c + len <= cut && cut <= from) break;          // (all before the mixer's reset: none of it heard since)
         bool any = false;
@@ -2750,7 +2752,7 @@ Player::Meters Player::meterSpanReference (int64_t from, int64_t to) const
         for (int r = 0; r < kReturns; ++r) { m.retIn[r] = e.retIn[r].load (std::memory_order_relaxed); m.retPre[r] = e.retPre[r].load (std::memory_order_relaxed); offRI[r] = e.offRetIn[r].load (std::memory_order_relaxed); }
         std::atomic_thread_fence (std::memory_order_acquire);
         if (e.seq.load (std::memory_order_relaxed) != s1) break;
-        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o); for (int o : offGI) maxOff = std::max (maxOff, o); for (int o : offRI) maxOff = std::max (maxOff, o);
+        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o);   // (the planted old scan's end, as it was before item 39)
         (void) reach; (void) maxOff;   // (the reference: no early end)
         bool any = false;
         if (within (c, len, offT)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.track[t] = std::max (out.track[t], m.track[t]); }
