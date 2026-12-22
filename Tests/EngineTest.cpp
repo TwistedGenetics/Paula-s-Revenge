@@ -13555,6 +13555,77 @@ static void testRoutingGraph()
     }
 }
 
+// (item 39, CP15 review s10) THE DIAGNOSTIC METERING POINTS, heard when their sound is: a track before its fader, a group's and a return's
+// input (before EQ and inserts) and before its fader. Through latent inserts on the track (700), the group (1200) and the return (300): every
+// point lights first in the same screen frame as the output it feeds (within a meter chunk), in STUDIO and in PERFORMANCE (the group's
+// plug-in taken out); before its fader each is its post-fader level + its fader's 6 dB; not asked for: nothing measured. Planted: the same
+// points read as they are measured (not lined up) - lit a latency early (caught) (PRV_ONLY=meterpoints)
+static void testMeterPoints()
+{
+    std::printf ("\n== item 39: the diagnostic metering points - lined up with what is heard, through latent inserts, STUDIO and PERFORMANCE\n");
+    std::map<std::string, int> lat { { "T", 700 }, { "G", 1200 }, { "R", 300 } };
+    struct Res { int firstOut = -1; int first[6] { -1, -1, -1, -1, -1, -1 }; int firstRaw = -1; float ratio[3] {}; bool none = true; };
+    auto run = [&] (bool want, bool perf)
+    {
+        Res res;
+        auto song = std::make_unique<Song> (makeSong());
+        for (auto& b : song->blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) b.at (l, t) = Cell {};
+        song->blocks[0].at (4, 0) = Cell { 25, 1, 0, 0 };
+        auto& m = song->mixer;
+        for (auto& r : m.ret) for (auto& x : r.inserts) x = FxSlot {};
+        auto plug = [] (FxSlot& sl, const char* key) { sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = key; sl.pluginName = key; };
+        plug (m.ch[0].inserts[0], "T"); CHECK (mixroute::setTrackDest (m, 0, 1)); plug (m.group[0].inserts[0], "G");
+        m.group[0].send[0] = 0.6f; plug (m.ret[0].inserts[0], "R");
+        m.ch[0].volumeDb = -6.0f; m.group[0].volumeDb = -6.0f; m.ret[0].volumeDb = -6.0f;
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (song.get());
+        p->options.model = PaulaOptions::Model::Clean; song->ledFilterAtStart = false;
+        p->mixer().pluginFactory = [&] (int, const FxSlot& sl, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&lat[sl.pluginKey]); };
+        p->mixer().syncEffectsNow (m);
+        if (perf) { bool sk[kTotalSlots] {}; sk[groupSlot (0, 0)] = true; p->mixer().setPerformanceSkip (sk); }
+        p->meterPointsWanted = want;
+        p->playBlock (0);
+        std::vector<float> L (512), R (512);
+        const int64_t start = p->sampleClock();
+        int64_t prev = start;
+        float pk[6] {}, pkPost[3] {};
+        for (int k = 0; prev - start < 6 * 5760 + 6000; ++k)
+        {
+            const int n = k % 2 ? 480 : 256;
+            p->render (L.data(), R.data(), n);
+            const int64_t now = p->sampleClock();
+            const int at = (int) (prev - start);
+            const auto hm = p->meterSpan (prev, now);
+            float out = 0; for (int i = 0; i < n; ++i) out = std::max (out, std::abs (L[(size_t) i]));
+            if (res.firstOut < 0 && out > 1e-3f) res.firstOut = at;
+            const float pts[6] { hm.trackIn[0], hm.trackPre[0], hm.groupIn[0], hm.groupPre[0], hm.retIn[0], hm.retPre[0] };
+            for (int q = 0; q < 6; ++q) { if (res.first[q] < 0 && pts[q] > 1e-4f) res.first[q] = at; pk[q] = std::max (pk[q], pts[q]); }
+            for (int q = 1; q < 6; ++q) res.none = res.none && pts[q] == 0.0f;
+            pkPost[0] = std::max (pkPost[0], hm.track[0]); pkPost[1] = std::max (pkPost[1], hm.group[0]); pkPost[2] = std::max (pkPost[2], hm.ret[0]);
+            if (res.firstRaw < 0 && p->mixer().blockGroupInPeak (0) > 1e-4f) res.firstRaw = at;   // (planted: as measured, not lined up)
+            prev = now;
+        }
+        res.ratio[0] = pk[1] / std::max (1e-9f, pkPost[0]); res.ratio[1] = pk[3] / std::max (1e-9f, pkPost[1]); res.ratio[2] = pk[5] / std::max (1e-9f, pkPost[2]);
+        return res;
+    };
+    bool ok = true;
+    for (bool perf : { false, true })
+    {
+        const auto r = run (true, perf);
+        bool aligned = r.firstOut > 0;
+        for (int q = 0; q < 6; ++q) aligned = aligned && r.first[q] >= 0 && std::abs (r.first[q] - r.firstOut) <= 512 + XLine::kEdge;
+        const bool sixDb = std::abs (r.ratio[0] - 2.0f) < 0.05f && std::abs (r.ratio[1] - 2.0f) < 0.05f && std::abs (r.ratio[2] - 2.0f) < 0.05f;
+        const bool plantCaught = r.firstRaw >= 0 && r.firstOut - r.firstRaw >= (perf ? 200 : 1000);   // (the group input heard 1500 after it is measured in STUDIO, 300 in PERFORMANCE)
+        std::printf ("  %s: first heard at %d; first lit - input %d, track pre-fader %d, group input %d, group pre-fader %d, return input %d, return pre-fader %d (%s); "
+                     "pre / post %.3f %.3f %.3f (6 dB: %s); planted (as measured) lit at %d - %s\n",
+                     perf ? "PERFORMANCE" : "STUDIO", r.firstOut, r.first[0], r.first[1], r.first[2], r.first[3], r.first[4], r.first[5], aligned ? "together" : "NOT TOGETHER",
+                     r.ratio[0], r.ratio[1], r.ratio[2], sixDb ? "yes" : "NO", r.firstRaw, plantCaught ? "caught" : "NOT CAUGHT");
+        ok = ok && aligned && sixDb && plantCaught;
+    }
+    const auto off = run (false, false);
+    std::printf ("  not asked for: nothing measured %s\n", off.none ? "yes" : "NO");
+    CHECK (ok && off.none);
+}
+
 static void testMeterHistory()
 {
     std::printf ("\n== CP11 review B: the shared meters while delays change - the meter against the rendered output, every screen frame\n");
@@ -14652,6 +14723,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitions") { testRoutingTransitions(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitionstress") { testTransitionStress(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "autotiming") { testAutomationTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meterpoints") { testMeterPoints(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -14955,6 +15027,7 @@ int main()
     testNewSlotTargets();              // (mixer stages 12 / 13: automation / modulation on the new slots; a full song saved and reopened)
     testRoutingTransitions();          // (CP11 review A: changes while playing)
     testRoutingGraph();                // (CP15 review s4 / s5 / s8: the one graph, group EQ, return and master EQ)
+    testMeterPoints();                 // (item 39: the diagnostic metering points, lined up with what is heard)
     testTransitionStress();            // (CP12 review A: rapid changes, transition capacity)
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModLinks();                    // (D8: modulators moving modulators)

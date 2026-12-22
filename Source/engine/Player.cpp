@@ -2613,6 +2613,22 @@ void Player::stampMeters (int64_t clock, const float* L, const float* R, int n)
         e.trackIn[t].store (chunkTrackInPk[t], std::memory_order_relaxed);
     }
     for (int r = 0; r < kReturns; ++r) e.ret[r].store (chunkMixed ? mixerEngine.blockReturnPeak (r) : 0.0f, std::memory_order_relaxed);
+    // (item 39) the diagnostic points: with the mixer flat, a track before its fader is its output (its fader at 0 dB, nothing after it)
+    const bool pts = mixerEngine.meterPoints;
+    for (int t = 0; t < kMaxTracks; ++t)
+        e.trackPre[t].store (! pts ? 0.0f : chunkMixed ? (t < kMixTracks ? mixerEngine.blockTrackPrePeak (t) : 0.0f) : chunkTrackPk[t], std::memory_order_relaxed);
+    for (int g = 0; g < kGroups; ++g)
+    {
+        e.groupIn[g].store (pts && chunkMixed ? mixerEngine.blockGroupInPeak (g) : 0.0f, std::memory_order_relaxed);
+        e.groupPre[g].store (pts && chunkMixed ? mixerEngine.blockGroupPrePeak (g) : 0.0f, std::memory_order_relaxed);
+        e.offGroupIn[g].store (chunkMixed ? std::max (0, after - mixerEngine.groupArrival (g)) + mixerEngine.groupLatency (g) : 0, std::memory_order_relaxed);
+    }
+    for (int r = 0; r < kReturns; ++r)
+    {
+        e.retIn[r].store (pts && chunkMixed ? mixerEngine.blockReturnInPeak (r) : 0.0f, std::memory_order_relaxed);
+        e.retPre[r].store (pts && chunkMixed ? mixerEngine.blockReturnPrePeak (r) : 0.0f, std::memory_order_relaxed);
+        e.offRetIn[r].store (chunkMixed ? mixerEngine.returnInputOffset (r) : 0, std::memory_order_relaxed);
+    }
     e.outL.store (pl, std::memory_order_relaxed); e.outR.store (pr, std::memory_order_relaxed);
     // (CP11 review B) how late anything of this chunk - or of any older one - is heard: the reader stops only past all of it. A newer
     // chunk can be heard before an older one (the latency fell, or a route handed over): the latest so far, never this chunk's alone.
@@ -2666,16 +2682,27 @@ Player::Meters Player::meterSpan (int64_t from, int64_t to) const
         for (int g = 0; g < kGroups; ++g) { m.group[g] = e.group[g].load (std::memory_order_relaxed); offG[g] = e.offGroup[g].load (std::memory_order_relaxed); }
         for (int r = 0; r < kReturns; ++r) m.ret[r] = e.ret[r].load (std::memory_order_relaxed);
         m.outL = e.outL.load (std::memory_order_relaxed); m.outR = e.outR.load (std::memory_order_relaxed);
+        int offGI[kGroups], offRI[kReturns];   // (item 39)
+        for (int t = 0; t < kMaxTracks; ++t) m.trackPre[t] = e.trackPre[t].load (std::memory_order_relaxed);
+        for (int g = 0; g < kGroups; ++g) { m.groupIn[g] = e.groupIn[g].load (std::memory_order_relaxed); m.groupPre[g] = e.groupPre[g].load (std::memory_order_relaxed); offGI[g] = e.offGroupIn[g].load (std::memory_order_relaxed); }
+        for (int r = 0; r < kReturns; ++r) { m.retIn[r] = e.retIn[r].load (std::memory_order_relaxed); m.retPre[r] = e.retPre[r].load (std::memory_order_relaxed); offRI[r] = e.offRetIn[r].load (std::memory_order_relaxed); }
         std::atomic_thread_fence (std::memory_order_acquire);
         if (e.seq.load (std::memory_order_relaxed) != s1) break;
-        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o);
+        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o); for (int o : offGI) maxOff = std::max (maxOff, o); for (int o : offRI) maxOff = std::max (maxOff, o);
         if (meterPlantOldScan ? c + len + maxOff <= from : reach <= from) break;   // (nothing of this chunk or an older one is heard in the span)
         if (! meterPlantOldScan && c + len <= cut && cut <= from) break;          // (all before the mixer's reset: none of it heard since)
         bool any = false;
         if (within (c, len, offT)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.track[t] = std::max (out.track[t], m.track[t]); }
         if (within (c, len, offI)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.trackIn[t] = std::max (out.trackIn[t], m.trackIn[t]); }
         for (int g = 0; g < kGroups; ++g) if (within (c, len, offG[g])) { any = true; out.group[g] = std::max (out.group[g], m.group[g]); }
-        if (within (c, len, offR)) { any = true; for (int r = 0; r < kReturns; ++r) out.ret[r] = std::max (out.ret[r], m.ret[r]); }
+        if (within (c, len, offR)) { any = true; for (int r = 0; r < kReturns; ++r) { out.ret[r] = std::max (out.ret[r], m.ret[r]); out.retPre[r] = std::max (out.retPre[r], m.retPre[r]); } }
+        if (within (c, len, offT)) for (int t = 0; t < kMaxTracks; ++t) out.trackPre[t] = std::max (out.trackPre[t], m.trackPre[t]);   // (item 39: lined up, as the output)
+        for (int g = 0; g < kGroups; ++g)
+        {
+            if (within (c, len, offG[g])) out.groupPre[g] = std::max (out.groupPre[g], m.groupPre[g]);
+            if (within (c, len, offGI[g])) { any = true; out.groupIn[g] = std::max (out.groupIn[g], m.groupIn[g]); }
+        }
+        for (int r = 0; r < kReturns; ++r) if (within (c, len, offRI[r])) { any = true; out.retIn[r] = std::max (out.retIn[r], m.retIn[r]); }
         if (within (c, len, 0)) { any = true; out.outL = std::max (out.outL, m.outL); out.outR = std::max (out.outR, m.outR); }
         out.valid = out.valid || any;
     }
@@ -2717,15 +2744,26 @@ Player::Meters Player::meterSpanReference (int64_t from, int64_t to) const
         for (int g = 0; g < kGroups; ++g) { m.group[g] = e.group[g].load (std::memory_order_relaxed); offG[g] = e.offGroup[g].load (std::memory_order_relaxed); }
         for (int r = 0; r < kReturns; ++r) m.ret[r] = e.ret[r].load (std::memory_order_relaxed);
         m.outL = e.outL.load (std::memory_order_relaxed); m.outR = e.outR.load (std::memory_order_relaxed);
+        int offGI[kGroups], offRI[kReturns];   // (item 39)
+        for (int t = 0; t < kMaxTracks; ++t) m.trackPre[t] = e.trackPre[t].load (std::memory_order_relaxed);
+        for (int g = 0; g < kGroups; ++g) { m.groupIn[g] = e.groupIn[g].load (std::memory_order_relaxed); m.groupPre[g] = e.groupPre[g].load (std::memory_order_relaxed); offGI[g] = e.offGroupIn[g].load (std::memory_order_relaxed); }
+        for (int r = 0; r < kReturns; ++r) { m.retIn[r] = e.retIn[r].load (std::memory_order_relaxed); m.retPre[r] = e.retPre[r].load (std::memory_order_relaxed); offRI[r] = e.offRetIn[r].load (std::memory_order_relaxed); }
         std::atomic_thread_fence (std::memory_order_acquire);
         if (e.seq.load (std::memory_order_relaxed) != s1) break;
-        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o);
+        int maxOff = std::max ({ offT, offI, offR }); for (int o : offG) maxOff = std::max (maxOff, o); for (int o : offGI) maxOff = std::max (maxOff, o); for (int o : offRI) maxOff = std::max (maxOff, o);
         (void) reach; (void) maxOff;   // (the reference: no early end)
         bool any = false;
         if (within (c, len, offT)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.track[t] = std::max (out.track[t], m.track[t]); }
         if (within (c, len, offI)) { any = true; for (int t = 0; t < kMaxTracks; ++t) out.trackIn[t] = std::max (out.trackIn[t], m.trackIn[t]); }
         for (int g = 0; g < kGroups; ++g) if (within (c, len, offG[g])) { any = true; out.group[g] = std::max (out.group[g], m.group[g]); }
-        if (within (c, len, offR)) { any = true; for (int r = 0; r < kReturns; ++r) out.ret[r] = std::max (out.ret[r], m.ret[r]); }
+        if (within (c, len, offR)) { any = true; for (int r = 0; r < kReturns; ++r) { out.ret[r] = std::max (out.ret[r], m.ret[r]); out.retPre[r] = std::max (out.retPre[r], m.retPre[r]); } }
+        if (within (c, len, offT)) for (int t = 0; t < kMaxTracks; ++t) out.trackPre[t] = std::max (out.trackPre[t], m.trackPre[t]);   // (item 39: lined up, as the output)
+        for (int g = 0; g < kGroups; ++g)
+        {
+            if (within (c, len, offG[g])) out.groupPre[g] = std::max (out.groupPre[g], m.groupPre[g]);
+            if (within (c, len, offGI[g])) { any = true; out.groupIn[g] = std::max (out.groupIn[g], m.groupIn[g]); }
+        }
+        for (int r = 0; r < kReturns; ++r) if (within (c, len, offRI[r])) { any = true; out.retIn[r] = std::max (out.retIn[r], m.retIn[r]); }
         if (within (c, len, 0)) { any = true; out.outL = std::max (out.outL, m.outL); out.outR = std::max (out.outR, m.outR); }
         out.valid = out.valid || any;
     }
@@ -3267,6 +3305,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         if (stemTap != nullptr && stemsBeforeMixer)
             for (int t = 0; t < nt; ++t) stemTap->add (t, trkL[t], trkR[t], numSamples);
         mixerEngine.setTransport (ppq, mode != Mode::Stopped);
+        mixerEngine.meterPoints = meterPointsWanted.load (std::memory_order_relaxed);   // (item 39: measured only while the MIXER shows one)
         mixerEngine.process (song->mixer, tl, tr, nt, jamL, jamR, left, right, numSamples, bpm);
         for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
         if (stemTap != nullptr && ! stemsBeforeMixer)

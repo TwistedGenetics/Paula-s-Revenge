@@ -17,6 +17,12 @@ namespace
         if (pk > meter.load (std::memory_order_relaxed)) meter.store (pk, std::memory_order_relaxed);
         return pk;
     }
+    float peakOf (const float* a, const float* b, int n)   // (item 39: a diagnostic metering point - no meter of its own)
+    {
+        float pk = 0;
+        for (int i = 0; i < n; ++i) pk = std::max ({ pk, std::abs (a[i]), std::abs (b[i]) });
+        return pk;
+    }
 }
 
 MixerEngine::MixerEngine()
@@ -664,6 +670,11 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     for (auto& v : blkTrack) v = 0.0f;
     for (auto& v : blkGroup) v = 0.0f;
     for (auto& v : blkReturn) v = 0.0f;
+    for (auto& v : blkTrackPre) v = 0.0f;
+    for (auto& v : blkGroupIn) v = 0.0f;
+    for (auto& v : blkGroupPre) v = 0.0f;
+    for (auto& v : blkRetIn) v = 0.0f;
+    for (auto& v : blkRetPre) v = 0.0f;
     std::fill (outL, outL + n, 0.0f);
     std::fill (outR, outR + n, 0.0f);
     for (int r = 0; r < kReturns; ++r) { std::fill (sendL[r].begin(), sendL[r].begin() + n, 0.0f); std::fill (sendR[r].begin(), sendR[r].begin() + n, 0.0f); }
@@ -901,7 +912,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         {
             int rl = 0;
             for (int k = 0; k < kChannelInserts; ++k) if (slotCounts (m.ret[r].inserts[k], returnSlot (r, k))) { rl += slotLatency (returnSlot (r, k)); note (returnSlot (r, k)); }
-            retLat[r] = rl;
+            retLat[r] = rl; retLatNow[r] = rl;
             after = std::max (after, rl);
         }
         retMax = after;
@@ -989,6 +1000,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         trackAlign[t].process (L, R, n, maxLat - lat[t] + extraDelay);
         if (duckOn && ((dk.to >> t) & 1u) && ! ((dk.from >> t) & 1u))
             for (int i = 0; i < n; ++i) { L[i] *= duckGain[(size_t) i]; R[i] *= duckGain[(size_t) i]; }
+        if (meterPoints) blkTrackPre[t] = peakOf (L, R, n);   // (item 39: before its fader - lined up, as its output)
         const float* sa = stripAuto[t];
         const float g = dbToGain (sa[0] >= 0 ? faderPosToDb (sa[0]) : c.volumeDb);
         // modulated VOLUME / SENDS glide across the block from where the last one ended
@@ -1062,9 +1074,11 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         const auto& gs = m.group[gi];
         float* L = groupL[gi].data();
         float* R = groupR[gi].data();
+        if (meterPoints) blkGroupIn[gi] = peakOf (L, R, n);   // (item 39: what arrives, before its EQ and inserts)
         if (gs.eq.heard()) groupEq[gi].process (L, R, n, gs.eq);   // (CP15 review s4: before its inserts, as a track's)
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelGroup0 + gi) chTap.push (L, R, n);   // (its EQ page's spectrum)
         runInserts (gs.inserts, SlotOwner::Group, gi, L, R, n, bpm);
+        if (meterPoints) blkGroupPre[gi] = peakOf (L, R, n);   // (item 39: before its fader)
         const float gv = gs.mute ? 0.0f : dbToGain (gs.volumeDb);
         std::copy (L, L + n, scrL.begin()); std::copy (R, R + n, scrR.begin());
         std::copy (L, L + n, scr2L.begin()); std::copy (R, R + n, scr2R.begin());
@@ -1099,6 +1113,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         const auto& rs = m.ret[r];
         float* L = sendL[r].data();
         float* R = sendR[r].data();
+        if (meterPoints) blkRetIn[r] = peakOf (L, R, n);   // (item 39: what is sent to it, before its EQ and inserts)
         if (rs.eq.heard()) retEq[r].process (L, R, n, rs.eq);   // (item 40: before its inserts)
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelReturn0 + r) chTap.push (L, R, n);
         runInserts (rs.inserts, SlotOwner::Return, r, L, R, n, bpm);
@@ -1111,6 +1126,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (! graph || (rs.dest == 0 && line.dest() == 0 && ! line.inTransition()))
         {
             line.process (L, R, n, toMaster);   // (a faster return waits for the slowest; no routing: retMax - its own)
+            if (meterPoints) blkRetPre[r] = peakOf (L, R, n);   // (item 39: before its fader - lined up, as its output)
+            uiRetInOff[r].store (toMaster + retLatOf (r) + uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);
             for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; mL[i] += L[i]; mR[i] += R[i]; }
             blkReturn[r] = peakInto (returnPeak[r], L, R, n);
             uiRetStem[r].store (uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);   // (lined up already: the master's inserts after it)
@@ -1118,6 +1135,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         }
         // (its stem: its output before its line, lined up with the master - where the dry mix and the returns meet, then the master's inserts)
         uiRetStem[r].store (std::max (0, graphFinal - retOut[r]) + uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        uiRetInOff[r].store (std::max (0, graphFinal - retOut[r]) + retLatG[r] + uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        if (meterPoints) blkRetPre[r] = peakOf (L, R, n);   // (item 39: before its fader - measured before its line, as its output)
         for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
         blkReturn[r] = peakInto (returnPeak[r], L, R, n);   // (measured before its line: as a group's)
         rbusL[0] = mL; rbusR[0] = mR;

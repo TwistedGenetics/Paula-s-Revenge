@@ -7820,6 +7820,46 @@ struct Ui2Test
                    "loaded on the master, deleted; B heard and BYPASS saved and read back" + why + (reset ? "" : " NOT RESET") + (listed && loaded ? "" : " PRESET NOT LOADED ('" + r.proc->history.nextUndoLabel() + "')")
                    + (deleted ? "" : " NOT DELETED") + (saved ? "" : " NOT SAVED (" + err + ")"));
         }
+        // (item 39, CP15 review s10) the strips' metering point: METER cycles POST (what is heard) > PRE (before the fader) > INPUT (before EQ
+        // and inserts) - lit and named while not POST; the player measures the points only then; each strip's meter shows its point (a
+        // track's, a group's, a return's); the master the output; the overload mark kept; at 1440 x 940 and 1280 x 800
+        for (auto [w, h] : { std::pair<int, int> { 1440, 940 }, std::pair<int, int> { 1280, 800 } })
+        {
+            Rig r (22, w, h);
+            auto& ed = *r.ed; auto& mx = ed.mixer;
+            ed.setView (V::Mixer); ed.refreshAll(); pump (5);
+            const bool inHeader = mx.meterBtn.isVisible() && mx.getLocalBounds().contains (mx.meterBtn.getBounds()) && mx.meterBtn.getButtonText() == "METER: POST" && ! mx.meterBtn.getToggleState()
+                                  && ! r.proc->player.meterPointsWanted.load();
+            prv::Player::Meters hm; hm.valid = true;
+            hm.track[0] = 0.1f; hm.trackPre[0] = 0.2f; hm.trackIn[0] = 0.4f;
+            hm.ret[0] = 0.11f; hm.retPre[0] = 0.22f; hm.retIn[0] = 0.44f; hm.outL = hm.outR = 0.33f;
+            bool rightSource = true; juce::String seen;
+            const float want[3][3] = { { 0.1f, 0.11f, 0.33f }, { 0.2f, 0.22f, 0.33f }, { 0.4f, 0.44f, 0.33f } };
+            for (int pt = 0; pt < 3; ++pt)
+            {
+                if (pt > 0) { mx.meterBtn.triggerClick(); pump (2); }
+                for (int strip : { 0, 16, 18 }) mx.tickStripsWith (hm);
+                const float a = mx.stripMeterLevel (0), b = mx.stripMeterLevel (16), c = mx.stripMeterLevel (18);
+                seen << " [" << pt << ": " << a << " " << b << " " << c << "]";
+                rightSource = rightSource && std::abs (a - want[pt][0]) < 1e-6f && std::abs (b - want[pt][1]) < 1e-6f && std::abs (c - want[pt][2]) < 1e-6f;
+                if (pt == 1 && w == 1440) snapTo (ed, out, "cp16_item39_meter_pre_fader_polar.png");
+            }
+            const bool namedInput = mx.meterBtn.getButtonText() == "METER: INPUT" && mx.meterBtn.getToggleState() && r.proc->player.meterPointsWanted.load();
+            mx.meterBtn.triggerClick(); pump (2);
+            const bool backPost = mx.meterPoint() == 0 && ! r.proc->player.meterPointsWanted.load() && mx.meterBtn.getButtonText() == "METER: POST";
+            // the group strips too (GROUPS view): PRE shows a group's pre-fader level
+            prv::Player::Meters g = hm; g.group[0] = 0.05f; g.groupPre[0] = 0.15f; g.groupIn[0] = 0.25f;
+            mx.showGroupsView (true); pump (2);
+            mx.setMeterPoint (1); mx.tickStripsWith (g);
+            const bool groupPre = std::abs (mx.stripMeterLevel (prv::ui::MixerPage::kFirstGroupStrip) - 0.15f) < 1e-6f;
+            mx.setMeterPoint (2); mx.tickStripsWith (g);
+            const bool groupIn = std::abs (mx.stripMeterLevel (prv::ui::MixerPage::kFirstGroupStrip) - 0.25f) < 1e-6f;
+            mx.setMeterPoint (0); mx.showGroupsView (false); pump (2);
+            check (inHeader && rightSource && namedInput && backPost && groupPre && groupIn,
+                   "item 39: METER in the mixer's header cycles POST > PRE > INPUT > POST (lit and named, measured only then); a track's, a return's and a group's meter shows that point, "
+                   "the master the output (" + juce::String (w) + " x " + juce::String (h) + ")" + (inHeader ? "" : " NOT IN THE HEADER") + (rightSource ? "" : " SOURCES" + seen)
+                   + (namedInput ? "" : " NOT NAMED") + (backPost ? "" : " NOT BACK") + (groupPre && groupIn ? "" : " GROUP NOT"));
+        }
         // (NEW-062 Option B, CP13 review priority 2) AUTOMATION LANE TIMING: a song from before with lanes is legacy - right-click SONG says so;
         // CORRECT asks first, then one undo step; the DIAGNOSTIC page shows the mode; back to legacy the same way
         {

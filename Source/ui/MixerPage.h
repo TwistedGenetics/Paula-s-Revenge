@@ -57,6 +57,7 @@ public:
 
     void setDb (float d, bool notify = false);
     void setLevels (float l, float r);    // latest peaks (linear), decays by itself
+    float levelNow() const { return levelL; }   // (tests, item 39)
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -171,9 +172,14 @@ public:
     bool insertsOpen() const { return insOpen; }
     void setInsertsOpen (bool open);
     const prv::Player::Meters& heardMeters() const { return heard; }   // (stages 10 / 11: this frame's shared meters)
+    void tickStripsWith (const prv::Player::Meters& m) { heard = m; tickStripsNow(); }   // (tests, item 39: the strips' meters from these)
+    void tickStripsNow();
+    float stripMeterLevel (int strip) const;   // (tests: its meter's level now)
     // (tests) a strip's insert keys (in order; hidden ones too) and its "+n" / LESS key - the strips in shown order (tracks, returns, master)
     std::vector<PixButton*> stripInsertKeys (int strip);
     PixButton* stripMoreKey (int strip);
+    int  meterPoint() const { return meterPt; }   // (item 39) 0 POST FADER, 1 PRE FADER, 2 INPUT
+    void setMeterPoint (int pt);
     int  stripRowHeight (int strip) const;   // (CP15 review s2) the strip's row height (px) - 0 for none
     void replaceEffect (int slot);   // (Production Workflow items 5 + 36) its page, then the effect list (another effect in its place)
     void effectPresets (int slot);   // ... its page, then its PRESET menu (save / load)
@@ -224,6 +230,10 @@ private:
     PixButton closeBtn { "CLOSE" }, backBtn { "BACK" }, resetAllBtn { "RESET MIXER" }, modsBtn { "MODULATION" };
     PixButton groupsBtn { "GROUPS", true };   // (mixer stage 5) the GROUPS page; (owner testing corrections, POLAR) the groups' strips - lit while shown
     PixButton duckBtn { "DUCK", true }, lowEndBtn { "LOW-END CHECK", true };
+    // (item 39, CP15 review s10) where the strips' meters measure: 0 POST FADER (the default - what is heard), 1 PRE FADER, 2 INPUT (before
+    // EQ and inserts) - a diagnostic view, lit and named while chosen; every meter still placed when its sound is heard; not kept in songs
+    PixButton meterBtn { "METER: POST", true };
+    int  meterPt = 0;
     PixButton stripPageBtn { "TRACKS 9-16" };   // (v0.94) more than 8 tracks: their strips 8 at a time
     int stripPage = 0;                           // 0: tracks 1-8, 1: 9-16, 2: all of them (POLAR's ALL 16, Mac feedback MF-002), 3: GROUPS (POLAR)
     int stripPageBeforeGroups = 0;

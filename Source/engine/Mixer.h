@@ -123,6 +123,16 @@ public:
     float blockTrackPeak (int t) const { return t >= 0 && t < kMixTracks ? blkTrack[t] : 0.0f; }
     float blockGroupPeak (int g) const { return g >= 0 && g < kGroups ? blkGroup[g] : 0.0f; }
     float blockReturnPeak (int r) const { return r >= 0 && r < kReturns ? blkReturn[r] : 0.0f; }
+    // (item 39, CP15 review s10) the diagnostic metering points, this block: a track's before its fader; a group's and a return's as it
+    // arrives (before its EQ and inserts) and before its fader. Measured only while asked for (meterPoints); the input offsets: how long
+    // after the point it is heard
+    bool  meterPoints = false;
+    float blockTrackPrePeak (int t) const { return t >= 0 && t < kMixTracks ? blkTrackPre[t] : 0.0f; }
+    float blockGroupInPeak (int g) const { return g >= 0 && g < kGroups ? blkGroupIn[g] : 0.0f; }
+    float blockGroupPrePeak (int g) const { return g >= 0 && g < kGroups ? blkGroupPre[g] : 0.0f; }
+    float blockReturnInPeak (int r) const { return r >= 0 && r < kReturns ? blkRetIn[r] : 0.0f; }
+    float blockReturnPrePeak (int r) const { return r >= 0 && r < kReturns ? blkRetPre[r] : 0.0f; }
+    int   returnInputOffset (int r) const { return r >= 0 && r < kReturns ? uiRetInOff[r].load (std::memory_order_relaxed) : 0; }
 
     std::atomic<int> uiFxStep[kTotalSlots] {};   // (Test Build 6, WP8) a slot's GATE step for its editor (-1 none): display only
     std::atomic<float> uiFxGr[kTotalSlots] {};   // (Test Build 6, WP7) a COMPRESSOR's most gain reduction since the UI last read it (dB, 0 or less): display only
@@ -238,12 +248,15 @@ private:
     int   lastRetDest[kReturns] {}, lastRetOut[kReturns] {};
     std::vector<float> retMasterL, retMasterR;   // (the graph: the returns' way to the master, added after the dry mix lines up)
     std::atomic<int> uiSendsHeld { 0 };          // (sends held at zero for a block: raising them would have closed a circle with a line still handing over)
-    std::atomic<int> uiRetLat[kReturns] {}, uiRetOut[kReturns] {}, uiRetStem[kReturns] {};
+    std::atomic<int> uiRetLat[kReturns] {}, uiRetOut[kReturns] {}, uiRetStem[kReturns] {}, uiRetInOff[kReturns] {};
+    int retLatOf (int r) const { return r >= 0 && r < kReturns ? retLatNow[r] : 0; }
+    int retLatNow[kReturns] {};
     int  sendsHeldTotal = 0;
     void orderNodesForHandovers (int n, int (&ord)[mixroute::kNodes], int count, const bool (&sendOn)[kGroups][kReturns]);
     std::vector<float> scrL, scrR, scr2L, scr2R;
     bool routePathLast = false;   // (the routed path ran last block: its lines hold audio still on its way)
     float blkTrack[kMixTracks] {}, blkGroup[kGroups] {}, blkReturn[kReturns] {};
+    float blkTrackPre[kMixTracks] {}, blkGroupIn[kGroups] {}, blkGroupPre[kGroups] {}, blkRetIn[kReturns] {}, blkRetPre[kReturns] {};   // (item 39)
     float fxScrL[kMaxBlock] {}, fxScrR[kMaxBlock] {};   // (CP11 review A: a switched-off latent effect runs on a copy)
     bool  perfSkip[kTotalSlots] {};   // (D16 PERFORMANCE)
     // (CP11 review A) a slot's effect changed while playing (inserted, removed, replaced, PERFORMANCE out / back): its old output -

@@ -730,9 +730,10 @@ public:
         // (stages 10 / 11) the shared meters, heard now: a track after its strip (as the pattern's track meter), a return after its fader,
         // the output after everything
         const auto& hm = page.heardMeters();
+        const int pt = page.meterPoint();   // (item 39: POST / PRE FADER / INPUT)
         if (kind == Kind::Track)
         {
-            const float lvl = index < kMaxTracks ? hm.track[index] : 0.0f;
+            const float lvl = index < kMaxTracks ? (pt == 1 ? hm.trackPre[index] : pt == 2 ? hm.trackIn[index] : hm.track[index]) : 0.0f;
             fader.setLevels (lvl, lvl);
             refreshMutes();
             // (item 39) an overload at the strip's INPUT (before its EQ, inserts and fader) shown apart from one at its output: "IN" for 2 s
@@ -742,11 +743,29 @@ public:
         }
         else if (kind == Kind::Return)
         {
-            const float lvl = hm.ret[index];
+            const float lvl = pt == 1 ? hm.retPre[index] : pt == 2 ? hm.retIn[index] : hm.ret[index];
             fader.setLevels (lvl, lvl);
         }
-        else if (kind == Kind::Group) { const float lvl = hm.group[index]; fader.setLevels (lvl, lvl); refreshMutes(); }
+        else if (kind == Kind::Group) { const float lvl = pt == 1 ? hm.groupPre[index] : pt == 2 ? hm.groupIn[index] : hm.group[index]; fader.setLevels (lvl, lvl); refreshMutes(); }
         else fader.setLevels (hm.outL, hm.outR);
+    }
+
+    // (item 39) a diagnostic metering point, named on the meter itself: PRE (before the fader) or INPUT (before EQ and inserts)
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        const int pt = page.meterPoint();
+        if (pt == 0 || kind == Kind::Master) return;
+        const float px = Theme::px;
+        auto r = fader.getBounds().toFloat().removeFromTop (px * 7.0f).reduced (px * 0.5f, 0.0f);
+        const juce::String t = pt == 1 ? "PRE" : "INPUT";
+        g.setColour (juce::Colour (0xcc101418));
+        g.fillRoundedRectangle (r.withSizeKeepingCentre (std::min (r.getWidth(), px * (pt == 1 ? 13.0f : 20.0f)), r.getHeight()), px);
+        if (modern::appliesTo (*this))
+        {
+            const auto& T = modern::live();
+            modern::paint::text (g, t, r, T.label (std::min (r.getHeight() / T.scale * 0.85f, 15.0f)), juce::Colour (0xffe0a030), juce::Justification::centred);
+        }
+        else PixelFont::drawCentred (g, t, r, px * 0.8f, juce::Colour (0xffe0a030));
     }
 
     void paint (juce::Graphics& g) override
@@ -1082,6 +1101,18 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     lowEndBtn.setClickingTogglesState (false);
     lowEndBtn.onClick = [this] { setLowEnd (! lowEndOn); };
     addChildComponent (lowEndBtn);
+    meterBtn.setClickingTogglesState (false);
+    meterBtn.onClick = [this] { setMeterPoint ((meterPt + 1) % 3); };
+    meterBtn.onRightClick = [this]
+    {
+        juce::Component::SafePointer<MixerPage> safe (this);
+        showMenu ("THE STRIPS' METERS MEASURE", { { "POST FADER - WHAT IS HEARD (THE USUAL)", [safe] { if (safe) safe->setMeterPoint (0); } },
+                                                 { "PRE FADER (DIAGNOSTIC)", [safe] { if (safe) safe->setMeterPoint (1); } },
+                                                 { "INPUT - BEFORE EQ AND INSERTS (DIAGNOSTIC)", [safe] { if (safe) safe->setMeterPoint (2); } } });
+    };
+    setTip (&meterBtn, "METER POINT\nClick: POST FADER (what is heard) > PRE FADER > INPUT (before the EQ and inserts) - right-click to pick.\n"
+                       "Each meter shows its point when that sound is heard. The master always shows the output");
+    addChildComponent (meterBtn);
     modulateBtn.onClick = [this] { modulate(); };
     addChildComponent (modulateBtn);
     for (int k = 0; k < kInstMacros; ++k)
@@ -2296,6 +2327,7 @@ void MixerPage::updateVisibility()
     groupsBtn.setVisible (strip && onOpenGroups != nullptr);
     duckBtn.setVisible (strip);
     lowEndBtn.setVisible (strip);
+    meterBtn.setVisible (strip);
     for (int t = 0; t < kMixTracks; ++t)
     {
         duckFromBtn[t]->setVisible (strip && duckOn && t < proc.song.numTracks);
@@ -2767,6 +2799,9 @@ void MixerPage::finishLearn (int param)
     if (onStatus) onStatus ("TRACK " + juce::String (tr + 1) + (knob == 0 ? " AUTO A (VXX) NOW MOVES " : " AUTO B (JXX) NOW MOVES ") + name
                             + (param == kAutoOnOff ? juce::String (" (00 = OFF, 01-FF = ON)") : juce::String()));
 }
+
+void MixerPage::tickStripsNow() { for (auto& st : strips) if (st->isVisible()) st->tick(); }
+float MixerPage::stripMeterLevel (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->fader.levelNow() : 0.0f; }
 
 void MixerPage::tickMeters()
 {
@@ -3412,6 +3447,7 @@ void MixerPage::resized()
     {
         resetAllBtn.setBounds (head.removeFromRight (charsW (11))); head.removeFromRight (gap);
         modsBtn.setBounds (head.removeFromRight (charsW (10))); head.removeFromRight (gap);
+        meterBtn.setBounds (head.removeFromRight (charsW (12))); head.removeFromRight (gap);   // (item 39)
         lowEndBtn.setBounds (head.removeFromRight (charsW (13))); head.removeFromRight (gap);
         // (item 13, owner testing 22 Dec 2026) GROUPS right beside DUCK
         if (groupsBtn.isVisible()) { groupsBtn.setBounds (head.removeFromRight (charsW (6))); head.removeFromRight (gap); }
@@ -3640,6 +3676,18 @@ bool MixerPage::toggleGroupDest (int g, int target)
 
 // (CP15 review s5, proposal B) a return's G keys: into one group (its only output) or, the lit one again, back to the master - never into a group
 // that sends back to it, directly or further on (refused with the reason)
+void MixerPage::setMeterPoint (int pt)
+{
+    meterPt = juce::jlimit (0, 2, pt);
+    proc.player.meterPointsWanted.store (meterPt != 0, std::memory_order_relaxed);
+    meterBtn.setButtonText (meterPt == 0 ? "METER: POST" : meterPt == 1 ? "METER: PRE" : "METER: INPUT");
+    meterBtn.setToggleState (meterPt != 0, juce::dontSendNotification);
+    for (auto& st : strips) st->repaint();
+    if (onStatus) onStatus (meterPt == 0 ? juce::String ("METERS: POST FADER - WHAT IS HEARD")
+                                         : meterPt == 1 ? juce::String ("METERS: PRE FADER (DIAGNOSTIC) - EACH STRIP BEFORE ITS FADER; THE MASTER: THE OUTPUT")
+                                                        : juce::String ("METERS: INPUT (DIAGNOSTIC) - EACH STRIP AS IT COMES IN, BEFORE ITS EQ AND INSERTS; THE MASTER: THE OUTPUT"));
+}
+
 bool MixerPage::toggleReturnDest (int r, int target)
 {
     if (r < 0 || r >= kReturns || target < 0 || target >= kGroups) return false;

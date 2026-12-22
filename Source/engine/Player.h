@@ -322,7 +322,14 @@ public:
     // sample clock with how long each point is before the output (its delay compensation still to come): meterSpan gives the loudest of
     // each heard between two OUTPUT clocks (what's coming out of the speakers then), so a meter moves with the sound, not ahead of it
     static constexpr int kMeterRing = 4096;
-    struct Meters { bool valid = false; float track[kMaxTracks] {}, trackIn[kMaxTracks] {}, group[kGroups] {}, ret[kReturns] {}, outL = 0.0f, outR = 0.0f; };
+    struct Meters
+    {
+        bool valid = false; float track[kMaxTracks] {}, trackIn[kMaxTracks] {}, group[kGroups] {}, ret[kReturns] {}, outL = 0.0f, outR = 0.0f;
+        // (item 39, CP15 review s10) the diagnostic metering points, heard when their sound is: a track before its fader; a group's and a
+        // return's input (before EQ and inserts) and before its fader - while meterPointsWanted (else 0)
+        float trackPre[kMaxTracks] {}, groupIn[kGroups] {}, groupPre[kGroups] {}, retIn[kReturns] {}, retPre[kReturns] {};
+    };
+    std::atomic<bool> meterPointsWanted { false };   // (item 39: the MIXER's metering point isn't POST FADER)
     Meters meterSpan (int64_t fromOutClock, int64_t toOutClock) const;
     Meters meterSpanReference (int64_t fromOutClock, int64_t toOutClock) const;   // (tests only: every entry kept, no early end)
     bool meterPlantOldScan = false;   // (planted control only - PRV_ONLY=meterhistory: the scan before CP11 review B, ending at a newer chunk's delay)
@@ -348,8 +355,10 @@ private:
     {
         std::atomic<uint64_t> seq { 0 }; std::atomic<int64_t> clock { 0 }; std::atomic<int32_t> len { 0 };
         std::atomic<int32_t> offTrack { 0 }, offIn { 0 }, offRet { 0 }, offGroup[kGroups] {};
+        std::atomic<int32_t> offGroupIn[kGroups] {}, offRetIn[kReturns] {};   // (item 39)
         std::atomic<int64_t> reach { 0 };   // (CP11 review B) the latest any value of this chunk or an older one is heard: the scan's end
         std::atomic<float> track[kMaxTracks] {}, trackIn[kMaxTracks] {}, group[kGroups] {}, ret[kReturns] {}, outL { 0 }, outR { 0 };
+        std::atomic<float> trackPre[kMaxTracks] {}, groupIn[kGroups] {}, groupPre[kGroups] {}, retIn[kReturns] {}, retPre[kReturns] {};   // (item 39)
     };
     std::unique_ptr<MeterStamp[]> meterRing { new MeterStamp[kMeterRing] };   // (on the heap: ~1 MB; made with the Player, never on the audio thread)
     std::atomic<uint64_t> meterCount { 0 };
