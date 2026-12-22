@@ -2825,11 +2825,19 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     juce::int64 done = 0;
     // (CP17 review s9) the range's progress: the lines (90 %), then the tail; false cancels - nothing is written (the temporaries go)
     auto goOn = [&] (double f) { return range == nullptr || ! range->progress || range->progress (std::clamp (f, 0.0, 1.0)); };
+    auto cancelled = [&]   // (the temporaries go, then the range's new folder if nothing else is in it - also when the app quits mid-render)
+    {
+        p.stemTap = nullptr;
+        writers.clear();
+        if (folder.isDirectory() && folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories, "*") == 0) folder.deleteFile();
+        error = "CANCELLED";
+        return false;
+    };
     while (p.songWraps.load() == 0 && p.isPlaying() && done < maxSamples)
     {
         renderBlock();
         done += block;
-        if (range != nullptr && ! goOn (0.9 * std::min (1.0, (double) done / std::max (1.0, range->expectedSamples)))) { p.stemTap = nullptr; error = "CANCELLED"; return false; }
+        if (range != nullptr && ! goOn (0.9 * std::min (1.0, (double) done / std::max (1.0, range->expectedSamples)))) return cancelled();
     }
     // the tail: until everything has been quiet (below -90 dB) for a second, at most 20 s
     p.stop();
@@ -2839,7 +2847,7 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     {
         silent = renderBlock() < quiet ? silent + block : 0;
         tail += block;
-        if (range != nullptr && ! goOn (0.9 + 0.1 * std::max ((double) silent / sampleRate, (double) tail / (sampleRate * 20.0)))) { p.stemTap = nullptr; error = "CANCELLED"; return false; }
+        if (range != nullptr && ! goOn (0.9 + 0.1 * std::max ((double) silent / sampleRate, (double) tail / (sampleRate * 20.0)))) return cancelled();
     }
     p.stemTap = nullptr;
     for (auto& c : cvWriters) writers.push_back (std::move (c));

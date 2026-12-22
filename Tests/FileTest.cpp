@@ -2515,10 +2515,9 @@ static int fileTests()
         int b1 = 0; read (f24.getChildFile ("01 TRACK 1.wav"), l, r, b1);
         int first = -1; for (size_t i = 0; i < l.size(); ++i) if (std::abs (l[i]) > 0.01f) { first = (int) i; break; }
         { std::vector<float> a, bR; read (f16.getChildFile ("19 MASTER.wav"), a, bR, b16); read (f32.getChildFile ("19 MASTER.wav"), a, bR, b32); }
-        // CANCEL at the first progress call: nothing written (no WAV, no temporary)
+        // CANCEL at the first progress call: nothing written (no WAV, no temporary, and not the new folder - CP18: also when the app quits mid-render)
         juce::File fc; juce::String ec;
-        const bool cancelled = ! exportAt (24, fc, ec, [] (double) { return false; }) && ec == "CANCELLED" && fc.findChildFiles (juce::File::findFiles, false, "*.wav").isEmpty()
-                               && fc.findChildFiles (juce::File::findFiles, false, ".*").isEmpty();
+        const bool cancelled = ! exportAt (24, fc, ec, [] (double) { return false; }) && ec == "CANCELLED" && ! fc.exists();
         const bool songSame = writeSong (s).matches (before.getData(), before.getSize());
         std::printf ("  written %s (%s); names %s; one length %s; the mix list adds up to the master %.1e (peak %.2f; planted with the group-held files %.3f); "
                      "track 1 starts at sample %d; bits 24/16/32: %d/%d/%d; progress to %.2f in %d calls; new folders %s; CANCEL writes nothing %s; the song unchanged %s\n",
