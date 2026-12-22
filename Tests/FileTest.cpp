@@ -1840,7 +1840,7 @@ static int fileTests()
         auto song = std::make_unique<Song> (goldenSong());
         song->numTracks = 8;
         // every kind of reference to a track
-        for (auto& b : song->blocks) { b.lanes.clear(); for (int l = 0; l < 64; ++l) for (int t = 0; t < 8; ++t) if ((l + t) % 5 == 0) b.at (l, t) = Cell { 25 + t, 1, 0xC, (uint8_t) (0x10 + t) }; }
+        for (auto& b : song->blocks) { b.lanes.clear(); for (int l = 0; l < 64; ++l) for (int t = 0; t < 8; ++t) if ((l + t) % 5 == 0) b.at (l, t) = Cell { (uint8_t) (25 + t), 1, 0xC, (uint8_t) (0x10 + t) }; }
         song->trackNames[1] = "BASS"; song->trackNames[5] = "HATS";
         song->trackPan[3] = 40;
         initFxSlot (song->mixer.slot (trackSlot (1, 0)), FxType::Filter);
