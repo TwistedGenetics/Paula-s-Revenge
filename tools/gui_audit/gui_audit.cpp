@@ -396,6 +396,36 @@ int main (int argc, char** argv)
         bp.setWhat (2); bp.setGroup (0); snap ("7_group");
         return 0;
     }
+    // (CP17 review s9) RENDER WAV's THE HIGHLIGHTED RANGE: GA_PW18R=<prefix> - the RENDER WAV choice before (its two choices, drawn by the
+    // same ChoiceBox) and after (the third), the range panel (lines 00-15 of tracks 1-3 on the PW08 song), its options changed, and rendering
+    if (const char* pr = std::getenv ("GA_PW18R"))
+    {
+        const juce::String pre (pr);
+        const juce::String sz = juce::String (ed->getWidth()) + "x" + juce::String (ed->getHeight());
+        auto snap = [&] (const juce::String& n) { pump (30); shot (*ed, pre + "_" + n + "_" + sz + ".png", 1.0f); };
+        auto s = prv::poc::bounceDemoSong (0);
+        s->mixer.trackDest[0] = 1; s->mixer.group[0].name = "LOWS";
+        proc->exchangeSong (*s); proc->updateMixerEffects(); ed->refreshAll(); pump (30);
+        ed->getChoice().show (*ed, "RENDER WAV", { "SONG (ONE WAV FILE)", "STEMS (A WAV PER TRACK)" }, [] (int) {});
+        snap ("0_before_render_wav_choice");
+        ed->getChoice().setVisible (false); pump (10);
+        ed->exportWav(); snap ("1_after_render_wav_choice");
+        ed->getChoice().setVisible (false); pump (10);
+        ed->getPattern().selectRange (0, 15, 0, 0, 2, 0);
+        ed->askRangeExport();
+        auto& rp = ed->getRangeExportPanel();
+        auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ga_range");
+        tmp.deleteRecursively(); tmp.createDirectory();
+        rp.setBase (tmp.getChildFile ("bass part.wav"));
+        snap ("2_range_panel");
+        rp.setRate (2); rp.setBits (2); snap ("3_range_48k_32bit");
+        rp.holdForTest = true; rp.exportNow(); pump (60); snap ("4_range_rendering");
+        rp.cancel(); rp.holdForTest = false;
+        for (int i = 0; i < 600 && rp.jobPending(); ++i) pump (5);
+        snap ("5_range_cancelled");
+        tmp.deleteRecursively();
+        return 0;
+    }
     if (const char* pw17 = std::getenv ("GA_PW17"))
     {
         using V = PaulaProcessor::EditorState::View;

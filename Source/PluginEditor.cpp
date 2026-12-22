@@ -1434,6 +1434,7 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
 void PaulaEditor::resized()
 {
     if (bouncePanel.isVisible()) bouncePanel.setBounds (getLocalBounds());   // (CP16 review s8: the BOUNCE dialog covers the window)
+    if (rangePanel.isVisible()) rangePanel.setBounds (getLocalBounds());
     autoInstBtn.setVisible (false);   // (POLAR's command row shows it again; every other skin leaves it hidden)
     homeBtn.setVisible (false);       // (item 53: POLAR's transport row shows it again)
     mr.clock = {};                    // (item 56: POLAR's title bar sets it again)
@@ -3123,10 +3124,39 @@ void PaulaEditor::exportMod()
 void PaulaEditor::exportWav()
 {
     juce::Component::SafePointer<PaulaEditor> safe (this);
-    choice.show (*this, "RENDER WAV", { "SONG (ONE WAV FILE)", "STEMS (A WAV PER TRACK)" }, [safe] (int a)
+    choice.show (*this, "RENDER WAV", { "SONG (ONE WAV FILE)", "STEMS (A WAV PER TRACK)", "THE HIGHLIGHTED RANGE (A WAV PER TRACK, LINED UP)..." }, [safe] (int a)
     {
-        if (safe != nullptr && a >= 0) safe->exportWav (a == 1);
+        if (safe == nullptr || a < 0) return;
+        if (a == 2) safe->askRangeExport();
+        else safe->exportWav (a == 1);
     });
+}
+
+// (CP17 review s9) RENDER WAV's THE HIGHLIGHTED RANGE: the highlighted lines of the highlighted tracks (the whole block when nothing is
+// highlighted) as a WAV per track, the groups they go into, the returns and the master - lined up, into a new folder; the song is not changed
+void PaulaEditor::askRangeExport()
+{
+    int block = 0, l0 = 0, l1 = 0, t0 = 0, t1 = 0;
+    if (! pattern.selectionArea (block, l0, l1, t0, t1))
+    {
+        block = proc.song.safeBlock (proc.editorState.block);
+        l0 = 0; l1 = proc.song.blocks[(size_t) block].lines - 1; t0 = 0; t1 = std::clamp (proc.song.numTracks, 1, prv::kMaxTracks) - 1;
+    }
+    auto& st = proc.editorState;
+    const auto base = prv::startFolder (st.lastFolder, "songFolder")
+                          .getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase() + " range") + ".wav");
+    rangePanel.onClose = [this] { rangePanel.setVisible (false); grabKeyboardFocus(); };
+    rangePanel.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    rangePanel.onChooseWhere = [this] (std::function<void (juce::File)> done)
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Export the range (a new folder \"<name> LANES\" is made next to this name)", rangePanel.base, "*.wav");
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode, [done] (const juce::FileChooser& fc) { done (fc.getResult()); });
+    };
+    rangePanel.setBounds (getLocalBounds());
+    addAndMakeVisible (rangePanel);
+    rangePanel.toFront (true);
+    rangePanel.open (block, l0, l1, t0, t1, base);
+    setStatus ("RENDER THE RANGE: PICK THE RATE AND BIT DEPTH, THEN EXPORT - IT GOES INTO A NEW FOLDER");
 }
 
 void PaulaEditor::exportWav (bool stems)

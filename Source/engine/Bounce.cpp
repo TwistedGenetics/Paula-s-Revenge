@@ -69,32 +69,12 @@ std::vector<int> instrumentsInRange (const Song& song, const BounceRange& in)
     return std::vector<int> (used.begin(), used.end());
 }
 
-bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRate, const BounceRange& in, BounceResult& out,
-                  std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory, std::string& error,
-                  std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory)
+namespace
 {
-    out = BounceResult {};
-    auto r = clampRange (song, in);
-    // (PW08) a group's output: every track routed into it (nested groups' too), whatever the range's tracks; with the mixer by nature
-    const bool groupBounce = in.group >= 0 && in.group < kGroups;
-    if (groupBounce)
-    {
-        if (! mixroute::valid (song.mixer)) { error = "THE ROUTING ISN'T VALID: NO GROUP CAN BE BOUNCED"; return false; }
-        int lo = -1, hi = -1;
-        for (int t = 0; t < std::clamp (song.numTracks, 1, kMaxTracks); ++t) if (MuteSolo::reaches (song.mixer, t, in.group)) { if (lo < 0) lo = t; hi = t; }
-        if (lo < 0) { error = "NOTHING IS ROUTED INTO GROUP " + std::to_string (in.group + 1); return false; }
-        r.track0 = lo; r.track1 = hi; r.withFx = true;
-    }
-    const auto used = instrumentsInRange (song, r);
-    for (int i : used) (song.instruments[(size_t) i].isMidiOut() ? out.leftOut : out.instruments).push_back (i);
-    if (out.instruments.empty())
-    {
-        error = out.leftOut.empty() ? "THERE ARE NO NOTES IN THE HIGHLIGHTED AREA" : "MIDI OUT PLAYS HARDWARE: IT CAN'T BE BOUNCED";
-        return false;
-    }
-
-    // a song of just those lines: one block, then an empty one for the tail
-    auto sHeld = std::make_unique<Song> (song); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
+// the range's lines as one block (no jumps or stops), its envelopes from the first line (and moving to its end), the first note on each
+// track knowing its instrument; the tempo and speed in force at its first line into speed / tempo (shared by bounceRange and rangeSong)
+Block rangeBlock (const Song& song, const BounceRange& r, int& speed, int& tempo)
+{
     const auto& src = song.blocks[(size_t) r.block];
     Block part;
     part.lines = r.line1 - r.line0 + 1;
@@ -130,6 +110,46 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
             if (c.instr == 0) { const int i = instrumentBefore (src, r.line0 + l, t); if (i >= 0) c.instr = (uint8_t) (i + 1); }
             break;
         }
+    // the tempo and speed in force at the first line
+    for (int l = 0; l < r.line0; ++l)
+        for (int t = 0; t < kMaxTracks; ++t)
+        {
+            const auto& c = src.at (l, t);
+            for (auto [cmd, p] : { std::pair<uint8_t, uint8_t> { c.cmd, c.param }, { c.cmd2, c.param2 } })
+                if (cmd == 0xF && p > 0) { if (p < 0x20) speed = p; else tempo = p; }
+        }
+    return part;
+}
+} // namespace
+
+bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRate, const BounceRange& in, BounceResult& out,
+                  std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory, std::string& error,
+                  std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory)
+{
+    out = BounceResult {};
+    auto r = clampRange (song, in);
+    // (PW08) a group's output: every track routed into it (nested groups' too), whatever the range's tracks; with the mixer by nature
+    const bool groupBounce = in.group >= 0 && in.group < kGroups;
+    if (groupBounce)
+    {
+        if (! mixroute::valid (song.mixer)) { error = "THE ROUTING ISN'T VALID: NO GROUP CAN BE BOUNCED"; return false; }
+        int lo = -1, hi = -1;
+        for (int t = 0; t < std::clamp (song.numTracks, 1, kMaxTracks); ++t) if (MuteSolo::reaches (song.mixer, t, in.group)) { if (lo < 0) lo = t; hi = t; }
+        if (lo < 0) { error = "NOTHING IS ROUTED INTO GROUP " + std::to_string (in.group + 1); return false; }
+        r.track0 = lo; r.track1 = hi; r.withFx = true;
+    }
+    const auto used = instrumentsInRange (song, r);
+    for (int i : used) (song.instruments[(size_t) i].isMidiOut() ? out.leftOut : out.instruments).push_back (i);
+    if (out.instruments.empty())
+    {
+        error = out.leftOut.empty() ? "THERE ARE NO NOTES IN THE HIGHLIGHTED AREA" : "MIDI OUT PLAYS HARDWARE: IT CAN'T BE BOUNCED";
+        return false;
+    }
+
+    // a song of just those lines: one block, then an empty one for the tail
+    auto sHeld = std::make_unique<Song> (song); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
+    const auto& src = song.blocks[(size_t) r.block];
+    Block part = rangeBlock (song, r, s.speed, s.tempo);
     // (PW08) one instrument's performance alone: another instrument's note on its tracks ends it there, as it does live (an OFF in its place)
     if (r.onlyInstrument >= 0)
         for (int t = r.track0; t <= r.track1; ++t)
@@ -142,14 +162,6 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
                 if (c.note == 0 || c.note == kNoteOff) continue;
                 if (cur != r.onlyInstrument) { c.note = kNoteOff; c.instr = 0; }
             }
-        }
-    // the tempo and speed in force at the first line
-    for (int l = 0; l < r.line0; ++l)
-        for (int t = 0; t < kMaxTracks; ++t)
-        {
-            const auto& c = src.at (l, t);
-            for (auto [cmd, p] : { std::pair<uint8_t, uint8_t> { c.cmd, c.param }, { c.cmd2, c.param2 } })
-                if (cmd == 0xF && p > 0) { if (p < 0x20) s.speed = p; else s.tempo = p; }
         }
     out.secondsPerLine = std::max (1, s.speed) * 2.5 / std::max (32, s.tempo);
     Block tail;
@@ -274,6 +286,20 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
 }
 
 // ---- (PW08) the modes' song operations
+std::unique_ptr<Song> rangeSong (const Song& song, const BounceRange& in)
+{
+    const auto r = clampRange (song, in);
+    auto s = std::make_unique<Song> (song);
+    Block part = rangeBlock (song, r, s->speed, s->tempo);
+    for (int l = 0; l < part.lines; ++l)   // (the other tracks silent - their strips still run, so the returns and groups carry only these)
+        for (int t = 0; t < kMaxTracks; ++t)
+            if (t < r.track0 || t > r.track1) part.at (l, t) = Cell {};
+    s->blocks = { part };
+    s->sequence = { 0 };   // (played once: the render's tail follows it)
+    s->sections.clear();
+    return s;
+}
+
 int firstFreeInstrument (const Song& song)
 {
     for (int i = 0; i < kMaxInstruments; ++i)

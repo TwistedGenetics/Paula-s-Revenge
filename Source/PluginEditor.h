@@ -10,6 +10,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "PluginProcessor.h"
 #include "ui/AutomationPanel.h"
 #include "ui/BouncePanel.h"
+#include "ui/RangeExportPanel.h"
 #include "ui/Widgets.h"
 #include "Autosave.h"
 #include "ui/PatternEditor.h"
@@ -69,6 +70,8 @@ public:
     prv::ui::ArrangePage& getArrange() { return arrange; }
     prv::ui::MixerPage& getMixer() { return mixer; }
     prv::ui::BouncePanel& getBouncePanel() { return bouncePanel; }   // (CP16 review s8; the audit tool)
+    prv::ui::RangeExportPanel& getRangeExportPanel() { return rangePanel; }   // (CP17 review s9; the audit tool)
+    void askRangeExport();   // RENDER WAV's THE HIGHLIGHTED RANGE
     prv::ui::PixButton& getNewButton() { return newBtn; }   // (tests)
     void clearToNewSong();   // (v0.88) NEW's "Clear": a blank canvas
     prv::ui::RadioPage& getRadio() { return radioPage; }
@@ -383,6 +386,7 @@ private:
     prv::ui::Spectrum spectrum;
     prv::ui::AutomationPanel automation { proc };
     prv::ui::BouncePanel bouncePanel { proc };   // (CP16 review s8: BOUNCE - what, mode A / B / C, what happens, the render)
+    prv::ui::RangeExportPanel rangePanel { proc };   // (CP17 review s9: RENDER WAV's THE HIGHLIGHTED RANGE - a WAV per lane, lined up)
     float shownClockBpm = -1;
     prv::ui::CrtOverlay crtOverlay;
     prv::ui::DragReadout dragReadout;   // the value beside whatever is being dragged

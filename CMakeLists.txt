@@ -320,6 +320,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/CvPage.cpp
     Source/ui/EqGraph.cpp
     Source/ui/BouncePanel.cpp
+    Source/ui/RangeExportPanel.cpp
     Source/ui/RadioPage.cpp
     Source/RadioHost.cpp
     Source/Diagnostics.cpp

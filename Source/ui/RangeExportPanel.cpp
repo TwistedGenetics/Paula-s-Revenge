@@ -1,0 +1,296 @@
+// Paula's Revenge - (CP17 review s9) RENDER WAV's THE HIGHLIGHTED RANGE - see RangeExportPanel.h
+#include "RangeExportPanel.h"
+#include "RenderPlugins.h"
+#include "ChoiceBox.h"
+#include "Tooltips.h"
+#include "modern/ModernTheme.h"
+#include "../PluginProcessor.h"
+#include "../SongFile.h"
+#include "../engine/MuteSolo.h"
+
+namespace prv::ui
+{
+struct RangeExportPanel::Job : private juce::Thread
+{
+    Job() : juce::Thread ("PRV RANGE EXPORT") {}
+    ~Job() override { stop = true; stopThread (10000); }
+    std::unique_ptr<Song> song;
+    PaulaOptions opts;
+    double rate = 48000.0;
+    RangeExport ex;
+    juce::File base;
+    std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synths;
+    std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> plugins;
+    std::atomic<bool> stop { false }, finished { false };
+    std::atomic<bool>* hold = nullptr;
+    std::atomic<double> prog { 0.0 };
+    bool ok = false;
+    juce::String error;
+    void go()
+    {
+        ex.progress = [this] (double p) { prog.store (p); return ! stop.load(); };
+        startThread();
+    }
+    void run() override
+    {
+        while (hold != nullptr && hold->load() && ! stop.load()) juce::Thread::sleep (1);
+        if (stop.load()) { ok = false; error = "CANCELLED"; finished.store (true); return; }
+        ok = renderSongToWav (*song, opts, rate, base, error, plugins, synths, true, nullptr, nullptr, &ex);
+        finished.store (true);
+    }
+};
+
+RangeExportPanel::RangeExportPanel (PaulaProcessor& p) : proc (p)
+{
+    setWantsKeyboardFocus (true);
+    getProperties().set ("prvModern", true);
+    for (int k = 0; k < 4; ++k) { rateBtn[k].setClickingTogglesState (false); rateBtn[k].onClick = [this, k] { setRate (k); }; addAndMakeVisible (rateBtn[k]); }
+    for (int k = 0; k < 3; ++k) { bitsBtn[k].setClickingTogglesState (false); bitsBtn[k].onClick = [this, k] { setBits (k); }; addAndMakeVisible (bitsBtn[k]); }
+    whereBtn.onClick = [this]
+    {
+        juce::Component::SafePointer<RangeExportPanel> safe (this);
+        if (onChooseWhere) onChooseWhere ([safe] (juce::File f) { if (safe != nullptr && f != juce::File()) safe->setBase (f); });
+    };
+    exportBtn.onClick = [this] { exportNow(); };
+    cancelBtn.onClick = [this] { cancel(); };
+    for (auto* b : { &whereBtn, &exportBtn, &cancelBtn }) addAndMakeVisible (*b);
+    setTip (&exportBtn, "EXPORT\nRender the highlighted range into a new folder - a WAV per lane, all lined up and the same length; nothing in the song changes");
+    setTip (&cancelBtn, "CANCEL\nWhile rendering: stop at once, nothing written. Otherwise: close");
+    setTip (&whereBtn, "CHOOSE WHERE...\nA name: the folder \"<name> LANES\" is made beside it (a new one if that exists - never over anything)");
+}
+
+RangeExportPanel::~RangeExportPanel() { stopTimer(); job.reset(); held.reset(); }
+
+void RangeExportPanel::open (int block, int line0, int line1, int track0, int track1, const juce::File& b)
+{
+    job.reset(); held.reset();
+    scope = {};
+    scope.block = proc.song.safeBlock (block);
+    const auto& bl = proc.song.blocks[(size_t) scope.block];
+    scope.line0 = juce::jlimit (0, bl.lines - 1, line0); scope.line1 = juce::jlimit (scope.line0, bl.lines - 1, line1);
+    scope.track0 = juce::jlimit (0, kMaxTracks - 1, track0); scope.track1 = juce::jlimit (scope.track0, kMaxTracks - 1, track1);
+    scope.withFx = true;
+    base = b;
+    refresh();
+    grabKeyboardFocus();
+}
+
+void RangeExportPanel::setRate (int r) { if (rendering()) return; rate = juce::jlimit (0, 3, r); refresh(); }
+void RangeExportPanel::setBits (int b) { if (rendering()) return; bits = juce::jlimit (0, 2, b); refresh(); }
+void RangeExportPanel::setBase (const juce::File& f) { if (rendering()) return; base = f.hasFileExtension ("wav") ? f : f.withFileExtension ("wav"); refresh(); }
+
+double RangeExportPanel::sampleRate() const
+{
+    return rate == 1 ? 44100.0 : rate == 2 ? 48000.0 : rate == 3 ? 96000.0 : (proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0);
+}
+
+juce::File RangeExportPanel::folder() const { return newLaneFolder (base); }
+
+std::vector<RangeExportPanel::Row> RangeExportPanel::rows() const
+{
+    // the same files renderSongToWav writes for a range: its tracks with notes, the returns, the groups they reach, the master - each
+    // with what it holds, and where a file's sound is also inside a group's file (imported together, it would double)
+    std::vector<Row> out;
+    auto rs = rangeSong (proc.song, scope);
+    const bool routed = mixroute::valid (rs->mixer);
+    const auto used = usedTracks (*rs);
+    auto alsoIn = [&] (int dest, const juce::String& what) -> Row
+    {
+        if (! routed || dest <= 0) return { {}, what, 0 };
+        return { {}, what + " - ALSO INSIDE " + stemFileName (Player::kGroupStem0 + dest - 1, rs.get()).upToLastOccurrenceOf (".", false, false)
+                       + ": IMPORT ONE OR THE OTHER", 2 };
+    };
+    auto add = [&] (int stem, Row r) { r.file = stemFileName (stem, rs.get()); out.push_back (r); };
+    for (int t = scope.track0; t <= scope.track1; ++t)
+        if (used[(size_t) t]) add (t, alsoIn (rs->mixer.trackDest[t], "THE TRACK AFTER ITS FADER"));
+    for (int r = 0; r < kReturns; ++r)
+        add (kMaxTracks + r, alsoIn (rs->mixer.ret[r].dest, "SEND " + juce::String::charToString ((juce::juce_wchar) ('A' + r)) + "'S RETURN (WHAT THESE TRACKS SEND TO IT)"));
+    if (routed)
+        for (int g = 0; g < kGroups; ++g)
+        {
+            bool fed = false;
+            for (int t = scope.track0; t <= scope.track1; ++t) fed = fed || MuteSolo::reaches (rs->mixer, t, g);
+            if (fed) add (Player::kGroupStem0 + g, alsoIn (rs->mixer.group[g].dest, "THE GROUP, WITH ITS TRACKS IN IT"));
+        }
+    add (Player::kStems - 1, { {}, "THE WHOLE MIX OF THE RANGE", 1 });
+    std::sort (out.begin(), out.end(), [] (const Row& a, const Row& b) { return a.file < b.file; });   // (by number, as a folder lists them)
+    out.insert (out.begin(), Row { "00 LANES GUIDE.txt", "WHICH FILES MAKE THE MIX, AND THE RATE, BIT DEPTH AND RANGE", 1 });
+    return out;
+}
+
+juce::StringArray RangeExportPanel::filesToWrite() const
+{
+    juce::StringArray out;
+    for (const auto& r : rows()) out.add (r.file);
+    return out;
+}
+
+bool RangeExportPanel::rendering() const { return job != nullptr && ! job->finished.load(); }
+double RangeExportPanel::progress() const { return job != nullptr ? job->prog.load() : 0.0; }
+
+void RangeExportPanel::exportNow()
+{
+    if (rendering()) return;
+    if (base == juce::File()) { if (onStatus) onStatus ("CHOOSE WHERE FIRST"); return; }
+    proc.capturePluginStates();
+    job = std::make_unique<Job>();
+    job->song = rangeSong (proc.song, scope);   // (a copy of just the range: the song itself is never touched)
+    proc.withLock ([&] { job->opts = proc.player.options; });
+    job->rate = sampleRate();
+    job->base = base;
+    uint32_t mask = 0;
+    for (int t = scope.track0; t <= scope.track1; ++t) mask |= 1u << t;
+    job->ex.tracks = mask;
+    job->ex.bits = bits == 0 ? 16 : bits == 1 ? 24 : 32;
+    job->ex.folder = lastFolder = folder();
+    const double spl = std::max (1, job->song->speed) * 2.5 / std::max (32, job->song->tempo);
+    job->ex.expectedSamples = spl * (scope.line1 - scope.line0 + 1) * job->rate;
+    job->ex.guideHeader = "RANGE: BLOCK " + juce::String (scope.block).paddedLeft ('0', 3) + ", LINES " + juce::String (scope.line0).paddedLeft ('0', 3) + " - "
+                        + juce::String (scope.line1).paddedLeft ('0', 3) + ", TRACKS " + juce::String (scope.track0 + 1) + " - " + juce::String (scope.track1 + 1)
+                        + "\n" + juce::String ((int) job->rate) + " HZ, " + (bits == 2 ? juce::String ("32-BIT FLOAT") : juce::String (job->ex.bits) + "-BIT")
+                        + ". Every file starts at the range's first line (the plug-ins' delay taken off alike) and has the same length, tails included.\n";
+    held = std::make_unique<HeldPlugins>();
+    std::vector<juce::String> leftOut;
+    holdPlugins (*held, *job->song, job->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), leftOut, job->plugins, job->synths);
+    job->hold = &holdForTest;
+    if (onStatus) onStatus ("EXPORTING THE RANGE INTO " + job->ex.folder.getFileName() + " - CANCEL STOPS AT ONCE" + (leftOut.empty() ? juce::String() : " (LEFT OUT: " + juce::StringArray (leftOut.data(), (int) leftOut.size()).joinIntoString (", ") + ")"));
+    job->go();
+    startTimerHz (30);
+    refresh();
+}
+
+void RangeExportPanel::cancel()
+{
+    if (rendering()) { job->stop = true; return; }
+    if (onClose) onClose();
+}
+
+void RangeExportPanel::timerCallback()
+{
+    repaint();
+    if (job == nullptr || ! job->finished.load()) return;
+    stopTimer();
+    auto j = std::move (job);
+    const bool ok = j->ok; const auto err = j->error; const auto dir = j->ex.folder;
+    j.reset(); held.reset();   // (the thread joined; its plug-ins released here)
+    if (! ok)
+    {
+        // nothing half-written: the files go to temporaries and are put in place only when all are good; an empty new folder goes too
+        if (dir.isDirectory() && dir.getNumberOfChildFiles (juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles) == 0) dir.deleteRecursively();
+        if (onStatus) onStatus (err == "CANCELLED" ? juce::String ("EXPORT CANCELLED - NOTHING WRITTEN") : "CAN'T EXPORT: " + err);
+        refresh();
+        return;
+    }
+    if (onStatus) onStatus ("EXPORTED THE RANGE INTO " + dir.getFileName() + " - SEE 00 LANES GUIDE.TXT FOR WHICH FILES MAKE THE MIX");
+    if (onClose) onClose();
+}
+
+void RangeExportPanel::refresh()
+{
+    const bool busy = rendering();
+    shownRows = rows();   // (worked out here, not on every paint: it copies the range)
+    for (int k = 0; k < 4; ++k) { rateBtn[k].setToggleState (rate == k, juce::dontSendNotification); rateBtn[k].setEnabled (! busy); }
+    for (int k = 0; k < 3; ++k) { bitsBtn[k].setToggleState (bits == k, juce::dontSendNotification); bitsBtn[k].setEnabled (! busy); }
+    whereBtn.setEnabled (! busy);
+    whereBtn.setButtonText (base == juce::File() ? juce::String ("CHOOSE WHERE...") : "WHERE: " + folder().getFileName().toUpperCase() + " (CHANGE...)");
+    exportBtn.setEnabled (! busy && base != juce::File());
+    cancelBtn.setButtonText (busy ? "CANCEL (STOP)" : "CANCEL");
+    resized();
+    repaint();
+}
+
+bool RangeExportPanel::keyPressed (const juce::KeyPress& k)
+{
+    if (k == juce::KeyPress::escapeKey) { cancel(); return true; }
+    return false;
+}
+
+void RangeExportPanel::resized()
+{
+    const bool mod = modern::appliesTo (*this);
+    const float s = mod ? modern::live().scale : Theme::px / 3.0f;
+    auto S = [s] (float v) { return v * s; };
+    auto area = getLocalBounds().toFloat().reduced (S (16));
+    titleArea = area.removeFromTop (S (52)); area.removeFromTop (S (8));
+    footArea = area.removeFromBottom (S (64));
+    optionsArea = area.removeFromBottom (S (200)); area.removeFromBottom (S (8));
+    filesArea = area;
+    auto inner = optionsArea.withTrimmedTop (S (34)).reduced (S (16), S (8));
+    auto row1 = inner.removeFromTop (S (54)); row1.removeFromLeft (S (170));
+    for (int k = 0; k < 4; ++k) rateBtn[k].setBounds (row1.removeFromLeft (S (210)).reduced (S (4), 0).toNearestInt());
+    inner.removeFromTop (S (10));
+    auto row2 = inner.removeFromTop (S (54)); row2.removeFromLeft (S (170));
+    for (int k = 0; k < 3; ++k) bitsBtn[k].setBounds (row2.removeFromLeft (S (210)).reduced (S (4), 0).toNearestInt());
+    auto foot = footArea.reduced (0, S (6));
+    cancelBtn.setBounds (foot.removeFromRight (S (200)).toNearestInt()); foot.removeFromRight (S (12));
+    exportBtn.setBounds (foot.removeFromRight (S (260)).toNearestInt()); foot.removeFromRight (S (12));
+    whereBtn.setBounds (foot.removeFromRight (S (560)).toNearestInt());
+}
+
+void RangeExportPanel::paint (juce::Graphics& g)
+{
+    const juce::String scopeText = "BLOCK " + juce::String (scope.block).paddedLeft ('0', 3) + "   LINES " + juce::String (scope.line0).paddedLeft ('0', 3) + " - "
+                                 + juce::String (scope.line1).paddedLeft ('0', 3) + "   TRACKS " + juce::String (scope.track0 + 1) + " - " + juce::String (scope.track1 + 1);
+    const bool busy = rendering();
+    const double p = progress();
+    const juce::String head = "A NEW FOLDER: " + (base == juce::File() ? juce::String ("(CHOOSE WHERE)") : folder().getFileName().toUpperCase())
+                            + " - NOTHING EXISTING IS OVERWRITTEN. ALL START AT THE RANGE'S FIRST LINE, LINED UP (THE PLUG-INS' DELAY TAKEN OFF ALIKE), ONE LENGTH WITH THE TAILS";
+    const juce::String tail = "NOTHING IN THE SONG, ITS PATTERN OR ITS INSTRUMENTS CHANGES";
+    if (modern::appliesTo (*this))
+    {
+        namespace M = modern;
+        const auto& t = M::live();
+        M::paint::window (g, getLocalBounds().toFloat(), t);
+        auto title = titleArea;
+        M::paint::text (g, "RENDER THE RANGE", title.removeFromLeft (t.s (360)), t.label (34), t.text, juce::Justification::centredLeft);
+        M::paint::textFit (g, scopeText, title, t, true, t.muted, juce::Justification::centredRight, t.s (22));
+        auto box = M::paint::plate (g, filesArea, t, "WHAT IT WRITES").reduced (t.s (12), t.s (6));
+        M::paint::well (g, box, t, true);
+        box = box.reduced (t.s (14), t.s (8));
+        M::paint::textFit (g, head, box.removeFromTop (t.s (34)), t, false, t.text, juce::Justification::centredLeft, t.s (20));
+        M::paint::textFit (g, tail, box.removeFromBottom (t.s (34)), t, false, t.muted, juce::Justification::centredLeft, t.s (20));
+        box.removeFromTop (t.s (6));
+        // a line per file: its name, then what it holds (amber where its sound is also inside a group's file); two columns when many
+        const int n = (int) shownRows.size();
+        const int cols = (n > 0 && box.getHeight() / (float) n < t.s (30)) ? 2 : 1;
+        const int perCol = (n + cols - 1) / std::max (1, cols);
+        const float lh = std::min (t.s (38), box.getHeight() / (float) std::max (1, perCol));
+        const float colW = box.getWidth() / (float) cols;
+        for (int i = 0; i < n; ++i)
+        {
+            const auto& r = shownRows[(size_t) i];
+            auto row = juce::Rectangle<float> (box.getX() + colW * (float) (i / perCol), box.getY() + lh * (float) (i % perCol), colW - t.s (12), lh);
+            M::paint::textFit (g, r.file.toUpperCase(), row.removeFromLeft (std::min (t.s (420), row.getWidth() * 0.42f)), t, true, t.text, juce::Justification::centredLeft, std::min (t.s (22), lh * 0.62f));
+            M::paint::textFit (g, r.note, row, t, false, r.tone == 2 ? t.amber : t.muted, juce::Justification::centredLeft, std::min (t.s (20), lh * 0.58f));
+        }
+        auto op = M::paint::plate (g, optionsArea, t, "OPTIONS");
+        juce::ignoreUnused (op);
+        auto lab = optionsArea.withTrimmedTop (t.s (34)).reduced (t.s (16), t.s (8));
+        M::paint::text (g, "RATE", lab.removeFromTop (t.s (54)).removeFromLeft (t.s (160)), t.label (20), t.muted, juce::Justification::centredLeft);
+        lab.removeFromTop (t.s (10));
+        M::paint::text (g, "BIT DEPTH", lab.removeFromTop (t.s (54)).removeFromLeft (t.s (160)), t.label (20), t.muted, juce::Justification::centredLeft);
+        auto foot = footArea.reduced (0, t.s (6));
+        foot.removeFromRight (t.s (200 + 12 + 260 + 12 + 560 + 16));
+        if (busy)
+        {
+            auto bar = foot.removeFromLeft (foot.getWidth() * 0.55f);
+            M::paint::well (g, bar.reduced (0, t.s (16)), t);
+            g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
+            foot.removeFromLeft (t.s (12));
+            M::paint::textFit (g, juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS", foot, t, false, t.text, juce::Justification::centredLeft, t.s (20));
+        }
+        else M::paint::textFit (g, "RENDERED AWAY FROM THE PLAYING SOUND", foot, t, false, t.muted, juce::Justification::centredLeft, t.s (19));
+        return;
+    }
+    // the pixel skins: the same words, plainly
+    const float px = Theme::px;
+    const auto& pal = Theme::palFor (*this);
+    g.fillAll (pal.paper);
+    PixelFont::drawLeft (g, "RENDER THE RANGE  " + scopeText, titleArea, px, pal.ink);
+    auto box = filesArea.reduced (px * 4);
+    PixelFont::drawLeft (g, head, box.removeFromTop (px * 9), px, pal.ink);
+    for (const auto& r : shownRows) PixelFont::drawLeft (g, r.file.toUpperCase() + "  " + r.note, box.removeFromTop (px * 9), px, r.tone == 2 ? pal.pressedInk : pal.ink);
+    PixelFont::drawLeft (g, tail, box.removeFromTop (px * 9), px, pal.faint);
+    if (busy) PixelFont::drawLeft (g, juce::String ((int) std::lround (p * 100.0)) + "%", footArea, px, pal.ink);
+}
+} // namespace prv::ui

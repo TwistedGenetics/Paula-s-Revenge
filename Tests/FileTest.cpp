@@ -2422,6 +2422,113 @@ static int fileTests()
         CHECK (olderRefuses && refused == tried && tried == 9);
     }
 
+    // ---- EXPORT-001 (CP17 review s9; item 8, D9): RENDER WAV's THE HIGHLIGHTED RANGE - the selected tracks' files, the groups they reach,
+    // the returns and the master, from the range's first line (the plug-ins' delay trimmed alike), one length, at 16 / 24 / 32-bit; the
+    // guide's mix list adds up to the master (planted: the files already inside a group added too - doubled); a 300-sample plug-in keeps
+    // them lined up; CANCEL writes nothing; a new folder each time (never over anything); the song itself unchanged
+    std::printf ("== EXPORT-001 (CP17 review s9): the highlighted range as files - aligned, one length, bit depths, guide, cancel, no overwrite, song unchanged\n");
+    {
+        struct LateFx : Effect   // (a plug-in 300 samples late)
+        {
+            std::vector<float> l = std::vector<float> (300, 0.0f), r = std::vector<float> (300, 0.0f); size_t w = 0;
+            void prepare (double) override {} void reset() override { std::fill (l.begin(), l.end(), 0.0f); std::fill (r.begin(), r.end(), 0.0f); }
+            void process (float* L, float* R, int n, const float*, double) override { for (int i = 0; i < n; ++i) { std::swap (L[i], l[w]); std::swap (R[i], r[w]); w = (w + 1) % l.size(); } }
+            int latency() const override { return 300; }
+        };
+        Song s;
+        s.numTracks = 4;
+        auto& in1 = s.instruments[0]; in1.name = "KICK"; in1.data.resize (4000);
+        for (int i = 0; i < 4000; ++i) in1.data[(size_t) i] = (int16_t) std::lround (std::sin (i * 0.02) * 20000.0 * (1.0 - i / 4000.0));
+        auto& in2 = s.instruments[1]; in2.name = "HAT"; in2.data.resize (3000);
+        for (int i = 0; i < 3000; ++i) in2.data[(size_t) i] = (int16_t) std::lround (std::sin (i * 0.05) * 12000.0 * (1.0 - i / 3000.0));
+        s.blocks.assign (1, Block {}); s.blocks[0].lines = 32;
+        for (int l = 0; l < 32; l += 4) { s.blocks[0].at (l, 0) = Cell { 25, 1, 0, 0 }; s.blocks[0].at (l + 1, 1) = Cell { 30, 2, 0, 0 }; s.blocks[0].at (l + 2, 2) = Cell { 37, 2, 0, 0 }; s.blocks[0].at (l + 3, 3) = Cell { 40, 2, 0, 0 }; }
+        s.sequence = { 0 };
+        for (auto& rr : s.mixer.ret) for (auto& x : rr.inserts) x = FxSlot {};
+        initFxSlot (s.mixer.slot (returnSlot (0, 0)), FxType::Filter);
+        s.mixer.ch[0].send[0] = 0.3f;
+        s.mixer.trackDest[1] = 1; s.mixer.trackDest[2] = 2; s.mixer.group[1].dest = 1;
+        s.mixer.group[0].volumeDb = -4.0f;
+        { auto& sl = s.mixer.slot (trackSlot (0, 0)); sl = FxSlot {}; sl.type = FxType::Plugin; sl.pluginKey = "LATE"; sl.pluginName = "LATE"; }
+        fxid::ensure (s);
+        const auto before = writeSong (s);
+        PaulaOptions opt; opt.model = PaulaOptions::Model::Clean;
+        auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv-range-lanes");
+        d.deleteRecursively(); d.createDirectory();
+        const auto base = d.getChildFile ("PART.wav");
+        BounceRange br; br.block = 0; br.line0 = 8; br.line1 = 23; br.track0 = 0; br.track1 = 2;   // (tracks 1-3, lines 8-23)
+        auto rs = rangeSong (s, br);
+        auto factory = [] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<LateFx>(); };
+        auto read = [] (const juce::File& f, std::vector<float>& l, std::vector<float>& r, int& bits)
+        {
+            std::unique_ptr<juce::AudioFormatReader> rd;
+            if (auto inS = f.createInputStream()) rd.reset (juce::WavAudioFormat().createReaderFor (inS.release(), true));
+            if (rd == nullptr) return false;
+            bits = (int) rd->bitsPerSample;
+            juce::AudioBuffer<float> b (2, (int) rd->lengthInSamples);
+            rd->read (&b, 0, (int) rd->lengthInSamples, 0, true, true);
+            l.assign (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples()); r.assign (b.getReadPointer (1), b.getReadPointer (1) + b.getNumSamples());
+            return true;
+        };
+        auto exportAt = [&] (int bits, juce::File& folder, juce::String& err, std::function<bool (double)> prog = nullptr)
+        {
+            RangeExport ex; ex.tracks = 0x7u; ex.bits = bits; ex.folder = folder = newLaneFolder (base); ex.guideHeader = "RANGE TEST"; ex.expectedSamples = 48000.0 * 4; ex.progress = prog;
+            return renderSongToWav (*rs, opt, 48000.0, base, err, factory, nullptr, true, nullptr, nullptr, &ex);
+        };
+        juce::File f24, f16, f32; juce::String e24, e16, e32;
+        double lastP = 0; int calls = 0;
+        const bool ok24 = exportAt (24, f24, e24, [&] (double p) { lastP = p; ++calls; return true; });
+        const bool ok16 = exportAt (16, f16, e16), ok32 = exportAt (32, f32, e32);
+        const bool noOverwrite = f24.getFileName() == "PART LANES" && f16.getFileName() == "PART LANES 2" && f32.getFileName() == "PART LANES 3";
+        // the files: tracks 1-3 (not 4), the groups they reach, both returns, the master
+        const bool names = f24.getChildFile ("01 TRACK 1.wav").existsAsFile() && f24.getChildFile ("02 TRACK 2 - IN GROUP 1.wav").existsAsFile()
+                           && f24.getChildFile ("03 TRACK 3 - IN GROUP 2.wav").existsAsFile() && ! f24.getChildFile ("04 TRACK 4.wav").exists()
+                           && f24.getChildFile ("20 GROUP 1.wav").existsAsFile() && f24.getChildFile ("21 GROUP 2 - IN GROUP 1.wav").existsAsFile()
+                           && f24.getChildFile ("17 SEND A.wav").existsAsFile() && f24.getChildFile ("19 MASTER.wav").existsAsFile() && f24.getChildFile ("00 LANES GUIDE.txt").existsAsFile();
+        const auto guide = juce::StringArray::fromLines (f24.getChildFile ("00 LANES GUIDE.txt").loadFileAsString());
+        juce::StringArray mixList, insideList; int section = 0;
+        for (const auto& ln : guide)
+        {
+            if (ln.startsWith ("THE MIX")) { section = 1; continue; }
+            if (ln.startsWith ("ALREADY IN A GROUP")) { section = 2; continue; }
+            if (ln.trim().isEmpty()) { section = 0; continue; }
+            if (section == 1) mixList.add (ln.trim());
+            if (section == 2) insideList.add (ln.trim().upToFirstOccurrenceOf ("   (", false, false));
+        }
+        std::vector<float> mL, mR, l, r, sumL, sumR; int b24 = 0, b16 = 0, b32 = 0;
+        bool readOk = ok24 && read (f24.getChildFile ("19 MASTER.wav"), mL, mR, b24);
+        sumL.assign (mL.size(), 0.0f); sumR.assign (mR.size(), 0.0f);
+        bool sameLength = true;
+        for (const auto& f : mixList)
+        {
+            int bb = 0;
+            readOk = readOk && read (f24.getChildFile (f), l, r, bb);
+            sameLength = sameLength && l.size() == mL.size();
+            for (size_t i = 0; readOk && i < l.size() && i < sumL.size(); ++i) { sumL[i] += l[i]; sumR[i] += r[i]; }
+        }
+        float dd = 0, pk = 0;
+        for (size_t i = 0; readOk && i < mL.size(); ++i) { dd = std::max ({ dd, std::abs (sumL[i] - mL[i]), std::abs (sumR[i] - mR[i]) }); pk = std::max (pk, std::abs (mL[i])); }
+        float dp = 0; std::vector<float> allL = sumL;
+        for (const auto& f : insideList) { int bb = 0; if (readOk && read (f24.getChildFile (f), l, r, bb)) for (size_t i = 0; i < l.size() && i < allL.size(); ++i) allL[i] += l[i]; }
+        for (size_t i = 0; i < allL.size() && i < mL.size(); ++i) dp = std::max (dp, std::abs (allL[i] - mL[i]));
+        // the start: track 1's first note is at the range's first line (8): its file sounds within a few ms of sample 0 (the 300-sample delay trimmed)
+        int b1 = 0; read (f24.getChildFile ("01 TRACK 1.wav"), l, r, b1);
+        int first = -1; for (size_t i = 0; i < l.size(); ++i) if (std::abs (l[i]) > 0.01f) { first = (int) i; break; }
+        { std::vector<float> a, bR; read (f16.getChildFile ("19 MASTER.wav"), a, bR, b16); read (f32.getChildFile ("19 MASTER.wav"), a, bR, b32); }
+        // CANCEL at the first progress call: nothing written (no WAV, no temporary)
+        juce::File fc; juce::String ec;
+        const bool cancelled = ! exportAt (24, fc, ec, [] (double) { return false; }) && ec == "CANCELLED" && fc.findChildFiles (juce::File::findFiles, false, "*.wav").isEmpty()
+                               && fc.findChildFiles (juce::File::findFiles, false, ".*").isEmpty();
+        const bool songSame = writeSong (s).matches (before.getData(), before.getSize());
+        std::printf ("  written %s (%s); names %s; one length %s; the mix list adds up to the master %.1e (peak %.2f; planted with the group-held files %.3f); "
+                     "track 1 starts at sample %d; bits 24/16/32: %d/%d/%d; progress to %.2f in %d calls; new folders %s; CANCEL writes nothing %s; the song unchanged %s\n",
+                     ok24 && ok16 && ok32 ? "yes" : "NO", (e24 + e16 + e32).toRawUTF8(), names ? "yes" : "NO", sameLength ? "yes" : "NO", dd, pk, dp, first, b24, b16, b32, lastP, calls,
+                     noOverwrite ? "yes" : "NO", cancelled ? "yes" : "NO", songSame ? "yes" : "NO");
+        CHECK (ok24 && ok16 && ok32 && names && sameLength && readOk && dd < 1e-4f && pk > 0.05f && dp > 0.01f && first >= 0 && first < 240);
+        CHECK (b24 == 24 && b16 == 16 && b32 == 32 && lastP >= 0.99 && calls > 3 && noOverwrite && cancelled && songSame && mixList.size() >= 3 && insideList.size() >= 2);
+        d.deleteRecursively();
+    }
+
     // ---- COMPAT-023 (CP16 review s7): a group's VOLUME / SENDS / BALANCE as automation and modulation targets - the REQUIRED GSTR marker only
     // when used; read back the same, played the same; planted (the lanes and the route dropped, as an earlier build would play it): heard; an
     // older reader refuses; GSTR damaged, optional or missing: refused; a circle through a send a lane moves, in a file: refused

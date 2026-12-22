@@ -79,11 +79,17 @@ bool decodeAudioFile (const juce::File& file, std::vector<float>& left, std::vec
 // instruments can't be rendered: their names go in `leftOut`. CV (CV OUT instruments and the
 // CV SOURCES) goes into one 32-bit float WAV per output used, "<name> CV OUT 3.wav"..., beside the
 // file (or in the stems folder), the same length: their files go in `cvFiles`.
+// (CP17 review s9; item 8, D9) RENDER WAV's THE HIGHLIGHTED RANGE: the stems of a range song (prv::rangeSong) - only the selected
+// tracks' files, the groups they go into, the returns and the master - into `folder` (made new by the caller: nothing is overwritten), at
+// `bits` (16, 24 or 32 = float), with progress (false cancels: nothing is written) and a guide ("00 LANES GUIDE.txt": guideHeader, then
+// which files add up to the mix and which are already inside a group's)
+struct RangeExport { uint32_t tracks = 0; int bits = 24; juce::File folder; juce::String guideHeader; double expectedSamples = 0; std::function<bool (double)> progress; };
+juce::File newLaneFolder (const juce::File& base);   // "<name> LANES", or "<name> LANES 2", 3, ... - one that doesn't exist yet
 bool renderSongToWav (const Song& song, const PaulaOptions& options, double sampleRate,
                       const juce::File& file, juce::String& error,
                       std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory = nullptr,
                       std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory = nullptr,
-                      bool stems = false, juce::StringArray* leftOut = nullptr, juce::StringArray* cvFiles = nullptr);
+                      bool stems = false, juce::StringArray* leftOut = nullptr, juce::StringArray* cvFiles = nullptr, const RangeExport* range = nullptr);
 // (NEW-025) how every WAV the app writes (RENDER WAV, stems, CV files, an instrument's sample) reaches the disk: into a hidden
 // ".<name>.rendering.wav" beside it, every write checked, read back (channels, rate, length) and only then put over the file in
 // one rename. A failure leaves any existing file as it was, removes the temporary and returns false with the reason.

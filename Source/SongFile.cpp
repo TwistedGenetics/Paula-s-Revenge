@@ -3,6 +3,7 @@
 #include "SongFile.h"
 #include "engine/FxIdentity.h"
 #include "engine/MixRouting.h"
+#include "engine/MuteSolo.h"   // (CP17 review s9: the groups a range's tracks reach)
 #include <set>
 #include <array>
 #include "AutosaveFile.h"
@@ -2706,12 +2707,21 @@ bool commitAll (std::vector<std::unique_ptr<SafeWav>>& files, juce::String& erro
 }
 } // namespace
 
+juce::File newLaneFolder (const juce::File& base)
+{
+    const auto name = base.getFileNameWithoutExtension() + " LANES";
+    auto f = base.getSiblingFile (name);
+    for (int k = 2; f.exists() && k < 1000; ++k) f = base.getSiblingFile (name + " " + juce::String (k));
+    return f;
+}
+
 bool renderSongToWav (const Song& song, const PaulaOptions& options, double sampleRate,
                       const juce::File& file, juce::String& error,
                       std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory,
                       std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory,
-                      bool stems, juce::StringArray* leftOut, juce::StringArray* cvFiles)
+                      bool stems, juce::StringArray* leftOut, juce::StringArray* cvFiles, const RangeExport* range)
 {
+    if (range != nullptr) stems = true;
     auto heldPlayer = std::make_unique<Player>();   // (on the heap: a Player is ~470 KB)
     Player& p = *heldPlayer;
     p.options = options;
@@ -2746,14 +2756,20 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     if (stems)
     {
         const auto used = usedTracks (song);
-        for (int t = 0; t < kMaxTracks; ++t) if (used[(size_t) t]) stemList.push_back (t);
+        auto wanted = [range] (int t) { return range == nullptr || ((range->tracks >> t) & 1u) != 0; };   // (the range: its selected tracks)
+        for (int t = 0; t < kMaxTracks; ++t) if (used[(size_t) t] && wanted (t)) stemList.push_back (t);
         for (int r = 0; r < kReturns; ++r) stemList.push_back (kMaxTracks + r);
-        // (Production Workflow PW08, CP12 review priority 2) the groups something is routed into, each after its fader
+        // (Production Workflow PW08, CP12 review priority 2) the groups something is routed into, each after its fader (the range: the groups
+        // its selected tracks go through)
         for (int g = 0; g < kGroups; ++g)
         {
             bool fed = false;
-            for (int t = 0; t < song.numTracks && t < kMaxTracks; ++t) fed = fed || song.mixer.trackDest[t] == g + 1;
-            for (int h = 0; h < kGroups; ++h) fed = fed || song.mixer.group[h].dest == g + 1;
+            if (range != nullptr) { for (int t = 0; t < song.numTracks && t < kMaxTracks; ++t) fed = fed || (wanted (t) && MuteSolo::reaches (song.mixer, t, g)); }
+            else
+            {
+                for (int t = 0; t < song.numTracks && t < kMaxTracks; ++t) fed = fed || song.mixer.trackDest[t] == g + 1;
+                for (int h = 0; h < kGroups; ++h) fed = fed || song.mixer.group[h].dest == g + 1;
+            }
             if (fed && mixroute::valid (song.mixer)) stemList.push_back (Player::kGroupStem0 + g);
         }
         stemList.push_back (Player::kStems - 1);
@@ -2761,12 +2777,13 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     else stemList.push_back (Player::kStems - 1);
     // (NEW-025) each file written to its temporary and checked; the existing files are replaced only when all of them are good
     std::vector<std::unique_ptr<SafeWav>> writers;
-    juce::File folder = stems ? stemFolderFor (file) : file.getParentDirectory();
+    juce::File folder = range != nullptr ? range->folder : stems ? stemFolderFor (file) : file.getParentDirectory();
     if (stems && ! folder.createDirectory()) { error = "Couldn't make the folder " + folder.getFullPathName(); return false; }
+    const int bits = range != nullptr ? (range->bits == 16 || range->bits == 32 ? range->bits : 24) : 24;
     for (int st : stemList)
     {
         writers.push_back (std::make_unique<SafeWav>());
-        if (! writers.back()->open (stems ? folder.getChildFile (stemFileName (st, &song)) : file, sampleRate, 2, 24, error)) return false;
+        if (! writers.back()->open (stems ? folder.getChildFile (stemFileName (st, &song)) : file, sampleRate, 2, bits, error)) return false;
     }
 
     // CV: a 32-bit float WAV per interface output the song uses (1.0 = the interface's full scale)
@@ -2806,10 +2823,13 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
 
     const auto maxSamples = (juce::int64) (sampleRate * 60.0 * 20.0); // stop after 20 minutes
     juce::int64 done = 0;
+    // (CP17 review s9) the range's progress: the lines (90 %), then the tail; false cancels - nothing is written (the temporaries go)
+    auto goOn = [&] (double f) { return range == nullptr || ! range->progress || range->progress (std::clamp (f, 0.0, 1.0)); };
     while (p.songWraps.load() == 0 && p.isPlaying() && done < maxSamples)
     {
         renderBlock();
         done += block;
+        if (range != nullptr && ! goOn (0.9 * std::min (1.0, (double) done / std::max (1.0, range->expectedSamples)))) { p.stemTap = nullptr; error = "CANCELLED"; return false; }
     }
     // the tail: until everything has been quiet (below -90 dB) for a second, at most 20 s
     p.stop();
@@ -2819,12 +2839,19 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     {
         silent = renderBlock() < quiet ? silent + block : 0;
         tail += block;
+        if (range != nullptr && ! goOn (0.9 + 0.1 * std::max ((double) silent / sampleRate, (double) tail / (sampleRate * 20.0)))) { p.stemTap = nullptr; error = "CANCELLED"; return false; }
     }
     p.stemTap = nullptr;
     for (auto& c : cvWriters) writers.push_back (std::move (c));
     if (! commitAll (writers, error)) return false;
     // (PW08, CP13 review s6) with a group's file among them: a guide to which files make the mix and which are already inside a group
-    if (stems && std::any_of (stemList.begin(), stemList.end(), [] (int st) { return st >= Player::kGroupStem0 && st < Player::kGroupStem0 + kGroups; }))
+    if (range != nullptr)
+    {
+        // (CP17 review s9) the range's guide, always: where the files start and which of them make the mix
+        const auto g = range->guideHeader + "\n" + stemsGuide (song, stemList).replace ("TWISTED TRACKER STEMS", "TWISTED TRACKER LANES").replace ("at the song's start", "at the range's first line");
+        if (! folder.getChildFile ("00 LANES GUIDE.txt").replaceWithText (g)) { error = "The files were written, but their guide (00 LANES GUIDE.txt) couldn't be"; return false; }
+    }
+    else if (stems && std::any_of (stemList.begin(), stemList.end(), [] (int st) { return st >= Player::kGroupStem0 && st < Player::kGroupStem0 + kGroups; }))
         if (! folder.getChildFile ("00 STEMS GUIDE.txt").replaceWithText (stemsGuide (song, stemList)))
         { error = "The stems were written, but their guide (00 STEMS GUIDE.txt) couldn't be"; return false; }
     if (cvFiles != nullptr)

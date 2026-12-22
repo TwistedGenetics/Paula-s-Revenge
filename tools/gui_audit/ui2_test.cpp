@@ -7794,6 +7794,70 @@ struct Ui2Test
                 check (editA && editC && undoW && redoW && loadW && closedOk, juce::String ("CP17 review s7: the song changed while a bounce rendered - an edit (A ") + (editA ? "yes" : "NO")
                        + ", C " + (editC ? "yes" : "NO") + "), an undo " + (undoW ? "yes" : "NO") + ", a redo " + (redoW ? "yes" : "NO") + ", another song loaded " + (loadW ? "yes" : "NO")
                        + ": nothing made or replaced, the undo list only the user's steps; the window closed while rendering: stopped, nothing left " + (closedOk ? "yes" : "NO") + w2);
+                // (CP17 review s9) RENDER WAV's THE HIGHLIGHTED RANGE: the highlighted lines and tracks as a WAV per track (and the groups,
+                // returns and master), lined up and one length at the rate and bit depth chosen, into a new folder; a hosted plug-in made and
+                // released on the message thread and played on the render's thread; CANCEL writes nothing; a second export never overwrites the
+                // first; the song, the pattern and the undo list unchanged
+                {
+                    load (0, false); bp.setVisible (false);
+                    auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ui2_range_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+                    tmp.createDirectory();
+                    rb.proc->withLock ([&] { auto& sl = sgb.mixer.inst[0][1]; sl = prv::FxSlot {}; sl.type = prv::FxType::Plugin; sl.pluginKey = "PRV PROBE"; sl.pluginName = "PROBE"; prv::fxid::ensure (sgb); });
+                    edb.pattern.selectRange (0, 15, 0, 0, 2, 0);
+                    edb.askRangeExport(); pump (2);
+                    auto& rp = edb.rangePanel;
+                    auto waitRange = [&] { for (int i = 0; i < 6000 && rp.jobPending(); ++i) pump (1); pump (3); };
+                    rp.testPluginFactory = [pc] (int, const prv::FxSlot&, double) -> std::unique_ptr<prv::Effect> { return std::make_unique<ProbeFx> (pc); };
+                    rp.setBase (tmp.getChildFile ("part.wav"));
+                    const auto planned = rp.filesToWrite();
+                    const bool listed = rp.isVisible() && planned.contains ("00 LANES GUIDE.txt") && planned.size() >= 3 && rp.folder().getFileName() == "part LANES" && rp.exportBtn.isEnabled();
+                    rp.setRate (2); rp.setBits (1);
+                    const auto bytes0 = prv::writeSong (sgb); const auto cells0r = cellsOf(); const int u0 = rb.proc->history.undoCount();
+                    const int made0 = pc->made, destroyed0 = pc->destroyed, procOff0 = pc->procOff, procOn0 = pc->procOn;
+                    // CANCEL while it renders: nothing written, the interface answering
+                    rp.holdForTest = true; rp.exportNow();
+                    for (int i = 0; i < 20; ++i) pump (2);
+                    const bool answeringR = rp.rendering() && rp.cancelBtn.isEnabled() && ! rp.exportBtn.isEnabled() && ! rp.rateBtn[0].isEnabled();
+                    rp.cancelBtn.triggerClick(); settle();
+                    rp.holdForTest = false; waitRange();
+                    const bool cancelledR = answeringR && ! tmp.getChildFile ("part LANES").exists() && edb.statusText.contains ("CANCELLED") && rp.isVisible()
+                                            && pc->alive == 0 && pc->destroyedOff == 0;
+                    // EXPORT: the files, all 48000 Hz 24-bit and one length, the guide; the plug-in's lifecycle on the message thread
+                    rp.exportNow(); waitRange();
+                    const auto dir1 = tmp.getChildFile ("part LANES");
+                    juce::AudioFormatManager fm; fm.registerBasicFormats();
+                    int wavs = 0, rateOk = 0, bitsOk = 0; juce::int64 len0 = -1; bool oneLength = true;
+                    for (const auto& f : dir1.findChildFiles (juce::File::findFiles, false, "*.wav"))
+                    {
+                        ++wavs;
+                        if (std::unique_ptr<juce::AudioFormatReader> rd { fm.createReaderFor (f) })
+                        {
+                            rateOk += rd->sampleRate == 48000.0 ? 1 : 0; bitsOk += rd->bitsPerSample == 24 ? 1 : 0;
+                            if (len0 < 0) len0 = rd->lengthInSamples; else oneLength = oneLength && rd->lengthInSamples == len0;
+                        }
+                    }
+                    const auto guide = dir1.getChildFile ("00 LANES GUIDE.txt").loadFileAsString();
+                    const bool exported = dir1.isDirectory() && wavs == planned.size() - 1 && rateOk == wavs && bitsOk == wavs && oneLength && len0 > 0
+                                          && guide.contains ("TWISTED TRACKER LANES") && guide.contains ("48000 HZ, 24-BIT") && edb.statusText.contains ("EXPORTED") && ! rp.isVisible();
+                    const bool lifecycleR = pc->made == made0 + 2 && pc->madeOff == 0 && pc->preparedOff == 0 && pc->destroyed == destroyed0 + 2 && pc->destroyedOff == 0
+                                            && pc->alive == 0 && pc->procOff > procOff0 && pc->procOn == procOn0;
+                    // again: a new folder, the first untouched
+                    const auto firstNames = [&] { juce::StringArray n; for (const auto& f : dir1.findChildFiles (juce::File::findFiles, false)) n.add (f.getFileName() + ":" + juce::String (f.getSize())); n.sort (false); return n; };
+                    const auto before1 = firstNames();
+                    edb.askRangeExport(); pump (2); rp.setBase (tmp.getChildFile ("part.wav"));
+                    const bool second = rp.folder().getFileName() == "part LANES 2";
+                    rp.exportNow(); waitRange();
+                    const bool noOverwrite = second && tmp.getChildFile ("part LANES 2").getChildFile ("00 LANES GUIDE.txt").existsAsFile() && firstNames() == before1;
+                    const bool unchangedR = prv::writeSong (sgb) == bytes0 && cellsOf() == cells0r && rb.proc->history.undoCount() == u0;
+                    rp.testPluginFactory = nullptr;
+                    tmp.deleteRecursively();
+                    check (listed && cancelledR && exported && lifecycleR && noOverwrite && unchangedR,
+                           juce::String ("CP17 review s9: RENDER WAV - THE HIGHLIGHTED RANGE lists its files and a new folder ") + (listed ? "yes" : "NO")
+                           + "; CANCEL while rendering writes nothing, the interface answering " + (cancelledR ? "yes" : "NO") + "; EXPORT writes " + juce::String (wavs)
+                           + " WAVs (48000 Hz " + juce::String (rateOk) + ", 24-bit " + juce::String (bitsOk) + ", one length " + (oneLength ? "yes" : "NO") + ") and the guide " + (exported ? "yes" : "NO")
+                           + "; the hosted plug-in made / released on the message thread, played on the render's " + (lifecycleR ? "yes" : "NO")
+                           + "; again: a new folder, the first untouched " + (noOverwrite ? "yes" : "NO") + "; the song, pattern and undo list unchanged " + (unchangedR ? "yes" : "NO"));
+                }
                 check (aOk && aUndo && bOk, juce::String ("CP16 review s8: BOUNCE mode A - a new AS RECORDED instrument, no note changed (D4), one undo step ")
                        + (aOk ? "yes" : "NO") + ", undone " + (aUndo ? "yes" : "NO") + "; mode B - its EQ and DRIVE copied (a new effect id), no note changed " + (bOk ? "yes" : "NO"));
                 check (cOk && cUndo, juce::String ("CP16 review s8: BOUNCE mode C (LOW used only here) - BOUNCE AND REPLACE, LOW is its raw bounce keeping its EQ, its notes one C-3 at line ")

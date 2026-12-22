@@ -1,5 +1,6 @@
 // Paula's Revenge - (PW08, D4; CP16 review s8) the BOUNCE dialog - see BouncePanel.h
 #include "BouncePanel.h"
+#include "RenderPlugins.h"
 #include <map>
 #include <set>
 #include "../engine/BuiltinSynths.h"
@@ -44,51 +45,6 @@ struct BouncePanel::Job : private juce::Thread
         ok = bounceRange (*song, opts, rate, range, *result, synths, error, plugins);
         finished.store (true);
     }
-};
-
-// ---- (CP17 review s6) hosted plug-ins for a render. Their lifecycle - made (with their saved state), prepared at the render's rate and
-// destroyed - happens on the message thread, where AU and VST3 expect it; the render thread only plays them (process / reset /
-// parameters, as an audio thread does). Each instance is handed out once; its stand-in owns nothing, so the render's player can end on
-// its own thread and the instance is released here afterwards.
-struct HeldEffect : Effect
-{
-    Effect* in;
-    explicit HeldEffect (Effect* e) : in (e) {}
-    void prepare (double) override {}   // (prepared at the render's rate on the message thread)
-    void reset() override { in->reset(); }
-    void process (float* l, float* r, int n, const float* p, double bpm) override { in->process (l, r, n, p, bpm); }
-    void setParameter (int i, float v) override { in->setParameter (i, v); }
-    int latency() const override { return in->latency(); }
-    void setTransport (double ppq, bool playing, bool hit) override { in->setTransport (ppq, playing, hit); }
-    int position() const override { return in->position(); }
-    void setEnhanced (bool on) override { in->setEnhanced (on); }
-    float gainReductionDb() const override { return in->gainReductionDb(); }
-};
-struct HeldSynth : PluginSynth
-{
-    PluginSynth* in;
-    explicit HeldSynth (PluginSynth* s) : in (s) {}
-    void prepare (double, int) override {}   // (prepared on the message thread)
-    void noteOn (int n, int v, int o) override { in->noteOn (n, v, o); }
-    void noteOff (int n, int o) override { in->noteOff (n, o); }
-    void allNotesOff (int o) override { in->allNotesOff (o); }
-    void pitchBend (int v, int o) override { in->pitchBend (v, o); }
-    void controller (int c, int v, int o) override { in->controller (c, v, o); }
-    void setParameter (int i, float v) override { in->setParameter (i, v); }
-    void setParameterAt (int i, float v, int o) override { in->setParameterAt (i, v, o); }
-    void render (float* l, float* r, int n) override { in->render (l, r, n); }
-    int latency() const override { return in->latency(); }
-    void update (const Instrument& x) override { in->update (x); }
-    void restoreParameter (int i) override { in->restoreParameter (i); }
-    void lineVolume (int c) override { in->lineVolume (c); }
-    void updateSong (const Song& s) override { in->updateSong (s); }
-    void transport (double ppq, double bpm, bool playing) override { in->transport (ppq, bpm, playing); }
-};
-struct BouncePanel::Held
-{
-    std::map<int, std::unique_ptr<Effect>> fx;
-    std::map<int, std::unique_ptr<PluginSynth>> synths;
-    std::set<int> fxGiven, synthsGiven;   // (touched by the render thread only, while it runs)
 };
 
 BouncePanel::BouncePanel (PaulaProcessor& p) : proc (p)
@@ -325,40 +281,10 @@ void BouncePanel::bounce()
     renderRate = job->rate;
     job->range = renderRange();
     // (CP17 review s6) every hosted plug-in the render can use, made and prepared now, here; the render thread only plays them
-    held = std::make_unique<Held>();
+    held = std::make_unique<HeldPlugins>();
     pluginsLeftOut.clear();
-    const auto realFx = testPluginFactory ? testPluginFactory : proc.pluginFactory();
-    const auto realSynth = proc.synthFactory();
-    const double rate = job->rate;
-    for (int s = 0; s < kTotalSlots; ++s)
-    {
-        const auto& sl = job->song->mixer.slot (s);
-        if (sl.type != FxType::Plugin) continue;
-        if (auto e = realFx (s, sl, rate)) { e->prepare (rate); held->fx[s] = std::move (e); }
-        else pluginsLeftOut.push_back (juce::String (sl.pluginName).toUpperCase());
-    }
-    for (int i = 0; i < kMaxInstruments; ++i)
-    {
-        const auto& in = job->song->instruments[(size_t) i];
-        if (! in.isPlugin() || in.isBuiltin() || in.isMidiOut() || in.isCvOut()) continue;
-        if (auto sy = realSynth (i, in, rate)) { sy->prepare (rate, MixerEngine::kMaxBlock); held->synths[i] = std::move (sy); }
-        else pluginsLeftOut.push_back (juce::String (in.pluginName).toUpperCase());
-    }
+    holdPlugins (*held, *job->song, job->rate, testPluginFactory ? testPluginFactory : proc.pluginFactory(), proc.synthFactory(), pluginsLeftOut, job->plugins, job->synths);
     heldPlugins = (int) (held->fx.size() + held->synths.size());
-    auto* h = held.get();
-    job->plugins = [h] (int s, const FxSlot&, double) -> std::unique_ptr<Effect>
-    {
-        auto it = h->fx.find (s);
-        if (it == h->fx.end() || ! h->fxGiven.insert (s).second) return nullptr;   // (never one instance played twice)
-        return std::make_unique<HeldEffect> (it->second.get());
-    };
-    job->synths = [h] (int i, const Instrument& in, double sr) -> std::unique_ptr<PluginSynth>
-    {
-        if (in.isBuiltin()) return createBuiltinSynth (in, sr);   // (a built-in synth: plain C++, made where it plays)
-        auto it = h->synths.find (i);
-        if (it == h->synths.end() || ! h->synthsGiven.insert (i).second) return nullptr;
-        return std::make_unique<HeldSynth> (it->second.get());
-    };
     job->hold = &holdForTest;
     if (onStatus) onStatus ("RENDERING AWAY FROM THE PLAYING SOUND - CANCEL STOPS AT ONCE");
     refresh();

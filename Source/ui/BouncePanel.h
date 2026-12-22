@@ -12,6 +12,7 @@ class PaulaProcessor;
 
 namespace prv::ui
 {
+struct HeldPlugins;   // (RenderPlugins.h)
 class BouncePanel : public juce::Component, private juce::Timer
 {
 public:
@@ -80,8 +81,7 @@ private:
     std::vector<int> groupsHere() const;
     juce::String instrumentLabel (int) const;
     juce::String groupLabel (int) const;
-    struct Held;
-    std::unique_ptr<Held> held;
+    std::unique_ptr<HeldPlugins> held;
     void releaseHeld();
     juce::MemoryBlock startBytes;   // (CP17 review s7) the song as rendered
     bool scopeValid() const;
