@@ -34,7 +34,7 @@ public:
     void setRemap (int);          // C used elsewhere: 0 CLONE AND REMAP, 1 REPLACE EVERYWHERE (-1: not chosen - BOUNCE waits)
     void setInstrument (int);
     void setGroup (int);
-    int what = OneInstrument, mode = 0, fx = 3, normalise = 1, remap = -1, instrument = 0, group = 0;
+    int what = OneInstrument, mode = 0, fx = 3, normalise = 0, remap = -1, instrument = 0, group = 0;   // (CP17 review s8: A and NORMALISE OFF by default)
 
     bool canBounce (juce::String* why = nullptr) const;
     void bounce();                // the BOUNCE key

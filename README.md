@@ -274,7 +274,7 @@ and while it renders stops at once and makes nothing.
   C can't keep the performance: use A or B.
 * **A GROUP** — a new instrument from the group's output (after its EQ, inserts and fader), the tracks going into it lined up as you hear them.
 * **WHAT HAPPENS** says exactly what will be made, copied, kept and changed, before you press BOUNCE.
-* **OPTIONS** — **NORMALISE** OFF, -0.3 DB or -1 DB (the gain is reported). The tail records until quiet (-90 dB for 1 s, at most 20 s; a
+* **OPTIONS** — **NORMALISE** OFF (the start), -0.3 DB or -1 DB (the gain is reported). The tail records until quiet (-90 dB for 1 s, at most 20 s; a
   cut tail is reported), at the session's rate, stereo (mono when both sides match), plug-in delay trimmed.
 
 A and B and a group make a new instrument in the first empty slot and change no note; the new instrument plays **as recorded** (its sides and

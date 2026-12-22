@@ -231,6 +231,14 @@ private:
     float groupMulNow[kGroups][kModGroupStripParams];  // its modulated VOLUME / SENDS multipliers and BALANCE offset the last block ended on
     float duckEnv = 0.0f;                     // the SIDECHAIN DUCK's envelope of its triggers
     std::vector<float> duckGain;              // its gain for each sample of the block
+    // (CP17 review s5) the duck's gains kept for the longest track alignment, read back at the duck point's own time when LINED UP; a
+    // change in that time crossfades between the two reads over the block (allocated once, here)
+    std::vector<float> duckRing, duckAligned;
+    int duckRingPos = 0, duckReadDelay = -1;
+public:
+    bool plantDuckNoCrossfade = false;        // (planted control only - PRV_ONLY=ducktiming: a latency change jumps the read)
+    float duckAlignedGain (int i) const { return i >= 0 && i < (int) duckAligned.size() ? duckAligned[(size_t) i] : 1.0f; }   // (tests)
+private:
     float throwTo[kMixTracks] {}, throwNow[kMixTracks] {};   // DUB THROW: where it's going, where it is
     int   autoOn[kTotalSlots];                 // automated on/off: -1 = follow BYPASS, 0 = off, 1 = on
     std::vector<float> sendL[kReturns], sendR[kReturns];

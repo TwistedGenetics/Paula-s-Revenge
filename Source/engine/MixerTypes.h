@@ -303,8 +303,12 @@ struct DuckSettings
 {
     uint32_t from = 0, to = 0;
     float depth = 0.6f, releaseMs = 150.0f;
+    // (CP17 review s5) LINED UP: the dip read at each duck point's own processing time (the tracks' alignment), so it meets the trigger as
+    // heard even with latent track inserts. Off: as every build before (the dip early by that alignment). Not saved and not offered in the
+    // app yet - the owner's compatibility decision comes first; the engine and its tests have it
+    bool aligned = false;
     bool on() const { return from != 0 && to != 0 && depth > 0.0f; }
-    bool operator== (const DuckSettings& o) const { return from == o.from && to == o.to && depth == o.depth && releaseMs == o.releaseMs; }
+    bool operator== (const DuckSettings& o) const { return from == o.from && to == o.to && depth == o.depth && releaseMs == o.releaseMs && aligned == o.aligned; }
 };
 
 // (Production Workflow items 10 / 13; CP7 review decisions 2 and 4; mixer stages 3-5) SUBGROUPS: 8 groups, each a mixer channel with

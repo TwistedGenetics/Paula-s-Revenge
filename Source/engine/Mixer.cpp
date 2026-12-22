@@ -32,6 +32,8 @@ MixerEngine::MixerEngine()
     for (int r = 0; r < kReturns; ++r) { sendL[r].assign (kMaxBlock, 0.0f); sendR[r].assign (kMaxBlock, 0.0f); }
     for (int g = 0; g < kGroups; ++g) { groupL[g].assign (kMaxBlock, 0.0f); groupR[g].assign (kMaxBlock, 0.0f); }
     duckGain.assign (kMaxBlock, 1.0f);
+    duckRing.assign ((size_t) 1 << 17, 1.0f);   // (>= kMaxTrackDelay + kMaxBlock, a power of two)
+    duckAligned.assign (kMaxBlock, 1.0f);
     std::fill (std::begin (fadeOf), std::end (fadeOf), (int8_t) -1);
     std::fill (std::begin (slotSeenAt), std::end (slotSeenAt), ~(uint64_t) 0);
     for (auto& d : trackAlign) d.setMax (kMaxTrackDelay);
@@ -114,6 +116,7 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     for (auto& t : throwTo) t = 0.0f;
     for (auto& t : throwNow) t = 0.0f;
     duckEnv = 0.0f;
+    std::fill (duckRing.begin(), duckRing.end(), 1.0f); duckRingPos = 0; duckReadDelay = -1;
     dubEver = false;
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
@@ -990,6 +993,29 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (lowest < duckLowest.load (std::memory_order_relaxed)) duckLowest.store (lowest, std::memory_order_relaxed);
     }
     else duckEnv = 0.0f;
+    // (CP17 review s5) LINED UP: the ducked tracks are processed alignNow samples behind their inputs (their inserts and lining up), so
+    // their dip is the envelope from that long ago - the trigger as heard. The gains go into the ring every block (1 when off), and are
+    // read back that far; a change of alignNow crossfades between the old and the new read over the block. Off: exactly as before
+    const bool duckLinedUp = duckOn && dk.aligned;
+    {
+        const int mask = (int) duckRing.size() - 1;
+        for (int i = 0; i < n; ++i) duckRing[(size_t) ((duckRingPos + i) & mask)] = duckOn ? duckGain[(size_t) i] : 1.0f;
+        if (duckLinedUp)
+        {
+            const int A = alignNow;
+            auto at = [&] (int delay, int i) { return duckRing[(size_t) ((duckRingPos + i - delay) & mask)]; };
+            if (duckReadDelay < 0 || duckReadDelay == A || plantDuckNoCrossfade) for (int i = 0; i < n; ++i) duckAligned[(size_t) i] = at (A, i);
+            else
+                for (int i = 0; i < n; ++i)
+                {
+                    const float w = (float) (i + 1) / (float) n;
+                    duckAligned[(size_t) i] = (1.0f - w) * at (duckReadDelay, i) + w * at (A, i);
+                }
+            duckReadDelay = A;
+        }
+        else duckReadDelay = -1;
+        duckRingPos = (duckRingPos + n) & mask;
+    }
 
     // (mixer stage 3) where each track goes: the master as always, or a group (a song with no routing never takes this path)
     if (groupsLive) for (int gi = 0; gi < kGroups; ++gi) { std::fill (groupL[gi].begin(), groupL[gi].begin() + n, 0.0f); std::fill (groupR[gi].begin(), groupR[gi].begin() + n, 0.0f); }
@@ -1017,7 +1043,10 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         runInserts (c.inserts, SlotOwner::Track, t, L, R, n, bpm);
         trackAlign[t].process (L, R, n, maxLat - lat[t] + extraDelay);
         if (duckOn && ((dk.to >> t) & 1u) && ! ((dk.from >> t) & 1u))
-            for (int i = 0; i < n; ++i) { L[i] *= duckGain[(size_t) i]; R[i] *= duckGain[(size_t) i]; }
+        {
+            const float* dg = duckLinedUp ? duckAligned.data() : duckGain.data();
+            for (int i = 0; i < n; ++i) { L[i] *= dg[(size_t) i]; R[i] *= dg[(size_t) i]; }
+        }
         if (meterPoints) blkTrackPre[t] = peakOf (L, R, n);   // (item 39: before its fader - lined up, as its output)
         const float* sa = stripAuto[t];
         const float g = dbToGain (sa[0] >= 0 ? faderPosToDb (sa[0]) : c.volumeDb);

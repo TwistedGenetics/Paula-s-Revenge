@@ -144,7 +144,7 @@ void BouncePanel::open (int block, int line0, int line1, int track0, int track1,
     const auto gs = groupsHere();
     group = gs.empty() ? -1 : gs.front();
     what = hasSel && here.size() > 1 ? Highlighted : (instrument >= 0 ? OneInstrument : Highlighted);
-    mode = 0; remap = -1;   // (A: nothing in the pattern changes - D4; a replacement is chosen, never preselected)
+    mode = 0; remap = -1; normalise = 0;   // (A: nothing in the pattern changes - D4; a replacement is chosen, never preselected; NORMALISE OFF - CP17 review s8)
     refresh();
     grabKeyboardFocus();
 }

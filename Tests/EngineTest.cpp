@@ -13726,6 +13726,65 @@ static void testDuckTiming()
         CHECK (mx.groupArrival (0) == 300 && mx.groupArrival (1) == 800);
     }
     CHECK (measured == (int) cases.size());
+    // (CP17 review s5) LINED UP - the same table with the dip read at the duck point's own time: every case meets the trigger as heard
+    {
+        std::string t2; int onTime = 0;
+        for (const auto& c : cases)
+        {
+            auto lined = [&] (MixerSettings& m) { c.setup (m); m.duck.aligned = true; };
+            const auto ducked = run (lined, false, true);
+            const auto trigger = run ([&] (MixerSettings& m) { lined (m); m.ch[1].send[0] = 0.0f; }, true, false);
+            const int heard = firstLoud (trigger.o), dip = dipAt (c.viaReturn ? ducked.ret : ducked.o);
+            const int offset = heard >= 0 && dip >= 0 ? dip - heard : 99999;
+            const bool ok = offset >= -48 && offset <= 96;
+            onTime += ok;
+            char line[300];
+            std::snprintf (line, sizeof line, "  LINED UP %-43s total latency %4d: trigger heard at %5d, dip at %5d - %s %d samples\n", c.name, trigger.total, heard, dip,
+                           offset < -48 ? "EARLY by" : offset > 96 ? "LATE by" : "on time (attack)", std::abs (offset));
+            t2 += line;
+        }
+        std::printf ("%s", t2.c_str());
+        CHECK (onTime == (int) cases.size());
+    }
+    // a latency change while it ducks, LINED UP: the read moves from 0 to 400 samples back (the trigger's insert becomes latent) under a
+    // rising envelope - crossfaded over the block, so the gain moves no faster than the envelope; planted: the read jumps (a step)
+    {
+        auto steps = [&] (bool plant)
+        {
+            int trig = 0;
+            std::map<std::string, int> one { { "T", 0 } };
+            MixerEngine mx; mx.prepare (48000);
+            mx.plantDuckNoCrossfade = plant;
+            mx.pluginFactory = [&] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<VarLateFx> (&one["T"]); };
+            auto m = std::make_unique<MixerSettings>(); for (auto& r : m->ret) for (auto& x : r.inserts) x = FxSlot {};
+            m->duck.from = 1u << 0; m->duck.to = 1u << 1; m->duck.depth = 0.8f; m->duck.releaseMs = 80.0f; m->duck.aligned = true;
+            plug (m->ch[0].inserts[0], "T");
+            mx.syncEffectsNow (*m);
+            std::vector<std::vector<float>> TL (kMixTracks, std::vector<float> (n)), TR (kMixTracks, std::vector<float> (n));
+            float* pl[kMixTracks]; float* pr[kMixTracks];
+            for (int t = 0; t < kMixTracks; ++t) { pl[t] = TL[(size_t) t].data(); pr[t] = TR[(size_t) t].data(); }
+            std::vector<float> oL (n), oR (n);
+            float worst = 0, prev = 1.0f, worstBefore = 0;
+            for (int b = 0; b < 60; ++b)
+            {
+                if (b == 30) one["T"] = 400;   // (the trigger's insert becomes 400 samples late)
+                for (int t = 0; t < kMixTracks; ++t) { std::fill (TL[(size_t) t].begin(), TL[(size_t) t].end(), 0.0f); std::fill (TR[(size_t) t].begin(), TR[(size_t) t].end(), 0.0f); }
+                for (int i = 0; i < n; ++i, ++trig) TL[0][(size_t) i] = TR[0][(size_t) i] = std::min (0.25f, 0.25f * (float) trig / 12000.0f);   // (a rising trigger)
+                mx.process (*m, pl, pr, kMixTracks, nullptr, nullptr, oL.data(), oR.data(), n, 120.0);
+                for (int i = 0; i < n; ++i)
+                {
+                    const float g = mx.duckAlignedGain (i), d = std::abs (g - prev);
+                    if (b < 30) worstBefore = std::max (worstBefore, d); else worst = std::max (worst, d);
+                    prev = g;
+                }
+            }
+            return std::pair<float, float> { worstBefore, worst };
+        };
+        const auto good = steps (false), bad = steps (true);
+        std::printf ("  LINED UP, a latency change while ducking (0 -> 400 samples): largest gain step per sample %.5f (before the change %.5f); planted (no crossfade) %.5f - %s\n",
+                     good.second, good.first, bad.second, bad.second > good.second * 4.0f ? "caught" : "NOT CAUGHT");
+        CHECK (good.second <= std::max (good.first * 4.0f, 0.002f) && bad.second > good.second * 4.0f);
+    }
 }
 
 static void testMeterHistory()
