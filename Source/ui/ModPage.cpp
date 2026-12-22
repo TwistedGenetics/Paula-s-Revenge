@@ -132,6 +132,15 @@ bool ModPage::paramIsKnob (int i) const { return i >= 0 && i < kModParams && par
 void ModPage::edit (const juce::String& label, bool merge, std::function<void (Modulator&)> fn)
 {
     const int m = sel;
+    {
+        // (CP17 review s3) any change to a modulator (a source chosen, a route, a paste) that would let it move a group's send into a circle:
+        // tried on a copy first, refused with the reason - the routing never holds a loop, even for a moment
+        auto probe = std::make_unique<MixerSettings> (proc.song.mixer);
+        fn (probe->mods.mod[m]);
+        std::string why;
+        if (! mixroute::valid (*probe, &why, proc.song.laneMovedGroupSends() | mixroute::modMovedSends (*probe)))
+        { if (onStatus) onStatus ("NOT CHANGED: " + juce::String (why).toUpperCase() + " (A GROUP SEND A MODULATOR CAN MOVE COUNTS AS A ROUTE)"); return; }
+    }
     mixer.editMixer (label, merge, [m, fn] (MixerSettings& s) { fn (s.mods.mod[m]); });
     refresh();
 }

@@ -21,17 +21,15 @@ inline bool sendEdge (const MixerSettings& m, int g, int r, uint32_t moved = 0)
 {
     return m.group[g].send[r] > 0.0f || ((moved >> (g * kReturns + r)) & 1u) != 0;
 }
-// (CP16 review s7) the group sends a modulator's route can move (bit g * kReturns + r): every route on a modulator that is on, bypassed
-// or not - an edge whatever the modulator outputs now. With the automation lanes (movedGroupSends, SongOps.h) the full `moved` set
+// (CP16 review s7; CP17 review s3) the group sends a modulator's route can move (bit g * kReturns + r): every route on every modulator -
+// on or off, bypassed or not (switching one on must never close a circle) - an edge whatever it outputs now. With the automation lanes
+// (Song::movedGroupSends) the full `moved` set
 inline uint32_t modMovedSends (const MixerSettings& m)
 {
     uint32_t bits = 0;
     for (const auto& md : m.mods.mod)
-    {
-        if (! md.on()) continue;
         for (const auto& r : md.route)
             if (r.valid() && isGroupSendTarget (r.target, r.param)) bits |= 1u << ((r.target - kModGroupStripBase) * kReturns + r.param - 1);
-    }
     return bits;
 }
 // every node's deliveries (bit b: node b) - a destination out of range delivers nowhere (valid() refuses it)

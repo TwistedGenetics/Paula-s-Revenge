@@ -639,12 +639,14 @@ struct Song
     // routing graph even while they are at zero - what every routing edit is checked against, so moving one never closes a circle
     uint32_t movedGroupSends() const
     {
-        uint32_t bits = 0;
-        for (const auto& md : mixer.mods.mod)
-        {
-            if (! md.on()) continue;
+        uint32_t bits = laneMovedGroupSends();
+        for (const auto& md : mixer.mods.mod)   // (CP17 review s3: every modulator, on or off - switching one on never closes a circle)
             for (const auto& r : md.route) if (r.valid() && isGroupSendTarget (r.target, r.param)) bits |= 1u << ((r.target - kModGroupStripBase) * kReturns + r.param - 1);
-        }
+        return bits;
+    }
+    uint32_t laneMovedGroupSends() const   // (the automation lanes' part)
+    {
+        uint32_t bits = 0;
         for (const auto& b : blocks) for (const auto& l : b.lanes) if (isGroupSendTarget (l.target, l.param)) bits |= 1u << ((l.target - kModGroupStripBase) * kReturns + l.param - 1);
         return bits;
     }

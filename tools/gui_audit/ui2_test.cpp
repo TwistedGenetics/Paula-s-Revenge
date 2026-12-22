@@ -7604,6 +7604,41 @@ struct Ui2Test
                        + "; MODULATION: a route on it refused with the reason " + (refusedRoute ? "yes" : "NO") + ", on its BALANCE added " + (added ? "yes" : "NO") + " (" + mpStatus + ")");
                 prv::ui::menuHook() = savedHook;
                 r.proc->withLock ([&] { sg.mixer.ret[0].dest = 0; sg.mixer.trackDest[0] = 0; sg.mixer.mods.mod[0] = prv::Modulator {}; for (auto& b : sg.blocks) b.lanes.clear(); });
+                // (CP17 review s3) no loop by any route: a modulator that is OFF but holds a route on group 1's send A still counts (SEND A can't
+                // go into group 1 - switching it on later can't close a circle); a modulator edit that would loop is refused; a lane added,
+                // the routing refused, the lane undone, the routing made (the redo of the lane gone), undone and redone - valid at every step
+                {
+                    mx.showGroupsView (false); mx.refresh(); pump (2);
+                    auto validNow = [&] { return prv::mixroute::valid (sg.mixer, nullptr, sg.movedGroupSends()); };
+                    auto retKey = [&] { mx.refresh(); pump (1); mx.stripGroupKey (16, 0)->triggerClick(); settle(); };   // (SEND A's G1, as it stands now)
+                    r.proc->withLock ([&] { sg.mixer.mods.mod[1] = prv::Modulator {}; sg.mixer.mods.mod[1].route[0] = { G, 1, 0.5f, 0.5f, "GROUP 1: SEND A" }; });
+                    mx.refresh(); pump (2);
+                    retKey();
+                    const bool offCounted = ! sg.mixer.mods.mod[1].on() && sg.mixer.ret[0].dest == 0 && validNow();
+                    r.proc->withLock ([&] { sg.mixer.mods.mod[1] = prv::Modulator {}; });
+                    retKey();   // (no route now: allowed)
+                    const bool allowedThen = sg.mixer.ret[0].dest == 1;
+                    mp.select (2); mp.refresh();
+                    r.proc->withLock ([&] { prv::initModulator (sg.mixer.mods.mod[2], prv::ModSource::Lfo); });
+                    mpStatus.clear();
+                    mp.addRoute ({ G, 1, 0.5f, 0.5f, "GROUP 1: SEND A" });
+                    const bool modEditRefused = ! sg.mixer.mods.mod[2].route[0].valid() && mpStatus.startsWith ("NOT ADDED") && validNow();
+                    retKey(); // (back to the master)
+                    r.proc->withLock ([&] { sg.mixer.mods.mod[2] = prv::Modulator {}; });
+                    // undo / redo
+                    r.proc->history.block (0, "UI2 LANE");
+                    r.proc->withLock ([&] { prv::AutoLane l; l.target = G; l.param = 1; l.points = { { 0.0f, 0.4f, 0.0f } }; sg.blocks[0].lanes.push_back (l); });
+                    bool steps = validNow();
+                    retKey(); steps = steps && sg.mixer.ret[0].dest == 0 && validNow();          // (refused: the lane moves the send)
+                    r.proc->history.undo(); ed.refreshAll(); mx.refresh(); pump (2); steps = steps && sg.blocks[0].lanes.empty() && validNow();
+                    retKey(); steps = steps && sg.mixer.ret[0].dest == 1 && validNow() && ! r.proc->history.canRedo();   // (the lane's redo gone)
+                    r.proc->history.undo(); ed.refreshAll(); pump (2); steps = steps && sg.mixer.ret[0].dest == 0 && validNow();
+                    r.proc->history.redo(); ed.refreshAll(); pump (2); steps = steps && sg.mixer.ret[0].dest == 1 && sg.blocks[0].lanes.empty() && validNow();
+                    check (offCounted && allowedThen && modEditRefused && steps, juce::String ("CP17 review s3: no loop by any route - an OFF modulator's route on a group send counts ")
+                           + (offCounted ? "yes" : "NO") + " (without it the return goes in " + (allowedThen ? "yes" : "NO") + "); a modulator edit that would loop refused " + (modEditRefused ? "yes" : "NO")
+                           + "; lane / routing / undo / redo valid at every step, the lane's redo dropped by the routing edit " + (steps ? "yes" : "NO"));
+                    r.proc->withLock ([&] { sg.mixer.ret[0].dest = 0; for (auto& b : sg.blocks) b.lanes.clear(); });
+                }
                 mx.showGroupsView (false); mx.refresh(); pump (2);
             }
             // (CP16 review s8) the BOUNCE dialog on the PW08 demonstration song (LOW with an EQ boost and a DRIVE on tracks 1 and 3, HIGH on 2):
