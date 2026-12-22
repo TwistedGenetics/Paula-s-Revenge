@@ -1498,7 +1498,9 @@ struct Ui2Test
                 const auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ui2_feedback_" + juce::String (skin));
                 tmp.deleteRecursively(); tmp.createDirectory();
                 prv::ui::NotesPanel::feedbackFileOverride() = tmp.getChildFile ("Feedback Notes.txt");
-                r.proc->withLock ([&] { song.notes.clear(); });
+                // (NEW-062 Option B: the purge check above left a lane in this new song - corrected timing, so v43 with ATIM; the notes'
+                // own version is checked without it)
+                r.proc->withLock ([&] { song.notes.clear(); for (auto& b : song.blocks) b.lanes.clear(); });
                 const int undo0 = r.proc->history.undoCount();
                 ed.openNotes (false); pump (3);
                 check (np.isOpen() && ! np.showingFeedback() && np.box.getText().isEmpty() && np.getBounds().getWidth() > 300 && np.box.getFont().getHeight() >= 15.0f,
