@@ -14571,6 +14571,42 @@ static void testModBanks()
                      "the pool alone, two routes -> %.4f (0.50: its last, as before) %s\n", (double) seen[2], (double) seen[3], (double) seen[4], ok ? "" : "FAILED");
         CHECK (ok);
     }
+    // 11. REPLACE - KEEP SETTINGS (item 57) with banks: a synth (03) replaced by a sample - the routes on the synth's own parameters go (its bank's
+    //     and the mixer bank's), said in the message; routes on its VOL / OUT / PAN and on the mixer stay. The same synth again: everything stays
+    {
+        auto mk = [&]
+        {
+            auto s = std::make_unique<Song> (makeSong());
+            auto& in = s->instruments[2]; in = Instrument {}; in.plugin = true; in.pluginKey = "builtin:test"; in.pluginName = "TEST SYNTH"; in.name = "SYNTH";
+            in.bank.p = std::make_unique<ModBank> (makeModBank());
+            to (in.bank.p->src[0], 0, kAutoInstrumentBase + 2, 3, 0.4f);   // (its own parameter 3: goes)
+            to (in.bank.p->src[0], 1, kModInstStripBase + 2, 1, 0.2f);     // (its OUT: stays)
+            to (in.bank.p->src[1], 0, kModEqInstBase + 2, 1, 0.2f);        // (its EQ: stays)
+            s->mixer.bank.p = std::make_unique<ModBank> (makeModBank());
+            to (s->mixer.bank.p->src[3], 2, kAutoInstrumentBase + 2, 1, 0.3f);   // (03's parameter 1: goes)
+            to (s->mixer.bank.p->src[3], 3, slot, 0, 0.3f);                      // (a mixer insert: stays)
+            return s;
+        };
+        auto s = mk();
+        Instrument smp; smp.name = "NEW SAMPLE"; smp.data.assign (100, 1000);
+        ReplaceKeep rk; std::string why;
+        const bool planned = planReplaceKeep (*s, 2, smp, rk, &why);
+        if (planned) applyReplaceKeep (*s, 2, rk);
+        const auto* ib = s->instruments[2].bank.get();
+        const auto& mb = s->mixer.bank.p->src[3];
+        const bool okSample = planned && ib != nullptr && ! ib->src[0].route[0].valid() && ib->src[0].route[1].target == kModInstStripBase + 2 && ib->src[1].route[0].target == kModEqInstBase + 2
+                           && ! mb.route[2].valid() && mb.route[3].target == slot && rk.cleared.find ("2 MODULATION ROUTES") != std::string::npos;
+        auto t = mk();
+        Instrument same = t->instruments[2]; same.bank = BankRef {}; same.name = "SYNTH AGAIN";
+        ReplaceKeep rk2;
+        const bool planned2 = planReplaceKeep (*t, 2, same, rk2);
+        if (planned2) applyReplaceKeep (*t, 2, rk2);
+        const bool okSame = planned2 && rk2.sameParams && t->instruments[2].bank.get()->src[0].route[0].target == kAutoInstrumentBase + 2 && t->mixer.bank.p->src[3].route[2].valid()
+                         && rk2.cleared.find ("MODULATION") == std::string::npos;
+        std::printf ("  11. REPLACE - KEEP: synth -> sample: its own parameters' routes gone (its bank's, the mixer bank's), VOL / OUT / EQ and mixer routes kept %s - \"%s\"; "
+                     "the same synth: all kept %s\n", okSample ? "yes" : "NO", rk.cleared.c_str(), okSame ? "yes" : "NO");
+        CHECK (okSample && okSame);
+    }
 }
 
 static void testModLinks()

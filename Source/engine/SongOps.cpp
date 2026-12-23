@@ -796,6 +796,18 @@ bool planReplaceKeep (const Song& song, int i, const Instrument& made, ReplaceKe
             for (int k = 0; k < kTrackKnobs; ++k)
                 if (const auto& a = song.mixer.trackAuto[t][k]; a.target == me && a.param != kAutoOnOff) out.trackKnobs.push_back ({ t, k });
         out.spare.resize (out.trackKnobs.size());
+        // (Modulation V4) the banks' routes on them: its own bank's go with the knobs; the mixer bank's are cleared as the song changes
+        if (auto* b = m.bank.get())
+            for (auto& md : b->src)
+                for (auto& r : md.route)
+                    if (r.valid() && r.target == me) { r = ModRoute {}; ++out.bankRoutesCleared; }
+        if (const auto* mb = song.mixer.bank.get())
+            for (int sIdx = 0; sIdx < kBankSources; ++sIdx)
+                for (int k = 0; k < kModRoutes; ++k)
+                    if (const auto& r = mb->src[sIdx].route[k]; r.valid() && r.target == me) out.mixerBankRoutes.push_back ({ sIdx, k });
+        out.spareRoutes.resize (out.mixerBankRoutes.size());
+        if (const int nb = out.bankRoutesCleared + (int) out.mixerBankRoutes.size(); nb > 0)
+            say (std::to_string (nb) + " MODULATION " + (nb == 1 ? "ROUTE" : "ROUTES") + " ON ITS CONTROLS (ITS BANK, THE MIXER BANK)");
         if (out.knobsCleared > 0) say (std::to_string (out.knobsCleared) + (out.knobsCleared == 1 ? " KNOB" : " KNOBS") + " LEARNED ON IT (L / Q / H / W)");
         if (! out.trackKnobs.empty()) say (std::to_string (out.trackKnobs.size()) + " TRACK " + (out.trackKnobs.size() == 1 ? "KNOB" : "KNOBS") + " (V / J) ON ITS CONTROLS");
         if (! out.lanes.empty()) say (std::to_string (out.lanes.size()) + " AUTOMATION " + (out.lanes.size() == 1 ? "LANE" : "LANES") + " ON ITS CONTROLS (BYPASSED - KEPT, NOT PLAYED)");
@@ -813,6 +825,12 @@ void applyReplaceKeep (Song& song, int i, ReplaceKeep& r)
         if (b >= 0 && b < (int) song.blocks.size() && l >= 0 && l < (int) song.blocks[(size_t) b].lanes.size()) song.blocks[(size_t) b].lanes[(size_t) l].bypass = true;
     for (size_t n = 0; n < r.trackKnobs.size() && n < r.spare.size(); ++n)
         std::swap (song.mixer.trackAuto[r.trackKnobs[n].first][r.trackKnobs[n].second], r.spare[n]);
+    if (auto* mb = song.mixer.bank.get())
+        for (size_t n = 0; n < r.mixerBankRoutes.size() && n < r.spareRoutes.size(); ++n)
+        {
+            const auto [sIdx, k] = r.mixerBankRoutes[n];
+            if (sIdx >= 0 && sIdx < kBankSources && k >= 0 && k < kModRoutes) std::swap (mb->src[sIdx].route[k], r.spareRoutes[n]);
+        }
 }
 
 InstrumentUsage instrumentUsage (const Song& song, int block)
