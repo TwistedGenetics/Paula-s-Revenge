@@ -2550,6 +2550,20 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-066",
+   "title": "On the Mac, an instrument's OUT at 0 dB reads \"-0.0 DB\" (PW.4's native GUI check failed 3 times: POLAR 1024 x 700, 1440 x 940, MUTATOR)",
+   "priority": "L",
+   "location": "docs/engineering/evidence/pw4_2026-12-23/pw4_run51349989728_native_gui_failures.txt; ui2_test instrumentWorkflow (item 29)",
+   "disposition": "CONFIRMED",
+   "evidence": "Run 51349989728 (macOS, PW.4): ui2_test 1943 / 1946, the three failures item 29's '0.0 DB to start' (engine 19 / 19, profile 13 / 13). Cause: the slider maps 0 dB to 60 / 72 and back; Apple's compiler fuses the multiply-add and gets about -0.000002 dB, which juce::String (x, 1) writes \"-0.0\" (Linux reproduces the formatting: juce::String (-0.000002f, 1) == \"-0.0\"). The stored outDb was exactly 0 - display only.",
+   "plan": "Corrected on pw/programme: OUT, the mixer faders' dB and the automation panel's fader dB read anything within 0.05 dB of zero as 0.0; the check prints what it saw and judges the Mac's value directly. Linux 1935 / 1935; native confirmation on the next authorised Mac run.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "pw/programme NEW-066 commit",
+   "class": "CORRECTED",
+   "class_note": "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."
+  },
+  {
    "id": "NEW-065",
    "title": "A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed",
    "priority": "M",

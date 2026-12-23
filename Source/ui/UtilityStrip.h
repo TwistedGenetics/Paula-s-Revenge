@@ -75,7 +75,9 @@ public:
         edit ("INSTRUMENT OUT", [db] (Instrument& in) { in.outDb = db; });
         if (onStatus) onStatus ("OUT " + outText (db) + ": THE LEVEL LEAVING THE INSTRUMENT, AFTER ITS EQ AND EFFECTS" + (db == 0.0f ? juce::String (" (AS IT WAS)") : juce::String()));
     }
-    static juce::String outText (float db) { return db <= Instrument::kOutMinDb ? juce::String ("-INF") : (db > 0.0f ? "+" : "") + juce::String (db, 1) + " DB"; }
+    // (PW.4 native GUI check, NEW-066) under 0.05 dB either side reads 0.0: on Apple's compilers the slider's 0 dB comes back as -0.000002 dB
+    // (a fused multiply-add) and read "-0.0 DB"
+    static juce::String outText (float db) { if (std::abs (db) < 0.05f) db = 0.0f; return db <= Instrument::kOutMinDb ? juce::String ("-INF") : (db > 0.0f ? "+" : "") + juce::String (db, 1) + " DB"; }
     // OUT's slider: -INF at the left, -60 .. +12 dB in a line (0 dB at five sixths)
     static float sliderToDb (float v) { return Instrument::kOutMinDb + juce::jlimit (0.0f, 1.0f, v) * (Instrument::kOutMaxDb - Instrument::kOutMinDb); }
     static float dbToSlider (float db) { return (juce::jlimit (Instrument::kOutMinDb, Instrument::kOutMaxDb, db) - Instrument::kOutMinDb) / (Instrument::kOutMaxDb - Instrument::kOutMinDb); }

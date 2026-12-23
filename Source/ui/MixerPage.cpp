@@ -161,6 +161,7 @@ float FaderMeter::posToDb (float pos)
 juce::String FaderMeter::dbText (float db)
 {
     if (db <= -59.9f) return "-INF";
+    if (std::abs (db) < 0.05f) db = 0.0f;   // (NEW-066: never "-0.0")
     return (db > 0.04f ? "+" : "") + juce::String (db, 1);
 }
 
