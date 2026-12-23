@@ -5524,6 +5524,99 @@ struct Ui2Test
         }
     }
     // (CP21, Production Workflow items 28 / 29 / 41 / 57 / 32) the instrument workflow, in POLAR (other skins: still working)
+    // PW-WP1, item 38 (owner: "each window needs its own focus"): every POLAR page, clicked, then the keys that move or edit the
+    // sequencer (arrows, Page, Home / End, Delete / Backspace, note letters, digits) sent the way the window's peer sends them -
+    // from the page up through its parents. Nothing may reach the SEQUENCE list, the pattern's cursor or the pattern's notes from a
+    // page that isn't the pattern. Each leak is printed with what moved
+    static void focusSweep()
+    {
+        line ("PW-WP1 item 38: KEYBOARD FOCUS SWEEP - every page clicked, its keys kept from the sequencer and the pattern");
+        using V = PaulaProcessor::EditorState::View;
+        using K = juce::KeyPress;
+        const std::vector<std::pair<V, const char*>> views = {
+            { V::SampleEdit, "SAMPLE EDIT" }, { V::Browser, "BROWSER" }, { V::Params, "PARAMS" }, { V::Arrange, "ARRANGE" }, { V::Mixer, "MIXER" },
+            { V::Synth, "SYNTH" }, { V::MidiOut, "MIDI OUT" }, { V::Help, "HELP" }, { V::Chords, "CHORDS" }, { V::Sample, "SAMPLE" }, { V::CvOut, "CV OUT" },
+            { V::CvSources, "CV SOURCES" }, { V::Radio, "RADIO" }, { V::Break, "BREAK" }, { V::Engine, "ENGINE" }, { V::Live, "LIVE" }, { V::Visuals, "VISUALS" },
+            { V::Table, "TABLE" } };
+        const std::vector<std::pair<int, const char*>> keys = {
+            { K::upKey, "Up" }, { K::downKey, "Down" }, { K::leftKey, "Left" }, { K::rightKey, "Right" }, { K::pageUpKey, "Page Up" }, { K::pageDownKey, "Page Down" },
+            { K::homeKey, "Home" }, { K::endKey, "End" }, { K::deleteKey, "Delete" }, { K::backspaceKey, "Backspace" }, { 'z', "z (a note)" }, { 'x', "x (a note)" },
+            { '1', "1" }, { K::insertKey, "Insert" } };
+        int leaks = 0, tried = 0;
+        for (const auto& [v, name] : views)
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            st.editMode = true; st.seqPos = 2; st.block = song.sequence[2]; st.line = 10; st.track = 1; st.column = 0; st.instrument = 0;
+            ed.setView (v); ed.refreshAll(); ed.resized(); pump (5);
+            if (st.view != v) { line ("  (" + juce::String (name) + ": not reachable in this rig - skipped)"); continue; }
+            auto* page = ed.pageComponent();
+            if (page == nullptr || ! page->isVisible()) { line ("  (" + juce::String (name) + ": no page shown - skipped)"); continue; }
+            ed.focusClicks.mouseDown (mouseAt (*page, page->getLocalBounds().getCentre().toFloat()));
+            pump (1);
+            auto cells = [&] { uint64_t h = 1469598103934665603ull; for (const auto& b : song.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& c = b.at (l, t); for (int x : { (int) c.note, (int) c.instr, (int) c.cmd, (int) c.param, (int) c.cmd2, (int) c.param2 }) h = (h ^ (uint64_t) (x + 1)) * 1099511628211ull; } return h; };
+            const auto seq0 = song.sequence; const uint64_t cells0 = cells();
+            juce::StringArray moved;
+            for (const auto& [code, kname] : keys)
+            {
+                ++tried;
+                const int p0 = st.seqPos, b0 = st.block, l0 = st.line, t0 = st.track, c0 = st.column;
+                const auto sq = song.sequence; const uint64_t ce = cells();
+                auto* from = page;
+                if (auto* fc = juce::Component::getCurrentlyFocusedComponent(); fc != nullptr && (fc == page || page->isParentOf (fc))) from = fc;
+                route (*from, K (code));
+                pump (1);
+                juce::String what;
+                if (song.sequence != sq) what << "the SEQUENCE (" << (int) sq.size() << " -> " << (int) song.sequence.size() << " positions) ";
+                if (cells() != ce) what << "the pattern's notes ";
+                // (LIVE: its pads launch blocks - 1 is a pad key - that's the page's own purpose, not a leak)
+                if ((st.seqPos != p0 || st.block != b0) && ! (v == V::Live && code == '1')) what << "the song position (" << p0 << " -> " << st.seqPos << ", block " << b0 << " -> " << st.block << ") ";
+                if (st.line != l0 || st.track != t0 || st.column != c0) what << "the pattern's cursor (line " << l0 << " -> " << st.line << ", track " << t0 + 1 << " -> " << st.track + 1 << ") ";
+                if (what.isNotEmpty()) { moved.add (juce::String (kname) + ": " + what.trim()); ++leaks; }
+                if (st.view != v) { ed.setView (v); ed.refreshAll(); pump (2); }
+            }
+            check (moved.isEmpty(), "item 38 sweep, " + juce::String (name) + ": " + (moved.isEmpty() ? juce::String ("no key reached the sequencer or the pattern") : "LEAK - " + moved.joinIntoString ("; ")));
+            juce::ignoreUnused (seq0, cells0);
+        }
+        line ("  sweep: " + juce::String (tried) + " key presses on " + juce::String ((int) views.size()) + " pages, " + juce::String (leaks) + " reached the sequencer or the pattern");
+        // the side sections on the pattern view: SEQUENCE, ARRANGER, BLOCK, INSTRUMENTS clicked, then the same keys from the window's
+        // entry - each may change its own things (a SEQUENCE position, the arrangement, a block's settings, the instrument picked) but
+        // never the pattern's cursor or notes
+        using F = PaulaProcessor::FocusSection;
+        int sideLeaks = 0, sideTried = 0;
+        for (int sec = 0; sec < 4; ++sec)
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            st.editMode = true; st.seqPos = 2; st.block = song.sequence[2]; st.line = 10; st.track = 1; st.column = 0;
+            ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (5);
+            juce::Component* c = sec == 0 ? (juce::Component*) &ed.sequence : sec == 1 ? (juce::Component*) &ed.lane : sec == 2 ? (juce::Component*) &ed.blockPanel : &ed.instruments.listComponent();
+            const char* nm = sec == 0 ? "SEQUENCE" : sec == 1 ? "ARRANGER" : sec == 2 ? "BLOCK" : "INSTRUMENTS";
+            if (! c->isVisible()) { line ("  (" + juce::String (nm) + ": not shown - skipped)"); continue; }
+            ed.focusClicks.mouseDown (mouseAt (*c, { 8.0f, 8.0f }));
+            pump (1);
+            const F want = sec == 0 ? F::Sequence : sec == 1 ? F::Arranger : sec == 2 ? F::Block : F::Instruments;
+            juce::StringArray moved;
+            auto cellsOf = [&] (int b) { uint64_t h = 1469598103934665603ull; if (b < 0 || b >= (int) song.blocks.size()) return h; const auto& bl = song.blocks[(size_t) b]; for (int l = 0; l < bl.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& x = bl.at (l, t); for (int y : { (int) x.note, (int) x.instr, (int) x.cmd, (int) x.param, (int) x.cmd2, (int) x.param2 }) h = (h ^ (uint64_t) (y + 1)) * 1099511628211ull; } return h; };
+            for (const auto& [code, kname] : keys)
+            {
+                if (code == K::deleteKey || code == K::backspaceKey || code == K::insertKey) continue;   // (a section's own edits: positions, blocks)
+                ++sideTried;
+                const int l0 = st.line, t0 = st.track, c0 = st.column, b0 = st.block;
+                const uint64_t ce = cellsOf (b0);
+                ed.keyPressed (K (code)); pump (1);
+                juce::String what;
+                if (st.focus != want) what << "the keyboard left the section ";
+                if (st.line != l0 || st.track != t0 || st.column != c0) what << "the pattern's cursor (line " << l0 << " -> " << st.line << ", track " << t0 + 1 << " -> " << st.track + 1 << ") ";
+                if (cellsOf (b0) != ce) what << "the pattern's notes ";
+                if (what.isNotEmpty()) { moved.add (juce::String (kname) + ": " + what.trim()); ++sideLeaks; }
+                if (st.focus != want) { ed.setFocusSection (want); pump (1); }
+            }
+            check (moved.isEmpty(), "item 38 sweep, " + juce::String (nm) + " (with the keyboard): " + (moved.isEmpty() ? juce::String ("its keys stayed in it - the pattern's cursor and notes untouched") : "LEAK - " + moved.joinIntoString ("; ")));
+        }
+        line ("  sections: " + juce::String (sideTried) + " key presses on 4 sections, " + juce::String (sideLeaks) + " reached the pattern");
+    }
+
     static void instrumentWorkflow (const juce::File& out)
     {
         line ("CP21. Instrument workflow: item 28 MONO / POLY, item 29 OUT, item 41 SOLO, item 57 REPLACE - KEEP SETTINGS, item 32 note-triggered envelopes");
@@ -9285,6 +9378,7 @@ int main (int argc, char** argv)
         if (s == "mf007Spectra") Ui2Test::mf007Spectra (out);   // (Mac feedback MF-007)
         if (s == "productionWorkflow") Ui2Test::productionWorkflow (out);   // (Production Workflow Programme)
         if (s == "instrumentWorkflow") Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
+        if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
         if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));

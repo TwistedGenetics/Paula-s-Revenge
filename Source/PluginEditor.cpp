@@ -2506,7 +2506,18 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         case View::CvOut:      return cvPage.keyPressed (k);
         case View::CvSources:  return cvSources.keyPressed (k);
         case View::Radio:      return radioPage.keyPressed (k);
-        case View::Break:      return breakPage.keyPressed (k) || pattern.keyPressed (k);
+        // (PW-WP1, item 38: "each window needs its own focus") BREAK covers the pattern: the keys it doesn't use still reach the pattern
+        // for playing notes, but never the pattern's cursor or editing keys - arrows, Page, Home / End, Delete, Backspace and Insert
+        // moved the hidden cursor and took notes out of a pattern you couldn't see (found by the focus sweep)
+        case View::Break:
+        {
+            if (breakPage.keyPressed (k)) return true;
+            using KP = juce::KeyPress;
+            for (int c : { KP::upKey, KP::downKey, KP::leftKey, KP::rightKey, KP::pageUpKey, KP::pageDownKey, KP::homeKey, KP::endKey,
+                           KP::deleteKey, KP::backspaceKey, KP::insertKey })
+                if (k.getKeyCode() == c) return true;   // (the BREAK page's: used up here)
+            return pattern.keyPressed (k);
+        }
         case View::Table:      return tablePage.keyPressed (k);
         case View::Live:       return livePage.keyPressed (k);
         case View::Visuals:    return visualsPage.keyPressed (k);
