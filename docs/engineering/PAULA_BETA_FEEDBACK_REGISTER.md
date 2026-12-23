@@ -564,7 +564,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 21.
-- **History:** 2026-12-17 Reported (owner PDF item 21); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 21); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Triaged (PW-WP1 item 21: audit done and keys K1-K10 proposed (docs/engineering/PW_WP1_SHORTCUT_AUDIT.md); waiting for the owner's choice of keys)
 
 ### PF-041
 

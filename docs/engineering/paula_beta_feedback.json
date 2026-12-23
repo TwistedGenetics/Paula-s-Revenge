@@ -4555,6 +4555,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Triaged",
+          "note": "PW-WP1 item 21: audit done and keys K1-K10 proposed (docs/engineering/PW_WP1_SHORTCUT_AUDIT.md); waiting for the owner's choice of keys"
         }
       ]
     },
