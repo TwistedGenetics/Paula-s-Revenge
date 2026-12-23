@@ -133,15 +133,18 @@ stage it has really reached; the later columns are cumulative subsets of "Implem
 
 | Category | Count | Items |
 |---|---|---|
-| Not started | 10 | 6, 7, 16 + 50, 21, 23 + 49, 24, 25, 27, 45, 47 |
-| Audit / concept | 3 | 34, 42, 48 |
-| Partially implemented | 1 | 38 (the list part) |
-| Implemented | 38 | 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 20, 22 + 54, 26, 28, 29, 30, 31 + 52, 32, 33, 35, 36, 37, 39, 40, 41, 43, 44, 46, 51, 53, 55, 56, 57 |
-| - of which automated tests passed (Linux) | 38 | all 38 (ctest 41 / 41, heritage 152 / 152, ui2_test 1877 / 1877 at CP21) |
+| Not started | 8 | 6, 7, 21 (audit done; keys K1-K10 approved 23 Dec), 24 (option A approved 23 Dec), 25, 27 (selected-note triplets approved 23 Dec; the D7 per-track grid stays outstanding), 45, 47 |
+| Audit / concept | 1 | 34 |
+| Partially implemented | 0 | - |
+| Implemented | 43 | 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16 + 50, 17, 18, 20, 22 + 54, 23 + 49, 26, 28, 29, 30, 31 + 52, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 46, 48 (random values and a preview not done: pending owner direction), 51, 53, 55, 56, 57 |
+| - of which automated tests passed (Linux) | 43 | all 43 (ctest 41 / 41, heritage 152 / 152, ui2_test 1935 / 1935 at PW-WP2 and the PW.4 preparation) |
 | - of which native validation passed (automated) | 33 | the 33 before CP21 - **the pw.3 Mac build, run 51194705217** (ui2_test 1876 / 1876, engine 19 / 19, profile 13 / 13; 23 Dec 2026); CP21's 28, 29, 32, 41, 57: NOT RUN (a pw.4 build is proposed, not started). Earlier: 25 at the CP13 build (run 50937740186); pw.2 (run 51175282633) failed one check (a test wait, CHECKPOINT_20A) |
 | - of which owner accepted | 0 | none yet (POC approvals - 1, 11, 22 + 54, 43, 26 - are design approvals, not acceptance) |
 
-Progress: **38 of 52 implemented (73.1 %)**, 1 partial, 13 not started or at audit / concept. CP21 completed items 28 (MONO / POLY), 29
+Progress: **43 of 52 implemented (82.7 %)**, 0 partial, 9 not started or at audit / concept (roadmap reconciliation, 23 Dec 2026, owner
+direction s5). PW-WP1 completed 38 (the focus sweep), 23 + 49, 42 and 48 (its random values and preview stay outstanding, pending owner
+direction); PW-WP2 completed 16 + 50. Still to do and kept: 21 keys K1-K10 (approved), 24 note mute (option A approved), 27 selected-note
+triplets (approved) and the D7 per-track grid (outstanding, not marked complete), 6, 7, 25, 34, 45, 47. Earlier, CP21 completed items 28 (MONO / POLY), 29
 (instrument OUT after EQ / FX), 41 (SOLO by instrument), 57 (REPLACE - KEEP SETTINGS) and 32 (AUTO note triggers, keys included) - the
 CP21 target 38 / 52 - implemented and passing their automated tests on Linux; native validation and owner acceptance to come. CP20 / 20A
 changed no requirement's category (the render worker lifecycle and a test correction, inside item 8). CP19 completed items 8 (every bounce responsive

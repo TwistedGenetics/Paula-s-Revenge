@@ -2,7 +2,7 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **64**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **65**.
 
 | Disposition | Count |
 |---|---|
@@ -10,7 +10,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **64**.
 | CONFIRMED | 103 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 6 |
+| OBSERVED | 7 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **64**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 98 |
+| OPEN | 99 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-065](#new-065) | A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed | M | OBSERVED | G2 | OPEN |
 | [NEW-064](#new-064) | The native lock / block profile of the CP13 Mac build shows missed deadlines at 96 and 192 kHz in every block size, where Mac R3's showed them only at 192 kHz with 32-sample blocks | M | OBSERVED | G2 | OPEN |
 | [NEW-063](#new-063) | A bounce held an automation lane flat after its last point inside the range when the lane went on to a point after it, instead of following it to the range's end | L | CONFIRMED | G3 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
@@ -1759,6 +1760,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-065
+
+**A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed** · priority M · OBSERVED · gate G2 · **OPEN**
+
+- **Location (verified):** `docs/engineering/evidence/pw4_2026-12-23/new065_group_mute_leak_probe.txt; EngineTest instworkflow (C21-1)`
+- **Evidence:** Offline Player, Linux: the SQUARE on tracks 1 and 2 into group 1 peaks 0.480; group 1 MUTEd: 7.7e-03 with or without SOLO (bit-identical), the same with the group fader at -144 dB and with no inserts, steady over time and not a routing handover. Player track MUTEs give exactly 0.
+- **Plan:** Not changed (pre-existing, so PW.4 was not delayed). To investigate first on the development branch: which way the routed tracks' signal reaches the master past the group gain (Mixer.cpp: the group's gain is 0 when MUTEd). The C21-1 check judges only what SOLO decides: with group 1 MUTEd the output is identical with and without the SOLO.
 
 ## NEW-064
 

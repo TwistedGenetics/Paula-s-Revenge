@@ -558,6 +558,13 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
   "Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).",
   'G3', status='OPEN', fix='')
 
+# (PW.4 preparation, 23 Dec 2026) NEW-065: found by the C21-1 check (MUTE wins over instrument SOLO)
+I('NEW-065', "A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed", 'M',
+  'docs/engineering/evidence/pw4_2026-12-23/new065_group_mute_leak_probe.txt; EngineTest instworkflow (C21-1)',
+  'OBSERVED',
+  "Offline Player, Linux: the SQUARE on tracks 1 and 2 into group 1 peaks 0.480; group 1 MUTEd: 7.7e-03 with or without SOLO (bit-identical), the same with the group fader at -144 dB and with no inserts, steady over time and not a routing handover. Player track MUTEs give exactly 0.",
+  "Not changed (pre-existing, so PW.4 was not delayed). To investigate first on the development branch: which way the routed tracks' signal reaches the master past the group gain (Mixer.cpp: the group's gain is 0 when MUTEd). The C21-1 check judges only what SOLO decides: with group 1 MUTEd the output is identical with and without the SOLO.",
+  'G2', status='OPEN', fix=''),
 # (Production Workflow Programme, 22 Dec 2026, Checkpoint 14) NEW-064: the CP13 Mac validation build's native profile against Mac R3's
 I('NEW-064', "The native lock / block profile of the CP13 Mac build shows missed deadlines at 96 and 192 kHz in every block size, where Mac R3's showed them only at 192 kHz with 32-sample blocks", 'M',
   'docs/engineering/evidence/pw_2026-12-22/mac_cp13_run50937740186_profile.txt (profile.matrix) against docs/engineering/evidence/mac_tb6_feedback_2026-12-14/native_run_49445325025/lock-profile.txt',
@@ -718,6 +725,7 @@ CLASS_OVERRIDE = {
  "NEW-060":    ("CORRECTED", "CP12 independent review, additional validation A (21 Dec 2026, PW Checkpoint 13): changes wait for capacity, never forced; edge-difference gains; slot and PERFORMANCE waits; DIAGNOSTIC TRANSITIONS. Linux only (transitionstress 8 / 8, planted 4 / 4); native NOT RUN; owner confirmation pending."),
  "NEW-061":    ("CORRECTED", "CP12 independent review, additional validation B (21 Dec 2026, PW Checkpoint 13): grid steps independent of the partition, events stamped, routes applied at the block's end. Linux only (modbuffers: 21 / 21 partitions bit-identical; audio to 3.2e-5 of the control-rate model); native NOT RUN; owner confirmation pending."),
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
+ "NEW-065":    ("OBSERVED", "PW.4 preparation (23 Dec 2026): found by the C21-1 engine check; pre-existing; investigation first on the development branch after PW.4's submission."),
  "NEW-064":    ("OBSERVED", "PW Checkpoint 14 (22 Dec 2026): diagnostic, from the CP13 Mac validation build's profile; to repeat on the next native build and the owner's Mac before any conclusion."),
  "NEW-063":    ("CORRECTED", "Found and corrected in PW Checkpoint 14 (22 Dec 2026, 45c5c4b) while testing NEW-062 offline: a bounce now carries a lane on to the range's end. Linux only (autotiming offline = live, 0); owner confirmation pending."),
  "NEW-059":    ("CORRECTED", "Found while testing correction B (21 Dec 2026, PW Checkpoint 12): the mixer keeps running while it holds audio. Linux only; native NOT RUN; owner confirmation pending."),

@@ -1,0 +1,15 @@
+NEW-065 probe (Linux, offline Player, 48 kHz, 480-sample blocks; EngineTest instWorkflowSong: the SQUARE (01) on tracks 1 and 2, both
+routed into group 1, the hat's notes taken out; pw/programme after 6599429, 23 Dec 2026). Peaks of L/R output:
+
+  group 1 unmuted, 01 soloed:                         0.480
+  tracks 1 and 2 MUTEd (player mutes), 01 soloed:      0.0
+  group 1 MUTEd, 01 soloed:                            7.7e-03   (= without the SOLO, bit-identical hash)
+  group 1 MUTEd, no SOLO:                              7.7e-03
+  group 1 fader -144 dB, not MUTEd:                    7.7e-03
+  group 1 MUTEd, every track / instrument insert empty: 7.7e-03
+  routed 40 blocks unmuted (0.479), then group MUTE:   7.3e-03 after 4 blocks (not a routing handover)
+  by block (group MUTEd, no SOLO): 0:3.4e-03 4:3.9e-03 8:3.9e-03 12:4.0e-03 16:4.5e-03 20:3.7e-03 24:6.7e-03 ... 56:6.7e-03 (steady, follows the signal)
+
+So about 1.6 % (-36 dB) of the routed tracks reaches the output past a muted / faded-down group, SOLO or not. Mixer.cpp sets the group's
+gain to 0 when MUTEd (gv), so the signal takes another way. Not investigated further before PW.4 (pre-existing; PW.4 not delayed, owner
+direction); to investigate first on the development branch.
