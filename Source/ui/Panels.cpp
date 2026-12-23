@@ -498,7 +498,8 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             if (safe == nullptr) return {};
             auto act = [safe] (std::function<void (SequencePanel&)> f) { return [safe, f] { if (safe != nullptr) f (*safe); }; };
             return {
-                { "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)", act ([] (SequencePanel& s) { s.cloneInPlace(); }) },
+                { safe->ops.hasRange() ? "CLONE IN PLACE (EACH HIGHLIGHTED POSITION ITS OWN COPY)" : "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)",
+                  act ([] (SequencePanel& s) { s.cloneInPlace(); }) },   // (item 42: the highlight, when there is one)
                 { "SHOW ALL OCCURRENCES OF THIS BLOCK", act ([] (SequencePanel& s) { s.showOccurrences(); }) },        // (item 43)
                 { "GO TO ITS NEXT OCCURRENCE", act ([] (SequencePanel& s) { s.nextOccurrence(); }) },
                 { "COMBINE INTO ONE BLOCK", act ([] (SequencePanel& s) { s.combineSelection(); }) },
@@ -796,6 +797,7 @@ void SequencePanel::renameMarkerAtRow (int row)
 void SequencePanel::cloneInPlace()
 {
     auto& st = proc.editorState;
+    if (ops.hasRange()) { cloneRangeInPlace(); return; }   // (Production Workflow item 42)
     if (nextFreeBlock (proc.song) < 0) { if (onStatus) onStatus ("CAN'T CLONE: NO FREE BLOCK (THE SONG HAS 256 BLOCKS)"); return; }
     if (pushStructUndo) pushStructUndo ("CLONE IN PLACE");
     int nb = -1;
@@ -818,6 +820,38 @@ void SequencePanel::cloneInPlace()
     if (onStatus)
         onStatus ("POSITION " + juce::String (st.seqPos).paddedLeft ('0', 3) + " NOW PLAYS ITS OWN COPY OF BLOCK "
                   + juce::String (oldBlock).paddedLeft ('0', 3) + ": BLOCK " + juce::String (nb).paddedLeft ('0', 3) + " (NEXT FREE BLOCK)");
+}
+
+// (Production Workflow item 42) CLONE IN PLACE on the highlighted positions: each its own copy, one undo step, all or nothing
+void SequencePanel::cloneRangeInPlace()
+{
+    auto& st = proc.editorState;
+    const int a = ops.selStart(), b = ops.selEnd(), n = b - a + 1;
+    std::vector<int> made;
+    std::vector<Block> blocks = proc.song.blocks;
+    std::vector<int> seq = proc.song.sequence;
+    int done = -1;
+    {
+        auto tmpHeld = std::make_unique<Song>(); auto& tmp = *tmpHeld;   // (off the stack, as above)
+        tmp.blocks = std::move (blocks);
+        tmp.sequence = std::move (seq);
+        done = prv::cloneRangeInPlace (tmp, a, b, &made);
+        blocks = std::move (tmp.blocks);
+        seq = std::move (tmp.sequence);
+    }
+    if (done != n)
+    {
+        if (onStatus) onStatus ("CAN'T CLONE " + juce::String (n) + " POSITIONS: NOT ENOUGH FREE BLOCKS (A SONG HOLDS 256) - NOTHING CHANGED");
+        return;
+    }
+    if (pushStructUndo) pushStructUndo ("CLONE IN PLACE (" + juce::String (n) + " POSITIONS)");
+    proc.withLock ([&] { std::swap (proc.song.blocks, blocks); std::swap (proc.song.sequence, seq); });
+    st.block = proc.song.sequence[(size_t) juce::jlimit (0, (int) proc.song.sequence.size() - 1, st.seqPos)];
+    changed();
+    if (onStatus)
+        onStatus ("POSITIONS " + juce::String (a).paddedLeft ('0', 3) + "-" + juce::String (b).paddedLeft ('0', 3) + " NOW PLAY THEIR OWN COPIES: BLOCKS "
+                  + juce::String (made.front()).paddedLeft ('0', 3) + (n > 1 ? "-" + juce::String (made.back()).paddedLeft ('0', 3) : juce::String())
+                  + (made.back() - made.front() + 1 == n ? juce::String() : juce::String (" (THE FREE ONES)")) + " - ONE UNDO PUTS THEM BACK");
 }
 
 void SequencePanel::refresh()

@@ -22,6 +22,12 @@ int nextFreeBlock (const Song& song);
 // number, or -1 if there's no room.
 int cloneInPlace (Song& song, int seqPos);
 
+// (Production Workflow item 42) CLONE IN PLACE over the highlighted positions from..to (inclusive): each one gets its own
+// copy of the block it plays (two positions that played one block get a copy each). All or nothing: when the free blocks
+// can't cover every position nothing changes and -1 comes back; otherwise how many were cloned. `made`, when given, gets
+// the new block numbers in position order.
+int cloneRangeInPlace (Song& song, int from, int to, std::vector<int>* made = nullptr);
+
 // COMBINE: the blocks at song positions from..to (inclusive) one after another in a new block, which
 // takes their place in the song (one position). Sections inside the range go; the first one stays.
 // Returns the new block, or -1: kTooLong (over 256 lines), or no room for a block.

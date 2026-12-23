@@ -1011,6 +1011,36 @@ static void testSongOps()
     auto fullHeap = std::make_unique<Song>(); Song& full = *fullHeap; full.blocks.assign (kMaxBlocks, Block{}); full.sequence = { 0 };
     for (auto& b : full.blocks) b.at (0, 0).note = 1;   // nothing free
     CHECK (cloneInPlace (full, 0) == -1);
+
+    // (Production Workflow item 42) CLONE IN PLACE over a highlight: every position its own copy, all or nothing
+    {
+        auto uHeap = std::make_unique<Song>(); Song& u = *uHeap;
+        u.blocks.assign (4, Block{});
+        for (int b = 0; b < 4; ++b) u.blocks[(size_t) b].at (0, 0).note = (uint8_t) (20 + b);
+        u.blocks[3] = Block{};                                  // (block 3: empty and unused - the first to be reused)
+        u.sequence = { 0, 1, 2, 1, 0 };
+        auto sounds = [&] { std::vector<int> v; for (int p : u.sequence) v.push_back (u.blocks[(size_t) p].at (0, 0).note); return v; };
+        const auto before = sounds();
+        std::vector<int> made;
+        CHECK (cloneRangeInPlace (u, 1, 3, &made) == 3);
+        CHECK ((made == std::vector<int> { 3, 4, 5 }) && (u.sequence == std::vector<int> { 0, 3, 4, 5, 0 }) && u.blocks.size() == 6);
+        CHECK (sounds() == before);                             // (the song sounds the same)
+        CHECK (u.blocks[3].at (0, 0).note == 21 && u.blocks[5].at (0, 0).note == 21 && u.blocks[1].at (0, 0).note == 21);   // (block 1 kept, unused now)
+        u.blocks[3].at (1, 0).note = 50;                        // (the copies are separate: one changed, the other not)
+        CHECK (u.blocks[5].at (1, 0).note == 0 && u.blocks[1].at (1, 0).note == 0);
+        // reversed ends, one position
+        CHECK (cloneRangeInPlace (u, 4, 4, &made) == 1 && made.size() == 1 && u.sequence[4] == (int) u.blocks.size() - 1);
+        CHECK (cloneRangeInPlace (u, 2, 1) == 2);
+        // all or nothing: room for 2, 3 asked - nothing changes
+        auto vHeap = std::make_unique<Song>(); Song& v = *vHeap;
+        v.blocks.assign (kMaxBlocks - 2, Block{});
+        for (auto& b : v.blocks) b.at (0, 0).note = 1;
+        v.sequence = { 0, 1, 2, 3 };
+        const auto seq0 = v.sequence;
+        CHECK (cloneRangeInPlace (v, 0, 2) == -1 && v.sequence == seq0 && (int) v.blocks.size() == kMaxBlocks - 2);
+        CHECK (cloneRangeInPlace (v, 0, 1) == 2 && (int) v.blocks.size() == kMaxBlocks);   // (planted control: room for 2 does 2)
+        CHECK (cloneRangeInPlace (v, 0, 9) == -1 && cloneRangeInPlace (v, -1, 0) == -1);
+    }
 }
 
 // ---------------------------------------------------------------- v0.4 tests
@@ -16046,6 +16076,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ducktiming") { testDuckTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "groupstrips") { testGroupStrips(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckpaths") { testDuckPaths(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songops") { testSongOps(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 42)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "instworkflow") { testInstrumentWorkflow(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckgroups") { testDuckGroups(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }

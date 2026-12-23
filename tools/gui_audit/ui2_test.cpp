@@ -5831,6 +5831,67 @@ struct Ui2Test
         check (hash (true, true) == all0 && pr.history.undoCount() == u0, "after every UNDO: the block exactly as it was");
     }
 
+    // ---- PW-WP1 item 42 (PF-050): CLONE IN PLACE on several highlighted positions - each its own copy, one undo step, all or nothing
+    static void cloneRange (const juce::File& out)
+    {
+        line ("PW-WP1 item 42 (PF-050): CLONE IN PLACE ON THE HIGHLIGHTED POSITIONS (POLAR 1440 x 940)");
+        Rig r (22);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song; auto& sq = ed.sequence;
+        pr.withLock ([&] { song.sequence = { 0, 1, 0, 2, 0 }; });
+        st.seqPos = 0; ed.refreshAll(); pump (3);
+        auto blockHash = [&] (int b) { uint64_t h = 1469598103934665603ull; const auto& k = song.blocks[(size_t) b]; for (int l = 0; l < k.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& c = k.at (l, t);
+                             for (int x : { (int) c.note, (int) c.instr, (int) c.cmd, (int) c.param, (int) c.cmd2, (int) c.param2 }) h = (h ^ (uint64_t) (x + 1)) * 1099511628211ull; } return h ^ (uint64_t) k.lines; };
+        auto sounds = [&] { std::vector<uint64_t> v; for (int p : song.sequence) v.push_back (blockHash (song.safeBlock (p))); return v; };
+        auto seqText = [&] { juce::String s; for (size_t i = 0; i < song.sequence.size(); ++i) s << song.sequence[i] << (i + 1 < song.sequence.size() ? " " : ""); return s; };
+        const auto sound0 = sounds(); const auto seq0 = song.sequence; const auto nBlocks0 = song.blocks.size();
+        const int u0 = pr.history.undoCount();
+        // the planted control first: with no highlight it clones the one position (as before)
+        sq.seqOps().select (2, 2); ed.refreshAll(); pump (1);
+        sq.cloneInPlaceBtn.triggerClick(); settle(); ed.refreshAll(); pump (2);
+        const bool one = song.sequence[2] != 0 && song.sequence[0] == 0 && song.sequence[4] == 0 && song.sequence[1] == 1 && song.sequence[3] == 2 && sounds() == sound0;
+        check (one, "planted control: no highlight - CLONE IN PLACE gives position 002 alone its own copy, as before (" + seqText() + ")");
+        while (pr.history.undoCount() > u0) pr.history.undo();
+        ed.refreshAll(); pump (2);
+        // the highlight 001-003: the menu line says so; the key clones every one
+        sq.seqOps().select (1, 3); ed.refreshAll(); pump (1);
+        const auto lines = prv::ui::SeqEditor::sharedMenuLines() (2);
+        const bool menuSays = ! lines.empty() && lines.front().name == "CLONE IN PLACE (EACH HIGHLIGHTED POSITION ITS OWN COPY)";
+        snapTo (ed, out, "pw_wp1_item42_BEFORE_clone_highlight_1440.png");
+        sq.cloneInPlaceBtn.triggerClick(); settle(); ed.refreshAll(); pump (2);
+        snapTo (ed, out, "pw_wp1_item42_AFTER_clone_highlight_1440.png");
+        const auto& s = song.sequence;
+        const bool own = s.size() == 5 && s[0] == 0 && s[4] == 0 && s[1] != 1 && s[2] != 0 && s[3] != 2 && s[1] != s[2] && s[2] != s[3] && s[1] != s[3]
+                         && (int) song.blocks.size() >= (int) nBlocks0 && sounds() == sound0 && pr.history.undoCount() == u0 + 1
+                         && ed.statusText.startsWith ("POSITIONS 001-003 NOW PLAY THEIR OWN COPIES") && st.block == s[(size_t) st.seqPos];
+        check (menuSays && own, "highlight 001-003: the right-click line reads EACH HIGHLIGHTED POSITION ITS OWN COPY (" + juce::String ((int) menuSays) + "); CLONE IN PLACE gives each its "
+                                "own copy (" + seqText() + "), the song sounds the same, one undo step (said: " + ed.statusText + ")");
+        // the copies are separate: one changed, the others (and block 0's other positions) not
+        const int c1 = s[1], c2 = s[2];
+        pr.withLock ([&] { song.blocks[(size_t) c2].at (0, 0).note = 77; });
+        const bool separate = song.blocks[(size_t) c1].at (0, 0).note != 77 && song.blocks[0].at (0, 0).note != 77;
+        pr.withLock ([&] { song.blocks[(size_t) c2].at (0, 0).note = song.blocks[0].at (0, 0).note; });
+        pr.history.undo(); ed.refreshAll(); pump (2);
+        check (separate && song.sequence == seq0 && song.blocks.size() == nBlocks0 && sounds() == sound0, "the copies are separate; UNDO puts the song back (" + seqText() + ")");
+        // all or nothing: room for fewer blocks than positions - nothing changes, nothing on the undo list, the status line says why
+        const auto blocks1 = song.blocks;
+        pr.withLock ([&] {
+            while ((int) song.blocks.size() < prv::kMaxBlocks - 2) { prv::Block b; b.at (0, 0).note = 1; song.blocks.push_back (b); }
+            for (auto& b : song.blocks) if (b.at (0, 0).note == 0 && b.at (0, 0).cmd == 0) b.at (63, 15).cmd = 0xF;   // (no unused empty block to reuse)
+        });
+        const auto seqFull = song.sequence; const auto nFull = song.blocks.size();
+        sq.seqOps().select (1, 3); ed.refreshAll(); pump (1);
+        sq.cloneInPlaceBtn.triggerClick(); settle(); ed.refreshAll(); pump (2);
+        const bool refused = song.sequence == seqFull && song.blocks.size() == nFull && pr.history.undoCount() == u0 && ed.statusText.contains ("NOT ENOUGH FREE BLOCKS") && ed.statusText.endsWith ("NOTHING CHANGED");
+        const juce::String whyRefused = "seq " + juce::String ((int) (song.sequence == seqFull)) + " blocks " + juce::String ((int) song.blocks.size()) + "/" + juce::String ((int) nFull)
+                                        + " undo " + juce::String (pr.history.undoCount() - u0) + " said: " + ed.statusText;
+        sq.seqOps().select (1, 2); ed.refreshAll(); pump (1);
+        sq.cloneInPlaceBtn.triggerClick(); settle(); ed.refreshAll(); pump (2);
+        const bool twoFit = (int) song.blocks.size() == prv::kMaxBlocks && pr.history.undoCount() == u0 + 1;
+        check (refused && twoFit, "3 positions with room for 2: nothing changes, no undo step (" + whyRefused + "); 2 positions fit and clone (control: " + juce::String ((int) twoFit) + ")");
+        pr.history.undo();
+        pr.withLock ([&] { song.blocks = blocks1; });
+    }
+
     static void instrumentWorkflow (const juce::File& out)
     {
         line ("CP21. Instrument workflow: item 28 MONO / POLY, item 29 OUT, item 41 SOLO, item 57 REPLACE - KEEP SETTINGS, item 32 note-triggered envelopes");
@@ -9594,6 +9655,7 @@ int main (int argc, char** argv)
         if (s == "instrumentWorkflow") Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
         if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
+        if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
@@ -9639,6 +9701,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("instrumentWorkflow"); Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
     prv_test::runGuardSection ("focusSweep"); Ui2Test::focusSweep();                        // (PW-WP1, item 38)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
+    prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fxLayoutValidation"); Ui2Test::fxLayoutValidation();         // (Production Workflow item 1, CP1 review)
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();

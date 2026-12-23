@@ -185,7 +185,8 @@ public:
     void layoutList();   // the columns (SHOW ALL) and each row's zones
     std::function<void (const juce::String&)> onStatus;
     void moveSelected (int delta);
-    void cloneInPlace();
+    void cloneInPlace();          // (the highlighted positions when there's a highlight - item 42)
+    void cloneRangeInPlace();
     void combineSelection();                 // COMBINE: the highlighted positions' blocks into one new block
     void setLoopSelection (bool on);         // LOOP SELECTION: song play loops the highlighted positions
     PixList& listView() { return list; }     // (tests)
