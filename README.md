@@ -543,7 +543,12 @@ EDIT in the instrument panel (or double-click the little waveform) opens a full-
   * **STUTTER** — the first quarter of the highlight over and over to its end.
   * **RATCHET** — every note gets a roll that speeds up across the highlight (`R40` at the start down to `R10` at the end), in a free effect column (an occupied one is kept).
   * **RE-SEQUENCE THE SLICES** — the slice notes shuffled: the rhythm stays, which slice plays changes (a slice 1 on the downbeat stays put). Again for another order; undo goes back.
-  * **FILL WITH THE FIRST NOTE, EVERY...** — **EVERY LINE**, **2**, **3**, **4**, **8** or **16 LINES**: the first note in the highlight (with its instrument and effects) from the top of the highlight to the bottom, on each highlighted track; the lines between are emptied. Without a highlight, right-click a note → **FILL DOWN FROM HERE, EVERY...** fills from the cursor's note to the end of the block. One undo step.
+  * **FILL...** — **EVERY LINE**, **2**, **3**, **4**, **8** or **16 LINES**: the first note in the highlight (with its instrument and effects) from the top of the highlight to the bottom, on each highlighted track; the lines between are emptied. Without a highlight, right-click a note → **FILL DOWN FROM HERE...** fills from the cursor's note to the end of the block. The same list fills an effect column (FX1, and FX2 when it's shown) without touching the notes:
+    * **FADE ITS FIRST VALUE TO ITS LAST**: put the start value at the top (say `C10`) and the end value lower down with the same command (`C40`). The lines between take values in proportion. Choose **EVERY LINE** or **ON THE NOTES** (only the lines with a note).
+    * **ALTERNATE ITS FIRST TWO VALUES**: put two values in (say `C40` on the first hi-hat and `C20` on the next). They take turns from the first one down: **ON THE NOTES** for every other hit, or **EVERY LINE**.
+    * Each highlighted track uses its own values. If a track has nothing to fade or alternate, it's left alone; if none has, nothing changes and the status line says what to put in first.
+
+    Each fill is one undo step.
 
 ## Conditions and FILL
 

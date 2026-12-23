@@ -28,14 +28,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
-| PF | Automated validation complete | 15 |
+| PF | Automated validation complete | 16 |
 | PF | Awaiting independent verification | 16 |
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
 | PF | Deferred | 1 |
 | PF | In development | 6 |
-| PF | Triaged | 15 |
+| PF | Triaged | 14 |
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
@@ -241,7 +241,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-051 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 45: 'The feedback and bug reporting should have image import ... Feedback all songs needs to be relabelled Bugs & Requests' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 45 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | NotesPanel (FEEDBACK NOTES) | unknown | P2 | PF-022 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-052 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 47: 'some way of adding to the track note when im on the train ... dropbox ... the note file' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 47 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Project folders, Song Notes.md sidecar | unknown | P2 | PF-021, PF-019, PF-020; D14 | Beta 6 | Triaged | unknown | unknown | Pending | Pending |
 | PF-053 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 47: '(Twisted Companion, the PDF's mobile concept)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 47 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Mobile companion (later) | unknown | P3 | PF-052; D14 (cloud folders and notes first) | after Beta 6 | Deferred | unknown | unknown | Pending | Pending |
-| PF-054 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 48: 'I want fill for the fx and notes ... two values and have them fade ... hh velocity changes every other hit' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 48 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor fill | unknown | P2 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-054 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 48: 'I want fill for the fx and notes ... two values and have them fade ... hh velocity changes every other hit' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 48 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor fill | unknown | P2 | unknown | Beta 4 | Automated validation complete | b37f6ca | ui2_test fillCommands | Pending | Pending |
 | PF-055 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 55: 'The audio doesn't match what I'm seeing on the screen ... a delay when pressing midi keyboard ... plugin delay compensation' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 55 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player positions, Mixer PDC, VDC (STUDIO / PERFORMANCE / DIAGNOSTIC) | unknown | P0 | NEW-056; PR-AUD-001/008/012/013/019/025/026/032; D16 | Beta 3.1 (audit) / Beta 6 | In development | unknown | unknown | Pending | Pending |
 | PF-056 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 56: 'a running time clock in top right by CPU so I can see how long my track is' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 56 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 title row | unknown | P2 | D15 | Beta 4 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PF-057 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 57: 'Right click option on instruments to replace instrument but keep FX, levels, and eq settings' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 57 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | InstrumentPanel menu, SongOps | unknown | P2 | PB-011 | Beta 4 | Automated validation complete | 8b41d47 | FileTest INST-057; ui2_test instrumentWorkflow item 57 | Pending | Pending |
@@ -676,7 +676,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 48.
-- **History:** 2026-12-17 Reported (owner PDF item 48); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 48); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Approved for implementation (Production Workflow Programme item 48 (owner PDF, programme scope); taken up as PW-WP1 under the accelerated development policy (owner, 23 Dec 2026, docs/tasks/PW_ACCELERATED_POLICY_2026-12-23.md)); 2026-12-23 Automated validation complete (PW-WP1 item 48: FILL FADE / ALTERNATE for an effect column; pw/programme b37f6ca - Linux: ui2_test 1926 / 1926; native NOT RUN. Random values and a preview not done (owner direction))
 
 ### PF-055
 

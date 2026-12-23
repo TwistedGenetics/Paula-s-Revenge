@@ -5664,9 +5664,9 @@
       "release_priority": "P2",
       "related_finding": "unknown",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "b37f6ca",
+      "regression_test": "ui2_test fillCommands",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 48.",
@@ -5680,6 +5680,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "Production Workflow Programme item 48 (owner PDF, programme scope); taken up as PW-WP1 under the accelerated development policy (owner, 23 Dec 2026, docs/tasks/PW_ACCELERATED_POLICY_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "PW-WP1 item 48: FILL FADE / ALTERNATE for an effect column; pw/programme b37f6ca - Linux: ui2_test 1926 / 1926; native NOT RUN. Random values and a preview not done (owner direction)"
         }
       ]
     },
