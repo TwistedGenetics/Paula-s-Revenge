@@ -381,6 +381,7 @@ struct MixerSettings
     AutoTarget   trackAuto[kMixTracks][kTrackKnobs];   // each track's AUTO A (V) and AUTO B (J)
     FxSlot       inst[kMixInstruments][kInstInserts];  // each instrument's own inserts (4 since stage 6)
     ModSettings  mods;                                  // MODULATION: 32 modulators (D8) and their routes
+    BankRef      bank;                                  // (Modulation V4) the mixer's own bank (LFO 1-5, ENV 1-4): MIXER MODULATION; REQUIRED chunk MBNK
     InstMacro    instMacro[kMixInstruments][kInstMacros];   // each instrument's 4 MACRO knobs
     DuckSettings duck;                                  // (v0.96) the SIDECHAIN DUCK
     // (Test Build 6, D7) the song's TREMOLO GATEs work: on once one is switched on here, and in a v41 song that has one. A

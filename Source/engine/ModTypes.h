@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 
 namespace prv
@@ -167,5 +168,53 @@ struct ModSettings
         }
         return false;
     }
+};
+// (Modulation V4, MOD-V4 A) an instrument's - or the mixer's - modulation bank: LFO 1-5 and ENV 1-4, shared by its EDIT page and all its
+// FX slots (it follows the instrument's identity: reorder, duplicate, purge, REPLACE - KEEP SETTINGS). Each source's routes are its
+// destinations (the modulator's own 8, so D8 links, route-amount automation and the 32-sample grid apply unchanged); a bank holds at most
+// kBankRouteCap in all. A bank's link (kModModBase + k) means its own source k. Sources are made with their defaults by makeModBank
+// (Modulation.h); a bank with no routes moves nothing. A song with one is saved with the REQUIRED chunk IBNK / MBNK (v43)
+constexpr int kBankRouteCap = 64;
+struct ModBank
+{
+    Modulator src[kBankSources];
+    int routes() const { int n = 0; for (const auto& m : src) n += m.routes(); return n; }
+    bool any() const { return routes() > 0; }
+    bool operator== (const ModBank& o) const { for (int i = 0; i < kBankSources; ++i) if (! (src[i] == o.src[i])) return false; return true; }
+    // would a link from source `from` to source `to` close a circle (to already moving from, directly or through others)
+    bool linkWouldCycle (int from, int to) const
+    {
+        if (from == to) return true;
+        bool seen[kBankSources] {};
+        int stack[kBankSources], n = 0;
+        stack[n++] = to; seen[to] = true;
+        while (n > 0)
+        {
+            const int m = stack[--n];
+            for (const auto& r : src[m].route)
+            {
+                if (! r.valid() || r.target < kModModBase || r.target >= kModModBase + kBankSources) continue;
+                const int t = r.target - kModModBase;
+                if (t == from) return true;
+                if (! seen[t]) { seen[t] = true; stack[n++] = t; }
+            }
+        }
+        return false;
+    }
+};
+// a bank held only by what has one (63 fixed banks would grow a song from ~349 KB to ~825 KB): copies are deep, so an undo step or a
+// duplicated instrument has its own
+struct BankRef
+{
+    std::unique_ptr<ModBank> p;
+    BankRef() = default;
+    BankRef (const BankRef& o) : p (o.p ? std::make_unique<ModBank> (*o.p) : nullptr) {}
+    BankRef& operator= (const BankRef& o) { if (this != &o) p = o.p ? std::make_unique<ModBank> (*o.p) : nullptr; return *this; }
+    BankRef (BankRef&&) noexcept = default;
+    BankRef& operator= (BankRef&&) noexcept = default;
+    bool operator== (const BankRef& o) const { return (! p && ! o.p) || (p && o.p && *p == *o.p); }
+    explicit operator bool() const { return p != nullptr; }
+    const ModBank* get() const { return p.get(); }
+    ModBank* get() { return p.get(); }
 };
 } // namespace prv

@@ -448,6 +448,8 @@ struct Instrument
     float outDb = 0.0f;
     static constexpr float kOutMinDb = -60.0f, kOutMaxDb = 12.0f;
     float outGain() const { return outDb <= kOutMinDb ? 0.0f : outDb == 0.0f ? 1.0f : std::pow (10.0f, std::min (outDb, kOutMaxDb) / 20.0f); }
+    // (Modulation V4) its modulation bank (LFO 1-5, ENV 1-4) - none until something is mapped. A song with one: the REQUIRED chunk IBNK (v43)
+    BankRef bank;
 
     bool hasData() const { return ! data.empty(); }
     int  rangeStart() const { return std::clamp (playStart, 0, std::max (0, (int) data.size() - 1)); }

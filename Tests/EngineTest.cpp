@@ -14186,6 +14186,109 @@ static void testModGoldens()
     CHECK (a == modGoldenRun (480, true) && a != c);   // (deterministic; the links do change it - the control)
 }
 
+// (MOD-V4 A) the banks: a bank's sources run by the same code as the pool's (bit-identical to the same modulator in the pool), an
+// instrument's notes - on any track, and its keys - trigger its bank (the AUTO path), links stay inside their bank, offsets join the
+// pool's, copies are deep, a bank with no routes changes nothing (PRV_ONLY=modbank)
+static void testModBanks()
+{
+    std::printf ("\n== MOD-V4 A: modulation banks (LFO 1-5, ENV 1-4 per instrument and the mixer)\n");
+    const int slot = trackSlot (0, 0);
+    auto to = [] (Modulator& md, int k, int target, int param, float amt) { ModRoute r; r.target = target; r.param = param; r.amount = amt; md.route[k] = r; };
+    static const Modulator off {};
+    auto view = [] (std::vector<const Modulator*>& v, std::vector<int>& io, std::vector<int>& lb, const ModBank* const* banks)
+    {
+        v.assign (kModBankSlots, &off); io.assign (kModBankSlots, -1); lb.assign (kModBankSlots, 0);
+        for (int b = 0; b <= kMixInstruments; ++b)
+            for (int k = 0; k < kBankSources; ++k)
+            {
+                const int s = modBankSlot (b, k);
+                if (banks[b] != nullptr) v[(size_t) s] = &banks[b]->src[k];
+                io[(size_t) s] = b < kMixInstruments ? b : -1; lb[(size_t) s] = modBankSlot (b, 0);
+            }
+    };
+    // 1. a bank's LFO 2 = the same LFO in the pool, block by block (bit-identical), and an ENV of instrument 3's bank = the pool's ENV on AUTO 03
+    {
+        ModBank bk = makeModBank();
+        bk.src[1].p[1] = 0.42f; to (bk.src[1], 0, slot, 0, 0.7f);
+        bk.src[6].p[0] = 0.1f; bk.src[6].p[1] = 0.3f; bk.src[6].p[2] = 0.5f; bk.src[6].p[3] = 0.2f; to (bk.src[6], 0, slot, 1, 0.8f);
+        ModSettings s; s.mod[4] = bk.src[1]; s.mod[9] = bk.src[6]; s.mod[9].x.notesInstr = 3;
+        const ModBank* banks[kMixInstruments + 1] {}; banks[3] = &bk;
+        std::vector<const Modulator*> v; std::vector<int> io, lb; view (v, io, lb, banks);
+        auto pe = std::make_unique<ModEngine>(); pe->prepare (48000); pe->reset();
+        auto be = std::make_unique<BankEngine>(); be->prepare (48000); be->reset();
+        float worstL = 0, worstE = 0, envPeak = 0;
+        for (int k = 0; k < 600; ++k)
+        {
+            if (k == 20) { pe->noteOn (5, 40, 0.8f, 3); be->noteOn (5, 40, 0.8f, 3); }          // (03 on track 6)
+            if (k == 60) { pe->noteOff (5); be->noteOff (5); }
+            if (k == 100) { pe->noteOn (2, 52, 0.8f, 1); be->noteOn (2, 52, 0.8f, 1); }          // (01 - not 03: nothing)
+            if (k == 200) { pe->noteOn (-1, 60, 0.9f, 3); be->noteOn (-1, 60, 0.9f, 3); }        // (03 from the keys)
+            if (k == 260) { pe->keyOff (60); be->keyOff (60); pe->noteOff (-1); be->noteOff (-1); }
+            pe->setTransport (k * 0.01, true); be->setTransport (k * 0.01, true);
+            pe->run (s, 256, 120.0); be->runView (v.data(), io.data(), lb.data(), 256, 120.0);
+            worstL = std::max (worstL, std::abs (pe->output (4) - be->output (modBankSlot (3, 1))));
+            worstE = std::max (worstE, std::abs (pe->output (9) - be->output (modBankSlot (3, 6))));
+            envPeak = std::max (envPeak, be->output (modBankSlot (3, 6)));
+        }
+        std::printf ("  1. bank LFO 2 vs the pool's: %.1e; bank 03's ENV 2 vs the pool's ENV on AUTO 03: %.1e (peak %.3f)\n", (double) worstL, (double) worstE, (double) envPeak);
+        CHECK (worstL == 0.0f && worstE == 0.0f && envPeak > 0.3f);
+    }
+    // 2. links stay inside their bank: bank 4's LFO 1 moves its own LFO 2's RATE; bank 5 (the same settings, no link) is unmoved, and bank 4
+    //    equals the pool with the same link
+    {
+        ModBank a = makeModBank(), b = makeModBank();
+        a.src[0].source = ModSource::Macro; a.src[0].p[0] = 0.8f; to (a.src[0], 0, kModModBase + 1, 1, 0.4f);
+        a.src[1].p[1] = 0.2f; to (a.src[1], 0, slot, 2, 1.0f);
+        b.src[1] = a.src[1];
+        const bool refused = a.linkWouldCycle (1, 0) && ! a.linkWouldCycle (0, 1);
+        ModSettings s; s.mod[0] = a.src[0]; s.mod[1] = a.src[1];
+        const ModBank* banks[kMixInstruments + 1] {}; banks[4] = &a; banks[5] = &b;
+        std::vector<const Modulator*> v; std::vector<int> io, lb; view (v, io, lb, banks);
+        auto pe = std::make_unique<ModEngine>(); pe->prepare (48000); pe->reset();
+        auto be = std::make_unique<BankEngine>(); be->prepare (48000); be->reset();
+        float worst = 0, apart = 0;
+        for (int k = 0; k < 300; ++k)
+        {
+            pe->run (s, 128, 120.0); be->runView (v.data(), io.data(), lb.data(), 128, 120.0);
+            worst = std::max (worst, std::abs (pe->output (1) - be->output (modBankSlot (4, 1))));
+            apart = std::max (apart, std::abs (be->output (modBankSlot (4, 1)) - be->output (modBankSlot (5, 1))));
+        }
+        std::printf ("  2. a link inside bank 04 = the pool's link: %.1e; bank 05 (no link) differs by %.3f; circles refused %s\n", (double) worst, (double) apart, refused ? "yes" : "NO");
+        CHECK (worst == 0.0f && apart > 1e-3f && refused);
+    }
+    // 3. in the player: instrument 01's bank moves track 1's first insert; a pool route on the same control adds to it; a bank with no
+    //    routes, or none, plays bit-identically to the song without; a song's copy has its own bank
+    {
+        auto mk = [] { auto s = std::make_unique<Song> (makeSong()); initFxSlot (s->mixer.ch[0].inserts[0], FxType::Drive); return s; };
+        auto renderInstHash = [] (Song& song, int blocks)
+        {
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&song); p->mixer().syncEffectsNow (song.mixer); p->playBlock (0);
+            std::vector<float> L (480), R (480); uint64_t h = 1469598103934665603ull;
+            for (int i = 0; i < blocks; ++i) { p->render (L.data(), R.data(), 480); for (int k = 0; k < 480; ++k) for (float v : { L[(size_t) k], R[(size_t) k] }) { uint32_t b; std::memcpy (&b, &v, 4); h = (h ^ b) * 1099511628211ull; } }
+            return h;
+        };
+        auto plain = mk(); const uint64_t h0 = renderInstHash (*plain, 40);
+        auto empty = mk(); empty->instruments[0].bank.p = std::make_unique<ModBank> (makeModBank()); const uint64_t hEmpty = renderInstHash (*empty, 40);
+        auto withBank = mk(); withBank->instruments[0].bank.p = std::make_unique<ModBank> (makeModBank());
+        withBank->instruments[0].bank.p->src[0].p[1] = 0.6f; to (withBank->instruments[0].bank.p->src[0], 0, slot, 0, 0.9f);
+        const uint64_t hBank = renderInstHash (*withBank, 40);
+        // the offsets add: a MACRO at full in the pool (amount 0.2) and one in instrument 01's bank (0.3) on one control: 0.5 together
+        auto both = mk(); initModulator (both->mixer.mods.mod[0], ModSource::Macro); both->mixer.mods.mod[0].p[0] = 1.0f; to (both->mixer.mods.mod[0], 0, slot, 1, 0.2f);
+        both->instruments[0].bank.p = std::make_unique<ModBank> (makeModBank());
+        initModulator (both->instruments[0].bank.p->src[2], ModSource::Macro); both->instruments[0].bank.p->src[2].p[0] = 1.0f; to (both->instruments[0].bank.p->src[2], 0, slot, 1, 0.3f);
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (both.get()); p->mixer().syncEffectsNow (both->mixer); p->playBlock (0);
+        std::vector<float> L (480), R (480); p->render (L.data(), R.data(), 480);
+        const float sum = p->mixer().mods.slotOffset[slot][1];
+        Song copy = *withBank;
+        const bool deep = copy.instruments[0].bank && copy.instruments[0].bank.get() != withBank->instruments[0].bank.get() && copy.instruments[0].bank == withBank->instruments[0].bank;
+        copy.instruments[0].bank.p->src[0].p[1] = 0.1f;
+        const bool own = ! (copy.instruments[0].bank == withBank->instruments[0].bank);
+        std::printf ("  3. player: no bank = an empty bank %s, a bank's route changes the sound %s; pool 0.2 + bank 0.3 on one control: %.4f; copies deep %s / own %s\n",
+                     h0 == hEmpty ? "yes" : "NO", hBank != h0 ? "yes" : "NO", (double) sum, deep ? "yes" : "NO", own ? "yes" : "NO");
+        CHECK (h0 == hEmpty && hBank != h0 && std::abs (sum - 0.5f) < 1e-5f && deep && own);
+    }
+}
+
 static void testModLinks()
 {
     std::printf ("\n== D8: modulator links - order, controls and AMOUNTs moved, circles refused / ignored, automation\n");
@@ -16341,6 +16444,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbank") { testModBanks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modgolden") { testModGoldens(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modlinks") { testModLinks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meterhistory") { testMeterHistory(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -16650,6 +16754,7 @@ int main()
     testTransitionStress();            // (CP12 review A: rapid changes, transition capacity)
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModGoldens();                  // (MOD-V4 A: the pool unchanged)
+    testModBanks();                    // (MOD-V4 A: the banks)
     testModLinks();                    // (D8: modulators moving modulators)
     testModBuffers();                  // (CP12 review B: linked modulation whatever the block partition)
     testTrackOrder();                  // (Production Workflow item 9: track order in the engine)

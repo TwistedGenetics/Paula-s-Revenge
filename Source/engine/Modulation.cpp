@@ -190,6 +190,13 @@ void initModulator (Modulator& m, ModSource s)
     if (s == ModSource::Mseg) modDefaultShape (m.x, s);
 }
 
+ModBank makeModBank()
+{
+    ModBank b;
+    for (int i = 0; i < kBankSources; ++i) initModulator (b.src[i], i < kBankLfos ? ModSource::Lfo : ModSource::Env);
+    return b;
+}
+
 bool modBipolar (ModSource s) { return s == ModSource::Lfo || s == ModSource::Random; }
 bool modBipolar (const Modulator& m) { return modBipolar (m.source) && ! (m.source == ModSource::Lfo && m.x.unipolar); }
 

@@ -84,6 +84,15 @@ void MixerEngine::prepare (double sampleRate)
 {
     sr = sampleRate;
     mods.prepare (sr);
+    if (bankMods == nullptr) bankMods = std::make_unique<BankEngine>();   // (MOD-V4: off the audio thread, once)
+    bankMods->prepare (sr);
+    mods.pluginSets.reserve (mods.pluginSets.capacity() + kModBankSlots * kModRoutes);   // (the banks' plug-in parameters join the pool's)
+    for (int b = 0; b <= kMixInstruments; ++b)
+        for (int k = 0; k < kBankSources; ++k)
+        {
+            bankInstrOf[modBankSlot (b, k)] = b < kMixInstruments ? b : -1;   // (an instrument's notes trigger its bank; the mixer's: its own NOTES FROM / AUTO)
+            bankLinkBase[modBankSlot (b, k)] = modBankSlot (b, 0);
+        }
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
     for (auto& e : eq) e.prepare (sr);
@@ -120,6 +129,7 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     bool skip[kTotalSlots] = {};
     for (const auto& p : replaced) if (p.slot >= 0 && p.slot < kTotalSlots) skip[p.slot] = true;
     mods.reset();
+    if (bankMods) bankMods->reset();
     for (auto& t : throwTo) t = 0.0f;
     for (auto& t : throwNow) t = 0.0f;
     duckEnv = 0.0f;
@@ -299,6 +309,7 @@ void MixerEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
         swapAtomic (trackPeak[a], trackPeak[b]); swapAtomic (uiTrackLat[a], uiTrackLat[b]);
     });
     mods.permuteTracks (perm);
+    if (bankMods) bankMods->permuteTracks (perm);
 }
 
 void MixerEngine::takePerformanceSkips()
@@ -967,12 +978,37 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
 
     // MODULATION: it hears every track first (for the followers), then works out this block
     const bool modsOn = m.mods.any() || m.anyInstMacro();
-    if (modsOn || anyModLeft)
+    bool banksOn = false;   // (MOD-V4) any bank with a route
+    for (const auto* b : bankOf) if (b != nullptr && b->any()) { banksOn = true; break; }
+    if (modsOn || anyModLeft || banksOn || anyBankLeft)
     {
         if (modsOn) for (int t = 0; t < numTracks && t < kMixTracks; ++t) mods.listen (t, tL[t], tR[t], n);
         mods.fxIdsFrom = &m;   // (mixer stage 1: routes stay with their effect)
         mods.fxIdAt = [] (const void* mx, int slot) { return static_cast<const MixerSettings*> (mx)->slot (slot).fxId; };
         mods.run (m.mods, n, bpm, m.instMacro);   // (with none left on: everything goes back to where it's set)
+        if ((banksOn || anyBankLeft) && bankMods)
+        {
+            // (MOD-V4 A) the banks, through the same code: each instrument's sources triggered by its notes (AUTO), each bank's links inside it;
+            // what they add joins the pool's - offsets add, multipliers multiply, as two routes of the pool would
+            static const Modulator off {};
+            for (int b = 0; b <= kMixInstruments; ++b)
+            {
+                const auto* bk = bankOf[b];
+                const bool live = bk != nullptr && bk->any();
+                for (int k = 0; k < kBankSources; ++k) bankView[modBankSlot (b, k)] = live ? &bk->src[k] : &off;
+            }
+            bankMods->fxIdsFrom = &m;
+            bankMods->fxIdAt = mods.fxIdAt;
+            bankMods->runView (bankView, bankInstrOf, bankLinkBase, n, bpm, nullptr);
+            const auto& bm = *bankMods;
+            for (int t = 0; t < kTotalSlots; ++t)
+                if (bm.slotModded[t]) { mods.slotModded[t] = true; for (int p = 0; p < kFxParams; ++p) mods.slotOffset[t][p] += bm.slotOffset[t][p]; }
+            for (int t = 0; t < kMixTracks; ++t) for (int p = 0; p < kModStripParams; ++p) mods.stripMul[t][p] *= bm.stripMul[t][p];
+            for (int g = 0; g < kGroups; ++g) { for (int p = 0; p < 3; ++p) mods.groupMul[g][p] *= bm.groupMul[g][p]; mods.groupBal[g] += bm.groupBal[g]; }
+            mods.groupSendRouted |= bm.groupSendRouted;
+            for (const auto& ps : bm.pluginSets) if (mods.pluginSets.size() < mods.pluginSets.capacity()) mods.pluginSets.push_back ({ ps.slot, ps.param, ps.value });
+            anyBankLeft = banksOn;
+        }
         for (const auto& ps : mods.pluginSets)
             if (ps.slot >= 0 && ps.slot < kTotalSlots && fxType[ps.slot] == FxType::Plugin && fx[ps.slot])
                 fx[ps.slot]->setParameter (ps.param, ps.value);

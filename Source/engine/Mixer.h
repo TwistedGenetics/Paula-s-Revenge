@@ -149,9 +149,17 @@ public:
     std::atomic<uint32_t> uiBlocks { 0 };
     std::atomic<float> duckLowest { 1.0f };   // (v0.96) the SIDECHAIN DUCK's lowest gain since the UI last read it
     ModEngine mods;   // MODULATION (the player gives it notes and the song position)
+    // (Modulation V4, MOD-V4 A) the banks: every instrument's and the mixer's, run by the same code after the pool, their offsets added to the
+    // pool's (made in prepare). bankOf is set by the player before each block: each instrument's bank (null: none), then the mixer's
+    std::unique_ptr<BankEngine> bankMods;
+    const ModBank* bankOf[kMixInstruments + 1] {};
+    bool anyBankLeft = false;
+    const Modulator* bankView[kModBankSlots] {};           // (the block's view of the banks - kept here, off the audio thread's stack)
+    int bankInstrOf[kModBankSlots] {}, bankLinkBase[kModBankSlots] {};   // (fixed: set in prepare)
+    template <class F> void allMods (F&& f) { f (mods); if (bankMods) f (*bankMods); }   // (notes, keys, the transport: to both)
     // (Test Build 6, D7) the song position for the effects that follow it (the TREMOLO's GATE) and MODULATION, and the notes
     // each track and instrument started (a GATE's RETRIG / ONE-SHOT) - from the player, on the audio thread
-    void setTransport (double ppq, bool playing) { songPpq = ppq; songPlaying = playing; mods.setTransport (ppq, playing); }
+    void setTransport (double ppq, bool playing) { songPpq = ppq; songPlaying = playing; mods.setTransport (ppq, playing); if (bankMods) bankMods->setTransport (ppq, playing); }
     void noteHit (int track, int ins)
     {
         if (track >= 0 && track < kMixTracks) ++trackNotes[track];

@@ -250,7 +250,7 @@ void Player::synthTrigger (Voice& v, const Cell& cell, int ch)
     const auto& in = song->instruments[(size_t) v.instr];
     if (ch >= 0 && ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = false; synthBySong[v.instr] = true; }   // AUTO: out of this track from now on (and its inserts'; a muted track's note doesn't take it)
     if (ch >= 0 && ch < kMaxTracks) cvTrig[ch] = true;
-    if (ch >= 0 && ch < kMaxTracks) { mixerEngine.mods.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f, v.instr); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION: retrigger, KEY, VELOCITY - item 32: AUTO by its instrument; the UI's note flash)
+    if (ch >= 0 && ch < kMaxTracks) { mixerEngine.allMods ([&] (auto& e) { e.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f, v.instr); }); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION: retrigger, KEY, VELOCITY - item 32: AUTO by its instrument; the UI's note flash)
     if (ch >= 0 && ch < kMaxTracks) mixerEngine.noteHit (ch, v.instr);   // (Test Build 6, D7: a GATE's RETRIG / ONE-SHOT)
     synthRelease (v);   // one note at a time on a track, as with samples
     monoTakeOver (v.instr, &v);   // (item 28: MONO - one note at a time across the tracks and the keys)
@@ -720,7 +720,7 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
         if (latched[(size_t) note]) { latched[(size_t) note] = false; releaseJam (note); return; }   // (again: it lets go)
         latched[(size_t) note] = true;
     }
-    mixerEngine.mods.noteOn (-1, note, velocity127 / 127.0f, instrIndex);   // (MODULATION on ANY TRACK hears what you play; item 32: AUTO on its instrument too)
+    mixerEngine.allMods ([&] (auto& e) { e.noteOn (-1, note, velocity127 / 127.0f, instrIndex); });   // (MODULATION on ANY TRACK hears what you play; item 32: AUTO on its instrument too)
     const auto& in = song->instruments[(size_t) instrIndex];
     if (! instrumentSends (instrIndex)) return;   // switched off (item 41: or external and soloed out)
     if (in.isPlugin())
@@ -810,8 +810,8 @@ void Player::jamNoteOff (int note)
 
 void Player::releaseJam (int note)
 {
-    mixerEngine.mods.noteOff (-1);   // (Test Build 6: an ENV's / MSEG's gate on ANY TRACK lets go with the key)
-    mixerEngine.mods.keyOff (note);  // (item 32: and its instrument's AUTO gate)
+    mixerEngine.allMods ([&] (auto& e) { e.noteOff (-1); });   // (Test Build 6: an ENV's / MSEG's gate on ANY TRACK lets go with the key)
+    mixerEngine.allMods ([&] (auto& e) { e.keyOff (note); });  // (item 32: and its instrument's AUTO gate)
     for (auto& j : jamSynth)
         if (j.note == note) { if (auto* s = rack.at (j.instr)) s->noteOff (j.midi, chunkPos); j = JamSynth {}; }
     for (int i = kMaxTracks; i < kVoices; ++i)
@@ -821,7 +821,7 @@ void Player::releaseJam (int note)
 void Player::jamAllOff()
 {
     latched.fill (false);
-    mixerEngine.mods.keysOff();   // (Test Build 6: no played key holds a gate)
+    mixerEngine.allMods ([] (auto& e) { e.keysOff(); });   // (Test Build 6: no played key holds a gate)
     for (auto& j : jamSynth) if (j.note >= 0) { if (auto* s = rack.at (j.instr)) s->noteOff (j.midi, chunkPos); j = JamSynth {}; }
     for (int i = kMaxTracks; i < kVoices; ++i) { voices[i].active = false; voices[i].jamNote = -1; }
 }
@@ -1094,7 +1094,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     monoTakeOver (v.instr, &v);   // (item 28: MONO - the instrument's notes on other tracks and the keys end)
     if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = false; synthBySong[v.instr] = true; }   // (its inserts' output goes to this track; not a muted one)
     if (ch >= 0 && ch < kMaxTracks) cvTrig[ch] = true;   // (CV SOURCES: an ENV starts)
-    if (ch >= 0 && ch < kMaxTracks) { mixerEngine.mods.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f, v.instr); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION - item 32: AUTO by its instrument; the UI's note flash)
+    if (ch >= 0 && ch < kMaxTracks) { mixerEngine.allMods ([&] (auto& e) { e.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f, v.instr); }); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION - item 32: AUTO by its instrument; the UI's note flash)
     if (ch >= 0 && ch < kMaxTracks) mixerEngine.noteHit (ch, v.instr);   // (Test Build 6, D7: a GATE's RETRIG / ONE-SHOT)
     const double len = (double) in.data.size();
 
@@ -1627,7 +1627,7 @@ void Player::releaseVoice (Voice& v)
     v.tblReleased = true;   // (NEW-034: from here its table's rows still step, but none of them starts the note again)
     if (! phraseTriggering)
         for (int ch = 0; ch < kMaxTracks; ++ch) if (&voices[ch] == &v) phrase[ch].instr = -1;   // (OFF ends a phrase)
-    if (&v >= voices && &v < voices + kMaxTracks) { cvRel[&v - voices] = true; mixerEngine.mods.noteOff ((int) (&v - voices)); }   // (CV SOURCES: an ENV's release; Test Build 6: MODULATION's ENV / MSEG gate)
+    if (&v >= voices && &v < voices + kMaxTracks) { cvRel[&v - voices] = true; mixerEngine.allMods ([&] (auto& e) { e.noteOff ((int) (&v - voices)); }); }   // (CV SOURCES: an ENV's release; Test Build 6: MODULATION's ENV / MSEG gate)
     synthRelease (v);
     if (! v.active || v.instr < 0 || song == nullptr) { v.active = false; return; }
     const auto& in = song->instruments[(size_t) v.instr];
@@ -3031,7 +3031,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     for (int i = 0; i < numSamples; ++i)
     {
         chunkPos = i;
-        mixerEngine.mods.notePos = i;   // (CP12 review B: where in the block a note comes, for linked modulators)
+        mixerEngine.allMods ([i] (auto& e) { e.notePos = i; });   // (CP12 review B: where in the block a note comes, for linked modulators)
         if (phrase[kPreviewRun].instr >= 0 && song != nullptr) stepPhrase (kPreviewRun);   // (a phrase played from its editor)
         if (mode == Mode::Stopped && song != nullptr)
         {
@@ -3321,7 +3321,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     }
 
     chunkPos = 0;
-    mixerEngine.mods.notePos = numSamples;   // (a note from here until the mixer runs: at the block's end; the engine's run sets 0 again)
+    mixerEngine.allMods ([numSamples] (auto& e) { e.notePos = numSamples; });   // (a note from here until the mixer runs: at the block's end; the engine's run sets 0 again)
     // samples on a track wait for its plug-in instrument's latency
     if (mixActive)
         for (int t = 0; t < nt; ++t)
@@ -3415,6 +3415,8 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             for (int t = 0; t < nt; ++t) stemTap->add (t, trkL[t], trkR[t], numSamples);
         mixerEngine.setTransport (ppq, mode != Mode::Stopped);
         mixerEngine.meterPoints = meterPointsWanted.load (std::memory_order_relaxed);   // (item 39: measured only while the MIXER shows one)
+        for (int b = 0; b < kMixInstruments; ++b) mixerEngine.bankOf[b] = b < kMaxInstruments ? song->instruments[(size_t) b].bank.get() : nullptr;   // (MOD-V4)
+        mixerEngine.bankOf[kMixInstruments] = song->mixer.bank.get();
         mixerEngine.process (song->mixer, tl, tr, nt, jamL, jamR, left, right, numSamples, bpm);
         for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
         if (stemTap != nullptr && ! stemsBeforeMixer)

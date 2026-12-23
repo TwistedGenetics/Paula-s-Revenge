@@ -19,6 +19,9 @@ bool modLinkable (ModSource, int param);                 // (D8, CP12 review D3)
 std::string modLinkParamName (const ModSettings&, int mod, int param);   // "RATE", "ROUTE 2 AMOUNT"
 std::string modParamText (ModSource, int i, const float* p);
 void initModulator (Modulator&, ModSource);               // the source with its defaults (routes kept)
+ModBank makeModBank();                                    // (MOD-V4) a new bank: LFO 1-5 and ENV 1-4 with their defaults, no routes
+// (MOD-V4) where bank b's sources run in the BankEngine (b = an instrument, or kMixInstruments for the mixer's bank)
+constexpr int modBankSlot (int bank, int source) { return bank * kBankSources + source; }
 bool modBipolar (ModSource);                              // swings both ways (LFO, RANDOM)
 bool modBipolar (const Modulator&);                       // (Test Build 6) the same, with an LFO's UNIPOLAR
 // (Test Build 6, ModEngine extension)
