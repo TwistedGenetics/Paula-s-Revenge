@@ -620,6 +620,17 @@ private:
     float outGainNow[kMaxInstruments], outGainWas[kMaxInstruments];
     bool  outSnap = true;   // (a song set or replaced: its OUT from the first sample, no ramp from the last song's)
     float outRampInv = 1.0f;     // (1 / the block's length: OUT and SOLO ramps)
+    // (PW.4 owner testing: volume zipper noise) each instrument's VOL (0 .. 64 as a float) and the MASTER dial glide to a new value over
+    // kGainGlideMs (GainGlide.h) instead of stepping; at rest exactly the old values. Snapped with outSnap (a new song)
+    BlockGlide volGl[kMaxInstruments];
+    GainGlide  dialGl;
+    int glideLen = 720;
+    // a voice's instrument VOL (0 .. 64) at the sample being made: the glide when in is the song's instrument, else in's own as before
+    float voiceVol (int instr, const Instrument& in) const
+    {
+        if (song == nullptr || instr < 0 || instr >= kMaxInstruments || &in != &song->instruments[(size_t) instr]) return (float) std::clamp (in.volume, 0, 64);
+        return volGl[instr].at (chunkPos);
+    }
     uint64_t soloSeen = 0;       // (audio thread: the SOLO mask the last block used - an external instrument soloed out stops its notes)
     StereoUtility util[kMaxInstruments];   // each instrument's UTILITY (width, mono below)
     ChannelEqProcessor instEq[kMaxInstruments];   // each instrument's own EQ

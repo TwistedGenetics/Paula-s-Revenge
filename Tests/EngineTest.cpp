@@ -15696,6 +15696,116 @@ static void testInstrumentWorkflow()
     }
 }
 
+// (PW.4 owner testing: volume zipper noise) a level set by hand glides to its value over kGainGlideMs instead of stepping: a track's fader,
+// the master's fader, the MASTER dial and an instrument's VOL. Before the move the render is the old one exactly, 15 ms after it the render
+// with the new value from the start exactly; between them the gain moves as a line. Planted: the old step (the render switched at the
+// block's edge) fails the same measure (PRV_ONLY=gainglide)
+static std::unique_ptr<Song> glideSong()
+{
+    auto s = instWorkflowSong();
+    for (auto& blk : s->blocks) for (auto& row : blk.rows) for (auto& c : row) c = Cell {};   // (nothing else plays)
+    s->blocks[0].at (0, 0) = Cell { 25, 1, 0, 0 };   // (the SQUARE, looped and held: one sustained sound on track 1)
+    s->instruments[0].volEnv.on = false;
+    return s;
+}
+static void testGainGlides()
+{
+    std::printf ("== PW.4: levels set by hand glide (no zipper) - a track's fader, the master's fader, the MASTER dial, an instrument's VOL\n");
+    constexpr int kB = 480, kAt = 20, kBlocks = 40;
+    const int glide = gainGlideLength (48000.0);
+    auto render = [&] (std::function<void (Song&, Player&)> before, std::function<void (Song&, Player&)> move)
+    {
+        auto s = glideSong();
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000);
+        p->options.model = PaulaOptions::Model::Clean;   // (no output filters after the levels: the gain is read straight off the output)
+        if (before) before (*s, *p);
+        p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
+        std::vector<float> L (kB), R (kB), out;
+        for (int i = 0; i < kBlocks; ++i)
+        {
+            if (i == kAt && move) move (*s, *p);
+            p->render (L.data(), R.data(), kB);
+            out.insert (out.end(), L.begin(), L.end());
+        }
+        return out;
+    };
+    // the gain the moved render has against the one never moved (on the wave's flat parts: its edges' band-limited steps aren't the gain),
+    // and how far it strays from a line from the old value to the new one across the glide - the old step strays by the whole change
+    auto offLine = [&] (const std::vector<float>& got, const std::vector<float>& refA, float gA, float gB)
+    {
+        float worst = 0.0f, pk = 0.0f;
+        for (float v : refA) pk = std::max (pk, std::abs (v));
+        for (int i = kAt * kB - 200; i < kAt * kB + glide + 200; ++i)
+        {
+            if (std::abs (refA[(size_t) i]) < 0.3f * pk) continue;
+            const float e = got[(size_t) i] / refA[(size_t) i] * gA;
+            const float f = std::clamp ((float) (i - kAt * kB + 1) / (float) glide, 0.0f, 1.0f);
+            worst = std::max (worst, std::abs (e - (gA + (gB - gA) * f)));
+        }
+        return worst / std::abs (gA - gB);   // (as a share of the change)
+    };
+    auto diffFrom = [] (const std::vector<float>& a, const std::vector<float>& b, int from, int to)
+    {
+        float d = 0.0f;
+        for (int i = from; i < to; ++i) d = std::max (d, std::abs (a[(size_t) i] - b[(size_t) i]));
+        return d;
+    };
+    struct Case { const char* name; std::function<void (Song&, Player&)> a, b; float gA, gB; float tol; };
+    auto fader = [] (float db) { return [db] (Song& s, Player&) { s.mixer.ch[0].volumeDb = db; }; };
+    auto master = [] (float db) { return [db] (Song& s, Player&) { s.mixer.master.volumeDb = db; s.mixer.ch[1].volumeDb = -1.0f; }; };
+    auto dial = [] (float g) { return [g] (Song&, Player& p) { p.options.master = g; }; };
+    auto vol = [] (int v) { return [v] (Song& s, Player&) { s.instruments[0].volume = v; }; };
+    auto group = [] (float db) { return [db] (Song& s, Player&) { s.mixer.trackDest[0] = 1; s.mixer.group[0].volumeDb = db; }; };
+    // the wet only (the track's own fader shut, its send A before the fader), return A with nothing in it
+    auto wet = [] (Song& s) { s.mixer.ch[0].volumeDb = -60.0f; s.mixer.ch[0].sendPre[0] = true; for (auto& f : s.mixer.ret[0].inserts) f = FxSlot {}; };
+    auto send = [wet] (float v) { return [v, wet] (Song& s, Player&) { wet (s); s.mixer.ch[0].send[0] = v; }; };
+    auto retFader = [wet] (float db) { return [db, wet] (Song& s, Player&) { wet (s); s.mixer.ch[0].send[0] = 0.8f; s.mixer.ret[0].volumeDb = db; }; };
+    const float dA = std::pow (10.0f, -6.0f / 20.0f), dB = std::pow (10.0f, -20.0f / 20.0f);
+    const Case cases[] = {
+        { "track fader -6 -> -20 dB", fader (-6.0f), fader (-20.0f), dA, dB, 0.0f },
+        { "master fader -6 -> -20 dB", master (-6.0f), master (-20.0f), dA, dB, 0.0f },
+        { "MASTER dial 1.0 -> 0.25", dial (1.0f), dial (0.25f), 1.0f, 0.25f, 0.0f },
+        { "instrument VOL 64 -> 16", vol (64), vol (16), 1.0f, 0.25f, 1e-6f },
+        { "group fader -6 -> -20 dB", group (-6.0f), group (-20.0f), dA, dB, 0.0f },
+        { "send A 0.8 -> 0.2 (before the fader)", send (0.8f), send (0.2f), 0.8f, 0.2f, 0.0f },
+        { "return A fader -6 -> -20 dB", retFader (-6.0f), retFader (-20.0f), dA, dB, 0.0f },
+    };
+    for (const auto& c : cases)
+    {
+        const auto refA = render (c.a, nullptr), refB = render (c.b, nullptr);
+        const auto got = render (c.a, [&] (Song& s, Player& p) { c.b (s, p); });
+        std::vector<float> stepped (refA);   // (planted: the old step at the block's edge)
+        for (size_t i = (size_t) kAt * kB; i < stepped.size(); ++i) stepped[i] = refB[i];
+        const float pk = diffFrom (refA, std::vector<float> (refA.size(), 0.0f), 0, (int) refA.size());
+        const float before = diffFrom (got, refA, 0, kAt * kB);
+        const float after = diffFrom (got, refB, kAt * kB + glide + 64, kBlocks * kB);   // (64: the voices' band-limited steps settle)
+        const float off = offLine (got, refA, c.gA, c.gB), offOld = offLine (stepped, refA, c.gA, c.gB);
+        const bool ok = pk > 1e-2f && before == 0.0f && after <= c.tol * pk && off < 0.02f && offOld > 0.5f;
+        CHECK (ok);
+        std::printf ("  %s: before the move %.1e, after the glide (%d samples) %.1e of the peak; off a line by %.4f of the change - "
+                     "planted, the old step: %.3f %s\n", c.name, before, glide, after / std::max (pk, 1e-9f), off, offOld, ok ? "" : "FAILED");
+    }
+    // a song nobody moves: the glides rest on its values from the first sample (a new song snaps, nothing glides in)
+    {
+        auto s1 = glideSong(); s1->mixer.ch[0].volumeDb = -9.0f; s1->instruments[0].volume = 30;
+        auto s2 = glideSong(); s2->mixer.ch[0].volumeDb = -9.0f; s2->instruments[0].volume = 30;
+        std::vector<float> a, b;
+        renderInstHash (*s1, 20, [] (Player& p) { p.options.model = PaulaOptions::Model::Clean; }, &a);
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->options.model = PaulaOptions::Model::Clean;
+        auto s0 = glideSong(); p->setSong (s0.get()); p->mixer().syncEffectsNow (s0->mixer); p->playBlock (0);
+        std::vector<float> L (kB), R (kB);
+        for (int i = 0; i < 5; ++i) p->render (L.data(), R.data(), kB);
+        p->stop();
+        for (int i = 0; i < 20; ++i) p->render (L.data(), R.data(), kB);   // (the last song's notes gone)
+        p->setSong (s2.get()); p->songReplaced(); p->mixer().syncEffectsNow (s2->mixer); p->mixer().reset(); p->playBlock (0);
+        for (int i = 0; i < 20; ++i) { p->render (L.data(), R.data(), kB); for (int k = 0; k < kB; ++k) { b.push_back (L[(size_t) k]); b.push_back (R[(size_t) k]); } }
+        const float d = diffFrom (a, b, 0, (int) std::min (a.size(), b.size()));
+        CHECK (d == 0.0f && a.size() == b.size());
+        std::printf ("  a new song's levels from its first sample, nothing glided in from the last song: %.1e\n", d);
+    }
+}
+
+
 // (CP16 review s6) SUBGROUP DUCKING - CAN EVERY PATH BE DUCKED EXACTLY ONCE? Study code (engine/DuckPaths.h), nothing in the app uses it
 // and no sound changes. For each routing: proposal C's rule (the outermost destination on each path) checked path by path, an exhaustive
 // search of every placement on the destinations' outgoing edges (after their inserts - the only duck points the proposal allows), and the
@@ -16233,6 +16343,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songjump") { testSongJump(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (items 16 + 50)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songops") { testSongOps(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 42)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "instworkflow") { testInstrumentWorkflow(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "gainglide") { testGainGlides(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckgroups") { testDuckGroups(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -16553,6 +16664,7 @@ int main()
     testBounceModes();                 // (PW08: the bounce modes A / B / C, engine side)
     testSongTimeline();                // (Production Workflow item 56)
     testInstrumentWorkflow();          // (CP21: items 28 MONO / POLY, 29 OUT, 41 SOLO, 32 note-triggered envelopes - legacy renders unchanged)
+    testGainGlides();                  // (PW.4 owner testing: volume zipper noise - levels set by hand glide)
     testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();
     testRenderBlockSizes();

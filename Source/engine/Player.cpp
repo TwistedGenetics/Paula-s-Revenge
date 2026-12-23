@@ -476,6 +476,7 @@ void Player::advanceAutomation()
 void Player::setSampleRate (double sr)
 {
     sampleRate = sr > 0 ? sr : 44100.0;
+    glideLen = gainGlideLength (sampleRate);
     limRelease = (float) (1.0 - std::exp (-1.0 / (0.15 * sampleRate)));
     cvRunner.prepare (sampleRate);
     limGain = 1.0f;
@@ -2367,7 +2368,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     {
         // Paula's staircase as band-limited steps: each change of level at its exact time
         // (on the 55.4 kHz grid below volume 64, as a real Paula does), nothing folding back
-        float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
+        float g = (float) v.outVolume / 64.0f * voiceVol (v.instr, in) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
         g *= voiceOut (v.instr);   // (item 29: OUT - here when the instrument has no bus of its own; 1 as before)
         if (guardG != 1.0f) g *= guardG;
         if (v.fadeOut > 0)
@@ -2510,7 +2511,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
         }
     }
     // note volume (Cxx, slides, tremolo) times the instrument's level
-    float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
+    float g = (float) v.outVolume / 64.0f * voiceVol (v.instr, in) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
     g *= voiceOut (v.instr);   // (item 29: OUT - here when the instrument has no bus of its own; 1 as before)
     if (guardG != 1.0f) g *= guardG;
     if (v.fadeOut > 0)
@@ -2565,7 +2566,7 @@ void Player::outputStage (float& L, float& R, bool led)
         L = ledL.process (L);
         R = ledR.process (R);
     }
-    const float g = options.master;
+    const float g = dialGl.next();   // (PW.4 owner testing: the MASTER dial glides - exactly options.master at rest)
     L *= g; R *= g;
     // a safety limiter (eight loud tracks at full level): instant down, back up over ~150 ms
     const float pk = std::max (std::abs (L), std::abs (R));
@@ -3004,12 +3005,16 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         const float outTarget = (skipInstrumentFx ? 1.0f : cin.outGain()) * (outOf (soloNow, ins) ? 0.0f : 1.0f);
         outGainWas[ins] = outSnap ? outTarget : outGainNow[ins];
         outGainNow[ins] = outTarget;
+        if (outSnap) volGl[ins].snap();
+        volGl[ins].set ((float) std::clamp (cin.volume, 0, 64), glideLen);   // (PW.4: VOL glides; at rest exactly as before)
         instChain[ins] = mixActive && ((! skipInstrumentFx && song->mixer.instrumentChain (ins)) || cin.hasUtility() || cin.hasEq());
         if (! instChain[ins]) continue;
         anyChain = true;
         std::fill (instL[ins], instL[ins] + numSamples, 0.0f);
         std::fill (instR[ins], instR[ins] + numSamples, 0.0f);
     }
+    if (outSnap) dialGl.snap();
+    dialGl.set (options.master, glideLen);   // (PW.4: the MASTER dial)
     outSnap = false;
     auto chainOf = [&] (int ch) { const int vi = voices[ch].instr; return anyChain && vi >= 0 && vi < kMaxInstruments && instChain[vi] ? vi : -1; };
     alignInstruments (song ? std::clamp (song->numTracks, 1, kMaxTracks) : 0);
@@ -3348,7 +3353,14 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 for (int i = 0; i < numSamples; ++i) { const float gi = w + step * (float) (i + 1); synthL[i] *= gi; synthR[i] *= gi; }
                 o = 1.0f;
             }
-            const float g = (float) std::clamp (song->instruments[(size_t) ins].volume, 0, 64) / 64.0f * o;
+            float volF = (float) std::clamp (song->instruments[(size_t) ins].volume, 0, 64);
+            if (volGl[ins].moving())
+            {
+                // (PW.4 owner testing: volume zipper noise) VOL moved by hand: its glide on the synth's output, here
+                for (int i = 0; i < numSamples; ++i) { const float gi = volGl[ins].at (i) / 64.0f; synthL[i] *= gi; synthR[i] *= gi; }
+                volF = 64.0f;
+            }
+            const float g = volF / 64.0f * o;
             if (g > 0.0f && ((chunkSounding >> ins) & 1) == 0)   // (items 22 + 54: the plug-in's own output, heard; reads only)
                 for (int i = 0; i < numSamples; ++i)
                     if (std::abs (synthL[i]) * g > kActivityFloor || std::abs (synthR[i]) * g > kActivityFloor) { chunkSounding |= (uint64_t) 1 << ins; break; }
@@ -3449,6 +3461,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 }
         }
     }
+    else if (song != nullptr) mixerEngine.restGlides (song->mixer);   // (PW.4: the mixer flat - its levels rest on the settings, so the first move glides)
     if (stemTap != nullptr && ! stemsBeforeMixer) stemTap->add (kStems - 1, left, right, numSamples);
     if (tapIns >= 0) insTap.push (tapL, tapR, numSamples);
 
@@ -3471,6 +3484,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     tapTail = std::max (pkL, pkR) > 1.6e-5f ? (int) (0.25 * sampleRate) : std::max (0, tapTail - numSamples);
     uiLed = ledOn;
     uiSpeed = speed; uiTempo = tempo;
+    for (auto& g : volGl) g.advance (numSamples);   // (PW.4: the VOL glides move on by this chunk)
 }
 
 } // namespace prv

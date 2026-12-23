@@ -83,6 +83,8 @@ bool MixerEngine::slotCounts (const FxSlot& s, int slot) const
 void MixerEngine::prepare (double sampleRate)
 {
     sr = sampleRate;
+    glideLen = gainGlideLength (sr);
+    snapGlides();
     mods.prepare (sr);
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
@@ -115,6 +117,30 @@ void MixerEngine::reset()
     resetExcept ({});
 }
 
+void MixerEngine::snapGlides()
+{
+    for (int t = 0; t < kMixTracks; ++t) { trkGl[t].snap(); for (auto& s : trkSendGl[t]) s.snap(); }
+    for (int g = 0; g < kGroups; ++g) { grpGl[g].snap(); grpMuteGl[g].snap(); for (auto& s : grpSendGl[g]) s.snap(); }
+    for (int r = 0; r < kReturns; ++r) { retGl[r].snap(); retMuteGl[r].snap(); }
+    masterGl.snap();
+}
+
+void MixerEngine::restGlides (const MixerSettings& m)
+{
+    for (int t = 0; t < kMixTracks; ++t)
+    {
+        trkGl[t].hold (dbToGain (m.ch[t].volumeDb));
+        for (int r = 0; r < kReturns; ++r) trkSendGl[t][r].hold (m.ch[t].send[r]);
+    }
+    for (int g = 0; g < kGroups; ++g)
+    {
+        grpGl[g].hold (dbToGain (m.group[g].volumeDb)); grpMuteGl[g].hold (m.group[g].mute ? 0.0f : 1.0f);
+        for (int r = 0; r < kReturns; ++r) grpSendGl[g][r].hold (m.group[g].send[r]);
+    }
+    for (int r = 0; r < kReturns; ++r) { retGl[r].hold (dbToGain (m.ret[r].volumeDb)); retMuteGl[r].hold (m.ret[r].mute ? 0.0f : 1.0f); }
+    masterGl.hold (dbToGain (m.master.volumeDb));
+}
+
 void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
 {
     bool skip[kTotalSlots] = {};
@@ -130,6 +156,7 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     dubEver = false;
     for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
     for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
+    snapGlides();
     for (auto& e : eq) e.reset();
     for (auto& e : groupEq) e.reset();
     for (auto& e : retEq) e.reset();
@@ -293,6 +320,7 @@ void MixerEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
     {
         using std::swap;
         swap (eq[a], eq[b]); swap (stripMulNow[a], stripMulNow[b]); swap (stripAuto[a], stripAuto[b]);
+        swap (trkGl[a], trkGl[b]); swap (trkSendGl[a], trkSendGl[b]);   // (PW.4: a track's glides follow it)
         swap (throwTo[a], throwTo[b]); swap (throwNow[a], throwNow[b]);
         swap (trackAlign[a], trackAlign[b]); swap (routeTrack[a], routeTrack[b]);
         swap (inputLat[a], inputLat[b]); swap (blkTrack[a], blkTrack[b]); swap (lastTrackDest[a], lastTrackDest[b]); swap (trackNotes[a], trackNotes[b]);
@@ -1134,7 +1162,12 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (dNode != nullptr) for (int i = 0; i < n; ++i) { L[i] *= dNode[(size_t) i]; R[i] *= dNode[(size_t) i]; }
         if (meterPoints) blkTrackPre[t] = peakOf (L, R, n);   // (item 39: before its fader - lined up, as its output)
         const float* sa = stripAuto[t];
-        const float g = dbToGain (sa[0] >= 0 ? faderPosToDb (sa[0]) : c.volumeDb);
+        // (PW.4 owner testing: volume zipper noise) the fader set by hand glides to its value; automation's is held as it comes
+        auto& fg = trkGl[t];
+        if (sa[0] >= 0) fg.hold (dbToGain (faderPosToDb (sa[0]))); else fg.set (dbToGain (c.volumeDb), glideLen);
+        const float* gv = nullptr;
+        if (fg.moving()) { fg.fill (glG, n); gv = glG; }
+        const float g = fg.value();
         // modulated VOLUME / SENDS glide across the block from where the last one ended
         const float* mulNew = mods.stripMul[t];
         float* mulOld = stripMulNow[t];
@@ -1142,9 +1175,29 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         const float inv = 1.0f / (float) std::max (1, n);
         for (int r = 0; r < kReturns; ++r)
         {
-            const float s = (sa[1 + r] >= 0 ? sa[1 + r] : c.send[r]) * (c.sendPre[r] ? 1.0f : g);
-            if (s <= 0.0f) continue;
+            auto& sgl = trkSendGl[t][r];
+            if (sa[1 + r] >= 0) sgl.hold (sa[1 + r]); else sgl.set (c.send[r], glideLen);
+            const float* sv = nullptr;
+            if (sgl.moving()) { sgl.fill (glS[r], n); sv = glS[r]; }
+            const float* gvs = c.sendPre[r] ? nullptr : gv;   // (a post-fader send follows the fader's glide)
+            const float s = sgl.value() * (c.sendPre[r] ? 1.0f : g);
+            if (s <= 0.0f && sv == nullptr && gvs == nullptr) continue;
             const float* eg = dEdge[1 + r];   // (CP18 review s2: this send's own dip, when its ways out differ)
+            if (sv != nullptr || gvs != nullptr)
+            {
+                // a send or its fader gliding (by hand): per sample, then as below
+                const float a = mulOld[1 + r], b = mulNew[1 + r];
+                const float va = mulOld[0], vb = mulNew[0];
+                for (int i = 0; i < n; ++i)
+                {
+                    const float si = (sv != nullptr ? sv[i] : sgl.value()) * (c.sendPre[r] ? 1.0f : (gvs != nullptr ? gvs[i] : g));
+                    const float f = (i + 1) * inv;
+                    const float sg = ramp ? si * (a + (b - a) * f) * (c.sendPre[r] ? 1.0f : (va + (vb - va) * f)) * (eg != nullptr ? eg[i] : 1.0f)
+                                          : (eg != nullptr ? si * eg[i] : si);
+                    sendL[r][(size_t) i] += L[i] * sg; sendR[r][(size_t) i] += R[i] * sg;
+                }
+                continue;
+            }
             if (! ramp && eg == nullptr) { for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += L[i] * s; sendR[r][(size_t) i] += R[i] * s; } continue; }
             if (! ramp) { for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += L[i] * s * eg[i]; sendR[r][(size_t) i] += R[i] * s * eg[i]; } continue; }
             const float a = mulOld[1 + r], b = mulNew[1 + r];
@@ -1173,7 +1226,16 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (dEdge[duckrules::Main] != nullptr) { const float* eg = dEdge[duckrules::Main]; for (int i = 0; i < n; ++i) { L[i] *= eg[i]; R[i] *= eg[i]; } }   // (its main way out's own dip)
         if (! routePath)
         {
-            if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; toL[i] += L[i]; toR[i] += R[i]; }
+            if (gv != nullptr)
+            {
+                const float a = mulOld[0], b = mulNew[0];
+                for (int i = 0; i < n; ++i)
+                {
+                    const float gg = ramp ? gv[i] * (a + (b - a) * (i + 1) * inv) : gv[i];
+                    L[i] *= gg; R[i] *= gg; toL[i] += L[i]; toR[i] += R[i];
+                }
+            }
+            else if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; toL[i] += L[i]; toR[i] += R[i]; }
             else
             {
                 const float a = mulOld[0], b = mulNew[0];
@@ -1187,7 +1249,12 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         else
         {
             // (stages 6 / 11) into its destination, lined up there: the master's merge (routeM) or the group's slowest input
-            if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; }
+            if (gv != nullptr)
+            {
+                const float a = mulOld[0], b = mulNew[0];
+                for (int i = 0; i < n; ++i) { const float gg = ramp ? gv[i] * (a + (b - a) * (i + 1) * inv) : gv[i]; L[i] *= gg; R[i] *= gg; }
+            }
+            else if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; }
             else
             {
                 const float a = mulOld[0], b = mulNew[0];
@@ -1229,7 +1296,21 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         const float balNew = mods.groupBal[gi];
         const bool gRamp = mn[0] != mo[0] || mn[1] != mo[1] || mn[2] != mo[2] || balNew != mo[3] || mn[0] != 1.0f || mn[1] != 1.0f || mn[2] != 1.0f || balNew != 0.0f;
         const float gInv = 1.0f / (float) std::max (1, n);
-        const float gv = gs.mute ? 0.0f : dbToGain (ga[0] >= 0 ? faderPosToDb (ga[0]) : gs.volumeDb);
+        // (PW.4 owner testing: volume zipper noise) its fader and MUTE set by hand glide; automation's VOLUME is held as it comes
+        auto& gvg = grpGl[gi];
+        auto& gmg = grpMuteGl[gi];
+        if (ga[0] >= 0) gvg.hold (dbToGain (faderPosToDb (ga[0]))); else gvg.set (dbToGain (gs.volumeDb), glideLen);
+        gmg.set (gs.mute ? 0.0f : 1.0f, glideLen);
+        const float* gvv = nullptr;   // (the fader and MUTE's gain per sample while either moves)
+        const float* gmv = nullptr;   // (MUTE alone: a pre-fader send's)
+        if (gvg.moving() || gmg.moving())
+        {
+            if (gmg.moving()) { gmg.fill (glM, n); gmv = glM; }
+            if (gvg.moving()) gvg.fill (glG, n); else std::fill (glG, glG + n, gvg.value());
+            for (int i = 0; i < n; ++i) glG[i] *= gmv != nullptr ? gmv[i] : gmg.value();
+            gvv = glG;
+        }
+        const float gv = gmg.value() * gvg.value();   // (at rest: MUTE 0 or 1 times the fader - exactly as before)
         std::copy (L, L + n, scrL.begin()); std::copy (R, R + n, scrR.begin());
         std::copy (L, L + n, scr2L.begin()); std::copy (R, R + n, scr2R.begin());
         // ways out that dip differently: each send's copy and the main signal take their own, before their lines (the gains are at this time)
@@ -1241,10 +1322,28 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         routeGroupSendB[gi].process (scr2L.data(), scr2R.data(), n, (graph ? retIn[1] : routeS) - gOut[gi]);   // (kept warm: return A's delay as always)
         for (int r = 0; r < kReturns; ++r)
         {
-            const float sv = (ga[1 + r] >= 0 ? ga[1 + r] : gs.send[r]) * (gs.sendPre[r] ? (gs.mute ? 0.0f : 1.0f) : gv);
-            if (sv <= 0.0f || (graph && ! sendOn[gi][r])) continue;   // (the graph: a held send waits at zero)
+            auto& sgl = grpSendGl[gi][r];
+            if (ga[1 + r] >= 0) sgl.hold (ga[1 + r]); else sgl.set (gs.send[r], glideLen);
+            const float* ssv = nullptr;
+            if (sgl.moving()) { sgl.fill (glS[r], n); ssv = glS[r]; }
+            const float* lv = gs.sendPre[r] ? gmv : gvv;   // (what it follows: MUTE alone before the fader, the fader and MUTE after it)
+            const float sv = sgl.value() * (gs.sendPre[r] ? gmg.value() : gv);
+            if (graph && ! sendOn[gi][r]) continue;   // (the graph: a held send waits at zero)
+            if (sv <= 0.0f && ssv == nullptr && lv == nullptr) continue;
             const float* sl = splitB && r == 1 ? scr2L.data() : scrL.data();
             const float* sr2 = splitB && r == 1 ? scr2R.data() : scrR.data();
+            if (ssv != nullptr || lv != nullptr)
+            {
+                const float a0 = mo[1 + r], b0 = mn[1 + r], va = mo[0], vb = mn[0];
+                for (int i = 0; i < n; ++i)
+                {
+                    const float si = (ssv != nullptr ? ssv[i] : sgl.value()) * (lv != nullptr ? lv[i] : (gs.sendPre[r] ? gmg.value() : gv));
+                    const float f = (i + 1) * gInv;
+                    const float sg = gRamp ? si * (a0 + (b0 - a0) * f) * (gs.sendPre[r] ? 1.0f : (va + (vb - va) * f)) : si;
+                    sendL[r][(size_t) i] += sl[i] * sg; sendR[r][(size_t) i] += sr2[i] * sg;
+                }
+                continue;
+            }
             if (! gRamp) { for (int i = 0; i < n; ++i) { sendL[r][(size_t) i] += sl[i] * sv; sendR[r][(size_t) i] += sr2[i] * sv; } continue; }
             const float a0 = mo[1 + r], b0 = mn[1 + r], va = mo[0], vb = mn[0];
             for (int i = 0; i < n; ++i)
@@ -1257,8 +1356,16 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (! gRamp && ga[3] < 0)
         {
             const float pan = (std::clamp (gs.pan, 0, 255) - 128) / 127.0f;
-            const float gl = gv * std::min (1.0f, 1.0f - pan), gr = gv * std::min (1.0f, 1.0f + pan);
-            for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
+            if (gvv != nullptr)
+            {
+                const float pl = std::min (1.0f, 1.0f - pan), pr = std::min (1.0f, 1.0f + pan);
+                for (int i = 0; i < n; ++i) { L[i] *= gvv[i] * pl; R[i] *= gvv[i] * pr; }
+            }
+            else
+            {
+                const float gl = gv * std::min (1.0f, 1.0f - pan), gr = gv * std::min (1.0f, 1.0f + pan);
+                for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
+            }
         }
         else
         {
@@ -1268,7 +1375,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             {
                 const float f = (i + 1) * gInv;
                 const float pan = std::clamp (((base + mo[3] + (balNew - mo[3]) * f) * 255.0f - 128.0f) / 127.0f, -1.0f, 1.0f);
-                const float gg = gv * (mo[0] + (mn[0] - mo[0]) * f);
+                const float gg = (gvv != nullptr ? gvv[i] : gv) * (mo[0] + (mn[0] - mo[0]) * f);
                 L[i] *= gg * std::min (1.0f, 1.0f - pan); R[i] *= gg * std::min (1.0f, 1.0f + pan);
             }
         }
@@ -1296,9 +1403,25 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (rs.eq.heard()) retEq[r].process (L, R, n, rs.eq);   // (item 40: before its inserts)
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelReturn0 + r) chTap.push (L, R, n);
         runInserts (rs.inserts, SlotOwner::Return, r, L, R, n, bpm);
-        const float g = rs.mute ? 0.0f : dbToGain (rs.volumeDb);
+        // (PW.4 owner testing: volume zipper noise) its fader and MUTE glide (both are set by hand)
+        retGl[r].set (dbToGain (rs.volumeDb), glideLen);
+        retMuteGl[r].set (rs.mute ? 0.0f : 1.0f, glideLen);
+        const float g = retMuteGl[r].value() * retGl[r].value();   // (at rest: exactly as before)
         const float pan = (std::clamp (rs.pan, 0, 255) - 128) / 127.0f;   // balance
         const float gl = g * std::min (1.0f, 1.0f - pan), gr = g * std::min (1.0f, 1.0f + pan);
+        const float* rgv = nullptr;
+        if (retGl[r].moving() || retMuteGl[r].moving())
+        {
+            retGl[r].fill (glG, n);
+            for (int i = 0; i < n; ++i) glG[i] *= retMuteGl[r].next();
+            rgv = glG;
+        }
+        const float pl = std::min (1.0f, 1.0f - pan), pr = std::min (1.0f, 1.0f + pan);
+        auto applyFader = [&]
+        {
+            if (rgv != nullptr) for (int i = 0; i < n; ++i) { L[i] *= rgv[i] * pl; R[i] *= rgv[i] * pr; }
+            else for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
+        };
         auto& line = returnAlign[r];
         float* mL = graph ? retMasterL.data() : outL;
         float* mR = graph ? retMasterR.data() : outR;
@@ -1307,7 +1430,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             line.process (L, R, n, toMaster);   // (a faster return waits for the slowest; no routing: retMax - its own)
             if (meterPoints) blkRetPre[r] = peakOf (L, R, n);   // (item 39: before its fader - lined up, as its output)
             uiRetInOff[r].store (toMaster + retLatOf (r) + uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);
-            for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; mL[i] += L[i]; mR[i] += R[i]; }
+            applyFader();
+            for (int i = 0; i < n; ++i) { mL[i] += L[i]; mR[i] += R[i]; }
             blkReturn[r] = peakInto (returnPeak[r], L, R, n);
             uiRetStem[r].store (uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);   // (lined up already: the master's inserts after it)
             return;
@@ -1316,7 +1440,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         uiRetStem[r].store (std::max (0, graphFinal - retOut[r]) + uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);
         uiRetInOff[r].store (std::max (0, graphFinal - retOut[r]) + retLatG[r] + uiMasterLat.load (std::memory_order_relaxed), std::memory_order_relaxed);
         if (meterPoints) blkRetPre[r] = peakOf (L, R, n);   // (item 39: before its fader - measured before its line, as its output)
-        for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
+        applyFader();
         blkReturn[r] = peakInto (returnPeak[r], L, R, n);   // (measured before its line: as a group's)
         rbusL[0] = mL; rbusR[0] = mR;
         for (int x = 0; x < kGroups; ++x) { rbusL[1 + x] = busL[1 + x]; rbusR[1 + x] = busR[1 + x]; }
@@ -1356,8 +1480,9 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelMaster) chTap.push (outL, outR, n);
     runInserts (m.master.inserts, SlotOwner::Master, 0, outL, outR, n, bpm);
     publishTransitionStats();
-    const float g = dbToGain (m.master.volumeDb);
-    for (int i = 0; i < n; ++i) { outL[i] *= g; outR[i] *= g; }
+    masterGl.set (dbToGain (m.master.volumeDb), glideLen);   // (PW.4 owner testing: volume zipper noise - the master's fader glides)
+    if (masterGl.moving()) for (int i = 0; i < n; ++i) { const float gi = masterGl.next(); outL[i] *= gi; outR[i] *= gi; }
+    else { const float g = masterGl.value(); for (int i = 0; i < n; ++i) { outL[i] *= g; outR[i] *= g; } }
     float pl = 0, pr = 0;
     for (int i = 0; i < n; ++i) { pl = std::max (pl, std::abs (outL[i])); pr = std::max (pr, std::abs (outR[i])); }
     if (pl > masterPeakL.load (std::memory_order_relaxed)) masterPeakL.store (pl, std::memory_order_relaxed);
