@@ -427,6 +427,143 @@ namespace
         return true;
     }
 
+    // (Modulation V4, MOD-V4 A) a bank's modulator, whole: source; its 6 controls, 16 steps; the v41 settings (offset, delay, fade, flags,
+    // steps, swing, steps 17-32, the drawn points, the sustain point); its AUTO instrument (-1); then its routes - how many, and for each its
+    // place (0 .. 7: a link moves a route's AMOUNT by its place), target, control, amount, base, the effect it was set to (fxId) and its name
+    void writeBankModulator (juce::OutputStream& o, const Modulator& md)
+    {
+        o.writeByte ((char) md.source);
+        for (float v : md.p) o.writeFloatBigEndian (v);
+        for (float v : md.steps) o.writeFloatBigEndian (v);
+        const auto& x = md.x;
+        o.writeFloatBigEndian (x.offset); o.writeFloatBigEndian (x.delay); o.writeFloatBigEndian (x.fade);
+        o.writeByte ((char) ((x.unipolar ? 1 : 0) | (x.oneShot ? 2 : 0) | (x.drawn ? 4 : 0) | (x.bypass ? 8 : 0)));
+        o.writeByte ((char) std::clamp (x.stepCount, 0, kModStepsMax));
+        o.writeFloatBigEndian (x.swing);
+        for (float v : x.steps2) o.writeFloatBigEndian (v);
+        const int n = std::clamp (x.numPts, 0, kModPoints);
+        o.writeByte ((char) n);
+        o.writeByte ((char) (x.sustainPt >= 0 && x.sustainPt < n ? x.sustainPt + 1 : 0));
+        for (int k = 0; k < n; ++k) { o.writeFloatBigEndian (x.pts[k].t); o.writeFloatBigEndian (x.pts[k].v); o.writeFloatBigEndian (x.pts[k].curve); }
+        o.writeByte ((char) (x.notesInstr >= 0 && x.notesInstr < kMaxInstruments ? x.notesInstr + 1 : 0));
+        int routes = 0;
+        for (const auto& r : md.route) routes += r.valid();
+        o.writeByte ((char) routes);
+        for (int k = 0; k < kModRoutes; ++k)
+        {
+            const auto& r = md.route[k];
+            if (! r.valid()) continue;
+            o.writeByte ((char) k); o.writeIntBigEndian (r.target); o.writeIntBigEndian (r.param);
+            o.writeFloatBigEndian (r.amount); o.writeFloatBigEndian (r.base); o.writeIntBigEndian ((int) r.fxId);
+            writeLong (o, r.name.data(), r.name.size());
+        }
+    }
+    bool readBankModulator (juce::InputStream& in, Modulator& md)
+    {
+        md = Modulator {};
+        const int src = (uint8_t) in.readByte();
+        if (src < 0 || src >= (int) ModSource::Count) return false;
+        md.source = (ModSource) src;
+        auto finite = [] (float v) { return std::isfinite (v); };
+        for (auto& v : md.p) { v = in.readFloatBigEndian(); if (! finite (v)) return false; }
+        for (auto& v : md.steps) { v = in.readFloatBigEndian(); if (! finite (v)) return false; }
+        auto& x = md.x;
+        x.offset = in.readFloatBigEndian(); x.delay = in.readFloatBigEndian(); x.fade = in.readFloatBigEndian();
+        const int flags = (uint8_t) in.readByte();
+        x.unipolar = (flags & 1) != 0; x.oneShot = (flags & 2) != 0; x.drawn = (flags & 4) != 0; x.bypass = (flags & 8) != 0;
+        x.stepCount = (uint8_t) in.readByte();
+        x.swing = in.readFloatBigEndian();
+        for (auto& v : x.steps2) v = in.readFloatBigEndian();
+        x.numPts = (uint8_t) in.readByte();
+        const int sus = (uint8_t) in.readByte();
+        if ((flags & ~15) != 0 || x.stepCount > kModStepsMax || x.numPts > kModPoints || sus > x.numPts || ! finite (x.offset) || ! finite (x.delay) || ! finite (x.fade) || ! finite (x.swing)) return false;
+        x.sustainPt = sus - 1;
+        for (int k = 0; k < x.numPts; ++k) { x.pts[k].t = in.readFloatBigEndian(); x.pts[k].v = in.readFloatBigEndian(); x.pts[k].curve = in.readFloatBigEndian(); }
+        const int ni = (uint8_t) in.readByte();
+        if (ni > kMaxInstruments) return false;
+        x.notesInstr = ni - 1;
+        const int routes = (uint8_t) in.readByte();
+        if (routes > kModRoutes) return false;
+        int prev = -1;
+        for (int i = 0; i < routes; ++i)
+        {
+            const int k = (uint8_t) in.readByte();
+            if (k <= prev || k >= kModRoutes) return false;
+            auto& r = md.route[k];
+            r.target = in.readIntBigEndian(); r.param = in.readIntBigEndian();
+            r.amount = in.readFloatBigEndian(); r.base = in.readFloatBigEndian(); r.fxId = (uint32_t) in.readIntBigEndian();
+            std::vector<uint8_t> nm;
+            if (! readLong (in, nm, 1 << 12) || ! r.valid() || ! finite (r.amount) || ! finite (r.base)) return false;
+            r.name.assign (nm.begin(), nm.end());
+            // a link inside the bank only (its own sources)
+            if (isModModTarget (r.target) && (r.target - kModModBase >= kBankSources || r.param >= kModModParams)) return false;
+            prev = k;
+        }
+        return true;   // (the caller checks that the record ends here)
+    }
+    // IBNK: layout 1, how many banks, then for each its instrument (0 .. 62, rising, each once) and its 9 modulators, each after its length
+    // (uint16). MBNK: layout 1 and the mixer bank's 9 modulators the same way. Anything else - a short or long record, an unknown value, a
+    // link outside the bank or in a circle, more than 64 routes - is damaged
+    void writeBank (juce::OutputStream& o, const ModBank& b)
+    {
+        for (const auto& md : b.src)
+        {
+            juce::MemoryOutputStream rec;
+            writeBankModulator (rec, md);
+            o.writeShortBigEndian ((short) rec.getDataSize());
+            o.write (rec.getData(), rec.getDataSize());
+        }
+    }
+    bool readBank (juce::InputStream& in, ModBank& b)
+    {
+        for (auto& md : b.src)
+        {
+            const int len = (uint16_t) in.readShortBigEndian();
+            if (len <= 0 || len > in.getNumBytesRemaining()) return false;
+            juce::MemoryBlock rec ((size_t) len);
+            if (in.read (rec.getData(), len) != len) return false;
+            juce::MemoryInputStream r (rec, false);
+            if (! readBankModulator (r, md) || r.getNumBytesRemaining() != 0) return false;
+        }
+        if (b.routes() > kBankRouteCap) return false;
+        for (int m = 0; m < kBankSources; ++m)
+            for (const auto& r : b.src[m].route)
+                if (r.valid() && isModModTarget (r.target))
+                {
+                    ModBank without = b;   // (would this link close a circle with the others)
+                    for (auto& rr : without.src[m].route) if (&rr - without.src[m].route == &r - b.src[m].route) rr = ModRoute {};
+                    if (without.linkWouldCycle (m, r.target - kModModBase)) return false;
+                }
+        return true;
+    }
+    bool applyInstrumentBanks (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream in (body, false);
+        if (in.readByte() != 1) return false;
+        const int n = (uint8_t) in.readByte();
+        if (n < 1) return false;
+        int prev = -1;
+        for (int k = 0; k < n; ++k)
+        {
+            const int i = (uint8_t) in.readByte();
+            if (i <= prev || i >= kMaxInstruments) return false;
+            auto bank = std::make_unique<ModBank>();
+            if (! readBank (in, *bank)) return false;
+            s.instruments[(size_t) i].bank.p = std::move (bank);
+            prev = i;
+        }
+        return in.getNumBytesRemaining() == 0;
+    }
+    bool applyMixerBank (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream in (body, false);
+        if (in.readByte() != 1) return false;
+        auto bank = std::make_unique<ModBank>();
+        if (! readBank (in, *bank) || in.getNumBytesRemaining() != 0) return false;
+        s.mixer.bank.p = std::move (bank);
+        return true;
+    }
+
     // (Production Workflow item 32) MNIN: layout 1, how many, then for each modulator triggered by an instrument's notes (AUTO) its number
     // (0 .. 31, rising, each once, one in use) and the instrument's (0 .. 62): anything else is damaged
     bool applyModNotesByInstrument (const juce::MemoryBlock& body, Song& s)
@@ -1337,6 +1474,24 @@ juce::MemoryBlock writeSong (const Song& songIn)
             c.writeByte (1); c.writeByte ((char) list.size());
             for (auto [m, i] : list) { c.writeByte ((char) m); c.writeByte ((char) i); }
             chunks.push_back ({ "MNIN", true, c.getMemoryBlock() });
+        }
+        // "IBNK" / "MBNK" (REQUIRED; Modulation V4): the instruments' banks and the mixer's. An earlier build would play the song without their
+        // modulation: it refuses the song
+        if (song.usesInstrumentBanks())
+        {
+            juce::MemoryOutputStream c;
+            int n = 0;
+            for (const auto& in : song.instruments) n += (bool) in.bank;
+            c.writeByte (1); c.writeByte ((char) n);
+            for (int i = 0; i < kMaxInstruments; ++i)
+                if (const auto* b = song.instruments[(size_t) i].bank.get()) { c.writeByte ((char) i); writeBank (c, *b); }
+            chunks.push_back ({ "IBNK", true, c.getMemoryBlock() });
+        }
+        if (const auto* b = song.mixer.bank.get())
+        {
+            juce::MemoryOutputStream c;
+            c.writeByte (1); writeBank (c, *b);
+            chunks.push_back ({ "MBNK", true, c.getMemoryBlock() });
         }
         // "IOUT" (REQUIRED; Production Workflow item 29): the instruments' OUT, where it isn't 0 dB. An earlier build would play them at the
         // wrong level (OUT left out): it refuses the song
@@ -2398,16 +2553,16 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
-        bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false;
+        bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
             if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
-                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2468,6 +2623,16 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveOut || ! applyInstrumentOut (ch.data, s)) { error = "This song's file is damaged: its instruments' OUT " + juce::String (haveOut ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveOut = true;
+            }
+            if (ch.tag == "IBNK")
+            {
+                if (haveIBanks || ! applyInstrumentBanks (ch.data, s)) { error = "This song's file is damaged: its instruments' modulation banks " + juce::String (haveIBanks ? "are in it twice" : "don't read") + "."; return false; }
+                haveIBanks = true;
+            }
+            if (ch.tag == "MBNK")
+            {
+                if (haveMBank || ! applyMixerBank (ch.data, s)) { error = "This song's file is damaged: the mixer's modulation bank " + juce::String (haveMBank ? "is in it twice" : "doesn't read") + "."; return false; }
+                haveMBank = true;
             }
             if (ch.tag == "MNIN")
             {

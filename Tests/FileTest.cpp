@@ -2923,6 +2923,70 @@ static int fileTests()
         CHECK (plainKept && back && olderRefused == 1 && refused == tried && tried == 5 && renumbered);
     }
 
+    // ---- COMPAT-028 (Modulation V4, MOD-V4 A): the instruments' banks and the mixer's in the REQUIRED chunks IBNK / MBNK (v43) - only when
+    // used; read back exactly and saved again byte for byte; an older reader refuses; damaged refused (layout, an instrument twice, a link
+    // outside its bank, a circle, more than 64 routes)
+    std::printf ("== COMPAT-028 (MOD-V4 A): modulation banks - IBNK / MBNK only when used; read back; older reader refuses; damaged refused\n");
+    {
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        juce::String err;
+        auto plain = std::make_unique<Song> (goldenSong());
+        const auto fPlain = writeSong (*plain);
+        const bool plainKept = ! has (fPlain, "IBNK") && ! has (fPlain, "MBNK");
+        auto song = std::make_unique<Song> (*plain);
+        auto mkBank = [] (float rate)
+        {
+            auto b = std::make_unique<ModBank> (makeModBank());
+            b->src[0].p[1] = rate;
+            { ModRoute r; r.target = trackSlot (0, 0); r.param = 2; r.amount = -0.35f; r.base = 0.25f; r.name = "TRACK 1 DRIVE: DRIVE"; r.fxId = 77; b->src[0].route[3] = r; }
+            { ModRoute r; r.target = kModStripBase + 1; r.param = 0; r.amount = 0.5f; r.name = "TRACK 2 VOLUME"; b->src[6].route[0] = r; }
+            { ModRoute r; r.target = kModModBase + 6; r.param = kModParams + 0; r.amount = 0.2f; r.name = "ENV 2: ROUTE 1 AMOUNT"; b->src[1].route[1] = r; }   // (a link inside)
+            b->src[2].x.drawn = true; b->src[2].x.numPts = 3; b->src[2].x.pts[1] = { 0.4f, 0.9f, 0.3f }; b->src[2].x.pts[2] = { 1.0f, 0.0f, 0.0f };
+            b->src[7].x.bypass = true; b->src[7].x.notesInstr = 4;
+            return b;
+        };
+        song->instruments[0].bank.p = mkBank (0.3f);
+        song->instruments[5].bank.p = mkBank (0.7f);
+        song->mixer.bank.p = mkBank (0.5f);
+        const auto f = writeSong (*song);
+        auto rb = std::make_unique<Song>();
+        const bool back = has (f, "IBNK") && has (f, "MBNK") && songFileVersion (f.getData(), f.getSize()) == 43 && readSong (f.getData(), f.getSize(), *rb, err)
+                          && rb->instruments[0].bank == song->instruments[0].bank && rb->instruments[5].bank == song->instruments[5].bank && ! rb->instruments[1].bank
+                          && rb->mixer.bank == song->mixer.bank && rb->instruments[0].bank.get()->src[0].route[3].fxId == 77
+                          && writeSong (*rb).matches (f.getData(), f.getSize());
+        const juce::MemoryBlock raw = unpack (f);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "IBNK", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        auto readRaw = [&] (const juce::MemoryBlock& t, juce::String& e) { const auto packed = pack (t.getData(), t.getSize()); auto own = std::make_unique<Song>(); return readSong (packed.getData(), packed.getSize(), *own, e); };
+        int olderRefused = 0, refused = 0, tried = 0;
+        if (at != std::string::npos)
+        {
+            const uint32_t len = ((uint32_t) bytes[at + 5] << 24) | ((uint32_t) bytes[at + 6] << 16) | ((uint32_t) bytes[at + 7] << 8) | bytes[at + 8];
+            auto patch = [&] (juce::MemoryBlock& t, int idx, uint8_t v)
+            {
+                auto* b = static_cast<uint8_t*> (t.getData());
+                b[at + 13 + (size_t) idx] = v;
+                const uint32_t crc = songChunkCrc (b + at + 13, len);
+                b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            };
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; juce::String e; if (! readRaw (t, e) && e.contains ("newer version")) ++olderRefused; }
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 2); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // layout 2
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 2, 63); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }  // instrument 64
+            { ++tried; juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0; juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // optional
+        }
+        // written as a damaged file might hold them: a link outside the bank, a circle inside it, 72 routes
+        auto damaged = [&] (std::function<void (ModBank&)> f2) { auto s = std::make_unique<Song> (*song); f2 (*s->instruments[0].bank.get()); const auto bad = writeSong (*s); juce::String e; auto own = std::make_unique<Song>(); return ! readSong (bad.getData(), bad.getSize(), *own, e) && e.contains ("damaged"); };
+        tried += 3;
+        refused += damaged ([] (ModBank& b) { ModRoute r; r.target = kModModBase + 9; r.param = 0; r.amount = 0.1f; b.src[0].route[0] = r; });
+        refused += damaged ([] (ModBank& b) { ModRoute r; r.target = kModModBase + 1; r.param = 0; r.amount = 0.1f; b.src[6].route[1] = r;
+                                               ModRoute q; q.target = kModModBase + 6; q.param = 0; q.amount = 0.1f; b.src[1].route[2] = q; });
+        refused += damaged ([] (ModBank& b) { for (auto& m : b.src) for (auto& r : m.route) if (! r.valid()) { r.target = kModStripBase; r.param = 0; r.amount = 0.1f; } });
+        std::printf ("  no bank: no IBNK / MBNK %s; banks on 01, 06 and the mixer: v43, read back, saved again the same %s; an older reader refuses %s; damaged refused %d / %d\n",
+                     plainKept ? "yes" : "NO", back ? "yes" : "NO", olderRefused == 1 ? "yes" : "NO", refused, tried);
+        CHECK (at != std::string::npos && plainKept && back && olderRefused == 1 && refused == tried && tried == 6);
+    }
+
     // ---- INST-057 (CP21, Production Workflow item 57): REPLACE - KEEP SETTINGS. A sample for a sample is exactly item 17's load; a sample
     // for a synth, a synth for a sample, a synth for another or the same synth keep every setting that isn't the source's own; learned
     // knobs, track knobs and lanes on the old source's own parameters: cleared / bypassed only when the parameters mean something else;
