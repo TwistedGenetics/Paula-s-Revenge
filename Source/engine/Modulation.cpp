@@ -380,19 +380,21 @@ static std::string modSummaryOf (const Modulator& m)
 }
 
 // ---------------------------------------------------------------- the engine
-void ModEngine::prepare (double sampleRate)
+template <int N>
+void ModEngineT<N>::prepare (double sampleRate)
 {
     sr = sampleRate;
     // (RT-001) run() reads modParams() for every modulator that is on; its tables are function statics, built on their
     // first call - which allocated on the audio thread when nothing had shown a modulator yet. Build them here.
     for (int s = 0; s < (int) ModSource::Count; ++s) (void) modParams ((ModSource) s);
-    pluginSets.reserve (kMods * kModRoutes + kMixInstruments * kInstMacros * kInstMacroRoutes);
+    pluginSets.reserve (N * kModRoutes + kMixInstruments * kInstMacros * kInstMacroRoutes);
     reset();
 }
 
-void ModEngine::reset()
+template <int N>
+void ModEngineT<N>::reset()
 {
-    for (int m = 0; m < kMods; ++m)
+    for (int m = 0; m < N; ++m)
     {
         out[m] = 0; phase[m] = 0; holdPpq[m] = -1; sh[m] = 0.5f; target[m] = 0; env[m] = 0; glideOut[m] = 0;
         lastStep[m] = -1; retrigged[m] = false; seenSerial[m] = 0; macroAuto[m] = -1.0f;
@@ -427,7 +429,8 @@ void ModEngine::reset()
     pluginSets.clear();
 }
 
-void ModEngine::instGate (int i)
+template <int N>
+void ModEngineT<N>::instGate (int i)
 {
     if (i < 0 || i >= kMixInstruments) return;
     const int s = kNoteInstrBase + i;
@@ -437,7 +440,8 @@ void ModEngine::instGate (int i)
     held[s] = n;
 }
 
-void ModEngine::keyOff (int note)
+template <int N>
+void ModEngineT<N>::keyOff (int note)
 {
     if (note < 0 || note >= 128) return;
     // (CP21 review) every instrument the key plays: each one's gate counted again (the defect: only the last was)
@@ -450,20 +454,23 @@ void ModEngine::keyOff (int note)
     keyInstrs[note] = 0;
 }
 
-void ModEngine::keysOff()
+template <int N>
+void ModEngineT<N>::keysOff()
 {
     markGate (kMixTracks); held[kMixTracks] = 0;
     for (auto& k : keyInstrs) k = 0;
     for (int i = 0; i < kMixInstruments; ++i) if (instKeys[i] != 0) { instKeys[i] = 0; instGate (i); }
 }
 
-void ModEngine::rebuildInstTracks()
+template <int N>
+void ModEngineT<N>::rebuildInstTracks()
 {
     for (auto& m : instTracks) m = 0;
     for (int t = 0; t < kMixTracks; ++t) if (trackInstr[t] >= 0 && trackInstr[t] < kMixInstruments) instTracks[trackInstr[t]] |= 1u << t;
 }
 
-void ModEngine::noteOn (int track, int note, float vel, int instrument)
+template <int N>
+void ModEngineT<N>::noteOn (int track, int note, float vel, int instrument)
 {
     // (item 32) the instrument's own notes (AUTO), counted apart - nothing below changes for NOTES FROM
     if (instrument >= 0 && instrument < kMixInstruments)
@@ -506,7 +513,8 @@ void ModEngine::noteOn (int track, int note, float vel, int instrument)
     else held[kMixTracks] = std::min (held[kMixTracks] + 1, 1 << 16);
 }
 
-void ModEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
+template <int N>
+void ModEngineT<N>::permuteTracks (const std::array<int, kMixTracks>& perm)
 {
     // the tracks only (index kMixTracks - ANY TRACK, the played keys - stays)
     bool done[kMixTracks] {};
@@ -527,7 +535,8 @@ void ModEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
     rebuildInstTracks();   // (CP21 review: the instruments' track bits follow their tracks - the counts, and so the gates, don't change)
 }
 
-void ModEngine::noteOff (int track)
+template <int N>
+void ModEngineT<N>::noteOff (int track)
 {
     markGate (track >= 0 && track < kMixTracks ? track : (int) kMixTracks);
     if (track >= 0 && track < kMixTracks) held[track] = 0;
@@ -539,7 +548,8 @@ void ModEngine::noteOff (int track)
     }
 }
 
-bool ModEngine::gateOpenAt (int from, int64_t at) const
+template <int N>
+bool ModEngineT<N>::gateOpenAt (int from, int64_t at) const
 {
     auto h = [&] (int t) { return at < gateAt[t] ? heldPrev[t] : held[t]; };
     if ((from >= 0 && from < kMixTracks) || (from >= kNoteInstrBase && from < kNoteSources)) return h (from) > 0;
@@ -547,21 +557,24 @@ bool ModEngine::gateOpenAt (int from, int64_t at) const
     return false;
 }
 
-bool ModEngine::gateOpen (int from) const
+template <int N>
+bool ModEngineT<N>::gateOpen (int from) const
 {
     if ((from >= 0 && from < kMixTracks) || (from >= kNoteInstrBase && from < kNoteSources)) return held[from] > 0;
     for (int t = 0; t <= kMixTracks; ++t) if (held[t] > 0) return true;
     return false;
 }
 
-void ModEngine::setInstMacro (int ins, int k, float v)
+template <int N>
+void ModEngineT<N>::setInstMacro (int ins, int k, float v)
 {
     if (ins >= 0 && ins < kMixInstruments && k >= 0 && k < kInstMacros) instMacroAuto[ins][k] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
 }
 
-void ModEngine::setMacro (int m, float v)
+template <int N>
+void ModEngineT<N>::setMacro (int m, float v)
 {
-    if (m >= 0 && m < kMods)
+    if (m >= 0 && m < N)
     {
         const int64_t now = modClock + notePos;
         if (macroAt[m] != now) macroPrev[m] = macroAuto[m];
@@ -570,9 +583,10 @@ void ModEngine::setMacro (int m, float v)
     }
 }
 
-void ModEngine::setParamAuto (int m, int param, float v)
+template <int N>
+void ModEngineT<N>::setParamAuto (int m, int param, float v)
 {
-    if (m >= 0 && m < kMods && param >= 0 && param < kModModParams)
+    if (m >= 0 && m < N && param >= 0 && param < kModModParams)
     {
         const int64_t now = modClock + notePos;
         if (paramAt[m][param] != now) paramPrev[m][param] = paramAuto[m][param];
@@ -581,7 +595,8 @@ void ModEngine::setParamAuto (int m, int param, float v)
     }
 }
 
-void ModEngine::listen (int track, const float* L, const float* R, int n)
+template <int N>
+void ModEngineT<N>::listen (int track, const float* L, const float* R, int n)
 {
     if (track < 0 || track >= kMixTracks) return;
     float pk = 0;
@@ -589,8 +604,22 @@ void ModEngine::listen (int track, const float* L, const float* R, int n)
     level[track] = pk;
 }
 
-void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*instMacros)[kInstMacros])
+template <int N>
+void ModEngineT<N>::run (const ModSettings& s, int n, double bpm, const InstMacro (*instMacros)[kInstMacros])
 {
+    static_assert (N == kMods || true, "");
+    const Modulator* view[N];
+    if constexpr (N == kMods) { for (int m = 0; m < N; ++m) view[m] = &s.mod[m]; }
+    else { static const Modulator off {}; for (int m = 0; m < N; ++m) view[m] = m < kMods ? &s.mod[m] : &off; }
+    runView (view, nullptr, nullptr, n, bpm, instMacros);
+}
+
+template <int N>
+void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, const int* linkBase, int n, double bpm, const InstMacro (*instMacros)[kInstMacros])
+{
+    auto M = [mods] (int m) -> const Modulator& { return *mods[m]; };
+    auto linkTo = [linkBase] (int m, int target) { return target - kModModBase + (linkBase != nullptr ? linkBase[m] : 0); };
+    auto isLink = [linkBase] (int m, int target) { return isModModTarget (target) && target - kModModBase + (linkBase != nullptr ? linkBase[m] : 0) < N; };
     const double bps = std::max (20.0, bpm) / 60.0;
     double dt = (double) n / sr;
     bool started = isPlaying && ! wasPlaying;
@@ -603,10 +632,10 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     // (D8) modulator links: every modulator runs after the ones moving it (index order otherwise - a song with no links runs exactly as
     // before); its controls move by what those added this block (and by their automation). A link into a circle is ignored
     bool links = false, autos = false;
-    for (int m = 0; m < kMods && ! links; ++m)
-        if (s.mod[m].on()) for (const auto& r : s.mod[m].route) if (r.valid() && isModModTarget (r.target)) { links = true; break; }
-    for (int m = 0; m < kMods && ! autos; ++m) for (float a : paramAuto[m]) if (a >= 0.0f) { autos = true; break; }
-    for (int m = 0; m < kMods; ++m) order[m] = m;
+    for (int m = 0; m < N && ! links; ++m)
+        if (M (m).on()) for (const auto& r : M (m).route) if (r.valid() && isLink (m, r.target)) { links = true; break; }
+    for (int m = 0; m < N && ! autos; ++m) for (float a : paramAuto[m]) if (a >= 0.0f) { autos = true; break; }
+    for (int m = 0; m < N; ++m) order[m] = m;
     int ignored = 0;
     bool stepped = false;
     // (D8; CP5 / CP6 and CP12 review B) with links, the modulators work in whole steps of kLinkStep samples on one fixed grid of the
@@ -619,26 +648,26 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     const int stepLen = grid ? kLinkStep : n;
     if (links)
     {
-        int indeg[kMods] {};
-        for (int m = 0; m < kMods; ++m)
-            if (s.mod[m].on() && ! s.mod[m].x.bypass)
-                for (const auto& r : s.mod[m].route)
-                    if (r.valid() && isModModTarget (r.target) && r.target - kModModBase != m) ++indeg[r.target - kModModBase];
-        bool placed[kMods] {};
+        int indeg[N] {};
+        for (int m = 0; m < N; ++m)
+            if (M (m).on() && ! M (m).x.bypass)
+                for (const auto& r : M (m).route)
+                    if (r.valid() && isLink (m, r.target) && linkTo (m, r.target) != m) ++indeg[linkTo (m, r.target)];
+        bool placed[N] {};
         int k = 0;
-        while (k < kMods)
+        while (k < N)
         {
             int pick = -1;
-            for (int m = 0; m < kMods && pick < 0; ++m) if (! placed[m] && indeg[m] == 0) pick = m;
+            for (int m = 0; m < N && pick < 0; ++m) if (! placed[m] && indeg[m] == 0) pick = m;
             if (pick < 0) break;   // (what is left is in a circle)
             placed[pick] = true; order[k++] = pick;
-            if (s.mod[pick].on() && ! s.mod[pick].x.bypass)
-                for (const auto& r : s.mod[pick].route)
-                    if (r.valid() && isModModTarget (r.target) && r.target - kModModBase != pick) --indeg[r.target - kModModBase];
+            if (M (pick).on() && ! M (pick).x.bypass)
+                for (const auto& r : M (pick).route)
+                    if (r.valid() && isLink (pick, r.target) && linkTo (pick, r.target) != pick) --indeg[linkTo (pick, r.target)];
         }
-        for (int m = 0; m < kMods; ++m) if (! placed[m]) order[k++] = m;
+        for (int m = 0; m < N; ++m) if (! placed[m]) order[k++] = m;
     }
-    for (int i = 0; i < kMods; ++i) orderPos[order[i]] = i;
+    for (int i = 0; i < N; ++i) orderPos[order[i]] = i;
     // (no grid: once a block - over what the grid hadn't already run ahead into, when links were just removed)
     const int64_t blockFrom = std::max (gridDone, modClock - n);
     bool firstStep = true;
@@ -656,10 +685,10 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     ignored = 0;
     firstStep = false; stepped = true;
     if (grid) gridDone += kLinkStep;
-    for (int oi = 0; oi < kMods; ++oi)
+    for (int oi = 0; oi < N; ++oi)
     {
         const int m = order[oi];
-        const auto& md = s.mod[m];
+        const auto& md = M (m);
         if (! md.on()) { out[m] = 0; lastSrc[m] = ModSource::Off; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }
         if (md.x.bypass) { out[m] = 0; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }   // (WP8: BYPASS - nothing moved, routes kept)
         // (Test Build 6) an ENV / MSEG just switched on starts idle: only a note in this block is its trigger, not one
@@ -680,7 +709,8 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
             }
             p = pe;
         }
-        const int nt = modNoteSource (md);                 // (item 32: AUTO - an instrument's notes)
+        const int nt = instrOf != nullptr && instrOf[m] >= 0 && instrOf[m] < kMixInstruments && modFollowsNotes (md.source)
+                           ? kNoteInstrBase + instrOf[m] : modNoteSource (md);   // (item 32: AUTO - an instrument's notes; MOD-V4: a bank's owner)
         const int from = nt == kMixTracks ? -1 : nt;
         const bool due = noteAt[nt] <= stepAt;   // (without the grid always: as before)
         const bool gotNote = due && (freshNew ? noteSerial[nt] != prevSerial[nt] : noteSerial[nt] != seenSerial[m]);
@@ -896,8 +926,8 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
         if (links)
             for (const auto& r : md.route)
             {
-                if (! r.valid() || ! isModModTarget (r.target) || r.param < 0 || r.param >= kModModParams) continue;
-                const int t = r.target - kModModBase;
+                if (! r.valid() || ! isLink (m, r.target) || r.param < 0 || r.param >= kModModParams) continue;
+                const int t = linkTo (m, r.target);
                 if (orderPos[t] <= orderPos[m]) { ++ignored; continue; }
                 linkOff[t][r.param] += v * effAmount (m, (int) (&r - md.route), r.amount, links || autos, nullptr, stepAt);
             }
@@ -919,9 +949,9 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     for (auto& b : groupBal) b = 0.0f;
     groupSendRouted = 0;
     pluginSets.clear();
-    for (int m = 0; m < kMods; ++m)
+    for (int m = 0; m < N; ++m)
     {
-        const auto& md = s.mod[m];
+        const auto& md = M (m);
         if (! md.on() || md.x.bypass) continue;
         for (const auto& r : md.route)
         {
@@ -969,4 +999,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
                 }
             }
 }
+// (MOD-V4 A) the two engines: the song's pool, and the banks
+template class ModEngineT<kMods>;
+template class ModEngineT<kModBankSlots>;
 } // namespace prv

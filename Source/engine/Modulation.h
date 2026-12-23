@@ -55,7 +55,10 @@ std::string modSummary (const Modulator&);               // "LFO SINE 1/4", "FOL
 double modBeats (float v);                                // a synced rate's length in beats (1/32 .. 4 BARS)
 std::string modDivisionName (float v);
 
-class ModEngine
+// (Modulation V4, MOD-V4 A) the engine is one class for any number of modulators: ModEngine runs the song's pool (N, exactly as
+// before - the goldens), BankEngine the instruments' and the mixer's banks (kModBankSlots) through the same per-modulator code
+template <int N>
+class ModEngineT
 {
 public:
     void prepare (double sampleRate);
@@ -74,10 +77,14 @@ public:
     // (D8) automation on a modulator's control (param < kModParams: its knob, 0 .. 1; else a route's AMOUNT, 0 .. 1 = -1 .. 1; -1 = back)
     void setParamAuto (int mod, int param, float v01);
     std::atomic<int> uiLinksIgnored { 0 };                 // (D8) links in a circle, ignored this block (a damaged file; never by editing)
-    float paramAutomation (int mod, int param) const { return mod >= 0 && mod < kMods && param >= 0 && param < kModModParams ? paramAuto[mod][param] : -1.0f; }   // (tests)
+    float paramAutomation (int mod, int param) const { return mod >= 0 && mod < N && param >= 0 && param < kModModParams ? paramAuto[mod][param] : -1.0f; }   // (tests)
     // ---- from the mixer: each track's sound this block (before its EQ), then run
     void listen (int track, const float* L, const float* R, int n);
-    void run (const ModSettings&, int n, double bpm, const InstMacro (*instMacros)[kInstMacros] = nullptr);
+    void run (const ModSettings&, int n, double bpm, const InstMacro (*instMacros)[kInstMacros] = nullptr);   // (the pool: N == kMods)
+    // (MOD-V4 A) the same run over N modulators given one by one (never null - an unused slot points at an Off modulator). instrOf (may be
+    // null): an instrument whose notes trigger slot m (a bank's - its owner, the AUTO path; -1 the modulator's own NOTES FROM / AUTO).
+    // linkBase (may be null): what a link's target (kModModBase + k) is counted from - a bank's links stay inside it
+    void runView (const Modulator* const* mods, const int* instrOf, const int* linkBase, int n, double bpm, const InstMacro (*instMacros)[kInstMacros] = nullptr);
     // (mixer stage 1) the mixer whose effects the routes aim at: a route bound to an effect (fxId) that isn't in its slot does nothing
     // (set by the mixer as a plain function, so this file needs nothing more of the mixer's)
     const void* fxIdsFrom = nullptr;
@@ -98,22 +105,22 @@ public:
     std::vector<PluginSet> pluginSets;                     // plug-in parameters to set this block
 
     // for the page (any thread): each modulator's output now
-    std::atomic<float> uiOut[kMods] {};
-    std::atomic<int>   uiStep[kMods] {};                  // a STEPPER's step now
+    std::atomic<float> uiOut[N] {};
+    std::atomic<int>   uiStep[N] {};                  // a STEPPER's step now
     float output (int m) const { return out[m]; }
 
 private:
     double sr = 48000, songPpq = 0;
     bool isPlaying = false, wasPlaying = false;
-    float out[kMods] {};
-    double phase[kMods] {}, holdPpq[kMods] {};
-    float sh[kMods] {}, target[kMods] {}, env[kMods] {}, glideOut[kMods] {};
-    int   lastStep[kMods] {};
-    bool  retrigged[kMods] {};
+    float out[N] {};
+    double phase[N] {}, holdPpq[N] {};
+    float sh[N] {}, target[N] {}, env[N] {}, glideOut[N] {};
+    int   lastStep[N] {};
+    bool  retrigged[N] {};
     // notes heard: per track, the latest from any (kMixTracks), and (item 32) per instrument (kNoteInstrBase + instrument)
     int   noteOfTrack[kNoteSources] {};
     float velOfTrack[kNoteSources] {};
-    int   noteSerial[kNoteSources] {}, seenSerial[kMods] {};
+    int   noteSerial[kNoteSources] {}, seenSerial[N] {};
     // (item 32) an instrument's gate: the tracks holding a note of it, and the keys held of it
     uint32_t instTracks[kMixInstruments] {};
     int   instKeys[kMixInstruments] {};
@@ -125,7 +132,7 @@ private:
     void  instGate (int instrument);                       // its held count again, from the two above
     void  rebuildInstTracks();                             // (CP21 review) instTracks from trackInstr (after a track reorder)
     float level[kMixTracks] {};                            // each track's peak this block
-    float macroAuto[kMods];
+    float macroAuto[N];
 public:
     bool plantBlockRate = false;                           // (planted control only - PRV_ONLY=modlinks: links once a block, the buffer-size drift)
     bool plantLead = false, plantNoteAtBlock = false;      // (planted controls only - PRV_ONLY=modbuffers: the last step applied as it is, up to
@@ -137,7 +144,7 @@ private:
 public:
     int64_t aheadSamples() const { return gridDone - modClock; }   // (tests: how far the steps run ahead of the last block - 0 without links)
 private:
-    float paramAuto[kMods][kModModParams];                 // (D8) -1: none
+    float paramAuto[N][kModModParams];                 // (D8) -1: none
     // (D8) a route's AMOUNT this block: as set, or its automation, moved by the links to it (-1 .. 1)
     float effAmount (int m, int k, float amount, bool any, const float (*lo)[kModModParams] = nullptr, int64_t at = INT64_MAX) const
     {
@@ -149,22 +156,22 @@ private:
         return off == 0.0f && pa < 0.0f ? amount : std::clamp (base + 2.0f * off, -1.0f, 1.0f);
     }
     // (CP12 review B) automation on a modulator's control, as it was at a step's start (with links; INT64_MAX: as it is now)
-    float   paramPrev[kMods][kModModParams];
-    int64_t paramAt[kMods][kModModParams];
-    float   macroPrev[kMods];
-    int64_t macroAt[kMods];
+    float   paramPrev[N][kModModParams];
+    int64_t paramAt[N][kModModParams];
+    float   macroPrev[N];
+    int64_t macroAt[N];
     float autoAt (int m, int i, int64_t at) const { return at < paramAt[m][i] ? paramPrev[m][i] : paramAuto[m][i]; }
-    float linkOff[kMods][kModModParams] {};                // (D8) what the modulators before it add to its controls this block
-    float outPrev[kMods] {}, linkPrev[kMods][kModModParams] {};   // (CP12 review B) the step before the last one computed: what the routes
+    float linkOff[N][kModModParams] {};                // (D8) what the modulators before it add to its controls this block
+    float outPrev[N] {}, linkPrev[N][kModModParams] {};   // (CP12 review B) the step before the last one computed: what the routes
                                                                // apply is between the two, at the block's own last sample
-    int   order[kMods] {}, orderPos[kMods] {};
+    int   order[N] {}, orderPos[N] {};
     float instMacroAuto[kMixInstruments][kInstMacros];
     // (Test Build 6, ModEngine extension) ENV / MSEG / one-shots / LFO DELAY and FADE
-    double trigAge[kMods] {}, stageAge[kMods] {}, msegPos[kMods] {};
-    bool   shotDone[kMods] {}, relPending[kMods] {};
-    int    envStage[kMods] {};                             // 0 idle, 1 attack, 2 decay, 3 sustain, 4 release
-    float  envVal[kMods] {};
-    ModSource lastSrc[kMods] {};                           // the source each one had last block (a new ENV / MSEG ignores notes from before it)
+    double trigAge[N] {}, stageAge[N] {}, msegPos[N] {};
+    bool   shotDone[N] {}, relPending[N] {};
+    int    envStage[N] {};                             // 0 idle, 1 attack, 2 decay, 3 sustain, 4 release
+    float  envVal[N] {};
+    ModSource lastSrc[N] {};                           // the source each one had last block (a new ENV / MSEG ignores notes from before it)
     int    prevSerial[kNoteSources] {};                    // the notes counted at the end of the last block (what "this block's notes" are)
     int    held[kNoteSources] {};                          // each track's note held (OFF lets go); [kMixTracks] the played keys held; then each instrument's
     // (CP12 review B) when the latest note / gate change came (the engine's sample count), and what was there before it: with links the
@@ -179,4 +186,9 @@ private:
     uint32_t rng = 0x2545F491u;
     float random01() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng >> 8) * (1.0f / 16777216.0f); }
 };
+constexpr int kModBankSlots = (kMixInstruments + 1) * kBankSources;   // (MOD-V4 A) every instrument's bank and the mixer's, 9 sources each
+extern template class ModEngineT<kMods>;
+extern template class ModEngineT<kModBankSlots>;
+using ModEngine = ModEngineT<kMods>;
+using BankEngine = ModEngineT<kModBankSlots>;
 } // namespace prv

@@ -17,7 +17,9 @@ namespace prv
  #define PRV_MOD_CAPACITY 32
 #endif
 constexpr int kMods = PRV_MOD_CAPACITY, kModRoutes = 8, kModSteps = 16, kModParams = 6;
-constexpr int kModsLegacy = 16;      // (D8) the modulators an earlier build holds (v25-v40 and v41 before D8)
+constexpr int kModsLegacy = 16;
+// (Modulation V4) every instrument's bank - and the mixer's - holds LFO 1-5 and ENV 1-4 (the spec's nine sources)
+constexpr int kBankLfos = 5, kBankEnvs = 4, kBankSources = kBankLfos + kBankEnvs;      // (D8) the modulators an earlier build holds (v25-v40 and v41 before D8)
 // (Test Build 6, ModEngine extension: ENV an ADSR envelope, MSEG a multi-stage envelope you draw - both new sources, so a
 // song with one is saved as v41 (D2) and earlier builds refuse it)
 enum class ModSource : uint8_t { Off = 0, Lfo, Follower, Stepper, Random, Key, Velocity, Macro, Env, Mseg, Count };
