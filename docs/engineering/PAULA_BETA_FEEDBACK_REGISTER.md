@@ -580,7 +580,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 24.
-- **History:** 2026-12-17 Reported (owner PDF item 24); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 24); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Triaged (PW-WP1: format proposal (option A, note top bit + REQUIRED NMUT chunk) for review - docs/engineering/PW_WP1_NOTE_MUTE_TRIPLETS_PROPOSAL.md)
 
 ### PF-043
 
@@ -588,7 +588,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 27.
-- **History:** 2026-12-17 Reported (owner PDF item 27); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 27); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Triaged (PW-WP1: timing study done; option 1 (Mxx on a lane's highlight, format-free) / option 2 (per-lane grid, architecture) for review - docs/engineering/PW_WP1_NOTE_MUTE_TRIPLETS_PROPOSAL.md)
 
 ### PF-044
 

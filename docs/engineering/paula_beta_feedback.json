@@ -4685,6 +4685,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Triaged",
+          "note": "PW-WP1: format proposal (option A, note top bit + REQUIRED NMUT chunk) for review - docs/engineering/PW_WP1_NOTE_MUTE_TRIPLETS_PROPOSAL.md"
         }
       ]
     },
@@ -4795,6 +4800,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Triaged",
+          "note": "PW-WP1: timing study done; option 1 (Mxx on a lane's highlight, format-free) / option 2 (per-lane grid, architecture) for review - docs/engineering/PW_WP1_NOTE_MUTE_TRIPLETS_PROPOSAL.md"
         }
       ]
     },
