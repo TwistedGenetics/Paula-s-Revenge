@@ -34,6 +34,13 @@ bool mapBankSource (PaulaProcessor&, int bank, int source, int target, int param
 bool unmapBankSource (PaulaProcessor&, int bank, int source, int target, int param, juce::String* said = nullptr);
 bool setBankRouteAmount (PaulaProcessor&, int bank, int source, int route, float amount, bool merge, juce::String* said = nullptr);
 bool invertBankRoute (PaulaProcessor&, int bank, int source, int route, juce::String* said = nullptr);
+// a source's own settings (its knobs, shape, points): fn changes it (merge: a drag's later moves join its first step)
+bool editBankSource (PaulaProcessor&, int bank, int source, const juce::String& label, bool merge, const std::function<void (Modulator&)>& fn);
+
+// (MOD-V4 B, M-5) the dock is opened from a control's right-click until the owner retires the device tabs (M-5: only after the dock is proven
+// equivalent): the editor sets these - whether it shows, and showing / hiding it (an app preference)
+std::function<bool()>& dockShownHook();
+std::function<void (bool)>& dockShowHook();
 
 // the right-click items for a control: MAP MODULATION... (opens LFO 1-5 / ENV 1-4, a source already on it marked) and, for each source on
 // it, its amount and REMOVE. `name` is how the control is written ("TRACK 1: PAN"); `status` hears what was done

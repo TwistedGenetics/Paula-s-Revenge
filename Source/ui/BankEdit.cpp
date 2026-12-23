@@ -172,6 +172,15 @@ bool invertBankRoute (PaulaProcessor& proc, int bank, int source, int route, juc
     return setBankRouteAmount (proc, bank, source, route, -b->src[source].route[route].amount, false, said);
 }
 
+bool editBankSource (PaulaProcessor& proc, int bank, int source, const juce::String& label, bool merge, const std::function<void (Modulator&)>& fn)
+{
+    if (bank < 0 || bank > kMixerBank || source < 0 || source >= kBankSources) return false;
+    return commitBank (proc, bank, bankSourceName (source) + " " + label, merge, [&] (ModBank& b) { fn (b.src[source]); return true; });
+}
+
+std::function<bool()>& dockShownHook() { static std::function<bool()> h; return h; }
+std::function<void (bool)>& dockShowHook() { static std::function<void (bool)> h; return h; }
+
 std::vector<MenuItem> bankSourceMenuItems (PaulaProcessor& proc, int target, int param, const juce::String& name, std::function<void (const juce::String&)> status)
 {
     std::vector<MenuItem> items;
@@ -215,6 +224,11 @@ std::vector<MenuItem> bankMenuItems (PaulaProcessor& proc, int target, int param
         {
             juce::String said; unmapBankSource (*pp, bank, src, target, param, &said); if (status) status (said);
         } });
+    }
+    if (dockShowHook())
+    {
+        const bool shown = dockShownHook() && dockShownHook()();
+        items.push_back ({ shown ? "HIDE THE MODULATION DOCK" : "SHOW THE MODULATION DOCK (THE PAGE FOCUSED, ITS BANK AT THE BOTTOM)", [shown] { if (dockShowHook()) dockShowHook() (! shown); } });
     }
     return items;
 }

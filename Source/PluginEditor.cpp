@@ -2,6 +2,7 @@
 #include "PluginEditor.h"
 #include "engine/DuckRules.h"
 #include "engine/FxIdentity.h"
+#include "ui/BankEdit.h"   // (MOD-V4 B: the dock's hooks)
 #include "ui/InlineEdit.h"
 #include "AutosaveFile.h"
 #include "engine/Crunch.h"
@@ -121,6 +122,12 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     enginePage.onOptions = [this] { setView (View::Synth); };
     addChildComponent (enginePage);
+    bankDock.onStatus = [this] (const juce::String& m) { setStatus (m); };   // (MOD-V4 B)
+    addChildComponent (bankDock);
+    modDockWanted = prv::prefs().getBoolValue ("modDock", false);
+    prv::ui::dockShownHook() = [this] { return modDockWanted; };
+    prv::ui::dockShowHook() = [this] (bool on) { setModDock (on); };
+    dockHookOwner = this;
     synthPage.onOpenBuiltin = [this] { setView (View::Engine); };
     proc.pluginHost.onShowDocked = [this] { setView (View::Synth); synthPage.openWindow(); };
     cvPage.onChanged = [this] { refreshAll(); };
@@ -727,6 +734,7 @@ PaulaEditor::~PaulaEditor()
     proc.pluginHost.onShowDocked = nullptr;
     proc.pluginHost.appWindow = nullptr;
     prv::ui::menuHook() = nullptr;
+    if (dockHookOwner == this) { prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
     if (prv::ui::DragReadout::instance == &dragReadout) prv::ui::DragReadout::instance = nullptr;
     sequence.removeMouseListener (&titleClicks);
     blockPanel.removeMouseListener (&titleClicks);
@@ -1220,6 +1228,8 @@ void PaulaEditor::timerCallback()
     if (midiPage.isVisible()) midiPage.tick();
     if (cvPage.isVisible()) cvPage.tick();
     if (enginePage.isVisible()) enginePage.tick();
+    if (const int db = modulationDockBank(); (db >= 0) != bankDock.isVisible() || (db >= 0 && db != bankDock.bank())) resized();   // (MOD-V4 B: another instrument, page)
+    if (bankDock.isVisible()) bankDock.tick();
     if (radioPage.isVisible()) radioPage.tick();
     if (breakPage.isVisible()) breakPage.tick();
     if (tablePage.isVisible()) tablePage.tick();
@@ -1483,6 +1493,28 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
     }
 }
 
+void PaulaEditor::setModDock (bool on)
+{
+    modDockWanted = on;
+    prv::prefs().setValue ("modDock", on);
+    prv::prefs().saveIfNeeded();
+    resized();
+    setStatus (on ? (modulationDockBank() >= 0 ? juce::String ("THE MODULATION DOCK: THIS INSTRUMENT'S LFO 1-5 / ENV 1-4 (THE PANELS COME BACK WHEN YOU LEAVE THE PAGE)")
+                                               : juce::String ("THE MODULATION DOCK SHOWS ON AN INSTRUMENT'S EDIT AND EQ / FX PAGES (POLAR)"))
+                  : juce::String ("THE MODULATION DOCK IS HIDDEN"));
+}
+
+int PaulaEditor::modulationDockBank() const
+{
+    if (! polarR2 || ! modernUi || ! modDockWanted) return -1;   // (POLAR only, M-5: the other skins keep what they have; opened by the user)
+    const auto& st = proc.editorState;
+    const int i = st.instrument;
+    if (i < 0 || i >= prv::kMixInstruments) return -1;
+    if (st.view == View::Engine && prv::isBuiltinKey (proc.song.instruments[(size_t) i].pluginKey)) return i;
+    if (st.view == View::Mixer && mixer.insetInWindow() && mixer.channelInstrument() >= 0) return mixer.channelInstrument();
+    return -1;
+}
+
 void PaulaEditor::resized()
 {
     if (bouncePanel.isVisible()) bouncePanel.setBounds (getLocalBounds());   // (CP16 review s8: the BOUNCE dialog covers the window)
@@ -1661,7 +1693,8 @@ void PaulaEditor::resized()
     const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
                        || (engineWide && st.view == View::Engine)    // (UI-4: a synth page that doesn't fit beside the panels)
                        || (st.view == View::Pattern && pattern.fullTracksShown());   // (POLAR: the sequencer's FULL - all tracks at the window's width)   // (POLAR proof of concept: ALL 16 has the window's width, as the mixer's ALL 16)
-    const bool panels = showPanels && ! wideView;
+    const int dockBank = modulationDockBank();   // (MOD-V4 B, M-1: a focused page - the panels give it their room)
+    const bool panels = showPanels && ! wideView && dockBank < 0;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
     const int fold = st.sidebarFold;
     sequence.wholeBtn.setToggleState ((fold & 7) == 6, juce::dontSendNotification);
@@ -1777,6 +1810,15 @@ void PaulaEditor::resized()
         const auto all = main.getUnion (spectrum.getBounds());
         spectrum.setVisible (false);
         pattern.setBounds (all);
+    }
+    // (MOD-V4 B) the modulation dock: the instrument's LFO 1-5 / ENV 1-4 along the bottom of its focused EDIT / EQ / FX page
+    bankDock.setVisible (dockBank >= 0);
+    mixer.setDockBelow (dockBank >= 0 && st.view == View::Mixer);
+    if (dockBank >= 0)
+    {
+        bankDock.setBank (dockBank);
+        bankDock.setBounds (main.removeFromBottom (std::min (bankDock.preferredHeight(), main.getHeight() / 3)));
+        main.removeFromBottom (gap);
     }
     sampleEditor.setBounds (main);
     params.setBounds (main);

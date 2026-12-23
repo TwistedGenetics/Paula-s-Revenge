@@ -2734,7 +2734,7 @@ void MixerPage::refreshEffect()
     learnBBtn.setToggleState (learner.armed && learner.what == 1, juce::dontSendNotification);
     pluginList.setVisible (fx && browsingPlugins);
     pluginSearch.setVisible (fx && browsingPlugins);
-    instSpectrum.setVisible (fx && ! browsingPlugins && isInstrumentSlot (fxSlot));
+    instSpectrum.setVisible (fx && ! browsingPlugins && isInstrumentSlot (fxSlot) && ! dockBelow);
     if (! instSpectrum.isVisible()) instSpectrum.setInstrument (-1);
     rescanBtn.setVisible (fx && browsingPlugins);
     listCloseBtn.setVisible (fx && browsingPlugins);
@@ -4363,8 +4363,8 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         pluginList.setBounds (r);
         return;
     }
-    // an instrument's own effect: that instrument's spectrum along the bottom
-    if (isInstrumentSlot (fxSlot))
+    // an instrument's own effect: that instrument's spectrum along the bottom (MOD-V4 B: not while the modulation dock is under the page)
+    if (isInstrumentSlot (fxSlot) && ! dockBelow)
     {
         instSpectrum.setBounds (r.removeFromBottom ((int) (px * 22)));
         r.removeFromBottom (gap * 2);

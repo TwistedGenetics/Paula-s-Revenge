@@ -9,6 +9,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include <thread>
 #include "PluginProcessor.h"
 #include "ui/AutomationPanel.h"
+#include "ui/BankDock.h"   // (MOD-V4 B)
 #include "ui/BouncePanel.h"
 #include "ui/RangeExportPanel.h"
 #include "ui/RenderJob.h"
@@ -461,6 +462,15 @@ private:
     prv::ui::SynthPage synthPage;
     prv::ui::MidiOutPage midiPage;
     prv::ui::EnginePage enginePage { proc };
+  public:
+    // (MOD-V4 B, M-1) the modulation dock under a focused page: POLAR, an instrument's EDIT (a built-in synth) or its EQ / FX page - the
+    // tracker's panels hidden while it shows (restored on leaving), the instrument's bank at the bottom. -1: no dock here
+    prv::ui::BankDock bankDock { proc };
+    int modulationDockBank() const;
+    bool modDockWanted = false;   // (M-5: opened from a control's right-click; an app preference, "modDock")
+    inline static PaulaEditor* dockHookOwner = nullptr;
+    void setModDock (bool on);
+  private:
     prv::ui::PixButton loadTab[5] { prv::ui::PixButton ("SAMPLES", true), prv::ui::PixButton ("SYNTHS", true), prv::ui::PixButton ("VST / AU", true),
                                     prv::ui::PixButton ("MIDI OUT", true), prv::ui::PixButton ("CV OUT", true) };
     bool tabsLaidOut = false;                         // (the layout had the tabs: redone when that changes)

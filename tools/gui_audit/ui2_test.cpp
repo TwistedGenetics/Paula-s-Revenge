@@ -5736,6 +5736,47 @@ struct Ui2Test
                    + (mapped && first ? "yes" : "NO") + "; MODE (a choice) offers none " + (noChoice ? "yes" : "NO") + "; a ninth route on LFO 1 refused and said " + (refused ? "yes" : "NO")
                    + "; SHAPE's knob shows the reach (no live marker while stopped) " + (ring ? "yes" : "NO"));
         }
+        // 4. (M-1 / M-5) the dock, opened from the right-click: the page focused (the panels give it their room, back on leaving), the instrument's
+        //    bank along the bottom - its tabs (a source with routes lit), the source's knobs, the controls it moves with their amounts; each edit
+        //    one undo step; hidden again from the same menu (an app preference)
+        {
+            const juce::String savedPref = prv::prefs().getValue ("modDock");
+            ed.setView (V::Mixer); mx.openInstrumentFx (0, 0); mx.refresh(); pump (5);
+            snapTo (ed, out, "modv4_dock_before_1440.png");
+            asked.clear();
+            if (auto* k = mx.fxParamKnob (0)) if (k->onRightClick) k->onRightClick();
+            settle();
+            const bool offered = pick ("SHOW THE MODULATION DOCK");
+            ed.resized(); pump (5);
+            auto& dk = ed.bankDock;
+            const bool focused = ed.modDockWanted && dk.isVisible() && dk.bank() == 0 && ! ed.sequence.isVisible() && ! ed.instruments.isVisible()
+                                 && dk.getBottom() <= ed.getHeight() && dk.getWidth() > ed.getWidth() / 2 && mx.getBounds().getBottom() <= dk.getY();
+            dk.selectSource (prv::kBankLfos); pump (3);   // (ENV 1: the DRIVE route from part 2)
+            const bool tabs = dk.tabNames().size() == prv::kBankSources && dk.tabNames()[0] == "LFO 1" && dk.tabNames()[8] == "ENV 4" && dk.tabMarked (prv::kBankLfos) && ! dk.tabMarked (1);
+            const bool routeShown = dk.routeNames().size() == 1 && dk.routeNames()[0].contains ("DRIVE") && dk.knobNames().contains ("ATTACK");
+            const int u0 = pr.history.undoCount();
+            bool amountOk = false, knobOk = false;
+            if (auto* a = dk.routeAmount (0)) { a->setValue (0.25f, true); settle(); amountOk = std::abs (song.instruments[0].bank.get()->src[prv::kBankLfos].route[0].amount + 0.5f) < 1e-4f; }
+            int attackIdx = -1;
+            { const auto& ps = prv::modParams (song.instruments[0].bank.get()->src[prv::kBankLfos].source); for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "ATTACK") attackIdx = i; }
+            if (auto* at = dk.knobNamed ("ATTACK")) { at->setValue (0.7f, true); settle(); knobOk = attackIdx >= 0 && std::abs (song.instruments[0].bank.get()->src[prv::kBankLfos].p[attackIdx] - 0.7f) < 1e-4f; }
+            const bool steps = pr.history.undoCount() >= u0 + 2;
+            snapTo (ed, out, "modv4_dock_after_1440.png");
+            ed.setView (V::Pattern); ed.resized(); pump (5);
+            const bool restored = ! dk.isVisible() && ed.sequence.isVisible() && ed.instruments.isVisible();
+            ed.setView (V::Mixer); mx.openInstrumentFx (0, 0); mx.refresh(); ed.resized(); pump (5);
+            asked.clear();
+            if (auto* k = mx.fxParamKnob (0)) if (k->onRightClick) k->onRightClick();
+            settle();
+            const bool hidden = pick ("HIDE THE MODULATION DOCK") && ! ed.modDockWanted && ! dk.isVisible() && ! prv::prefs().getBoolValue ("modDock", true);
+            if (savedPref.isEmpty()) prv::prefs().removeValue ("modDock"); else prv::prefs().setValue ("modDock", savedPref);
+            prv::prefs().saveIfNeeded();
+            check (offered && focused && tabs && routeShown && amountOk && knobOk && steps && restored && hidden,
+                   "MOD-V4 B: the dock from the right-click " + juce::String (offered ? "yes" : "NO") + "; the page focused with instrument 01's bank along the bottom " + (focused ? "yes" : "NO")
+                   + "; LFO 1-5 / ENV 1-4, ENV 1 lit " + (tabs ? "yes" : "NO") + "; ENV 1's knobs and its DRIVE route shown " + (routeShown ? "yes" : "NO") + "; its amount (-50%) "
+                   + (amountOk ? "yes" : "NO") + " and ATTACK edited " + (knobOk ? "yes" : "NO") + " as undo steps " + (steps ? "yes" : "NO") + "; leaving the page brings the panels back "
+                   + (restored ? "yes" : "NO") + "; hidden again from the menu (the preference off) " + (hidden ? "yes" : "NO"));
+        }
         prv::ui::menuHook() = savedHook;
     }
     static void c07to10 (const juce::File& out)
