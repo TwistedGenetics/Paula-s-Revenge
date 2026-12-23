@@ -55,6 +55,7 @@ Ready for review. A consolidated Mac-only owner-testing build of this package (P
 55 minutes (one macOS job; PW.3 took 55 min, PW.4 45 min) - **not started: it needs the owner's authorisation**. Its checklist would
 hold only C02-C11, the C01 DIAGNOSTIC line and NEW-066.
 
-## 5. Full regression (end of package, idle)
+## 5. Full regression (end of package, idle, code `688c888`)
 
-Recorded in `evidence/pw5_2026-12-23/` (ctest 1-34, 36-41, engine.all; ui2_test full).
+**ctest 42 / 42** (1-34 incl. the new `app.monitor`; 35 heritage.baseline 152 / 152 unchanged; 36-41 incl. engine.all; 42 engine.modext)
+and **ui2_test 1951 / 1951** - logs in `evidence/pw5_2026-12-23/`. Linux x86-64 GCC; native NOT RUN.

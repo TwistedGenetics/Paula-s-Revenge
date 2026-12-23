@@ -1,0 +1,11 @@
+Test project /home/claude/build
+    Start 35: heritage.baseline
+1/1 Test #35: heritage.baseline ................   Passed    2.35 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+engine    =   2.35 sec*proc (1 test)
+quick     =   2.35 sec*proc (1 test)
+
+Total Test time (real) =   2.35 sec

@@ -1,0 +1,21 @@
+Test project /home/claude/build
+    Start 36: engine.all
+1/6 Test #36: engine.all .......................   Passed  480.97 sec
+    Start 37: engine.helix
+2/6 Test #37: engine.helix .....................   Passed   53.70 sec
+    Start 38: engine.tg101
+3/6 Test #38: engine.tg101 .....................   Passed    0.62 sec
+    Start 39: engine.ring
+4/6 Test #39: engine.ring ......................   Passed  130.55 sec
+    Start 40: engine.studio
+5/6 Test #40: engine.studio ....................   Passed   27.40 sec
+    Start 41: engine.audit
+6/6 Test #41: engine.audit .....................   Passed    1.68 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Label Time Summary:
+engine    = 480.97 sec*proc (1 test)
+quick     = 213.95 sec*proc (5 tests)
+
+Total Test time (real) = 694.92 sec
