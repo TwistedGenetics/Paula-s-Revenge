@@ -462,7 +462,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "THE HIGHLIGHTED NOTES", { "BOUNCE: NO FX", "BOUNCE: INSTRUMENT FX ONLY", "BOUNCE: MIXER FX ONLY", "BOUNCE: ALL FX", "EFFECT COMMANDS...",
                                                         "REVERSE THE LINES", "STUTTER (THE FIRST QUARTER, OVER AND OVER)", "RATCHET (ROLLS THAT SPEED UP)", "RE-SEQUENCE THE SLICES (SHUFFLE)",
-                                                        "CONDITION (WHICH PASSES PLAY)...", "FILL WITH THE FIRST NOTE, EVERY...", "BOUNCE... (ONE INSTRUMENT OR A GROUP - MODES A / B / C)",
+                                                        "CONDITION (WHICH PASSES PLAY)...", "FILL... (THE FIRST NOTE EVERY n LINES, OR FADE / ALTERNATE AN EFFECT COLUMN)", "BOUNCE... (ONE INSTRUMENT OR A GROUP - MODES A / B / C)",
                                                         "CHANGE INSTRUMENT... (EVERY HIGHLIGHTED NOTE)", "TRANSPOSE... (THE HIGHLIGHTED NOTES; CMD+UP / DOWN TOO)" },
                      [safe, line, track, group] (int a)
         {

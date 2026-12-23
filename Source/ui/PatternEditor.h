@@ -54,7 +54,11 @@ public:
     void setTrackCount (int n);       // (v0.94) TRACKS: 1-16 (an undo step; a track taken away keeps its notes, hidden)
     void showTracksMenu();            // ADD A TRACK / TAKE ONE AWAY
     void fillEvery (int lines);       // (v0.95) FILL: the highlight's (or cursor's) first note every n lines
-    void showFillMenu();              // FILL: every 1, 2, 3, 4, 8 or 16 lines
+    void showFillMenu();              // FILL: every 1, 2, 3, 4, 8 or 16 lines; a command column's FADE / ALTERNATE (item 48)
+    // (Production Workflow item 48) FILL an effect column (fx 0 = FX1, 1 = FX2) over the highlight (or from the cursor to the end
+    // of the block): FADE from its first value to the last one with the same command, or ALTERNATE its first two values; on every
+    // line or on the notes only. Each highlighted track on its own; one undo step. How many lines were written
+    int  fillCommand (int fx, bool alternate, bool notesOnly);
     std::function<void()> onTracksChanged;   // playing: -1 = above the view, +1 = below, 0 = on it (or not playing)
     float viewTopLine() const { return viewTop; }
     void mouseDown (const juce::MouseEvent&) override;

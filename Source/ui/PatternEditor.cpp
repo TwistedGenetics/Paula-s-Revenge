@@ -323,13 +323,103 @@ void PatternEditor::fillEvery (int n)
     changed();
 }
 
+int PatternEditor::fillCommand (int fx, bool alternate, bool notesOnly)
+{
+    const int blk = proc.song.safeBlock (st.block);
+    const auto& b = proc.song.blocks[(size_t) blk];
+    int l0 = st.line, l1 = b.lines - 1, t0 = st.track, t1 = st.track;
+    if (hasSelection() && sel.block == blk)
+    {
+        const int gpt = groupsPerTrack();
+        l0 = sel.l0; l1 = sel.l1; t0 = sel.c0 / gpt; t1 = sel.c1 / gpt;
+    }
+    t1 = std::min (t1, proc.song.numTracks - 1);
+    const juce::String colName = fx == 0 ? "FX1" : "FX2";
+    auto cmdOf = [fx] (const Cell& c) { return std::make_pair (fx == 0 ? c.cmd : c.cmd2, fx == 0 ? c.param : c.param2); };
+    auto present = [&] (const Cell& c) { const auto [cm, pa] = cmdOf (c); return cm != 0 || pa != 0; };
+    auto isNote = [] (const Cell& c) { return c.note > 0 && c.note <= kNoteMax; };
+    auto text = [] (std::pair<uint8_t, uint8_t> v) { return juce::String::charToString ((juce::juce_wchar) commandChar (v.first)) + juce::String::toHexString ((int) v.second).toUpperCase().paddedLeft ('0', 2); };
+    struct Write { int line, track; uint8_t cmd, param; };
+    std::vector<Write> writes;
+    juce::String said;
+    int tracksDone = 0;
+    for (int t = t0; t <= t1; ++t)
+    {
+        int la = -1;
+        for (int l = l0; l <= l1 && la < 0; ++l) if (present (b.at (l, t))) la = l;
+        if (la < 0) continue;
+        const auto va = cmdOf (b.at (la, t));
+        if (! alternate)
+        {
+            // FADE: to the last line with the same command; the lines between (or their notes) take the value in proportion
+            int lb = -1;
+            for (int l = l1; l > la && lb < 0; --l) if (present (b.at (l, t)) && cmdOf (b.at (l, t)).first == va.first) lb = l;
+            if (lb < 0) continue;
+            const auto vb = cmdOf (b.at (lb, t));
+            for (int l = la + 1; l < lb; ++l)
+            {
+                if (notesOnly && ! isNote (b.at (l, t))) continue;
+                const double f = (double) (l - la) / (double) (lb - la);
+                writes.push_back ({ l, t, va.first, (uint8_t) juce::jlimit (0, 255, (int) std::lround (va.second + (vb.second - va.second) * f)) });
+            }
+            if (said.isEmpty()) said = "FADED " + colName + " " + text (va) + " TO " + text (vb) + ", LINES " + juce::String (la) + "-" + juce::String (lb);
+        }
+        else
+        {
+            // ALTERNATE: its first two values, one after the other, from the first down to the end (every line, or every note)
+            int l2 = -1;
+            for (int l = la + 1; l <= l1 && l2 < 0; ++l) if (present (b.at (l, t))) l2 = l;
+            if (l2 < 0) continue;
+            const std::pair<uint8_t, uint8_t> v[2] = { va, cmdOf (b.at (l2, t)) };
+            int k = 0;
+            for (int l = la; l <= l1; ++l)
+            {
+                if (notesOnly && ! isNote (b.at (l, t))) continue;
+                writes.push_back ({ l, t, v[k % 2].first, v[k % 2].second });
+                ++k;
+            }
+            if (said.isEmpty()) said = "ALTERNATED " + colName + " " + text (v[0]) + " / " + text (v[1]) + ", LINES " + juce::String (la) + "-" + juce::String (l1);
+        }
+        ++tracksDone;
+    }
+    if (tracksDone == 0)
+    {
+        if (onStatus) onStatus (alternate ? "ALTERNATE: PUT TWO VALUES IN " + colName + " AT THE TOP FIRST (E.G. C40 ON THE FIRST HIT, C20 ON THE NEXT)"
+                                          : "FADE: PUT THE FIRST VALUE IN " + colName + " AT THE TOP AND THE LAST ONE (THE SAME COMMAND) LOWER DOWN (E.G. C10 ... C40)");
+        return 0;
+    }
+    pushUndo (blk, (alternate ? "ALTERNATE " : "FADE ") + colName);
+    proc.withLock ([&]
+    {
+        auto& bb = proc.song.blocks[(size_t) blk];
+        for (const auto& w : writes)
+        {
+            auto& c = bb.at (w.line, w.track);
+            if (fx == 0) { c.cmd = w.cmd; c.param = w.param; } else { c.cmd2 = w.cmd; c.param2 = w.param; }
+        }
+    });
+    if (onStatus) onStatus (said + (notesOnly ? " (ON THE NOTES)" : " (EVERY LINE)") + (tracksDone > 1 ? " ON " + juce::String (tracksDone) + " TRACKS" : juce::String())
+                            + " - " + juce::String ((int) writes.size()) + (writes.size() == 1 ? " LINE" : " LINES") + " WRITTEN (UNDO PUTS THEM BACK)");
+    changed();
+    return (int) writes.size();
+}
+
 void PatternEditor::showFillMenu()
 {
     juce::Component::SafePointer<PatternEditor> safe (this);
     std::vector<MenuItem> items;
     for (int n : { 1, 2, 3, 4, 8, 16 })
         items.push_back ({ n == 1 ? juce::String ("EVERY LINE") : "EVERY " + juce::String (n) + " LINES", [safe, n] { if (safe != nullptr) safe->fillEvery (n); } });
-    showMenu (hasSelection() ? "FILL THE HIGHLIGHT WITH ITS FIRST NOTE" : "FILL DOWN FROM THE CURSOR'S NOTE", std::move (items));
+    // (Production Workflow item 48) an effect column: fade between two values, or alternate two (a hi-hat's accents every other hit)
+    for (int fx = 0; fx < (st.showFx2 ? 2 : 1); ++fx)
+    {
+        const juce::String c = fx == 0 ? "FX1" : "FX2";
+        items.push_back ({ c + ": FADE ITS FIRST VALUE TO ITS LAST - EVERY LINE", [safe, fx] { if (safe != nullptr) safe->fillCommand (fx, false, false); } });
+        items.push_back ({ c + ": FADE ITS FIRST VALUE TO ITS LAST - ON THE NOTES", [safe, fx] { if (safe != nullptr) safe->fillCommand (fx, false, true); } });
+        items.push_back ({ c + ": ALTERNATE ITS FIRST TWO VALUES - ON THE NOTES", [safe, fx] { if (safe != nullptr) safe->fillCommand (fx, true, true); } });
+        items.push_back ({ c + ": ALTERNATE ITS FIRST TWO VALUES - EVERY LINE", [safe, fx] { if (safe != nullptr) safe->fillCommand (fx, true, false); } });
+    }
+    showMenu (hasSelection() ? "FILL THE HIGHLIGHT: ITS FIRST NOTE EVERY..., OR AN EFFECT COLUMN" : "FILL DOWN FROM THE CURSOR: ITS NOTE EVERY..., OR AN EFFECT COLUMN", std::move (items));
 }
 
 void PatternEditor::showTracksMenu()
@@ -2122,7 +2212,7 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
             if (track > 0) items.push_back ({ "MOVE THIS TRACK LEFT (EVERYTHING WITH IT)", act ([track] (PatternEditor& p) { p.moveTrackTo (track, track - 1); }) });
             if (track < proc.song.numTracks - 1) items.push_back ({ "MOVE THIS TRACK RIGHT (EVERYTHING WITH IT)", act ([track] (PatternEditor& p) { p.moveTrackTo (track, track + 1); }) });
             for (auto& it : std::vector<MenuItem> {
-                { "FILL DOWN FROM HERE, EVERY...", act ([] (PatternEditor& p) { p.clearSelection(); p.showFillMenu(); }) },
+                { "FILL DOWN FROM HERE... (THE NOTE EVERY n LINES, OR FADE / ALTERNATE AN EFFECT COLUMN)", act ([] (PatternEditor& p) { p.clearSelection(); p.showFillMenu(); }) },
                 { proc.song.numTracks < kMaxTracks ? "ADD A TRACK / TAKE ONE AWAY..." : "TAKE A TRACK AWAY...", act ([] (PatternEditor& p) { p.showTracksMenu(); }) },
                 { "CLEAR THIS LINE", act ([] (PatternEditor& p)
                     {

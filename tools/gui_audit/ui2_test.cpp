@@ -5892,6 +5892,123 @@ struct Ui2Test
         pr.withLock ([&] { song.blocks = blocks1; });
     }
 
+    // ---- PW-WP1 item 48 (PF-054): FILL an effect column - FADE its first value to its last, ALTERNATE its first two (the hi-hat's
+    // accents every other hit) - on every line or on the notes only; each track on its own, one undo step; the note FILL as before
+    static void fillCommands (const juce::File& out)
+    {
+        line ("PW-WP1 item 48 (PF-054): FILL - FADE / ALTERNATE AN EFFECT COLUMN (POLAR 1440 x 940)");
+        Rig r (22, 1440, 940);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song;
+        auto& pat = ed.pattern;
+        st.editMode = true; st.seqPos = 0; st.block = song.sequence[0]; st.line = 0; st.track = 1; st.column = 0; st.showFx2 = false;
+        ed.refreshAll(); ed.resized(); pump (3);
+        const int blk = song.safeBlock (st.block);
+        auto& b = song.blocks[(size_t) blk];
+        auto setUp = [&] (bool fadeValues)
+        {
+            pr.withLock ([&] {
+                for (int l = 0; l < b.lines; ++l) for (int t : { 1, 2 }) b.at (l, t) = prv::Cell {};
+                for (int l = 0; l < 16; l += 2) for (int t : { 1, 2 }) { auto& c = b.at (l, t); c.note = (uint8_t) (49 + t); c.instr = 1; }   // (hits on the even lines)
+                for (int t : { 1, 2 })
+                {
+                    if (fadeValues) { b.at (0, t).cmd = 0xC; b.at (0, t).param = 0x10; b.at (14, t).cmd = 0xC; b.at (14, t).param = 0x40; }
+                    else { b.at (0, t).cmd = 0xC; b.at (0, t).param = 0x40; b.at (2, t).cmd = 0xC; b.at (2, t).param = 0x20; }
+                }
+            });
+        };
+        auto fx1 = [&] (int t, int l0, int l1) { juce::String s; for (int l = l0; l <= l1; ++l) { const auto& c = b.at (l, t); s << ((c.cmd == 0 && c.param == 0) ? juce::String ("---") : juce::String::toHexString ((int) c.cmd).toUpperCase() + juce::String::toHexString ((int) c.param).toUpperCase().paddedLeft ('0', 2)) << (l < l1 ? " " : ""); } return s; };
+        auto notesInstr = [&] { uint64_t h = 1469598103934665603ull; for (int l = 0; l < b.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& c = b.at (l, t); for (int x : { (int) c.note, (int) c.instr }) h = (h ^ (uint64_t) (x + 1)) * 1099511628211ull; } return h; };
+        auto fx2Hash = [&] { uint64_t h = 1469598103934665603ull; for (int l = 0; l < b.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& c = b.at (l, t); for (int x : { (int) c.cmd2, (int) c.param2 }) h = (h ^ (uint64_t) (x + 1)) * 1099511628211ull; } return h; };
+        auto undoAll = [&] (int to) { while (pr.history.undoCount() > to) pr.history.undo(); pump (2); };
+        const int u0 = pr.history.undoCount();
+        auto want = [] (int l, int la, int lb, int pa, int pb) { return juce::String ("C") + juce::String::toHexString ((int) std::lround (pa + (pb - pa) * (double) (l - la) / (lb - la))).toUpperCase().paddedLeft ('0', 2); };
+
+        // (1) FADE on the notes: C10 at line 00, C40 at line 14; the hits between take the value in proportion, the lines between hits none
+        setUp (true);
+        const auto ni0 = notesInstr(); const auto fx2a = fx2Hash();
+        pat.selectRange (0, 15, 1, 0, 1, 1);
+        snapTo (ed, out, "pw_wp1_item48_BEFORE_fade_1440.png");
+        const int n1 = pat.fillCommand (0, false, true);
+        snapTo (ed, out, "pw_wp1_item48_AFTER_fade_on_the_notes_1440.png");
+        juce::String exp1;
+        for (int l = 0; l <= 15; ++l) exp1 << (l == 0 ? juce::String ("C10") : l == 14 ? juce::String ("C40") : (l % 2 == 0 ? want (l, 0, 14, 0x10, 0x40) : juce::String ("---"))) << (l < 15 ? " " : "");
+        check (n1 == 6 && fx1 (1, 0, 15) == exp1 && notesInstr() == ni0 && fx2Hash() == fx2a && pr.history.undoCount() == u0 + 1 && ed.statusText.startsWith ("FADED FX1 C10 TO C40, LINES 0-14 (ON THE NOTES)"),
+               "FADE ON THE NOTES: the 6 hits between take C10 -> C40 in proportion, the empty lines stay empty, notes / FX2 kept, one undo step (" + fx1 (1, 0, 15) + "; said: " + ed.statusText + ")");
+        undoAll (u0);
+        // (2) FADE every line: lines 01-13 all
+        const int n2 = pat.fillCommand (0, false, false);
+        juce::String exp2;
+        for (int l = 0; l <= 15; ++l) exp2 << (l == 15 ? juce::String ("---") : want (l, 0, 14, 0x10, 0x40)) << (l < 15 ? " " : "");
+        check (n2 == 13 && fx1 (1, 0, 15) == exp2 && ed.statusText.contains ("(EVERY LINE)"), "FADE EVERY LINE: lines 01-13 written in proportion (" + fx1 (1, 0, 15) + ")");
+        undoAll (u0);
+        // (3) refused: one value only, or the last value another command - nothing changes, no undo step
+        pr.withLock ([&] { b.at (14, 1).cmd = 0x8; });
+        const int n3 = pat.fillCommand (0, false, true);
+        const bool refusedOther = n3 == 0 && pr.history.undoCount() == u0 && ed.statusText.startsWith ("FADE: PUT THE FIRST VALUE IN FX1");
+        pr.withLock ([&] { b.at (14, 1).cmd = 0; b.at (14, 1).param = 0; });
+        const int n3b = pat.fillCommand (0, true, true);
+        const bool refusedOne = n3b == 0 && pr.history.undoCount() == u0 && ed.statusText.startsWith ("ALTERNATE: PUT TWO VALUES IN FX1");
+        check (refusedOther && refusedOne, "refused with nothing changed: a FADE whose last value is another command; an ALTERNATE with one value (said: " + ed.statusText + ")");
+
+        // (4) ALTERNATE on the notes (the hi-hat's accents): C40 on the first hit, C20 on the next - every other hit after them
+        setUp (false);
+        pat.selectRange (0, 15, 1, 0, 2, 1);
+        snapTo (ed, out, "pw_wp1_item48_BEFORE_alternate_1440.png");
+        const int n4 = pat.fillCommand (0, true, true);
+        snapTo (ed, out, "pw_wp1_item48_AFTER_alternate_on_the_notes_1440.png");
+        const juce::String exp4 = "C40 --- C20 --- C40 --- C20 --- C40 --- C20 --- C40 --- C20 ---";
+        check (n4 == 16 && fx1 (1, 0, 15) == exp4 && fx1 (2, 0, 15) == exp4 && ed.statusText.contains ("ON 2 TRACKS") && pr.history.undoCount() == u0 + 1 && notesInstr() == ni0,
+               "ALTERNATE ON THE NOTES on tracks 2 and 3: C40 / C20 every other hit, each track on its own, one undo step (" + fx1 (1, 0, 15) + "; said: " + ed.statusText + ")");
+        undoAll (u0);
+        const int n5 = pat.fillCommand (0, true, false);
+        check (n5 == 32 && fx1 (1, 0, 3) == "C40 C20 C40 C20", "ALTERNATE EVERY LINE: every line from the first value (" + fx1 (1, 0, 7) + ")");
+        undoAll (u0);
+
+        // (5) FX2, shown: its own values; FX1 untouched
+        st.showFx2 = true; ed.resized(); pump (2);
+        pr.withLock ([&] { for (int t : { 1, 2 }) { b.at (0, t).cmd2 = 0x8; b.at (0, t).param2 = 0x00; b.at (12, t).cmd2 = 0x8; b.at (12, t).param2 = 0xC0; } });
+        const auto fx1Before = fx1 (1, 0, 15);
+        pat.selectRange (0, 15, 1, 0, 1, 2);
+        const int n6 = pat.fillCommand (1, false, false);
+        const bool fx2Faded = n6 == 11 && b.at (6, 1).cmd2 == 0x8 && b.at (6, 1).param2 == 0x60 && fx1 (1, 0, 15) == fx1Before;
+        check (fx2Faded, "FX2 FADE EVERY LINE: 800 -> 8C0 over lines 00-12 (line 06: 8" + juce::String::toHexString ((int) b.at (6, 1).param2).toUpperCase() + "), FX1 untouched");
+        undoAll (u0);
+
+        // (6) the menus: the highlighted notes' FILL... opens the fill list - the note FILL first (as before), then FX1's four (FX2's when shown)
+        juce::StringArray asked; std::vector<std::function<void (int)>> answers;
+        auto saved = prv::ui::menuHook();
+        prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { asked = names; asked.insert (0, t); answers = { f }; };
+        st.showFx2 = false; ed.resized(); pump (2);
+        pat.selectRange (0, 15, 1, 0, 1, 1);
+        pat.showFillMenu();
+        const auto fxHidden = asked;
+        st.showFx2 = true; ed.resized(); pump (2);
+        pat.selectRange (0, 15, 1, 0, 1, 2);
+        pat.showFillMenu();
+        const auto fxShown = asked;
+        const bool menus = fxHidden.size() == 1 + 6 + 4 && fxHidden[1] == "EVERY LINE" && fxHidden[7] == "FX1: FADE ITS FIRST VALUE TO ITS LAST - EVERY LINE"
+                           && fxHidden[9] == "FX1: ALTERNATE ITS FIRST TWO VALUES - ON THE NOTES" && fxShown.size() == 1 + 6 + 8 && fxShown[11].startsWith ("FX2: FADE");
+        // the ALTERNATE ON THE NOTES line, picked
+        setUp (false);
+        pat.selectRange (0, 15, 1, 0, 1, 2);
+        pat.showFillMenu();
+        if (! answers.empty() && answers[0]) answers[0] (8);   // (index 8 of the list: FX1 ALTERNATE ON THE NOTES)
+        pump (2);
+        const bool picked = fx1 (1, 0, 15) == exp4;
+        prv::ui::menuHook() = saved;
+        check (menus && picked, "FILL's list: EVERY LINE ... 16 LINES first (as before), then FX1's FADE / ALTERNATE lines, FX2's when FX2 is shown (" + juce::String (fxHidden.size() - 1)
+                                + " / " + juce::String (fxShown.size() - 1) + " lines); picking ALTERNATE ON THE NOTES does it (" + fx1 (1, 0, 7) + ")");
+        undoAll (u0);
+        // (7) planted control: the note FILL is unchanged - the first note every 4 lines, the lines between emptied
+        setUp (false);
+        pat.selectRange (0, 15, 1, 0, 1, 2);
+        pat.fillEvery (4);
+        const bool noteFill = b.at (4, 1).note == 50 && b.at (2, 1).note == 0 && b.at (4, 1).cmd == 0xC && b.at (4, 1).param == 0x40 && pr.history.undoCount() == u0 + 1;
+        check (noteFill, "control: the note FILL (EVERY 4 LINES) as before - the first line copied every 4 lines with its effects, the lines between emptied");
+        undoAll (u0);
+        st.showFx2 = false;
+    }
+
     static void instrumentWorkflow (const juce::File& out)
     {
         line ("CP21. Instrument workflow: item 28 MONO / POLY, item 29 OUT, item 41 SOLO, item 57 REPLACE - KEEP SETTINGS, item 32 note-triggered envelopes");
@@ -9656,6 +9773,7 @@ int main (int argc, char** argv)
         if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
+        if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
         if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
@@ -9702,6 +9820,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("focusSweep"); Ui2Test::focusSweep();                        // (PW-WP1, item 38)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
+    prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)
     prv_test::runGuardSection ("fxLayoutValidation"); Ui2Test::fxLayoutValidation();         // (Production Workflow item 1, CP1 review)
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
