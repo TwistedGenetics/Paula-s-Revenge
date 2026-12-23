@@ -5522,6 +5522,38 @@ struct Ui2Test
                    + (bad.isEmpty() ? juce::String() : ": " + bad.joinIntoString ("; ")));
         }
     }
+    // (CP21, Production Workflow items 28 / 29 / 41 / 57 / 32) the instrument workflow, in POLAR (other skins: still working)
+    static void instrumentWorkflow (const juce::File& out)
+    {
+        line ("CP21. Instrument workflow: item 28 MONO / POLY, item 29 OUT, item 41 SOLO, item 57 REPLACE - KEEP SETTINGS, item 32 note-triggered envelopes");
+        juce::ignoreUnused (out);
+        // ---- item 28: POLY / MONO on PARAMS (POLAR: the VOL ENVELOPE header's right) - one undo step, the instrument's own
+        for (int skin : { 22, 21 })
+            for (auto& d : kMacSizes)
+            {
+                if (d[0] != 1024 && d[0] != 1440) continue;
+                if (skin == 21 && d[0] != 1440) continue;
+                Rig r (skin, d[0], d[1]);
+                auto& ed = *r.ed; auto& pp = ed.params; auto& st = r.proc->editorState;
+                st.instrument = 0; ed.refreshAll(); ed.instruments.openParams(); ed.resized(); pump (5);
+                const juce::String sz = juce::String (skin == 22 ? "POLAR " : "MUTATOR ") + juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
+                const auto mb = pp.monoBtn.getBounds();
+                const bool placed = pp.monoBtn.isVisible() && ! mb.isEmpty() && pp.getLocalBounds().contains (mb)
+                                    && (skin != 22 || (pp.envBox.contains (mb.toFloat()) && ! mb.intersects (pp.envOnBtn.getBounds())))
+                                    && ! mb.intersects (pp.amigaBtn.getBounds()) && ! mb.intersects (pp.pan.getBounds());
+                const bool starts = pp.monoBtn.getButtonText() == "POLY" && ! pp.monoBtn.getToggleState() && ! r.proc->song.instruments[0].mono;
+                const int u = r.proc->history.undoCount();
+                pp.monoBtn.triggerClick(); settle();
+                const bool on = r.proc->song.instruments[0].mono && ! r.proc->song.instruments[1].mono && pp.monoBtn.getButtonText() == "MONO" && pp.monoBtn.getToggleState()
+                                && r.proc->history.undoCount() == u + 1 && ed.statusText.contains ("MONO: ONE NOTE AT A TIME");
+                r.proc->history.undo(); ed.refreshAll(); pump (2);
+                const bool undone = ! r.proc->song.instruments[0].mono && pp.monoBtn.getButtonText() == "POLY";
+                check (placed && starts && on && undone, sz + "item 28: POLY / MONO on PARAMS " + (skin == 22 ? "(the VOL ENVELOPE header's right) " : "(beside AMIGA L/R) ")
+                       + "- placed, nothing overlapping " + (placed ? "yes" : "NO (" + mb.toString() + ")") + "; POLY to start " + (starts ? "yes" : "NO")
+                       + "; MONO: this instrument only, one undo step, said " + (on ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO"));
+            }
+    }
+
     static void productionWorkflow (const juce::File& out)
     {
         line ("PW. Production Workflow Programme: item 2 (NEW-055), item 3 (PG-024 extended), item 4 (PG-029), items 31 / 52 (PG-037), item 17 (PB-011), item 38 (PB-010), item 18 (PG-032), item 55 (NEW-056, measured), items 44 / 53 / 56, item 20, item 43, items 22 + 54, items 46 / 35 / 30 / 11, items 5 + 36, item 14, item 37, item 51, D16 DIAGNOSTIC, CP7 review s2A / s2B, CP7 review decision 1 (effect ids), decision 4 (GROUPS)");
@@ -9085,6 +9117,7 @@ int main (int argc, char** argv)
         if (s == "macFeedback") Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006)
         if (s == "mf007Spectra") Ui2Test::mf007Spectra (out);   // (Mac feedback MF-007)
         if (s == "productionWorkflow") Ui2Test::productionWorkflow (out);   // (Production Workflow Programme)
+        if (s == "instrumentWorkflow") Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
         if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
@@ -9127,6 +9160,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("expandedEditorView"); Ui2Test::expandedEditorView (out);
     prv_test::runGuardSection ("macFeedback"); Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
     prv_test::runGuardSection ("productionWorkflow"); Ui2Test::productionWorkflow (out);   // (Production Workflow Programme, 20 Dec 2026)
+    prv_test::runGuardSection ("instrumentWorkflow"); Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
     prv_test::runGuardSection ("fxLayoutValidation"); Ui2Test::fxLayoutValidation();         // (Production Workflow item 1, CP1 review)
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();

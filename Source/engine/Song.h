@@ -438,6 +438,10 @@ struct Instrument
 
     // any instrument can be switched off (the ON button): its notes are silent
     bool switchedOff = false;
+    // (Production Workflow item 28) MONO: one note at a time - a new note of it, on any track or from the keys, takes over from every
+    // other note of it still sounding (a sample's fades out in 5 ms; a synth's gets its note-off), so tails never overlap. false = POLY,
+    // as every instrument always played. A song with one: the REQUIRED chunk IMNO (v43)
+    bool mono = false;
 
     bool hasData() const { return ! data.empty(); }
     int  rangeStart() const { return std::clamp (playStart, 0, std::max (0, (int) data.size() - 1)); }
@@ -608,7 +612,7 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -619,6 +623,7 @@ struct Song
         return mixer.master.eq.abUsed();
     }
     bool usesAsRecorded() const { for (const auto& in : instruments) if (in.asRecorded) return true; return false; }   // (PW08: IREC)
+    bool usesMonoInstruments() const { for (const auto& in : instruments) if (in.mono) return true; return false; }   // (item 28: IMNO)
     // (Production Workflow D8) modulators moving each other, or a V / J knob or AUTOMATION lane on a modulator's control: the REQUIRED
     // chunk MODM (v43) - an earlier build refuses such a song rather than play it without them
     bool usesModLinkTargets() const

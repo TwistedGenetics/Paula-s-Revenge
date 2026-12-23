@@ -2767,6 +2767,49 @@ static int fileTests()
         }
     }
 
+    // ---- COMPAT-025 (CP21, Production Workflow item 28): MONO instruments in the REQUIRED IMNO chunk (v43) - only when one is MONO; a song
+    // without stays as it was; read back the same and saved again byte for byte; an older reader refuses; damaged or optional refused
+    std::printf ("== COMPAT-025 (CP21, item 28): MONO - IMNO only when used; read back; older reader refuses; damaged refused\n");
+    {
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        juce::String err;
+        auto plain = std::make_unique<Song> (goldenSong());
+        const auto fPlain = writeSong (*plain);
+        const bool plainKept = ! has (fPlain, "IMNO");
+        auto mono = std::make_unique<Song> (goldenSong());
+        mono->instruments[0].mono = true; mono->instruments[3].mono = true;
+        const auto fMono = writeSong (*mono);
+        auto mb = std::make_unique<Song>();
+        const bool back = has (fMono, "IMNO") && songFileVersion (fMono.getData(), fMono.getSize()) == 43 && readSong (fMono.getData(), fMono.getSize(), *mb, err)
+                          && mb->instruments[0].mono && mb->instruments[3].mono && ! mb->instruments[1].mono && writeSong (*mb).matches (fMono.getData(), fMono.getSize());
+        // the chunk: tag, required flag, length, CRC, then layout 1, 2, 0, 3
+        const juce::MemoryBlock raw = unpack (fMono);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "IMNO", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        auto readRaw = [&] (const juce::MemoryBlock& t, juce::String& e) { const auto packed = pack (t.getData(), t.getSize()); auto own = std::make_unique<Song>(); return readSong (packed.getData(), packed.getSize(), *own, e); };
+        auto patch = [&] (juce::MemoryBlock& t, int idx, uint8_t v)
+        {
+            auto* b = static_cast<uint8_t*> (t.getData());
+            b[at + 13 + (size_t) idx] = v;
+            const uint32_t crc = songChunkCrc (b + at + 13, 4);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+        };
+        int olderRefused = 0, refused = 0, tried = 0;
+        if (at != std::string::npos)
+        {
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; juce::String e; if (! readRaw (t, e) && e.contains ("newer version")) ++olderRefused; }
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 2); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }            // layout 2
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 3, 0); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }            // 0, 0: not rising
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 3, 70); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }           // instrument 71
+            { ++tried; juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0; juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // optional
+        }
+        std::printf ("  no MONO: no IMNO %s; two MONO: v43, IMNO, read back, saved again the same %s; an older reader refuses %s; damaged refused %d / %d\n",
+                     plainKept ? "yes" : "NO", back ? "yes" : "NO", olderRefused == 1 ? "yes" : "NO", refused, tried);
+        CHECK (plainKept && back && olderRefused == 1 && refused == tried && tried == 4);
+    }
+
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with
     // every route's place; read back the same (links in their places, the other routes too) and played the same; an older reader refuses;
     // damaged MODM refused; a lane on a modulator's control without MODM refused

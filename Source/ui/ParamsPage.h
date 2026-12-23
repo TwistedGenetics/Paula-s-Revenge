@@ -116,9 +116,11 @@ public:
     PixButton keepBtn { "KEEP PITCH", true }, keepModeBtn { "CLASSIC" };
     NumberBox semiBox { "SEMI", -24, 24, 0 };
     void setKeepPitch (int mode);   // 0 off, 1 CLASSIC, 2 AKAIZER
+    void setMono (bool on);         // (item 28) MONO: a new note takes over from the instrument's others; POLY: they overlap (tests too)
     void setStretchSemis (int s);
 private:
     PixButton amigaBtn { "AMIGA L/R", true };
+    PixButton monoBtn { "POLY", true };   // (Production Workflow item 28) POLY / MONO: one note at a time
     PixSlider pan { "PAN" };
     UtilityStrip utility { proc };   // WIDTH, MONO BELOW, VOL (= the instrument's VOL)
 public:

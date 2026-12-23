@@ -1,5 +1,6 @@
 // Paula's Revenge - instrument parameters page (envelopes, filter, pan)
 #include "ParamsPage.h"
+#include "Tooltips.h"
 #include "ChoiceBox.h"
 #include "../engine/SampleTools.h"
 #include "../engine/MegaFilter.h"
@@ -183,6 +184,8 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
     fRel.onChange = [this] (float v) { edit ([v] (Instrument& in) { in.filterEnv.release = sliderToTime (v); }); };
 
     amigaBtn.onClick = [this] { const bool on = amigaBtn.getToggleState(); edit ([on] (Instrument& in) { in.amigaPan = on; }); refresh(); };
+    monoBtn.onClick = [this] { setMono (monoBtn.getToggleState()); };
+    setTip (&monoBtn, "POLY / MONO\nPOLY: notes overlap and ring on, as always. MONO: one note at a time - a new note (on any track, or from the keys) takes over from the one before, so tails don't overlap");
     pan.onChange = [this] (float v) { edit ([v] (Instrument& in) { in.pan = juce::roundToInt (v * 255.0f); in.amigaPan = false; }); refresh(); };
 
     playBtn.onStateChange = [this]
@@ -255,7 +258,7 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
     trackBox.onChange = [this] (int) { learning = -1; refresh(); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &envOnBtn, &atk, &dec, &sus, &rel, &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &fDrive, &fMix, &fChar, &cutoff, &reso, &envAmt, &keyTrk,
-                                                             &fAtk, &fDec, &fSus, &fRel, &amigaBtn, &pan, &playBtn, &resetBtn, &closeBtn, &pluginBtn,
+                                                             &fAtk, &fDec, &fSus, &fRel, &amigaBtn, &monoBtn, &pan, &playBtn, &resetBtn, &closeBtn, &pluginBtn,
                                                              &onBtn, &learnA, &learnB, &trackBox, &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox })
         addAndMakeVisible (c);
     refresh();
@@ -278,6 +281,15 @@ template <typename Fn> void ParamsPage::edit (Fn&& fn)
     proc.withLock ([&] { fn (inst()); });
     repaint();
     if (onChanged) onChanged();
+}
+
+// (Production Workflow item 28) POLY / MONO - one undo step; the status line says what it does
+void ParamsPage::setMono (bool on)
+{
+    edit ([on] (Instrument& in) { in.mono = on; });
+    refresh();
+    if (onStatus) onStatus (on ? "MONO: ONE NOTE AT A TIME - A NEW NOTE (ANY TRACK, OR THE KEYS) TAKES OVER FROM THE ONE BEFORE, SO TAILS DON'T OVERLAP"
+                               : "POLY: NOTES OVERLAP AND RING ON, AS ALWAYS");
 }
 
 void ParamsPage::setPitch (int v)
@@ -454,7 +466,7 @@ void ParamsPage::showMoreTypes()
 std::vector<juce::Component*> ParamsPage::soundControls()
 {
     return { &envOnBtn, &atk, &dec, &sus, &rel, &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &fDrive, &fMix, &fChar, &cutoff, &reso, &envAmt, &keyTrk, &fAtk, &fDec, &fSus, &fRel,
-             &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &amigaBtn, &pan, &utility, &phraseBtn };
+             &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &amigaBtn, &monoBtn, &pan, &utility, &phraseBtn };
 }
 
 void ParamsPage::showPhrases (bool on)
@@ -543,6 +555,8 @@ void ParamsPage::refresh()
     if (in.syncLines > 0) linesBox.setValue (in.syncLines);
     linesBox.setAlpha (in.syncLines > 0 ? 1.0f : 0.6f);
     amigaBtn.setToggleState (in.amigaPan, juce::dontSendNotification);
+    monoBtn.setToggleState (in.mono, juce::dontSendNotification);
+    monoBtn.setButtonText (in.mono ? "MONO" : "POLY");
     pan.setValue (in.pan / 255.0f);
     pan.setAlpha (in.amigaPan ? 0.45f : 1.0f);
     repaint();
@@ -600,6 +614,7 @@ void ParamsPage::resized()
         auto inner = panRow.reduced (gap * 2);
         auto top = inner.removeFromTop (rowH); inner.removeFromTop (gap * 2);
         amigaBtn.setBounds (top.removeFromLeft (top.getWidth() / 3)); top.removeFromLeft (gap * 3);
+        monoBtn.setBounds (top.removeFromLeft (top.getWidth() / 4)); top.removeFromLeft (gap * 3);   // (item 28)
         pan.setBounds (top);
         utility.setBounds (inner.removeFromTop (rowH));
     }
@@ -882,7 +897,7 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         chrome(); sizes();
     }
     // the keys' words follow the chrome (POLAR's key text, design units)
-    for (auto* b : std::initializer_list<juce::Component*> { &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &envOnBtn, &amigaBtn, &utility.steepBtn,
+    for (auto* b : std::initializer_list<juce::Component*> { &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &envOnBtn, &amigaBtn, &monoBtn, &utility.steepBtn,
                                                              &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &phraseBtn })
         if (c < 0.999f) b->getProperties().set ("prvTextH", juce::jmax (14.0f, 19.5f * c)); else b->getProperties().remove ("prvTextH");
     chromeScale = c;
@@ -1008,7 +1023,12 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         // VOL ENVELOPE: its ON key the header's title; the graph over ATK DEC SUS REL
         auto veM = mods[1];
         envBox = veM.toFloat();
-        envOnBtn.setBounds (headerKeys (veM).withWidth (std::min (veM.getWidth() - P * 2, I (190 * c))));
+        {
+            // its ON key the title; (item 28) POLY / MONO at the header's right
+            auto hk = headerKeys (veM);
+            monoBtn.setBounds (hk.removeFromRight (std::min (I (96 * c), hk.getWidth() / 3))); hk.removeFromRight (kg);
+            envOnBtn.setBounds (hk.withWidth (std::min (hk.getWidth(), I (190 * c))));
+        }
         auto ei = inner (veM);
         auto ec = knobCells (ei.removeFromBottom (chM), { false, false, false, false });
         int k = 0;

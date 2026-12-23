@@ -14880,6 +14880,165 @@ static void testAutomationTiming()
     }
 }
 
+// (CP21, Production Workflow items 28 / 29 / 32 / 41) the instrument workflow. The legacy renders below were written with the player
+// as it was before any of it (pw/programme 0b504d2, Linux x86-64 GCC): with nothing new switched on, each must stay bit-identical
+// (PRV_ONLY=instworkflow)
+static std::unique_ptr<Song> instWorkflowSong()
+{
+    auto s = std::make_unique<Song> (makeSong());
+    auto& b = s->blocks[0];
+    for (int l = 0; l < 64; ++l) for (int t = 0; t < 4; ++t) b.at (l, t) = Cell {};
+    // the SQUARE (a looped, sustaining sample) on tracks 1 and 2 at once - overlapping notes of one instrument
+    b.at (0, 0) = Cell { 25, 1, 0, 0 }; b.at (2, 1) = Cell { 29, 1, 0, 0 }; b.at (6, 0) = Cell { 32, 1, 0, 0 }; b.at (7, 1) = Cell { kNoteOff, 0, 0, 0 };
+    b.at (4, 2) = Cell { 37, 2, 0, 0 }; b.at (12, 2) = Cell { 37, 2, 0, 0 };   // (the hat - another instrument)
+    s->instruments[0].volEnv.on = true; s->instruments[0].volEnv.release = 0.25f;   // (a release tail that would overlap)
+    return s;
+}
+static uint64_t renderInstHash (Song& song, int blocks, std::function<void (Player&)> setup = nullptr, std::vector<float>* keep = nullptr, bool play = true)
+{
+    auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&song); p->mixer().syncEffectsNow (song.mixer);
+    if (play) p->playBlock (0);
+    if (setup) setup (*p);
+    std::vector<float> L (480), R (480);
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; i < blocks; ++i)
+    {
+        p->render (L.data(), R.data(), 480);
+        for (int k = 0; k < 480; ++k)
+            for (float v : { L[(size_t) k], R[(size_t) k] })
+            {
+                uint32_t bits; std::memcpy (&bits, &v, 4);
+                for (int j = 0; j < 4; ++j) { h ^= (bits >> (8 * j)) & 0xFFu; h *= 1099511628211ull; }
+                if (keep) keep->push_back (v);
+            }
+    }
+    return h;
+}
+// the item 29 song: the SQUARE at VOL 20 into its own EQ (+9 dB) and a DRIVE - the drive's character depends on the level into it
+static std::unique_ptr<Song> instGainSong()
+{
+    auto s = instWorkflowSong();
+    auto& in = s->instruments[0];
+    in.volume = 20;
+    in.eq.band[1].used = true; in.eq.band[1].on = true; in.eq.band[1].gain = 9.0f;
+    initFxSlot (s->mixer.inst[0][0], FxType::Drive);
+    fxid::ensure (*s);
+    return s;
+}
+// the item 32 song: a FILTER on the SQUARE's inserts, its CUTOFF moved by an ENV that follows `notesTrack`'s notes (-1 ANY TRACK)
+static std::unique_ptr<Song> instEnvSong (int notesTrack)
+{
+    auto s = instWorkflowSong();
+    initFxSlot (s->mixer.inst[0][0], FxType::Filter); s->mixer.inst[0][0].p[0] = 0.2f;
+    fxid::ensure (*s);
+    const int slot = instrumentSlot (0, 0);
+    const int m = addDeviceModulator (s->mixer.mods, s->mixer.inst[0][0], slot, DeviceTab::Env1, 0, 0.7f, notesTrack, "SQUARE FILTER: CUTOFF");
+    if (m < 0) std::printf ("  (no modulator free)\n");
+    return s;
+}
+static void testInstrumentWorkflow()
+{
+    std::printf ("== CP21 instrument workflow (items 28, 29, 32, 41): legacy renders unchanged, MONO / POLY, OUT, SOLO, note-triggered envelopes\n");
+    // ---- legacy: nothing new switched on
+    auto s0 = instWorkflowSong();
+    const uint64_t hOverlap = renderInstHash (*s0, 120);
+    auto s1 = instGainSong();
+    const uint64_t hGain = renderInstHash (*s1, 120);
+    auto s2 = instEnvSong (0);
+    const uint64_t hEnvTrack = renderInstHash (*s2, 120);
+    auto s3 = instEnvSong (-1);
+    const uint64_t hJamAny = renderInstHash (*s3, 60, [] (Player& p) { p.jamNoteOn (37, 0, 127); }, nullptr, false);
+    auto s4 = instEnvSong (0);
+    const uint64_t hJamTrack = renderInstHash (*s4, 60, [] (Player& p) { p.jamNoteOn (37, 0, 127); }, nullptr, false);
+    std::printf ("  legacy hashes now: overlap %016llx gain %016llx env-track %016llx jam-any %016llx jam-track %016llx\n",
+                 (unsigned long long) hOverlap, (unsigned long long) hGain, (unsigned long long) hEnvTrack, (unsigned long long) hJamAny, (unsigned long long) hJamTrack);
+    // written with the player before CP21 (0b504d2): sequenced playback and the ANY TRACK audition must stay exactly as they were.
+    // (jam-track is the audition with an ENV on TRACK 1: item 32 makes the keys reach it - see below)
+    constexpr uint64_t kOverlap = 0x21bcbbd5e1ae481bull, kGain = 0x7d50da48e0e7b313ull, kEnvTrack = 0x215ac50adfba27d1ull, kJamAny = 0x8713670d5e2f1d07ull;
+    if (kFxHashesWrittenHere) { CHECK (hOverlap == kOverlap); CHECK (hGain == kGain); CHECK (hEnvTrack == kEnvTrack); CHECK (hJamAny == kJamAny); }
+    else std::printf ("  NOT JUDGED  the legacy renders against the ones before CP21: written on Linux x86-64 (GCC)\n");
+
+    // ---- item 28: MONO / POLY. The SQUARE (a looped sample with a release) on track 1 at line 0 and track 2 at line 2
+    const int line = (int) std::lround (48000 * 2.5 / 125) * 6;
+    auto voicesAt = [&] (Song& sg, int samples, std::function<void (Player&)> setup, bool play, std::vector<int>& active)
+    {
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&sg); p->mixer().syncEffectsNow (sg.mixer);
+        if (play) p->playBlock (0);
+        std::vector<float> L (480), R (480);
+        int done = 0, k = 0;
+        while (done < samples)
+        {
+            if (setup && k == 0) setup (*p);
+            const int n = std::min (480, samples - done);
+            p->render (L.data(), R.data(), n); done += n; ++k;
+        }
+        active.clear();
+        for (int ch = 0; ch < Player::kVoices; ++ch) if (p->voiceActive (ch)) active.push_back (ch);
+    };
+    std::vector<int> act;
+    auto poly = instWorkflowSong();
+    voicesAt (*poly, line * 2 + 960, nullptr, true, act);
+    const bool polyBoth = act.size() == 2 && act[0] == 0 && act[1] == 1;
+    auto mono = instWorkflowSong(); mono->instruments[0].mono = true;
+    voicesAt (*mono, line * 2 + 960, nullptr, true, act);   // (20 ms after track 2's note: track 1's has faded in 5 ms)
+    const bool monoOne = act.size() == 1 && act[0] == 1;
+    voicesAt (*mono, line * 2 + 96, nullptr, true, act);    // (2 ms after: still fading - the new note never waits for it)
+    const bool monoFading = act.size() == 2;
+    // the hat (another instrument) is never taken over: track 3 at line 4 with track 2's SQUARE still sounding
+    voicesAt (*mono, line * 4 + 960, nullptr, true, act);
+    const bool otherKept = std::find (act.begin(), act.end(), 1) != act.end() && std::find (act.begin(), act.end(), 2) != act.end();
+    // the keys: two notes held on a stopped player - POLY both sound, MONO one; and a key over a track's note (MONO: the track's ends)
+    auto keys = [&] (Song& sg, std::vector<int>& a)
+    {
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&sg);
+        std::vector<float> L (480), R (480);
+        p->jamNoteOn (37, 0, 127); p->render (L.data(), R.data(), 480);
+        p->jamNoteOn (41, 0, 127); for (int i = 0; i < 4; ++i) p->render (L.data(), R.data(), 480);
+        a.clear(); for (int ch = kMaxTracks; ch < Player::kVoices; ++ch) if (p->voiceActive (ch)) a.push_back (ch);
+    };
+    std::vector<int> kp, km;
+    keys (*poly, kp); keys (*mono, km);
+    const bool keysOk = kp.size() == 2 && km.size() == 1;
+    std::vector<int> overKey;
+    {
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (mono.get()); p->playBlock (0);
+        std::vector<float> L (480), R (480);
+        for (int i = 0; i < 6; ++i) p->render (L.data(), R.data(), 480);   // (track 1's note sounding)
+        p->jamNoteOn (49, 0, 127);
+        for (int i = 0; i < 2; ++i) p->render (L.data(), R.data(), 480);
+        for (int ch = 0; ch < Player::kVoices; ++ch) if (p->voiceActive (ch)) overKey.push_back (ch);
+    }
+    const bool keyOverTrack = overKey.size() == 1 && overKey[0] >= kMaxTracks;
+    // a plug-in synth: MONO sends the earlier track's note its note-off when the next starts; POLY doesn't
+    auto synthLog = [&] (bool m)
+    {
+        auto sg = instWorkflowSong();
+        sg->instruments[0] = Instrument {}; sg->instruments[0].plugin = true; sg->instruments[0].pluginKey = "fake"; sg->instruments[0].pluginName = "FAKE";
+        sg->instruments[0].mono = m;
+        std::vector<Ev> log; long long clock = 0;
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (sg.get());
+        p->synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
+        p->synths().syncNow (*sg, 48000);
+        p->playBlock (0);
+        std::vector<float> L (512), R (512);
+        for (int done = 0; done < line * 3; done += 512) { p->render (L.data(), R.data(), 512); clock += 512; }
+        p->synths().factory = nullptr;
+        // the notes: C-2 (track 1, line 0) is MIDI 36 + ... - found by the first note on; its note-off before line 6 (track 1's next note)?
+        int first = -1; long long firstOff = -1, secondOn = -1;
+        for (auto& e : log) { if (e.type == 'n' && first < 0) first = e.a; else if (e.type == 'n' && secondOn < 0 && e.a != first) secondOn = e.when; }
+        for (auto& e : log) if (e.type == 'f' && e.a == first) { firstOff = e.when; break; }
+        return std::make_tuple (first, firstOff, secondOn);
+    };
+    const auto [pf, pOff, pOn] = synthLog (false);
+    const auto [mf, mOff, mOn] = synthLog (true);
+    const bool synthMono = mf >= 0 && mOn >= 0 && mOff >= 0 && mOff == mOn;   // (its note-off at the very sample the next note starts)
+    const bool synthPoly = pf >= 0 && pOn >= 0 && (pOff < 0 || pOff > pOn);   // (POLY: track 1's note held on until its own next note)
+    CHECK (polyBoth && monoOne && monoFading && otherKept && keysOk && keyOverTrack && synthMono && synthPoly);
+    std::printf ("  item 28: POLY both tracks sounding %d; MONO one after 20 ms %d (fading at 2 ms %d), another instrument untouched %d; keys POLY %d / MONO %d voices, "
+                 "a key over a track's note takes over %d; synth MONO note-off at the next note-on %d (POLY held %d)\n",
+                 (int) polyBoth, (int) monoOne, (int) monoFading, (int) otherKept, (int) kp.size(), (int) km.size(), (int) keyOverTrack, (int) synthMono, (int) synthPoly);
+}
+
 // (CP16 review s6) SUBGROUP DUCKING - CAN EVERY PATH BE DUCKED EXACTLY ONCE? Study code (engine/DuckPaths.h), nothing in the app uses it
 // and no sound changes. For each routing: proposal C's rule (the outermost destination on each path) checked path by path, an exhaustive
 // search of every placement on the destinations' outgoing edges (after their inserts - the only duck points the proposal allows), and the
@@ -15413,6 +15572,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ducktiming") { testDuckTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "groupstrips") { testGroupStrips(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckpaths") { testDuckPaths(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "instworkflow") { testInstrumentWorkflow(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckgroups") { testDuckGroups(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }

@@ -408,6 +408,25 @@ namespace
         return true;
     }
 
+    // (Production Workflow item 28) IMNO: layout 1, how many, then the MONO instruments' numbers (0 .. 62), rising, each once, at least one
+    // (a writer never writes it otherwise): anything else is damaged
+    bool applyMonoInstruments (const juce::MemoryBlock& body, Song& s)
+    {
+        if (body.getSize() < 2) return false;
+        const auto* b = static_cast<const uint8_t*> (body.getData());
+        const int n = b[1];
+        if (b[0] != 1 || n < 1 || body.getSize() != 2 + (size_t) n) return false;
+        int prev = -1;
+        for (int k = 0; k < n; ++k)
+        {
+            const int i = b[2 + k];
+            if (i <= prev || i >= kMaxInstruments) return false;
+            s.instruments[(size_t) i].mono = true;
+            prev = i;
+        }
+        return true;
+    }
+
     // (NEW-062 Option B) ATIM: layout 1, then the lanes' timing - 1 corrected (the only value a writer writes: legacy is the absence)
     bool applyAutomationTiming (const juce::MemoryBlock& body, Song& s)
     {
@@ -1255,6 +1274,17 @@ juce::MemoryBlock writeSong (const Song& songIn)
                 for (int i : list) c.writeByte ((char) i);
                 chunks.push_back ({ "IREC", true, c.getMemoryBlock() });
             }
+        }
+        // "IMNO" (REQUIRED; Production Workflow item 28): the MONO instruments - only when there are any. An earlier build would play
+        // their notes overlapping (POLY): it refuses the song
+        if (song.usesMonoInstruments())
+        {
+            juce::MemoryOutputStream c;
+            std::vector<int> list;
+            for (int i = 0; i < kMaxInstruments; ++i) if (song.instruments[(size_t) i].mono) list.push_back (i);
+            c.writeByte (1); c.writeByte ((char) list.size());
+            for (int i : list) c.writeByte ((char) i);
+            chunks.push_back ({ "IMNO", true, c.getMemoryBlock() });
         }
         // "FXID" (REQUIRED; mixer stage 1): the effects' ids and their targets' - only when they aren't the legacy mapping (a moved
         // effect, a removed one's automation kept beside a new effect): read without it, automation could reach the wrong effect
@@ -2298,16 +2328,16 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
-        bool haveAsRecorded = false;
+        bool haveAsRecorded = false, haveMono = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
             if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
-                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2363,6 +2393,11 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveBusEq || ! applyBusEq (ch.data, s)) { error = "This song's file is damaged: its returns' and master's EQ " + juce::String (haveBusEq ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveBusEq = true;
+            }
+            if (ch.tag == "IMNO")
+            {
+                if (haveMono || ! applyMonoInstruments (ch.data, s)) { error = "This song's file is damaged: its MONO instruments " + juce::String (haveMono ? "are in it twice" : "don't read") + "."; return false; }
+                haveMono = true;
             }
             if (ch.tag == "IREC")
             {

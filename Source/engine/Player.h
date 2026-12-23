@@ -532,6 +532,7 @@ private:
     bool isSynthVoice (const Voice& v) const;
     void synthTrigger (Voice& v, const Cell& cell, int ch);
     void synthRelease (Voice& v);
+    void monoTakeOver (int instr, const Voice* keep);   // (Production Workflow item 28) MONO: the instrument's other notes end
     void synthRetrigger (Voice& v, int velocityChange);
     void synthBend (Voice& v);
     void synthAllOff();

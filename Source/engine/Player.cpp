@@ -194,6 +194,24 @@ void Player::synthRelease (Voice& v)
     for (int& c : v.synthChord) c = -1;
 }
 
+// (Production Workflow item 28) MONO: a new note of a MONO instrument - on a track or from the keys - takes over from every other note of
+// it still sounding: a sample voice fades out over the 5 ms the ON switch uses (the new note itself is never touched); a plug-in's or
+// built-in synth's other notes get their note-off, so its own release follows. POLY (every instrument until set): nothing changes
+void Player::monoTakeOver (int instr, const Voice* keep)
+{
+    if (song == nullptr || instr < 0 || instr >= kMaxInstruments || ! song->instruments[(size_t) instr].mono) return;
+    const int fade = std::max (1, (int) (sampleRate * 0.005));
+    for (int i = 0; i < kVoices; ++i)
+    {
+        Voice& o = voices[i];
+        if (&o == keep) continue;
+        if (o.active && o.instr == instr && o.fadeOut == 0) { o.fadeLen = o.fadeOut = fade; o.fadeShape = 0; }
+        if (o.synthNote >= 0 && o.synthInstr == instr) synthRelease (o);
+    }
+    for (auto& j : jamSynth)
+        if (j.note >= 0 && j.instr == instr) { if (auto* s = rack.at (instr)) s->noteOff (j.midi, chunkPos); j = JamSynth {}; }
+}
+
 namespace
 {
     // #xy on a line: the chord slot it plays (-1 = no chord command; 0 = just the note)
@@ -220,6 +238,7 @@ void Player::synthTrigger (Voice& v, const Cell& cell, int ch)
     if (ch >= 0 && ch < kMaxTracks) { mixerEngine.mods.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION: retrigger, KEY, VELOCITY; the UI's note flash)
     if (ch >= 0 && ch < kMaxTracks) mixerEngine.noteHit (ch, v.instr);   // (Test Build 6, D7: a GATE's RETRIG / ONE-SHOT)
     synthRelease (v);   // one note at a time on a track, as with samples
+    monoTakeOver (v.instr, &v);   // (item 28: MONO - one note at a time across the tracks and the keys)
     uint8_t p = 0;
     int note = (int) cell.note + in.transpose;
     if (cell.has (C_I, p) && p != 0) note += std::clamp ((int) p - 128, -48, 48);
@@ -685,6 +704,7 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
         // AUTO: a note played on the keys comes out of the track you're on, as a note there would - or out of the tracks with DIRECT
         // AUDITION (live audition, PW CP3 review s3: as a sample instrument's keys)
         routeKeysOf (instrIndex);
+        monoTakeOver (instrIndex, nullptr);   // (item 28: MONO - the key takes over from its other notes)
         for (auto& j : jamSynth)
             if (j.note < 0)
             {
@@ -705,6 +725,7 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
     if (tailStudyMs > 0.0 && v.active) { v.prevInstr = -1; startTail (v, kMaxTracks + slot); }   // (candidate: key-voice take-over)
     v = Voice{};
     v.instr = instrIndex;
+    monoTakeOver (instrIndex, &v);   // (item 28: MONO - the key takes over from its other notes)
     v.keyRoute = keysTrackNow();   // (live audition: fixed for this note - its tail too - whatever track is selected later)
     routeKeysOf (instrIndex);      // (an instrument with its own inserts: they have one output, decided as a synth's)
     v.finetune = in.finetune;
@@ -1042,6 +1063,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     }
     startTail (v, ch >= 0 ? ch : (int) (&v - voices));   // (PB-008 study only: does nothing in the product)
     v.fadeOut = 0; v.fadeShape = 0;
+    monoTakeOver (v.instr, &v);   // (item 28: MONO - the instrument's notes on other tracks and the keys end)
     if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = false; synthBySong[v.instr] = true; }   // (its inserts' output goes to this track; not a muted one)
     if (ch >= 0 && ch < kMaxTracks) cvTrig[ch] = true;   // (CV SOURCES: an ENV starts)
     if (ch >= 0 && ch < kMaxTracks) { mixerEngine.mods.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION; the UI's note flash)
