@@ -45,4 +45,4 @@ Owner request: "When playing the song I want to be able to skip to sections by c
 ## 5. Build readiness and next work
 
 * PW.4 now also carries PW-WP2. Mac only, about 55 min of macOS runner time. **Waiting on the owner's authorisation.** pw.3 is the fallback.
-* Next, unless the owner redirects: the remaining unblocked approved items. MOD-V4 A waits on authorisation. PW-WP3's storage items are for Beta 6. In PW-WP4, item 45 (BUGS & REQUESTS) is the next implementable workflow item and item 25 (logo) needs the owner's artwork.
+* Next, unless the owner redirects: the remaining unblocked approved items. MOD-V4 A waits on authorisation. PW-WP3's storage items are for Beta 6. In PW-WP4, item 45 (BUGS & REQUESTS: numbered entries, images, ZIP export; P2, Beta 4, may start early, using the default file location until item 6's storage settings exist) is the next implementable workflow item; item 25 (animated logo) is P3 / Beta 5.
