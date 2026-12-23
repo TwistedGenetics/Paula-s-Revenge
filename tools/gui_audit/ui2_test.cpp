@@ -6009,6 +6009,35 @@ struct Ui2Test
         st.showFx2 = false;
     }
 
+    // ---- PW-WP1 item 21 (PF-040): the shortcut audit's inventory - every action Cmd+K reaches on the main pages, with its key (or none).
+    // A dump for docs/engineering/PW_WP1_SHORTCUT_AUDIT.md (UI2_ONLY=shortcutInventory; not part of the acceptance run)
+    static void shortcutInventory (const juce::File& out)
+    {
+        line ("PW-WP1 item 21: SHORTCUT INVENTORY (Cmd+K's actions per page, POLAR 1440 x 940)");
+        using V = PaulaProcessor::EditorState::View;
+        juce::String dump;
+        std::map<juce::String, juce::String> seen;   // name -> keys
+        for (auto [v, name] : std::vector<std::pair<V, const char*>> { { V::Pattern, "PATTERN" }, { V::Mixer, "MIXER" }, { V::Params, "PARAMS" }, { V::SampleEdit, "SAMPLE EDIT" },
+                                                                       { V::Arrange, "ARRANGE" }, { V::Break, "BREAK" }, { V::Table, "TABLE" } })
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed;
+            ed.setView (v); ed.refreshAll(); ed.resized(); pump (3);
+            int n = 0, keyed = 0;
+            for (const auto& it : ed.paletteItems())
+            {
+                const auto k = it.where + " | " + it.name;
+                if (seen.count (k)) continue;
+                seen[k] = it.keys;
+                dump << name << " | " << it.where << " | " << it.name << " | " << (it.keys.isEmpty() ? juce::String ("-") : it.keys) << "\n";
+                ++n; if (it.keys.isNotEmpty()) ++keyed;
+            }
+            line ("  " + juce::String (name) + ": " + juce::String (n) + " new actions, " + juce::String (keyed) + " with a key");
+        }
+        out.getChildFile ("shortcut_inventory.txt").replaceWithText (dump);
+        check (! seen.empty(), "inventory written: " + juce::String ((int) seen.size()) + " actions (shortcut_inventory.txt)");
+    }
+
     static void instrumentWorkflow (const juce::File& out)
     {
         line ("CP21. Instrument workflow: item 28 MONO / POLY, item 29 OUT, item 41 SOLO, item 57 REPLACE - KEEP SETTINGS, item 32 note-triggered envelopes");
@@ -9774,6 +9803,7 @@ int main (int argc, char** argv)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
+        if (s == "shortcutInventory") Ui2Test::shortcutInventory (out);   // (PW-WP1, item 21: the audit's dump; not in the acceptance run)
         if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
