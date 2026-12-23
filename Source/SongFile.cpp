@@ -427,6 +427,25 @@ namespace
         return true;
     }
 
+    // (Production Workflow item 32) MNIN: layout 1, how many, then for each modulator triggered by an instrument's notes (AUTO) its number
+    // (0 .. 31, rising, each once, one in use) and the instrument's (0 .. 62): anything else is damaged
+    bool applyModNotesByInstrument (const juce::MemoryBlock& body, Song& s)
+    {
+        if (body.getSize() < 2) return false;
+        const auto* b = static_cast<const uint8_t*> (body.getData());
+        const int n = b[1];
+        if (b[0] != 1 || n < 1 || body.getSize() != 2 + (size_t) n * 2) return false;
+        int prev = -1;
+        for (int k = 0; k < n; ++k)
+        {
+            const int m = b[2 + k * 2], i = b[3 + k * 2];
+            if (m <= prev || m >= kMods || i >= kMaxInstruments || ! s.mixer.mods.mod[m].on()) return false;
+            s.mixer.mods.mod[m].x.notesInstr = i;
+            prev = m;
+        }
+        return true;
+    }
+
     // (Production Workflow item 29) IOUT: layout 1, how many, then for each instrument whose OUT isn't 0 dB its number (0 .. 62, rising, each
     // once) and its OUT in hundredths of a dB (int16, big-endian, -6000 .. 1200, never 0): anything else is damaged
     bool applyInstrumentOut (const juce::MemoryBlock& body, Song& s)
@@ -1306,6 +1325,18 @@ juce::MemoryBlock writeSong (const Song& songIn)
             c.writeByte (1); c.writeByte ((char) list.size());
             for (int i : list) c.writeByte ((char) i);
             chunks.push_back ({ "IMNO", true, c.getMemoryBlock() });
+        }
+        // "MNIN" (REQUIRED; Production Workflow item 32): the modulators an instrument's notes trigger (AUTO). An earlier build would trigger
+        // them from their NOTES FROM instead: it refuses the song
+        if (song.usesModNotesByInstrument())
+        {
+            juce::MemoryOutputStream c;
+            std::vector<std::pair<int, int>> list;
+            for (int m = 0; m < kMods; ++m)
+                if (const auto& md = song.mixer.mods.mod[m]; md.on() && md.x.notesInstr >= 0 && md.x.notesInstr < kMaxInstruments) list.push_back ({ m, md.x.notesInstr });
+            c.writeByte (1); c.writeByte ((char) list.size());
+            for (auto [m, i] : list) { c.writeByte ((char) m); c.writeByte ((char) i); }
+            chunks.push_back ({ "MNIN", true, c.getMemoryBlock() });
         }
         // "IOUT" (REQUIRED; Production Workflow item 29): the instruments' OUT, where it isn't 0 dB. An earlier build would play them at the
         // wrong level (OUT left out): it refuses the song
@@ -2367,16 +2398,16 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
-        bool haveAsRecorded = false, haveMono = false, haveOut = false;
+        bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
             if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
-                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2437,6 +2468,11 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveOut || ! applyInstrumentOut (ch.data, s)) { error = "This song's file is damaged: its instruments' OUT " + juce::String (haveOut ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveOut = true;
+            }
+            if (ch.tag == "MNIN")
+            {
+                if (haveNotesIn || ! applyModNotesByInstrument (ch.data, s)) { error = "This song's file is damaged: its modulators triggered by an instrument's notes " + juce::String (haveNotesIn ? "are in it twice" : "don't read") + "."; return false; }
+                haveNotesIn = true;
             }
             if (ch.tag == "IMNO")
             {

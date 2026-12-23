@@ -14954,8 +14954,9 @@ static void testInstrumentWorkflow()
                  (unsigned long long) hOverlap, (unsigned long long) hGain, (unsigned long long) hEnvTrack, (unsigned long long) hJamAny, (unsigned long long) hJamTrack);
     // written with the player before CP21 (0b504d2): sequenced playback and the ANY TRACK audition must stay exactly as they were.
     // (jam-track is the audition with an ENV on TRACK 1: item 32 makes the keys reach it - see below)
-    constexpr uint64_t kOverlap = 0x21bcbbd5e1ae481bull, kGain = 0x7d50da48e0e7b313ull, kEnvTrack = 0x215ac50adfba27d1ull, kJamAny = 0x8713670d5e2f1d07ull;
-    if (kFxHashesWrittenHere) { CHECK (hOverlap == kOverlap); CHECK (hGain == kGain); CHECK (hEnvTrack == kEnvTrack); CHECK (hJamAny == kJamAny); }
+    // (item 32 keeps TRACK n as it was: the keys reach AUTO, not a TRACK n modulator - so jam-track is checked too)
+    constexpr uint64_t kOverlap = 0x21bcbbd5e1ae481bull, kGain = 0x7d50da48e0e7b313ull, kEnvTrack = 0x215ac50adfba27d1ull, kJamAny = 0x8713670d5e2f1d07ull, kJamTrack = 0xbf03b7466366215full;
+    if (kFxHashesWrittenHere) { CHECK (hOverlap == kOverlap); CHECK (hGain == kGain); CHECK (hEnvTrack == kEnvTrack); CHECK (hJamAny == kJamAny); CHECK (hJamTrack == kJamTrack); }
     else std::printf ("  NOT JUDGED  the legacy renders against the ones before CP21: written on Linux x86-64 (GCC)\n");
 
     // ---- item 28: MONO / POLY. The SQUARE (a looped sample with a release) on track 1 at line 0 and track 2 at line 2
@@ -15232,6 +15233,132 @@ static void testInstrumentWorkflow()
                      (double) rampBus, (double) rampVoice, (double) afterBus, (double) afterVoice, (double) backBus, (double) backVoice,
                      (double) peakOf (keysOut), (double) peakOf (keysIn), onsSolo, onsFree, onsMid, atMid, midiOk ? "yes" : "NO");
         (void) offsSolo; (void) atSolo; (void) offsFree; (void) atFree; (void) offsMid;
+    }
+    // ---- item 32: note-triggered envelopes, AUTO by instrument identity. The engine alone: an ENV on AUTO 01 beside one on TRACK 1 and one
+    // on ANY TRACK; the SQUARE (01) on tracks 1 and 2, the hat (02) on track 3, keys of either
+    {
+        auto envMod = [] (Modulator& md, int notesTrack, int autoInstr)
+        {
+            initModulator (md, ModSource::Env);
+            md.p[0] = 0.15f; md.p[1] = 0.35f; md.p[2] = 0.5f; md.p[3] = 0.3f;   // (attack, decay, sustain, release)
+            md.p[4] = notesFromValue (notesTrack); md.x.notesInstr = autoInstr;
+            ModRoute r; r.target = trackSlot (0, 0); r.param = 0; r.amount = 0.5f; md.route[0] = r;
+        };
+        struct Ev { int at; int kind; int track; int note; int instr; };   // kind 0 note on, 1 track off, 2 key off
+        // (times in 256-sample blocks)
+        const std::vector<Ev> evs = {
+            { 4, 0, 0, 37, 0 },     // SQUARE on track 1: AUTO 01 starts
+            { 20, 0, 2, 49, 1 },    // the hat on track 3: not AUTO 01's
+            { 30, 0, 1, 40, 0 },    // SQUARE on track 2 (overlapping): AUTO 01 again
+            { 50, 1, 0, 0, -1 },    // track 1 lets go: track 2 still holds 01 - the gate stays open
+            { 70, 1, 1, 0, -1 },    // track 2 lets go: release
+            { 110, 0, -1, 60, 1 },  // a key of the hat: not AUTO 01's
+            { 120, 2, -1, 60, -1 },
+            { 130, 0, -1, 61, 0 },  // a key of the SQUARE: AUTO 01 starts (the keys reach it)
+            { 150, 2, -1, 61, -1 }, // let go: release
+            { 180, 0, 0, 37, 0 },   // SQUARE on track 1 again ...
+            { 190, 0, 0, 49, 1 },   // ... replaced on track 1 by the hat: track 1 no longer holds 01 - release
+        };
+        auto runEnv = [&] (int notesTrack, int autoInstr, bool passInstrument, int block)
+        {
+            auto ms = std::make_unique<ModSettings>(); envMod (ms->mod[0], notesTrack, autoInstr);
+            auto e = std::make_unique<ModEngine>(); e->prepare (48000.0); e->reset(); e->setTransport (0.0, true);
+            std::vector<float> out;
+            const int total = 220 * 256;
+            for (int t = 0; t < total; t += block)
+            {
+                for (const auto& ev : evs)
+                    if (ev.at * 256 >= t && ev.at * 256 < t + block)
+                    {
+                        e->notePos = ev.at * 256 - t;
+                        if (ev.kind == 0) e->noteOn (ev.track, ev.note, 1.0f, passInstrument ? ev.instr : -1);
+                        else if (ev.kind == 1) e->noteOff (ev.track);
+                        else { e->noteOff (-1); e->keyOff (ev.note); }
+                    }
+                e->run (*ms, block, 120.0);
+                out.push_back (e->uiOut[0].load());
+            }
+            return out;
+        };
+        // at 256-sample blocks: one value a block
+        const auto autoEnv = runEnv (0, 0, true, 256), trackEnv = runEnv (0, -1, true, 256), trackLegacy = runEnv (0, -1, false, 256), anyEnv = runEnv (-1, -1, true, 256);
+        auto at = [] (const std::vector<float>& v, int b) { return b >= 0 && b < (int) v.size() ? v[(size_t) b] : -1.0f; };
+        // (the attack is shorter than a block: a start is a jump up in the note's block, a release a drop in its block)
+        auto rising = [&] (const std::vector<float>& v, int b) { return at (v, b) > at (v, b - 1) + 0.1f; };
+        auto falling = [&] (const std::vector<float>& v, int b) { return at (v, b) < at (v, b - 1) - 0.1f; };
+        // AUTO 01: started by the SQUARE (block 4), not by the hat (20 - still in its decay / sustain, no new attack), again on track 2 (30);
+        // held while track 2 holds (50 .. 69 flat at the sustain), released at 70; not by a key of the hat (110), started by a key of the
+        // SQUARE (130), released with it (150); a track's note of 01 replaced by the hat's ends 01's gate (190)
+        const float sus = at (autoEnv, 45);
+        const bool aStart = at (autoEnv, 3) < 1e-4f && rising (autoEnv, 4);
+        const bool aHatIgnored = at (autoEnv, 20) == at (autoEnv, 19) && at (autoEnv, 21) == at (autoEnv, 19) && std::abs (at (autoEnv, 19) - sus) < 0.02f;
+        const bool aRetrig = rising (autoEnv, 30);
+        const bool aHeld = std::abs (at (autoEnv, 55) - sus) < 1e-3f && std::abs (at (autoEnv, 68) - sus) < 1e-3f;
+        const bool aRelease = falling (autoEnv, 70) && at (autoEnv, 105) < 1e-3f;
+        const bool aKeyOther = at (autoEnv, 115) < 1e-3f, aKeyOwn = rising (autoEnv, 130), aKeyRelease = falling (autoEnv, 150);
+        const bool aReplaced = rising (autoEnv, 180) && falling (autoEnv, 190);
+        // TRACK 1, as before: the hat replacing track 1's note retriggers it (its notes are the track's), the keys don't reach it, track 2's
+        // SQUARE doesn't; and passing the instrument changes nothing for it (bit for bit)
+        const bool trackSame = trackEnv == trackLegacy;
+        const bool trackOld = rising (trackEnv, 4) && at (trackEnv, 30) == at (trackEnv, 29) && falling (trackEnv, 50) && at (trackEnv, 135) < 1e-3f && rising (trackEnv, 190);
+        // planted: ANY TRACK hears the hat (and the hat's key) - the check that AUTO doesn't can fail
+        const bool anyHearsHat = at (anyEnv, 115) > 1e-3f;
+        // consistent timing whatever the buffer: AUTO at 64, 128, 480 and 512 against TRACK 1 at the same size, fed the SQUARE alone (where
+        // the two must agree) - identical; and AUTO's attack starts in the block holding the note at every size
+        int sizesSame = 0, startsInBlock = 0;
+        for (int bs : { 64, 128, 480, 512 })
+        {
+            auto run2 = [&] (int nt, int ai)
+            {
+                auto ms = std::make_unique<ModSettings>(); envMod (ms->mod[0], nt, ai);
+                auto e = std::make_unique<ModEngine>(); e->prepare (48000.0); e->reset(); e->setTransport (0.0, true);
+                std::vector<float> o; int firstUp = -1;
+                for (int t = 0; t < 60 * 256; t += bs)
+                {
+                    if (4 * 256 >= t && 4 * 256 < t + bs) { e->notePos = 4 * 256 - t; e->noteOn (0, 37, 1.0f, 0); }
+                    if (40 * 256 >= t && 40 * 256 < t + bs) { e->notePos = 40 * 256 - t; e->noteOff (0); }
+                    e->run (*ms, bs, 120.0);
+                    o.push_back (e->uiOut[0].load());
+                    if (firstUp < 0 && o.back() > 1e-6f) firstUp = t + bs;
+                }
+                return std::make_pair (o, firstUp);
+            };
+            const auto a = run2 (0, 0), b = run2 (0, -1);
+            if (a.first == b.first) ++sizesSame;
+            if (a.second == (4 * 256 / bs) * bs + bs) ++startsInBlock;
+        }
+        CHECK (aStart && aHatIgnored && aRetrig && aHeld && aRelease && aKeyOther && aKeyOwn && aKeyRelease && aReplaced);
+        CHECK (trackSame && trackOld && anyHearsHat);
+        CHECK (sizesSame == 4 && startsInBlock == 4);
+        std::printf ("  item 32: AUTO 01 - started by its notes %s, not the hat's %s, again on another track %s, held while any track holds it %s, released after the "
+                     "last %s; keys: the hat's ignored %s, its own start %s and release %s; a track's note of it replaced by another instrument's ends it %s\n"
+                     "  item 32: TRACK 1 as before %s (the instrument passed changes nothing, bit for bit: %s); planted - ANY TRACK hears the hat's key %s; "
+                     "timing at 64 / 128 / 480 / 512 samples: AUTO = TRACK 1 fed the same notes %d / 4, the attack in the block holding the note %d / 4\n",
+                     aStart ? "yes" : "NO", aHatIgnored ? "yes" : "NO", aRetrig ? "yes" : "NO", aHeld ? "yes" : "NO", aRelease ? "yes" : "NO", aKeyOther ? "yes" : "NO",
+                     aKeyOwn ? "yes" : "NO", aKeyRelease ? "yes" : "NO", aReplaced ? "yes" : "NO", trackOld ? "yes" : "NO", trackSame ? "yes" : "NO", anyHearsHat ? "yes" : "NO",
+                     sizesSame, startsInBlock);
+    }
+    // ---- item 32 in the player: the keys (an instrument played live) move its insert's FILTER through an AUTO ENV; TRACK 1's ENV doesn't hear
+    // them (as before); the sequenced song with AUTO = with TRACK 1 where only track 1 plays the instrument
+    {
+        auto sA = instEnvSong (0); sA->mixer.mods.mod[0].x.notesInstr = 0;
+        std::vector<float> jamAuto, jamTrack, silent;
+        renderInstHash (*sA, 60, [] (Player& p) { p.jamNoteOn (37, 0, 127); }, &jamAuto, false);
+        auto sT = instEnvSong (0); renderInstHash (*sT, 60, [] (Player& p) { p.jamNoteOn (37, 0, 127); }, &jamTrack, false);
+        float dJam = 0; for (size_t k = 0; k < jamAuto.size() && k < jamTrack.size(); ++k) dJam = std::max (dJam, std::abs (jamAuto[k] - jamTrack[k]));
+        // sequenced: the SQUARE on tracks 1 and 2 - AUTO hears both, TRACK 1 one; with track 2's notes taken out the two are the same
+        auto one = [&] (bool autoOn, bool track2)
+        {
+            auto s = instEnvSong (0);
+            if (autoOn) s->mixer.mods.mod[0].x.notesInstr = 0;
+            if (! track2) for (auto& row : s->blocks[0].rows) row[1] = Cell {};
+            std::vector<float> o; renderInstHash (*s, 120, nullptr, &o); return o;
+        };
+        auto md = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = a.size() == b.size() ? 0.0f : 1.0f; for (size_t k = 0; k < a.size() && k < b.size(); ++k) d = std::max (d, std::abs (a[k] - b[k])); return d; };
+        const float dOneTrack = md (one (true, false), one (false, false)), dTwoTracks = md (one (true, true), one (false, true));
+        CHECK (dJam > 1e-3f && dOneTrack == 0.0f && dTwoTracks > 1e-4f);
+        std::printf ("  item 32 (player): the keys move the insert through AUTO (against TRACK 1, deaf to them as before: %.3f); one track playing it: AUTO = TRACK 1 %.1e; "
+                     "two tracks: AUTO hears the second too %.4f\n", (double) dJam, (double) dOneTrack, (double) dTwoTracks);
     }
 }
 
@@ -16086,6 +16213,7 @@ int main()
     testBounceLive();                  // (PW08: a bounce against live playback)
     testBounceModes();                 // (PW08: the bounce modes A / B / C, engine side)
     testSongTimeline();                // (Production Workflow item 56)
+    testInstrumentWorkflow();          // (CP21: items 28 MONO / POLY, 29 OUT, 41 SOLO, 32 note-triggered envelopes - legacy renders unchanged)
     testInstrumentActivity();          // (Production Workflow items 22 + 54)
     testSampleBoundaries();
     testRenderBlockSizes();

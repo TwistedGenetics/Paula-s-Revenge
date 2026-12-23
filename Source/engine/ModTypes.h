@@ -48,12 +48,16 @@ struct ModExt
     ModPoint pts[kModPoints];
     int   sustainPt = -1;                         // MSEG (not looping): the point it holds at while the note is held (-1 none)
     bool  bypass = false;                         // (WP8) BYPASS: it moves nothing (its routes kept) until switched on again
+    // (Production Workflow item 32, PB-013) AUTO: the notes of this instrument (index 0 = 01) trigger it - on whichever tracks it plays,
+    // and from the keys (MIDI or the computer keyboard) while it is the one played - in place of NOTES FROM (kept, used again when AUTO
+    // goes). -1: NOTES FROM, as before. A song with one is saved with the REQUIRED chunk MNIN (v43)
+    int   notesInstr = -1;
 
     bool operator== (const ModExt& o) const
     {
         if (offset != o.offset || delay != o.delay || fade != o.fade || unipolar != o.unipolar || oneShot != o.oneShot
             || drawn != o.drawn || stepCount != o.stepCount || swing != o.swing || numPts != o.numPts || sustainPt != o.sustainPt
-            || bypass != o.bypass) return false;
+            || bypass != o.bypass || notesInstr != o.notesInstr) return false;
         for (int i = 0; i < kModStepsMax - kModSteps; ++i) if (steps2[i] != o.steps2[i]) return false;
         for (int i = 0; i < kModPoints; ++i) if (! (pts[i] == o.pts[i])) return false;
         return true;

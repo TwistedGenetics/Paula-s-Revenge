@@ -5622,6 +5622,50 @@ struct Ui2Test
                        + "; the mixer's track SOLO waits, a track MUTE still wins " + (mixerBefore && mixerDuring ? "yes" : "NO") + "; CMD adds " + (added ? "yes" : "NO")
                        + "; off again, the mixer's SOLO back " + (soloOff && mixerAfter ? "yes" : "NO") + "; another song loaded - none carried over " + (cleared ? "yes" : "NO"));
             }
+        // ---- item 32: note-triggered envelopes - a new ENV on an instrument's insert starts on AUTO (that instrument's notes, any track, the
+        // keys); WHOSE NOTES TRIGGER IT? offers AUTO there (not on a track's insert); each change one undo step; the key says which
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& mx = ed.getMixer(); auto& song = pr.song;
+            const int slot = prv::instrumentSlot (0, 0);
+            pr.withLock ([&] { prv::initFxSlot (song.mixer.slot (slot), prv::FxType::Filter); });
+            pr.updateMixerEffects();
+            st.instrument = 0; ed.refreshAll();
+            ed.getInstruments().openEqFx(); pump (5);
+            mx.openEffect (slot); pump (5);
+            auto& dp = mx.deviceModPanel();
+            const auto targets = prv::deviceTargets (prv::FxType::Filter);
+            dp.selectTab (prv::DeviceTab::Env1); pump (2);
+            const int u0 = pr.history.undoCount();
+            const bool added = dp.addModulator (targets[0]); pump (2);
+            const int m = dp.modulator();
+            const bool autoDefault = added && m >= 0 && song.mixer.mods.mod[m].x.notesInstr == 0 && pr.history.undoCount() == u0 + 1 && dp.keyNames().contains ("AUTO: 01");
+            snapTo (ed, out, "cp21_item32_auto_env_1440.png");
+            auto items = dp.notesMenuItems();
+            const bool menuAuto = ! items.empty() && items[0].name.startsWith ("AUTO: INSTRUMENT 01'S NOTES");
+            auto pick = [&] (const juce::String& n) { for (auto& it : dp.notesMenuItems()) if (it.name == n) { it.action(); pump (2); return true; } return false; };
+            const int u1 = pr.history.undoCount();
+            const bool toTrack = pick ("NOTES FROM TRACK 1") && song.mixer.mods.mod[m].x.notesInstr == -1 && prv::modNotesFrom (song.mixer.mods.mod[m]) == 0
+                                 && pr.history.undoCount() == u1 + 1 && dp.keyNames().contains ("TRACK 1");
+            const bool toAuto = items[0].action != nullptr && (items[0].action(), pump (2), song.mixer.mods.mod[m].x.notesInstr == 0) && pr.history.undoCount() == u1 + 2
+                                && ed.statusText.contains ("AUTO: INSTRUMENT 01'S NOTES TRIGGER IT");
+            pr.history.undo(); ed.refreshAll(); pump (2);
+            const bool undone = song.mixer.mods.mod[m].x.notesInstr == -1 && prv::modNotesFrom (song.mixer.mods.mod[m]) == 0;
+            // a track's insert: no AUTO (its notes are the track's), a new ENV follows that track as before
+            const int tslot = prv::trackSlot (0, 0);
+            pr.withLock ([&] { prv::initFxSlot (song.mixer.slot (tslot), prv::FxType::Filter); });
+            pr.updateMixerEffects();
+            mx.openEffect (tslot); pump (5);
+            dp.selectTab (prv::DeviceTab::Env1); pump (2);
+            const bool tAdded = dp.addModulator (targets[0]); pump (2);
+            const int tm = dp.modulator();
+            bool tNoAuto = tAdded && tm >= 0 && song.mixer.mods.mod[tm].x.notesInstr == -1 && prv::modNotesFrom (song.mixer.mods.mod[tm]) == 0;
+            for (auto& it : dp.notesMenuItems()) if (it.name.startsWith ("AUTO")) tNoAuto = false;
+            check (autoDefault && menuAuto && toTrack && toAuto && undone && tNoAuto,
+                   "POLAR 1440 x 940: item 32: a new ENV on instrument 01's FILTER starts on AUTO, one undo step, its key says AUTO: 01 " + juce::String (autoDefault ? "yes" : "NO")
+                   + "; WHOSE NOTES TRIGGER IT? offers AUTO first " + (menuAuto ? "yes" : "NO") + "; TRACK 1 picked (AUTO off, NOTES FROM TRACK 1, one step) " + (toTrack ? "yes" : "NO")
+                   + "; AUTO again, said " + (toAuto ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO") + "; a track's insert: no AUTO, follows its track as before " + (tNoAuto ? "yes" : "NO"));
+        }
         // ---- item 57: REPLACE - KEEP SETTINGS - the right-click / MORE line, the editor's choices (a built-in synth), one undo step that
         // redo repeats; with automation on the old source's own controls, the whole song's step (the lanes come back unbypassed)
         for (int skin : { 22, 21 })

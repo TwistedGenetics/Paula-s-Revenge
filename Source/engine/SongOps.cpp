@@ -463,6 +463,9 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)
     }
     // 3: targets
     eachTarget (song, [&] (int& target, int) { target = movedTarget (target, to); });
+    // (item 32) the modulators an instrument's notes trigger (AUTO): its new number; an instrument gone - back to NOTES FROM
+    for (auto& md : song.mixer.mods.mod)
+        if (md.x.notesInstr >= 0) md.x.notesInstr = md.x.notesInstr < kMaxInstruments ? to[(size_t) md.x.notesInstr] : -1;
     // 4: the instruments, their inserts and MACROs, to their new places; the places left are empty
     std::array<Instrument, kMaxInstruments> ins;
     std::vector<std::array<FxSlot, kInstInserts>> fx ((size_t) kMixInstruments);

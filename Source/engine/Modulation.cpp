@@ -264,7 +264,7 @@ std::vector<float> modPreview (const Modulator& md, double seconds, int points, 
     const int from = modNotesFrom (md);
     const int track = from >= 0 ? from : 0;
     const double bps = std::max (20.0, bpm) / 60.0;
-    me->noteOn (track, 60, 1.0f);
+    me->noteOn (track, 60, 1.0f, md.x.notesInstr);   // (item 32: an AUTO one hears its instrument's note)
     me->setTransport (0.0, true);
     me->run (*ms, 1, bpm);   // (the note's own block: the trigger)
     bool held = true;
@@ -329,6 +329,19 @@ void migrateModTracks (Modulator& m)
     if (m.source == ModSource::Follower) m.p[0] = (float) choice (m.p[0], 8) / (float) (kMixTracks - 1);
 }
 
+int modNoteSource (const Modulator& m)
+{
+    if (m.x.notesInstr >= 0 && m.x.notesInstr < kMixInstruments && modFollowsNotes (m.source)) return kNoteInstrBase + m.x.notesInstr;
+    const int from = modNotesFrom (m);
+    return from < 0 ? kMixTracks : from;
+}
+
+bool modFollowsNotes (ModSource s)
+{
+    for (const auto& p : modParams (s)) if (p.name == "NOTES FROM") return true;
+    return false;
+}
+
 int modNotesFrom (const Modulator& m)
 {
     const auto& ps = modParams (m.source);
@@ -337,7 +350,19 @@ int modNotesFrom (const Modulator& m)
     return -1;
 }
 
+static std::string modSummaryOf (const Modulator& m);
 std::string modSummary (const Modulator& m)
+{
+    // (item 32) AUTO: whose notes trigger it, said - its NOTES FROM is set aside while AUTO is on
+    if (m.x.notesInstr >= 0 && modFollowsNotes (m.source))
+    {
+        char b[8];
+        std::snprintf (b, sizeof b, "%02X", (m.x.notesInstr + 1) & 0xFF);
+        return modSummaryOf (m) + " AUTO " + b;
+    }
+    return modSummaryOf (m);
+}
+static std::string modSummaryOf (const Modulator& m)
 {
     switch (m.source)
     {
@@ -381,11 +406,15 @@ void ModEngine::reset()
         // (Test Build 6) idle until triggered: envelopes at rest, one-shots and MSEGs at their ends
         lastSrc[m] = ModSource::Off; trigAge[m] = 0; stageAge[m] = 0; msegPos[m] = 1.0; shotDone[m] = true; relPending[m] = false; envStage[m] = 0; envVal[m] = 0;
     }
-    for (int t = 0; t <= kMixTracks; ++t)
+    for (int t = 0; t < kNoteSources; ++t)
     {
         noteOfTrack[t] = 37; velOfTrack[t] = 1.0f; noteSerial[t] = 0; held[t] = 0; prevSerial[t] = 0;
         noteAt[t] = gateAt[t] = 0; notePrev[t] = 37; velPrev[t] = 1.0f; heldPrev[t] = 0;
     }
+    for (auto& m : instTracks) m = 0;
+    for (auto& k : instKeys) k = 0;
+    for (auto& i : trackInstr) i = -1;
+    for (auto& i : keyInstr) i = -1;
     notePos = 0;
     for (auto& in : instMacroAuto) for (auto& v : in) v = -1.0f;
     for (auto& l : level) l = 0;
@@ -398,8 +427,63 @@ void ModEngine::reset()
     pluginSets.clear();
 }
 
-void ModEngine::noteOn (int track, int note, float vel)
+void ModEngine::instGate (int i)
 {
+    if (i < 0 || i >= kMixInstruments) return;
+    const int s = kNoteInstrBase + i;
+    int n = instKeys[i];
+    for (uint32_t m = instTracks[i]; m != 0; m &= m - 1) ++n;
+    markGate (s);
+    held[s] = n;
+}
+
+void ModEngine::keyOff (int note)
+{
+    const int i = note >= 0 && note < 128 ? keyInstr[note] : -1;
+    if (i < 0) return;
+    keyInstr[note] = -1;
+    instKeys[i] = std::max (instKeys[i] - 1, 0);
+    instGate (i);
+}
+
+void ModEngine::keysOff()
+{
+    markGate (kMixTracks); held[kMixTracks] = 0;
+    for (auto& k : keyInstr) k = -1;
+    for (int i = 0; i < kMixInstruments; ++i) if (instKeys[i] != 0) { instKeys[i] = 0; instGate (i); }
+}
+
+void ModEngine::noteOn (int track, int note, float vel, int instrument)
+{
+    // (item 32) the instrument's own notes (AUTO), counted apart - nothing below changes for NOTES FROM
+    if (instrument >= 0 && instrument < kMixInstruments)
+    {
+        const int s = kNoteInstrBase + instrument;
+        markNote (s);
+        noteOfTrack[s] = note; velOfTrack[s] = std::clamp (vel, 0.0f, 1.0f); ++noteSerial[s];
+        if (track >= 0 && track < kMixTracks)
+        {
+            const int was = trackInstr[track];
+            if (was >= 0 && was != instrument) { instTracks[was] &= ~(1u << track); instGate (was); }   // (the track's note before it ends)
+            trackInstr[track] = instrument;
+            instTracks[instrument] |= 1u << track;
+        }
+        else
+        {
+            if (note >= 0 && note < 128)
+            {
+                if (keyInstr[note] >= 0) instKeys[keyInstr[note]] = std::max (instKeys[keyInstr[note]] - 1, 0);   // (the same key again)
+                keyInstr[note] = instrument;
+            }
+            ++instKeys[instrument];
+        }
+        instGate (instrument);
+    }
+    else if (track >= 0 && track < kMixTracks && trackInstr[track] >= 0)
+    {
+        const int was = trackInstr[track];
+        trackInstr[track] = -1; instTracks[was] &= ~(1u << track); instGate (was);
+    }
     // the track's own (if it's one), and ANY TRACK
     for (int t : { track >= 0 && track < kMixTracks ? track : (int) kMixTracks, (int) kMixTracks })
     {
@@ -428,7 +512,7 @@ void ModEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
             swap (noteOfTrack[s], noteOfTrack[j]); swap (velOfTrack[s], velOfTrack[j]); swap (noteSerial[s], noteSerial[j]);
             swap (prevSerial[s], prevSerial[j]); swap (held[s], held[j]); swap (level[s], level[j]);
             swap (noteAt[s], noteAt[j]); swap (gateAt[s], gateAt[j]); swap (notePrev[s], notePrev[j]); swap (heldPrev[s], heldPrev[j]);
-            swap (velPrev[s], velPrev[j]);
+            swap (velPrev[s], velPrev[j]); swap (trackInstr[s], trackInstr[j]);
             done[j] = true;
         }
     }
@@ -439,19 +523,24 @@ void ModEngine::noteOff (int track)
     markGate (track >= 0 && track < kMixTracks ? track : (int) kMixTracks);
     if (track >= 0 && track < kMixTracks) held[track] = 0;
     else held[kMixTracks] = std::max (held[kMixTracks] - 1, 0);
+    if (track >= 0 && track < kMixTracks && trackInstr[track] >= 0)   // (item 32: its instrument's AUTO gate)
+    {
+        const int was = trackInstr[track];
+        trackInstr[track] = -1; instTracks[was] &= ~(1u << track); instGate (was);
+    }
 }
 
 bool ModEngine::gateOpenAt (int from, int64_t at) const
 {
     auto h = [&] (int t) { return at < gateAt[t] ? heldPrev[t] : held[t]; };
-    if (from >= 0 && from < kMixTracks) return h (from) > 0;
+    if ((from >= 0 && from < kMixTracks) || (from >= kNoteInstrBase && from < kNoteSources)) return h (from) > 0;
     for (int t = 0; t <= kMixTracks; ++t) if (h (t) > 0) return true;
     return false;
 }
 
 bool ModEngine::gateOpen (int from) const
 {
-    if (from >= 0 && from < kMixTracks) return held[from] > 0;
+    if ((from >= 0 && from < kMixTracks) || (from >= kNoteInstrBase && from < kNoteSources)) return held[from] > 0;
     for (int t = 0; t <= kMixTracks; ++t) if (held[t] > 0) return true;
     return false;
 }
@@ -496,7 +585,12 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     const double bps = std::max (20.0, bpm) / 60.0;
     double dt = (double) n / sr;
     bool started = isPlaying && ! wasPlaying;
-    if (! isPlaying && wasPlaying) for (int t = 0; t < kMixTracks; ++t) { notePos = 0; markGate (t); held[t] = 0; }   // (Test Build 6: STOP lets go of the tracks' notes)
+    if (! isPlaying && wasPlaying)
+    {
+        for (int t = 0; t < kMixTracks; ++t) { notePos = 0; markGate (t); held[t] = 0; }   // (Test Build 6: STOP lets go of the tracks' notes)
+        for (int t = 0; t < kMixTracks; ++t) trackInstr[t] = -1;                           // (item 32: and the instruments' gates from them)
+        for (int i = 0; i < kMixInstruments; ++i) if (instTracks[i] != 0) { instTracks[i] = 0; instGate (i); }
+    }
     // (D8) modulator links: every modulator runs after the ones moving it (index order otherwise - a song with no links runs exactly as
     // before); its controls move by what those added this block (and by their automation). A link into a circle is ignored
     bool links = false, autos = false;
@@ -577,8 +671,8 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
             }
             p = pe;
         }
-        const int from = modNotesFrom (md);
-        const int nt = from < 0 ? kMixTracks : from;
+        const int nt = modNoteSource (md);                 // (item 32: AUTO - an instrument's notes)
+        const int from = nt == kMixTracks ? -1 : nt;
         const bool due = noteAt[nt] <= stepAt;   // (without the grid always: as before)
         const bool gotNote = due && (freshNew ? noteSerial[nt] != prevSerial[nt] : noteSerial[nt] != seenSerial[m]);
         if (due) seenSerial[m] = noteSerial[nt];
@@ -804,7 +898,7 @@ void ModEngine::run (const ModSettings& s, int n, double bpm, const InstMacro (*
     if (stepped) uiLinksIgnored.store (ignored, std::memory_order_relaxed);
     notePos = 0;   // (the next notes: from where the next block starts)
     wasPlaying = isPlaying;
-    for (int t = 0; t <= kMixTracks; ++t) prevSerial[t] = noteSerial[t];
+    for (int t = 0; t < kNoteSources; ++t) prevSerial[t] = noteSerial[t];
 
     // what the routes add. (CP12 review B) With the grid: at the block's last sample - between the step before and the last step computed
     // (that one up to kLinkStep - 1 samples ahead), so what is applied doesn't lead by however far the steps ran ahead of this block

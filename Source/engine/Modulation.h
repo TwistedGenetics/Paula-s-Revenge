@@ -46,6 +46,11 @@ int    modStepCount (const Modulator&);                   // a STEPPER's steps (
 float  modStepValue (const Modulator&, int step);         // a STEPPER's step 0 .. 31
 void migrateModTracks (Modulator&);                      // (a song from before 16 tracks: its TRACK choices kept)
 int  modNotesFrom (const Modulator&);                     // the track whose notes it follows (-1 = any)
+// (item 32) where the engine finds a modulator's notes: a track 0..15, kMixTracks (ANY TRACK and the keys), or kNoteInstrBase + an
+// instrument (AUTO: that instrument's notes, on any track and from the keys)
+constexpr int kNoteInstrBase = kMixTracks + 1, kNoteSources = kNoteInstrBase + kMixInstruments;
+int  modNoteSource (const Modulator&);
+bool modFollowsNotes (ModSource);                         // (it has NOTES FROM: AUTO can stand in for it)
 std::string modSummary (const Modulator&);               // "LFO SINE 1/4", "FOLLOWER TRACK 1" ...
 double modBeats (float v);                                // a synced rate's length in beats (1/32 .. 4 BARS)
 std::string modDivisionName (float v);
@@ -57,9 +62,11 @@ public:
     void reset();
 
     // ---- from the player (audio thread)
-    void noteOn (int track, int note, float velocity01);
+    // (item 32) instrument: the note's instrument (index; -1 unknown) - AUTO modulators follow it. track -1: a played key
+    void noteOn (int track, int note, float velocity01, int instrument = -1);
     void noteOff (int track);                              // (Test Build 6: an ENV's / MSEG's gate) a track's note ends (OFF, a cut); -1 a played key
-    void keysOff() { markGate (kMixTracks); held[kMixTracks] = 0; }   // (Test Build 6) no played key held
+    void keyOff (int note);                                // (item 32) a played key let go: its instrument's AUTO gate (with noteOff (-1) for ANY)
+    void keysOff();                                        // (Test Build 6) no played key held
     int  notePos = 0;                                      // (CP12 review B) where in the coming block the notes now arriving are (set by the player)
     void setTransport (double ppq, bool playing) { songPpq = ppq; isPlaying = playing; }
     void permuteTracks (const std::array<int, kMixTracks>& perm);   // (Production Workflow item 9) what it heard of each track, moved with it
@@ -103,10 +110,16 @@ private:
     float sh[kMods] {}, target[kMods] {}, env[kMods] {}, glideOut[kMods] {};
     int   lastStep[kMods] {};
     bool  retrigged[kMods] {};
-    // notes heard: per track, and the latest from any
-    int   noteOfTrack[kMixTracks + 1] {};
-    float velOfTrack[kMixTracks + 1] {};
-    int   noteSerial[kMixTracks + 1] {}, seenSerial[kMods] {};
+    // notes heard: per track, the latest from any (kMixTracks), and (item 32) per instrument (kNoteInstrBase + instrument)
+    int   noteOfTrack[kNoteSources] {};
+    float velOfTrack[kNoteSources] {};
+    int   noteSerial[kNoteSources] {}, seenSerial[kMods] {};
+    // (item 32) an instrument's gate: the tracks holding a note of it, and the keys held of it
+    uint32_t instTracks[kMixInstruments] {};
+    int   instKeys[kMixInstruments] {};
+    int   trackInstr[kMixTracks] {};                       // the instrument of the note each track holds (-1 none)
+    int   keyInstr[128] {};                                // the instrument each held key plays (-1 none)
+    void  instGate (int instrument);                       // its held count again, from the two above
     float level[kMixTracks] {};                            // each track's peak this block
     float macroAuto[kMods];
 public:
@@ -148,13 +161,13 @@ private:
     int    envStage[kMods] {};                             // 0 idle, 1 attack, 2 decay, 3 sustain, 4 release
     float  envVal[kMods] {};
     ModSource lastSrc[kMods] {};                           // the source each one had last block (a new ENV / MSEG ignores notes from before it)
-    int    prevSerial[kMixTracks + 1] {};                  // the notes counted at the end of the last block (what "this block's notes" are)
-    int    held[kMixTracks + 1] {};                        // each track's note held (OFF lets go); [kMixTracks] the played keys held
+    int    prevSerial[kNoteSources] {};                    // the notes counted at the end of the last block (what "this block's notes" are)
+    int    held[kNoteSources] {};                          // each track's note held (OFF lets go); [kMixTracks] the played keys held; then each instrument's
     // (CP12 review B) when the latest note / gate change came (the engine's sample count), and what was there before it: with links the
     // steps see a note, its KEY / VELOCITY and its gate from the first step starting at or after it - not from the block it came in
-    int64_t noteAt[kMixTracks + 1] {}, gateAt[kMixTracks + 1] {};
-    int     notePrev[kMixTracks + 1] {}, heldPrev[kMixTracks + 1] {};
-    float   velPrev[kMixTracks + 1] {};
+    int64_t noteAt[kNoteSources] {}, gateAt[kNoteSources] {};
+    int     notePrev[kNoteSources] {}, heldPrev[kNoteSources] {};
+    float   velPrev[kNoteSources] {};
     void    markNote (int t) { const int64_t now = modClock + notePos; if (noteAt[t] != now) { notePrev[t] = noteOfTrack[t]; velPrev[t] = velOfTrack[t]; } noteAt[t] = now; }
     void    markGate (int t) { const int64_t now = modClock + notePos; if (gateAt[t] != now) heldPrev[t] = held[t]; gateAt[t] = now; }
     bool    gateOpenAt (int from, int64_t at) const;

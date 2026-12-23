@@ -2868,6 +2868,61 @@ static int fileTests()
         CHECK (plainKept && back && diff (a0, a1) == 0.0f && dDrop > 1e-3f && olderRefused == 1 && refused == tried && tried == 5);
     }
 
+    // ---- COMPAT-027 (CP21, Production Workflow item 32): modulators an instrument's notes trigger (AUTO) in the REQUIRED MNIN chunk (v43) -
+    // only when used; read back and saved again byte for byte; an older reader refuses; damaged refused; PURGE UNUSED INSTRUMENTS renumbers
+    // AUTO's instrument (one gone: back to NOTES FROM)
+    std::printf ("== COMPAT-027 (CP21, item 32): AUTO note triggers - MNIN only when used; read back; older reader refuses; damaged refused; purge renumbers\n");
+    {
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        juce::String err;
+        auto plain = std::make_unique<Song> (goldenSong());
+        auto& m0 = plain->mixer.mods.mod[0]; initModulator (m0, ModSource::Env);
+        auto& m4 = plain->mixer.mods.mod[4]; initModulator (m4, ModSource::Lfo);
+        const bool plainKept = ! has (writeSong (*plain), "MNIN");
+        auto song = std::make_unique<Song> (*plain);
+        song->mixer.mods.mod[0].x.notesInstr = 2; song->mixer.mods.mod[4].x.notesInstr = 0;
+        const auto f = writeSong (*song);
+        auto rb = std::make_unique<Song>();
+        const bool back = has (f, "MNIN") && songFileVersion (f.getData(), f.getSize()) == 43 && readSong (f.getData(), f.getSize(), *rb, err)
+                          && rb->mixer.mods.mod[0].x.notesInstr == 2 && rb->mixer.mods.mod[4].x.notesInstr == 0 && rb->mixer.mods.mod[1].x.notesInstr == -1
+                          && writeSong (*rb).matches (f.getData(), f.getSize());
+        const juce::MemoryBlock raw = unpack (f);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "MNIN", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        auto readRaw = [&] (const juce::MemoryBlock& t, juce::String& e) { const auto packed = pack (t.getData(), t.getSize()); auto own = std::make_unique<Song>(); return readSong (packed.getData(), packed.getSize(), *own, e); };
+        auto patch = [&] (juce::MemoryBlock& t, int idx, uint8_t v)   // (body: 1, 2, then [0, 2], [4, 0] - 6 bytes)
+        {
+            auto* b = static_cast<uint8_t*> (t.getData());
+            b[at + 13 + (size_t) idx] = v;
+            const uint32_t crc = songChunkCrc (b + at + 13, 6);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+        };
+        int olderRefused = 0, refused = 0, tried = 0;
+        if (at != std::string::npos)
+        {
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; juce::String e; if (! readRaw (t, e) && e.contains ("newer version")) ++olderRefused; }
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 2); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }    // layout 2
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 4, 0); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }    // modulators 0, 0
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 3, 63); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // instrument 64
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 4, 7); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }    // a modulator not in use
+            { ++tried; juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0; juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // optional
+        }
+        // PURGE UNUSED INSTRUMENTS: instrument 5 (index 4, the 808) unused and emptied before - AUTO on index 2 stays, one on an instrument that goes is back to NOTES FROM
+        auto pg = std::make_unique<Song> (*song);
+        for (auto& b : pg->blocks) for (auto& row : b.rows) for (auto& c : row) if (c.instr == 2) c = Cell {};   // (instrument 02 unused: it goes, 03 becomes 02)
+        pg->mixer.mods.mod[4].x.notesInstr = 1;   // (AUTO on 02, which goes)
+        const auto plan = planInstrumentPurge (*pg);
+        const bool purged = applyInstrumentPurge (*pg, plan);
+        const int to2 = plan.newIndex.size() > 2 ? plan.newIndex[2] : -9;
+        const bool renumbered = purged && pg->mixer.mods.mod[0].x.notesInstr == to2 && to2 >= 0 && pg->mixer.mods.mod[4].x.notesInstr == -1;
+        std::printf ("  none on AUTO: no MNIN %s; two on AUTO: v43, MNIN, read back, saved again the same %s; an older reader refuses %s; damaged refused %d / %d; "
+                     "purge: AUTO's instrument renumbered (03 -> %02d), one gone back to NOTES FROM %s\n",
+                     plainKept ? "yes" : "NO", back ? "yes" : "NO", olderRefused == 1 ? "yes" : "NO", refused, tried, to2 + 1, renumbered ? "yes" : "NO");
+        CHECK (plainKept && back && olderRefused == 1 && refused == tried && tried == 5 && renumbered);
+    }
+
     // ---- INST-057 (CP21, Production Workflow item 57): REPLACE - KEEP SETTINGS. A sample for a sample is exactly item 17's load; a sample
     // for a synth, a synth for a sample, a synth for another or the same synth keep every setting that isn't the source's own; learned
     // knobs, track knobs and lanes on the old source's own parameters: cleared / bypassed only when the parameters mean something else;

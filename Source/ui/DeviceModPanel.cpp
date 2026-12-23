@@ -339,8 +339,16 @@ bool DeviceModPanel::addModulator (int param, float amount)
     auto copy = proc.song.mixer.mods;
     const int m = addDeviceModulator (copy, s, slot, tab, param, amount, track, name);
     if (m < 0) { say (juce::String (deviceTabName (tab)) + ": CAN'T ADD ONE HERE"); return false; }
+    // (Production Workflow item 32, owner: "the source of note triggering should be set to auto") on an instrument's insert, a new
+    // modulator that follows notes starts on AUTO - that instrument's notes, on any track it plays on, and from the keys
+    const auto place = slotPlace (slot);
+    const int autoInstr = place.owner == SlotOwner::Instrument && modFollowsNotes (copy.mod[m].source) ? place.index : -1;
     edit (juce::String (deviceTabName (tab)) + " ADDED (MOD " + juce::String (m + 1) + ")", false,
-          [slot, tab, param, amount, track, name, sl = s] (ModSettings& ms) { addDeviceModulator (ms, sl, slot, tab, param, amount, track, name); });
+          [slot, tab, param, amount, track, name, sl = s, autoInstr] (ModSettings& ms)
+          {
+              const int k = addDeviceModulator (ms, sl, slot, tab, param, amount, track, name);
+              if (k >= 0 && autoInstr >= 0) ms.mod[k].x.notesInstr = autoInstr;
+          });
     say (juce::String (deviceTabName (tab)) + " IS MOD " + juce::String (m + 1) + ": IT MOVES " + paramName (param));
     return true;
 }
@@ -446,10 +454,12 @@ void DeviceModPanel::setEnvType (bool mseg)
     editMod (mseg ? "MSEG" : "ADSR", false, [mseg] (Modulator& md)
     {
         const float notes = md.p[4];   // (ENV's and MSEG's NOTES FROM are both control 5)
+        const int autoInstr = md.x.notesInstr;   // (item 32: AUTO kept too)
         initModulator (md, mseg ? ModSource::Mseg : ModSource::Env);   // (its routes kept)
         md.p[4] = notes;
+        md.x.notesInstr = autoInstr;
         if (mseg) { modDefaultShape (md.x, ModSource::Mseg); md.x.sustainPt = -1; }
-        else md.x = ModExt {};
+        else { md.x = ModExt {}; md.x.notesInstr = autoInstr; }
     });
 }
 
@@ -610,6 +620,45 @@ void DeviceModPanel::addKey (const juce::String& name, bool on, std::function<vo
     k.click = std::move (click);
 }
 
+// (item 32) WHOSE NOTES TRIGGER IT? - AUTO (an instrument's insert: that instrument's notes, any track, the keys), ANY TRACK, TRACK 1-16
+std::vector<MenuItem> DeviceModPanel::notesMenuItems()
+{
+    juce::Component::SafePointer<DeviceModPanel> safe (this);
+    auto hex = [] (int i) { return juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2); };
+    std::vector<MenuItem> items;
+    const auto place = slotPlace (fxSlot);
+    if (place.owner == SlotOwner::Instrument)
+    {
+        const int ins = place.index;
+        items.push_back ({ "AUTO: INSTRUMENT " + hex (ins) + "'S NOTES - ON ANY TRACK IT PLAYS ON, AND FROM THE KEYS", [safe, ins, hex]
+        {
+            if (! safe) return;
+            const int mm = safe->modulator();
+            if (mm < 0) return;
+            safe->editMod ("NOTES: AUTO " + hex (ins), false, [ins] (Modulator& mdd) { mdd.x.notesInstr = ins; });
+            safe->say ("AUTO: INSTRUMENT " + hex (ins) + "'S NOTES TRIGGER IT - ON EVERY TRACK IT PLAYS ON, AND THE KEYS WHILE YOU PLAY IT");
+        } });
+    }
+    for (int t = -1; t < kMixTracks; ++t)
+        items.push_back ({ t < 0 ? juce::String ("NOTES FROM ANY TRACK") : "NOTES FROM TRACK " + juce::String (t + 1), [safe, t]
+        {
+            if (! safe) return;
+            const int mm = safe->modulator();
+            if (mm < 0) return;
+            const auto& ps = modParams (safe->proc.song.mixer.mods.mod[mm].source);
+            if (safe->proc.song.mixer.mods.mod[mm].x.notesInstr >= 0)   // (AUTO off and NOTES FROM set: one step)
+            {
+                int pi = -1; for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "NOTES FROM") pi = i;
+                const float v = notesFromValue (t);
+                safe->editMod (t < 0 ? juce::String ("NOTES FROM ANY TRACK") : "NOTES FROM TRACK " + juce::String (t + 1), false,
+                               [pi, v] (Modulator& mdd) { mdd.x.notesInstr = -1; if (pi >= 0 && pi < kModParams) mdd.p[pi] = v; });
+                return;
+            }
+            for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "NOTES FROM") safe->setParam (i, notesFromValue (t), false);
+        } });
+    return items;
+}
+
 void DeviceModPanel::configureControls (const Modulator& md, int m)
 {
     nKnobs = nKeys = 0;
@@ -620,20 +669,12 @@ void DeviceModPanel::configureControls (const Modulator& md, int m)
     auto notesKey = [this, &md]
     {
         const int from = modNotesFrom (md);
-        addKey (from < 0 ? juce::String ("ANY TRACK") : "TRACK " + juce::String (from + 1), false, [this]
+        auto hex = [] (int i) { return juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2); };
+        // (item 32) AUTO: an instrument's notes, wherever it plays and from the keys
+        const int ai = md.x.notesInstr;
+        addKey (ai >= 0 ? "AUTO: " + hex (ai) : from < 0 ? juce::String ("ANY TRACK") : "TRACK " + juce::String (from + 1), ai >= 0, [this]
         {
-            juce::Component::SafePointer<DeviceModPanel> safe (this);
-            std::vector<MenuItem> items;
-            for (int t = -1; t < kMixTracks; ++t)
-                items.push_back ({ t < 0 ? juce::String ("NOTES FROM ANY TRACK") : "NOTES FROM TRACK " + juce::String (t + 1), [safe, t]
-                {
-                    if (! safe) return;
-                    const int mm = safe->modulator();
-                    if (mm < 0) return;
-                    const auto& ps = modParams (safe->proc.song.mixer.mods.mod[mm].source);
-                    for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "NOTES FROM") safe->setParam (i, notesFromValue (t), false);
-                } });
-            showMenu ("WHOSE NOTES TRIGGER IT?", std::move (items));
+            showMenu ("WHOSE NOTES TRIGGER IT?", notesMenuItems());
         });
     };
     switch (src)

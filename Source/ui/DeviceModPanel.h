@@ -62,6 +62,7 @@ public:
     void showOther (int mod);                // (in the section; -1: back to the tabs)
     int  shownOther() const { return pinned; }
     std::vector<MenuItem> moreMenuItems();   // (tests)
+    std::vector<MenuItem> notesMenuItems();  // (item 32) WHOSE NOTES TRIGGER IT? - AUTO on an instrument's insert (tests too)
     PixButton& moreTabKey() { return otherBtn; }
     const std::vector<DeviceTab>& tabs() const { return shownTabs; }
     int  modulator() const;                  // the current tab's modulator (-1: none yet)
