@@ -1,0 +1,46 @@
+== PRV_ONLY=modbank
+
+== MOD-V4 A: modulation banks (LFO 1-5, ENV 1-4 per instrument and the mixer)
+  1. bank LFO 2 vs the pool's: 0.0e+00; bank 03's ENV 2 vs the pool's ENV on AUTO 03: 0.0e+00 (peak 0.644)
+  2. a link inside bank 04 = the pool's link: 0.0e+00; bank 05 (no link) differs by 2.000; circles refused yes
+  3. player: no bank = an empty bank yes, a bank's route changes the sound yes; pool 0.2 + bank 0.3 on one control: 0.5000; copies deep yes / own yes
+  4. M-11: VOL -1 9.5e-06 (playing 0.284); OUT +1 x2.000; PAN +1: left 9.5e-06 (was 0.284), right changed by 0.0e+00; BYPASSed route = no bank yes
+     track 1's PAN +1: left 9.5e-06, right changed by 0.0e+00
+  5. a synth's own parameter: parameter 3 at 0.650 (0.400 + 0.25 x the MACRO), parameter 5 (own setting unknown) set 0 times; route gone: put back 1 time(s)
+  6. purge: 05 -> 01 with its bank's route on its own VOL, 07 (named only by the mixer bank) kept -> 02, 03 purged; the mixer bank's ENV follows 05's notes as 01; references clean 
+  7. offsets: return B VOLUME x0.500, BALANCE +0.400, master x1.250, track 4 EQ point 2 GAIN +0.250 (two routes), instrument 08 EQ point 1 FREQ -0.100 ; a point moved: 1000 Hz -> 1995.3 Hz, 0 -> +9.0 dB, Q 1 -> 10.00; pass filter's GAIN / Q untouched, a point switched off untouched, a 24 dB shelf keeps its reach (+24.0 dB) 
+     return A VOLUME -1: its part (0.559) gone to 0.0e+00; BALANCE +1: its left gone to 0.0e+00, the right unchanged (0.0e+00); master VOLUME -0.5: x0.5000 
+     track 1        EQ point GAIN +0.25: against +9 dB set by hand 0.0e+00 of its level (peak 0.670; the point boosts x2.36); a switched-off point moved = no route yes 
+     instrument 01  EQ point GAIN +0.25: against +9 dB set by hand 8.9e-08 of its level (peak 0.670; the point boosts x2.36); a switched-off point moved = no route yes 
+     the master     EQ point GAIN +0.25: against +9 dB set by hand 0.0e+00 of its level (peak 0.670; the point boosts x2.36); a switched-off point moved = no route yes 
+  8. EQ point 0 -> +18 dB in a block: largest second difference 0.0068 set at once, 0.0010 gliding (steady 0.00017); unmoved gliding = as before yes 
+  9. track 3 -> 1: the mixer bank's EQ / PAN routes and labels follow (yes), the master's EQ stays, its ENV's NOTES FROM now track 1; purge: 05's route on its own EQ -> instrument 01 
+  10. a plug-in parameter: pool 0.2 + bank 0.1 + 0.05 on base 0.3 -> 0.6500 (0.65); the bank alone, two routes -> 0.7000 (0.70); the pool alone, two routes -> 0.5000 (0.50: its last, as before) 
+  11. REPLACE - KEEP: synth -> sample: its own parameters' routes gone (its bank's, the mixer bank's), VOL / OUT / EQ and mixer routes kept yes - "TEST SYNTH'S OWN SETTINGS, 2 MODULATION ROUTES ON ITS CONTROLS (ITS BANK, THE MIXER BANK)"; the same synth: all kept yes
+  12. automation as the base: parameter 3 at 0.450 (lane 0.2 + 0.25), parameter 6 (no modulation) 0.200; route gone: parameter 3 at 0.200, put back to its own 0 time(s) 
+     SUB's SHAPE (0%) moved +0.5: the sound changes (high-frequency energy x0.796) and equals SHAPE 50% set by hand to 2.6e-04 of its level; BYPASSed = no route yes 
+  13. built-in controls frozen: 13 synths' lists as frozen; bases are 0 .. 1 positions for 609 controls, 112 choices never moved, 0 wrong 
+
+0 checks failed
+== PRV_ONLY=modgolden
+
+== MOD-V4 A: the modulator pool's output against the goldens written before the V4 engine work
+  pool: links 480 0x84f42a725840f7efull, links 64 0xca3c77d36a4da194ull, no links 480 0xfa7d3a96dd767eb8ull
+
+0 checks failed
+== PRV_ONLY=modlinks
+
+== D8: modulator links - order, controls and AMOUNTs moved, circles refused / ignored, automation
+  1. a route's AMOUNT moved by a modulator numbered after it: offset 0.4000 (0.4000: run after the one moving it)
+  2. a control (VALUE) moved: offset 0.4500 (0.4500)
+  3. a chain backwards (9 -> 5 -> 2): offset 0.3000 (0.3000)
+  4. a circle: refused when editing yes; played anyway: 1 link ignored, the result the same every time yes (0.7500)
+  5. an LFO's RATE moved to 0.5 / automated to 0.5 / set to 0.5: largest difference 0.000000 / 0.000000 (the same wave)
+  6. a route's AMOUNT automated: 0.5000 (0.5000), released: -0.8000 (-0.8000)
+  7. no links: one step a block, never ahead (any block sizes) yes; a link come and gone: run-ahead used up yes, the wave where it would be (difference 0.00e+00)
+  8. allocations while running with links: 0
+  10. a RATE moved by another LFO, at 128 / 256 / 480 / 512 against 64: largest difference 0.000000 over 100 points (the same wave); planted control (once a block): 0.1408 - caught
+  11. D3: links move continuous controls only - moved: RATE, PHASE, ATTACK, RELEASE, GAIN, GLIDE, SMOOTH, VALUE, DECAY, SUSTAIN, LENGTH; refused: SHAPE, SYNC, RETRIG, NOTES FROM, TRACK, STEPS, LOW NOTE, HIGH NOTE, ONE-SHOT, LOOP (right; automation also sets LOW / HIGH NOTE); a link to SYNC in a file moves nothing (difference 0.000000)
+  9. an AUTOMATION lane on MOD 1's RATE while playing: 0.650 (0.650)
+
+0 checks failed

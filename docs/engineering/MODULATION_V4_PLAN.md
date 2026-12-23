@@ -13,16 +13,23 @@ Status: **AUTHORISED (owner, 23 Dec 2026: A-D, no intermediate modulation build)
   keeps the instrument it names). REPLACE - KEEP SETTINGS keeps the instrument's own bank (it's a copy of the instrument).
 - pw/programme merged in after PW.5 (C01-C11; `bc0361b`, and again after `ef3b52e`): the PW.5 OUT glide and the M-11 OUT modulation run
   together (modbank 5, gainglide, instworkflow 0 failed); goldens (modgolden) equal.
-- **Exact checkpoint (23 Dec 2026, evening): A1-A4 part 4 done; still to do in A4:**
-  - EQ bands (instrument and mixer);
-  - return and master strips;
-  - REPLACE - KEEP SETTINGS when the source's parameters differ: bank routes on the old source's own parameters (kAutoInstrumentBase + i)
-    cleared and said, as its knobs are;
-  - automation as the base for a built-in synth parameter a bank moves;
-  - pool + bank on one hosted parameter: offsets should add (today the later set wins);
-  - hosted parameters by ID (in C).
-- **Next action:** the EQ-band targets (instrument EQ and the mixer EQ pages: gain / frequency per band, applied through a modulated copy of
-  the settings per block), with a golden-equality run after each target kind; then the return / master strips. Then B, C, D.
+- A4 part 5 `173d8d2`: EQ points (the EQ pages' channels and each instrument's EQ; FREQ / GAIN / Q on their control scales, gliding across the
+  block, redesigned every 32 samples; unmoved = as before, bit for bit), a return's VOLUME / BALANCE and the master's VOLUME. Bank routes only.
+  Found and fixed: a track reorder didn't move the banks' routes or their sources' TRACK / NOTES FROM.
+- A4 part 6 `b432e08`: a plug-in parameter moved by the pool and a bank - offsets add (the pool alone keeps its last-route rule).
+- A4 part 7 `c19c2cc`: REPLACE - KEEP SETTINGS clears the banks' routes on the old source's own parameters (its bank's, the mixer bank's), said in the message.
+- A4 part 8 `76ba83f`: automation as the base for a synth parameter modulation moves; let go, back to automation's value.
+- A4 part 9 `306684f`: **defect in part 3, found by the new frozen-controls test** - a built-in synth's `parameterBase` returned the setting's
+  value (GLIDE 80 ms, clamped to 1) where `setParameter` takes the control's 0..1 position; now the position, choices (modes, switches) never
+  moved, and REESE / RAVE / ROM / MORPH / PAD (which had no base) modulatable. The 13 built-ins' control lists are frozen in
+  `Tests/data/builtin_param_names.txt` (a change there is a compatibility decision). SUB's SHAPE moved +0.5 = SHAPE 50% set by hand (2.6e-4).
+- Tests: modbank 1-13 (the sound against the same settings made by hand; glide vs step; reorder / purge / replace), COMPAT-028 round-trips the
+  new targets.
+- **Exact checkpoint (23 Dec 2026, night): MOD-V4 A complete** (`306684f`) except hosted parameters by ID, which the plan puts in C. The mapping
+  UI for the new targets (names, right-click) is B. Package report: `MOD_V4_A_PACKAGE_REPORT.md` - ctest 42 / 42, heritage 152 / 152,
+  ui2_test 1951 / 1951, file tests passed (Linux).
+- **Next action:** MOD-V4 B (POLAR interface): the bank dock on EDIT / FX, ring and fader handle, right-click MAP MODULATION on eligible
+  controls (instrument scope: its bank; mixer scope: the mixer bank), MIXER MODULATION page, SONG MODULATORS overview. Then C, D.
 
 Earlier status: PROPOSAL - nothing was implemented; MOD-V4 A started on the owner's authorisation (the CP21 review's gate). Revision 2 replaces
 revision 1 (same file, kept in git at f2cf3b9). Inputs:
