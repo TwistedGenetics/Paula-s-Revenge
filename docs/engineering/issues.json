@@ -2554,14 +2554,14 @@
    "title": "A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed",
    "priority": "M",
    "location": "docs/engineering/evidence/pw4_2026-12-23/new065_group_mute_leak_probe.txt; EngineTest instworkflow (C21-1)",
-   "disposition": "OBSERVED",
-   "evidence": "Offline Player, Linux: the SQUARE on tracks 1 and 2 into group 1 peaks 0.480; group 1 MUTEd: 7.7e-03 with or without SOLO (bit-identical), the same with the group fader at -144 dB and with no inserts, steady over time and not a routing handover. Player track MUTEs give exactly 0.",
-   "plan": "Not changed (pre-existing, so PW.4 was not delayed). To investigate first on the development branch: which way the routed tracks' signal reaches the master past the group gain (Mixer.cpp: the group's gain is 0 when MUTEd). The C21-1 check judges only what SOLO decides: with group 1 MUTEd the output is identical with and without the SOLO.",
+   "disposition": "CONFIRMED",
+   "evidence": "Offline Player, Linux: the SQUARE on tracks 1 and 2 into group 1 peaks 0.480; group 1 MUTEd: 7.7e-03 with or without SOLO (bit-identical), the same with the group fader at -144 dB, with no inserts, and even unrouted with both track faders at -144 dB. Player track MUTEs give exactly 0. CAUSE (pw/mod-v4, 23 Dec): 8CH GRIT - tracks 1 + 5 and 2 + 6 share a Paula channel and are crunched together (Player.cpp, the mixer path: el = (grit (sl) - sl) * 0.5, added to both tracks), so tracks 5 / 6, not routed or muted, carry half the pair's quantisation error, which depends on tracks 1 / 2. With 8CH GRIT off group 1's MUTE is exact (0.0, pinned by EngineTest instworkflow).",
+   "plan": "Heritage behaviour (8CH GRIT is protected): not changed. For a decision (owner, ChatGPT's DSP review): (a) keep it (a muted track's share of a shared channel's crunch stays on its partner, as on the hardware the two shared one channel); (b) compute the pair's crunch from what the mixer lets through (only for songs that turn it on - it changes how a saved song with a muted or routed partner sounds); (c) put each track's own share of the error on that track (the same opt-in rule). The C21-1 check judges only what SOLO decides.",
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "OBSERVED",
-   "class_note": "PW.4 preparation (23 Dec 2026): found by the C21-1 engine check; pre-existing; investigation first on the development branch after PW.4's submission."
+   "class": "DECISION",
+   "class_note": "PW.4 preparation (23 Dec 2026): found by the C21-1 engine check; pre-existing; cause found on pw/mod-v4 the same day - 8CH GRIT's shared Paula-channel error on the partner track (heritage); options (a) keep / (b) / (c) opt-in for the owner and ChatGPT's DSP review."
   },
   {
    "id": "NEW-064",

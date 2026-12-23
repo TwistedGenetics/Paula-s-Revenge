@@ -15402,8 +15402,8 @@ static void testInstrumentWorkflow()
     }
     // ---- C21-1 (owner, 23 Dec 2026): a mixer track MUTE or a subgroup MUTE takes priority over instrument SOLO. The SQUARE (01) on tracks
     // 1 and 2, both routed into group 1 (the hat's notes taken out, so only 01 plays): soloed - heard (the control); its tracks MUTEd -
-    // silent; group 1 MUTEd - exactly what group 1 MUTEd gives without the SOLO (the SOLO lifts nothing). (Found here, recorded as NEW-065:
-    // a MUTEd - or faded-down - group still lets about -36 dB of its routed tracks through, SOLO or not; investigated on its own)
+    // silent; group 1 MUTEd - exactly what group 1 MUTEd gives without the SOLO (the SOLO lifts nothing). (Found here, NEW-065: a
+    // MUTEd - or faded-down - group still lets about -36 dB of its routed tracks through, SOLO or not - the cause below)
     {
         auto peakOf = [] (const std::vector<float>& x) { float m = 0; for (float v : x) m = std::max (m, std::abs (v)); return m; };
         auto routed = [] (bool groupMute) { auto s = instWorkflowSong(); s->blocks[0].at (4, 2) = Cell {}; s->blocks[0].at (12, 2) = Cell {};
@@ -15414,8 +15414,18 @@ static void testInstrumentWorkflow()
         auto b = routed (true);  const uint64_t hSolo = renderInstHash (*b, 60, [] (Player& p) { p.instSolo = 1u; }, &groupMutedSolo);
         auto d = routed (true);  const uint64_t hFree = renderInstHash (*d, 60, nullptr, &groupMutedFree);
         CHECK (peakOf (soloed) > 1e-2f && peakOf (trackMuted) == 0.0f && hSolo == hFree);
-        std::printf ("  C21-1: SOLO 01 through group 1 - heard %.3f; its tracks MUTEd %.1e; group 1 MUTEd with the SOLO = without it: %s (%.1e / %.1e - the leak NEW-065)\n",
+        std::printf ("  C21-1: SOLO 01 through group 1 - heard %.3f; its tracks MUTEd %.1e; group 1 MUTEd with the SOLO = without it: %s (%.1e / %.1e)\n",
                      (double) peakOf (soloed), (double) peakOf (trackMuted), hSolo == hFree ? "yes" : "NO", (double) peakOf (groupMutedSolo), (double) peakOf (groupMutedFree));
+        // NEW-065's cause: 8CH GRIT. Tracks 1 + 5 (and 2 + 6) share a Paula channel and are crunched together; the shared error goes half to
+        // each, so track 5 - not routed, not muted - carries a little of track 1 past group 1's MUTE. With 8CH GRIT off the MUTE is exact
+        {
+            auto s = routed (true); auto pp = std::make_unique<Player>(); pp->setSampleRate (48000); pp->setSong (s.get()); pp->mixer().syncEffectsNow (s->mixer);
+            pp->options.crunch8ch = false; pp->playBlock (0);
+            std::vector<float> L (480), R (480); float m = 0;
+            for (int i = 0; i < 60; ++i) { pp->render (L.data(), R.data(), 480); for (int k = 0; k < 480; ++k) m = std::max ({ m, std::abs (L[(size_t) k]), std::abs (R[(size_t) k]) }); }
+            CHECK (m == 0.0f && peakOf (groupMutedFree) > 0.0f);
+            std::printf ("  NEW-065: group 1 MUTEd with 8CH GRIT off %.1e (exact); with it on %.1e - the pair's shared crunch on tracks 5 / 6\n", (double) m, (double) peakOf (groupMutedFree));
+        }
     }
     // ---- item 32: note-triggered envelopes, AUTO by instrument identity. The engine alone: an ENV on AUTO 01 beside one on TRACK 1 and one
     // on ANY TRACK; the SQUARE (01) on tracks 1 and 2, the hat (02) on track 3, keys of either

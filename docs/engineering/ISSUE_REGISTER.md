@@ -7,10 +7,10 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **65**.
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 103 |
+| CONFIRMED | 104 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 7 |
+| OBSERVED | 6 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
@@ -211,7 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
-| [NEW-065](#new-065) | A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed | M | OBSERVED | G2 | OPEN |
+| [NEW-065](#new-065) | A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed | M | CONFIRMED | G2 | OPEN |
 | [NEW-064](#new-064) | The native lock / block profile of the CP13 Mac build shows missed deadlines at 96 and 192 kHz in every block size, where Mac R3's showed them only at 192 kHz with 32-sample blocks | M | OBSERVED | G2 | OPEN |
 | [NEW-063](#new-063) | A bounce held an automation lane flat after its last point inside the range when the lane went on to a point after it, instead of following it to the range's end | L | CONFIRMED | G3 | OPEN |
 | [NEW-032](#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | G2 | CORRECTED |
@@ -1763,11 +1763,11 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-065
 
-**A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed** · priority M · OBSERVED · gate G2 · **OPEN**
+**A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed** · priority M · CONFIRMED · gate G2 · **OPEN**
 
 - **Location (verified):** `docs/engineering/evidence/pw4_2026-12-23/new065_group_mute_leak_probe.txt; EngineTest instworkflow (C21-1)`
-- **Evidence:** Offline Player, Linux: the SQUARE on tracks 1 and 2 into group 1 peaks 0.480; group 1 MUTEd: 7.7e-03 with or without SOLO (bit-identical), the same with the group fader at -144 dB and with no inserts, steady over time and not a routing handover. Player track MUTEs give exactly 0.
-- **Plan:** Not changed (pre-existing, so PW.4 was not delayed). To investigate first on the development branch: which way the routed tracks' signal reaches the master past the group gain (Mixer.cpp: the group's gain is 0 when MUTEd). The C21-1 check judges only what SOLO decides: with group 1 MUTEd the output is identical with and without the SOLO.
+- **Evidence:** Offline Player, Linux: the SQUARE on tracks 1 and 2 into group 1 peaks 0.480; group 1 MUTEd: 7.7e-03 with or without SOLO (bit-identical), the same with the group fader at -144 dB, with no inserts, and even unrouted with both track faders at -144 dB. Player track MUTEs give exactly 0. CAUSE (pw/mod-v4, 23 Dec): 8CH GRIT - tracks 1 + 5 and 2 + 6 share a Paula channel and are crunched together (Player.cpp, the mixer path: el = (grit (sl) - sl) * 0.5, added to both tracks), so tracks 5 / 6, not routed or muted, carry half the pair's quantisation error, which depends on tracks 1 / 2. With 8CH GRIT off group 1's MUTE is exact (0.0, pinned by EngineTest instworkflow).
+- **Plan:** Heritage behaviour (8CH GRIT is protected): not changed. For a decision (owner, ChatGPT's DSP review): (a) keep it (a muted track's share of a shared channel's crunch stays on its partner, as on the hardware the two shared one channel); (b) compute the pair's crunch from what the mixer lets through (only for songs that turn it on - it changes how a saved song with a muted or routed partner sounds); (c) put each track's own share of the error on that track (the same opt-in rule). The C21-1 check judges only what SOLO decides.
 
 ## NEW-064
 

@@ -13,3 +13,13 @@ routed into group 1, the hat's notes taken out; pw/programme after 6599429, 23 D
 So about 1.6 % (-36 dB) of the routed tracks reaches the output past a muted / faded-down group, SOLO or not. Mixer.cpp sets the group's
 gain to 0 when MUTEd (gv), so the signal takes another way. Not investigated further before PW.4 (pre-existing; PW.4 not delayed, owner
 direction); to investigate first on the development branch.
+
+CAUSE (pw/mod-v4, 23 Dec 2026, same probe):
+  group 1 MUTEd:                                   7.67e-03
+  track faders -144 dB:                            7.67e-03
+  NOT routed, both track faders -144 dB:           7.67e-03   (so not the group at all)
+  only track 1 playing / only track 2 playing:     4.85e-03 / 4.42e-03
+  group 1 MUTEd, 8CH GRIT off (options.crunch8ch): 0.00e+00   (exact)
+8CH GRIT crunches each Paula channel's pair (tracks 1 + 5, 2 + 6 ...) together and, in the mixer path, puts half the pair's error on
+each track (Player.cpp: el = (grit (sl) - sl) * 0.5f). Tracks 5 and 6 aren't routed or muted, so they carry tracks 1 / 2's share of the
+crunch to the master. Heritage behaviour; for a decision (NEW-065 options a / b / c).
