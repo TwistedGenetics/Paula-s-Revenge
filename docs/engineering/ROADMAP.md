@@ -115,4 +115,5 @@ The appearance programme supersedes the earlier plan to modernise all existing s
 | PB-009 | Amiga playback investigation (with DSP-Lab) | Investigation now |
 | — | Plug-in hosting validation | Beta 4 / release candidate |
 | — | Instrument workflow validation | Beta 4 / release candidate |
+| — | Modulation V4 overhaul (owner-approved direction, 23 Dec 2026): per-instrument 5 LFO + 4 ENV banks, dial rings, dedicated EDIT / FX windows with a fixed dock, MIXER MOD, project overview, floating hosted editors - plan `MODULATION_V4_PLAN.md`, **not started: awaiting ChatGPT's review and the owner's authorisation** | Beta 4 (proposed) |
 | PW01-PW12 | Production Workflow Programme (owner PDF items 1-57): every item in PRODUCTION_WORKFLOW_REGISTER.md | Beta 3.1 to Beta 6, as above |
