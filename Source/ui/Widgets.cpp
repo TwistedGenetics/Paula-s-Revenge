@@ -1242,11 +1242,16 @@ void NumberBox::paint (juce::Graphics& g)
     PixelFont::drawCentred (g, format (value), valueArea, px, P.ink);
 }
 
-void NumberBox::mouseDown (const juce::MouseEvent& e) { dragStart = value; juce::ignoreUnused (e); }
+void NumberBox::mouseDown (const juce::MouseEvent& e)
+{
+    dragStart = value;
+    if (onRightClick && e.mods.isPopupMenu()) onRightClick();
+}
 
 void NumberBox::mouseDrag (const juce::MouseEvent& e)
 {
     if (! valueArea.contains (e.mouseDownPosition)) return;
+    if (onRightClick && e.mods.isPopupMenu()) return;   // (a right-click's drag moves nothing)
     // calm: one step per ~4 font pixels of movement; Shift = finer still and single steps
     const bool fine = e.mods.isShiftDown();
     const int pixelsPerStep = std::max (3, juce::roundToInt (Theme::px * (fine ? 8.0f : 4.0f)));

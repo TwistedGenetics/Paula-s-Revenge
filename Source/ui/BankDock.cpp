@@ -95,7 +95,8 @@ void BankDock::rebuildControls()
 {
     for (auto& k : knobs) removeChildComponent (k.s.get());
     for (auto& r : rows) removeChildComponent (r.amount.get());
-    knobs.clear(); rows.clear();
+    for (auto& k : keys) removeChildComponent (k.b.get());
+    knobs.clear(); rows.clear(); keys.clear();
     const auto* cur = current();
     static const ModBank fresh = makeModBank();
     const Modulator& md = cur != nullptr ? *cur : fresh.src[sel];
@@ -105,7 +106,39 @@ void BankDock::rebuildControls()
     const int nf = notesFromParam (md.source);
     for (int i = 0; i < (int) ps.size() && i < kModParams; ++i)
     {
-        if (i == nf || ! modModulatable (md.source, i)) continue;   // (the trigger has its own key; switches and choices aren't knobs here)
+        if (i == nf) continue;   // (the trigger has its own key)
+        if (ps[(size_t) i].toggle || ps[(size_t) i].name == "SHAPE")
+        {
+            // a switch (SYNC, RETRIG, ONE-SHOT): a key that flips it; LFO SHAPE: a key that opens the shapes
+            Key k;
+            k.param = i;
+            k.b = std::make_unique<PixButton> (juce::String (ps[(size_t) i].name), ps[(size_t) i].toggle);
+            k.b->setClickingTogglesState (false);
+            k.b->textScale = 0.8f;
+            k.b->setName (juce::String (ps[(size_t) i].name));
+            const bool isToggle = ps[(size_t) i].toggle;
+            k.b->onClick = [this, i, isToggle]
+            {
+                if (shownBank < 0) return;
+                const auto* c = current();
+                if (isToggle)
+                {
+                    const float v = c != nullptr && c->p[i] > 0.5f ? 0.0f : 1.0f;
+                    const auto& nm = modParams (builtFor);
+                    editBankSource (proc, shownBank, sel, juce::String (nm[(size_t) i].name) + (v > 0.5f ? " ON" : " OFF"), false, [i, v] (Modulator& m) { m.p[i] = v; });
+                    syncValues();
+                    return;
+                }
+                std::vector<MenuItem> items;
+                juce::Component::SafePointer<BankDock> safe (this);
+                for (int sh = 0; sh < kModWaveShapes; ++sh) items.push_back ({ juce::String (modWaveShapeName (sh)), [safe, sh] { if (safe) safe->pickShape (sh); } });
+                showMenu (bankSourceName (sel) + " SHAPE", std::move (items));
+            };
+            addAndMakeVisible (*k.b);
+            keys.push_back (std::move (k));
+            continue;
+        }
+        if (! modModulatable (md.source, i)) continue;   // (anything else not continuous: not a knob here)
         Knob k;
         k.param = i;
         k.s = std::make_unique<PixSlider> (juce::String (ps[(size_t) i].name));
@@ -171,6 +204,14 @@ void BankDock::syncValues()
     static const ModBank fresh = makeModBank();
     const Modulator& md = cur != nullptr ? *cur : fresh.src[sel];
     for (auto& k : knobs) if (k.param >= 0 && k.param < kModParams) k.s->setValue (md.p[k.param]);
+    for (auto& k : keys)
+        if (k.param >= 0 && k.param < kModParams)
+        {
+            const auto& nm = modParams (md.source);
+            const juce::String n (k.param < (int) nm.size() ? nm[(size_t) k.param].name : "");
+            if (k.b->getClickingTogglesState() || (k.param < (int) nm.size() && nm[(size_t) k.param].toggle)) { k.b->setButtonText (n); k.b->setToggleState (md.p[k.param] > 0.5f, juce::dontSendNotification); }
+            else k.b->setButtonText (n + ": " + juce::String (modParamText (md.source, k.param, md.p)));
+        }
     for (auto& r : rows) if (r.route >= 0 && md.route[r.route].valid()) r.amount->setValue ((md.route[r.route].amount + 1.0f) * 0.5f);
     if (triggerBtn.isVisible()) triggerBtn.setButtonText ("TRIGGER: " + triggerText());
 }
@@ -227,6 +268,18 @@ int BankDock::preferredHeight() const
     return (int) std::round (px * 72.0f);
 }
 
+void BankDock::pickShape (int shape)
+{
+    if (shownBank < 0) return;
+    const int sh = juce::jlimit (0, kModWaveShapes - 1, shape);
+    editBankSource (proc, shownBank, sel, "SHAPE " + juce::String (modWaveShapeName (sh)), false, [sh] (Modulator& m) { m.p[0] = (float) sh / (float) (kModWaveShapes - 1); });
+    say (bankSourceName (sel) + " SHAPE: " + juce::String (modWaveShapeName (sh)));
+    refresh();
+}
+
+juce::StringArray BankDock::keyNames() const { juce::StringArray s; for (const auto& k : keys) s.add (k.b->getName()); return s; }
+PixButton* BankDock::keyNamed (const juce::String& n) const { for (const auto& k : keys) if (k.b->getName() == n) return k.b.get(); return nullptr; }
+
 juce::StringArray BankDock::tabNames() const { juce::StringArray s; for (const auto& b : tabBtn) s.add (b->getButtonText()); return s; }
 bool BankDock::tabMarked (int k) const
 {
@@ -258,6 +311,14 @@ void BankDock::resized()
     graphView->setBounds (graphR.reduced (px).toNearestInt());
     r.removeFromLeft (px * 2.0f);
     routesArea = r.removeFromRight (r.getWidth() * 0.42f);
+    // the switches and SHAPE: a row of keys under the knobs
+    if (! keys.empty())
+    {
+        auto kr = r.removeFromBottom (px * 10.0f);
+        r.removeFromBottom (px);
+        const float kw = std::min (px * 40.0f, kr.getWidth() / (float) keys.size());
+        for (auto& k : keys) k.b->setBounds (kr.removeFromLeft (kw).reduced (px * 0.5f).toNearestInt());
+    }
     // knobs: one row (two when there are more than five), each dial as large as its cell lets its name and value fit under it
     const int n = (int) knobs.size();
     if (n > 0)

@@ -193,6 +193,7 @@ public:
 
     std::function<void (int)> onChange;
     std::function<juce::String (int)> format = [] (int v) { return juce::String (v); };
+    std::function<void()> onRightClick;   // (MOD-V4 B) set: a right-click opens this (and doesn't move it)
     int labelChars = 6;     // width reserved for the label
     int valueChars = 3;
     bool compact = false;   // the transport row: no spare room around the label and the number (text full size)

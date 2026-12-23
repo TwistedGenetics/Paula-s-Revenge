@@ -5762,6 +5762,16 @@ struct Ui2Test
             { const auto& ps = prv::modParams (song.instruments[0].bank.get()->src[prv::kBankLfos].source); for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "ATTACK") attackIdx = i; }
             if (auto* at = dk.knobNamed ("ATTACK")) { at->setValue (0.7f, true); settle(); knobOk = attackIdx >= 0 && std::abs (song.instruments[0].bank.get()->src[prv::kBankLfos].p[attackIdx] - 0.7f) < 1e-4f; }
             const bool steps = pr.history.undoCount() >= u0 + 2;
+            // an LFO's switches and SHAPE are keys: SHAPE picked from its menu, SYNC flipped
+            dk.selectSource (0); pump (2);
+            bool keysOk = dk.keyNames().contains ("SHAPE") && dk.keyNames().contains ("SYNC") && dk.keyNames().contains ("RETRIG") && ! dk.knobNames().contains ("SHAPE");
+            dk.pickShape (4); pump (2);
+            const auto* lb = song.instruments[0].bank.get();
+            keysOk = keysOk && lb != nullptr && std::abs (lb->src[0].p[0] - 0.8f) < 1e-5f && dk.keyNamed ("SHAPE")->getButtonText().startsWith ("SHAPE: ");
+            const float sync0 = lb != nullptr ? lb->src[0].p[2] : -1.0f;
+            if (auto* sk = dk.keyNamed ("SYNC")) { sk->triggerClick(); settle(); }
+            keysOk = keysOk && song.instruments[0].bank.get()->src[0].p[2] != sync0;
+            dk.selectSource (prv::kBankLfos); pump (2);
             snapTo (ed, out, "modv4_dock_after_1440.png");
             // the ring: with LFO 3 picked in the dock, a press on DRIVE's ring dragged up maps LFO 3 and sets its depth (one undo step for the
             // drag); a press on the dial's centre turns the value as before
@@ -5837,11 +5847,36 @@ struct Ui2Test
             prv::prefs().saveIfNeeded();
             check (ringMaps && centreTurns, "MOD-V4 B: the ring - a drag on DRIVE's ring maps the dock's LFO 3 and sets its depth (one undo step, the value untouched) "
                    + juce::String (ringMaps ? "yes" : "NO") + "; a drag on the dial's centre turns the value " + (centreTurns ? "yes" : "NO"));
-            check (offered && focused && tabs && routeShown && amountOk && knobOk && steps && restored && hidden,
+            check (offered && focused && tabs && routeShown && amountOk && knobOk && steps && keysOk && restored && hidden,
                    "MOD-V4 B: the dock from the right-click " + juce::String (offered ? "yes" : "NO") + "; the page focused with instrument 01's bank along the bottom " + (focused ? "yes" : "NO")
                    + "; LFO 1-5 / ENV 1-4, ENV 1 lit " + (tabs ? "yes" : "NO") + "; ENV 1's knobs and its DRIVE route shown " + (routeShown ? "yes" : "NO") + "; its amount (-50%) "
-                   + (amountOk ? "yes" : "NO") + " and ATTACK edited " + (knobOk ? "yes" : "NO") + " as undo steps " + (steps ? "yes" : "NO") + "; leaving the page brings the panels back "
+                   + (amountOk ? "yes" : "NO") + " and ATTACK edited " + (knobOk ? "yes" : "NO") + " as undo steps " + (steps ? "yes" : "NO") + "; an LFO's SHAPE / SYNC / RETRIG keys work "
+                   + (keysOk ? "yes" : "NO") + "; leaving the page brings the panels back "
                    + (restored ? "yes" : "NO") + "; hidden again from the menu (the preference off) " + (hidden ? "yes" : "NO"));
+        }
+        // 5. every other eligible control: an EQ point (instrument 01's own EQ: its bank; track 1's: the mixer's), a track's fader with its
+        //    automation lane, the instrument list's OUT, PARAMS' VOL / OUT / PAN
+        {
+            ed.setView (V::Mixer); mx.openChannel (0); mx.refresh(); pump (3);
+            auto& eg = mx.eqGraphView();
+            eg.setTrack (0);
+            pr.withLock ([&] { song.mixer.ch[0].eq = prv::ChannelEq {}; song.mixer.ch[0].eq.add (1000.0f, 3.0f); song.instruments[0].eq = prv::ChannelEq {}; song.instruments[0].eq.add (500.0f, -2.0f); });
+            asked.clear(); eg.showPointMenu (0); settle();
+            const bool trackEq = pick ("MAP GAIN MODULATION... (MIXER") && pick ("LFO 4") && song.mixer.bank && [&] { for (const auto& rt : song.mixer.bank.get()->src[3].route) if (rt.valid() && rt.target == prv::kModEqBase + 0 && rt.param == 1) return true; return false; }();
+            eg.setInstrument (0);
+            asked.clear(); eg.showPointMenu (0); settle();
+            const bool instEq = pick ("MAP FREQ MODULATION... (INSTRUMENT 01") && pick ("LFO 5") && [&] { for (const auto& rt : song.instruments[0].bank.get()->src[4].route) if (rt.valid() && rt.target == prv::kModEqInstBase + 0 && rt.param == 0) return true; return false; }();
+            mx.showStrips(); mx.refresh(); pump (3);
+            asked.clear(); mx.stripFader (0)->onColourMenu(); settle();
+            const bool faderLane = asked.contains ("AUTOMATE (DRAW ITS ENVELOPE)") && asked[0].startsWith ("MAP MODULATION");
+            pr.editorState.instrument = 0; ed.setView (V::Pattern); pump (3);
+            asked.clear(); if (ed.instruments.vol.onRightClick) ed.instruments.vol.onRightClick(); settle();
+            const bool listOut = asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (INSTRUMENT 01");
+            auto& us = ed.getParams().utilityStrip();
+            asked.clear(); if (us.vol.onRightClick) us.vol.onRightClick(); settle();
+            const bool volMap = pick ("MAP MODULATION") && pick ("ENV 2") && [&] { for (const auto& rt : song.instruments[0].bank.get()->src[prv::kBankLfos + 1].route) if (rt.valid() && rt.target == prv::kModInstStripBase + 0 && rt.param == 0) return true; return false; }();
+            check (trackEq && instEq && faderLane && listOut && volMap, "MOD-V4 B: an EQ point's GAIN (track 1, the mixer's bank) " + juce::String (trackEq ? "yes" : "NO") + " and FREQ (instrument 01's own EQ, its bank) "
+                   + (instEq ? "yes" : "NO") + "; a track fader: MAP MODULATION and AUTOMATE " + (faderLane ? "yes" : "NO") + "; the list's OUT " + (listOut ? "yes" : "NO") + "; PARAMS' VOL (ENV 2 mapped) " + (volMap ? "yes" : "NO"));
         }
         prv::ui::menuHook() = savedHook;
     }

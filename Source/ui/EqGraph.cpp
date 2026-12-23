@@ -1,5 +1,6 @@
 // Paula's Revenge - the channel EQ's graph
 #include "EqGraph.h"
+#include "BankEdit.h"   // (MOD-V4 B)
 #include "Analyser.h"
 #include "modern/ModernTheme.h"
 #include "ChoiceBox.h"
@@ -241,6 +242,32 @@ void EqGraph::showPointMenu (int b)
     items.push_back ({ eq().band[b].on ? "SWITCH OFF" : "SWITCH ON", [safe, b] { if (safe) safe->setOn (b, ! safe->eq().band[b].on); } });
     if (eq().band[b].hasGain()) items.push_back ({ "RESET GAIN", [safe, b] { if (safe) safe->resetGain (b); } });
     items.push_back ({ "REMOVE POINT", [safe, b] { if (safe) safe->removePoint (b); } });
+    // (MOD-V4 B) MAP MODULATION on the point's FREQ / GAIN / Q - the instrument's bank for its own EQ, the mixer's for a mixer channel's
+    {
+        const int target = instrument >= 0 ? kModEqInstBase + instrument : kModEqBase + track;
+        const juce::String who = instrument >= 0 ? "INSTRUMENT " + juce::String::toHexString (instrument + 1).paddedLeft ('0', 2).toUpperCase() + " EQ"
+                                                 : juce::String (proc.song.mixer.eqChannelName (track)) + " EQ";
+        auto status = [safe] (const juce::String& m) { if (safe) { if (safe->onStatus) safe->onStatus (m); safe->repaint(); } };
+        const char* what[] = { "FREQ", "GAIN", "Q" };
+        for (int c = 0; c < kModEqPointParams; ++c)
+        {
+            if (c == 1 && ! eq().band[b].hasGain()) continue;
+            if (c == 2 && ! eq().band[b].hasQ()) continue;
+            const juce::String name = who + ": POINT " + juce::String (b + 1) + " " + what[c];
+            for (auto& m : bankMenuItems (proc, target, b * kModEqPointParams + c, name, status))
+            {
+                if (m.name.startsWith ("MAP MODULATION")) m.name = "MAP " + juce::String (what[c]) + " MODULATION..." + m.name.fromFirstOccurrenceOf ("...", false, false);
+                else if (m.name.startsWith ("INVERT") || m.name.startsWith ("REMOVE")) m.name += " (" + juce::String (what[c]) + ")";
+                else continue;   // (the dock key: once, below)
+                items.push_back (std::move (m));
+            }
+        }
+        if (dockShowHook())
+        {
+            const bool shown = dockShownHook() && dockShownHook()();
+            items.push_back ({ shown ? "HIDE THE MODULATION DOCK" : "SHOW THE MODULATION DOCK", [shown] { if (dockShowHook()) dockShowHook() (! shown); } });
+        }
+    }
     showMenu ("EQ POINT " + juce::String (b + 1), items);
 }
 

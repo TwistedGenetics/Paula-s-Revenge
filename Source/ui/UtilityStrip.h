@@ -1,6 +1,7 @@
 // Paula's Revenge - an instrument's UTILITY: WIDTH, MONO BELOW and VOLUME (the instrument's VOL itself,
 // so moving either one moves the other), on the PARAMS page and a plug-in instrument's page
 #pragma once
+#include "BankEdit.h"   // (MOD-V4 B)
 
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
@@ -31,6 +32,26 @@ public:
         steepBtn.onClick = [this] { setSteep (steepBtn.getToggleState()); };
         for (auto* s : { &width, &mono, &vol, &out }) addAndMakeVisible (s);
         addAndMakeVisible (steepBtn);
+        // (MOD-V4 B, M-11) VOL and OUT are modulation destinations: right-click MAP MODULATION (the instrument's bank), the ring drags the dock's source
+        for (int c = 0; c < 2; ++c)
+        {
+            auto& s = c == 0 ? vol : out;
+            s.onRightClick = [this, c]
+            {
+                const int i = proc.editorState.instrument;
+                if (i < 0 || i >= kMixInstruments) return;
+                juce::Component::SafePointer<UtilityStrip> safe (this);
+                auto items = bankMenuItems (proc, kModInstStripBase + i, c, bankName (proc.song, i) + (c == 0 ? ": VOL" : ": OUT"),
+                                            [safe] (const juce::String& m) { if (safe && safe->onStatus) safe->onStatus (m); });
+                showMenu (c == 0 ? "VOL" : "OUT", std::move (items));
+            };
+            s.onRingDrag = [this, c] (float total, bool first) -> juce::String
+            {
+                const int i = proc.editorState.instrument;
+                if (i < 0 || i >= kMixInstruments) return {};
+                return ringDragBank (proc, kModInstStripBase + i, c, bankName (proc.song, i) + (c == 0 ? ": VOL" : ": OUT"), total, first);
+            };
+        }
         setTip (&out, "OUT\nThe level leaving the instrument, after its EQ and effects. VOL sets how hard its sound goes into them (drive, "
                       "compression); OUT sets how loud it comes out. 0 DB: as it was. Double-click: 0 DB");
     }

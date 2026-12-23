@@ -116,6 +116,7 @@ private:
     juce::String label (int band, const juce::String& what) const;
     void edited();
     void analyse (const float* samples, int n);
-    void showPointMenu (int band);
+public:
+    void showPointMenu (int band);   // (right-click a point; tests too)
 };
 } // namespace prv::ui

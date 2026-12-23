@@ -1,5 +1,6 @@
 // Paula's Revenge - side panels
 #include "Panels.h"
+#include "BankEdit.h"   // (MOD-V4 B)
 #include "InlineEdit.h"
 #include "../SongFile.h"
 #include "../engine/SongOps.h"
@@ -2078,6 +2079,12 @@ void InstrumentPanel::setupRest()
         const float db = v <= -600 ? Instrument::kOutMinDb : (std::abs (v) < 1 ? 0.0f : (float) v / 10.0f);
         editInstrument ("INSTRUMENT OUT", [db] (Instrument& in) { in.outDb = db; });
         status ("OUT " + vol.format (v) + (v <= -600 ? "" : " DB") + ": THE LEVEL LEAVING THE INSTRUMENT, AFTER ITS EQ AND EFFECTS (VOL, THE DRIVE INTO THEM, IS ON PARAMS)");
+    };
+    vol.onRightClick = [this]   // (MOD-V4 B, M-11) OUT as a modulation destination: MAP MODULATION - the instrument's bank
+    {
+        const int i = proc.editorState.instrument;
+        if (i < 0 || i >= kMixInstruments) return;
+        showMenu ("OUT", bankMenuItems (proc, kModInstStripBase + i, 1, bankName (proc.song, i) + ": OUT", [this] (const juce::String& m) { status (m); }));
     };
     setTip (&vol, "OUT\nThe instrument's output level, after its EQ and effects - the same OUT as on its EDIT / PARAMS page (dB, 0.0 = as it is). "
                   "For balancing instruments while you produce. VOL, the level going into its effects (gain staging, drive), is on PARAMS and doesn't change here. "

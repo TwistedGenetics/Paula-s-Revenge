@@ -368,6 +368,7 @@ public:
             // (MOD-V4 B) its VOLUME's modulation (the mixer bank), then the meters' colour
             std::vector<MenuItem> items;
             addBankItems (items, BankCtl::Volume);
+            if (kind == Kind::Track) addTrackAutomationItems (items, 0);   // (MOD-V4 B: its VOLUME's lane too)
             juce::Component::SafePointer<MixStrip> safe (this);
             items.push_back ({ "VU METER COLOUR...", [safe] { if (safe && safe->page.onMeterColourMenu) safe->page.onMeterColourMenu(); } });
             showMenu (whoName() + " FADER", std::move (items));
@@ -448,6 +449,7 @@ public:
             {
                 std::vector<MenuItem> items;
                 addBankItems (items, s == 0 ? BankCtl::SendA : BankCtl::SendB);   // (MOD-V4 B: the mixer bank)
+                if (kind == Kind::Track) addTrackAutomationItems (items, 1 + s);
                 if (kind == Kind::Group)
                 {
                     // (CP16 review s7) PRE / POST its fader, and its automation: AUTOMATE and the lane's EDIT / BYPASS / CLEAR
@@ -986,6 +988,14 @@ public:
         return { -1, -1 };
     }
     std::vector<MenuItem> bankItemsFor (BankCtl c) { std::vector<MenuItem> v; addBankItems (v, c); return v; }   // (tests)
+    // (MOD-V4 B) a track's VOLUME / SEND A / SEND B (param 0 / 1 / 2): AUTOMATE and its lane's EDIT / BYPASS / CLEAR, as a group's
+    void addTrackAutomationItems (std::vector<MenuItem>& items, int param)
+    {
+        const int target = kModStripBase + index;
+        juce::Component::SafePointer<MixStrip> safe (this);
+        items.push_back ({ "AUTOMATE (DRAW ITS ENVELOPE)", [safe, target, param] { if (safe && safe->page.onAutomate) safe->page.onAutomate (target, param); } });
+        if (page.automationItems) for (auto& m : page.automationItems (target, param)) items.push_back (std::move (m));
+    }
     void addBankItems (std::vector<MenuItem>& items, BankCtl c)
     {
         const auto [target, param] = bankTarget (c);

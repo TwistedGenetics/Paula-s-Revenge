@@ -55,6 +55,13 @@ private:
     std::unique_ptr<ModGraph> graphView;
     struct Knob { std::unique_ptr<PixSlider> s; int param = -1; };
     std::vector<Knob> knobs;
+    struct Key { std::unique_ptr<PixButton> b; int param = -1; };   // (a switch - SYNC, RETRIG, ONE-SHOT - or LFO SHAPE: a menu)
+    std::vector<Key> keys;
+  public:
+    juce::StringArray keyNames() const;      // (tests)
+    PixButton* keyNamed (const juce::String&) const;
+    void pickShape (int shape);              // (LFO) SHAPE: SINE .. S&H (0 .. 5)
+  private:
     struct RouteRow { int route = -1; juce::String name; std::unique_ptr<PixSlider> amount; };
     std::vector<RouteRow> rows;
     juce::Rectangle<float> headArea, nameArea, routesArea, emptyArea;

@@ -1,5 +1,6 @@
 // Paula's Revenge - instrument parameters page (envelopes, filter, pan)
 #include "ParamsPage.h"
+#include "BankEdit.h"   // (MOD-V4 B)
 #include "Tooltips.h"
 #include "ChoiceBox.h"
 #include "../engine/SampleTools.h"
@@ -187,6 +188,14 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
     monoBtn.onClick = [this] { setMono (monoBtn.getToggleState()); };
     setTip (&monoBtn, "POLY / MONO\nPOLY: notes overlap and ring on, as always. MONO: one note at a time - a new note (on any track, or from the keys) takes over from the one before, so tails don't overlap");
     pan.onChange = [this] (float v) { edit ([v] (Instrument& in) { in.pan = juce::roundToInt (v * 255.0f); in.amigaPan = false; }); refresh(); };
+    // (MOD-V4 B, M-11) its PAN as a modulation destination (a balance after OUT): right-click MAP MODULATION - the instrument's bank
+    pan.onRightClick = [this]
+    {
+        const int i = proc.editorState.instrument;
+        if (i < 0 || i >= kMixInstruments) return;
+        juce::Component::SafePointer<ParamsPage> safe (this);
+        showMenu ("PAN", bankMenuItems (proc, kModInstStripBase + i, 2, bankName (proc.song, i) + ": PAN", [safe] (const juce::String& m) { if (safe && safe->onStatus) safe->onStatus (m); }));
+    };
 
     playBtn.onStateChange = [this]
     {
