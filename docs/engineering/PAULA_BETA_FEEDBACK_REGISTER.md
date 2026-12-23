@@ -28,14 +28,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
-| PF | Automated validation complete | 14 |
+| PF | Automated validation complete | 15 |
 | PF | Awaiting independent verification | 16 |
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
 | PF | Deferred | 1 |
 | PF | In development | 6 |
-| PF | Triaged | 16 |
+| PF | Triaged | 15 |
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
@@ -237,7 +237,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-047 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 36: 'I need the option to delete a plugin from a slot if not needed' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 36 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerPage slot | unknown | P1 | PF-029 | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PF-048 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 40: 'a bypass on the eq page to do a/b ... save different eq's' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 40 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EqGraph, ChannelEq | unknown | P2 | D12 | Beta 4 | In development | unknown | unknown | Pending | Pending |
 | PF-049 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 41: 'a solo button on the instrument panel (next to loop)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 41 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | InstrumentPanel, Player | unknown | P2 | unknown | Beta 4 | Automated validation complete | 880d1b0 | EngineTest instworkflow item 41; ui2_test instrumentWorkflow item 41 | Pending | Pending |
-| PF-050 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 42: 'Clone in place should also work on multiple selected blocks' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 42 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | SequencePanel::cloneInPlace | unknown | P2 | PF-016, PG-005 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-050 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 42: 'Clone in place should also work on multiple selected blocks' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 42 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | SequencePanel::cloneInPlace | unknown | P2 | PF-016, PG-005 | Beta 4 | Automated validation complete | 42e1345 | EngineTest songops (cloneRangeInPlace); ui2_test cloneRange | Pending | Pending |
 | PF-051 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 45: 'The feedback and bug reporting should have image import ... Feedback all songs needs to be relabelled Bugs & Requests' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 45 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | NotesPanel (FEEDBACK NOTES) | unknown | P2 | PF-022 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-052 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 47: 'some way of adding to the track note when im on the train ... dropbox ... the note file' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 47 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Project folders, Song Notes.md sidecar | unknown | P2 | PF-021, PF-019, PF-020; D14 | Beta 6 | Triaged | unknown | unknown | Pending | Pending |
 | PF-053 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 47: '(Twisted Companion, the PDF's mobile concept)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 47 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Mobile companion (later) | unknown | P3 | PF-052; D14 (cloud folders and notes first) | after Beta 6 | Deferred | unknown | unknown | Pending | Pending |
@@ -644,7 +644,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 42.
-- **History:** 2026-12-17 Reported (owner PDF item 42); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 42); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Approved for implementation (Production Workflow Programme item 42 (owner PDF, programme scope); taken up as PW-WP1 under the accelerated development policy (owner, 23 Dec 2026, docs/tasks/PW_ACCELERATED_POLICY_2026-12-23.md)); 2026-12-23 Automated validation complete (PW-WP1 item 42: CLONE IN PLACE on the highlighted positions; pw/programme 42e1345 - Linux: EngineTest songops 0 failed, ui2_test cloneRange 4 / 4; native NOT RUN)
 
 ### PF-051
 
