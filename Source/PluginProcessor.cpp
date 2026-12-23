@@ -276,8 +276,10 @@ void PaulaProcessor::leavePerformance()
 
 int PaulaProcessor::playingLatencySamples() const
 {
-    // a key played DIRECT waits only for the slowest instrument's own delay; through a track, for the whole compensation; the device on top
-    const int engine = player.directAudition.load() ? player.instrumentsLate() : player.latencySamples();
+    // a key played DIRECT waits only for its own instrument (a plug-in instrument: lined up with the slowest one; a sample: nothing - PW.4
+    // C02, measured by EngineTest keylatency); through a track, for the whole compensation; the device on top
+    const int ins = juce::jlimit (0, prv::kMaxInstruments - 1, editorState.instrument);
+    const int engine = player.directAudition.load() ? (song.instruments[(size_t) ins].isPlugin() ? player.instrumentsLate() : 0) : player.latencySamples();
     return engine + deviceOutLatency.load (std::memory_order_relaxed);
 }
 

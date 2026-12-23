@@ -40,7 +40,7 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     out.push_back ({ "DEVICE", "VISUAL CALIBRATION", juce::String (cal) + " MS (RIGHT-CLICK SONG)" });
     // (D16) the mode, what a key played now waits for, a buffer for playing
     out.push_back ({ "MODE", "MODE", proc.performing() ? juce::String ("PERFORMANCE (KEYS DIRECT; THE TRACKS STAY LINED UP)") : juce::String ("STUDIO (FULL DELAY COMPENSATION)") });
-    out.push_back ({ "MODE", "PLAYING LATENCY (A KEY NOW)", both (proc.playingLatencySamples()) + (pl.directAudition.load() ? " - DIRECT: THE SLOWEST INSTRUMENT + THE DEVICE" : " - THROUGH A TRACK: THE COMPENSATION + THE DEVICE") });
+    out.push_back ({ "MODE", "PLAYING LATENCY (A KEY NOW)", both (proc.playingLatencySamples()) + (pl.directAudition.load() ? " - DIRECT: A SAMPLE ONLY THE DEVICE, A PLUG-IN INSTRUMENT THE SLOWEST INSTRUMENT TOO" : " - THROUGH A TRACK: THE COMPENSATION + THE DEVICE") });
     out.push_back ({ "MODE", "BUFFER FOR PLAYING", proc.bufferAdvice() });
     // (NEW-062 Option B) the song's automation lane timing
     out.push_back ({ "MODE", "AUTOMATION LANE TIMING", proc.song.automationLegacy ? juce::String ("LEGACY - A TICK EARLY, AS THIS SONG WAS SAVED (RIGHT-CLICK SONG TO CORRECT)")
@@ -55,6 +55,10 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
         out.push_back ({ "TRANSITIONS", "LONGEST WAIT", juce::String (1000.0 * (double) ts.longestWait / rate, 1) + " MS" });
         out.push_back ({ "TRANSITIONS", "MODULATOR LINKS IGNORED (A CIRCLE IN THE FILE)", juce::String (ts.linksIgnored) });
         out.push_back ({ "TRANSITIONS", "GROUP DELIVERIES CARRIED A BLOCK", juce::String (ts.carries) });
+        // (PW.4 C01) a plug-in's delay that came or changed while playing (one loading, one changing its latency): the compensation PAUSES the
+        // sound (a gap) or SKIPS some - a dropout heard at such a moment shows here
+        out.push_back ({ "TRANSITIONS", "DELAY CHANGES WHILE PLAYING: PAUSES / SKIPS (LINES, THE LONGEST)", juce::String (ts.pauses) + " (" + juce::String (1000.0 * (double) ts.pausedSamples / rate, 1) + " MS) / "
+                         + juce::String (ts.skips) + " (" + juce::String (1000.0 * (double) ts.skippedSamples / rate, 1) + " MS)" });
     }
     // processing
     const auto c = Diagnostics::get().counts();

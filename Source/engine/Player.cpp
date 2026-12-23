@@ -3426,6 +3426,14 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             for (int t = 0; t < nt; ++t) stemTap->add (t, trkL[t], trkR[t], numSamples);
         mixerEngine.setTransport (ppq, mode != Mode::Stopped);
         mixerEngine.meterPoints = meterPointsWanted.load (std::memory_order_relaxed);   // (item 39: measured only while the MIXER shows one)
+        {
+            // (PW.4 C01) the player's own compensation lines' latency changes, for the DIAGNOSTIC page with the mixer's
+            int pz = 0, sk = 0; int64_t pzs = 0, sks = 0;
+            auto add = [&] (const XLine& d) { pz += d.pauses; sk += d.skips; pzs = std::max (pzs, d.pausedSamples); sks = std::max (sks, d.skippedSamples); };
+            for (const auto& d : sampleAlign) add (d);
+            for (const auto& d : instAlign) add (d);
+            mixerEngine.extPauses = pz; mixerEngine.extSkips = sk; mixerEngine.extPaused = pzs; mixerEngine.extSkipped = sks;
+        }
         mixerEngine.process (song->mixer, tl, tr, nt, jamL, jamR, left, right, numSamples, bpm);
         for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
         if (stemTap != nullptr && ! stemsBeforeMixer)

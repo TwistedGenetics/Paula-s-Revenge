@@ -15857,6 +15857,85 @@ static void testGainGlides()
     }
 }
 
+// (PW.4 C02, PB-018) keyboard audition latency, measured: where a key played on the computer keyboard (jamNoteOn at a block's start)
+// first sounds, in samples after that block's first sample, for a sample instrument - in an empty song, with a late track insert, a late
+// return insert and a late plug-in instrument elsewhere in the song, through the selected track (STUDIO) and DIRECT. Through a track a key
+// waits for the whole compensation (in time with the track); DIRECT, a sample key waits for nothing - before C02's correction it waited
+// for the slowest return (3000 samples here: the planted case) (PRV_ONLY=keylatency; sample counts, deterministic - not a timing test)
+static void testKeyLatency()
+{
+    std::printf ("== PW.4 C02: keyboard audition latency - where a key's sound starts (samples), STUDIO and DIRECT\n");
+    struct Cfg { const char* name; int trackLate, returnLate, synthLate; };
+    const Cfg cfgs[] = { { "empty song", 0, 0, 0 }, { "a track insert late by 2000", 2000, 0, 0 }, { "a return insert late by 3000", 0, 3000, 0 },
+                         { "a plug-in instrument late by 1500 (another instrument)", 0, 0, 1500 } };
+    for (const auto& cf : cfgs)
+        for (int direct = 0; direct < 2; ++direct)
+        {
+            auto s = glideSong();
+            for (auto& blk : s->blocks) for (auto& row : blk.rows) for (auto& c : row) c = Cell {};   // (no sequenced notes: the key alone)
+            for (auto& rt : s->mixer.ret) for (auto& x : rt.inserts) x = FxSlot {};
+            if (cf.trackLate > 0) { auto& sl = s->mixer.ch[0].inserts[0]; sl.type = FxType::Plugin; sl.pluginKey = "late"; sl.pluginName = "LATE"; }
+            if (cf.returnLate > 0) { auto& sl = s->mixer.ret[0].inserts[0]; sl.type = FxType::Plugin; sl.pluginKey = "late"; sl.pluginName = "LATE"; s->mixer.ch[0].send[0] = 0.5f; }
+            if (cf.synthLate > 0) { auto& in = s->instruments[5]; in = Instrument {}; in.plugin = true; in.pluginKey = "lates"; in.pluginName = "LATE SYNTH"; }
+            std::vector<Ev> log; long long clock = 0;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000);
+            p->options.model = PaulaOptions::Model::Clean;
+            const int fxLate = std::max (cf.trackLate, cf.returnLate);
+            p->mixer().pluginFactory = [fxLate] (int, const FxSlot&, double) { return std::make_unique<LateFx> (fxLate); };
+            p->setSong (s.get());
+            p->synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<LateSynth> (&log, &clock, cf.synthLate); };
+            p->synths().syncNow (*s, 48000);
+            p->mixer().syncEffectsNow (s->mixer);
+            p->directAudition.store (direct == 1);
+            p->jamTrack.store (0);
+            std::vector<float> L (480), R (480), out;
+            for (int i = 0; i < 12; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }   // (settled: the compensation measured)
+            p->jamNoteOn (25, 0, 127);
+            for (int i = 0; i < 20; ++i) { p->render (L.data(), R.data(), 480); clock += 480; out.insert (out.end(), L.begin(), L.end()); }
+            const int onset = firstAbove (out);
+            const int comp = p->latencySamples(), instLate = p->instrumentsLate();
+            // what a key should wait for (before the device): through the track, the whole compensation (it plays in time with the track's
+            // notes); DIRECT, a sample instrument's key nothing - not the returns (C02's correction), not another instrument's delay
+            const int want = direct ? 0 : comp;
+            const bool ok = onset >= 0 && std::abs (onset - want) <= 2;
+            std::printf ("  %-56s %-7s key sounds at %5d samples (%.1f ms); compensation %d, slowest instrument %d; expected %d %s\n", cf.name, direct ? "DIRECT" : "STUDIO",
+                         onset, onset / 48.0, comp, instLate, want, ok ? "" : "<- FAILED");
+            CHECK (ok);
+        }
+    // (PW.4 C01) a plug-in's delay changing while the song plays: the compensation pauses (longer) or skips (shorter) - counted for the
+    // DIAGNOSTIC page. Track 1's insert says 1000, then 1600 (a pause of 600), then 400 (a skip of 1200); track 2 lines up with it
+    {
+        struct ChangingLate : Effect
+        {
+            int* lat; XLine d;
+            explicit ChangingLate (int* l) : lat (l) { d.setMax (8192); }
+            void prepare (double) override {} void reset() override { d.clear(); }
+            void process (float* L, float* R, int n, const float*, double) override { d.process (L, R, n, *lat); }
+            int latency() const override { return *lat; }
+        };
+        int lat = 1000;
+        auto s = glideSong();
+        s->blocks[0].at (0, 1) = Cell { 25, 1, 0, 0 };
+        auto& sl = s->mixer.ch[0].inserts[0]; sl.type = FxType::Plugin; sl.pluginKey = "changing"; sl.pluginName = "CHANGING";
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000);
+        p->mixer().pluginFactory = [&lat] (int, const FxSlot&, double) { return std::make_unique<ChangingLate> (&lat); };
+        p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
+        std::vector<float> L (480), R (480);
+        auto run = [&] (int blocks) { for (int i = 0; i < blocks; ++i) p->render (L.data(), R.data(), 480); };
+        run (10);
+        const auto t0 = p->mixer().transitionStats();
+        lat = 1600; run (10);
+        const auto t1 = p->mixer().transitionStats();
+        lat = 400; run (10);
+        const auto t2 = p->mixer().transitionStats();
+        const bool ok = t1.pauses - t0.pauses >= 1 && t1.pausedSamples == 600 && t2.skips - t1.skips >= 1 && t2.skippedSamples == 1200 && t0.pauses == 0 && t0.skips == 0;
+        CHECK (ok);
+        std::printf ("  a plug-in's delay 1000 -> 1600 -> 400 while playing: %d lines paused (the longest %lld samples), %d skipped (the longest %lld) - on the DIAGNOSTIC page %s\n",
+                     t2.pauses, (long long) t2.pausedSamples, t2.skips, (long long) t2.skippedSamples, ok ? "" : "FAILED");
+    }
+}
+
+
 
 // (CP16 review s6) SUBGROUP DUCKING - CAN EVERY PATH BE DUCKED EXACTLY ONCE? Study code (engine/DuckPaths.h), nothing in the app uses it
 // and no sound changes. For each routing: proposal C's rule (the outermost destination on each path) checked path by path, an exhaustive
@@ -16396,6 +16475,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songops") { testSongOps(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 42)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "instworkflow") { testInstrumentWorkflow(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "gainglide") { testGainGlides(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "keylatency") { testKeyLatency(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckgroups") { testDuckGroups(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }

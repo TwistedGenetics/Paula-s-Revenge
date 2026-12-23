@@ -113,6 +113,10 @@ struct XLine
     int  deferrals = 0;                                      // (changes that had to wait)
     int64_t maxDeferral = 0;                                 // (the longest wait, samples)
     int  drops = 0;                                          // (planted control only: taps dropped)
+    // (PW.4 C01) latency changes made while it plays: a longer delay is a PAUSE (the output waits), a shorter one a SKIP - how many and
+    // how much (samples), for the DIAGNOSTIC page: a dropout heard while plug-ins load or change their delay shows here
+    int  pauses = 0, skips = 0;
+    int64_t pausedSamples = 0, skippedSamples = 0;   // (the longest one of each, samples)
     // (planted controls only - Tests/EngineTest.cpp PRV_ONLY=transitions / transitionstress: the hard switch this line exists to replace;
     // the pre-CP12-review capacity rule, dropping the oldest tap when all are busy)
     bool plantHardSwitch = false;
@@ -154,6 +158,11 @@ private:
     }
     void change (int delay, int dst, int64_t bAbs)
     {
+        if (bAbs < 0 && delay != cur)
+        {
+            if (delay > cur) { ++pauses; pausedSamples = std::max<int64_t> (pausedSamples, delay - cur); }
+            else { ++skips; skippedSamples = std::max<int64_t> (skippedSamples, cur - delay); }
+        }
         if (bAbs >= 0)
         {
             // everything from input sample b on: to the new place at the new delay (what comes before it: as it was going)
