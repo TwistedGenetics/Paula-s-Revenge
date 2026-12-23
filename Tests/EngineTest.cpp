@@ -15360,6 +15360,157 @@ static void testInstrumentWorkflow()
         std::printf ("  item 32 (player): the keys move the insert through AUTO (against TRACK 1, deaf to them as before: %.3f); one track playing it: AUTO = TRACK 1 %.1e; "
                      "two tracks: AUTO hears the second too %.4f\n", (double) dJam, (double) dOneTrack, (double) dTwoTracks);
     }
+    // ---- CP21 review: AUTO's held-note bookkeeping, case by case (written to reproduce before any correction). ENVs on AUTO A (01) and
+    // AUTO B (02), beside ANY TRACK and TRACK 1 (legacy: their outputs hashed; the hashes were written by the code before the correction)
+    {
+        struct Step { int at; int kind; int track; int note; int instr; };   // kinds: 0 note on, 1 track off, 2 key off, 3 keys all off, 4 STOP, 5 play, 6 swap tracks 1 <-> 6
+        auto envOf = [] (Modulator& md, int notesTrack, int autoInstr)
+        {
+            initModulator (md, ModSource::Env);
+            md.p[0] = 0.15f; md.p[1] = 0.35f; md.p[2] = 0.5f; md.p[3] = 0.3f;
+            md.p[4] = notesFromValue (notesTrack); md.x.notesInstr = autoInstr;
+            ModRoute r; r.target = trackSlot (0, 0); r.param = 0; r.amount = 0.5f; md.route[0] = r;
+        };
+        // returns per block: AUTO A, AUTO B, ANY, TRACK 1
+        auto run = [&] (const std::vector<Step>& steps, int blocks)
+        {
+            auto ms = std::make_unique<ModSettings>();
+            envOf (ms->mod[0], 0, 0); envOf (ms->mod[1], 0, 1); envOf (ms->mod[2], -1, -1); envOf (ms->mod[3], 0, -1);
+            auto e = std::make_unique<ModEngine>(); e->prepare (48000.0); e->reset(); e->setTransport (0.0, true);
+            std::array<std::vector<float>, 4> out;
+            for (int b = 0; b < blocks; ++b)
+            {
+                for (const auto& s : steps)
+                    if (s.at == b)
+                    {
+                        e->notePos = 0;
+                        switch (s.kind)
+                        {
+                            case 0: e->noteOn (s.track, s.note, 1.0f, s.instr); break;
+                            case 1: e->noteOff (s.track); break;
+                            case 2: e->noteOff (-1); e->keyOff (s.note); break;
+                            case 3: e->keysOff(); break;
+                            case 4: e->setTransport (0.0, false); break;
+                            case 5: e->setTransport (0.0, true); break;
+                            default: { std::array<int, kMixTracks> perm {}; for (int t = 0; t < kMixTracks; ++t) perm[(size_t) t] = t; perm[0] = 5; perm[5] = 0; e->permuteTracks (perm); }
+                        }
+                    }
+                e->run (*ms, 256, 120.0);
+                for (int k = 0; k < 4; ++k) out[(size_t) k].push_back (e->uiOut[k].load());
+            }
+            return out;
+        };
+        auto at = [] (const std::vector<float>& v, int b) { return b >= 0 && b < (int) v.size() ? v[(size_t) b] : -1.0f; };
+        auto releasedBy = [&] (const std::vector<float>& v, int from, int by) { return at (v, from) < at (v, from - 1) - 0.1f && at (v, by) < 1e-4f; };
+        auto heldAt = [&] (const std::vector<float>& v, int b) { return std::abs (at (v, b) - 0.5f) < 1e-3f; };
+        auto silent = [&] (const std::vector<float>& v) { for (float x : v) if (x > 1e-6f) return false; return true; };
+        uint64_t legacy = 1469598103934665603ull;
+        auto mix = [&legacy] (const std::vector<float>& v) { for (float x : v) { uint32_t u; std::memcpy (&u, &x, 4); legacy = (legacy ^ u) * 1099511628211ull; } };
+        struct Case { std::string name; bool ok; };
+        std::vector<Case> cases;
+        auto val = [] (const char* who, const std::vector<float>& v, int b) { char t[64]; std::snprintf (t, sizeof t, " (%s at block %d: %.3f)", who, b, (double) (b < (int) v.size() ? v[(size_t) b] : -1.0f)); return std::string (t); };
+        // 1. the review's case: a key on A, the same key again on B (A still sounding - the player releases a key's every voice together),
+        //    let go: both gates close, both envelopes release
+        {
+            const auto o = run ({ { 4, 0, -1, 37, 0 }, { 20, 0, -1, 37, 1 }, { 40, 2, -1, 37, -1 } }, 90);
+            cases.push_back ({ "the same key moved from A to B, let go: A released" + val ("A", o[0], 85), releasedBy (o[0], 40, 85) && heldAt (o[0], 35) });
+            cases.push_back ({ "  ... and B released", releasedBy (o[1], 40, 85) && heldAt (o[1], 35) });
+            mix (o[2]); mix (o[3]);
+        }
+        // 2. the same key on A twice (repeated, no release between: MIDI can), then let go: A retriggered, then released
+        {
+            const auto o = run ({ { 4, 0, -1, 37, 0 }, { 20, 0, -1, 37, 0 }, { 40, 2, -1, 37, -1 } }, 90);
+            cases.push_back ({ "the same key on A twice, let go: retriggered, then released", at (o[0], 20) > at (o[0], 19) + 0.1f && releasedBy (o[0], 40, 85) && silent (o[1]) });
+            mix (o[2]); mix (o[3]);
+        }
+        // 3. two keys of A overlapping: held until the second is let go
+        {
+            const auto o = run ({ { 4, 0, -1, 37, 0 }, { 10, 0, -1, 40, 0 }, { 30, 2, -1, 37, -1 }, { 50, 2, -1, 40, -1 } }, 100);
+            cases.push_back ({ "two keys of A overlapping: held after the first lets go, released after the second", heldAt (o[0], 45) && releasedBy (o[0], 50, 95) });
+            mix (o[2]); mix (o[3]);
+        }
+        // 4. switching instruments between keys: a key of A, another of B; let go of A's: A released, B held; then B's: B released
+        {
+            const auto o = run ({ { 4, 0, -1, 37, 0 }, { 10, 0, -1, 40, 1 }, { 30, 2, -1, 37, -1 }, { 50, 2, -1, 40, -1 } }, 100);
+            cases.push_back ({ "A's key then B's: A released with its key, B held, then released", releasedBy (o[0], 30, 75) && heldAt (o[1], 45) && releasedBy (o[1], 50, 95) });
+            mix (o[2]); mix (o[3]);
+        }
+        // 5. STOP: a track's note of A let go by STOP; a key of B held through STOP (as ANY TRACK's keys always were), let go with the key
+        {
+            const auto o = run ({ { 4, 0, 0, 37, 0 }, { 6, 0, -1, 40, 1 }, { 30, 4, 0, 0, -1 }, { 50, 2, -1, 40, -1 } }, 100);
+            cases.push_back ({ "STOP: A's track note released; B's held key held, released with it", releasedBy (o[0], 30, 75) && heldAt (o[1], 45) && releasedBy (o[1], 50, 95) });
+            mix (o[2]); mix (o[3]);
+        }
+        // 6. all keys off (MIDI ALL NOTES OFF, PANIC): A and B released at once
+        {
+            const auto o = run ({ { 4, 0, -1, 37, 0 }, { 6, 0, -1, 40, 1 }, { 30, 3, -1, 0, -1 } }, 80);
+            cases.push_back ({ "all notes off: A and B released", releasedBy (o[0], 30, 75) && releasedBy (o[1], 30, 75) });
+            mix (o[2]); mix (o[3]);
+        }
+        // 7. track reorder while a note is held: A held on track 1, tracks 1 and 6 swapped, track 6 (the same note) lets go: A released; then
+        //    B on track 1 doesn't touch A
+        {
+            const auto o = run ({ { 4, 0, 0, 37, 0 }, { 20, 6, 0, 0, -1 }, { 30, 1, 5, 0, -1 }, { 60, 0, 0, 40, 1 } }, 100);
+            cases.push_back ({ "tracks reordered while A is held: released when its (moved) track lets go" + val ("A", o[0], 58), heldAt (o[0], 25) && releasedBy (o[0], 30, 58) });
+            cases.push_back ({ "  ... and B on the other track afterwards leaves A alone" + val ("A", o[0], 90), at (o[0], 90) < 1e-4f && at (o[1], 60) > at (o[1], 59) + 0.1f });
+            mix (o[2]); mix (o[3]);
+        }
+        // 8. track notes and keys together: A on track 1 and A's key; the track lets go - held by the key; the key lets go - released
+        {
+            const auto o = run ({ { 4, 0, 0, 37, 0 }, { 8, 0, -1, 40, 0 }, { 30, 1, 0, 0, -1 }, { 50, 2, -1, 40, -1 } }, 100);
+            cases.push_back ({ "A on a track and on a key: held until both have let go", heldAt (o[0], 45) && releasedBy (o[0], 50, 95) });
+            mix (o[2]); mix (o[3]);
+        }
+        // in the player - the keys' own path (the computer keyboard, the on-screen keys and MIDI all call jamNoteOn / jamNoteOff; MIDI notes
+        // are clamped to the tracker's range, so two low MIDI notes are one key): an ENV on AUTO A (01, MONO) and one on AUTO B (02)
+        auto playerRun = [&] (bool mono, const std::vector<Step>& steps, int blocks, std::function<void (Player&, Song&, int)> each = nullptr)
+        {
+            auto s = instEnvSong (0);
+            { auto& m0 = s->mixer.mods.mod[0]; m0.p[0] = 0.15f; m0.p[1] = 0.35f; m0.p[2] = 0.5f; m0.p[3] = 0.3f; m0.x.notesInstr = 0; }   // (the same ADSR as above; its route kept)
+            envOf (s->mixer.mods.mod[1], 0, 1);
+            s->instruments[0].mono = mono;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer);
+            std::array<std::vector<float>, 2> out;
+            std::vector<float> L (256), R (256);
+            for (int b = 0; b < blocks; ++b)
+            {
+                for (const auto& st : steps)
+                    if (st.at == b)
+                    {
+                        if (st.kind == 0) p->jamNoteOn (st.note, st.instr, 127);
+                        else if (st.kind == 2) p->jamNoteOff (st.note);
+                        else if (st.kind == 3) p->jamAllOff();
+                    }
+                if (each) each (*p, *s, b);
+                p->render (L.data(), R.data(), 256);
+                for (int k = 0; k < 2; ++k) out[(size_t) k].push_back (p->mixer().mods.uiOut[k].load());
+            }
+            return std::make_pair (out, std::move (s));
+        };
+        {
+            // 9. MONO: A's second key takes over the sound of the first; the first let go - still held by the second; the second - released
+            const auto r = playerRun (true, { { 2, 0, -1, 37, 0 }, { 10, 0, -1, 40, 0 }, { 30, 2, -1, 37, -1 }, { 50, 2, -1, 40, -1 } }, 100);
+            cases.push_back ({ "player, A MONO: the second key takes over the sound, the gate held by it, released after it" + val ("A", r.first[0], 95), heldAt (r.first[0], 45) && releasedBy (r.first[0], 50, 95) });
+            // 10. the review's case through the keys: key 1 on A, instrument switched, key 1 again on B, let go (as two low MIDI notes)
+            const auto q = playerRun (false, { { 2, 0, -1, 1, 0 }, { 10, 0, -1, 1, 1 }, { 30, 2, -1, 1, -1 } }, 80);
+            cases.push_back ({ "player: key 1 on A, then on B (instrument switched), let go: A released" + val ("A", q.first[0], 75), releasedBy (q.first[0], 30, 75) });
+            cases.push_back ({ "  ... and B released" + val ("B", q.first[1], 75), releasedBy (q.first[1], 30, 75) });
+            // 11. PURGE UNUSED INSTRUMENTS / UNDO swap the song with the player stopped and the keys let go (exchangeSong: stop(), jamAllOff()):
+            //     a key of A held, then that sequence, then AUTO renumbered (A's modulator now on B): nothing held over; B's next key triggers it
+            const auto u = playerRun (false, { { 2, 0, -1, 37, 0 }, { 60, 0, -1, 40, 1 } }, 100, [] (Player& p, Song& sg, int b)
+            {
+                if (b == 30) { p.stop(); p.jamAllOff(); sg.mixer.mods.mod[0].x.notesInstr = 1; }
+            });
+            cases.push_back ({ "player: song swapped (stop + keys off) with A's key held, AUTO renumbered: released, nothing held over, retriggered by B" + val ("mod", u.first[0], 58),
+                               releasedBy (u.first[0], 30, 58) && at (u.first[0], 60) > at (u.first[0], 59) + 0.1f });
+        }
+        int failed = 0;
+        for (const auto& c : cases) { std::printf ("  CP21 review AUTO gate: %-150s %s\n", c.name.c_str(), c.ok ? "yes" : "NO"); if (! c.ok) ++failed; CHECK (c.ok); }
+        // legacy: ANY TRACK and TRACK 1's outputs through all eight cases (written by the code before the correction)
+        std::printf ("  CP21 review AUTO gate: %d / %d cases right; ANY TRACK + TRACK 1 through them, hash %016llx\n", (int) cases.size() - failed, (int) cases.size(), (unsigned long long) legacy);
+        constexpr uint64_t kLegacyGate = 0x82a6ac418edf5854ull;   // (written by the code before the correction, 792dbcb, Linux x86-64 GCC)
+        if (kLegacyGate != 0 && kFxHashesWrittenHere) CHECK (legacy == kLegacyGate);
+    }
 }
 
 // (CP16 review s6) SUBGROUP DUCKING - CAN EVERY PATH BE DUCKED EXACTLY ONCE? Study code (engine/DuckPaths.h), nothing in the app uses it

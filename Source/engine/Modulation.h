@@ -118,8 +118,12 @@ private:
     uint32_t instTracks[kMixInstruments] {};
     int   instKeys[kMixInstruments] {};
     int   trackInstr[kMixTracks] {};                       // the instrument of the note each track holds (-1 none)
-    int   keyInstr[128] {};                                // the instrument each held key plays (-1 none)
+    // (CP21 review) the instruments each held key plays - a key can play more than one (pressed again with another instrument, or two
+    // MIDI notes clamped to one key): the player lets go of every voice of a key together, so its release ends them all
+    uint64_t keyInstrs[128] {};
+    static_assert (kMixInstruments <= 64, "one bit per instrument");
     void  instGate (int instrument);                       // its held count again, from the two above
+    void  rebuildInstTracks();                             // (CP21 review) instTracks from trackInstr (after a track reorder)
     float level[kMixTracks] {};                            // each track's peak this block
     float macroAuto[kMods];
 public:

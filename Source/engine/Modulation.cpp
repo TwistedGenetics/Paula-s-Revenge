@@ -414,7 +414,7 @@ void ModEngine::reset()
     for (auto& m : instTracks) m = 0;
     for (auto& k : instKeys) k = 0;
     for (auto& i : trackInstr) i = -1;
-    for (auto& i : keyInstr) i = -1;
+    for (auto& k : keyInstrs) k = 0;
     notePos = 0;
     for (auto& in : instMacroAuto) for (auto& v : in) v = -1.0f;
     for (auto& l : level) l = 0;
@@ -439,18 +439,28 @@ void ModEngine::instGate (int i)
 
 void ModEngine::keyOff (int note)
 {
-    const int i = note >= 0 && note < 128 ? keyInstr[note] : -1;
-    if (i < 0) return;
-    keyInstr[note] = -1;
-    instKeys[i] = std::max (instKeys[i] - 1, 0);
-    instGate (i);
+    if (note < 0 || note >= 128) return;
+    // (CP21 review) every instrument the key plays: each one's gate counted again (the defect: only the last was)
+    for (uint64_t m = keyInstrs[note]; m != 0; m &= m - 1)
+    {
+        int i = 0; while (((m >> i) & 1) == 0) ++i;
+        instKeys[i] = std::max (instKeys[i] - 1, 0);
+        instGate (i);
+    }
+    keyInstrs[note] = 0;
 }
 
 void ModEngine::keysOff()
 {
     markGate (kMixTracks); held[kMixTracks] = 0;
-    for (auto& k : keyInstr) k = -1;
+    for (auto& k : keyInstrs) k = 0;
     for (int i = 0; i < kMixInstruments; ++i) if (instKeys[i] != 0) { instKeys[i] = 0; instGate (i); }
+}
+
+void ModEngine::rebuildInstTracks()
+{
+    for (auto& m : instTracks) m = 0;
+    for (int t = 0; t < kMixTracks; ++t) if (trackInstr[t] >= 0 && trackInstr[t] < kMixInstruments) instTracks[trackInstr[t]] |= 1u << t;
 }
 
 void ModEngine::noteOn (int track, int note, float vel, int instrument)
@@ -468,14 +478,12 @@ void ModEngine::noteOn (int track, int note, float vel, int instrument)
             trackInstr[track] = instrument;
             instTracks[instrument] |= 1u << track;
         }
-        else
+        else if (note >= 0 && note < 128)
         {
-            if (note >= 0 && note < 128)
-            {
-                if (keyInstr[note] >= 0) instKeys[keyInstr[note]] = std::max (instKeys[keyInstr[note]] - 1, 0);   // (the same key again)
-                keyInstr[note] = instrument;
-            }
-            ++instKeys[instrument];
+            // a key: counted once per instrument it plays (the same key on the same instrument again retriggers, the count stays; the same
+            // key on another instrument adds that one - both held until the key is let go). A key outside 0 .. 127 can't be let go: not held
+            const uint64_t bit = (uint64_t) 1 << instrument;
+            if ((keyInstrs[note] & bit) == 0) { keyInstrs[note] |= bit; ++instKeys[instrument]; }
         }
         instGate (instrument);
     }
@@ -516,6 +524,7 @@ void ModEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
             done[j] = true;
         }
     }
+    rebuildInstTracks();   // (CP21 review: the instruments' track bits follow their tracks - the counts, and so the gates, don't change)
 }
 
 void ModEngine::noteOff (int track)
