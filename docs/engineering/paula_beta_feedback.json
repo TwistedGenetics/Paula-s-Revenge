@@ -5947,6 +5947,156 @@
           "note": "CP21 item 57: REPLACE - KEEP SETTINGS; pw/programme 8b41d47 - Linux: ctest 41 / 41, heritage 152 / 152; native NOT RUN"
         }
       ]
+    },
+    {
+      "id": "PB-016",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'audio dropouts' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "technical_description": "See docs/engineering/PW4_BUILD_REPORT.md, owner testing.",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "Audio thread / processor lock",
+      "reproduction": "unknown (awaiting the C-list)",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "P0",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Reproduction pending",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Prioritised by the owner. Needs the owner's conditions (buffer size, sample rate, what was playing / being edited) or the app's Diagnostics report (deadline misses and lock holds with file and line).",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+        }
+      ]
+    },
+    {
+      "id": "PB-017",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'double hits' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "technical_description": "See docs/engineering/PW4_BUILD_REPORT.md, owner testing.",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "Player (notes)",
+      "reproduction": "unknown (awaiting the C-list)",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "P0",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Reproduction pending",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Prioritised by the owner. Which notes (keys, MIDI, the pattern, a song jump) is needed to reproduce.",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+        }
+      ]
+    },
+    {
+      "id": "PB-018",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'keyboard latency' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "technical_description": "See docs/engineering/PW4_BUILD_REPORT.md, owner testing.",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "Computer keyboard notes (PatternEditor.enterNote -> Player.jamNoteOn under the audio lock)",
+      "reproduction": "unknown (awaiting the C-list)",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "P0",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Reproduction pending",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Prioritised by the owner. The keys reach the player on the message thread under the processor's spin lock, from the next block.",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+        }
+      ]
+    },
+    {
+      "id": "PB-019",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'volume zipper noise' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "technical_description": "Mixer.cpp (track / group / return / master faders, sends, group and return MUTE), Player.cpp (MASTER dial, instrument VOL on samples and synths)",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "Mixer faders / sends / returns / master, the MASTER dial, instrument VOL",
+      "reproduction": "unknown (awaiting the C-list)",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "P0",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Correction implemented",
+      "corrective_commit": "unknown",
+      "regression_test": "EngineTest PRV_ONLY=gainglide",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Found: every level set by hand took its new value at once - the mixer's at the next block's edge (only modulation was ramped), the MASTER dial at once, an instrument's VOL in steps of 1/64. Now each glides over 15 ms (GainGlide.h); at rest exactly the old values (a song nobody moves plays sample for sample as before); automation keeps its own values and timing. OUT and SOLO already ramped across a block (item 29 / 41, unchanged).",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+        }
+      ]
+    },
+    {
+      "id": "PF-058",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'independent MONITOR volume' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "technical_description": "See docs/engineering/PW4_BUILD_REPORT.md, owner testing.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "SAMPLE page MONITOR (Recorder)",
+      "reproduction": "unknown (awaiting the C-list)",
+      "expected": "unknown",
+      "actual": "unknown",
+      "severity": "unknown",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Reported",
+      "corrective_commit": "unknown",
+      "regression_test": "unknown",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Reading pending the C-list: the SAMPLE page's input MONITOR with its own level, independent of the master.",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+        }
+      ]
     }
   ]
 }
