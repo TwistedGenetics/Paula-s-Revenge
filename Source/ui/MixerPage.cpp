@@ -231,6 +231,24 @@ void FaderMeter::paint (juce::Graphics& g)
             M::paint::meter (g, meter, T, lvl (levelR), lvl (holdR), col);
         }
         else M::paint::meter (g, meter, T, lvl (std::max (levelL, levelR)), lvl (std::max (holdL, holdR)), col);
+        // (MOD-V4 B) its VOLUME's modulation: the reach along the left edge, and the handle while the dock can drag it
+        const auto mh = modHandleArea();
+        if (modLo >= 0.0f)
+        {
+            const float y0 = trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, modHi), y1 = trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, modLo);
+            g.setColour (T.mod.withAlpha (0.75f));
+            g.fillRoundedRectangle (juce::Rectangle<float> (mh.getCentreX() - px * 0.6f, y0, px * 1.2f, std::max (px, y1 - y0)), px * 0.6f);
+        }
+        if (modHandle)
+        {
+            const float yc = trough.getBottom() - trough.getHeight() * dbToPos (db);
+            auto h = juce::Rectangle<float> (mh.getWidth(), px * 5.0f).withCentre ({ mh.getCentreX(), yc });
+            g.setColour (T.mod);
+            g.fillRoundedRectangle (h, px * 1.2f);
+            g.setColour (juce::Colours::black.withAlpha (0.7f));
+            g.setFont (T.label (std::min (h.getHeight() / T.scale * 0.7f, 10.0f)));
+            g.drawFittedText ("M", h.toNearestInt(), juce::Justification::centred, 1);
+        }
         return;
     }
 
@@ -293,10 +311,19 @@ void FaderMeter::paint (juce::Graphics& g)
     g.fillRect (cap.withSizeKeepingCentre (cap.getWidth() - px * 2, std::max (1.0f, px * 0.75f)));
 }
 
+juce::Rectangle<float> FaderMeter::modHandleArea() const
+{
+    const auto t = troughArea();
+    return juce::Rectangle<float> (0.0f, t.getY(), std::max (Theme::px * 3.0f, t.getX() + Theme::px * 0.5f), t.getHeight());   // (the strip of the fader's left edge)
+}
+
 void FaderMeter::mouseDown (const juce::MouseEvent& e)
 {
     // right-click: the meters' colour (never moves the fader)
     if (e.mods.isPopupMenu()) { if (onColourMenu) onColourMenu(); return; }
+    modDragging = modHandle && onModDrag != nullptr && modHandleArea().contains (e.position);   // (MOD-V4 B: the handle - a depth, not the fader)
+    modFirst = modDragging;
+    if (modDragging) return;
     if (onDragStart) onDragStart();
     // clicking the trough away from the cap jumps the cap there; then drags are relative
     auto t = troughArea();
@@ -310,6 +337,15 @@ void FaderMeter::mouseDown (const juce::MouseEvent& e)
 void FaderMeter::mouseDrag (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu()) return;
+    if (modDragging)
+    {
+        const float total = (float) -e.getDistanceFromDragStartY() / (Theme::px * 75.0f) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
+        const juce::String said = onModDrag ? onModDrag (total, modFirst) : juce::String();
+        modFirst = false;
+        if (said.isNotEmpty()) DragReadout::show (*this, said);
+        repaint();
+        return;
+    }
     auto t = troughArea();
     const float fine = e.mods.isShiftDown() ? 0.15f : 1.0f;
     const float pos = dbToPos (dragStartDb) - e.getDistanceFromDragStartY() / std::max (1.0f, t.getHeight()) * fine;
@@ -317,7 +353,7 @@ void FaderMeter::mouseDrag (const juce::MouseEvent& e)
     DragReadout::show (*this, "VOL " + dbText (db));
 }
 
-void FaderMeter::mouseUp (const juce::MouseEvent&) { DragReadout::hide(); }
+void FaderMeter::mouseUp (const juce::MouseEvent&) { DragReadout::hide(); modDragging = false; }
 
 void FaderMeter::mouseDoubleClick (const juce::MouseEvent&)
 {
@@ -517,6 +553,11 @@ public:
         }
 
         fader.stereo = kind != Kind::Track;   // (a group: stereo)
+        fader.onModDrag = [this] (float total, bool first) -> juce::String   // (MOD-V4 B: the handle - the dock source's depth on its VOLUME)
+        {
+            const auto [target, param] = bankTarget (BankCtl::Volume);
+            return target >= 0 ? ringDragBank (page.processor(), target, param, whoName() + ": VOLUME", total, first) : juce::String();
+        };
         fader.onDragStart = [this]
         {
             page.processor().history.mixer (nameBtn.getButtonText() + " FADER", true);
@@ -820,6 +861,18 @@ public:
         }
         else if (kind == Kind::Group) { const float lvl = pt == 1 ? hm.groupPre[index] : pt == 2 ? hm.groupIn[index] : hm.group[index]; fader.setLevels (lvl, lvl); refreshMutes(); }
         else fader.setLevels (hm.outL, hm.outR);
+        // (MOD-V4 B) its VOLUME's modulation (the mixer bank): the reach beside the fader, the handle while the dock shows the mixer bank
+        {
+            const auto [target, param] = bankTarget (BankCtl::Volume);
+            const auto br = target >= 0 ? bankReach (page.processor(), target, param) : BankReach {};
+            const bool handle = target >= 0 && dockSourceHook() && dockSourceHook() (kMixerBank) >= 0;
+            if (! br.any) fader.setMod (-1.0f, -1.0f, handle);
+            else
+            {
+                auto pos = [this] (float v) { return FaderMeter::dbToPos (fader.db + juce::Decibels::gainToDecibels (std::max (1.0e-5f, 1.0f + v), -100.0f)); };
+                fader.setMod (pos (br.lo), pos (br.hi), handle);
+            }
+        }
     }
 
     // (item 39) a diagnostic metering point, named on the meter itself: PRE (before the fader) or INPUT (before EQ and inserts)

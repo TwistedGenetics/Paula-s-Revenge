@@ -5823,7 +5823,32 @@ struct Ui2Test
             const bool trigTrack = dk.triggerText() == "TRACK 2'S NOTES";
             dk.setMixerTrigger (-1, 0); pump (2);
             const bool trigInst = dk.triggerText() == "INSTRUMENT 01'S NOTES" && song.mixer.bank.get()->src[prv::kBankLfos].x.notesInstr == 0;
+            // a fader's modulation handle: with LFO 4 picked, a press on track 2's handle dragged up sets LFO 4's depth on its VOLUME; the reach is
+            // then drawn beside the fader
+            dk.selectSource (3); mx.tickStripsNow(); pump (3);
+            bool handleOk = false;
+            if (auto* fm = mx.stripFader (1))
+            {
+                const auto ha = fm->modHandleArea();
+                const auto down = juce::Point<float> (ha.getCentreX(), ha.getCentreY());
+                auto src = juce::Desktop::getInstance().getMainMouseSource();
+                const auto now = juce::Time::getCurrentTime();
+                const float dbBefore = fm->db;
+                const bool shown = fm->modHandle;
+                fm->mouseDown (juce::MouseEvent (src, down, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, fm, fm, now, down, now, 1, false));
+                const juce::Point<float> up (down.x, down.y - prv::ui::Theme::px * 15.0f);
+                fm->mouseDrag (juce::MouseEvent (src, up, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, fm, fm, now, down, now, 1, true));
+                fm->mouseUp (juce::MouseEvent (src, up, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, fm, fm, now, down, now, 1, true));
+                settle(); mx.tickStripsNow(); pump (3);
+                float a = 0; bool on = false;
+                for (const auto& o : prv::ui::bankRoutesOn (song, prv::ui::kMixerBank, prv::kModStripBase + 1, 0)) if (o.source == 3) { a = o.amount; on = true; }
+                handleOk = shown && on && a > 0.15f && a < 0.3f && std::abs (fm->db - dbBefore) < 1e-6f && fm->modLo >= 0.0f && fm->modHi > fm->modLo;
+                if (! handleOk) line ("     (handle shown " + juce::String ((int) shown) + ", mapped " + juce::String ((int) on) + " " + juce::String (a, 3) + ", db " + juce::String (dbBefore, 2) + " -> " + juce::String (fm->db, 2)
+                                      + ", reach " + juce::String (fm->modLo, 3) + " .. " + juce::String (fm->modHi, 3) + ", area " + ha.toString() + ")");
+            }
             snapTo (ed, out, "modv4_mixer_dock_1440.png");
+            check (handleOk, "MOD-V4 B: a fader's modulation handle - track 2's dragged sets the dock's LFO 4 depth on its VOLUME (the fader untouched) and the reach is drawn beside it "
+                   + juce::String (handleOk ? "yes" : "NO"));
             prv::ui::dockShowHook() (false); ed.resized(); pump (3);
             check (mixerDock && trig0 && trigTrack && trigInst, "MOD-V4 B: MIXER MODULATION - the mixer's bank in the dock under the mixer, TRACK 1: PAN listed " + juce::String (mixerDock ? "yes" : "NO")
                    + "; a mixer ENV's trigger ANY NOTE -> TRACK 2 -> INSTRUMENT 01 " + (trig0 && trigTrack && trigInst ? "yes" : "NO"));

@@ -59,6 +59,14 @@ public:
     std::function<void()> onDragStart;
     std::function<void()> onColourMenu;   // right-click on the meter: the meters' colour
     int track = 3;                        // (its colour with TRACK COLOURS)
+    // (MOD-V4 B) the modulation handle: its VOLUME's reach (positions 0 .. 1 of the travel; modLo < 0: none moves it) drawn along the fader's
+    // left edge, and - while the dock shows the mixer bank (modHandle) - a handle there: a press on it drags the dock source's depth (as a
+    // knob's ring does). onModDrag returns what to show; empty: not handled
+    float modLo = -1.0f, modHi = -1.0f;
+    bool modHandle = false;
+    std::function<juce::String (float total, bool first)> onModDrag;
+    juce::Rectangle<float> modHandleArea() const;   // (tests too)
+    void setMod (float lo, float hi, bool handle) { if (std::abs (lo - modLo) > 0.002f || std::abs (hi - modHi) > 0.002f || handle != modHandle) { modLo = lo; modHi = hi; modHandle = handle; repaint(); } }
 
     void setDb (float d, bool notify = false);
     void setLevels (float l, float r);    // latest peaks (linear), decays by itself
@@ -84,6 +92,7 @@ private:
     float levelL = 0, levelR = 0, holdL = 0, holdR = 0;
     int holdCountL = 0, holdCountR = 0;
     float dragStartDb = 0, wheelAccum = 0;
+    bool modDragging = false, modFirst = false;   // (MOD-V4 B)
     juce::Rectangle<float> troughArea() const;
 };
 
