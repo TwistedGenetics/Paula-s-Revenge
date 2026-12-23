@@ -1508,6 +1508,7 @@ int PaulaEditor::modulationDockBank() const
 {
     if (! polarR2 || ! modernUi || ! modDockWanted) return -1;   // (POLAR only, M-5: the other skins keep what they have; opened by the user)
     const auto& st = proc.editorState;
+    if (st.view == View::Mixer && ! mixer.insetInWindow()) return prv::ui::kMixerBank;   // (MIXER MODULATION: the mixer's bank)
     const int i = st.instrument;
     if (i < 0 || i >= prv::kMixInstruments) return -1;
     if (st.view == View::Engine && prv::isBuiltinKey (proc.song.instruments[(size_t) i].pluginKey)) return i;
@@ -1681,6 +1682,14 @@ void PaulaEditor::resized()
     mixer.setIntegratedInstrumentPages (polarR2);
     synthPage.setEmbeddedEditor (polarR2);   // (TB4 owner feedback, PG-025: POLAR - a plug-in instrument's editor in its page)
     const bool mixerInset = st.view == View::Mixer && mixer.insetInWindow();
+    // (MOD-V4 B) MIXER MODULATION: the mixer bank's dock under the mixer (the mixer's whole view; an instrument's page has its own bank)
+    const int dockBank = modulationDockBank();
+    if (dockBank == prv::ui::kMixerBank)
+    {
+        bankDock.setBank (dockBank);
+        bankDock.setBounds (main.removeFromBottom (std::min (bankDock.preferredHeight(), main.getHeight() / 3)));
+        main.removeFromBottom (gap);
+    }
     if (st.view == View::Mixer && ! mixerInset) mixer.setBounds (main);
     help.setBounds (main);
     chords.setBounds (main);
@@ -1693,7 +1702,7 @@ void PaulaEditor::resized()
     const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
                        || (engineWide && st.view == View::Engine)    // (UI-4: a synth page that doesn't fit beside the panels)
                        || (st.view == View::Pattern && pattern.fullTracksShown());   // (POLAR: the sequencer's FULL - all tracks at the window's width)   // (POLAR proof of concept: ALL 16 has the window's width, as the mixer's ALL 16)
-    const int dockBank = modulationDockBank();   // (MOD-V4 B, M-1: a focused page - the panels give it their room)
+    // (MOD-V4 B, M-1: a page with the dock is focused - the panels give it their room)
     const bool panels = showPanels && ! wideView && dockBank < 0;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
     const int fold = st.sidebarFold;
@@ -1814,7 +1823,7 @@ void PaulaEditor::resized()
     // (MOD-V4 B) the modulation dock: the instrument's LFO 1-5 / ENV 1-4 along the bottom of its focused EDIT / EQ / FX page
     bankDock.setVisible (dockBank >= 0);
     mixer.setDockBelow (dockBank >= 0 && st.view == View::Mixer);
-    if (dockBank >= 0)
+    if (dockBank >= 0 && dockBank != prv::ui::kMixerBank)
     {
         bankDock.setBank (dockBank);
         bankDock.setBounds (main.removeFromBottom (std::min (bankDock.preferredHeight(), main.getHeight() / 3)));

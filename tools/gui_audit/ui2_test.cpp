@@ -5769,6 +5769,21 @@ struct Ui2Test
             if (auto* k = mx.fxParamKnob (0)) if (k->onRightClick) k->onRightClick();
             settle();
             const bool hidden = pick ("HIDE THE MODULATION DOCK") && ! ed.modDockWanted && ! dk.isVisible() && ! prv::prefs().getBoolValue ("modDock", true);
+            // MIXER MODULATION: the dock under the whole mixer holds the mixer's bank; a mixer ENV says and sets what triggers it
+            prv::ui::dockShowHook() (true); ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); ed.resized(); pump (5);
+            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, 1, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
+            dk.selectSource (1); pump (3);
+            const bool mixerDock = dk.isVisible() && dk.bank() == prv::ui::kMixerBank && dk.routeNames().contains ("TRACK 1: PAN") && mx.getBounds().getBottom() <= dk.getY();
+            dk.selectSource (prv::kBankLfos); pump (3);
+            const bool trig0 = dk.triggerText() == "ANY NOTE";
+            dk.setMixerTrigger (1, -1); pump (2);
+            const bool trigTrack = dk.triggerText() == "TRACK 2'S NOTES";
+            dk.setMixerTrigger (-1, 0); pump (2);
+            const bool trigInst = dk.triggerText() == "INSTRUMENT 01'S NOTES" && song.mixer.bank.get()->src[prv::kBankLfos].x.notesInstr == 0;
+            snapTo (ed, out, "modv4_mixer_dock_1440.png");
+            prv::ui::dockShowHook() (false); ed.resized(); pump (3);
+            check (mixerDock && trig0 && trigTrack && trigInst, "MOD-V4 B: MIXER MODULATION - the mixer's bank in the dock under the mixer, TRACK 1: PAN listed " + juce::String (mixerDock ? "yes" : "NO")
+                   + "; a mixer ENV's trigger ANY NOTE -> TRACK 2 -> INSTRUMENT 01 " + (trig0 && trigTrack && trigInst ? "yes" : "NO"));
             if (savedPref.isEmpty()) prv::prefs().removeValue ("modDock"); else prv::prefs().setValue ("modDock", savedPref);
             prv::prefs().saveIfNeeded();
             check (offered && focused && tabs && routeShown && amountOk && knobOk && steps && restored && hidden,

@@ -44,6 +44,7 @@ public:
     std::function<void (int source)> onSourcePicked;
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;   // (a lit tab's LED, over the key)
     void resized() override;
 
 private:

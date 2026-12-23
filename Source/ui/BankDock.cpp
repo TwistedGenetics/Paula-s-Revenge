@@ -30,7 +30,7 @@ BankDock::BankDock (PaulaProcessor& p) : proc (p)
         addAndMakeVisible (*tabBtn[k]);
     }
     triggerBtn.setClickingTogglesState (false);
-    triggerBtn.textScale = 0.7f;
+    triggerBtn.textScale = 0.8f;
     triggerBtn.onClick = [this] { showTriggerMenu(); };
     addChildComponent (triggerBtn);
     graphView = std::make_unique<ModGraph>();
@@ -286,6 +286,20 @@ void BankDock::resized()
     emptyArea = routesArea;
 }
 
+void BankDock::paintOverChildren (juce::Graphics& g)
+{
+    // each tab whose source moves something: its LED lit (over the key)
+    namespace M = modern;
+    const auto& T = M::live();
+    const float px = Theme::px;
+    for (int k = 0; k < kBankSources; ++k)
+        if (tabMarked (k))
+        {
+            const auto& b = *tabBtn[k];
+            M::paint::led (g, { (float) b.getRight() - px * 3.0f, (float) b.getY() + px * 3.0f }, px * 2.4f, T, true, T.mod, 0.9f);
+        }
+}
+
 void BankDock::paint (juce::Graphics& g)
 {
     namespace M = modern;
@@ -301,15 +315,8 @@ void BankDock::paint (juce::Graphics& g)
         g.strokePath (edge, juce::PathStrokeType (std::max (1.0f, T.s (1.1f))));
     }
     g.setColour (T.text);
-    g.setFont (T.label (std::min (headArea.getHeight() / T.scale * 0.55f, 13.0f)));
+    g.setFont (T.label (std::min (headArea.getHeight() / T.scale * 0.72f, 16.0f)));
     g.drawFittedText ("MODULATION - " + (shownBank >= 0 ? bankName (proc.song, shownBank) : juce::String ("-")), nameArea.toNearestInt(), juce::Justification::centredLeft, 1);
-    // each tab whose source moves something: its LED lit
-    for (int k = 0; k < kBankSources; ++k)
-        if (tabMarked (k))
-        {
-            const auto& b = *tabBtn[k];
-            M::paint::led (g, { (float) b.getRight() - px * 3.0f, (float) b.getY() + px * 3.0f }, px * 2.4f, T, true, T.mod, 0.9f);
-        }
     // the routes' names
     const float rowH = std::min (px * 12.0f, routesArea.getHeight() / (float) std::max (4, (int) rows.size()));
     g.setFont (T.label (std::min (rowH / T.scale * 0.62f, 12.0f)));
@@ -323,7 +330,7 @@ void BankDock::paint (juce::Graphics& g)
     if (emptyText.isNotEmpty())
     {
         g.setColour (T.text.withAlpha (0.6f));
-        g.setFont (T.label (std::min (px * 7.0f / T.scale, 12.0f)));
+        g.setFont (T.label (std::min (px * 9.0f / T.scale, 14.0f)));
         g.drawFittedText (emptyText, emptyArea.reduced (px * 2).toNearestInt(), juce::Justification::centred, 3);
     }
 }
