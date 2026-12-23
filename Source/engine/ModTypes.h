@@ -78,6 +78,11 @@ constexpr int kModStripParams = 3;
 // saved with the REQUIRED chunk GSTR (v43) - an earlier build refuses it rather than play the group still
 constexpr int kModGroupStripBase = 2100;
 constexpr int kModGroupStripParams = 4;
+// (Modulation V4, M-11) an instrument's own strip: target = kModInstStripBase + instrument; param 0 VOL (x0 .. x2, as a track's VOLUME:
+// how hard it goes into its effects), 1 OUT (x0 .. x2, after its EQ and effects), 2 PAN (added: -1 .. 1, a balance after OUT). A modulated
+// one runs through its instrument bus (as an instrument with inserts does), its gains ramped across each block from the last block's values
+constexpr int kModInstStripBase = 2400, kModInstStripParams = 3, kModInstStripCount = 64;
+inline bool isInstStripTarget (int target) { return target >= kModInstStripBase && target < kModInstStripBase + kModInstStripCount; }
 // an automation knob (V / J) can turn a MACRO: AutoTarget { kModMacroBase + mod, 0 }
 constexpr int kModMacroBase = 3000;
 

@@ -103,6 +103,9 @@ public:
     // a route aims at (bit g * kReturns + r) - an edge of the routing graph even at zero
     float groupMul[kGroups][3] {};
     float groupBal[kGroups] {};
+    float instMul[kMixInstruments][2] {};                  // (MOD-V4, M-11) each instrument's VOL and OUT multipliers
+    float instPan[kMixInstruments] {};                     //   ... and its PAN (added)
+    bool  instModded[kMixInstruments] {};                  //   ... any of them routed this block
     uint32_t groupSendRouted = 0;
     struct PluginSet { int slot, param; float value; };
     std::vector<PluginSet> pluginSets;                     // plug-in parameters to set this block

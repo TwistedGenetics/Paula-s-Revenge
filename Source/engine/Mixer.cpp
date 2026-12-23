@@ -1006,6 +1006,11 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             for (int t = 0; t < kMixTracks; ++t) for (int p = 0; p < kModStripParams; ++p) mods.stripMul[t][p] *= bm.stripMul[t][p];
             for (int g = 0; g < kGroups; ++g) { for (int p = 0; p < 3; ++p) mods.groupMul[g][p] *= bm.groupMul[g][p]; mods.groupBal[g] += bm.groupBal[g]; }
             mods.groupSendRouted |= bm.groupSendRouted;
+            for (int i = 0; i < kMixInstruments; ++i)
+            {
+                mods.instMul[i][0] *= bm.instMul[i][0]; mods.instMul[i][1] *= bm.instMul[i][1]; mods.instPan[i] += bm.instPan[i];
+                mods.instModded[i] = mods.instModded[i] || bm.instModded[i];
+            }
             for (const auto& ps : bm.pluginSets) if (mods.pluginSets.size() < mods.pluginSets.capacity()) mods.pluginSets.push_back ({ ps.slot, ps.param, ps.value });
             anyBankLeft = banksOn;
         }

@@ -618,6 +618,10 @@ private:
     // (Production Workflow item 29) each instrument's OUT this block, and last block's (a change ramps across the block on its own bus;
     // without one it is part of its voices' gain, as VOL is). 1 while its effects are left out of a render (a raw bounce)
     float outGainNow[kMaxInstruments], outGainWas[kMaxInstruments];
+    // (Modulation V4, M-11) an instrument's VOL / OUT / PAN as modulation moves them (the last block's values, ramped across this one)
+    float modVolNow[kMaxInstruments], modVolWas[kMaxInstruments], modOutNow[kMaxInstruments], modOutWas[kMaxInstruments];
+    float modPanNow[kMaxInstruments] {}, modPanWas[kMaxInstruments] {};
+    bool  modStrip[kMaxInstruments] {};
     bool  outSnap = true;   // (a song set or replaced: its OUT from the first sample, no ramp from the last song's)
     float outRampInv = 1.0f;     // (1 / the block's length: OUT and SOLO ramps)
     uint64_t soloSeen = 0;       // (audio thread: the SOLO mask the last block used - an external instrument soloed out stops its notes)

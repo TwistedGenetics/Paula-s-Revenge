@@ -432,6 +432,9 @@ void ModEngineT<N>::reset()
     for (auto& s : stripMul) for (auto& v : s) v = 1.0f;
     for (auto& s : groupMul) for (auto& v : s) v = 1.0f;
     for (auto& b : groupBal) b = 0.0f;
+    for (auto& im : instMul) im[0] = im[1] = 1.0f;
+    for (auto& ip : instPan) ip = 0.0f;
+    for (auto& f : instModded) f = false;
     groupSendRouted = 0;
     pluginSets.clear();
 }
@@ -954,6 +957,9 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     for (auto& st : stripMul) for (auto& x : st) x = 1.0f;
     for (auto& st : groupMul) for (auto& x : st) x = 1.0f;
     for (auto& b : groupBal) b = 0.0f;
+    for (auto& im : instMul) im[0] = im[1] = 1.0f;
+    for (auto& ip : instPan) ip = 0.0f;
+    for (auto& f : instModded) f = false;
     groupSendRouted = 0;
     pluginSets.clear();
     for (int m = 0; m < N; ++m)
@@ -985,6 +991,13 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                 if (r.param < 3) groupMul[g][r.param] *= std::max (0.0f, 1.0f + v);
                 else groupBal[g] += v;
                 if (r.param == 1 || r.param == 2) groupSendRouted |= 1u << (g * kReturns + r.param - 1);
+            }
+            else if (isInstStripTarget (r.target) && r.target - kModInstStripBase < kMixInstruments && r.param >= 0 && r.param < kModInstStripParams)   // (MOD-V4, M-11)
+            {
+                const int i = r.target - kModInstStripBase;
+                if (r.param < 2) instMul[i][r.param] *= std::max (0.0f, 1.0f + v);
+                else instPan[i] += v;
+                instModded[i] = true;
             }
         }
     }

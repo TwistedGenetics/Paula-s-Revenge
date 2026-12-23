@@ -14287,6 +14287,40 @@ static void testModBanks()
                      h0 == hEmpty ? "yes" : "NO", hBank != h0 ? "yes" : "NO", (double) sum, deep ? "yes" : "NO", own ? "yes" : "NO");
         CHECK (h0 == hEmpty && hBank != h0 && std::abs (sum - 0.5f) < 1e-5f && deep && own);
     }
+    // 4. (M-11) an instrument's VOL / OUT / PAN as destinations: the SQUARE (01) alone (the hat's notes out, 8CH GRIT off so tracks don't share
+    //    a crunch); a MACRO at full in 01's bank (it glides there; one block late, ramped) - VOL -1: silent;
+    //    OUT +1: twice as loud; PAN +1: nothing left, the right as it was; the same route BYPASSed: bit-identical to no bank (the control)
+    {
+        auto squareOnly = [] { auto s = std::make_unique<Song> (makeSong()); for (auto& row : s->blocks[0].rows) for (auto& c : row) if (c.instr == 2) c = Cell {}; return s; };
+        auto routeTo = [&] (Song& s, int param, float amt, bool bypass)
+        {
+            s.instruments[0].bank.p = std::make_unique<ModBank> (makeModBank());
+            auto& md = s.instruments[0].bank.p->src[2]; initModulator (md, ModSource::Macro); md.p[0] = 1.0f; md.x.bypass = bypass;
+            to (md, 0, kModInstStripBase + 0, param, amt);
+        };
+        auto render = [] (Song& s, std::vector<float>& L, std::vector<float>& R)
+        {
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&s); p->mixer().syncEffectsNow (s.mixer); p->options.crunch8ch = false; p->playBlock (0);
+            std::vector<float> l (480), r (480); L.clear(); R.clear();
+            for (int i = 0; i < 40; ++i) { p->render (l.data(), r.data(), 480); L.insert (L.end(), l.begin(), l.end()); R.insert (R.end(), r.begin(), r.end()); }
+        };
+        auto peakFrom = [] (const std::vector<float>& x, size_t from) { float m = 0; for (size_t i = from; i < x.size(); ++i) m = std::max (m, std::abs (x[i])); return m; };
+        std::vector<float> L0, R0, Lv, Rv, Lo, Ro, Lp, Rp, Lb, Rb;
+        auto base = squareOnly(); render (*base, L0, R0);
+        auto vol = squareOnly(); routeTo (*vol, 0, -1.0f, false); render (*vol, Lv, Rv);
+        auto outp = squareOnly(); routeTo (*outp, 1, 1.0f, false); render (*outp, Lo, Ro);
+        auto pan = squareOnly(); routeTo (*pan, 2, 1.0f, false); render (*pan, Lp, Rp);
+        auto byp = squareOnly(); routeTo (*byp, 0, -1.0f, true); render (*byp, Lb, Rb);
+        const size_t from = 480 * 20;   // (from block 20: a MACRO glides to its value over its first blocks)
+        const float silent = std::max (peakFrom (Lv, from), peakFrom (Rv, from)), loud = std::max (peakFrom (L0, from), peakFrom (R0, from));
+        const float twice = std::max (peakFrom (Lo, from), peakFrom (Ro, from)) / std::max (1e-9f, loud);
+        const float leftGone = peakFrom (Lp, from);
+        float rightSame = 0; for (size_t i = from; i < R0.size(); ++i) rightSame = std::max (rightSame, std::abs (Rp[i] - R0[i]));
+        const bool bypassSame = Lb == L0 && Rb == R0;
+        std::printf ("  4. M-11: VOL -1 %.1e (playing %.3f); OUT +1 x%.3f; PAN +1: left %.1e (was %.3f), right changed by %.1e; BYPASSed route = no bank %s\n",
+                     (double) silent, (double) loud, (double) twice, (double) leftGone, (double) peakFrom (L0, from), (double) rightSame, bypassSame ? "yes" : "NO");
+        CHECK (loud > 0.05f && silent < 1e-4f * loud && std::abs (twice - 2.0f) < 1e-3f && leftGone < 1e-4f * loud && peakFrom (L0, from) > 0.05f && rightSame < 1e-6f && bypassSame);   // (the glide is asymptotic: 1e-4 of the level)
+    }
 }
 
 static void testModLinks()

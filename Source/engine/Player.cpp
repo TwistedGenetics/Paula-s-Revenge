@@ -67,6 +67,7 @@ Player::Player()
 {
     std::fill (std::begin (outGainNow), std::end (outGainNow), 1.0f);   // (item 29: OUT at unity until a song says otherwise)
     std::fill (std::begin (outGainWas), std::end (outGainWas), 1.0f);
+    for (float* a : { modVolNow, modVolWas, modOutNow, modOutWas }) std::fill (a, a + kMaxInstruments, 1.0f);   // (MOD-V4: unmoved)
     for (int i = 0; i < kVoices; ++i) { uiTblSource[i].store (-1, std::memory_order_relaxed); uiTblRow[i].store (-1, std::memory_order_relaxed); }   // (NEW-032)
     megaVoice = std::make_unique<MegaFilter[]> ((size_t) kVoices);
     megaShape = std::make_unique<MegaFilter[]> ((size_t) kMaxInstruments);
@@ -2969,7 +2970,9 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     const bool envelopes = applyEnvelopes();   // (AUTOMATION: before anything plays this chunk)
     // (CP11 review A) and while the mixer still holds audio on its way or a tail ringing (routing just switched off, a latent effect just
     // removed, a group or return left with its tail): it comes out, never cut off when the settings alone stop needing the mixer
-    const bool mixActive = song != nullptr && (forceMixPath || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || mixerEngine.dubEver
+    bool banksMove = false;   // (MOD-V4: an instrument's bank moves something - the mixer path runs its modulation)
+    if (song != nullptr) for (const auto& bi : song->instruments) if (bi.bank && bi.bank.get()->any()) { banksMove = true; break; }
+    const bool mixActive = song != nullptr && (forceMixPath || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || banksMove || mixerEngine.dubEver
                                                || mixerEngine.chTap.source.load (std::memory_order_relaxed) >= 0 || mixerEngine.holdsAudio());
     // the EQ's spectrum display: one instrument's sound (tapIns), copied as it goes past - while the song or a note plays, and (MF-007)
     // while the output is still heard after them (tails) and a quarter of a second more
@@ -3004,7 +3007,18 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         const float outTarget = (skipInstrumentFx ? 1.0f : cin.outGain()) * (outOf (soloNow, ins) ? 0.0f : 1.0f);
         outGainWas[ins] = outSnap ? outTarget : outGainNow[ins];
         outGainNow[ins] = outTarget;
-        instChain[ins] = mixActive && ((! skipInstrumentFx && song->mixer.instrumentChain (ins)) || cin.hasUtility() || cin.hasEq());
+        {
+            // (MOD-V4, M-11) VOL / OUT / PAN moved by modulation - what the engine worked out last block, ramped across this one; while moved (or
+            // coming back to where it's set) the instrument runs through its bus. Unmoved: exactly as before
+            const auto& md = mixerEngine.mods;
+            const bool moved = mixActive && ins < kMixInstruments && md.instModded[ins];
+            modVolWas[ins] = modVolNow[ins]; modOutWas[ins] = modOutNow[ins]; modPanWas[ins] = modPanNow[ins];
+            modVolNow[ins] = moved ? md.instMul[ins][0] : 1.0f;
+            modOutNow[ins] = moved ? md.instMul[ins][1] : 1.0f;
+            modPanNow[ins] = moved ? std::clamp (md.instPan[ins], -1.0f, 1.0f) : 0.0f;
+            modStrip[ins] = moved || modVolWas[ins] != 1.0f || modOutWas[ins] != 1.0f || modPanWas[ins] != 0.0f;
+        }
+        instChain[ins] = mixActive && ((! skipInstrumentFx && song->mixer.instrumentChain (ins)) || cin.hasUtility() || cin.hasEq() || modStrip[ins]);
         if (! instChain[ins]) continue;
         anyChain = true;
         std::fill (instL[ins], instL[ins] + numSamples, 0.0f);
@@ -3381,6 +3395,13 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         {
             if (! instChain[ins]) continue;
             const auto& in = song->instruments[(size_t) ins];
+            auto ramp = [numSamples] (float* L, float* R, float a, float b)   // (a gain moving from a to b across the block)
+            {
+                if (a == 1.0f && b == 1.0f) return;
+                const float step = (b - a) / (float) numSamples;
+                for (int i = 0; i < numSamples; ++i) { const float g = a + step * (float) (i + 1); L[i] *= g; R[i] *= g; }
+            };
+            if (modStrip[ins]) ramp (instL[ins], instR[ins], modVolWas[ins], modVolNow[ins]);   // (MOD-V4: VOL - into its effects)
             if (in.hasUtility()) util[ins].process (instL[ins], instR[ins], numSamples, in.utilWidth, in.utilMonoHz, in.utilSteep);
             if (in.hasEq()) instEq[ins].process (instL[ins], instR[ins], numSamples, in.eq);
             if (! skipInstrumentFx) mixerEngine.processInstrument (song->mixer, ins, instL[ins], instR[ins], numSamples, bpm);
@@ -3389,6 +3410,18 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 // (item 29) OUT: the level leaving the instrument, after its EQ and effects - a change ramps across the block
                 const float step = (o1 - o0) / (float) numSamples;
                 for (int i = 0; i < numSamples; ++i) { const float gi = o0 + step * (float) (i + 1); instL[ins][i] *= gi; instR[ins][i] *= gi; }
+            }
+            if (modStrip[ins])
+            {
+                // (MOD-V4) OUT, then PAN as a balance (the groups' law: the far side down, the near side kept)
+                ramp (instL[ins], instR[ins], modOutWas[ins], modOutNow[ins]);
+                const float p0 = modPanWas[ins], p1 = modPanNow[ins];
+                if (p0 != 0.0f || p1 != 0.0f)
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        const float pan = p0 + (p1 - p0) * (float) (i + 1) / (float) numSamples;
+                        instL[ins][i] *= std::min (1.0f, 1.0f - pan); instR[ins][i] *= std::min (1.0f, 1.0f + pan);
+                    }
             }
             alignInstrument (ins, instL[ins], instR[ins], numSamples);   // (lined up with the slowest thing on its track)
             if (ins == tapIns) { std::copy (instL[ins], instL[ins] + numSamples, tapL); std::copy (instR[ins], instR[ins] + numSamples, tapR); }

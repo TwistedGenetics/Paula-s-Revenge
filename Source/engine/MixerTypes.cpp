@@ -119,6 +119,7 @@ bool MixerSettings::dubReady() const
 
 bool MixerSettings::isFlat() const
 {
+    if (bank && bank.get()->any()) return false;   // (MOD-V4: the mixer's bank moves something)
     for (const auto& c : ch)
     {
         if (c.volumeDb != 0.0f || c.eq.heard()) return false;
