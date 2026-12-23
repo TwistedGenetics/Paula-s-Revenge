@@ -1,0 +1,5 @@
+[36;1mgrep -E "^  FAIL|PASSED|ABNORMAL END" native-gui/ui2_test.txt || tail -20 native-gui/ui2_test.txt[0m
+  FAIL  POLAR 1024 x 700: item 29: OUT in the VOLUME module beside VOL - placed, nothing overlapping yes; 0.0 DB to start NO; -6.0 DB: one undo step, said, VOL untouched yes; the bottom -INF yes; undone yes
+  FAIL  POLAR 1440 x 940: item 29: OUT in the VOLUME module beside VOL - placed, nothing overlapping yes; 0.0 DB to start NO; -6.0 DB: one undo step, said, VOL untouched yes; the bottom -INF yes; undone yes
+  FAIL  MUTATOR 1440 x 940: item 29: OUT in the UTILITY row after VOL - placed, nothing overlapping yes; 0.0 DB to start NO; -6.0 DB: one undo step, said, VOL untouched yes; the bottom -INF yes; undone yes
+1943 / 1946 PASSED - 3 FAILED

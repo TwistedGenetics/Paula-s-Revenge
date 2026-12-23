@@ -558,6 +558,13 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
   "Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).",
   'G3', status='OPEN', fix='')
 
+# (PW.4 native run, 23 Dec 2026) NEW-066: the item 29 OUT knob read "-0.0 DB" at unity on the Mac
+I('NEW-066', "On the Mac, an instrument's OUT at 0 dB reads \"-0.0 DB\" (PW.4's native GUI check failed 3 times: POLAR 1024 x 700, 1440 x 940, MUTATOR)", 'L',
+  'docs/engineering/evidence/pw4_2026-12-23/pw4_run51349989728_native_gui_failures.txt; ui2_test instrumentWorkflow (item 29)',
+  'CONFIRMED',
+  "Run 51349989728 (macOS, PW.4): ui2_test 1943 / 1946, the three failures item 29's '0.0 DB to start' (engine 19 / 19, profile 13 / 13). Cause: the slider maps 0 dB to 60 / 72 and back; Apple's compiler fuses the multiply-add and gets about -0.000002 dB, which juce::String (x, 1) writes \"-0.0\" (Linux reproduces the formatting: juce::String (-0.000002f, 1) == \"-0.0\"). The stored outDb was exactly 0 - display only.",
+  "Corrected on pw/programme: OUT, the mixer faders' dB and the automation panel's fader dB read anything within 0.05 dB of zero as 0.0; the check prints what it saw and judges the Mac's value directly. Linux 1935 / 1935; native confirmation on the next authorised Mac run.",
+  'G2', status='CORRECTED', fix='pw/programme NEW-066 commit'),
 # (PW.4 preparation, 23 Dec 2026) NEW-065: found by the C21-1 check (MUTE wins over instrument SOLO)
 I('NEW-065', "A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed", 'M',
   'docs/engineering/evidence/pw4_2026-12-23/new065_group_mute_leak_probe.txt; EngineTest instworkflow (C21-1)',
@@ -725,6 +732,7 @@ CLASS_OVERRIDE = {
  "NEW-060":    ("CORRECTED", "CP12 independent review, additional validation A (21 Dec 2026, PW Checkpoint 13): changes wait for capacity, never forced; edge-difference gains; slot and PERFORMANCE waits; DIAGNOSTIC TRANSITIONS. Linux only (transitionstress 8 / 8, planted 4 / 4); native NOT RUN; owner confirmation pending."),
  "NEW-061":    ("CORRECTED", "CP12 independent review, additional validation B (21 Dec 2026, PW Checkpoint 13): grid steps independent of the partition, events stamped, routes applied at the block's end. Linux only (modbuffers: 21 / 21 partitions bit-identical; audio to 3.2e-5 of the control-rate model); native NOT RUN; owner confirmation pending."),
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
+ "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-065":    ("OBSERVED", "PW.4 preparation (23 Dec 2026): found by the C21-1 engine check; pre-existing; investigation first on the development branch after PW.4's submission."),
  "NEW-064":    ("OBSERVED", "PW Checkpoint 14 (22 Dec 2026): diagnostic, from the CP13 Mac validation build's profile; to repeat on the next native build and the owner's Mac before any conclusion."),
  "NEW-063":    ("CORRECTED", "Found and corrected in PW Checkpoint 14 (22 Dec 2026, 45c5c4b) while testing NEW-062 offline: a bounce now carries a lane on to the range's end. Linux only (autotiming offline = live, 0); owner confirmation pending."),
