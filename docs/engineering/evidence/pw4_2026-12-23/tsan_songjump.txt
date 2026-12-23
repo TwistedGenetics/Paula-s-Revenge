@@ -1,0 +1,11 @@
+== TSan (Debug -O1 -fsanitize=thread), PRV_ONLY=songjumpthreads
+song jump threads: 48425985 paints read, 0 torn, 253 position changes
+0 checks failed
+EXIT 0
+
+== planted control: PRV_TSAN_PLANTED=1
+WARNING: ThreadSanitizer: data race (pid=1169)
+SUMMARY: ThreadSanitizer: data race /home/claude/paula-s-revenge/Tests/EngineTest.cpp:2929 in operator()
+song jump threads: 42307646 paints read, 0 torn, 246 position changes (planted race on)
+0 checks failed
+EXIT 66
