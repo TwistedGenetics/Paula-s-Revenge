@@ -622,6 +622,7 @@ private:
     float modVolNow[kMaxInstruments], modVolWas[kMaxInstruments], modOutNow[kMaxInstruments], modOutWas[kMaxInstruments];
     float modPanNow[kMaxInstruments] {}, modPanWas[kMaxInstruments] {};
     bool  modStrip[kMaxInstruments] {};
+    float modTrackPanNow[kMaxTracks] {}, modTrackPanWas[kMaxTracks] {};   // (MOD-V4) a track's PAN moved by modulation (last block's, ramped)
     bool  outSnap = true;   // (a song set or replaced: its OUT from the first sample, no ramp from the last song's)
     float outRampInv = 1.0f;     // (1 / the block's length: OUT and SOLO ramps)
     uint64_t soloSeen = 0;       // (audio thread: the SOLO mask the last block used - an external instrument soloed out stops its notes)

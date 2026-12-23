@@ -72,6 +72,7 @@ struct ModExt
 // strip (target = kModStripBase + track; param 0 VOLUME, 1 SEND A, 2 SEND B)
 constexpr int kModStripBase = 2000;
 constexpr int kModStripParams = 3;
+constexpr int kModStripPan = 3;   // (Modulation V4) a track's PAN: param 3 of its strip - added (-1 .. 1), a balance on the track before the mixer
 // (CP16 review s7) a GROUP's strip: target = kModGroupStripBase + group; param 0 VOLUME (its fader's travel), 1 SEND A, 2 SEND B,
 // 3 BALANCE. Automation lanes and modulators reach it as they reach a track's strip. A group's send that either can move is an edge of
 // the routing graph even while it is at zero (MixRouting.h): moving it can never feed a return back into itself. A song with any is

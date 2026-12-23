@@ -14320,6 +14320,13 @@ static void testModBanks()
         std::printf ("  4. M-11: VOL -1 %.1e (playing %.3f); OUT +1 x%.3f; PAN +1: left %.1e (was %.3f), right changed by %.1e; BYPASSed route = no bank %s\n",
                      (double) silent, (double) loud, (double) twice, (double) leftGone, (double) peakFrom (L0, from), (double) rightSame, bypassSame ? "yes" : "NO");
         CHECK (loud > 0.05f && silent < 1e-4f * loud && std::abs (twice - 2.0f) < 1e-3f && leftGone < 1e-4f * loud && peakFrom (L0, from) > 0.05f && rightSame < 1e-6f && bypassSame);   // (the glide is asymptotic: 1e-4 of the level)
+        // a track's PAN (strip param 3): track 1's PAN +1 - its left goes, its right stays
+        std::vector<float> Lt, Rt;
+        auto tp = squareOnly(); routeTo (*tp, 0, 0.0f, false); tp->instruments[0].bank.p->src[2].route[0].target = kModStripBase + 0; tp->instruments[0].bank.p->src[2].route[0].param = kModStripPan;
+        tp->instruments[0].bank.p->src[2].route[0].amount = 1.0f; render (*tp, Lt, Rt);
+        float trackRight = 0; for (size_t i = from; i < R0.size(); ++i) trackRight = std::max (trackRight, std::abs (Rt[i] - R0[i]));
+        std::printf ("     track 1's PAN +1: left %.1e, right changed by %.1e\n", (double) peakFrom (Lt, from), (double) trackRight);
+        CHECK (peakFrom (Lt, from) < 1e-4f * loud && trackRight < 1e-6f);
     }
 }
 

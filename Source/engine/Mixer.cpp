@@ -1004,6 +1004,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             for (int t = 0; t < kTotalSlots; ++t)
                 if (bm.slotModded[t]) { mods.slotModded[t] = true; for (int p = 0; p < kFxParams; ++p) mods.slotOffset[t][p] += bm.slotOffset[t][p]; }
             for (int t = 0; t < kMixTracks; ++t) for (int p = 0; p < kModStripParams; ++p) mods.stripMul[t][p] *= bm.stripMul[t][p];
+            for (int t = 0; t < kMixTracks; ++t) { mods.stripPan[t] += bm.stripPan[t]; mods.stripPanModded[t] = mods.stripPanModded[t] || bm.stripPanModded[t]; }
             for (int g = 0; g < kGroups; ++g) { for (int p = 0; p < 3; ++p) mods.groupMul[g][p] *= bm.groupMul[g][p]; mods.groupBal[g] += bm.groupBal[g]; }
             mods.groupSendRouted |= bm.groupSendRouted;
             for (int i = 0; i < kMixInstruments; ++i)

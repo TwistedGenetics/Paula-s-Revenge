@@ -3448,6 +3448,19 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             for (int t = 0; t < nt; ++t) stemTap->add (t, trkL[t], trkR[t], numSamples);
         mixerEngine.setTransport (ppq, mode != Mode::Stopped);
         mixerEngine.meterPoints = meterPointsWanted.load (std::memory_order_relaxed);   // (item 39: measured only while the MIXER shows one)
+        // (MOD-V4) a track's PAN moved by modulation: a balance on the track before the mixer (the groups' law), from the last block's value
+        for (int t = 0; t < nt && t < kMixTracks; ++t)
+        {
+            modTrackPanWas[t] = modTrackPanNow[t];
+            modTrackPanNow[t] = mixerEngine.mods.stripPanModded[t] ? std::clamp (mixerEngine.mods.stripPan[t], -1.0f, 1.0f) : 0.0f;
+            const float p0 = modTrackPanWas[t], p1 = modTrackPanNow[t];
+            if (p0 == 0.0f && p1 == 0.0f) continue;
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float pan = p0 + (p1 - p0) * (float) (i + 1) / (float) numSamples;
+                trkL[t][i] *= std::min (1.0f, 1.0f - pan); trkR[t][i] *= std::min (1.0f, 1.0f + pan);
+            }
+        }
         for (int b = 0; b < kMixInstruments; ++b) mixerEngine.bankOf[b] = b < kMaxInstruments ? song->instruments[(size_t) b].bank.get() : nullptr;   // (MOD-V4)
         mixerEngine.bankOf[kMixInstruments] = song->mixer.bank.get();
         mixerEngine.process (song->mixer, tl, tr, nt, jamL, jamR, left, right, numSamples, bpm);

@@ -103,6 +103,8 @@ public:
     // a route aims at (bit g * kReturns + r) - an edge of the routing graph even at zero
     float groupMul[kGroups][3] {};
     float groupBal[kGroups] {};
+    float stripPan[kMixTracks] {};                         // (MOD-V4) each track's PAN (added)
+    bool  stripPanModded[kMixTracks] {};
     float instMul[kMixInstruments][2] {};                  // (MOD-V4, M-11) each instrument's VOL and OUT multipliers
     float instPan[kMixInstruments] {};                     //   ... and its PAN (added)
     bool  instModded[kMixInstruments] {};                  //   ... any of them routed this block

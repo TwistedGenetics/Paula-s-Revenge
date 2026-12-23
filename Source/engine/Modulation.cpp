@@ -432,6 +432,8 @@ void ModEngineT<N>::reset()
     for (auto& s : stripMul) for (auto& v : s) v = 1.0f;
     for (auto& s : groupMul) for (auto& v : s) v = 1.0f;
     for (auto& b : groupBal) b = 0.0f;
+    for (auto& sp : stripPan) sp = 0.0f;
+    for (auto& f : stripPanModded) f = false;
     for (auto& im : instMul) im[0] = im[1] = 1.0f;
     for (auto& ip : instPan) ip = 0.0f;
     for (auto& f : instModded) f = false;
@@ -957,6 +959,8 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     for (auto& st : stripMul) for (auto& x : st) x = 1.0f;
     for (auto& st : groupMul) for (auto& x : st) x = 1.0f;
     for (auto& b : groupBal) b = 0.0f;
+    for (auto& sp : stripPan) sp = 0.0f;
+    for (auto& f : stripPanModded) f = false;
     for (auto& im : instMul) im[0] = im[1] = 1.0f;
     for (auto& ip : instPan) ip = 0.0f;
     for (auto& f : instModded) f = false;
@@ -985,6 +989,11 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
             }
             else if (r.target >= kModStripBase && r.target < kModStripBase + kMixTracks && r.param < kModStripParams)
                 stripMul[r.target - kModStripBase][r.param] *= std::max (0.0f, 1.0f + v);
+            else if (r.target >= kModStripBase && r.target < kModStripBase + kMixTracks && r.param == kModStripPan)   // (MOD-V4: a track's PAN)
+            {
+                stripPan[r.target - kModStripBase] += v;
+                stripPanModded[r.target - kModStripBase] = true;
+            }
             else if (isGroupStripTarget (r.target) && r.param >= 0 && r.param < kModGroupStripParams)   // (CP16 review s7)
             {
                 const int g = r.target - kModGroupStripBase;
