@@ -14607,6 +14607,33 @@ static void testModBanks()
                      "the same synth: all kept %s\n", okSample ? "yes" : "NO", rk.cleared.c_str(), okSame ? "yes" : "NO");
         CHECK (okSample && okSame);
     }
+    // 12. automation as the base: a lane holds the synth's parameter 3 at 0.2 and a bank's MACRO adds 0.25 - it plays at 0.45 (not its own 0.4 +
+    //     0.25); a lane on parameter 6 (nothing moves it) sets it as before; the route removed - parameter 3 goes back to the lane's 0.2, not its own
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        auto& in = s->instruments[0]; in.plugin = true; in.pluginKey = "BUILTIN:CHOPPAGE"; in.pluginName = "CHOPPAGE";
+        in.bank.p = std::make_unique<ModBank> (makeModBank());
+        auto& md = in.bank.p->src[3]; initModulator (md, ModSource::Macro); md.p[0] = 1.0f;
+        to (md, 0, kAutoInstrumentBase + 0, 3, 0.25f);
+        for (int prm : { 3, 6 }) { AutoLane l; l.target = kAutoInstrumentBase + 0; l.param = prm; l.points = { AutoPoint { 0.0f, 0.2f, 0.0f }, AutoPoint { 63.0f, 0.2f, 0.0f } }; l.name = "SYNTH"; s->blocks[0].lanes.push_back (l); }
+        std::vector<Ev> log; long long clock = 0;
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+        p->synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
+        p->synths().syncNow (*s, 48000); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
+        std::vector<float> L (480), R (480);
+        for (int i = 0; i < 30; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }
+        int lastP3 = -1, lastP6 = -1;
+        for (const auto& e : log) { if (e.type == 'p' && e.a == 3) lastP3 = e.b; if (e.type == 'p' && e.a == 6) lastP6 = e.b; }
+        md.route[0] = ModRoute {};
+        const size_t mark = log.size();
+        for (int i = 0; i < 3; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }
+        int afterP3 = -1, restores = 0;
+        for (size_t k = mark; k < log.size(); ++k) { if (log[k].type == 'p' && log[k].a == 3) afterP3 = log[k].b; if (log[k].type == 'r' && log[k].a == 3) ++restores; }
+        const bool ok = std::abs (lastP3 - 450) <= 1 && lastP6 == 200 && afterP3 == 200 && restores == 0;
+        std::printf ("  12. automation as the base: parameter 3 at %.3f (lane 0.2 + 0.25), parameter 6 (no modulation) %.3f; route gone: parameter 3 at %.3f, put back to its own %d time(s) %s\n",
+                     lastP3 / 1000.0, lastP6 / 1000.0, afterP3 / 1000.0, restores, ok ? "" : "FAILED");
+        CHECK (ok);
+    }
 }
 
 static void testModLinks()

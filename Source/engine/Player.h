@@ -106,7 +106,7 @@ public:
     Player();
 
     void setSampleRate (double sr);
-    void setSong (const Song* s) { song = s; dropTails(); outSnap = true; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
+    void setSong (const Song* s) { song = s; dropTails(); outSnap = true; autoBaseN = 0; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
     const Song* getSong() const { return song; }
 
     void playSong (int seqPos = 0, int line = 0);
@@ -639,6 +639,14 @@ private:
     ModHeld modHeld[kModHeldMax] {}, modNow[kModHeldMax] {};
     int modHeldN = 0;
     void applyInstrumentModulation();
+    // (MOD-V4) automation on an instrument's own parameter (a lane, a knob): its value is the base modulation adds to; while modulation moves
+    // the parameter, automation only moves that base. Let go of (an envelope ending): the parameter's own setting again
+    ModHeld autoBase[kModHeldMax] {};
+    int autoBaseN = 0;
+    void setInstAuto (int ins, int param, float v, int at);
+    void releaseInstAuto (int ins, int param);
+    bool instModHeld (int ins, int param) const { for (int h = 0; h < modHeldN; ++h) if (modHeld[h].ins == ins && modHeld[h].param == param) return true; return false; }
+    const ModHeld* findAutoBase (int ins, int param) const { for (int k = 0; k < autoBaseN; ++k) if (autoBase[k].ins == ins && autoBase[k].param == param) return &autoBase[k]; return nullptr; }
     bool  outSnap = true;   // (a song set or replaced: its OUT from the first sample, no ramp from the last song's)
     float outRampInv = 1.0f;     // (1 / the block's length: OUT and SOLO ramps)
     // (PW.4 owner testing: volume zipper noise) each instrument's VOL (0 .. 64 as a float) glides to a new value over kGainGlideMs

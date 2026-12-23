@@ -367,14 +367,33 @@ void Player::applyLane (int kind, int a, int b, float v)
         else if (t.target >= kInstMacroBase && t.target < kInstMacroBase + kMixInstruments * kInstMacros)
             mixerEngine.mods.setInstMacro ((t.target - kInstMacroBase) / kInstMacros, (t.target - kInstMacroBase) % kInstMacros, v);   // an instrument's MACRO
         else if (t.param == kAutoOnOff) setInstrumentOn (t.target - kAutoInstrumentBase, autoValueOn (v) ? 1 : 0);
-        else if (auto* s = rack.at (t.target - kAutoInstrumentBase)) s->setParameterAt (t.param, v, chunkPos);
+        else if (t.target < kAutoInstrumentBase + kMaxInstruments) setInstAuto (t.target - kAutoInstrumentBase, t.param, v, chunkPos);
     }
     else
     {
         const auto& t = song->instruments[(size_t) a].knobs[b];
         if (t.param == kAutoOnOff) setInstrumentOn (a, autoValueOn (v) ? 1 : 0);
-        else if (t.param >= 0) if (auto* s = rack.at (a)) s->setParameterAt (t.param, v, chunkPos);
+        else if (t.param >= 0) setInstAuto (a, t.param, v, chunkPos);
     }
+}
+
+void Player::setInstAuto (int ins, int param, float v, int at)
+{
+    if (ins < 0 || ins >= kMaxInstruments) return;
+    int k = 0;
+    while (k < autoBaseN && ! (autoBase[k].ins == ins && autoBase[k].param == param)) ++k;
+    if (k < autoBaseN) autoBase[k].v = v;
+    else if (autoBaseN < kModHeldMax) autoBase[autoBaseN++] = { ins, param, v };
+    if (instModHeld (ins, param)) return;   // (modulation sets base + offset before the instrument plays)
+    if (auto* s = rack.at (ins)) s->setParameterAt (param, v, at);
+}
+
+void Player::releaseInstAuto (int ins, int param)
+{
+    for (int k = 0; k < autoBaseN; ++k)
+        if (autoBase[k].ins == ins && autoBase[k].param == param) { autoBase[k] = autoBase[--autoBaseN]; break; }
+    if (instModHeld (ins, param)) return;   // (modulation goes on from the parameter's own setting)
+    if (auto* s = rack.at (ins)) s->restoreParameter (param);
 }
 
 void Player::releaseEnvelope (int target, int param)
@@ -387,7 +406,7 @@ void Player::releaseEnvelope (int target, int param)
     else if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros)
         mixerEngine.mods.setInstMacro ((target - kInstMacroBase) / kInstMacros, (target - kInstMacroBase) % kInstMacros, -1.0f);
     else if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments && param >= 0 && param < 512)   // (512 up: a GEAR control, sent by MIDI)
-        if (auto* s = rack.at (target - kAutoInstrumentBase)) s->restoreParameter (param);   // (a built-in synth's control)
+        releaseInstAuto (target - kAutoInstrumentBase, param);   // (a built-in synth's control)
 }
 
 bool Player::applyEnvelopes()
@@ -431,10 +450,7 @@ bool Player::applyEnvelopes()
             else if (isModModTarget (l.target)) mixerEngine.mods.setParamAuto (l.target - kModModBase, l.param, v);   // (D8)
             else if (l.target >= kInstMacroBase && l.target < kInstMacroBase + kMixInstruments * kInstMacros)
                 mixerEngine.mods.setInstMacro ((l.target - kInstMacroBase) / kInstMacros, (l.target - kInstMacroBase) % kInstMacros, v);
-            else if (l.target >= kAutoInstrumentBase && l.target < kAutoInstrumentBase + kMaxInstruments)
-            {
-                if (auto* s = rack.at (l.target - kAutoInstrumentBase)) s->setParameterAt (l.param, v, 0);
-            }
+            else if (l.target >= kAutoInstrumentBase && l.target < kAutoInstrumentBase + kMaxInstruments) setInstAuto (l.target - kAutoInstrumentBase, l.param, v, 0);
             now[count++] = { l.target, l.param };
         }
     }
@@ -646,11 +662,20 @@ void Player::applyInstrumentModulation()
     {
         bool still = false;
         for (int k = 0; k < n && ! still; ++k) still = now[k].ins == modHeld[h].ins && now[k].param == modHeld[h].param;
-        if (! still) if (auto* s = rack.at (modHeld[h].ins)) s->restoreParameter (modHeld[h].param);
+        if (still) continue;
+        if (auto* s = rack.at (modHeld[h].ins))
+        {
+            // (no longer moved: back to what automation says, if it has the parameter, else to its own setting)
+            if (const auto* ab = findAutoBase (modHeld[h].ins, modHeld[h].param)) s->setParameterAt (modHeld[h].param, ab->v, 0);
+            else s->restoreParameter (modHeld[h].param);
+        }
     }
     for (int k = 0; k < n; ++k)
         if (auto* s = rack.at (now[k].ins))
-            if (const float base = s->parameterBase (now[k].param); base >= 0.0f) s->setParameterAt (now[k].param, std::clamp (base + now[k].v, 0.0f, 1.0f), 0);
+        {
+            const auto* ab = findAutoBase (now[k].ins, now[k].param);   // (automation's value is the base while it has the parameter)
+            if (const float base = ab != nullptr ? ab->v : s->parameterBase (now[k].param); base >= 0.0f) s->setParameterAt (now[k].param, std::clamp (base + now[k].v, 0.0f, 1.0f), 0);
+        }
     std::copy (now, now + n, modHeld);
     modHeldN = n;
 }
