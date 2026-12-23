@@ -224,6 +224,10 @@ public:
 
     // parameters, for LEARN and for showing what a knob controls
     static juce::String parameterName (juce::AudioPluginInstance&, int index);
+    // (Modulation V4, MOD-V4 C) a parameter's stable ID (the format's own: VST3's ParamID, AU's address - JUCE's HostedParameter); "" when it
+    // has none. A modulation route or lane names a hosted parameter by this, never by its index or name alone
+    static juce::String parameterId (juce::AudioPluginInstance&, int index);
+    static int parameterIndexForId (juce::AudioPluginInstance&, const juce::String& id);   // -1: no such ID
     static std::vector<float> parameterValues (juce::AudioPluginInstance&);
 
     int maxBlock = 512;

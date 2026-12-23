@@ -124,6 +124,50 @@ std::function<std::unique_ptr<prv::Effect> (int, const prv::FxSlot&, double)> Pa
     };
 }
 
+juce::AudioPluginInstance* PaulaProcessor::hostedInstanceFor (int target) const
+{
+    if (target >= 0 && target < prv::kTotalSlots)
+    {
+        if (song.mixer.slot (target).type != prv::FxType::Plugin) return nullptr;
+        auto* pe = pluginAt (target);
+        return pe != nullptr ? &pe->instance() : nullptr;
+    }
+    if (target >= prv::kAutoInstrumentBase && target < prv::kAutoInstrumentBase + prv::kMaxInstruments)
+    {
+        const int i = target - prv::kAutoInstrumentBase;
+        const auto& in = song.instruments[(size_t) i];
+        if (! in.isPlugin() || prv::isBuiltinKey (in.pluginKey)) return nullptr;
+        auto* syn = dynamic_cast<prv::PluginSynthImpl*> (const_cast<PaulaProcessor*> (this)->player.synths().at (i));
+        return syn != nullptr ? &syn->instance() : nullptr;
+    }
+    return nullptr;
+}
+
+std::vector<juce::String> PaulaProcessor::resolveHostedRoutes()
+{
+    std::vector<juce::String> missing;
+    auto each = [&] (prv::ModBank* b)
+    {
+        if (b == nullptr) return;
+        for (auto& md : b->src)
+            for (auto& r : md.route)
+            {
+                if (! r.valid() || r.paramId.empty()) continue;
+                auto* inst = hostedInstanceFor (r.target);
+                if (inst == nullptr) continue;   // (not loaded yet: as it was saved)
+                const int idx = prv::PluginHost::parameterIndexForId (*inst, juce::String (r.paramId));
+                const bool gone = idx < 0;
+                if (gone != r.missing || (! gone && idx != r.param))
+                    withLock ([&] { r.missing = gone; if (! gone) r.param = idx; });   // (plain values: nothing allocated under the lock)
+                if (gone) missing.push_back (juce::String (r.name).toUpperCase() + " - NO PARAMETER " + juce::String (r.paramId) + " IN " + inst->getName().toUpperCase());
+            }
+    };
+    each (song.mixer.bank.get());
+    for (auto& in : song.instruments) each (in.bank.get());
+    hostedMissing = missing;
+    return missing;
+}
+
 prv::PluginEffect* PaulaProcessor::pluginAt (int slot) const
 {
     return dynamic_cast<prv::PluginEffect*> (const_cast<PaulaProcessor*> (this)->player.mixer().effectAt (slot));

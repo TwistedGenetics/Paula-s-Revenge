@@ -981,7 +981,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
         if (! md.on() || md.x.bypass) continue;
         for (const auto& r : md.route)
         {
-            if (! r.valid()) continue;
+            if (! r.valid() || r.missing) continue;   // (MOD-V4 C: a hosted parameter not found by its ID moves nothing)
             if (r.target < kTotalSlots && fxGone (r.target, r.fxId)) continue;   // (its effect gone: not redirected)
             const int rk = (int) (&r - md.route);
             const int64_t lastAt = grid && ! plantNoteAtBlock ? gridDone - kLinkStep : INT64_MAX;   // (the last step's start)

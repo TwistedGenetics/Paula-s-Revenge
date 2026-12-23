@@ -2947,6 +2947,8 @@ static int fileTests()
             { ModRoute r; r.target = kModEqBase + 1; r.param = 2 * kModEqPointParams + 0; r.amount = 0.15f; r.name = "TRACK 2 EQ: POINT 3 FREQ"; b->src[4].route[0] = r; }
             { ModRoute r; r.target = kModEqBase + kEqChannelMaster; r.param = 1; r.amount = -0.3f; r.name = "MASTER EQ: POINT 1 GAIN"; b->src[4].route[5] = r; }
             { ModRoute r; r.target = kModEqInstBase + 5; r.param = 2; r.amount = 0.6f; r.name = "06 EQ: POINT 1 Q"; b->src[8].route[2] = r; }
+            // (MOD-V4 C, layout 2) a hosted plug-in parameter named by its ID (the index kept as where it was last found)
+            { ModRoute r; r.target = trackSlot (2, 1); r.param = 7; r.amount = 0.3f; r.base = 0.4f; r.name = "TRACK 3 VST: CUTOFF"; r.paramId = "cutoff-hz"; r.fxId = 91; b->src[2].route[4] = r; }
             b->src[2].x.drawn = true; b->src[2].x.numPts = 3; b->src[2].x.pts[1] = { 0.4f, 0.9f, 0.3f }; b->src[2].x.pts[2] = { 1.0f, 0.0f, 0.0f };
             b->src[7].x.bypass = true; b->src[7].x.notesInstr = 4;
             return b;
@@ -2963,7 +2965,7 @@ static int fileTests()
         const juce::MemoryBlock raw = unpack (f);
         const auto* bytes = static_cast<const uint8_t*> (raw.getData());
         size_t at = std::string::npos;
-        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "IBNK", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "IBNK", 4) == 0 && bytes[k + 4] == 1 && bytes[k + 13] == 2) { at = k; break; }   // (REQUIRED, layout 2)
         auto readRaw = [&] (const juce::MemoryBlock& t, juce::String& e) { const auto packed = pack (t.getData(), t.getSize()); auto own = std::make_unique<Song>(); return readSong (packed.getData(), packed.getSize(), *own, e); };
         int olderRefused = 0, refused = 0, tried = 0;
         if (at != std::string::npos)
@@ -2977,7 +2979,7 @@ static int fileTests()
                 b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
             };
             { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; juce::String e; if (! readRaw (t, e) && e.contains ("newer version")) ++olderRefused; }
-            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 2); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // layout 2
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 3); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // layout 3 (unknown)
             { ++tried; juce::MemoryBlock t (raw); patch (t, 2, 63); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }  // instrument 64
             { ++tried; juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0; juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // optional
         }

@@ -456,9 +456,10 @@ namespace
             o.writeByte ((char) k); o.writeIntBigEndian (r.target); o.writeIntBigEndian (r.param);
             o.writeFloatBigEndian (r.amount); o.writeFloatBigEndian (r.base); o.writeIntBigEndian ((int) r.fxId);
             writeLong (o, r.name.data(), r.name.size());
+            writeLong (o, r.paramId.data(), r.paramId.size());   // (layout 2, MOD-V4 C: a hosted parameter's ID - empty for anything else)
         }
     }
-    bool readBankModulator (juce::InputStream& in, Modulator& md)
+    bool readBankModulator (juce::InputStream& in, Modulator& md, int layout)
     {
         md = Modulator {};
         const int src = (uint8_t) in.readByte();
@@ -495,13 +496,19 @@ namespace
             std::vector<uint8_t> nm;
             if (! readLong (in, nm, 1 << 12) || ! r.valid() || ! finite (r.amount) || ! finite (r.base)) return false;
             r.name.assign (nm.begin(), nm.end());
+            if (layout >= 2)
+            {
+                std::vector<uint8_t> id;
+                if (! readLong (in, id, 1 << 10)) return false;
+                r.paramId.assign (id.begin(), id.end());
+            }
             // a link inside the bank only (its own sources)
             if (isModModTarget (r.target) && (r.target - kModModBase >= kBankSources || r.param >= kModModParams)) return false;
             prev = k;
         }
         return true;   // (the caller checks that the record ends here)
     }
-    // IBNK: layout 1, how many banks, then for each its instrument (0 .. 62, rising, each once) and its 9 modulators, each after its length
+    // IBNK: layout 2 (1: before MOD-V4 C - no parameter IDs; still read), how many banks, then for each its instrument (0 .. 62, rising, each once) and its 9 modulators, each after its length
     // (uint16). MBNK: layout 1 and the mixer bank's 9 modulators the same way. Anything else - a short or long record, an unknown value, a
     // link outside the bank or in a circle, more than 64 routes - is damaged
     void writeBank (juce::OutputStream& o, const ModBank& b)
@@ -514,7 +521,7 @@ namespace
             o.write (rec.getData(), rec.getDataSize());
         }
     }
-    bool readBank (juce::InputStream& in, ModBank& b)
+    bool readBank (juce::InputStream& in, ModBank& b, int layout)
     {
         for (auto& md : b.src)
         {
@@ -523,7 +530,7 @@ namespace
             juce::MemoryBlock rec ((size_t) len);
             if (in.read (rec.getData(), len) != len) return false;
             juce::MemoryInputStream r (rec, false);
-            if (! readBankModulator (r, md) || r.getNumBytesRemaining() != 0) return false;
+            if (! readBankModulator (r, md, layout) || r.getNumBytesRemaining() != 0) return false;
         }
         if (b.routes() > kBankRouteCap) return false;
         for (int m = 0; m < kBankSources; ++m)
@@ -539,7 +546,8 @@ namespace
     bool applyInstrumentBanks (const juce::MemoryBlock& body, Song& s)
     {
         juce::MemoryInputStream in (body, false);
-        if (in.readByte() != 1) return false;
+        const int layout = (uint8_t) in.readByte();
+        if (layout != 1 && layout != 2) return false;
         const int n = (uint8_t) in.readByte();
         if (n < 1) return false;
         int prev = -1;
@@ -548,7 +556,7 @@ namespace
             const int i = (uint8_t) in.readByte();
             if (i <= prev || i >= kMaxInstruments) return false;
             auto bank = std::make_unique<ModBank>();
-            if (! readBank (in, *bank)) return false;
+            if (! readBank (in, *bank, layout)) return false;
             s.instruments[(size_t) i].bank.p = std::move (bank);
             prev = i;
         }
@@ -557,9 +565,10 @@ namespace
     bool applyMixerBank (const juce::MemoryBlock& body, Song& s)
     {
         juce::MemoryInputStream in (body, false);
-        if (in.readByte() != 1) return false;
+        const int layout = (uint8_t) in.readByte();
+        if (layout != 1 && layout != 2) return false;
         auto bank = std::make_unique<ModBank>();
-        if (! readBank (in, *bank) || in.getNumBytesRemaining() != 0) return false;
+        if (! readBank (in, *bank, layout) || in.getNumBytesRemaining() != 0) return false;
         s.mixer.bank.p = std::move (bank);
         return true;
     }
@@ -1482,7 +1491,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
             juce::MemoryOutputStream c;
             int n = 0;
             for (const auto& in : song.instruments) n += (bool) in.bank;
-            c.writeByte (1); c.writeByte ((char) n);
+            c.writeByte (2); c.writeByte ((char) n);   // (layout 2: routes carry a hosted parameter's ID)
             for (int i = 0; i < kMaxInstruments; ++i)
                 if (const auto* b = song.instruments[(size_t) i].bank.get()) { c.writeByte ((char) i); writeBank (c, *b); }
             chunks.push_back ({ "IBNK", true, c.getMemoryBlock() });
@@ -1490,7 +1499,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
         if (const auto* b = song.mixer.bank.get())
         {
             juce::MemoryOutputStream c;
-            c.writeByte (1); writeBank (c, *b);
+            c.writeByte (2); writeBank (c, *b);
             chunks.push_back ({ "MBNK", true, c.getMemoryBlock() });
         }
         // "IOUT" (REQUIRED; Production Workflow item 29): the instruments' OUT, where it isn't 0 dB. An earlier build would play them at the

@@ -47,6 +47,12 @@ void ModOverview::refresh()
     };
     addBank (kMixerBank);
     for (int i = 0; i < kMixInstruments; ++i) addBank (i);
+    // (MOD-V4 C) hosted parameters a route names that its plug-in no longer has: kept, moving nothing, listed here
+    if (! proc.hostedMissing.empty())
+    {
+        shown.push_back ({ -1, true, "MISSING HOSTED PARAMETERS (KEPT, MOVING NOTHING)" });
+        for (const auto& m : proc.hostedMissing) shown.push_back ({ -1, false, m });
+    }
     emptyText = shown.empty() ? "NO INSTRUMENT OR MIXER MODULATION YET - RIGHT-CLICK A CONTROL: MAP MODULATION (LFO 1-5 / ENV 1-4). "
                                 "THE LIST ON THE LEFT IS THE SONG MODULATORS: FOLLOWER, STEPPER, RANDOM, MSEG, MACRO, KEY, VELOCITY" : juce::String();
     resized();

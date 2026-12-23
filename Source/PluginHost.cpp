@@ -399,6 +399,22 @@ juce::String PluginHost::parameterName (juce::AudioPluginInstance& p, int index)
     return ps[index]->getName (40).toUpperCase();
 }
 
+juce::String PluginHost::parameterId (juce::AudioPluginInstance& p, int index)
+{
+    if (index < 0 || index >= p.getParameters().size()) return {};
+    if (auto* hp = p.getHostedParameter (index)) return hp->getParameterID();
+    return {};
+}
+
+int PluginHost::parameterIndexForId (juce::AudioPluginInstance& p, const juce::String& id)
+{
+    if (id.isEmpty()) return -1;
+    const int n = p.getParameters().size();
+    for (int i = 0; i < n; ++i)
+        if (auto* hp = p.getHostedParameter (i); hp != nullptr && hp->getParameterID() == id) return i;
+    return -1;
+}
+
 std::vector<float> PluginHost::parameterValues (juce::AudioPluginInstance& p)
 {
     std::vector<float> v;

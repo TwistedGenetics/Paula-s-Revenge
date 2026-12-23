@@ -5903,6 +5903,36 @@ struct Ui2Test
             check (trackEq && instEq && faderLane && listOut && volMap, "MOD-V4 B: an EQ point's GAIN (track 1, the mixer's bank) " + juce::String (trackEq ? "yes" : "NO") + " and FREQ (instrument 01's own EQ, its bank) "
                    + (instEq ? "yes" : "NO") + "; a track fader: MAP MODULATION and AUTOMATE " + (faderLane ? "yes" : "NO") + "; the list's OUT " + (listOut ? "yes" : "NO") + "; PARAMS' VOL (ENV 2 mapped) " + (volMap ? "yes" : "NO"));
         }
+        // 6. (MOD-V4 C) a hosted plug-in's parameter is named by its ID: PRV FX A on instrument 01's insert - LFO 2 mapped on its TONE carries
+        //    "tone"; the index put wrong is found again by the ID; an ID the plug-in hasn't got is kept, marked missing (moving nothing) and listed
+        {
+            prv_test::addTestPlugins (pr.pluginHost, { { "PRV FX A", false, 480, 220, false } });
+            pr.editorState.instrument = 0; ed.refreshAll(); ed.resized(); pump (3);
+            ed.instruments.fxOnlyBtn.onClick(); pump (5);
+            mx.fxTabBtn[2].onClick(); pump (3);
+            chooseTestEffect (mx, "PRV FX A"); pump (10);
+            const int sl = mx.effectSlot();
+            auto* inst = pr.hostedInstanceFor (sl);
+            juce::String said;
+            const bool mapped = inst != nullptr && prv::ui::mapBankSource (pr, 0, 1, sl, 1, 0.3f, "PRV FX A: TONE", &said);
+            auto routeOn = [&] () -> prv::ModRoute* { if (auto* b = song.instruments[0].bank.get()) for (auto& rt : b->src[1].route) if (rt.valid() && rt.target == sl) return &rt; return nullptr; };
+            auto* rt = routeOn();
+            const bool idKept = rt != nullptr && rt->paramId == "tone" && rt->param == 1;
+            if (rt != nullptr) pr.withLock ([&] { rt->param = 0; });   // (as if the plug-in had renumbered its parameters)
+            pr.resolveHostedRoutes();
+            const bool refound = rt != nullptr && rt->param == 1 && ! rt->missing;
+            if (rt != nullptr) pr.withLock ([&] { rt->paramId = "no-such-parameter"; });
+            const auto gone = pr.resolveHostedRoutes();
+            const bool missing = rt != nullptr && rt->missing && gone.size() == 1 && gone[0].contains ("NO PARAMETER no-such-parameter");
+            ed.setView (V::Mixer); mx.showMods(); mx.refresh(); pump (3);
+            auto& mpg = mx.modPageView(); mpg.showOverview (true); pump (3);
+            bool listed = false;
+            if (auto* ov = mpg.overviewView()) for (const auto& l : ov->lines()) listed = listed || l.text.contains ("MISSING HOSTED PARAMETERS");
+            mpg.showOverview (false);
+            check (mapped && idKept && refound && missing && listed, "MOD-V4 C: a hosted parameter by its ID - LFO 2 on PRV FX A's TONE carries \"tone\" " + juce::String (mapped && idKept ? "yes" : "NO")
+                   + "; a wrong index found again by the ID " + (refound ? "yes" : "NO") + "; an ID it hasn't got kept, marked missing and said " + (missing ? "yes" : "NO")
+                   + "; listed in the overview " + (listed ? "yes" : "NO"));
+        }
         prv::ui::menuHook() = savedHook;
     }
     static void c07to10 (const juce::File& out)

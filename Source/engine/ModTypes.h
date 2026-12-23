@@ -103,8 +103,13 @@ struct ModRoute
     float base = 0.5f;            // a plug-in parameter's value when it was picked (it swings from there)
     std::string name;             // "TRACK 1 TAPE ECHO: FEEDBACK"
     uint32_t fxId = 0;            // (mixer stage 1) a slot target: the effect it was set to (0: not bound - whatever is there)
+    // (Modulation V4, MOD-V4 C) a hosted plug-in's parameter is named by its parameter ID (VST3 / AU); `param` is where that ID was last
+    // found (the index - a diagnostic, never a silent fallback). missing: the plug-in is there but has no such ID - the route moves nothing,
+    // is kept, and is reported (not saved: worked out again whenever the plug-in loads). Bank routes only (IBNK / MBNK, layout 2)
+    std::string paramId;
+    bool missing = false;
     bool valid() const { return target >= 0 && param >= 0; }
-    bool operator== (const ModRoute& o) const { return target == o.target && param == o.param && amount == o.amount && base == o.base && name == o.name; }
+    bool operator== (const ModRoute& o) const { return target == o.target && param == o.param && amount == o.amount && base == o.base && name == o.name && paramId == o.paramId; }
 };
 
 struct Modulator

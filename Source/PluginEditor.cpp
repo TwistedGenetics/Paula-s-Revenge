@@ -1138,6 +1138,14 @@ void PaulaEditor::timerCallback()
     // (mixer stage 9) while anything is soloed, what it reaches follows the song's routing as it is now (an UNDO, a load, a destination
     // changed anywhere): worked out again 7.5 times a second - only flags that change are written
     if ((frame & 7) == 2 && proc.muteSolo.anySolo()) proc.applyMuteSolo();
+    // (MOD-V4 C) the banks' routes on hosted parameters, found again by their IDs (a plug-in loaded, replaced or updated): twice a second;
+    // a parameter that went is said once (the overview lists it)
+    if ((frame & 31) == 10)
+    {
+        const auto before = proc.hostedMissing.size();
+        const auto gone = proc.resolveHostedRoutes();
+        if (gone.size() > before) setStatus ("MODULATION: " + gone.back() + (gone.size() > 1 ? " (AND " + juce::String ((int) gone.size() - 1) + " MORE - SEE THE MODULATION OVERVIEW)" : juce::String()));
+    }
     // (CP18 review s2, rule 1) the safety net under every check: should anything leave a group duck that would dip twice or duck its own
     // trigger (a paste of lanes, a restored step meeting a later one - or the engine meeting one), it is SUSPENDED and said, never doubled
     if ((frame & 15) == 6)

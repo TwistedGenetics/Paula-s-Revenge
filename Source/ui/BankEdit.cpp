@@ -115,6 +115,9 @@ bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int 
         if (param < (int) ps.size() && ps[(size_t) param].kind == 3) return refuse (said, "A CHOICE (A MODE, A SWITCH) ISN'T MODULATED");
     }
     const uint32_t fx = target < kTotalSlots ? proc.song.mixer.slot (target).fxId : 0u;
+    // (MOD-V4 C) a hosted plug-in's parameter is named by its ID
+    std::string pid;
+    if (auto* inst = proc.hostedInstanceFor (target)) pid = PluginHost::parameterId (*inst, param).toStdString();
     bool full = false;
     const bool ok = commitBank (proc, bank, "MAP " + bankSourceName (source) + " > " + name, false, [&] (ModBank& b)
     {
@@ -124,7 +127,7 @@ bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int 
             if (! r.valid())
             {
                 r = ModRoute {};
-                r.target = target; r.param = param; r.amount = std::clamp (amount, -1.0f, 1.0f); r.base = 0.5f; r.name = name.toStdString(); r.fxId = fx;
+                r.target = target; r.param = param; r.amount = std::clamp (amount, -1.0f, 1.0f); r.base = 0.5f; r.name = name.toStdString(); r.fxId = fx; r.paramId = pid;
                 return true;
             }
         full = true;
@@ -201,6 +204,8 @@ juce::String ringDragBank (PaulaProcessor& proc, int target, int param, const ju
     }
     const float a = std::clamp (start + total, -1.0f, 1.0f);
     const uint32_t fx = target < kTotalSlots ? proc.song.mixer.slot (target).fxId : 0u;
+    std::string pid;
+    if (auto* inst = proc.hostedInstanceFor (target)) pid = PluginHost::parameterId (*inst, param).toStdString();
     bool full = false;
     // the whole drag one undo step (one label, merged): the source mapped on its first move if it wasn't on the control, then its depth
     const bool ok = commitBank (proc, bank, bankSourceName (src) + " DEPTH > " + name, ! first, [&] (ModBank& b)
@@ -211,7 +216,7 @@ juce::String ringDragBank (PaulaProcessor& proc, int target, int param, const ju
             if (! r.valid())
             {
                 r = ModRoute {};
-                r.target = target; r.param = param; r.amount = a; r.base = 0.5f; r.name = name.toStdString(); r.fxId = fx;
+                r.target = target; r.param = param; r.amount = a; r.base = 0.5f; r.name = name.toStdString(); r.fxId = fx; r.paramId = pid;
                 return true;
             }
         full = true;

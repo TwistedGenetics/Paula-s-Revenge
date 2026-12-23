@@ -115,6 +115,13 @@ public:
     void capturePluginStates();
     bool pluginLoaded (int slot) const;              // a plug-in slot whose plug-in is running
     prv::PluginEffect* pluginAt (int slot) const;
+    // (Modulation V4, MOD-V4 C) the hosted plug-in instance a target names: a slot's plug-in effect, or a plug-in instrument (not a built-in);
+    // null when there is none or it hasn't loaded
+    juce::AudioPluginInstance* hostedInstanceFor (int target) const;
+    // the banks' routes on hosted parameters, found again by their IDs: each route's index brought up to date, or marked missing (kept, moving
+    // nothing). Message thread; returns what is missing ("TRACK 3 PRV FX A: CUTOFF - NO PARAMETER cutoff-hz"), kept in hostedMissing too
+    std::vector<juce::String> resolveHostedRoutes();
+    std::vector<juce::String> hostedMissing;
     // force a plug-in slot to load again (DEFAULTS, or after a background load)
     void reloadMixerSlot (int slot);
     // what RENDER WAV uses to make plug-ins
