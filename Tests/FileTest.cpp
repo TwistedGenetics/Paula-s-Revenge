@@ -2941,6 +2941,12 @@ static int fileTests()
             { ModRoute r; r.target = trackSlot (0, 0); r.param = 2; r.amount = -0.35f; r.base = 0.25f; r.name = "TRACK 1 DRIVE: DRIVE"; r.fxId = 77; b->src[0].route[3] = r; }
             { ModRoute r; r.target = kModStripBase + 1; r.param = 0; r.amount = 0.5f; r.name = "TRACK 2 VOLUME"; b->src[6].route[0] = r; }
             { ModRoute r; r.target = kModModBase + 6; r.param = kModParams + 0; r.amount = 0.2f; r.name = "ENV 2: ROUTE 1 AMOUNT"; b->src[1].route[1] = r; }   // (a link inside)
+            // (MOD-V4 A4) the newer destinations: a return's BALANCE, the master's VOLUME, EQ points (a track's, the master's, an instrument's)
+            { ModRoute r; r.target = kModReturnStripBase + 1; r.param = 1; r.amount = 0.4f; r.name = "SEND B RETURN: BALANCE"; b->src[3].route[0] = r; }
+            { ModRoute r; r.target = kModMasterStrip; r.param = 0; r.amount = -0.25f; r.name = "MASTER: VOLUME"; b->src[3].route[1] = r; }
+            { ModRoute r; r.target = kModEqBase + 1; r.param = 2 * kModEqPointParams + 0; r.amount = 0.15f; r.name = "TRACK 2 EQ: POINT 3 FREQ"; b->src[4].route[0] = r; }
+            { ModRoute r; r.target = kModEqBase + kEqChannelMaster; r.param = 1; r.amount = -0.3f; r.name = "MASTER EQ: POINT 1 GAIN"; b->src[4].route[5] = r; }
+            { ModRoute r; r.target = kModEqInstBase + 5; r.param = 2; r.amount = 0.6f; r.name = "06 EQ: POINT 1 Q"; b->src[8].route[2] = r; }
             b->src[2].x.drawn = true; b->src[2].x.numPts = 3; b->src[2].x.pts[1] = { 0.4f, 0.9f, 0.3f }; b->src[2].x.pts[2] = { 1.0f, 0.0f, 0.0f };
             b->src[7].x.bypass = true; b->src[7].x.notesInstr = 4;
             return b;

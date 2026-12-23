@@ -28,10 +28,30 @@ namespace
 static_assert (MixerEngine::kDuckRing >= MixerEngine::kMaxTrackDelay + MixerEngine::kMaxRouteDelay + MixerEngine::kMaxBlock
                && (MixerEngine::kDuckRing & (MixerEngine::kDuckRing - 1)) == 0, "the duck's history must hold the longest read (CP18 review s3)");
 
+void MixerEngine::resetModNow()
+{
+    for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
+    for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
+    for (auto& r : retModNow) { r[0] = 1.0f; r[1] = 0.0f; }
+    masterModNow = 1.0f;
+    for (auto& w : eqModWas) w = false;
+}
+
+void MixerEngine::runEq (ChannelEqProcessor& p, int c, const ChannelEq& eq, float* L, float* R, int n)
+{
+    // (MOD-V4) as set - exactly as before - or with its points moved by modulation, gliding from the last block's (and back, once let go)
+    if (! eq.heard()) { eqModWas[c] = false; return; }
+    const bool now = mods.eqModded[c];
+    if (! now && ! eqModWas[c]) { p.process (L, R, n, eq); return; }
+    eqModWas[c] = now;
+    if (now) { modulatedEq (eq, mods.eqOff[c], eqModScratch); p.processGliding (L, R, n, eqModScratch); }
+    else p.processGliding (L, R, n, eq);
+}
+
 MixerEngine::MixerEngine()
 {
     clearAutomation();
-    for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
+    resetModNow();
     for (int r = 0; r < kReturns; ++r) { sendL[r].assign (kMaxBlock, 0.0f); sendR[r].assign (kMaxBlock, 0.0f); }
     for (int g = 0; g < kGroups; ++g) { groupL[g].assign (kMaxBlock, 0.0f); groupR[g].assign (kMaxBlock, 0.0f); }
     duckGain.assign (kMaxBlock, 1.0f);
@@ -96,8 +116,7 @@ void MixerEngine::prepare (double sampleRate)
             bankInstrOf[modBankSlot (b, k)] = b < kMixInstruments ? b : -1;   // (an instrument's notes trigger its bank; the mixer's: its own NOTES FROM / AUTO)
             bankLinkBase[modBankSlot (b, k)] = modBankSlot (b, 0);
         }
-    for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
-    for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
+    resetModNow();
     for (auto& e : eq) e.prepare (sr);
     for (auto& e : groupEq) e.prepare (sr);
     for (auto& e : retEq) e.prepare (sr);
@@ -165,8 +184,7 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     for (auto& w : duckW) for (auto& x : w) x = 0.0f;
     duckFresh = true;
     dubEver = false;
-    for (auto& t : stripMulNow) for (auto& v : t) v = 1.0f;
-    for (auto& t : groupMulNow) { t[0] = t[1] = t[2] = 1.0f; t[3] = 0.0f; }
+    resetModNow();
     snapGlides();
     for (auto& e : eq) e.reset();
     for (auto& e : groupEq) e.reset();
@@ -334,7 +352,7 @@ void MixerEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
     cycles (tt, kMixTracks, [&] (int a, int b)
     {
         using std::swap;
-        swap (eq[a], eq[b]); swap (stripMulNow[a], stripMulNow[b]); swap (stripAuto[a], stripAuto[b]);
+        swap (eq[a], eq[b]); swap (stripMulNow[a], stripMulNow[b]); swap (stripAuto[a], stripAuto[b]); swap (eqModWas[a], eqModWas[b]);
         swap (trkGl[a], trkGl[b]); swap (trkSendGl[a], trkSendGl[b]);   // (PW.4: a track's glides follow it)
         swap (throwTo[a], throwTo[b]); swap (throwNow[a], throwNow[b]);
         swap (trackAlign[a], trackAlign[b]); swap (routeTrack[a], routeTrack[b]);
@@ -1045,6 +1063,14 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 mods.instMul[i][0] *= bm.instMul[i][0]; mods.instMul[i][1] *= bm.instMul[i][1]; mods.instPan[i] += bm.instPan[i];
                 mods.instModded[i] = mods.instModded[i] || bm.instModded[i];
             }
+            for (int r = 0; r < kReturns; ++r) { mods.retMul[r] *= bm.retMul[r]; mods.retBal[r] += bm.retBal[r]; }
+            mods.masterMul *= bm.masterMul;
+            for (int c = 0; c < kModEqOwners; ++c)
+            {
+                if (! bm.eqModded[c]) continue;
+                if (! mods.eqModded[c]) { std::fill (mods.eqOff[c], mods.eqOff[c] + kModEqParams, 0.0f); mods.eqModded[c] = true; }
+                for (int p = 0; p < kModEqParams; ++p) mods.eqOff[c][p] += bm.eqOff[c][p];
+            }
             for (const auto& ps : bm.pluginSets) if (mods.pluginSets.size() < mods.pluginSets.capacity()) mods.pluginSets.push_back ({ ps.slot, ps.param, ps.value });
             for (const auto& is : bm.instSets) if (mods.instSets.size() < mods.instSets.capacity()) mods.instSets.push_back ({ is.ins, is.param, is.v });
             anyBankLeft = banksOn;
@@ -1200,7 +1226,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         float* toL = outL;
         float* toR = outR;
         if (routePath && m.trackDest[t] != 0) { toL = groupL[m.trackDest[t] - 1].data(); toR = groupR[m.trackDest[t] - 1].data(); }
-        if (c.eq.heard()) eq[t].process (L, R, n, c.eq);
+        runEq (eq[t], t, c.eq, L, R, n);
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == t) chTap.push (L, R, n);
         runInserts (c.inserts, SlotOwner::Track, t, L, R, n, bpm);
         trackAlign[t].process (L, R, n, maxLat - lat[t] + extraDelay);
@@ -1327,7 +1353,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         float* L = groupL[gi].data();
         float* R = groupR[gi].data();
         if (meterPoints) blkGroupIn[gi] = peakOf (L, R, n);   // (item 39: what arrives, before its EQ and inserts)
-        if (gs.eq.heard()) groupEq[gi].process (L, R, n, gs.eq);   // (CP15 review s4: before its inserts, as a track's)
+        runEq (groupEq[gi], kEqChannelGroup0 + gi, gs.eq, L, R, n);   // (CP15 review s4: before its inserts, as a track's)
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelGroup0 + gi) chTap.push (L, R, n);   // (its EQ page's spectrum)
         runInserts (gs.inserts, SlotOwner::Group, gi, L, R, n, bpm);
         // (CP18 review s2 / s3) a ducked group dips here, after its inserts and before its fader and sends, lined up at its own output time
@@ -1448,7 +1474,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         float* L = sendL[r].data();
         float* R = sendR[r].data();
         if (meterPoints) blkRetIn[r] = peakOf (L, R, n);   // (item 39: what is sent to it, before its EQ and inserts)
-        if (rs.eq.heard()) retEq[r].process (L, R, n, rs.eq);   // (item 40: before its inserts)
+        runEq (retEq[r], kEqChannelReturn0 + r, rs.eq, L, R, n);   // (item 40: before its inserts)
         if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelReturn0 + r) chTap.push (L, R, n);
         runInserts (rs.inserts, SlotOwner::Return, r, L, R, n, bpm);
         // (PW.4 owner testing: volume zipper noise) its fader and MUTE glide (both are set by hand)
@@ -1465,8 +1491,25 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             rgv = glG;
         }
         const float pl = std::min (1.0f, 1.0f - pan), pr = std::min (1.0f, 1.0f + pan);
+        // (MOD-V4) VOLUME / BALANCE moved by modulation: ramped across the block from where the last one ended (BALANCE added to its own);
+        // unmoved, exactly as before
+        const float vm0 = retModNow[r][0], vm1 = mods.retMul[r], bm0 = retModNow[r][1], bm1 = std::clamp (mods.retBal[r], -1.0f, 1.0f);
+        retModNow[r][0] = vm1; retModNow[r][1] = bm1;
+        const bool rMod = vm0 != 1.0f || vm1 != 1.0f || bm0 != 0.0f || bm1 != 0.0f;
         auto applyFader = [&]
         {
+            if (rMod)
+            {
+                const float inv = 1.0f / (float) std::max (1, n);
+                for (int i = 0; i < n; ++i)
+                {
+                    const float f = (float) (i + 1) * inv;
+                    const float gi = (rgv != nullptr ? rgv[i] : g) * (vm0 + (vm1 - vm0) * f);
+                    const float p = std::clamp (pan + bm0 + (bm1 - bm0) * f, -1.0f, 1.0f);
+                    L[i] *= gi * std::min (1.0f, 1.0f - p); R[i] *= gi * std::min (1.0f, 1.0f + p);
+                }
+                return;
+            }
             if (rgv != nullptr) for (int i = 0; i < n; ++i) { L[i] *= rgv[i] * pl; R[i] *= rgv[i] * pr; }
             else for (int i = 0; i < n; ++i) { L[i] *= gl; R[i] *= gr; }
         };
@@ -1527,13 +1570,20 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     if (! graph) for (int r = 0; r < kReturns; ++r) runReturn (r, finalAt - routeS - retLat[r]);
     else for (int i = 0; i < n; ++i) { outL[i] += retMasterL[(size_t) i]; outR[i] += retMasterR[(size_t) i]; }
 
-    if (m.master.eq.heard()) masterEq.process (outL, outR, n, m.master.eq);   // (item 40: before its inserts)
+    runEq (masterEq, kEqChannelMaster, m.master.eq, outL, outR, n);   // (item 40: before its inserts)
     if (tapsLive && chTap.source.load (std::memory_order_relaxed) == kEqChannelMaster) chTap.push (outL, outR, n);
     runInserts (m.master.inserts, SlotOwner::Master, 0, outL, outR, n, bpm);
     publishTransitionStats();
     masterGl.set (dbToGain (m.master.volumeDb), glideLen);   // (PW.4 owner testing: volume zipper noise - the master's fader glides)
     if (masterGl.moving()) for (int i = 0; i < n; ++i) { const float gi = masterGl.next(); outL[i] *= gi; outR[i] *= gi; }
     else { const float g = masterGl.value(); for (int i = 0; i < n; ++i) { outL[i] *= g; outR[i] *= g; } }
+    {
+        // (MOD-V4) the master's VOLUME moved by modulation, ramped across the block from where the last one ended; unmoved, nothing
+        const float m0 = masterModNow, m1 = mods.masterMul;
+        masterModNow = m1;
+        if (m0 != 1.0f || m1 != 1.0f)
+            for (int i = 0; i < n; ++i) { const float gi = m0 + (m1 - m0) * (float) (i + 1) / (float) n; outL[i] *= gi; outR[i] *= gi; }
+    }
     float pl = 0, pr = 0;
     for (int i = 0; i < n; ++i) { pl = std::max (pl, std::abs (outL[i])); pr = std::max (pr, std::abs (outR[i])); }
     if (pl > masterPeakL.load (std::memory_order_relaxed)) masterPeakL.store (pl, std::memory_order_relaxed);

@@ -654,6 +654,8 @@ private:
     uint64_t soloSeen = 0;       // (audio thread: the SOLO mask the last block used - an external instrument soloed out stops its notes)
     StereoUtility util[kMaxInstruments];   // each instrument's UTILITY (width, mono below)
     ChannelEqProcessor instEq[kMaxInstruments];   // each instrument's own EQ
+    bool  instEqModWas[kMaxInstruments] {};        // (MOD-V4) its EQ's points moved by modulation last block (it glides back once let go)
+    ChannelEq instEqScratch;                       //   ... the moved copy, this block
     // a plug-in instrument's filter and envelopes on its output: per sample, its gate (bit 0) and a new
     // note (bit 1) as the song played it, then shaped after the plug-in renders
     struct SynthShape { Voice::EnvState amp, flt; Voice::Svf svf; int note = 37; uint32_t seen = 0; };

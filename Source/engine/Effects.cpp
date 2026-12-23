@@ -549,6 +549,11 @@ void ChannelEqProcessor::process (float* L, float* R, int n, const ChannelEq& eq
         }
     last = eq; dirty = false;
     float* ch[2] = { L, R };
+    run (ch, 0, n, eq);
+}
+
+void ChannelEqProcessor::run (float* const* ch, int i0, int i1, const ChannelEq& eq)
+{
     for (int k = 0; k < kEqBands; ++k)
     {
         if (! eq.band[k].active()) continue;
@@ -557,7 +562,7 @@ void ChannelEqProcessor::process (float* L, float* R, int n, const ChannelEq& eq
         {
             auto& st = s[k][cc];
             float* d = ch[cc];
-            for (int i = 0; i < n; ++i)
+            for (int i = i0; i < i1; ++i)
             {
                 const double x = d[i];
                 const double y = q.b0 * x + st.z1;
@@ -565,6 +570,76 @@ void ChannelEqProcessor::process (float* L, float* R, int n, const ChannelEq& eq
                 st.z2 = q.b2 * x - q.a2 * y;
                 d[i] = (float) y;
             }
+        }
+    }
+}
+
+void ChannelEqProcessor::processGliding (float* L, float* R, int n, const ChannelEq& eq)
+{
+    bool glide[kEqBands] {};
+    bool any = false;
+    if (! dirty)
+        for (int k = 0; k < kEqBands; ++k)
+        {
+            const auto& a = last.band[k];
+            const auto& b = eq.band[k];
+            glide[k] = a.active() && b.active() && a.type == b.type && ! (a == b);
+            any = any || glide[k];
+        }
+    if (! any || n <= 0) { process (L, R, n, eq); return; }
+    EqBand from[kEqBands];
+    for (int k = 0; k < kEqBands; ++k) from[k] = last.band[k];
+    for (int k = 0; k < kEqBands; ++k)   // (the points that didn't only move: as process() does)
+        if (! glide[k] && ! (eq.band[k] == last.band[k]))
+        {
+            if (eq.band[k].active() && ! (last.band[k].active() && last.band[k].type == eq.band[k].type)) { s[k][0] = {}; s[k][1] = {}; }
+            c[k] = design (eq.band[k], sr);
+        }
+    last = eq;
+    float* ch[2] = { L, R };
+    for (int i0 = 0; i0 < n; i0 += kEqGlideStep)
+    {
+        const int i1 = std::min (n, i0 + kEqGlideStep);
+        const double t = (double) i1 / (double) n;   // (how far each moving point is by this piece's end: all the way at the block's)
+        for (int k = 0; k < kEqBands; ++k)
+        {
+            if (! glide[k]) continue;
+            const EqBand& to = eq.band[k];
+            EqBand b = to;
+            if (i1 < n)
+            {
+                const double f0 = std::max ((double) from[k].freq, 1.0), q0 = std::max ((double) from[k].q, 0.01);
+                b.freq = (float) (f0 * std::pow (std::max ((double) to.freq, 1.0) / f0, t));
+                b.gain = (float) (from[k].gain + (to.gain - from[k].gain) * t);
+                b.q = (float) (q0 * std::pow (std::max ((double) to.q, 0.01) / q0, t));
+            }
+            c[k] = design (b, sr);   // (at the block's end exactly the point's own: what process() would hold)
+        }
+        run (ch, i0, i1, eq);
+    }
+}
+
+void modulatedEq (const ChannelEq& base, const float* off, ChannelEq& out)
+{
+    out = base;
+    constexpr double kQLo = 0.1, kQHi = 10.0;
+    const double lf = std::log ((double) kEqMaxHz / kEqMinHz), lq = std::log (kQHi / kQLo);
+    for (int k = 0; k < kEqBands; ++k)
+    {
+        auto& b = out.band[k];
+        if (! b.active()) continue;
+        const float* o = off + k * kModEqPointParams;
+        if (o[0] != 0.0f)
+        {
+            const double x = std::clamp (std::log (std::clamp ((double) b.freq, (double) kEqMinHz, (double) kEqMaxHz) / kEqMinHz) / lf + o[0], 0.0, 1.0);
+            b.freq = (float) (kEqMinHz * std::exp (x * lf));
+        }
+        if (o[1] != 0.0f && b.hasGain())   // (a point set past +-18 dB - an older song's - keeps its own reach)
+            b.gain = std::clamp (b.gain + o[1] * 2.0f * kEqMaxDb, std::min (-kEqMaxDb, b.gain), std::max (kEqMaxDb, b.gain));
+        if (o[2] != 0.0f && b.hasQ())
+        {
+            const double x = std::clamp (std::log (std::clamp ((double) b.q, kQLo, kQHi) / kQLo) / lq + o[2], 0.0, 1.0);
+            b.q = (float) (kQLo * std::exp (x * lq));
         }
     }
 }

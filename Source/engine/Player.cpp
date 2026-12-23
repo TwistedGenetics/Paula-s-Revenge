@@ -3444,7 +3444,17 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             };
             if (modStrip[ins]) ramp (instL[ins], instR[ins], modVolWas[ins], modVolNow[ins]);   // (MOD-V4: VOL - into its effects)
             if (in.hasUtility()) util[ins].process (instL[ins], instR[ins], numSamples, in.utilWidth, in.utilMonoHz, in.utilSteep);
-            if (in.hasEq()) instEq[ins].process (instL[ins], instR[ins], numSamples, in.eq);
+            if (in.hasEq())
+            {
+                // (MOD-V4) its EQ as set - exactly as before - or with its points moved by modulation, gliding (and back once let go)
+                const int ec = kEqChannels + ins;
+                const bool now = ins < kMixInstruments && mixerEngine.mods.eqModded[ec];
+                if (! now && ! instEqModWas[ins]) instEq[ins].process (instL[ins], instR[ins], numSamples, in.eq);
+                else if (now) { modulatedEq (in.eq, mixerEngine.mods.eqOff[ec], instEqScratch); instEq[ins].processGliding (instL[ins], instR[ins], numSamples, instEqScratch); }
+                else instEq[ins].processGliding (instL[ins], instR[ins], numSamples, in.eq);
+                instEqModWas[ins] = now;
+            }
+            else instEqModWas[ins] = false;
             if (! skipInstrumentFx) mixerEngine.processInstrument (song->mixer, ins, instL[ins], instR[ins], numSamples, bpm);
             if (outSoloMoves (ins) || outGl[ins].value() * outSoloNow[ins] != 1.0f)
             {

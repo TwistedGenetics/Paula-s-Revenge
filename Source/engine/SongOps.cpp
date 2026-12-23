@@ -402,6 +402,7 @@ namespace
         if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments) return target - kAutoInstrumentBase;
         if (isInstrumentSlot (target)) return instrumentOfSlot (target);   // (stage 6: its 4th insert too)
         if (isInstStripTarget (target)) return target - kModInstStripBase;   // (Modulation V4, M-11: its VOL / OUT / PAN)
+        if (isInstEqTarget (target)) return target - kModEqInstBase;          // (Modulation V4: its EQ's points)
         return -1;
     }
     int movedTarget (int target, const std::vector<int>& to)
@@ -410,6 +411,7 @@ namespace
         if (i < 0 || to[(size_t) i] < 0) return target;
         const int n = to[(size_t) i];
         if (isInstStripTarget (target)) return kModInstStripBase + n;
+        if (isInstEqTarget (target)) return kModEqInstBase + n;
         if (target >= kInstMacroBase) return kInstMacroBase + n * kInstMacros + (target - kInstMacroBase) % kInstMacros;
         if (target >= kAutoInstrumentBase) return kAutoInstrumentBase + n;
         return instrumentSlot (n, insertOfSlot (target));
@@ -556,7 +558,8 @@ std::vector<std::string> checkInstrumentReferences (const Song& songIn)
     eachTarget (song, [&] (int& target, int owner)
     {
         if (target < 0) return;
-        const bool known = target < kTotalSlots || targetInstrument (target) >= 0 || (target >= kModStripBase && target < kModStripBase + kMixTracks) || isGroupStripTarget (target) || (target >= kModMacroBase && target < kModMacroBase + kMods) || isModModTarget (target);
+        const bool known = target < kTotalSlots || targetInstrument (target) >= 0 || (target >= kModStripBase && target < kModStripBase + kMixTracks) || isGroupStripTarget (target) || (target >= kModMacroBase && target < kModMacroBase + kMods) || isModModTarget (target)
+                         || isReturnStripTarget (target) || target == kModMasterStrip || isEqTarget (target);   // (Modulation V4)
         if (! known) bad.push_back ("a target of " + std::to_string (target) + " is none the song has");
         // an instrument's own knobs and MACROs are about itself
         if (owner >= 0 && targetInstrument (target) >= 0 && targetInstrument (target) != owner) bad.push_back ("instrument " + std::to_string (owner + 1) + " has a knob or MACRO aimed at instrument " + std::to_string (targetInstrument (target) + 1));
@@ -972,6 +975,7 @@ int remapTrackTarget (int target, const TrackPerm& perm)
         return target;
     }
     if (target >= kModStripBase && target < kModStripBase + kMixTracks) return kModStripBase + perm[(size_t) (target - kModStripBase)];
+    if (isEqTarget (target) && target - kModEqBase < kMixTracks) return kModEqBase + perm[(size_t) (target - kModEqBase)];   // (MOD-V4: its EQ)
     return target;
 }
 
@@ -982,6 +986,7 @@ int trackOfTarget (int target)
 {
     if (target >= 0 && target < kTotalSlots) { const auto p = slotPlace (target); return p.owner == SlotOwner::Track ? p.index : -1; }
     if (target >= kModStripBase && target < kModStripBase + kMixTracks) return target - kModStripBase;
+    if (isEqTarget (target) && target - kModEqBase < kMixTracks) return target - kModEqBase;   // (MOD-V4: its EQ's points)
     return -1;
 }
 // a label that names the track by its number ("TRACK 1 TAPE ECHO: FEEDBACK", "TRACK 1: VOLUME"): the new number
@@ -1055,10 +1060,17 @@ bool applyTrackOrder (Song& song, const TrackPerm& perm)
     for (auto& b : song.blocks) for (auto& l : b.lanes) retarget (l, perm);
     for (auto& md : m.mods.mod) for (auto& r : md.route) retarget (r, perm);
     for (auto& im : m.instMacro) for (auto& k : im) for (auto& r : k.route) retarget (r, perm);
-    // 5. the track settings of modulators, the duck, the instruments, the CV sources
-    for (auto& md : m.mods.mod)
+    // (Modulation V4) the banks' routes too - the mixer bank's reach the tracks' strips, PAN and EQ
+    auto eachBankSource = [&] (auto&& fn)
     {
-        if (! md.on()) continue;
+        if (auto* b = m.bank.get()) for (auto& md : b->src) fn (md);
+        for (auto& in : song.instruments) if (auto* b = in.bank.get()) for (auto& md : b->src) fn (md);
+    };
+    eachBankSource ([&] (Modulator& md) { for (auto& r : md.route) retarget (r, perm); });
+    // 5. the track settings of modulators (the pool's and the banks'), the duck, the instruments, the CV sources
+    auto moveModTracks = [&] (Modulator& md)
+    {
+        if (! md.on()) return;
         const auto& ps = modParams (md.source);
         for (int i = 0; i < (int) ps.size() && i < kModParams; ++i)
         {
@@ -1073,7 +1085,9 @@ bool applyTrackOrder (Song& song, const TrackPerm& perm)
                 if (c > 0 && perm[(size_t) (c - 1)] != c - 1) md.p[i] = (float) (perm[(size_t) (c - 1)] + 1) / (float) kMixTracks;
             }
         }
-    }
+    };
+    for (auto& md : m.mods.mod) moveModTracks (md);
+    eachBankSource (moveModTracks);
     auto moveMask = [&] (uint32_t mask)
     {
         uint32_t out = 0;

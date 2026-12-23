@@ -30,6 +30,12 @@ constexpr int kGroups    = 8;      // (mixer stage 5) the subgroups
 inline bool isGroupStripTarget (int target) { return target >= kModGroupStripBase && target < kModGroupStripBase + kGroups; }   // (CP16 review s7)
 inline bool isGroupSendTarget (int target, int param) { return isGroupStripTarget (target) && (param == 1 || param == 2); }
 static_assert (kModStripBase + kMixTracks <= kModGroupStripBase && kModGroupStripBase + kGroups <= kModMacroBase, "group strip targets overlap");
+// (Modulation V4) a return's strip: target = kModReturnStripBase + return; param 0 VOLUME (x0 .. x2, as a track's), 1 BALANCE (added, -1 .. 1);
+// and the master's: target kModMasterStrip, param 0 VOLUME. Both ramp across each block from the last block's values, after the fader.
+// Bank routes only (IBNK / MBNK, REQUIRED): the pool's record never held them, and an earlier build refuses a song with a bank
+constexpr int kModReturnStripBase = 2200, kModReturnStripParams = 2, kModMasterStrip = 2210;
+inline bool isReturnStripTarget (int target) { return target >= kModReturnStripBase && target < kModReturnStripBase + kReturns; }
+static_assert (kModGroupStripBase + kGroups <= kModReturnStripBase && kModReturnStripBase + kReturns <= kModMasterStrip && kModMasterStrip < kModInstStripBase, "strip targets overlap");
 constexpr int kFxParams  = 12;     // (a slot's own record in the song keeps the first 6; v24 adds the rest)
 constexpr int kFxSavedParams = 6;
 // slot numbering across the whole mixer: tracks 1-8, then returns, then master, then the instruments', then tracks 9-16
@@ -346,6 +352,16 @@ struct GroupStrip
 // (CP15 review s4 / s7 / s8) an EQ page's channel: a track's (0-15), a group's, a return's, the master's - one EQ, one page for all
 constexpr int kEqChannelGroup0 = 16, kEqChannelReturn0 = kEqChannelGroup0 + kGroups, kEqChannelMaster = kEqChannelReturn0 + kReturns, kEqChannels = kEqChannelMaster + 1;
 static_assert (kEqChannelGroup0 == kMixTracks, "the tracks' EQ pages come first");
+// (Modulation V4) an EQ point moved by modulation: target = kModEqBase + channel - the EQ pages' channels (kEqChannels), then each instrument's
+// own EQ (kModEqInstBase + instrument). param = point * 3 + 0 FREQ / 1 GAIN / 2 Q, each moved as a 0 .. 1 control added to where it's set
+// (FREQ on its log scale 20 Hz .. 20 kHz, GAIN -18 .. +18 dB, Q on its log scale 0.1 .. 10; GAIN only on the points that have one, Q only on
+// bells). A point not in use or switched off, or an EQ on BYPASS, hears nothing of it: modulation never adds a point or switches one on.
+// The points glide from the last block's values across each block (redesigned every kEqGlideStep samples). Bank routes only (as the strips above)
+constexpr int kModEqBase = 2500, kModEqInstBase = kModEqBase + kEqChannels, kModEqOwners = kEqChannels + kMixInstruments;
+constexpr int kModEqPointParams = 3, kModEqParams = kEqBands * kModEqPointParams;
+inline bool isEqTarget (int target) { return target >= kModEqBase && target < kModEqBase + kModEqOwners; }
+inline bool isInstEqTarget (int target) { return target >= kModEqInstBase && target < kModEqBase + kModEqOwners; }
+static_assert (kModInstStripBase + kModInstStripCount <= kModEqBase && kModEqBase + kModEqOwners <= kModMacroBase, "EQ targets overlap");
 
 struct MixerSettings
 {

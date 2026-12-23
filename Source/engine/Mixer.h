@@ -247,6 +247,14 @@ private:
     float stripAuto[kMixTracks][kModStripParams];      // automated VOLUME / SENDS (< 0 = not)
     float groupAuto[kGroups][kModGroupStripParams];    // (CP16 review s7) a group's automated VOLUME / SENDS / BALANCE (< 0 = not)
     float groupMulNow[kGroups][kModGroupStripParams];  // its modulated VOLUME / SENDS multipliers and BALANCE offset the last block ended on
+    // (MOD-V4) a return's modulated VOLUME multiplier and BALANCE, and the master's VOLUME, the last block ended on (ramped from there)
+    float retModNow[kReturns][2] {};
+    float masterModNow = 1.0f;
+    // (MOD-V4) an EQ page's channel whose points modulation moved last block (it glides back once let go), and the copy moved this block
+    bool  eqModWas[kEqChannels] {};
+    ChannelEq eqModScratch;
+    void  runEq (ChannelEqProcessor&, int channel, const ChannelEq&, float* L, float* R, int n);
+    void  resetModNow();
     // (PW.4 owner testing: volume zipper noise) the levels set by hand glide (GainGlide.h): each track's fader and sends, each group's fader,
     // MUTE and sends, each return's fader and MUTE, the master's fader. Automated values are held, not glided. glideLen: kGainGlideMs here
     GainGlide trkGl[kMixTracks], trkSendGl[kMixTracks][kReturns];

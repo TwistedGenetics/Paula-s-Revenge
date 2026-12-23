@@ -34,6 +34,10 @@ public:
 
 std::unique_ptr<Effect> makeEffect (FxType);
 
+// (Modulation V4) an EQ with its points moved: off = kModEqParams offsets (point * 3 + FREQ / GAIN / Q, each on its 0 .. 1 control scale - see
+// kModEqBase), added to where each is set and kept in range. Only the points heard move; nothing is added or switched on
+void modulatedEq (const ChannelEq& base, const float* off, ChannelEq& out);
+
 // The channel EQ: up to 8 points (bells, shelves, high- and low-pass), stereo
 class ChannelEqProcessor
 {
@@ -41,10 +45,16 @@ public:
     void prepare (double sampleRate) { sr = sampleRate; dirty = true; }
     void reset();
     void process (float* left, float* right, int numSamples, const ChannelEq& eq);
+    // (Modulation V4) the same, its points that only moved (in use and on before and now, the same type) gliding from the last block's
+    // FREQ / GAIN / Q to these across the block - redesigned every kEqGlideStep samples. Anything else (a point added, switched, retyped; the
+    // first block) as process() above. For an EQ modulation moves, and the block after it lets go
+    void processGliding (float* left, float* right, int numSamples, const ChannelEq& eq);
+    static constexpr int kEqGlideStep = 32;
     // the EQ's gain in dB at a frequency (for drawing the curve)
     static double responseDb (const ChannelEq& eq, double freq, double sampleRate);
 
 private:
+    void run (float* const* ch, int i0, int i1, const ChannelEq& eq);   // (the points heard, samples i0 .. i1, with the coefficients as they are)
     struct Coeffs { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; };
     struct State { double z1 = 0, z2 = 0; };
     static Coeffs design (const EqBand& b, double sampleRate);

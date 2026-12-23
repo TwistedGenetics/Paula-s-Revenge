@@ -438,6 +438,9 @@ void ModEngineT<N>::reset()
     for (auto& im : instMul) im[0] = im[1] = 1.0f;
     for (auto& ip : instPan) ip = 0.0f;
     for (auto& f : instModded) f = false;
+    for (int r = 0; r < kReturns; ++r) { retMul[r] = 1.0f; retBal[r] = 0.0f; }
+    masterMul = 1.0f;
+    std::memset (eqModded, 0, sizeof eqModded);
     groupSendRouted = 0;
     pluginSets.clear();
     instSets.clear();
@@ -966,6 +969,9 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     for (auto& im : instMul) im[0] = im[1] = 1.0f;
     for (auto& ip : instPan) ip = 0.0f;
     for (auto& f : instModded) f = false;
+    for (int r = 0; r < kReturns; ++r) { retMul[r] = 1.0f; retBal[r] = 0.0f; }
+    masterMul = 1.0f;
+    std::memset (eqModded, 0, sizeof eqModded);
     groupSendRouted = 0;
     pluginSets.clear();
     instSets.clear();
@@ -1014,6 +1020,18 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                 if (r.param < 2) instMul[i][r.param] *= std::max (0.0f, 1.0f + v);
                 else instPan[i] += v;
                 instModded[i] = true;
+            }
+            else if (isReturnStripTarget (r.target) && r.param >= 0 && r.param < kModReturnStripParams)   // (MOD-V4: a return's VOLUME / BALANCE)
+            {
+                const int k = r.target - kModReturnStripBase;
+                if (r.param == 0) retMul[k] *= std::max (0.0f, 1.0f + v); else retBal[k] += v;
+            }
+            else if (r.target == kModMasterStrip && r.param == 0) masterMul *= std::max (0.0f, 1.0f + v);   // (MOD-V4: the master's VOLUME)
+            else if (isEqTarget (r.target) && r.param >= 0 && r.param < kModEqParams)   // (MOD-V4: an EQ point's FREQ / GAIN / Q)
+            {
+                const int c = r.target - kModEqBase;
+                if (! eqModded[c]) { std::fill (eqOff[c], eqOff[c] + kModEqParams, 0.0f); eqModded[c] = true; }
+                eqOff[c][r.param] += v;
             }
         }
     }

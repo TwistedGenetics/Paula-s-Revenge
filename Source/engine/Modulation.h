@@ -108,6 +108,12 @@ public:
     float instMul[kMixInstruments][2] {};                  // (MOD-V4, M-11) each instrument's VOL and OUT multipliers
     float instPan[kMixInstruments] {};                     //   ... and its PAN (added)
     bool  instModded[kMixInstruments] {};                  //   ... any of them routed this block
+    static_assert (kReturns == 2, "retMul starts at unity");
+    float retMul[kReturns] { 1.0f, 1.0f };                 // (MOD-V4) each return's VOLUME multiplier
+    float retBal[kReturns] {};                             //   ... and its BALANCE (added)
+    float masterMul = 1.0f;                                // (MOD-V4) the master's VOLUME multiplier
+    bool  eqModded[kModEqOwners] {};                       // (MOD-V4) an EQ with a point moved this block (the EQ pages' channels, then the instruments')
+    float eqOff[kModEqOwners][kModEqParams] {};            //   ... what its points move by (a row is only meaningful where eqModded)
     uint32_t groupSendRouted = 0;
     struct PluginSet { int slot, param; float value; };
     struct InstSet { int ins, param; float v; };            // (MOD-V4) an instrument's own parameter (a built-in synth's): the offset

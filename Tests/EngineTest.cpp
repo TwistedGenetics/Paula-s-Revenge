@@ -14380,6 +14380,164 @@ static void testModBanks()
         std::printf ("  6. purge: 05 -> %02d with its bank's route on its own VOL, 07 (named only by the mixer bank) kept -> %02d, 03 purged; "
                      "the mixer bank's ENV follows 05's notes as %02d; references clean %s\n", n5 + 1, n7 + 1, s->mixer.bank.p->src[kBankLfos].x.notesInstr + 1, ok ? "" : "FAILED");
     }
+    // 7. the new destinations - a return's VOLUME / BALANCE, the master's VOLUME, EQ points (a track's, an instrument's, the master's). The SQUARE
+    //    (01, track 1) alone, every track sending to return A (its reverb); a MACRO at full in the mixer bank (it glides there - from block 20 within
+    //    1e-4). The engine's offsets first, then the sound against the same song set by hand (or muted)
+    {
+        ModBank bk = makeModBank();
+        auto& mc = bk.src[2]; initModulator (mc, ModSource::Macro); mc.p[0] = 1.0f;
+        to (mc, 0, kModReturnStripBase + 1, 0, -0.5f); to (mc, 1, kModReturnStripBase + 1, 1, 0.4f); to (mc, 2, kModMasterStrip, 0, 0.25f);
+        to (mc, 3, kModEqBase + 3, 1 * kModEqPointParams + 1, 0.2f); to (mc, 4, kModEqInstBase + 7, 0, -0.1f); to (mc, 5, kModEqBase + 3, 1 * kModEqPointParams + 1, 0.05f);
+        to (mc, 6, kModMasterStrip, 1, 0.9f);   // (the master has VOLUME only: ignored)
+        const ModBank* banks[kMixInstruments + 1] {}; banks[kMixInstruments] = &bk;
+        std::vector<const Modulator*> v; std::vector<int> io, lb; view (v, io, lb, banks);
+        auto be = std::make_unique<BankEngine>(); be->prepare (48000); be->reset();
+        for (int k = 0; k < 4; ++k) be->runView (v.data(), io.data(), lb.data(), 256, 120.0);
+        const bool offs = std::abs (be->retMul[1] - 0.5f) < 1e-6f && std::abs (be->retBal[1] - 0.4f) < 1e-6f && be->retMul[0] == 1.0f && std::abs (be->masterMul - 1.25f) < 1e-6f
+                       && be->eqModded[3] && std::abs (be->eqOff[3][4] - 0.25f) < 1e-6f && be->eqOff[3][3] == 0.0f && be->eqModded[kEqChannels + 7] && std::abs (be->eqOff[kEqChannels + 7][0] + 0.1f) < 1e-6f
+                       && ! be->eqModded[0];
+        // what a point's controls move it to: FREQ on its log scale, GAIN over +-18 dB, Q on its log scale; only the points heard; ranges kept
+        ChannelEq e;
+        e.add (1000.0f, 0.0f); e.band[0].type = EqType::Bell; e.band[0].q = 1.0f;
+        e.add (100.0f, 0.0f); e.band[1].type = EqType::HighPass;
+        e.add (5000.0f, 3.0f); e.band[2].on = false;
+        e.add (15000.0f, 0.0f); e.band[3].type = EqType::HighShelf; e.band[3].gain = 24.0f;   // (set past +18 dB, as an older song may be)
+        float off[kModEqParams] {};
+        off[0] = 0.1f; off[1] = 0.25f; off[2] = 0.5f; off[3] = 0.5f; off[4] = 0.5f; off[5] = 0.5f; off[6] = 0.3f; off[7] = 0.3f; off[9] = 0.9f; off[10] = 0.1f;
+        ChannelEq mv; modulatedEq (e, off, mv);
+        const bool pts = std::abs (mv.band[0].freq - 1995.26f) < 0.05f && std::abs (mv.band[0].gain - 9.0f) < 1e-4f && std::abs (mv.band[0].q - 10.0f) < 1e-4f
+                      && mv.band[1].gain == 0.0f && mv.band[1].q == e.band[1].q && mv.band[1].freq > 100.0f && mv.band[2] == e.band[2]
+                      && std::abs (mv.band[3].freq - kEqMaxHz) < 0.5f && std::abs (mv.band[3].gain - 24.0f) < 1e-4f && ! (mv.band[4].used);
+        std::printf ("  7. offsets: return B VOLUME x%.3f, BALANCE %+.3f, master x%.3f, track 4 EQ point 2 GAIN %+.3f (two routes), instrument 08 EQ point 1 FREQ %+.3f %s; "
+                     "a point moved: 1000 Hz -> %.1f Hz, 0 -> %+.1f dB, Q 1 -> %.2f; pass filter's GAIN / Q untouched, a point switched off untouched, a 24 dB shelf keeps its reach (%+.1f dB) %s\n",
+                     (double) be->retMul[1], (double) be->retBal[1], (double) be->masterMul, (double) be->eqOff[3][4], (double) be->eqOff[kEqChannels + 7][0], offs ? "" : "FAILED",
+                     (double) mv.band[0].freq, (double) mv.band[0].gain, (double) mv.band[0].q, (double) mv.band[3].gain, pts ? "" : "FAILED");
+        CHECK (offs && pts);
+
+        auto squareOnly = [] (bool sends = true) { auto s = std::make_unique<Song> (makeSong()); for (auto& row : s->blocks[0].rows) for (auto& c : row) if (c.instr == 2) c = Cell {};
+                                                   if (sends) for (auto& ch : s->mixer.ch) ch.send[0] = 0.5f; return s; };
+        auto routeMixer = [&] (Song& s, int target, int param, float amt)
+        {
+            if (! s.mixer.bank.p) s.mixer.bank.p = std::make_unique<ModBank> (makeModBank());
+            auto& md = s.mixer.bank.p->src[2]; initModulator (md, ModSource::Macro); md.p[0] = 1.0f;
+            for (auto& r : md.route) if (! r.valid()) { to (md, (int) (&r - md.route), target, param, amt); break; }
+        };
+        auto render = [] (Song& s, std::vector<float>& L, std::vector<float>& R)
+        {
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&s); p->mixer().syncEffectsNow (s.mixer); p->options.crunch8ch = false; p->playBlock (0);
+            std::vector<float> l (480), r (480); L.clear(); R.clear();
+            for (int i = 0; i < 40; ++i) { p->render (l.data(), r.data(), 480); L.insert (L.end(), l.begin(), l.end()); R.insert (R.end(), r.begin(), r.end()); }
+        };
+        auto peakFrom = [] (const std::vector<float>& x, size_t from) { float m = 0; for (size_t i = from; i < x.size(); ++i) m = std::max (m, std::abs (x[i])); return m; };
+        auto diffFrom = [] (const std::vector<float>& a, const std::vector<float>& b, size_t from) { float m = 0; for (size_t i = from; i < a.size(); ++i) m = std::max (m, std::abs (a[i] - b[i])); return m; };
+        const size_t from = 480 * 20;
+        std::vector<float> L0, R0, Lm, Rm, L1, R1, L2, R2, L3, R3;
+        auto base = squareOnly(); render (*base, L0, R0);
+        const float loud = std::max (peakFrom (L0, from), peakFrom (R0, from));
+        auto muted = squareOnly(); muted->mixer.ret[0].mute = true; render (*muted, Lm, Rm);
+        const float wet = diffFrom (L0, Lm, from);   // (what return A adds)
+        auto rv = squareOnly(); routeMixer (*rv, kModReturnStripBase + 0, 0, -1.0f); render (*rv, L1, R1);
+        const float rvGone = std::max (diffFrom (L1, Lm, from), diffFrom (R1, Rm, from));
+        auto rb = squareOnly(); routeMixer (*rb, kModReturnStripBase + 0, 1, 1.0f); render (*rb, L2, R2);
+        const float rbLeft = diffFrom (L2, Lm, from), rbRight = diffFrom (R2, R0, from);
+        auto mvv = squareOnly(); routeMixer (*mvv, kModMasterStrip, 0, -0.5f); render (*mvv, L3, R3);   // (down: the output's safety limiter stays out of it)
+        const float half = std::max (peakFrom (L3, from), peakFrom (R3, from)) / std::max (1e-9f, loud);
+        const bool strips = loud > 0.05f && wet > 0.01f * loud && rvGone < 1e-4f * loud && rbLeft < 1e-4f * loud && rbRight < 1e-6f && std::abs (half - 0.5f) < 1e-3f;
+        std::printf ("     return A VOLUME -1: its part (%.3f) gone to %.1e; BALANCE +1: its left gone to %.1e, the right unchanged (%.1e); master VOLUME -0.5: x%.4f %s\n",
+                     (double) wet, (double) rvGone, (double) rbLeft, (double) rbRight, (double) half, strips ? "" : "FAILED");
+        CHECK (strips);
+        // EQ points against the same point set there by hand: a bell at 1 kHz (Q 1) at 0 dB, GAIN moved +0.25 (+9 dB) - on track 1, on instrument 01's
+        // own EQ (one block later: the player reads what the mixer worked out), on the master's; and a point switched off moved: bit-identical to no
+        // route. No sends, and +9 dB: the output's safety limiter (instant down, slow back) stays out of it, so what's compared is the EQ
+        struct EqCase { const char* name; int target; std::function<ChannelEq& (Song&)> eqOf; };
+        const EqCase eqCases[] = {
+            { "track 1", kModEqBase + 0, [] (Song& s) -> ChannelEq& { return s.mixer.ch[0].eq; } },
+            { "instrument 01", kModEqInstBase + 0, [] (Song& s) -> ChannelEq& { return s.instruments[0].eq; } },
+            { "the master", kModEqBase + kEqChannelMaster, [] (Song& s) -> ChannelEq& { return s.mixer.master.eq; } },
+        };
+        bool eqOk = true;
+        for (const auto& ec : eqCases)
+        {
+            auto setEq = [&] (Song& s, float db) { auto& q = ec.eqOf (s); q = ChannelEq {}; q.add (1000.0f, db); q.band[0].type = EqType::Bell; q.band[0].q = 1.0f; q.add (6000.0f, -4.0f); q.band[1].on = false; };
+            std::vector<float> Lh, Rh, Lq, Rq, Lf, Rf, Lp, Rp;
+            auto hand = squareOnly (false); setEq (*hand, 9.0f); render (*hand, Lh, Rh);
+            auto flat = squareOnly (false); setEq (*flat, 0.0f); render (*flat, Lf, Rf);
+            auto moved = squareOnly (false); setEq (*moved, 0.0f); routeMixer (*moved, ec.target, 1, 0.25f); render (*moved, Lq, Rq);
+            auto offPt = squareOnly (false); setEq (*offPt, 0.0f); routeMixer (*offPt, ec.target, 1 * kModEqPointParams + 1, 0.25f); render (*offPt, Lp, Rp);
+            const float lh = std::max (peakFrom (Lh, from), peakFrom (Rh, from));
+            const float dev = std::max (diffFrom (Lq, Lh, from), diffFrom (Rq, Rh, from)) / std::max (1e-9f, lh);
+            const float boost = lh / std::max (1e-9f, std::max (peakFrom (Lf, from), peakFrom (Rf, from)));
+            const bool same = Lp == Lf && Rp == Rf;
+            const bool ok = boost > 1.2f && dev < 2e-3f && same && lh < 0.85f;
+            std::printf ("     %-14s EQ point GAIN +0.25: against +9 dB set by hand %.1e of its level (peak %.3f; the point boosts x%.2f); a switched-off point moved = no route %s %s\n",
+                         ec.name, (double) dev, (double) lh, (double) boost, same ? "yes" : "NO", ok ? "" : "<- FAILED");
+        }
+        CHECK (eqOk);
+    }
+    // 8. a gliding EQ point (the processor): a bell at 200 Hz from 0 to +18 dB in one block, on a 200 Hz sine - set at once (as by hand) it jumps
+    //    at the block's start; moved by modulation it glides across the block (the largest second difference, a measure of the step, a quarter or
+    //    less); and with nothing moving, gliding = as before, bit for bit
+    {
+        auto sine = [] (std::vector<float>& x, int at) { for (size_t i = 0; i < x.size(); ++i) x[i] = 0.25f * (float) std::sin (2.0 * 3.14159265358979 * 200.0 * (double) (at + (int) i) / 48000.0); };
+        ChannelEq q0; q0.add (200.0f, 0.0f); q0.band[0].type = EqType::Bell; q0.band[0].q = 1.0f;
+        ChannelEq q1 = q0; q1.band[0].gain = 18.0f;
+        auto step = std::make_unique<ChannelEqProcessor>(), glide = std::make_unique<ChannelEqProcessor>();
+        step->prepare (48000); glide->prepare (48000);
+        auto d2 = [] (const std::vector<float>& y, float& p1, float& p2) { float m = 0; for (float v : y) { m = std::max (m, std::abs (v - 2 * p1 + p2)); p2 = p1; p1 = v; } return m; };
+        float a1 = 0, a2 = 0, b1 = 0, b2 = 0, steady = 0, stepJump = 0, glideJump = 0;
+        bool sameIdle = true;
+        for (int k = 0; k < 20; ++k)
+        {
+            std::vector<float> xs (256), xg (256);
+            sine (xs, k * 256); xg = xs;
+            const ChannelEq& q = k < 10 ? q0 : q1;
+            std::vector<float> rs = xs, rr = xs, gl = xg, gr = xg;
+            step->process (rs.data(), rr.data(), 256, q);
+            glide->processGliding (gl.data(), gr.data(), 256, q);
+            const float ms = d2 (rs, a1, a2), mg = d2 (gl, b1, b2);
+            if (k < 10) { sameIdle = sameIdle && rs == gl && rr == gr; if (k > 2) steady = std::max (steady, ms); }
+            if (k == 10) { stepJump = ms; glideJump = mg; }
+        }
+        const bool ok = sameIdle && stepJump > 4.0f * steady && glideJump * 4.0f <= stepJump;
+        std::printf ("  8. EQ point 0 -> +18 dB in a block: largest second difference %.4f set at once, %.4f gliding (steady %.5f); unmoved gliding = as before %s %s\n",
+                     (double) stepJump, (double) glideJump, (double) steady, sameIdle ? "yes" : "NO", ok ? "" : "FAILED");
+        CHECK (ok);
+    }
+    // 9. the banks' routes move with their tracks and instruments: track 3 to place 1 - the mixer bank's routes on track 3's EQ and PAN (and their
+    //    labels) and its ENV's NOTES FROM track 3 follow; a PURGE moves an instrument bank's route on its own EQ
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        s->numTracks = std::max (s->numTracks, 4);
+        s->mixer.bank.p = std::make_unique<ModBank> (makeModBank());
+        auto& lfo = s->mixer.bank.p->src[0];
+        { ModRoute r; r.target = kModEqBase + 2; r.param = 1; r.amount = 0.3f; r.name = "TRACK 3 EQ: POINT 1 GAIN"; lfo.route[0] = r; }
+        { ModRoute r; r.target = kModStripBase + 2; r.param = kModStripPan; r.amount = 0.3f; r.name = "TRACK 3: PAN"; lfo.route[1] = r; }
+        { ModRoute r; r.target = kModEqBase + kEqChannelMaster; r.param = 0; r.amount = 0.3f; r.name = "MASTER EQ: POINT 1 FREQ"; lfo.route[2] = r; }
+        auto& env = s->mixer.bank.p->src[kBankLfos];
+        int nf = -1;
+        { const auto& ps = modParams (env.source); for (int i = 0; i < (int) ps.size() && i < kModParams; ++i) if (ps[(size_t) i].name == "NOTES FROM") nf = i; }
+        if (nf >= 0) env.p[nf] = notesFromValue (2);
+        const bool moved = applyTrackOrder (*s, trackMovePerm (2, 0, s->numTracks));
+        const auto& l2 = s->mixer.bank.p->src[0];
+        const int envTrack = nf >= 0 ? (int) std::lround (s->mixer.bank.p->src[kBankLfos].p[nf] * kMixTracks) - 1 : -2;
+        const bool okOrder = moved && l2.route[0].target == kModEqBase + 0 && l2.route[0].name == "TRACK 1 EQ: POINT 1 GAIN" && l2.route[1].target == kModStripBase + 0
+                          && l2.route[1].name == "TRACK 1: PAN" && l2.route[2].target == kModEqBase + kEqChannelMaster && envTrack == 0;
+        // the purge
+        auto p = std::make_unique<Song> (makeSong());
+        for (auto& in : p->instruments) in = Instrument {};
+        for (auto& blk : p->blocks) for (auto& row : blk.rows) for (auto& c : row) c = Cell {};
+        p->instruments[4].name = "PLAYED"; p->instruments[4].data.assign (64, 1000);
+        p->blocks[0].at (0, 0) = Cell { 25, 5, 0, 0 };
+        p->instruments[4].bank.p = std::make_unique<ModBank> (makeModBank());
+        to (p->instruments[4].bank.p->src[0], 0, kModEqInstBase + 4, 2, 0.3f);   // (its own EQ's point 1 Q)
+        const auto plan = planInstrumentPurge (*p);
+        const bool applied = applyInstrumentPurge (*p, plan);
+        const int n5 = plan.newIndex[4];
+        const bool okPurge = applied && n5 == 0 && p->instruments[0].bank && p->instruments[0].bank.get()->src[0].route[0].target == kModEqInstBase + 0 && checkInstrumentReferences (*p).empty();
+        std::printf ("  9. track 3 -> 1: the mixer bank's EQ / PAN routes and labels follow (%s), the master's EQ stays, its ENV's NOTES FROM now track %d; purge: 05's route on its own EQ "
+                     "-> instrument %02d %s\n", okOrder ? "yes" : "NO", envTrack + 1, n5 + 1, okOrder && okPurge ? "" : "FAILED");
+        CHECK (okOrder && okPurge);
+    }
 }
 
 static void testModLinks()
