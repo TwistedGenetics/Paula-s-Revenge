@@ -14094,6 +14094,98 @@ static void testMeterHistory()
 // ---- (Production Workflow D8) modulators moving modulators: every modulator runs after the ones moving it (whatever their numbers), a
 // link into a circle is refused when editing and ignored when playing, links move continuous controls and route AMOUNTs, automation moves
 // them too; nothing changes for a song without links (the legacy renders' hashes elsewhere: routinglegacy, mod-ext legacy) (PRV_ONLY=modlinks)
+// (Modulation V4, MOD-V4 A - goldens first) the 32-modulator pool's whole output, block by block, hashed: every source kind (LFO - a
+// shape, a DRAWN wave with offset / unipolar / delay / fade, synced; FOLLOWER; STEPPER of 24 steps with swing; RANDOM; KEY; VELOCITY;
+// MACRO with automation; ENV from a track and on AUTO; MSEG with a sustain point), D8 links (a control and a route AMOUNT, so the 32-sample
+// grid runs) and route-amount automation, strips, group strips, the instruments' MACROs; notes, keys, levels and the transport moving.
+// Three runs: 480- and 64-sample blocks with the links, 480 without (the block-rate path). The constants were written by the code
+// before MOD-V4 A touched the engine (pw/mod-v4 35b3866, Linux x86-64 GCC): the V4 work must leave the pool's output unchanged
+// (PRV_ONLY=modgolden; a bit-exact hash - judged only on the compiler and CPU that wrote it, NEW-052)
+static uint64_t modGoldenRun (int block, bool links)
+{
+    ModSettings s;
+    const int slotA = trackSlot (0, 0), slotB = trackSlot (1, 2);
+    auto to = [] (Modulator& md, int k, int target, int param, float amt) { ModRoute r; r.target = target; r.param = param; r.amount = amt; md.route[k] = r; };
+    auto& lfo = s.mod[0]; lfo.source = ModSource::Lfo; lfo.p[0] = 0.0f; lfo.p[1] = 0.37f; lfo.p[2] = 0.8f; to (lfo, 0, slotA, 0, 0.6f); to (lfo, 1, kModStripBase + 0, 0, -0.4f);
+    auto& drw = s.mod[1]; drw.source = ModSource::Lfo; drw.p[1] = 0.21f; drw.p[3] = 1.0f; drw.x.drawn = true; drw.x.numPts = 4;
+    drw.x.pts[0] = { 0.0f, 0.1f, 0.0f }; drw.x.pts[1] = { 0.3f, 0.9f, 0.5f }; drw.x.pts[2] = { 0.6f, 0.4f, -0.3f }; drw.x.pts[3] = { 1.0f, 0.1f, 0.0f };
+    drw.x.offset = 0.1f; drw.x.unipolar = true; drw.x.delay = 0.05f; drw.x.fade = 0.2f; to (drw, 0, slotA, 1, 0.5f); to (drw, 1, kModGroupStripBase + 1, 3, 0.3f);
+    auto& fol = s.mod[2]; fol.source = ModSource::Follower; fol.p[0] = 0.0f; fol.p[1] = 0.3f; fol.p[2] = 0.6f; to (fol, 0, slotB, 0, -0.7f);
+    auto& stp = s.mod[3]; stp.source = ModSource::Stepper; stp.p[1] = 0.4f; stp.x.stepCount = 24; stp.x.swing = 0.3f;
+    for (int i = 0; i < kModSteps; ++i) stp.steps[i] = (float) ((i * 7) % 16) / 15.0f;
+    for (int i = 0; i < kModStepsMax - kModSteps; ++i) stp.x.steps2[i] = (float) ((i * 5) % 16) / 15.0f;
+    to (stp, 0, slotB, 1, 0.4f); to (stp, 1, kModStripBase + 2, 1, 0.5f);
+    auto& rnd = s.mod[4]; rnd.source = ModSource::Random; rnd.p[1] = 0.6f; rnd.p[2] = 0.5f; to (rnd, 0, slotA, 2, 0.25f);
+    auto& key = s.mod[5]; key.source = ModSource::Key; key.p[4] = notesFromValue (1); to (key, 0, slotB, 2, 0.5f);
+    auto& vel = s.mod[6]; vel.source = ModSource::Velocity; vel.p[4] = notesFromValue (kMixTracks); to (vel, 0, kModGroupStripBase + 0, 0, -0.5f);
+    auto& mac = s.mod[7]; mac.source = ModSource::Macro; mac.p[0] = 0.3f; to (mac, 0, slotA, 3, 0.8f);
+    auto& env = s.mod[8]; env.source = ModSource::Env; env.p[0] = 0.1f; env.p[1] = 0.3f; env.p[2] = 0.6f; env.p[3] = 0.4f; env.p[4] = notesFromValue (0);
+    to (env, 0, slotB, 3, 0.9f);
+    auto& aut = s.mod[9]; aut.source = ModSource::Env; aut.p[0] = 0.05f; aut.p[1] = 0.2f; aut.p[2] = 0.5f; aut.p[3] = 0.3f; aut.x.notesInstr = 2;
+    to (aut, 0, kModStripBase + 3, 0, -0.6f);
+    auto& msg = s.mod[10]; msg.source = ModSource::Mseg; msg.p[1] = 0.4f; msg.p[4] = notesFromValue (1); msg.x.numPts = 5; msg.x.sustainPt = 2;
+    msg.x.pts[0] = { 0.0f, 0.0f, 0.0f }; msg.x.pts[1] = { 0.2f, 1.0f, 0.4f }; msg.x.pts[2] = { 0.5f, 0.6f, 0.0f }; msg.x.pts[3] = { 0.8f, 0.2f, -0.5f }; msg.x.pts[4] = { 1.0f, 0.0f, 0.0f };
+    to (msg, 0, slotA, 4, 0.7f);
+    auto& sh = s.mod[20]; sh.source = ModSource::Lfo; sh.p[0] = 0.9f; sh.p[1] = 0.6f; to (sh, 0, slotB, 4, 0.3f);   // (a modulator past the legacy 16)
+    if (links)
+    {
+        auto& lk = s.mod[11]; lk.source = ModSource::Macro; lk.p[0] = 0.7f;
+        to (lk, 0, kModModBase + 0, 1, 0.3f);              // (the LFO's RATE)
+        to (lk, 1, kModModBase + 8, kModParams + 0, -0.2f);   // (the ENV's first route AMOUNT)
+        auto& lk2 = s.mod[12]; lk2.source = ModSource::Lfo; lk2.p[1] = 0.5f; to (lk2, 0, kModModBase + 3, 1, 0.25f);   // (an LFO moving the STEPPER's RATE)
+    }
+    InstMacro im[kMixInstruments][kInstMacros] {};
+    im[0][1].value = 0.4f; { ModRoute r; r.target = trackSlot (2, 0); r.param = 1; r.amount = 0.5f; im[0][1].route[0] = r; }
+    auto e = std::make_unique<ModEngine>(); e->prepare (48000); e->reset();
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&h] (float v) { uint32_t b; std::memcpy (&b, &v, 4); for (int j = 0; j < 4; ++j) { h ^= (b >> (8 * j)) & 0xFFu; h *= 1099511628211ull; } };
+    std::vector<float> lv (block);
+    double ppq = 0;
+    const int total = 48000 * 3;
+    for (int done = 0, k = 0; done < total; done += block, ++k)
+    {
+        const int at = done / 4800;   // (a "line" every 0.1 s)
+        if (done % 4800 < block)
+        {
+            if (at % 2 == 0) e->noteOn (0, 37 + at % 12, 0.3f + 0.05f * (at % 8), 0);
+            if (at % 3 == 0) e->noteOn (1, 49 + at % 7, 0.9f, 2);
+            if (at % 4 == 3) e->noteOff (0);
+            if (at % 5 == 4) e->noteOff (1);
+            if (at == 7) { e->noteOn (-1, 60, 0.7f, 2); }
+            if (at == 11) e->keyOff (60);
+            if (at == 9) e->setMacro (7, 0.9f);
+            if (at == 15) e->setMacro (7, -1.0f);
+            if (at == 12) e->setParamAuto (0, kModParams + 1, 0.2f);
+            if (at == 20) e->setInstMacro (0, 1, 0.8f);
+        }
+        for (int i = 0; i < block; ++i) lv[(size_t) i] = 0.5f * std::sin ((float) (done + i) * 0.003f) * (float) ((k / 10) % 3) / 2.0f;
+        e->listen (0, lv.data(), lv.data(), block);
+        e->setTransport (ppq, k < (total / block) - 20);
+        e->run (s, block, 128.0, im);
+        ppq += block / 48000.0 * 128.0 / 60.0;
+        for (int t = 0; t < kTotalSlots; ++t) if (e->slotModded[t]) for (int p = 0; p < kFxParams; ++p) mix (e->slotOffset[t][p]);
+        for (const auto& st : e->stripMul) for (float x : st) mix (x);
+        for (const auto& st : e->groupMul) for (float x : st) mix (x);
+        for (float x : e->groupBal) mix (x);
+        for (const auto& ps : e->pluginSets) { mix ((float) ps.slot); mix ((float) ps.param); mix (ps.value); }
+        for (int m = 0; m < kMods; ++m) mix (e->output (m));
+    }
+    return h;
+}
+static void testModGoldens()
+{
+    std::printf ("\n== MOD-V4 A: the modulator pool's output against the goldens written before the V4 engine work\n");
+    const uint64_t a = modGoldenRun (480, true), b = modGoldenRun (64, true), c = modGoldenRun (480, false);
+    std::printf ("  pool: links 480 0x%016llxull, links 64 0x%016llxull, no links 480 0x%016llxull\n", (unsigned long long) a, (unsigned long long) b, (unsigned long long) c);
+    constexpr uint64_t kGoldLinks480 = 0x84f42a725840f7efull, kGoldLinks64 = 0xca3c77d36a4da194ull, kGoldPlain480 = 0xfa7d3a96dd767eb8ull;   // (written by 35b3866, before the change)
+#if defined (__x86_64__) && defined (__GNUC__) && ! defined (__clang__) && defined (__linux__)
+    CHECK (a == kGoldLinks480 && b == kGoldLinks64 && c == kGoldPlain480);
+#else
+    std::printf ("  NOT JUDGED here: the goldens were written on Linux x86-64 / GCC (NEW-052); the same-machine checks below run instead\n");
+#endif
+    CHECK (a == modGoldenRun (480, true) && a != c);   // (deterministic; the links do change it - the control)
+}
+
 static void testModLinks()
 {
     std::printf ("\n== D8: modulator links - order, controls and AMOUNTs moved, circles refused / ignored, automation\n");
@@ -16249,6 +16341,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modgolden") { testModGoldens(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modlinks") { testModLinks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meterhistory") { testMeterHistory(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "stage12") { testNewSlotTargets(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -16556,6 +16649,7 @@ int main()
     testGroupStrips();                 // (CP16 review s7: group VOLUME / SENDS / BALANCE automation and modulation)
     testTransitionStress();            // (CP12 review A: rapid changes, transition capacity)
     testMeterHistory();                // (CP11 review B: the meters while delays change)
+    testModGoldens();                  // (MOD-V4 A: the pool unchanged)
     testModLinks();                    // (D8: modulators moving modulators)
     testModBuffers();                  // (CP12 review B: linked modulation whatever the block partition)
     testTrackOrder();                  // (Production Workflow item 9: track order in the engine)
