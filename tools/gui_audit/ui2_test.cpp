@@ -6172,7 +6172,10 @@ struct Ui2Test
                                        && (skin != 22 || (pp.panBox.contains (ob.toFloat()) && ut.out.rotary && ut.out.knob))
                                        && ! ut.out.getBounds().intersects (ut.vol.getBounds()) && ! ut.out.getBounds().intersects (ut.width.getBounds()) && ! ut.out.getBounds().intersects (ut.mono.getBounds())
                                        && ! ob.intersects (pp.pan.getBounds());
-                const bool outStarts = r.proc->song.instruments[0].outDb == 0.0f && ut.out.format (ut.out.value) == "0.0 DB";
+                // (NEW-066) and what a fused multiply-add gives on Apple's compilers - 0 dB coming back as -0.000002 dB - reads 0.0 too, never "-0.0"
+                const bool outStarts = r.proc->song.instruments[0].outDb == 0.0f && ut.out.format (ut.out.value) == "0.0 DB"
+                                       && prv::ui::UtilityStrip::outText (-0.000002f) == "0.0 DB" && prv::ui::UtilityStrip::outText (0.000002f) == "0.0 DB"
+                                       && juce::String (-0.000002f, 1) == "-0.0";   // (the planted control: the plain formatting is what read "-0.0 DB" on the Mac)
                 const int u2 = r.proc->history.undoCount();
                 ut.setOut (-6.04f); pump (2);
                 if (skin == 22 && d[0] == 1440) snapTo (ed, out, "cp21_item29_out_params_1440.png");
@@ -6183,7 +6186,7 @@ struct Ui2Test
                 r.proc->history.undo(); r.proc->history.undo(); ed.refreshAll(); pump (2);
                 const bool outUndone = r.proc->song.instruments[0].outDb == 0.0f;
                 check (outPlaced && outStarts && outSet && outInf && outUndone, sz + "item 29: OUT " + (skin == 22 ? "in the VOLUME module beside VOL" : "in the UTILITY row after VOL")
-                       + " - placed, nothing overlapping " + (outPlaced ? "yes" : "NO (" + ob.toString() + ")") + "; 0.0 DB to start " + (outStarts ? "yes" : "NO")
+                       + " - placed, nothing overlapping " + (outPlaced ? "yes" : "NO (" + ob.toString() + ")") + "; 0.0 DB to start " + (outStarts ? "yes" : "NO (outDb " + juce::String (r.proc->song.instruments[0].outDb, 6) + ", shown \"" + ut.out.format (ut.out.value) + "\", slider " + juce::String (ut.out.value, 7) + ")")
                        + "; -6.0 DB: one undo step, said, VOL untouched " + (outSet ? "yes" : "NO") + "; the bottom -INF " + (outInf ? "yes" : "NO") + "; undone " + (outUndone ? "yes" : "NO"));
                 // ---- item 41: SOLO by instrument - POLAR: its key beside LOOP; every skin: MORE's SOLO line. Not an edit (no undo step)
                 auto& ip = ed.instruments;

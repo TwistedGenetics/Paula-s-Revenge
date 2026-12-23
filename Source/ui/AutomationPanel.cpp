@@ -564,7 +564,7 @@ juce::String AutomationPanel::valueText (float v) const
     const auto& tg = list[(size_t) selRow];
     if ((tg.target >= kModStripBase && tg.target < kModStripBase + kMixTracks) || isGroupStripTarget (tg.target))
     {
-        if (tg.param == 0) { const float db = faderPosToDb (v); return db <= -59.9f ? juce::String ("-INF") : juce::String (db, 1) + " DB"; }
+        if (tg.param == 0) { const float d0 = faderPosToDb (v), db = std::abs (d0) < 0.05f ? 0.0f : d0; return db <= -59.9f ? juce::String ("-INF") : juce::String (db, 1) + " DB"; }   // (NEW-066: never "-0.0")
         if (isGroupStripTarget (tg.target) && tg.param == 3) return mixmap::panText (juce::roundToInt (v * 255.0f));   // (CP16 review s7: BALANCE)
         return juce::String (juce::roundToInt (v * 100)) + "%";
     }
