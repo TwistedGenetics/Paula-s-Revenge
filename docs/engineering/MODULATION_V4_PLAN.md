@@ -7,15 +7,22 @@ Status: **AUTHORISED (owner, 23 Dec 2026: A-D, no intermediate modulation build)
   It is run after the pool; notes and keys trigger an instrument's bank (AUTO); links stay inside a bank; offsets add.
 - A3 `4bc9798`: IBNK / MBNK REQUIRED v43 chunks (COMPAT-028).
 - A4 part 1 `48cc089`: instrument VOL / OUT / PAN (M-11).
-- Still to do in A4:
-  - built-in synth parameters: a base value from the synth (needs a `parameterBase` hook), restore on removal, automation as base;
-  - mixer PAN (strip param 3, additive);
+- A4 part 2 `e245d51`: a track's PAN (strip param 3, added; a balance before the mixer).
+- A4 part 3 `a572973`: a built-in synth's own parameters by index (`parameterBase` hook; restored when no longer moved).
+- A4 part 4 `56f00db`: PURGE UNUSED INSTRUMENTS keeps the banks right (routes and the mixer bank's instrument triggers follow; a bank's route
+  keeps the instrument it names). REPLACE - KEEP SETTINGS keeps the instrument's own bank (it's a copy of the instrument).
+- pw/programme merged in after PW.5 (C01-C11; `bc0361b`, and again after `ef3b52e`): the PW.5 OUT glide and the M-11 OUT modulation run
+  together (modbank 5, gainglide, instworkflow 0 failed); goldens (modgolden) equal.
+- **Exact checkpoint (23 Dec 2026, evening): A1-A4 part 4 done; still to do in A4:**
   - EQ bands (instrument and mixer);
   - return and master strips;
-  - purge / REPLACE remapping of bank routes that name an instrument;
-  - hosted parameters by ID (in C);
-  - pool + bank on one hosted parameter: offsets should add (today the later set wins).
-- Then B, C, D.
+  - REPLACE - KEEP SETTINGS when the source's parameters differ: bank routes on the old source's own parameters (kAutoInstrumentBase + i)
+    cleared and said, as its knobs are;
+  - automation as the base for a built-in synth parameter a bank moves;
+  - pool + bank on one hosted parameter: offsets should add (today the later set wins);
+  - hosted parameters by ID (in C).
+- **Next action:** the EQ-band targets (instrument EQ and the mixer EQ pages: gain / frequency per band, applied through a modulated copy of
+  the settings per block), with a golden-equality run after each target kind; then the return / master strips. Then B, C, D.
 
 Earlier status: PROPOSAL - nothing was implemented; MOD-V4 A started on the owner's authorisation (the CP21 review's gate). Revision 2 replaces
 revision 1 (same file, kept in git at f2cf3b9). Inputs:
