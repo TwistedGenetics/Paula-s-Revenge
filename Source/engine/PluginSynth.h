@@ -28,6 +28,8 @@ public:
     virtual int  latency() const { return 0; }                     // samples its output is late by
     virtual void update (const Instrument&) {}                     // the instrument's settings (each block)
     virtual void restoreParameter (int /*index*/) {}                // (v0.86) an envelope let go: back to its own setting
+    virtual float parameterBase (int /*index*/) const { return -1.0f; }   // (Modulation V4) its own setting (0 .. 1) - what modulation swings
+                                                                         // from; -1: not known here (a hosted plug-in's: by parameter ID, MOD-V4 C)
     virtual void lineVolume (int /*cxx*/) {}                       // (v0.86) the next notes: 1 their line has a Cxx, 0 it hasn't, -1 played live
     virtual void updateSong (const Song&) {}                       // the song it plays in (each block, after update)
     // the audio input (GRANULAR's live recording; each block, before render)

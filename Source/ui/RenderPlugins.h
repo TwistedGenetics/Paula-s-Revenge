@@ -66,6 +66,7 @@ struct HeldSynth : PluginSynth
     int latency() const override { return in->latency(); }
     void update (const Instrument& x) override { RenderWatch::In g (w, id); in->update (x); }
     void restoreParameter (int i) override { RenderWatch::In g (w, id); in->restoreParameter (i); }
+    float parameterBase (int i) const override { return in->parameterBase (i); }   // (MOD-V4)
     void lineVolume (int c) override { RenderWatch::In g (w, id); in->lineVolume (c); }
     void updateSong (const Song& s) override { RenderWatch::In g (w, id); in->updateSong (s); }
     void transport (double ppq, double bpm, bool playing) override { RenderWatch::In g (w, id); in->transport (ppq, bpm, playing); }

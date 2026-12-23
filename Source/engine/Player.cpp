@@ -625,6 +625,34 @@ bool Player::switchBlock (int b)
     return true;
 }
 
+// (Modulation V4, MOD-V4 A) the instruments' own parameters (a built-in synth's) moved by modulation: last block's offsets - the pool's and the
+// banks' added - on the synth's own setting, before it plays this block; one no longer moved goes back to its own setting (restoreParameter,
+// as an envelope let go). A synth that can't say its own setting (a hosted plug-in: MOD-V4 C, by parameter ID) is left alone
+void Player::applyInstrumentModulation()
+{
+    ModHeld* now = modNow;   // (scratch kept in the player: off the audio thread's stack)
+    int n = 0;
+    for (const auto& is : mixerEngine.mods.instSets)
+    {
+        if (is.ins < 0 || is.ins >= kMaxInstruments) continue;
+        int k = 0;
+        while (k < n && ! (now[k].ins == is.ins && now[k].param == is.param)) ++k;
+        if (k < n) { now[k].v += is.v; continue; }
+        if (n < kModHeldMax) now[n++] = { is.ins, is.param, is.v };
+    }
+    for (int h = 0; h < modHeldN; ++h)
+    {
+        bool still = false;
+        for (int k = 0; k < n && ! still; ++k) still = now[k].ins == modHeld[h].ins && now[k].param == modHeld[h].param;
+        if (! still) if (auto* s = rack.at (modHeld[h].ins)) s->restoreParameter (modHeld[h].param);
+    }
+    for (int k = 0; k < n; ++k)
+        if (auto* s = rack.at (now[k].ins))
+            if (const float base = s->parameterBase (now[k].param); base >= 0.0f) s->setParameterAt (now[k].param, std::clamp (base + now[k].v, 0.0f, 1.0f), 0);
+    std::copy (now, now + n, modHeld);
+    modHeldN = n;
+}
+
 bool Player::cueSongPos (int pos, bool now)
 {
     if (pos < 0 || song == nullptr || song->sequence.empty() || mode != Mode::Song) { clearJump(); return false; }
@@ -3340,6 +3368,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     if (mixActive)
         for (int t = 0; t < nt; ++t)
             if (sampleDelay[t] > 0 || sampleAlign[t].maxDelay() > 0) sampleAlign[t].process (trkL[t], trkR[t], numSamples, sampleDelay[t]);
+    if (mixActive && rack.any()) applyInstrumentModulation();   // (MOD-V4: before they play)
     if (mixActive && rack.any())
     {
         // plug-in instruments: each into its track's strip, at the instrument's VOL

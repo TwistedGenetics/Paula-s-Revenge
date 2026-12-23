@@ -1367,6 +1367,8 @@ namespace
         void controller (int c, int v, int o) override { log->push_back ({ 'c', c, v, o, *clock + o }); }
         void setParameter (int i, float v) override { log->push_back ({ 'p', i, (int) std::lround (v * 1000), 0, *clock }); }
         void render (float* l, float* r, int n) override { std::fill (l, l + n, level); std::fill (r, r + n, level); }
+        void restoreParameter (int i) override { log->push_back ({ 'r', i, 0, 0, *clock }); }       // (MOD-V4 tests)
+        float parameterBase (int i) const override { return i == 3 ? 0.4f : -1.0f; }               // (MOD-V4 tests: parameter 3's own setting 0.4)
     };
     struct ParamFx : Effect
     {
@@ -14327,6 +14329,30 @@ static void testModBanks()
         float trackRight = 0; for (size_t i = from; i < R0.size(); ++i) trackRight = std::max (trackRight, std::abs (Rt[i] - R0[i]));
         std::printf ("     track 1's PAN +1: left %.1e, right changed by %.1e\n", (double) peakFrom (Lt, from), (double) trackRight);
         CHECK (peakFrom (Lt, from) < 1e-4f * loud && trackRight < 1e-6f);
+    }
+    // 5. an instrument's own parameter (a built-in synth's, by its index): a MACRO at full in 01's bank, +0.25 on parameter 3 (own setting 0.4)
+    //    -> set to 0.65 before each block; parameter 5 (no own setting known: a hosted plug-in's) left alone; the route gone -> parameter 3 put
+    //    back (restoreParameter, once)
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        auto& in = s->instruments[0]; in.plugin = true; in.pluginKey = "BUILTIN:CHOPPAGE"; in.pluginName = "CHOPPAGE";
+        in.bank.p = std::make_unique<ModBank> (makeModBank());
+        auto& md = in.bank.p->src[3]; initModulator (md, ModSource::Macro); md.p[0] = 1.0f;
+        to (md, 0, kAutoInstrumentBase + 0, 3, 0.25f); to (md, 1, kAutoInstrumentBase + 0, 5, 0.5f);
+        std::vector<Ev> log; long long clock = 0;
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+        p->synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
+        p->synths().syncNow (*s, 48000); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
+        std::vector<float> L (480), R (480);
+        for (int i = 0; i < 30; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }
+        int lastP3 = -1, setsP5 = 0, restores = 0;
+        for (const auto& e : log) { if (e.type == 'p' && e.a == 3) lastP3 = e.b; if (e.type == 'p' && e.a == 5) ++setsP5; }
+        md.route[0] = ModRoute {};   // (the route removed - as an edit under the lock would)
+        for (int i = 0; i < 3; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }
+        for (const auto& e : log) if (e.type == 'r' && e.a == 3) ++restores;
+        std::printf ("  5. a synth's own parameter: parameter 3 at %.3f (0.400 + 0.25 x the MACRO), parameter 5 (own setting unknown) set %d times; route gone: put back %d time(s)\n",
+                     lastP3 / 1000.0, setsP5, restores);
+        CHECK (std::abs (lastP3 - 650) <= 1 && setsP5 == 0 && restores == 1);
     }
 }
 

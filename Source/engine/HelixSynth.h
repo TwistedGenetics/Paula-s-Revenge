@@ -46,6 +46,7 @@ public:
     void updateSong (const Song&) override;
     void transport (double ppq, double bpm, bool playing) override;   // (PR-AUD-028 / PR-DSP-027: the song's own)
     void restoreParameter (int index) override;
+    float parameterBase (int index) const override;   // (MOD-V4)
     void setValues (const std::vector<float>& v);   // (tests)
     int  activeVoices() const;                       // (tests)
     void waitTables();                               // (tests: the tables loaded)

@@ -34,6 +34,7 @@ public:
     void update (const Instrument&) override;
     void updateSong (const Song&) override;
     void restoreParameter (int index) override;
+    float parameterBase (int index) const override;   // (MOD-V4)
     void setValues (const std::vector<float>& v);   // (tests)
     bool sounding() const;                           // (tests)
 

@@ -64,6 +64,7 @@ public:
     void setValues (const std::vector<float>& v);   // (tests)
     float valueOf (int i) const { return i >= 0 && i < (int) p.size() ? p[(size_t) i] : 0.0f; }
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
+    float parameterBase (int i) const override { return i >= 0 && i < (int) base.size() ? base[(size_t) i] : -1.0f; }   // (MOD-V4)
     // (tests)
     int  hits() const { return hitCount; }
     bool sounding (int slot) const { return slot >= 0 && slot < drums::kSlots && v[(size_t) slot].active; }

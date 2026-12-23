@@ -110,6 +110,8 @@ public:
     bool  instModded[kMixInstruments] {};                  //   ... any of them routed this block
     uint32_t groupSendRouted = 0;
     struct PluginSet { int slot, param; float value; };
+    struct InstSet { int ins, param; float v; };            // (MOD-V4) an instrument's own parameter (a built-in synth's): the offset
+    std::vector<InstSet> instSets;                         //   ... routes add up; the player sets base + offset (one block later)
     std::vector<PluginSet> pluginSets;                     // plug-in parameters to set this block
 
     // for the page (any thread): each modulator's output now

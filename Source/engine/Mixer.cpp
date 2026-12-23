@@ -87,6 +87,7 @@ void MixerEngine::prepare (double sampleRate)
     if (bankMods == nullptr) bankMods = std::make_unique<BankEngine>();   // (MOD-V4: off the audio thread, once)
     bankMods->prepare (sr);
     mods.pluginSets.reserve (mods.pluginSets.capacity() + kModBankSlots * kModRoutes);   // (the banks' plug-in parameters join the pool's)
+    mods.instSets.reserve (mods.instSets.capacity() + kModBankSlots * kModRoutes);
     for (int b = 0; b <= kMixInstruments; ++b)
         for (int k = 0; k < kBankSources; ++k)
         {
@@ -1013,6 +1014,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 mods.instModded[i] = mods.instModded[i] || bm.instModded[i];
             }
             for (const auto& ps : bm.pluginSets) if (mods.pluginSets.size() < mods.pluginSets.capacity()) mods.pluginSets.push_back ({ ps.slot, ps.param, ps.value });
+            for (const auto& is : bm.instSets) if (mods.instSets.size() < mods.instSets.capacity()) mods.instSets.push_back ({ is.ins, is.param, is.v });
             anyBankLeft = banksOn;
         }
         for (const auto& ps : mods.pluginSets)

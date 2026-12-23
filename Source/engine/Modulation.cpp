@@ -395,6 +395,7 @@ void ModEngineT<N>::prepare (double sampleRate)
     // first call - which allocated on the audio thread when nothing had shown a modulator yet. Build them here.
     for (int s = 0; s < (int) ModSource::Count; ++s) (void) modParams ((ModSource) s);
     pluginSets.reserve (N * kModRoutes + kMixInstruments * kInstMacros * kInstMacroRoutes);
+    instSets.reserve (N * kModRoutes);
     reset();
 }
 
@@ -439,6 +440,7 @@ void ModEngineT<N>::reset()
     for (auto& f : instModded) f = false;
     groupSendRouted = 0;
     pluginSets.clear();
+    instSets.clear();
 }
 
 template <int N>
@@ -966,6 +968,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     for (auto& f : instModded) f = false;
     groupSendRouted = 0;
     pluginSets.clear();
+    instSets.clear();
     for (int m = 0; m < N; ++m)
     {
         const auto& md = M (m);
@@ -1000,6 +1003,10 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                 if (r.param < 3) groupMul[g][r.param] *= std::max (0.0f, 1.0f + v);
                 else groupBal[g] += v;
                 if (r.param == 1 || r.param == 2) groupSendRouted |= 1u << (g * kReturns + r.param - 1);
+            }
+            else if (r.target >= kAutoInstrumentBase && r.target < kAutoInstrumentBase + kMixInstruments && r.param >= 0 && r.param < (1 << 20))   // (MOD-V4: its own parameter)
+            {
+                if (instSets.size() < instSets.capacity()) instSets.push_back ({ r.target - kAutoInstrumentBase, r.param, v });
             }
             else if (isInstStripTarget (r.target) && r.target - kModInstStripBase < kMixInstruments && r.param >= 0 && r.param < kModInstStripParams)   // (MOD-V4, M-11)
             {
