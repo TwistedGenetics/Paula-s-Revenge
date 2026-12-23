@@ -14538,6 +14538,39 @@ static void testModBanks()
                      "-> instrument %02d %s\n", okOrder ? "yes" : "NO", envTrack + 1, n5 + 1, okOrder && okPurge ? "" : "FAILED");
         CHECK (okOrder && okPurge);
     }
+    // 10. a hosted plug-in's parameter moved by the pool and a bank: the offsets add (from the pool route's base); two bank routes on one add up;
+    //     the pool on its own keeps its rule (its last route on a parameter wins - as every earlier build)
+    {
+        struct Recorder : Effect
+        {
+            float* last;
+            explicit Recorder (float* l) : last (l) {}
+            void prepare (double) override {} void reset() override {}
+            void process (float*, float*, int, const float*, double) override {}
+            void setParameter (int i, float v) override { if (i >= 0 && i < 8) last[i] = v; }
+        };
+        float seen[8]; std::fill (std::begin (seen), std::end (seen), -1.0f);
+        auto s = std::make_unique<Song> (makeSong());
+        auto& sl = s->mixer.ch[0].inserts[0]; sl.type = FxType::Plugin; sl.pluginKey = "rec"; sl.pluginName = "REC";
+        auto mac = [&] (Modulator& md) { initModulator (md, ModSource::Macro); md.p[0] = 1.0f; };
+        auto rt = [&] (Modulator& md, int k, int param, float amt, float base) { ModRoute r; r.target = slot; r.param = param; r.amount = amt; r.base = base; md.route[k] = r; };
+        auto& pm = s->mixer.mods.mod[0]; mac (pm);
+        rt (pm, 0, 2, 0.2f, 0.3f);                          // (param 2: pool 0.2 ...)
+        rt (pm, 1, 4, 0.1f, 0.2f); rt (pm, 2, 4, 0.3f, 0.2f);   // (param 4: two pool routes - the last wins: 0.5)
+        s->mixer.bank.p = std::make_unique<ModBank> (makeModBank());
+        auto& bm = s->mixer.bank.p->src[2]; mac (bm);
+        rt (bm, 0, 2, 0.1f, 0.3f); rt (bm, 1, 2, 0.05f, 0.3f);   // (... + bank 0.1 + 0.05 = 0.65)
+        rt (bm, 2, 3, 0.1f, 0.5f); rt (bm, 3, 3, 0.1f, 0.5f);    // (param 3: the bank alone, two routes: 0.7)
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000);
+        p->mixer().pluginFactory = [&seen] (int, const FxSlot&, double) { return std::make_unique<Recorder> (seen); };
+        p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
+        std::vector<float> L (480), R (480);
+        for (int i = 0; i < 20; ++i) p->render (L.data(), R.data(), 480);
+        const bool ok = std::abs (seen[2] - 0.65f) < 1e-5f && std::abs (seen[3] - 0.7f) < 1e-5f && std::abs (seen[4] - 0.5f) < 1e-5f;
+        std::printf ("  10. a plug-in parameter: pool 0.2 + bank 0.1 + 0.05 on base 0.3 -> %.4f (0.65); the bank alone, two routes -> %.4f (0.70); "
+                     "the pool alone, two routes -> %.4f (0.50: its last, as before) %s\n", (double) seen[2], (double) seen[3], (double) seen[4], ok ? "" : "FAILED");
+        CHECK (ok);
+    }
 }
 
 static void testModLinks()

@@ -994,7 +994,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
             if (r.target < kTotalSlots)
             {
                 if (r.param < kFxParams) { slotOffset[r.target][r.param] += v; slotModded[r.target] = true; }
-                if (pluginSets.size() < pluginSets.capacity()) pluginSets.push_back ({ r.target, r.param, std::clamp (r.base + v, 0.0f, 1.0f) });
+                if (pluginSets.size() < pluginSets.capacity()) pluginSets.push_back ({ r.target, r.param, std::clamp (r.base + v, 0.0f, 1.0f), r.base, v });
             }
             else if (r.target >= kModStripBase && r.target < kModStripBase + kMixTracks && r.param < kModStripParams)
                 stripMul[r.target - kModStripBase][r.param] *= std::max (0.0f, 1.0f + v);
@@ -1049,7 +1049,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                     if (fxGone (r.target, r.fxId)) continue;   // (mixer stage 1)
                     const float v = val * r.amount;
                     if (r.param < kFxParams) { slotOffset[r.target][r.param] += v; slotModded[r.target] = true; }
-                    if (pluginSets.size() < pluginSets.capacity()) pluginSets.push_back ({ r.target, r.param, std::clamp (r.base + v, 0.0f, 1.0f) });
+                    if (pluginSets.size() < pluginSets.capacity()) pluginSets.push_back ({ r.target, r.param, std::clamp (r.base + v, 0.0f, 1.0f), r.base, v });
                 }
             }
 }

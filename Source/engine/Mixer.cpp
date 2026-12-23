@@ -1071,7 +1071,22 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 if (! mods.eqModded[c]) { std::fill (mods.eqOff[c], mods.eqOff[c] + kModEqParams, 0.0f); mods.eqModded[c] = true; }
                 for (int p = 0; p < kModEqParams; ++p) mods.eqOff[c][p] += bm.eqOff[c][p];
             }
-            for (const auto& ps : bm.pluginSets) if (mods.pluginSets.size() < mods.pluginSets.capacity()) mods.pluginSets.push_back ({ ps.slot, ps.param, ps.value });
+            // a plug-in parameter: the banks' routes on it add up (from the first one's base), and add to the pool's - its last set on it, the
+            // one heard (the pool on its own: as before, its last route wins)
+            const size_t poolSets = mods.pluginSets.size();
+            for (size_t k = 0; k < bm.pluginSets.size(); ++k)
+            {
+                const auto& ps = bm.pluginSets[k];
+                bool seen = false;   // (an earlier bank route on it: already added in)
+                for (size_t j = 0; j < k && ! seen; ++j) seen = bm.pluginSets[j].slot == ps.slot && bm.pluginSets[j].param == ps.param;
+                if (seen) continue;
+                float off = ps.off;
+                for (size_t j = k + 1; j < bm.pluginSets.size(); ++j) if (bm.pluginSets[j].slot == ps.slot && bm.pluginSets[j].param == ps.param) off += bm.pluginSets[j].off;
+                int last = -1;
+                for (size_t j = 0; j < poolSets; ++j) if (mods.pluginSets[j].slot == ps.slot && mods.pluginSets[j].param == ps.param) last = (int) j;
+                if (last >= 0) { auto& q = mods.pluginSets[(size_t) last]; q.off += off; q.value = std::clamp (q.base + q.off, 0.0f, 1.0f); continue; }
+                if (mods.pluginSets.size() < mods.pluginSets.capacity()) mods.pluginSets.push_back ({ ps.slot, ps.param, std::clamp (ps.base + off, 0.0f, 1.0f), ps.base, off });
+            }
             for (const auto& is : bm.instSets) if (mods.instSets.size() < mods.instSets.capacity()) mods.instSets.push_back ({ is.ins, is.param, is.v });
             anyBankLeft = banksOn;
         }

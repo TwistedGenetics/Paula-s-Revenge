@@ -115,7 +115,7 @@ public:
     bool  eqModded[kModEqOwners] {};                       // (MOD-V4) an EQ with a point moved this block (the EQ pages' channels, then the instruments')
     float eqOff[kModEqOwners][kModEqParams] {};            //   ... what its points move by (a row is only meaningful where eqModded)
     uint32_t groupSendRouted = 0;
-    struct PluginSet { int slot, param; float value; };
+    struct PluginSet { int slot, param; float value; float base = 0.0f, off = 0.0f; };   // (MOD-V4: base and offset kept, so the banks' offsets add to the pool's)
     struct InstSet { int ins, param; float v; };            // (MOD-V4) an instrument's own parameter (a built-in synth's): the offset
     std::vector<InstSet> instSets;                         //   ... routes add up; the player sets base + offset (one block later)
     std::vector<PluginSet> pluginSets;                     // plug-in parameters to set this block
