@@ -453,6 +453,21 @@ bool PaulaProcessor::replaceKeepingSettings (int i, const prv::Instrument& made,
     return true;
 }
 
+void PaulaProcessor::loadClearingSettings (int i, prv::Instrument& made, const juce::String& label)
+{
+    if (i < 0 || i >= prv::kMaxInstruments) return;
+    capturePluginStates();
+    history.instrument (i, label);
+    withLock ([&]
+    {
+        player.jamAllOff();
+        std::swap (song.instruments[(size_t) i], made);
+        if (i < prv::kMixInstruments) for (auto& sl : song.mixer.inst[i]) sl = prv::FxSlot {};
+    });
+    made = prv::Instrument {};   // (the old instrument freed here, after the lock)
+    updateMixerEffects();
+}
+
 void PaulaProcessor::exchangeSong (prv::Song& other)
 {
     InstancesChangedNotice notice { pluginHost, true, true };

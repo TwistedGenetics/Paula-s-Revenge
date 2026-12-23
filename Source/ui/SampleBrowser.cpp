@@ -5,6 +5,7 @@
 #include "../engine/SongOps.h"   // (PW item 17: loadSampleInto)
 #include "../SongFile.h"
 #include "../Prefs.h"
+#include "LoadAsk.h"
 
 namespace prv::ui
 {
@@ -339,17 +340,41 @@ bool SampleBrowser::loadSelected()
         if (onLoaded) onLoaded();
         return true;
     }
-    proc.history.instrument (idx, "LOAD SAMPLE");
-    // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; what it clears is worked out first,
-    // outside the lock - only moves and swaps happen under it)
-    const std::string gone = prv::sampleLoadClears (proc.song.instruments[(size_t) idx]);
-    proc.withLock ([&] { proc.player.jamAllOff(); prv::loadSampleInto (proc.song.instruments[(size_t) idx], in); });
-    proc.noteSampleSource (idx, e.file);   // (item 30)
-    if (onStatus) onStatus ("LOADED " + e.file.getFileName().toUpperCase() + " INTO "
-                            + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2)
-                            + (proc.song.instruments[(size_t) idx].isStereo() ? " (STEREO)" : "")
-                            + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
-    if (onLoaded) onLoaded();
+    // (PW.4 C06) into an instrument that has a sound: KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one as always
+    auto made = std::make_shared<Instrument> (std::move (in));
+    const auto file = e.file;
+    const auto hex = juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2);
+    juce::Component::SafePointer<SampleBrowser> safe (this);
+    askLoadInto (proc.song.instruments[(size_t) idx], idx, "THE SAMPLE " + file.getFileName(),
+        [safe, made, idx, file]
+        {
+            if (safe == nullptr) return;
+            juce::String said; safe->proc.replaceKeepingSettings (idx, *made, said); safe->proc.noteSampleSource (idx, file);
+            if (safe->onStatus) safe->onStatus (said);
+            if (safe->onLoaded) safe->onLoaded();
+        },
+        [safe, made, idx, file, hex]
+        {
+            if (safe == nullptr) return;
+            safe->proc.loadClearingSettings (idx, *made, "LOAD SAMPLE (SETTINGS CLEARED)"); safe->proc.noteSampleSource (idx, file);
+            if (safe->onStatus) safe->onStatus ("LOADED " + file.getFileName().toUpperCase() + " INTO " + hex + " - A NEW INSTRUMENT, ITS SETTINGS AND EFFECTS CLEARED (UNDO BRINGS THEM BACK)");
+            if (safe->onLoaded) safe->onLoaded();
+        },
+        [safe, hex] { if (safe != nullptr && safe->onStatus) safe->onStatus ("NOTHING LOADED - INSTRUMENT " + hex + " AS IT WAS"); },
+        [safe, made, idx, file, hex]
+        {
+            if (safe == nullptr) return;
+            auto& p = safe->proc;
+            p.history.instrument (idx, "LOAD SAMPLE");
+            // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; what it clears is worked out first,
+            // outside the lock - only moves and swaps happen under it)
+            const std::string gone = prv::sampleLoadClears (p.song.instruments[(size_t) idx]);
+            p.withLock ([&] { p.player.jamAllOff(); prv::loadSampleInto (p.song.instruments[(size_t) idx], *made); });
+            p.noteSampleSource (idx, file);   // (item 30)
+            if (safe->onStatus) safe->onStatus ("LOADED " + file.getFileName().toUpperCase() + " INTO " + hex + (p.song.instruments[(size_t) idx].isStereo() ? " (STEREO)" : "")
+                                                + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
+            if (safe->onLoaded) safe->onLoaded();
+        });
     return true;
 }
 

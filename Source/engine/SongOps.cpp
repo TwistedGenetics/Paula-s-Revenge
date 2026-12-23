@@ -738,7 +738,9 @@ bool planReplaceKeep (const Song& song, int i, const Instrument& made, ReplaceKe
     m.stretchSrc = made.stretchSrc;   // (none: STRETCH fits the new sample again)
     m.plugin = made.plugin; m.pluginKey = made.pluginKey; m.pluginName = made.pluginName; m.pluginState = made.pluginState;
     m.midiOut = made.midiOut; m.midiDevice = made.midiDevice; m.midiChannel = made.midiChannel; m.midiDelayMs = made.midiDelayMs;
-    for (int k = 0; k < kInstrumentKnobs; ++k) m.midiCC[k] = made.midiCC[k];
+    // (PW.4 C06) the knobs' MIDI CCs (what a MIDI OUT sends for them) stay with the instrument, as item 17 keeps them when a sample is loaded
+    // over a sample: only a MIDI OUT source brings its own (MIDI OUT isn't offered here, so in practice they are always kept)
+    if (made.isMidiOut()) for (int k = 0; k < kInstrumentKnobs; ++k) m.midiCC[k] = made.midiCC[k];
     m.midiGear = made.midiGear; m.midiClock = made.midiClock;
     m.cvOut = made.cvOut; m.cvPitchOut = made.cvPitchOut; m.cvGateOut = made.cvGateOut; m.cvVelOut = made.cvVelOut; m.cvModOut = made.cvModOut;
     m.cvFullScale = made.cvFullScale; m.cvGateVolts = made.cvGateVolts; m.cvOctave = made.cvOctave;

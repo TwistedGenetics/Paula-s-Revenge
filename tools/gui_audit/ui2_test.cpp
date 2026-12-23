@@ -2236,6 +2236,14 @@ struct Ui2Test
     // A key goes the way the window's peer sends it (JUCE ComponentPeer::handleKeyPress): to the component that has the
     // keyboard, then up through its parents until one uses it. Headless nothing has the keyboard, so the route starts at the
     // component the click gives it to. (The native route is checked on the owner's Mac in Test Build 4.)
+    // (PW.4 C06) a load into an instrument that has a sound asks KEEP SETTINGS & LOAD (0) / CLEAR SETTINGS & LOAD (1) / CANCEL (2): the answer
+    static bool answerLoad (PaulaEditor& ed, int a)
+    {
+        auto& c = ed.getChoice();
+        if (! c.isVisible() || ! c.getTitle().contains ("INTO IT?")) return false;
+        c.choose (a); pump (2);
+        return true;
+    }
     static bool route (juce::Component& from, const juce::KeyPress& k)
     {
         for (auto* c = &from; c != nullptr; c = c->getParentComponent())
@@ -3921,7 +3929,9 @@ struct Ui2Test
             st.instrument = 3; ed.refreshAll(); sp.tick(); pump (2);
             const auto stale0 = host.staleAsyncLoads;
             pick (sp, "PRV SYNTH ASYNC");
+            answerLoad (ed, 1);   // (PW.4 C06: if it had a sound - CLEAR SETTINGS & LOAD, as a plug-in load always was)
             pick (sp, "PRV SYNTH A");
+            answerLoad (ed, 1);
             pump (40);
             ed.setView (V::Synth); pump (4);   // (an empty instrument's page had closed: as the user's LOAD, the instrument's page)
             if (std::getenv ("UI2_DEBUG")) std::printf ("DBG replace %s stale %u/%u ed %p vis %d show %d bounds %s place %d ep %d\n", synthAt (3) ? synthAt (3)->getName().toRawUTF8() : "-", host.staleAsyncLoads, stale0, (void*) sp.pluginEditorArea().editor(), (int) sp.pluginEditorArea().isVisible(), (int) sp.pluginEditorArea().isShowing(), sp.pluginEditorArea().getBounds().toString().toRawUTF8(), sp.pluginEditorArea().currentPlace(), (int) sp.editorPage());
@@ -5623,6 +5633,90 @@ struct Ui2Test
         line ("  sections: " + juce::String (sideTried) + " key presses on 4 sections, " + juce::String (sideLeaks) + " reached the pattern");
     }
 
+    // ---- PW.4 C06 (the owner's failed test 14): a sample, a built-in synth or a VST3 / AU loaded into an instrument that has a sound asks
+    // KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one loads at once; a file that can't be read touches nothing
+    static void c06LoadAsk()
+    {
+        line ("PW.4 C06: LOADING INTO AN INSTRUMENT THAT HAS A SOUND - KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL (POLAR 1440 x 940)");
+        Rig r (22);
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& pr = *r.proc;
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_c06");
+        dir.deleteRecursively(); dir.createDirectory();
+        const auto wav = dir.getChildFile ("C06_NEW.wav");
+        {
+            juce::WavAudioFormat fmt;
+            std::unique_ptr<juce::AudioFormatWriter> w (fmt.createWriterFor (new juce::FileOutputStream (wav), 44100.0, 1, 16, {}, 0));
+            juce::AudioBuffer<float> b (1, 12345);
+            for (int i = 0; i < 12345; ++i) b.setSample (0, i, 0.4f * (float) std::sin (0.05 * i));
+            if (w != nullptr) w->writeFromAudioSampleBuffer (b, 0, 12345);
+        }
+        dir.getChildFile ("C06_BROKEN.wav").replaceWithText ("not a sound");
+        auto& br = ed.browser;
+        auto row = [&] (const juce::String& n) { br.setDirectory (dir); pump (2); for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == n) return i; return -1; };
+        auto setUp = [&] (int i)
+        {
+            pr.withLock ([&]
+            {
+                auto& a = song.instruments[(size_t) i];
+                a.volume = 20; a.outDb = -6.0f; a.eq.band[0] = { true, true, prv::EqType::Bell, 300.0f, -4.0f, 1.0f };
+                prv::initFxSlot (song.mixer.inst[i][0], prv::FxType::Drive);
+            });
+            pr.updateMixerEffects();
+        };
+        const bool occupied = song.instruments[0].hasData() && ! song.instruments[0].isPlugin();
+        setUp (0);
+        const auto before = song.instruments[0];
+        auto same = [&] (const prv::Instrument& a) { return a.data == before.data && a.name == before.name && a.volume == before.volume && a.outDb == before.outDb && a.eq.band[0].used && song.mixer.inst[0][0].type == prv::FxType::Drive; };
+        st.instrument = 0; ed.refreshAll();
+        // asked, nothing changed while asking; CANCEL: as it was, no undo step
+        int u = pr.history.undoCount();
+        br.selected = row ("C06_NEW.wav"); br.loadSelected(); pump (2);
+        auto& c = ed.getChoice();
+        const bool asked = c.isVisible() && c.getTitle().contains ("INTO IT?") && c.numAnswers() == 3 && c.answerText (0).startsWith ("KEEP SETTINGS & LOAD")
+                           && c.answerText (1).startsWith ("CLEAR SETTINGS & LOAD") && c.answerText (2).startsWith ("CANCEL") && same (song.instruments[0]);
+        answerLoad (ed, 2);
+        const bool cancelled = same (song.instruments[0]) && pr.history.undoCount() == u && ed.statusText.contains ("NOTHING LOADED");
+        // KEEP: the new sample, VOL / OUT / EQ / the insert kept, one undo step; undone: as it was
+        br.selected = row ("C06_NEW.wav"); br.loadSelected(); pump (2); answerLoad (ed, 0);
+        const auto& k = song.instruments[0];
+        const bool keptOk = k.data.size() == 12345 && k.name == "C06_NEW" && k.volume == 20 && k.outDb == -6.0f && k.eq.band[0].used && song.mixer.inst[0][0].type == prv::FxType::Drive
+                            && pr.history.undoCount() == u + 1 && ed.statusText.contains ("SETTINGS KEPT");
+        pr.history.undo(); ed.refreshAll(); pump (2);
+        const bool keptUndone = same (song.instruments[0]);
+        // CLEAR: the new sample as a new instrument - VOL, OUT, EQ and its inserts as new; one undo step brings them all back
+        br.selected = row ("C06_NEW.wav"); br.loadSelected(); pump (2); answerLoad (ed, 1);
+        const auto& n = song.instruments[0];
+        const bool clearedOk = n.data.size() == 12345 && n.volume == 64 && n.outDb == 0.0f && ! n.eq.band[0].used && song.mixer.inst[0][0].type == prv::FxType::None
+                               && pr.history.undoCount() == u + 1 && ed.statusText.contains ("A NEW INSTRUMENT");
+        pr.history.undo(); pr.updateMixerEffects(); ed.refreshAll(); pump (2);
+        const bool clearedUndone = same (song.instruments[0]);
+        // a file that can't be read: an error, no question, the instrument untouched
+        br.selected = row ("C06_BROKEN.wav"); const bool brokenLoaded = br.loadSelected(); pump (2);
+        const bool brokenOk = ! brokenLoaded && ! c.isVisible() && same (song.instruments[0]) && pr.history.undoCount() == u;
+        // an empty instrument: no question
+        int empty = -1; for (int i = 8; i < prv::kMaxInstruments && empty < 0; ++i) if (! song.instruments[(size_t) i].hasData() && ! song.instruments[(size_t) i].isPlugin()) empty = i;
+        st.instrument = std::max (0, empty); ed.refreshAll();
+        br.selected = row ("C06_NEW.wav"); br.loadSelected(); pump (2);
+        const bool emptyOk = empty >= 0 && ! c.isVisible() && song.instruments[(size_t) empty].data.size() == 12345;
+        // a built-in synth over the sample: KEEP - the TG 101 with VOL / OUT / EQ / the insert kept, and no sample left playing beside it
+        st.instrument = 0; ed.refreshAll();
+        ed.makeBuiltinSynth (prv::kTg101Key); pump (2);
+        const bool synthAsked = c.isVisible() && c.getTitle().contains ("TG 101");
+        answerLoad (ed, 0);
+        const auto& sy = song.instruments[0];
+        const bool synthKept = synthAsked && sy.isPlugin() && sy.pluginKey == prv::kTg101Key && ! sy.hasData() && sy.volume == 20 && sy.outDb == -6.0f && sy.eq.band[0].used
+                               && song.mixer.inst[0][0].type == prv::FxType::Drive;
+        pr.history.undo(); pr.updateMixerEffects(); ed.refreshAll(); pump (2);
+        const bool synthUndone = same (song.instruments[0]);
+        dir.deleteRecursively();
+        check (occupied && asked && cancelled, "C06: a sample over instrument 01 (a sample with VOL 20, OUT -6, EQ, an insert) asks - KEEP / CLEAR / CANCEL, nothing changed while asking "
+               + juce::String (asked ? "yes" : "NO") + "; CANCEL: as it was, no undo step " + (cancelled ? "yes" : "NO"));
+        check (keptOk && keptUndone, "C06: KEEP SETTINGS & LOAD - the new sample, VOL / OUT / EQ / the insert kept, one undo step " + juce::String (keptOk ? "yes" : "NO") + "; undone " + (keptUndone ? "yes" : "NO"));
+        check (clearedOk && clearedUndone, "C06: CLEAR SETTINGS & LOAD - a new instrument (VOL 64, OUT 0, no EQ, no inserts), one undo step " + juce::String (clearedOk ? "yes" : "NO") + "; undone, the insert too " + (clearedUndone ? "yes" : "NO"));
+        check (brokenOk && emptyOk, "C06: a file that can't be read - an error, no question, untouched " + juce::String (brokenOk ? "yes" : "NO") + "; an empty instrument loads without asking " + (emptyOk ? "yes" : "NO"));
+        check (synthKept && synthUndone, "C06: a built-in synth (TG 101) over the sample asks; KEEP - its VOL / OUT / EQ / insert kept, no sample left beside it " + juce::String (synthKept ? "yes" : "NO")
+               + "; undone " + (synthUndone ? "yes" : "NO"));
+    }
     // ---- PW.4 C11 (the owner's failed test 36): each side section's own keys work, and nothing reaches the hidden pattern. Keys go the
     // way the window's peer sends them - from the component that has the keyboard after a real click on a control inside the section
     // (or the section, headless), up through its parents. BLOCK: Up / Down step the block, stopped and while the song plays (FOLLOW on
@@ -5660,7 +5754,8 @@ struct Ui2Test
             const int afterDown = st.block;
             keyFrom (bp, K (K::upKey)); ed.refreshAll(); pump (2);
             const int afterUp = st.block;
-            const bool blockOk = st.focus == F::Block && nBlocks > 1 && afterDown == std::min (b0 + 1, nBlocks - 1) && afterUp == b0 && cellsOf (song) == c0 && st.track == t0;
+            const bool blockOk = st.focus == F::Block && nBlocks > 1 && afterDown == std::min (b0 + 1, nBlocks - 1) && afterUp == b0 && cellsOf (song) == c0 && st.track == t0
+                                 && (playing != 1 || (! st.follow && ed.statusText.contains ("FOLLOW OFF")));   // (FOLLOW let go while the song plays on)
             const juce::String state = "focus " + juce::String ((int) st.focus) + ", blocks " + juce::String (nBlocks) + ", block " + juce::String (b0) + " -> Down " + juce::String (afterDown) + " -> Up " + juce::String (afterUp)
                                        + ", line " + juce::String (l0) + " -> " + juce::String (st.line) + ", notes " + (cellsOf (song) == c0 ? "unchanged" : "CHANGED") + ", clicked " + juce::String (typeid (*inside).name());
             check (blockOk, juce::String (playing == 0 ? "stopped" : playing == 1 ? "playing, FOLLOW on" : "playing, FOLLOW off") + ": BLOCK section - Down / Up step the block (" + (blockOk ? "yes" : "NO") + "; " + state + ")");
@@ -6575,6 +6670,7 @@ struct Ui2Test
             br.selected = std::max (0, at);
             const bool loaded = at >= 0 && br.loadSelected();
             pump (2);
+            answerLoad (ed, 0);   // (PW.4 C06: KEEP SETTINGS & LOAD - item 17's rule)
             const auto& a = r.proc->song.instruments[0];
             const bool kept = a.volEnv.on && std::abs (a.volEnv.attack - 0.02f) < 1e-6f && ! a.amigaPan && a.pan == 90 && a.filter == prv::FilterType::LowPass
                               && a.cutoff == 1800.0f && a.volume == 20 && a.transpose == 3 && a.finetune == -2 && a.cents == 11 && a.table.on
@@ -6630,7 +6726,9 @@ struct Ui2Test
                 for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file == f) at = i;
                 if (at < 0) return false;
                 br.selected = at;
-                return br.loadSelected();
+                const bool ok = br.loadSelected();
+                answerLoad (ed, 0);   // (PW.4 C06: KEEP SETTINGS & LOAD - item 17's rule)
+                return ok;
             };
             st.instrument = 0; ed.refreshAll();
             r.proc->withLock ([&]
@@ -7229,6 +7327,7 @@ struct Ui2Test
             br.setDirectory (a);
             int kickRow = -1; for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == "b_kick.wav") kickRow = i;
             br.selectRow (kickRow, false); const bool loaded = br.loadSelected();
+            answerLoad (ed, 0);   // (PW.4 C06: an instrument with a sound asks - KEEP SETTINGS & LOAD)
             const bool kept = juce::String (proc.song.instruments[2].sourcePath) == a.getChildFile ("b_kick.wav").getFullPathName().replaceCharacter ('\\', '/');
             br.setDirectory (b);                                          // (the last folder is another now)
             br.opened();
@@ -7236,6 +7335,7 @@ struct Ui2Test
             // undo: another sample loaded on top, then UNDO - the kick's origin is back
             br.setDirectory (b); int snareRow = -1; for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == "snare.wav") snareRow = i;
             br.selectRow (snareRow, false); br.loadSelected();
+            answerLoad (ed, 0);
             const bool snareNow = juce::String (proc.song.instruments[2].sourcePath).endsWith ("snare.wav");
             proc.history.undo(); ed.refreshAll(); pump (2);
             const bool undone = juce::String (proc.song.instruments[2].sourcePath).endsWith ("b_kick.wav");
@@ -10005,6 +10105,7 @@ int main (int argc, char** argv)
         if (s == "instrumentWorkflow") Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
         if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
         if (s == "c11Focus") Ui2Test::c11Focus();       // (PW.4 C11)
+        if (s == "c06LoadAsk") Ui2Test::c06LoadAsk();   // (PW.4 C06)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -10055,6 +10156,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("instrumentWorkflow"); Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
     prv_test::runGuardSection ("focusSweep"); Ui2Test::focusSweep();                        // (PW-WP1, item 38)
     prv_test::runGuardSection ("c11Focus"); Ui2Test::c11Focus();                            // (PW.4 C11: the failed test 36)
+    prv_test::runGuardSection ("c06LoadAsk"); Ui2Test::c06LoadAsk();                        // (PW.4 C06: the failed test 14)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

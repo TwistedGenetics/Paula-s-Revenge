@@ -9,6 +9,7 @@
 #include "engine/CraftySynth.h"
 #include "Diagnostics.h"
 #include "ui/ChoiceBox.h"
+#include "ui/LoadAsk.h"
 #include "ui/MeterColours.h"
 #include "engine/Capture.h"
 #include "engine/Groove.h"
@@ -2152,7 +2153,28 @@ void PaulaEditor::openLoad (int kind)
     refreshAll();
 }
 
+// (PW.4 C06) a built-in synth into an instrument that has a sound: KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one
+// as always (makeBuiltinSynthNow: the new synth, its inserts emptied)
 void PaulaEditor::makeBuiltinSynth (const std::string& key, int raveType)
+{
+    const int i = proc.editorState.instrument;
+    auto made = std::make_shared<prv::Instrument>();
+    if (key == prv::kRaveKey) prv::makeRave (*made, raveType); else prv::makeBuiltin (*made, key);
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    prv::ui::askLoadInto (proc.song.instruments[(size_t) i], i, juce::String (made->pluginName) + (key == prv::kRaveKey ? " " + juce::String (prv::raveTypeName (raveType)) : juce::String()),
+        [safe, made, i]
+        {
+            if (safe == nullptr) return;
+            juce::String said;
+            safe->proc.replaceKeepingSettings (i, *made, said);
+            safe->refreshAll(); safe->setView (View::Engine); safe->setStatus (said);
+        },
+        [safe, key, raveType] { if (safe != nullptr) safe->makeBuiltinSynthNow (key, raveType); },
+        [safe, i] { if (safe != nullptr) safe->setStatus ("NOTHING LOADED - INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " AS IT WAS"); },
+        [safe, key, raveType] { if (safe != nullptr) safe->makeBuiltinSynthNow (key, raveType); });
+}
+
+void PaulaEditor::makeBuiltinSynthNow (const std::string& key, int raveType)
 {
     const int i = proc.editorState.instrument;
     proc.history.instrument (i, key == prv::kSubKey ? "SUB SYNTH" : key == prv::kReeseKey ? "REESE SYNTH" : key == prv::kRaveKey ? "RAVE SYNTH" : key == prv::kRomKey ? "ROM SYNTH" : key == prv::kMorphKey ? "MORPH SYNTH" : key == prv::kAcidKey ? "ACID SYNTH" : key == prv::kTg101Key ? "TG 101" : key == prv::kHelixKey ? "HELIX" : key == prv::kCraftyKey ? "CRAFTY" : key == prv::kPadKey ? "PAD SYNTH" : key == prv::kDrum808Key ? "808 DRUMS" : key == prv::kDrum909Key ? "909 DRUMS" : "GRANULAR SYNTH");
@@ -2170,6 +2192,26 @@ void PaulaEditor::makeBuiltinSynth (const std::string& key, int raveType)
 }
 
 void PaulaEditor::makeChoppage()
+{
+    // (PW.4 C06) into an instrument that has a sound: KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one as always
+    const int i = proc.editorState.instrument;
+    auto made = std::make_shared<prv::Instrument>();
+    made->plugin = true; made->pluginKey = prv::kChoppageKey; made->pluginName = "CHOPPAGE"; made->name = "CHOPPAGE";
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    prv::ui::askLoadInto (proc.song.instruments[(size_t) i], i, "CHOPPAGE",
+        [safe, made, i]
+        {
+            if (safe == nullptr) return;
+            juce::String said;
+            safe->proc.replaceKeepingSettings (i, *made, said);
+            safe->refreshAll(); safe->setView (View::Synth); safe->synthPage.openWindow(); safe->setStatus (said);
+        },
+        [safe] { if (safe != nullptr) safe->makeChoppageNow(); },
+        [safe, i] { if (safe != nullptr) safe->setStatus ("NOTHING LOADED - INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " AS IT WAS"); },
+        [safe] { if (safe != nullptr) safe->makeChoppageNow(); });
+}
+
+void PaulaEditor::makeChoppageNow()
 {
     // CHOPPAGE is hosted like a plug-in (its own S950 window), but comes with the app
     const int i = proc.editorState.instrument;

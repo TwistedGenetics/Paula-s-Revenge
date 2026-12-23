@@ -81,6 +81,7 @@ public:
     bool cycleInstrumentPages (int dir);              // (v0.79) Tab: EDIT > EQ/FX > PARAMS > the pattern
     void showLoadMenu();                              // (v0.79) LOAD: SAMPLE, BUILT-IN SYNTH, VST3 / AU, SAVED, MIDI OUT, CV OUT, RECORD
     void makeBuiltinSynth (const std::string& key, int raveType = 0);   // the current instrument becomes SUB / REESE / GRANULAR / RAVE (that sound) - its page opens
+    void makeBuiltinSynthNow (const std::string& key, int raveType = 0);   // (PW.4 C06: without asking - an empty instrument, or CLEAR SETTINGS & LOAD)
     prv::ui::MidiOutPage& getMidiPage() { return midiPage; }
     prv::ui::ChoiceBox& getChoice() { return choice; }
     prv::ui::HelpPage& getHelp() { return help; }
@@ -89,6 +90,7 @@ public:
     prv::ui::CvOutPage& getCvPage() { return cvPage; }
     prv::ui::CvSourcesPage& getCvSources() { return cvSources; }
     void makeChoppage();                              // (v1.01) the current instrument becomes CHOPPAGE (its own window)
+    void makeChoppageNow();                           // (PW.4 C06: without asking)
     void makeCvOut();                                 // the current instrument plays a modular (CV OUT)
     // LOAD's tabs (and the instrument list's right-click): 0 SAMPLES (the browser), 1 VST / AU (the instrument
     // plug-ins), 2 MIDI OUT (the outputs), 3 CV OUT (asks first: it turns the instrument into one), 4 SYNTHS

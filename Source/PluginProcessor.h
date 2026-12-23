@@ -359,6 +359,9 @@ public:
     // every setting that isn't the source's own kept. One undo step - the instrument's, or the whole song's when automation on the old
     // source's own controls is bypassed or cleared. `said`: what happened, for the status line. Message thread
     bool replaceKeepingSettings (int instrument, const prv::Instrument& made, juce::String& said);
+    // (PW.4 C06) CLEAR SETTINGS & LOAD: instrument i becomes `made` - a new instrument, its own inserts emptied - in one undo step
+    // (`made` leaves with the old instrument, freed after the lock)
+    void loadClearingSettings (int instrument, prv::Instrument& made, const juce::String& label);
     void noteSampleSource (int instrument, const juce::File& f)
     {
         if (instrument < 0 || instrument >= prv::kMaxInstruments) return;

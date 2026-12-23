@@ -8,6 +8,7 @@
 #include "../engine/BreakTools.h"
 #include "ChoiceBox.h"
 #include "Tooltips.h"
+#include "LoadAsk.h"
 #include "modern/ModernTheme.h"
 
 namespace prv::ui
@@ -1408,7 +1409,18 @@ bool BlockPanel::keyPressed (const juce::KeyPress& k)
     {
         const int d = (code == juce::KeyPress::upKey || code == juce::KeyPress::leftKey) ? -1 : 1;
         const int nb = juce::jlimit (0, (int) proc.song.blocks.size() - 1, st.block + d);
-        if (nb != st.block) { st.block = nb; st.line = std::min (st.line, proc.song.blocks[(size_t) nb].lines - 1); changed(); }
+        if (nb != st.block)
+        {
+            // (PW.4 C11, the owner's failed test 36: "Up/down arrows do not work on the BLOCK page") while the song plays with FOLLOW on, the
+            // view went straight back to the block playing - the arrows seemed to do nothing. Stepping the block here now lets go of FOLLOW
+            // (the block chosen stays shown, the song plays on; Cmd+F or FOLLOW follows again). Block play keeps its own rule: the block
+            // picked plays next and stays shown till then
+            const bool letGo = st.follow && proc.player.isPlaying() && proc.player.getMode() == Player::Mode::Song;
+            if (letGo) st.follow = false;
+            st.block = nb; st.line = std::min (st.line, proc.song.blocks[(size_t) nb].lines - 1);
+            changed();
+            if (letGo && onStatus) onStatus ("BLOCK " + juce::String (nb).paddedLeft ('0', 3) + " SHOWN - FOLLOW OFF WHILE THE SONG PLAYS ON (CMD+F OR FOLLOW TO FOLLOW AGAIN)");
+        }
         return true;
     }
     if (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey) { if (toPage) toPage(); return true; }
@@ -2078,18 +2090,30 @@ void InstrumentPanel::loadSample()
         if (! file.existsAsFile()) return;
         auto& self = *safe;
         self.proc.editorState.lastFolder = file.getParentDirectory().getFullPathName();
-        Instrument in;
+        auto made = std::make_shared<Instrument>();
         juce::String err;
-        if (! importSample (file, in, err)) { self.status ("ERROR: " + err); return; }
+        if (! importSample (file, *made, err)) { self.status ("ERROR: " + err); return; }   // (a failed load: the instrument untouched)
         const int idx = self.proc.editorState.instrument;
-        self.proc.history.instrument (idx, "LOAD SAMPLE");
-        // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; the message is made outside the lock)
-        const std::string gone = prv::sampleLoadClears (self.proc.song.instruments[(size_t) idx]);
-        self.proc.withLock ([&] { self.proc.player.jamAllOff(); prv::loadSampleInto (self.proc.song.instruments[(size_t) idx], in); });
-        self.proc.noteSampleSource (idx, file);   // (item 30)
-        self.status ("LOADED " + file.getFileName().toUpperCase() + " INTO " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2)
-                     + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
-        self.changed();
+        const auto hex = juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2);
+        const auto name = file.getFileName().toUpperCase();
+        // (PW.4 C06) into an instrument that has a sound: KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one as always
+        prv::ui::askLoadInto (self.proc.song.instruments[(size_t) idx], idx, "THE SAMPLE " + name,
+            [safe, made, idx, file] { if (safe == nullptr) return; juce::String said; safe->proc.replaceKeepingSettings (idx, *made, said); safe->proc.noteSampleSource (idx, file); safe->status (said); safe->changed(); },
+            [safe, made, idx, file, hex, name] { if (safe == nullptr) return; safe->proc.loadClearingSettings (idx, *made, "LOAD SAMPLE (SETTINGS CLEARED)"); safe->proc.noteSampleSource (idx, file);
+                                                 safe->status ("LOADED " + name + " INTO " + hex + " - A NEW INSTRUMENT, ITS SETTINGS AND EFFECTS CLEARED (UNDO BRINGS THEM BACK)"); safe->changed(); },
+            [safe, hex] { if (safe != nullptr) safe->status ("NOTHING LOADED - INSTRUMENT " + hex + " AS IT WAS"); },
+            [safe, made, idx, file, hex, name]
+            {
+                if (safe == nullptr) return;
+                auto& self2 = *safe;
+                self2.proc.history.instrument (idx, "LOAD SAMPLE");
+                // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; the message is made outside the lock)
+                const std::string gone = prv::sampleLoadClears (self2.proc.song.instruments[(size_t) idx]);
+                self2.proc.withLock ([&] { self2.proc.player.jamAllOff(); prv::loadSampleInto (self2.proc.song.instruments[(size_t) idx], *made); });
+                self2.proc.noteSampleSource (idx, file);   // (item 30)
+                self2.status ("LOADED " + name + " INTO " + hex + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
+                self2.changed();
+            });
     });
 }
 
