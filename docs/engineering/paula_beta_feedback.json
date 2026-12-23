@@ -4619,9 +4619,9 @@
       "release_priority": "P1",
       "related_finding": "unknown",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "dc8d586",
+      "regression_test": "ui2_test patternLanes (items 23 + 49, 19 checks)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 23, 49.",
@@ -4635,6 +4635,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "Production Workflow Programme item 23 + 49 (owner PDF, programme scope); taken up as PW-WP1 under the accelerated development policy (owner, 23 Dec 2026, docs/tasks/PW_ACCELERATED_POLICY_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "PW-WP1 items 23 + 49: instrument lane selection, CHANGE INSTRUMENT, TRANSPOSE a highlight; pw/programme dc8d586 - Linux: ui2_test 1915 / 1915; native NOT RUN"
         }
       ]
     },

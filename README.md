@@ -248,6 +248,14 @@ Drag across the pattern to select notes and effects: the selection snaps to whol
 * Without a selection, `Cmd+C/X/V` still copy a whole track (add `Shift` for the whole block).
 * A plain click moves the cursor and drops the selection. It's all undoable.
 
+**The instrument lane:** the instrument numbers can be highlighted on their own, without their notes. With the cursor in a note's instrument number, `Shift+↑ / ↓` marks the numbers line by line; a drag (or a Shift-click) that starts and ends in the numbers does the same over several lines and tracks. The highlight is drawn on the two digits, with an outline. Then:
+
+* `↑ / ↓` step every highlighted number by one, the same way as the INSTRUMENTS list (`↓` the next instrument, `↑` the one before). They stop at 01 and 3F and never wrap round. When the highlight holds one instrument, the INSTRUMENTS list follows it.
+* **Right-click** in the highlight: **CHANGE INSTRUMENT...** comes first, listing the instruments that have something in them; pick one and every highlighted note plays it. A note with no number of its own gets the new one too; an OFF or a line with only a command stays as it was. The same menu has the next instrument (+1), the one before (−1) and **CLEAR THE NUMBERS** (the notes stay and play the track's last instrument).
+* `Delete`, `Cmd+C / X / V` and Alt+drag work on the numbers alone: the notes and effect columns stay where they are, and a paste puts only numbers on the notes it lands on.
+
+Each change is one undo step. With ordinary notes highlighted, the right-click menu ends with **CHANGE INSTRUMENT...** (the same list) and **TRANSPOSE...** (±1, ±5, ±7 or ±12 semitones), and `Cmd+↑ / ↓` transposes them. A transpose moves the notes alone, leaving their instruments, OFFs and effect columns as they were. A note that would go past `C-0` or `B-7` stops there, as a track transpose always has.
+
 **Moving notes with the mouse:** hold **Alt** and drag a note - or the highlighted part, dragged from inside it - to another line or track; it lands where you let go, whole lines and whole tracks, kept inside the block (the highlight shows where while you drag). **Alt+Shift** and drag copies instead. A single note moves with its effects. One undo puts it all back.
 
 ## Bouncing highlighted notes to a sample
@@ -632,7 +640,7 @@ Tracks are shown a page at a time: **BIG VIEW** (on by default, large text) show
 | `Cmd+A` | Select the whole block |
 | `Cmd+B` | Bounce the highlighted notes to a new instrument (asks NO FX, INSTRUMENT FX ONLY, MIXER FX ONLY or ALL FX) |
 | `Shift+Cmd+B` | RESAMPLE: the highlight (or the block) into a new instrument, sliced and BEAT SYNC'd |
-| `Cmd+↑ / ↓` | Transpose track a semitone · add `Shift` for an octave |
+| `Cmd+↑ / ↓` | Transpose the highlighted notes a semitone, or the whole track when nothing is highlighted · add `Shift` for an octave (see The instrument lane) |
 | `Cmd+Z` / `Cmd+Shift+Z` | Undo / redo (everywhere, plug-in windows included; with CHOPPAGE on screen, its own undo) |
 | `Cmd+[` / `Cmd+]` | Loop start / end at the cursor line |
 | `Cmd+Alt+Down` / `Cmd+Alt+Up` | Move the loop down / up by its own length (0-15 becomes 16-31) |

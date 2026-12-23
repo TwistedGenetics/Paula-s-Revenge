@@ -28,14 +28,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
-| PF | Automated validation complete | 13 |
+| PF | Automated validation complete | 14 |
 | PF | Awaiting independent verification | 16 |
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
 | PF | Deferred | 1 |
 | PF | In development | 6 |
-| PF | Triaged | 17 |
+| PF | Triaged | 16 |
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
@@ -228,7 +228,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-038 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 16, 50: 'When playing the song I want to be able to skip to sections by clicking the sections in the top window / song should continue from any selected block after the end of its current block' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 16, 50 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player (queued jump), ArrangeLane | unknown | P2 | PF-003, PR-AUD-019; D11 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-039 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 20: 'a clear block in the block edit menu, the right click action and the hamburger menu' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 20 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Block panel EDIT menu, hamburger, command registry | unknown | P1 | PG-005 | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PF-040 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 21: 'keyboard shortcuts for the missing actions in program' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 21 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Command registry, tools/make_shortcuts.py | unknown | P2 | PB-010 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
-| PF-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 23, 49: 'select the instrument lane separate ... change instrument ... up/down arrows / batch change an instrument from a selection or shift notes up and down (transpose)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 23, 49 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor selection | unknown | P1 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
+| PF-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 23, 49: 'select the instrument lane separate ... change instrument ... up/down arrows / batch change an instrument from a selection or shift notes up and down (transpose)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 23, 49 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor selection | unknown | P1 | unknown | Beta 4 | Automated validation complete | dc8d586 | ui2_test patternLanes (items 23 + 49, 19 checks) | Pending | Pending |
 | PF-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 24: 'mute single or groups of notes - right click mute and have a key command' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 24 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Song (cell data), PatternEditor, Player | unknown | P2 | unknown | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 27: 'Triplets option for any single lane from right click menu' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 27 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Timing / pattern representation | unknown | P3 | D7 | Beta 4 | Triaged | unknown | unknown | Pending | Pending |
 | PF-044 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 28: 'a button in params somewhere which sets the instrument to mono/poly. This stops any tails over lapping' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 28 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player voices, ParamsPage | unknown | P2 | PB-008; D6 | Beta 4 | Automated validation complete | 1aaaa25 | EngineTest instworkflow item 28; FileTest COMPAT-025; ui2_test instrumentWorkflow item 28 | Pending | Pending |
@@ -572,7 +572,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 23, 49.
-- **History:** 2026-12-17 Reported (owner PDF item 23, 49); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 23, 49); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Approved for implementation (Production Workflow Programme item 23 + 49 (owner PDF, programme scope); taken up as PW-WP1 under the accelerated development policy (owner, 23 Dec 2026, docs/tasks/PW_ACCELERATED_POLICY_2026-12-23.md)); 2026-12-23 Automated validation complete (PW-WP1 items 23 + 49: instrument lane selection, CHANGE INSTRUMENT, TRANSPOSE a highlight; pw/programme dc8d586 - Linux: ui2_test 1915 / 1915; native NOT RUN)
 
 ### PF-042
 
