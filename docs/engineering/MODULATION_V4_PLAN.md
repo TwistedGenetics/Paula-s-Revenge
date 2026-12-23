@@ -1,6 +1,23 @@
 # Modulation V4 — engineering plan, revision 2 (23 Dec 2026)
 
-Status: **PROPOSAL - nothing is implemented; MOD-V4 A starts on the owner's authorisation (the CP21 review's gate).** Revision 2 replaces
+Status: **AUTHORISED (owner, 23 Dec 2026: A-D, no intermediate modulation build) - in progress on `pw/mod-v4`.** Progress (Linux):
+- A1 `c986dd5`: one engine class (ModEngineT<N>); ModEngine = the pool, BankEngine = 576 bank slots; pool goldens (927cdce, written
+  before) equal.
+- A2 `c34b87d`: ModBank (LFO 1-5, ENV 1-4; each source's 8 routes, 64 per bank) held sparsely (BankRef) in Instrument and MixerSettings.
+  It is run after the pool; notes and keys trigger an instrument's bank (AUTO); links stay inside a bank; offsets add.
+- A3 `4bc9798`: IBNK / MBNK REQUIRED v43 chunks (COMPAT-028).
+- A4 part 1 `48cc089`: instrument VOL / OUT / PAN (M-11).
+- Still to do in A4:
+  - built-in synth parameters: a base value from the synth (needs a `parameterBase` hook), restore on removal, automation as base;
+  - mixer PAN (strip param 3, additive);
+  - EQ bands (instrument and mixer);
+  - return and master strips;
+  - purge / REPLACE remapping of bank routes that name an instrument;
+  - hosted parameters by ID (in C);
+  - pool + bank on one hosted parameter: offsets should add (today the later set wins).
+- Then B, C, D.
+
+Earlier status: PROPOSAL - nothing was implemented; MOD-V4 A started on the owner's authorisation (the CP21 review's gate). Revision 2 replaces
 revision 1 (same file, kept in git at f2cf3b9). Inputs:
 - the specification, `docs/design/modulation-v4/MODULATION_V4_SPECIFICATION.md` (M-0: saved word for word);
 - the V4 HTML (the visual reference) and its renders;
