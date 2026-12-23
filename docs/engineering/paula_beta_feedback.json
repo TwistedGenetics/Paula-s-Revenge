@@ -5965,16 +5965,21 @@
       "related_finding": "NEW-064",
       "target_release": "Beta 4 (PW.5)",
       "status": "Reproduction pending",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "corrective_commit": "688c888 (diagnostic only)",
+      "regression_test": "EngineTest PRV_ONLY=keylatency (the pause / skip counter)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "C01. Investigate deadlines, audio-thread contention, PDC, routing transitions, plug-in processing, driver underruns; NEW-064 reviewed as possibly related, not assumed the cause. Needs the owner's project (or its shape: tracks, plug-ins, effects) and the app's Diagnostics report.",
+      "notes": "C01. Not reproduced. Diagnostic added (688c888): DELAY CHANGES WHILE PLAYING (pauses / skips of the compensation lines) on the DIAGNOSTIC page; hypotheses and what is asked of the owner: PW5_CORRECTION_PACKAGE_REPORT.md s3. NEW-064 related, not assumed.",
       "history": [
         {
           "date": "2026-12-23",
           "status": "Reported",
           "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C01 (P1)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Reproduction pending",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -5999,7 +6004,7 @@
       "regression_test": "unknown",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "C01. Note scheduling and duplicate triggers to be measured; reproduction in a large older project.",
+      "notes": "C01. Not reproduced; no duplicate trigger path found by reading (keys de-duplicated by heldKeys, recorded notes by skipOnce). Needs the owner's project or the DIAGNOSTIC page after it happens.",
       "history": [
         {
           "date": "2026-12-23",
@@ -6024,17 +6029,22 @@
       "release_priority": "P1",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Reproduction pending",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "688c888",
+      "regression_test": "EngineTest PRV_ONLY=keylatency",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "C02. Measure device / plug-in latency, PDC alignment, event scheduling, contention; samples, built-in synths, VST / AU; STUDIO, PERFORMANCE and DIRECT AUDITION. Not to be 'resolved' by a smaller buffer.",
+      "notes": "C02. Measured: through the track the whole compensation (by design); DIRECT keys also waited for the slowest return - corrected (688c888). The default (keys through the track) is the owner's decision; DIRECT AUDITION / PERFORMANCE are the low-latency choices. Owner confirmation pending.",
       "history": [
         {
           "date": "2026-12-23",
           "status": "Reported",
           "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C02 (P1)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6054,9 +6064,9 @@
       "release_priority": "P1",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "In development",
-      "corrective_commit": "unknown",
-      "regression_test": "EngineTest PRV_ONLY=gainglide",
+      "status": "Correction implemented",
+      "corrective_commit": "a54eba2, 01e9a68",
+      "regression_test": "EngineTest PRV_ONLY=gainglide; prv_processor_test monitor",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C03. a54eba2: faders, sends, returns, master, group / return MUTE, the old MASTER dial and VOL glide over 15 ms (exact at rest). Still to do: OUT independent of the buffer size (it ramped over one block), MONITOR (C04), the instrument list's volume (C05 -> OUT), buffer-size independence and -INF silence checks.",
@@ -6065,6 +6075,11 @@
           "date": "2026-12-23",
           "status": "Reported",
           "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C03 (P1)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6084,9 +6099,9 @@
       "release_priority": "P1",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Reported",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "01e9a68",
+      "regression_test": "prv_processor_test monitor (app.monitor); ui2_test MONITOR checks",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C04. (The 17:01 reading - the SAMPLE page's input MONITOR - was wrong: corrected here.) Audit gain storage and project compatibility first; prefer an app / audio-device preference; exports identical at any MONITOR setting, silence included.",
@@ -6095,6 +6110,16 @@
           "date": "2026-12-23",
           "status": "Reported",
           "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C04 (P1)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirement C04 (approved in the specification, docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6114,9 +6139,9 @@
       "release_priority": "P2",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Approved for implementation",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "01e9a68",
+      "regression_test": "ui2_test instrumentWorkflow C05",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C05.",
@@ -6130,6 +6155,11 @@
           "date": "2026-12-23",
           "status": "Approved for implementation",
           "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6149,9 +6179,9 @@
       "release_priority": "P2",
       "related_finding": "PF-057",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Approved for implementation",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "820b2c9",
+      "regression_test": "ui2_test c06LoadAsk",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C06; PW.4 test 14 failed: 'The normal loading workflow must offer the choice of retaining or clearing existing instrument settings.'",
@@ -6165,6 +6195,11 @@
           "date": "2026-12-23",
           "status": "Approved for implementation",
           "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6184,9 +6219,9 @@
       "release_priority": "P2",
       "related_finding": "PF-050",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Approved for implementation",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "f4299db",
+      "regression_test": "ui2_test c07to10",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C07 (contiguous cloning passed, item 42).",
@@ -6200,6 +6235,11 @@
           "date": "2026-12-23",
           "status": "Approved for implementation",
           "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6219,9 +6259,9 @@
       "release_priority": "P2",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Approved for implementation",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "f4299db",
+      "regression_test": "ui2_test c07to10",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C08.",
@@ -6235,6 +6275,11 @@
           "date": "2026-12-23",
           "status": "Approved for implementation",
           "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6254,9 +6299,9 @@
       "release_priority": "P2",
       "related_finding": "PF-041",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Approved for implementation",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "f4299db",
+      "regression_test": "ui2_test c07to10",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C09.",
@@ -6270,6 +6315,11 @@
           "date": "2026-12-23",
           "status": "Approved for implementation",
           "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6289,9 +6339,9 @@
       "release_priority": "P2",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Approved for implementation",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "f4299db",
+      "regression_test": "ui2_test c07to10",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C10.",
@@ -6305,6 +6355,11 @@
           "date": "2026-12-23",
           "status": "Approved for implementation",
           "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -6324,9 +6379,9 @@
       "release_priority": "P2",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Approved for implementation",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "b3a777c, 820b2c9",
+      "regression_test": "ui2_test c11Focus; app.pb002",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "C11; PW.4 test 36 failed.",
@@ -6340,6 +6395,11 @@
           "date": "2026-12-23",
           "status": "Approved for implementation",
           "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     }

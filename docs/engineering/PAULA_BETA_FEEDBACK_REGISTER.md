@@ -21,24 +21,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 
 | Kind | Status | Items |
 |---|---|---|
-| PB | Approved for implementation | 2 |
 | PB | Automated validation complete | 4 |
 | PB | Awaiting independent verification | 5 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 1 |
-| PB | In development | 2 |
+| PB | Correction implemented | 5 |
+| PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
-| PB | Reproduction pending | 3 |
-| PF | Approved for implementation | 5 |
+| PB | Reproduction pending | 2 |
 | PF | Automated validation complete | 17 |
 | PF | Awaiting independent verification | 16 |
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
+| PF | Correction implemented | 6 |
 | PF | Deferred | 1 |
 | PF | In development | 6 |
-| PF | Reported | 1 |
 | PF | Triaged | 13 |
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
@@ -67,12 +65,12 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-013 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 32: 'When auditing sounds using keyboard/midi this isn't triggering the envelopes ... source of note triggering should be set to auto' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 32 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | ModEngine note triggers, jam notes, DeviceModPanel | unknown | P1 | PF-028 | Beta 4 | Automated validation complete | 792dbcb | EngineTest instworkflow item 32; FileTest COMPAT-027; ui2_test instrumentWorkflow item 32 | Pending | Pending |
 | PB-014 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 35: 'Adding vst/au to favourites shouldn't jump to start of list every time' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 35 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PluginSearchBar / plug-in list | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PB-015 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 39: 'The track vu meter should be the same as the mixer vu meter' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 39 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Mixer::trackPeak, pattern header meter | unknown | P1 | unknown | Beta 3.1 | In development | unknown | unknown | Pending | Pending |
-| PB-016 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C01 (P1): 'intermittent audio dropouts and double hits in older, larger projects' - the dropouts | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Audio thread / processor lock | Major | P1 | NEW-064 | Beta 4 (PW.5) | Reproduction pending | unknown | unknown | Pending | Pending |
+| PB-016 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C01 (P1): 'intermittent audio dropouts and double hits in older, larger projects' - the dropouts | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Audio thread / processor lock | Major | P1 | NEW-064 | Beta 4 (PW.5) | Reproduction pending | 688c888 (diagnostic only) | EngineTest PRV_ONLY=keylatency (the pause / skip counter) | Pending | Pending |
 | PB-017 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C01 (P1): 'intermittent audio dropouts and double hits in older, larger projects' - the double hits | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Player (notes) | Major | P1 | none | Beta 4 (PW.5) | Reproduction pending | unknown | unknown | Pending | Pending |
-| PB-018 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C02 (P1): 'a noticeable delay between pressing a computer keyboard key and hearing the instrument, with the audio buffer set to 256 samples ... more noticeable in larger, older projects' | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Computer keyboard notes (PatternEditor.enterNote -> Player.jamNoteOn under the audio lock) | Major | P1 | none | Beta 4 (PW.5) | Reproduction pending | unknown | unknown | Pending | Pending |
-| PB-019 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C03 (P1): 'audible zipper noise when adjusting volume controls' - audit instrument VOL and OUT, the instrument list's volume, track and subgroup faders, sends and returns, the master fader, the monitor volume | Mixer.cpp (track / group / return / master faders, sends, group and return MUTE), Player.cpp (MASTER dial, instrument VOL on samples and synths) | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Mixer faders / sends / returns / master, the MASTER dial, instrument VOL | Major | P1 | none | Beta 4 (PW.5) | In development | unknown | EngineTest PRV_ONLY=gainglide | Pending | Pending |
-| PB-020 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C06 (P2, failed test 14): loading a sample, built-in synth, VST3 or AU into an occupied slot offers KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; empty slots load as before; transactional, one undo step; REPLACE - KEEP SETTINGS kept | See the specification (docs/tasks), its section C06. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Instrument loading (samples, synths, plug-ins), SongOps planReplaceKeep | Normal | P2 | PF-057 | Beta 4 (PW.5) | Approved for implementation | unknown | unknown | Pending | Pending |
-| PB-021 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C11 (P2, failed test 36): keyboard focus: Up / Down do nothing on the BLOCK page; Delete does nothing on the INSTRUMENT page; nothing may leak to the hidden sequencer; native keyboard tests for visible-page behaviour and hidden-page isolation | See the specification (docs/tasks), its section C11. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Keyboard focus (item 38's sweep): BLOCK page, INSTRUMENT page | Normal | P2 | none | Beta 4 (PW.5) | Approved for implementation | unknown | unknown | Pending | Pending |
+| PB-018 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C02 (P1): 'a noticeable delay between pressing a computer keyboard key and hearing the instrument, with the audio buffer set to 256 samples ... more noticeable in larger, older projects' | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Computer keyboard notes (PatternEditor.enterNote -> Player.jamNoteOn under the audio lock) | Major | P1 | none | Beta 4 (PW.5) | Correction implemented | 688c888 | EngineTest PRV_ONLY=keylatency | Pending | Pending |
+| PB-019 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C03 (P1): 'audible zipper noise when adjusting volume controls' - audit instrument VOL and OUT, the instrument list's volume, track and subgroup faders, sends and returns, the master fader, the monitor volume | Mixer.cpp (track / group / return / master faders, sends, group and return MUTE), Player.cpp (MASTER dial, instrument VOL on samples and synths) | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Mixer faders / sends / returns / master, the MASTER dial, instrument VOL | Major | P1 | none | Beta 4 (PW.5) | Correction implemented | a54eba2, 01e9a68 | EngineTest PRV_ONLY=gainglide; prv_processor_test monitor | Pending | Pending |
+| PB-020 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C06 (P2, failed test 14): loading a sample, built-in synth, VST3 or AU into an occupied slot offers KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; empty slots load as before; transactional, one undo step; REPLACE - KEEP SETTINGS kept | See the specification (docs/tasks), its section C06. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Instrument loading (samples, synths, plug-ins), SongOps planReplaceKeep | Normal | P2 | PF-057 | Beta 4 (PW.5) | Correction implemented | 820b2c9 | ui2_test c06LoadAsk | Pending | Pending |
+| PB-021 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C11 (P2, failed test 36): keyboard focus: Up / Down do nothing on the BLOCK page; Delete does nothing on the INSTRUMENT page; nothing may leak to the hidden sequencer; native keyboard tests for visible-page behaviour and hidden-page isolation | See the specification (docs/tasks), its section C11. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Keyboard focus (item 38's sweep): BLOCK page, INSTRUMENT page | Normal | P2 | none | Beta 4 (PW.5) | Correction implemented | b3a777c, 820b2c9 | ui2_test c11Focus; app.pb002 | Pending | Pending |
 
 ### PB-001
 
@@ -199,15 +197,15 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Reproduction:** unknown (awaiting the C-list)
 - **Expected:** unknown
 - **Actual:** unknown
-- **Notes:** C01. Investigate deadlines, audio-thread contention, PDC, routing transitions, plug-in processing, driver underruns; NEW-064 reviewed as possibly related, not assumed the cause. Needs the owner's project (or its shape: tracks, plug-ins, effects) and the app's Diagnostics report.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C01 (P1))
+- **Notes:** C01. Not reproduced. Diagnostic added (688c888): DELAY CHANGES WHILE PLAYING (pauses / skips of the compensation lines) on the DIAGNOSTIC page; hypotheses and what is asked of the owner: PW5_CORRECTION_PACKAGE_REPORT.md s3. NEW-064 related, not assumed.
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C01 (P1)); 2026-12-23 Reproduction pending (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PB-017
 
 - **Reproduction:** unknown (awaiting the C-list)
 - **Expected:** unknown
 - **Actual:** unknown
-- **Notes:** C01. Note scheduling and duplicate triggers to be measured; reproduction in a large older project.
+- **Notes:** C01. Not reproduced; no duplicate trigger path found by reading (keys de-duplicated by heldKeys, recorded notes by skipOnce). Needs the owner's project or the DIAGNOSTIC page after it happens.
 - **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C01 (P1))
 
 ### PB-018
@@ -215,8 +213,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Reproduction:** unknown (awaiting the C-list)
 - **Expected:** unknown
 - **Actual:** unknown
-- **Notes:** C02. Measure device / plug-in latency, PDC alignment, event scheduling, contention; samples, built-in synths, VST / AU; STUDIO, PERFORMANCE and DIRECT AUDITION. Not to be 'resolved' by a smaller buffer.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C02 (P1))
+- **Notes:** C02. Measured: through the track the whole compensation (by design); DIRECT keys also waited for the slowest return - corrected (688c888). The default (keys through the track) is the owner's decision; DIRECT AUDITION / PERFORMANCE are the low-latency choices. Owner confirmation pending.
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C02 (P1)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PB-019
 
@@ -224,7 +222,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** C03. a54eba2: faders, sends, returns, master, group / return MUTE, the old MASTER dial and VOL glide over 15 ms (exact at rest). Still to do: OUT independent of the buffer size (it ramped over one block), MONITOR (C04), the instrument list's volume (C05 -> OUT), buffer-size independence and -INF silence checks.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C03 (P1))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C03 (P1)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PB-020
 
@@ -232,7 +230,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** as the specification says
 - **Actual:** as the specification says
 - **Notes:** C06; PW.4 test 14 failed: 'The normal loading workflow must offer the choice of retaining or clearing existing instrument settings.'
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C06 (P2, failed test 14)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C06 (P2, failed test 14)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PB-021
 
@@ -240,7 +238,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** as the specification says
 - **Actual:** as the specification says
 - **Notes:** C11; PW.4 test 36 failed.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C11 (P2, failed test 36)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C11 (P2, failed test 36)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ## Feature requests (PF)
 
@@ -303,12 +301,12 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-055 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 55: 'The audio doesn't match what I'm seeing on the screen ... a delay when pressing midi keyboard ... plugin delay compensation' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 55 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player positions, Mixer PDC, VDC (STUDIO / PERFORMANCE / DIAGNOSTIC) | unknown | P0 | NEW-056; PR-AUD-001/008/012/013/019/025/026/032; D16 | Beta 3.1 (audit) / Beta 6 | In development | unknown | unknown | Pending | Pending |
 | PF-056 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 56: 'a running time clock in top right by CPU so I can see how long my track is' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 56 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 title row | unknown | P2 | D15 | Beta 4 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PF-057 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 57: 'Right click option on instruments to replace instrument but keep FX, levels, and eq settings' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 57 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | InstrumentPanel menu, SongOps | unknown | P2 | PB-011 | Beta 4 | Automated validation complete | 8b41d47 | FileTest INST-057; ui2_test instrumentWorkflow item 57 | Pending | Pending |
-| PF-058 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C04 (P1): rename the top-right MASTER volume MONITOR: listening level only (silence .. unity, smooth), after the master output and before the device; not in exports, renders, stems or bounces; the mixer's MASTER channel stays the master mix; meters before MONITOR; overloads still visible | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Top-right MASTER dial (options.master) -> MONITOR at the processor's output | Major | P1 | none | Beta 4 (PW.5) | Reported | unknown | unknown | Pending | Pending |
-| PF-059 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C05 (P2): the instrument list's quick volume controls post-FX OUT, not pre-FX VOL; list and EDIT / PARAMS OUT in step; VOL untouched; tooltip; smooth; undo, persistence, automation | See the specification (docs/tasks), its section C05. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | InstrumentPanel (list volume), UtilityStrip OUT | Normal | P2 | none | Beta 4 (PW.5) | Approved for implementation | unknown | unknown | Pending | Pending |
-| PF-060 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C07 (P2): non-contiguous block cloning: click, Shift-click a range, Cmd-click adds / removes; CLONE IN PLACE on all selected positions, each its own copy; atomic, one undo step, capacity handled | See the specification (docs/tasks), its section C07. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | SEQUENCE list / arranger selection, CLONE IN PLACE | Normal | P2 | PF-050 | Beta 4 (PW.5) | Approved for implementation | unknown | unknown | Pending | Pending |
-| PF-061 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C08 (P2): FX command entry advances the cursor (C, then 4, then 0), then the normal edit step; FX1 and FX2 | See the specification (docs/tasks), its section C08. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor FX columns | Normal | P2 | none | Beta 4 (PW.5) | Approved for implementation | unknown | unknown | Pending | Pending |
-| PF-062 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C09 (P2): Shift+Up / Shift+Down select entries in FX1 and FX2, beyond the visible rows; copy / paste / clear / fill touch only that column | See the specification (docs/tasks), its section C09. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor selection | Normal | P2 | PF-041 | Beta 4 (PW.5) | Approved for implementation | unknown | unknown | Pending | Pending |
-| PF-063 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C10 (P2): SELECT ALL MATCHING FX COMMANDS (context menu): every occurrence of the command under the cursor in the current block, track and FX column, whatever its value; non-contiguous highlight; edits touch only those | See the specification (docs/tasks), its section C10. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor selection / context menu | Normal | P2 | none | Beta 4 (PW.5) | Approved for implementation | unknown | unknown | Pending | Pending |
+| PF-058 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C04 (P1): rename the top-right MASTER volume MONITOR: listening level only (silence .. unity, smooth), after the master output and before the device; not in exports, renders, stems or bounces; the mixer's MASTER channel stays the master mix; meters before MONITOR; overloads still visible | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Top-right MASTER dial (options.master) -> MONITOR at the processor's output | Major | P1 | none | Beta 4 (PW.5) | Correction implemented | 01e9a68 | prv_processor_test monitor (app.monitor); ui2_test MONITOR checks | Pending | Pending |
+| PF-059 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C05 (P2): the instrument list's quick volume controls post-FX OUT, not pre-FX VOL; list and EDIT / PARAMS OUT in step; VOL untouched; tooltip; smooth; undo, persistence, automation | See the specification (docs/tasks), its section C05. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | InstrumentPanel (list volume), UtilityStrip OUT | Normal | P2 | none | Beta 4 (PW.5) | Correction implemented | 01e9a68 | ui2_test instrumentWorkflow C05 | Pending | Pending |
+| PF-060 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C07 (P2): non-contiguous block cloning: click, Shift-click a range, Cmd-click adds / removes; CLONE IN PLACE on all selected positions, each its own copy; atomic, one undo step, capacity handled | See the specification (docs/tasks), its section C07. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | SEQUENCE list / arranger selection, CLONE IN PLACE | Normal | P2 | PF-050 | Beta 4 (PW.5) | Correction implemented | f4299db | ui2_test c07to10 | Pending | Pending |
+| PF-061 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C08 (P2): FX command entry advances the cursor (C, then 4, then 0), then the normal edit step; FX1 and FX2 | See the specification (docs/tasks), its section C08. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor FX columns | Normal | P2 | none | Beta 4 (PW.5) | Correction implemented | f4299db | ui2_test c07to10 | Pending | Pending |
+| PF-062 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C09 (P2): Shift+Up / Shift+Down select entries in FX1 and FX2, beyond the visible rows; copy / paste / clear / fill touch only that column | See the specification (docs/tasks), its section C09. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor selection | Normal | P2 | PF-041 | Beta 4 (PW.5) | Correction implemented | f4299db | ui2_test c07to10 | Pending | Pending |
+| PF-063 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C10 (P2): SELECT ALL MATCHING FX COMMANDS (context menu): every occurrence of the command under the cursor in the current block, track and FX column, whatever its value; non-contiguous highlight; edits touch only those | See the specification (docs/tasks), its section C10. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor selection / context menu | Normal | P2 | none | Beta 4 (PW.5) | Correction implemented | f4299db | ui2_test c07to10 | Pending | Pending |
 
 ### PF-001
 
@@ -772,7 +770,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** C04. (The 17:01 reading - the SAMPLE page's input MONITOR - was wrong: corrected here.) Audit gain storage and project compatibility first; prefer an app / audio-device preference; exports identical at any MONITOR setting, silence included.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C04 (P1))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C04 (P1)); 2026-12-23 Approved for implementation (the owner's correction requirement C04 (approved in the specification, docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PF-059
 
@@ -780,7 +778,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** as the specification says
 - **Actual:** as the specification says
 - **Notes:** C05.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C05 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C05 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PF-060
 
@@ -788,7 +786,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** as the specification says
 - **Actual:** as the specification says
 - **Notes:** C07 (contiguous cloning passed, item 42).
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C07 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C07 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PF-061
 
@@ -796,7 +794,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** as the specification says
 - **Actual:** as the specification says
 - **Notes:** C08.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C08 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C08 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PF-062
 
@@ -804,7 +802,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** as the specification says
 - **Actual:** as the specification says
 - **Notes:** C09.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C09 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C09 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ### PF-063
 
@@ -812,7 +810,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** as the specification says
 - **Actual:** as the specification says
 - **Notes:** C10.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C10 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification))
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C10 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ## GUI and usability (PG)
 
