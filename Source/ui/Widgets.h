@@ -273,6 +273,11 @@ public:
     std::function<void()> onDoubleClick;   // replaces the reset-to-default when set
     std::function<void()> onDragStart;     // e.g. to mark an undo step
     std::function<void()> onRightClick;    // set: a right-click opens this instead of moving it
+    // (MOD-V4 B) the ring: on a POLAR knob, a press on the ring round the dial (not its centre) drags how far the modulation source picked in
+    // the dock moves it - total: the drag so far (up / right +, 200 points the whole range), first: its first move. Returns what to show
+    // while dragging; empty: not handled (no dock source here) - the press turns the knob as usual
+    std::function<juce::String (float total, bool first)> onRingDrag;
+    bool inRing (juce::Point<float> local) const;   // (a rotary knob) the press is on the ring, not the dial's centre
     // MODULATION: the range it's moved in and where it is now (-1 = not modulated; (Mac feedback MF-004, POLAR) modNow below 0 with a
     // range: modulated, but no live value to show - the effect isn't playing)
     float modLo = -1, modHi = -1, modNow = -1;
@@ -286,6 +291,7 @@ private:
     float dragStartValue = 0;
     float wheelAccum = 0;
     bool rightDown = false;
+    bool ringDragging = false, ringFirst = false;   // (MOD-V4 B)
     juce::Rectangle<float> trough() const;
     void setFromX (float x);
 };

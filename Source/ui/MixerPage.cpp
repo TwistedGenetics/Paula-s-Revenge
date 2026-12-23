@@ -1587,6 +1587,12 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
             for (auto& m : modulationItems (slot, i)) items.push_back (std::move (m));   // (D8, item 33: a modulation source too)
             showMenu (juce::String (ps[(size_t) i].name), std::move (items));
         };
+        param[i]->onRingDrag = [this, i] (float total, bool first) -> juce::String   // (MOD-V4 B: the ring - the dock's source on this control)
+        {
+            const auto& ps = fxParams (proc.song.mixer.slot (fxSlot).type);
+            if (i >= (int) ps.size() || ! ps[(size_t) i].target()) return {};
+            return ringDragBank (proc, fxSlot, i, ModPage::targetName (proc, fxSlot, i), total, first);
+        };
         addChildComponent (*param[i]);
         addChildComponent (*paramToggle[i]);
     }

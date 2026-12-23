@@ -5762,6 +5762,38 @@ struct Ui2Test
             if (auto* at = dk.knobNamed ("ATTACK")) { at->setValue (0.7f, true); settle(); knobOk = attackIdx >= 0 && std::abs (song.instruments[0].bank.get()->src[prv::kBankLfos].p[attackIdx] - 0.7f) < 1e-4f; }
             const bool steps = pr.history.undoCount() >= u0 + 2;
             snapTo (ed, out, "modv4_dock_after_1440.png");
+            // the ring: with LFO 3 picked in the dock, a press on DRIVE's ring dragged up maps LFO 3 and sets its depth (one undo step for the
+            // drag); a press on the dial's centre turns the value as before
+            bool ringMaps = false, centreTurns = false;
+            if (auto* kn = mx.fxParamKnob (0))
+            {
+                dk.selectSource (2); pump (2);
+                juce::Point<float> ringPt, sum; int nRing = 0;
+                for (float y = 0; y < (float) kn->getHeight(); y += 1.0f)
+                    for (float x = 0; x < (float) kn->getWidth(); x += 1.0f)
+                        if (kn->inRing ({ x, y })) { if (nRing == 0) ringPt = { x, y }; sum += juce::Point<float> (x, y); ++nRing; }
+                const auto centre = nRing > 0 ? sum / (float) nRing : juce::Point<float>();
+                auto src = juce::Desktop::getInstance().getMainMouseSource();
+                auto drag = [&] (juce::Point<float> down, float dy)
+                {
+                    const auto now = juce::Time::getCurrentTime();
+                    const juce::Point<float> at (down.x, down.y - dy);
+                    kn->mouseDown (juce::MouseEvent (src, down, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, kn, kn, now, down, now, 1, false));
+                    kn->mouseDrag (juce::MouseEvent (src, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, kn, kn, now, down, now, 1, true));
+                    kn->mouseDrag (juce::MouseEvent (src, { at.x, at.y - 1.0f }, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, kn, kn, now, down, now, 1, true));
+                    kn->mouseUp (juce::MouseEvent (src, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, kn, kn, now, down, now, 1, true));
+                    settle();
+                };
+                const float v0 = song.mixer.slot (prv::instrumentSlot (0, 0)).p[0];
+                const int uR = pr.history.undoCount();
+                drag (ringPt, prv::ui::Theme::px * 15.0f);   // (about +20%)
+                const auto on = prv::ui::bankRoutesOn (song, 0, prv::instrumentSlot (0, 0), 0);
+                float a3 = 0; bool has3 = false;
+                for (const auto& o : on) if (o.source == 2) { a3 = o.amount; has3 = true; }
+                ringMaps = nRing > 0 && has3 && a3 > 0.15f && a3 < 0.30f && pr.history.undoCount() == uR + 1 && std::abs (song.mixer.slot (prv::instrumentSlot (0, 0)).p[0] - v0) < 1e-6f;
+                drag (centre, prv::ui::Theme::px * 15.0f);
+                centreTurns = std::abs (song.mixer.slot (prv::instrumentSlot (0, 0)).p[0] - v0) > 0.05f;
+            }
             ed.setView (V::Pattern); ed.resized(); pump (5);
             const bool restored = ! dk.isVisible() && ed.sequence.isVisible() && ed.instruments.isVisible();
             ed.setView (V::Mixer); mx.openInstrumentFx (0, 0); mx.refresh(); ed.resized(); pump (5);
@@ -5786,6 +5818,8 @@ struct Ui2Test
                    + "; a mixer ENV's trigger ANY NOTE -> TRACK 2 -> INSTRUMENT 01 " + (trig0 && trigTrack && trigInst ? "yes" : "NO"));
             if (savedPref.isEmpty()) prv::prefs().removeValue ("modDock"); else prv::prefs().setValue ("modDock", savedPref);
             prv::prefs().saveIfNeeded();
+            check (ringMaps && centreTurns, "MOD-V4 B: the ring - a drag on DRIVE's ring maps the dock's LFO 3 and sets its depth (one undo step, the value untouched) "
+                   + juce::String (ringMaps ? "yes" : "NO") + "; a drag on the dial's centre turns the value " + (centreTurns ? "yes" : "NO"));
             check (offered && focused && tabs && routeShown && amountOk && knobOk && steps && restored && hidden,
                    "MOD-V4 B: the dock from the right-click " + juce::String (offered ? "yes" : "NO") + "; the page focused with instrument 01's bank along the bottom " + (focused ? "yes" : "NO")
                    + "; LFO 1-5 / ENV 1-4, ENV 1 lit " + (tabs ? "yes" : "NO") + "; ENV 1's knobs and its DRIVE route shown " + (routeShown ? "yes" : "NO") + "; its amount (-50%) "

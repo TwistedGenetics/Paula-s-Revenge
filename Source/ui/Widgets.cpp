@@ -1910,10 +1910,39 @@ void PixSlider::setFromX (float x)
     setValue ((x - t.getX()) / std::max (1.0f, t.getWidth()), true);
 }
 
+bool PixSlider::inRing (juce::Point<float> p) const
+{
+    if (! rotary || ! modern::appliesTo (*this)) return false;
+    const auto& T = modern::live();
+    const float px = Theme::px;
+    auto a = getLocalBounds().toFloat();
+    float d;
+    if (nameBelow)
+    {
+        const float maxD = px * dialPx;
+        const float th = nameTextH > 0 ? nameTextH : moduleTextH (std::min (maxD, a.getWidth()));
+        const float rowH = T.s (th) * 1.3f;
+        a.removeFromBottom (rowH * 2.0f + T.s (3));
+        d = std::min (maxD, std::max (8.0f, std::min (a.getWidth(), a.getHeight())));
+    }
+    else
+    {
+        const float nameH = std::min (a.getHeight() * 0.24f, px * 8.0f);
+        a.removeFromTop (nameH);
+        a.removeFromBottom (nameH * 1.15f + px * 1.5f);
+        d = std::min (px * dialPx, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) * 0.9f));
+    }
+    const float r = p.getDistanceFrom (a.getCentre()), R = d * 0.5f;
+    return r >= R * 0.62f && r <= R + px * 3.0f;   // (the ring and just outside it: the reach's arc; inside: the dial)
+}
+
 void PixSlider::mouseDown (const juce::MouseEvent& e)
 {
     if (onRightClick && e.mods.isPopupMenu()) { rightDown = true; onRightClick(); return; }
     rightDown = false;
+    ringDragging = onRingDrag != nullptr && knob && inRing (e.position);   // (MOD-V4 B: the ring - a modulation depth, not the value)
+    ringFirst = ringDragging;
+    if (ringDragging) return;
     if (onDragStart) onDragStart();
     // a click in the trough jumps there; dragging then moves relative to that, calmly (a knob: it only turns)
     if (! knob && trough().contains (e.position) && ! e.mods.isShiftDown()) setFromX (e.position.x);
@@ -1924,6 +1953,25 @@ void PixSlider::mouseDown (const juce::MouseEvent& e)
 void PixSlider::mouseDrag (const juce::MouseEvent& e)
 {
     if (rightDown) return;
+    if (ringDragging)
+    {
+        const float total = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / (Theme::px * 75.0f) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
+        const juce::String said = onRingDrag ? onRingDrag (total, ringFirst) : juce::String();
+        if (said.isEmpty() && ringFirst)
+        {
+            // (no dock source here) the press turns the knob after all
+            ringDragging = false;
+            if (onDragStart) onDragStart();
+            dragStartValue = value;
+        }
+        else
+        {
+            ringFirst = false;
+            DragReadout::show (*this, said);
+            repaint();
+            return;
+        }
+    }
     auto t = trough().reduced (Theme::px);
     const float fine = e.mods.isShiftDown() ? 0.1f : 1.0f;   // Shift: fine
     if (fader)   // (a fader: up and down, its travel the length of the slot)
@@ -1935,7 +1983,7 @@ void PixSlider::mouseDrag (const juce::MouseEvent& e)
     DragReadout::show (*this, label + " " + format (value));
 }
 
-void PixSlider::mouseUp (const juce::MouseEvent&) { DragReadout::hide(); }
+void PixSlider::mouseUp (const juce::MouseEvent&) { DragReadout::hide(); ringDragging = false; }
 
 void PixSlider::mouseDoubleClick (const juce::MouseEvent&)
 {

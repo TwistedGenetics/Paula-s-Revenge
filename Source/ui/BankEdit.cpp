@@ -180,6 +180,45 @@ bool editBankSource (PaulaProcessor& proc, int bank, int source, const juce::Str
 
 std::function<bool()>& dockShownHook() { static std::function<bool()> h; return h; }
 std::function<void (bool)>& dockShowHook() { static std::function<void (bool)> h; return h; }
+std::function<int (int)>& dockSourceHook() { static std::function<int (int)> h; return h; }
+
+juce::String ringDragBank (PaulaProcessor& proc, int target, int param, const juce::String& name, float total, bool first)
+{
+    static float start = 0.0f;
+    const int bank = bankFor (target);
+    const int src = dockSourceHook() && bank >= 0 ? dockSourceHook() (bank) : -1;
+    if (src < 0 || ! bankTargetOk (target, param)) return {};
+    if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMixInstruments)   // (a built-in's choice: never)
+    {
+        const auto& ps = builtinParams (proc.song.instruments[(size_t) (target - kAutoInstrumentBase)].pluginKey);
+        if (param < (int) ps.size() && ps[(size_t) param].kind == 3) return {};
+    }
+    if (first)
+    {
+        start = 0.0f;
+        for (const auto& o : bankRoutesOn (proc.song, bank, target, param)) if (o.source == src) start = o.amount;
+    }
+    const float a = std::clamp (start + total, -1.0f, 1.0f);
+    const uint32_t fx = target < kTotalSlots ? proc.song.mixer.slot (target).fxId : 0u;
+    bool full = false;
+    // the whole drag one undo step (one label, merged): the source mapped on its first move if it wasn't on the control, then its depth
+    const bool ok = commitBank (proc, bank, bankSourceName (src) + " DEPTH > " + name, ! first, [&] (ModBank& b)
+    {
+        auto& md = b.src[src];
+        for (auto& r : md.route) if (r.valid() && r.target == target && r.param == param) { r.amount = a; return true; }
+        for (auto& r : md.route)
+            if (! r.valid())
+            {
+                r = ModRoute {};
+                r.target = target; r.param = param; r.amount = a; r.base = 0.5f; r.name = name.toStdString(); r.fxId = fx;
+                return true;
+            }
+        full = true;
+        return false;
+    });
+    if (! ok) return full ? bankSourceName (src) + " MOVES " + juce::String (kModRoutes) + " CONTROLS ALREADY: REMOVE ONE FIRST" : juce::String ("NOT MAPPED");
+    return bankSourceName (src) + " > " + name + " " + pct (a);
+}
 
 std::vector<MenuItem> bankSourceMenuItems (PaulaProcessor& proc, int target, int param, const juce::String& name, std::function<void (const juce::String&)> status)
 {

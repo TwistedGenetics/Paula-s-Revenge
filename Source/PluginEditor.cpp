@@ -127,6 +127,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     modDockWanted = prv::prefs().getBoolValue ("modDock", false);
     prv::ui::dockShownHook() = [this] { return modDockWanted; };
     prv::ui::dockShowHook() = [this] (bool on) { setModDock (on); };
+    prv::ui::dockSourceHook() = [this] (int bank) { return bankDock.isVisible() && bankDock.bank() == bank ? bankDock.source() : -1; };
     dockHookOwner = this;
     synthPage.onOpenBuiltin = [this] { setView (View::Engine); };
     proc.pluginHost.onShowDocked = [this] { setView (View::Synth); synthPage.openWindow(); };
@@ -734,7 +735,7 @@ PaulaEditor::~PaulaEditor()
     proc.pluginHost.onShowDocked = nullptr;
     proc.pluginHost.appWindow = nullptr;
     prv::ui::menuHook() = nullptr;
-    if (dockHookOwner == this) { prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
+    if (dockHookOwner == this) { prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; prv::ui::dockSourceHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
     if (prv::ui::DragReadout::instance == &dragReadout) prv::ui::DragReadout::instance = nullptr;
     sequence.removeMouseListener (&titleClicks);
     blockPanel.removeMouseListener (&titleClicks);

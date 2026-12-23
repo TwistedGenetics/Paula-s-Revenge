@@ -39,6 +39,7 @@ public:
     int  controlCount() const { return (int) rows.size(); }
     juce::Component* controlFor (int param) const;   // (tests)
     void knobMenu (int param);           // right-click a control: make it knob L / Q / H / W or a track's AUTO A / B
+    juce::String ringDrag (int param, float total, bool first);   // (MOD-V4 B) a drag on a control's ring: the dock's source on it
 
     void paint (juce::Graphics&) override;
     void resized() override;
