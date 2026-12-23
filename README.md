@@ -365,6 +365,14 @@ Mark the parts of a song (intro, drop, break…) with dividers in the sequence:
 * The **arrange page** shows the same dividers and names, has SECTION (add / rename / remove at the selection) and LOOP SECTION buttons, and clicking the name area at the right of a row works there too. Inserting, deleting, cutting and pasting positions moves the dividers with the music.
 * Sections are saved in the song (`.prv`) and are undoable.
 
+**Jumping while the song plays.** While SONG plays, click a position in the sequence list or the arranger, or a section's name at the top of the arranger, to go there. By default it waits until the block playing ends, then the song goes on from that position. The arranger marks the waiting position with a ring and **NEXT**. Click it again to call the jump off.
+
+* Right-click a position for both kinds of jump: **PLAY THIS POSITION WHEN THIS BLOCK ENDS** and **JUMP TO THIS POSITION NOW**. NOW goes at the next line, from the top of the position, marked **NOW**. A jump waiting can be called off from the same menu.
+* "When this block ends" means the block's last line, a `Dxx` or `Bxx` that ends it early, or the end of a marked line loop. Nothing restarts: notes ring on as they do across any block change.
+* **A CLICK WHILE THE SONG PLAYS...** (on the same menu) sets what a click does: **PLAYS IT WHEN THIS BLOCK ENDS**, **JUMPS TO IT NOW** or **ONLY SELECTS IT** (no jump, as before). The setting is kept for every song.
+* With LOOP SECTION or LOOP SELECTION on, a click picks the part to loop as it always has. A jump from the menu still goes, and then song play returns to the loop.
+* STOP, a new start, or switching to block play calls a waiting jump off.
+
 ## Saving and your samples
 
 **The song's name is its file's name**: SAVE AS `amen roller.prv` and the song is called `AMEN ROLLER` (shown at the top); load a `.prv` and it takes that file's name. It's also in the window's title bar. A new song is `UNTITLED` until it's saved. **NEW** (after "Clear") is a blank canvas: no instruments, one empty block, the mixer as new, 125 BPM. MODs keep the name inside them until you save them as `.prv`.

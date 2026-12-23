@@ -4369,9 +4369,9 @@
       "release_priority": "P2",
       "related_finding": "PF-003, PR-AUD-019; D11",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "f72fb59, 7cb4306",
+      "regression_test": "EngineTest songjump; ui2_test songJumps",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 16, 50.",
@@ -4385,6 +4385,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "Production Workflow decision D11 (immediate and end-of-current-block song jumps, selectable by the user; programme brief); taken up as PW-WP2 under the accelerated development policy (owner, 23 Dec 2026)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "PW-WP2 items 16 + 50: song jumps (Player::cueSongPos, clicks by setting, position menu, arranger NEXT / NOW); pw/programme f72fb59 / 7cb4306 - Linux: ctest 41 / 41, heritage 152 / 152, ui2_test 1935 / 1935; native NOT RUN"
         }
       ]
     },
